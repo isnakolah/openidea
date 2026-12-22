@@ -59,9 +59,6 @@
 }
 
 .mention {
-  padding: 0 4px;
-  border-radius: var(--radius-small);
-  background: var(--bg-tab-selected);
   color: var(--link);
   font-weight: 600;
   white-space: nowrap;
@@ -238,4 +235,104 @@ ol.list > li:not(:has(> .marker))::before {
 
 .unfold:hover {
   text-decoration: underline;
+}
+
+/* An attachment */
+.file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  height: 24px;
+  margin: 2px 6px 2px 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--bg-button);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+  vertical-align: middle;
+  --icon-color: var(--fg-muted);
+}
+
+.file > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.file:hover {
+  background: var(--bg-hover);
+}
+
+/* Jira's and Azure DevOps' own words */
+.written {
+  gap: var(--space-1);
+  max-width: 72ch;
+  color: var(--fg);
+  line-height: 18px;
+  text-wrap: pretty;
+}
+
+.written .table {
+  max-width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.written .table table {
+  width: 100%;
+  line-height: 16px;
+}
+
+.written .table th,
+.written .table td {
+  padding: 5px 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.written .table th {
+  background: var(--bg-app);
+}
+
+.written .table td:first-child {
+  color: var(--fg-strong);
+}
+
+.written pre {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-app);
+  line-height: 18px;
+}
+
+.written blockquote {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--bg-app);
+}
+
+.held {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 20px;
+  font-size: var(--fs-small);
+}
+
+.held > .link {
+  flex: none;
+}
+
+.held > span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

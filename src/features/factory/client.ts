@@ -13,17 +13,21 @@ import type {
   FactorySnapshot,
   MemoryHit,
   MemoryQuery,
+  RequestId,
   Retro,
   Setup,
   SetupEdit,
   SetupStart,
   Skill,
+  TaskCommentsRead,
   TaskDetail,
 } from "@/platform/ipc";
 
 export interface FactoryClient {
   snapshot(): Promise<FactorySnapshot | null>;
   task(id: number): Promise<TaskDetail>;
+  /** Reads a task's comments again in Jira and on its pull request; says what could not be read. */
+  readComments(request: RequestId, task: number): Promise<TaskCommentsRead>;
   act(action: FactoryAction): Promise<FactoryReceipt>;
   setupStart(start: SetupStart): Promise<Setup>;
   setup(): Promise<Setup | null>;
@@ -60,6 +64,7 @@ export interface FactoryClient {
 const hostClient: FactoryClient = {
   snapshot: () => call(commands.factorySnapshot()),
   task: (id) => call(commands.factoryTask(id)),
+  readComments: (request, task) => call(commands.factoryReadComments(request, task)),
   // One id per request: a retry after a lost answer changes nothing twice.
   act: (action) => call(commands.factoryAct({ id: crypto.randomUUID(), action })),
   setupStart: (start) => call(commands.factorySetupStart(start)),

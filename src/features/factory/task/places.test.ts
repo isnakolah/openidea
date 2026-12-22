@@ -4,7 +4,6 @@ import { setNow } from "../shared/format";
 import { at } from "../sample/people";
 import { task41, task47, task50 } from "../sample/task-others";
 import { task42 } from "../sample/task42";
-import { traceOf } from "./history";
 import { checkState, inFolder, pictureOf, tabKey } from "./places";
 import { wayOf } from "./standing";
 
@@ -43,15 +42,6 @@ describe("candidates", () => {
   it("has one tab for each comparison", () => {
     const tab = { task: 42, view: "changes" as const, letter: "B" };
     expect(tabKey({ ...tab, against: "A" })).not.toBe(tabKey({ ...tab, against: null }));
-  });
-});
-
-describe("history", () => {
-  it("says what was done, in order, without who", () => {
-    const trace = traceOf(task42("10:58"));
-    expect(trace[0]!.text).toBe("Please implement mobile checkout using the approved layout");
-    expect(trace.find((e) => e.candidate === "B" && e.who === "Builder-1")?.text).toBe("Built, try B");
-    expect(trace.map((e) => e.atMs)).toEqual([...trace.map((e) => e.atMs)].sort((a, b) => a - b));
   });
 });
 

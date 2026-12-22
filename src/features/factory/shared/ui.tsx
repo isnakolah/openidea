@@ -16,7 +16,7 @@ import styles from "./ui.module.css";
 const ROLES: readonly Role[] = ["lead", "builder", "tester", "designer", "architect", "reviewer", "specialist"];
 
 /** "Builder-1" → builder; anyone else on the team is a specialist. */
-function roleOf(name: string): Role {
+export function roleOf(name: string): Role {
   const word = name.toLowerCase().split(/[-\s]/)[0] as Role;
   return ROLES.includes(word) ? word : "specialist";
 }

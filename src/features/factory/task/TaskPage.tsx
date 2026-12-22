@@ -1,4 +1,4 @@
-/** What the agents' tab shows of a task: its page, its live work, its changes, its history or a proof. */
+/** What the agents' tab shows of a task: its page, its live work, its changes, its activity or a proof. */
 import { createElement, lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import type { TaskDetail } from "@/platform/ipc";
@@ -14,7 +14,7 @@ import { useRead } from "./proof";
 import styles from "./task.module.css";
 
 const ChangesPage = lazy(() => import("./ChangesPage").then((m) => ({ default: m.ChangesPage })));
-const HistoryPage = lazy(() => import("./HistoryPage").then((m) => ({ default: m.HistoryPage })));
+const TaskActivity = lazy(() => import("./Activity").then((m) => ({ default: m.TaskActivity })));
 const LinksPage = lazy(() => import("./LinksPage").then((m) => ({ default: m.LinksPage })));
 const TicketPage = lazy(() => import("./TicketPage").then((m) => ({ default: m.TicketPage })));
 const ProofPage = lazy(() => import("./ProofPage").then((m) => ({ default: m.ProofPage })));
@@ -49,7 +49,7 @@ function Shown({ tab, detail }: { tab: TaskTab; detail: TaskDetail }): ReactNode
   const factory = useFactory((s) => s.factory);
   switch (tab.view) {
     case "history":
-      return <HistoryPage detail={detail} />;
+      return <TaskActivity detail={detail} />;
     case "links":
       return <LinksPage detail={detail} />;
     case "changes":
