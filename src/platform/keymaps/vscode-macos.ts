@@ -417,6 +417,8 @@ export const vscodeMacos: Record<string, string[]> = {
   "browser.nextTab": [],
   "browser.previousTab": [],
   "browser.reload": [],
+  // The Work tab's Browser view, while it has the keyboard (keyWhen factoryBrowserFocus).
+  "factory.browser.reload": [],
   "browser.network.openHandler": [],
   "browser.network.replay": [],
   "comments.add": [],

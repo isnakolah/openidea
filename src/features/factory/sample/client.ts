@@ -98,6 +98,16 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
     }
     case "assign":
       return { next: withCard(factory, action.task, { people: [action.member] }), task: action.task };
+    case "holdMember":
+      return {
+        next: {
+          ...factory,
+          members: factory.members.map((m) =>
+            m.name === action.member ? { ...m, state: action.hold ? "paused" : "working" } : m,
+          ),
+        },
+        task: factory.members.find((m) => m.name === action.member)?.task ?? null,
+      };
     case "undoChange":
       return {
         next: {

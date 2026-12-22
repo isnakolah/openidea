@@ -179,6 +179,13 @@
   overflow: hidden;
   background: var(--bg-app);
 }
+/* Inside another view the page is a device on the frame's grey. */
+.embedded {
+  background: var(--bg-frame);
+}
+.embedded .page {
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
 /* Where the native page sits; it covers this exactly. Below what the pane says when a page can't show. */
 .page {
   position: absolute;

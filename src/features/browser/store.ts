@@ -112,9 +112,17 @@ interface BrowserState {
   order: string[];
   selected: string | null;
   recent: { url: string; title: string }[];
+  /** The tab whose page another view shows in place of the Browser tab (`EmbeddedPage`). */
+  embedded: string | null;
 }
 
-export const useBrowser = create<BrowserState>(() => ({ tabs: {}, order: [], selected: null, recent: [] }));
+export const useBrowser = create<BrowserState>(() => ({
+  tabs: {},
+  order: [],
+  selected: null,
+  recent: [],
+  embedded: null,
+}));
 
 let nextTab = 1;
 

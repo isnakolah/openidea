@@ -19,6 +19,7 @@ export * from "./contributions/vcs";
 export * from "./contributions/runDebug";
 export * from "./contributions/tasks";
 export * from "./contributions/browserActivity";
+export * from "./contributions/browserPages";
 export * from "./contributions/stage";
 export * from "./contributions/place";
 export * from "./contributions/talk";
