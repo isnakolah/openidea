@@ -225,10 +225,10 @@ describe("cancelling", () => {
       </>,
     );
     fireEvent.click(screen.getByRole("button", { name: /Background tasks/ }));
-    expect(screen.getByRole("dialog", { name: "Background tasks" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "In the Background" })).toBeVisible();
     act(() => fireEvent.click(screen.getByRole("button", { name: "Cancel Installing" })));
     expect(useTasks.getState().tasks).toEqual([]);
-    expect(screen.queryByRole("dialog", { name: "Background tasks" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "In the Background" })).toBeNull();
     expect(screen.queryByText("No background tasks")).toBeNull();
   });
 
@@ -369,7 +369,7 @@ it("shows progress and uncancellable tasks through an action without the status 
     upsertTask({ id: "scan", title: "Scanning", message: "Reading files", fraction: 0.25, done: false });
     render(<BackgroundTasksHost />);
     await act(() => executeAction("view.backgroundTasks"));
-    expect(screen.getByRole("dialog", { name: "Background tasks" })).toHaveTextContent("25%");
+    expect(screen.getByRole("dialog", { name: "In the Background" })).toHaveTextContent("25%");
     expect(screen.getByText("Reading files")).toBeVisible();
     fireEvent.keyDown(document, { key: "Escape" });
   } finally {

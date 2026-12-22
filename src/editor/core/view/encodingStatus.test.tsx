@@ -36,6 +36,10 @@ const { useEditorStatus } = await import("../controller");
 const { useDocMeta } = await import("../model/document");
 const { invalidateVirtualDocument } = await import("@/platform/virtualDocs");
 const { EncodingStatus } = await import("./StatusItems");
+const { useProject } = await import("@/platform/project");
+
+/** The bar names an encoding only when it isn't the project's; these files are UTF-8 in a Latin-1 project. */
+const LATIN1_PROJECT = { editor: { encodings: { project: "iso-8859-1" } } };
 
 const JDT = "jdt://contents/lib.jar/p/C.class?=x";
 
@@ -73,6 +77,18 @@ beforeEach(() => {
   rememberEncoding.mockResolvedValue(undefined);
   useDocMeta.setState({}, true);
   useEditorStatus.setState({ status: null });
+  useProject.setState({ settings: LATIN1_PROJECT as never });
+});
+
+it("says nothing about a file in the project's own encoding", () => {
+  useProject.setState({ settings: {} as never });
+  useDocMeta.setState({ [JDT]: meta() });
+  useEditorStatus.setState({
+    status: { path: JDT, doc: 1, line: 0, col: 0, offset: 0, selectedChars: 0, selectedLines: 0, carets: 1 },
+  });
+  const view = render(<EncodingStatus />);
+  expect(screen.queryByRole("button", { name: "UTF-8" })).toBeNull();
+  view.unmount();
 });
 
 describe("encoding status of read-only library documents", () => {
