@@ -1,6 +1,7 @@
 /** Asking the team about a line of the change: its place goes into the task's message box. */
 import { tx } from "@/platform/i18n";
-import { writeToLead } from "../place/Conversation";
+import { writeInBox } from "./activityState";
+import { openTaskSubView } from "./taskViews";
 
 export interface AskedLine {
   task: number;
@@ -12,7 +13,9 @@ export interface AskedLine {
   before?: boolean;
 }
 
+/** The box is under the task's activity, so the overview is shown. */
 export function askTeamAboutLine({ task, path, line, before }: AskedLine): void {
   const place = `\`${path}:${line}\``;
-  writeToLead(task, before ? `${tx`${place} before the change`}: ` : `${place}: `);
+  writeInBox(task, before ? `${tx`${place} before the change`}: ` : `${place}: `);
+  void openTaskSubView(task, null);
 }

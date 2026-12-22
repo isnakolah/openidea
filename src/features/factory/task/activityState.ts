@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import type { TaskDetail } from "@/platform/ipc";
 import { refOf } from "../shared/comments";
+import { setDraft, useFactory } from "../store";
 import type { StreamFilter } from "./stream";
 
 /** Where the box writes to. */
@@ -41,6 +42,21 @@ export function boxMounted(task: number): () => void {
     if (left) boxes.set(task, left);
     else boxes.delete(task);
   };
+}
+
+/** Where the unsent words of a task's box are kept. */
+export const boxPlace = (task: number) => `activity:${task}`;
+
+/**
+ * Puts `words` in the task's box for the team, after what is written there, and the keyboard
+ * behind them. A box that is not on screen takes the keyboard when it is drawn.
+ */
+export function writeInBox(task: number, words: string): void {
+  const place = boxPlace(task);
+  const had = useFactory.getState().drafts[place] ?? "";
+  if (!had.includes(words.trim())) setDraft(place, had.trim() ? `${had.trimEnd()}\n${words}` : words);
+  setActivity(task, { to: "team" });
+  useActivity.setState((s) => ({ focus: { task, turn: (s.focus?.turn ?? 0) + 1 } }));
 }
 
 /** Puts the keyboard in the task's box; false when none is on screen. */
