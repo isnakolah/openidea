@@ -1,0 +1,129 @@
+/* Fills the task's page: the diff scrolls itself. */
+.view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.about {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-secondary);
+}
+
+.about > code {
+  color: var(--fg);
+}
+
+.about ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.about del,
+.about ins {
+  text-decoration: none;
+}
+
+.about del {
+  color: var(--danger);
+}
+
+.about ins {
+  color: var(--success);
+}
+
+.comments,
+.pullRequest {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--h-control-small);
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.comments:hover,
+.pullRequest:hover {
+  background: var(--bg-hover);
+}
+
+.comments[aria-pressed="true"] {
+  background: var(--bg-selected);
+  color: var(--fg-strong);
+}
+
+.comments:focus-visible,
+.pullRequest:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+.pullRequest > code {
+  color: var(--fg);
+  font-family: var(--font-mono);
+}
+
+.pullRequestIcon {
+  display: flex;
+  --icon-color: currentColor;
+  color: var(--syn-property);
+}
+
+.thread {
+  max-width: min(640px, calc(100cqw - 84px));
+  margin: 4px 12px 6px 24px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  line-height: 18px;
+  white-space: normal;
+}
+
+.exchange {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.exchange > summary {
+  width: fit-content;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.exchange > summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+
+.exchange > div {
+  margin-top: 2px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  line-height: 17px;
+}
+
+.exchange p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.exchange p > span {
+  color: var(--fg-muted);
+}

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DiffData } from "@/features/vcs/diffInput";
 import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
 import type { EditorInput } from "@/workbench/contributions";
 import { at } from "../sample/people";
@@ -14,7 +15,13 @@ import { beforeIt, candidateOf, tabKey, type TaskView } from "./places";
 import { TaskPage } from "./TaskPage";
 import { registerTaskSubView } from "./taskViews";
 
-const world = vi.hoisted(() => ({ opened: vi.fn(), diff: vi.fn(), run: vi.fn(async () => true), place: false }));
+const world = vi.hoisted(() => ({
+  opened: vi.fn(),
+  shown: vi.fn(),
+  diff: vi.fn(),
+  run: vi.fn(async () => true),
+  place: false,
+}));
 vi.mock("@/platform/ipc", async (load) => ({ ...(await load<object>()), isTauri: () => true }));
 vi.mock("@/platform/actions", async (load) => ({
   ...(await load<object>()),
@@ -33,6 +40,12 @@ vi.mock("@/workbench/contributions", async (load) => ({
   editorService: () => ({ openInput: world.opened }),
 }));
 vi.mock("./Activity", () => ({ TaskActivity: () => null }));
+vi.mock("@/features/vcs/DiffEditor", () => ({
+  DiffEditor: ({ input }: { input: EditorInput }) => {
+    world.shown(input.data);
+    return <div role="region" aria-label="Diff" />;
+  },
+}));
 vi.mock("../client", () => ({
   factoryClient: () => ({
     candidateDiff: world.diff,
@@ -60,12 +73,23 @@ describe("what changed", () => {
     expect(screen.getByText("Nothing is changed until you answer.")).toBeInTheDocument();
   });
 
-  it("opens the real files against the commit the work started from", async () => {
+  const last = () => world.shown.mock.lastCall![0] as DiffData;
+
+  it("compares the real files with the commit the work started from", async () => {
     render(<ChangesPage detail={task42("10:55")} letter="B" against={null} />);
-    fireEvent.click((await screen.findAllByRole("button", { name: "Open in the Diff Editor" }))[0]!);
-    const { data } = world.opened.mock.calls[0]![0] as { data: { left: object; right: object } };
-    expect(data.left).toMatchObject({ type: "rev", rev: "5d20b7f1", label: "Where it started" });
-    expect(data.right).toMatchObject({ type: "rev", rev: "c81d4b72", label: "B" });
+    await screen.findByRole("region", { name: "Diff" });
+    const { left, right, chain } = last();
+    expect(left).toMatchObject({ type: "rev", rev: "5d20b7f1", label: "Where it started" });
+    expect(right).toMatchObject({ type: "rev", rev: "c81d4b72" });
+    expect(chain).toHaveLength(3);
+    expect(world.diff).toHaveBeenCalledWith(42, "B", null);
+  });
+
+  it("compares with an earlier try", async () => {
+    render(<ChangesPage detail={task42("10:55")} letter="B" against="A" />);
+    await screen.findByRole("region", { name: "Diff" });
+    expect(world.diff).toHaveBeenCalledWith(42, "B", "A");
+    expect(last().left).toMatchObject({ type: "rev", label: "Try A" });
   });
 
   it("offers no diff when the start is not known", async () => {
@@ -83,8 +107,10 @@ describe("what changed", () => {
     expect([made.letter, beforeIt(detail, made)?.letter]).toEqual(["B", "A"]);
     render(<ChangesPage detail={detail} letter="B" against="A" grant={grant.id} />);
     expect(screen.getByText("Edited under a grant from the Lead · ended 10:41")).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: new RegExp(INSET) })).toBeInTheDocument();
-    expect(screen.queryByText(PAY_FOOTER)).toBeNull();
+    await screen.findByRole("region", { name: "Diff" });
+    expect(last()).toMatchObject({ path: `${ROOT}/${INSET}` });
+    // The only file: there is nothing to go on to.
+    expect(last().chain).toBeUndefined();
   });
 
   it("says so when nothing was built under the access yet", () => {

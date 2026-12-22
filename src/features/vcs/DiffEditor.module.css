@@ -594,3 +594,9 @@
 .filesPopupDetail {
   color: var(--fg-subtle);
 }
+.added {
+  color: var(--vcs-added);
+}
+.removed {
+  color: var(--vcs-deleted);
+}

@@ -190,6 +190,7 @@ interface PaneTitle {
   label: string;
   detail?: string;
   revisionPath?: string;
+  badge?: string;
 }
 
 function PaneTitleDetail({ detail, revisionPath }: PaneTitle) {
@@ -488,6 +489,10 @@ export interface DiffEditorProps {
   input: EditorInput;
   documentOwner?: string;
   toolbarActions?: ReactNode;
+  /** The host's own toggles, after the viewer's options. */
+  toolbarOptions?: ReactNode;
+  /** What the host says about the change, before the count of differences. */
+  toolbarStatus?: ReactNode;
   /**
    * Called to show another file of the chain instead of `openDiff` (which opens an
    * editor tab): embedded hosts such as the Commit dialog's diff window swap their
@@ -594,6 +599,8 @@ function TwoPaneDiff({
   tabInput,
   documentOwner,
   toolbarActions,
+  toolbarOptions,
+  toolbarStatus,
   onNeighbour,
   skipUnchangedFiles = true,
   onJumpToSource,
@@ -2254,6 +2261,7 @@ function TwoPaneDiff({
     const commit = !s.label && s.rev === "HEAD" && root ? heads[root]?.headCommit : null;
     return {
       label: commit ? commit.slice(0, 8) : sideLabel(s),
+      badge: s.badge,
       revisionPath: root && file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file,
     };
   };
@@ -2286,6 +2294,7 @@ function TwoPaneDiff({
   const captionB = [currentTitle, titleB.revisionPath ?? titleB.detail].filter(Boolean).join(" ");
   const sourceLabels = "labelDetail" in left || "labelDetail" in right;
   const labels = clsx(styles.labels, sourceLabels && styles.sourceLabels);
+  const namesFile = sourceLabels || !!headerPath || !!titleB.badge;
 
   return (
     <div
@@ -2465,7 +2474,14 @@ function TwoPaneDiff({
             size="small"
             onClick={() => void (gitlink ? refreshNow() : refresh())}
           />
+          {toolbarOptions && (
+            <>
+              <span className={styles.sep} />
+              {toolbarOptions}
+            </>
+          )}
           <div className={styles.statusTools}>
+            {toolbarStatus}
             <span className={styles.count}>
               {gitlink && (
                 <>
@@ -2563,6 +2579,7 @@ function TwoPaneDiff({
             {fileCheckbox}
             <span className={styles.labelText}>{currentTitle}</span>
             <PaneTitleDetail {...titleB} />
+            {titleB.badge && <span className={styles.badge}>{titleB.badge}</span>}
             {eolDiffers && eolB && <span className={styles.badge}>{badgeB}</span>}
             {editableB && !inclusion && (
               <span className={styles.badge}>
@@ -2599,7 +2616,7 @@ function TwoPaneDiff({
           <span
             className={styles.label}
             title={
-              sourceLabels || headerPath
+              namesFile
                 ? deletedOneSided
                   ? `${captionB} → ${captionA}`
                   : `${captionA} → ${captionB}`
@@ -2613,7 +2630,8 @@ function TwoPaneDiff({
               <span className={styles.badge}>{deletedOneSided ? badgeB : badgeA}</span>
             )}{" "}
             →<span className={styles.labelText}>{sideLabel(deletedOneSided ? left : right)}</span>
-            {(sourceLabels || headerPath) && <PaneTitleDetail {...(deletedOneSided ? titleA : titleB)} />}
+            {namesFile && <PaneTitleDetail {...(deletedOneSided ? titleA : titleB)} />}
+            {titleB.badge && <span className={styles.badge}>{titleB.badge}</span>}
             {eolDiffers && (deletedOneSided ? eolA : eolB) && (
               <span className={styles.badge}>{deletedOneSided ? badgeA : badgeB}</span>
             )}
