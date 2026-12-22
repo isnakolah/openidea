@@ -2,6 +2,7 @@
 import type {
   Decision,
   FactorySnapshot,
+  JiraDossier,
   JiraIssue,
   Message,
   PullRequest,
@@ -51,6 +52,18 @@ const issue = (key: string, over: Partial<JiraIssue>, to: string[] = []): JiraIs
 });
 
 const person = (displayName: string) => ({ name: null, displayName, email: null });
+
+/** The ticket as its page reads it: nothing but the ticket itself. */
+const inJira = (read: JiraIssue): JiraDossier => ({
+  issue: read,
+  comments: [],
+  links: [],
+  webLinks: [],
+  attachments: [],
+  me: null,
+  readMs: at("14:20"),
+  offline: null,
+});
 
 const crt733 = (status: string, to: string[] = []) =>
   issue(
@@ -198,7 +211,7 @@ function late(
     },
   });
   const to: Record<string, string[]> = { "To Do": ["In Progress"], "In Progress": ["Review"], Review: ["Testing"] };
-  return { ...scene, tickets: { "CRT-733": crt733(status, to[status]) } };
+  return { ...scene, tickets: { "CRT-733": inJira(crt733(status, to[status])) } };
 }
 
 const builder = placed(builder1, LATE, busy(52, "Refuse orders after closing", "14:05"));
@@ -505,13 +518,15 @@ export const taskPageScenes: Scenes = {
     return {
       ...scene,
       tickets: {
-        "CRT-820": issue("CRT-820", {
-          summary: "Guests can cancel an order",
-          reporter: person("Noor Bakr"),
-          description:
-            "Guests call the shop when they change their mind. Let them cancel by themselves until cooking starts.",
-          acceptance: ["A guest cancels before cooking starts", "A cancelled order is refunded in full"],
-        }),
+        "CRT-820": inJira(
+          issue("CRT-820", {
+            summary: "Guests can cancel an order",
+            reporter: person("Noor Bakr"),
+            description:
+              "Guests call the shop when they change their mind. Let them cancel by themselves until cooking starts.",
+            acceptance: ["A guest cancels before cooking starts", "A cancelled order is refunded in full"],
+          }),
+        ),
       },
     };
   },

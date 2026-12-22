@@ -29,6 +29,7 @@ import { beforeIt, candidateOf, TASK_KIND, type TaskTab } from "./places";
 import { PlaceStatus } from "./PlaceStatus";
 import { usePickedProof } from "./proof";
 import { openTaskSubView, registerTaskSubView } from "./taskViews";
+import { handOver, openTicket, TICKET_KIND, type TicketTab } from "./ticket";
 
 const numberIn = (arg: unknown, key = "task"): number | null => {
   const value = typeof arg === "object" && arg !== null ? (arg as Record<string, unknown>)[key] : arg;
@@ -40,6 +41,9 @@ const textIn = (arg: unknown, key: string): string | null => {
 };
 /** The task named by the call, or the open one. */
 const taskIn = (arg: unknown) => numberIn(arg) ?? useFactory.getState().openTask;
+
+const mirrored = (task: number | null) =>
+  !!useFactory.getState().factory?.cards.find((c) => c.id === task)?.mirror;
 
 function titleOf(input: EditorInput): string {
   const { task, proof } = input.data as TaskTab;
@@ -81,6 +85,13 @@ export function activateTask(): () => void {
       render: (props) => createElement(ChecksPage, props),
     }),
     activateChecks(),
+    registerEditorKind({
+      kind: TICKET_KIND,
+      component: lazyComponent(() => import("./TicketPage").then((m) => m.TicketTabPage)),
+      title: (input) => (input.data as TicketTab).key,
+      icon: () => "ticket",
+      restorable: true,
+    }),
     activatePlace(),
     activateChanges(),
     // Where the file path stands for a file.
@@ -135,6 +146,31 @@ export function activateTask(): () => void {
           const task = taskIn(arg);
           if (task === null) return;
           await editThere(task);
+        },
+      },
+      {
+        // `{ key }`: the ticket's card when the board has one, else its page alone.
+        id: "factory.ticket.open",
+        title: "Open Jira Ticket",
+        category: "Software Factory",
+        hidden: true,
+        when: "projectOpen",
+        run: async ({ arg }) => {
+          const key = textIn(arg, "key");
+          if (key) await openTicket(key);
+        },
+      },
+      {
+        id: "factory.ticket.handOver",
+        title: "Hand to Team",
+        description: "Makes the open Jira ticket the team's task, and opens it.",
+        category: "Software Factory",
+        icon: "ticket",
+        when: "projectOpen",
+        enabled: ({ arg }) => mirrored(taskIn(arg)),
+        run: async ({ arg }) => {
+          const task = taskIn(arg);
+          if (task !== null && mirrored(task)) await handOver(task);
         },
       },
       {

@@ -40,7 +40,7 @@ export async function moveTicket(task: number, to: string): Promise<void> {
   if (!key) return;
   const before = knownTicket(key)?.status?.name;
   try {
-    const { status, moved } = await factoryClient().moveTicket(key, to);
+    const { status, moved } = await factoryClient().ticketMove(key, to);
     await readTicket(key);
     notifications().notify({
       level: "info",

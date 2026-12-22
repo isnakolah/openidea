@@ -860,6 +860,7 @@ mod tests {
         value(&FactorySnapshot {
             lessons: Vec::new(),
             outside: None,
+            tickets: Vec::new(),
             project_id: "p".into(),
             title: "Table for Two".into(),
             revision: 9,

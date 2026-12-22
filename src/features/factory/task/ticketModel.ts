@@ -1,0 +1,215 @@
+/** What a Jira ticket's page shows, read from the ticket as Jira gave it and from its task. */
+import { tx } from "@/platform/i18n";
+import type {
+  AdoThread,
+  AdoThreadStatus,
+  JiraComment,
+  JiraDossier,
+  JiraIssue,
+  JiraStatus,
+  MirrorPullRequest,
+  TaskDetail,
+  TaskState,
+} from "@/platform/ipc";
+import type { CommentAction, CommentCardView } from "../shared/CommentCard";
+import { duration, when } from "../shared/format";
+import { checkState, currentCandidate } from "./places";
+
+/** Jira writes its zone as `+0000`, which WebKit does not read. */
+export function jiraTime(iso: string | null | undefined): number | null {
+  const ms = iso ? Date.parse(iso.replace(/([+-]\d\d)(\d\d)$/, "$1:$2")) : NaN;
+  return Number.isNaN(ms) ? null : ms;
+}
+
+const MINUTE = 60_000;
+
+/** "just now", "5 min ago", and the day once it is over. */
+export function ago(ms: number, now: number): string {
+  if (now - ms < MINUTE) return tx("just now");
+  if (now - ms > 12 * 60 * MINUTE) return when(ms);
+  const age = duration(now - ms);
+  return tx`${age} ago`;
+}
+
+/** The board's column a Jira status looks like; its glyph is the same everywhere. */
+export function columnOf(status: JiraStatus): TaskState {
+  const word = status.name.toLowerCase();
+  if (status.category === "done") return "done";
+  if (word.includes("review")) return "review";
+  if (/test|qa|verif/.test(word)) return "testing";
+  return status.category === "indeterminate" ? "building" : "planned";
+}
+
+const HEADING = /^(#{1,6}) +(.*)$/;
+/** The text alone, without list marks and spaces, to compare what two readings of it say. */
+const letters = (text: string) => text.replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, "").replace(/[\s·]+/g, "");
+
+/**
+ * The description without its acceptance criteria, which have their own place. It stays whole when
+ * that section says anything the list of criteria does not.
+ */
+function withoutCriteria({ description, sections, acceptance }: JiraIssue): string {
+  const text = description ?? "";
+  const own = sections.find((s) => /^acceptance criteri/i.test(s.heading.replace(/[*_`]/g, "").trim()));
+  if (!own || letters(own.markdown) !== letters(acceptance.join("\n"))) return text;
+  const lines = text.split("\n");
+  const heads = lines.map((l) => HEADING.exec(l));
+  const from = heads.findIndex((h) => h !== null && h[1]!.length === own.level && h[2]!.trim() === own.heading);
+  if (from < 0) return text;
+  const to = heads.findIndex((h, i) => i > from && h !== null);
+  return [...lines.slice(0, from), ...(to < 0 ? [] : lines.slice(to))].join("\n").trim();
+}
+
+/** What Jira's text shows as a picture needs Jira's sign-in, so it is a link to the attachment. */
+function withFiles(text: string, { attachments }: JiraDossier): string {
+  return text.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (whole, alt: string, src: string) => {
+    if (/^https?:/i.test(src)) return whole;
+    const file = attachments.find((a) => a.filename === src);
+    if (!file) return `*${alt || src}*`;
+    const url = file.url.replace(/[\s()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+    return `[${alt || src}](${url})`;
+  });
+}
+
+export const descriptionOf = (dossier: JiraDossier) => withFiles(withoutCriteria(dossier.issue), dossier);
+
+interface Criterion {
+  text: string;
+  /** A check of the task says the same, and it passed. */
+  passed: boolean;
+}
+
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** Each criterion with how its check stands. `matched` counts those the task has a check for. */
+export function criteriaOf(issue: JiraIssue, task: TaskDetail | null): { list: Criterion[]; matched: number } {
+  const letter = task ? currentCandidate(task)?.letter : undefined;
+  let matched = 0;
+  const list = issue.acceptance.map((text) => {
+    const check = task?.checks.find((c) => words(c.text) === words(text));
+    if (check) matched++;
+    return { text, passed: !!check && checkState(check, letter) === "passed" };
+  });
+  return { list, matched };
+}
+
+interface CommentTools {
+  ticket: string;
+  /** The task that works on the ticket. */
+  task: TaskDetail | null;
+  openJira: (url: string) => void;
+  copy: (text: string) => void;
+  /** Left out while Jira can't be read or the factory only shows its record. */
+  reply?: (comment: JiraComment) => void;
+  sendToTeam?: (comment: JiraComment) => void;
+  askLead?: (comment: JiraComment) => void;
+}
+
+/** The ticket's comments as cards, the oldest first. */
+export function commentCards(dossier: JiraDossier, t: CommentTools): CommentCardView[] {
+  const { comments, me } = dossier;
+  const mine = (c: JiraComment) => me !== null && c.author?.name === me;
+  const lastOwn = comments.reduce((at, c, i) => (mine(c) ? i : at), -1);
+  return comments.map((c, i): CommentCardView => {
+    const asksMe = me !== null && c.mentions.includes(me);
+    const sent = !!t.task?.messages.some((m) => m.text.includes(c.url));
+    const answered = i < lastOwn;
+    const more: CommentAction[] = [
+      { id: "copyLink", label: tx("Copy Link"), run: () => t.copy(c.url) },
+      { id: "open", label: tx("Open in Jira"), run: () => t.openJira(c.url) },
+    ];
+    const state: CommentCardView["state"] = mine(c)
+      ? { label: tx("Posted in Jira"), tone: "ok" }
+      : sent
+        ? { label: tx("Being worked on"), tone: "info", note: tx("Sent to the team.") }
+        : answered
+          ? { label: tx("Answered"), tone: "ok" }
+          : asksMe
+            ? { label: tx("Waits for you"), tone: "warn" }
+            : { label: tx("Not answered"), tone: "muted" };
+    return {
+      id: c.id,
+      source: "jira",
+      author: mine(c) ? tx("You") : (c.author?.displayName ?? tx("Someone")),
+      whenMs: jiraTime(c.created),
+      ref: { label: t.ticket, tip: tx`Written in Jira, on ${t.ticket}`, open: () => t.openJira(c.url) },
+      tag: asksMe && !mine(c) ? { label: tx("Mentions you"), tone: "info" } : null,
+      body: withFiles(c.markdown, dossier),
+      replies: [],
+      state,
+      reply: t.reply && !mine(c) ? () => t.reply!(c) : undefined,
+      sendToTeam: t.sendToTeam && t.task && !sent && !mine(c) ? () => t.sendToTeam!(c) : undefined,
+      askLead: t.askLead ? () => t.askLead!(c) : undefined,
+      more,
+    };
+  });
+}
+
+/** What the box gets when the person answers a comment: Jira tells whoever is named this way. */
+export const mentionOf = (comment: JiraComment): string => {
+  const { author } = comment;
+  if (!author) return "";
+  return author.name ? `[~${author.name}] ` : `${author.displayName}: `;
+};
+
+/** A comment as the team is told about it. The link says which one it was. */
+export const forTheTeam = (comment: JiraComment, ticket: string): string => {
+  const who = comment.author?.displayName ?? "Someone";
+  const quoted = comment.markdown
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+  return `@Lead ${who} commented on [${ticket}](${comment.url}):\n${quoted}`;
+};
+
+const THREAD: Record<AdoThreadStatus, string> = {
+  active: "Active",
+  pending: "Pending",
+  fixed: "Resolved",
+  wontFix: "Won't fix",
+  closed: "Closed",
+  byDesign: "By design",
+  unknown: "Unknown",
+};
+const isOpen = (t: AdoThread) => t.status === "active" || t.status === "pending";
+
+/** What people wrote on a pull request, open threads first. */
+export const peoplesThreads = (threads: readonly AdoThread[]): AdoThread[] =>
+  threads
+    .filter((t) => !t.system && t.comments.some((c) => c.kind === "text"))
+    .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)));
+
+export function threadCard(
+  thread: AdoThread,
+  pr: MirrorPullRequest,
+  open: (url: string) => void,
+  reply: () => void,
+): CommentCardView {
+  const [first, ...rest] = thread.comments.filter((c) => c.kind === "text");
+  const label = tx(THREAD[thread.status]);
+  const { anchor } = thread;
+  const at = anchor?.right ?? anchor?.left;
+  return {
+    id: String(thread.id),
+    source: "pullRequest",
+    author: first!.author.displayName,
+    whenMs: jiraTime(first!.publishedAt),
+    ref: { label: String(pr.id), open: () => open(thread.webUrl) },
+    file: anchor && { path: anchor.path, line: at ? at.line + 1 : null, open: () => open(thread.webUrl) },
+    thread: { status: label, closed: !isOpen(thread) },
+    body: first!.content,
+    replies: rest.map((c) => ({
+      id: String(c.id),
+      author: c.author.displayName,
+      whenMs: jiraTime(c.publishedAt),
+      body: c.content,
+    })),
+    state: isOpen(thread) ? { label, tone: "info" } : { label, tone: "ok" },
+    reply,
+    more: [{ id: "open", label: tx("Open in Azure DevOps"), run: () => open(thread.webUrl) }],
+  };
+}

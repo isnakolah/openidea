@@ -11,7 +11,7 @@ import type {
   FactoryProject,
   FactoryRestorePreview,
   FactorySnapshot,
-  JiraIssue,
+  JiraDossier,
   MemoryHit,
   Retro,
   Setup,
@@ -32,14 +32,19 @@ import { setupScenes } from "./scenes/setup";
 import { taskScenes } from "./scenes/task";
 import { taskPageScenes } from "./scenes/taskPage";
 import { usageScenes } from "./usage";
+import { ticketScenes } from "./ticket";
 
 export interface Scene {
   factory: FactorySnapshot | null;
   /** The factory that was turned off here; its record is kept. */
   off?: FactorySnapshot;
   tasks?: Record<number, TaskDetail>;
-  /** Tickets as Jira has them, by key. */
-  tickets?: Record<string, JiraIssue>;
+  /** Jira tickets by key. */
+  tickets?: Record<string, JiraDossier>;
+  /** Why Jira can't be read; `tickets` is then what was read last. */
+  jiraDown?: string | null;
+  /** What the Lead writes when it is asked for a comment, by ticket. */
+  leadDrafts?: Record<string, string>;
   design?: DesignBook;
   skills?: Skill[];
   retros?: Retro[];
@@ -72,6 +77,7 @@ const scenes: Scenes = {
   ...checksScenes,
   ...flowScenes,
   ...usageScenes,
+  ...ticketScenes,
   ...setupScenes,
   ...manageScenes,
   ...designScenes,

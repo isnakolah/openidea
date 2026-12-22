@@ -240,6 +240,7 @@ pub(super) fn snapshot(
     FactorySnapshot {
         lessons: Vec::new(),
         outside: None,
+        tickets: Vec::new(),
         project_id: empty.project_id,
         title: empty.title,
         revision: 0,

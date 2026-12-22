@@ -54,6 +54,8 @@ const LEAD_ACTIONS: &[&str] = &[
     "finishGoal",
     "remember",
     "forgetLesson",
+    "draftComment",
+    "noteTouches",
     "answerProposal",
 ];
 
@@ -361,7 +363,9 @@ fn list() -> Vec<Tool> {
              responsibility, tools}; addCriterion {task, text}; assignEdit {edit, task}; recreateWorkspace {task}; cleanUp; \
              setSkill {skill, enabled, roles}; designChoose {page, option}; designMix {page, text}; \
              finishGoal {items: [{text, tasks, note}], note} with each line of the goal, the done tasks that prove it, and in note how \
-             the person starts it (the factory then has the whole product tried by itself); remember {text, why, paths} for what the next one should know; forgetLesson {lesson}; answerProposal \
+             the person starts it (the factory then has the whole product tried by itself); remember {text, why, paths} for what the next one should know; forgetLesson {lesson}; \
+             draftComment {ticket, text} for a comment the person posts on a Jira ticket; noteTouches {ticket, endpoints: [{method, path, \
+             flows}], files} for where a ticket is in the code, `flows` being how many API flows call it if you looked; answerProposal \
              {proposal, approve}.",
             true,
             json!({
@@ -893,6 +897,7 @@ fn lead(mut action: Value) -> IdeResult<FactoryAction> {
     let lists: &[&str] = match kind.as_str() {
         "remember" => &["paths"],
         "finishGoal" => &["items"],
+        "noteTouches" => &["endpoints", "files"],
         _ => &[],
     };
     if let Some(fields) = action.as_object_mut() {
@@ -1729,6 +1734,10 @@ mod tests {
         assert!(lead(json!({ "type": "report" })).is_err());
         let everywhere = lead(json!({ "type": "remember", "text": "Seed first", "why": "It is empty" })).unwrap();
         assert!(matches!(everywhere, FactoryAction::Remember { paths, task: None, .. } if paths.is_empty()));
+        let found = json!({ "type": "noteTouches", "ticket": "CRT-1", "endpoints": [{ "method": "GET", "path": "/orders" }] });
+        assert!(
+            matches!(lead(found).unwrap(), FactoryAction::NoteTouches { endpoints, files, .. } if endpoints[0].flows.is_none() && files.is_empty())
+        );
         let wrong = lead(json!({ "type": "setAside", "task": 3 })).unwrap_err().message;
         assert!(wrong.contains("reason"), "{wrong}");
     }

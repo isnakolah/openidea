@@ -1,5 +1,5 @@
-//! One async function per Jira endpoint the IDE uses. `transition`, `update_fields` and
-//! `add_comment` write:
+//! One async function per Jira endpoint the IDE uses. `transition`, `update_fields`,
+//! `add_comment` and `watch` write:
 //! callers run them only from a user's click.
 
 use crate::client::JiraClient;
@@ -11,6 +11,7 @@ use crate::remote::normalize_issue_key;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use reqwest::Method;
 use serde_json::{Value, json};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The most issues one search asks for.
 pub const MAX_RESULTS: u32 = 100;
@@ -127,7 +128,21 @@ pub async fn dossier(client: &JiraClient, key: &str, cancel: &CancellationToken)
         Err(_) => Vec::new(),
     };
     let me = myself(client, cancel).await.ok().and_then(|u| u.name);
-    Ok(JiraDossier { issue, comments, links, web_links, attachments, me })
+    let read_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    Ok(JiraDossier { issue, comments, links, web_links, attachments, me, read_ms, offline: None })
+}
+
+/// Adds the signed-in user to the issue's watchers, or takes them off. Writes to Jira: only from a
+/// user's click.
+pub async fn watch(client: &JiraClient, key: &str, watch: bool, cancel: &CancellationToken) -> IdeResult<()> {
+    let key = normalize_issue_key(key)?;
+    let me = myself(client, cancel).await?.name.ok_or_else(|| IdeError::invalid("Jira did not say who you are"))?;
+    let watchers = ["issue", key.as_str(), "watchers"];
+    if watch {
+        client.write(Method::POST, &watchers, &json!(me), cancel).await
+    } else {
+        client.delete(&watchers, &[("username", me)], cancel).await
+    }
 }
 
 /// Adds a comment in Jira wiki markup. Writes to Jira: only from a user's click.

@@ -15,6 +15,7 @@ const useTickets = create<{ tickets: Readonly<Record<string, JiraIssue>> }>(() =
 export async function readTicket(key: string): Promise<JiraIssue | null> {
   const issue = await factoryClient()
     .ticket(key)
+    .then((read) => read.issue)
     .catch(() => null);
   if (issue) useTickets.setState((s) => ({ tickets: { ...s.tickets, [key]: issue } }));
   return issue;
