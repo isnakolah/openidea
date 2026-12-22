@@ -44,10 +44,6 @@
   line-height: 20px;
 }
 
-.columns > div > h1 + p {
-  margin-top: -8px;
-}
-
 .page h2 {
   color: var(--fg-strong);
   font-size: var(--fs-ui);
@@ -71,8 +67,7 @@
   font-family: var(--font-mono);
 }
 
-.document,
-.columns {
+.document {
   padding: 16px 20px 24px;
 }
 
@@ -82,20 +77,6 @@
   gap: var(--space-3);
 }
 
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-4) 28px;
-}
-
-.columns > div {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.columns > div:last-child > button,
 .document > button {
   align-self: flex-start;
 }
@@ -111,18 +92,6 @@
   font-size: var(--fs-tiny);
 }
 
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1-5);
-  margin-top: 4px;
-  color: var(--fg-secondary);
-}
-
-.checks,
-.trace,
-.changedLines,
 .linkLog > ul {
   margin: 0;
   padding: 0;
@@ -185,12 +154,6 @@
 
 .card > .quiet {
   font-size: var(--fs-tiny);
-}
-
-.checks {
-  display: flex;
-  flex-direction: column;
-  --icon-color: currentColor;
 }
 
 .check {
@@ -297,14 +260,12 @@
   color: var(--fg);
 }
 
-.proposed,
 .fileChange {
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
 }
 
-.proposed > :last-child,
 .fileChange {
   overflow: hidden;
   border: 1px solid var(--border-strong);
@@ -351,115 +312,6 @@
   border-top: 1px solid var(--border);
 }
 
-.changedLines > li {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.changedLines del,
-.changedLines ins {
-  text-decoration: none;
-}
-
-.changedLines del {
-  color: var(--danger);
-}
-
-.changedLines ins {
-  color: var(--success);
-}
-
-.media {
-  max-width: 100%;
-  max-height: 80vh;
-  border-radius: 6px;
-}
-
-.log {
-  margin: 0;
-  padding: 10px 12px;
-  overflow: auto;
-  border-radius: 6px;
-  background: var(--bg-elev);
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  -webkit-user-select: text;
-  user-select: text;
-}
-
-.fold {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.fold > button {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: var(--space-1);
-  padding: 2px 4px 2px 0;
-  border: 0;
-  background: none;
-  color: var(--fg-secondary);
-  font: inherit;
-  --icon-color: currentColor;
-}
-
-.fold > button:hover {
-  color: var(--fg);
-}
-
-/* History */
-.chapter > h2 {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-2) 0 var(--space-1);
-}
-
-.chapter > .trace {
-  border-top: 1px solid var(--border);
-}
-
-.trace > li {
-  border-bottom: 1px solid var(--border);
-  font-size: var(--fs-small);
-}
-
-.trace > li > button {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  width: 100%;
-  padding: 5px 4px 5px 0;
-  border: 0;
-  background: none;
-  color: var(--fg);
-  font: inherit;
-  line-height: 18px;
-  text-align: start;
-}
-
-.trace > li > button:hover {
-  background: var(--bg-hover);
-}
-
-.trace > .folded > button {
-  align-items: center;
-  color: var(--fg-secondary);
-  --icon-color: currentColor;
-}
-
-.trace > .folded > button > svg {
-  flex: none;
-  width: 18px;
-}
-
-.trace time,
 .linkLog time {
   flex: none;
   width: 48px;
@@ -468,66 +320,11 @@
   text-align: right;
 }
 
-.trace > li > button > span:last-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.trace > li > button > span:last-child,
-.turned > span:first-child,
 .check > .short {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.trace > li > div,
-.recorded > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.trace > li > div {
-  padding: 0 4px 6px 82px;
-  font-size: var(--fs-tiny);
-}
-
-.recorded {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-4);
-}
-
-.pair .picture > img {
-  max-height: 240px;
-}
-
-.pair figure {
-  margin: 0;
-}
-
-.pair figcaption {
-  margin: 0 0 6px;
-}
-
-.turned {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.turned > span:first-child {
-  flex: 1;
 }
 
 /* Links */
@@ -684,12 +481,8 @@
 }
 
 @container (max-width: 640px) {
-  .columns,
   .linkMap {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .linkMap {
     gap: var(--space-4);
   }
 }
