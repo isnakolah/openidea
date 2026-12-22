@@ -386,7 +386,7 @@ a token.
 
 <!-- BEGIN GENERATED TOKEN REFERENCE: pnpm gen:theme-docs -->
 
-336 themeable tokens: 162 in the UI theme file, 174 in the editor colour scheme file.
+340 themeable tokens: 166 in the UI theme file, 174 in the editor colour scheme file.
 
 ### Surfaces (UI theme)
 
@@ -522,6 +522,15 @@ a token.
 | `--agent-claude` | `#d97757` | `#c15f3c` |
 | `--agent-default` | `#dfe1e5` | `#494b57` |
 | `--fg-on-agent` | `#191a1c` | `#ffffff` |
+
+### Factory team (UI theme)
+
+| Token | Islands Dark | Islands Light |
+|---|---|---|
+| `--role-lead` | `#b3ae60` | `#9e880d` |
+| `--role-builder` | `#2aa395` | `#1f9483` |
+| `--role-tester` | `var(--success)` | `var(--success)` |
+| `--role-reviewer` | `#c77dbb` | `#871094` |
 
 ### Syntax (editor scheme)
 
