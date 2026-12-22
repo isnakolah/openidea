@@ -9,7 +9,7 @@ import type { Role } from "@/platform/ipc";
 import { Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import styles from "./CommentCard.module.css";
 import { FileLabel } from "./FileLabel";
-import { useStamp } from "./Message";
+import { useStamp } from "./format";
 import { WrittenText } from "./MessageText";
 import { PersonFace, RoleFace } from "./RoleFace";
 

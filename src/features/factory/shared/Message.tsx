@@ -23,7 +23,7 @@ import {
 } from "@/platform/ipc";
 import { Button, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import { act, useFactory } from "../store";
-import { clock, duration, useNow, when } from "./format";
+import { clock, duration, useStamp } from "./format";
 import { proofFailed, proofInFull, proofName, proofResult } from "./proof-name";
 import { calledIn, linkTo } from "./mentions";
 import styles from "./Message.module.css";
@@ -44,16 +44,6 @@ function useLabel(): (name: string) => string {
   const tx = useTx();
   if (named) return (name) => tx(calledIn(name, all.length ? all : here));
   return (name) => tx(voiceOf(name, here.find((m) => m.name === name) ?? all.find((m) => m.name === name)));
-}
-
-/** Today's time alone; an older one with its day. */
-export function useStamp(): (ms: number) => string {
-  const now = useNow();
-  return (ms) => {
-    if (new Date(ms).toDateString() === new Date(now).toDateString()) return clock(ms);
-    const text = when(ms);
-    return text.charAt(0).toUpperCase() + text.slice(1);
-  };
 }
 
 // ------------------------------------------------------------------------------------- delivery

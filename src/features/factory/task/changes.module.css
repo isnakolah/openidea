@@ -104,7 +104,6 @@
 .exchange > summary {
   width: fit-content;
   color: var(--fg-muted);
-  cursor: pointer;
 }
 
 .exchange > summary:focus-visible {

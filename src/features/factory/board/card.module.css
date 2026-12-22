@@ -151,10 +151,12 @@ button.chip:hover:enabled {
   top: 9px;
   right: 12px;
   background: var(--bg-elev);
+  opacity: 0;
 }
 
-.done:not(:hover) .more:not(:focus-visible) {
-  opacity: 0;
+.done:hover .more,
+.done .more:focus-visible {
+  opacity: 1;
 }
 
 /* Its name, which opens it */

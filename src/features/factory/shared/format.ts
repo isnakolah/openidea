@@ -66,6 +66,16 @@ export function when(ms: number): string {
   return `${day(ms)}, ${clock(ms)}`;
 }
 
+/** Today's time alone; an older one with its day. */
+export function useStamp(): (ms: number) => string {
+  const now = useNow();
+  return (ms) => {
+    if (new Date(ms).toDateString() === new Date(now).toDateString()) return clock(ms);
+    const text = when(ms);
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
+}
+
 /** The day alone once it is over: "today 08:52", "yesterday", "20 Dec". */
 export function whenShort(ms: number): string {
   const ago = daysAgo(ms);
