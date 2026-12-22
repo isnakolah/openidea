@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { GameInfo } from "@/platform/ipc";
-import { Badge, Button, Chip, EmptyState, IconButton, Select, Spinner } from "@/ui";
+import { Badge, Button, Chip, EmptyState, IconButton, Select, Spinner, T } from "@/ui";
 import { notifications, usePaneShown } from "@/workbench/contributions";
 import { addDraft, changeDraft, useComments } from "./comments";
 import { useFlight } from "./flight";
@@ -135,6 +135,11 @@ export function PlayView({ versions }: { versions?: boolean }) {
   }, [pinning, game, paused]);
 
   const version = factory?.versions.find((v) => v.current)?.number ?? null;
+  // The project has no game of its own before the first version; then the cards at work, else `null`.
+  const unbuilt =
+    factory && task === null && factory.versions.length === 0 && phase === "idle"
+      ? factory.cards.filter((c) => c.state === "building" || c.state === "testing")
+      : null;
   const gameMs = flight?.gameMs ?? null;
   const looking = flight?.tick ?? null;
   const pin = useCallback(
@@ -232,13 +237,20 @@ export function PlayView({ versions }: { versions?: boolean }) {
         state={
           <>
             {busy && <Spinner size={12} />}
-            {!watching
-              ? words
-              : !watched.test
-                ? tx("Playing it now")
-                : watched.over
-                  ? tx`Tried: ${watched.test}`
-                  : tx`Playing it now: ${watched.test}`}
+            {!watching ? (
+              // The controls beside it say as much of a game that runs.
+              phase === "running" ? (
+                <span className={styles.roomy}>{words}</span>
+              ) : (
+                words
+              )
+            ) : !watched.test ? (
+              tx("Playing it now")
+            ) : watched.over ? (
+              tx`Tried: ${watched.test}`
+            ) : (
+              tx`Playing it now: ${watched.test}`
+            )}
           </>
         }
       >
@@ -256,13 +268,19 @@ export function PlayView({ versions }: { versions?: boolean }) {
           </>
         )}
         {trial ? (
-          <Chip selected title={tx("A copy only for you: nobody works in it.")}>
-            {tx`Yours to try, from #${trial.task}`}
-          </Chip>
+          <span className={styles.roomy}>
+            <Chip selected title={tx("A copy only for you: nobody works in it.")}>
+              {tx`Yours to try, from #${trial.task}`}
+            </Chip>
+          </span>
         ) : watching && testing && candidate ? (
           <CandidateChip candidate={candidate} />
         ) : (
-          version !== null && <Chip>{tx`Version ${version}`}</Chip>
+          version !== null && (
+            <span className={styles.roomy}>
+              <Chip>{tx`Version ${version}`}</Chip>
+            </span>
+          )
         )}
         {watching && watched.test !== null && <Where>{tx("Faster than real time")}</Where>}
       </Bar>
@@ -296,7 +314,25 @@ export function PlayView({ versions }: { versions?: boolean }) {
               {cover && <img className={styles.still} src={cover} alt="" />}
             </div>
           ) : (
-            !busy && (
+            !busy &&
+            (unbuilt ? (
+              <EmptyState
+                title={tx("Nothing is finished to play yet")}
+                actions={
+                  unbuilt.length > 0 && (
+                    <Button
+                      size="small"
+                      variant="primary"
+                      onClick={() => void executeAction("game.place", { task: unbuilt[0]!.id })}
+                    >
+                      {tx("See What Is Being Built")}
+                    </Button>
+                  )
+                }
+              >
+                <T>The first finished card puts the game here.</T>
+              </EmptyState>
+            ) : (
               <EmptyState
                 title={phase === "failed" ? tx("The game didn't start") : tx("The game isn't running")}
                 actions={
@@ -329,7 +365,7 @@ export function PlayView({ versions }: { versions?: boolean }) {
                   player && tx("When the game is played to try it out, you see it here.")
                 )}
               </EmptyState>
-            )
+            ))
           )}
         </div>
       </div>

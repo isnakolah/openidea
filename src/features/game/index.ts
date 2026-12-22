@@ -47,6 +47,8 @@ interface PlaceArg {
 const say = (title: string) => (e: unknown) => notifications().notify({ level: "warning", title, body: errorText(e) });
 
 async function place(arg: PlaceArg): Promise<void> {
+  // The project's own game: a version somebody tried from a task makes room for it.
+  if (!arg.source && (arg.task ?? null) === null && useGame.getState().trial) await stopGame();
   await goTo(arg.task ?? null, arg.view ?? null, arg.source);
   if (arg.running !== undefined) useGame.setState({ game: arg.running, phase: "running", pictures: true });
   useComments.setState({ pinning: arg.pinning ?? false });

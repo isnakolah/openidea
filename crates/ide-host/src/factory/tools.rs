@@ -323,7 +323,7 @@ fn list() -> Vec<Tool> {
                     "type": "boolean",
                     "description": "The result is an answer, not a change: research or a comparison"
                 },
-                "person_judges": texts("What only the person can say about the result (how it feels, looks or reads). They are asked before it lands"),
+                "person_judges": texts("What only the person can say about the result (how it feels, looks or reads). They are asked when they get the finished product to try"),
                 "fixes": texts("Ids of the open defects it repairs, like d2")
             }),
             &["title", "goal", "checks"],

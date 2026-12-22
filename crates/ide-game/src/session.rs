@@ -16,6 +16,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 /// A first launch compiles shaders and is checked by the system, so it can be slow.
+/// An embedded window has its size by then.
+const SETTLES: Duration = Duration::from_secs(5);
 const START_TIMEOUT: Duration = Duration::from_secs(60);
 const SCREENSHOT_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long a game that closed its connection gets to exit.
@@ -199,6 +201,13 @@ fn output_events(message: &Message) -> Vec<GameEvent> {
     }
 }
 
+/// An embedded window has no size for its first frames, and Godot complains that it can't scale to
+/// that: nothing of the game's, so nobody should look for it there.
+fn sizeless(message: &Message) -> bool {
+    let has = |what: &str| message.args.iter().any(|a| a.as_str().is_some_and(|text| text.contains(what)));
+    message.name == "error" && has("transform_2d.cpp") && has("det == 0")
+}
+
 /// The picture a `game_view:get_screenshot` answer names: only a file Godot's screenshot makes.
 fn shot(message: &Message) -> Option<(i64, PathBuf)> {
     let [id, _, _, path] = message.args.as_slice() else { return None };
@@ -302,7 +311,7 @@ impl Session {
         let port = listener.local_addr().map_err(io)?.port();
         let bridge = bridge_file()?;
         let secret = uuid::Uuid::new_v4().simple().to_string();
-        let options = json!({ "secret": secret, "scene": run.scene, "seed": run.seed, "flight": run.flight });
+        let options = json!({ "secret": secret, "scene": run.scene, "seed": run.seed, "flight": run.flight, "size": [run.size.0, run.size.1] });
         if let Some(play) = &run.play {
             std::fs::write(bridge.path().join("play.json"), play.to_string()).map_err(io)?;
         }
@@ -387,6 +396,7 @@ impl Session {
         let (context, shared) = mpsc::channel();
         let (hello, ready) = mpsc::channel();
         let game = session.clone();
+        let started = Instant::now();
         std::thread::spawn(move || {
             while let Ok(message) = read_message(&mut reader) {
                 let Some(message) = message else { continue };
@@ -425,6 +435,9 @@ impl Session {
                         None => tracing::warn!("a game message without this run's secret was dropped"),
                     },
                     _ => {
+                        if layered && started.elapsed() < SETTLES && sizeless(&message) {
+                            continue;
+                        }
                         for event in output_events(&message) {
                             game.keep(&event);
                             on_event(event);
@@ -445,6 +458,13 @@ impl Session {
                 on_event(GameEvent::Exited { message: message.trim().to_owned() });
             }
         });
+        // A script error is told, and the game goes on: stopping at each takes a moment every time.
+        let _ = session.send("set_ignore_error_breaks", vec![Value::Bool(true)]);
+        // The Game tab lays its game out itself; nobody does that for one out of sight.
+        if layered && run.mode == Mode::Hidden {
+            let _ = session.set_display(1.0, 1);
+            let _ = session.resize(run.size.0 as i32, run.size.1 as i32);
+        }
         let left = || deadline.saturating_duration_since(Instant::now());
         let context = ready.recv_timeout(left()).map(|()| None).and_then(|none| match run.mode {
             Mode::Embedded => shared.recv_timeout(left()).map(Some),

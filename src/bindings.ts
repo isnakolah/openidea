@@ -5563,7 +5563,7 @@ outsideCommit?: boolean;
  *  and the tooltip; `None` when the agent gave no command or it was saved before this was kept.
  */
 rawCommand?: string | null; 
-/**  The purpose the agent supplied for this command. */
+/**  The purpose the agent supplied for this command; a thin box, as above. */
 description?: string | null; 
 /**  Structured provenance (MCP server/tool, skill, memory, plugin, confidence, permission wait). */
 attribution?: AgentToolAttribution | null; 

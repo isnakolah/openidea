@@ -668,7 +668,10 @@ impl Judge<'_> {
         }
         let discards = match verb {
             "reset" => has(&["--hard", "--merge", "--keep"]),
-            "checkout" => !has(&["--"]),
+            // With files named it takes back the member's own changes to them; with a branch it leaves the task's.
+            "checkout" => {
+                !has(&["--"]) && !(!rest.is_empty() && rest.iter().all(|a| !a.starts_with('-') && dir.join(a).exists()))
+            }
             "commit" => has(&["--amend", "--no-verify", "-n"]),
             _ => false,
         };
@@ -1450,6 +1453,19 @@ mod tests {
         ] {
             assert_eq!(s.run("Tester-1", line), Ok(()), "{line}");
         }
+    }
+
+    #[test]
+    fn a_builder_takes_back_its_own_changes_and_stays_on_its_branch() {
+        let s = scene();
+        std::fs::write(s.ground.worktree.join("src/pay.ts"), "").unwrap();
+        for line in ["git checkout src/pay.ts", "git checkout -- src/pay.ts", "git restore src/pay.ts"] {
+            assert_eq!(s.run("Builder-1", line), Ok(()), "{line}");
+        }
+        for line in ["git checkout main", "git checkout -b other", "git checkout", "git checkout main src/pay.ts"] {
+            assert!(s.run("Builder-1", line).is_err(), "{line}");
+        }
+        assert!(s.run("Tester-1", "git checkout src/pay.ts").is_err());
     }
 
     #[test]

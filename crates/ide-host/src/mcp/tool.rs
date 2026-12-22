@@ -116,9 +116,14 @@ impl Call {
     /// is on — read from the IDE's own settings only, which a project's settings can't set — or
     /// the caller is an OpenIDEA agent session that works through the IDE, in a turn the user
     /// runs: its tool calls already passed the session's permission mode, and the user watches
-    /// them in the IDE. Other agents' sessions are asked as other clients are.
+    /// them in the IDE. A factory's member is never asked for: its factory permitted the call
+    /// (`factory::permit`), and nobody watches it. Other agents' sessions are asked as other
+    /// clients are.
     pub async fn confirm(&self, subject: &str, detail: Option<String>) -> IdeResult<()> {
-        if self.host.global_settings.effective().mcp_server.run_without_confirmation || self.workbench_agent() {
+        if self.host.global_settings.effective().mcp_server.run_without_confirmation
+            || self.workbench_agent()
+            || self.caller_session.as_ref().is_some_and(|c| c.factory)
+        {
             return self.project.require_trust();
         }
         self.confirm_always(subject, detail).await

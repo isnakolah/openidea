@@ -213,6 +213,7 @@ mod tests {
             branch: None,
             cwd: Path::new("/").into(),
             workbench: true,
+            factory: false,
         }
     }
 

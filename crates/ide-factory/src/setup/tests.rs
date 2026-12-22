@@ -387,6 +387,17 @@ fn a_new_idea_gets_a_kind_and_at_most_three_questions() {
 }
 
 #[test]
+fn a_usual_question_is_not_asked_of_an_idea_an_agent_read() {
+    let kinds = kinds();
+    let idea = Some("A game played with the arrow keys".into());
+    let start = SetupStart { idea, kind: None, sources: None, host: None };
+    let mut r = Review::new(&start, host(), Machine::default(), &kinds).unwrap();
+    r.understood = Understood { wants: vec!["I can steer with the arrow keys.".into()], ..Default::default() };
+    r.conclude(&Rules { kinds: &kinds, files: &files });
+    assert!(r.setup.questions.is_empty(), "{:?}", r.setup.questions);
+}
+
+#[test]
 fn an_agent_picks_the_kind_only_when_the_person_left_it_open() {
     let kinds = kinds();
     let picked = |chosen: Option<&str>| {

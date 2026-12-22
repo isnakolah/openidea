@@ -11,11 +11,11 @@ import { useFactory } from "../store";
 import { rowsOf } from "./rows";
 import { factorySource } from "./source";
 import { asksBack, standing, talkOf } from "./talk";
-import { taskViews } from "./views";
+import { leadViews, taskViews } from "./views";
 
 vi.mock("@/platform/actions", async (load) => ({
   ...(await load<object>()),
-  getAction: (id: string) => (id === "game.place" ? {} : undefined),
+  getAction: (id: string) => (id === "game.place" || id === "browser.show" ? {} : undefined),
 }));
 
 const NAMES = /Builder|Tester|Designer/;
@@ -37,6 +37,13 @@ describe("the list", () => {
 
   it("writes to the Lead and to nobody else", () => {
     expect(factorySource.recipients!().map((r) => r.title)).toEqual(["Lead"]);
+  });
+});
+
+describe("the views of the whole project", () => {
+  it("end where the product runs: the game for a game, else the browser", () => {
+    const last = (surface: string) => leadViews(surface).at(-1)!.title;
+    expect([last("game"), last("browser"), last("terminal")]).toEqual(["Game", "Browser", "Browser"]);
   });
 });
 
@@ -78,6 +85,15 @@ describe("the conversation", () => {
       say("c", "Lead", "10:02", "The page jumps when the keyboard opens. I am putting that right.", { kind: "told" }),
     ];
     expect(talk(messages).map((l) => l.id)).toEqual(["c"]);
+  });
+
+  it("leaves out what the Lead answers the factory itself", () => {
+    const messages = [
+      say("a", "Factory", "10:00", "The plan is approved.", { task: null }),
+      say("b", "Lead", "10:01", "Two tasks, closed with finishGoal.", { task: null, replyTo: "a" }),
+      say("c", "Lead", "10:02", "I start with the menu.", { task: null }),
+    ];
+    expect(talk(messages, null).map((l) => l.id)).toEqual(["c"]);
   });
 
   it("has the person's own words and the Lead's answer to them", () => {

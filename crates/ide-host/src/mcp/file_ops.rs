@@ -297,6 +297,7 @@ mod tests {
                     branch: None,
                     cwd: self.root.clone(),
                     workbench: true,
+                    factory: false,
                 }),
                 tool: tool.into(),
                 host: self.host.clone(),

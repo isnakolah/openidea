@@ -22,6 +22,8 @@ function isTold(
   if (m.author === "Factory" || (m.kind !== "text" && m.kind !== "handoff")) return false;
   if (answers.has(m.id)) return true;
   if (m.replyTo !== null && byId.get(m.replyTo)?.author === "You") return true;
+  // What it answers the factory is about the running of the work.
+  if (m.replyTo !== null && byId.get(m.replyTo)?.author === "Factory") return false;
   return m.task === null && m.author === leadName && !m.text.startsWith("@") && m.deliveries.length === 0;
 }
 

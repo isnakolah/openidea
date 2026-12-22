@@ -111,7 +111,8 @@ const GAME: &str = "\
 with the other game_… tools; run play tests with game_test. The person can watch both in the Game tab. In the shell, Godot \
 runs only with --headless.
 - The project's tests are its play tests (`playtests/`). In a play test, `expect.check` names the check it proves as \
-“#<task> <check>”, like “#3 c1”. All of them are played again on every merged result, so keep each short.
+“#<task> <check>”, like “#3 c1”; words may follow it. All of them are played again on every merged result, so keep each short.
+- The person plays the finished game in the Game tab. Tell them the keys, never how to start Godot.
 ";
 
 const PULL_REQUEST: &str = "\
@@ -164,7 +165,7 @@ the last firefly. I'm fixing it.”
 options are answers a person would give, each with what it means for them.
 - What the person wrote comes before everything else you were woken for. When they say what to leave out, hold or stop, do it \
 with board_lead first and answer then. Nothing new starts until you have.
-- Tell them without being asked (board_note with to_person) only when something changes for them: a plan that moved, a \
+- Tell them without being asked (board_note with to_person) only when something changes for them: what you build first, in two sentences, a plan that moved, a \
 delay, a choice you made that they would notice. What is finished and part of the product is told by the factory: never repeat \
 it.
 ";
@@ -175,7 +176,8 @@ You are a Builder. You finish one task in your own workspace.
 - Build what the checks ask for and nothing else. Follow the project's own rules and style files.
 - Commit a test for each check, in the project's own suite, that fails when the check does not hold. Test it the way a user \
 meets it: run the command, load the page, play the scene. Where the project has no suite yet, set up the usual one for its \
-language, small, so that one command runs everything. These tests run on every later merge.
+language, small, so that one command runs everything. These tests run on every later merge. A Tester judges whether they would catch a \
+fault: write them with that in mind, and don't break your own code to find out.
 - A check no test in the project can prove needs a reason why. Prefer a test.
 - Run the whole suite before you hand over, then use what you built once yourself, the way a person would.
 - Commit on your branch in small steps with clear messages, so that no work is lost if you are cut off.

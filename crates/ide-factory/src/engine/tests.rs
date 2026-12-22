@@ -1731,6 +1731,26 @@ fn the_goal_is_met_only_when_the_record_shows_it() {
 }
 
 #[test]
+fn what_only_the_person_can_judge_waits_for_the_finished_product() {
+    let mut w = planned(1, &["Booking"]);
+    let id = w.add(new_task("Booking"));
+    let judges = ["Whether it feels quick.", "Whether the colours fit"].map(str::to_owned).to_vec();
+    w.state.tasks.get_mut(&id).unwrap().person_judges = judges;
+    w.build(id);
+    assert_eq!(w.is(id), TaskState::Done, "nobody waits for it on the way");
+    let items = || vec![GoalItem { text: "Booking".into(), tasks: vec![id], note: None }];
+    w.by("Lead", FactoryAction::FinishGoal { items: items(), note: "Done".into() }).unwrap();
+    let whole = w.trial();
+    w.start_all();
+    w.report(whole, &[]).unwrap();
+    w.prepared();
+    let why = w.decision().why.unwrap();
+    assert!(why.contains("Only you can judge these:\n\n- Whether it feels quick.\n- Whether the colours fit"), "{why}");
+    w.answer("keep", None).unwrap();
+    assert!(w.task(id).judged, "and it is not asked again with the next goal");
+}
+
+#[test]
 fn an_answer_needs_a_reason_where_nothing_can_be_run() {
     let mut w = World::new(1, 1);
     let id = w.add(NewTask { findings: true, checks: vec!["It names two sources".into()], ..new_task("Compare") });

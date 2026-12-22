@@ -87,6 +87,29 @@ fn unfinished(state: &State) -> bool {
         && state.members.iter().any(|m| m.role == Role::Lead && !unavailable(m.state))
 }
 
+/// Whether a result waits for the person before it lands. What only they can judge is asked on the
+/// way only when nothing follows: with a goal ahead they get the whole product to try, and the
+/// team goes on until then.
+pub(super) fn asks_first(state: &State, task: &TaskRecord) -> bool {
+    let plan = &state.plan;
+    let ahead = plan.approved_ms.is_some() && plan.met.is_none() && !plan.outcome.trim().is_empty();
+    !state.delegation.auto_land || !task.person_judges.is_empty() && !ahead
+}
+
+/// What the finished tasks left for the person to judge, once each.
+fn to_judge(state: &State) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for task in state.tasks.values().filter(|t| t.card.state == TaskState::Done && !t.judged) {
+        let asked = task.candidate().is_some_and(|k| decide::kept(state, task.card.id, &k.letter));
+        for what in task.person_judges.iter().filter(|_| !asked) {
+            if !out.iter().any(|o| same(o, what)) {
+                out.push(what.clone());
+            }
+        }
+    }
+    out
+}
+
 /// Whether the team still has a goal to go for, also while its board is empty.
 pub fn goes_on(state: &State) -> bool {
     !state.paused
@@ -476,12 +499,14 @@ pub(super) fn prepared(c: &mut Change<'_>, version: Option<u32>, folder: Option<
         .filter(|d| d.state == DefectState::Open && d.line.is_none())
         .map(|d| d.what.clone())
         .collect();
-    decide::goal(c, version, folder, &closing, extras);
+    let judge = to_judge(c.state);
+    decide::goal(c, version, folder, &closing, &judge, &extras);
 }
 
 /// The person tried it and it is what they wanted.
 pub(super) fn keep(c: &mut Change<'_>) {
     let Some(closing) = c.state.book.closing.take() else { return };
+    c.state.tasks.values_mut().filter(|t| t.card.state == TaskState::Done).for_each(|t| t.judged = true);
     let by = talk::lead_name(c.state).unwrap_or_else(|| "Lead".into());
     let outcome = c.state.plan.outcome.trim().to_owned();
     c.state.plan.met = Some(GoalMet {

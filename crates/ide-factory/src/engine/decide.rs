@@ -102,7 +102,8 @@ pub(super) fn goal(
     version: Option<u32>,
     folder: Option<ide_core::IpcPath>,
     closing: &super::goal::Closing,
-    extras: Vec<String>,
+    judge: &[String],
+    extras: &[String],
 ) {
     let question = match version {
         Some(_) => "It's ready to try. Is it what you wanted?",
@@ -115,6 +116,10 @@ pub(super) fn goal(
         note => note.to_owned(),
     };
     match (version, folder) {
+        // It runs in the app itself.
+        (Some(version), _) if c.state.kind == "game" => {
+            why.push_str(&format!("\n\nThis is Version {version}. You can play it in **Game**, beside the board."));
+        }
         (Some(version), Some(folder)) => {
             why.push_str(&format!("\n\nThis is Version {version}. A copy you can start is in `{}`.", folder.display()));
         }
@@ -127,8 +132,9 @@ pub(super) fn goal(
             items.iter().for_each(|i| why.push_str(&format!("\n- {i}")));
         }
     };
+    add("Only you can judge these:", judge);
     add("I couldn't try these here, so please look at them yourself:", &closing.unjudged);
-    add("I also noticed these. They are not part of what you asked for, so I left them:", &extras);
+    add("I also noticed these. They are not part of what you asked for, so I left them:", extras);
     d.why = Some(why);
     d.options = vec![
         option(KEEP, "It's what I wanted", "The goal is closed.", true),
@@ -157,6 +163,13 @@ pub(super) fn withdraw_goal(c: &mut Change<'_>) {
         d.answered_ms = Some(now);
         d.revision += 1;
     }
+}
+
+/// What no test can tell, as one sentence.
+fn only_you(judges: &[String]) -> String {
+    let all = judges.iter().map(|j| j.trim().trim_end_matches('.')).collect::<Vec<_>>().join("; ");
+    let end = if all.ends_with('?') { "" } else { "." };
+    format!("Only you can judge this: {all}{end}")
 }
 
 fn result_id(task: u32, candidate: &str) -> String {
@@ -213,7 +226,7 @@ pub(super) fn result(c: &mut Change<'_>, task: u32, candidate: &str) {
     d.why = Some(if judges.is_empty() {
         format!("{passed} You chose to see finished work before it lands.")
     } else {
-        format!("{passed} No check can say: {}", judges.join(" "))
+        format!("{passed} {}", only_you(&judges))
     });
     d.recommendation = Some("Keep".into());
     d.proof = t.checks.iter().flat_map(|k| k.proof.clone()).fold(Vec::new(), |mut out: Vec<Proof>, p| {
@@ -283,7 +296,7 @@ pub(super) fn pull_request(c: &mut Change<'_>, task: u32, candidate: &str) {
         blank(DecisionKind::PullRequest, Some(task), format!("{} is ready. Open its pull request?", t.card.title));
     d.why = Some(match t.person_judges.as_slice() {
         [] => format!("{passed} {branch} is pushed and a pull request opened into {target}."),
-        judged => format!("{passed} No check can say: {} {branch} is pushed into {target}.", judged.join(" ")),
+        judged => format!("{passed} {} {branch} is pushed into {target}.", only_you(judged)),
     });
     d.impact = vec![
         format!("Title: {title}"),

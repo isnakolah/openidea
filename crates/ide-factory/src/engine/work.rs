@@ -2337,7 +2337,7 @@ fn conclude(c: &mut Change<'_>, id: u32) {
         return;
     }
     let kept = decide::kept(c.state, id, &candidate.letter);
-    if !kept && (!t.person_judges.is_empty() || !c.state.delegation.auto_land) {
+    if !kept && goal::asks_first(c.state, t) {
         let now = c.now_ms;
         if let Some(t) = c.state.tasks.get_mut(&id) {
             enter(t, TaskState::NeedsYou, now);
@@ -2386,7 +2386,7 @@ pub(super) fn land(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     }
     let waits = c.state.waiting().any(|d| d.task == Some(id));
     let judged = decide::kept(c.state, id, &candidate);
-    if waits || (!task.person_judges.is_empty() || !c.state.delegation.auto_land) && !judged {
+    if waits || goal::asks_first(c.state, task) && !judged {
         return Err(denied(format!("#{id} waits for the person's answer. Nobody else can keep it.")));
     }
     if let Some(t) = c.state.tasks.get_mut(&id) {

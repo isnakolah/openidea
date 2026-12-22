@@ -831,6 +831,7 @@ mod tests {
                 branch: None,
                 cwd: root.clone(),
                 workbench,
+                factory: false,
             }),
             tool: tool.into(),
             host: host.clone(),

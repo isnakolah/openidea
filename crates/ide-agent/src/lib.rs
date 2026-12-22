@@ -1762,6 +1762,8 @@ pub struct McpCallerSession {
     /// The task works through the IDE's tools ([`AgentToolProfile::Workbench`]): its edits are
     /// saved at once, so the agent's own reads see them.
     pub workbench: bool,
+    /// It holds a seat in a software factory, whose rules decided on the call before it came here.
+    pub factory: bool,
 }
 
 struct McpNonceOwner {
@@ -5655,6 +5657,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
             branch: s.task.branch.clone(),
             cwd: s.task.cwd.0.clone(),
             workbench: s.task.tool_profile == AgentToolProfile::Workbench,
+            factory: s.task.factory.is_some(),
         })
     }
 

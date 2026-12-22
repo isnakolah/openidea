@@ -231,3 +231,72 @@ fn a_run_without_pictures_says_so() {
     assert!(session.ask("shot", &json!({})).unwrap_err().message.contains("no pictures"));
     session.stop();
 }
+
+/// With the Godot the IDE finds for a GDScript project. A game nobody lays out keeps the size it was given.
+#[test]
+#[ignore = "needs Godot"]
+fn a_game_out_of_sight_draws_at_its_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, text: &str| std::fs::write(dir.path().join(name), text).unwrap();
+    write(
+        "project.godot",
+        "config_version=5\n[application]\nconfig/name=\"Size\"\nrun/main_scene=\"res://main.tscn\"\n[display]\n\
+         window/size/viewport_width=1280\nwindow/size/viewport_height=720\nwindow/stretch/mode=\"canvas_items\"\n\
+         [rendering]\nrenderer/rendering_method=\"gl_compatibility\"\n",
+    );
+    write("main.tscn", "[gd_scene format=3]\n\n[node name=\"Main\" type=\"Node2D\"]\n");
+    let godot = build::godot(dir.path()).unwrap();
+    build::prepare(&godot, dir.path()).unwrap();
+    let run = Run { size: (640, 360), ..Run::default() };
+    let (session, _) = Session::start(&godot, dir.path(), &run, |_| {}).unwrap();
+    assert_eq!(session.about()["size"], json!([640, 360]), "from the first tick");
+    let shot = session.ask("shot", &json!({})).unwrap().value;
+    let errors: Vec<_> = session.log(50).into_iter().filter(|l| l.error).map(|l| l.text).collect();
+    session.stop();
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!((&shot["width"], &shot["height"]), (&json!(640), &json!(360)), "{shot}");
+}
+
+/// A test that looks at the screen ends alike whether or not anybody asked for a clip, and one whose
+/// expression fails at every tick is told so without a stop at each.
+#[test]
+#[ignore = "needs Godot"]
+fn a_play_test_sees_the_screen_in_every_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, text: &str| std::fs::write(dir.path().join(name), text).unwrap();
+    write(
+        "project.godot",
+        "config_version=5\n[application]\nconfig/name=\"Red\"\nrun/main_scene=\"res://main.tscn\"\n\
+         [rendering]\nrenderer/rendering_method=\"gl_compatibility\"\n\
+         environment/defaults/default_clear_color=Color(1, 0, 0, 1)\n",
+    );
+    write(
+        "main.gd",
+        "extends Node2D\nfunc red() -> float:\n\treturn get_viewport().get_texture().get_image().get_pixel(5, 5).r\n\
+         func broken() -> int:\n\treturn get_node(\"Nothing\").get_index()\n",
+    );
+    write(
+        "main.tscn",
+        "[gd_scene load_steps=2 format=3]\n\n[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"1\"]\n\n\
+         [node name=\"Main\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n",
+    );
+    let godot = build::godot(dir.path()).unwrap();
+    build::prepare(&godot, dir.path()).unwrap();
+    let test = |expression: &str| {
+        let text = json!({
+            "name": "Red", "seed": 1, "ticks": 300,
+            "expect": [{ "check": "#1 c1", "at": 290, "expression": expression, "atLeast": 1 }],
+        });
+        PlayTest::parse(&text.to_string()).unwrap()
+    };
+    let how = How { clip: false, update: false };
+    let ran = |expression: &str| {
+        let from = std::time::Instant::now();
+        let report = play::run(&godot, dir.path(), &test(expression), how, None, &CancellationToken::new()).unwrap();
+        (report.checks[0].outcome, from.elapsed().as_secs())
+    };
+    assert_eq!(ran("scene.red()").0, Outcome::Passed);
+    let (outcome, seconds) = ran("scene.broken()");
+    assert_eq!(outcome, Outcome::Failed);
+    assert!(seconds < 15, "{seconds} s for 300 ticks");
+}
