@@ -36,6 +36,7 @@ import {
   parsePluginJavaDebug,
   useDebugRunSessions,
   notifications,
+  provideRecordedTests,
   provideRunConfigurationChecks,
   provideRunConfigurationLookup,
   provideRunOutput,
@@ -111,6 +112,7 @@ import { packageBinsRunAnything, watchPackageBinsChanges } from "./packageBins";
 import { runConfigsRunAnything } from "./runAnything";
 import { commandLinesRunAnything } from "./commandLines";
 import { runDirectory } from "./navigate";
+import { recordedTestReader } from "./recordedTests";
 import {
   cleanupRemovedProject,
   registerRunServiceActions,
@@ -1757,6 +1759,7 @@ export function activate(): () => void {
     onSessionsChange: onRunSessionsChange,
   });
   disposers.push(() => provideRunOutput(undefined));
+  disposers.push(provideRecordedTests(recordedTestReader));
   provideRunConfigurationLookup((kind, directory) => {
     const { project } = useProject.getState();
     if (!project?.trusted) return false;
