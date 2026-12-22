@@ -111,7 +111,7 @@ export function Overview({
             <MessageText text={detail.goal || card.title} />
           </div>
           <Agreed detail={detail} />
-          {ticket && <JiraText key={ticket.key} ticket={ticket} issue={issue} open={card.state !== "planned"} />}
+          {ticket && <JiraText key={ticket.key} ticket={ticket} issue={issue} open={card.state === "planned"} />}
           {detail.findings && (
             <section className={styles.section}>
               <h2>{tx("What it found")}</h2>

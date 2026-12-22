@@ -10,6 +10,7 @@ import type { TaskDetail } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { AGENTS_WINDOW, editorService, notifications, pickAgent, toolWindowService } from "@/workbench/contributions";
 import { isOpenHere, switchCheckout } from "@/workbench/switchCheckout";
+import { landsByPullRequest } from "../board/model";
 import { LEAD_ROW, taskRow } from "../place/rows";
 import { loadTask, refreshFactory, useFactory } from "../store";
 import { TASK_KIND, tabKey, taskInput, type TaskTab } from "./places";
@@ -76,8 +77,15 @@ export async function openTask(id: number, view?: string): Promise<void> {
   if (turn === opening) pickAgent(taskRow(id), { view });
 }
 
-/** Merges `branch` into the checkout at `repo`; the lines both changed open in the merge viewer. */
-const startMerge = (branch: string, repo: string) => executeAction("vcs.mergeBranch", { branch, repo });
+/**
+ * Merges `branch` into the checkout at `repo`; the lines both changed open in the merge viewer.
+ * Where work lands by pull request, the branch is what the host of the repository has.
+ */
+function startMerge(branch: string, repo: string) {
+  const { factory } = useFactory.getState();
+  const remote = factory && landsByPullRequest(factory) ? "origin" : undefined;
+  return executeAction("vcs.mergeBranch", { branch, repo, remote });
+}
 
 /** The task's own checkout is about to be shown, by Edit There in the one at `from`. */
 export async function arrive(task: number, from: string, merge: string | null = null): Promise<void> {

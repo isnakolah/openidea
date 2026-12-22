@@ -22,6 +22,7 @@ import { annotationsShown, toggleAnnotations } from "./blame";
 import { showBranchesPopup } from "./BranchWidget";
 import { rebaseOntoBranch, type BranchRebaseTarget } from "./branchRebase";
 import {
+  branchRef,
   canCheckoutRevision,
   checkoutAndRebase,
   checkoutRevision,
@@ -1269,16 +1270,18 @@ export function registerVcsActions(): () => void {
       },
     },
     {
-      // `{ branch, repo }`: a local branch into what is checked out at `repo`.
+      // `{ branch, repo, remote? }`: into what is checked out at `repo`; with `remote` as it is there now.
       id: "vcs.mergeBranch",
       title: "Merge Branch",
       category: "Git",
       when: VCS,
       hidden: true,
       enabled: ({ arg }) => typeof (arg as { branch?: string } | undefined)?.branch === "string",
-      run: ({ arg }) => {
-        const { branch, repo } = arg as { branch: string; repo: string | null };
-        return mergeIntoCurrent(branch, repo, branchRef(branch, false));
+      run: async ({ arg }) => {
+        const { branch, repo, remote } = arg as { branch: string; repo: string | null; remote?: string };
+        if (remote && !(await runRemote({ op: "fetchRemote", remote }, remote, [repo]))) return;
+        const name = remote ? `${remote}/${branch}` : branch;
+        await mergeIntoCurrent(name, repo, branchRef(name, !!remote));
       },
     },
     {
