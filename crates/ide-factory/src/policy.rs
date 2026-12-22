@@ -228,6 +228,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::Resume
         | A::Decide { .. }
         | A::UndoChange { .. }
+        | A::AnswerSuggestion { .. }
         | A::SetLimits { .. }
         | A::SetDelegation { .. }
         | A::SetTeam { .. }

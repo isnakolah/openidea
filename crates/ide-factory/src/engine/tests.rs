@@ -1863,6 +1863,183 @@ fn a_look_back_reaches_the_lead_and_sees_what_testers_sent_back() {
     assert!(w.by("Builder-1", FactoryAction::AnswerProposal { proposal: effort.id, approve: true }).is_err());
 }
 
+/// Three tasks that each came back for the same check: what Health makes of it.
+fn keeps_failing() -> (World, HealthSuggestion) {
+    let mut w = World::new(1, 1);
+    for title in ["Menu", "Tables", "Orders"] {
+        assert!(w.state.book.health.waiting.is_empty());
+        let checks = vec!["It opens".into(), "Each edge is tested".into()];
+        let id = w.add(NewTask { checks, ..new_task(title) });
+        round_trip(&mut w, id, &[1]);
+        round_trip(&mut w, id, &[]);
+        w.land(id);
+    }
+    let found = health::open(&w.state, w.now).remove(0).suggestion;
+    assert_eq!(w.state.book.health.waiting, [found.id.clone()]);
+    (w, found)
+}
+
+fn suggestion(found: &HealthSuggestion, answer: SuggestionAnswer) -> FactoryAction {
+    FactoryAction::AnswerSuggestion { suggestion: found.id.clone(), answer }
+}
+
+fn shown(w: &World) -> Health {
+    health::look(&w.state, &[w.now - LEASE_MS, w.now + 1.0], w.now).unwrap()
+}
+
+fn told_person(w: &World) -> Vec<String> {
+    let of = |m: &&Message| m.change.as_deref() == Some(health::MESSAGE);
+    w.state.messages.iter().filter(of).map(|m| m.text.clone()).collect()
+}
+
+#[test]
+fn an_accepted_suggestion_is_in_new_tasks_until_it_is_undone() {
+    let (mut w, found) = keeps_failing();
+    assert_eq!(told_person(&w), ["One suggestion waits in Health."]);
+    assert_eq!(w.state.waiting().count(), 0, "it is told, not asked");
+    assert!(w.by("Lead", suggestion(&found, SuggestionAnswer::Accept)).is_err(), "the person decides");
+    let ahead = w.add(new_task("Bills"));
+    w.start_all();
+    let planned = w.add(new_task("Photos"));
+
+    let made = w.you(suggestion(&found, SuggestionAnswer::Accept)).unwrap().unwrap();
+    let change = w.state.changes.iter().find(|c| c.id == made).unwrap().clone();
+    assert!(change.undoable && change.what.contains("Each edge is tested"), "{change:?}");
+    let after = w.add(new_task("Tips"));
+    let has = |w: &World, id: u32| w.task(id).checks.iter().any(|k| k.id == made);
+    assert!(!has(&w, ahead), "its checks were locked when it began");
+    assert!(has(&w, planned) && has(&w, after));
+    let health = shown(&w);
+    assert!(health.suggestions.is_empty() && w.state.book.health.waiting.is_empty() && health.kept);
+    let rule = &health.rules[0];
+    assert_eq!((rule.id.as_str(), rule.source), (made.as_str(), HealthSource::Change));
+    assert_eq!((rule.before.hits, rule.before.of, rule.since.of), (3, 3, 0));
+    assert!(health::learned(&w.state).unwrap().contains("Each edge is tested"));
+    // Said twice by a client that lost the answer: nothing is added twice.
+    assert!(w.you(suggestion(&found, SuggestionAnswer::Accept)).is_err());
+    assert_eq!(w.state.ledger.checks.len(), 1);
+
+    w.you(FactoryAction::UndoChange { change: made.clone() }).unwrap();
+    assert!(w.state.ledger.checks.is_empty() && !has(&w, planned));
+    let health = shown(&w);
+    assert_eq!((health.rules.len(), health.suggestions.len()), (0, 1), "it is suggested again");
+    assert_eq!(told_person(&w).len(), 1, "and not told again");
+}
+
+#[test]
+fn what_is_put_off_comes_back_and_what_is_refused_does_not() {
+    let (mut w, found) = keeps_failing();
+    w.you(suggestion(&found, SuggestionAnswer::PutOff)).unwrap();
+    w.you(suggestion(&found, SuggestionAnswer::PutOff)).unwrap();
+    let health = shown(&w);
+    assert_eq!((health.suggestions.len(), health.put_off.len()), (0, 1));
+    assert!(health.put_off[0].put_off_ms.is_some() && w.state.book.health.waiting.is_empty());
+    w.you(suggestion(&found, SuggestionAnswer::BringBack)).unwrap();
+    assert!(w.you(suggestion(&found, SuggestionAnswer::BringBack)).is_err());
+    assert_eq!((shown(&w).suggestions.len(), w.state.book.health.waiting.len()), (1, 1));
+
+    // Left alone it is back after a week, while the record still shows it.
+    const DAY: f64 = 24.0 * 60.0 * MINUTE;
+    w.you(suggestion(&found, SuggestionAnswer::PutOff)).unwrap();
+    let back = |w: &World, days: f64| {
+        health::open(&w.state, w.now + days * DAY).iter().any(|f| f.suggestion.id == found.id)
+    };
+    assert!(!back(&w, 6.0) && back(&w, 8.0));
+    w.you(suggestion(&found, SuggestionAnswer::BringBack)).unwrap();
+    w.you(suggestion(&found, SuggestionAnswer::Refuse)).unwrap();
+    assert!(!back(&w, 8.0));
+    assert!(shown(&w).put_off.is_empty());
+    assert_eq!(told_person(&w).len(), 1);
+}
+
+#[test]
+fn a_rule_from_health_is_told_to_whoever_starts_work() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Menu"));
+    w.start_all();
+    for _ in 0..3 {
+        let now = w.now;
+        health::note(&mut w.state, now, IncidentKind::Environment, id, None, "Connection refused on port 5433");
+    }
+    w.tick(1.0);
+    let found = health::open(&w.state, w.now).remove(0).suggestion;
+    let made = w.you(suggestion(&found, SuggestionAnswer::Accept)).unwrap().unwrap();
+    // Whatever else was learned, this one is told.
+    for n in 0..5 {
+        let text = format!("Note {n}");
+        let note = FactoryAction::Remember { text, why: "It helps".into(), paths: vec![], task: None };
+        w.by("Lead", note).unwrap();
+    }
+    w.build(id);
+    let next = w.add(new_task("Tables"));
+    w.start_all();
+    assert!(learn::told(&w.state, next).any(|l| l.text.contains("port 5433") && l.by == "You"));
+    w.you(FactoryAction::UndoChange { change: made }).unwrap();
+    assert!(w.state.book.lessons.iter().all(|l| l.retired || !l.text.contains("port 5433")));
+}
+
+#[test]
+fn one_more_tester_and_a_standing_access_are_taken_back_whole() {
+    let mut w = World::new(1, 1);
+    w.state.delegation.may_change = vec!["src/**".into()];
+    let id = w.add(NewTask { may_touch: vec!["src/**".into()], ..new_task("Menu") });
+    w.start_all();
+    let ask = |target: &str| FactoryAction::AskAccess {
+        task: id,
+        action: "Edit".into(),
+        target: target.into(),
+        why: "The flow changes".into(),
+    };
+    for target in ["flows/menu.http", "flows/late.http", "flows/photos.http"] {
+        let grant = w.by("Builder-1", ask(target)).unwrap().unwrap();
+        let revision = w.state.grants.last().unwrap().revision;
+        let answer = GrantAnswer::ApproveForTask;
+        w.you(FactoryAction::AnswerAccess { grant, revision, answer, note: None }).unwrap();
+    }
+    let found = health::open(&w.state, w.now).remove(0).suggestion;
+    assert_eq!(found.kind, HealthKind::Asked);
+    let made = w.you(suggestion(&found, SuggestionAnswer::Accept)).unwrap().unwrap();
+    w.by("Builder-1", ask("flows/tips.http")).unwrap();
+    let last = w.state.grants.last().unwrap().clone();
+    assert_eq!((last.state, last.answered_by.as_deref()), (GrantState::Active, Some("Factory")));
+    let since = shown(&w).rules[0].since.clone();
+    assert_eq!((since.hits, since.of), (0, 1), "needed once, asked never");
+    w.you(FactoryAction::UndoChange { change: made }).unwrap();
+    w.by("Builder-1", ask("flows/more.http")).unwrap();
+    assert_ne!(w.state.grants.last().unwrap().state, GrantState::Active);
+
+    // Another member comes with the limit it needs, and goes with it.
+    let found = health::one_more(&w.state, Role::Tester, w.now);
+    w.change(&Actor::Person, None, |c| heal::accept(c, found)).unwrap();
+    let testers = |w: &World| w.state.members.iter().filter(|m| m.role == Role::Tester).count();
+    assert_eq!((w.state.limits.testers, testers(&w)), (2, 2));
+    let made = w.state.changes.last().unwrap().clone();
+    assert_eq!((made.before.as_deref(), made.after.as_deref()), (Some("1"), Some("2")));
+    w.you(FactoryAction::UndoChange { change: made.id }).unwrap();
+    assert_eq!(w.state.limits.testers, 1);
+    assert_eq!(w.state.team.iter().find(|r| r.role == Role::Tester).unwrap().count, 1);
+}
+
+#[test]
+fn restarts_and_failed_starts_are_in_the_record() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Menu"));
+    w.start_all();
+    w.tick(LEASE_MS + 1.0);
+    let failed = w.take(|k| matches!(k, EffectKind::StartWork { .. })).unwrap();
+    w.change(&Actor::Host, None, |c| {
+        super::outcome(c, &failed, EffectOutcome::Failed { reason: "The network is down".into() }, false)
+    })
+    .unwrap();
+    let kinds: Vec<IncidentKind> = w.state.book.health.incidents.iter().map(|i| i.kind).collect();
+    assert_eq!(kinds, [IncidentKind::Silent, IncidentKind::NotStarted]);
+    assert!(w.state.book.health.incidents.iter().all(|i| i.task == id));
+    assert_eq!(shown(&w).total.restarts, 1);
+    assert!(shown(&w).repairs.iter().all(|r| r.title != "An agent stopped answering"), "it is not back yet");
+    w.by("Builder-1", text(id, "Here again")).unwrap();
+    assert!(shown(&w).repairs.iter().any(|r| r.title == "An agent stopped answering"));
+}
+
 // ---------------------------------------------------------------------------------------------
 // Landing by pull request
 

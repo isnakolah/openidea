@@ -501,6 +501,7 @@ factory_cleanup_preview                      always             project_host bin
 factory_design                               always             project_host bindings async
 factory_design_version                       always             project_host bindings async
 factory_edit_diff                            always             project_host bindings async
+factory_health                               always             project_host bindings async
 factory_hosts                                always             project_host bindings async
 factory_keep_running                         trusted            project_host bindings async
 factory_kept                                 always             project_host bindings async

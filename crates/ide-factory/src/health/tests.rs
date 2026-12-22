@@ -1,0 +1,332 @@
+use super::*;
+use crate::limits::fixture::{T0, message, state, task};
+
+const HOUR: f64 = 60.0 * MINUTE;
+
+fn candidate(letter: &str, at_ms: f64, failed: Option<&str>) -> Candidate {
+    Candidate {
+        letter: letter.into(),
+        round: 1,
+        commit: letter.into(),
+        base: String::new(),
+        branch: "b".into(),
+        by: "Builder-1".into(),
+        at_ms,
+        files: 1,
+        added: 1,
+        removed: 0,
+        state: if failed.is_some() { CandidateState::Returned } else { CandidateState::Integrated },
+        note: failed.map(Into::into),
+    }
+}
+
+/// A finished task that came back for each of `failed` before it passed, an hour apart.
+fn built(s: &mut State, id: u32, started: f64, failed: &[&str]) {
+    let mut t = task(id, TaskSize::Small);
+    t.started_ms = Some(started);
+    t.may_touch = vec![format!("src/{id}/**")];
+    let all = failed.iter().map(|f| Some(*f)).chain([None]);
+    let hourly = |(i, (f, l)): (usize, (Option<&str>, &str))| candidate(l, started + i as f64 * HOUR, f);
+    t.candidates = all.zip(["A", "B", "C", "D"]).enumerate().map(hourly).collect();
+    t.card.returns = failed.len() as u32;
+    t.card.state = TaskState::Done;
+    t.done_ms = Some(started + 5.0 * HOUR);
+    s.tasks.insert(id, t);
+}
+
+fn grant(s: &mut State, task: u32, target: &str, by: &str, state: GrantState) {
+    let n = s.grants.len();
+    s.grants.push(Grant {
+        id: format!("g{n}"),
+        task,
+        by: "Builder-1".into(),
+        action: "Edit".into(),
+        target: target.into(),
+        why: String::new(),
+        until: "until handoff".into(),
+        state,
+        asked_ms: T0 + n as f64 * HOUR,
+        answered_ms: Some(T0 + n as f64 * HOUR + MINUTE),
+        ended_ms: None,
+        answered_by: Some(by.into()),
+        note: Some("Use the API instead.".into()),
+        used: None,
+        revision: 1,
+    });
+}
+
+/// A task handed to a Tester who picked it up `minutes` later.
+fn waited(s: &mut State, id: u32, at_ms: f64, minutes: f64) {
+    built(s, id, at_ms - HOUR, &[]);
+    let mut m = message(&format!("m{id}"), Some(id), "Factory", "@Tester", at_ms);
+    m.deliveries.push(Delivery {
+        id: format!("d{id}"),
+        to: "Tester".into(),
+        member: None,
+        state: DeliveryState::PickedUp,
+        at_ms: at_ms + minutes * MINUTE,
+        reason: None,
+        answer: None,
+        attempts: 1,
+    });
+    s.messages.push(m);
+}
+
+const NOW: f64 = T0 + 2.0 * DAY;
+
+fn kinds(s: &State) -> Vec<HealthKind> {
+    open(s, NOW).into_iter().map(|f| f.pattern.kind).collect()
+}
+
+const EDGE: &str = "Tested at each edge of a range it changes";
+
+#[test]
+fn the_same_failure_in_three_tasks_asks_for_a_check() {
+    let mut s = state();
+    built(&mut s, 1, T0, &[EDGE]);
+    built(&mut s, 2, T0 + HOUR, &["It opens and Tested at each edge of the range"]);
+    built(&mut s, 3, T0, &["Prices are rounded"]);
+    built(&mut s, 4, T0, &[]);
+    assert!(kinds(&s).is_empty(), "two tasks are no pattern");
+
+    built(&mut s, 5, T0 + 3.0 * HOUR, &[EDGE]);
+    let all = open(&s, NOW);
+    let [found] = all.as_slice() else { panic!("{all:?}") };
+    let shown = &found.suggestion;
+    assert_eq!((shown.kind, shown.fix, shown.times), (HealthKind::SameFailure, HealthFixKind::Check, 3));
+    assert_eq!((shown.tasks.as_slice(), shown.note.as_str()), ([1, 2, 5].as_slice(), "3 of 5 tasks"));
+    assert_eq!(shown.evidence.len(), 3);
+    assert!(shown.evidence[0].at_ms > shown.evidence[2].at_ms, "the newest first");
+    let Fix::Check { text, paths } = &found.fix else { panic!("{:?}", found.fix) };
+    assert_eq!((text.as_str(), paths.len()), (EDGE, 3));
+
+    // They had that check already: a rule is told before the work begins instead.
+    s.ledger.checks.push(crate::retro::StandingCheck { id: "c".into(), text: EDGE.into(), paths: vec![] });
+    assert!(matches!(open(&s, NOW)[0].fix, Fix::Rule { .. }));
+    // What happened long ago is over.
+    assert!(open(&s, NOW + WINDOW + DAY).is_empty());
+}
+
+#[test]
+fn what_was_nobodys_fault_is_no_failure() {
+    let mut s = state();
+    for id in 1..=4 {
+        built(&mut s, id, T0, &[ASKED]);
+        built(&mut s, id + 4, T0, &["Something else landed first: menu.ts"]);
+    }
+    assert!(kinds(&s).is_empty());
+}
+
+#[test]
+fn tasks_that_come_back_twice_ask_for_a_rule_or_a_skill_less() {
+    let mut s = state();
+    built(&mut s, 1, T0, &["The basket is empty", "Prices are rounded"]);
+    built(&mut s, 2, T0, &["The menu opens"]);
+    assert!(kinds(&s).is_empty(), "one task is only that task");
+    built(&mut s, 2, T0, &["The menu opens", "Photos load"]);
+    let found = open(&s, NOW).remove(0);
+    assert_eq!((found.pattern.kind, found.suggestion.times), (HealthKind::SentBack, 4));
+    assert!(matches!(found.fix, Fix::Rule { .. }));
+
+    let skill = |used_by: Vec<u32>| Skill {
+        id: "project:quick".into(),
+        name: "quick".into(),
+        description: String::new(),
+        source: SkillSource::Project,
+        folder: "quick".into(),
+        roles: vec![Role::Builder],
+        digest: "a".into(),
+        enabled: true,
+        by_name_only: false,
+        collides_with: vec![],
+        update: None,
+        versions: vec![],
+        unsupported: vec![],
+        used_by,
+        uses: vec![],
+    };
+    s.skills = vec![skill(vec![1, 2])];
+    assert!(matches!(open(&s, NOW)[0].fix, Fix::Rule { .. }), "nothing passed yet to compare with");
+    for id in 3..=5 {
+        built(&mut s, id, T0, &[]);
+    }
+    assert!(matches!(open(&s, NOW)[0].fix, Fix::Skill { .. }));
+    s.skills = vec![skill(vec![1, 2, 3])];
+    assert!(matches!(open(&s, NOW)[0].fix, Fix::Rule { .. }), "one that passed had it as well");
+}
+
+#[test]
+fn agents_that_stop_are_told_how_not_to() {
+    let mut s = state();
+    built(&mut s, 1, T0, &[]);
+    built(&mut s, 2, T0, &[]);
+    for _ in 0..3 {
+        note(&mut s, T0, IncidentKind::Silent, 1, Some("Builder-1"), "Step 4 of 6: Run the tests");
+    }
+    assert!(kinds(&s).is_empty(), "one hard task is no pattern");
+    note(&mut s, T0 + HOUR, IncidentKind::Stuck, 2, Some("Builder-1"), "The mail server is missing");
+    let found = open(&s, NOW).remove(0);
+    assert_eq!((found.pattern.kind, found.suggestion.times), (HealthKind::Stopped, 4));
+    assert_eq!(found.suggestion.cause, "An agent fell silent and was started again 3 times and got stuck once.");
+}
+
+#[test]
+fn long_waits_ask_for_one_more_of_the_role() {
+    let mut s = state();
+    waited(&mut s, 1, T0, 50.0);
+    waited(&mut s, 2, T0 + HOUR, 40.0);
+    assert!(kinds(&s).is_empty(), "two tasks waited");
+    waited(&mut s, 3, T0 + 1.5 * DAY, 30.0);
+    let found = open(&s, NOW).remove(0);
+    assert_eq!(found.fix, Fix::Member { role: Role::Tester, count: 2 });
+    assert_eq!(found.suggestion.average_ms, Some(40.0 * MINUTE));
+    let bars: Vec<f64> = found.suggestion.evidence.iter().filter_map(|e| e.ms).collect();
+    assert_eq!(bars.last(), Some(&(30.0 * MINUTE)));
+
+    let mut short = state();
+    for id in 1..=4 {
+        waited(&mut short, id, T0, 5.0);
+    }
+    assert!(kinds(&short).is_empty(), "starting a Tester takes that long");
+    s.team.iter_mut().for_each(|r| r.count = MOST_OF_A_ROLE);
+    assert!(kinds(&s).is_empty());
+}
+
+#[test]
+fn what_the_person_always_allows_need_not_be_asked() {
+    let mut s = state();
+    grant(&mut s, 1, "flows/menu.http", "You", GrantState::Ended);
+    grant(&mut s, 2, "flows/tables/plan.http", "You", GrantState::Used);
+    grant(&mut s, 2, "flows/late.http", "Lead", GrantState::Ended);
+    assert!(kinds(&s).is_empty(), "the Lead's own answers cost the person nothing");
+    grant(&mut s, 3, "flows/waiting.http", "You", GrantState::Ended);
+    let found = open(&s, NOW).remove(0);
+    assert_eq!(
+        found.fix,
+        Fix::Access { role: Role::Builder, action: "Edit".into(), target: "flows/**".into() }
+    );
+    assert_eq!(found.suggestion.note, "3 asked, 3 allowed");
+    let before = before(&s, &found.pattern, NOW);
+    assert_eq!((before.hits, before.of), (3, 3));
+
+    // Protected things keep coming, and so does what was declined once.
+    s.delegation.protected = vec!["flows/tables/**".into()];
+    assert!(kinds(&s).is_empty());
+    s.delegation.protected.clear();
+    grant(&mut s, 4, "flows/pay.http", "You", GrantState::Denied);
+    assert!(kinds(&s).is_empty());
+}
+
+#[test]
+fn a_standing_access_opens_its_place_and_nothing_else() {
+    let mut s = state();
+    built(&mut s, 1, T0, &[]);
+    let rule = |target: &str| Rule {
+        id: "r".into(),
+        pattern: Pattern::new(HealthKind::Asked, format!("Builder|edit|{target}")),
+        fix: Fix::Access { role: Role::Builder, action: "Edit".into(), target: target.into() },
+        lesson: None,
+        title: String::new(),
+        at_ms: T0,
+        tasks: vec![],
+        before: HealthMeasure { hits: 3, of: 3, ms: None },
+    };
+    s.book.health.rules.push(rule("flows/**"));
+    assert!(allowed(&s, "Builder-1", 1, "edit", "flows/menu.http"));
+    assert!(!allowed(&s, "Tester-1", 1, "edit", "flows/menu.http"));
+    assert!(!allowed(&s, "Builder-1", 1, "run", "flows/menu.http"));
+    assert!(!allowed(&s, "Builder-1", 1, "edit", "src/menu.ts"));
+    assert!(!allowed(&s, "Builder-1", 1, "edit", "flows/../src/menu.ts"));
+    s.tasks.get_mut(&1).unwrap().must_not_touch = vec!["flows/pay/**".into()];
+    assert!(!allowed(&s, "Builder-1", 1, "edit", "flows/pay/card.http"));
+    s.delegation.protected = vec!["flows/rules/**".into()];
+    assert!(!allowed(&s, "Builder-1", 1, "edit", "flows/rules/a.http"));
+}
+
+#[test]
+fn what_is_always_declined_is_said_beforehand() {
+    let mut s = state();
+    grant(&mut s, 1, "infra/main.tf", "Lead", GrantState::Denied);
+    grant(&mut s, 2, "infra/main.tf", "Lead", GrantState::Denied);
+    assert!(kinds(&s).is_empty());
+    grant(&mut s, 3, "infra/main.tf", "Lead", GrantState::Denied);
+    let found = open(&s, NOW).remove(0);
+    let Fix::Rule { text, .. } = &found.fix else { panic!("{:?}", found.fix) };
+    assert!(text.contains("infra/main.tf") && text.contains("Use the API instead."), "{text}");
+    grant(&mut s, 4, "infra/main.tf", "Lead", GrantState::Ended);
+    assert!(kinds(&s).is_empty(), "it depends on the task");
+}
+
+#[test]
+fn a_tool_that_keeps_failing_is_looked_at_first() {
+    let mut s = state();
+    built(&mut s, 1, T0, &[]);
+    let refused = "Connection refused on port 5433";
+    note(&mut s, T0, IncidentKind::Environment, 1, Some("Tester-1"), refused);
+    note(&mut s, T0, IncidentKind::Environment, 1, Some("Tester-1"), "The browser did not start");
+    note(&mut s, T0, IncidentKind::Environment, 1, Some("Tester-1"), refused);
+    assert!(kinds(&s).is_empty());
+    note(&mut s, T0, IncidentKind::Environment, 1, Some("Tester-1"), "psql: connection refused, port 5433");
+    let found = open(&s, NOW).remove(0);
+    assert_eq!((found.pattern.kind, found.suggestion.times), (HealthKind::Tool, 3));
+    // It is over: the factory dealt with both by itself.
+    let health = look(&s, &[T0 - DAY, T0 + DAY], NOW).unwrap();
+    assert_eq!(health.repairs.iter().map(|r| r.times).sum::<u32>(), 4);
+    assert_eq!(health.repairs.len(), 2);
+}
+
+#[test]
+fn before_and_since_are_counted_apart() {
+    let mut s = state();
+    for id in 1..=3 {
+        built(&mut s, id, T0, &[EDGE]);
+    }
+    built(&mut s, 4, T0, &[]);
+    let pattern = open(&s, NOW).remove(0).pattern;
+    let stood = before(&s, &pattern, NOW);
+    assert_eq!((stood.hits, stood.of), (3, 4));
+    // One that began before the rule says nothing about it, whenever it ends.
+    built(&mut s, 5, NOW - 30.0 * MINUTE, &["It opens", EDGE]);
+    built(&mut s, 6, NOW + HOUR, &[]);
+    built(&mut s, 7, NOW + HOUR, &[EDGE]);
+    let since = measure(&s, &pattern, NOW, NOW + DAY, true);
+    assert_eq!((since.hits, since.of), (1, 2));
+}
+
+#[test]
+fn the_numbers_of_a_week_add_up() {
+    let mut s = state();
+    built(&mut s, 1, T0, &[EDGE]);
+    waited(&mut s, 2, T0 + DAY, 30.0);
+    note(&mut s, T0 + DAY, IncidentKind::Silent, 2, Some("Builder-1"), "The start");
+    let mut d = crate::limits::fixture::decision("d", DecisionKind::Result);
+    d.asked_ms = T0;
+    s.decisions.push(d);
+    let edges = [T0 - HOUR, T0 + 12.0 * HOUR, T0 + 2.0 * DAY, T0 + 3.0 * DAY];
+    let h = look(&s, &edges, NOW).unwrap();
+    assert_eq!((h.total.done, h.total.first_time, h.total.judged, h.total.sent_back), (2, 1, 2, 1));
+    assert_eq!((h.total.restarts, h.total.asked, h.total.waits), (1, 1, 1));
+    assert_eq!(h.total.longest_wait_ms, 30.0 * MINUTE);
+    assert_eq!(h.parts.iter().map(|p| p.done).collect::<Vec<_>>(), [1, 1, 0]);
+    assert!(!h.kept && h.kept_in == ".openidea/factory/learned.md");
+    assert!(look(&s, &[T0], NOW).is_err() && look(&s, &[T0, T0], NOW).is_err());
+}
+
+#[test]
+fn a_book_from_before_health_opens() {
+    let mut old = serde_json::to_value(state()).unwrap();
+    let book = old["book"].as_object_mut().unwrap();
+    assert!(book.remove("health").is_some());
+    let back: State = serde_json::from_value(old).unwrap();
+    assert_eq!(back.book.health, Kept::default());
+    assert!(look(&back, &[T0, T0 + DAY], NOW).unwrap().suggestions.is_empty());
+}
+
+#[test]
+fn the_incidents_that_are_kept_are_bounded() {
+    let mut s = state();
+    for _ in 0..INCIDENTS + 5 {
+        note(&mut s, T0, IncidentKind::Silent, 1, None, "The start");
+    }
+    assert_eq!((s.book.health.incidents.len(), s.book.health.noted as usize), (INCIDENTS, INCIDENTS + 5));
+}

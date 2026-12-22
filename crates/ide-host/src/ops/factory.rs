@@ -7,8 +7,8 @@ use ide_command::command;
 use ide_core::{IdeError, IdeResult, IpcPath};
 use ide_factory::{
     Actor, CleanupReceipt, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind, FactoryReceipt,
-    FactoryRequest, FactorySnapshot, HostKind, MemoryHit, MemoryQuery, Proof, Retro, Setup, SetupEdit, SetupStart,
-    Skill, State, TaskDetail,
+    FactoryRequest, FactorySnapshot, Health, HostKind, MemoryHit, MemoryQuery, Proof, Retro, Setup, SetupEdit,
+    SetupStart, Skill, State, TaskDetail,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -219,6 +219,14 @@ pub async fn factory_retro_make(host: &Arc<Host>, window: &str, from_ms: Option<
         .await
 }
 
+/// What keeps going wrong in the project and what is done about it. `edges`: the borders of the
+/// parts the numbers are wanted for, oldest first, as the person's calendar has them.
+#[command(trust = always)]
+pub async fn factory_health(host: &Arc<Host>, window: &str, edges: Vec<f64>) -> IdeResult<Health> {
+    let now = crate::factory::now_ms();
+    host.factory.required(host, window).await?.read(move |s| ide_factory::health::look(s, &edges, now)).await?
+}
+
 #[command(trust = always)]
 pub async fn factory_proof(host: &Arc<Host>, window: &str, digest: String) -> IdeResult<FactoryProofData> {
     let factory = host.factory.required(host, window).await?;
@@ -361,6 +369,7 @@ ide_command::domain!(
     factory_search,
     factory_retros,
     factory_retro_make,
+    factory_health,
     factory_proof,
     factory_candidate_diff,
     factory_restore_preview,

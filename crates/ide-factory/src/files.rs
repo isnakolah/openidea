@@ -594,6 +594,15 @@ pub(crate) fn render(state: &State, written: &HashMap<String, Vec<String>>) -> F
     if !state.versions.is_empty() {
         out.insert(VERSIONS.into(), versions(state));
     }
+    match crate::health::learned(state) {
+        Some(text) => drop(out.insert(crate::health::FILE.into(), text)),
+        // What was taken back must not stay in the file.
+        None if written.contains_key(crate::health::FILE) => {
+            let text = "# What this project learned\n\nNothing is in effect now.\n";
+            out.insert(crate::health::FILE.into(), text.into());
+        }
+        None => {}
+    }
     out
 }
 
@@ -671,7 +680,7 @@ pub(crate) fn write(root: &Path, path: &str, text: &str) -> IdeResult<()> {
 /// project's own kinds stay. Moves files.
 pub(crate) fn set_by(root: &Path, to: &Path) -> IdeResult<()> {
     let folder = root.join(AGREEMENT);
-    for name in [CONFIG, PLAN, LOCK, VERSIONS, "cards", "decisions"] {
+    for name in [CONFIG, PLAN, LOCK, VERSIONS, crate::health::FILE, "cards", "decisions"] {
         let from = folder.join(name);
         if !from.exists() {
             continue;
