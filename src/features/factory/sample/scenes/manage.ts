@@ -4,7 +4,6 @@ import type { FactorySnapshot } from "@/platform/ipc";
 import { setNow } from "../../shared/format";
 import {
   buildRetro,
-  lessons,
   met,
   cleaning,
   delegated,
@@ -101,7 +100,7 @@ export const manageScenes: Scenes = {
       },
     ),
   Retro: () =>
-    over(at("09:22", 2), later({ lessons: lessons() }), () => executeAction("factory.manage.retro"), {
+    over(at("09:22", 2), later(), () => executeAction("factory.manage.retro"), {
       retros: [buildRetro()],
     }),
   GoalMet: () => {
