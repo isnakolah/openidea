@@ -1,0 +1,251 @@
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 760px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+}
+
+.activity .head > h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.note {
+  color: var(--link);
+  font-size: var(--fs-small);
+}
+
+.grow {
+  flex: 1;
+}
+
+.earlier {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 22px;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+
+.earlier:hover {
+  background: var(--bg-hover);
+}
+
+.earlier > svg {
+  transform: rotate(-90deg);
+  transition: transform 120ms;
+}
+
+.earlier[aria-expanded="true"] > svg {
+  transform: none;
+}
+
+.stream {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stream > li {
+  position: relative;
+  min-width: 0;
+  scroll-margin: 12px 0 110px;
+}
+
+/* What came since the person last looked */
+.mark {
+  position: absolute;
+  top: 6px;
+  left: -10px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--info);
+}
+
+.found {
+  border-radius: 8px;
+  outline: 2px solid color-mix(in srgb, var(--focus-ring) 60%, transparent);
+  outline-offset: 4px;
+}
+
+.activity .status,
+.activity .event,
+.activity .typing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 20px;
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.activity .status {
+  padding-left: 3px;
+}
+
+.status b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.status > time,
+.event > time {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.activity .event {
+  gap: var(--space-1-5);
+  padding-left: 24px;
+}
+
+.event > svg,
+.status > svg {
+  flex: none;
+}
+
+.event > span {
+  min-width: 0;
+  text-wrap: pretty;
+}
+
+.activity .typing {
+  gap: var(--space-1-5);
+  min-height: 22px;
+  padding-top: 8px;
+}
+
+.typing > span:nth-child(2) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: at-work 1.8s ease-in-out infinite;
+}
+
+@keyframes at-work {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.earlier:focus-visible,
+.link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.question {
+  outline: none;
+}
+
+.question:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.question p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.impact {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.proof,
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-top: 6px;
+}
+
+.question .stale {
+  color: var(--warning);
+  font-size: var(--fs-small);
+}
+
+.empty {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--fg-muted);
+}
+
+.failed {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  padding: 6px 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.failed > svg {
+  flex: none;
+  color: var(--warning);
+}
+
+.failed > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The box stays in reach while the activity is read. */
+.activity > form {
+  position: sticky;
+  bottom: 10px;
+  z-index: 2;
+  margin-top: 8px;
+  box-shadow: 0 10px 0 var(--bg-app);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing > span:nth-child(2) {
+    animation: none;
+  }
+
+  .earlier > svg {
+    transition: none;
+  }
+}

@@ -1,0 +1,352 @@
+/** A comment of a task with what the person does under it: an answer, a draft to post, own words to change. */
+import clsx from "clsx";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useTx } from "@/platform/i18n";
+import type { TaskComment, TaskCommentDraft, TaskDetail } from "@/platform/ipc";
+import { Button, Icon, Spinner } from "@/ui";
+import { isFixed } from "../board/model";
+import { setDraft, useFactory } from "../store";
+import {
+  authorOf,
+  changeDraft,
+  discardDraft,
+  draftPlace,
+  isChecked,
+  openReply,
+  postDraft,
+  saveEdit,
+  sendReply,
+  sendToTeam,
+  setCommentBox,
+  useCommentBox,
+  viewOf,
+  type CommentBox,
+} from "./comments";
+import { CommentCard } from "./CommentCard";
+import styles from "./CommentThread.module.css";
+import { MessageText, Say, TeamLine } from "./Message";
+import { useMembers, WrittenText } from "./MessageText";
+import { RoleFace } from "./RoleFace";
+import { useSendKey } from "./sendKey";
+import { roleOf } from "./ui";
+
+/** The key that sends in every box sends here too; Escape leaves. */
+function useBoxKeys(send: () => void, leave: () => void) {
+  const sends = useSendKey();
+  return (e: KeyboardEvent) => {
+    if (e.key === "Escape" && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      e.stopPropagation();
+      leave();
+    } else if (sends(e)) {
+      e.preventDefault();
+      send();
+    }
+  };
+}
+
+interface BoxProps {
+  detail: TaskDetail;
+  comment: TaskComment;
+}
+
+function ReplyBox({ detail, comment: c, mode }: BoxProps & { mode: "reply" | "team" }) {
+  const tx = useTx();
+  const members = useMembers();
+  const task = detail.card.id;
+  const place = draftPlace(c.id);
+  const text = useFactory((s) => s.drafts[place] ?? "");
+  const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => field.current?.focus(), [mode]);
+  const team = mode === "team";
+  /** A comment of the person's own that is not there yet. */
+  const fresh = !c.text;
+  const checked = isChecked(detail, members);
+  const canSend = !c.own && c.source !== "teamReview" && checked && c.sentMs === null && c.draft === null;
+  const close = () => setCommentBox(task, null);
+  const send = async () => {
+    const words = text.trim();
+    if (busy || (!team && !words)) return;
+    setBusy(true);
+    await (team ? sendToTeam(task, c, words) : sendReply(task, c, words));
+    setBusy(false);
+  };
+  const onKeyDown = useBoxKeys(() => void send(), close);
+  const who = authorOf(c, members).split(" ")[0]!;
+  const placeholder = team
+    ? tx("A note for the team (optional)")
+    : fresh
+      ? tx("Your comment")
+      : tx`Reply to ${who}`;
+  const hint = team
+    ? tx("The team does the work and drafts the reply. You confirm it here")
+    : c.source === "teamReview"
+      ? tx("The Reviewer reads it at once and answers here")
+      : checked
+        ? tx("The team checks it first. You confirm it here before it posts")
+        : tx("You confirm it here before it posts");
+  return (
+    <form
+      className={styles.box}
+      data-box={mode}
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      {!fresh && (
+        <div className={styles.ways}>
+          <button type="button" aria-pressed={!team} onClick={() => openReply(task, c, "reply")}>
+            <Icon name="arrow-left" size={14} />
+            {c.source === "jira"
+              ? tx("Reply in Jira")
+              : c.source === "pullRequest"
+                ? tx("Reply on the Pull Request")
+                : tx("Reply to the Reviewer")}
+          </button>
+          {canSend && (
+            <button type="button" aria-pressed={team} onClick={() => openReply(task, c, "team")}>
+              <Icon name="people" size={14} />
+              {tx("Send to the Team")}
+            </button>
+          )}
+        </div>
+      )}
+      <textarea
+        ref={field}
+        rows={2}
+        value={text}
+        aria-label={placeholder}
+        placeholder={placeholder}
+        onChange={(e) => setDraft(place, e.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      <div className={styles.end}>
+        <span>{hint}</span>
+        <Button size="small" variant="ghost" onClick={close}>
+          Cancel
+        </Button>
+        <Button size="small" variant="primary" type="submit" disabled={busy || (!team && !text.trim())}>
+          {team ? "Send to the Team" : fresh ? "Change" : "Reply"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** The person's own words, changed where they were posted. */
+function EditBox({ detail, comment: c, reply }: BoxProps & { reply: string | null }) {
+  const tx = useTx();
+  const task = detail.card.id;
+  const before = reply === null ? c.text : (c.replies.find((r) => r.id === reply)?.text ?? "");
+  const [text, setText] = useState(before);
+  const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => field.current?.focus(), []);
+  const close = () => setCommentBox(task, null);
+  const save = async () => {
+    const next = text.trim();
+    if (busy || !next) return;
+    if (next === before.trim()) return close();
+    setBusy(true);
+    await saveEdit(task, c, reply, next);
+    setBusy(false);
+  };
+  const onKeyDown = useBoxKeys(() => void save(), close);
+  return (
+    <form
+      className={styles.box}
+      data-box="edit"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <textarea
+        ref={field}
+        rows={4}
+        value={text}
+        aria-label={tx("Edit your comment")}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      <div className={styles.end}>
+        <span>
+          {c.source === "jira" ? tx("Changes your comment in Jira") : tx("Changes your comment on the pull request")}
+        </span>
+        <Button size="small" variant="ghost" onClick={close}>
+          Cancel
+        </Button>
+        <Button size="small" variant="primary" type="submit" disabled={busy || !text.trim()}>
+          Save
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** What stands behind the words: the Lead's check, or that somebody has the work. */
+function Checked({ comment: c, draft }: { comment: TaskComment; draft: TaskCommentDraft }) {
+  const tx = useTx();
+  const { checked, request, by } = draft;
+  if (by !== "You")
+    return (
+      <p className={styles.checked}>
+        <Icon name="check" size={12} />
+        <span>
+          {c.source === "jira" ? tx("This goes to Jira as you.") : tx("This goes to the pull request as you.")}
+        </span>
+      </p>
+    );
+  if (checked)
+    return (
+      <p className={clsx(styles.checked, !checked.fine && styles.doubted)}>
+        <Icon name={checked.fine ? "check" : "warning"} size={12} />
+        <span>
+          {tx("The Lead checked it:")} <MessageText text={checked.note} />
+        </span>
+      </p>
+    );
+  if (!request) return null;
+  return (
+    <TeamLine waits>
+      {c.source === "jira"
+        ? tx("The Lead is checking it. You confirm before it posts in Jira")
+        : tx("The Lead is checking it. You confirm before it posts on the pull request")}
+    </TeamLine>
+  );
+}
+
+/** Post, change or discard what waits. */
+function Decide({ detail, comment: c, draft }: BoxProps & { draft: TaskCommentDraft }) {
+  const tx = useTx();
+  const task = detail.card.id;
+  const [asked, setAsked] = useState(false);
+  const busy = asked || draft.postingMs !== null;
+  const run = async (what: () => Promise<unknown>) => {
+    setAsked(true);
+    await what();
+    setAsked(false);
+  };
+  const post = (resolve: boolean) => void run(() => postDraft(task, c, resolve));
+  return (
+    <>
+      {draft.failed && !busy && (
+        <p className={clsx(styles.checked, styles.failed)} role="alert">
+          <Icon name="error" size={12} />
+          <span>{tx`It was not posted: ${draft.failed}`}</span>
+        </p>
+      )}
+      <div className={styles.decide}>
+        <Button size="small" variant="primary" disabled={busy} onClick={() => post(false)}>
+          {c.source === "jira" ? "Post in Jira" : "Post on the Pull Request"}
+        </Button>
+        {c.source === "pullRequest" && c.thread && (
+          <Button
+            size="small"
+            disabled={busy}
+            title="Post the reply and resolve the thread on the pull request"
+            onClick={() => post(true)}
+          >
+            Post and Resolve
+          </Button>
+        )}
+        <Button size="small" disabled={busy} onClick={() => changeDraft(task, c)}>
+          Change
+        </Button>
+        <Button size="small" variant="ghost" disabled={busy} onClick={() => void run(() => discardDraft(task, c))}>
+          Discard
+        </Button>
+        {busy && <Spinner size={14} />}
+      </div>
+    </>
+  );
+}
+
+function Pending({ detail, comment, draft }: BoxProps & { draft: TaskCommentDraft }) {
+  const tx = useTx();
+  const members = useMembers();
+  const mine = draft.by === "You";
+  const who = authorOf({ author: draft.by, role: draft.role }, members);
+  return (
+    <section className={styles.pending} data-draft aria-label={tx("Not posted yet")}>
+      <header>
+        <RoleFace role={mine ? "person" : (draft.role ?? roleOf(draft.by))} size={16} />
+        <b>{mine ? tx("Your reply") : tx`Drafted by the ${who}`}</b>
+        <span>{tx("not posted yet")}</span>
+      </header>
+      <WrittenText text={draft.text} />
+      <Checked comment={comment} draft={draft} />
+      <Decide detail={detail} comment={comment} draft={draft} />
+    </section>
+  );
+}
+
+/** A comment the person wrote for Jira or the pull request that is not there yet. */
+function Fresh({ detail, comment: c, draft, box }: BoxProps & { draft: TaskCommentDraft; box: CommentBox | null }) {
+  const tx = useTx();
+  const { checked } = draft;
+  const ask = box ? (
+    <ReplyBox detail={detail} comment={c} mode="reply" />
+  ) : (
+    <Decide detail={detail} comment={c} draft={draft} />
+  );
+  return (
+    <>
+      <Say author="You" atMs={draft.atMs} side={c.source === "jira" ? tx("for Jira") : tx("for the pull request")}>
+        <WrittenText text={draft.text} />
+        {!checked && <Checked comment={c} draft={draft} />}
+        {!checked && ask}
+      </Say>
+      {checked && (
+        <Say author="Lead" atMs={null} tone="soft">
+          <p className={styles.found}>
+            {checked.fine ? tx("Nothing in it is wrong. Post it as written?") : <MessageText text={checked.note} />}
+          </p>
+          {ask}
+        </Say>
+      )}
+    </>
+  );
+}
+
+/** Focus stays on the comment when what had it goes away. */
+function useKept(open: unknown) {
+  const root = useRef<HTMLDivElement>(null);
+  const was = useRef(open);
+  useEffect(() => {
+    if (was.current === open) return;
+    was.current = open;
+    const el = root.current;
+    if (!el || el.contains(document.activeElement) || document.activeElement !== document.body) return;
+    const next = ["[data-draft] button", "[data-action='reply']", "footer button", "article button"];
+    const found = next.flatMap((s) => el.querySelector<HTMLElement>(s) ?? []);
+    found[0]?.focus({ preventScroll: true });
+  }, [open]);
+  return root;
+}
+
+export function CommentThread({ detail, comment: c }: BoxProps) {
+  const members = useMembers();
+  const reading = useFactory((s) => s.factory != null && isFixed(s.factory));
+  const box = useCommentBox((s) => {
+    const open = s.boxes[detail.card.id];
+    return open?.comment === c.id ? open : null;
+  });
+  const { draft } = c;
+  const root = useKept(`${box?.mode ?? ""}:${draft?.id ?? ""}:${c.thread ?? ""}`);
+  let under: ReactNode = null;
+  if (box?.mode === "edit") under = <EditBox detail={detail} comment={c} reply={box.reply} />;
+  else if (box) under = <ReplyBox detail={detail} comment={c} mode={box.mode} />;
+  else if (draft && !reading) under = <Pending detail={detail} comment={c} draft={draft} />;
+  return (
+    <div ref={root} className={styles.thread}>
+      {!c.text && draft ? (
+        <Fresh detail={detail} comment={c} draft={draft} box={box} />
+      ) : (
+        <CommentCard view={viewOf(detail, c, members, box !== null, reading)}>{under}</CommentCard>
+      )}
+    </div>
+  );
+}
