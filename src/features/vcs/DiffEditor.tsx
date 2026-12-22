@@ -2616,11 +2616,7 @@ function TwoPaneDiff({
           <span
             className={styles.label}
             title={
-              namesFile
-                ? deletedOneSided
-                  ? `${captionB} → ${captionA}`
-                  : `${captionA} → ${captionB}`
-                : undefined
+              namesFile ? (deletedOneSided ? `${captionB} → ${captionA}` : `${captionA} → ${captionB}`) : undefined
             }
           >
             <span className={styles.labelText}>{sideLabel(deletedOneSided ? right : left)}</span>

@@ -19,7 +19,9 @@ test("a card that needs you opens its question, and the answer moves it on", asy
   const done = await open(page, "Main");
   const needs = page.getByRole("button", { name: "3 need you" });
   await expect(needs).toBeVisible();
-  await card(page, 50).getByRole("button", { name: /Needs your/ }).click();
+  await card(page, 50)
+    .getByRole("button", { name: /Needs your/ })
+    .click();
   const question = page.getByRole("dialog").filter({ hasText: "Allow a change to a payment rule?" });
   await expect(question).toBeVisible();
   await question.getByRole("button", { name: "Allow for #50 Only" }).click();

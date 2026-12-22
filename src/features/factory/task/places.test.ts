@@ -103,7 +103,6 @@ describe("candidates", () => {
     const detail = task42("10:58");
     expect([pictureOf(detail, "A")?.digest, pictureOf(detail, "B")?.digest]).toEqual(["checkout-a", "checkout-b"]);
   });
-
 });
 
 describe("the tab of a task", () => {

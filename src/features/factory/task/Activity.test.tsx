@@ -70,8 +70,7 @@ async function open(detail: TaskDetail) {
 }
 
 const card = (who: string) => screen.getByRole("article", { name: `Comment by ${who}` });
-const button = (name: string | RegExp, part: HTMLElement = document.body) =>
-  within(part).getByRole("button", { name });
+const button = (name: string | RegExp, part: HTMLElement = document.body) => within(part).getByRole("button", { name });
 /** Does `what` and waits until the sample has answered. */
 const settle = (what: () => void) =>
   act(async () => {

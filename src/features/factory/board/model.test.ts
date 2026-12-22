@@ -62,8 +62,7 @@ describe("columns", () => {
 
   it("fold what was delivered before the factory", () => {
     const first = lanesOf(boardScenes.FirstBoard!().factory!, NO_FILTER);
-    const shown = (open: Partial<typeof OPEN>) =>
-      shownLanes(first, { ...OPEN, ...open }).map((l) => l.cards.length);
+    const shown = (open: Partial<typeof OPEN>) => shownLanes(first, { ...OPEN, ...open }).map((l) => l.cards.length);
     expect(shown({})).toEqual([8, 0, 0, 0, 0]);
     expect(shown({ earlier: true })).toEqual([8, 0, 0, 0, 37]);
   });
@@ -174,7 +173,12 @@ describe("what changed outside", () => {
   });
 
   it("says how fresh it is, and when Jira is read for the first time", () => {
-    expect(syncOf(orders)).toMatchObject({ first: false, reading: false, problem: null, lastMs: orders.outside!.lastMs });
+    expect(syncOf(orders)).toMatchObject({
+      first: false,
+      reading: false,
+      problem: null,
+      lastMs: orders.outside!.lastMs,
+    });
     expect(syncOf(workScenes.Loading!().factory!)).toMatchObject({ first: true, reading: true, lastMs: null });
     // The tickets of the last time are on the board already.
     const again = { ...orders, outside: { reading: true, lastMs: null, problem: null } };
@@ -184,7 +188,11 @@ describe("what changed outside", () => {
 });
 
 describe("who has a card", () => {
-  const who = (id: number) => whoHas(orders, orders.cards.find((c) => c.id === id)!);
+  const who = (id: number) =>
+    whoHas(
+      orders,
+      orders.cards.find((c) => c.id === id)!,
+    );
   it("is the one who works on it, or whose turn is next once the person has answered", () => {
     expect(who(49)).toMatchObject({ role: "builder", member: { name: "Builder-1" } });
     expect(who(45)).toMatchObject({ role: "tester", member: { name: "Tester-1" } });

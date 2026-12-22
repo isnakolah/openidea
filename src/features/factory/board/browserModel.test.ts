@@ -4,7 +4,16 @@ import type { BrowserPagesService, WebRunConfig } from "@/workbench/contribution
 import { at } from "../sample/people";
 import { card, tableForTwo } from "../sample/table";
 import { detailOf, proof } from "../sample/task-parts";
-import { driverOf, inWorktree, isHeld, lastRecording, lookAt, triedIn, useBrowserView, type Seen } from "./browserModel";
+import {
+  driverOf,
+  inWorktree,
+  isHeld,
+  lastRecording,
+  lookAt,
+  triedIn,
+  useBrowserView,
+  type Seen,
+} from "./browserModel";
 
 const pages = (session: string | null) =>
   ({ pageOf: (s: string) => (s === session ? "p1" : null), get: () => null }) as unknown as BrowserPagesService;

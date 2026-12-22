@@ -111,12 +111,7 @@ const asks = (fixed: boolean): Ask[] => [
     checks: ["Status is 200"],
     answer: `{"id":4182,"state":"placed"}`,
     sql: [
-      [
-        "select id, state from orders where guest_id = $1 order by placed_at desc limit 1",
-        [["$1", "912"]],
-        0.3,
-        0.7,
-      ],
+      ["select id, state from orders where guest_id = $1 order by placed_at desc limit 1", [["$1", "912"]], 0.3, 0.7],
     ],
     log: [],
   },

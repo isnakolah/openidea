@@ -80,7 +80,9 @@ it("says when an address is none, and goes to one that is", () => {
 
 it("offers to start a result and plays the last recording when nothing runs", () => {
   const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
-  useWebRunConfigs.setState({ configs: [{ id: "npm:dev", name: "dev", url: "http://localhost:5174/", running: false }] });
+  useWebRunConfigs.setState({
+    configs: [{ id: "npm:dev", name: "dev", url: "http://localhost:5174/", running: false }],
+  });
   show("BrowserEmpty");
   expect(screen.getByText("Nothing is running")).toBeTruthy();
   expect(button("Start the Result of #52")).toBeTruthy();

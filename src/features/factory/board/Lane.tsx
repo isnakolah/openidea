@@ -64,7 +64,8 @@ function anchorOf(el: HTMLElement): Anchor | null {
 
 export function Lane(props: LaneProps) {
   const { project, lane, title, count, note, empty, ghosts = 0, now, selected, tabbable, footer, headerAction } = props;
-  const { stale, unsized, still, holders, asks, stuck, arrived, onOpen, onSelect, onMenu, onGrab, onHand, onDrop } = props;
+  const { stale, unsized, still, holders, asks, stuck, arrived, onOpen, onSelect, onMenu, onGrab, onHand, onDrop } =
+    props;
   const tx = useTx();
   const { cards, state, limit } = lane;
   const list = useRef<HTMLDivElement>(null);

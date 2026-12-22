@@ -83,7 +83,9 @@ function Person({ name }: { name: string }) {
 /** "@Builder-1" as people say it: "@Builder", or "@Builder 1" when there are more. */
 function Mention({ name }: { name: string }) {
   const members = useMembers();
-  return <span className={styles.mention}>@{members.some((m) => m.name === name) ? calledIn(name, members) : name}</span>;
+  return (
+    <span className={styles.mention}>@{members.some((m) => m.name === name) ? calledIn(name, members) : name}</span>
+  );
 }
 
 /** A file attached to a comment. Its content stays where the comment is. */

@@ -1,14 +1,7 @@
 /** The standup: what of it is shown, how it reads, and what is asked about it. */
 import { create } from "zustand";
 import { t, tx, useI18n } from "@/platform/i18n";
-import type {
-  Standup,
-  StandupItem,
-  StandupNote,
-  StandupRange,
-  StandupSection,
-  StandupSectionId,
-} from "@/platform/ipc";
+import type { Standup, StandupItem, StandupNote, StandupRange, StandupSection, StandupSectionId } from "@/platform/ipc";
 import { copyText, type IconName } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { factoryClient } from "../client";
@@ -111,8 +104,7 @@ export function rangeText({ range, sinceMs, atMs }: Pick<Standup, "range" | "sin
   if (range === "monday") return tx("Since Monday");
   if (range === "twoWeeks") return tx("The last two weeks");
   const whole = midnight(sinceMs) === sinceMs;
-  if (daysBefore(sinceMs, atMs) === 1)
-    return whole ? tx("Since yesterday") : tx`Since yesterday, ${clock(sinceMs)}`;
+  if (daysBefore(sinceMs, atMs) === 1) return whole ? tx("Since yesterday") : tx`Since yesterday, ${clock(sinceMs)}`;
   const weekday = format(sinceMs, { weekday: "long" });
   return whole ? tx`Since ${weekday}` : tx`Since ${weekday}, ${clock(sinceMs)}`;
 }
@@ -334,8 +326,7 @@ export async function sendDraft(): Promise<void> {
   if (!(await ask(scope, text))) useStandup.setState((s) => (s.draft ? {} : { draft }));
 }
 
-export const writeAgain = async () =>
-  void (await act({ type: "standupRefresh", range: useStandup.getState().range }));
+export const writeAgain = async () => void (await act({ type: "standupRefresh", range: useStandup.getState().range }));
 
 // ---------------------------------------------------------------------------------------------
 // Copying

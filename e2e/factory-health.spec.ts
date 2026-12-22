@@ -64,12 +64,10 @@ test("the numbers are read for another time", async ({ page }) => {
 test("Health fits a narrow window", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   const done = await open(page, "Health");
-  const wide = await page
-    .getByRole("heading", { name: "Health", level: 1 })
-    .evaluate((h) => {
-      const scroller = h.closest("header")!.parentElement!.parentElement!;
-      return scroller.scrollWidth > scroller.clientWidth;
-    });
+  const wide = await page.getByRole("heading", { name: "Health", level: 1 }).evaluate((h) => {
+    const scroller = h.closest("header")!.parentElement!.parentElement!;
+    return scroller.scrollWidth > scroller.clientWidth;
+  });
   expect(wide).toBe(false);
   done();
 });

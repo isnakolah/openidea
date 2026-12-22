@@ -15,15 +15,7 @@ import { ROLE_WORDS, type Trouble as What } from "./standing";
 import styles from "./Trouble.module.css";
 
 /** A button that is off while what it started runs. */
-function Do({
-  run,
-  primary,
-  children,
-}: {
-  run: () => Promise<unknown>;
-  primary?: boolean;
-  children: string;
-}) {
+function Do({ run, primary, children }: { run: () => Promise<unknown>; primary?: boolean; children: string }) {
   const [busy, setBusy] = useState(false);
   return (
     <Button

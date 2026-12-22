@@ -1,5 +1,14 @@
 /** What the board shows and how the keyboard walks it, without any drawing. */
-import type { Decision, FactorySnapshot, Member, Role, TaskCard, TaskPriority, TaskSize, TaskState } from "@/platform/ipc";
+import type {
+  Decision,
+  FactorySnapshot,
+  Member,
+  Role,
+  TaskCard,
+  TaskPriority,
+  TaskSize,
+  TaskState,
+} from "@/platform/ipc";
 
 /** A column of the board. A card that needs the person stays in the one its work has come to. */
 export type Column = Exclude<TaskState, "needsYou">;
@@ -61,8 +70,7 @@ export const NO_FILTER: BoardFilter = {
 export const filterCount = (f: BoardFilter) =>
   f.sizes.length + f.priorities.length + f.people.length + (f.attention ? 1 : 0) + (f.only ? 1 : 0);
 
-export const isFiltered = (f: BoardFilter) =>
-  f.text.trim() !== "" || f.needsYou || f.updates || filterCount(f) > 0;
+export const isFiltered = (f: BoardFilter) => f.text.trim() !== "" || f.needsYou || f.updates || filterCount(f) > 0;
 
 /** Waiting on a card it depends on is ordinary order, not something to look at. */
 export const isHeld = (card: TaskCard) => card.hold !== null && card.hold.reason !== "dependency";
@@ -303,8 +311,7 @@ export function syncOf(factory: Pick<FactorySnapshot, "outside" | "sources" | "c
   const read = sources.map((s) => s.lastMs).filter((ms) => ms !== null);
   const lastRead = read.length ? Math.max(...read) : null;
   const { outside } = factory;
-  if (!outside)
-    return sources.length ? { first: false, reading: false, lastMs: lastRead, problem: null } : null;
+  if (!outside) return sources.length ? { first: false, reading: false, lastMs: lastRead, problem: null } : null;
   const { reading, problem } = outside;
   const lastMs = outside.lastMs ?? null;
   // After a restart the cards of the last time are there already.

@@ -74,11 +74,7 @@ function ReplyBox({ detail, comment: c, mode }: BoxProps & { mode: "reply" | "te
   };
   const onKeyDown = useBoxKeys(() => void send(), close);
   const who = authorOf(c, members).split(" ")[0]!;
-  const placeholder = team
-    ? tx("A note for the team (optional)")
-    : fresh
-      ? tx("Your comment")
-      : tx`Reply to ${who}`;
+  const placeholder = team ? tx("A note for the team (optional)") : fresh ? tx("Your comment") : tx`Reply to ${who}`;
   const hint = team
     ? tx("The team does the work and drafts the reply. You confirm it here")
     : c.source === "teamReview"

@@ -388,7 +388,11 @@ export const sampleClient: FactoryClient = {
         // Whoever merges, the Builder has the task next.
         const { card, conflict } = detail;
         next = withCard(next, card.id, { state: "building" });
-        scene.tasks![card.id] = { ...detail, card: { ...card, state: "building" }, conflict: { ...conflict, withPerson: false } };
+        scene.tasks![card.id] = {
+          ...detail,
+          card: { ...card, state: "building" },
+          conflict: { ...conflict, withPerson: false },
+        };
       }
     }
     if (scene.standups) scene.standups = applyStandup(scene.standups, action);

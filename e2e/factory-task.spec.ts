@@ -61,7 +61,9 @@ test("a check opens to what each agent did for it, and leads to its proof", asyn
   await expect(row).toHaveAttribute("aria-expanded", "true");
   await expect(checks(page)).toContainText("Built in try B");
   await expect(checks(page)).toContainText("OrderServiceShould.RefuseAfterClosing");
-  await checks(page).getByRole("button", { name: /The refused order/ }).click();
+  await checks(page)
+    .getByRole("button", { name: /The refused order/ })
+    .click();
   await expect(task(page)).toHaveAttribute("data-view", "proof");
   await page.keyboard.press("Escape");
   await expect(task(page)).toHaveAttribute("data-view", "place");
@@ -114,7 +116,9 @@ test("a ticket moves on from the page, and back", async ({ page }) => {
 
 test("the menu of the branch copies it", async ({ page }) => {
   const done = await open(page, "Task");
-  await properties(page).getByRole("button", { name: /^fix\/CRT-733/ }).press("Enter");
+  await properties(page)
+    .getByRole("button", { name: /^fix\/CRT-733/ })
+    .press("Enter");
   await expect(page.getByRole("menuitem", { name: "Copy Branch Name" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Copy Worktree Path" })).toBeVisible();
   await page.keyboard.press("Escape");

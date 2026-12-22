@@ -305,7 +305,9 @@ function Waiting({ factory }: { factory: FactorySnapshot }) {
       <span>
         <LinkedText>{reason}</LinkedText>{" "}
         <LinkedText>
-          {n === 1 ? tx`1 start waits and goes on by itself: ${names}.` : tx`${n} starts wait and go on by themselves: ${names}.`}
+          {n === 1
+            ? tx`1 start waits and goes on by itself: ${names}.`
+            : tx`${n} starts wait and go on by themselves: ${names}.`}
         </LinkedText>
       </span>
     </div>
@@ -564,9 +566,9 @@ export function LimitsPopup({ factory }: { factory: FactorySnapshot }) {
       <Parts parts={factory.usage.parts ?? []} />
       <p className={styles.rule}>
         <T>
-          Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the
-          agents, runs, tests, builds and terminals. At a limit, new starts of the team wait in line. Nothing that runs is
-          stopped, and what you start yourself never waits.
+          Everything the project needs is counted: the IDE with its language servers and index, and in every worktree
+          the agents, runs, tests, builds and terminals. At a limit, new starts of the team wait in line. Nothing that
+          runs is stopped, and what you start yourself never waits.
         </T>
       </p>
       <hr />

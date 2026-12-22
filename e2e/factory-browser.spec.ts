@@ -13,7 +13,10 @@ async function open(page: Page, screen: string) {
 
 const bar = (page: Page) => page.getByRole("toolbar", { name: "Browser" });
 const product = (page: Page) => page.locator("[data-sample-page]");
-const width = (page: Page) => product(page).locator("iframe").evaluate((el) => Math.round(el.clientWidth));
+const width = (page: Page) =>
+  product(page)
+    .locator("iframe")
+    .evaluate((el) => Math.round(el.clientWidth));
 
 test("Take Over makes the Tester wait and Hand Back lets it go on", async ({ page }) => {
   const done = await open(page, "Browser");

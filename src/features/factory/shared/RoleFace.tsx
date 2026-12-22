@@ -45,7 +45,10 @@ export function RoleFace({ role, size = 18, title }: RoleFaceProps) {
 
 /** "Ida Holm" → "IH", "ida.holm@example.com" → "IH". */
 function initials(name: string): string {
-  const words = name.split("@")[0]!.split(/[\s,._-]+/).filter(Boolean);
+  const words = name
+    .split("@")[0]!
+    .split(/[\s,._-]+/)
+    .filter(Boolean);
   return words
     .slice(0, 2)
     .map((word) => [...word][0]!.toUpperCase())

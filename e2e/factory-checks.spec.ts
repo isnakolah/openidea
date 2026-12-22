@@ -39,7 +39,9 @@ test("the list is walked with the keyboard", async ({ page }) => {
   await expect(heading).toHaveText("accepts an order when the shop is open");
   // Jump to Source from the row.
   await page.keyboard.press("F4");
-  await expect(page.locator(".cm-editor:visible .cm-activeLine")).toContainText("accepts an order when the shop is open");
+  await expect(page.locator(".cm-editor:visible .cm-activeLine")).toContainText(
+    "accepts an order when the shop is open",
+  );
   done();
 });
 

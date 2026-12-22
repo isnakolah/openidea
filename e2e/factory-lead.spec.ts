@@ -64,7 +64,9 @@ test("questions are answered from the dock with the keyboard, one after the othe
 test("what does not block can wait, and the message box is next when nothing is left", async ({ page }) => {
   const done = await open(page, "Lead");
   await expect(dock(page).getByRole("button", { name: "Later" })).toHaveCount(0);
-  await dock(page).getByRole("button", { name: /Keep the old photo sizes/ }).press("Enter");
+  await dock(page)
+    .getByRole("button", { name: /Keep the old photo sizes/ })
+    .press("Enter");
   await dock(page).getByRole("button", { name: "Later" }).press("Enter");
   await expect(dock(page)).not.toContainText("not blocking");
   await dock(page).getByRole("button", { name: "Add It" }).press("Enter");

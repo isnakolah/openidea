@@ -76,9 +76,7 @@ export function withLimits(full = false): FactorySnapshot {
         peakDiskGb: 3.8,
       })),
       parts: parts(full),
-      queue: full
-        ? [start({ kind: "check", task: 45, member: "Tester-2" }), start({ kind: "task", task: 47 })]
-        : [],
+      queue: full ? [start({ kind: "check", task: 45, member: "Tester-2" }), start({ kind: "task", task: 47 })] : [],
       plans: [
         { provider: "claude", window: "five_hour", usedPercent: 38, resetsMs: at("12:34") },
         { provider: "claude", window: "seven_day", usedPercent: 61, resetsMs: at("08:15", 4) },

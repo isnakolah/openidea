@@ -236,7 +236,13 @@ const cards: TaskCard[] = [
     candidate: "A",
     sinceMs: at("15:02"),
     pullRequest: pullRequest(8768, "Refuse orders after closing", "fix/CRT-733-refuse-after-closing", { threads: 2 }),
-    update: update("Jira", "comment", "Ida Holm", "Can the message tell guests when the shop opens again?", at("15:04")),
+    update: update(
+      "Jira",
+      "comment",
+      "Ida Holm",
+      "Can the message tell guests when the shop opens again?",
+      at("15:04"),
+    ),
   }),
   card(43, {
     title: "Table plan",

@@ -28,7 +28,10 @@ test("a linked ticket's question is answered from its Needs you", async ({ page 
   const done = await open(page, "TicketLinked");
   const linked = ticket(page, "CRT-733");
   await expect(linked.getByText("It waits for you: Add opensAt to the refusal?")).toBeVisible();
-  await linked.getByRole("complementary").getByRole("button", { name: /Add opensAt to the refusal/ }).click();
+  await linked
+    .getByRole("complementary")
+    .getByRole("button", { name: /Add opensAt to the refusal/ })
+    .click();
   await page.getByRole("button", { name: "Add It" }).click();
   await expect(linked.getByText("It waits for you: Add opensAt to the refusal?")).toHaveCount(0);
   done();
