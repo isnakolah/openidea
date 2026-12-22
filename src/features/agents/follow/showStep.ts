@@ -13,7 +13,6 @@ import {
   useStage,
   type EditorInput,
 } from "@/workbench/contributions";
-import { anchorOf } from "@/workbench/toolwindows/store";
 import { STEP_KIND } from "../model";
 import { useAgents } from "../store";
 import { spotlight } from "./editor";
@@ -52,16 +51,12 @@ let openedWindow: string | null = null;
 /** Counts the steps shown: a later one supersedes one still finding out what to open. */
 let showing = 0;
 
-/**
- * Frames where the agent works; `null` when the user looks elsewhere. The frame goes once the agent
- * has finished, and the last step keeps its height: it is still being read.
- */
+/** Frames where the agent works; `null` when the user looks elsewhere. The frame goes once the agent has finished. */
 export function frameStep(step: Step | null) {
   const panel = step ? panelOf(step.place) : null;
   const f = useFollow.getState();
   const done = !f.active && atLatest(f);
-  const tall = panel && panel !== "editor" && anchorOf(panel) === "bottom" ? panel : null;
-  setStageFrame(panel && !done ? { panel, who: "agent" } : null, tall);
+  setStageFrame(panel && !done ? { panel, who: "agent" } : null);
 }
 
 function showWindow(id: string) {
@@ -74,8 +69,8 @@ function showWindow(id: string) {
 
 /** The editor needs the height: closes the window Follow opened for an earlier step. */
 function leaveWindow() {
-  const { frame, tall } = useStage.getState();
-  if (openedWindow && (frame?.panel === openedWindow || tall === openedWindow)) toolWindowService().hide(openedWindow);
+  const { frame } = useStage.getState();
+  if (openedWindow && frame?.panel === openedWindow) toolWindowService().hide(openedWindow);
   openedWindow = null;
 }
 
