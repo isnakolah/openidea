@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { memo, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import type { CardUpdate, Decision, TaskCard, TaskSize } from "@/platform/ipc";
+import type { CardUpdate, Decision, ReviewCard, TaskCard, TaskSize } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Icon, IconButton, tooltipAttrs, type IconName } from "@/ui";
 import { duration, whenShort } from "../shared/format";
@@ -57,6 +57,7 @@ export const Card = memo(function Card(props: CardProps) {
   const { onOpen, onSelect, onMenu, onGrab, onHand } = props;
   const tx = useTx();
   const { mirror, update } = card;
+  const review = card.review ?? null;
   const done = card.state === "done";
   const asks = !mirror && (!!ask || card.state === "needsYou");
   const failed = !done && card.checksFailed > 0;
@@ -65,7 +66,8 @@ export const Card = memo(function Card(props: CardProps) {
     <div
       className={clsx(
         styles.card,
-        mirror ? styles.mirror : asks ? styles.asks : failed ? styles.failed : undefined,
+        // Somebody else's work, which the team does not build: a ticket in Jira, a colleague's pull request.
+        mirror || (review && !asks) ? styles.mirror : asks ? styles.asks : failed ? styles.failed : undefined,
         done && styles.done,
         still && !asks && !mirror && !done && styles.still,
         selected && styles.selected,
@@ -73,8 +75,9 @@ export const Card = memo(function Card(props: CardProps) {
       )}
       data-card={card.id}
       data-mirror={mirror ? mirror.kind : undefined}
+      data-review={review ? review.pullRequest : undefined}
       onClick={onOpen ? (e) => !onControl(e) && onOpen(card) : undefined}
-      onPointerDown={onGrab && !mirror ? (e) => !onControl(e) && onGrab(card, e) : undefined}
+      onPointerDown={onGrab && !mirror && !review ? (e) => !onControl(e) && onGrab(card, e) : undefined}
       onContextMenu={
         onMenu
           ? (e: MouseEvent) => {
@@ -117,6 +120,8 @@ export const Card = memo(function Card(props: CardProps) {
           <NeedsBadge decision={ask} variant="card" />
         ) : mirror ? (
           <Ticket card={card} />
+        ) : review ? (
+          <span className={clsx(styles.line, update && styles.one)}>{reviewLine(review, tx)}</span>
         ) : (
           <>
             {asks && (
@@ -148,16 +153,57 @@ export const Card = memo(function Card(props: CardProps) {
               Hand to Team
             </Button>
           )}
-          {who && <RoleFace role={who.role} size={18} title={faceTitle(who, card)} />}
+          {review && waitsForReview(review) && onOpen && (
+            <Button
+              size="small"
+              tabIndex={-1}
+              onClick={() => onOpen(card)}
+              {...tooltipAttrs("Read what the Reviewer drafted, and pick what is sent.")}
+            >
+              Review
+            </Button>
+          )}
+          {who && !review && <RoleFace role={who.role} size={18} title={faceTitle(who, card)} />}
           <CardTag card={card} unsized={unsized} stuck={stuck} />
           <span className={styles.grow} />
           {running && !stale && <span className={styles.age}>{duration(now - card.sinceMs)}</span>}
-          {!mirror && <CheckRing card={card} />}
+          {!mirror && !review && <CheckRing card={card} />}
         </div>
       )}
     </div>
   );
 });
+
+/** The person has not sent their review of it yet. */
+const waitsForReview = (r: ReviewCard) => r.state === "open" && (r.stage === "reading" || r.stage === "drafted");
+
+/** Where the review of a colleague's pull request stands, in a line. */
+export function reviewLine(r: ReviewCard, tx: ReturnType<typeof useTx>): string {
+  if (r.state === "merged") return tx("The pull request was merged");
+  if (r.state === "abandoned") return tx("The pull request was abandoned");
+  const { author, drafted, sent, replied } = r;
+  switch (r.stage) {
+    case "reading":
+      return author ? tx`${author} asks for your review. The Reviewer reads it` : tx("The Reviewer reads it");
+    case "drafted": {
+      const asks = author ? tx`${author} asks for your review.` : tx("Your review is asked for.");
+      const has =
+        drafted === 0
+          ? tx("No comment is drafted")
+          : drafted === 1
+            ? tx("1 comment is drafted")
+            : tx`${drafted} comments are drafted`;
+      return `${asks} ${has}`;
+    }
+    case "sending":
+      return tx("Sending…");
+    default:
+      if (replied > 0)
+        return replied === 1 ? tx("1 of your comments was answered") : tx`${replied} of your comments were answered`;
+      if (sent === 0) return tx("You sent your vote");
+      return sent === 1 ? tx("You sent 1 comment") : tx`You sent ${sent} comments`;
+  }
+}
 
 /** What its member says to be doing on it now, which is newer than the card's own line. */
 const doing = (card: TaskCard, who: Holder | null | undefined) =>
@@ -177,7 +223,9 @@ function Refs({ card, branch }: { card: TaskCard; branch: string | null }) {
   const threads = pr?.state === "open" ? pr.threads : 0;
   return (
     <>
-      <span className={styles.ref}>{mirror ? mirror.key : `#${card.id}`}</span>
+      <span className={styles.ref}>
+        {mirror ? mirror.key : card.review ? tx`PR ${card.review.pullRequest}` : `#${card.id}`}
+      </span>
       {!mirror && ticket && (
         <button
           type="button"
@@ -340,6 +388,7 @@ function CardTag({ card, unsized, stuck }: Pick<CardProps, "card" | "unsized" | 
     </span>
   );
   if (mirror) return mirror.kind === "following" ? tag(tx("Following")) : null;
+  if (card.review) return card.review.stage === "sent" ? tag(tx("Reviewed")) : null;
   if (isHeld(card)) return tag(tx("Held"), styles.high, hold!.text);
   if (stuck) return tag(tx("Stuck"), styles.high);
   if (checksFailed > 0)

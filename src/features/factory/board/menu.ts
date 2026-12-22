@@ -4,7 +4,7 @@ import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { writeClipboardText } from "@/platform/clipboard";
 import { openExternalUrl } from "@/platform/openUrl";
-import type { Decision, TaskCard, TaskChange, TaskPriority, TaskSize } from "@/platform/ipc";
+import type { Decision, ReviewCard, TaskCard, TaskChange, TaskPriority, TaskSize } from "@/platform/ipc";
 import type { MenuItem } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
@@ -99,6 +99,7 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
     run: () => void writeClipboardText(`#${card.id} ${card.title}`),
   };
   if (card.mirror) return mirrorMenu(card, open, copy, fixed);
+  if (card.review) return reviewMenu(card.review, card.title, open);
   const pr = card.pullRequest?.url;
   const { ticket } = card;
   const elsewhere: MenuItem[] = [
@@ -170,6 +171,17 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
       disabled: fixed,
       run: () => void act({ type: "setAside", task: card.id, reason: "" }),
     },
+  ];
+}
+
+/** A colleague's pull request the person reviews: nothing of it is planned, sized or ordered. */
+function reviewMenu(review: ReviewCard, title: string, open: ItemRow): MenuItem[] {
+  const { url } = review;
+  return [
+    open,
+    ...(url ? [{ label: "Open in Azure DevOps", run: () => void openExternalUrl(url) }] : []),
+    { kind: "separator" },
+    { label: "Copy Name", run: () => void writeClipboardText(`${tx`PR ${review.pullRequest}`} ${title}`) },
   ];
 }
 

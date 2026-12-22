@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
 import { workScenes } from "../sample/board";
+import { draftedReview, sentReview } from "../sample/review";
 import { currentScene, setScene } from "../sample/scene";
 import { tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
@@ -244,4 +245,28 @@ it("shows the views other parts add, in the tab's order, and what waits in them"
   // A view that is not there any more leaves the board.
   act(() => off.forEach((dispose) => dispose()));
   expect(document.querySelector("[data-factory-board]")).toBeTruthy();
+});
+
+it("draws a colleague's pull request as what it is, not as a task in review", async () => {
+  const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
+  const { card: asked } = draftedReview();
+  const { card: sent } = sentReview();
+  const scene = { ...factory, cards: [...factory.cards, asked, { ...sent, id: 62 }] };
+  setScene({ factory: scene });
+  useFactory.setState({ factory: scene });
+  render(<BoardEditor />);
+
+  const waiting = card(asked.id).parentElement!;
+  expect(waiting.closest("section")).toBe(lane("In review"));
+  expect(waiting).toHaveTextContent("PR 8790");
+  expect(waiting).not.toHaveTextContent(`#${asked.id}`);
+  expect(waiting).toHaveTextContent("Noor Bakr asks for your review. 4 comments are drafted");
+  expect(within(waiting).queryByRole("img", { name: /checks?/ })).toBeNull();
+  fireEvent.click(within(waiting).getByRole("button", { name: "Review" }));
+  expect(run).toHaveBeenCalledWith("factory.task.open", { task: asked.id });
+
+  const done = card(62).parentElement!;
+  expect(done).toHaveTextContent("1 of your comments was answered");
+  expect(done).toHaveTextContent("Reviewed");
+  expect(within(done).queryByRole("button", { name: "Review" })).toBeNull();
 });
