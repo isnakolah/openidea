@@ -4,6 +4,7 @@ import type {
   CleanupReceipt,
   DesignBook,
   FactoryAction,
+  FactoryCoverage,
   FactoryHost,
   FactoryKind,
   FactoryProject,
@@ -40,6 +41,10 @@ export interface FactoryClient {
   retroMake(fromMs: number | null): Promise<Retro>;
   proof(digest: string): Promise<FactoryProofData>;
   candidateDiff(task: number, letter: string, against: string | null): Promise<string>;
+  /** What the checks of a candidate covered; `null` when none of them left a report. */
+  coverage(task: number, letter: string): Promise<FactoryCoverage | null>;
+  /** The text of a file of a task's checkout. */
+  readFile(path: string): Promise<string>;
   restorePreview(version: number): Promise<FactoryRestorePreview>;
   /** One source, or all when `null`. */
   refreshSources(source: string | null): Promise<void>;
@@ -77,6 +82,8 @@ const hostClient: FactoryClient = {
   retroMake: (fromMs) => call(commands.factoryRetroMake(fromMs)),
   proof: (digest) => call(commands.factoryProof(digest)),
   candidateDiff: (task, letter, against) => call(commands.factoryCandidateDiff(task, letter, against)),
+  coverage: (task, letter) => call(commands.factoryCoverage(task, letter)),
+  readFile: (path) => call(commands.fsReadText(path)),
   restorePreview: (version) => call(commands.factoryRestorePreview(version)),
   refreshSources: async (source) => void (await call(commands.factoryRefreshSources(source))),
   cleanupPreview: () => call(commands.factoryCleanupPreview()),

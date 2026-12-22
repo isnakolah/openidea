@@ -1,4 +1,5 @@
 /** A task's pages in the one tab, and the actions that go there and back. */
+import { createElement } from "react";
 import { proofName } from "../shared/proof-name";
 import { registerActions, executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
@@ -15,9 +16,13 @@ import { writeToLead } from "../place/Conversation";
 import { activatePlace } from "../place/source";
 import { loadTask, useFactory } from "../store";
 import { PlaceBanner, usePlaceBanner } from "./banner";
+import { activateChecks } from "./checksActions";
+import { tallyOf } from "./checksModel";
 import { showInPlace } from "./surface";
 import { arrive, canGoBack, editThere, goBack, openTask, showMessage, showTab } from "./open";
 import { beforeIt, candidateOf, TASK_KIND, type TaskTab } from "./places";
+import { usePickedProof } from "./proof";
+import { openTaskSubView, registerTaskSubView } from "./taskViews";
 
 const numberIn = (arg: unknown, key = "task"): number | null => {
   const value = typeof arg === "object" && arg !== null ? (arg as Record<string, unknown>)[key] : arg;
@@ -48,6 +53,8 @@ function titleOf(input: EditorInput): string {
   return title ? `#${task} ${title}` : `#${task}`;
 }
 
+const ChecksPage = lazyComponent(() => import("./ChecksPage").then((m) => m.ChecksPage));
+
 const ICONS: Record<TaskTab["view"], IconName> = {
   place: "document",
   live: "people",
@@ -77,6 +84,16 @@ export function activateTask(): () => void {
       icon: (input) => ICONS[(input.data as TaskTab).view],
       restorable: true,
     }),
+    registerTaskSubView({
+      id: "checks",
+      count: (detail) => {
+        const { passed, total } = tallyOf(detail);
+        return total ? `${passed}/${total}` : null;
+      },
+      failed: (detail) => tallyOf(detail).failed > 0,
+      render: (props) => createElement(ChecksPage, props),
+    }),
+    activateChecks(),
     activatePlace(),
     registerEditorBanner({ id: "factory.task", order: 5, useBanner: usePlaceBanner, component: PlaceBanner }),
     registerActions([
@@ -191,7 +208,14 @@ export function activateTask(): () => void {
           const { openTask: open } = useFactory.getState();
           // What was recorded where the result runs is played there.
           if (proof.kind === "recording" && open !== null && showInPlace(open, true)) return;
-          await showTab({ task: useFactory.getState().openTask ?? 0, view: "proof", proof }, true);
+          // Evidence of a check is shown with that check.
+          const detail = open === null ? undefined : useFactory.getState().details.get(open);
+          const check = detail?.checks.find((c) => c.proof.some((p) => p.digest === proof.digest));
+          if (open !== null && check) {
+            usePickedProof.setState({ digest: proof.digest });
+            return openTaskSubView(open, "checks", { check: check.id });
+          }
+          await showTab({ task: open ?? 0, view: "proof", proof }, true);
         },
       },
       {
