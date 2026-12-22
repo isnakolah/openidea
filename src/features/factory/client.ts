@@ -11,6 +11,7 @@ import type {
   FactoryReceipt,
   FactoryRestorePreview,
   FactorySnapshot,
+  Health,
   MemoryHit,
   MemoryQuery,
   Retro,
@@ -38,6 +39,8 @@ export interface FactoryClient {
   search(query: MemoryQuery): Promise<MemoryHit[]>;
   retros(): Promise<Retro[]>;
   retroMake(fromMs: number | null): Promise<Retro>;
+  /** What keeps going wrong and what is done about it; the numbers for each part between two `edges`. */
+  health(edges: number[]): Promise<Health>;
   proof(digest: string): Promise<FactoryProofData>;
   candidateDiff(task: number, letter: string, against: string | null): Promise<string>;
   restorePreview(version: number): Promise<FactoryRestorePreview>;
@@ -75,6 +78,7 @@ const hostClient: FactoryClient = {
   search: (query) => call(commands.factorySearch(query)),
   retros: () => call(commands.factoryRetros()),
   retroMake: (fromMs) => call(commands.factoryRetroMake(fromMs)),
+  health: (edges) => call(commands.factoryHealth(edges)),
   proof: (digest) => call(commands.factoryProof(digest)),
   candidateDiff: (task, letter, against) => call(commands.factoryCandidateDiff(task, letter, against)),
   restorePreview: (version) => call(commands.factoryRestorePreview(version)),

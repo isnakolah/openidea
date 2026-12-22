@@ -468,6 +468,7 @@ const ICONS = {
   "show-import-statements": "actions/showImportStatements",
   lock: "general/locked",
   unlock: "openidea/general/unlocked",
+  "shield-check": "openidea/general/shieldCheck",
   scratches: "fileTypes/scratches",
   "external-link": "ide/externalLink",
   "collapse-all": "general/collapseAll",

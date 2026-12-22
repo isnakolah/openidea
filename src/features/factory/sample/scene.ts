@@ -9,6 +9,7 @@ import type {
   FactoryProject,
   FactoryRestorePreview,
   FactorySnapshot,
+  Health,
   MemoryHit,
   Retro,
   Setup,
@@ -17,6 +18,7 @@ import type {
 } from "@/platform/ipc";
 import { isTauri } from "@/platform/ipc";
 import { toolWindowService } from "@/workbench/contributions";
+import { healthScenes } from "./health";
 import { boardScenes } from "./scenes/board";
 import { coinScenes } from "./scenes/coin";
 import { designScenes } from "./scenes/design";
@@ -32,6 +34,7 @@ export interface Scene {
   design?: DesignBook;
   skills?: Skill[];
   retros?: Retro[];
+  health?: Health;
   hits?: MemoryHit[];
   setup?: Setup | null;
   hosts?: FactoryHost[];
@@ -53,6 +56,7 @@ const scenes: Scenes = {
   ...taskScenes,
   ...setupScenes,
   ...manageScenes,
+  ...healthScenes,
   ...designScenes,
   ...coinScenes,
 };
