@@ -2217,7 +2217,7 @@ fn keeps_failing() -> (World, HealthSuggestion) {
         w.land(id);
     }
     let found = health::open(&w.state, w.now).remove(0).suggestion;
-    assert_eq!(w.state.book.health.waiting, [found.id.clone()]);
+    assert_eq!(w.state.book.health.waiting, std::slice::from_ref(&found.id));
     (w, found)
 }
 
