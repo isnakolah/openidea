@@ -20,12 +20,10 @@
   --tone: var(--info);
 }
 
-.ring[data-tone="near"] {
-  --tone: var(--warning);
-}
-
+/* At a limit work waits; nothing is broken. */
+.ring[data-tone="near"],
 .ring[data-tone="full"] {
-  --tone: var(--danger);
+  --tone: var(--warning);
 }
 
 .ring > i {

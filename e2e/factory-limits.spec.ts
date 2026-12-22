@@ -76,6 +76,12 @@ test("a click elsewhere saves the field and closes the popup", async ({ page }) 
 test("at a limit the popup says what waits, and more memory lets it go on", async ({ page }) => {
   const done = await open(page, "LimitsFull");
   await expect(ring(page)).toHaveAccessibleName("Limits: memory is at its limit, 2 starts wait");
+  // Amber: work waits, nothing is broken.
+  const tones = await ring(page).evaluate((el) => {
+    const of = (name: string, from: Element) => getComputedStyle(from).getPropertyValue(name).trim();
+    return { ring: of("--tone", el), warning: of("--warning", document.documentElement) };
+  });
+  expect(tones.ring).toBe(tones.warning);
   const waiting = popup(page).getByRole("status").filter({ hasText: "Memory is at its limit." });
   await expect(waiting).toContainText("2 starts wait and go on by themselves");
   await expect(waiting).toContainText("the tests of #45 and #47 Email confirmation");
