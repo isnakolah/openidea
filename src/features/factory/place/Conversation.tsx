@@ -159,7 +159,7 @@ function usePlaceholder(factory: FactorySnapshot, page: Page | null, quoted: boo
   const playing = useActiveInput()?.kind === surface && surface === "game";
   if (quoted) return t("Ask the Lead about this comment");
   if (page?.ticket) return t`Ask the Lead about ${page.ticket}`;
-  if (page?.task != null) return t`Ask the Lead about #${page.task}, or any task`;
+  if (page?.task != null && !page.file) return t`Ask the Lead about #${page.task}, or any task`;
   if (playing) return t("Message the Lead, or pause and point at it");
   return factory.cards.length ? t("Message the Lead") : t("What do you want built next?");
 }
