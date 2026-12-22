@@ -15,6 +15,7 @@ import type {
   FactorySnapshot,
   JiraDossier,
   JiraTransitionOutcome,
+  Health,
   MemoryHit,
   MemoryQuery,
   Retro,
@@ -44,6 +45,8 @@ export interface FactoryClient {
   search(query: MemoryQuery): Promise<MemoryHit[]>;
   retros(): Promise<Retro[]>;
   retroMake(fromMs: number | null): Promise<Retro>;
+  /** What keeps going wrong and what is done about it; the numbers for each part between two `edges`. */
+  health(edges: number[]): Promise<Health>;
   proof(digest: string): Promise<FactoryProofData>;
   /** A recorded run of an API flow, with everything its steps sent and got. */
   flowRun(digest: string): Promise<FactoryFlowRun>;
@@ -95,6 +98,7 @@ const hostClient: FactoryClient = {
   search: (query) => call(commands.factorySearch(query)),
   retros: () => call(commands.factoryRetros()),
   retroMake: (fromMs) => call(commands.factoryRetroMake(fromMs)),
+  health: (edges) => call(commands.factoryHealth(edges)),
   proof: (digest) => call(commands.factoryProof(digest)),
   flowRun: (digest) => call(commands.factoryFlowRun(digest)),
   candidateDiff: (task, letter, against) => call(commands.factoryCandidateDiff(task, letter, against)),

@@ -222,37 +222,11 @@ impl Setting {
                 let record = state.tasks.get(task).ok_or_else(gone)?;
                 let check =
                     StandingCheck { id: id.to_owned(), text: check_for(record), paths: record.may_touch.clone() };
-                state.ledger.checks.retain(|c| c.id != id);
-                state.ledger.checks.push(check.clone());
-                let mut added = 0;
-                let open = |t: &&mut TaskRecord| {
-                    t.card.state == TaskState::Planned
-                        && !t.checks_locked
-                        && t.checks.iter().all(|c| c.id != id)
-                        && (check.paths.is_empty()
-                            || t.may_touch.is_empty()
-                            || check.paths.iter().any(|a| t.may_touch.iter().any(|b| overlap(a, b))))
-                };
-                for t in state.tasks.values_mut().filter(open) {
-                    t.checks.push(task_check(&check));
-                    t.card.checks_total = t.checks.len() as u32;
-                    added += 1;
-                }
-                let planned = if added == 0 { String::new() } else { format!(" and to {added} planned") };
-                Ok((Undo::StandingCheck { id: id.to_owned() }, format!("Added to new tasks{planned}")))
+                Ok(add_check(state, check))
             }
             Self::Testers(n) => {
-                let before = state.limits.clone();
                 let was = setup(state, Role::Tester)?.count;
-                let mut parts = vec![Undo::Count { role: Role::Tester, before: was, after: *n }];
-                if before.testers < *n {
-                    let mut after = before.clone();
-                    after.testers = *n;
-                    set_owner_limits(state, &after);
-                    parts.push(Undo::OwnerLimits { before, after });
-                }
-                setup(state, Role::Tester)?.count = *n;
-                Ok((Undo::All { parts }, format!("{n} tasks tried out at once instead of {was}")))
+                Ok((set_count(state, Role::Tester, *n)?, format!("{n} tasks tried out at once instead of {was}")))
             }
             Self::BuilderEffort(effort) => {
                 let setup = setup(state, Role::Builder)?;
@@ -292,6 +266,48 @@ impl Setting {
     }
 }
 
+/// Gives every new task `check`, and those that are planned and still open.
+pub(crate) fn add_check(state: &mut State, check: StandingCheck) -> (Undo, String) {
+    let id = check.id.clone();
+    state.ledger.checks.retain(|c| c.id != id);
+    state.ledger.checks.push(check.clone());
+    let mut added = 0;
+    let open = |t: &&mut TaskRecord| {
+        t.card.state == TaskState::Planned
+            && !t.checks_locked
+            && t.checks.iter().all(|c| c.id != id)
+            && (check.paths.is_empty()
+                || t.may_touch.is_empty()
+                || check.paths.iter().any(|a| t.may_touch.iter().any(|b| overlap(a, b))))
+    };
+    for t in state.tasks.values_mut().filter(open) {
+        t.checks.push(task_check(&check));
+        t.card.checks_total = t.checks.len() as u32;
+        added += 1;
+    }
+    let planned = if added == 0 { String::new() } else { format!(" and to {added} planned") };
+    (Undo::StandingCheck { id }, format!("Added to new tasks{planned}"))
+}
+
+/// Changes how many of a role there are, and the limit with it when it is lower: the person agreed.
+pub(crate) fn set_count(state: &mut State, role: Role, count: u32) -> IdeResult<Undo> {
+    let before = state.limits.clone();
+    let was = setup(state, role)?.count;
+    let mut parts = vec![Undo::Count { role, before: was, after: count }];
+    let mut after = before.clone();
+    match role {
+        Role::Tester => after.testers = after.testers.max(count),
+        Role::Builder => after.builders = after.builders.max(count),
+        _ => {}
+    }
+    if after != before {
+        set_owner_limits(state, &after);
+        parts.push(Undo::OwnerLimits { before, after });
+    }
+    setup(state, role)?.count = count;
+    Ok(Undo::All { parts })
+}
+
 fn setup(state: &mut State, role: Role) -> IdeResult<&mut RoleSetup> {
     state.team.iter_mut().find(|s| s.role == role).ok_or_else(|| IdeError::unavailable("The team has no such role"))
 }
@@ -325,7 +341,7 @@ fn check_for(record: &TaskRecord) -> String {
 }
 
 /// One line of at most 160 characters: it ends up in titles and instructions.
-fn short(text: &str) -> String {
+pub(crate) fn short(text: &str) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     match line.char_indices().nth(160) {
         Some((at, _)) => format!("{}…", line[..at].trim_end()),
@@ -453,7 +469,7 @@ pub fn make(state: &State, from_ms: f64, now_ms: f64) -> IdeResult<Retro> {
     })
 }
 
-type Span = (f64, f64);
+pub(crate) type Span = (f64, f64);
 
 fn overlap_ms(a: Span, b: Span) -> f64 {
     (a.1.min(b.1) - a.0.max(b.0)).max(0.0)
@@ -538,16 +554,23 @@ fn spent(state: &State, task: &TaskRecord, from_ms: f64, now_ms: f64) -> Spent {
 
 /// From a request to a Tester until someone took it.
 fn waits(state: &State, task: u32, from: f64, until: f64) -> Vec<Span> {
-    let to_tester = |d: &Delivery| {
+    waits_for(state, Role::Tester, Some(task), from, until).into_iter().map(|(_, span)| span).collect()
+}
+
+/// From each request of a task to somebody of `role` until someone took it.
+pub(crate) fn waits_for(state: &State, role: Role, task: Option<u32>, from: f64, until: f64) -> Vec<(u32, Span)> {
+    let to_role = |d: &Delivery| {
         let name = d.member.as_deref().unwrap_or(&d.to);
-        state.members.iter().find(|m| m.name == name).map_or(d.to.starts_with("Tester"), |m| m.role == Role::Tester)
+        let member = state.members.iter().find(|m| m.name == name);
+        member.map_or(d.to.starts_with(crate::policy::word(role)), |m| m.role == role)
     };
     state
         .messages
         .iter()
-        .filter(|m| m.task == Some(task) && m.at_ms >= from && m.at_ms <= until)
-        .flat_map(|m| m.deliveries.iter().filter(|d| to_tester(d)).map(move |d| (m, d)))
-        .filter_map(|(m, d)| {
+        .filter_map(|m| Some((m.task?, m)))
+        .filter(|(t, m)| task.is_none_or(|task| task == *t) && m.at_ms >= from && m.at_ms <= until)
+        .flat_map(|(t, m)| m.deliveries.iter().filter(|d| to_role(d)).map(move |d| (t, m, d)))
+        .filter_map(|(t, m, d)| {
             let taken = match d.state {
                 DeliveryState::Queued => until,
                 DeliveryState::PickedUp => d.at_ms,
@@ -561,7 +584,7 @@ fn waits(state: &State, task: u32, from: f64, until: f64) -> Vec<Span> {
                 }
                 _ => return None,
             };
-            (taken > m.at_ms).then_some((m.at_ms, taken.min(until)))
+            (taken > m.at_ms).then_some((t, (m.at_ms, taken.min(until))))
         })
         .collect()
 }
@@ -581,7 +604,7 @@ fn joined(mut spans: Vec<Span>) -> Vec<Span> {
 }
 
 /// Sent back by a Tester or by the merge, or by the person as a new round.
-fn came_back(task: &TaskRecord) -> bool {
+pub(crate) fn came_back(task: &TaskRecord) -> bool {
     task.card.returns > 0 || task.rounds.len() > 1
 }
 
@@ -608,7 +631,7 @@ fn failed(state: &State, from_ms: f64, now_ms: f64) -> Vec<BriefLine> {
 }
 
 /// The last word on a candidate.
-fn verdict<'a>(state: &'a State, task: u32, letter: &str) -> Option<&'a Message> {
+pub(crate) fn verdict<'a>(state: &'a State, task: u32, letter: &str) -> Option<&'a Message> {
     let of =
         |m: &&Message| m.task == Some(task) && m.kind == MessageKind::Result && m.candidate.as_deref() == Some(letter);
     state.messages.iter().rev().find(of)
@@ -738,11 +761,11 @@ fn access(state: &State, from_ms: f64, now_ms: f64) -> Vec<BriefLine> {
         .collect()
 }
 
-fn given(grant: &Grant) -> bool {
+pub(crate) fn given(grant: &Grant) -> bool {
     matches!(grant.state, GrantState::Active | GrantState::Used | GrantState::Ended)
 }
 
-fn times(n: usize) -> String {
+pub(crate) fn times(n: usize) -> String {
     match n {
         0 => "never".into(),
         1 => "once".into(),
@@ -947,7 +970,7 @@ fn more_effort(now: Option<&str>) -> Option<&'static str> {
     }
 }
 
-fn duration(ms: f64) -> String {
+pub(crate) fn duration(ms: f64) -> String {
     let minutes = (ms / MINUTE).round() as i64;
     match (minutes / (24 * 60), minutes / 60 % 24, minutes % 60) {
         (0, 0, 0) => "less than a minute".into(),

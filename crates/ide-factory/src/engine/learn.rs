@@ -46,7 +46,11 @@ fn relevant<'a>(state: &'a State, task: &TaskRecord) -> Vec<&'a Lesson> {
     let mut out: Vec<&Lesson> =
         state.book.lessons.iter().filter(|l| !l.retired && l.task != Some(task.card.id) && applies(l, task)).collect();
     out.sort_by(|a, b| first(task, a, b));
-    out.truncate(TOLD);
+    // What the person agreed to is told whatever else there is.
+    let rules = &state.book.health.rules;
+    let agreed = |l: &&Lesson| rules.iter().any(|r| r.lesson.as_ref() == Some(&l.id));
+    out.sort_by_key(|l| !agreed(l));
+    out.truncate(TOLD.max(out.iter().filter(|l| agreed(l)).count()));
     out
 }
 
@@ -100,7 +104,14 @@ pub(super) fn from_returns(c: &mut Change<'_>, id: u32) {
     }
 }
 
-fn keep(c: &mut Change<'_>, text: &str, why: &str, paths: Vec<String>, task: Option<u32>, by: &str) -> String {
+pub(super) fn keep(
+    c: &mut Change<'_>,
+    text: &str,
+    why: &str,
+    paths: Vec<String>,
+    task: Option<u32>,
+    by: &str,
+) -> String {
     let text = short(text);
     if let Some(same) = c.state.book.lessons.iter_mut().find(|l| l.text == text) {
         // Learned again: it counts from now.

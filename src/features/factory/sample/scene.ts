@@ -12,6 +12,7 @@ import type {
   FactoryRestorePreview,
   FactorySnapshot,
   JiraDossier,
+  Health,
   MemoryHit,
   Retro,
   Setup,
@@ -23,6 +24,7 @@ import { toolWindowService } from "@/workbench/contributions";
 import { workScenes } from "./board";
 import { checksScenes } from "./checks";
 import { flowScenes } from "./flows";
+import { healthScenes } from "./health";
 import { boardScenes } from "./scenes/board";
 import { changesScenes } from "./scenes/changes";
 import { coinScenes } from "./scenes/coin";
@@ -49,6 +51,7 @@ export interface Scene {
   design?: DesignBook;
   skills?: Skill[];
   retros?: Retro[];
+  health?: Health;
   hits?: MemoryHit[];
   setup?: Setup | null;
   hosts?: FactoryHost[];
@@ -82,6 +85,7 @@ const scenes: Scenes = {
   ...leadScenes,
   ...setupScenes,
   ...manageScenes,
+  ...healthScenes,
   ...designScenes,
   ...coinScenes,
 };

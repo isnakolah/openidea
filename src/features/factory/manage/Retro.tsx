@@ -1,8 +1,8 @@
 /** Retrospectives: where the time went, what came back, and at most a few proposals to approve. */
-import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
+import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import type { BriefLine, FactorySnapshot, Lesson, Retro, RetroProposal } from "@/platform/ipc";
+import type { BriefLine, FactorySnapshot, Retro, RetroProposal } from "@/platform/ipc";
 import { Button, EmptyState, Select, Spinner, T } from "@/ui";
 import { factoryClient } from "../client";
 import { day, duration } from "../shared/format";
@@ -39,7 +39,7 @@ const Tasks = ({ ids }: { ids: readonly number[] }) =>
 
 interface ProposalProps {
   proposal: RetroProposal;
-  number: number | null;
+  number: number;
   onAnswer: (approve: boolean) => Promise<void>;
 }
 
@@ -50,22 +50,16 @@ function Proposal({ proposal: p, number, onAnswer }: ProposalProps) {
     setBusy(true);
     void onAnswer(approve).finally(() => setBusy(false));
   };
-  const earlier = number === null;
   return (
     <article className={styles.proposal} aria-label={p.title}>
       <h4>
-        {number !== null && <span className={styles.muted}>{number}</span>} {p.title}
+        <span className={styles.muted}>{number}</span> {p.title}
       </h4>
       <p>
         <LinkedText>{p.why}</LinkedText>
       </p>
-      {p.effect && (
-        <p>
-          <b>{tx("Since then:")}</b> <LinkedText>{p.effect}</LinkedText>
-        </p>
-      )}
       <div className={styles.answers}>
-        {p.approved === null || earlier ? (
+        {p.approved === null ? (
           <>
             <Button
               size="small"
@@ -73,10 +67,10 @@ function Proposal({ proposal: p, number, onAnswer }: ProposalProps) {
               disabled={busy}
               onClick={() => answer(true)}
             >
-              {earlier ? "Keep It" : "Approve"}
+              Approve
             </Button>
             <Button size="small" variant="ghost" disabled={busy} onClick={() => answer(false)}>
-              {earlier ? "Remove It" : "Decline"}
+              Decline
             </Button>
           </>
         ) : (
@@ -177,45 +171,22 @@ function Review({
             ))
           )}
         </Section>
-        {retro.earlier.length > 0 && (
-          <Section title="Earlier proposals, and what they did">
-            {retro.earlier.map((p) => (
-              <Proposal key={p.id} proposal={p} number={null} onAnswer={(approve) => onAnswer(p, approve)} />
-            ))}
-          </Section>
-        )}
+        <Agreed />
       </div>
     </div>
   );
 }
 
-/** What earlier work taught, told to whoever starts similar work. */
-function Lessons({ lessons, fixed }: { lessons: readonly Lesson[]; fixed: boolean }) {
+/** What was agreed earlier and what the team learned stand in Health, with what each of them changed. */
+function Agreed() {
   const tx = useTx();
-  const known = lessons.filter((l) => !l.retired).sort((a, b) => b.atMs - a.atMs);
-  if (known.length === 0) return null;
   return (
-    <Section title="What the team remembers">
-      {known.map((l) => (
-        <article key={l.id} className={styles.proposal} aria-label={l.text}>
-          <p>
-            <LinkedText>{l.text}</LinkedText>
-          </p>
-          <div className={styles.answers}>
-            <span className={clsx(styles.muted, styles.grow)}>
-              <LinkedText>{l.why}</LinkedText>
-              {l.paths.length > 0 && ` · ${l.paths.join(", ")}`}
-              {l.given.length > 0 && ` · ${tx`told ${l.given.length} times, came back ${l.cameBack.length} times`}`}
-            </span>
-            {!fixed && (
-              <Button size="small" variant="ghost" onClick={() => void change({ type: "forgetLesson", lesson: l.id })}>
-                Forget
-              </Button>
-            )}
-          </div>
-        </article>
-      ))}
-    </Section>
+    <div className={styles.answers}>
+      <span className={styles.muted}>{tx("What was agreed earlier, what the team learned and what it changed:")}</span>
+      <Button size="small" onClick={() => void executeAction("factory.health.open")}>
+        Open Health
+      </Button>
+    </div>
   );
 }
 
@@ -262,20 +233,6 @@ export function RetroSection({ factory }: { factory: FactorySnapshot }) {
         <Spinner size={14} />
       </EmptyState>
     );
-  const lessons = (
-    <Lessons lessons={factory.lessons ?? []} fixed={factory.external !== "none" || !factory.host.connected} />
-  );
-  if (!retro && factory.lessons?.some((l) => !l.retired))
-    return (
-      <div className={styles.pane}>
-        <div className={styles.answers}>
-          <span className={styles.muted}>{error ?? tx("No retrospective yet")}</span>
-          <span className={styles.grow} />
-          {button}
-        </div>
-        {lessons}
-      </div>
-    );
   if (!retro)
     return (
       <EmptyState title={error ?? "No retrospective yet"} actions={button}>
@@ -321,7 +278,6 @@ export function RetroSection({ factory }: { factory: FactorySnapshot }) {
           if (await change({ type: "answerProposal", proposal: p.id, approve })) await read();
         }}
       />
-      {lessons}
     </div>
   );
 }

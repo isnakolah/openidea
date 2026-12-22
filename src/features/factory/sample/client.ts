@@ -13,6 +13,7 @@ import type {
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
 import { applyDesign } from "./design";
+import { applyHealth, noHealth } from "./health";
 import { currentScene, type Scene } from "./scene";
 
 const missing = (what: string) => Promise.reject(new Error(`The sample has no ${what}`));
@@ -245,6 +246,7 @@ export const sampleClient: FactoryClient = {
     let task: number | null = null;
     let made: string | null = null;
     let next = { ...factory, revision };
+    const healed = scene.health && applyHealth(scene.health, action);
     if (action.type === "post" || action.type === "askLead") {
       const ask = action.type === "askLead" ? action : null;
       const post = action.type === "post" ? action : null;
@@ -337,6 +339,10 @@ export const sampleClient: FactoryClient = {
       const applied = applyDesign(scene.design, action);
       scene.design = applied.book;
       made = applied.made;
+    } else if (healed) {
+      scene.health = healed.health;
+      made = healed.made;
+      next = { ...next, healthWaiting: healed.health.suggestions.length };
     } else {
       ({ next, task } = onTicket(scene, next, action) ?? changed(next, action));
       const detail = task === null ? undefined : scene.tasks?.[task];
@@ -366,6 +372,7 @@ export const sampleClient: FactoryClient = {
   skills: async () => currentScene()?.skills ?? [],
   search: async () => currentScene()?.hits ?? [],
   retros: async () => currentScene()?.retros ?? [],
+  health: async (edges) => currentScene()?.health ?? noHealth(edges),
   retroMake: async () => currentScene()?.retros?.[0] ?? missing("retrospective"),
   proof: async (digest) => ({
     mime: "text/plain",

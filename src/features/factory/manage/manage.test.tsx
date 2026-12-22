@@ -539,6 +539,18 @@ describe("the record", () => {
     expect(client.retros).toHaveBeenCalledTimes(2);
   });
 
+  it("leaves what was agreed earlier to Health", async () => {
+    const open = vi.fn();
+    const dispose = registerActions([{ id: "factory.health.open", title: "Health", run: open }]);
+    show(later());
+    client.retros.mockResolvedValue([buildRetro()]);
+    await reactAct(async () => void render(<RetroSection factory={later()} />));
+    for (const p of buildRetro().earlier) expect(screen.queryByText(p.title)).toBeNull();
+    await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Open Health" })));
+    expect(open).toHaveBeenCalledOnce();
+    dispose();
+  });
+
   it("opens the first section for an unknown one", () => {
     expect(sectionOf({ section: "nowhere" })).toBe("usage");
     expect(sectionOf({ section: "retro" })).toBe("retro");

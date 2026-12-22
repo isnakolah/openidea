@@ -366,6 +366,7 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
         // The host knows this one.
         outside: None,
         tickets: state.book.tickets.clone(),
+        health_waiting: state.book.health.waiting.len() as u32,
     }
 }
 
