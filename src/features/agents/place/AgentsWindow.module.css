@@ -18,6 +18,10 @@
   font: inherit;
   font-weight: 600;
 }
+.wholeTitle {
+  max-width: 100%;
+  min-width: 0;
+}
 .windowTitle:hover {
   background: var(--bg-toolbar-hover);
 }
@@ -90,6 +94,15 @@
   flex-direction: column;
   max-height: min(480px, 70vh);
   padding-top: 6px;
+}
+.wide {
+  width: min(360px, 90vw);
+}
+.popupTools {
+  flex: none;
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2) var(--space-2);
 }
 .lower {
   position: relative;

@@ -179,6 +179,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::AnswerAccess { .. }
         | A::RevokeAccess { .. }
         | A::AskPerson { .. }
+        | A::PassToTeam { .. }
         | A::RecordChange { .. }
         | A::ReplaceMember { .. }
         | A::SetModel { .. }
@@ -229,6 +230,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
 
         A::Pause { .. }
         | A::Resume
+        | A::AskLead { .. }
         | A::Decide { .. }
         | A::UndoChange { .. }
         | A::SetLimits { .. }
@@ -266,6 +268,7 @@ fn team_task(action: &FactoryAction) -> Option<u32> {
         | A::Handover { task, .. }
         | A::Report { task, .. }
         | A::Stuck { task, .. }
+        | A::PassToTeam { task, .. }
         | A::RecreateWorkspace { task } => Some(*task),
         _ => None,
     }
@@ -281,9 +284,11 @@ fn check_person(action: &FactoryAction) -> IdeResult<()> {
             Err(denied("Members take and hand over tasks. Assign the task, or say what to change in its conversation."))
         }
         A::PickUp { .. } | A::BlockDelivery { .. } => Err(denied("Only the member it is addressed to can do that.")),
-        A::RecordChange { .. } | A::Tell { .. } | A::DraftComment { .. } | A::NoteTouches { .. } => {
-            Err(denied("This record is the Lead's."))
-        }
+        A::RecordChange { .. }
+        | A::Tell { .. }
+        | A::PassToTeam { .. }
+        | A::DraftComment { .. }
+        | A::NoteTouches { .. } => Err(denied("This record is the Lead's.")),
         A::FinishGoal { .. } => {
             Err(denied("The Lead closes the goal with what proves it. Change the plan if you want something else."))
         }
@@ -616,6 +621,8 @@ mod tests {
         };
         let undo = FactoryAction::UndoChange { change: "c".into() };
         let post = FactoryAction::Post { task: None, text: "x".into(), reply_to: None, proof: vec![], pin: None };
+        let ask = FactoryAction::AskLead { text: "x".into(), about: None, proof: vec![] };
+        let pass = FactoryAction::PassToTeam { task: 1, text: "@Builder x".into(), message: "m".into() };
         let decide = FactoryAction::Decide { decision: "d".into(), revision: 1, option: "keep".into(), note: None };
         // action, person, lead, builder, tester, host
         let table = [
@@ -625,6 +632,8 @@ mod tests {
             (&answer, [true, true, false, false, false]),
             (&undo, [true, false, false, false, false]),
             (&post, [true, true, true, true, true]),
+            (&ask, [true, false, false, false, false]),
+            (&pass, [false, true, false, false, false]),
             (&decide, [true, false, false, false, false]),
         ];
         for (action, allowed) in table {

@@ -1,33 +1,15 @@
 /**
- * The agents' chat for a conversation another feature keeps: the same replies, bubbles, question form
- * and message box, over that feature's own record. The agents feature draws it; the record's feature
- * says what is in it.
+ * The agents' chat for a conversation another feature keeps: the same stream and message box, over
+ * that feature's own record. The agents feature draws them; the record's feature draws its messages.
  */
 import type { ComponentType, ReactNode } from "react";
 import { create } from "zustand";
 
 export type TalkLine =
-  | { kind: "you" | "them"; id: string; text: string; atMs: number | null; below?: ReactNode }
+  /** `text`: what the message box offers again of what you wrote. */
+  | { kind: "you" | "them"; id: string; text: string; atMs: number | null; node: ReactNode }
   /** A question that was settled, with the answer given. */
   | { kind: "answered"; id: string; question: string; answer: string };
-
-export interface TalkOption {
-  id: string;
-  label: string;
-  detail: string | null;
-  recommended: boolean;
-}
-
-export interface TalkQuestion {
-  /** A changed question has another id: what was picked for the old one is not its answer. */
-  id: string;
-  text: string;
-  options: readonly TalkOption[];
-  /** How many more wait after this one. */
-  more: number;
-  /** Rejects with why it was not taken. Other answers are written in the message box. */
-  answer(option: string): Promise<void>;
-}
 
 export interface TalkSent {
   text: string;
@@ -44,7 +26,6 @@ export interface TalkProps {
   lines: readonly TalkLine[];
   /** What is being done now, in plain words. */
   working: { text: string; sinceMs: number | null } | null;
-  question: TalkQuestion | null;
   placeholder: string;
   /** Why nothing can be sent now; writing still works. */
   off: string | null;
@@ -52,6 +33,12 @@ export interface TalkProps {
   show?: { id: string; turn: number } | null;
   /** News that is not a message, at its place in time: after what was said up to `atMs`. */
   news?: { atMs: number; node: ReactNode };
+  /** After the last line, whatever was said. */
+  after?: ReactNode;
+  /** Between the conversation and the message box: it stays in view. */
+  dock?: ReactNode;
+  /** In the message box, over the text: what the message is about. */
+  above?: ReactNode;
   /** False keeps the draft: nothing was sent. */
   send(message: TalkSent): Promise<boolean>;
 }

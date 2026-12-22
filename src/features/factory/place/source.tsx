@@ -1,4 +1,4 @@
-/** The factory's part of the Agents window and tab: the Lead with its work, and one row per task. */
+/** The factory's part of the Agents window and tab: the Lead's one conversation, and one row per task. */
 import { tx } from "@/platform/i18n";
 import type { MenuItem } from "@/ui";
 import { executeAction } from "@/platform/actions";
@@ -10,19 +10,18 @@ import {
   type AgentSource,
   type EditorInput,
 } from "@/workbench/contributions";
-import { LeadHeader, LeadPanel } from "../board/Lead";
+import { LeadHeader, LeadPanel, LeadTitle } from "../board/Lead";
 import { cardMenu } from "../board/menu";
 import { isFixed } from "../board/model";
 import { BOARD, PLAN } from "../board/tabs";
+import { showWait } from "../board/waits";
 import { DESIGN_KIND } from "../design/kind";
 import { MANAGE_TAB } from "../manage/state";
 import { Progress } from "../shared/ui";
 import { loadTask, useFactory } from "../store";
 import { TASK_KIND, type TaskTab } from "../task/places";
 import { LeadCompose } from "./Compose";
-import { TaskConversation } from "./Conversation";
-import { isLeadRow, LEAD_ROW, rowsOf, taskOfRow, taskRow } from "./rows";
-import { TaskTools } from "./TaskTools";
+import { askOfRow, isLeadRow, LEAD_ROW, rowsOf, taskOfRow, taskRow } from "./rows";
 import { ALL_LIVE, leadViews, taskViews, type TaskFacts } from "./views";
 
 export const TEAM_TAB = "factory.team";
@@ -71,6 +70,9 @@ function subscribe(listener: () => void): () => void {
 
 function onPick(key: string): void {
   const task = taskOfRow(key);
+  const asked = askOfRow(key);
+  const { factory } = useFactory.getState();
+  if (asked !== null && factory) showWait(factory.projectId, asked);
   useFactory.setState((s) => ({ openTask: task, selected: task ?? s.selected }));
   if (task === null) return;
   void loadTask(task).catch((error: unknown) =>
@@ -115,16 +117,6 @@ function more(): MenuItem[] {
   ];
 }
 
-function Conversation({ row }: { row: string }) {
-  const task = taskOfRow(row);
-  return task === null ? <LeadPanel /> : <TaskConversation task={task} />;
-}
-
-function Tools({ row }: { row: string }) {
-  const task = taskOfRow(row);
-  return task === null ? <LeadHeader /> : <TaskTools task={task} />;
-}
-
 export const factorySource: AgentSource = {
   id: "factory",
   order: 0,
@@ -156,8 +148,10 @@ export const factorySource: AgentSource = {
   },
   tabIcon: (key) => (taskOfRow(key) === null ? "board-columns" : "people"),
   onPick,
-  Conversation,
-  Tools,
+  // One Lead for everything: its conversation stays while a task is looked at.
+  Conversation: LeadPanel,
+  whole: { row: LEAD_ROW, Title: LeadTitle },
+  Tools: LeadHeader,
   TabTools: Progress,
   menu: (key) => {
     const { factory } = useFactory.getState();

@@ -429,7 +429,6 @@ export function QuestionForm({
   docked = false,
   actionsStart,
   onReply,
-  onLater,
 }: {
   task: RowTask;
   entry: PermissionEntry | AsyncQuestionEntry;
@@ -441,8 +440,6 @@ export function QuestionForm({
   actionsStart?: ReactNode;
   /** Answers in place of `respond` (the phone's request panel). */
   onReply?: SubmitDecision;
-  /** Puts the question off in place of refusing it. The box below then is for other answers. */
-  onLater?: () => void;
 }) {
   const tx = useTx();
   const cacheKey = `${entry.type}:${entry.id}`;
@@ -533,7 +530,7 @@ export function QuestionForm({
     if (!answer?.question.options.length) return;
     const option = answer.question.options[number - 1];
     if (option) choose(answer, option.label, !answer.picked.includes(option.label));
-    else if (!onLater && number === answer.question.options.length + 1) chooseOther(answer, answer.other === null);
+    else if (number === answer.question.options.length + 1) chooseOther(answer, answer.other === null);
   };
   const current = answers[position];
   const next = () => {
@@ -553,10 +550,10 @@ export function QuestionForm({
     },
     {
       id: "skip",
-      label: onLater ? tx("Later") : tx("Skip"),
+      label: tx("Skip"),
       kind: "no",
       disabled: busy,
-      run: onLater ?? (() => send("reject")),
+      run: () => send("reject"),
     },
     ...(position > 0
       ? [{ id: "back", label: tx("Back"), kind: "link" as const, disabled: busy, run: () => goTo(position - 1, true) }]
@@ -579,10 +576,9 @@ export function QuestionForm({
         if (event.key === "Enter" && (typing || picking)) {
           event.preventDefault();
           next();
-        } else if (event.key === "Escape" && (onLater || !onReply)) {
+        } else if (event.key === "Escape" && !onReply) {
           event.preventDefault();
-          if (onLater) onLater();
-          else send("reject");
+          send("reject");
         } else if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && /^[1-9]$/.test(event.key)) {
           event.preventDefault();
           chooseByNumber(Number(event.key));
@@ -618,7 +614,7 @@ export function QuestionForm({
               recommended: isRecommended(option.label),
               detail: option.description,
             })),
-            ...(item.question.options.length && !onLater
+            ...(item.question.options.length
               ? [
                   {
                     key: group,

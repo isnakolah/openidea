@@ -763,6 +763,9 @@ fn told(change: &Change<'_>, task: u32, edit: &ManualEdit) -> Message {
         links: Vec::new(),
         pin: None,
         trail: None,
+        about: None,
+        passed: Vec::new(),
+        through: None,
     }
 }
 

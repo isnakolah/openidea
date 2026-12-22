@@ -6,6 +6,92 @@
   font-size: var(--fs-ui);
 }
 
+/* In the window's header */
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.who > i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.who > i[data-tone="warn"] {
+  background: var(--warning);
+}
+
+.who > b {
+  font-weight: 600;
+}
+
+.who > small {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+
+.plan:hover {
+  background: var(--bg-hover);
+}
+
+.plan:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.plan > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan > small {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.plan > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.health {
+  margin: 0;
+  padding: 6px 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+
 .none {
   display: flex;
   flex-direction: column;
@@ -33,15 +119,11 @@
   text-decoration: underline;
 }
 
-.hint,
-.about {
+.hint {
   margin: 0;
   color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
-}
-
-.hint {
   padding: 6px 0 0 28px;
+  font-size: var(--fs-tiny);
 }
 
 .recap {
@@ -91,10 +173,6 @@
 .recap dd {
   min-width: 0;
   margin: 0;
-}
-
-.lead .asks {
-  color: var(--warning);
 }
 
 /* While you were away */
@@ -276,18 +354,8 @@
   gap: var(--space-1-5);
 }
 
-.away :is(p, dl, dd) {
+.away p {
   margin: 0;
-}
-
-.away dl > div {
-  display: grid;
-  grid-template-columns: 64px 1fr;
-  gap: var(--space-1);
-}
-
-.away dt {
-  color: var(--fg-secondary);
 }
 
 /* Another tool runs the project */

@@ -15,6 +15,7 @@ export const taskOfRow = (key: string): number | null => {
   const id = key.startsWith("task:") ? Number(key.slice(5)) : NaN;
   return Number.isInteger(id) ? id : null;
 };
+export const askOfRow = (key: string): string | null => (key.startsWith("ask:") ? key.slice(4) : null);
 export const isLeadRow = (key: string) => key === LEAD_ROW || key.startsWith("ask:");
 
 /** Who has the task in hand: a Tester while it is tested, else its Builder. */

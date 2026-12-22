@@ -275,6 +275,9 @@ fn message(change: &Change<'_>, task: Option<u32>, text: String) -> Message {
         links: Vec::new(),
         pin: None,
         trail: None,
+        about: None,
+        passed: Vec::new(),
+        through: None,
     }
 }
 

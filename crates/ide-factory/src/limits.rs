@@ -1487,6 +1487,9 @@ pub(crate) mod fixture {
             links: Vec::new(),
             pin: None,
             trail: None,
+            about: None,
+            passed: Vec::new(),
+            through: None,
         }
     }
 }

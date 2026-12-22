@@ -1,31 +1,68 @@
-/** The conversation with the Lead about the whole work, and what stands above it after a time away. */
-import { useState } from "react";
+/** The one conversation with the Lead, the same on every page: who it is with, the plan, what was said. */
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
-import { Button, Icon } from "@/ui";
+import { Button, Icon, IconButton, tooltipAttrs } from "@/ui";
 import { WorkTalk } from "../place/Conversation";
 import { clock } from "../shared/format";
 import { Unread } from "../shared/Unread";
-import { act, useFactory } from "../store";
+import { useFactory } from "../store";
+import { HealthLine } from "./HealthLine";
 import { Inspecting } from "./Inspecting";
 import { isFixed, lead, leadAway } from "./model";
+import { RestartLead } from "./Restart";
 import { AwayRecap } from "./Update";
 import styles from "./lead.module.css";
+
+/** In the window's header. */
+export function LeadTitle() {
+  const tx = useTx();
+  const factory = useFactory((s) => s.factory);
+  const away = !!factory && leadAway(factory);
+  const still = away || !!factory?.paused;
+  return (
+    <span className={styles.who}>
+      <i data-tone={still ? "warn" : "good"} aria-hidden="true" />
+      <b>{tx("Lead")}</b>
+      <small
+        {...tooltipAttrs(
+          "One conversation for the whole board. It stays as it is when you change tab, task or worktree",
+        )}
+      >
+        {away ? tx("not answering") : factory?.paused ? tx("paused") : tx("the whole board")}
+      </small>
+    </span>
+  );
+}
 
 export function LeadHeader() {
   const factory = useFactory((s) => s.factory);
   if (!factory || isFixed(factory)) return null;
+  const { paused } = factory;
   return (
-    <Button
-      size="small"
-      variant="ghost"
-      icon={factory.paused ? "resume" : "pause"}
-      title={factory.paused ? "Resume the Factory" : "Pause the Factory"}
-      onClick={() => void executeAction(factory.paused ? "factory.resume" : "factory.pause")}
-    >
-      {factory.paused ? "Go On" : "Pause"}
-    </Button>
+    <IconButton
+      icon={paused ? "resume" : "pause"}
+      title={paused ? "Resume the Factory" : "Pause the Factory"}
+      onClick={() => void executeAction(paused ? "factory.resume" : "factory.pause")}
+    />
+  );
+}
+
+/** Where the plan stands; opens it. */
+function PlanLine({ factory }: { factory: FactorySnapshot }) {
+  const tx = useTx();
+  const { plan, stages } = factory;
+  if (!plan.outcome) return null;
+  const now = stages.findIndex((s) => s.state === "now");
+  const stage = now < 0 ? stages.filter((s) => s.state === "done").length : now + 1;
+  const total = stages.length;
+  return (
+    <button type="button" className={styles.plan} onClick={() => void executeAction("factory.plan.open")}>
+      <small>{tx("Plan")}</small>
+      <span {...tooltipAttrs(plan.outcome, undefined, true)}>{plan.outcome}</span>
+      {total > 0 && stage > 0 && <small>{tx`stage ${stage} of ${total}`}</small>}
+      <Icon name="chevron-right" size={12} />
+    </button>
   );
 }
 
@@ -58,28 +95,27 @@ export function LeadPanel() {
     : recap
       ? { atMs: recap.toMs, node: <AwayRecap factory={factory} recap={recap} /> }
       : undefined;
-  return <WorkTalk factory={factory} news={news} />;
+  return (
+    <div className={styles.lead}>
+      <PlanLine factory={factory} />
+      <WorkTalk
+        factory={factory}
+        news={news}
+        after={
+          factory.cards.length || factory.leadTalk.length ? (
+            <HealthLine factory={factory} />
+          ) : (
+            <p className={styles.health}>{tx("Nothing is planned yet. Tell the Lead what you want built.")}</p>
+          )
+        }
+      />
+    </div>
+  );
 }
 
 function LeadAway({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
-  const [busy, setBusy] = useState(false);
-  const who = lead(factory)!;
-  const fallback = factory.team.find((r) => r.role === "lead")?.fallback.find((m) => m !== who.model);
-  const requests = factory.leadTalk.flatMap((m) => m.deliveries).filter((d) => d.state === "queued").length;
-  const rows = [
-    [tx("Continues"), tx("Work that needs no decision")],
-    [
-      tx("Waits"),
-      requests === 0
-        ? tx("Nothing yet")
-        : requests === 1
-          ? tx("1 request")
-          : tx`${requests} requests, in the order they came`,
-    ],
-    [tx("Starts"), tx("Nothing new")],
-    [tx("Approved"), tx("Nothing. Nobody decides in the Lead's place.")],
-  ];
+  const { activity, sinceMs } = lead(factory)!;
   return (
     <section className={styles.away} aria-label={tx("The Lead is not answering")}>
       <header>
@@ -87,39 +123,12 @@ function LeadAway({ factory }: { factory: FactorySnapshot }) {
         <b>{tx("The Lead is not answering")}</b>
       </header>
       <p>
-        {who.activity ??
-          (who.sinceMs === null
-            ? tx("It has not answered yet.")
-            : tx`It has not answered since ${clock(who.sinceMs)}.`)}{" "}
+        {activity ??
+          (sinceMs === null ? tx("It has not answered yet.") : tx`It has not answered since ${clock(sinceMs)}.`)}{" "}
         {tx("It is tried again by itself, so you can simply wait.")}
       </p>
-      <dl>
-        {rows.map(([name, text]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{text}</dd>
-          </div>
-        ))}
-      </dl>
-      {fallback && (
-        <Button
-          size="small"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            await act({
-              type: "setModel",
-              member: who.name,
-              model: fallback,
-              effort: null,
-              reason: "The Lead was not answering",
-            });
-            setBusy(false);
-          }}
-        >
-          {tx`Restart the Lead on ${fallback}`}
-        </Button>
-      )}
+      <p>{tx("Work that needs no decision goes on. Nothing new starts, and nobody decides in the Lead's place.")}</p>
+      <RestartLead factory={factory} />
     </section>
   );
 }

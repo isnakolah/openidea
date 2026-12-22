@@ -10,7 +10,7 @@ async function open(page: Page, screen: string) {
   return () => expect(errors, "uncaught page errors").toEqual([]);
 }
 
-/** The conversation under the list. */
+/** The conversation in the window. */
 const conversation = (page: Page, title: string) => page.getByRole("region", { name: title, exact: true });
 const editorTabs = (page: Page) => page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab");
 
@@ -23,7 +23,10 @@ test("a picked task has a tab of its own, and the work and the files stay open",
   });
   await expect(tabs).toHaveCount(2);
   await expect(tabs.first()).toHaveAccessibleName(/^Work/);
+  // The list of conversations is behind the Lead's title.
+  await page.locator("[data-toolwindow=agents]").getByRole("button", { name: /^Lead/ }).click();
   await agentList(page).getByText("#42 Finish mobile checkout").click();
+  await page.keyboard.press("Escape");
   const task = tabs.filter({ hasText: "#42 Finish mobile checkout" });
   await expect(task).toHaveAttribute("aria-selected", "true");
   await expect(tabs).toHaveCount(3);

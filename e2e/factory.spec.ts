@@ -70,7 +70,7 @@ test("Jira tickets stand in their columns, apart from the team's work, until the
   done();
 });
 
-/** The conversation under the list. */
+/** The conversation in the Agents window. */
 const conversation = (page: Page, title: string) => page.getByRole("region", { name: title, exact: true });
 
 test("back to the board, and a card opens its task from the keyboard", async ({ page }) => {
@@ -84,7 +84,9 @@ test("back to the board, and a card opens its task from the keyboard", async ({ 
   await expect(card).toBeHidden();
   await expect(page.getByRole("heading", { name: "Finish mobile checkout", exact: true })).toBeVisible();
   await expect(page.getByText("4 of 6, 1 failed")).toBeVisible();
-  await expect(conversation(page, "#42 Finish mobile checkout")).toContainText("Why did check 2 fail?");
+  // The one conversation stays, and the list behind its title has the task picked.
+  await expect(conversation(page, "Lead")).toBeVisible();
+  await page.locator("[data-toolwindow=agents]").getByRole("button", { name: /^Lead/ }).click();
   await expect(agentList(page).getByRole("treeitem", { name: /#42/ })).toHaveAttribute("aria-selected", "true");
   done();
 });
@@ -98,17 +100,10 @@ test("a decision is answered from the keyboard and the message box is next", asy
     const { tasks } = currentScene();
     tasks[50] = { ...tasks[50], decisions: [] };
   });
-  const question = page.getByRole("form", { name: "Should I check the card earlier?" });
-  await expect(question.getByRole("button", { name: "Send Answer" })).toBeDisabled();
-  await question.getByRole("radio", { name: /^Yes, check it earlier/ }).press("Space");
-  await page.keyboard.press("Enter");
+  const question = conversation(page, "Lead").getByRole("group", { name: "Should I check the card earlier?" });
+  await question.getByRole("button", { name: "Yes, check it earlier" }).press("Enter");
   await expect(question).toHaveCount(0);
-  await expect(
-    conversation(page, "#50 Authorise the card when the table is held").getByRole("textbox", {
-      name: "Message",
-      exact: true,
-    }),
-  ).toBeFocused();
+  await expect(conversation(page, "Lead").getByRole("textbox", { name: "Message", exact: true })).toBeFocused();
   done();
 });
 
