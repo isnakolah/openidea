@@ -488,6 +488,10 @@ fn kind_of_idea(idea: &str) -> &'static str {
         && !has(&["site", "website", "page", "pages", "app"])
     {
         "service"
+    } else if has(&["command", "cli", "library", "package", "crate", "sdk", "terminal"])
+        && !has(&["site", "website", "page", "pages", "app"])
+    {
+        "library"
     } else {
         "web"
     }
@@ -506,6 +510,7 @@ fn empty_plan() -> Plan {
         text: String::new(),
         changes: Vec::new(),
         approved_ms: None,
+        met: None,
     }
 }
 
@@ -767,6 +772,7 @@ fn plan_of(setup: &Setup, e: &Evidence, u: &Understood) -> Plan {
         text: String::new(),
         changes: Vec::new(),
         approved_ms: None,
+        met: None,
     };
     let unsure: Vec<String> = setup.corrections.iter().filter(|c| c.unsure).map(|c| c.question.clone()).collect();
     plan.text = plan_text(&plan, name, u, &unsure);

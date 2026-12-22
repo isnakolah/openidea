@@ -7,6 +7,8 @@
 
 mod access;
 mod decide;
+pub mod goal;
+pub mod learn;
 mod plan;
 mod start;
 mod talk;
@@ -28,6 +30,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub use access::use_access;
 pub(crate) use start::{activated, adopt, begin, edited_by_hand, say_once};
 pub use team::members_of;
+pub(crate) use work::ASKED;
 pub use work::manual_edit;
 
 const MINUTE: f64 = 60_000.0;
@@ -69,6 +72,16 @@ pub struct Book {
     pub briefings: Vec<Briefing>,
     /// Where every card was in the last of them.
     pub briefed: BTreeMap<u32, TaskState>,
+    /// When the Lead was last asked for more work ([`goal`]).
+    pub fed: Option<goal::Fed>,
+    /// What the team learned ([`learn`]), oldest first.
+    pub lessons: Vec<Lesson>,
+    /// Tasks whose start or merge keeps failing and is tried again, and why.
+    pub trouble: BTreeMap<u32, String>,
+    /// How often work on a task got stuck since it last came forward.
+    pub stuck: BTreeMap<u32, u32>,
+    /// Held tasks the Lead was reminded of: when, and how often.
+    pub reminded: BTreeMap<u32, (f64, u32)>,
 }
 
 /// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
@@ -216,6 +229,10 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::AddSpecialist { name, responsibility, tools } => team::add_specialist(c, &name, &responsibility, tools),
         A::ReplaceMember { member, reason } => team::replace(c, &member, &reason),
         A::SetModel { member, model, effort, reason } => team::set_model(c, &member, &model, effort, &reason),
+
+        A::FinishGoal { items, note } => goal::finish(c, items, &note),
+        A::Remember { text, why, paths, task } => learn::remember(c, &text, &why, paths, task),
+        A::ForgetLesson { lesson } => learn::forget(c, &lesson),
 
         A::SetLimits { .. } | A::CleanUp => limits::apply(c, action),
         A::AnswerProposal { .. } => retro::apply(c, action),
@@ -401,6 +418,7 @@ pub fn settle(c: &mut Change<'_>) {
         work::seat_testers(c);
         work::continue_returned(c);
         work::refill(c);
+        goal::feed(c);
     }
     work::show_holds(c);
     team::release_idle(c);
@@ -430,6 +448,20 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
     if let Some(task) = effect.task {
         c.touch(task);
     }
+    if let Some(task) = effect.task {
+        let tried = matches!(effect.kind, K::StartWork { .. } | K::Integrate { .. });
+        match &outcome {
+            O::Failed { reason } if tried && !gave_up && effect.attempts >= MAX_TRIES => {
+                let what = if matches!(effect.kind, K::Integrate { .. }) { "Merging" } else { "Starting" };
+                work::keeps_failing(c, task, what, reason);
+            }
+            O::Failed { .. } => {}
+            _ if tried => {
+                c.state.book.trouble.remove(&task);
+            }
+            _ => {}
+        }
+    }
     match (&effect.kind, outcome) {
         (K::StartWork { member }, O::Started { session, worktree, branch, .. }) => {
             work::started(c, effect.task, member, Some(session), worktree, branch);
@@ -438,7 +470,11 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
         (K::StartWork { member }, O::Failed { reason }) => {
             if gave_up && let Some(task) = effect.task {
                 let label = c.state.label(member);
-                work::hold_and_ask(c, task, &format!("{label} could not be started three times: {reason}"));
+                work::hold_and_ask(
+                    c,
+                    task,
+                    &format!("{label} could not be started {} times: {reason}", effect.attempts),
+                );
             }
         }
         (K::Wake { member, deliveries }, O::Done | O::Started { .. }) => {
@@ -472,7 +508,11 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
         }
         (K::Integrate { .. }, O::Failed { reason }) => {
             if gave_up {
-                work::hold_and_ask(c, required(effect)?, &format!("Merging it failed three times: {reason}"));
+                work::hold_and_ask(
+                    c,
+                    required(effect)?,
+                    &format!("Merging it failed {} times: {reason}", effect.attempts),
+                );
             }
         }
         (K::RestoreVersion { version }, O::Restored { commit }) => work::restored(c, *version, commit)?,
@@ -601,7 +641,51 @@ pub fn tick(c: &mut Change<'_>) {
         }
     }
     overdue(c);
+    work::forgotten(c);
+    goal::still(c);
     team::let_go(c, IDLE_MS);
+}
+
+/// A member's session is gone while requests it had read are still open: they wait for it again.
+/// Those of its task come along when that starts again.
+pub fn lost_session(c: &mut Change<'_>, member: &str) {
+    let now = c.now_ms;
+    let working = c.state.member(member).and_then(|m| m.task);
+    let mut again = Vec::new();
+    for m in c.state.messages.iter_mut().filter(|m| working.is_none() || m.task != working) {
+        for d in &mut m.deliveries {
+            if d.member.as_deref() == Some(member) && d.state == DeliveryState::PickedUp {
+                d.state = DeliveryState::Queued;
+                d.at_ms = now;
+                again.push(d.id.clone());
+                c.tasks.extend(m.task);
+            }
+        }
+    }
+    for id in again {
+        talk::wake(c, member, &id);
+    }
+}
+
+/// A member ended its turn in order: what the factory only told it has been read. An unread mark
+/// would bring all of it back at every start.
+pub fn has_read(c: &mut Change<'_>, member: &str) {
+    let now = c.now_ms;
+    let theirs = |m: &&mut Message| m.author == "Factory" && m.kind == MessageKind::Notice;
+    for m in c.state.messages.iter_mut().filter(theirs) {
+        for d in &mut m.deliveries {
+            if d.member.as_deref() == Some(member) && d.state == DeliveryState::PickedUp {
+                d.state = DeliveryState::ForInformation;
+                d.at_ms = now;
+                c.tasks.extend(m.task);
+            }
+        }
+    }
+}
+
+/// A member's agent keeps failing and is tried again: whoever waits for it can see why.
+pub fn unreachable(c: &mut Change<'_>, member: &str, why: &str) {
+    not_answering(c, member, why);
 }
 
 fn overdue(c: &mut Change<'_>) {

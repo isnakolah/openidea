@@ -1,6 +1,7 @@
 //! Runs checks and keeps what happened. The host runs the command or takes the picture itself:
 //! what an agent says about a run is never proof.
 
+use ide_core::sandbox::Sandbox;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::ProofKind;
 use serde::{Deserialize, Serialize};
@@ -78,9 +79,23 @@ impl Ran {
     }
 }
 
-/// Runs `line` in `dir` and waits for it. Its whole process tree ends with it.
-pub fn run(dir: &Path, line: &str, limit: Duration, cancel: &CancellationToken) -> IdeResult<Ran> {
-    let mut cmd = if cfg!(windows) {
+/// Runs `line` in `dir` and waits for it. Its whole process tree ends with it, and can't write
+/// where `sandbox` doesn't let it.
+pub fn run(
+    dir: &Path,
+    line: &str,
+    sandbox: Option<&Sandbox>,
+    limit: Duration,
+    cancel: &CancellationToken,
+) -> IdeResult<Ran> {
+    let mut cmd = if let Some(sandbox) = sandbox {
+        let (program, args) = sandbox
+            .wrap("sh", &["-c", line])
+            .ok_or_else(|| IdeError::unavailable("This computer's sandbox stopped working"))?;
+        let mut cmd = Command::new(program);
+        cmd.args(args);
+        cmd
+    } else if cfg!(windows) {
         let mut cmd = Command::new("cmd");
         cmd.args(["/C", line]);
         cmd
@@ -143,6 +158,22 @@ pub fn run(dir: &Path, line: &str, limit: Duration, cancel: &CancellationToken) 
     }
     let output = kept.lock().unwrap_or_else(|e| e.into_inner()).text();
     Ok(Ran { code: status.and_then(|s| s.code()), output, duration, timed_out })
+}
+
+/// Whether a command passes whatever the work is like: nothing in it can fail, or its end hides
+/// that something did.
+pub fn proves_nothing(line: &str) -> bool {
+    const SAYS_ONLY: &[&str] = &["true", ":", "echo", "printf", "exit", "sleep", "cd", "pwd", "date", "set", "export"];
+    let parts: Vec<&str> = line.split([';', '\n', '|', '&']).map(str::trim).filter(|p| !p.is_empty()).collect();
+    let program = |part: &str| part.split_whitespace().next().unwrap_or_default().to_owned();
+    if parts.iter().all(|part| SAYS_ONLY.contains(&program(part).as_str())) {
+        return true;
+    }
+    let end = line.trim_end().trim_end_matches(';').trim_end();
+    let last = parts.last().copied().unwrap_or_default();
+    let harmless = matches!(last, "true" | ":" | "exit 0") || program(last) == "echo";
+    // `a && echo ok` still fails with `a`; `a || true` and `a; true` never do.
+    harmless && !end[..end.len() - last.len()].trim_end().ends_with("&&")
 }
 
 #[derive(Default)]
@@ -318,13 +349,34 @@ mod tests {
     fn a_run_is_kept_with_its_end_and_its_exit_code() {
         let dir = tempfile::tempdir().unwrap();
         let none = CancellationToken::new();
-        let ran = run(dir.path(), "echo out; echo err >&2; exit 3", TIMEOUT, &none).unwrap();
+        let ran = run(dir.path(), "echo out; echo err >&2; exit 3", None, TIMEOUT, &none).unwrap();
         assert_eq!(ran.code, Some(3));
         assert!(ran.output.contains("out") && ran.output.contains("err"));
-        let slow = run(dir.path(), "sleep 30 & sleep 30", Duration::from_millis(200), &none).unwrap();
+        let slow = run(dir.path(), "sleep 30 & sleep 30", None, Duration::from_millis(200), &none).unwrap();
         assert!(slow.timed_out && !slow.passed() && slow.duration < Duration::from_secs(10));
         none.cancel();
-        assert!(run(dir.path(), "sleep 30", TIMEOUT, &none).is_err());
+        assert!(run(dir.path(), "sleep 30", None, TIMEOUT, &none).is_err());
+    }
+
+    #[test]
+    fn a_command_that_cannot_fail_is_no_proof() {
+        for line in [
+            "true",
+            "exit 0",
+            "echo ok",
+            ":",
+            "npm test || true",
+            "npm test; true",
+            "npm test; echo done",
+            "cd x && echo ok",
+        ] {
+            assert!(proves_nothing(line), "{line}");
+        }
+        for line in
+            ["npm test", "npm test && echo ok", "test -f a.txt", "echo a | grep b", "grep -q x y", "cd web && npm test"]
+        {
+            assert!(!proves_nothing(line), "{line}");
+        }
     }
 
     #[test]

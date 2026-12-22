@@ -10,6 +10,7 @@ use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{FactoryService, Listed, design, erase, git, landing, now_ms, prompts, serving, skills, tools, versions};
 use crate::Host;
+use futures::FutureExt as _;
 use ide_agent::{
     AgentEntry, AgentEvent, AgentManager, AgentPrompt, AgentStatus, AgentTask, AgentTaskFactory, FactoryCall,
     Isolation, NewAgentTask,
@@ -24,6 +25,7 @@ use ide_factory::{
 };
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -45,8 +47,25 @@ const TO_END: Duration = Duration::from_secs(20);
 const CANCELLED: Duration = Duration::from_secs(5);
 /// Turns that may end with the work still open before the member counts as stuck.
 const REMINDERS: u32 = 2;
-/// Times a session that failed in the middle of its work goes on by itself.
-const RECOVERIES: u32 = 3;
+/// A session that failed goes on after these waits; the last one repeats. An outage of the
+/// provider or the network passes by itself, so nobody is asked to do anything about it.
+const AGAIN: [Duration; 6] = [
+    Duration::from_secs(10),
+    Duration::from_secs(30),
+    Duration::from_secs(90),
+    Duration::from_secs(5 * 60),
+    Duration::from_secs(15 * 60),
+    Duration::from_secs(30 * 60),
+];
+/// Failures in a row before somebody hears of it.
+const PATIENCE: u32 = 6;
+/// Work of this length says that what failed before is over.
+const RECOVERED: Duration = Duration::from_secs(10 * 60);
+/// A turn that says nothing for so long hangs; a tool may take longer before it answers.
+const SILENT: Duration = Duration::from_secs(45 * 60);
+const SILENT_TOOL: Duration = Duration::from_secs(90 * 60);
+/// An agent that was told to stop and still runs after this is closed.
+const DEAF: Duration = Duration::from_secs(2 * 60);
 /// A provider that doesn't say when its limit ends is asked again after this.
 const LIMIT_UNKNOWN_MS: f64 = 15.0 * 60_000.0;
 
@@ -64,6 +83,16 @@ struct Seated {
     limited_until: Option<f64>,
     /// Told on purpose to stop, so its end is nobody's failure.
     stopping: bool,
+    /// When it is tried again after a failure, and what that was.
+    again: Option<(Instant, String)>,
+    failing: Option<String>,
+    /// When its turn began, and when it was last heard of.
+    began: Instant,
+    heard: Instant,
+    /// A tool of it is at work.
+    in_tool: bool,
+    /// Told to stop because it hung.
+    stopped_at: Option<Instant>,
 }
 
 impl Seated {
@@ -77,8 +106,43 @@ impl Seated {
             renewed: None,
             limited_until: None,
             stopping: false,
+            again: None,
+            failing: None,
+            began: Instant::now(),
+            heard: Instant::now(),
+            in_tool: false,
+            stopped_at: None,
         }
     }
+
+    /// What it needs now, when its agent `runs` a turn or doesn't.
+    fn needs(&self, runs: bool, now: Instant) -> Need {
+        let since = |at: Instant| now.saturating_duration_since(at);
+        match (&self.again, self.stopped_at) {
+            (Some((at, _)), _) if now >= *at => Need::Again,
+            _ if !runs => Need::Nothing,
+            (_, Some(at)) if since(at) >= DEAF => Need::Close,
+            (_, None) if since(self.heard) >= if self.in_tool { SILENT_TOOL } else { SILENT } => Need::Stop,
+            _ => Need::Nothing,
+        }
+    }
+
+    fn well(&mut self) {
+        self.recoveries = 0;
+        self.failing = None;
+        self.again = None;
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Need {
+    Nothing,
+    /// Its wait after a failure is over.
+    Again,
+    /// Its turn hangs.
+    Stop,
+    /// It doesn't hear that it should stop.
+    Close,
 }
 
 pub struct Running {
@@ -110,6 +174,7 @@ pub struct Running {
     read_at: Mutex<Instant>,
     /// This process has the record and its factory something to do.
     busy: AtomicBool,
+    measuring: AtomicBool,
 }
 
 impl Running {
@@ -138,6 +203,7 @@ impl Running {
             left: Mutex::default(),
             read_at: Mutex::new(Instant::now() + READ_AGAIN),
             busy: AtomicBool::new(false),
+            measuring: AtomicBool::new(false),
         });
         super::spawn(&host.runtime, running.clone().work());
         super::spawn(&host.runtime, running.clone().listen(incoming));
@@ -171,7 +237,13 @@ impl Running {
     }
 
     pub fn build_env(&self) -> Vec<(String, String)> {
-        self.env.lock().clone()
+        let mut env = self.env.lock().clone();
+        // Git's tidying after a commit is for the whole repository, which a member can't write.
+        if std::env::var_os("GIT_CONFIG_COUNT").is_none() {
+            let quiet = [("GIT_CONFIG_KEY_0", "maintenance.auto"), ("GIT_CONFIG_VALUE_0", "false")];
+            env.extend([("GIT_CONFIG_COUNT", "1")].into_iter().chain(quiet).map(|(k, v)| (k.to_owned(), v.to_owned())));
+        }
+        env
     }
 
     pub fn agent_started(&self, member: &str, pid: u32) {
@@ -253,7 +325,7 @@ impl Running {
     pub fn acted(&self, member: &str) {
         if let Some(seat) = self.seats.lock().get_mut(member) {
             seat.reminders = 0;
-            seat.recoveries = 0;
+            seat.well();
         }
     }
 
@@ -311,13 +383,34 @@ impl Running {
         }))
     }
 
-    /// The windows on the project or one of its worktrees.
-    fn tell(&self, event: &IdeEvent) {
-        let Ok(host) = self.host() else { return };
+    /// The windows on the project or one of its worktrees; whether there was one.
+    fn tell(&self, event: &IdeEvent) -> bool {
+        let Ok(host) = self.host() else { return false };
+        let mut told = false;
         for project in host.projects() {
             if !project.light && versions::same(&super::home(&project), &self.places.root) {
                 project.sink.emit(event.clone());
+                told = true;
             }
+        }
+        told && !host.automations.is_headless_worker()
+    }
+
+    /// News for the person: in a window of the project, else as a notification of the system.
+    async fn announce(&self, title: &str, text: &str) {
+        let event = IdeEvent::Notify {
+            level: NotifyLevel::Info,
+            title: title.to_owned(),
+            body: (!text.is_empty()).then(|| text.to_owned()),
+        };
+        let here = self.host().is_ok_and(|h| h.local_desktop || h.automations.is_headless_worker());
+        if self.tell(&event) || !here {
+            return;
+        }
+        let project = self.factory.read(|s| s.title.clone()).await.unwrap_or_default();
+        let (title, text) = (format!("{project}: {title}"), text.to_owned());
+        if let Err(e) = super::blocking(move || super::notify::show(&title, &text)).await {
+            tracing::warn!("factory: telling the person: {}", e.message);
         }
     }
 
@@ -343,7 +436,9 @@ impl Running {
                 event = changed.recv() => {
                     use tokio::sync::broadcast::error::RecvError;
                     match event {
-                        Ok((revision, tasks)) => self.tell(&IdeEvent::FactoryChanged { revision, tasks }),
+                        Ok((revision, tasks)) => {
+                            self.tell(&IdeEvent::FactoryChanged { revision, tasks });
+                        }
                         // The window reads everything again.
                         Err(RecvError::Lagged(_)) => {
                             let revision = self.factory.read(|s| s.revision).await.unwrap_or_default();
@@ -394,12 +489,7 @@ impl Running {
                         if let Err(e) = erase(self.close_leftovers()).await {
                             tracing::warn!("factory: closing earlier sessions: {}", e.message);
                         }
-                        if let Ok(host) = self.host()
-                            && let Err(e) =
-                                erase(resources::measure(&host, &self.factory, &self.sampler, &self.places, self.agent_pids())).await
-                        {
-                            tracing::warn!("factory: measuring: {}", e.message);
-                        }
+                        self.measure();
                     }
                     self.read_sources();
                     if looked.elapsed() >= LOOK_FOR_EDITS {
@@ -411,6 +501,24 @@ impl Running {
                 }
             }
         }
+    }
+
+    /// Measures beside the loop: looking through large folders takes a while.
+    fn measure(self: &Arc<Self>) {
+        if self.measuring.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let running = self.clone();
+        super::spawn(&self.runtime, async move {
+            if let Ok(host) = running.host() {
+                let pids = running.agent_pids();
+                let measured = resources::measure(&host, &running.factory, &running.sampler, &running.places, pids);
+                if let Err(e) = erase(measured).await {
+                    tracing::warn!("factory: measuring: {}", e.message);
+                }
+            }
+            running.measuring.store(false, Ordering::Release);
+        });
     }
 
     /// Keeps what is known of the factory without opening it.
@@ -560,14 +668,27 @@ impl Running {
                     // A stopped one stays open and is looked up by the next host.
                     let outcome = tokio::select! {
                         _ = running.stop.cancelled() => return,
-                        outcome = erase(running.perform(&effect)) => outcome,
+                        // A fault in one step must not end the lane: nothing after it would happen.
+                        outcome = AssertUnwindSafe(erase(running.perform(&effect))).catch_unwind() => outcome,
                     };
+                    let outcome =
+                        outcome.unwrap_or_else(|_| Err(IdeError::internal("this step broke off inside OpenIDEA")));
                     let outcome = outcome.unwrap_or_else(|e| EffectOutcome::Failed { reason: e.message });
                     if let EffectOutcome::Failed { reason } = &outcome {
                         tracing::warn!("factory: {:?} failed: {reason}", effect.kind);
                     }
-                    if let Err(e) = running.factory.finish_effect(&effect.id, outcome).await {
-                        tracing::error!("factory: recording the end of an effect: {}", e.message);
+                    // What isn't recorded as ended is never handed out again while this host lives.
+                    let mut wait = Duration::from_secs(1);
+                    while let Err(e) = running.factory.finish_effect(&effect.id, outcome.clone()).await {
+                        tracing::error!("factory: recording the end of a step: {}", e.message);
+                        // The process that has the record now finds out for itself.
+                        if !running.factory.is_writer().await {
+                            break;
+                        }
+                        tokio::select! {
+                            _ = running.stop.cancelled() => return,
+                            _ = tokio::time::sleep(wait) => wait = (wait * 2).min(Duration::from_secs(60)),
+                        }
                     }
                 }
             });
@@ -614,11 +735,7 @@ impl Running {
                 Ok(EffectOutcome::Cleaned { receipt })
             }
             EffectKind::Notify { title, text, .. } => {
-                self.tell(&IdeEvent::Notify {
-                    level: NotifyLevel::Info,
-                    title: title.clone(),
-                    body: (!text.is_empty()).then(|| text.clone()),
-                });
+                self.announce(title, text).await;
                 Ok(EffectOutcome::Done)
             }
             EffectKind::RefreshSources => {
@@ -1221,6 +1338,17 @@ impl Running {
                 _ = self.stop.cancelled() => return,
                 event = events.recv() => event,
             };
+            if let Some(session) = event.as_ref().and_then(session_of) {
+                let mut seats = self.seats.lock();
+                if let Some(seat) = seats.values_mut().find(|s| s.session == session) {
+                    seat.heard = Instant::now();
+                    if let Some(AgentEvent::Entry { subagent: None, entry, .. }) = &event {
+                        use ide_agent::AgentToolStatus::{Pending, Running};
+                        seat.in_tool =
+                            matches!(entry, AgentEntry::Tool { status, .. } if matches!(status, Pending | Running));
+                    }
+                }
+            }
             let done = match event {
                 None => return,
                 Some(AgentEvent::Task { task }) => erase(self.session_changed(*task)).await,
@@ -1250,6 +1378,10 @@ impl Running {
                 seat.limited_until.get_or_insert(until);
             } else if task.status == AgentStatus::Running {
                 seat.limited_until = None;
+                if before != AgentStatus::Running {
+                    (seat.began, seat.heard, seat.in_tool, seat.stopped_at) =
+                        (Instant::now(), Instant::now(), false, None);
+                }
             }
             (before, seat.stopping)
         };
@@ -1373,6 +1505,16 @@ impl Running {
 
     /// A turn ended. Work or an answer that is still open is asked for, twice at most.
     async fn turn_ended(self: &Arc<Self>, name: &str, task: &AgentTask) -> IdeResult<()> {
+        if let Some(seat) = self.seats.lock().get_mut(name) {
+            seat.well();
+        }
+        self.factory
+            .record(|c| {
+                engine::renew(c, name, None);
+                engine::has_read(c, name);
+                Ok(())
+            })
+            .await?;
         let state = self.factory.read(State::clone).await?;
         let Some(member) = state.member(name).filter(|_| !state.paused) else { return Ok(()) };
         let agents = self.agents()?;
@@ -1439,43 +1581,137 @@ impl Running {
         self.factory.act(actor, FactoryRequest { id, action }).await.map(drop)
     }
 
-    /// The agent itself failed in the middle of its work: it goes on, three times at most.
+    /// The agent itself failed: it goes on after a wait that grows with every failure in a row.
     async fn session_failed(self: &Arc<Self>, name: &str, task: &AgentTask) -> IdeResult<()> {
-        let tries = {
+        let why = task.error.clone().unwrap_or_else(|| "it gave no reason".into());
+        self.try_later(name, &why).await
+    }
+
+    async fn try_later(self: &Arc<Self>, name: &str, why: &str) -> IdeResult<()> {
+        let (tries, wait) = {
             let mut seats = self.seats.lock();
             let Some(seat) = seats.get_mut(name) else { return Ok(()) };
+            if seat.began.elapsed() >= RECOVERED && seat.failing.is_none() {
+                seat.recoveries = 0;
+            }
             seat.recoveries += 1;
-            seat.recoveries
+            let wait = AGAIN[(seat.recoveries as usize - 1).min(AGAIN.len() - 1)];
+            seat.again = Some((Instant::now() + wait, format!("Your agent stopped with an error: {why}.")));
+            seat.failing = Some(why.to_owned());
+            (seat.recoveries, wait)
         };
-        let why = task.error.clone().unwrap_or_else(|| "it gave no reason".into());
-        if tries <= RECOVERIES {
-            let (running, name, session) = (self.clone(), name.to_owned(), task.id.clone());
-            super::spawn(&self.runtime, async move {
-                let wait = Duration::from_secs(10 * 3u64.pow(tries - 1));
-                tokio::select! {
-                    _ = running.stop.cancelled() => return,
-                    _ = tokio::time::sleep(wait) => {}
-                }
-                if let Err(e) = erase(running.go_on(&name, &session, "Your agent stopped with an error.")).await {
-                    tracing::warn!("factory: {name} goes on: {}", e.message);
-                }
-            });
-            return Ok(());
+        let known = self
+            .factory
+            .read(|s| {
+                let leads = s.members.iter().filter(|m| m.role == Role::Lead).map(|m| m.name.clone());
+                (s.member(name).map(|m| (m.role, m.task)), leads.collect::<Vec<_>>())
+            })
+            .await?;
+        let (Some((role, task)), leads) = known else { return Ok(()) };
+        let lead_fails = leads.iter().any(|l| self.seats.lock().get(l).is_some_and(|s| s.failing.is_some()));
+        if tries < PATIENCE {
+            if task.is_none() {
+                return Ok(());
+            }
+            let doing = format!("Its agent stopped ({why}) and is tried again {}", in_words(wait));
+            return self
+                .factory
+                .record(|c| {
+                    engine::renew(c, name, Some(doing));
+                    Ok(())
+                })
+                .await;
         }
-        self.off_the_canvas(&[name.to_owned()]).await?;
-        let known = self.factory.read(|s| s.member(name).map(|m| (m.role, m.task))).await?;
-        if let Some((role, Some(id))) = known {
-            let actor = Actor::Member { name: name.to_owned(), role };
-            let reason = format!("Its agent failed {tries} times in a row: {why}");
-            return self.act(actor, FactoryAction::Stuck { task: id, reason }).await;
+        let what = format!("Its agent failed {tries} times in a row: {why}");
+        match task {
+            // Where the Lead fails too it is no fault of this task, and nobody could help.
+            Some(_) if lead_fails => Ok(()),
+            Some(id) => {
+                if let Some(seat) = self.seats.lock().get_mut(name) {
+                    seat.again = None;
+                }
+                self.off_the_canvas(&[name.to_owned()]).await?;
+                let actor = Actor::Member { name: name.to_owned(), role };
+                self.act(actor, FactoryAction::Stuck { task: id, reason: what }).await
+            }
+            None if tries == PATIENCE => {
+                self.factory
+                    .record(|c| {
+                        engine::unreachable(c, name, &what);
+                        Ok(())
+                    })
+                    .await
+            }
+            None => Ok(()),
         }
-        Ok(())
+    }
+
+    /// What a session that broke off, hung or is gone needs now.
+    async fn recover(self: &Arc<Self>, agents: &AgentManager) {
+        let seats = self.seats.lock().clone();
+        for (name, seat) in &seats {
+            let Some(task) = agents.task_snapshot(&seat.session) else { continue };
+            match seat.needs(task.status == AgentStatus::Running, Instant::now()) {
+                Need::Nothing => {}
+                Need::Close => {
+                    // Its lease runs out, and it starts again from its last step.
+                    tracing::warn!("factory: {name} hangs and is closed");
+                    let _ = agents.archive(&seat.session);
+                    self.seats.lock().remove(name);
+                    self.lose(name).await;
+                }
+                Need::Stop => {
+                    let quiet = seat.heard.elapsed().as_secs() / 60;
+                    tracing::warn!("factory: {name} has said nothing for {quiet} minutes");
+                    if let Some(seat) = self.seats.lock().get_mut(name) {
+                        seat.stopped_at = Some(Instant::now());
+                    }
+                    let _ = agents.cancel(&seat.session, None);
+                }
+                Need::Again => {
+                    let why = seat.again.as_ref().map(|(_, why)| why.clone()).unwrap_or_default();
+                    if let Some(seat) = self.seats.lock().get_mut(name) {
+                        seat.again = None;
+                    }
+                    if let Err(e) = erase(self.go_on(name, &seat.session, &why)).await
+                        && let Err(e) = erase(self.try_later(name, &e.message)).await
+                    {
+                        tracing::warn!("factory: {name} goes on: {}", e.message);
+                    }
+                }
+            }
+        }
+        // Someone read a request and its session is gone, with an earlier host or with its agents.
+        let read = |s: &State| -> BTreeSet<String> {
+            let open = s.messages.iter().flat_map(|m| &m.deliveries).filter(|d| d.state == DeliveryState::PickedUp);
+            let names: BTreeSet<&String> = open.filter_map(|d| d.member.as_ref()).collect();
+            let there = |n: &&String| s.member(n).is_some_and(|m| m.state != MemberState::Gone);
+            if s.paused { BTreeSet::new() } else { names.into_iter().filter(there).cloned().collect() }
+        };
+        for name in self.factory.read(read).await.unwrap_or_default() {
+            let there = self.holder(&name).is_some_and(|session| agents.task_snapshot(&session).is_some());
+            if !there {
+                self.seats.lock().remove(&name);
+                self.lose(&name).await;
+            }
+        }
+    }
+
+    async fn lose(&self, name: &str) {
+        let lost = self.factory.record(|c| {
+            engine::lost_session(c, name);
+            Ok(())
+        });
+        if let Err(e) = lost.await {
+            tracing::warn!("factory: {name} lost its session: {}", e.message);
+        }
     }
 
     /// Continues a session that is not working, if it still is this member's.
     async fn go_on(self: &Arc<Self>, name: &str, session: &str, why: &str) -> IdeResult<()> {
-        let (member, paused) = self.factory.read(|s| (s.member(name).cloned(), s.paused)).await?;
-        let Some(member) = member.filter(|m| !paused || m.role == Role::Lead) else { return Ok(()) };
+        let state = self.factory.read(State::clone).await?;
+        let paused = state.paused;
+        let Some(member) = state.member(name).filter(|m| !paused || m.role == Role::Lead) else { return Ok(()) };
         if self.holder(name).as_deref() != Some(session) {
             return Ok(());
         }
@@ -1487,7 +1723,7 @@ impl Running {
             return Ok(());
         }
         let mark = uuid::Uuid::new_v4().simple().to_string();
-        let text = prompts::go_on(why, &mark);
+        let text = prompts::again(&state, member, why, &mark);
         tracing::debug!("factory: {} goes on", member.label);
         agents.prompt(session, AgentPrompt { text, ..Default::default() }, false).await
     }
@@ -1511,7 +1747,9 @@ impl Running {
                 if let Some(seat) = self.seats.lock().get_mut(&name) {
                     seat.limited_until = None;
                 }
-                if let Err(e) = self.go_on(&name, &seat.session, "The usage limit has ended.").await {
+                if let Err(e) = erase(self.go_on(&name, &seat.session, "The usage limit has ended.")).await
+                    && let Err(e) = erase(self.try_later(&name, &e.message)).await
+                {
                     tracing::warn!("factory: {name} goes on after its limit: {}", e.message);
                 }
             } else if seat.renewed.is_none_or(|at| at.elapsed() > Duration::from_secs(300)) {
@@ -1529,11 +1767,14 @@ impl Running {
         // A long command says nothing for a while and is still work.
         let agents = self.subscribed.lock().upgrade();
         if let Some(agents) = agents {
+            erase(self.recover(&agents)).await;
             let busy: Vec<String> = {
                 let mut seats = self.seats.lock();
                 let mut busy = Vec::new();
                 for (name, seat) in seats.iter_mut() {
-                    let works = agents.task_snapshot(&seat.session).is_some_and(|t| t.status == AgentStatus::Running);
+                    let runs = agents.task_snapshot(&seat.session).is_some_and(|t| t.status == AgentStatus::Running);
+                    // So is waiting for the next try; a Lead that fails has no lease to keep.
+                    let works = runs || seat.again.is_some() && seat.recoveries < PATIENCE;
                     if works && seat.renewed.is_none_or(|at| at.elapsed() > Duration::from_secs(300)) {
                         seat.renewed = Some(Instant::now());
                         busy.push(name.clone());
@@ -1592,6 +1833,24 @@ impl Running {
     }
 }
 
+fn in_words(wait: Duration) -> String {
+    match wait.as_secs() {
+        s @ ..60 => format!("in {s} seconds"),
+        s => format!("in {} minutes", s.div_ceil(60)),
+    }
+}
+
+/// The session an event is about.
+fn session_of(event: &AgentEvent) -> Option<&str> {
+    match event {
+        AgentEvent::Task { task } => Some(&task.id),
+        AgentEvent::Entry { task, .. } | AgentEvent::Append { task, .. } | AgentEvent::ToolOutput { task, .. } => {
+            Some(task)
+        }
+        _ => None,
+    }
+}
+
 fn role_id(role: Role) -> &'static str {
     match role {
         Role::Lead => "lead",
@@ -1604,6 +1863,41 @@ fn role_id(role: Role) -> &'static str {
     }
 }
 
-fn check_folder(task: u32, letter: &str) -> String {
+pub(super) fn check_folder(task: u32, letter: &str) -> String {
     format!("check-{task}-{letter}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_turn_that_hangs_is_stopped_and_then_closed() {
+        let mut seat = Seated::new("s".into());
+        let begun = seat.heard;
+        let after = |minutes: u64| begun + Duration::from_secs(minutes * 60);
+        assert_eq!(seat.needs(true, after(44)), Need::Nothing);
+        assert_eq!(seat.needs(true, after(46)), Need::Stop);
+        assert_eq!(seat.needs(false, after(46)), Need::Nothing, "waiting is no hanging");
+        // A long build says nothing either.
+        seat.in_tool = true;
+        assert_eq!(seat.needs(true, after(89)), Need::Nothing);
+        assert_eq!(seat.needs(true, after(91)), Need::Stop);
+        seat.stopped_at = Some(after(91));
+        assert_eq!(seat.needs(true, after(92)), Need::Nothing);
+        assert_eq!(seat.needs(true, after(94)), Need::Close);
+    }
+
+    #[test]
+    fn a_failed_session_goes_on_after_its_wait_until_it_is_well() {
+        let mut seat = Seated::new("s".into());
+        let at = seat.began + Duration::from_secs(10);
+        seat.again = Some((at, "No network".into()));
+        assert_eq!(seat.needs(false, at - Duration::from_secs(1)), Need::Nothing);
+        assert_eq!(seat.needs(false, at), Need::Again);
+        seat.well();
+        assert_eq!(seat.needs(false, at), Need::Nothing);
+        assert!(AGAIN.windows(2).all(|w| w[0] < w[1]));
+        assert_eq!((in_words(AGAIN[0]), in_words(AGAIN[2])), ("in 10 seconds".into(), "in 2 minutes".into()));
+    }
 }

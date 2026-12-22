@@ -3,8 +3,9 @@
 //! where the copy began. What the person has open and not committed is never touched.
 
 use super::checks::{self, Run};
-use super::git;
+use super::resources::Places;
 use super::runner::Running;
+use super::{confine, git};
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::state::EffectOutcome;
 use ide_factory::{Candidate, CheckState, Landing, Proof, ProofKind};
@@ -26,6 +27,8 @@ struct Found {
     commit: String,
     rechecked: u32,
     suite: Option<(u32, u32)>,
+    #[serde(default)]
+    unsteady: Vec<String>,
 }
 
 /// How the project's own tests ended on a commit of the branch.
@@ -79,6 +82,7 @@ pub async fn integrate(
             suite_total: found.suite.map(|s| s.1),
             // The commit is kept as a version; a copy that runs without a build is not made.
             recovery_kept: false,
+            unsteady: found.unsteady,
         },
     };
 
@@ -125,12 +129,17 @@ pub async fn integrate(
     // The runs that proved its checks, again on the merged result.
     let data = places.data.clone();
     let recorded = super::blocking(move || checks::runs(&data, task)).await?;
-    let again = proving(&recorded, letter, &own);
+    let mut again = proving(&recorded, letter, &own);
     let project = stage.join(git_folder(&places.root).await?);
+    let old = places.worktrees.join(super::runner::check_folder(task, letter));
+    for run in &mut again {
+        run.command = run.command.take().and_then(|line| elsewhere(&line, &old, &stage));
+    }
     let mut rechecked = BTreeSet::new();
+    let mut unsteady = Vec::new();
     for run in &again {
         let Some(line) = &run.command else { continue };
-        let ran = run_in(&project, line, cancel).await?;
+        let ran = run_twice(&places, &project, line, cancel, &mut unsteady).await?;
         if !ran.passed() {
             let proof = log(running, line, &commit, &ran).await?;
             let reason = format!("`{line}` ended with {} on the merged result", ran.how());
@@ -166,7 +175,7 @@ pub async fn integrate(
     let mut suite = None;
     let mut tested = None;
     if let Some(line) = checks::suite(&project) {
-        let ran = run_in(&project, &line, cancel).await?;
+        let ran = run_twice(&places, &project, &line, cancel, &mut unsteady).await?;
         let now = Suite {
             commit: commit.clone(),
             command: line.clone(),
@@ -180,7 +189,7 @@ pub async fn integrate(
                 Some(before) => before,
                 None => {
                     super::blocking(move || git::detached(&root, &copy, &base)).await?;
-                    let ran = run_in(&project, &line, cancel).await?;
+                    let ran = run_in(&places, &project, &line, cancel).await?;
                     let before = Suite {
                         commit: head.clone(),
                         command: line.clone(),
@@ -217,7 +226,7 @@ pub async fn integrate(
         remember_suite(&places.data, &Suite { commit: commit.clone(), ..now });
     }
 
-    let found = Found { commit: commit.clone(), rechecked: rechecked.len() as u32, suite };
+    let found = Found { commit: commit.clone(), rechecked: rechecked.len() as u32, suite, unsteady };
     let (root, copy, target, saved) = (places.root.clone(), stage, branch.clone(), found.clone());
     super::blocking(move || {
         let text = serde_json::to_vec(&saved).map_err(|e| IdeError::internal(e.to_string()))?;
@@ -249,9 +258,31 @@ async fn git_folder(root: &Path) -> IdeResult<String> {
     super::blocking(move || git::project_folder(&root)).await
 }
 
-async fn run_in(dir: &Path, line: &str, cancel: &CancellationToken) -> IdeResult<checks::Ran> {
-    let (dir, line, cancel) = (dir.to_path_buf(), line.to_owned(), cancel.clone());
-    super::blocking(move || checks::run(&dir, &line, checks::TIMEOUT, &cancel)).await
+async fn run_in(places: &Places, dir: &Path, line: &str, cancel: &CancellationToken) -> IdeResult<checks::Ran> {
+    let (places, dir, line, cancel) = (places.clone(), dir.to_path_buf(), line.to_owned(), cancel.clone());
+    super::blocking(move || checks::run(&dir, &line, confine::check(&places, &dir).as_ref(), checks::TIMEOUT, &cancel))
+        .await
+}
+
+/// A run that failed is repeated once on the same result: one that passes then says nothing
+/// against the candidate, and is remembered as unsteady. One that took its whole time is not.
+async fn run_twice(
+    places: &Places,
+    dir: &Path,
+    line: &str,
+    cancel: &CancellationToken,
+    unsteady: &mut Vec<String>,
+) -> IdeResult<checks::Ran> {
+    let first = run_in(places, dir, line, cancel).await?;
+    if first.passed() || first.timed_out {
+        return Ok(first);
+    }
+    let second = run_in(places, dir, line, cancel).await?;
+    if !second.passed() {
+        return Ok(first);
+    }
+    unsteady.push(line.to_owned());
+    Ok(second)
 }
 
 async fn log(running: &Arc<Running>, line: &str, commit: &str, ran: &checks::Ran) -> IdeResult<Proof> {
@@ -280,6 +311,34 @@ fn proving(recorded: &[Run], letter: &str, proof: &BTreeSet<String>) -> Vec<Run>
         }
     }
     out
+}
+
+/// What a Tester writes to try something, by its ending.
+const SCRIPTS: &[&str] = &["sh", "bash", "zsh", "js", "mjs", "cjs", "ts", "mts", "py", "rb", "pl", "php", "lua"];
+
+/// A Tester's command for another copy: a path into its own folder leads to `copy` now. `None` when
+/// it needs a script of the Tester's that is gone, so that it can't say anything about the merge.
+fn elsewhere(line: &str, old: &Path, copy: &Path) -> Option<String> {
+    let mut line = line.to_owned();
+    let real = old.parent().and_then(|p| ide_core::canonicalize(p).ok()).zip(old.file_name()).map(|(p, n)| p.join(n));
+    let mut names: Vec<String> =
+        [Some(old.to_path_buf()), real].into_iter().flatten().map(|p| p.display().to_string()).collect();
+    names.extend(names.clone().iter().filter_map(|n| n.strip_prefix("/private").map(str::to_owned)));
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    for name in &names {
+        line = line.replace(name.as_str(), &copy.display().to_string());
+    }
+    let ends = |c: char| c.is_whitespace() || "'\"`;|&()<>=".contains(c);
+    let temporary = ["/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/", "/var/tmp/"];
+    let gone = line.split(ends).any(|word| {
+        temporary.iter().any(|t| word.starts_with(t))
+            && Path::new(word).extension().is_some_and(|e| SCRIPTS.iter().any(|s| e == *s))
+            && !Path::new(word).starts_with(copy)
+            && !Path::new(word).exists()
+            && !line.contains(&format!(">{word}"))
+            && !line.contains(&format!("> {word}"))
+    });
+    (!gone).then_some(line)
 }
 
 /// Whether tests that passed before fail now. Without counts only a red suite over a green one
@@ -495,6 +554,28 @@ fn is_as_in(checkout: &Path, path: &str, commit: &str) -> IdeResult<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_testers_command_is_repeated_in_the_merged_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let (old, copy) = (dir.path().join("check-2-A"), dir.path().join("land-2"));
+        let script = dir.path().join("try.mjs");
+        std::fs::write(&script, "").unwrap();
+        let (o, c, s) = (old.display(), copy.display(), script.display());
+        let there = |line: String| elsewhere(&line, &old, &copy);
+        assert_eq!(there("npm test".into()), Some("npm test".into()));
+        assert_eq!(
+            there(format!("cd {o} && node {s} '{o}/src/cli.js'")),
+            Some(format!("cd {c} && node {s} '{c}/src/cli.js'"))
+        );
+        let real = ide_core::canonicalize(dir.path()).unwrap().join("check-2-A");
+        assert_eq!(there(format!("cd {} && ls", real.display())), Some(format!("cd {c} && ls")));
+        // Its own script was cleared away: the project's tests judge the merge.
+        std::fs::remove_file(&script).unwrap();
+        assert_eq!(there(format!("node {s}")), None);
+        let made = "NOTES=/tmp/openidea-none.json node cli.js && echo ls > /tmp/openidea-none.sh";
+        assert_eq!(there(made.into()), Some(made.into()));
+    }
 
     struct Shop {
         _dir: tempfile::TempDir,

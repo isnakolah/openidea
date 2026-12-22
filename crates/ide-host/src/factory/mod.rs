@@ -7,11 +7,13 @@
 
 mod checks;
 pub mod cli;
+mod confine;
 pub mod design;
 pub mod discovery;
 pub mod game;
 mod git;
 mod landing;
+mod notify;
 mod permit;
 mod prompts;
 pub mod resources;
@@ -86,6 +88,15 @@ pub struct Listed {
     pub needs_you: u32,
 }
 
+/// Somebody on the team has a request that is not settled.
+fn awaited(s: &State) -> bool {
+    use ide_factory::DeliveryState::{PickedUp, Queued};
+    let asked = s.messages.iter().flat_map(|m| &m.deliveries);
+    asked.filter(|d| matches!(d.state, Queued | PickedUp)).any(|d| {
+        d.member.as_deref().and_then(|name| s.member(name)).is_some_and(|m| m.state != ide_factory::MemberState::Gone)
+    })
+}
+
 impl Listed {
     fn of(root: &Path, s: &State) -> Self {
         let open = s.tasks.values().filter(|t| !t.is_aside());
@@ -97,7 +108,7 @@ impl Listed {
             paused: s.paused,
             active: !s.paused
                 && s.external == ide_factory::ExternalMode::None
-                && open.clone().any(|t| moving(t.card.state)),
+                && (open.clone().any(|t| moving(t.card.state)) || awaited(s) || ide_factory::engine::goal::goes_on(s)),
             running,
             needs_you: s.waiting().count() as u32,
         }
@@ -420,7 +431,7 @@ impl FactoryService {
         if !listed.active {
             return Err(IdeError::unavailable("No task can go on now, so there is nothing to keep running"));
         }
-        let mut here = discovery::this_host(host);
+        let mut here = discovery::of_project(host, &paths.root);
         if !host.local_desktop {
             // The server that has the factory is not this app: it stays by itself.
             if !host.global_settings.effective().agents.automations.keep_remote_daemon_alive {
@@ -537,7 +548,7 @@ impl FactoryService {
         let paths = self.paths(host, window)?;
         let _one = self.opening.lock().await;
         if fresh {
-            return Factory::start_over(&paths).await;
+            return self.start_over(host, &paths).await;
         }
         Owner::claim(host, &paths)?;
         let factory = Factory::turn_on(paths.clone()).await?;
@@ -549,6 +560,23 @@ impl FactoryService {
         }
         self.adopt(host, paths, factory)?;
         Self::sync_boot(host).await
+    }
+
+    /// The record, the versions, the branches and the sessions of the old factory go aside together:
+    /// a new one counts from one again and must not find them.
+    async fn start_over(&self, host: &Arc<Host>, paths: &FactoryPaths) -> IdeResult<()> {
+        Factory::start_over(paths).await?;
+        let key = project_key(&paths.root);
+        if let Ok(agents) = host.automations.factory_agents(host, &paths.root) {
+            for task in agents.factory_members() {
+                let Some(seat) = task.factory.as_deref().filter(|f| f.project == key) else { continue };
+                let before = ide_agent::AgentTaskFactory { project: format!("{key}-before"), ..seat.clone() };
+                agents.reseat(&task.id, before)?;
+                agents.archive(&task.id)?;
+            }
+        }
+        let root = paths.root.clone();
+        host.blocking(move || versions::set_aside(&root, now_ms() as u64)).await
     }
 
     pub(super) fn forget(&self, root: &Path) {

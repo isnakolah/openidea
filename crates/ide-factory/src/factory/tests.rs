@@ -79,6 +79,7 @@ fn host() -> FactoryHost {
         as_of_ms: 0.0,
         enforces_limits: false,
         note: None,
+        uncontained: None,
     }
 }
 
@@ -200,24 +201,27 @@ async fn an_effect_that_was_cut_off_comes_back_to_be_looked_up() {
 }
 
 #[tokio::test]
-async fn three_failures_hold_the_task_and_ask_the_person() {
+async fn what_keeps_failing_is_tried_patiently_and_then_the_person_is_asked() {
     let place = Place::new();
     let f = place.activate(setup(vec![])).await;
     work(&f).await;
     f.act(lead(), ask("r1", add("One"))).await.unwrap();
-    for attempt in 1..=3 {
+    let told = |s: &State| s.messages.iter().filter(|m| m.text.contains("has failed three times: No network")).count();
+    for attempt in 1..=PATIENT_TRIES {
         let taken = f.take_effects().await.unwrap();
         let start = taken.iter().find(|e| matches!(e.kind, EffectKind::StartWork { .. })).unwrap();
         assert_eq!((start.attempts, start.interrupted), (attempt, attempt > 1));
         assert_eq!(state(&f).await.tasks[&1].card.state, TaskState::Building);
-        f.finish_effect(&start.id, EffectOutcome::Failed { reason: "No disk".into() }).await.unwrap();
+        f.finish_effect(&start.id, EffectOutcome::Failed { reason: "No network".into() }).await.unwrap();
         assert!(!f.take_effects().await.unwrap().iter().any(|e| e.id == start.id), "not at once");
-        place.later(61_000.0);
+        // The Lead hears of it once; an outage of an hour costs the person nothing.
+        assert_eq!(told(&state(&f).await), usize::from(attempt >= 3));
+        place.later(91.0 * 60_000.0);
     }
     let s = state(&f).await;
     assert_eq!(s.tasks[&1].card.state, TaskState::NeedsYou);
     assert_eq!(s.tasks[&1].card.hold.as_ref().unwrap().reason, HoldReason::FailedRestarts);
-    assert!(s.waiting().next().unwrap().why.as_ref().unwrap().contains("No disk"));
+    assert!(s.waiting().next().unwrap().why.as_ref().unwrap().contains("No network"));
 }
 
 #[tokio::test]

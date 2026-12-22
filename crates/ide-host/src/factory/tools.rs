@@ -3,7 +3,7 @@
 //! goes through the same [`ide_factory::Factory::act`] as the person's window.
 
 use super::runner::Running;
-use super::{checks, git, prompts, versions};
+use super::{checks, confine, git, prompts, versions};
 use ide_agent::{AgentTaskFactory, FactoryCall, FactorySeats};
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::{
@@ -22,6 +22,9 @@ use std::time::SystemTime;
 
 /// Messages of a task shown without asking for more.
 const LAST_MESSAGES: usize = 12;
+/// Of a recorded run, what is shown at once: the end says what went wrong.
+const PROOF_LINES: usize = 200;
+const PROOF_BYTES: usize = 24 << 10;
 /// What `board_lead` may ask for; everything else has its own tool or is the person's.
 const LEAD_ACTIONS: &[&str] = &[
     "editTask",
@@ -44,6 +47,10 @@ const LEAD_ACTIONS: &[&str] = &[
     "setSkill",
     "designChoose",
     "designMix",
+    "finishGoal",
+    "remember",
+    "forgetLesson",
+    "answerProposal",
 ];
 
 pub struct Seats(pub(super) Weak<Running>);
@@ -73,6 +80,10 @@ impl FactorySeats for Seats {
 
     fn env(&self) -> Vec<(String, String)> {
         self.0.upgrade().map(|running| running.build_env()).unwrap_or_default()
+    }
+
+    fn confine(&self, _seat: &AgentTaskFactory, cwd: &Path) -> Option<ide_core::sandbox::Sandbox> {
+        confine::member(&self.0.upgrade()?.places, cwd)
     }
 
     fn started(&self, seat: &AgentTaskFactory, pid: u32) {
@@ -163,9 +174,18 @@ fn list() -> Vec<Tool> {
             &["checks"],
         ),
         tool(
+            "board_proof",
+            "Shows recorded evidence: how a run ended and the end of its output, or where a picture or recording is. Read it \
+             before you repair what a check found.",
+            false,
+            json!({ "proof": text("The proof id, as board_read shows it") }),
+            &["proof"],
+        ),
+        tool(
             "board_result",
-            "Reports the checks of your candidate. A pass needs proof ids from board_check. When every check has a result, \
-             the task lands or goes back to its Builder.",
+            "Reports the checks of your candidate. A pass needs proof ids from board_check; where the task's result is an \
+             answer and nothing can be run, a note that says what you looked up instead. When every check has a result, the \
+             task lands or goes back to its Builder.",
             true,
             json!({
                 "results": {
@@ -195,7 +215,11 @@ fn list() -> Vec<Tool> {
                 "question": text("One question"), "task": task(), "to": text("Who: Lead, Architect, Builder-2, or person"),
                 "recommendation": text("Your answer, when you ask the person"), "why": text("Why you recommend it"),
                 "impact": texts("What changes and what it costs"),
-                "kind": one_of(&["protected", "limit", "plan", "choice", "publish", "stuck", "result"], "What the person decides"),
+                "kind": one_of(
+                    &["plan", "protected", "limit", "publish", "stuck"],
+                    "Asking the person: plan (what is built; when left out), protected (access or a protected action), limit, \
+                     publish, or stuck (nothing you can try is left)"
+                ),
                 "options": {
                     "type": "array",
                     "items": {
@@ -241,7 +265,11 @@ fn list() -> Vec<Tool> {
                 "after": { "type": "array", "items": { "type": "integer" }, "description": "Tasks that must land first" },
                 "size": one_of(&["small", "medium", "large"], "Medium when left out"),
                 "priority": one_of(&["low", "normal", "high"], "Normal when left out"),
-                "parent": number("The task it is a part of"), "from_message": text("The message it comes from")
+                "parent": number("The task it is a part of"), "from_message": text("The message it comes from"),
+                "findings": {
+                    "type": "boolean",
+                    "description": "The result is an answer, not a change: research, a comparison, trying the whole product"
+                }
             }),
             &["title", "goal", "checks"],
         ),
@@ -267,7 +295,10 @@ fn list() -> Vec<Tool> {
              approveUntilHandoff | narrow | deny | escalate, note}; revokeAccess {grant}; recordChange {task, what, why, \
              wouldAsk}; setModel {member, model, effort, reason}; replaceMember {member, reason}; addSpecialist {name, \
              responsibility, tools}; addCriterion {task, text}; assignEdit {edit, task}; recreateWorkspace {task}; cleanUp; \
-             setSkill {skill, enabled, roles}; designChoose {page, option}; designMix {page, text}.",
+             setSkill {skill, enabled, roles}; designChoose {page, option}; designMix {page, text}; \
+             finishGoal {items: [{text, tasks, note}], note} with each line of the plan's scope and the done tasks that prove \
+             it; remember {text, why, paths} for what the next one should know; forgetLesson {lesson}; answerProposal \
+             {proposal, approve}.",
             true,
             json!({
                 "action": {
@@ -372,6 +403,10 @@ struct Check {
     files: Vec<String>,
 }
 #[derive(Deserialize)]
+struct OfProof {
+    proof: String,
+}
+#[derive(Deserialize)]
 struct Outcome {
     check: String,
     state: CheckState,
@@ -438,6 +473,8 @@ struct Propose {
     priority: Option<TaskPriority>,
     parent: Option<u32>,
     from_message: Option<String>,
+    #[serde(default)]
+    findings: bool,
 }
 #[derive(Deserialize)]
 struct AssignTo {
@@ -512,6 +549,7 @@ async fn call(
     let action = match name {
         "board_read" => return super::erase(read(running, seat, role, args(arguments)?)).await,
         "design_read" => return super::erase(design(running, args(arguments)?)).await,
+        "board_proof" => return super::erase(evidence(running, args(arguments)?)).await,
         "board_check" => return super::erase(check(running, session, seat, role, args(arguments)?, cancel)).await,
         "board_built" => {
             let Built { note } = args(arguments)?;
@@ -595,6 +633,7 @@ async fn call(
                     after: p.after,
                     parent: p.parent,
                     from_message: p.from_message,
+                    findings: p.findings,
                 },
             }
         }
@@ -685,7 +724,7 @@ fn ask(role: Role, seat: &AgentTaskFactory, a: Ask) -> IdeResult<FactoryAction> 
         .collect();
     Ok(FactoryAction::AskPerson {
         decision: NewDecision {
-            kind: a.kind.unwrap_or(DecisionKind::Choice),
+            kind: a.kind.unwrap_or(DecisionKind::Plan),
             task,
             question: a.question,
             recommendation: a.recommendation,
@@ -699,10 +738,21 @@ fn ask(role: Role, seat: &AgentTaskFactory, a: Ask) -> IdeResult<FactoryAction> 
 }
 
 /// One of the Lead's actions, as the window would ask for it.
-fn lead(action: Value) -> IdeResult<FactoryAction> {
+fn lead(mut action: Value) -> IdeResult<FactoryAction> {
     let kind = action.get("type").and_then(Value::as_str).unwrap_or_default().to_owned();
     if !LEAD_ACTIONS.contains(&kind.as_str()) {
         return Err(IdeError::invalid(format!("`{kind}` is not one of: {}.", LEAD_ACTIONS.join(", "))));
+    }
+    // Lists that say "everywhere" or "none" when they are left out.
+    let lists: &[&str] = match kind.as_str() {
+        "remember" => &["paths"],
+        "finishGoal" => &["items"],
+        _ => &[],
+    };
+    if let Some(fields) = action.as_object_mut() {
+        for list in lists {
+            fields.entry(*list).or_insert_with(|| json!([]));
+        }
     }
     serde_json::from_value(action).map_err(|e| IdeError::invalid(format!("The fields of {kind} don't fit: {e}")))
 }
@@ -774,6 +824,12 @@ async fn check(
     let Some(command) = c.command.filter(|line| !line.trim().is_empty()) else {
         return play(running, seat, task, &candidate, &commit, c.checks, &ground.worktree, cancel).await;
     };
+    if checks::proves_nothing(&command) {
+        return Err(IdeError::invalid(
+            "This command ends well whatever the candidate does, so it proves nothing. Run something that fails when the \
+             check fails.",
+        ));
+    }
     // The same rules as the member's own shell.
     let asked = FactoryCall {
         tool: Some("Bash".into()),
@@ -785,11 +841,11 @@ async fn check(
 
     let begun = SystemTime::now();
     let (dir, wanted, line, files) = (ground.worktree.clone(), commit.clone(), command.clone(), c.files.clone());
-    let stop = cancel.clone();
+    let (stop, places) = (cancel.clone(), running.places.clone());
     let _held = running.stop_with(&cancel);
     let (ran, left) = super::blocking(move || {
         exact(&dir, &wanted)?;
-        let ran = checks::run(&dir, &line, checks::TIMEOUT, &stop)?;
+        let ran = checks::run(&dir, &line, confine::check(&places, &dir).as_ref(), checks::TIMEOUT, &stop)?;
         // The run must not have changed what it was testing.
         exact(&dir, &wanted)?;
         let left: Vec<_> = files.iter().map(|f| (f.clone(), checks::left_file(&dir, f, begun))).collect();
@@ -945,6 +1001,51 @@ fn proof_of(run: &checks::Run) -> Proof {
     }
 }
 
+/// A recorded run as its reader needs it.
+async fn evidence(running: &Arc<Running>, OfProof { proof }: OfProof) -> IdeResult<String> {
+    let known = (running.factory.proof_info(&proof).await?, running.factory.proof_path(&proof));
+    let (Some(kept), Some(path)) = known else {
+        return Err(IdeError::not_found(format!("There is no proof {proof} any more, or there never was")));
+    };
+    let written = kept.mime.starts_with("text/") || kept.mime == "application/json";
+    if !written {
+        // Kept without a name; a reader of pictures goes by the ending.
+        let end = kept.mime.rsplit('/').next().unwrap_or("bin").to_owned();
+        let shown = super::blocking(move || {
+            let at = ide_core::private_temp::dir("factory-proof")?.join(format!("{proof}.{end}"));
+            if !at.is_file() {
+                std::fs::copy(&path, &at)?;
+            }
+            Ok(at)
+        })
+        .await?;
+        return Ok(format!("{} of {} bytes. Open it with your Read tool: {}", kept.mime, kept.bytes, shown.display()));
+    }
+    let text = super::blocking(move || Ok(std::fs::read(&path)?)).await?;
+    Ok(ending(&String::from_utf8_lossy(&text)))
+}
+
+/// The first lines, which say what ran, and the end.
+fn ending(text: &str) -> String {
+    const HEAD: usize = 5;
+    let lines: Vec<&str> = text.trim_end().lines().collect();
+    let mut from = lines.len().saturating_sub(PROOF_LINES).max(HEAD.min(lines.len()));
+    let mut size: usize = lines[from..].iter().map(|l| l.len() + 1).sum();
+    while size > PROOF_BYTES && from + 1 < lines.len() {
+        size -= lines[from].len() + 1;
+        from += 1;
+    }
+    let head = lines[..HEAD.min(lines.len())].join("\n");
+    let left = from.saturating_sub(HEAD);
+    let mut end = lines[from..].join("\n");
+    // One endless line.
+    if end.len() > PROOF_BYTES {
+        let at = (end.len() - PROOF_BYTES..end.len()).find(|i| end.is_char_boundary(*i)).unwrap_or(end.len());
+        end = format!("[…]{}", &end[at..]);
+    }
+    if left > 0 { format!("{head}\n[{left} lines left out]\n{end}") } else { format!("{head}\n{end}") }
+}
+
 async fn recorded(running: &Arc<Running>, task: u32) -> IdeResult<Vec<checks::Run>> {
     let data = running.places.data.clone();
     super::blocking(move || checks::runs(&data, task)).await
@@ -976,7 +1077,14 @@ async fn proven(
     results: Vec<Outcome>,
 ) -> IdeResult<Vec<CheckResult>> {
     let runs = recorded(running, task).await?;
-    let ours = |r: &&checks::Run| r.candidate == candidate && r.by == seat.member;
+    let tested = running
+        .factory
+        .read(|s| {
+            let task = s.tasks.get(&task)?;
+            task.candidates.iter().rev().find(|k| k.letter == candidate).map(|k| k.commit.clone())
+        })
+        .await?;
+    let ours = |r: &&checks::Run| r.candidate == candidate && r.by == seat.member && Some(&r.commit) == tested.as_ref();
     results
         .into_iter()
         .map(|o| {
@@ -1032,7 +1140,12 @@ fn overview(s: &State, seat: &AgentTaskFactory, role: Role) -> String {
             let _ = writeln!(out, "{title}: {}", items.join("; "));
         }
     };
-    let _ = writeln!(out, "Goal: {}", if s.delegation.goal.is_empty() { &s.plan.outcome } else { &s.delegation.goal });
+    // The plan is what the person changes; what the setup said is only where it began.
+    let goal = if s.plan.outcome.trim().is_empty() { &s.delegation.goal } else { &s.plan.outcome };
+    let _ = writeln!(out, "Goal: {goal}");
+    if let Some(met) = &s.plan.met {
+        let _ = writeln!(out, "The goal is met: {}", met.note);
+    }
     list(&mut out, "In the plan", &s.plan.in_scope);
     list(&mut out, "Not in the plan", &s.plan.out_of_scope);
     list(&mut out, "Always the person's", &s.delegation.always_ask);
@@ -1061,7 +1174,13 @@ fn overview(s: &State, seat: &AgentTaskFactory, role: Role) -> String {
             let hold = t.card.hold.as_ref().map(|h| format!(". {}", h.text)).unwrap_or_default();
             let after: Vec<String> = t.card.after.iter().map(|a| format!("#{a}")).collect();
             let after = if after.is_empty() { String::new() } else { format!(", after {}", after.join(" ")) };
-            let _ = writeln!(out, "- #{} {}{who}{after}{hold}", t.card.id, t.card.title);
+            let back = match t.card.returns {
+                0 => String::new(),
+                1 => ", came back once".into(),
+                n => format!(", came back {n} times"),
+            };
+            let finds = if t.finds { " (findings)" } else { "" };
+            let _ = writeln!(out, "- #{} {}{finds}{who}{after}{back}{hold}", t.card.id, t.card.title);
         }
     }
     let aside: Vec<String> =
@@ -1099,11 +1218,40 @@ fn overview(s: &State, seat: &AgentTaskFactory, role: Role) -> String {
             let _ = writeln!(out, "The person's own edit {} belongs to no task: {}", e.id, e.files.join(", "));
         }
         let _ = writeln!(out, "Space: {} Builders, {} Testers.", s.limits.builders, s.limits.testers);
+        record(&mut out, s);
     }
     if let Some(task) = seat.task {
         let _ = writeln!(out, "\nYour task is #{task}. Read it with board_read and `task`.");
     }
     out
+}
+
+/// What the Lead plans with: what it cost, how models did, what was learned and what is proposed.
+fn record(out: &mut String, s: &State) {
+    let usd = s.usage.spend_usd.used;
+    if usd > 0.0 {
+        let limit = s.limits.spend_usd.map(|l| format!(" of {l:.2}")).unwrap_or_default();
+        let _ = writeln!(out, "Spent: ${usd:.2}{limit}.");
+    }
+    if let Ok(retro) = ide_factory::retro::make(s, 0.0, super::now_ms()) {
+        for m in &retro.models {
+            let cost = m.cost_usd.map(|c| format!(", ${c:.2}")).unwrap_or_default();
+            let _ =
+                writeln!(out, "{} with {}: {} done, {} came back{cost}", m.work, m.model, m.tasks.len(), m.sent_back);
+        }
+    }
+    for p in s.retros.last().iter().flat_map(|r| &r.proposals).filter(|p| p.approved.is_none()) {
+        let _ = writeln!(out, "Proposed {}: {}. {}", p.id, p.title, p.why);
+    }
+    let known: Vec<_> = s.book.lessons.iter().filter(|l| !l.retired).collect();
+    if !known.is_empty() {
+        out.push_str("What the team remembers:\n");
+        for l in &known[known.len().saturating_sub(15)..] {
+            let paths = if l.paths.is_empty() { String::new() } else { format!(" ({})", l.paths.join(", ")) };
+            let _ =
+                writeln!(out, "- {} {}{paths}: told {}, came back {}", l.id, l.text, l.given.len(), l.came_back.len());
+        }
+    }
 }
 
 fn one(s: &State, id: u32, all: bool) -> IdeResult<String> {
@@ -1127,6 +1275,9 @@ fn one(s: &State, id: u32, all: bool) -> IdeResult<String> {
             k.removed,
             k.note.as_deref().map(|n| format!(". {n}")).unwrap_or_default()
         );
+    }
+    if let Some(found) = &t.findings {
+        let _ = writeln!(out, "What it found:\n{}", found.trim());
     }
     for l in t.links.iter().filter(|l| !l.removed) {
         let to = l.task.map(|t| format!("#{t} ")).unwrap_or_default();
@@ -1261,6 +1412,8 @@ mod tests {
         assert!(lead(json!({ "type": "setAside", "task": 3, "reason": "Later" })).is_ok());
         assert!(lead(json!({ "type": "setLimits" })).unwrap_err().message.contains("not one of"));
         assert!(lead(json!({ "type": "report" })).is_err());
+        let everywhere = lead(json!({ "type": "remember", "text": "Seed first", "why": "It is empty" })).unwrap();
+        assert!(matches!(everywhere, FactoryAction::Remember { paths, task: None, .. } if paths.is_empty()));
         let wrong = lead(json!({ "type": "setAside", "task": 3 })).unwrap_err().message;
         assert!(wrong.contains("reason"), "{wrong}");
     }
@@ -1280,6 +1433,18 @@ mod tests {
         assert_eq!((task, text.as_str()), (Some(2), "@Lead Which?"));
         assert!(matches!(ask(Role::Lead, &seat, to(Some("person"))), Ok(FactoryAction::AskPerson { .. })));
         assert!(ask(Role::Lead, &seat, to(None)).is_err());
+    }
+
+    #[test]
+    fn of_a_long_run_the_command_and_the_end_are_shown() {
+        let short = "Command: x\nCommit: c\nResult: exit code 1\nTime: 1 s\n\nboom";
+        assert_eq!(ending(short), short);
+        let long = format!("Command: x\nCommit: c\nResult: 1\nTime: 1 s\n\n{}the end", "line\n".repeat(5000));
+        let shown = ending(&long);
+        assert!(shown.starts_with("Command: x") && shown.ends_with("the end"));
+        assert!(shown.contains("lines left out") && shown.lines().count() < 220);
+        let wide = format!("Command: x\nCommit: c\nResult: 1\nTime: 1 s\n\n{}é", "é".repeat(PROOF_BYTES));
+        assert!(ending(&wide).len() < PROOF_BYTES + 200);
     }
 
     #[test]

@@ -107,6 +107,7 @@ pub fn facts(worktree: &Path, base: &str, project: &str) -> IdeResult<CandidateF
     let branch = text(worktree, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     let from = text(worktree, &["merge-base", base, "HEAD"])?;
     let out = text(worktree, &["diff", "--numstat", "-z", "-M", "--no-ext-diff", &from, "HEAD"])?;
+    leads_nowhere(worktree, &from)?;
     let files = numstat(&out)
         .into_iter()
         .map(|f| FileChange {
@@ -117,6 +118,47 @@ pub fn facts(worktree: &Path, base: &str, project: &str) -> IdeResult<CandidateF
         .collect();
     let uncommitted = uncommitted(worktree, project)?;
     Ok(CandidateFacts { commit, base: from, branch, files, uncommitted })
+}
+
+/// Refuses what a list of changed files doesn't show: a link that leads out of the repository, and
+/// a repository inside it.
+fn leads_nowhere(worktree: &Path, from: &str) -> IdeResult<()> {
+    let raw = text(worktree, &["diff", "--raw", "-z", "--no-renames", "--no-abbrev", from, "HEAD"])?;
+    let mut parts = raw.split('\0');
+    while let (Some(what), Some(path)) = (parts.next(), parts.next()) {
+        let mut fields = what.trim_start_matches(':').split(' ');
+        let (Some(_), Some(mode), Some(_), Some(object)) = (fields.next(), fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        match mode {
+            "160000" => {
+                return Err(IdeError::invalid(format!(
+                    "{path} is a repository of its own. Add its files, or ask the Lead for the submodule."
+                )));
+            }
+            "120000" => {
+                let to = text(worktree, &["cat-file", "-p", object])?;
+                let mut depth = path.split('/').count() as i64 - 1;
+                let out = Path::new(&to).is_absolute()
+                    || to.split('/').any(|part| {
+                        depth += match part {
+                            ".." => -1,
+                            "" | "." => 0,
+                            _ => 1,
+                        };
+                        depth < 0
+                    });
+                if out {
+                    return Err(IdeError::invalid(format!(
+                        "{path} is a link to {to}, outside the project. Remove it."
+                    )));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Changed files that are in no commit, as paths in the project, without the IDE's own new ones.
@@ -209,7 +251,7 @@ pub fn detached(root: &Path, path: &Path, commit: &str) -> IdeResult<()> {
 /// Removes a checkout the factory made for checking. Only ever called with its own paths.
 pub fn drop_checkout(root: &Path, path: &Path) -> IdeResult<()> {
     if path.exists() {
-        let out = run(root, &["worktree", "remove", "--force", &path.to_string_lossy()])?;
+        let out = run(root, &["worktree", "remove", "--force", "--force", &path.to_string_lossy()])?;
         if !out.ok && path.exists() {
             std::fs::remove_dir_all(path)?;
         }
@@ -258,6 +300,27 @@ mod tests {
         assert_eq!(uncommitted(at, "").unwrap(), [".openidea/kept.json", "b.txt"], "a tracked file counts");
         assert!(commit_all(at, "work").unwrap());
         assert_eq!(text(at, &["show", "--name-only", "--format=", "HEAD"]).unwrap(), ".openidea/kept.json\nb.txt");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_candidate_brings_no_way_out() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let link = |to: &str, name: &str| std::os::unix::fs::symlink(to, at.join(name)).unwrap();
+        text(at, &["init", "-q", "-b", "main"]).unwrap();
+        text(at, &["config", "user.name", "a"]).unwrap();
+        text(at, &["config", "user.email", "a@b"]).unwrap();
+        text(at, &["commit", "-q", "--allow-empty", "-m", "first"]).unwrap();
+        text(at, &["switch", "-q", "-c", "work"]).unwrap();
+        std::fs::create_dir(at.join("src")).unwrap();
+        std::fs::write(at.join("a.txt"), "one").unwrap();
+        link("../a.txt", "src/a.txt");
+        commit_all(at, "a link inside").unwrap();
+        assert_eq!(facts(at, "refs/heads/main", "").unwrap().files.len(), 2);
+        link("../../etc/passwd", "src/out");
+        commit_all(at, "a link outside").unwrap();
+        assert!(facts(at, "refs/heads/main", "").unwrap_err().message.contains("outside the project"));
     }
 
     #[test]

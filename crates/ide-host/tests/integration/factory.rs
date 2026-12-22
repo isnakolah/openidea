@@ -130,6 +130,11 @@ readline.createInterface({ input: process.stdin }).on("line", async (line) => {
     const text = params.prompt.map((p) => p.text || "").join("\n");
     const names = path.basename(s.cwd);
     s.role = names.startsWith("check-") ? "Tester" : names.startsWith("factory-") ? "Builder" : "Lead";
+    if (process.env.DOWN && fs.existsSync(process.env.DOWN)) {
+      fs.appendFileSync(process.env.TURNS, `${s.role} down\n`);
+      send({ jsonrpc: "2.0", id, error: { code: -32603, message: "The provider is overloaded" } });
+      return;
+    }
     try {
       if (s.role === "Tester") await test(s, text);
       else if (s.role === "Builder") await build(s, params.sessionId, text);
@@ -185,6 +190,10 @@ impl Shop {
         self.base.join("hold")
     }
 
+    fn down(&self) -> PathBuf {
+        self.base.join("down")
+    }
+
     fn turns(&self) -> String {
         std::fs::read_to_string(self.base.join("turns.log")).unwrap_or_default()
     }
@@ -199,6 +208,7 @@ impl Shop {
         let env = [
             ("TURNS".to_owned(), self.base.join("turns.log").to_string_lossy().into_owned()),
             ("HOLD".to_owned(), self.hold().to_string_lossy().into_owned()),
+            ("DOWN".to_owned(), self.down().to_string_lossy().into_owned()),
         ];
         let saved = project.agents.save_custom_agent(CustomAgentInput {
             id: "factory-test".into(),
@@ -272,6 +282,7 @@ async fn add(factory: &Factory, title: &str) -> u32 {
         after: vec![],
         parent: None,
         from_message: None,
+        findings: false,
     };
     let request = FactoryRequest { id: format!("add {title}"), action: FactoryAction::AddTask { task } };
     let receipt = factory.act(Actor::Person, request).await.unwrap();
@@ -524,6 +535,51 @@ async fn turned_off_it_keeps_its_record_and_goes_on_when_turned_on() {
     let factory = app.factory.required(&app, "main").await.unwrap();
     let state = until(&shop, &factory, "the version", done(task)).await;
     assert_eq!((state.paused, state.versions.len(), landings(&shop)), (false, 1, 1));
+    end(app).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_outage_of_the_provider_passes_without_the_person() {
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    std::fs::write(shop.down(), "").unwrap();
+    let app = shop.host().await;
+    shop.activate(&app).await;
+    app.automations.start(&app);
+    let factory = app.factory.required(&app, "main").await.unwrap();
+    let task = add(&factory, "write src/a.txt good").await;
+    until(&shop, &factory, "a turn that failed", |_| shop.turns().contains("Builder down")).await;
+    std::fs::remove_file(shop.down()).unwrap();
+    let state = until(&shop, &factory, "the version", done(task)).await;
+    assert_eq!((state.waiting().count(), state.tasks[&task].candidates.len(), landings(&shop)), (0, 1, 1));
+    end(app).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn starting_over_counts_from_one_and_loses_nothing() {
+    use ide_host::ops::factory as ops;
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    let app = shop.host().await;
+    shop.activate(&app).await;
+    app.automations.start(&app);
+    let factory = app.factory.required(&app, "main").await.unwrap();
+    let task = add(&factory, "write src/a.txt good").await;
+    until(&shop, &factory, "the first version", done(task)).await;
+    drop(factory);
+    ops::factory_turn_off(&app, "main").await.unwrap();
+    ops::factory_turn_on(&app, "main", true).await.unwrap();
+    let kept = git(&shop.root, &["for-each-ref", "--format=%(refname)"]);
+    assert!(kept.contains("refs/openidea/factory-before/") && kept.contains("refs/heads/factory-before-"), "{kept}");
+    assert!(!kept.contains("refs/openidea/factory/") && !kept.contains("refs/heads/factory/"), "{kept}");
+
+    shop.activate(&app).await;
+    let factory = app.factory.required(&app, "main").await.unwrap();
+    let again = add(&factory, "write src/b.txt fine").await;
+    assert_eq!(again, task, "the new record begins at one again");
+    let state = until(&shop, &factory, "a first version again", done(again)).await;
+    assert_eq!((state.versions.len(), landings(&shop)), (1, 2));
+    assert_eq!(std::fs::read_to_string(shop.root.join("src/a.txt")).unwrap(), "good\n");
     end(app).await;
 }
 

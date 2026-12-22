@@ -439,7 +439,28 @@ pub(super) fn post(
         m.proof = proof;
         m.pin = pin.map(|p| Pin { state: PinState::Open, ..p });
     }
+    // The Lead's word on work that waits for it lets that go on.
+    let builder = |n: &Mention| match resolve(c.state, &n.name) {
+        Some(Target::Member(name)) => c.state.member(&name).filter(|m| builds(m.role)).map(|_| Some(name)),
+        Some(Target::Role(role)) => builds(role).then_some(None),
+        None => None,
+    };
+    let to: Option<Option<String>> = names.iter().filter(|n| !n.informs).find_map(builder);
+    let replies = parent.as_ref().is_some_and(|p| p.author == "Factory");
     let mut asked = false;
+    let mut names = names;
+    if c.is_lead()
+        && (to.is_some() || replies)
+        && let Some(task) = task
+        && work::advised(c, task, &id, to.clone().flatten().as_deref())
+    {
+        asked = true;
+        names.retain(|n| match resolve(c.state, &n.name) {
+            Some(Target::Member(name)) => c.state.member(&name).is_none_or(|m| !builds(m.role)),
+            Some(Target::Role(role)) => !builds(role),
+            None => true,
+        });
+    }
     if let Some(parent) = parent {
         asked |= answer(c, &parent.id, &author, &id);
         let person = c.is_person();
@@ -481,6 +502,10 @@ pub(super) fn post(
     });
     c.message = Some(id);
     Ok(())
+}
+
+fn builds(role: Role) -> bool {
+    !matches!(role, Role::Lead | Role::Tester | Role::Reviewer)
 }
 
 /// `author` answered `message` with `reply`: closes its request and tells who asked.

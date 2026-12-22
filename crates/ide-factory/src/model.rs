@@ -373,6 +373,9 @@ ipc! {
         /// The proven checks of the integrated result.
         #[specta(type = Option<Num>)]
         time_ms: Option<f64>,
+        /// What a task that changes nothing found out.
+        #[serde(default)]
+        findings: Option<String>,
     }
 }
 ipc! { enum WorkspaceState { None, Ready, Reclaimed, Unavailable } }
@@ -401,6 +404,9 @@ ipc! {
         suite_passed: Option<u32>,
         suite_total: Option<u32>,
         recovery_kept: bool,
+        /// Commands that failed first and passed when they ran again on the same result.
+        #[serde(default)]
+        unsteady: Vec<String>,
     }
 }
 
@@ -606,6 +612,9 @@ ipc! {
         as_of_ms: f64,
         enforces_limits: bool,
         note: Option<String>,
+        /// Why members are not held in a sandbox here; `None` when they are.
+        #[serde(default)]
+        uncontained: Option<String>,
     }
 }
 ipc! {
@@ -725,6 +734,9 @@ ipc! {
         grants: Vec<Grant>,
         /// Hand edits that belong to no task yet.
         unassigned: Vec<ManualEdit>,
+        /// What the team remembers, newest first.
+        #[serde(default)]
+        lessons: Vec<Lesson>,
     }
 }
 ipc! {
@@ -743,6 +755,46 @@ ipc! {
         changes: Vec<LeadChange>,
         #[specta(type = Option<Num>)]
         approved_ms: Option<f64>,
+        /// Everything in scope is delivered, as the record shows. An edit of the plan opens it again.
+        #[serde(default)]
+        met: Option<GoalMet>,
+    }
+}
+ipc! {
+    /// One line of the plan's scope and the finished tasks that deliver it.
+    struct GoalItem { text: String, tasks: Vec<u32>, note: Option<String> }
+}
+ipc! {
+    struct GoalMet {
+        #[specta(type = Num)]
+        at_ms: f64,
+        by: String,
+        note: String,
+        /// The version that was tried as a whole.
+        version: Option<u32>,
+        items: Vec<GoalItem>,
+    }
+}
+ipc! {
+    /// What the team learned from work that came back, told to whoever does similar work.
+    struct Lesson {
+        id: String,
+        text: String,
+        why: String,
+        /// Where it applies; everywhere when empty.
+        paths: Vec<String>,
+        /// The task it comes from.
+        task: Option<u32>,
+        /// Who wrote it: a member, or `Factory` when it was drawn from the record.
+        by: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        /// Tasks whose Builder was told.
+        given: Vec<u32>,
+        /// Those of them that came back all the same.
+        came_back: Vec<u32>,
+        /// Not told any more: it did not help, or somebody took it back.
+        retired: bool,
     }
 }
 ipc! {
@@ -1262,6 +1314,21 @@ pub enum FactoryAction {
         effort: Option<String>,
         reason: String,
     },
+    /// Everything the plan puts in scope is delivered: each line with the tasks that prove it.
+    FinishGoal {
+        items: Vec<GoalItem>,
+        note: String,
+    },
+    /// Keeps something for whoever does similar work.
+    Remember {
+        text: String,
+        why: String,
+        paths: Vec<String>,
+        task: Option<u32>,
+    },
+    ForgetLesson {
+        lesson: String,
+    },
     // Skills
     SetSkill {
         skill: String,
@@ -1365,6 +1432,9 @@ ipc! {
         after: Vec<u32>,
         parent: Option<u32>,
         from_message: Option<String>,
+        /// The result is an answer (research, a plan, trying the whole product), not a change.
+        #[serde(default)]
+        findings: bool,
     }
 }
 /// What to change about the plan; the rest stays. Without `text` the changed parts are written into
