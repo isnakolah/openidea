@@ -24,7 +24,6 @@ import { TaskConversation } from "./Conversation";
 import { isLeadRow, LEAD_ROW, rowsOf, taskOfRow, taskRow } from "./rows";
 import { TaskTools } from "./TaskTools";
 import { ALL_LIVE, leadViews, taskViews, type TaskFacts } from "./views";
-import { ViewTools } from "./ViewTools";
 
 export const TEAM_TAB = "factory.team";
 
@@ -134,7 +133,8 @@ export const factorySource: AgentSource = {
   owns: (key) => !!useFactory.getState().factory && (isLeadRow(key) || cardOf(taskOfRow(key)) !== undefined),
   home: () => (useFactory.getState().factory ? LEAD_ROW : null),
   takes: ({ kind }: EditorInput) => {
-    if (kind === TASK_KIND || LEAD_PAGES.has(kind) || OTHER_PAGES.has(kind)) return true;
+    // A task has a tab of its own.
+    if (LEAD_PAGES.has(kind) || OTHER_PAGES.has(kind)) return true;
     // With a factory the project's browser and its running game are views of the work.
     const { factory } = useFactory.getState();
     return !!factory && (kind === "browser" || kind === factory.kind.surface);
@@ -158,7 +158,6 @@ export const factorySource: AgentSource = {
   onPick,
   Conversation,
   Tools,
-  ViewTools,
   TabTools: Progress,
   menu: (key) => {
     const { factory } = useFactory.getState();

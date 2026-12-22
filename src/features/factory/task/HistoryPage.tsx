@@ -8,7 +8,7 @@ import { clock, day, duration, money } from "../shared/format";
 import { CodeText, TaskRef } from "../shared/ui";
 import { PatchFiles } from "./ChangesPage";
 import { groupsOf, traceOf, type TraceEntry } from "./history";
-import { showTab } from "./open";
+import { openTaskSubView } from "./taskViews";
 import { Card, CheckRow, ProofPicture } from "./parts";
 import { checkState, pictureOf, proofOf } from "./places";
 import styles from "./task.module.css";
@@ -74,7 +74,7 @@ function Trace({ detail }: { detail: TaskDetail }) {
                 type="button"
                 className={styles.link}
                 onClick={() =>
-                  void showTab({ task: detail.card.id, view: "changes", letter: g.candidate!, against: null }, true)
+                  void openTaskSubView(detail.card.id, "changes", { letter: g.candidate!, against: null })
                 }
               >
                 {tx`Try ${g.candidate}`}

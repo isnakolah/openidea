@@ -1,23 +1,27 @@
-/** A task's pages in the one tab, and the actions that go there and back. */
+/** A task's tab with its pages, and the actions that go there and back. */
 import { proofName } from "../shared/proof-name";
 import { registerActions, executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import type { Proof } from "@/platform/ipc";
 import { bindingsFor, normalizeBinding, registerKeyClaim } from "@/platform/keymap";
-import { lazyComponent, type IconName } from "@/ui";
+import { lazyComponent } from "@/ui";
 import {
   maybeEditorService,
   registerEditorBanner,
   registerEditorKind,
+  registerStatusItem,
   type EditorInput,
 } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
 import { activatePlace } from "../place/source";
 import { loadTask, useFactory } from "../store";
 import { PlaceBanner, usePlaceBanner } from "./banner";
+import { openMerge, moveTicket, restartTask } from "./doing";
 import { showInPlace } from "./surface";
 import { arrive, canGoBack, editThere, goBack, openTask, showMessage, showTab } from "./open";
 import { beforeIt, candidateOf, TASK_KIND, type TaskTab } from "./places";
+import { PlaceStatus } from "./PlaceStatus";
+import { openTaskSubView } from "./taskViews";
 
 const numberIn = (arg: unknown, key = "task"): number | null => {
   const value = typeof arg === "object" && arg !== null ? (arg as Record<string, unknown>)[key] : arg;
@@ -31,31 +35,12 @@ const textIn = (arg: unknown, key: string): string | null => {
 const taskIn = (arg: unknown) => numberIn(arg) ?? useFactory.getState().openTask;
 
 function titleOf(input: EditorInput): string {
-  const { task, view, proof, letter, grant } = input.data as TaskTab;
-  if (view === "history") return tx`History of #${task}`;
-  if (view === "links") return tx`Links of #${task}`;
-  const edited =
-    grant &&
-    useFactory
-      .getState()
-      .details.get(task)
-      ?.grants.find((g) => g.id === grant)?.target;
-  if (view === "changes" && edited) return `${edited.split("/").pop()} (#${task})`;
-  if (view === "changes") return letter ? tx`Changes of #${task} ${letter}` : tx`Changes of #${task}`;
-  if (view === "proof") return proof ? proofName(proof) : tx("Proof");
+  const { task, proof } = input.data as TaskTab;
+  if (!task) return proof ? proofName(proof) : tx("Proof");
   const { details, factory } = useFactory.getState();
   const title = details.get(task)?.card.title ?? factory?.cards.find((c) => c.id === task)?.title;
   return title ? `#${task} ${title}` : `#${task}`;
 }
-
-const ICONS: Record<TaskTab["view"], IconName> = {
-  place: "document",
-  live: "people",
-  history: "history",
-  links: "code-link",
-  changes: "diff",
-  proof: "image",
-};
 
 /** Whether the keyboard is in a task's page, not in a file of its worktree. */
 const inTask = (target: EventTarget | null) =>
@@ -74,10 +59,12 @@ export function activateTask(): () => void {
       kind: TASK_KIND,
       component: lazyComponent(() => import("./TaskPage").then((m) => m.TaskPage)),
       title: titleOf,
-      icon: (input) => ICONS[(input.data as TaskTab).view],
+      icon: (input) => ((input.data as TaskTab).task ? "people" : "image"),
       restorable: true,
     }),
     activatePlace(),
+    // Where the file path stands for a file.
+    registerStatusItem({ id: "factory.taskPlace", align: "left", priority: 10, component: PlaceStatus }),
     registerEditorBanner({ id: "factory.task", order: 5, useBanner: usePlaceBanner, component: PlaceBanner }),
     registerActions([
       {
@@ -100,7 +87,7 @@ export function activateTask(): () => void {
         run: async ({ arg }) => {
           const task = numberIn(arg);
           const from = textIn(arg, "from");
-          if (task !== null && from) await arrive(task, from);
+          if (task !== null && from) await arrive(task, from, textIn(arg, "merge"));
         },
       },
       {
@@ -145,21 +132,19 @@ export function activateTask(): () => void {
       },
       {
         id: "factory.task.history",
-        title: "Show Task History",
-        description: "Shows everything that happened to the open task, and what changed between its tries.",
+        title: "Show Task Activity",
+        description: "Shows everything that happened to the open task.",
         category: "Software Factory",
         icon: "history",
         when: "projectOpen",
         enabled: ({ arg }) => taskIn(arg) !== null,
         run: async ({ arg }) => {
           const task = taskIn(arg);
-          if (task === null) return;
-          await loadTask(task);
-          await showTab({ task, view: "history" }, true);
+          if (task !== null) await openTaskSubView(task, null);
         },
       },
       {
-        // `{ task, letter?, against? }`, or `{ task, grant }` for what was edited under one access.
+        // `{ task, letter?, against?, path? }`, or `{ task, grant }` for what was edited under one access.
         id: "factory.task.changes",
         title: "Show What Changed",
         category: "Software Factory",
@@ -173,10 +158,51 @@ export function activateTask(): () => void {
           if (grant) {
             const made = candidateOf(detail, grant);
             const against = (made && beforeIt(detail, made)?.letter) ?? null;
-            return showTab({ task, view: "changes", letter: made?.letter, against, grant: grant.id }, true);
+            const { id, target } = grant;
+            return openTaskSubView(task, "changes", { letter: made?.letter, against, grant: id, path: target });
           }
           const letter = textIn(arg, "letter") ?? detail.card.candidate ?? undefined;
-          await showTab({ task, view: "changes", letter, against: textIn(arg, "against") }, true);
+          const path = textIn(arg, "path") ?? undefined;
+          await openTaskSubView(task, "changes", { letter, against: textIn(arg, "against"), path });
+        },
+      },
+      {
+        id: "factory.task.restart",
+        title: "Restart It Now",
+        description: "Ends the turn of whoever does not answer; the task goes on from its last saved step.",
+        category: "Software Factory",
+        icon: "restart",
+        when: "projectOpen",
+        enabled: ({ arg }) => taskIn(arg) !== null,
+        run: async ({ arg }) => {
+          const task = taskIn(arg);
+          if (task !== null) await restartTask(task);
+        },
+      },
+      {
+        id: "factory.task.merge",
+        title: "Open the Merge",
+        description: "Brings the open task together with its branch, in the task's own files.",
+        category: "Software Factory",
+        icon: "git-merge",
+        when: "projectOpen",
+        enabled: ({ arg }) => !!useFactory.getState().details.get(taskIn(arg) ?? 0)?.conflict,
+        run: async ({ arg }) => {
+          const task = taskIn(arg);
+          if (task !== null) await openMerge(task);
+        },
+      },
+      {
+        // `{ task, to }`: the ticket moves to status `to`. Only from the person's click.
+        id: "factory.task.moveTicket",
+        title: "Move the Ticket",
+        category: "Software Factory",
+        hidden: true,
+        when: "projectOpen",
+        run: async ({ arg }) => {
+          const task = taskIn(arg);
+          const to = textIn(arg, "to");
+          if (task !== null && to) await moveTicket(task, to);
         },
       },
       {

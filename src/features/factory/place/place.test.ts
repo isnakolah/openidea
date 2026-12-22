@@ -8,6 +8,7 @@ import { at, lead } from "../sample/people";
 import { ticketIn } from "../shared/decide";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
+import { registerTaskSubView } from "../task/taskViews";
 import { rowsOf } from "./rows";
 import { factorySource } from "./source";
 import { asksBack, standing, talkOf } from "./talk";
@@ -53,16 +54,18 @@ describe("the views of a task", () => {
     return taskViews({ factory: { ...factory, members }, card: detail.card, detail }).map((v) => v.title);
   };
 
-  it("are the page and its history before it is started", () => {
-    expect(of(task47())).toEqual(["Overview", "History"]);
+  it("are the page alone before it is started", () => {
+    expect(of(task47())).toEqual(["Overview"]);
   });
 
-  it("are the page, the live work, the changes and the history while it is made", () => {
-    expect(of(task42("10:10"))).toEqual(["Overview", "Live", "Changes", "History"]);
+  it("are the page, the live work and what the other areas show of it while it is made", () => {
+    const off = registerTaskSubView({ id: "changes", render: () => null });
+    expect(of(task42("10:10"))).toEqual(["Overview", "Live", "Changes"]);
+    off();
   });
 
   it("have no live work once it is done", () => {
-    expect(of(task41())).toEqual(["Overview", "Changes", "History"]);
+    expect(of(task41())).toEqual(["Overview"]);
   });
 
   it("have the place where it is played, for what is played", () => {

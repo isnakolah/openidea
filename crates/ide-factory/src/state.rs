@@ -53,6 +53,10 @@ pub enum EffectKind {
         member: String,
         deliveries: Vec<String>,
     },
+    /// End the running turn of a member that doesn't answer; what it does next is another effect.
+    EndTurn {
+        member: String,
+    },
     /// Take a member off: stop its session, end its access, keep its worktree.
     Release {
         member: String,
@@ -122,6 +126,9 @@ pub enum EffectOutcome {
         /// It could not be joined with what landed meanwhile: nobody's work failed.
         #[serde(default)]
         conflict: bool,
+        /// The files both changed.
+        #[serde(default)]
+        files: Vec<String>,
     },
     Restored {
         commit: String,
@@ -181,6 +188,9 @@ pub struct ReviewUpdate {
     /// What did not work besides, such as moving the ticket.
     #[serde(default)]
     pub note: Option<String>,
+    /// The commit of the task that can't be merged into the target as it is.
+    #[serde(default)]
+    pub conflict: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -259,6 +269,12 @@ pub struct TaskRecord {
     /// The person tried the finished product with it, so what only they can judge is answered.
     #[serde(default)]
     pub judged: bool,
+    /// What keeps it from being merged, until it is handed over again.
+    #[serde(default)]
+    pub conflict: Option<MergeConflict>,
+    /// Since when its holder has given no sign of life, once its time ran out.
+    #[serde(default)]
+    pub silent_ms: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -534,6 +550,8 @@ impl TaskRecord {
             news: None,
             only_test_wrong: BTreeSet::new(),
             judged: false,
+            conflict: None,
+            silent_ms: None,
         }
     }
 

@@ -1,20 +1,17 @@
 /** Where a task is: the checkout to stand in and the page to show, by its state. */
 import type { Candidate, Decision, Grant, Proof, TaskCheck, TaskDetail } from "@/platform/ipc";
+import type { EditorInput } from "@/workbench/contributions";
+import type { TaskSubView } from "./taskViews";
 
 export const TASK_KIND = "factory.task";
 
-/** What the task's tab shows. */
-export type TaskView = "place" | "live" | "history" | "links" | "changes" | "proof";
+/** What the task's tab shows: its overview (`place`), one of its views, or a page opened from it. */
+export type TaskView = "place" | "live" | "links" | "proof" | TaskSubView;
 
 /** Data of a `factory.task` tab: plain JSON, kept with the editor's session. */
 export interface TaskTab {
   task: number;
   view: TaskView;
-  /** Candidate shown by `changes`, and the one it is compared with (`null`: where it started). */
-  letter?: string;
-  against?: string | null;
-  /** A `Grant`'s id: `changes` shows only what was edited under it. */
-  grant?: string;
   /** The evidence shown by `proof`. */
   proof?: Proof;
 }
@@ -85,9 +82,8 @@ export const pictureOf = (detail: TaskDetail, letter: string) =>
 export const checkState = (check: TaskCheck, letter: string | undefined): TaskCheck["state"] =>
   letter === undefined || check.candidate === null || check.candidate === letter ? check.state : "notRun";
 
-export function tabKey(tab: TaskTab): string {
-  const base = `factory.task:${tab.view}:${tab.task}`;
-  if (tab.view === "changes")
-    return `${base}:${tab.letter ?? ""}:${tab.against ?? ""}${tab.grant ? `:${tab.grant}` : ""}`;
-  return tab.view === "proof" ? `${base}:${tab.proof?.digest ?? ""}` : base;
-}
+/** A task has one tab, whatever it shows; evidence of no task has its own. */
+export const tabKey = ({ task, proof }: TaskTab): string =>
+  task ? `${TASK_KIND}:${task}` : `${TASK_KIND}:proof:${proof?.digest ?? ""}`;
+
+export const taskInput = (tab: TaskTab): EditorInput => ({ kind: TASK_KIND, key: tabKey(tab), data: tab });

@@ -1,52 +1,23 @@
-/** Beside the title of a task's conversation: the few things that are done to the task itself. */
+/** The three-dot menu of a task, on its page and beside the title of its conversation. */
 import { useRef, useState } from "react";
-import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import { IconButton, Menu, type MenuItem } from "@/ui";
-import { act, recreateWorkspace, useFactory } from "../store";
+import { IconButton, Menu } from "@/ui";
+import { useFactory } from "../store";
+import { taskMenu } from "../task/menu";
 
-export function TaskTools({ task }: { task: number }) {
+export function TaskTools({ task, size = "small" }: { task: number; size?: "small" | "normal" }) {
   const tx = useTx();
   const detail = useFactory((s) => s.details.get(task));
-  const connected = useFactory((s) => s.factory?.host.connected ?? false);
+  const factory = useFactory((s) => s.factory);
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
-  if (!detail) return null;
-  const { card, workspace } = detail;
-  const aside = card.hold?.reason === "setAside";
-  const items: MenuItem[] = [
-    { label: "Linked Work", icon: "code-link", run: () => void executeAction("factory.task.links", { task }) },
-    ...(workspace.state === "ready" && workspace.path
-      ? [{ label: "Edit There", icon: "edit", run: () => void executeAction("factory.task.worktree", { task }) }]
-      : workspace.state === "reclaimed"
-        ? [
-            {
-              label: "Bring Its Files Back",
-              icon: "restart",
-              disabled: !connected,
-              run: () => void recreateWorkspace(task).catch(() => undefined),
-            },
-          ]
-        : []),
-    ...(card.state === "done"
-      ? []
-      : [
-          { kind: "separator" as const },
-          aside
-            ? { label: "Go On with It", icon: "undo", run: () => void act({ type: "takeBack", task }) }
-            : {
-                label: "Set It Aside",
-                icon: "archive",
-                run: () => void act({ type: "setAside", task, reason: tx("Set aside by you") }),
-              },
-        ]),
-  ];
+  if (!detail || !factory) return null;
   return (
     <>
       <IconButton
         ref={anchor}
         icon="more-horizontal"
-        size="small"
+        size={size}
         title="More About This Task"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -56,7 +27,7 @@ export function TaskTools({ task }: { task: number }) {
         open={open}
         onClose={() => setOpen(false)}
         anchor={anchor}
-        items={items}
+        items={open ? taskMenu(detail, factory) : []}
         placement="bottom-end"
         aria-label={tx("More About This Task")}
       />

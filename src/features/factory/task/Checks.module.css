@@ -1,0 +1,133 @@
+.checks {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+}
+.checks > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+}
+.checks h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.checks small {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.checks > p {
+  margin: 6px 0 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.list,
+.did {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-popup);
+}
+.list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+.row:hover:not([aria-disabled]) {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.row:focus-visible,
+.did button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.row > svg {
+  flex: none;
+}
+.passed {
+  color: var(--success);
+}
+.failed,
+.checks small.failed {
+  color: var(--danger);
+}
+.warned {
+  color: var(--warning);
+}
+.ring {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: 3px;
+  border: 1px solid var(--fg-faint);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.whole {
+  padding: 6px 0;
+  white-space: normal;
+}
+.faces {
+  display: flex;
+  margin-inline-start: auto;
+  flex: none;
+  gap: var(--space-0-5);
+}
+.row time,
+.did time {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.row time {
+  width: 34px;
+  text-align: end;
+}
+
+.did {
+  padding: 0 10px 6px 32px;
+}
+.did > li > * {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: start;
+}
+.did button:hover .text {
+  text-decoration: underline;
+}

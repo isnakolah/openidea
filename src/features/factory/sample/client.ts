@@ -96,6 +96,9 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
       };
       return { next: { ...factory, cards: [...factory.cards, card] }, task: id };
     }
+    case "restart":
+    case "takeMerge":
+      return { next: factory, task: action.task };
     case "assign":
       return { next: withCard(factory, action.task, { people: [action.member] }), task: action.task };
     case "undoChange":
@@ -198,7 +201,20 @@ export const sampleClient: FactoryClient = {
       const applied = applyDesign(scene.design, action);
       scene.design = applied.book;
       made = applied.made;
-    } else ({ next, task } = changed(next, action));
+    } else {
+      ({ next, task } = changed(next, action));
+      const detail = task === null ? undefined : scene.tasks?.[task];
+      if (detail && (action.type === "restart" || action.type === "assign"))
+        scene.tasks![detail.card.id] = { ...detail, silence: null };
+      else if (detail?.conflict && action.type === "takeMerge")
+        scene.tasks![detail.card.id] = { ...detail, conflict: { ...detail.conflict, withPerson: true } };
+      else if (detail?.conflict && action.type === "decide") {
+        // Whoever merges, the Builder has the task next.
+        const { card, conflict } = detail;
+        next = withCard(next, card.id, { state: "building" });
+        scene.tasks![card.id] = { ...detail, card: { ...card, state: "building" }, conflict: { ...conflict, withPerson: false } };
+      }
+    }
     scene.factory = next;
     return { revision, task, message: null, made, next: null, repeated: false };
   },
@@ -226,6 +242,14 @@ export const sampleClient: FactoryClient = {
   refreshSources: async () => {},
   cleanupPreview: async () => currentScene()?.cleanup ?? missing("cleaning"),
   editDiff: async (edit) => currentScene()?.texts?.[edit] ?? "",
+  ticket: async (key) => currentScene()?.tickets?.[key] ?? missing(`ticket ${key}`),
+  moveTicket: async (key, to) => {
+    const { tickets } = currentScene() ?? {};
+    const issue = tickets?.[key];
+    if (!tickets || !issue) return missing(`ticket ${key}`);
+    tickets[key] = { ...issue, status: { name: to, category: "indeterminate" } };
+    return { moved: true, status: to, transition: null };
+  },
   keepRunning: async () => currentScene()?.factory?.host ?? missing("factory"),
   turnOff: async () => {
     const scene = currentScene();

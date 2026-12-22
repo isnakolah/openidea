@@ -5,7 +5,7 @@ import { agentList, expect, test } from "./fixtures";
 const SCREENS = {
   board:
     "Main LightBoard BoardDone BoardUpdates Empty Loading NoMatch Paused Board BoardDark BoardEmpty BoardLong FirstBoard Briefing PlanTalk Morning TeamView Routing LeadOffline Decisions3 SessionCard Outside TurnedOff Closed",
-  task: "AllLive TaskPlanned TaskBuilding TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
+  task: "AllLive TaskPlanned TaskBuilding TaskFailed Task TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone Permission Stuck Merge TicketHanded TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
   setup: "Welcome NewFactory Enable Rebuild Activation HostChoice QuipuLinked",
   manage:
     "Sources MissingRunner Cli Resources Usage Memory ManualEdits Restore Resume Reconnect Retro GoalMet GrantLedger Delegation SkillsView SkillUpdate KindsTwo",
@@ -82,8 +82,8 @@ test("back to the board, and a card opens its task from the keyboard", async ({ 
   await card.focus();
   await page.keyboard.press("Enter");
   await expect(card).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Finish mobile checkout #42" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /4 of 6 work/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Finish mobile checkout", exact: true })).toBeVisible();
+  await expect(page.getByText("4 of 6, 1 failed")).toBeVisible();
   await expect(conversation(page, "#42 Finish mobile checkout")).toContainText("Why did check 2 fail?");
   await expect(agentList(page).getByRole("treeitem", { name: /#42/ })).toHaveAttribute("aria-selected", "true");
   done();
