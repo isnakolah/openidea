@@ -156,9 +156,21 @@ export const sampleClient: FactoryClient = {
       else if (detail) scene.tasks![task] = { ...detail, messages: [...detail.messages, message] };
     } else if (action.type === "pause") next = { ...next, paused: true, pausedReason: action.reason };
     else if (action.type === "resume") next = { ...next, paused: false, pausedReason: null };
-    else if (action.type === "decide")
+    else if (action.type === "decide") {
+      const asked = next.decisions.find((d) => d.id === action.decision);
       next = { ...next, decisions: next.decisions.filter((d) => d.id !== action.decision) };
-    else if (action.type === "dismissRecap") next = { ...next, recap: null };
+      // Whoever merges, the Builder has the task next.
+      const detail = asked?.task == null ? undefined : scene.tasks?.[asked.task];
+      if (detail?.conflict) {
+        const { card, conflict } = detail;
+        next = withCard(next, card.id, { state: "building" });
+        scene.tasks![card.id] = {
+          ...detail,
+          card: { ...card, state: "building" },
+          conflict: { ...conflict, withPerson: false },
+        };
+      }
+    } else if (action.type === "dismissRecap") next = { ...next, recap: null };
     else if (action.type === "dismissResumed") next = { ...next, resumed: null };
     else if (action.type === "setLimits") next = { ...next, limits: action.limits };
     else if (action.type.startsWith("design") && scene.design) {
@@ -204,7 +216,7 @@ export const sampleClient: FactoryClient = {
   moveTicket: async (key, to) => {
     const { tickets } = currentScene() ?? {};
     const issue = tickets?.[key];
-    if (!issue) return missing(`ticket ${key}`);
+    if (!tickets || !issue) return missing(`ticket ${key}`);
     tickets[key] = { ...issue, status: { name: to, category: "indeterminate" } };
     return { moved: true, status: to, transition: null };
   },

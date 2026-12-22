@@ -59,20 +59,21 @@ const Scroll = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
+const pageIn = (frame: HTMLElement | null) => frame?.querySelector<HTMLElement>("[data-task-scroll]") ?? frame;
+
 /** Around everything the tab shows; its page takes the keyboard when the task was opened here. */
 function Frame({ tab, children }: { tab: TaskTab; children: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null);
   const key = tabKey(tab);
   const land = usePlace((s) => s.land === key);
-  const page = () => frame.current?.querySelector<HTMLElement>("[data-task-scroll]") ?? frame.current;
   useEffect(() => {
-    if (land) landOn(page());
+    if (land) landOn(pageIn(frame.current));
   }, [land]);
   useEffect(() => {
     // The editor focuses the tab's wrapper; the page inside is what scrolls.
     const wrapper = frame.current?.closest<HTMLElement>("[data-editor-focus]");
     const onFocus = (e: FocusEvent) => {
-      if (e.target === wrapper) page()?.focus({ preventScroll: true });
+      if (e.target === wrapper) pageIn(frame.current)?.focus({ preventScroll: true });
     };
     wrapper?.addEventListener("focus", onFocus);
     return () => wrapper?.removeEventListener("focus", onFocus);
