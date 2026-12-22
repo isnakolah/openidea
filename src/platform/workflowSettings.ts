@@ -105,6 +105,8 @@ export interface VcsSettingsValid {
   createChangelistsAutomatically: boolean;
   /** Off: diffs the user opens show in a separate window. */
   diffAsEditorTab: boolean;
+  /** The plugin whose merge editor resolves conflicts; empty for the built-in one. */
+  mergeEditor: string;
   limitHistory: boolean;
   historyLimit: number;
   /** New worktrees get copy-on-write clones of the main checkout's `node_modules`. */
@@ -345,6 +347,7 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
     showDirtyDirectories: false,
     createChangelistsAutomatically: false,
     diffAsEditorTab: true,
+    mergeEditor: "",
     limitHistory: true,
     historyLimit: 1000,
     copyWorktreeDependencies: true,
@@ -549,6 +552,7 @@ export function validateVcs(raw: unknown): VcsSettingsValid {
     showDirtyDirectories: bool(v.showDirtyDirectories, d.showDirtyDirectories),
     createChangelistsAutomatically: bool(v.createChangelistsAutomatically, d.createChangelistsAutomatically),
     diffAsEditorTab: bool(v.diffAsEditorTab, d.diffAsEditorTab),
+    mergeEditor: text(v.mergeEditor, d.mergeEditor).trim(),
     limitHistory: bool(v.limitHistory, d.limitHistory),
     historyLimit: num(v.historyLimit, d.historyLimit, L.historyLimit, true),
     copyWorktreeDependencies: bool(v.copyWorktreeDependencies, d.copyWorktreeDependencies),

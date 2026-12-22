@@ -80,10 +80,38 @@ pub(super) fn send(
     reason: Option<String>,
 ) -> String {
     let id = deliver(c, message, to, member, state, reason);
-    if let Some(member) = member {
-        wake(c, member, &id);
+    let Some(member) = member else { return id };
+    if state == DeliveryState::ForInformation && c.state.member(member).is_some_and(|m| m.role == Role::Lead) {
+        // Not worth a turn of its own: it goes along with the next thing that needs the Lead.
+        c.state.book.untold.push(id.clone());
+        return id;
     }
+    wake(c, member, &id);
     id
+}
+
+/// Brings somebody the answer it waits for: it ended its turn on the question.
+pub(super) fn reply(c: &mut Change<'_>, message: &str, member: &str) {
+    let id = deliver(c, message, member, Some(member), DeliveryState::ForInformation, None);
+    wake(c, member, &id);
+}
+
+/// Whether the person wrote to the Lead and it has not answered yet. What it is about to change
+/// must not be overtaken by new work; a Lead that stays silent holds nothing up for long.
+pub(super) fn unheard(state: &State) -> bool {
+    let Some(lead) = lead_name(state) else { return false };
+    let now = state.alive_ms;
+    // An option that was pressed is carried out by then; words are for the Lead to act on.
+    let said = |m: &Message| {
+        let asked = m.decision.as_deref().and_then(|id| state.decisions.iter().find(|d| d.id == id));
+        asked.is_none_or(|d| d.answer.as_deref().is_some_and(super::decide::in_words))
+    };
+    state.messages.iter().rev().take(200).filter(|m| m.author == "You" && said(m)).any(|m| {
+        now - m.at_ms < super::HEARD_MS
+            && m.deliveries.iter().any(|d| {
+                d.member.as_deref() == Some(&lead) && matches!(d.state, DeliveryState::Queued | DeliveryState::PickedUp)
+            })
+    })
 }
 
 /// Tells the host that messages wait for a member. Several in one change wake it once.
@@ -106,7 +134,17 @@ pub(super) fn wake(c: &mut Change<'_>, member: &str, delivery: &str) {
         }
     }
     let task = find(c.state, delivery).and_then(|(m, _)| c.state.messages[m].task);
-    c.effect(task, EffectKind::Wake { member: member.into(), deliveries: vec![delivery.into()] });
+    let mut deliveries = if lead { std::mem::take(&mut c.state.book.untold) } else { Vec::new() };
+    deliveries.retain(|d| d != delivery);
+    deliveries.push(delivery.into());
+    c.effect(task, EffectKind::Wake { member: member.into(), deliveries });
+}
+
+/// News for the person, in the voice of the Lead.
+pub(super) fn news(c: &mut Change<'_>, task: Option<u32>, title: &str, text: &str) {
+    let lead = lead_name(c.state).unwrap_or_else(|| "Lead".into());
+    say(c, task, MessageKind::Told, &lead, text);
+    c.effect(None, EffectKind::Notify { title: title.into(), text: text.into(), decision: None });
 }
 
 /// The factory asks the Lead to look at something. Without a Lead the message still stands.
@@ -478,6 +516,10 @@ pub(super) fn post(
         }
     }
     asked |= dispatch(c, &id, task, &names);
+    // What they plainly ordered is done before anybody has read it.
+    if c.is_person() {
+        super::orders::carry_out(c, task, text);
+    }
     // The person talks to the Lead, on a task too.
     if c.is_person()
         && !asked
@@ -561,7 +603,11 @@ pub(super) fn answer(c: &mut Change<'_>, message: &str, author: &str, reply: &st
     }
     let (asker, task, kind) = (m.author.clone(), m.task, m.kind);
     if asker != author && c.state.member(&asker).is_some_and(|m| m.state != MemberState::Gone) {
-        send_between(c, reply, &asker, &asker, DeliveryState::ForInformation, None);
+        if talked_out(c.state, reply, &asker) {
+            deliver(c, reply, &asker, Some(&asker), DeliveryState::ForInformation, None);
+        } else {
+            self::reply(c, reply, &asker);
+        }
     }
     // An answer to "I am stuck" lets the work go on.
     if kind == MessageKind::Question

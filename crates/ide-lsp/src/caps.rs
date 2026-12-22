@@ -496,11 +496,9 @@ impl ServerCaps {
         }
     }
 
+    /// The server answers `textDocument/semanticTokens/range`.
     pub fn semantic_tokens_range(&self) -> bool {
-        match self.raw.get("semanticTokensProvider") {
-            Some(Value::Object(o)) => truthy(o.get("range")),
-            _ => false,
-        }
+        self.raw.pointer("/semanticTokensProvider/range").is_some_and(|v| truthy(Some(v)))
     }
 
     /// The server answers `textDocument/semanticTokens/full/delta`.

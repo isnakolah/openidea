@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start a game from one sentence</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;family=JetBrains+Mono:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2f5eb9;text-decoration:none}a:hover{color:#1f4a96}
+.app{--fr:#e9eaee;--is:#fff;--el:#f7f8f9;--hv:#ededed;--sel:#d0dffe;--bd:#e9eaee;--ce:#d1d3d9;--fg:#000;--f2:#5f6269;--ac:#3871e1;--lk:#2f5eb9;--dg:#c54e58;--wn:#8f5a04;--ok:#2c784b;--cl:#c15f3c;--tb:#e3ebfe;--tbb:#a7c5ff;--di:#dff3df;--dd:#ececec;--k:#0033b3;--s:#067d17;--n:#1750eb;--m:#737373;--p:#871094;--fn:#00627a;--ln:#767a85;--wash:#a8792c38}
+.app button,.app a.b{font:inherit;cursor:pointer}
+.ib{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:6px;background:none;color:var(--f2);padding:0}
+.ib:hover,.row:hover{background:var(--hv)}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 14px;border:0;border-radius:4px;box-sizing:border-box;white-space:nowrap;font-size:13px}
+.b1,a.b1,a.b1:hover{background:#3871e1;color:#fff}.b2,a.b2,a.b2:hover{background:var(--is);color:var(--fg);box-shadow:inset 0 0 0 1px var(--ce)}
+.row{display:flex;align-items:center;gap:8px;min-height:24px;padding:2px 8px;border-radius:4px;color:var(--fg);box-sizing:border-box}
+a.row,a.row:hover{color:var(--fg)}
+.app button:focus-visible,.app a:focus-visible,.app input:focus-visible{outline:2px solid #3871e1;outline-offset:1px}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}.t th,.t td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--bd);font-weight:400;vertical-align:top}.t thead th{color:var(--f2);font-size:12px;padding:5px 10px}.t tbody tr:last-child>*{border-bottom:0}
+@media (max-width:1180px){.lt{display:none!important}}
+@media (max-width:860px){.sp{display:none!important}.bd{flex-direction:column;height:auto!important}.rt{width:auto!important}.app{height:auto!important}.g2{grid-template-columns:minmax(0,1fr)!important}}
+</style>
+</helmet>
+<div class="app" style="height:100vh;min-height:900px;box-sizing:border-box;display:flex;flex-direction:column;background:radial-gradient(600px 300px at 0 0,var(--wash),transparent),var(--fr);color:var(--fg);font:400 13px/1.4 Inter,system-ui,sans-serif">
+<header style="height:40px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px">
+<span style="display:flex;gap:8px" aria-hidden="true"><span style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></span><span style="width:12px;height:12px;border-radius:50%;background:#febc2e"></span><span style="width:12px;height:12px;border-radius:50%;background:#28c840"></span></span>
+<span style="margin-left:14px;font-weight:600">OpenIDEA</span><span style="flex:1"></span>
+<button class="ib" aria-label="Search everywhere"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10ZM11 11l3.500 3.500"></path></svg></button><button class="ib" aria-label="Settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M8 10.200a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400ZM8 1.500v2M8 12.500v2M1.500 8h2M12.500 8h2M3.400 3.400l1.400 1.400M11.200 11.200l1.400 1.400M3.400 12.600l1.400-1.400M11.200 4.800l1.400-1.400"></path></svg></button>
+</header>
+<div class="bd" style="flex:1;min-height:0;display:flex;gap:6px;padding:0 6px 0 0">
+<span style="width:0"></span>
+
+<main style="flex:1 1 0;min-width:0;background:var(--is);border-radius:10px;display:flex;flex-direction:column;overflow:hidden">
+
+<div style="flex:1;overflow:auto;display:flex;justify-content:center;padding:64px 24px 24px">
+<section style="width:100%;max-width:680px;display:flex;flex-direction:column;gap:22px" aria-labelledby="ng">
+<div style="display:flex;align-items:center;gap:6px"><span style="color:var(--cl);display:flex"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M8 1.500 9.500 6.500 14.500 8 9.500 9.500 8 14.500 6.500 9.500 1.500 8 6.500 6.500Z"></path></svg></span><h1 id="ng" style="margin:0;font-size:15px;font-weight:600">New game</h1><span style="color:var(--f2);margin-left:6px">with the Producer</span></div>
+<p style="margin:0;color:var(--f2);line-height:1.45">Tell the Producer the idea in the panel on the right, however you like. Then name the project here.</p>
+<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--bd);padding-top:18px">
+<div style="display:flex;gap:12px;align-items:center"><label for="nm" style="width:150px">Name</label><input id="nm" type="text" value="{{ name }}" onChange="{{ setName }}" style="flex:1;height:28px;box-sizing:border-box;border:0;border-radius:4px;box-shadow:inset 0 0 0 1px var(--ce);padding:0 9px;font:inherit;color:var(--fg);background:var(--is)"></div>
+<div style="display:flex;gap:12px;align-items:center"><label for="fd" style="width:150px">Folder</label><input id="fd" type="text" value="{{ folder }}" onChange="{{ setFolder }}" style="flex:1;height:28px;box-sizing:border-box;border:0;border-radius:4px;box-shadow:inset 0 0 0 1px var(--ce);padding:0 9px;font:inherit;color:var(--fg);background:var(--is)"></div>
+<div style="display:flex;gap:12px"><span style="width:150px">Built with</span><span style="color:var(--f2)">C# on Godot 4.8. The project is yours and opens in Godot too.</span></div>
+</div>
+<div style="display:flex;justify-content:flex-end;gap:8px;align-items:center"><span style="flex:1;font-size:12px;color:var(--f2)">Nothing is built until you approve the brief.</span><a class="b b2" href="Main.dc.html">Cancel</a><a class="b b1" href="Brief.dc.html">Write the brief</a></div>
+</section></div>
+</main>
+<aside class="rt" aria-label="Producer" style="width:344px;flex:none;background:var(--is);border-radius:10px;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:40px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px"><span style="color:var(--cl);display:flex"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M8 1.500 9.500 6.500 14.500 8 9.500 9.500 8 14.500 6.500 9.500 1.500 8 6.500 6.500Z"></path></svg></span><span style="font-weight:600;flex:1">Producer</span><button class="ib" aria-label="New session"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M8 3v10M3 8h10"></path></svg></button></div>
+<div role="log" aria-label="Conversation" style="flex:1;min-height:0;overflow:auto;padding:4px 14px 12px;display:flex;flex-direction:column;gap:12px;line-height:1.45">
+<div>What's the game? Say it however you like, a sentence or a page. I'll ask about anything the brief needs.</div>
+<div style="align-self:flex-end;max-width:88%;background:var(--sel);border-radius:8px;padding:6px 10px">You carry a lantern between islands at dusk and relight the old lighthouses. The path is only there at low tide, and water puts the lantern out.</div>
+<div>Good, that's a clear rule. Three things the sentence doesn't say: how long is it, who plays, and should it feel calm, tense or funny?</div>
+<div style="align-self:flex-end;max-width:88%;background:var(--sel);border-radius:8px;padding:6px 10px">About an hour, one player. Tense.</div>
+<div>Then I'll write a one-page brief with a list of what is left out. Nothing is built until you approve it.</div>
+</div>
+<label style="margin:10px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--ac);display:flex;align-items:flex-end;gap:4px;padding:6px 3px 3px 10px"><textarea rows="3" aria-label="Message the Producer" placeholder="Add anything, or change the idea" style="flex:1;min-width:0;border:0;background:none;resize:none;font:inherit;line-height:1.45;color:var(--fg);outline-offset:4px"></textarea><button type="button" class="ib" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M8 13V3M4 7l4-4 4 4"></path></svg></button></label></aside>
+
+</div>
+<footer style="height:32px;flex:none;display:flex;align-items:center;gap:16px;padding:0 14px;font-size:12px;color:var(--f2)"><span>No project open</span><span style="flex:1"></span><span class="sp">C# on Godot 4.8</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { len: 0, who: 0, feel: 1, idea: "You carry a lantern between islands at dusk and relight the old lighthouses. The path is only there at low tide, and water puts the lantern out.", name: 'Lantern Tide', folder: '~/dev/lantern-tide' };
+renderVals() {
+const v = { idea: this.state.idea, name: this.state.name, folder: this.state.folder,
+setIdea: (e) => this.setState({ idea: e.target.value }), setName: (e) => this.setState({ name: e.target.value }), setFolder: (e) => this.setState({ folder: e.target.value }) };
+return v;
+}
+}
+</script>
+</body>
+</html>

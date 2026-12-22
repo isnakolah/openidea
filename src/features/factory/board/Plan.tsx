@@ -3,7 +3,16 @@ import clsx from "clsx";
 import { useMemo, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import type { FactorySnapshot, GoalMet, LeadChange, TaskCard, TaskPriority, TaskSize, TaskState } from "@/platform/ipc";
+import type {
+  FactorySnapshot,
+  GoalDefect,
+  GoalMet,
+  LeadChange,
+  TaskCard,
+  TaskPriority,
+  TaskSize,
+  TaskState,
+} from "@/platform/ipc";
 import { Button, Icon, IconButton, Select } from "@/ui";
 import { RetroPane } from "../manage/Retro";
 import { day, when } from "../shared/format";
@@ -63,6 +72,71 @@ function Met({ met }: { met: GoalMet }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** What the person will be able to do, with what still keeps a line from holding. */
+function Lines({ plan, fixed }: { plan: FactorySnapshot["plan"]; fixed: boolean }) {
+  const tx = useTx();
+  const open = (plan.defects ?? []).filter((d) => d.state === "open");
+  const extras = open.filter((d) => d.line === null);
+  if (plan.inScope.length === 0 && open.length === 0) return null;
+  return (
+    <>
+      <h2>{tx("What you will be able to do")}</h2>
+      <ol className={styles.lines}>
+        {plan.inScope.map((line) => (
+          <li key={line}>
+            {line}
+            {open
+              .filter((d) => d.line === line)
+              .map((d) => (
+                <OpenDefect key={d.id} defect={d} fixed={fixed} />
+              ))}
+          </li>
+        ))}
+      </ol>
+      {extras.length > 0 && (
+        <>
+          <h2>{tx("Also noticed, not part of the goal")}</h2>
+          <ul className={styles.extras}>
+            {extras.map((d) => (
+              <li key={d.id}>{d.what}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+function OpenDefect({ defect: d, fixed }: { defect: GoalDefect; fixed: boolean }) {
+  const tx = useTx();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className={styles.defect}>
+      <Icon name="warning" size={12} />
+      <p>
+        {d.what}{" "}
+        <small>
+          {d.fix === null ? tx("Not repaired yet") : <LinkedText>{tx`Being repaired in ${`#${d.fix}`}`}</LinkedText>}
+        </small>
+      </p>
+      {!fixed && (
+        <Button
+          size="small"
+          variant="ghost"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await act({ type: "waiveDefect", defect: d.id, note: null });
+            setBusy(false);
+          }}
+        >
+          Leave It As It Is
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -149,6 +223,7 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
                 <h1>{plan.outcome}</h1>
                 {plan.summary && <p className={styles.quiet}>{plan.summary}</p>}
                 {plan.met && <Met met={plan.met} />}
+                <Lines plan={plan} fixed={fixed} />
               </>
             )}
 
@@ -227,7 +302,7 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
             </p>
             <p>
               {tx(
-                "Every check is tried on what was built, never by who built it. The whole suite runs again before a version is made.",
+                "Every check gets a test in the project. Somebody who did not build it makes sure the test shows what it should, and uses the result as you would. All tests run again before a version is made.",
               )}
             </p>
           </article>
@@ -458,7 +533,6 @@ function Agreement({ factory }: { factory: FactorySnapshot }) {
   const rows: [string, readonly string[]][] = [
     [tx("First working version"), [plan.firstWorking]],
     [tx("Riskiest part"), [plan.riskiest]],
-    [tx("In scope"), plan.inScope],
     [tx("Later"), plan.later],
     [tx("Out of scope"), plan.outOfScope],
     [tx("Only you decide"), delegation.alwaysAsk],

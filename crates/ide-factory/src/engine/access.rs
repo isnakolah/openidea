@@ -5,12 +5,13 @@ use super::{decide, talk, work};
 use crate::change::{Change, FileChange};
 use crate::model::*;
 use crate::policy::{self, Access, denied};
+use crate::state::State;
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
 
 const ONCE: &str = "for this attempt";
 const HANDOFF: &str = "until handoff";
-const THIS_TASK: &str = "for this task only";
+pub(crate) const THIS_TASK: &str = "for this task only";
 
 fn find<'a>(c: &'a mut Change<'_>, grant: &str) -> IdeResult<&'a mut Grant> {
     c.state.grants.iter_mut().find(|g| g.id == grant).ok_or_else(|| IdeError::not_found("There is no such request"))
@@ -74,6 +75,35 @@ pub(super) fn ask(c: &mut Change<'_>, task: u32, action: &str, target: &str, why
     }
 
     let id = talk::new_id();
+    if policy::is_edit(action) && !c.is_lead() && routine(c.state, task, target) {
+        // Inside what was handed to the team and in nobody's way: no turn of the Lead for this.
+        c.state.grants.push(Grant {
+            id: id.clone(),
+            task,
+            by: author.clone(),
+            action: action.into(),
+            target: target.into(),
+            why: why.into(),
+            until: THIS_TASK.into(),
+            state: GrantState::Active,
+            asked_ms: c.now_ms,
+            answered_ms: Some(c.now_ms),
+            ended_ms: None,
+            answered_by: Some("Factory".into()),
+            note: None,
+            used: None,
+            revision: 1,
+        });
+        let text = format!("{author} may {} {target} for this task. {why}", lower_first(action));
+        let message = talk::say(c, Some(task), MessageKind::Grant, "Factory", &text);
+        if let Some(m) = c.state.message_mut(&message) {
+            m.grant = Some(id.clone());
+        }
+        c.message = Some(message);
+        c.made = Some(id);
+        c.next = Some("You may do this for the whole task. Go on.".into());
+        return Ok(());
+    }
     c.state.grants.push(Grant {
         id: id.clone(),
         task,
@@ -113,6 +143,23 @@ pub(super) fn ask(c: &mut Change<'_>, task: u32, action: &str, target: &str, why
         }
     }
     Ok(())
+}
+
+/// Whether an edit needs nobody's judgement: the person opened the place to the team, nothing keeps
+/// this task out of it and no other work is at it now.
+fn routine(state: &State, task: u32, target: &str) -> bool {
+    let Some(path) = policy::plain_path(target) else { return false };
+    let Some(record) = state.tasks.get(&task) else { return false };
+    let d = &state.delegation;
+    let open = d.may_change.is_empty() || d.may_change.iter().any(|p| policy::within(&path, p));
+    let kept = d.by_request.iter().chain(&record.must_not_touch).any(|p| policy::overlap(p, &path));
+    let taken = state.tasks.values().any(|t| {
+        t.card.id != task
+            && matches!(t.card.state, TaskState::Building | TaskState::Testing)
+            && !t.is_aside()
+            && t.may_touch.iter().any(|p| policy::overlap(p, &path))
+    });
+    open && !kept && !taken && !path.is_empty() && policy::lead_may_grant(state, "edit", &path).is_ok()
 }
 
 /// A path an agent explained, `test/tmp/ (deleted after the run)`: with the remark in it the
@@ -180,6 +227,10 @@ pub(super) fn answer(
         GrantAnswer::ApproveUntilHandoff => {
             allow(c, &g.target)?;
             (GrantState::Active, g.target.clone(), HANDOFF, "Approved until handoff.", note)
+        }
+        GrantAnswer::ApproveForTask => {
+            allow(c, &g.target)?;
+            (GrantState::Active, g.target.clone(), THIS_TASK, "Approved for this task.", note)
         }
         GrantAnswer::Narrow => {
             // The note begins with the smaller target; words may follow.
@@ -249,7 +300,7 @@ fn finish(c: &mut Change<'_>, g: &Grant, author: &str, text: &str) {
         }
     }
     if c.state.member(&g.by).is_some_and(|m| m.state != MemberState::Gone) {
-        talk::send(c, &reply, &g.by, Some(&g.by), DeliveryState::ForInformation, None);
+        talk::reply(c, &reply, &g.by);
     }
 }
 
@@ -347,7 +398,7 @@ pub(super) fn record_use(c: &mut Change<'_>, task: u32, member: &str, files: &[F
         if g.task != task || g.state != GrantState::Active || !policy::is_edit(&g.action) {
             continue;
         }
-        if g.by != member && g.answered_by.as_deref() != Some("You") {
+        if g.by != member && g.answered_by.as_deref() != Some("You") && g.until != THIS_TASK {
             continue;
         }
         let under: Vec<&FileChange> = files.iter().filter(|f| policy::covers(&g.target, &f.path)).collect();
@@ -358,13 +409,15 @@ pub(super) fn record_use(c: &mut Change<'_>, task: u32, member: &str, files: &[F
     }
 }
 
-/// The member no longer works on the task: what the Lead gave it is over, whoever comes next.
+/// The member no longer works on the task: what it was given until then is over, whoever comes next.
 pub(super) fn end_for(c: &mut Change<'_>, task: u32, member: &str) {
     let now = c.now_ms;
     let mut unanswered = Vec::new();
     for g in c.state.grants.iter_mut().filter(|g| g.task == task && g.by == member) {
         let by_person = g.answered_by.as_deref() == Some("You");
         match g.state {
+            // What is given for the task stays until the task is over.
+            GrantState::Active if g.until == THIS_TASK => continue,
             GrantState::Active if !by_person => {
                 g.state = if g.until == ONCE && g.used.is_some() { GrantState::Used } else { GrantState::Ended };
             }

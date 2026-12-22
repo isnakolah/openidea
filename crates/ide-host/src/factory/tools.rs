@@ -7,9 +7,9 @@ use super::{checks, confine, git, prompts, versions};
 use ide_agent::{AgentTaskFactory, FactoryCall, FactorySeats};
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::{
-    Actor, CheckResult, CheckState, ChoiceOption, DecisionKind, DecisionOption, DeliveryState, DesignFrame,
-    FactoryAction, FactoryReceipt, FactoryRequest, GrantState, HoldReason, MemberState, MemoryQuery, NewDecision,
-    NewTask, Proof, ProofKind, Role, State, TaskPriority, TaskSize, TaskState,
+    Actor, CheckResult, CheckState, CheckTest, ChoiceOption, DecisionKind, DecisionOption, DeliveryState, DesignFrame,
+    FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HoldReason, MemberState, MemoryQuery,
+    NewDecision, NewDefect, NewTask, Proof, ProofKind, Role, State, TaskPriority, TaskSize, TaskState,
 };
 use ide_mcp::Tool;
 use serde::Deserialize;
@@ -18,13 +18,15 @@ use serde_json::{Value, json};
 use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::{Arc, Weak};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 /// Messages of a task shown without asking for more.
 const LAST_MESSAGES: usize = 12;
 /// Of a recorded run, what is shown at once: the end says what went wrong.
 const PROOF_LINES: usize = 200;
 const PROOF_BYTES: usize = 24 << 10;
+/// A command that passed is run once more, unless it took longer than this.
+const REPEATED: Duration = Duration::from_secs(60);
 /// What `board_lead` may ask for; everything else has its own tool or is the person's.
 const LEAD_ACTIONS: &[&str] = &[
     "editTask",
@@ -84,6 +86,10 @@ impl FactorySeats for Seats {
 
     fn confine(&self, _seat: &AgentTaskFactory, cwd: &Path) -> Option<ide_core::sandbox::Sandbox> {
         confine::member(&self.0.upgrade()?.places, cwd)
+    }
+
+    fn over(&self) -> bool {
+        self.0.upgrade().is_none_or(|running| running.is_stopped())
     }
 
     fn started(&self, seat: &AgentTaskFactory, pid: u32) {
@@ -167,18 +173,32 @@ fn list() -> Vec<Tool> {
             true,
             json!({
                 "note": text("What changed and what to look at"),
-                "person": person("What is there now that was not there before.")
+                "tests": {
+                    "type": "array",
+                    "description": "The committed test of every check. It is run on the merged result too",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "check": text("The check's id"),
+                            "test": text("Its file, with the test's name when there are several: tests/notes.test.js › adds a note"),
+                            "why": text("Only when no test in the project can prove it: why")
+                        },
+                        "required": ["check"], "additionalProperties": false
+                    }
+                },
+                "person": person("What they can do now that they could not do before. They read it once it is part of the product.")
             }),
             &["note", "person"],
         ),
         tool(
             "board_check",
-            "Runs a command in your copy of the candidate and records it: exit code, output and the files it leaves. This is \
-             the only proof a check can pass with. Returns the proof ids for board_result. Without `command` the project's own \
-             prover runs, where its kind has one (a game's play tests).",
+            "Runs the project's own tests in your copy of the candidate (a game's play tests) and records it: exit code, output \
+             and the files it leaves. This is the only proof a check can pass with. Returns the proof ids for board_result. With \
+             `command` it runs that instead, for what you try by hand; one that passes is run a second time, because a pass \
+             has to repeat.",
             true,
             json!({
-                "checks": texts("Ids of the checks it proves"), "command": text("One shell command that fails when the check fails"),
+                "checks": texts("Ids of the checks it proves"), "command": text("Left out, the project's own tests run. Else one shell command that fails when the check fails"),
                 "files": texts("Pictures, recordings or reports the command writes, by path")
             }),
             &["checks"],
@@ -207,15 +227,33 @@ fn list() -> Vec<Tool> {
                             "state": one_of(&["passed", "failed", "noRunner", "notRun"], "How it ended"),
                             "note": text("Failed: what you did and saw. noRunner or notRun: why"),
                             "expected": text("Failed: what should have happened"),
+                            "cause": one_of(
+                                &["product", "proof", "environment"],
+                                "Failed: what is wrong. product (the default): it really does not work. proof: it works, and its \
+                                 committed test does not show that. environment: this computer got in the way"
+                            ),
                             "proof": texts("Proof ids")
                         },
                         "required": ["check", "state"], "additionalProperties": false
                     }
                 },
+                "defects": {
+                    "type": "array",
+                    "description": "What else somebody using the product would run into, that no check covers. No style, no wishes",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "what": text("What you did and what happened"), "expected": text("What should have happened"),
+                            "line": text("The number of the goal line it breaks. Left out, it is an extra that holds nothing up"),
+                            "here": { "type": "boolean", "description": "This task's own change causes it, so it goes back with it" }
+                        },
+                        "required": ["what"], "additionalProperties": false
+                    }
+                },
                 "note": text("The result in one or two sentences"),
-                "person": person("What works now, or what went wrong for someone who uses it and that you are fixing it.")
+                "person": person("Only when something failed: what went wrong for someone who uses it, and that you are fixing it.")
             }),
-            &["results", "note", "person"],
+            &["results", "note"],
         ),
         tool(
             "board_ask",
@@ -270,11 +308,12 @@ fn list() -> Vec<Tool> {
         ),
         tool(
             "board_propose",
-            "Lead: adds a task. Write checks a Tester can run and see fail; they are locked when work starts.",
+            "Lead: adds a task. Give it 2 to 4 checks, each something a user of the product can see or do. They are locked when \
+             work starts, and its Builder commits a test for each.",
             true,
             json!({
                 "title": text("What will be true when it is done"), "goal": text("Why, and what exactly"),
-                "checks": texts("One observable result each"), "may_touch": texts("Paths it may change, like src/cart/**"),
+                "checks": texts("2 to 4. One thing a user can see or do each, never how the code is built"), "may_touch": texts("Paths it may change, like src/cart/**"),
                 "includes": texts("What belongs to it"), "excludes": texts("What does not"),
                 "after": { "type": "array", "items": { "type": "integer" }, "description": "Tasks that must land first" },
                 "size": one_of(&["small", "medium", "large"], "Medium when left out"),
@@ -282,8 +321,10 @@ fn list() -> Vec<Tool> {
                 "parent": number("The task it is a part of"), "from_message": text("The message it comes from"),
                 "findings": {
                     "type": "boolean",
-                    "description": "The result is an answer, not a change: research, a comparison, trying the whole product"
-                }
+                    "description": "The result is an answer, not a change: research or a comparison"
+                },
+                "person_judges": texts("What only the person can say about the result (how it feels, looks or reads). They are asked when they get the finished product to try"),
+                "fixes": texts("Ids of the open defects it repairs, like d2")
             }),
             &["title", "goal", "checks"],
         ),
@@ -304,14 +345,14 @@ fn list() -> Vec<Tool> {
         tool(
             "board_lead",
             "Lead: everything else you decide. `action.type` with its fields: editTask {task, revision, change: {title, goal, \
-             size, priority, includes, excludes, mayTouch, after, checks}}; orderPlanned {tasks}; setAside {task, reason}; \
-             takeBack {task}; link {task, kind, to, note}; answerAccess {grant, revision, answer: approveOnce | \
-             approveUntilHandoff | narrow | deny | escalate, note}; revokeAccess {grant}; recordChange {task, what, why, \
+             size, priority, includes, excludes, mayTouch, after, checks, personJudges}}; orderPlanned {tasks}; setAside {task, reason}; \
+             takeBack {task}; link {task, kind, to, note}; answerAccess {grant, revision, answer: approveForTask | \
+             approveOnce | approveUntilHandoff | narrow | deny | escalate, note}; revokeAccess {grant}; recordChange {task, what, why, \
              wouldAsk}; setModel {member, model, effort, reason}; replaceMember {member, reason}; addSpecialist {name, \
              responsibility, tools}; addCriterion {task, text}; assignEdit {edit, task}; recreateWorkspace {task}; cleanUp; \
              setSkill {skill, enabled, roles}; designChoose {page, option}; designMix {page, text}; \
-             finishGoal {items: [{text, tasks, note}], note} with each line of the plan's scope and the done tasks that prove \
-             it; remember {text, why, paths} for what the next one should know; forgetLesson {lesson}; answerProposal \
+             finishGoal {items: [{text, tasks, note}], note} with each line of the goal, the done tasks that prove it, and in note how \
+             the person starts it (the factory then has the whole product tried by itself); remember {text, why, paths} for what the next one should know; forgetLesson {lesson}; answerProposal \
              {proposal, approve}.",
             true,
             json!({
@@ -410,6 +451,8 @@ struct OfTask {
 #[derive(Deserialize)]
 struct Built {
     note: String,
+    #[serde(default)]
+    tests: Vec<CheckTest>,
     person: Option<String>,
 }
 #[derive(Deserialize)]
@@ -429,13 +472,24 @@ struct Outcome {
     state: CheckState,
     note: Option<String>,
     expected: Option<String>,
+    cause: Option<FailureCause>,
     #[serde(default)]
     proof: Vec<String>,
+}
+#[derive(Deserialize)]
+struct Defect {
+    what: String,
+    expected: Option<String>,
+    line: Option<Value>,
+    #[serde(default)]
+    here: bool,
 }
 #[derive(Deserialize)]
 struct Outcomes {
     results: Vec<Outcome>,
     note: String,
+    #[serde(default)]
+    defects: Vec<Defect>,
     person: Option<String>,
 }
 #[derive(Deserialize)]
@@ -494,6 +548,10 @@ struct Propose {
     from_message: Option<String>,
     #[serde(default)]
     findings: bool,
+    #[serde(default)]
+    person_judges: Vec<String>,
+    #[serde(default)]
+    fixes: Vec<String>,
 }
 #[derive(Deserialize)]
 struct AssignTo {
@@ -573,13 +631,15 @@ async fn call(
         "board_proof" => return super::erase(evidence(running, args(arguments)?)).await,
         "board_check" => return super::erase(check(running, session, seat, role, args(arguments)?, cancel)).await,
         "board_built" => {
-            let Built { note, person } = args(arguments)?;
+            let Built { note, tests, person } = args(arguments)?;
             let task = own()?;
             let facts = super::erase(facts(running, session, seat, task)).await?;
-            let (commit, action) = (facts.commit.clone(), FactoryAction::Handover { task, note });
+            if role == Role::Builder {
+                super::erase(tested(running, session, task, &tests)).await?;
+            }
+            let (commit, action) = (facts.commit.clone(), FactoryAction::Handover { task, note, tests, person });
             let receipt = super::erase(running.factory.hand_over(actor.clone(), request(action), facts)).await?;
             running.acted(&seat.member);
-            tell(running, actor, task, person, Vec::new()).await;
             // The commit outlives its branch and workspace.
             if let Some(letter) = receipt.made.clone() {
                 let root = running.places.root.clone();
@@ -591,13 +651,34 @@ async fn call(
             return Ok(said(&receipt));
         }
         "board_result" => {
-            let Outcomes { results, note, person } = args(arguments)?;
+            let Outcomes { results, note, defects, person } = args(arguments)?;
             let task = own()?;
             let candidate =
                 seat.candidate.clone().ok_or_else(|| IdeError::invalid("You have no candidate to report on."))?;
-            let results = super::erase(proven(running, seat, task, &candidate, results)).await?;
-            news = Some((task, person, picture(&results)));
-            FactoryAction::Report { task, candidate, results, note }
+            let results = super::erase(proven(running, task, &candidate, results)).await?;
+            let defects: Vec<NewDefect> = defects
+                .into_iter()
+                .map(|d| NewDefect {
+                    // A number as a number, or in words.
+                    line: d
+                        .line
+                        .filter(|l| !l.is_null())
+                        .map(|l| l.as_str().map_or_else(|| l.to_string(), str::to_owned)),
+                    what: d.what,
+                    expected: d.expected,
+                    here: d.here,
+                })
+                .collect();
+            // What works is said when it is part of the product, and the trial has its own end.
+            let product = |r: &CheckResult| {
+                r.state == CheckState::Failed
+                    && !matches!(r.cause, Some(FailureCause::Proof | FailureCause::Environment))
+            };
+            let trial = running.factory.read(|s| s.tasks.get(&task).is_some_and(|t| t.trial)).await?;
+            if !trial && (results.iter().any(product) || defects.iter().any(|d| d.here)) {
+                news = Some((task, person, picture(&results)));
+            }
+            FactoryAction::Report { task, candidate, results, note, defects }
         }
         "board_note" => {
             let Note { text, to_person, task, reply_to, proof } = args(arguments)?;
@@ -663,6 +744,8 @@ async fn call(
                     parent: p.parent,
                     from_message: p.from_message,
                     findings: p.findings,
+                    person_judges: p.person_judges,
+                    fixes: p.fixes,
                 },
             }
         }
@@ -838,6 +921,65 @@ async fn facts(
     .await
 }
 
+/// Every check has its test in the project, or a reason why not, and the project can run them.
+async fn tested(running: &Arc<Running>, session: &str, task: u32, tests: &[CheckTest]) -> IdeResult<()> {
+    let (checks, finds, game) = running
+        .factory
+        .read(|s| {
+            let record = s.tasks.get(&task);
+            let checks = record.map(|t| t.checks.clone()).unwrap_or_default();
+            (checks, record.is_some_and(|t| t.finds), s.kind == super::game::kind().id)
+        })
+        .await?;
+    if finds {
+        return Ok(());
+    }
+    let said = |t: &Option<String>| t.as_deref().is_some_and(|t| !t.trim().is_empty());
+    let known = |k: &&ide_factory::TaskCheck| {
+        k.test.is_some()
+            || k.untested.is_some()
+            || tests.iter().any(|t| t.check == k.id && (said(&t.test) || said(&t.why)))
+    };
+    let missing: Vec<String> = checks.iter().filter(|k| !known(k)).map(|k| format!("{} ({})", k.id, k.text)).collect();
+    if !missing.is_empty() {
+        let how = if game {
+            format!("a play test whose expectation has the check “{}”", super::game::name_of(task, "c1"))
+        } else {
+            "a test in the project's own suite".to_owned()
+        };
+        return Err(IdeError::invalid(format!(
+            "Name the committed test of each check in `tests`: {how}. Say `why` only where the project can't have one. \
+             Missing: {}.",
+            missing.join("; ")
+        )));
+    }
+    let root = running.ground(session)?.worktree;
+    let project = running.places.root.clone();
+    let named: Vec<String> = tests.iter().filter(|t| said(&t.test)).filter_map(|t| t.test.clone()).collect();
+    super::blocking(move || {
+        let dir = root.join(git::project_folder(&project)?);
+        for test in &named {
+            // "tests/a.test.js › adds", "tests/test_a.py::test_b", "src/lib.rs (adds)", "a.js:12"
+            let file = test.split(['›', '(', '#', '>']).next().unwrap_or(test).trim();
+            let file = file.split("::").next().unwrap_or(file).trim();
+            let there = |f: &str| !f.is_empty() && (dir.join(f).is_file() || root.join(f).is_file());
+            let line = file.rsplit_once(':').map(|(f, _)| f);
+            if !there(file) && !line.is_some_and(there) {
+                return Err(IdeError::invalid(format!("There is no test file {file} in your workspace.")));
+            }
+        }
+        if !named.is_empty() && !game && checks::suite(&dir).is_none() {
+            return Err(IdeError::invalid(
+                "The project does not say how its tests are run, so nobody could run yours. Add that the way its language \
+                 usually does (a `test` script in package.json, a `test` target in a Makefile, a tests folder), commit and \
+                 hand over again.",
+            ));
+        }
+        Ok(())
+    })
+    .await
+}
+
 pub(super) fn kind_of(mime: &str) -> ProofKind {
     match mime.split('/').next() {
         Some("image") => ProofKind::Screenshot,
@@ -874,8 +1016,22 @@ async fn check(
         return Err(IdeError::invalid("Name the checks this run is about."));
     }
     let ground = running.ground(session)?;
-    let Some(command) = c.command.filter(|line| !line.trim().is_empty()) else {
-        return play(running, session, seat, task, &candidate, &commit, c.checks, &ground.worktree, cancel).await;
+    let command = match c.command.filter(|line| !line.trim().is_empty()) {
+        Some(line) => line,
+        None => {
+            let game = running.factory.read(|s| s.kind == super::game::kind().id).await?;
+            if game {
+                return play(running, session, seat, task, &candidate, &commit, c.checks, &ground.worktree, cancel)
+                    .await;
+            }
+            let (dir, project) = (ground.worktree.clone(), running.places.root.clone());
+            let line = super::blocking(move || Ok(checks::suite(&dir.join(git::project_folder(&project)?)))).await?;
+            line.ok_or_else(|| {
+                IdeError::invalid(
+                    "The project does not say how its tests are run. Name the command that proves the check.",
+                )
+            })?
+        }
     };
     if checks::proves_nothing(&command) {
         return Err(IdeError::invalid(
@@ -896,19 +1052,33 @@ async fn check(
     let (dir, wanted, line, files) = (ground.worktree.clone(), commit.clone(), command.clone(), c.files.clone());
     let (stop, places) = (cancel.clone(), running.places.clone());
     let _held = running.stop_with(&cancel);
-    let (ran, left) = super::blocking(move || {
+    let (ran, steady, left, tree) = super::blocking(move || {
         exact(&dir, &wanted)?;
-        let ran = checks::run(&dir, &line, confine::check(&places, &dir).as_ref(), checks::TIMEOUT, &stop)?;
+        let at = dir.join(git::project_folder(&places.root)?);
+        let run = || checks::run(&at, &line, confine::check(&places, &dir).as_ref(), checks::TIMEOUT, &stop);
+        let mut ran = run()?;
+        let mut steady = true;
+        // A pass has to repeat. A long one was a long look already.
+        if ran.passed() && ran.duration < REPEATED {
+            let again = run()?;
+            if !again.passed() {
+                (ran, steady) = (again, false);
+            }
+        }
         // The run must not have changed what it was testing.
         exact(&dir, &wanted)?;
         let left: Vec<_> = files.iter().map(|f| (f.clone(), checks::left_file(&dir, f, begun))).collect();
-        Ok((ran, left))
+        Ok((ran, steady, left, git::tree(&dir, &wanted)?))
     })
     .await?;
 
     let mut out = format!(
         "{} with {} in {:.1} s on candidate {candidate}.\n",
-        if ran.passed() { "It passed" } else { "It failed" },
+        match (ran.passed(), steady) {
+            (true, _) => "It passed",
+            (false, true) => "It failed",
+            (false, false) => "It passed once and then failed, so it can't be relied on. The second run ended",
+        },
         ran.how(),
         ran.duration.as_secs_f64()
     );
@@ -927,6 +1097,7 @@ async fn check(
             at_ms: super::now_ms(),
             duration_ms: ran.duration.as_secs_f64() * 1000.0,
             bytes: bytes as f64,
+            tree: tree.clone(),
         };
     let log = ran.log(&command, &commit);
     let bytes = log.len();
@@ -954,7 +1125,7 @@ async fn check(
     Ok(out)
 }
 
-/// The prover of the project's kind, for checks no command can show.
+/// Plays the game's play tests for these checks.
 #[allow(clippy::too_many_arguments)]
 async fn play(
     running: &Arc<Running>,
@@ -967,24 +1138,23 @@ async fn play(
     dir: &Path,
     cancel: CancellationToken,
 ) -> IdeResult<String> {
-    let (kind, asked) = running
+    let asked: Vec<_> = running
         .factory
         .read(|s| {
             let checks = s.tasks.get(&task).map(|t| t.checks.clone()).unwrap_or_default();
-            (s.kind.clone(), checks.into_iter().filter(|k| wanted.contains(&k.id)).collect::<Vec<_>>())
+            checks.into_iter().filter(|k| wanted.contains(&k.id)).collect()
         })
         .await?;
-    if kind != super::game::kind().id {
-        return Err(IdeError::invalid(
-            "Name the command that proves the check: this project has no prover of its own.",
-        ));
-    }
     let (at, want) = (dir.to_path_buf(), commit.to_owned());
-    super::blocking(move || exact(&at, &want)).await?;
+    let tree = super::blocking(move || {
+        exact(&at, &want)?;
+        git::tree(&at, &want)
+    })
+    .await?;
     let _held = running.stop_with(&cancel);
     let who = ide_game::registry::Who { owner: session.to_owned(), by: seat.member.replace('-', " "), window: None };
     let begun = std::time::Instant::now();
-    let results = super::game::results(&running.factory, dir, &asked, Some(who), &cancel).await?;
+    let results = super::game::results(&running.factory, dir, task, &asked, Some(who), &cancel).await?;
     let (at, want) = (dir.to_path_buf(), commit.to_owned());
     super::blocking(move || exact(&at, &want)).await?;
     let mut runs = Vec::new();
@@ -1012,6 +1182,7 @@ async fn play(
                 at_ms: super::now_ms(),
                 duration_ms: begun.elapsed().as_secs_f64() * 1000.0,
                 bytes: p.bytes,
+                tree: tree.clone(),
             });
         }
     }
@@ -1126,7 +1297,6 @@ async fn proofs(running: &Arc<Running>, seat: &AgentTaskFactory, ids: &[String])
 /// Ties each result to runs the factory recorded, of this candidate and for this check.
 async fn proven(
     running: &Arc<Running>,
-    seat: &AgentTaskFactory,
     task: u32,
     candidate: &str,
     results: Vec<Outcome>,
@@ -1139,7 +1309,15 @@ async fn proven(
             task.candidates.iter().rev().find(|k| k.letter == candidate).map(|k| k.commit.clone())
         })
         .await?;
-    let ours = |r: &&checks::Run| r.candidate == candidate && r.by == seat.member && Some(&r.commit) == tested.as_ref();
+    let (commit, tree) = match tested {
+        Some(commit) => {
+            let (root, of) = (running.places.root.clone(), commit.clone());
+            (commit, super::blocking(move || git::tree(&root, &of)).await.unwrap_or_default())
+        }
+        None => Default::default(),
+    };
+    // The same files are the same product, whoever ran it and under whichever letter.
+    let ours = |r: &&checks::Run| r.candidate == candidate && r.commit == commit || !tree.is_empty() && r.tree == tree;
     results
         .into_iter()
         .map(|o| {
@@ -1148,7 +1326,7 @@ async fn proven(
                 let run = runs.iter().rev().filter(ours).find(|r| r.digest == *id && r.checks.contains(&o.check));
                 let run = run.ok_or_else(|| {
                     IdeError::invalid(format!(
-                        "Proof {id} is not a run of yours for check {} on candidate {candidate}. Run it with board_check.",
+                        "Proof {id} is not a recorded run for check {} on candidate {candidate}. Run it with board_check.",
                         o.check
                     ))
                 })?;
@@ -1157,7 +1335,7 @@ async fn proven(
                 }
                 proof.push(proof_of(run));
             }
-            Ok(CheckResult { check: o.check, state: o.state, note: o.note, expected: o.expected, proof })
+            Ok(CheckResult { check: o.check, state: o.state, note: o.note, expected: o.expected, proof, cause: o.cause })
         })
         .collect()
 }
@@ -1181,11 +1359,16 @@ async fn read(running: &Arc<Running>, seat: &AgentTaskFactory, role: Role, r: Re
     }
     match r.task {
         Some(task) => running.factory.read(|s| one(s, task, r.all)).await?,
-        None => running.factory.read(|s| Ok(overview(s, seat, role))).await?,
+        None => running.factory.read(|s| Ok(overview(s, seat.task, role))).await?,
     }
 }
 
-fn overview(s: &State, seat: &AgentTaskFactory, role: Role) -> String {
+/// The board as `member` reads it, for a session that begins in the middle of the work.
+pub(super) fn board(s: &State, member: &ide_factory::Member) -> String {
+    overview(s, member.task, member.role)
+}
+
+fn overview(s: &State, own: Option<u32>, role: Role) -> String {
     let mut out = format!("{} (revision {})\n", s.title, s.revision);
     if s.paused {
         let _ = writeln!(out, "Paused{}", s.paused_reason.as_deref().map(|r| format!(": {r}")).unwrap_or_default());
@@ -1201,7 +1384,7 @@ fn overview(s: &State, seat: &AgentTaskFactory, role: Role) -> String {
     if let Some(met) = &s.plan.met {
         let _ = writeln!(out, "The goal is met: {}", met.note);
     }
-    list(&mut out, "In the plan", &s.plan.in_scope);
+    out.push_str(&goal_lines(s));
     list(&mut out, "Not in the plan", &s.plan.out_of_scope);
     list(&mut out, "Always the person's", &s.delegation.always_ask);
     if role == Role::Lead {
@@ -1287,8 +1470,23 @@ fn overview(s: &State, seat: &AgentTaskFactory, role: Role) -> String {
         let _ = writeln!(out, "Space: {} Builders, {} Testers.", s.limits.builders, s.limits.testers);
         record(&mut out, s);
     }
-    if let Some(task) = seat.task {
+    if let Some(task) = own {
         let _ = writeln!(out, "\nYour task is #{task}. Read it with board_read and `task`.");
+    }
+    out
+}
+
+/// The goal line by line, with what keeps each from being met.
+pub(super) fn goal_lines(s: &State) -> String {
+    let mut out = String::from("The person wants (the lines of the goal):\n");
+    for (i, line) in ide_factory::engine::goal::lines(s).iter().enumerate() {
+        let tried =
+            s.book.tried.get(line).map(|v| format!(" (held when it was tried at Version {v})")).unwrap_or_default();
+        let _ = writeln!(out, "{}. {line}{tried}", i + 1);
+        for d in ide_factory::engine::goal::open_defects(s).filter(|d| d.line.as_deref() == Some(line)) {
+            let fix = d.fix.map(|t| format!(", repaired by #{t}")).unwrap_or_default();
+            let _ = writeln!(out, "   Open defect {}: {}{fix}", d.id, d.what);
+        }
     }
     out
 }
@@ -1493,6 +1691,7 @@ mod tests {
             role: "builder".into(),
             task: Some(2),
             candidate: None,
+            rules: None,
         };
         let to = |to: Option<&str>| args::<Ask>(json!({ "question": "Which?", "to": to })).unwrap();
         assert!(ask(Role::Builder, &seat, to(Some("person"))).is_err());

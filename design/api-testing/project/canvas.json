@@ -1,0 +1,525 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-15T19:34:44Z"
+ },
+ "title": "API testing in Endpoints",
+ "launch": {
+  "view": "canvas",
+  "page": "send"
+ },
+ "pages": [
+  {
+   "id": "send",
+   "name": "Endpoints and requests"
+  },
+  {
+   "id": "flows",
+   "name": "Flows and tests"
+  },
+  {
+   "id": "keep",
+   "name": "Upkeep and extras"
+  },
+  {
+   "id": "inside",
+   "name": "Inside the request"
+  },
+  {
+   "id": "any",
+   "name": "Any API"
+  },
+  {
+   "id": "ai",
+   "name": "Claude at every point"
+  },
+  {
+   "id": "craft",
+   "name": "How Claude makes a good flow"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "1 Endpoints window",
+   "page": "send",
+   "radius": 12
+  },
+  "Send.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1396,
+   "h": 1300,
+   "title": "2 Send from the panel, every state",
+   "page": "send",
+   "radius": 12
+  },
+  "RequestTab.dc.html": {
+   "x": 2996,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "3 Request in an editor tab",
+   "page": "send",
+   "radius": 12
+  },
+  "EndpointsLight.dc.html": {
+   "x": 0,
+   "y": 1500,
+   "w": 1440,
+   "h": 1000,
+   "title": "1 Endpoints window, light, with the Status filter open",
+   "page": "send",
+   "radius": 12
+  },
+  "SendLight.dc.html": {
+   "x": 1520,
+   "y": 1500,
+   "w": 1396,
+   "h": 1300,
+   "title": "2 Send from the panel, light",
+   "page": "send",
+   "radius": 12
+  },
+  "FlowEditor.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "4 Flow editor",
+   "page": "flows",
+   "radius": 12
+  },
+  "FlowResults.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "5 Flow results",
+   "page": "flows",
+   "radius": 12
+  },
+  "CreateFlow.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 590,
+   "title": "6 Ways to create a flow",
+   "page": "flows",
+   "radius": 12
+  },
+  "QueryOpen.dc.html": {
+   "x": 3040,
+   "y": 710,
+   "w": 1440,
+   "h": 1000,
+   "title": "5 A query, expanded",
+   "page": "flows",
+   "radius": 12
+  },
+  "QueryOpenLight.dc.html": {
+   "x": 3040,
+   "y": 1830,
+   "w": 1440,
+   "h": 1000,
+   "title": "5 A query, expanded, light",
+   "page": "flows",
+   "radius": 12
+  },
+  "FlowEditorLight.dc.html": {
+   "x": 0,
+   "y": 1120,
+   "w": 1440,
+   "h": 1000,
+   "title": "4 Flow editor, light",
+   "page": "flows",
+   "radius": 12
+  },
+  "SaveAsTest.dc.html": {
+   "x": 1520,
+   "y": 1120,
+   "w": 1440,
+   "h": 1000,
+   "title": "7 Save as a test",
+   "page": "flows",
+   "radius": 12
+  },
+  "Upkeep.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 960,
+   "title": "8 Upkeep, for you and for agents",
+   "page": "keep",
+   "radius": 12
+  },
+  "SignIn.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1010,
+   "title": "9 Sign-in profiles",
+   "page": "keep",
+   "radius": 12
+  },
+  "SignInPlace.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "9 Sign-in profiles in place, 640 \u00d7 520 in a 1440 \u00d7 900 window",
+   "page": "keep",
+   "radius": 12
+  },
+  "ClaudeFlow.dc.html": {
+   "x": 0,
+   "y": 1080,
+   "w": 1440,
+   "h": 900,
+   "title": "10 Claude builds a flow",
+   "page": "keep",
+   "radius": 12
+  },
+  "DebugStep.dc.html": {
+   "x": 1520,
+   "y": 1080,
+   "w": 1440,
+   "h": 900,
+   "title": "11 Debug and trace a step",
+   "page": "keep",
+   "radius": 12
+  },
+  "ClaudeTests.dc.html": {
+   "x": 0,
+   "y": 2100,
+   "w": 1440,
+   "h": 900,
+   "title": "12 Follow Claude while it tests",
+   "page": "keep",
+   "radius": 12
+  },
+  "ClaudeTestsRule.dc.html": {
+   "x": 1520,
+   "y": 2100,
+   "w": 1440,
+   "h": 340,
+   "title": "13 Claude only tests from here",
+   "page": "keep",
+   "radius": 12
+  },
+  "Sql.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "14 SQL behind a response",
+   "page": "inside",
+   "radius": 12
+  },
+  "Changes.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "15 What changed in the database",
+   "page": "inside",
+   "radius": 12
+  },
+  "Everyone.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "16 Run as everyone",
+   "page": "inside",
+   "radius": 12
+  },
+  "EditLoop.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "17 Send again when code changes",
+   "page": "inside",
+   "radius": 12
+  },
+  "SqlEverywhere.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 740,
+   "title": "34 SQL looks the same everywhere",
+   "page": "inside",
+   "radius": 12
+  },
+  "SqlEverywhereLight.dc.html": {
+   "x": 1520,
+   "y": 2040,
+   "w": 1440,
+   "h": 740,
+   "title": "34 SQL looks the same everywhere, light",
+   "page": "inside",
+   "radius": 12
+  },
+  "SqlScheme.dc.html": {
+   "x": 0,
+   "y": 2900,
+   "w": 1440,
+   "h": 808,
+   "title": "35 SQL colours follow the Color Scheme",
+   "page": "inside",
+   "radius": 12
+  },
+  "ApiSetup.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "18 What the IDE found in a project",
+   "page": "any",
+   "radius": 12
+  },
+  "WhatItNeeds.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1438,
+   "h": 700,
+   "title": "19 What each feature needs",
+   "page": "any",
+   "radius": 12
+  },
+  "OtherStacks.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1438,
+   "h": 800,
+   "title": "20 The same window in other projects",
+   "page": "any",
+   "radius": 12
+  },
+  "Missing.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 300,
+   "title": "21 When something is missing",
+   "page": "any",
+   "radius": 12
+  },
+  "RunAny.dc.html": {
+   "x": 2996,
+   "y": 1500,
+   "w": 1440,
+   "h": 900,
+   "title": "22 Run any endpoint in one click",
+   "page": "send",
+   "radius": 12
+  },
+  "RunAnyAsks.dc.html": {
+   "x": 2996,
+   "y": 2520,
+   "w": 1440,
+   "h": 290,
+   "title": "23 When it can\u2019t work out what an endpoint needs",
+   "page": "send",
+   "radius": 12
+  },
+  "HttpFile.dc.html": {
+   "x": 0,
+   "y": 1940,
+   "w": 1440,
+   "h": 900,
+   "title": "24 What goes in the .http file",
+   "page": "any",
+   "radius": 12
+  },
+  "NoFlows.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "25 No flows yet",
+   "page": "ai",
+   "radius": 12
+  },
+  "NoFlowsStates.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 400,
+   "title": "26 From nothing to flows",
+   "page": "ai",
+   "radius": 12
+  },
+  "AskAnything.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 1000,
+   "title": "27 Ask Claude about anything you see",
+   "page": "ai",
+   "radius": 12
+  },
+  "TwoPaths.dc.html": {
+   "x": 1520,
+   "y": 520,
+   "w": 1440,
+   "h": 360,
+   "title": "28 Where your message goes",
+   "page": "ai",
+   "radius": 12
+  },
+  "ClaudeContext.dc.html": {
+   "x": 1520,
+   "y": 1000,
+   "w": 1440,
+   "h": 620,
+   "title": "29 What Claude gets, and what it can do",
+   "page": "ai",
+   "radius": 12
+  },
+  "HowMade.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 400,
+   "title": "30 How a flow gets made",
+   "page": "craft",
+   "radius": 12
+  },
+  "ReviewFlow.dc.html": {
+   "x": 0,
+   "y": 520,
+   "w": 1440,
+   "h": 900,
+   "title": "31 Review a flow, with proof",
+   "page": "craft",
+   "radius": 12
+  },
+  "NotGoodYet.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 320,
+   "title": "32 When a flow isn\u2019t good enough",
+   "page": "craft",
+   "radius": 12
+  },
+  "StaysGood.dc.html": {
+   "x": 1520,
+   "y": 520,
+   "w": 1440,
+   "h": 320,
+   "title": "33 How flows stay good",
+   "page": "craft",
+   "radius": 12
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Send.dc.html",
+  "RequestTab.dc.html",
+  "EndpointsLight.dc.html",
+  "SendLight.dc.html",
+  "FlowEditor.dc.html",
+  "FlowResults.dc.html",
+  "CreateFlow.dc.html",
+  "QueryOpen.dc.html",
+  "QueryOpenLight.dc.html",
+  "FlowEditorLight.dc.html",
+  "SaveAsTest.dc.html",
+  "Upkeep.dc.html",
+  "SignIn.dc.html",
+  "SignInPlace.dc.html",
+  "ClaudeFlow.dc.html",
+  "DebugStep.dc.html",
+  "ClaudeTests.dc.html",
+  "ClaudeTestsRule.dc.html",
+  "Sql.dc.html",
+  "Changes.dc.html",
+  "Everyone.dc.html",
+  "EditLoop.dc.html",
+  "SqlEverywhere.dc.html",
+  "SqlEverywhereLight.dc.html",
+  "SqlScheme.dc.html",
+  "ApiSetup.dc.html",
+  "WhatItNeeds.dc.html",
+  "OtherStacks.dc.html",
+  "Missing.dc.html",
+  "RunAny.dc.html",
+  "RunAnyAsks.dc.html",
+  "HttpFile.dc.html",
+  "NoFlows.dc.html",
+  "NoFlowsStates.dc.html",
+  "AskAnything.dc.html",
+  "TwoPaths.dc.html",
+  "ClaudeContext.dc.html",
+  "HowMade.dc.html",
+  "ReviewFlow.dc.html",
+  "NotGoodYet.dc.html",
+  "StaysGood.dc.html"
+ ],
+ "notes": {
+  "title-send": {
+   "x": 0,
+   "y": -260,
+   "text": "Endpoints and requests",
+   "kind": "title1",
+   "maxW": 4436,
+   "page": "send"
+  },
+  "title-flows": {
+   "x": 0,
+   "y": -260,
+   "text": "Flows and tests",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "flows"
+  },
+  "title-keep": {
+   "x": 0,
+   "y": -260,
+   "text": "Upkeep and extras",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "keep"
+  },
+  "title-inside": {
+   "x": 0,
+   "y": -260,
+   "text": "Inside the request",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "inside"
+  },
+  "title-any": {
+   "x": 0,
+   "y": -260,
+   "text": "Any API",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "any"
+  },
+  "title-ai": {
+   "x": 0,
+   "y": -260,
+   "text": "Claude at every point",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "ai"
+  },
+  "title-craft": {
+   "x": 0,
+   "y": -260,
+   "text": "How Claude makes a good flow",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "craft"
+  }
+ },
+ "designSystems": []
+}

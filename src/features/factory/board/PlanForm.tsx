@@ -15,7 +15,7 @@ const FIELDS: readonly { field: Field; label: string; rows: number; list?: boole
   { field: "summary", label: "Summary", rows: 2 },
   { field: "firstWorking", label: "First working version", rows: 1 },
   { field: "riskiest", label: "Riskiest part", rows: 1 },
-  { field: "inScope", label: "In scope", rows: 3, list: true },
+  { field: "inScope", label: "What you will be able to do", rows: 3, list: true },
   { field: "later", label: "Later", rows: 2, list: true },
   { field: "outOfScope", label: "Out of scope", rows: 2, list: true },
   { field: "text", label: "Full text", rows: 8 },

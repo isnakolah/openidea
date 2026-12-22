@@ -67,7 +67,7 @@ const works = (id: string, entries: AgentEntry[]) =>
   useAgents.setState((s) => ({ entries: new Map(s.entries).set(id, entries) }));
 const nothingMoved = () => {
   for (const fn of [editors.openFile, editors.openInput, windows.show, windows.hide]) expect(fn).not.toHaveBeenCalled();
-  expect(useStage.getState()).toMatchObject({ frame: null, tall: null });
+  expect(useStage.getState()).toMatchObject({ frame: null });
 };
 
 beforeEach(() => {

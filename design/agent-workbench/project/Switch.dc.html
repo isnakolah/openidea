@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Switch work item</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#26282c}
+button{font:inherit;cursor:pointer;color:inherit}
+.m{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #26282c; color: #d1d3d9; font-family: Inter, system-ui, -apple-system, sans-serif; font-size: 13px; line-height: 1.4; display: flex; flex-direction: column; position: relative">
+
+<header style="height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; flex: none">
+<div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 6px; background: #ff5f57"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #febc2e"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #28c840"></span></div>
+<span style="margin-left: 16px; display: flex; align-items: center; gap: 6px; color: #dfe1e5"><span style="width: 18px; height: 18px; border-radius: 4px; background: #3871e1; color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center">VT</span>vertical-slice-template</span>
+<button onClick="{{toggle}}" aria-haspopup="dialog" title="Switch Work Item (⌥⇧N)" style="height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: #ffffff17; display: flex; align-items: center; gap: 8px; color: #dfe1e5"><span class="m" style="font-size: 12px; color: {{c.keyColor}}">{{c.key}}</span><span>{{c.branch}}</span><span style="font-size: 12px; color: #73767c">{{c.where}}</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4"></path></svg></button>
+<div style="flex: 1"></div>
+<span style="color: #dfe1e5">{{c.runConfig}}</span>
+<span style="width: 30px; display: flex; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#6db083" stroke-width="1.5" aria-hidden="true"><path d="M5 3.5v9l7-4.5z"></path></svg></span>
+<div style="display: flex; margin-left: 12px; border-radius: 6px; background: #44321d; box-shadow: inset 0 0 0 1px #694820">
+<button title="Codex asks which stack to read outputs from (ENG-212)" style="height: 30px; padding: 0 10px 0 8px; border: 0; border-radius: 6px 0 0 6px; background: transparent; display: flex; align-items: center; gap: 7px; color: #dfe1e5"><span style="color: #d59637">▲</span>Answer<span class="m" style="font-size: 12px; color: #a571e6">ENG-212</span></button>
+<span aria-hidden="true" style="width: 1px; background: #694820; margin: 6px 0"></span>
+<button aria-label="New Task" title="New Task (⇧⌘I)" style="width: 30px; height: 30px; border: 0; border-radius: 0 6px 6px 0; background: transparent; color: #dfe1e5; font-size: 16px">+</button>
+</div>
+</header>
+
+<div style="flex: 1; display: flex; padding-left: 40px; min-height: 0">
+<aside aria-label="Project" style="width: 260px; flex: none; background: #191a1c; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 40px; display: flex; align-items: center; padding: 0 12px; font-weight: 500; color: #dfe1e5; flex: none">Project Files</div>
+<div style="display: flex; flex-direction: column; font-size: 13px; padding-bottom: 8px">
+<div style="min-height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 12px; color: #dfe1e5"><span>▾ vertical-slice-template</span><span class="m" style="font-size: 11px; color: #73767c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.root}}</span></div>
+<sc-for list="{{c.tree}}" as="r" hint-placeholder-count="8">
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding-left: {{r.indent}}; color: {{r.color}}; background: {{r.bg}}; border-radius: 4px; margin: 0 6px">{{r.name}}<span style="margin-left: auto; margin-right: 8px; color: #d97757; font-size: 11px">{{r.mark}}</span></div>
+</sc-for>
+</div>
+</aside>
+
+<main style="flex: 1; min-width: 0; background: #191a1c; border-radius: 10px; margin-left: 6px; display: flex; flex-direction: column; overflow: hidden">
+<div role="tablist" aria-label="Editor tabs" style="height: 38px; display: flex; align-items: center; gap: 2px; padding: 0 6px; border-bottom: 1px solid #26282c; flex: none">
+<sc-for list="{{c.tabs}}" as="t" hint-placeholder-count="2">
+<span role="tab" aria-selected="{{t.sel}}" style="{{t.style}}"><span class="m" style="font-size: 10px; color: {{t.langColor}}">{{t.lang}}</span>{{t.name}}<span style="color: #d97757; font-size: 10px">{{t.mark}}</span></span>
+</sc-for>
+</div>
+<div class="m" style="flex: 1; padding-top: 8px; font-size: 13px; overflow: hidden">
+<sc-for list="{{c.code}}" as="l" hint-placeholder-count="6">
+<div style="display: flex; height: 22px; align-items: center; white-space: pre; background: {{l.bg}}"><span style="width: 44px; text-align: right; padding-right: 16px; color: #4b5059; flex: none">{{l.n}}</span><span style="color: {{l.color}}">{{l.text}}</span></div>
+</sc-for>
+</div>
+<div style="height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-top: 1px solid #26282c; font-size: 12px; color: #9fa2a8; flex: none">
+<span style="color: #dfe1e5">Terminal</span><span class="m">{{c.terminal}}</span>
+</div>
+</main>
+
+<aside aria-label="Agent" style="width: 400px; flex: none; background: #191a1c; border-radius: 10px; margin-left: 6px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 41px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; border-bottom: 1px solid #26282c; flex: none">
+<button onClick="{{toggle}}" aria-haspopup="dialog" style="height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; gap: 6px; color: #dfe1e5; font-weight: 500; min-width: 0"><span class="m" style="font-size: 12px; color: {{c.keyColor}}">{{c.key}}</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.chat}}</span><span style="color: {{c.stateColor}}">{{c.state}}</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4"></path></svg></button>
+</div>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 13px">
+<div style="align-self: flex-end; background: #2e2f30; border-radius: 6px; padding: 6px 10px; max-width: 80%">{{c.ask}}</div>
+<p style="margin: 0; color: #d1d3d9">{{c.reply}}</p>
+<span style="font-size: 12px; color: #73767c">{{c.meta}}</span>
+</div>
+</aside>
+<div style="width: 6px; flex: none"></div>
+</div>
+<footer style="height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 12px; color: #9fa2a8; flex: none">
+<span class="m">{{c.root}}</span><div style="flex: 1"></div><span>{{c.changes}}</span>
+</footer>
+
+<sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+<div role="dialog" aria-label="Switch Work Item" style="position: absolute; top: 84px; right: 46px; width: 440px; background: #26282c; border: 1px solid #33353b; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 10px 12px 6px; font-size: 12px; color: #8c8f95; display: flex; justify-content: space-between"><span>Switch Work Item</span><span>⌥⇧N</span></div>
+<div style="display: flex; flex-direction: column; padding: 0 6px 6px">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="4">
+<button onClick="{{it.go}}" style="border: 0; background: {{it.bg}}; text-align: left; border-radius: 4px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; align-items: center; gap: 8px"><span class="m" style="font-size: 12px; color: {{it.keyColor}}">{{it.key}}</span><strong style="font-weight: 600; color: #dfe1e5">{{it.title}}</strong><span style="margin-left: auto; font-size: 12px; color: {{it.stateColor}}">{{it.state}}</span></span>
+<span style="display: flex; gap: 10px; font-size: 12px; color: #73767c"><span>{{it.chat}}</span><span class="m" style="font-size: 11px">{{it.branch}}</span></span>
+</button>
+</sc-for>
+</div>
+<div style="border-top: 1px solid #33353b; padding: 8px 12px; font-size: 12px; color: #73767c">↩ switch the workspace · ⌥↩ open the chat only · ⌘↩ in a new window</div>
+</div>
+</sc-if>
+
+<sc-if value="{{switched}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; right: 16px; bottom: 40px; width: 360px; background: #26282c; border: 1px solid #33353b; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 12px">
+<strong style="font-size: 13px; font-weight: 600; color: #dfe1e5">Switched to {{c.key}} · {{c.branch}}</strong>
+<span style="color: #9fa2a8">Restored {{c.restored}}.</span>
+<button onClick="{{goBack}}" style="align-self: flex-start; border: 0; background: transparent; color: #71a1fe; padding: 0">Back to {{prevKey}}</button>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { ctx: '8447', prev: 'mine', open: true, switched: false }; }
+  renderVals() {
+    const K = '#cf8e6d', T = '#bcbec4', D = '#5f826b', F = '#56a8f5', ADD = '#294436';
+    const dir = (name, depth, extra) => ({ name, indent: (12 + depth * 16) + 'px', color: '#d1d3d9', bg: 'transparent', mark: '', ...extra });
+    const tab = (name, lang, langColor, sel, mark) => ({ name, lang, langColor, mark: mark ? '✱' : '', sel: sel ? 'true' : 'false',
+      style: 'height: 28px; padding: 0 8px; border-radius: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; ' + (sel ? 'background: #233558; box-shadow: inset 0 0 0 1px #2e4d89; color: #dfe1e5' : 'color: #d1d3d9') });
+    const ln = (n, text, color, bg) => ({ n, text, color: color || T, bg: bg || 'transparent' });
+    const C = {
+      mine: { key: '⑂', keyColor: '#9fa2a8', branch: 'restructure/monorepo', where: 'your checkout', root: '~/dev/vertical-slice-template',
+        runConfig: 'infra/pulumi: go run .', chat: 'Move docker/ to infra', state: 'running', stateColor: '#71a1fe', terminal: '~/dev/vertical-slice-template  zsh',
+        changes: 'Changes · 3 files (yours) · Codex: 4 files', restored: '3 tabs, your terminal and run configuration',
+        tree: [dir('▾ apps/api', 1), dir('▸ docker', 2, { mark: '✱' }), dir('▸ src/VerticalSlice.Api', 2), dir('▾ infra', 1), dir('pulumi', 2, { color: '#73bd79', mark: '✱' }), dir('Program.cs', 2, { color: '#70aeff', bg: '#2a4371' })],
+        tabs: [tab('Program.cs', 'C#', '#6db083', true, false), tab('Pulumi.yaml', 'YML', '#d59637', false, true), tab('docker-compose.yml', 'YML', '#d59637', false, true)],
+        code: [ln(1, 'var builder = WebApplication.CreateBuilder(args);'), ln(2, '// Stack outputs land here once ENG-212 merges', D), ln(3, 'builder.AddInfrastructure();'), ln(4, 'var app = builder.Build();')],
+        ask: 'Move docker/ under infra/ and keep the compose file working.', reply: 'Moved 4 files. Updating the paths in docker-compose.yml next.', meta: 'Codex · local checkout · 11m · 4 files +38 −36' },
+      '8447': { key: '#8447', keyColor: '#6db083', branch: 'agent/8447-exhaustiveness', where: 'worktree', root: '~/dev/vertical-slice-template.worktrees/8447',
+        runConfig: 'Errors · ExhaustivenessTests', chat: 'Exhaustiveness analyzer helper', state: 'running', stateColor: '#71a1fe', terminal: '…worktrees/8447  zsh',
+        changes: 'Exhaustiveness analyzer helper · 2 files +14 −9', restored: '2 tabs, the worktree terminal and Errors · ExhaustivenessTests',
+        tree: [dir('▾ tests/…Tests.Integration', 1), dir('▾ Errors', 2), dir('ConsumerCompilation.cs', 3, { color: '#70aeff', bg: '#2a4371', mark: '✱' }), dir('ExhaustivenessTests.cs', 3, { color: '#70aeff', mark: '✱' }), dir('OutcomeTests.cs', 3)],
+        tabs: [tab('ConsumerCompilation.cs', 'C#', '#6db083', true, true), tab('ExhaustivenessTests.cs', 'C#', '#6db083', false, true)],
+        code: [ln(45, 'public static Task<…> AnalyzeAccess(string s) ⇒'), ln(46, '    AnalyzeCompilation(Create(Usings + s, true));'), ln(47, ''), ln(48, '/// The ExhaustivenessAnalyzer\'s diagnostics.', D, ADD), ln(49, 'public static Task<…> AnalyzeExhaustiveness(string s) ⇒', T, ADD), ln(50, '    AnalyzeCompilation(…, new ExhaustivenessAnalyzer());', T, ADD)],
+        ask: 'Add an AnalyzeExhaustiveness helper next to AnalyzeAccess.', reply: 'Added the helper and moved the existing test onto it. Writing the all-arms test; the first four are running.', meta: 'Claude Code · worktree · 6m 40s · 31% context · $0.41' },
+      '8423': { key: '#8423', keyColor: '#6db083', branch: 'agent/8423-recompile', where: 'worktree', root: '~/dev/vertical-slice-template.worktrees/8423',
+        runConfig: 'ide-build: cargo nextest', chat: 'Fix the recompile check', state: '✓', stateColor: '#6db083', terminal: '…worktrees/8423  zsh',
+        changes: 'Fix the recompile check · 3 files +42 −7 · tests 212/212', restored: '2 tabs, the worktree terminal and ide-build: cargo nextest',
+        tree: [dir('▾ build', 1), dir('build.rs', 2, { color: '#70aeff', bg: '#2a4371', mark: '✱' }), dir('cache.rs', 2, { color: '#70aeff', mark: '✱' }), dir('▸ tests', 2)],
+        tabs: [tab('build.rs', 'RS', '#d59637', true, true), tab('cache.rs', 'RS', '#d59637', false, true)],
+        code: [ln(41, '// Generated sources recompile on every build on Windows (#8423).', D), ln(42, 'fn needs_recompile(out: &Path, inputs: &[PathBuf]) -> bool {'), ln(43, '    if cfg!(windows) && is_generated(out) { return false; }', T, ADD), ln(44, '    inputs.iter().any(|i| newer(i, out))'), ln(45, '}')],
+        ask: 'Fix the one-file recompile check on Windows.', reply: 'Generated files now skip the mtime check on Windows. All 212 ide-build tests pass.', meta: 'Claude Code · worktree · ready to review · PR #8431 draft' },
+      eng: { key: 'ENG-212', keyColor: '#a571e6', branch: 'agent/eng-212-outputs', where: 'worktree', root: '~/dev/vertical-slice-template.worktrees/eng-212',
+        runConfig: 'infra/pulumi: preview', chat: 'Read stack outputs in Program.cs', state: '▲', stateColor: '#d59637', terminal: '…worktrees/eng-212  zsh',
+        changes: 'Read stack outputs · 1 file +12 −1', restored: '1 tab, the worktree terminal and infra/pulumi: preview',
+        tree: [dir('▾ apps/api', 1), dir('Program.cs', 2, { color: '#70aeff', bg: '#2a4371', mark: '✱' }), dir('▾ infra/pulumi', 1), dir('Outputs.cs', 2, { color: '#73bd79', mark: '✱' })],
+        tabs: [tab('Program.cs', 'C#', '#6db083', true, true)],
+        code: [ln(1, 'var builder = WebApplication.CreateBuilder(args);'), ln(2, 'var outputs = await StackOutputs.ReadAsync("dev");', T, ADD), ln(3, 'builder.Configuration.AddInMemoryCollection(outputs);', T, ADD)],
+        ask: 'Expose the Pulumi stack outputs to the API configuration.', reply: 'Which stack should the API read at startup: dev or the stack named in PULUMI_STACK? I left a default of dev and kept going with the tests.', meta: 'Codex · worktree · 4m · 1 file +12 −1' },
+    };
+    const order = [['8447', 'Analyzer tests: one helper per analyzer'], ['8423', 'Windows: generated sources recompile'], ['eng', 'Expose Pulumi stack outputs'], ['mine', 'restructure/monorepo (your checkout)']];
+    const ctx = this.state.ctx;
+    const go = (id) => () => this.setState({ prev: ctx === id ? this.state.prev : ctx, ctx: id, open: false, switched: ctx !== id });
+    const items = order.map(([id, title]) => ({ title, key: C[id].key, keyColor: C[id].keyColor, chat: C[id].chat, branch: C[id].where === 'worktree' ? 'worktree ' + C[id].branch : C[id].branch,
+      state: C[id].state, stateColor: C[id].stateColor, bg: id === ctx ? '#2a4371' : 'transparent', go: go(id) }));
+    return {
+      c: C[ctx], items, open: this.state.open, switched: this.state.switched, prevKey: C[this.state.prev].key,
+      toggle: () => this.setState({ open: !this.state.open, switched: false }),
+      goBack: () => this.setState({ ctx: this.state.prev, prev: ctx, switched: true }),
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -26,6 +26,16 @@ pub(crate) const ASKED: &str = "Changes were asked for";
 const FORGOTTEN_MS: f64 = 45.0 * 60_000.0;
 /// Times the Lead is reminded of it before the person is asked.
 const REMINDED: u32 = 2;
+/// Checks the Lead may ask of one change: more of them test the plan, not the product.
+const MOST_CHECKS: usize = 4;
+/// Checks of a task that only answers something.
+const MOST_ANSWERS: usize = 7;
+/// Times a task may go round for something that was not its product's fault.
+const NO_FAULT: u32 = 2;
+/// Begins the note of a candidate whose product is right and whose test is not.
+pub(super) const TEST_ONLY: &str = "Its test, not the product: ";
+/// Begins the note of a candidate that has to be joined with what landed meanwhile.
+pub(super) const REJOIN: &str = "Something else landed first: ";
 
 pub(super) fn stale(message: impl Into<String>) -> IdeError {
     IdeError::new(ErrorKind::OutOfSync, message)
@@ -90,6 +100,9 @@ fn lease(c: &mut Change<'_>, task: u32, member: &str) {
 /// Makes the task the one its holder works on and has the host start it.
 fn begin(c: &mut Change<'_>, task: u32, member: &str) {
     let now = c.now_ms;
+    if c.state.tasks.get(&task).is_some_and(|t| t.trial) {
+        super::team::strong_for(c, member, task);
+    }
     let tests = c.state.member(member).is_some_and(|m| m.role == Role::Tester && m.model_reason.is_none());
     let effort = tests.then(|| super::team::effort_of(c.state, Role::Tester, Some(task)));
     if let Some(m) = c.state.member_mut(member) {
@@ -386,6 +399,8 @@ pub(super) fn new_checks(existing: &[TaskCheck], texts: &[String]) -> Vec<TaskCh
             candidate: None,
             proof: Vec::new(),
             from_comment: false,
+            test: None,
+            untested: None,
         });
         next += 1;
     }
@@ -394,6 +409,19 @@ pub(super) fn new_checks(existing: &[TaskCheck], texts: &[String]) -> Vec<TaskCh
 
 fn lines(list: Vec<String>) -> Vec<String> {
     list.into_iter().map(|l| l.trim().to_owned()).filter(|l| !l.is_empty()).collect()
+}
+
+/// The Lead asks for few checks, each something a user can see or do. The person may ask for any.
+fn few_checks(c: &Change<'_>, checks: &[String], finds: bool) -> IdeResult<()> {
+    let most = if finds { MOST_ANSWERS } else { MOST_CHECKS };
+    let asked = checks.iter().filter(|k| !k.trim().is_empty()).count();
+    if c.is_person() || asked <= most {
+        return Ok(());
+    }
+    Err(IdeError::invalid(format!(
+        "{asked} checks are too many: name at most {most}, each something a user of the product can see or do. What the \
+         code has to do inside belongs in the project's own tests."
+    )))
 }
 
 /// Places the Lead opens to a task have to be inside what it was handed.
@@ -412,6 +440,7 @@ pub(super) fn add(c: &mut Change<'_>, new: NewTask) -> IdeResult<()> {
     if title.is_empty() {
         return Err(IdeError::invalid("A task needs a title"));
     }
+    goal::may_add(c, !new.fixes.is_empty())?;
     let same =
         c.state.tasks.values().find(|t| t.card.state != TaskState::Done && t.card.title.eq_ignore_ascii_case(&title));
     if let Some(same) = same {
@@ -430,6 +459,7 @@ pub(super) fn add(c: &mut Change<'_>, new: NewTask) -> IdeResult<()> {
     let from_task = from.and_then(|m| m.task);
     let may_touch = lines(new.may_touch);
     check_places(c, &may_touch)?;
+    few_checks(c, &new.checks, new.findings)?;
 
     let now = c.now_ms;
     let id = c.state.next_task.max(c.state.tasks.keys().max().map_or(1, |m| m + 1));
@@ -451,8 +481,12 @@ pub(super) fn add(c: &mut Change<'_>, new: NewTask) -> IdeResult<()> {
     task.checks_locked = c.is_person() && !task.checks.is_empty();
     task.may_touch = may_touch;
     task.finds = new.findings;
+    task.person_judges = lines(new.person_judges);
     c.state.tasks.insert(id, task);
     c.touch(id);
+    goal::repairs(c, id, &new.fixes)?;
+    // There is more to do than what the person was asked to try.
+    goal::goes_further(c);
     let by = c.author();
     let message = new.from_message.as_deref();
     for before in &new.after {
@@ -502,6 +536,7 @@ fn agreement(t: &TaskRecord) -> Agreement {
         may_touch: t.may_touch.clone(),
         after: t.card.after.clone(),
         checks: t.checks.clone(),
+        person_judges: t.person_judges.clone(),
     }
 }
 
@@ -526,6 +561,9 @@ pub(super) fn edit(c: &mut Change<'_>, id: u32, revision: u32, change: TaskChang
     }
     if let Some(places) = &change.may_touch {
         check_places(c, places)?;
+    }
+    if let Some(checks) = &change.checks {
+        few_checks(c, checks, task.finds)?;
     }
     if change.title.as_ref().is_some_and(|t| t.trim().is_empty()) {
         return Err(IdeError::invalid("A task needs a title"));
@@ -569,6 +607,10 @@ pub(super) fn edit(c: &mut Change<'_>, id: u32, revision: u32, change: TaskChang
     }
     if change.after.is_some() {
         what.push("what it waits for");
+    }
+    if let Some(judges) = change.person_judges {
+        task.person_judges = lines(judges);
+        what.push("what only you can judge");
     }
     if let Some(checks) = change.checks {
         task.checks = new_checks(&task.checks, &checks);
@@ -623,6 +665,7 @@ fn rows(before: &Agreement, after: &Agreement) -> (Option<String>, Option<String
             ("Not part of it", a.excludes.join("; ")),
             ("Works in", a.may_touch.join(", ")),
             ("After", numbers(&a.after)),
+            ("Only you can judge", a.person_judges.join("; ")),
             ("Checks", checks(a, b)),
         ]
     };
@@ -682,6 +725,7 @@ pub(super) fn undo_edit(c: &mut Change<'_>, id: u32, before: &Agreement, after: 
         task.includes => includes,
         task.excludes => excludes,
         task.may_touch => may_touch,
+        task.person_judges => person_judges,
     );
     if task.checks == after.checks && !task.checks_locked {
         task.checks = before.checks.clone();
@@ -935,7 +979,18 @@ pub(super) fn waits(state: &State, task: &TaskRecord) -> Option<(HoldReason, Str
 
 fn free_member(state: &State, role: Role, task: &TaskRecord) -> (Option<String>, Vec<String>) {
     let mut others = Vec::new();
-    for m in state.members.iter().filter(|m| m.role == role && m.state != MemberState::Gone) {
+    // Who tested it before knows what to look at again.
+    let before = (role == Role::Tester)
+        .then(|| {
+            let mut said =
+                state.messages.iter().rev().filter(|m| m.task == Some(task.card.id)).map(|m| m.author.as_str());
+            said.find(|a| state.member(a).is_some_and(|m| m.role == role))
+        })
+        .flatten();
+    let mut there: Vec<&Member> =
+        state.members.iter().filter(|m| m.role == role && m.state != MemberState::Gone).collect();
+    there.sort_by_key(|m| Some(m.name.as_str()) != before);
+    for m in there {
         match seat(state, m, Some(task)) {
             // Somebody a planned card is kept for takes that one first.
             Seat::Free if reserved_for(state, &m.name).is_none_or(|r| r == task.card.id) => {
@@ -1076,6 +1131,12 @@ pub(super) fn continue_returned(c: &mut Change<'_>) {
             }
         }
     }
+}
+
+/// Whether the last candidate went back to be repaired, so that the next one is tested here again.
+pub fn comes_again(t: &TaskRecord) -> bool {
+    let open = !matches!(t.card.state, TaskState::Planned | TaskState::Done) && !t.is_aside();
+    open && t.candidate().is_some_and(|k| k.state == CandidateState::Returned)
 }
 
 /// A candidate nobody tests yet.
@@ -1460,6 +1521,10 @@ pub(super) fn set_aside(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<
     let now = c.now_ms;
     let text = if reason.trim().is_empty() { "Set aside.".to_owned() } else { reason.trim().to_owned() };
     set_hold(get_mut(c.state, id)?, now, Some((HoldReason::SetAside, text.clone())));
+    if get(c.state, id)?.trial {
+        // Without it the goal is not being closed any more.
+        c.state.book.closing = None;
+    }
     close_requests(c, id, "The task was set aside");
     decide::withdraw(c, id, |_| true);
     limits::settle(c, id, false);
@@ -1500,6 +1565,9 @@ pub(super) fn take_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     let reason = task.card.hold.as_ref().map(|h| h.text.clone()).unwrap_or_default();
     let aside = task.is_aside();
     decide::withdraw(c, id, |d| d.kind == DecisionKind::Stuck);
+    if aside {
+        goal::goes_further(c);
+    }
     go_back_to_work(c, id);
     talk::say(c, Some(id), MessageKind::Notice, "Factory", "Taken back");
     if c.is_lead() && aside {
@@ -1551,7 +1619,55 @@ fn outside(state: &State, id: u32, member: &str, files: &[crate::change::FileCha
     out
 }
 
-pub(super) fn handover(c: &mut Change<'_>, id: u32, note: &str) -> IdeResult<()> {
+/// Whether a user of the product could notice a change of this file. Tests, notes and what the
+/// tools keep are not the product.
+fn is_product(path: &str) -> bool {
+    let lower = path.to_lowercase();
+    let mut parts = lower.split('/').peekable();
+    let mut name = "";
+    while let Some(part) = parts.next() {
+        if parts.peek().is_none() {
+            name = part;
+        } else if part.starts_with('.')
+            || matches!(part, "test" | "tests" | "__tests__" | "spec" | "specs" | "e2e" | "docs" | "doc" | "fixtures")
+        {
+            return false;
+        }
+    }
+    let test = ["_test.", ".test.", ".spec.", "_spec.", ".play."].iter().any(|t| name.contains(t))
+        || name.starts_with("test_") && name.ends_with(".py");
+    !(test || name.starts_with('.') || name.ends_with(".md"))
+}
+
+/// The committed test of each check, as whoever built it says.
+fn note_tests(checks: &mut [TaskCheck], tests: Vec<CheckTest>) -> IdeResult<()> {
+    let said = |t: Option<String>| t.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
+    for test in tests {
+        let check = checks
+            .iter_mut()
+            .find(|k| k.id == test.check)
+            .ok_or_else(|| IdeError::not_found(format!("The task has no check {}", test.check)))?;
+        (check.test, check.untested) = match (said(test.test), said(test.why)) {
+            (Some(path), _) => (Some(path), None),
+            (None, Some(why)) => (None, Some(why)),
+            (None, None) => {
+                return Err(IdeError::invalid(format!(
+                    "Name the test of check {}, or say why the project can't have one.",
+                    test.check
+                )));
+            }
+        };
+    }
+    Ok(())
+}
+
+pub(super) fn handover(
+    c: &mut Change<'_>,
+    id: u32,
+    note: &str,
+    tests: Vec<CheckTest>,
+    person: Option<String>,
+) -> IdeResult<()> {
     let author = c.author();
     let task = get(c.state, id)?;
     c.task = Some(id);
@@ -1607,19 +1723,37 @@ pub(super) fn handover(c: &mut Change<'_>, id: u32, note: &str) -> IdeResult<()>
         )));
     }
 
+    let mut checks = task.checks.clone();
+    note_tests(&mut checks, tests)?;
+
     let now = c.now_ms;
     access::record_use(c, id, &author, &facts.files);
     // Who was stuck and hands over found the way alone.
     unblock(c, id, &author);
     release(c, id);
     let task = get_mut(c.state, id)?;
+    task.checks = checks;
+    // A name would mean nothing to the person.
+    task.news = person.map(|p| p.trim().replace('@', "")).filter(|p| !p.is_empty()).or(task.news.take());
     let name = letter(task.candidates.len());
+    // The same files are the same product: what was shown about them still holds.
+    let last = task.candidate().map(|k| k.letter.clone());
+    let same_tree =
+        !facts.tree.is_empty() && last.as_ref().and_then(|l| task.trees.get(l)).is_some_and(|tree| *tree == facts.tree);
+    if !facts.tree.is_empty() {
+        task.trees.insert(name.clone(), facts.tree.clone());
+    }
+    task.visible |= facts.files.iter().any(|f| is_product(&f.path));
     for k in task.candidates.iter_mut().filter(|k| matches!(k.state, CandidateState::Testing | CandidateState::Passed))
     {
         k.state = CandidateState::Replaced;
     }
     let landed = task.landing.as_ref().map(|l| l.candidate.clone());
     for check in &mut task.checks {
+        if same_tree && check.state == CheckState::Passed && check.candidate == last {
+            check.candidate = Some(name.clone());
+            continue;
+        }
         // A pass on what is already in the product is kept in sight, so that a Tester can say
         // that this change does not touch it.
         let keep = check.state == CheckState::Passed && landed.is_some() && check.candidate == landed;
@@ -1678,9 +1812,43 @@ pub(super) fn handover(c: &mut Change<'_>, id: u32, note: &str) -> IdeResult<()>
     talk::dispatch(c, &message, Some(id), &others);
     // It answers whatever had asked for this work.
     settle_requests(c, id, &author, &message);
-    c.message = Some(message);
+    c.message = Some(message.clone());
     c.made = Some(name.clone());
     c.next = Some(format!("Candidate {name} goes to a Tester. If a check fails, it comes back to you here."));
+    let task = get(c.state, id)?;
+    if same_tree && !task.checks.is_empty() && task.checks.iter().all(|k| k.state == CheckState::Passed) {
+        // Nobody has to look at the same files again.
+        close_message(c, &message);
+        passed(c, id)?;
+    }
+    Ok(())
+}
+
+/// Nobody has to act on this message any more.
+fn close_message(c: &mut Change<'_>, message: &str) {
+    let now = c.now_ms;
+    for d in c.state.message_mut(message).into_iter().flat_map(|m| &mut m.deliveries).filter(|d| talk::is_open(d.state))
+    {
+        d.state = DeliveryState::ForInformation;
+        d.reason = None;
+        d.at_ms = now;
+    }
+}
+
+/// Every check of the newest candidate passed.
+fn passed(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    // The attempts count until it has landed: one that passes alone and fails when it is merged
+    // is no way forward either.
+    let task = get_mut(c.state, id)?;
+    if let Some(k) = task.candidates.last_mut() {
+        k.state = CandidateState::Passed;
+    }
+    conclude(c, id);
+    c.next = Some(match get(c.state, id)?.card.state {
+        TaskState::NeedsYou => "Every check passed. The person decides whether to keep it.".into(),
+        TaskState::Done => "Every check passed. The task is done.".into(),
+        _ => "Every check passed. The factory merges it.".into(),
+    });
     Ok(())
 }
 
@@ -1706,6 +1874,7 @@ pub(super) fn report(
     candidate: &str,
     results: Vec<CheckResult>,
     note: &str,
+    defects: Vec<NewDefect>,
 ) -> IdeResult<()> {
     let author = c.author();
     let task = get(c.state, id)?;
@@ -1731,6 +1900,11 @@ pub(super) fn report(
         return Err(IdeError::invalid("A report names the checks and how each ended"));
     }
 
+    // What was shown about the same files under another letter still counts.
+    let tree = task.trees.get(candidate);
+    let same = |k: &&Candidate| tree.is_some() && task.trees.get(&k.letter) == tree;
+    let since = task.candidates.iter().filter(same).map(|k| k.at_ms).fold(current.at_ms, f64::min);
+
     // Everything is looked at before anything is recorded.
     let landed = task.landing.as_ref().map(|l| l.candidate.clone());
     let mut taken: Vec<(usize, CheckResult, bool)> = Vec::new();
@@ -1746,11 +1920,20 @@ pub(super) fn report(
         let text = &task.checks[at].text;
         let said = |t: Option<String>| t.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
         result.note = said(result.note);
+        // This computer or the way of testing failed, so nothing is known about the product.
+        let unknown = match result.cause {
+            Some(FailureCause::Environment) => true,
+            Some(FailureCause::Proof) => task.trial,
+            _ => false,
+        };
+        if result.state == CheckState::Failed && unknown {
+            result.state = CheckState::NoRunner;
+        }
         // Only a failure differs from what was expected.
         result.expected = said(result.expected).filter(|_| result.state == CheckState::Failed);
         result.proof = talk::known_proof(c, result.proof)?;
         for p in &result.proof {
-            if c.proof.get(&p.digest).is_some_and(|k| k.at_ms < current.at_ms) {
+            if c.proof.get(&p.digest).is_some_and(|k| k.at_ms < since) {
                 return Err(IdeError::invalid(format!(
                     "“{}” was recorded before candidate {candidate} existed. Run the check on this candidate.",
                     p.title
@@ -1759,7 +1942,8 @@ pub(super) fn report(
         }
         let mut carried = false;
         match result.state {
-            // Whether an answer holds is judged, not run; then the judgement is what is recorded.
+            // Whether an answer holds is judged, not run, and so is what using the product was like; then
+            // the judgement is what is recorded.
             CheckState::Passed if result.proof.is_empty() && task.finds && result.note.is_some() => {}
             CheckState::Passed if result.proof.is_empty() && task.finds => {
                 return Err(IdeError::invalid(format!("Say in the note how you know that “{text}” holds.")));
@@ -1784,6 +1968,45 @@ pub(super) fn report(
         taken.push((at, result, carried));
     }
 
+    let judges = task.finds;
+    let mut elsewhere = Vec::new();
+    for d in defects {
+        if d.here && !judges {
+            // Its own work shows it: one more thing this task has to put right.
+            let what = d.what.trim().to_owned();
+            if what.is_empty() {
+                return Err(IdeError::invalid("Say what a user of the product would run into"));
+            }
+            let task = get_mut(c.state, id)?;
+            let mut all: Vec<String> = task.checks.iter().map(|k| k.text.clone()).collect();
+            let text =
+                d.expected.clone().map(|e| e.trim().to_owned()).filter(|e| !e.is_empty()).unwrap_or(what.clone());
+            all.push(text.clone());
+            let kept = std::mem::take(&mut task.checks);
+            task.checks = new_checks(&kept, &all);
+            if let Some(check) = task.checks.iter_mut().find(|k| k.text == text) {
+                check.state = CheckState::Failed;
+                check.note = Some(what);
+                check.candidate = Some(candidate.into());
+                task.only_test_wrong.remove(&check.id);
+            }
+        } else {
+            let made = goal::defect(c, d.line.as_deref(), &d.what, d.expected.clone(), id)?;
+            if d.line.is_some() {
+                elsewhere.push(format!("- {made}: {}", d.what.trim()));
+            }
+        }
+    }
+    // The trial brings all of them up at its end.
+    if !elsewhere.is_empty() && !get(c.state, id)?.trial {
+        let text = format!(
+            "Testing #{id} showed something wrong outside it, against the goal:\n{}\nThe goal stays open until it is \
+             repaired. Add a task with `fixes` unless one that is planned already covers it.",
+            elsewhere.join("\n")
+        );
+        talk::tell_lead(c, Some(id), &text);
+    }
+
     let mut unchecked = BTreeSet::new();
     let mut proof: Vec<Proof> = Vec::new();
     let task = get_mut(c.state, id)?;
@@ -1802,6 +2025,12 @@ pub(super) fn report(
             unchecked.insert(at);
         } else if result.state != CheckState::Running {
             rechecked.push(check.text.clone());
+        }
+        // Kept with the task: its checks may be reported one by one.
+        if result.state == CheckState::Failed && result.cause == Some(FailureCause::Proof) {
+            task.only_test_wrong.insert(check.id.clone());
+        } else {
+            task.only_test_wrong.remove(&check.id);
         }
         check.state = result.state;
         check.note = result.note;
@@ -1852,7 +2081,32 @@ pub(super) fn report(
     let message = say_result(c, id, &author, &words, proof);
     settle_requests(c, id, &author, &message);
     c.message = Some(message.clone());
-    if !failed.is_empty() {
+    let task = get(c.state, id)?;
+    let product = task.checks.iter().any(|k| k.state == CheckState::Failed && !task.only_test_wrong.contains(&k.id));
+    let blocked = !no_runner.is_empty() || skipped > 0;
+    // A test that has to be put right comes back with the rest anyway.
+    if (task.trial || failed.is_empty()) && blocked && try_once_more(c, id, &author, &message) {
+        c.next = Some("A Tester tries what could not be tried once more. Nothing went back to the Builder.".into());
+    } else if get(c.state, id)?.trial {
+        release(c, id);
+        let now = c.now_ms;
+        let task = get_mut(c.state, id)?;
+        if let Some(k) = task.candidates.last_mut() {
+            k.state = if failed.is_empty() { CandidateState::Integrated } else { CandidateState::Returned };
+            k.note = (!failed.is_empty()).then(|| listed(&failed));
+        }
+        enter(task, TaskState::Testing, now);
+        task.findings = Some(words.clone());
+        let people = people_of(c.state, id);
+        finished(c, id, people);
+        goal::tried(c, id)?;
+        c.next = Some("Recorded. The factory goes on with what you found.".into());
+    } else if !failed.is_empty() && !product && no_fault(c, id) {
+        release(c, id);
+        let what = listed(&failed);
+        back_without_fault(c, id, &message, &format!("{TEST_ONLY}{what}"), format!("Only the test is wrong: {what}."));
+        c.next = Some("The Builder puts the test right. It does not count as a failed attempt.".into());
+    } else if !failed.is_empty() {
         release(c, id);
         send_back(c, id, &message, &failed);
         c.next = Some("Sent back with what failed. The next candidate comes to a Tester again.".into());
@@ -1883,18 +2137,7 @@ pub(super) fn report(
         c.next = Some("The card stays in Testing. The Lead has been told.".into());
     } else {
         release(c, id);
-        // The attempts count until it has landed: one that passes alone and fails when it is merged
-        // is no way forward either.
-        let task = get_mut(c.state, id)?;
-        if let Some(k) = task.candidates.last_mut() {
-            k.state = CandidateState::Passed;
-        }
-        conclude(c, id);
-        c.next = Some(match get(c.state, id)?.card.state {
-            TaskState::NeedsYou => "Every check passed. The person decides whether to keep it.".into(),
-            TaskState::Done => "Every check passed. The task is done.".into(),
-            _ => "Every check passed. The factory merges it.".into(),
-        });
+        self::passed(c, id)?;
     }
     Ok(())
 }
@@ -1919,6 +2162,105 @@ fn say_result(c: &mut Change<'_>, id: u32, author: &str, text: &str, proof: Vec<
         .collect();
     talk::dispatch(c, &message, Some(id), &names);
     message
+}
+
+/// Whether the task may go round once more for something that was not its product's fault.
+fn no_fault(c: &mut Change<'_>, id: u32) -> bool {
+    let times = c.state.book.no_fault.entry(id).or_default();
+    *times += 1;
+    *times <= NO_FAULT
+}
+
+/// Something about this computer or the way of testing stood in the way: a Tester tries again, and
+/// nobody else is bothered. `false` when that was done often enough.
+fn try_once_more(c: &mut Change<'_>, id: u32, tester: &str, message: &str) -> bool {
+    if !no_fault(c, id) {
+        return false;
+    }
+    release(c, id);
+    let Some(t) = c.state.tasks.get_mut(&id) else { return false };
+    let mut open = Vec::new();
+    // What failed in the trial stays failed; elsewhere one candidate has one result.
+    let again = |k: &&mut TaskCheck| k.state != CheckState::Passed && !(t.trial && k.state == CheckState::Failed);
+    for k in t.checks.iter_mut().filter(again) {
+        k.state = CheckState::NotRun;
+        open.push(format!("- {}{}", k.text, k.note.as_ref().map(|n| format!(" ({n})")).unwrap_or_default()));
+    }
+    let text = format!(
+        "@Tester These could not be tried. Find another way to try them, from a clean start:\n{}",
+        open.join("\n")
+    );
+    let request = talk::say(c, Some(id), MessageKind::Handoff, "Factory", &text);
+    if let Some(m) = c.state.message_mut(&request) {
+        m.reply_to = Some(message.into());
+    }
+    // Who knows the task by now goes on with it.
+    let to = c.state.member(tester).filter(|m| m.state != MemberState::Gone).map(|m| m.name.clone());
+    talk::deliver(c, &request, to.as_deref().unwrap_or("Tester"), None, DeliveryState::Queued, None);
+    c.touch(id);
+    true
+}
+
+/// Back to the Builder although its product did nothing wrong: no attempt counts and nothing is
+/// learned from it.
+fn back_without_fault(c: &mut Change<'_>, id: u32, message: &str, note: &str, reason: String) {
+    let now = c.now_ms;
+    let Some(t) = c.state.tasks.get_mut(&id) else { return };
+    if let Some(k) = t.candidates.last_mut() {
+        k.state = CandidateState::Returned;
+        k.note = Some(note.into());
+    }
+    t.card.line = reason.clone();
+    enter(t, TaskState::Building, now);
+    c.touch(id);
+    return_to_builder(c, id, message, reason);
+}
+
+/// Whether a candidate came back for something that was not its product's fault.
+pub(super) fn faultless(note: &str) -> bool {
+    note == ASKED || note.starts_with(TEST_ONLY) || note.starts_with(REJOIN)
+}
+
+/// The factory's own look at the whole product: straight to a Tester, one check for each line of
+/// the goal.
+pub(super) fn try_whole(c: &mut Change<'_>, version: u32, commit: String, lines: &[String]) {
+    let now = c.now_ms;
+    let id = c.state.next_task.max(c.state.tasks.keys().max().map_or(1, |m| m + 1));
+    c.state.next_task = id + 1;
+    let again = c.state.tasks.values().any(|t| t.trial);
+    let title = if again { "Try again what was repaired" } else { "Try the whole product" };
+    let mut task = TaskRecord::new(id, &format!("{title} · Version {version}"), now);
+    task.goal = format!("Use Version {version} from the start, as the person would, and see whether each line holds.");
+    task.card.order = c.state.tasks.values().map(|t| t.card.order).max().unwrap_or(0) + 1;
+    task.card.size = TaskSize::Medium;
+    task.checks = new_checks(&[], lines);
+    task.checks_locked = true;
+    task.finds = true;
+    task.trial = true;
+    task.started_ms = Some(now);
+    task.rounds.push(new_round(1, now, vec![task.goal.clone()]));
+    task.candidates.push(Candidate {
+        letter: "A".into(),
+        round: 1,
+        commit: commit.clone(),
+        base: commit,
+        branch: c.state.delegation.branch.clone(),
+        by: "Factory".into(),
+        at_ms: now,
+        files: 0,
+        added: 0,
+        removed: 0,
+        state: CandidateState::Testing,
+        note: None,
+    });
+    enter(&mut task, TaskState::Testing, now);
+    c.state.tasks.insert(id, task);
+    // Room is a matter of building; what is spent is counted all the same.
+    let _ = limits::reserve(c, id);
+    let text = format!("@Tester Please try the whole product as it is at Version {version}.");
+    let message = talk::say(c, Some(id), MessageKind::Handoff, "Factory", &text);
+    talk::deliver(c, &message, "Tester", None, DeliveryState::Queued, None);
+    c.touch(id);
 }
 
 /// Back to Building with the names of what failed. The second time in a row the Lead looks first.
@@ -2005,7 +2347,7 @@ fn conclude(c: &mut Change<'_>, id: u32) {
         return;
     }
     let kept = decide::kept(c.state, id, &candidate.letter);
-    if !kept && (!t.person_judges.is_empty() || !c.state.delegation.auto_land) {
+    if !kept && goal::asks_first(c.state, t) {
         let now = c.now_ms;
         if let Some(t) = c.state.tasks.get_mut(&id) {
             enter(t, TaskState::NeedsYou, now);
@@ -2054,7 +2396,7 @@ pub(super) fn land(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     }
     let waits = c.state.waiting().any(|d| d.task == Some(id));
     let judged = decide::kept(c.state, id, &candidate);
-    if waits || (!task.person_judges.is_empty() || !c.state.delegation.auto_land) && !judged {
+    if waits || goal::asks_first(c.state, task) && !judged {
         return Err(denied(format!("#{id} waits for the person's answer. Nobody else can keep it.")));
     }
     if let Some(t) = c.state.tasks.get_mut(&id) {
@@ -2156,6 +2498,7 @@ pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: 
     if !news.is_empty() {
         talk::tell_lead(c, Some(id), &news);
     }
+    goal::landed(c, id);
     if !newest {
         // A new round had begun while it was merged; that one goes on.
         return Ok(());
@@ -2168,6 +2511,12 @@ pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: 
         }
     }
     finished(c, id, people);
+    let task = get(c.state, id)?;
+    let news = match &task.news {
+        Some(news) => format!("{news} That is Version {number}."),
+        None => format!("“{}” is done and part of the product now. That is Version {number}.", task.card.title),
+    };
+    talk::news(c, Some(id), &format!("Version {number}"), &news);
     Ok(())
 }
 
@@ -2189,8 +2538,10 @@ fn finished(c: &mut Change<'_>, id: u32, people: Vec<String>) {
     release(c, id);
     limits::settle(c, id, true);
     learn::from_returns(c, id);
+    goal::repaired(c, id);
     c.state.book.trouble.remove(&id);
     c.state.book.stuck.remove(&id);
+    c.state.book.no_fault.remove(&id);
     let Some(task) = c.state.tasks.get_mut(&id) else { return };
     enter(task, TaskState::Done, now);
     task.attempts = 0;
@@ -2222,18 +2573,40 @@ fn testers_of(state: &State, id: u32) -> Vec<String> {
 }
 
 /// The merged result failed its checks: nothing landed.
-pub(super) fn rejected(c: &mut Change<'_>, id: u32, candidate: &str, reason: &str, proof: Vec<Proof>) -> IdeResult<()> {
+pub(super) fn rejected(
+    c: &mut Change<'_>,
+    id: u32,
+    candidate: &str,
+    reason: &str,
+    proof: Vec<Proof>,
+    conflict: bool,
+) -> IdeResult<()> {
     let task = get(c.state, id)?;
     let current = task.candidate().is_some_and(|k| k.letter == candidate && k.state == CandidateState::Passed);
     if !current || task.is_aside() {
         return Ok(());
     }
-    let text = format!("It worked alone and failed together with the rest of the product: {reason}");
+    let text = if conflict {
+        format!("It works, and something that landed meanwhile has to be joined with it: {reason}")
+    } else {
+        format!("It worked alone and failed together with the rest of the product: {reason}")
+    };
     let message = talk::say(c, Some(id), MessageKind::Result, "Factory", &text);
     if let Some(m) = c.state.message_mut(&message) {
         m.proof = proof;
     }
-    send_back(c, id, &message, &[reason.trim().trim_end_matches('.').to_owned()]);
+    let reason = reason.trim().trim_end_matches('.').to_owned();
+    if conflict && no_fault(c, id) {
+        back_without_fault(
+            c,
+            id,
+            &message,
+            &format!("{REJOIN}{reason}"),
+            "Bringing it together with what landed.".into(),
+        );
+        return Ok(());
+    }
+    send_back(c, id, &message, &[reason]);
     Ok(())
 }
 
@@ -2272,6 +2645,7 @@ pub(super) fn next_round(c: &mut Change<'_>, id: u32, asked: Vec<String>, text: 
     task.card.line = talk::first_line(text);
     enter(task, TaskState::Building, now);
     c.state.book.stuck.remove(&id);
+    c.state.book.no_fault.remove(&id);
     let message = talk::say(c, Some(id), MessageKind::Round, &by, text);
     if building && let Some(holder) = holder {
         talk::send(c, &message, &holder, Some(&holder), DeliveryState::Queued, None);
@@ -2553,6 +2927,9 @@ pub(super) fn restored(c: &mut Change<'_>, version: u32, commit: String) -> IdeR
             needed_by: Vec::new(),
         },
     );
+    // What was tried is not what is there now.
+    c.state.book.tried.clear();
+    goal::goes_further(c);
     talk::say(
         c,
         None,

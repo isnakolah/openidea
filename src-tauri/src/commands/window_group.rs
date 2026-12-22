@@ -6,8 +6,12 @@ use tauri::{Manager, WebviewWindow};
 #[desktop_command(trust = always)]
 #[tauri::command]
 #[specta::specta]
-pub fn window_group_current(window: WebviewWindow) -> IdeResult<Vec<groups::WindowTab>> {
-    Ok(groups::current(window.app_handle(), window.label()))
+pub async fn window_group_current(window: WebviewWindow) -> IdeResult<Vec<groups::WindowTab>> {
+    let app = window.app_handle().clone();
+    let label = window.label().to_owned();
+    tauri::async_runtime::spawn_blocking(move || groups::current(&app, &label))
+        .await
+        .map_err(|e| ide_core::IdeError::internal(e.to_string()))
 }
 
 #[desktop_command(trust = always)]
@@ -91,7 +95,9 @@ pub async fn window_group_reorder(window: WebviewWindow, labels: Vec<String>) ->
     // The tabs are the projects; the windows of a project's other checkouts move with its tab.
     let labels = crate::checkouts::with_those_behind(window.app_handle(), labels);
     window.state::<WindowsState>().groups.lock().reorder(window.label(), labels)?;
-    groups::select(window.app_handle(), window.label(), window.label())?;
+    let selected = groups::select(window.app_handle(), window.label(), window.label());
+    groups::notify_changed(window.app_handle());
+    selected?;
     groups::persist(window.app_handle()).await
 }
 

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mission Control</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2f5eb9;text-decoration:none}a:hover{color:#1f4a9c;text-decoration:underline}
+button{font:inherit;cursor:pointer}
+.mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+</style>
+</helmet>
+<div style="min-height: 960px; background: #e9eaee; font-family: Inter, system-ui, -apple-system, sans-serif; font-size: 13px; line-height: 1.4; color: #000; display: flex; flex-direction: column; padding: 0 6px 6px; box-sizing: border-box">
+
+<header style="min-height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 6px; flex-wrap: wrap">
+<div style="display: flex; align-items: center; gap: 8px; font-weight: 600"><span style="width: 20px; height: 20px; border-radius: 5px; background: #3871e1; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px">OI</span>openidea</div>
+<div style="display: flex; gap: 2px; background: #dfe1e5; border-radius: 6px; padding: 2px; margin-left: 16px">
+<button style="height: 24px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: #5f6269">Code</button>
+<button style="height: 24px; padding: 0 12px; border: 0; border-radius: 5px; background: #fff; color: #000; font-weight: 500">Agents</button>
+</div>
+<div style="flex: 1"></div>
+<button style="height: 26px; padding: 0 12px; border: 0; border-radius: 4px; background: #3871e1; color: #fff">New Task</button>
+</header>
+
+<div style="flex: 1; background: #fff; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #e9eaee; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 15px; font-weight: 600">Mission Control</h1>
+<span style="font-size: 12px; color: #5f6269">9 tasks · 4 worktrees · 2 hosts</span>
+<div style="display: flex; gap: 2px; margin-left: 16px">
+<button style="height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: #d0dffe; color: #000; font-size: 12px; font-weight: 500">Board</button>
+<button style="height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #5f6269; font-size: 12px">List</button>
+<button style="height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #5f6269; font-size: 12px">Timeline</button>
+</div>
+<div style="flex: 1"></div>
+<button style="height: 24px; padding: 0 8px; border: 1px solid #d1d3d9; border-radius: 4px; background: #fff; color: #5f6269; font-size: 12px">Agent: All</button>
+<button style="height: 24px; padding: 0 8px; border: 1px solid #d1d3d9; border-radius: 4px; background: #fff; color: #5f6269; font-size: 12px">Host: This Mac, devbox</button>
+<div title="Parallel agents" style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5f6269">Parallel<span class="mono" style="color: #000">3 / 4</span><span style="width: 48px; height: 4px; border-radius: 2px; background: #e9eaee; display: flex"><span style="width: 75%; background: #3871e1; border-radius: 2px"></span></span></div>
+</div>
+
+<div style="flex: 1; padding: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 12px; align-items: start; overflow: auto">
+
+<section style="background: #f7f8f9; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 6px; padding: 4px 4px 0"><strong style="font-size: 12px; font-weight: 600; color: #5f6269">QUEUED</strong><span style="font-size: 12px; color: #6c707e">2</span><button aria-label="Add queued task" title="Add queued task" style="margin-left: auto; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: #6c707e">+</button></div>
+<article style="background: #fff; border: 1px solid #e9eaee; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px">
+<strong style="font-weight: 500">Port the hover card to Kotlin files</strong>
+<span style="font-size: 12px; color: #5f6269">Starts when “Hover card” is reviewed</span>
+<div style="display: flex; gap: 6px; font-size: 11px; color: #5f6269"><span style="padding: 1px 6px; border-radius: 4px; background: #e9eaee">Claude Code</span><span style="padding: 1px 6px; border-radius: 4px; background: #e9eaee">new worktree</span></div>
+</article>
+<article style="background: #fff; border: 1px solid #e9eaee; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px">
+<strong style="font-weight: 500">Nightly: triage new issues</strong>
+<span style="font-size: 12px; color: #5f6269">Automation · weekdays 07:00</span>
+<div style="display: flex; gap: 6px; font-size: 11px; color: #5f6269"><span style="padding: 1px 6px; border-radius: 4px; background: #e9eaee">Codex</span><span style="padding: 1px 6px; border-radius: 4px; background: #e9eaee">read only</span></div>
+</article>
+</section>
+
+<section style="background: #f7f8f9; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 6px; padding: 4px 4px 0"><strong style="font-size: 12px; font-weight: 600; color: #3871e1">RUNNING</strong><span style="font-size: 12px; color: #6c707e">3</span></div>
+<article style="background: #fff; border: 1px solid #e9eaee; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px">
+<strong style="font-weight: 500">Windows recompile check</strong>
+<span class="mono" style="font-size: 11px; color: #5f6269">agent/win-recompile · devbox</span>
+<div style="display: flex; flex-direction: column; gap: 3px; padding-left: 8px; border-left: 2px solid #e3ebfe; font-size: 12px; color: #5f6269">
+<span>Explore · build.rs callers <span style="color: #338555">done</span></span>
+<span>Run · cargo nextest -p ide-build <span style="color: #3871e1">running</span></span>
+<span>Review · test diff <span>waiting</span></span>
+</div>
+<span style="font-size: 12px; color: #5f6269; border-top: 1px solid #e9eaee; padding-top: 6px">Compiling ide-build (112/380)</span>
+</article>
+<article style="background: #fff; border: 1px solid #e9eaee; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px">
+<strong style="font-weight: 500">Settings page for hover delay</strong>
+<span class="mono" style="font-size: 11px; color: #5f6269">local checkout</span>
+<span style="font-size: 12px; color: #5f6269">Editing general.tsx · 4 min</span>
+</article>
+<article style="background: #fff; border: 1px solid #e9eaee; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px">
+<strong style="font-weight: 500">Docs: zh translation of agents.mdx</strong>
+<span class="mono" style="font-size: 11px; color: #5f6269">agent/zh-agents-doc</span>
+<span style="font-size: 12px; color: #5f6269">Gemini CLI · 31 of 58 sections</span>
+</article>
+</section>
+
+<section style="background: #fdf6e9; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 6px; padding: 4px 4px 0"><strong style="font-size: 12px; font-weight: 600; color: #a56906">NEEDS YOU</strong><span style="font-size: 12px; color: #6c707e">2</span></div>
+<article style="background: #fff; border: 1px solid #a56906; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px">
+<strong style="font-weight: 500">Hover card: Javadoc rendering</strong>
+<span style="font-size: 12px; color: #5f6269">Allow <span class="mono">pnpm vitest run …/hover</span>?</span>
+<div style="display: flex; gap: 6px"><button style="height: 24px; padding: 0 10px; border: 0; border-radius: 4px; background: #3871e1; color: #fff; font-size: 12px">Allow Once</button><button style="height: 24px; padding: 0 10px; border: 1px solid #d1d3d9; border-radius: 4px; background: #fff; font-size: 12px">Open</button></div>
+</article>
+<article style="background: #fff; border: 1px solid #e9eaee; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px">
+<strong style="font-weight: 500">Remote dev: SSH reconnect</strong>
+<span style="font-size: 12px; color: #5f6269">Asks: keep the old socket path or move to XDG_RUNTIME_DIR?</span>
+</article>
+</section>
+
+<section style="background: #f7f8f9; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 6px; padding: 4px 4px 0"><strong style="font-size: 12px; font-weight: 600; color: #338555">READY TO REVIEW</strong><span style="font-size: 12px; color: #6c707e">2</span></div>
+<article style="background: #fff; border: 1px solid #e9eaee; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px">
+<strong style="font-weight: 500">Find in Files preview colour</strong>
+<span style="font-size: 12px; color: #5f6269"><span style="color: #338555">+42</span> <span style="color: #c54e58">−7</span> · 3 files · tests pass · 2 screenshots</span>
+<div style="display: flex; gap: 6px"><button style="height: 24px; padding: 0 10px; border: 1px solid #d1d3d9; border-radius: 4px; background: #fff; font-size: 12px">Review Diff</button><button style="height: 24px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: #5f6269; font-size: 12px">Open PR</button></div>
+</article>
+<article style="background: #fff; border: 1px solid #e9eaee; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px">
+<strong style="font-weight: 500">jdtls picked by name</strong>
+<span style="font-size: 12px; color: #5f6269"><span style="color: #338555">+11</span> <span style="color: #c54e58">−3</span> · merged into main</span>
+</article>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

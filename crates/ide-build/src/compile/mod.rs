@@ -602,6 +602,30 @@ fn cmake_steps(dir: &Path, kind: BuildKind, profile: Option<&CMakeProfile>) -> V
     steps
 }
 
+/// Project build for a folder of independent Go modules, after the root's own
+/// build and any Java Project Structure have both been ruled out.
+pub fn go_modules_plan(
+    root: &Path,
+    kind: BuildKind,
+    skip_dir: &dyn Fn(&Path) -> bool,
+    cancel: &CancellationToken,
+) -> IdeResult<Option<BuildPlan>> {
+    // Never recover a broken workspace by building unlisted modules.
+    if has(root, &["go.mod", "go.work"]) {
+        return Ok(None);
+    }
+    let modules = ide_core::go::discover_modules(root, skip_dir, cancel);
+    if cancel.is_cancelled() {
+        return Err(IdeError::cancelled());
+    }
+    if modules.is_empty() {
+        return Ok(None);
+    }
+    let steps = modules.iter().flat_map(|dir| go_module_steps(dir, kind)).collect();
+    let title = root.file_name().map_or_else(|| "project".to_owned(), |n| n.to_string_lossy().into_owned());
+    Ok(Some(BuildPlan { system: BuildSystem::Go, title, steps }))
+}
+
 fn go_steps(dir: &Path, kind: BuildKind) -> IdeResult<Vec<BuildStep>> {
     if dir.join("go.work").is_file() {
         let work_file = ide_core::canonicalize(dir.join("go.work"))?;
@@ -1362,7 +1386,7 @@ fn maven_launch_projects<'a>(
     module: &Path,
     test: bool,
 ) -> Vec<&'a maven::MavenProject> {
-    maven_upstream_projects(root, m, module, test, false)
+    maven_upstream_projects(root, m, module, test, false).into_iter().map(|(project, _)| project).collect()
 }
 
 /// The upstream reactor modules whose classes a launch's classpath carries, using Maven
@@ -1377,16 +1401,34 @@ fn maven_classpath_projects<'a>(
     test: bool,
 ) -> Vec<&'a maven::MavenProject> {
     // Maven's test classpath, like javac's compile classpath, does include `provided`.
-    maven_upstream_projects(root, m, module, test, !test)
+    maven_class_projects(root, m, module, test, !test)
 }
 
-fn maven_upstream_projects<'a>(
+/// Of [`maven_upstream_projects`], those whose classes are on the classpath. A jar another
+/// classifier selects holds only what the module packs into it, so Maven's resolved classpath
+/// supplies that jar and the module's whole output stays off (#12209).
+fn maven_class_projects<'a>(
     root: &Path,
     m: &'a maven::MavenModel,
     module: &Path,
     test: bool,
     runtime_only: bool,
 ) -> Vec<&'a maven::MavenProject> {
+    maven_upstream_projects(root, m, module, test, runtime_only)
+        .into_iter()
+        .filter_map(|(project, classes)| classes.then_some(project))
+        .collect()
+}
+
+/// The launch module and its upstream modules in the same reactor, and whether a dependency
+/// asks for each one's own classes rather than only for a jar with another classifier.
+fn maven_upstream_projects<'a>(
+    root: &Path,
+    m: &'a maven::MavenModel,
+    module: &Path,
+    test: bool,
+    runtime_only: bool,
+) -> Vec<(&'a maven::MavenProject, bool)> {
     let rel = rel_str(root, module);
     let Some(top) = maven_reactor(m, &rel) else { return Vec::new() };
     let reactor = reactor_projects(m, top);
@@ -1402,6 +1444,7 @@ fn maven_upstream_projects<'a>(
         .collect();
     let mut pending = vec![*start];
     let mut seen = HashSet::new();
+    let mut classes = HashSet::from([&start.pom]);
     let mut projects = Vec::new();
     while let Some(p) = pending.pop() {
         if !seen.insert(&p.pom) {
@@ -1421,11 +1464,14 @@ fn maven_upstream_projects<'a>(
                     && u.artifact_id == dep.artifact_id
                     && dep.version.as_ref().is_none_or(|v| *v == u.version)
             }) {
+                if matches!(dep.classifier.as_deref(), None | Some("" | "tests")) || dep.kind == "test-jar" {
+                    classes.insert(&upstream.pom);
+                }
                 pending.push(*upstream);
             }
         }
     }
-    projects
+    projects.into_iter().map(|p| (p, classes.contains(&p.pom))).collect()
 }
 
 /// Whether a launch requires the external JVM compiler. Maven includes upstream
@@ -1655,6 +1701,29 @@ fn launch_class_dirs(system: BuildSystem, module: &Path, test: bool) -> Vec<Path
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn go_module_fallback_respects_exclusions_cancellation_and_explicit_workspaces() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let plan = |cancel: &CancellationToken| {
+            go_modules_plan(root, BuildKind::Rebuild, &|dir| dir.ends_with("excluded"), cancel)
+        };
+        let cancel = CancellationToken::new();
+        assert!(plan(&cancel).unwrap().is_none());
+        for module in ["services/team/notes/api", "services/excluded/team/service", "vendor/library"] {
+            write(root, &format!("{module}/go.mod"), "module example.com/test\n");
+        }
+        let build = plan(&cancel).unwrap().unwrap();
+        assert_eq!(build.steps.len(), 1);
+        assert_eq!(build.steps[0].cwd, root.join("services/team/notes/api"));
+        assert_eq!(build.steps[0].args, ["build", "-a", "./..."]);
+        let stopped = CancellationToken::new();
+        stopped.cancel();
+        assert_eq!(plan(&stopped).unwrap_err().kind, ide_core::error::ErrorKind::Cancelled);
+        write(root, "go.work", "go 1.22\nuse ./missing\n");
+        assert!(plan(&cancel).unwrap().is_none());
+    }
+
     #[test]
     fn go_workspace_build_commands_compile_members_with_local_dependencies() {
         let Some(go) = ide_core::process::find_executable("go", &ide_core::tool_path::search_path()) else {

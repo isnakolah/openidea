@@ -811,6 +811,8 @@ mod tests {
                 candidate: None,
                 proof: vec![],
                 from_comment: false,
+                test: None,
+                untested: None,
             });
         }
         task.checks_locked = true;

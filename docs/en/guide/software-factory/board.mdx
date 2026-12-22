@@ -15,16 +15,23 @@ When three decisions wait for you, nothing new starts until you answer one. Work
 
 ## Checks and proof
 
-Each task has checks that say when it is done. They are locked once approved. A check passes only when a Tester ran it
-on the current candidate and OpenIDEA recorded the proof: a picture, a test run or a log.
+Each task has a few checks that say when it is done. They are locked once approved. The Builder commits a test for each one
+to your project. A Tester, who never built the task, makes sure that the test would fail if the check did not hold, runs
+them all and then uses the result like a person. A check passes only with proof OpenIDEA recorded itself: a picture, a test
+run or a log.
+
+Before a version is made, all tests of the project run again on the merged result. A failure that was there before is not
+held against the task. If this computer got in the way, for example because a port was in use, the check is tried again and
+the work does not go back.
 
 A check that did not run is never counted as passed. If this computer has no way to run it, the task stays in Testing
 and says what is missing.
 
 ## Talk to the Lead
 
-Write in the **Lead** tool window to ask about anything or to change direction. Asking doesn't pause the work. The Lead
-turns a request into tasks, or answers it.
+Write in the **Lead** tool window to ask about anything or to change direction. Asking doesn't pause the work, but nothing
+new starts until the Lead has read your message. The Lead turns a request into tasks, or answers it. A plain order such as
+“set #6 aside” is carried out at once.
 
 ## Talk to a task
 

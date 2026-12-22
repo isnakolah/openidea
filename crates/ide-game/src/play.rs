@@ -510,7 +510,9 @@ pub fn run(
     test.check()?;
     let fps = crate::build::ticks_per_second(game);
     let shots: Vec<u32> = test.expect.iter().filter(|e| e.picture.is_some()).filter_map(|e| e.at).collect();
-    let pictures = draws() && (how.clip || !shots.is_empty() || shown_as.is_some());
+    // Every run draws where it can: a test may look at what is on the screen, and would end
+    // otherwise in a run that nobody watches.
+    let pictures = draws();
     let watch: Vec<(usize, &Expect)> = test.expect.iter().enumerate().filter(|(_, e)| e.picture.is_none()).collect();
     // Watched from the start: the clip marks when a value changed.
     let watched: Vec<Json> = watch

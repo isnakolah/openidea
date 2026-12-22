@@ -14,25 +14,17 @@ export interface StageFrame {
 
 interface StageState {
   frame: StageFrame | null;
-  /** The bottom tool window that takes most of the height to be read, until the steps leave it or the user resizes it. */
-  tall: string | null;
   /** The line under the work area; renders nothing while there is nothing to turn. */
   line: ComponentType | null;
 }
 
-export const useStage = create<StageState>(() => ({ frame: null, tall: null, line: null }));
+export const useStage = create<StageState>(() => ({ frame: null, line: null }));
 
-/** Moves the frame. `tall`: the tool window being read at the bottom, where it is too low otherwise. */
-export function setStageFrame(frame: StageFrame | null, tall: string | null = null) {
+/** Moves the frame. It never resizes the window it frames: tool windows keep the size the user set. */
+export function setStageFrame(frame: StageFrame | null) {
   const s = useStage.getState();
-  const same = s.frame?.panel === frame?.panel && s.frame?.who === frame?.who;
-  if (same && s.tall === tall) return;
-  useStage.setState({ frame: same ? s.frame : frame, tall });
-}
-
-/** The user chose the height themselves. */
-export function endTallStage() {
-  if (useStage.getState().tall) useStage.setState({ tall: null });
+  if (s.frame?.panel === frame?.panel && s.frame?.who === frame?.who) return;
+  useStage.setState({ frame });
 }
 
 export function registerStageLine(line: ComponentType): () => void {

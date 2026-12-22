@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings: hover card text size</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#71a1fe}a:hover{color:#92b7ff}
+button{font:inherit;color:inherit;cursor:pointer}
+.t-dark{--frame:#26282c;--island:#191a1c;--elev:#212326;--popup:#26282c;--edge:#33353b;--edge2:#40434a;--strong:#dfe1e5;--fg:#d1d3d9;--sec:#9fa2a8;--muted:#8c8f95;--faint:#5f6269;--ed:#bcbec4;--ln:#4b5059;--caret:#1f2024;--link:#71a1fe;--focus:#3871e1;--danger:#f57e84;--warn:#d59637;--info:#71a1fe;--ok:#73bd79;--kw:#cf8e6d;--str:#6aab73;--fn:#56a8f5;--prop:#c77dbb;--num:#2aacb8;--cm:#7a7e85;--hover:#ffffff17;--soft:rgba(56,113,225,.16);--shadow:0 6px 20px rgba(0,0,0,.45);--miss:rgba(245,126,132,.16);--del:#484a4a;--ins:#294436;--sk:#33353b;--tok:#ffffff12;--agent:#d97757;--cls:#c191ff}
+.t-light{--frame:#e9eaee;--island:#ffffff;--elev:#f7f8f9;--popup:#ffffff;--edge:#d1d3d9;--edge2:#c9ccd6;--strong:#000000;--fg:#000000;--sec:#5f6269;--muted:#6c707e;--faint:#9fa2a8;--ed:#080808;--ln:#aeb3c2;--caret:#f5f8fe;--link:#2f5eb9;--focus:#3871e1;--danger:#c54e58;--warn:#a56906;--info:#2f5eb9;--ok:#067d17;--kw:#0033b3;--str:#067d17;--fn:#00627a;--prop:#871094;--num:#1750eb;--cm:#8c8c8c;--hover:#00000012;--soft:rgba(56,113,225,.12);--shadow:0 6px 20px rgba(0,0,0,.12);--miss:rgba(197,78,88,.12);--del:#e4e4e6;--ins:#bee6be;--sk:#ebecf0;--tok:#0000000d;--agent:#b8573a;--cls:#7a3eb0}
+.board{box-sizing:border-box;padding:6px;background:var(--frame);font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.45;color:var(--fg)}
+.island{height:100%;box-sizing:border-box;background:var(--island);border-radius:10px;overflow:hidden;display:flex}
+.nav{flex:none;width:220px;box-sizing:border-box;padding:12px 8px;border-right:1px solid var(--edge);display:flex;flex-direction:column;gap:2px;font-size:13px}
+.search{display:flex;align-items:center;gap:6px;height:28px;margin:0 4px 8px;padding:0 8px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--edge2);color:var(--muted);font-size:12px}
+.ni{display:flex;align-items:center;height:26px;padding:0 8px;border-radius:5px;color:var(--fg);white-space:nowrap}
+.ni.sub{padding-left:24px}
+.ni.sel{background:var(--soft);color:var(--strong)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.crumb{display:flex;align-items:center;gap:6px;height:44px;padding:0 24px;border-bottom:1px solid var(--edge);color:var(--muted);font-size:13px}
+.crumb b{color:var(--strong);font-weight:600}
+.body{flex:1;min-height:0;display:flex;gap:28px;padding:20px 24px}
+.form{flex:none;width:360px;display:flex;flex-direction:column;gap:18px}
+.grp{display:flex;flex-direction:column;gap:8px}
+.gh{margin:0;color:var(--strong);font-size:13px;font-weight:600}
+.row{display:flex;align-items:center;gap:10px;min-height:28px}
+.lbl{flex:none;width:100px;color:var(--fg)}
+.help{margin:0;color:var(--muted);font-size:12px}
+.seg{display:inline-flex;padding:2px;gap:2px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--edge2)}
+.sb{height:24px;padding:0 10px;border:0;border-radius:4px;background:none;color:var(--sec);font-size:12px;white-space:nowrap}
+.sb:hover{background:var(--hover);color:var(--strong)}
+.sb.on{background:var(--focus);color:#fff}
+.step{display:inline-flex;align-items:center;height:28px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--edge2)}
+.stb{width:28px;height:28px;border:0;background:none;color:var(--sec);display:inline-flex;align-items:center;justify-content:center;padding:0}
+.stb:hover{color:var(--strong);background:var(--hover)}
+.stv{min-width:46px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--strong)}
+.sum{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:8px;background:var(--elev);box-shadow:inset 0 0 0 1px var(--edge);font-size:12px;color:var(--sec)}
+.sum b{color:var(--strong);font-weight:600}
+.btns{display:flex;gap:8px;margin-top:auto}
+.btn{height:28px;padding:0 14px;border:0;border-radius:6px;background:none;box-shadow:inset 0 0 0 1px var(--edge2);color:var(--fg);font-size:13px}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--focus);box-shadow:none;color:#fff}
+.prev{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.pcap{color:var(--muted);font-size:12px;display:flex;justify-content:space-between}
+.stage{position:relative;flex:1;min-height:0;border-radius:8px;background:var(--island);box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden;padding:12px 0}
+.ed{font-family:'JetBrains Mono',monospace;color:var(--ed);white-space:pre}
+.ed .no{display:inline-block;width:34px;padding-right:12px;text-align:right;color:var(--ln)}
+.ed.cur{background:var(--caret)}
+.kw{color:var(--kw)}.fn{color:var(--fn)}.tyc{color:var(--cls)}.str{color:var(--str)}
+.sq{text-decoration:underline wavy var(--danger);text-decoration-skip-ink:none;text-underline-offset:3px}
+.hc{position:relative;margin:6px 0 0 58px;width:560px;max-width:calc(100% - 70px);box-sizing:border-box;display:flex;flex-direction:column;background:var(--popup);border:1px solid var(--edge);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.slot{padding:8px 12px}
+.hh{display:flex;align-items:center;gap:8px;padding-top:12px}
+.ki{flex:none;width:16px;height:16px;box-sizing:border-box;border-radius:4px;box-shadow:inset 0 0 0 1px var(--edge2);color:var(--sec);font-size:10px;font-weight:600;line-height:16px;text-align:center;font-family:'JetBrains Mono',monospace}
+.hn{color:var(--strong);font-weight:600}
+.hp{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb{display:flex;gap:8px;align-items:flex-start;border-bottom:1px solid var(--edge);padding-bottom:12px}
+.pt{margin:0;color:var(--strong)}
+.ic{font-family:'JetBrains Mono',monospace;font-size:.92em;color:var(--ed);background:var(--tok);border-radius:3px;padding:0 3px;white-space:nowrap}
+.code{margin:0;font-family:'JetBrains Mono',monospace;color:var(--ed);white-space:pre-wrap}
+.doc p{margin:0}
+.ft{display:flex;align-items:center;gap:6px;min-height:30px;padding:4px 12px;border-top:1px solid var(--edge);color:var(--muted)}
+.sp{flex:1}
+.kbd{display:inline-block;padding:0 4px;border:1px solid var(--edge2);border-radius:4px;font-size:.9em;line-height:1.3;color:var(--sec)}
+.hn.code{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:400;color:var(--ed)}
+.hn.code.pr{color:var(--prop)}
+.hn.code.fn{color:var(--fn)}
+.hn.code.tyc{color:var(--cls)}
+</style>
+</helmet>
+<div class="{{boardClass}}" style="width:1280px;height:720px">
+<div class="island">
+<nav class="nav" aria-label="Settings sections">
+<div class="search"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>hover</div>
+<div class="ni">Appearance</div>
+<div class="ni">Keymap</div>
+<div class="ni">Editor</div>
+<div class="ni sub">Font</div>
+<div class="ni sub">Color Scheme</div>
+<div class="ni sub sel" aria-current="page">Hover Card</div>
+<div class="ni sub">Code Editing</div>
+<div class="ni">Languages</div>
+<div class="ni">Agents</div>
+</nav>
+<div class="main">
+<div class="crumb">Editor<span aria-hidden="true">›</span><b>Hover Card</b></div>
+<div class="body">
+<div class="form">
+<div class="grp">
+<h2 class="gh">Text size</h2>
+<div class="row"><span class="lbl">Editor font</span><div class="step" role="group" aria-label="Editor font size"><button class="stb" aria-label="Smaller editor font" onClick="{{edDown}}"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6h7"/></svg></button><span class="stv">{{edLabel}}</span><button class="stb" aria-label="Larger editor font" onClick="{{edUp}}"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6h7M6 2.5v7"/></svg></button></div></div>
+<p class="help">Set in Editor › Font. Shown here so you can see the card next to it.</p>
+<div class="row"><span class="lbl">Card text</span><div class="seg" role="group" aria-label="Card text size"><button class="{{segSmaller}}" aria-pressed="{{isSmaller}}" onClick="{{pickSmaller}}">Smaller</button><button class="{{segSame}}" aria-pressed="{{isSame}}" onClick="{{pickSame}}">Same as editor</button><button class="{{segCustom}}" aria-pressed="{{isCustom}}" onClick="{{pickCustom}}">Custom</button></div></div>
+<div class="row"><span class="lbl">{{amountLabel}}</span><div class="step" role="group" aria-label="{{amountLabel}}"><button class="stb" aria-label="Decrease" onClick="{{amtDown}}"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6h7"/></svg></button><span class="stv">{{amountValue}}</span><button class="stb" aria-label="Increase" onClick="{{amtUp}}"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6h7M6 2.5v7"/></svg></button></div></div>
+<div class="row"><span class="lbl">Code in card</span><div class="seg" role="group" aria-label="Code size in the card"><button class="{{segCodeText}}" aria-pressed="{{codeIsText}}" onClick="{{pickCodeText}}">Same as card text</button><button class="{{segCodeSmaller}}" aria-pressed="{{codeIsSmaller}}" onClick="{{pickCodeSmaller}}">1 px smaller</button></div></div>
+</div>
+<div class="grp">
+<h2 class="gh">Preview</h2>
+<div class="row"><span class="lbl">Theme</span><div class="seg" role="group" aria-label="Preview theme"><button class="{{segDark}}" aria-pressed="{{isDark}}" onClick="{{pickDark}}">Islands Dark</button><button class="{{segLight}}" aria-pressed="{{isLight}}" onClick="{{pickLight}}">Islands Light</button></div></div>
+</div>
+<div class="sum" aria-live="polite"><span>Editor <b>{{edLabel}}</b> · card text <b>{{cardLabel}}</b> · code <b>{{codeLabel}}</b> · labels <b>{{metaLabel}}</b></span><span>{{relation}}</span></div>
+<div class="btns"><button class="btn" onClick="{{reset}}">Reset to default</button><span class="sp"></span><button class="btn">Cancel</button><button class="btn pri">Apply</button></div>
+</div>
+<div class="prev">
+<div class="pcap"><span>Live preview: the card on the line it explains</span><span>Hover follows the editor font as you change it</span></div>
+<div class="stage">
+<div class="ed" style="font-size:{{edPx}};line-height:{{edLh}}"><span class="no">53</span>        };</div>
+<div class="ed" style="font-size:{{edPx}};line-height:{{edLh}}"><span class="no">54</span>        context.<span class="fn">Add</span>(todo);</div>
+<div class="ed" style="font-size:{{edPx}};line-height:{{edLh}}"><span class="no">55</span>        <span class="kw">var</span> saveError = <span class="kw">await</span> context.<span class="fn">SaveAsync</span>(ct);</div>
+<div class="ed cur" style="font-size:{{edPx}};line-height:{{edLh}}"><span class="no">56</span>        <span class="kw">if</span> (saveError <span class="kw">is not null</span>) <span class="kw">return</span> <span class="sq">saveError</span>;</div>
+<div class="hc" role="dialog" aria-label="saveError: problem and documentation" style="font-size:{{cardPx}};line-height:1.45">
+<div class="slot hh"><span class="ki" aria-hidden="true">v</span><span class="hn code" style="font-size:{{codePx}}">saveError</span><span class="hp">TodoCreateHandler › Handle</span></div>
+<div class="slot pb"><svg width="14" height="14" viewBox="0 0 16 16" role="img" aria-label="Error" style="flex:none;margin-top:2px"><circle cx="8" cy="8" r="7" style="fill:var(--danger)"/><path d="M8 4.5v4.2" style="stroke:var(--popup)" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.2" r="1" style="fill:var(--popup)"/></svg><div style="display:flex;flex-direction:column;gap:4px;min-width:0"><p class="pt">Cannot implicitly convert <span class="ic"><span class="tyc">Errors</span>&lt;…&gt;?</span> to <span class="ic"><span class="tyc">Outcome</span>&lt;…&gt;</span></p><span style="color:var(--muted);font-size:{{metaPx}}">roslyn-language-server · CS0029</span></div></div>
+<pre class="slot code" style="font-size:{{codePx}};line-height:{{codeLh}};padding-top:10px"><span class="tyc">Errors</span>&lt;<span class="tyc">Duplicate</span>, <span class="tyc">ReferenceMissing</span>, <span class="tyc">Changed</span>, <span class="tyc">SaveFailed</span>&gt;<span class="kw">?</span> saveError</pre>
+<div class="slot doc"><p>Result of <span class="ic"><span class="fn">SaveAsync</span></span>: null when the save worked, otherwise the persistence error that stopped it.</p></div>
+<div class="ft" style="font-size:{{metaPx}}">2 usages<span class="sp"></span><span class="kbd">F4</span> Edit Source <span class="kbd">⌘↓</span> Pin</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 720}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = this.defaults(); }
+defaults() { return { ed: 13, mode: 'smaller', offset: 1, custom: 12, code: 'text', theme: 'dark' }; }
+renderVals() {
+const s = this.state;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const card = s.mode === 'smaller' ? clamp(s.ed - s.offset, 9, 24) : s.mode === 'same' ? s.ed : s.custom;
+const code = s.code === 'text' ? card : clamp(card - 1, 9, 24);
+const meta = clamp(card - 1, 9, 24);
+const diff = s.ed - card;
+const relation = diff > 0 ? 'Card text is ' + diff + ' px under the editor font, so the card reads as secondary to the code.' : diff === 0 ? 'Card text matches the editor: the card will feel as heavy as the code it explains.' : 'Card text is larger than the editor font: the card will dwarf the line.';
+const seg = (on) => on ? 'sb on' : 'sb';
+const set = (o) => () => this.setState(o);
+const amtLabel = s.mode === 'custom' ? 'Size' : s.mode === 'smaller' ? 'Smaller by' : 'Offset';
+const amtValue = s.mode === 'custom' ? s.custom + ' px' : s.mode === 'smaller' ? s.offset + ' px' : '0 px';
+return {
+boardClass: s.theme === 'dark' ? 'board t-dark' : 'board t-light',
+edPx: s.ed + 'px', edLh: Math.round(s.ed * 1.6) + 'px',
+cardPx: card + 'px', codePx: code + 'px', codeLh: Math.round(code * 1.5) + 'px', metaPx: meta + 'px',
+edLabel: s.ed + ' px', cardLabel: card + ' px', codeLabel: code + ' px', metaLabel: meta + ' px',
+relation,
+isSmaller: s.mode === 'smaller', isSame: s.mode === 'same', isCustom: s.mode === 'custom',
+segSmaller: seg(s.mode === 'smaller'), segSame: seg(s.mode === 'same'), segCustom: seg(s.mode === 'custom'),
+pickSmaller: set({ mode: 'smaller' }), pickSame: set({ mode: 'same' }), pickCustom: set({ mode: 'custom', custom: card }),
+amountLabel: amtLabel, amountValue: amtValue,
+amtDown: () => s.mode === 'custom' ? this.setState({ custom: clamp(s.custom - 1, 9, 24) }) : s.mode === 'smaller' ? this.setState({ offset: clamp(s.offset - 1, 1, 4) }) : null,
+amtUp: () => s.mode === 'custom' ? this.setState({ custom: clamp(s.custom + 1, 9, 24) }) : s.mode === 'smaller' ? this.setState({ offset: clamp(s.offset + 1, 1, 4) }) : null,
+edDown: () => this.setState({ ed: clamp(s.ed - 1, 10, 20) }), edUp: () => this.setState({ ed: clamp(s.ed + 1, 10, 20) }),
+codeIsText: s.code === 'text', codeIsSmaller: s.code === 'smaller',
+segCodeText: seg(s.code === 'text'), segCodeSmaller: seg(s.code === 'smaller'),
+pickCodeText: set({ code: 'text' }), pickCodeSmaller: set({ code: 'smaller' }),
+isDark: s.theme === 'dark', isLight: s.theme === 'light',
+segDark: seg(s.theme === 'dark'), segLight: seg(s.theme === 'light'),
+pickDark: set({ theme: 'dark' }), pickLight: set({ theme: 'light' }),
+reset: () => this.setState(this.defaults()),
+};
+}
+}
+</script>
+</body>
+</html>

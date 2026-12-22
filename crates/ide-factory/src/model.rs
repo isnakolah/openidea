@@ -60,6 +60,12 @@ ipc! {
         proof: Vec<Proof>,
         /// Came from a comment ("Add as criterion").
         from_comment: bool,
+        /// The committed test that proves it: a file of the project, with a name in it when there are several.
+        #[serde(default)]
+        test: Option<String>,
+        /// Why no test in the project can prove it.
+        #[serde(default)]
+        untested: Option<String>,
     }
 }
 ipc! { enum ProofKind { Recording, Screenshot, Measurement, Log, Diff, Request, Transcript, File } }
@@ -863,6 +869,31 @@ ipc! {
         /// Everything in scope is delivered, as the record shows. An edit of the plan opens it again.
         #[serde(default)]
         met: Option<GoalMet>,
+        /// What somebody using the product would run into, oldest first.
+        #[serde(default)]
+        defects: Vec<GoalDefect>,
+    }
+}
+ipc! { enum DefectState { Open, Fixed, Waived } }
+ipc! {
+    /// Something a person using the product would notice. One against a line of the goal keeps the
+    /// goal open until it is fixed or the person lets it be.
+    struct GoalDefect {
+        id: String,
+        /// The line of the goal it breaks; `None` for an extra, which never holds anything up.
+        line: Option<String>,
+        what: String,
+        expected: Option<String>,
+        /// The task it was found in.
+        task: Option<u32>,
+        by: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        state: DefectState,
+        /// The task that repairs it.
+        fix: Option<u32>,
+        /// Why the person let it be.
+        note: Option<String>,
     }
 }
 ipc! {
@@ -1297,6 +1328,11 @@ pub enum FactoryAction {
     ResolvePin {
         message: String,
     },
+    /// The person lets a defect be: it no longer keeps the goal open.
+    WaiveDefect {
+        defect: String,
+        note: Option<String>,
+    },
     AddCriterion {
         task: u32,
         text: String,
@@ -1369,6 +1405,12 @@ pub enum FactoryAction {
     Handover {
         task: u32,
         note: String,
+        /// The committed test of each check.
+        #[serde(default)]
+        tests: Vec<CheckTest>,
+        /// What the person is told once it is part of the product.
+        #[serde(default)]
+        person: Option<String>,
     },
     /// A Tester reports the checks of one candidate; the host refuses one without recorded proof.
     Report {
@@ -1376,6 +1418,9 @@ pub enum FactoryAction {
         candidate: String,
         results: Vec<CheckResult>,
         note: String,
+        /// What else somebody using the product would run into.
+        #[serde(default)]
+        defects: Vec<NewDefect>,
     },
     /// A Lead or the scheduler asks the host to integrate a proven candidate.
     Land {
@@ -1531,9 +1576,35 @@ ipc! {
         note: Option<String>,
         expected: Option<String>,
         proof: Vec<Proof>,
+        /// Where a failure comes from; the product when nobody says.
+        #[serde(default)]
+        cause: Option<FailureCause>,
     }
 }
-ipc! { enum GrantAnswer { ApproveOnce, ApproveUntilHandoff, Narrow, Deny, Escalate } }
+ipc! {
+    /// What went wrong when a check did not pass: only the product's own fault goes back to a Builder
+    /// as failed work.
+    enum FailureCause { Product, Proof, Environment }
+}
+ipc! {
+    struct CheckTest {
+        check: String,
+        test: Option<String>,
+        /// Why there is no test for it.
+        why: Option<String>,
+    }
+}
+ipc! {
+    struct NewDefect {
+        /// The line of the goal it breaks.
+        line: Option<String>,
+        what: String,
+        expected: Option<String>,
+        /// The task under test causes it, so it goes back with it.
+        here: bool,
+    }
+}
+ipc! { enum GrantAnswer { ApproveOnce, ApproveUntilHandoff, ApproveForTask, Narrow, Deny, Escalate } }
 ipc! {
     struct NewTask {
         title: String,
@@ -1550,6 +1621,12 @@ ipc! {
         /// The result is an answer (research, a plan, trying the whole product), not a change.
         #[serde(default)]
         findings: bool,
+        /// What only the person can say about the result, asked before it lands.
+        #[serde(default)]
+        person_judges: Vec<String>,
+        /// Defects ([`GoalDefect::id`]) that are repaired when it is done.
+        #[serde(default)]
+        fixes: Vec<String>,
     }
 }
 /// What to change about the plan; the rest stays. Without `text` the changed parts are written into
@@ -1580,6 +1657,7 @@ pub struct TaskChange {
     pub after: Option<Vec<u32>>,
     /// Refused for anyone but the person once the checks are locked.
     pub checks: Option<Vec<String>>,
+    pub person_judges: Option<Vec<String>>,
 }
 ipc! {
     struct NewDecision {

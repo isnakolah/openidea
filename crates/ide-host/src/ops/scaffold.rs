@@ -97,7 +97,8 @@ pub async fn scaffold_create(
     })
     .await;
     host.end_request(request);
-    let dir = result?;
+    // The path the project gets once it is open: a location may be typed in another case or be a link.
+    let dir = result.map(|dir| ide_core::canonicalize(&dir).unwrap_or(dir))?;
     host.set_project_trust(&dir, true, false).await?;
     Ok(dir.into())
 }

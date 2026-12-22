@@ -455,6 +455,7 @@ describe("Sessions in a project with a workflow", () => {
       "Mark as Unread",
       "Tag",
       "Group under Ticket…",
+      "Show Changes",
       "Archive",
       "Delete…",
     ]);
@@ -563,6 +564,7 @@ describe("Sessions row menu and keys", () => {
       "agents.markTasksUnread",
       "-",
       "agents.forkTask",
+      "changes:open",
       "-",
       "agents.mergeBack",
       "agents.removeWorktree",

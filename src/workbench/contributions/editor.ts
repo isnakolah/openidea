@@ -81,6 +81,8 @@ export interface EditorKindContribution {
    * `data` must be plain JSON). The editor closes tabs whose target is gone itself.
    */
   restorable?: boolean;
+  /** Its open tabs are listed in Recent Files (⌘E) next to the files, e.g. agent sessions. */
+  listedInRecent?: boolean;
   /** Can remain visible in a window without a project (for example, an external Git log). */
   standalone?: boolean;
   /**
@@ -262,6 +264,29 @@ const EditorTabId = createContext<string | null>(null);
 export const EditorTabIdProvider = EditorTabId.Provider;
 /** Unique `Tab.id` of the enclosing custom editor tab, or `null` outside an editor pane. */
 export const useEditorTabId = () => useContext(EditorTabId);
+
+export interface EditorOutlineNode {
+  id: string;
+  label: string;
+  detail?: string;
+  children: EditorOutlineNode[];
+}
+
+export interface EditorOutline {
+  nodes: EditorOutlineNode[];
+  navigate: (id: string) => void;
+}
+
+export const useEditorOutlines = create<{ byTab: ReadonlyMap<string, EditorOutline> }>(() => ({ byTab: new Map() }));
+
+export function setEditorOutline(tabId: string, outline: EditorOutline | null) {
+  useEditorOutlines.setState(({ byTab }) => {
+    const next = new Map(byTab);
+    if (outline) next.set(tabId, outline);
+    else next.delete(tabId);
+    return { byTab: next };
+  });
+}
 
 // Split panes can share the same input, while each tab has its own view state.
 const viewTitles = new Map<string, { input: EditorInput; title: string }>();

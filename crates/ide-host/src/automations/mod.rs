@@ -522,11 +522,13 @@ impl AutomationService {
             return true;
         }
         // A factory goes on without its window until it is paused.
-        let factory = self.factories().is_some_and(|f| f.at_work_for(root));
+        // One that is starting has no work on record yet, and its members are seated here already.
+        let seated = self.factories().is_some_and(|f| f.uses(root, agents));
+        let factory = seated || self.factories().is_some_and(|f| f.at_work_for(root));
         if !factory && !host.global_settings.effective().agents.automations.keep_alive_in_background {
             return false;
         }
-        if !self.has_active_work_for(root) {
+        if !seated && !self.has_active_work_for(root) {
             return false;
         }
         let cfg_dir = host.config_dir.clone();
@@ -547,6 +549,24 @@ impl AutomationService {
         if let Some(chat) = chat {
             chat.notify_idle_release_changed();
         }
+    }
+
+    /// Live local agent processes owned by headless retained project managers or the chat-only manager.
+    pub fn running_agent_processes(&self) -> Vec<(Option<PathBuf>, ide_agent::AgentProcess)> {
+        let headless: Vec<(PathBuf, Arc<AgentManager>)> =
+            self.headless_agents.lock().iter().map(|(root, mgr)| (root.clone(), mgr.clone())).collect();
+        let mut out = Vec::new();
+        for (root, mgr) in headless {
+            for proc in mgr.running_processes() {
+                out.push((Some(root.clone()), proc));
+            }
+        }
+        if let Some(chat) = self.chat_agents.lock().clone() {
+            for proc in chat.running_processes() {
+                out.push((None, proc));
+            }
+        }
+        out
     }
 
     #[cfg(test)]
@@ -2527,10 +2547,10 @@ impl AutomationService {
     /// The agents of a factory's project that are there already.
     pub(crate) fn factory_agents_there(&self, host: &Host, root: &Path) -> Option<Arc<AgentManager>> {
         let canon = canonical(root);
-        let mut open = host.projects().into_iter().filter(|p| !p.light);
+        let mut open = host.projects().into_iter().filter(|p| !p.light && !p.agents.is_shut());
         open.find(|p| canonical(p.agents.project_root()) == canon)
             .map(|p| p.agents.clone())
-            .or_else(|| self.headless_agents.lock().get(&canon).cloned())
+            .or_else(|| self.headless_agents.lock().get(&canon).filter(|a| !a.is_shut()).cloned())
     }
 
     /// The agents of a factory's project, without a window when none is open.
@@ -2548,7 +2568,7 @@ impl AutomationService {
             self.bridge_manager_events(&project.agents, Some(canon));
             return Ok(project.agents.clone());
         }
-        if let Some(existing) = self.headless_agents.lock().get(&canon).cloned() {
+        if let Some(existing) = self.headless_agents.lock().get(&canon).filter(|a| !a.is_shut()).cloned() {
             self.bridge_manager_events(&existing, Some(canon));
             return Ok(existing);
         }

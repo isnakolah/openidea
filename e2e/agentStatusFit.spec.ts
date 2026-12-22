@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { AgentTask } from "../src/bindings";
-import { expect, test } from "./fixtures";
+import { expect, test, widenAgents } from "./fixtures";
 
 const task: AgentTask = {
   id: "status-fit",
@@ -50,7 +50,6 @@ async function openTask(page: Page) {
       unread: new Set(),
       docked: null,
       homeOpen: false,
-      sessionLocation: "editor",
       changes: new Map([[task.id, files]]),
     });
     store.openTask(task.id);
@@ -67,8 +66,9 @@ test("a changed-file row keeps the arrow cursor", async ({ workbench: page }) =>
 });
 
 test("the session header and activity bar fit a narrow session instead of overflowing", async ({ workbench: page }) => {
-  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.setViewportSize({ width: 1600, height: 800 });
   await openTask(page);
+  await widenAgents(page, 720);
   const header = page.locator("[data-testid='session-header']:visible");
   const activity = page.locator("[data-testid='activity-bar']:visible");
   const provider = header.getByText("codex", { exact: true });
@@ -80,7 +80,7 @@ test("the session header and activity bar fit a narrow session instead of overfl
   await expect(chip.getByText("+12")).toBeVisible();
 
   // Narrow: the icon stands for the provider in the header, while the activity bar keeps the changes readable.
-  await page.setViewportSize({ width: 860, height: 800 });
+  await widenAgents(page, 500);
   const width = () =>
     header.evaluate((el) => el.closest("[class*='_conversation_']")?.getBoundingClientRect().width ?? 0);
   await expect.poll(width).toBeLessThanOrEqual(560);
@@ -89,7 +89,7 @@ test("the session header and activity bar fit a narrow session instead of overfl
   await expect(chip.getByText("+12")).toBeVisible();
 
   // Narrower still: the changed-files chip stays inside the activity bar without overflowing.
-  await page.setViewportSize({ width: 700, height: 800 });
+  await widenAgents(page, 380);
   await expect.poll(width).toBeLessThanOrEqual(420);
   await expect(chip).toBeVisible();
   const box = (await activity.boundingBox())!;

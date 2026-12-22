@@ -73,6 +73,8 @@ export const checksOf = (
     candidate: states[i] ? candidate : null,
     proof: [],
     fromComment: false,
+    test: null,
+    untested: null,
     ...over[i],
   }));
 

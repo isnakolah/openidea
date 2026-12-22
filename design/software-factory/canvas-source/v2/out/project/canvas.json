@@ -1,0 +1,1421 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-21T18:30:00Z"
+ },
+ "title": "OpenIDEA Software Factory",
+ "launch": {
+  "view": "canvas",
+  "page": "agents"
+ },
+ "pages": [
+  {
+   "id": "agents",
+   "name": "One way for agents"
+  },
+  {
+   "id": "factory",
+   "name": "Software factory"
+  },
+  {
+   "id": "earlier",
+   "name": "Earlier rounds"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "A. Stage: the Game tab (recommended)",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "MainB.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "B. Earlier board idea (became the Work tab)",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "MainDark.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "A in the dark theme",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "MainSmall.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 900,
+   "h": 600,
+   "title": "A in a small window",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Work.dc.html": {
+   "x": 0,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Work: the board and the team",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "WorkCard.dc.html": {
+   "x": 1520,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Work: a card, opened",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Limits.dc.html": {
+   "x": 3040,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Limits: CPU, memory, storage, money",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Kinds.dc.html": {
+   "x": 4560,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "One factory, any software",
+   "page": "earlier"
+  },
+  "WebWork.dc.html": {
+   "x": 6080,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "The same board for a web app",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "WebApp.dc.html": {
+   "x": 7600,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "A web app plugs in: the Browser tab",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Lead.dc.html": {
+   "x": 9120,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Talking to the lead, with a rolling update",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Findings.dc.html": {
+   "x": 0,
+   "y": 2640,
+   "w": 1440,
+   "h": 1592,
+   "title": "Findings: source and what changed",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "HowItRuns.dc.html": {
+   "x": 1520,
+   "y": 2640,
+   "w": 1440,
+   "h": 1040,
+   "title": "How Claude drives the work",
+   "page": "earlier"
+  },
+  "Idea.dc.html": {
+   "x": 0,
+   "y": 4652,
+   "w": 1440,
+   "h": 900,
+   "title": "1. Idea",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Plan.dc.html": {
+   "x": 1520,
+   "y": 4652,
+   "w": 1440,
+   "h": 900,
+   "title": "2. Plan",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Prototype.dc.html": {
+   "x": 3040,
+   "y": 4652,
+   "w": 1440,
+   "h": 900,
+   "title": "3. Prototype",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "FirstLevel.dc.html": {
+   "x": 4560,
+   "y": 4652,
+   "w": 1440,
+   "h": 900,
+   "title": "4. First finished island",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Production.dc.html": {
+   "x": 6080,
+   "y": 4652,
+   "w": 1440,
+   "h": 900,
+   "title": "5. Production, nothing needs you",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Playtest.dc.html": {
+   "x": 7600,
+   "y": 4652,
+   "w": 1440,
+   "h": 900,
+   "title": "6. Playtest",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Fix.dc.html": {
+   "x": 9120,
+   "y": 4652,
+   "w": 1440,
+   "h": 900,
+   "title": "7. Fixing",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Polish.dc.html": {
+   "x": 10640,
+   "y": 4652,
+   "w": 1440,
+   "h": 900,
+   "title": "8. Polish",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Release.dc.html": {
+   "x": 12160,
+   "y": 4652,
+   "w": 1440,
+   "h": 900,
+   "title": "9. Release",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Live.dc.html": {
+   "x": 13680,
+   "y": 4652,
+   "w": 1440,
+   "h": 900,
+   "title": "10. After launch",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "FirstLaunch.dc.html": {
+   "x": 0,
+   "y": 5972,
+   "w": 1440,
+   "h": 900,
+   "title": "First launch, nothing there",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Back.dc.html": {
+   "x": 1520,
+   "y": 5972,
+   "w": 1440,
+   "h": 900,
+   "title": "Back after eight hours",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "FailedBuild.dc.html": {
+   "x": 3040,
+   "y": 5972,
+   "w": 1440,
+   "h": 900,
+   "title": "A failed build",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Help.dc.html": {
+   "x": 4560,
+   "y": 5972,
+   "w": 1440,
+   "h": 900,
+   "title": "A builder asks for help",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Reject.dc.html": {
+   "x": 6080,
+   "y": 5972,
+   "w": 1440,
+   "h": 900,
+   "title": "Rejecting work",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Round.dc.html": {
+   "x": 7600,
+   "y": 5972,
+   "w": 1440,
+   "h": 900,
+   "title": "A change comes back: round 2",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Testing.dc.html": {
+   "x": 9120,
+   "y": 5972,
+   "w": 1440,
+   "h": 900,
+   "title": "The Playtester at work",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "Undo.dc.html": {
+   "x": 10640,
+   "y": 5972,
+   "w": 1440,
+   "h": 900,
+   "title": "Undoing",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "earlier"
+  },
+  "StartHere.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Start here",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskBuilding.dc.html": {
+   "x": 0,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "1. Building: one click from the board into the live worktree",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskHandoff.dc.html": {
+   "x": 1520,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "2. Handoff: Tester 1 picks it up while you type",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskTesting.dc.html": {
+   "x": 3040,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "3. Testing: the exact candidate, with its Tester",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskReturn.dc.html": {
+   "x": 4560,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "4. Sent back: what failed, the answer, and who owns it",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskScope.dc.html": {
+   "x": 6080,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "5. A bigger idea becomes a linked task for you to decide",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskGrant.dc.html": {
+   "x": 7600,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "6. Extra access: asked and granted inside the task",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskPassed.dc.html": {
+   "x": 9120,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "7. Done: the candidate is proved, then the integrated result",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskHistory.dc.html": {
+   "x": 10640,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "8. History: every step, and what changed between A and B",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskPlanned.dc.html": {
+   "x": 12160,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Clicking a Planned card: the brief",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskDone.dc.html": {
+   "x": 13680,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Clicking a Done card: the accepted version",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskUnavailable.dc.html": {
+   "x": 15200,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "When the workspace cannot be opened",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Board.dc.html": {
+   "x": 0,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "Work: the board is home",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Briefing.dc.html": {
+   "x": 1520,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "Talking to the Lead: the rolling update",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlanTalk.dc.html": {
+   "x": 3040,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "Plan: you ask, the Lead changes it, shown in place",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Morning.dc.html": {
+   "x": 4560,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "The next morning: what happened overnight",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TeamView.dc.html": {
+   "x": 6080,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "The team: who does what, and a specialist the Lead added",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Routing.dc.html": {
+   "x": 7600,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "One member: model, effort and a request the Lead settled",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Handoffs.dc.html": {
+   "x": 9120,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "How a request travels",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Welcome.dc.html": {
+   "x": 0,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "1. Welcome: one new entry",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NewFactory.dc.html": {
+   "x": 1520,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "2. A new project: one sentence, three questions",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Enable.dc.html": {
+   "x": 3040,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "3. An existing project: reading its history",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Rebuild.dc.html": {
+   "x": 4560,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "4. What the factory worked out, and how to correct it",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Activation.dc.html": {
+   "x": 6080,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "5. One review before the factory starts",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Sources.dc.html": {
+   "x": 7600,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "Sources: GitHub, Jira and Azure DevOps kept fresh",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "FirstBoard.dc.html": {
+   "x": 9120,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "6. The first minute after starting",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Delegation.dc.html": {
+   "x": 0,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "What you delegated to the Lead",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GrantDenied.dc.html": {
+   "x": 1520,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "Narrowed, declined, revoked: the Lead's other answers",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OwnerException.dc.html": {
+   "x": 3040,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "A request leaves the Lead's authority",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Decision.dc.html": {
+   "x": 4560,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "The owner decides one thing: #50",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Decisions3.dc.html": {
+   "x": 6080,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "Three decisions wait, so new work is held",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GrantLedger.dc.html": {
+   "x": 7600,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "Access the Lead has given",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "LeadOffline.dc.html": {
+   "x": 9120,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "The Lead does not answer, then comes back",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "HostChoice.dc.html": {
+   "x": 0,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "Where the factory lives: a server or this Mac",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Closed.dc.html": {
+   "x": 1520,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "Closing the IDE: a server keeps working, this Mac asks once",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Reconnect.dc.html": {
+   "x": 3040,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "Connection lost: a dated copy, a kept draft, nothing pretends",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Cli.dc.html": {
+   "x": 4560,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "The command line: the same decision, answered once",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MissingRunner.dc.html": {
+   "x": 6080,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "No runner for a check: not run is never a pass",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "QuipuLinked.dc.html": {
+   "x": 7600,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "A project Quipu manages: inspection first",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Resources.dc.html": {
+   "x": 9120,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "Limits: what is used, reserved, held and asked",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Resume.dc.html": {
+   "x": 10640,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "The server goes down in the middle of work, and everything resumes",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Links.dc.html": {
+   "x": 0,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "Linked work: nothing has to be filed",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ManualEdits.dc.html": {
+   "x": 1520,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "Your own edits are captured too",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Memory.dc.html": {
+   "x": 3040,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "Two days later: one word finds the exact exchange",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Restore.dc.html": {
+   "x": 4560,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "Cleanup, and getting a workspace back",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Retro.dc.html": {
+   "x": 6080,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "Retrospective: evidence, then at most three proposals",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SkillsView.dc.html": {
+   "x": 7600,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "One Skills view: the project's and your own",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SkillUpdate.dc.html": {
+   "x": 9120,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "A skill changes everywhere at once, and can go back",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DesignBook.dc.html": {
+   "x": 0,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "The design book: every design the project has, kept in one place",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DesignStart.dc.html": {
+   "x": 1520,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "Day one: every design the project already has, on one canvas",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DesignChange.dc.html": {
+   "x": 3040,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "The design canvas: frames, comments and every design agent in one place",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DesignChoose.dc.html": {
+   "x": 4560,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "Choosing between A and B, on the designs themselves",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CoinBoard.dc.html": {
+   "x": 0,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "1. Work: the same board, on a game",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CoinTask.dc.html": {
+   "x": 1520,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "2. Testing: the Playtester plays candidate A",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CoinReturn.dc.html": {
+   "x": 3040,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "3. Sent back with a clip, corrected, Version 3",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CoinPin.dc.html": {
+   "x": 4560,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "4. Pause, point at it, say it",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CoinRound.dc.html": {
+   "x": 6080,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "5. Before and after, six minutes later",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CoinRestore.dc.html": {
+   "x": 7600,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "6. Go back to Version 3, nothing lost",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "KindsTwo.dc.html": {
+   "x": 9120,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "7. One factory, any kind of software",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BoardDark.dc.html": {
+   "x": 0,
+   "y": 11880,
+   "w": 1440,
+   "h": 900,
+   "title": "The board in the dark theme",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskDark.dc.html": {
+   "x": 1520,
+   "y": 11880,
+   "w": 1440,
+   "h": 900,
+   "title": "A task in the dark theme",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BoardSmall.dc.html": {
+   "x": 3040,
+   "y": 11880,
+   "w": 900,
+   "h": 600,
+   "title": "The board in a 900 \u00d7 600 window",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskSmall.dc.html": {
+   "x": 4020,
+   "y": 11880,
+   "w": 900,
+   "h": 600,
+   "title": "A task in a 900 \u00d7 600 window",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SessionCard.dc.html": {
+   "x": 5000,
+   "y": 11880,
+   "w": 1440,
+   "h": 900,
+   "title": "Title bar today: recent sessions and their card",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BoardEmpty.dc.html": {
+   "x": 6520,
+   "y": 11880,
+   "w": 1440,
+   "h": 900,
+   "title": "Empty board: a new project before the first request",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BoardLong.dc.html": {
+   "x": 8040,
+   "y": 11880,
+   "w": 1440,
+   "h": 900,
+   "title": "Long labels: nothing is cut off",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskTyping.dc.html": {
+   "x": 9560,
+   "y": 11880,
+   "w": 1440,
+   "h": 900,
+   "title": "Messages arrive while you type: nothing jumps, your draft is kept",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TaskInterrupted.dc.html": {
+   "x": 11080,
+   "y": 11880,
+   "w": 1440,
+   "h": 900,
+   "title": "An interrupted test run resumes by itself",
+   "page": "factory",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneMap.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "One way for agents: what there is today, and where it goes",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneVoice.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 890,
+   "title": "Only the Lead speaks to you: one voice, in the chat OpenIDEA already has",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneHome.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "1. Home: the board, and one Lead with all its tasks in one list",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneAll.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "2. All Live: every task at work at the same time, each in its own worktree",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneLive.dc.html": {
+   "x": 6080,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "3. Pick #42: only the middle changes",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneOther.dc.html": {
+   "x": 7600,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "4. Pick #43: the same window, nothing else moved",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneResult.dc.html": {
+   "x": 9120,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "5. Open a task: one page that says how it stands. Board, top left, takes you back",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneNeeds.dc.html": {
+   "x": 10640,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "6. The same page when something needs you",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneDone.dc.html": {
+   "x": 12160,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "The same page when the task is done",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OnePlanned.dc.html": {
+   "x": 13680,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "The same page before it starts",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneOwn.dc.html": {
+   "x": 15200,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "7. You in your own file, with the list folded to one row",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneWide.dc.html": {
+   "x": 16720,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "8. Agents closed: the title bar control holds the same list",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneNew.dc.html": {
+   "x": 18240,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "9. Start anything: tell the Lead, or open a chat of your own",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneGame.dc.html": {
+   "x": 19760,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "10. A game: the same list and tab",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneDark.dc.html": {
+   "x": 21280,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "The same in the dark theme",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OneSmall.dc.html": {
+   "x": 22800,
+   "y": 0,
+   "w": 900,
+   "h": 600,
+   "title": "The same in a 900 \u00d7 600 window",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "MainB.dc.html",
+  "MainDark.dc.html",
+  "MainSmall.dc.html",
+  "Work.dc.html",
+  "WorkCard.dc.html",
+  "Limits.dc.html",
+  "Kinds.dc.html",
+  "WebWork.dc.html",
+  "WebApp.dc.html",
+  "Lead.dc.html",
+  "Findings.dc.html",
+  "HowItRuns.dc.html",
+  "Idea.dc.html",
+  "Plan.dc.html",
+  "Prototype.dc.html",
+  "FirstLevel.dc.html",
+  "Production.dc.html",
+  "Playtest.dc.html",
+  "Fix.dc.html",
+  "Polish.dc.html",
+  "Release.dc.html",
+  "Live.dc.html",
+  "FirstLaunch.dc.html",
+  "Back.dc.html",
+  "FailedBuild.dc.html",
+  "Help.dc.html",
+  "Reject.dc.html",
+  "Round.dc.html",
+  "Testing.dc.html",
+  "Undo.dc.html",
+  "StartHere.dc.html",
+  "TaskBuilding.dc.html",
+  "TaskHandoff.dc.html",
+  "TaskTesting.dc.html",
+  "TaskReturn.dc.html",
+  "TaskScope.dc.html",
+  "TaskGrant.dc.html",
+  "TaskPassed.dc.html",
+  "TaskHistory.dc.html",
+  "TaskPlanned.dc.html",
+  "TaskDone.dc.html",
+  "TaskUnavailable.dc.html",
+  "Board.dc.html",
+  "Briefing.dc.html",
+  "PlanTalk.dc.html",
+  "Morning.dc.html",
+  "TeamView.dc.html",
+  "Routing.dc.html",
+  "Handoffs.dc.html",
+  "Welcome.dc.html",
+  "NewFactory.dc.html",
+  "Enable.dc.html",
+  "Rebuild.dc.html",
+  "Activation.dc.html",
+  "Sources.dc.html",
+  "FirstBoard.dc.html",
+  "Delegation.dc.html",
+  "GrantDenied.dc.html",
+  "OwnerException.dc.html",
+  "Decision.dc.html",
+  "Decisions3.dc.html",
+  "GrantLedger.dc.html",
+  "LeadOffline.dc.html",
+  "HostChoice.dc.html",
+  "Closed.dc.html",
+  "Reconnect.dc.html",
+  "Cli.dc.html",
+  "MissingRunner.dc.html",
+  "QuipuLinked.dc.html",
+  "Resources.dc.html",
+  "Resume.dc.html",
+  "Links.dc.html",
+  "ManualEdits.dc.html",
+  "Memory.dc.html",
+  "Restore.dc.html",
+  "Retro.dc.html",
+  "SkillsView.dc.html",
+  "SkillUpdate.dc.html",
+  "DesignBook.dc.html",
+  "DesignStart.dc.html",
+  "DesignChange.dc.html",
+  "DesignChoose.dc.html",
+  "CoinBoard.dc.html",
+  "CoinTask.dc.html",
+  "CoinReturn.dc.html",
+  "CoinPin.dc.html",
+  "CoinRound.dc.html",
+  "CoinRestore.dc.html",
+  "KindsTwo.dc.html",
+  "BoardDark.dc.html",
+  "TaskDark.dc.html",
+  "BoardSmall.dc.html",
+  "TaskSmall.dc.html",
+  "SessionCard.dc.html",
+  "BoardEmpty.dc.html",
+  "BoardLong.dc.html",
+  "TaskTyping.dc.html",
+  "TaskInterrupted.dc.html",
+  "OneMap.dc.html",
+  "OneVoice.dc.html",
+  "OneHome.dc.html",
+  "OneAll.dc.html",
+  "OneLive.dc.html",
+  "OneOther.dc.html",
+  "OneResult.dc.html",
+  "OneNeeds.dc.html",
+  "OneDone.dc.html",
+  "OnePlanned.dc.html",
+  "OneOwn.dc.html",
+  "OneWide.dc.html",
+  "OneNew.dc.html",
+  "OneGame.dc.html",
+  "OneDark.dc.html",
+  "OneSmall.dc.html"
+ ],
+ "notes": {
+  "row1": {
+   "x": 0,
+   "y": -260,
+   "text": "The main screen: two directions",
+   "kind": "title1",
+   "maxW": 5460,
+   "page": "earlier"
+  },
+  "row2": {
+   "x": 0,
+   "y": 1060,
+   "text": "The factory for any software: the board, the team, limits, and how a kind plugs in",
+   "kind": "title1",
+   "maxW": 10560,
+   "page": "earlier"
+  },
+  "row3": {
+   "x": 0,
+   "y": 2380,
+   "text": "What was learned, and how Claude drives the work",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "earlier"
+  },
+  "row4": {
+   "x": 0,
+   "y": 4392,
+   "text": "The whole flow, with one sample game",
+   "kind": "title1",
+   "maxW": 15120,
+   "page": "earlier"
+  },
+  "row5": {
+   "x": 0,
+   "y": 5712,
+   "text": "Make-or-break moments",
+   "kind": "title1",
+   "maxW": 12080,
+   "page": "earlier"
+  },
+  "f_start": {
+   "x": 0,
+   "y": -260,
+   "text": "Start here",
+   "kind": "title1",
+   "maxW": 1440,
+   "page": "factory"
+  },
+  "f_task": {
+   "x": 0,
+   "y": 1060,
+   "text": "One task from request to done: #42 Finish mobile checkout",
+   "kind": "title1",
+   "maxW": 16640,
+   "page": "factory"
+  },
+  "f_work": {
+   "x": 0,
+   "y": 2380,
+   "text": "Work: the board, the team and the Lead",
+   "kind": "title1",
+   "maxW": 10560,
+   "page": "factory"
+  },
+  "f_setup": {
+   "x": 0,
+   "y": 3700,
+   "text": "Starting a factory: new project, existing project, one review",
+   "kind": "title1",
+   "maxW": 10560,
+   "page": "factory"
+  },
+  "f_auto": {
+   "x": 0,
+   "y": 5020,
+   "text": "An autonomous team: permissions, delegation, decisions",
+   "kind": "title1",
+   "maxW": 10560,
+   "page": "factory"
+  },
+  "f_host": {
+   "x": 0,
+   "y": 6340,
+   "text": "Runs without the IDE: server, command line, Quipu, limits",
+   "kind": "title1",
+   "maxW": 12080,
+   "page": "factory"
+  },
+  "f_memory": {
+   "x": 0,
+   "y": 7660,
+   "text": "Remember, learn and reclaim: links, your edits, search, cleanup, retro, skills",
+   "kind": "title1",
+   "maxW": 10560,
+   "page": "factory"
+  },
+  "f_design": {
+   "x": 0,
+   "y": 8980,
+   "text": "The design book: designs kept, viewed and built on in the IDE",
+   "kind": "title1",
+   "maxW": 6000,
+   "page": "factory"
+  },
+  "f_coin": {
+   "x": 0,
+   "y": 10300,
+   "text": "The same factory on a game: Coin Run",
+   "kind": "title1",
+   "maxW": 10560,
+   "page": "factory"
+  },
+  "f_states": {
+   "x": 0,
+   "y": 11620,
+   "text": "Dark theme, small window, empty, long labels, failure",
+   "kind": "title1",
+   "maxW": 12520,
+   "page": "factory"
+  },
+  "f_one": {
+   "x": 0,
+   "y": -260,
+   "text": "One way for agents: one list, one conversation, one tab",
+   "kind": "title1",
+   "maxW": 23700,
+   "page": "agents"
+  }
+ },
+ "designSystems": []
+}

@@ -144,7 +144,7 @@ export const factorySource: AgentSource = {
     return LEAD_PAGES.has(input.kind) ? LEAD_ROW : null;
   },
   views: (key) => {
-    if (isLeadRow(key)) return leadViews();
+    if (isLeadRow(key)) return leadViews(useFactory.getState().factory?.kind.surface);
     const facts = factsOf(key);
     return facts ? taskViews(facts) : [];
   },

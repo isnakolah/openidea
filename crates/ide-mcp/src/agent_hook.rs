@@ -116,8 +116,12 @@ fn ask_gate(input: Value) -> Result<Option<String>, String> {
     let port = std::env::var(GATE_PORT_ENV).ok().and_then(|v| v.parse::<u16>().ok()).ok_or("no gate")?;
     let token = std::env::var(GATE_TOKEN_ENV).ok().filter(|t| !t.is_empty()).ok_or("no credential")?;
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
+    // An agent makes several calls at once, each with a hook of its own under one credential: with
+    // the same id they would be one request to the gate.
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let id = format!("{}-{}", std::process::id(), since.as_nanos());
     let call = json!({
-        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "jsonrpc": "2.0", "id": id, "method": "tools/call",
         "params": { "name": PERMIT_TOOL, "arguments": input },
     });
     let answer = runtime

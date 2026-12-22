@@ -130,7 +130,7 @@ test("a docked Agent conversation shows its font size indicator and ignores the 
   await page.evaluate(async () => {
     const storePath = "/src/features/agents/store.ts";
     const store = await import(storePath);
-    store.dockTask("t1");
+    store.openTask("t1");
   });
 
   const session = page.locator("[class*='_session_']").first();
@@ -307,7 +307,6 @@ test("the Agent home surface shows the font size indicator", async ({ page }) =>
   await page.evaluate(async () => {
     const storePath = "/src/features/agents/store.ts";
     const store = await import(storePath);
-    store.setSessionLocation("editor");
     store.openHome();
   });
 
@@ -401,7 +400,6 @@ test("fixed composer toolbar and Home project bar follow the IDE interface font 
       entries: new Map([["t1", [{ type: "agent", text: "Hello" }]]]),
       unread: new Set(),
       docked: null,
-      sessionLocation: "editor",
       draft: { ...store.useAgents.getState().draft, provider: "codex", config: { model: "atlas" }, isolation: "local" },
     });
     store.openHome();
@@ -465,7 +463,7 @@ test("fixed composer toolbar and Home project bar follow the IDE interface font 
   await page.evaluate(async () => {
     const storePath = "/src/features/agents/store.ts";
     const store = await import(storePath);
-    store.dockTask("t1");
+    store.openTask("t1");
   });
   const session = page.locator("[class*='_session_']").first();
   await session.waitFor();

@@ -57,6 +57,10 @@ func _initialize() -> void:
 		push_error("OpenIDEA's bridge only works in a debug run started by the IDE")
 		quit(1)
 		return
+	# An embedded window has no size before the first message about it, which comes a tick later.
+	var size: Array = options.get("size", [])
+	if size.size() == 2 and DisplayServer.get_name() != "headless":
+		root.size = Vector2i(size[0], size[1])
 	EngineDebugger.register_message_capture(NAME, _capture)
 	node_added.connect(_node_added)
 	node_removed.connect(_node_removed)

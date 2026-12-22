@@ -274,6 +274,27 @@ mod imp {
         wit::ui::pick_many(title, &pick_items(items)).map_err(error)
     }
 
+    pub fn pick_search(
+        title: &str,
+        initial: &[PickItem],
+        multiple: bool,
+        mut search: impl FnMut(&str, Option<&str>) -> Result<PickPage, Error>,
+    ) -> Result<Option<Vec<String>>, Error> {
+        use wit::ui::PickStep;
+        let mut step = wit::ui::pick_search(title, &pick_items(initial), multiple).map_err(error)?;
+        loop {
+            match step {
+                PickStep::Finished(keys) => return Ok(keys),
+                PickStep::Search(query) => {
+                    let page = search(&query.text, query.cursor.as_deref())
+                        .map(|page| wit::ui::PickPage { items: pick_items(&page.items), next: page.next })
+                        .map_err(|err| err.to_string());
+                    step = wit::ui::pick_reply(page.as_ref().map_err(String::as_str)).map_err(error)?;
+                }
+            }
+        }
+    }
+
     pub fn input(prompt: &str, value: Option<&str>) -> Result<Option<String>, Error> {
         wit::ui::input(prompt, value).map_err(error)
     }
@@ -412,6 +433,13 @@ mod imp {
                 remote: branch.remote,
             }),
         })
+    }
+
+    pub fn invocation_git_action_commits(i: InvocationRef<'_>) -> Vec<GitActionCommit> {
+        i.git_action_commits()
+            .into_iter()
+            .map(|commit| GitActionCommit { repository: commit.repository, hash: commit.hash, subject: commit.subject })
+            .collect()
     }
 
     pub fn editor_path(e: &EditorRes) -> String {
@@ -605,6 +633,71 @@ mod imp {
             .collect::<Vec<_>>();
         wit::decorations::set_labels(path, set, &items).map_err(error)
     }
+    fn decoration_font_out(font: &DecorationFont) -> wit::decorations::DecorationFont {
+        use wit::decorations as w;
+        w::DecorationFont {
+            family: font.family.map(|family| match family {
+                DecorationFontFamily::Editor => w::DecorationFontFamily::Editor,
+                DecorationFontFamily::Monospace => w::DecorationFontFamily::Monospace,
+                DecorationFontFamily::Ui => w::DecorationFontFamily::Ui,
+            }),
+            size_percent: font.size_percent,
+            weight: font.weight.map(|weight| match weight {
+                DecorationFontWeight::Normal => w::DecorationFontWeight::Normal,
+                DecorationFontWeight::Medium => w::DecorationFontWeight::Medium,
+                DecorationFontWeight::Semibold => w::DecorationFontWeight::Semibold,
+                DecorationFontWeight::Bold => w::DecorationFontWeight::Bold,
+            }),
+            style: font.style.map(|style| match style {
+                DecorationFontStyle::Normal => w::DecorationFontStyle::Normal,
+                DecorationFontStyle::Italic => w::DecorationFontStyle::Italic,
+            }),
+        }
+    }
+    pub fn set_font_decorations(path: &str, set: &str, items: &[FontDecoration]) -> Result<(), Error> {
+        let items = items
+            .iter()
+            .map(|d| wit::decorations::FontDecoration {
+                range: range_out(d.range),
+                style: d.style.clone(),
+                hover: d.hover.clone(),
+                after: d.after.clone(),
+                markdown_hover: d.markdown_hover.clone(),
+                colors: d.colors.as_ref().map(|c| wit::decorations::DecorationColors {
+                    foreground: c.foreground.clone(),
+                    background: c.background.clone(),
+                }),
+                actions: d
+                    .actions
+                    .iter()
+                    .map(|a| wit::types::CardAction {
+                        icon: a.icon.clone(),
+                        label: a.label.clone(),
+                        tooltip: a.tooltip.clone(),
+                        command: a.command.clone(),
+                        argument: a.argument.clone(),
+                    })
+                    .collect(),
+                font: d.font.as_ref().map(decoration_font_out),
+            })
+            .collect::<Vec<_>>();
+        wit::decorations::set_fonts(path, set, &items).map_err(error)
+    }
+    pub fn set_font_labels(path: &str, set: &str, items: &[FontInlineLabel]) -> Result<(), Error> {
+        let items = items
+            .iter()
+            .map(|d| wit::decorations::FontInlineLabel {
+                position: wit::types::Position { line: d.position.line, character: d.position.character },
+                text: d.text.clone(),
+                colors: d.colors.as_ref().map(|c| wit::decorations::DecorationColors {
+                    foreground: c.foreground.clone(),
+                    background: c.background.clone(),
+                }),
+                font: d.font.as_ref().map(decoration_font_out),
+            })
+            .collect::<Vec<_>>();
+        wit::decorations::set_label_fonts(path, set, &items).map_err(error)
+    }
     pub fn clear_decorations(set: &str) -> Result<(), Error> {
         wit::decorations::clear(set).map_err(error)
     }
@@ -687,6 +780,10 @@ mod imp {
 
     pub fn vcs_fetch(p: &ProjectRes) -> Result<(), Error> {
         wit::vcs::fetch(p).map_err(error)
+    }
+
+    pub fn vcs_mark_resolved(p: &ProjectRes, path: &str) -> Result<(), Error> {
+        wit::vcs::mark_resolved(p, path).map_err(error)
     }
 
     pub fn vcs_remotes(p: &ProjectRes) -> Result<Vec<(String, String)>, Error> {
@@ -778,6 +875,10 @@ mod imp {
 
     pub fn begin_task(title: &str, cancellable: bool) -> TaskRes {
         wit::tasks::begin(title, cancellable)
+    }
+
+    pub fn begin_detached_task(id: &str, title: &str) -> Result<TaskRes, Error> {
+        wit::tasks::begin_detached(id, title).map_err(error)
     }
 
     pub fn task_report(t: &TaskRes, done: u32, total: Option<u32>, message: Option<&str>) {
@@ -1371,6 +1472,14 @@ mod imp {
         };
         wit::project_structure::set(project, &structure).map_err(error)
     }
+    pub fn set_script_libraries(project: &ProjectRes, libraries: &ScriptLibraries) -> Result<(), Error> {
+        let libraries = wit::project_structure::ScriptLibraries {
+            files: libraries.files.clone(),
+            lib: libraries.lib.clone(),
+            shared_globals: libraries.shared_globals,
+        };
+        wit::project_structure::set_script_libraries(project, &libraries).map_err(error)
+    }
     pub fn build_artifacts(project: &ProjectRes) -> Result<Vec<ArtifactInfo>, Error> {
         use wit::build::{ArtifactKind as K, ArtifactOrigin as O};
         wit::build::artifacts(project)
@@ -1940,9 +2049,16 @@ impl<'a> Invocation<'a> {
     }
 
     /// The click-time repository and branch selection of a Git menu command (API 1.21).
-    /// Requires `vcs.read`. Commands invoked from other surfaces have no Git action context.
+    /// Requires `vcs.read`. Commands invoked from other surfaces have no Git action context;
+    /// for `git.log.context`, `repositories` holds the selected commits' roots and `branch` is `None`.
     pub fn git_action_context(&self) -> Option<GitActionContext> {
         imp::invocation_git_action_context(self.inner)
+    }
+
+    /// The selected Git commits of a `git.log.context` command, in display order (newest first; API 1.26).
+    /// Requires `vcs.read`. Empty for other surfaces or when `vcs.read` is not granted.
+    pub fn git_action_commits(&self) -> Vec<GitActionCommit> {
+        imp::invocation_git_action_commits(self.inner)
     }
 }
 
@@ -2083,6 +2199,21 @@ impl Project {
     /// [`Error::Invalid`]. Requires `project.structure` and a trusted project.
     pub fn set_structure(&self, structure: &ProjectStructure) -> Result<(), Error> {
         imp::set_project_structure(&self.inner, structure)
+    }
+
+    /// Replaces the script libraries this plugin gives this project's JavaScript and TypeScript
+    /// code (API 1.26) and applies them to the running language server: `.d.ts` / `.js` files,
+    /// the `lib` they are checked with, and whether files share one global scope. Trees with
+    /// their own `tsconfig.json` / `jsconfig.json` are left alone. Several plugins' libraries are
+    /// merged, and a later edit of a file is picked up without another call.
+    ///
+    /// They stay while the project is open, also when the idle plugin is unloaded; an empty
+    /// [`ScriptLibraries`] clears them, and disabling or uninstalling the plugin does too. Set
+    /// them again when a project opens. The files must be ones the plugin may read (its plugin
+    /// or install directory, an `fs.read` grant, or this project with `project.read`). Requires
+    /// `project.structure` and a trusted project.
+    pub fn set_script_libraries(&self, libraries: &ScriptLibraries) -> Result<(), Error> {
+        imp::set_script_libraries(&self.inner, libraries)
     }
 
     /// Project Structure › Artifacts definitions of this project (API 1.21).
@@ -2226,6 +2357,17 @@ impl Project {
     /// Fetches all remotes. Needs `vcs.write`; long-running, so call it in a [`Task`].
     pub fn vcs_fetch(&self) -> Result<(), Error> {
         imp::vcs_fetch(&self.inner)
+    }
+
+    /// Marks the conflicted file at `path` (absolute or project-relative) resolved with its
+    /// content on disk, as the built-in merge editor's Apply does: Git stages it, Subversion
+    /// runs `svn resolve --accept working`. The Conflicts dialog and the Commit window then
+    /// refresh, and the dialog comes back while the repository has other conflicts. A file
+    /// outside the project or not in conflict is `Error::Invalid`. Call it after writing the
+    /// merge result, typically from the editor a `[[contributes.mergeEditor]]` command opened
+    /// (API 1.26). Needs `vcs.write` and a trusted project.
+    pub fn vcs_mark_resolved(&self, path: &str) -> Result<(), Error> {
+        imp::vcs_mark_resolved(&self.inner, path)
     }
 
     /// Project files whose root-relative path matches `glob` (`**/*Mapper.xml`),
@@ -2704,8 +2846,7 @@ pub fn call_budget() -> CallBudget {
     imp::call_budget()
 }
 
-/// Long-running work shown in the status bar; dropping it ends it. While a
-/// task is open, the current call may run for up to 60 s instead of 5 s.
+/// A progress indicator in the status bar. Drop the handle to finish.
 pub struct Task {
     inner: imp::TaskRes,
 }
@@ -2722,9 +2863,18 @@ impl Task {
     }
 }
 
-/// Starts a task (see [`Task`]).
+/// Starts a task for this call, extending its budget to 60 s instead of 5 s.
 pub fn begin_task(title: &str, cancellable: bool) -> Task {
     Task { inner: imp::begin_task(title, cancellable) }
+}
+
+/// Starts a window-bound task that survives across calls without extending
+/// their budgets (API 1.26). Keep the handle until the job finishes. Cancel
+/// delivers [`crate::Event::Other`] with kind `task-cancelled` and the id as
+/// a JSON string, and releases the idle pin. Up to four may be open, each
+/// with a unique 1–128 byte id.
+pub fn begin_detached_task(id: &str, title: &str) -> Result<Task, Error> {
+    imp::begin_detached_task(id, title).map(|inner| Task { inner })
 }
 
 /// Writes to the IDE log, tagged with the plugin id.
@@ -2815,6 +2965,20 @@ pub fn pick_at(title: &str, path: &str, line: u32, items: &[PickItem]) -> Result
 /// Like [`pick`], with any number of items chosen.
 pub fn pick_many(title: &str, items: &[PickItem]) -> Result<Option<Vec<String>>, Error> {
     imp::pick_many(title, items)
+}
+
+/// Opens a searchable picker in a window command or event. The host filters
+/// loaded items immediately, then asks for a page after typing pauses. Reuse
+/// the same key for each item across queries. Errors are displayed for retry.
+/// The callback runs in this invocation with its existing grants and budget.
+/// Returns all chosen keys (one for single selection), or None on dismissal.
+pub fn pick_search(
+    title: &str,
+    initial: &[PickItem],
+    multiple: bool,
+    search: impl FnMut(&str, Option<&str>) -> Result<PickPage, Error>,
+) -> Result<Option<Vec<String>>, Error> {
+    imp::pick_search(title, initial, multiple, search)
 }
 
 /// Asks for a line of text, pre-filled with `value`; `None` when dismissed.
@@ -3252,6 +3416,18 @@ pub fn set_actionable_decorations(path: &str, set: &str, items: &[ActionableDeco
 /// set ids as [`set_decorations`].
 pub fn set_inline_labels(path: &str, set: &str, items: &[InlineLabel]) -> Result<(), Error> {
     imp::set_inline_labels(path, set, items)
+}
+/// Replace a file's editor decorations with typography overrides (API 1.26). Unset
+/// dimensions keep the decoration's normal styling; `size_percent` is 50-200.
+/// Requires project.read; the same limits and set ids as [`set_decorations`].
+pub fn set_font_decorations(path: &str, set: &str, items: &[FontDecoration]) -> Result<(), Error> {
+    imp::set_font_decorations(path, set, items)
+}
+/// Replace a file's inline labels with typography overrides (API 1.26). The label
+/// text uses `font`; the characters under it are unchanged. Requires project.read;
+/// the same limits and set ids as [`set_decorations`].
+pub fn set_font_labels(path: &str, set: &str, items: &[FontInlineLabel]) -> Result<(), Error> {
+    imp::set_font_labels(path, set, items)
 }
 /// Clear this plugin's editor decoration set in all projects. Requires project.read.
 pub fn clear_decorations(set: &str) -> Result<(), Error> {

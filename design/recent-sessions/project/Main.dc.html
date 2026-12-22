@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Session buttons in the title bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#71a1fe}a:hover{color:#92b7ff}
+.tb{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;cursor:default;border-radius:6px;position:relative}
+.tb:hover{box-shadow:inset 0 0 0 100px rgba(255,255,255,0.06)}
+.tb:focus-visible,.qs-row:focus-visible{outline:2px solid #3871e1;outline-offset:-2px}
+.qs-row{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:8px 12px;border-radius:6px;cursor:default}
+.qs-row:hover{box-shadow:inset 0 0 0 100px rgba(255,255,255,0.05)}
+@keyframes qs-spin{to{transform:rotate(360deg)}}
+.qs-spin{animation:qs-spin 1s linear infinite;transform-origin:50% 50%}
+@media (prefers-reduced-motion: reduce){.qs-spin{animation:none}}
+</style>
+</helmet>
+<div style="width: 1100px; height: 640px; box-sizing: border-box; position: relative; overflow: hidden; background: #26282c; font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif; font-size: 13px; color: #d1d3d9">
+
+  <div style="height: 48px; display: flex; align-items: center; gap: 14px; padding: 0 14px; box-sizing: border-box">
+    <div style="display: flex; gap: 8px" aria-hidden="true">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #40434a"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #40434a"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #40434a"></span>
+    </div>
+    <span style="color: #dfe1e5; font-weight: 600">vertical-slice-template</span>
+    <span style="flex-grow: 1"></span>
+
+    <div role="toolbar" aria-label="Sessions" style="display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 2px; border-radius: 8px; background: #191a1c; box-shadow: inset 0 0 0 1px #33353b">
+      <button class="tb" style="height: 28px; width: 200px; padding: 0 6px 0 8px; color: #dfe1e5" aria-label="{{main.label}}" title="Sessions ⇧⌘I">
+        <span style="width: 16px; height: 16px; flex-shrink: 0; display: flex">
+          <sc-if value="{{main.isNeeds}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#d59637"></circle><path d="M8 4.5v4.2M8 11.2v.1" stroke="#191a1c" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>
+          <sc-if value="{{main.isDone}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#6db083"></circle><path d="M5 8.2l2 2 4-4.2" stroke="#191a1c" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+          <sc-if value="{{main.isRunning}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="#40434a" stroke-width="2" fill="none"></circle><path class="qs-spin" d="M8 2a6 6 0 0 1 6 6" stroke="#548af7" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></sc-if>
+        </span>
+        <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600">{{main.title}}</span>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex-shrink: 0; color: #8c8f95"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </button>
+
+      <span style="width: 1px; height: 16px; background: #40434a; margin: 0 4px" aria-hidden="true"></span>
+
+      <sc-for list="{{slots}}" as="s" hint-placeholder-count="3">
+        <button class="tb" onClick="{{s.pick}}" onMouseEnter="{{s.enter}}" onMouseLeave="{{s.leave}}" onFocus="{{s.enter}}" onBlur="{{s.leave}}" aria-label="{{s.label}}" style="width: 28px; height: 28px; justify-content: center; background: {{s.bg}}">
+          <sc-if value="{{s.isNeeds}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#d59637"></circle><path d="M8 4.5v4.2M8 11.2v.1" stroke="#191a1c" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>
+          <sc-if value="{{s.isDone}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#6db083"></circle><path d="M5 8.2l2 2 4-4.2" stroke="#191a1c" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+          <sc-if value="{{s.isSeen}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="#7d8087" stroke-width="1.4"></circle><path d="M5.2 8.2l2 2 3.6-3.8" stroke="#7d8087" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+          <sc-if value="{{s.isRunning}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="#40434a" stroke-width="2" fill="none"></circle><path class="qs-spin" d="M8 2a6 6 0 0 1 6 6" stroke="#548af7" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></sc-if>
+          <sc-if value="{{s.unread}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #548af7; box-shadow: 0 0 0 1.5px #191a1c" aria-hidden="true"></span></sc-if>
+        </button>
+      </sc-for>
+
+      <span style="width: 1px; height: 16px; background: #40434a; margin: 0 2px" aria-hidden="true"></span>
+      <button class="tb" style="width: 28px; height: 28px; justify-content: center; color: #ced0d6" aria-label="New session" title="New Session ⌥⇧N">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg>
+      </button>
+    </div>
+
+    <span style="flex-grow: 1"></span>
+    <div style="display: flex; align-items: center; gap: 12px; color: #9fa2a8" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z" fill="none" stroke="#6db083" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+      <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4"></circle><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 6px; right: 6px; top: 48px; bottom: 6px; border-radius: 10px; background: #191a1c; padding: 24px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 12px" aria-hidden="true">
+    <span style="color: #9fa2a8; font-family: -apple-system, system-ui, sans-serif">{{shownIn}}</span>
+    <span style="color: #cf8e6d">public sealed class <span style="color: #bcbec4">{{code}}</span></span>
+    <span style="color: #bcbec4">{</span>
+    <span style="color: #cf8e6d; padding-left: 32px">private readonly <span style="color: #bcbec4">AppDbContext _db;</span></span>
+    <span style="color: #bcbec4; padding-left: 32px">// …</span>
+    <span style="color: #bcbec4">}</span>
+  </div>
+
+  <sc-if value="{{tip}}" hint-placeholder-val="{{ true }}">
+    <div role="dialog" aria-label="{{tip.title}}" onMouseEnter="{{tip.enter}}" onMouseLeave="{{tip.leave}}" style="position: absolute; top: 44px; left: {{tip.left}}; width: 340px; box-sizing: border-box; background: #2b2d31; border: 1px solid #40434a; border-radius: 10px; box-shadow: 0 14px 32px rgba(0,0,0,0.5); overflow: hidden; display: flex; flex-direction: column">
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 10px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; background: {{tip.pillBg}}; color: {{tip.pillFg}}">{{tip.pill}}</span>
+          <span style="flex: 1"></span>
+          <span style="font-size: 11px; color: #9fa2a8">{{tip.time}}</span>
+        </div>
+        <span style="color: #dfe1e5; font-weight: 600; font-size: 13px; line-height: 18px">{{tip.title}}</span>
+        <sc-if value="{{tip.plain}}" hint-placeholder-val="{{ false }}">
+          <div style="padding: 8px 10px; border-radius: 6px; background: #212326; font-size: 12px; line-height: 17px; color: #c4c6cc">{{tip.quote}}</div>
+        </sc-if>
+        <sc-if value="{{tip.ask}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 10px; padding: 12px; margin: 0 -4px; border-radius: 8px; background: #212326; box-shadow: inset 0 0 0 1px #4a3d28">
+            <div style="display: flex; flex-direction: column; gap: 3px">
+              <span style="color: #dfe1e5; font-weight: 600; font-size: 13px; line-height: 18px">{{tip.ask.q}}</span>
+              <span style="font-size: 12px; line-height: 17px; color: #9fa2a8">{{tip.ask.why}}</span>
+            </div>
+            <div role="radiogroup" aria-label="{{tip.ask.q}}" style="display: flex; flex-direction: column; gap: 2px; margin: 0 -6px">
+              <sc-for list="{{tip.ask.opts}}" as="o" hint-placeholder-count="2">
+                <button class="tb" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="width: 100%; padding: 6px 8px; gap: 10px; align-items: flex-start; background: {{o.bg}}; box-shadow: {{o.ring}}">
+                  <span style="flex-shrink: 0; width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: {{o.keyFg}}; background: {{o.keyBg}}">{{o.n}}</span>
+                  <span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="color: #dfe1e5; font-weight: 500">{{o.label}}</span><span style="font-size: 12px; color: #9fa2a8; white-space: normal">{{o.about}}</span></span>
+                </button>
+              </sc-for>
+            </div>
+            <input type="text" aria-label="Or type another answer" placeholder="Or type another answer" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 0; border-radius: 4px; background: #191a1c; box-shadow: inset 0 0 0 1px #40434a; color: #dfe1e5; font: inherit; font-size: 12.5px">
+            <div style="display: flex; align-items: center; gap: 8px">
+              <button class="tb" onClick="{{tip.ask.send}}" style="height: 28px; padding: 0 12px; background: #3871e1; color: #ffffff">Answer <span style="font-size: 11px; color: #dbe5fb">↵</span></button>
+              <span style="flex: 1"></span>
+              <button class="tb" onClick="{{tip.open}}" style="height: 28px; padding: 0 8px; color: #71a1fe; font-size: 12px">Open session</button>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{tip.sent}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; background: #22304a; font-size: 12px; color: #c9d8fb">Sent “{{tip.sent}}” · it goes on without you</div>
+        </sc-if>
+        <sc-if value="{{tip.step}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #b0b3b9">
+            <span style="display: inline-flex; gap: 2px" aria-hidden="true"><span style="width: 10px; height: 3px; border-radius: 1px; background: #6db083"></span><span style="width: 10px; height: 3px; border-radius: 1px; background: #3871e1"></span><span style="width: 10px; height: 3px; border-radius: 1px; background: #40434a"></span></span>
+            <span>{{tip.step}}</span>
+          </div>
+        </sc-if>
+      </div>
+      <div style="display: grid; grid-template-columns: 76px minmax(0, 1fr); row-gap: 4px; column-gap: 10px; padding: 10px 14px; border-top: 1px solid #3a3c42; font-size: 12px; line-height: 17px">
+        <span style="color: #9fa2a8">Where</span><span style="color: #dfe1e5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: {{tip.whereFont}}">{{tip.where}}</span>
+        <span style="color: #9fa2a8">Changes</span><span style="color: #dfe1e5">{{tip.files}} <span style="color: #6db083">{{tip.add}}</span> <span style="color: #f57e84">{{tip.rem}}</span> <span style="color: #9fa2a8">{{tip.landed}}</span></span>
+        <span style="color: #9fa2a8">Checks</span><span style="color: {{tip.checkColor}}">{{tip.checks}}</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: #26282c; border-top: 1px solid #3a3c42; font-size: 11px; color: #9fa2a8">
+        <span style="flex: 1">Click to switch · ⌥-click for the chat only</span>
+        <span style="padding: 1px 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px #4b4e55; color: #d1d3d9">{{tip.key}}</span>
+      </div>
+    </div>
+  </sc-if>
+
+  <div style="position: absolute; left: 32px; bottom: 30px; width: 440px; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 10px; border: 1px dashed #40434a; background: #212326; font-size: 12px; line-height: 17px; color: #9fa2a8">
+    <span style="color: #dfe1e5; font-weight: 600">How it behaves</span>
+    <span>Your session stays the main one, with its name. The three sessions you were in last sit beside it as small state buttons: one click switches.</span>
+    <span>The one you leave takes the place of the one you open, so ⌃⌥2 twice brings you back. Hover or focus shows the title and what is going on.</span>
+    <span>This is how session news reaches you. A session with a question takes the first place, its button turns orange, and its card holds the question: answer it there without switching. A finished one turns green with a blue dot; its card says what it did.</span>
+    <span>Older sessions are one click away: the chevron on the main button opens Sessions.</span>
+    <button class="tb" onClick="{{simulate}}" style="align-self: flex-start; height: 26px; padding: 0 10px; color: #dfe1e5; box-shadow: inset 0 0 0 1px #4b4e55">{{simLabel}}</button>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":640}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { main: 'formal', order: ['roles', 'ideas', 'flows'], seen: {}, open: false, hover: 'roles' };
+  }
+  renderVals() {
+    const MONO = "'JetBrains Mono', ui-monospace, Menlo, monospace";
+    const ALL = {
+      formal: { title: 'Formal verification implementation', kind: 'seen', line: 'Finished · no changes', time: '8m ago', code: 'OrderInvariants',
+        quote: 'Three of the five invariants fit TLA+ well; the other two are better as property tests.', where: 'Main checkout', files: 'No changes', add: '', rem: '', landed: '', checks: 'None run' },
+      roles: { title: 'Roles: list roles task and tests', kind: 'needs', line: 'Asks: keep GET /roles or remove it?', time: '41m ago', unread: true, code: 'ListRolesHandler',
+        quote: '“Should I keep GET /roles for existing clients, or remove it now that /roles/list replaces it?”', step: 'Step 2 of 3 · waiting on your answer',
+        where: 'Main checkout', files: '5 files', add: '+148', rem: '−12', landed: '· not committed', checks: '6 tests passed', checkOk: true },
+      ideas: { title: 'Ideas from OrdersService', kind: 'done', line: 'Finished · 4 files changed, not committed', time: '2m ago', unread: true, code: 'IdeasDocument',
+        quote: 'I wrote the four ideas into docs/ideas.md, ranked by effort. The first two are small enough to do now.', where: 'Main checkout', files: '4 files', add: '+61', rem: '−3', landed: '· not committed', checks: 'None run' },
+      flows: { title: 'API flows: onboarding and members', kind: 'running', line: 'Running · editing MembersFlow.http', time: 'Working · 3m', code: 'MembersFlow',
+        quote: 'Onboarding passes end to end. Moving on to members: invite, accept, list.', step: 'Step 2 of 3 · editing MembersFlow.http',
+        where: 'agent/api-flows', whereMono: true, files: '2 files', add: '+96', rem: '−0', landed: '· in its worktree', checks: '4 requests passed', checkOk: true },
+      tests: { title: 'Test-first endpoints: reopen todo, list members', kind: 'seen', line: 'Finished · committed', time: '3d ago', code: 'ReopenTodoEndpoint',
+        quote: 'Both endpoints pass their tests; I committed them to main.', where: 'Main checkout', files: '7 files', add: '+212', rem: '−18', landed: '· committed', checks: '18 tests passed', checkOk: true }
+    };
+    const ASKS = {
+      roles: { q: 'Keep GET /roles for existing clients?', why: '/roles/list now does the same. Two apps outside this repo may still call the old one.',
+        opts: [{ label: 'Keep it for now', about: 'Mark it obsolete; remove it next major version' }, { label: 'Remove it', about: 'Nothing outside this repo calls it' }] },
+      ideas: { q: 'Start on the first two ideas now?', why: 'Both are small: a retry policy and a health endpoint, about 20 minutes together.',
+        opts: [{ label: 'Yes, both', about: 'In this session, on the main checkout' }, { label: 'Only the retry policy', about: 'Leave the health endpoint in docs/ideas.md' }] }
+    };
+    const st = this.state;
+    const asking = (id) => (ALL[id].kind === 'needs' || (id === 'ideas' && st.ideasAsks)) && !(st.sent || {})[id];
+    const kindOf = (id) => {
+      if ((st.sent || {})[id]) return 'running';
+      if (asking(id)) return 'needs';
+      const k = ALL[id].kind; return k === 'done' && st.seen[id] ? 'seen' : k;
+    };
+    const main = ALL[st.main];
+    const mk = kindOf(st.main);
+    // A session with a question for you goes first; the rest keep their places.
+    const shown = st.order.filter(asking).concat(st.order.filter((id) => !asking(id)));
+    const pick = (id) => () => {
+      const order = st.order.slice();
+      order[order.indexOf(id)] = st.main;
+      this.setState({ main: id, order, seen: { ...st.seen, [id]: true }, open: false, hover: null });
+    };
+    const enter = (id) => () => { clearTimeout(this.leaveTimer); this.setState({ hover: id }); };
+    const leave = () => { clearTimeout(this.leaveTimer); this.leaveTimer = setTimeout(() => this.setState({ hover: null }), 220); };
+    const slots = shown.map((id, i) => {
+      const s = ALL[id]; const k = kindOf(id);
+      return {
+        isNeeds: k === 'needs', isDone: k === 'done', isSeen: k === 'seen', isRunning: k === 'running',
+        unread: !!s.unread && !st.seen[id] && k !== 'needs',
+        bg: k === 'needs' ? '#3a3022' : 'transparent',
+        label: s.title + '. ' + (k === 'needs' ? 'Has a question for you' : s.line) + '. ⌃⌥' + (i + 1),
+        pick: pick(id), enter: enter(id), leave
+      };
+    });
+    const hi = shown.indexOf(st.hover);
+    const hid = hi >= 0 ? st.hover : null;
+    const h = hid ? ALL[hid] : null;
+    const hk = hid ? kindOf(hid) : null;
+    const ask = hid && asking(hid) ? ASKS[hid] : null;
+    const pickN = (st.pickFor || {})[hid] || 0;
+    const tip = h ? { ...h, step: hk === 'needs' || hk === 'running' ? (hk === 'running' && (st.sent || {})[hid] ? 'Working on your answer' : h.step || false) : false,
+      key: '⌃⌥' + (hi + 1), left: (548 + hi * 30) + 'px',
+      whereFont: h.whereMono ? MONO : 'inherit', checkColor: h.checkOk ? '#8cc79f' : '#9fa2a8',
+      pill: { needs: 'Has a question for you', running: 'Running', done: 'Finished · unread', seen: 'Finished' }[hk],
+      pillBg: { needs: '#3d3122', running: '#22304a', done: '#243429', seen: '#33353b' }[hk],
+      pillFg: { needs: '#e9b366', running: '#8fb2fa', done: '#8cc79f', seen: '#b0b3b9' }[hk],
+      plain: !ask && !(st.sent || {})[hid],
+      sent: (st.sent || {})[hid] || false,
+      enter: enter(hid), leave,
+      open: pick(hid),
+      ask: ask ? { q: ask.q, why: ask.why,
+        opts: ask.opts.map((o, i) => ({ ...o, n: String(i + 1), on: i === pickN ? 'true' : 'false',
+          bg: i === pickN ? '#233558' : 'transparent', ring: i === pickN ? 'inset 0 0 0 1px #2e4d89' : 'none',
+          keyBg: i === pickN ? '#3871e1' : '#33353b', keyFg: i === pickN ? '#ffffff' : '#b0b3b9',
+          pick: () => this.setState({ pickFor: { ...(st.pickFor || {}), [hid]: i } }) })),
+        send: () => this.setState({ sent: { ...(st.sent || {}), [hid]: ask.opts[pickN].label } }) } : false
+    } : false;
+    return {
+      main: { title: main.title, isNeeds: mk === 'needs', isDone: mk === 'done' || mk === 'seen', isRunning: mk === 'running', label: main.title + '. Sessions' },
+      slots,
+      tip,
+      simulate: () => this.setState({ ideasAsks: !st.ideasAsks, hover: null }),
+      simLabel: st.ideasAsks ? 'Undo: Ideas asks a question' : 'Try it: Ideas asks a question',
+      shownIn: 'In ' + main.title,
+      code: main.code,
+      open: this.state.open,
+      openStr: this.state.open ? 'true' : 'false',
+      moreBg: this.state.open ? '#33353b' : 'transparent',
+      toggle: () => this.setState({ open: !this.state.open, hover: null }),
+      more: [
+        { title: 'Outbox for domain events (ADR 0007)', line: 'Interrupted while waiting for plan approval', time: '15h', dot: '#f57e84', lineColor: '#f57e84', pick: () => this.setState({ open: false }) },
+        { title: 'Documenting shared code', line: 'Finished · #64345', time: '2d', dot: '#5f6269', lineColor: '#9fa2a8', pick: () => this.setState({ open: false }) },
+        { title: 'Keyset pagination seek condition performance', line: 'Finished', time: '2d', dot: '#5f6269', lineColor: '#9fa2a8', pick: () => this.setState({ open: false }) }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

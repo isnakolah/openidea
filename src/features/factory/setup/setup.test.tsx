@@ -6,7 +6,7 @@ import { useProject } from "@/platform/project";
 import { useFactory } from "../store";
 import { evidenceRows } from "./Findings";
 import { commandIn, needsOf, numbersOf } from "./MissingRunner";
-import { acceptDraft, continueWish, goesTo, isDraft, keepWish, keptWish, suggestName } from "./newProject";
+import { continueWish, keepWish, keptWish, locationError, suggestName } from "./newProject";
 import { commonFolder, limitRows } from "./Review";
 import { SetupTab } from "./SetupTab";
 import {
@@ -282,62 +282,25 @@ describe("a sentence kept for a new project", () => {
     expect(keptWish()).toBeNull();
   });
 
-  it("keeps where a draft goes, and never takes the draft for the project", async () => {
-    const draft = "/data/factory-drafts/booking-site";
-    expect(isDraft(draft)).toBe(true);
-    expect(goesTo("/Users/me/dev/shop")).toBe("/Users/me/dev/shop");
-    expect(goesTo(draft)).toBeNull();
-    await open(fromIdea());
-    await acceptDraft(draft);
-    expect(client.activate).not.toHaveBeenCalled();
-    expect(useSetup.getState().error).toMatch(/not known/);
-    localStorage.setItem("openidea.factory.drafts", JSON.stringify({ [draft]: { location: "/dev/", name: "shop" } }));
-    expect(goesTo(draft)).toBe("/dev/shop");
-  });
-
-  it("gives an accepted review again in the new folder, then starts it", async () => {
-    let now = fromIdea();
-    const { kind, questions, limits, team, delegation, plan } = now;
-    const answers = questions.map((q, i) => (i === 0 ? { ...q, answer: q.answer === 0 ? 1 : 0 } : q));
-    const spent = { ...limits, spendUsd: 25 };
-    keepWish({
-      idea: now.idea!,
-      kind: kind.id,
-      root: "/dev/shop",
-      accepted: { kind, questions: answers, limits: spent, team, delegation, plan },
-    });
-    useProject.setState({ project: { root: "/dev/shop" } as ReturnType<typeof useProject.getState>["project"] });
-    client.setupStart.mockImplementation(async () => now);
-    const sent: string[] = [];
-    client.setupEdit.mockImplementation(async (revision: number, edit: SetupEdit) => {
-      expect(revision).toBe(now.revision);
-      sent.push(edit.type);
-      if (edit.type === "answer") now = { ...now, questions: answers };
-      return (now = { ...now, revision: revision + 1 });
-    });
+  it("starts the review in the folder it was made for, and in no other", async () => {
+    const at = (root: string) => ({ root }) as ReturnType<typeof useProject.getState>["project"];
+    keepWish({ idea: "A jumping fox", kind: "game", root: "/dev/fox" });
+    client.setupStart.mockResolvedValue(fromIdea());
+    useProject.setState({ project: at("/dev/other") });
     await continueWish();
-    expect(sent).toEqual(["answer", "setLimits", "setTeam", "setDelegation", "setPlan"]);
-    expect(client.activate).toHaveBeenCalledWith(now.revision);
+    expect(client.setupStart).not.toHaveBeenCalled();
+    useProject.setState({ project: at("/dev/fox") });
+    await continueWish();
+    expect(client.setupStart).toHaveBeenCalledWith({ idea: "A jumping fox", kind: "game", sources: null, host: null });
     expect(keptWish()).toBeNull();
     useProject.setState({ project: null });
   });
 
-  it("does not start a review that could not be given again whole", async () => {
-    const setup = fromIdea();
-    const { kind, questions, limits, team, delegation, plan } = setup;
-    keepWish({
-      idea: "x",
-      kind: null,
-      root: "/dev/shop",
-      accepted: { kind, questions, limits, team, delegation, plan },
-    });
-    useProject.setState({ project: { root: "/dev/shop" } as ReturnType<typeof useProject.getState>["project"] });
-    client.setupStart.mockResolvedValue(setup);
-    client.setupEdit.mockRejectedValue(new Error("The limits are not valid"));
-    await continueWish();
-    expect(client.activate).not.toHaveBeenCalled();
-    expect(useSetup.getState().error).toBe("The limits are not valid");
-    useProject.setState({ project: null });
+  it("says why no folder can be made", () => {
+    expect(locationError("")).toMatch(/where the folder goes/);
+    expect(locationError("~/dev")).toMatch(/absolute/);
+    expect(locationError("/Users/me/dev")).toBeNull();
+    expect(locationError("C:\\dev")).toBeNull();
   });
 
   it("suggests a folder name", () => {

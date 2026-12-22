@@ -63,7 +63,6 @@ test("an ongoing conversation can start a Swarm from the Add menu or /swarm", as
       unread: new Set(),
       docked: null,
       homeOpen: false,
-      sessionLocation: "editor",
     });
     store.openTask(task.id);
   }, task);

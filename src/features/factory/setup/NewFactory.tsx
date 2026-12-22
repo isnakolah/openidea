@@ -13,9 +13,9 @@ import {
   closeNewProject,
   connectServer,
   continueWish,
-  goesTo,
+  locationError,
   nameError,
-  openDraft,
+  openProject,
   suggestName,
   useNewProject,
 } from "./newProject";
@@ -48,10 +48,12 @@ function NewFactory() {
 
   const idea = form.idea.trim();
   const again = review !== null && idea !== review.idea;
-  // The draft is open, but the Lead could not be asked yet.
+  // The folder is open, but the Lead could not be asked yet.
   const waiting = !review && error !== null;
   const name = form.name || suggestName(idea);
-  const wrongName = form.server === null ? nameError(name) : null;
+  const here = form.server === null && !review && !waiting;
+  // Said only once there is a sentence: an empty form is not a mistake.
+  const wrong = here && idea ? (nameError(name) ?? locationError(form.location)) : null;
 
   const main: DialogButton = review
     ? {
@@ -71,14 +73,10 @@ function NewFactory() {
         : {
             label: "Continue",
             role: "default",
-            disabled: !idea || form.busy || !form.location || wrongName !== null,
-            title: idea && wrongName ? wrongName : undefined,
-            onClick: () => {
-              useNewProject.setState({ name });
-              void openDraft();
-            },
+            disabled: !idea || form.busy || wrong !== null,
+            onClick: () => void openProject(),
           };
-  const problem = form.error ?? (review || waiting ? error : null);
+  const problem = form.error ?? wrong ?? (review || waiting ? error : null);
   return (
     <Dialog
       open
@@ -95,11 +93,11 @@ function NewFactory() {
         ) : (
           <span className={styles.muted}>
             {review ? (
-              <T>Next is one review of the whole plan. The project's folder is made when you accept it.</T>
+              <T>Next is one review of the whole plan. Nothing is written until you accept it.</T>
             ) : form.server !== null ? (
               <T>Open an empty folder there. Your sentence is kept until then.</T>
             ) : (
-              <T>The folder is made when you accept the review. Until then OpenIDEA keeps a draft in its own data.</T>
+              <T>An empty folder is made now. Nothing is written into it until you accept the review.</T>
             )}
           </span>
         )
@@ -124,7 +122,7 @@ function NewFactory() {
                 <Button
                   size="small"
                   disabled={busy || !idea}
-                  onClick={() => void startSetup({ idea, kind: review.kind.id, sources: [], host: null })}
+                  onClick={() => void startSetup({ idea, kind: review.kind.id, sources: null, host: null })}
                 >
                   Ask the Lead Again
                 </Button>
@@ -371,7 +369,7 @@ function Assumes({ setup, kinds }: { setup: Setup; kinds: FactoryKind[] }) {
           value={
             <span className={styles.mono}>
               {host.kind === "server" ? `${host.name}:` : ""}
-              {goesTo(root) ?? tx("Not known")}
+              {root}
             </span>
           }
         />

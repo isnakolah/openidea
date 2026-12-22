@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claude live session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&amp;display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer;color:inherit}
+.root{--frame:#e9eaee;--island:#fff;--elev:#f7f8f9;--fg:#000;--fg2:#5f6269;--muted:#6c707e;--subtle:#73767c;--line:#e9eaee;--line2:#d1d3d9;--hover:#00000012;--sel:#d0dffe;--tab:#e3ebfe;--tabring:#a7c5ff;--accent:#3871e1;--link:#2f5eb9;--ok:#338555;--bad:#c54e58;--warn:#a56906;--ins:#bee6be;--insnew:#aadeaa;--gut:#7fc784;--lnum:#aeb3c2;--code:#080808;--k:#0033b3;--s:#067d17;--d:#8c8c8c;--f:#00627a;--n:#1750eb;--vmod:#0033b3;--vadd:#067d17;--agent:#b5532f;--onagent:#fff;--okbg:#f5faf3;--okring:#bbdbc2;--infobg:#f7f8ff;--inforing:#bdd3ff;--badbg:#fff6f5;--badring:#ffc4c5;--warnbg:#fff6e9;--warnring:#f4cd9a}
+.root[data-theme=dark]{--frame:#26282c;--island:#191a1c;--elev:#212326;--fg:#dfe1e5;--fg2:#9fa2a8;--muted:#8c8f95;--subtle:#8c8f95;--line:#26282c;--line2:#40434a;--hover:#ffffff17;--sel:#2a4371;--tab:#233558;--tabring:#2e4d89;--accent:#3871e1;--link:#71a1fe;--ok:#6db083;--bad:#f57e84;--warn:#d59637;--ins:#294436;--insnew:#35573f;--gut:#549159;--lnum:#4b5059;--code:#bcbec4;--k:#cf8e6d;--s:#6aab73;--d:#7a7e85;--f:#56a8f5;--n:#2aacb8;--vmod:#70aeff;--vadd:#73bd79;--agent:#d97757;--onagent:#191a1c;--okbg:#203b2a;--okring:#29583c;--infobg:#233558;--inforing:#2e4d89;--badbg:#56272b;--badring:#80383e;--warnbg:#44321d;--warnring:#694820}
+.m{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+.tk{white-space:pre}
+.ib{width:30px;height:30px;border:0;border-radius:6px;background:transparent;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.ib:hover,.gh:hover{background:var(--hover)}
+@keyframes land{from{opacity:0}to{opacity:1}}
+@keyframes blink{50%{opacity:0}}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div class="root" data-theme="{{theme}}" style="min-height: 940px; background: var(--frame); color: var(--fg); font-family: Inter, system-ui, -apple-system, sans-serif; font-size: 13px; line-height: 1.4; display: flex; flex-direction: column">
+
+<header style="height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; flex: none">
+<div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 6px; background: #ff5f57"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #febc2e"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #28c840"></span></div>
+<span style="margin-left: 16px; display: flex; align-items: center; gap: 6px"><span style="width: 20px; height: 20px; border-radius: 4px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center">VT</span>vertical-slice-template</span>
+<span style="display: flex; align-items: center; gap: 6px; color: var(--fg2)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="5" cy="4" r="1.6"></circle><circle cx="5" cy="12" r="1.6"></circle><circle cx="11" cy="6" r="1.6"></circle><path d="M5 5.6v4.8M11 7.6c0 2-3 1.6-6 2.8"></path></svg>agent/8512-duplicate-title</span>
+<div style="flex: 1"></div>
+<span style="display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 6px; background: var(--island); box-shadow: inset 0 0 0 1px var(--line2); max-width: 420px; min-width: 0"><span style="width: 8px; height: 8px; border-radius: 4px; background: var(--agent); flex: none; animation: {{dotAnim}}"></span><span style="font-weight: 600; flex: none">Claude</span><span class="m" style="font-size: 12px; color: var(--link); flex: none">#8512</span><span style="color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{widget}}</span></span>
+<span style="color: var(--fg2); white-space: nowrap">Todos · TodoCreate</span>
+<span class="ib" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--ok)"><path d="M5 3.5v9l7-4.5z"></path></svg></span>
+</header>
+
+<div style="flex: 1; display: flex; min-height: 0; padding-bottom: 3px">
+<nav aria-label="Tool windows" style="width: 40px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 2px">
+<button class="ib" aria-label="Project" title="Project (⌘1)" style="background: {{stripeProject}}; color: {{stripeProjectFg}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 4.5h4.5l1.5 1.5H14v6.5H2z"></path></svg></button>
+<button class="ib" aria-label="Commit" title="Commit (⌘0)" style="background: {{stripeCommit}}; color: {{stripeCommitFg}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="2.5"></circle><path d="M2 8h3.5M10.5 8H14"></path></svg></button>
+<div style="flex: 1"></div>
+<span class="ib" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M5 3.5v9l7-4.5z"></path></svg></span>
+<span class="ib" aria-hidden="true" style="margin-bottom: 6px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="3" width="12" height="10" rx="1.5"></rect><path d="M4.5 6.5l2 1.8-2 1.8M8 10.5h3"></path></svg></span>
+</nav>
+
+<aside style="width: 280px; flex: none; background: var(--island); border-radius: 10px; margin-right: 6px; display: flex; flex-direction: column; overflow: hidden">
+<sc-if value="{{showProject}}" hint-placeholder-val="{{ true }}">
+<div style="height: 41px; display: flex; align-items: center; padding: 0 12px; font-weight: 600; flex: none">Project</div>
+<div style="padding: 0 12px; display: flex; flex-direction: column">
+<sc-for list="{{tree}}" as="n" hint-placeholder-count="10">
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding-left: {{n.pad}}; color: {{n.color}}; white-space: nowrap"><span style="overflow: hidden; text-overflow: ellipsis">{{n.name}}</span><sc-if value="{{n.agent}}" hint-placeholder-val="{{ false }}"><span title="Changed by Claude" style="margin-left: auto; width: 6px; height: 6px; border-radius: 3px; background: var(--agent); flex: none"></span></sc-if></div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{showCommit}}" hint-placeholder-val="{{ false }}">
+<div style="height: 41px; display: flex; align-items: center; gap: 12px; padding: 0 12px; flex: none; box-shadow: inset 0 -1px 0 var(--line)"><span style="font-weight: 600">Commit</span><span style="color: var(--fg2)">Shelf</span><span style="color: var(--fg2)">Stash</span></div>
+<sc-if value="{{prepared}}" hint-placeholder-val="{{ false }}">
+<div style="margin: 8px 8px 0; padding: 8px 10px; border-radius: 6px; background: var(--infobg); box-shadow: inset 0 0 0 1px var(--inforing); display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Prepared by Claude</span><span style="font-size: 12px; color: var(--fg2)">Review the files and message. Nothing is committed until you press Commit.</span></div>
+</sc-if>
+<div style="padding: 6px 12px 0; display: flex; flex-direction: column">
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap">#8512 Claude<span style="font-weight: 400; color: var(--subtle)">{{clCount}}</span></div>
+<sc-for list="{{changes}}" as="c" hint-placeholder-count="3">
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding-left: 18px; white-space: nowrap"><span style="width: 14px; height: 14px; border-radius: 3px; background: var(--accent); display: flex; align-items: center; justify-content: center; flex: none"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"></path></svg></span><span style="color: {{c.color}}; overflow: hidden; text-overflow: ellipsis">{{c.name}}</span><span style="color: var(--subtle); font-size: 12px">{{c.stat}}</span></div>
+</sc-for>
+<sc-if value="{{committed}}" hint-placeholder-val="{{ false }}"><div style="height: 24px; display: flex; align-items: center; padding-left: 18px; color: var(--subtle)">Nothing to commit</div></sc-if>
+</div>
+<div style="flex: 1"></div>
+<sc-if value="{{prepared}}" hint-placeholder-val="{{ false }}">
+<div style="box-shadow: inset 0 1px 0 var(--line); padding: 8px 10px 6px; display: flex; flex-direction: column; gap: 2px; line-height: 22px"><span>Return 409 for a duplicate todo title</span><span style="height: 8px"></span><span style="color: var(--fg2)">The unique index threw and the request ended as a 500. The handler now returns Duplicate, matched without case, and the endpoint maps it with ToProblem.</span></div>
+<div style="padding: 4px 10px 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--fg2)"><span style="display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="color: var(--ok); flex: none"><path d="M3.5 8.5l3 3 6-7"></path></svg>Code analysis: no new problems</span><span style="display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="color: var(--ok); flex: none"><path d="M3.5 8.5l3 3 6-7"></path></svg>Tests: 5 passed in this session</span></div>
+<div style="padding: 8px 10px 10px; display: flex; gap: 8px"><button onClick="{{commit}}" style="height: 28px; padding: 0 16px; border: 0; border-radius: 4px; background: var(--accent); color: #fff; font-weight: 500">Commit</button><button onClick="{{decline}}" style="height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: var(--island); box-shadow: inset 0 0 0 1px var(--line2)">Decline</button></div>
+</sc-if>
+</sc-if>
+</aside>
+
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; margin-right: 6px">
+<section onClick="{{takeOver}}" style="flex: 1; min-height: 0; background: var(--island); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 38px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 4px">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2">
+<span style="height: 28px; padding: 0 10px; border-radius: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; background: {{t.bg}}; box-shadow: {{t.ring}}"><span style="color: {{t.color}}">{{t.name}}</span><span style="width: 6px; height: 6px; border-radius: 3px; background: {{t.dot}}"></span></span>
+</sc-for>
+</div>
+<div style="height: 32px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; background: var(--elev); box-shadow: inset 0 -1px 0 var(--line), inset 0 1px 0 var(--line); white-space: nowrap">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: var(--agent); flex: none"></span>
+<span style="font-weight: 600">{{followTitle}}</span><span style="color: var(--fg2); overflow: hidden; text-overflow: ellipsis">{{followText}}</span>
+<div style="flex: 1"></div>
+<sc-if value="{{following}}" hint-placeholder-val="{{ true }}"><span style="color: var(--subtle); font-size: 12px">Click the editor, or</span><button onClick="{{takeOver}}" style="height: 24px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--island); box-shadow: inset 0 0 0 1px var(--line2)">Take Over</button></sc-if>
+<sc-if value="{{away}}" hint-placeholder-val="{{ false }}"><button onClick="{{reattach}}" style="height: 24px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--accent); color: #fff">Re-attach <span style="opacity: .8">⌃⌥F</span></button></sc-if>
+</div>
+<div class="m" style="flex: 1; min-height: 0; overflow: hidden; padding-top: 4px; font-size: 13px; color: var(--code)">
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="20">
+<div style="display: flex; height: 22px; align-items: center; background: {{l.bg}}; animation: {{l.anim}}"><span style="width: 40px; text-align: right; color: var(--lnum); flex: none">{{l.no}}</span><span style="width: 3px; height: 22px; margin: 0 9px 0 6px; background: {{l.bar}}; flex: none"></span><span style="display: flex"><sc-for list="{{l.toks}}" as="k" hint-placeholder-count="3"><span class="tk" style="color: {{k.c}}">{{k.t}}</span></sc-for></span><sc-if value="{{l.caret}}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; margin-left: 1px"><span style="width: 2px; height: 18px; background: var(--agent); animation: blink 1s step-end infinite"></span><span style="font-family: Inter, system-ui, sans-serif; font-size: 11px; line-height: 16px; padding: 0 5px; border-radius: 0 3px 3px 0; background: var(--agent); color: var(--onagent)">Claude</span></span></sc-if></div>
+</sc-for>
+</div>
+</section>
+
+<sc-if value="{{showBottom}}" hint-placeholder-val="{{ false }}">
+<section style="height: 236px; flex: none; background: var(--island); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 36px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px; box-shadow: inset 0 -1px 0 var(--line); white-space: nowrap"><span style="font-weight: 600">{{bot.window}}</span><span style="height: 24px; padding: 0 8px; border-radius: 6px; background: var(--tab); box-shadow: inset 0 0 0 1px var(--tabring); display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 3px; background: var(--agent)"></span>{{bot.tab}}</span><div style="flex: 1"></div><span style="color: {{bot.statusColor}}">{{bot.status}}</span></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<sc-if value="{{bot.hasTree}}" hint-placeholder-val="{{ false }}">
+<div style="width: 46%; flex: none; box-shadow: inset -1px 0 0 var(--line); padding: 4px 8px; display: flex; flex-direction: column">
+<sc-for list="{{bot.tree}}" as="r" hint-placeholder-count="5">
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 {{r.pad}}; border-radius: 4px; background: {{r.bg}}; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="color: {{r.color}}; flex: none"><path d="{{r.d}}"></path></svg><span style="overflow: hidden; text-overflow: ellipsis">{{r.name}}</span><span style="margin-left: auto; font-size: 12px; color: var(--subtle)">{{r.ms}}</span></div>
+</sc-for>
+</div>
+</sc-if>
+<div class="m" style="flex: 1; min-width: 0; padding: 6px 12px; font-size: 13px; line-height: 22px; overflow: hidden">
+<sc-for list="{{bot.out}}" as="o" hint-placeholder-count="6"><div class="tk" style="color: {{o.c}}; overflow: hidden; text-overflow: ellipsis">{{o.t}}</div></sc-for>
+</div>
+</div>
+</section>
+</sc-if>
+</main>
+
+<aside aria-label="Claude" style="width: 372px; flex: none; background: var(--island); border-radius: 10px; margin-right: 6px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 41px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px; box-shadow: inset 0 -1px 0 var(--line); white-space: nowrap"><span style="font-weight: 600">Claude</span><span style="color: var(--fg2); overflow: hidden; text-overflow: ellipsis">Duplicate title returns 409</span><div style="flex: 1"></div><span style="height: 22px; padding: 0 8px; border-radius: 6px; background: var(--hover); font-size: 12px; color: var(--fg2); display: flex; align-items: center">Edits and commands: IDE only</span></div>
+<div style="padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 2px; box-shadow: inset 0 -1px 0 var(--line)"><span style="font-size: 12px; color: var(--subtle)">You</span><span>Creating a todo with a title that already exists returns 500. It should be 409.</span></div>
+<div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 6px 6px 8px">
+<sc-for list="{{trail}}" as="r" hint-placeholder-count="8">
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div style="flex: none; padding: 10px 6px 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--subtle)">{{r.head}}</div></sc-if>
+<sc-if value="{{r.say}}" hint-placeholder-val="{{ false }}"><div style="flex: none; padding: 4px 6px 6px">{{r.say}}</div></sc-if>
+<sc-if value="{{r.call}}" hint-placeholder-val="{{ true }}">
+<div style="flex: none; min-height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px; border-radius: 4px; background: {{r.bg}}; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true" style="color: {{r.ic}}; flex: none"><path d="{{r.d}}"></path></svg><span class="m" style="font-size: 12px; color: {{r.nameColor}}; flex: none">{{r.tool}}</span><span style="color: var(--fg2); overflow: hidden; text-overflow: ellipsis; min-width: 0">{{r.target}}</span><span style="margin-left: auto; font-size: 12px; color: {{r.resColor}}; flex: none; animation: {{r.anim}}">{{r.res}}</span><sc-if value="{{r.where}}" hint-placeholder-val="{{ false }}"><span style="height: 18px; padding: 0 6px; border-radius: 4px; background: var(--hover); font-size: 11px; color: var(--fg2); display: flex; align-items: center; flex: none">{{r.where}}</span></sc-if></div>
+</sc-if>
+</sc-for>
+</div>
+<sc-if value="{{waiting}}" hint-placeholder-val="{{ false }}"><div style="margin: 0 8px 8px; padding: 8px 10px; border-radius: 6px; background: var(--warnbg); box-shadow: inset 0 0 0 1px var(--warnring); display: flex; align-items: center; gap: 8px"><span style="font-weight: 600">Waiting for you</span><span style="color: var(--fg2)">Press Commit in the Commit window.</span></div></sc-if>
+<div style="margin: 0 8px 8px; height: 36px; flex: none; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line2); display: flex; align-items: center; padding: 0 10px; color: var(--subtle)">Message Claude. Ask "why?" to expand any step.</div>
+</aside>
+</div>
+
+<footer style="height: 30px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 12px; color: var(--muted); font-size: 12px; white-space: nowrap"><span>{{statusText}}</span><div style="flex: 1"></div><span>UTF-8</span><span>C# 13</span><span>agent/8512-duplicate-title</span></footer>
+
+<div style="height: 44px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--island); box-shadow: inset 0 1px 0 var(--line2); white-space: nowrap">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--subtle)">Replay</span>
+<button onClick="{{restart}}" class="gh" style="height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent">Restart</button>
+<button onClick="{{toggle}}" style="height: 28px; min-width: 72px; padding: 0 14px; border: 0; border-radius: 4px; background: var(--accent); color: #fff; font-weight: 500">{{playLabel}}</button>
+<button onClick="{{back}}" class="gh" style="height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px var(--line2)">Back</button>
+<button onClick="{{next}}" class="gh" style="height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px var(--line2)">Step</button>
+<span style="width: 1px; height: 16px; background: var(--line2); margin: 0 4px"></span>
+<sc-for list="{{phases}}" as="p" hint-placeholder-count="4">
+<button onClick="{{p.go}}" class="gh" style="height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: {{p.bg}}; color: {{p.color}}; font-weight: {{p.weight}}">{{p.name}}</button>
+</sc-for>
+<div style="flex: 1"></div>
+<span style="color: var(--fg2)">{{counter}}</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Theme"},"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { i: 6, playing: false, awayAt: null, declined: false };
+    const I = { grep: 'M11 11l3 3M7 2.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0-9z', read: 'M4 2.5h5l3 3v8H4zM9 2.5v3h3', explore: 'M8 2.5l1.3 3.2 3.2 1.3-3.2 1.3L8 11.5 6.7 8.3 3.5 7l3.2-1.3z', refs: 'M3 4h10M3 8h10M3 12h6', edit: 'M3 13l.6-2.8 7-7 2.2 2.2-7 7zM9.6 4.2l2.2 2.2', add: 'M4 2.5h5l3 3v8H4zM8 7.5v4M6 9.5h4', build: 'M3 13l5-5M7.5 3.5l5 5 1.2-1.2-5-5zM7.5 3.5L6 5', run: 'M5 3.5v9l7-4.5z', test: 'M3.5 8.5l3 3 6-7', stop: 'M4.5 4.5h7v7h-7z', http: 'M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 0 0 0-11zM2.5 8h11M8 2.5c-2 2-2 9 0 11M8 2.5c2 2 2 9 0 11', commit: 'M8 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5zM2 8h3.5M10.5 8H14', you: 'M8 3a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5zM3.5 13c.5-2.5 2.2-3.5 4.5-3.5s4 1 4.5 3.5' };
+    this.I = I;
+    // ph: phase. own: Claude's own read tool (trail only). ide: an IDE tool, shown in `where`.
+    this.S = [
+      { ph: 0, say: 'Reproducing first: where does a duplicate title end up?', ms: 1600 },
+      { ph: 0, own: 1, d: I.grep, tool: 'Grep', target: 'TodoCreate', res: '6 files', ms: 900 },
+      { ph: 0, own: 1, d: I.read, tool: 'Read', target: 'TodoCreateHandler.cs', res: '15 lines', ms: 900 },
+      { ph: 0, own: 1, d: I.explore, tool: 'Explore', target: 'how other handlers report Duplicate', res: 'TodoRename', ms: 1500 },
+      { ph: 0, d: I.refs, tool: 'find_references', target: 'Errors.ToProblem', res: '4 usages', where: 'Find', bot: 'find', ms: 1700 },
+      { ph: 1, say: 'Cause: the unique index throws and nothing catches it. Fix in the handler, map it in the endpoint, add a test.', bot: 'none', ms: 2200 },
+      { ph: 1, k: 'e1', d: I.edit, tool: 'replace_in_file', target: 'TodoCreateHandler.cs', res: '+8 −1', where: 'Editor', file: 'handler', ms: 2400 },
+      { ph: 1, k: 'e2', d: I.edit, tool: 'replace_in_file', target: 'TodoCreateEndpoint.cs', res: '+1 −1', where: 'Editor', file: 'endpoint', ms: 1800 },
+      { ph: 1, k: 'e3', d: I.add, tool: 'create_new_file', target: 'TodoCreateDuplicateTests.cs', res: '+24', where: 'Editor', file: 'test', ms: 3200 },
+      { ph: 2, d: I.build, tool: 'build_project', target: 'vertical-slice-template', res: 'succeeded', where: 'Build', bot: 'build', ms: 1800 },
+      { ph: 2, d: I.test, tool: 'run_tests', target: 'Todos · TodoCreate', res: '1 failed', bad: 1, where: 'Run', bot: 'fail', ms: 2400 },
+      { ph: 2, say: 'One failing: titles that differ only by case get past the index. Comparing on a normalised key.', ms: 2200 },
+      { ph: 2, k: 'e4', d: I.edit, tool: 'replace_in_file', target: 'TodoCreateHandler.cs', res: '+1 −1', where: 'Editor', file: 'handler', ms: 2000 },
+      { ph: 2, d: I.test, tool: 'rerun_failed_tests', target: 'Todos · TodoCreate', res: '5 passed', where: 'Run', bot: 'pass', ms: 2000 },
+      { ph: 2, d: I.run, tool: 'execute_run_configuration', target: 'api: dotnet watch', res: 'listening', where: 'Run', bot: 'run', ms: 1900 },
+      { ph: 2, d: I.http, tool: 'http_run_request', target: 'todos.http · create duplicate', res: '409', where: 'Run', bot: 'http', ms: 2200 },
+      { ph: 2, d: I.stop, tool: 'stop_run', target: 'api: dotnet watch', res: 'stopped', where: 'Run', ms: 1100 },
+      { ph: 3, k: 'prep', d: I.commit, tool: 'prepare_commit', target: '3 files', res: 'checks passed', where: 'Commit', bot: 'none', left: 'commit', wait: 1, ms: 0 },
+      { ph: 3, k: 'done', you: 1, d: I.you, tool: 'You', target: 'pressed Commit', res: 'a41c9e2', where: 'Commit', left: 'commit', ms: 1400 },
+      { ph: 3, say: 'Committed a41c9e2 on agent/8512-duplicate-title. Not pushed.', ms: 0 }
+    ];
+    this.at = {};
+    this.S.forEach((s, n) => { if (s.k) this.at[s.k] = n; });
+    // A line is [text, addedAt, removedAt]; the keys name the edit step.
+    this.F = {
+      handler: { name: 'TodoCreateHandler.cs', lines: [
+        ['namespace Todos.Create;'], [''],
+        ['public sealed class TodoCreateHandler(AppDb db)'], ['{'],
+        ['    public async Task<Errors<Duplicate, ReferenceMissing>> Handle('],
+        ['        TodoCreateCommand command, CancellationToken ct)'], ['    {'],
+        ['        if (!await db.Lists.AnyAsync(l => l.Id == command.ListId, ct))'],
+        ['            return new ReferenceMissing("list", command.ListId);'], [''],
+        ['        db.Todos.Add(Todo.From(command));', null, 'e4'],
+        ['        db.Todos.Add(Todo.From(command, TitleKey.Of(command.Title)));', 'e4'],
+        ['        await db.SaveChangesAsync(ct);', null, 'e1'],
+        ['        try', 'e1'], ['        {', 'e1'], ['            await db.SaveChangesAsync(ct);', 'e1'], ['        }', 'e1'],
+        ['        catch (DbUpdateException e) when (e.IsUniqueViolation())', 'e1'], ['        {', 'e1'],
+        ['            return new Duplicate("title", command.Title);', 'e1'], ['        }', 'e1'],
+        ['        return Errors.None;'], ['    }'], ['}']
+      ] },
+      endpoint: { name: 'TodoCreateEndpoint.cs', lines: [
+        ['namespace Todos.Create;'], [''], ['public static class TodoCreateEndpoint'], ['{'],
+        ['    public static void Map(IEndpointRouteBuilder app) =>'],
+        ['        app.MapPost("/todos", async (TodoCreateCommand command,'],
+        ['            TodoCreateHandler handler, CancellationToken ct) =>'], ['        {'],
+        ['            var result = await handler.Handle(command, ct);'],
+        ['            return result.IsNone ? Results.Created() : Results.BadRequest();', null, 'e2'],
+        ['            return result.IsNone ? Results.Created() : result.ToProblem();', 'e2'],
+        ['        });'], ['}']
+      ] },
+      test: { name: 'TodoCreateDuplicateTests.cs', lines: [
+        'namespace Todos.Tests;', '', 'public sealed class TodoCreateDuplicateTests(ApiFixture api)', '    : IClassFixture<ApiFixture>', '{',
+        '    [Fact]', '    public async Task Duplicate_title_returns_409()', '    {', '        await api.CreateTodo("Buy milk");', '',
+        '        var response = await api.CreateTodo("Buy milk");', '', '        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);', '    }', '',
+        '    [Fact]', '    public async Task Duplicate_title_is_case_insensitive()', '    {', '        await api.CreateTodo("Buy milk");', '',
+        '        var response = await api.CreateTodo("BUY MILK");', '        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);', '    }', '}'
+      ].map((t) => [t, 'e3']) }
+    };
+  }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  go(i, playing) {
+    clearTimeout(this.timer);
+    const n = Math.max(0, Math.min(this.S.length - 1, i));
+    const s = this.S[n];
+    const run = !!playing && !s.wait && n < this.S.length - 1;
+    this.setState({ i: n, playing: run, declined: false });
+    if (run) this.timer = setTimeout(() => this.go(n + 1, true), s.ms);
+  }
+  toks(text) {
+    const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*")|\b(namespace|public|sealed|class|static|async|await|return|new|var|if|try|catch|when|void|with)\b|\b([A-Z][A-Za-z0-9_]*)(?=\()|\b(\d+)\b/g;
+    const out = []; let last = 0; let m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push({ t: text.slice(last, m.index), c: 'inherit' });
+      out.push({ t: m[0], c: m[1] ? 'var(--d)' : m[2] ? 'var(--s)' : m[3] ? 'var(--k)' : m[4] ? 'var(--f)' : 'var(--n)' });
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) out.push({ t: text.slice(last), c: 'inherit' });
+    return out;
+  }
+  // The last value of `key` set at or before step n.
+  last(key, n, fallback) {
+    for (let j = n; j >= 0; j--) if (this.S[j][key] !== undefined) return this.S[j][key];
+    return fallback;
+  }
+  bottom(kind) {
+    const ok = 'var(--ok)', bad = 'var(--bad)', dim = 'var(--subtle)', fg = 'inherit';
+    const P = 'M3.5 8.5l3 3 6-7', X = 'M4 4l8 8M12 4l-8 8';
+    const t = (name, pass, ms, pad, sel) => ({ name, d: pass ? P : X, color: pass ? ok : bad, ms, pad: pad + 'px', bg: sel ? 'var(--sel)' : 'transparent' });
+    const tests = (pass) => [
+      t('TodoCreateTests', true, '212 ms', 6), t('Creates_a_todo', true, '71 ms', 24), t('Unknown_list_is_rejected', true, '58 ms', 24), t('Trims_the_title', true, '83 ms', 24),
+      t('TodoCreateDuplicateTests', pass, pass ? '96 ms' : '143 ms', 6), t('Duplicate_title_returns_409', true, '52 ms', 24), t('Duplicate_title_is_case_insensitive', pass, pass ? '44 ms' : '91 ms', 24, !pass)
+    ];
+    const o = (t, c) => ({ t, c: c || fg });
+    const B = {
+      find: { window: 'Find', tab: 'Usages of ToProblem', status: '4 usages', statusColor: dim, out: [o('Todos/Rename/TodoRenameEndpoint.cs:11   : result.ToProblem();'), o('Todos/Complete/TodoCompleteEndpoint.cs:10   : result.ToProblem();'), o('Lists/Create/ListCreateEndpoint.cs:12   : result.ToProblem();'), o('Lists/Delete/ListDeleteEndpoint.cs:9   : result.ToProblem();')] },
+      build: { window: 'Build', tab: 'vertical-slice-template', status: 'Build succeeded · 3.1 s', statusColor: ok, out: [o('dotnet build -c Debug', dim), o('  Todos -> bin/Debug/net9.0/Todos.dll'), o('  Todos.Tests -> bin/Debug/net9.0/Todos.Tests.dll'), o('Build succeeded.'), o('    0 Warning(s)   0 Error(s)', dim)] },
+      fail: { window: 'Run', tab: 'Todos · TodoCreate', status: '1 failed · 4 passed · 355 ms', statusColor: bad, hasTree: true, tree: tests(false), out: [o('Duplicate_title_is_case_insensitive', bad), o('Assert.Equal() Failure', bad), o('Expected: Conflict'), o('Actual:   Created'), o('   at TodoCreateDuplicateTests.cs:line 22', dim)] },
+      pass: { window: 'Run', tab: 'Todos · TodoCreate', status: '5 passed · 308 ms', statusColor: ok, hasTree: true, tree: tests(true), out: [o('Rerun Failed Tests', dim), o('Passed!  Failed: 0, Passed: 1, Total: 1'), o('All 5 tests of the configuration pass.', ok)] },
+      run: { window: 'Run', tab: 'api: dotnet watch', status: 'Running', statusColor: ok, out: [o('dotnet watch run --project src/Api', dim), o('info: Now listening on: http://localhost:5080', fg), o('info: Application started. Press Ctrl+C to shut down.'), o('info: Hosting environment: Development')] },
+      http: { window: 'Run', tab: 'todos.http · create duplicate', status: '409 Conflict · 38 ms', statusColor: ok, out: [o('POST http://localhost:5080/todos', dim), o('{ "listId": 1, "title": "Buy milk" }', dim), o(''), o('HTTP/1.1 409 Conflict'), o('{ "title": "Duplicate", "detail": "title: Buy milk", "status": 409 }')] }
+    };
+    return B[kind] || { window: '', tab: '', status: '', statusColor: fg, out: [] };
+  }
+  renderVals() {
+    const S = this.S, i = this.state.i, s = S[i], away = this.state.awayAt !== null;
+    const v = away ? Math.min(this.state.awayAt, i) : i;   // the step the window shows
+    const live = this.state.playing;
+    const fileKey = this.last('file', v, 'handler');
+    const left = this.last('left', v, 'project');
+    const botKind = this.last('bot', v, 'none');
+    const edited = (k) => this.at[k] <= i;
+    const declined = this.state.declined && i === this.at.prep;
+    const done = i >= this.at.done, prepared = i === this.at.prep && !away && !declined;
+
+    let no = 0, lastFresh = -1;
+    const vis = this.F[fileKey].lines.filter((l) => (!l[1] || this.at[l[1]] <= i) && !(l[2] && this.at[l[2]] <= i));
+    vis.forEach((l, n) => { if (l[1] && this.at[l[1]] === i) lastFresh = n; });
+    let nth = 0;
+    const lines = vis.map((l, n) => {
+      const mine = !!l[1] && !done, fresh = mine && this.at[l[1]] === i;
+      const delay = fresh ? (nth++) * 70 : 0;
+      return { no: ++no, toks: this.toks(l[0]), bg: fresh ? 'var(--insnew)' : mine ? 'var(--ins)' : 'transparent', bar: mine ? 'var(--gut)' : 'transparent', anim: fresh && live ? 'land .12s ' + delay + 'ms both' : 'none', caret: n === lastFresh && !done };
+    });
+
+    const names = { handler: 'TodoCreateHandler.cs', endpoint: 'TodoCreateEndpoint.cs', test: 'TodoCreateDuplicateTests.cs' };
+    const open = [['handler', 'e1'], ['endpoint', 'e2'], ['test', 'e3']].filter((f) => edited(f[1]) || f[0] === fileKey);
+    const tabs = open.map((f) => ({ name: names[f[0]], color: !edited(f[1]) || done ? 'inherit' : f[0] === 'test' ? 'var(--vadd)' : 'var(--vmod)', bg: f[0] === fileKey ? 'var(--tab)' : 'transparent', ring: f[0] === fileKey ? 'inset 0 0 0 1px var(--tabring)' : 'none', dot: done || !edited(f[1]) ? 'transparent' : 'var(--agent)' }));
+
+    const T = (name, depth, key, added) => ({ name, pad: (depth * 16) + 'px', agent: !!key && edited(key) && !done, color: key && edited(key) && !done ? (added ? 'var(--vadd)' : 'var(--vmod)') : 'inherit', hide: added && !edited(key) });
+    const tree = [T('vertical-slice-template', 0), T('src', 1), T('Todos', 2), T('Create', 3), T('TodoCreateCommand.cs', 4), T('TodoCreateEndpoint.cs', 4, 'e2'), T('TodoCreateHandler.cs', 4, 'e1'), T('Rename', 3), T('Todo.cs', 3), T('Errors', 2), T('tests', 1), T('Todos.Tests', 2), T('ApiFixture.cs', 3), T('TodoCreateDuplicateTests.cs', 3, 'e3', true), T('TodoCreateTests.cs', 3), T('todos.http', 1)].filter((n) => !n.hide);
+
+    let ph = -1;
+    const phaseNames = ['Understand', 'Implement', 'Dev QA', 'Commit'];
+    const trail = S.slice(0, i + 1).map((r, n) => {
+      const head = r.ph !== ph ? phaseNames[r.ph] : ''; ph = r.ph;
+      const cur = n === i, running = cur && live;
+      return { head, say: r.say || '', call: !r.say, d: r.d, tool: r.tool, target: r.target, where: r.own ? '' : r.where,
+        res: running ? 'running' : r.res, resColor: r.bad ? 'var(--bad)' : 'var(--subtle)', anim: running ? 'pulse 1.2s ease-in-out infinite' : 'none',
+        ic: r.own ? 'var(--subtle)' : r.you ? 'var(--accent)' : 'var(--agent)', nameColor: r.own ? 'var(--fg2)' : 'var(--fg)', bg: cur ? 'var(--hover)' : 'transparent' };
+    }).slice(-17);
+    if (declined) trail.push({ head: '', say: '', call: true, d: this.I.you, tool: 'You', target: 'declined the commit', where: 'Commit', res: '', resColor: 'var(--subtle)', anim: 'none', ic: 'var(--accent)', nameColor: 'var(--fg)', bg: 'var(--hover)' }, { head: '', say: 'Not committed. Tell me what to change and I will prepare it again.', call: false });
+
+    const behind = away ? i - this.state.awayAt : 0;
+    const waiting = !!s.wait && !declined;
+    const stepText = s.say ? 'thinking' : s.tool + ' · ' + s.target;
+    const phases = phaseNames.map((name, p) => ({ name, go: () => this.go(S.findIndex((x) => x.ph === p), false), bg: s.ph === p ? 'var(--sel)' : 'transparent', color: s.ph === p ? 'var(--fg)' : 'var(--fg2)', weight: s.ph === p ? 600 : 400 }));
+    const on = 'var(--accent)', off = 'transparent';
+
+    return {
+      theme: this.props.theme ?? 'light',
+      widget: waiting ? 'needs you: Commit' : i === S.length - 1 ? 'done' : stepText,
+      dotAnim: live ? 'pulse 1.2s ease-in-out infinite' : 'none',
+      stripeProject: left === 'project' ? on : off, stripeProjectFg: left === 'project' ? '#fff' : 'var(--muted)',
+      stripeCommit: left === 'commit' ? on : off, stripeCommitFg: left === 'commit' ? '#fff' : 'var(--muted)',
+      showProject: left === 'project', showCommit: left === 'commit', tree,
+      prepared, committed: done && left === 'commit', clCount: done ? '' : '3 files',
+      changes: done ? [] : [{ name: 'TodoCreateDuplicateTests.cs', stat: '+24', color: 'var(--vadd)' }, { name: 'TodoCreateEndpoint.cs', stat: '+1 −1', color: 'var(--vmod)' }, { name: 'TodoCreateHandler.cs', stat: '+9 −2', color: 'var(--vmod)' }],
+      tabs, lines,
+      following: !away, away,
+      followTitle: away ? 'You have the window' : 'Following Claude',
+      followText: away ? (waiting ? 'Claude needs you: a commit is ready' : behind > 0 ? 'Claude is still working · ' + behind + ' new step' + (behind > 1 ? 's' : '') : 'Claude is still working') : 'step ' + (i + 1) + ' · ' + stepText,
+      showBottom: botKind !== 'none', bot: this.bottom(botKind),
+      trail, waiting,
+      statusText: waiting ? 'Claude prepared a commit and is waiting for you' : done ? 'Committed a41c9e2' : 'Claude · ' + stepText,
+      phases, counter: 'Step ' + (i + 1) + ' of ' + S.length,
+      playLabel: live ? 'Pause' : 'Play',
+      toggle: () => live ? this.go(i, false) : this.go(i >= S.length - 1 ? 0 : waiting ? i + 1 : i, true),
+      restart: () => { this.setState({ awayAt: null }); this.go(0, true); },
+      back: () => this.go(i - 1, false), next: () => this.go(i + 1, false),
+      takeOver: () => { if (!away) this.setState({ awayAt: i }); },
+      reattach: (e) => { if (e && e.stopPropagation) e.stopPropagation(); this.setState({ awayAt: null }); },
+      commit: () => this.go(this.at.done, true),
+      decline: () => this.setState({ declined: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

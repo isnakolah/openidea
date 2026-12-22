@@ -36,7 +36,6 @@ for (const theme of ["light", "dark"] as const) {
           error: null,
           tasks: new Map([[task.id, task]]),
           entries: new Map([[task.id, []]]),
-          sessionLocation: "editor",
         });
         store.openTask(task.id);
       },
@@ -90,7 +89,6 @@ for (const theme of ["light", "dark"] as const) {
           error: null,
           tasks: new Map([[task.id, { ...task, status: "running" }]]),
           entries: new Map([[task.id, []]]),
-          sessionLocation: "editor",
         });
         store.openTask(task.id);
       },

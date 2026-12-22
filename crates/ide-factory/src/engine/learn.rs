@@ -79,7 +79,7 @@ pub(super) fn from_returns(c: &mut Change<'_>, id: u32) {
     let Some(task) = c.state.tasks.get(&id).filter(|t| !t.finds) else { return };
     let mut found: Vec<(String, String)> = Vec::new();
     for (i, k) in task.candidates.iter().enumerate() {
-        let Some(failed) = k.note.as_deref().filter(|n| k.state == CandidateState::Returned && *n != work::ASKED)
+        let Some(failed) = k.note.as_deref().filter(|n| k.state == CandidateState::Returned && !work::faultless(n))
         else {
             continue;
         };

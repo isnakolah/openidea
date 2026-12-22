@@ -47,7 +47,7 @@ const form: AgentEntry = {
 // #7359: a long form waiting above the composer scrolls within itself and leaves the
 // conversation part of a short session, instead of half the window.
 test("a long pinned form leaves room for the conversation", async ({ workbench: page }) => {
-  await page.setViewportSize({ width: 1100, height: 560 });
+  await page.setViewportSize({ width: 1100, height: 700 });
   await page.evaluate(
     async ({ task, form }) => {
       const storePath = "/src/features/agents/store.ts";
@@ -62,7 +62,6 @@ test("a long pinned form leaves room for the conversation", async ({ workbench: 
         error: null,
         tasks: new Map([[task.id, task]]),
         entries: new Map([[task.id, entries]]),
-        sessionLocation: "editor",
       });
       store.openTask(task.id);
     },

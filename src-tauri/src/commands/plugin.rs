@@ -760,6 +760,20 @@ impl ide_host::plugins::SecretStore for KeychainSecrets {
         }
         .map_err(|e| e.to_string())
     }
+
+    /// Reads the items' attributes only, so the keychain doesn't ask about their values.
+    fn names(&self, plugin: &str) -> Vec<String> {
+        use security_framework::item::{ItemClass, ItemSearchOptions, Limit};
+        // Nothing stored is an error (`errSecItemNotFound`) too.
+        let found = ItemSearchOptions::new()
+            .class(ItemClass::generic_password())
+            .service(&Self::service(plugin))
+            .load_attributes(true)
+            .limit(Limit::All)
+            .search()
+            .unwrap_or_default();
+        found.iter().filter_map(|item| item.simplify_dict()?.remove("acct")).collect()
+    }
 }
 
 #[cfg(target_os = "macos")]

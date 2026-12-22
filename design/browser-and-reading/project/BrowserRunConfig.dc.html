@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Run configurations open in the IDE browser</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7aa5fb}a:hover{color:#a3c1fd}
+button{font:inherit;color:inherit;cursor:pointer}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:12px}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:#26282c;font-family:Inter,system-ui,sans-serif;font-size:13px;color:#d1d3d9;padding:40px 48px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px">
+
+<section style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:4px;min-height:74px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">1 · Configurations with a URL open here</h2><p style="margin:0;color:#9fa2a8;line-height:1.45">The title bar shows where the app runs. Switch configuration lists the others; each with an application URL gets a globe and opens in an IDE tab once the app answers.</p></div>
+<div style="background:#191a1c;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:6px;background:#2e4d89;color:#dfe1e5;align-self:flex-start"><span style="width:7px;height:7px;border-radius:4px;background:#6db083"></span><span style="font-family:'JetBrains Mono',monospace;font-size:12.5px">localhost:57293</span><span style="color:#b8c7e8;font-size:12px">› Switch configuration</span></div>
+<div role="listbox" aria-label="Run configurations" style="background:#26282c;border:1px solid #33353b;border-radius:9px;box-shadow:0 10px 26px rgba(0,0,0,.4);padding:5px;display:flex;flex-direction:column;gap:1px">
+<div role="option" aria-selected="true" style="display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-radius:5px;background:#2e4d89"><span style="display:flex;align-items:center;gap:8px;color:#dfe1e5"><span style="color:#6db083;font-weight:600;font-size:11px">C#</span>VerticalSlice.Api: https<span style="flex:1"></span><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#a3c1fd" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg></span><code style="color:#b8c7e8;padding-left:22px">https://localhost:57293/swagger</code></div>
+<div role="option" style="display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-radius:5px"><span style="display:flex;align-items:center;gap:8px"><span style="color:#6db083;font-weight:600;font-size:11px">C#</span>VerticalSlice.Api: http<span style="flex:1"></span><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#538af9" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg></span><code style="color:#8c8f95;padding-left:22px">https://localhost:57293/swagger</code></div>
+<div role="option" style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:5px"><span style="color:#6db083;font-weight:600;font-size:11px">C#</span>All tests<span style="flex:1"></span><span style="font-size:11.5px;color:#73767c">no URL</span></div>
+<div style="height:1px;background:#33353b;margin:4px 6px"></div>
+<div style="padding:6px 10px;color:#b4b7bd">Edit Configurations…</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;color:#9fa2a8;font-size:12.5px;line-height:1.45">
+<span><b style="color:#d1d3d9;font-weight:500">Run again</b> reuses the same tab and reloads it.</span>
+<span><b style="color:#d1d3d9;font-weight:500">Stop</b> leaves the tab open and shows "App stopped" over the page.</span>
+<span>Claude's <code>browser_navigate</code> starts the configuration first when its app isn't running.</span>
+</div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:4px;min-height:74px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">2 · Where it opens is a run setting</h2><p style="margin:0;color:#9fa2a8;line-height:1.45">Read from <code>launchSettings.json</code>; the choice is the IDE's own and isn't written back.</p></div>
+<div style="background:#191a1c;border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px">
+<b style="font-weight:600;color:#dfe1e5">VerticalSlice.Api: https</b>
+<div style="display:grid;grid-template-columns:120px minmax(0,1fr);row-gap:10px;column-gap:12px;align-items:center">
+<span style="color:#9fa2a8">Launch profile</span><span style="height:28px;display:flex;align-items:center;padding:0 8px;border:1px solid #40434a;border-radius:5px">https</span>
+<span style="color:#9fa2a8">Application URL</span><code style="color:#bcbec4">https://localhost:57293</code>
+<span style="color:#9fa2a8">Launch URL</span><code style="color:#bcbec4">swagger</code>
+</div>
+<div style="height:1px;background:#26282c"></div>
+<div role="radiogroup" aria-label="After launch, open the URL in" style="display:flex;flex-direction:column;gap:8px">
+<span style="color:#9fa2a8">After launch, open the URL in</span>
+<sc-for list="{{opens}}" as="o" hint-placeholder-count="3">
+<button role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:2px 0;text-align:left"><span style="width:16px;height:16px;border-radius:8px;border:1px solid {{o.ring}};display:flex;align-items:center;justify-content:center"><span style="width:8px;height:8px;border-radius:4px;background:{{o.dot}}"></span></span>{{o.label}}</button>
+</sc-for>
+</div>
+<div style="padding:10px 12px;border-radius:8px;background:#212326;color:#9fa2a8;font-size:12.5px;line-height:1.45">{{openNote}}</div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:4px;min-height:74px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">3 · Cookies are kept per project</h2><p style="margin:0;color:#9fa2a8;line-height:1.45">Each project has its own browser profile. Signing in to one project's app doesn't sign you in anywhere else, and Safari never sees these cookies.</p></div>
+<div style="background:#191a1c;border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:20px;height:20px;border-radius:5px;background:#3871e1;color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center">VT</span><b style="font-weight:600;color:#dfe1e5">vertical-slice-template</b><span style="flex:1"></span><span style="font-size:12px;color:#8c8f95">Site data</span></div>
+<sc-for list="{{sites}}" as="s" hint-placeholder-count="2">
+<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:#212326">
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><code style="color:#dfe1e5">{{s.origin}}</code><span style="font-size:12px;color:#8c8f95">{{s.what}}</span></span>
+<sc-if value="{{s.kept}}" hint-placeholder-val="{{ true }}"><button onClick="{{s.clear}}" style="height:26px;padding:0 10px;border:1px solid #40434a;border-radius:6px;background:transparent">Clear</button></sc-if>
+<sc-if value="{{s.cleared}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;color:#6db083">Cleared</span></sc-if>
+</div>
+</sc-for>
+<div style="display:flex;flex-direction:column;gap:8px;color:#9fa2a8;font-size:12.5px;line-height:1.45;padding-top:4px">
+<span>Claude uses the same profile, so it's signed in when you are, and only in this project.</span>
+<span>Kept when the IDE restarts. Removed with the project's data.</span>
+</div>
+<button onClick="{{clearAll}}" style="align-self:flex-start;height:28px;padding:0 10px;border:1px solid #5a3a3d;border-radius:6px;background:transparent;color:#f57e84">Clear all site data for this project…</button>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { open: 'ide', cleared: {} }; }
+  renderVals() {
+    const s = this.state;
+    const O = [['ide', 'OpenIDEA browser'], ['system', 'System browser'], ['none', "Don't open"]];
+    const NOTE = { ide: 'Opens https://localhost:57293/swagger in an IDE tab. Your launchSettings.json has launchBrowser: false, which only affects dotnet run outside the IDE.', system: 'Opens in your default browser, with its own cookies, as dotnet run would with launchBrowser: true.', none: 'The app starts without opening anything. The globe stays, so you can open the URL from the run widget.' };
+    const S = [['https://localhost:57293', 'Cookies · local storage · signed in'], ['Your sign-in provider', 'Cookies from LoginWithProvider sign-ins']];
+    return {
+      opens: O.map((o) => ({ label: o[1], on: s.open === o[0], ring: s.open === o[0] ? '#3871e1' : '#6f737a', dot: s.open === o[0] ? '#3871e1' : 'transparent', pick: () => this.setState({ open: o[0] }) })),
+      openNote: NOTE[s.open],
+      sites: S.map((x, i) => ({ origin: x[0], what: s.cleared[i] ? 'No site data' : x[1], kept: !s.cleared[i], cleared: !!s.cleared[i], clear: () => this.setState({ cleared: { ...s.cleared, [i]: true } }) })),
+      clearAll: () => this.setState({ cleared: { 0: true, 1: true } })
+    };
+  }
+}
+</script>
+</body>
+</html>

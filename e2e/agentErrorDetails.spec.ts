@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { AgentEntry, AgentTask } from "../src/bindings";
-import { expect, openFromTree, test } from "./fixtures";
+import { agentList, expect, openFromTree, test } from "./fixtures";
 
 const policyMessage = "This content was flagged for possible cybersecurity risk.";
 const policyDetails = "Contact support if this is unexpected.";
@@ -54,7 +54,7 @@ async function showFailure(page: Page) {
         entries: new Map(),
         unread: new Set(),
       });
-      await store.openTaskInEditorLocation(task.id);
+      await store.openTask(task.id);
     },
     { task, entries },
   );
@@ -64,7 +64,8 @@ for (const width of [1400, 700]) {
   test(`preserves saved Codex error details and code at width ${width}`, async ({ workbench: page }) => {
     await page.setViewportSize({ width, height: 900 });
     await showFailure(page);
-    const error = page.getByRole("alert").filter({ hasText: policyMessage });
+    // The reply itself: the banner over the message box repeats its first sentence.
+    const error = page.getByRole("alert").filter({ hasText: policyMessage }).filter({ hasText: policyDetails });
     await expect(error).toBeVisible();
     await expect(error).toContainText(policyDetails);
     await expect(error).toContainText("Codex error: cyberPolicy");
@@ -74,8 +75,13 @@ for (const width of [1400, 700]) {
     expect(await error.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     // A different editor must not replace the saved failure with a generic task status.
     await openFromTree(page, "README.md");
-    await page.getByRole("button", { name: "Agents", exact: true }).click();
-    await page.getByRole("tree", { name: "Agent tasks", exact: true }).getByText(task.title, { exact: true }).click();
+    const toggle = page
+      .getByRole("toolbar", { name: "Right tool windows" })
+      .getByRole("button", { name: "Agents", exact: true });
+    if (await error.isVisible()) await toggle.click();
+    await expect(error).toBeHidden();
+    await toggle.click();
+    await agentList(page).getByText(task.title, { exact: true }).click();
     await expect(error).toContainText(diagnostics);
   });
 }

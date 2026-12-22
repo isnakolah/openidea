@@ -1,0 +1,100 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-21T12:00:00Z"
+ },
+ "title": "OpenIDEA top and bottom bars",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "MainCompact.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1288,
+   "h": 810,
+   "title": "Compact view, playable",
+   "is_interactive": true
+  },
+  "Compact.dc.html": {
+   "x": 0,
+   "y": 930,
+   "w": 1384,
+   "h": 1410,
+   "title": "Compact, moment by moment"
+  },
+  "Highlighted.dc.html": {
+   "x": 0,
+   "y": 2460,
+   "w": 1440,
+   "h": 980,
+   "title": "Highlighted"
+  },
+  "Lead.dc.html": {
+   "x": 0,
+   "y": 3560,
+   "w": 1440,
+   "h": 800,
+   "title": "Who leads, under the work"
+  },
+  "Main.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "The bars, playable",
+   "is_interactive": true
+  },
+  "Light.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 690,
+   "title": "Islands Light"
+  },
+  "Popups.dc.html": {
+   "x": 1520,
+   "y": 1830,
+   "w": 1440,
+   "h": 600,
+   "title": "The popups"
+  },
+  "Standard.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1710,
+   "title": "The standard"
+  },
+  "StatesTop.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 2967,
+   "title": "Every state, top bar"
+  },
+  "StatesBottom.dc.html": {
+   "x": 6080,
+   "y": 0,
+   "w": 1440,
+   "h": 2667,
+   "title": "Every state, bottom bar"
+  }
+ },
+ "order": [
+  "MainCompact.dc.html",
+  "Compact.dc.html",
+  "Highlighted.dc.html",
+  "Lead.dc.html",
+  "Main.dc.html",
+  "Light.dc.html",
+  "Popups.dc.html",
+  "Standard.dc.html",
+  "StatesTop.dc.html",
+  "StatesBottom.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

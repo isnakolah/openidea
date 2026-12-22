@@ -48,6 +48,8 @@ fn task_check(check: &StandingCheck) -> TaskCheck {
         candidate: None,
         proof: Vec::new(),
         from_comment: false,
+        test: None,
+        untested: None,
     }
 }
 

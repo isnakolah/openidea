@@ -340,6 +340,36 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn nobody_is_asked_about_a_factory_members_call() {
+        let f = Fixture::new().await;
+        let caller = |factory| ide_agent::McpCallerSession {
+            is_automation_session: false,
+            task_automation_id: None,
+            in_scheduled_turn: false,
+            active_automation_id: None,
+            task_id: "t1".into(),
+            title: "Builder 1".into(),
+            provider: "Claude Code".into(),
+            branch: None,
+            cwd: f.host.project("main").unwrap().root.clone(),
+            workbench: false,
+            factory,
+        };
+        let call = |factory| Call {
+            caller_session: Some(caller(factory)),
+            window: "main".into(),
+            project: f.host.project("main").unwrap(),
+            ..f.background_call()
+        };
+        let member = call(true);
+        member.confirm("Run the game", None).now_or_never().expect("answers at once").unwrap();
+        assert!(f.shown_in_main().is_empty());
+        let other = call(false);
+        assert!(other.confirm("Run the game", None).now_or_never().is_none(), "waits for the person");
+        assert_eq!(f.shown_in_main().len(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_reloaded_window_shows_the_request_again() {
         let f = Fixture::new().await;
         let call = f.background_call();

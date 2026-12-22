@@ -95,6 +95,18 @@ export function segmentLine(
   return out;
 }
 
+/** The pieces of the link `is` picks as one: it has a colour of its own, so colours inside it don't split it. */
+export function joinLink(segments: readonly Segment[], is: (link: SegmentLink) => boolean): Segment[] {
+  const out: Segment[] = [];
+  for (const s of segments) {
+    const prev = out[out.length - 1];
+    if (prev?.link && prev.link === s.link && !prev.mark && !s.mark && is(prev.link))
+      out[out.length - 1] = { ...prev, text: prev.text + s.text };
+    else out.push(s);
+  }
+  return out;
+}
+
 function sameStyle(a: SpanStyle, b: SpanStyle) {
   return (
     a.fg === b.fg &&

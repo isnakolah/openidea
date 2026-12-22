@@ -36,7 +36,8 @@
   flex: 1;
 }
 .toolbar > [role="radiogroup"],
-.toolbar > [role="group"] {
+.toolbar > [role="group"],
+.toolbar > button {
   flex: none;
   flex-wrap: nowrap;
 }
@@ -65,6 +66,14 @@
 }
 @container game-row (max-width: 760px) {
   .where {
+    display: none;
+  }
+}
+.roomy {
+  display: contents;
+}
+@container game-row (max-width: 400px) {
+  .roomy {
     display: none;
   }
 }

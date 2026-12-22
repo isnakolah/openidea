@@ -390,7 +390,7 @@ export async function hoverSource(view: EditorView, pos: number) {
       };
       if (entry) dom.classList.add("cm-lsp-hover-doc");
       const close = () => view.dispatch({ effects: closeHoverTooltips });
-      const doc = entry ? hoverDoc(entry, close) : null;
+      const doc = entry ? hoverDoc(entry, close, view.themeClasses) : null;
       const requests = new Set<RequestId>();
       const sources: HoverCardSources | null = entry
         ? {

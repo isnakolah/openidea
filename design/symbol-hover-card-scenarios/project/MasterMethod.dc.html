@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Method documentation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#71a1fe}a:hover{color:#92b7ff}
+button{font:inherit;color:inherit;cursor:pointer}
+.t-dark{--frame:#26282c;--island:#191a1c;--elev:#212326;--popup:#26282c;--edge:#33353b;--edge2:#40434a;--strong:#dfe1e5;--fg:#d1d3d9;--sec:#9fa2a8;--muted:#8c8f95;--faint:#5f6269;--ed:#bcbec4;--ln:#4b5059;--caret:#1f2024;--link:#71a1fe;--focus:#3871e1;--danger:#f57e84;--warn:#d59637;--info:#71a1fe;--ok:#73bd79;--kw:#cf8e6d;--str:#6aab73;--fn:#56a8f5;--prop:#c77dbb;--num:#2aacb8;--cm:#7a7e85;--hover:#ffffff17;--soft:rgba(56,113,225,.16);--shadow:0 6px 20px rgba(0,0,0,.45);--miss:rgba(245,126,132,.16);--del:#484a4a;--ins:#294436;--sk:#33353b;--tok:#ffffff12;--agent:#d97757;--cls:#c191ff}
+.t-light{--frame:#e9eaee;--island:#ffffff;--elev:#f7f8f9;--popup:#ffffff;--edge:#d1d3d9;--edge2:#c9ccd6;--strong:#000000;--fg:#000000;--sec:#5f6269;--muted:#6c707e;--faint:#9fa2a8;--ed:#080808;--ln:#aeb3c2;--caret:#f5f8fe;--link:#2f5eb9;--focus:#3871e1;--danger:#c54e58;--warn:#a56906;--info:#2f5eb9;--ok:#067d17;--kw:#0033b3;--str:#067d17;--fn:#00627a;--prop:#871094;--num:#1750eb;--cm:#8c8c8c;--hover:#00000012;--soft:rgba(56,113,225,.12);--shadow:0 6px 20px rgba(0,0,0,.12);--miss:rgba(197,78,88,.12);--del:#e4e4e6;--ins:#bee6be;--sk:#ebecf0;--tok:#0000000d;--agent:#b8573a;--cls:#7a3eb0}
+.board{box-sizing:border-box;padding:6px;background:var(--frame);font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.45;color:var(--fg)}
+.island{position:relative;height:100%;box-sizing:border-box;background:var(--island);border-radius:10px;overflow:hidden;padding:20px 24px;display:flex;flex-direction:column;gap:12px}
+.bh h1{margin:0;font-size:15px;font-weight:600;color:var(--strong)}
+.bh p{margin:2px 0 0;color:var(--muted);font-size:12px;max-width:620px}
+.row{display:flex;gap:32px;align-items:flex-start}
+.row > .col{flex:none;width:600px;padding-bottom:24px}
+.row > .col:only-child{width:auto}
+.col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cap{color:var(--muted);font-size:12px}
+.ed{font-family:'JetBrains Mono',monospace;font-size:13px;line-height:21px;color:var(--ed);white-space:pre}
+.ed .no{display:inline-block;width:30px;padding-right:12px;text-align:right;color:var(--ln)}
+.kw{color:var(--kw)}.str{color:var(--str)}.fn{color:var(--fn)}.pr{color:var(--prop)}.nm{color:var(--num)}.cm{color:var(--cm)}
+.tok{background:var(--tok);border-radius:3px}
+.sq{text-decoration:underline wavy var(--danger);text-decoration-skip-ink:none;text-underline-offset:3px}
+.sqw{text-decoration:underline wavy var(--warn);text-decoration-skip-ink:none;text-underline-offset:3px}
+.dep{text-decoration:line-through;text-decoration-color:var(--muted)}
+.mono{font-family:'JetBrains Mono',monospace;font-size:12px}
+.kbd{display:inline-block;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border:1px solid var(--edge2);border-radius:4px;font-family:Inter,system-ui,sans-serif;font-size:11px;line-height:14px;text-align:center;color:var(--sec);font-weight:400}
+/* ---- the one link style ---- */
+.lk{color:var(--link);text-decoration:none;border-radius:2px;cursor:pointer;background:none;border:0;padding:0;font:inherit}
+.lk:visited{color:var(--link)}
+.lk:hover,.lk.hov{text-decoration:underline;text-underline-offset:2px}
+.lk:focus-visible,.lk.foc{outline:2px solid var(--focus);outline-offset:1px}
+.lk.code{color:inherit}
+.lk .ext{display:inline-block;margin-left:2px;vertical-align:-1px}
+/* ---- the card ---- */
+.hc{position:relative;width:560px;font-size:12px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--popup);border:1px solid var(--edge);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;flex:none}
+.slot{padding:8px 12px}
+.slot + .slot{padding-top:0}
+.hh{display:flex;align-items:center;gap:8px;min-width:0;padding-top:12px}
+.ki{flex:none;width:16px;height:16px;box-sizing:border-box;border-radius:4px;box-shadow:inset 0 0 0 1px var(--edge2);color:var(--sec);font-size:10px;font-weight:600;line-height:16px;text-align:center;font-family:'JetBrains Mono',monospace}
+.hn{flex:none;color:var(--strong);font-weight:600;white-space:nowrap}
+.hp{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted);font-size:12px}
+.hp .lk{color:var(--muted)}
+.hp .lk:hover{color:var(--link)}
+.hp .sep{padding:0 4px;color:var(--faint)}
+.pb{display:flex;flex-direction:column;gap:8px;padding-top:12px;padding-bottom:12px;border-bottom:1px solid var(--edge)}
+.hh + .pb{padding-top:8px}
+.pr1{display:flex;gap:8px;align-items:flex-start}
+.pr1 svg{margin-top:2px}
+.pm{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.pt{margin:0;color:var(--strong)}
+.ps{color:var(--muted);font-size:11px}
+.ps .lk{font-size:11px}
+.ic{font-family:'JetBrains Mono',monospace;font-size:.92em;color:var(--ed);background:var(--tok);border-radius:3px;padding:0 3px;white-space:nowrap}
+.lk.ic,.lk.ic:visited{color:var(--ed)}
+.lk.ic:hover{color:var(--ed);text-decoration:underline;text-decoration-color:var(--link)}
+.tyb{margin:4px 0 0;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:18px;color:var(--ed);white-space:pre-wrap}
+.miss{background:var(--miss);border-radius:3px;padding:0 1px}
+.sig{margin:0;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:18px;color:var(--ed);white-space:pre-wrap}
+.pb + .sig, .pb + .slot{padding-top:10px}
+.doc p{margin:0 0 6px}
+.doc p:last-child{margin-bottom:0}
+.doc code{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ed);background:var(--elev);border-radius:3px;padding:0 3px}
+.doc pre{margin:6px 0 0;padding:8px 10px;border-radius:6px;background:var(--island);box-shadow:inset 0 0 0 1px var(--edge);font-family:'JetBrains Mono',monospace;font-size:12px;line-height:18px;color:var(--ed);white-space:pre}
+.meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:baseline;font-size:12px}
+.meta dt{color:var(--muted);font-size:11px}
+.meta dd{margin:0;min-width:0;color:var(--fg);overflow:hidden;text-overflow:ellipsis}
+.meta .mono{color:var(--ed)}
+.acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pbtn{display:inline-flex;align-items:center;gap:8px;height:24px;padding:0 8px;border:0;border-radius:4px;background:#3871e1;color:#fff;font-size:12px}
+.pbtn .kbd{border-color:rgba(255,255,255,.55);color:#fff}
+.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border:0;border-radius:4px;background:none;color:var(--sec);font-size:12px}
+.gbtn:hover{background:var(--hover);color:var(--strong)}
+.gbtn.on{background:var(--soft);color:var(--strong)}
+.ft{display:flex;align-items:center;gap:4px;min-height:32px;box-sizing:border-box;padding:4px 6px;border-top:1px solid var(--edge);color:var(--muted);font-size:12px;margin-top:4px}
+.ib{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:4px;background:none;color:var(--sec);padding:0;flex:none}
+.ib:hover{background:var(--hover);color:var(--strong)}
+.ib.on{background:var(--soft);color:var(--strong)}
+.ib:disabled{color:var(--faint);cursor:default;background:none}
+.sp{flex:1}
+.sk{display:block;height:10px;border-radius:3px;background:var(--sk)}
+.tip{position:absolute;z-index:4;padding:6px 10px;border-radius:6px;background:var(--elev);color:var(--fg);box-shadow:var(--shadow),inset 0 0 0 1px var(--edge);font-size:12px;white-space:nowrap}
+.tree{font-family:'JetBrains Mono',monospace;font-size:12px;line-height:20px;color:var(--ed)}
+.tree div{white-space:pre}
+.tree .k{color:var(--prop)}
+.badge{position:absolute;right:6px;width:18px;height:18px;border-radius:4px;background:var(--focus);color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center}
+.ob{display:inline-block;margin-right:3px;width:14px;height:14px;border-radius:3px;background:var(--focus);color:#fff;font-size:9.5px;font-weight:600;line-height:14px;text-align:center;vertical-align:1px}
+.slotbox{position:relative;outline:1px dashed var(--edge2);outline-offset:-1px}
+.legend{display:flex;flex-direction:column;gap:10px;font-size:12px}
+.legend .it{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px}
+.legend .it b{color:var(--strong);font-weight:600}
+.legend .n{width:18px;height:18px;border-radius:4px;background:var(--focus);color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center}
+.tbl{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:0;font-size:12px;border-top:1px solid var(--edge)}
+.tbl > span{padding:6px 8px;border-bottom:1px solid var(--edge)}
+.tbl .h{color:var(--muted);font-size:11px}
+.scrollbox{overflow:auto;overscroll-behavior:contain;max-height:220px;box-shadow:inset 0 -10px 10px -10px rgba(0,0,0,.5)}
+.vd{background:var(--del)}
+.va{background:var(--ins)}
+.tyc{color:var(--cls)}
+.blame{display:flex;flex-direction:column;gap:2px}
+.bl{display:flex;align-items:center;gap:6px;min-width:0}
+.bl svg{flex:none;color:var(--sec)}
+.bl + .bl{padding-left:20px}
+.who{color:var(--strong);font-weight:500;white-space:nowrap}
+.when{color:var(--muted);white-space:nowrap}
+.msg{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--fg)}
+.hn.code{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:400;color:var(--ed)}
+.hn.code.pr{color:var(--prop)}
+.hn.code.fn{color:var(--fn)}
+.hn.code.tyc{color:var(--cls)}
+</style>
+</helmet>
+<div class="board t-dark" style="width:780px;height:640px">
+<div class="island">
+<div class="bh"><h1>Method documentation</h1><p>Parameters, returns and throws live in the meta rows, so the documentation slot stays prose and examples.</p></div>
+<div class="ed"><span class="no">55</span>        <span class="kw">var</span> saveError = <span class="kw">await</span> context.<span class="fn tok">SaveAsync</span>(ct);</div><div style="margin-left:200px"><div class="hc" role="dialog" aria-label="SaveAsync documentation" style=""><div class="slot hh"><span class="ki" aria-hidden="true">m</span><span class="hn code fn">SaveAsync</span><span class="hp"><a class="lk" href="#" title="VerticalSlice">VerticalSlice</a><span class="sep">›</span><a class="lk" href="#" title="VerticalSlice.Kernel">Kernel</a><span class="sep">›</span><a class="lk" href="#" title="VerticalSlice.Kernel.ApplicationDbContext">ApplicationDbContext</a></span><span class="sp"></span></div><pre class="slot sig"><span class="kw">public</span> <a class="lk code" href="#" title="System.Threading.Tasks.Task<TResult>"><span class="tyc">Task</span></a>&lt;<a class="lk code" href="#" title="VerticalSlice.Kernel.Errors"><span class="tyc">Errors</span></a>&lt;<a class="lk code" href="#" title="VerticalSlice.Api.PersistenceErrors.Duplicate"><span class="tyc">Duplicate</span></a>, <a class="lk code" href="#" title="VerticalSlice.Api.PersistenceErrors.ReferenceMissing"><span class="tyc">ReferenceMissing</span></a>,
+    <a class="lk code" href="#" title="VerticalSlice.Api.PersistenceErrors.Changed"><span class="tyc">Changed</span></a>, <a class="lk code" href="#" title="VerticalSlice.Api.PersistenceErrors.SaveFailed"><span class="tyc">SaveFailed</span></a>&gt;?&gt; <span class="fn">SaveAsync</span>(
+    <a class="lk code" href="#" title="System.Threading.CancellationToken"><span class="tyc">CancellationToken</span></a> <a class="lk code" href="#" title="parameter ct">ct</a> = <span class="kw">default</span>)</pre><div class="slot doc"><p>Saves the tracked changes in one transaction and maps a failure to a persistence error instead of throwing.</p><p><b style="font-weight:600;color:var(--strong)">Example</b></p><pre><span class="kw">var</span> error = <span class="kw">await</span> context.<span class="fn">SaveAsync</span>(ct);
+<span class="kw">if</span> (error <span class="kw">is not null</span>) <span class="kw">return</span> error;</pre></div><dl class="slot meta"><dt>Parameters</dt><dd><span class="mono"><a class="lk code" href="#" title="parameter ct">ct</a></span> — cancels the save.</dd><dt>Returns</dt><dd><span class="mono">null</span> when every change was written, else the first <a class="lk" href="#" title="VerticalSlice.Kernel.Errors">Errors</a> value.</dd><dt>Throws</dt><dd><a class="lk" href="#" title="System.OperationCanceledException">OperationCanceledException</a> when <span class="mono">ct</span> is cancelled.</dd><dt>Blame</dt><dd class="blame"><span class="bl"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" role="img" aria-label="Git commit"><circle cx="8" cy="8" r="2.75"/><path d="M1.5 8h3.75M10.75 8h3.75"/></svg><span class="who">Sam Reyes</span><span class="when" title="2 December 2026, 14:08">2 Dec 2026</span></span><span class="bl"><a class="lk ic" href="#" title="Open commit 4af2d7e">4af2d7e</a><span class="msg">Return persistence errors</span></span></dd></dl><div class="ft"><a class="lk" href="#" title="Find Usages (⌥F7)" style="margin-left:6px">12 usages</a><span class="sp"></span><button class="ib" aria-label="Edit Source" title="Edit Source (F4)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z"/><path d="M9 4l3 3"/></svg></button><button class="ib" aria-label="Show in Documentation Tool Window" title="Show in Documentation Tool Window (F1)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 10.5h11"/></svg></button><button class="ib" aria-label="Pin" title="Pin (⌘↓)" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2l4.5 4.5-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5z"/><path d="M5.5 10.5 2 14"/></svg></button></div></div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 780, "height": 640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

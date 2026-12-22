@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One switcher, every way in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#26282c}
+.mono{font-family:"JetBrains Mono",monospace;font-size:11.5px}
+.k{color:#8c8f95;font-size:11.5px}
+.mark{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:9px;background:#3871e1;color:#fff;font-size:11px;font-weight:600;flex:none}
+.r{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-radius:6px}
+.l{display:flex;gap:6px;align-items:baseline;white-space:nowrap;overflow:hidden;min-width:0}
+.btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:4px;cursor:pointer}
+.btn:focus-visible{outline:2px solid #3871e1}
+</style>
+</helmet>
+<div style="width:1040px;height:620px;box-sizing:border-box;padding:28px;font-family:Inter,system-ui,sans-serif;color:#d1d3d9;font-size:13px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px">
+
+<div style="display:flex;flex-direction:column;background:#26282c;border:1px solid #33353b;border-radius:8px;overflow:hidden">
+<div style="display:flex;align-items:center;gap:10px;height:38px;padding:0 12px">
+<span style="display:flex;gap:6px"><span style="width:11px;height:11px;border-radius:6px;background:#5f6269"></span><span style="width:11px;height:11px;border-radius:6px;background:#5f6269"></span><span style="width:11px;height:11px;border-radius:6px;background:#5f6269"></span></span>
+<span class="k" style="margin-left:8px">openidea</span>
+<button class="btn" style="box-shadow:inset 0 0 0 1px #3871e1;color:#dfe1e5" aria-label="Switch Session">
+<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="#d59637" stroke-width="1.6"></circle><circle cx="8" cy="8" r="2" fill="#d59637"></circle></svg>
+Harden the login endpoint
+<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg>
+</button>
+<span class="mark">1</span>
+<span style="flex:1"></span>
+<span class="mono k">agent/harden-login</span>
+</div>
+<div style="display:flex;flex:1;min-height:0;gap:6px;padding:0 6px 6px">
+<div style="flex:0 0 250px;display:flex;flex-direction:column;gap:4px;padding:8px;background:#191a1c;border-radius:8px">
+<div style="display:flex;align-items:center;gap:8px;padding:0 4px 4px"><span style="font-weight:600;color:#dfe1e5">Agents</span><span style="flex:1"></span><span class="mark">2</span></div>
+<div class="r" style="background:#2a4371"><span class="l" style="color:#dfe1e5">Harden the login endpoint</span><span class="l"><span class="mono k">agent/harden-login</span><span style="flex:1"></span><span class="mono" style="color:#d59637">3 · 2</span></span></div>
+<div class="r"><span class="l" style="color:#dfe1e5">Plan HybridCache adoption</span><span class="l"><span class="mono k">#125602</span><span style="flex:1"></span><span class="mono" style="color:#d59637">1</span></span></div>
+<div class="r"><span class="l" style="color:#dfe1e5">Review the template API feedback</span><span class="l"><span class="mono k">main checkout</span></span></div>
+<div class="r"><span class="l" style="color:#8c8f95">Claude usage rings</span><span class="l"><span class="mono k">worktree removed</span><span style="flex:1"></span><span class="mono" style="color:#d59637">2</span></span></div>
+</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:#191a1c;border-radius:8px">
+<span style="font-weight:600;color:#dfe1e5">Harden the login endpoint</span>
+<span class="k">Waiting for you · asked which rate limit to use</span>
+<div style="flex:1;border-radius:6px;background:repeating-linear-gradient(180deg,#1f2023 0 18px,#191a1c 18px 26px);opacity:.6"></div>
+<div style="height:56px;border:1px solid #33353b;border-radius:6px"></div>
+</div>
+</div>
+<div style="display:flex;align-items:center;gap:12px;height:26px;padding:0 12px;font-size:11.5px;color:#8c8f95">
+<span>main.rs 12:4</span><span style="flex:1"></span>
+<button class="btn" style="height:20px;box-shadow:inset 0 0 0 1px #3871e1;color:#d1d3d9;font-size:11.5px">2 sessions need you</button><span class="mark">3</span>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:14px;line-height:1.5">
+<span style="font-size:14px;font-weight:600;color:#dfe1e5">All four open the same Switch Session</span>
+<div style="display:flex;gap:10px"><span class="mark">1</span><span><b style="font-weight:600;color:#dfe1e5">The window title</b> names the session you are in. Click it, or press <span class="mono">⌥⇧N</span>.</span></div>
+<div style="display:flex;gap:10px"><span class="mark">2</span><span><b style="font-weight:600;color:#dfe1e5">The Agents tool window</b> is the same list, docked: same rows, names and unmerged counts. Clicking a row switches, as ↩ does.</span></div>
+<div style="display:flex;gap:10px"><span class="mark">3</span><span><b style="font-weight:600;color:#dfe1e5">The status bar</b> shows a count only when a session needs you; clicking it opens the switcher filtered to those.</span></div>
+<div style="padding:12px 14px;border-radius:8px;background:#191a1c;border:1px solid #33353b;display:flex;flex-direction:column;gap:6px">
+<span class="k" style="font-weight:500">Goes away</span>
+<span>The separate session picker, the work item details popup and the session tabs strip. Each repeated part of this list under another name.</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":620}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

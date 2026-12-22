@@ -13,9 +13,10 @@ function makeTask(
     title,
     status,
     provider,
-    isolation: "local",
+    // Working in a checkout the window doesn't show: the list marks the others without a balloon.
+    isolation: "worktree",
     model: null,
-    cwd: "/dev/acme-api",
+    cwd: `/dev/worktrees/${id}`,
     branch: null,
     base: null,
     baseCommit: null,
