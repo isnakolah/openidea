@@ -79,6 +79,10 @@ pub enum EffectKind {
     PushUpdate {
         candidate: String,
     },
+    /// Look up in Jira the ticket a task names, to link it without asking.
+    FindTicket {
+        keys: Vec<String>,
+    },
     RecreateWorkspace,
     CleanUp {
         task: Option<u32>,
@@ -125,6 +129,14 @@ pub enum EffectOutcome {
     },
     Pushed {
         commit: String,
+    },
+    TicketFound {
+        ticket: Ticket,
+    },
+    /// `unreachable`: Jira could not be asked, so it is looked up again later.
+    NoTicket {
+        reason: String,
+        unreachable: bool,
     },
     Workspace {
         workspace: Workspace,
@@ -191,6 +203,9 @@ pub struct TaskRecord {
     pub landing: Option<Landing>,
     #[serde(default)]
     pub ticket: Option<Ticket>,
+    /// The last lookup of the ticket it names that did not link one.
+    #[serde(default)]
+    pub ticket_lookup: Option<TicketLookup>,
     /// Review threads of its pull request that were passed on already.
     #[serde(default)]
     pub seen_threads: Vec<u32>,
@@ -207,6 +222,15 @@ pub struct TaskRecord {
     /// The last saved step, for resuming: what it was and whether it had ended.
     pub step: Option<Step>,
     pub spent_usd: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TicketLookup {
+    pub keys: Vec<String>,
+    pub at_ms: f64,
+    pub reason: String,
+    pub unreachable: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -439,6 +463,7 @@ impl TaskRecord {
             workspace: Workspace { state: WorkspaceState::None, path: None, branch: None, note: None, running: None },
             landing: None,
             ticket: None,
+            ticket_lookup: None,
             seen_threads: Vec::new(),
             cleanup: None,
             created_ms: now_ms,

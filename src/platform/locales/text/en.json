@@ -11938,5 +11938,10 @@
   "pushed {openedMs}": "pushed {openedMs}",
   "{approvals} approvals": "{approvals} approvals",
   "{approvals}, {rejections} rejected": "{approvals}, {rejections} rejected",
-  "{rejections} rejections": "{rejections} rejections"
+  "{rejections} rejections": "{rejections} rejections",
+  "{count} merged this week": "{count} merged this week",
+  "Nothing in progress": "Nothing in progress",
+  "Show Building": "Show Building",
+  "Show In Review": "Show In Review",
+  "Show Done": "Show Done"
 }

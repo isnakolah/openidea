@@ -606,6 +606,7 @@ impl Running {
             EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. } => "branch".into(),
             EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } => "review".into(),
             EffectKind::DescribePullRequest { .. } => "describe".into(),
+            EffectKind::FindTicket { .. } => "tickets".into(),
             EffectKind::RecreateWorkspace | EffectKind::CleanUp { .. } => "folders".into(),
             EffectKind::PauseAll | EffectKind::ResumeAll => "pause".into(),
             EffectKind::Notify { .. } => "notify".into(),
@@ -677,6 +678,10 @@ impl Running {
                 let root = self.places.root.clone();
                 let diff = super::blocking(move || review::describe(&root, &k.base, &k.commit)).await?;
                 Ok(EffectOutcome::Described { diff })
+            }
+            EffectKind::FindTicket { keys } => {
+                let host = self.host()?;
+                erase(review::look_up_ticket(&host, &self.places.root, keys)).await
             }
             EffectKind::OpenPullRequest { candidate } => erase(self.open_pull_request(effect, candidate)).await,
             EffectKind::PushUpdate { candidate } => {
