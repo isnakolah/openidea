@@ -32,7 +32,8 @@ use discovery::Discovery;
 use ide_core::event::IdeEvent;
 use ide_core::{IdeError, IdeResult};
 use ide_factory::{
-    Actor, CleanupReceipt, Factory, FactoryAction, FactoryHost, FactoryPaths, FactoryRequest, Proof, State, TaskState,
+    Actor, CleanupReceipt, Factory, FactoryAction, FactoryHost, FactoryPaths, FactoryRequest, OutsideReading, Proof,
+    State, TaskState,
 };
 use parking_lot::Mutex;
 use resources::Places;
@@ -313,6 +314,18 @@ impl FactoryService {
 
     pub async fn required(&self, host: &Host, window: &str) -> IdeResult<Factory> {
         self.of(host, window).await?.ok_or_else(|| IdeError::unavailable("This project has no factory"))
+    }
+
+    /// How the last look at Jira and the pull requests went.
+    pub fn outside(&self, root: &Path) -> Option<OutsideReading> {
+        self.running(root)?.outside()
+    }
+
+    /// Jira and the pull requests are read again at once instead of when it is their time.
+    pub fn read_outside(&self, root: &Path) {
+        if let Some(running) = self.running(root) {
+            running.read_outside_now();
+        }
     }
 
     fn running(&self, root: &Path) -> Option<Arc<Running>> {

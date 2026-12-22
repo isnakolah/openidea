@@ -3,7 +3,7 @@
 //! new rounds, and it is done when the pull request is merged.
 
 use super::Undo;
-use super::{decide, talk, work};
+use super::{decide, outside, talk, work};
 use crate::change::Change;
 use crate::limits;
 use crate::model::*;
@@ -400,6 +400,15 @@ pub fn seen(c: &mut Change<'_>, id: u32, update: ReviewUpdate) -> IdeResult<()> 
             if let Some(note) = &update.note {
                 talk::say(c, Some(id), MessageKind::Notice, "Factory", note);
             }
+            let text = format!("Pull request {number} was merged");
+            outside::mark(
+                work::get_mut(c.state, id)?,
+                outside::PULL_REQUESTS,
+                CardUpdateKind::Merged,
+                None,
+                text,
+                now,
+            );
             c.effect(Some(id), EffectKind::CleanUp { task: Some(id) });
         }
         PullRequestState::Abandoned if before.state == PullRequestState::Open => {
@@ -417,6 +426,7 @@ pub fn seen(c: &mut Change<'_>, id: u32, update: ReviewUpdate) -> IdeResult<()> 
                 return Ok(());
             }
             task.seen_threads.extend(new.iter().map(|k| k.thread));
+            outside::comments(task, &new, now);
             let asked: Vec<String> = new
                 .iter()
                 .map(|k| match &k.place {

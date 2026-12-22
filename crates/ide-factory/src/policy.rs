@@ -236,6 +236,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::RestoreVersion { .. }
         | A::DismissRecap
         | A::DismissResumed
+        | A::MarkSeen { .. }
         | A::UpdateSkill { .. }
         | A::ChooseSkill { .. }
         | A::HandToTeam { .. } => Err(denied("Only the person decides this. The Lead can ask them with a decision.")),
