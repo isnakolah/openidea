@@ -158,7 +158,8 @@ export function activateTask(): () => void {
           if (grant) {
             const made = candidateOf(detail, grant);
             const against = (made && beforeIt(detail, made)?.letter) ?? null;
-            return openTaskSubView(task, "changes", { letter: made?.letter, against, grant: grant.id, path: grant.target });
+            const { id, target } = grant;
+            return openTaskSubView(task, "changes", { letter: made?.letter, against, grant: id, path: target });
           }
           const letter = textIn(arg, "letter") ?? detail.card.candidate ?? undefined;
           const path = textIn(arg, "path") ?? undefined;
