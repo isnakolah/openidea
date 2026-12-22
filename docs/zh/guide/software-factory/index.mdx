@@ -1,0 +1,32 @@
+---
+title: "软件工厂"
+description: "由一组 agent 在你设定的限额内，为你的项目规划、构建、测试并合入改动。"
+---
+
+软件工厂是为一个项目工作的一组 agent。你只需确认一次计划。之后由 Lead 把它拆成任务，Builder 在各自的 Git worktree 中完成，Tester 检查通过后才合入。所有进展都显示在看板上，你只回答少数必须由你决定的问题。
+
+它使用你在 OpenIDEA 中已有的编码 agent。请先安装并登录，参见 [Agent](/zh/guide/agents)。
+
+## 团队
+
+| 角色                          | 职责                                                       |
+| ----------------------------- | ---------------------------------------------------------- |
+| Lead                          | 规划、安排顺序、回答团队的问题，并在你授权的范围内做决定。 |
+| Builder                       | 在任务自己的 worktree 中为一个任务修改代码。               |
+| Tester                        | 对完成的候选版本运行检查。Builder 不能通过自己的工作。     |
+| Designer、Architect、Reviewer | 任务需要时加入。                                           |
+
+## 仍由你决定的事
+
+- 你标为受保护的内容，以及任何作用于项目之外的操作：发布、部署、付款、发送。
+- 提高限额。
+- 只有人才能判断的结果。
+
+其余由 Lead 决定。它的每个决定都有记录，可以撤回的带有**撤销**。
+
+## 接下来
+
+- [启动工厂](/zh/guide/software-factory/start)
+- [看板](/zh/guide/software-factory/board)
+- [决定与权限](/zh/guide/software-factory/decisions)
+- [已知限制](/zh/guide/software-factory/known-limits)

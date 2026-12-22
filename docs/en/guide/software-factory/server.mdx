@@ -1,0 +1,34 @@
+---
+title: "Run it on a server"
+description: "Let the factory work on a machine that stays awake, and connect to it from OpenIDEA or over SSH."
+---
+
+A factory lives on one machine: the one that has the project. Its record, conversations and proof stay there.
+
+- **This computer**: works while the computer is awake and OpenIDEA or its background service runs.
+- **A server**: goes on when your laptop sleeps.
+
+When you quit OpenIDEA while a factory works on this computer, it asks whether the work goes on in the background or
+pauses. It asks once; change the answer in **Settings › Software Factory**.
+
+## Set up
+
+1. Connect to the server with [SSH](/en/guide/remote/ssh) and open the project there.
+2. Install and sign in to the agents on the server.
+3. Set up the factory in that window, or with the [command line](/en/guide/software-factory/command-line).
+
+Close the window with **Keep Backend Running**. The backend stays while the factory has work. When you connect again, you
+see the current board.
+
+To run it without ever opening a window, keep the service running with your system's service manager:
+
+```sh
+openidea-server --serve
+```
+
+It doesn't start again by itself after a reboot unless you set that up.
+
+## If the server can't be reached
+
+The board shows the last known state with its time, and you can't change anything until you are connected. No second
+factory is started on your computer.

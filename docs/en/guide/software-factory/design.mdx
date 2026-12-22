@@ -1,0 +1,32 @@
+---
+title: "Design"
+description: "Keep every design of the project in one book, comment on frames, and choose between options."
+---
+
+The **Design** tab holds the project's design book: colours, type, spacing, components, screens and assets.
+
+## Where it comes from
+
+The book starts from your own files: custom properties in style sheets, exported token files, component files, SVG files,
+and pictures or HTML pages in folders named like `design`, `mockups` or `screenshots`. It says what it left out.
+
+**Add designs** takes PNG, JPG, WebP, GIF, SVG, HTML, CSS and token JSON files of the project. Figma, Sketch and other design
+program files can't be read. Export their screens first.
+
+Imported pages run no scripts and load nothing from the network, so a page that depends on either looks different.
+
+## Draw and comment
+
+One agent draws a frame at a time. Everyone else comments on it. Click a place on the canvas to comment, reply in the
+thread, and resolve it when it looks right.
+
+## Choose
+
+A Designer can offer options, such as A and B. Choose one, or ask for a mix. The book records which one was chosen and by
+whom, and the task builds on it.
+
+## Files
+
+The book is kept in `.openidea/design/`: `book.json`, one HTML file per frame, and earlier versions. If you edit a frame's
+file by hand, the factory keeps your copy as a version and puts its own drawing back. Ask for the change in a comment
+instead.

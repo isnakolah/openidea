@@ -1,0 +1,22 @@
+---
+title: "Limits"
+description: "Set how much the factory may spend and use, and what happens when a limit is reached."
+---
+
+You can limit spending, processor cores, memory, disk, the number of Builders and Testers, and a review date after which
+work stops until you renew it.
+
+Near a limit the factory starts less. At a limit nothing new starts, and it asks you whether to raise it. The Lead can't
+raise a limit.
+
+## What the numbers mean
+
+- **Spend** comes from what the agents report. Some agents, and most subscriptions, report nothing. That use is shown as
+  unknown, not as zero, and the total then says "at least".
+- **Processor, memory and disk** are measured. OpenIDEA holds back new work and tells builds how many cores to use. It
+  doesn't cap a running program, so use can pass the limit for a while.
+
+## Cleaning up
+
+Build output and the worktrees of finished tasks are removed. Work that is not committed is kept, and the usage page says
+what was left and why.
