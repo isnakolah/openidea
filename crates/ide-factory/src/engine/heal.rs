@@ -80,6 +80,8 @@ pub(super) fn accept(c: &mut Change<'_>, found: Found) -> IdeResult<()> {
         at_ms: now,
         undoable: true,
         undone: false,
+        asked: None,
+        ticket: None,
     });
     // What was changed elsewhere since is no rule any more.
     let held: Vec<Rule> = c.state.book.health.rules.iter().filter(|r| health::in_effect(c.state, r)).cloned().collect();
@@ -95,6 +97,7 @@ pub(super) fn accept(c: &mut Change<'_>, found: Found) -> IdeResult<()> {
         tasks: suggestion.tasks,
         before: stood,
     });
+    access::agreed(c);
     tell_lead(c, MessageKind::Change, &id, &title);
     c.made = Some(id);
     Ok(())
@@ -192,6 +195,7 @@ pub(super) fn put_back(c: &mut Change<'_>, id: &str) -> IdeResult<()> {
         let kept = &mut c.state.book.health;
         kept.removed.remove(at);
         kept.rules.push(rule);
+        access::agreed(c);
         title
     } else if let Some(lesson) = c.state.book.lessons.iter_mut().find(|l| l.id == id) {
         lesson.retired = false;

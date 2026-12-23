@@ -350,8 +350,9 @@ fn judged(state: &State, from: f64, to: f64) -> BTreeSet<u32> {
 
 /// Tasks somebody worked on in this time.
 fn worked(state: &State, from: f64, to: f64) -> BTreeSet<u32> {
-    let at_work =
-        |t: &&TaskRecord| t.started_ms.is_some_and(|s| s < to) && t.done_ms.is_none_or(|d| d >= from) && !t.is_mirror();
+    let at_work = |t: &&TaskRecord| {
+        t.started_ms.is_some_and(|s| s < to) && t.ended_ms().is_none_or(|d| d >= from) && !t.is_mirror()
+    };
     state.tasks.values().filter(at_work).map(|t| t.card.id).collect()
 }
 

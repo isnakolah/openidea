@@ -1,7 +1,7 @@
 //! Questions for the person, their answers, and the record of what the Lead decided itself.
 
 use super::view::listed;
-use super::{Undo, access, heal, learn, review, talk, team, work};
+use super::{Undo, access, heal, learn, on_word, review, talk, team, work, worked};
 use crate::change::Change;
 use crate::limits;
 use crate::model::*;
@@ -19,7 +19,6 @@ const DECLINE: &str = "decline";
 const RETRY: &str = "retry";
 /// The person says it in their own words, whatever was offered. It never allows anything by itself.
 const OWN: &str = "own";
-const LINK: &str = "link";
 /// The person brought a task together with its branch.
 const MERGED: &str = "merged";
 /// The lines both changed: what the branch has stays, or what the task has.
@@ -41,7 +40,7 @@ fn option(id: &str, label: &str, detail: &str, recommended: bool) -> DecisionOpt
     }
 }
 
-fn blank(kind: DecisionKind, task: Option<u32>, question: String) -> Decision {
+pub(super) fn blank(kind: DecisionKind, task: Option<u32>, question: String) -> Decision {
     Decision {
         id: talk::new_id(),
         kind,
@@ -66,6 +65,15 @@ fn blank(kind: DecisionKind, task: Option<u32>, question: String) -> Decision {
 /// Puts a question to the person: once in its conversation, once as a notification.
 fn put(c: &mut Change<'_>, mut decision: Decision) -> String {
     decision.asked_ms = c.now_ms;
+    let task = decision.task.and_then(|t| c.state.tasks.get(&t));
+    if let Some(since) = task.filter(|t| t.is_aside()).and_then(|t| t.card.hold.as_ref()).map(|h| h.since_ms) {
+        // Nobody is asked about what they put away ([`ask_what_waited`]).
+        decision.state = DecisionState::Withdrawn;
+        decision.answered_ms = Some(since);
+        let id = decision.id.clone();
+        c.state.decisions.push(decision);
+        return id;
+    }
     let id = bring_up(c, &decision);
     c.state.decisions.push(decision);
     c.made = Some(id.clone());
@@ -96,6 +104,8 @@ pub(super) fn tell_person(c: &mut Change<'_>, title: &str, text: &str) {
 pub(super) fn in_words(answer: &str) -> bool {
     matches!(answer, OWN | CHANGES)
 }
+
+const GOAL_STILL: &str = "goal-still";
 
 fn goal_id(version: Option<u32>) -> String {
     format!("goal-{}", version.unwrap_or_default())
@@ -137,6 +147,9 @@ pub(super) fn goal(
             items.iter().for_each(|i| why.push_str(&format!("\n- {i}")));
         }
     };
+    let tasks: Vec<u32> = closing.items.iter().flat_map(|i| i.tasks.iter().copied()).collect();
+    let told = on_word::among(c.state, &tasks);
+    add("Nothing recorded proves these:", &told);
     add("Only you can judge these:", judge);
     add("I couldn't try these here, so please look at them yourself:", &closing.unjudged);
     add("I also noticed these. They are not part of what you asked for, so I left them:", extras);
@@ -147,6 +160,34 @@ pub(super) fn goal(
     ];
     d.by = talk::lead_name(c.state).unwrap_or_else(|| "Factory".into());
     d.id = goal_id(version);
+    put_anew(c, d);
+}
+
+/// Nothing happens for the goal and the Lead has nothing to add: the person closes it, or says what is
+/// next. `said`: what the Lead answered.
+pub(super) fn goal_stands_still(c: &mut Change<'_>, said: Option<&str>, defects: &str) {
+    let question = "The board is empty, the goal is not met and the Lead added nothing. What now?";
+    let mut d = blank(DecisionKind::Result, None, question.into());
+    let mut why =
+        "Nothing is planned or being built. The Lead was asked what is missing and is not asked again.".to_owned();
+    if let Some(said) = said {
+        why.push_str(&format!("\n\nThe Lead says: {said}"));
+    }
+    if !defects.is_empty() {
+        why.push_str(&format!("\n\n{}", defects.trim_end()));
+    }
+    d.why = Some(why);
+    d.options = vec![
+        option(KEEP, "Close the Goal", "What is done is enough. It merges nothing.", false),
+        option(CHANGES, "Say What Is Next", "The Lead makes tasks of it.", false),
+    ];
+    d.id = GOAL_STILL.into();
+    put_anew(c, d);
+}
+
+/// Puts a question about the goal, in place of another one. It may have been asked and answered before.
+fn put_anew(c: &mut Change<'_>, mut d: Decision) {
+    withdraw_goal_but(c, &d.id);
     let Some(at) = c.state.decisions.iter().position(|k| k.id == d.id) else {
         put(c, d);
         return;
@@ -161,9 +202,13 @@ pub(super) fn goal(
 
 /// The product has changed since the person was asked to try it.
 pub(super) fn withdraw_goal(c: &mut Change<'_>) {
+    withdraw_goal_but(c, "");
+}
+
+fn withdraw_goal_but(c: &mut Change<'_>, kept: &str) {
     let now = c.now_ms;
     let open = |d: &&mut Decision| d.id.starts_with("goal-") && d.task.is_none() && d.state == DecisionState::Waiting;
-    for d in c.state.decisions.iter_mut().filter(open) {
+    for d in c.state.decisions.iter_mut().filter(open).filter(|d| d.id != kept) {
         d.state = DecisionState::Withdrawn;
         d.answered_ms = Some(now);
         d.revision += 1;
@@ -179,10 +224,6 @@ fn only_you(judges: &[String]) -> String {
 
 fn result_id(task: u32, candidate: &str) -> String {
     format!("result-{task}-{candidate}")
-}
-
-pub(super) fn ticket_id(task: u32) -> String {
-    format!("ticket-{task}")
 }
 
 pub(super) fn pull_request_id(task: u32, candidate: &str) -> String {
@@ -264,23 +305,31 @@ fn ask_again(c: &mut Change<'_>, id: &str) -> bool {
     true
 }
 
-/// Which existing ticket a task is for, before it starts. The host checks the answer in Jira.
-pub(super) fn ticket(c: &mut Change<'_>, task: u32) {
-    let id = ticket_id(task);
-    if ask_again(c, &id) {
-        return;
+/// Whether the task can't go on before the person has answered something it asked.
+pub(super) fn holds(state: &State, task: u32) -> bool {
+    use DecisionKind as K;
+    let needed = |d: &Decision| d.blocks.contains(&task) || matches!(d.kind, K::Stuck | K::Result | K::PullRequest);
+    state.waiting().any(|d| d.task == Some(task) && needed(d))
+}
+
+/// Asks again what a task asked when it was set aside. Its result is asked about by itself.
+pub(super) fn ask_what_waited(c: &mut Change<'_>, task: u32, since: f64) {
+    let now = c.now_ms;
+    for d in &mut c.state.decisions {
+        let taken = d.state == DecisionState::Withdrawn && d.answered_ms == Some(since);
+        if d.task != Some(task) || !taken || matches!(d.kind, DecisionKind::Result | DecisionKind::PullRequest) {
+            continue;
+        }
+        // Access that ended with the task meanwhile is not asked for any more.
+        let grant = d.id.strip_prefix("grant-").and_then(|id| c.state.grants.iter().find(|g| g.id == id));
+        if grant.is_some_and(|g| g.state != GrantState::Escalated) {
+            continue;
+        }
+        d.state = DecisionState::Waiting;
+        d.answered_ms = None;
+        d.asked_ms = now;
+        d.revision += 1;
     }
-    let Some(t) = c.state.tasks.get(&task) else { return };
-    let mut d = blank(DecisionKind::Ticket, Some(task), format!("Which ticket is “{}” for?", t.card.title));
-    d.why = Some(review::ticket_why(t));
-    d.recommendation = review::recommended_ticket(t).map(|key| format!("Link {key}"));
-    d.options = vec![
-        option(LINK, "Link the Ticket", "Write its key, such as CRT-719.", true),
-        option(STOP, "Set It Aside", "It does not start.", false),
-    ];
-    d.blocks = vec![task];
-    d.id = id;
-    put(c, d);
 }
 
 /// "Open its pull request?" for a candidate that passed every check.
@@ -351,10 +400,19 @@ pub(super) fn described(c: &mut Change<'_>, task: u32, candidate: &str, diff: St
     }
 }
 
+/// Whether the person wants a new pull request after this one was abandoned.
+pub(super) fn opens_again(state: &State, task: u32, pull_request: u32) -> bool {
+    let id = abandoned_id(task, pull_request);
+    state
+        .decisions
+        .iter()
+        .any(|d| d.id == id && d.state == DecisionState::Answered && d.answer.as_deref() == Some(OPEN))
+}
+
 /// The pull request was closed without merging.
 pub(super) fn abandoned(c: &mut Change<'_>, task: u32, pull_request: u32) {
     let id = abandoned_id(task, pull_request);
-    if c.state.decisions.iter().any(|d| d.id == id) {
+    if ask_again(c, &id) {
         return;
     }
     let Some(t) = c.state.tasks.get(&task) else { return };
@@ -496,7 +554,7 @@ pub(super) fn ask(c: &mut Change<'_>, new: NewDecision) -> IdeResult<()> {
             return Err(denied("The factory asks this by itself once every check of the result has passed."));
         }
         DecisionKind::Ticket => {
-            return Err(denied("The factory asks for a ticket by itself before a task starts."));
+            return Err(denied("Nobody links a ticket by hand. Find it, then use linkTicket or noTicket."));
         }
         _ => {}
     }
@@ -536,10 +594,21 @@ pub(super) fn ask(c: &mut Change<'_>, new: NewDecision) -> IdeResult<()> {
     }
     if let Some(id) = new.task {
         let task = work::get(c.state, id)?;
+        if task.is_aside() {
+            return Err(IdeError::invalid(format!("#{id} is set aside. Take it back first.")));
+        }
+        if new.kind == DecisionKind::Stuck && matches!(task.card.state, TaskState::Done | TaskState::NeedsYou) {
+            return Err(IdeError::invalid(format!("Nobody works on #{id} now.")));
+        }
         let at_work = matches!(task.card.state, TaskState::Building | TaskState::Testing);
         // Work that does not need the answer goes on.
-        if task.card.state == TaskState::Planned || at_work && d.blocks.contains(&id) || new.kind == DecisionKind::Stuck
-        {
+        let waits = task.card.state == TaskState::Planned
+            || at_work && d.blocks.contains(&id)
+            || new.kind == DecisionKind::Stuck;
+        if waits && !task.is_mirror() {
+            // What is on its way already comes to its end; the rest needs the answer.
+            let _ = work::stop_merge(c, id);
+            work::keep_in(c, id);
             work::wait_for_person(c, id);
         }
         c.task = Some(id);
@@ -586,13 +655,6 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
     if (chosen == CHANGES || own) && note.is_none() {
         return Err(IdeError::invalid(if own { "Say what you want instead" } else { "Say what to change" }));
     }
-    if chosen == LINK && note.is_none() {
-        return Err(IdeError::invalid("Write the ticket's key, such as CRT-719"));
-    }
-    if chosen == LINK {
-        // Checked before anything is recorded: a key Jira does not know changes nothing.
-        review::check_link(c, note.as_deref().unwrap_or_default())?;
-    }
     let now = c.now_ms;
     let record = &mut c.state.decisions[at];
     record.state = DecisionState::Answered;
@@ -619,6 +681,9 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
     }
     if d.task.is_none() && d.id.starts_with("goal-") {
         if chosen == KEEP {
+            if d.id == GOAL_STILL {
+                super::goal::close_as_it_is(c);
+            }
             super::goal::keep(c);
             return Ok(());
         }
@@ -633,13 +698,6 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
                 KEEP => work::keep(c, task, &candidate)?,
                 CHANGES | OWN => work::ask_changes(c, task, note.as_deref().unwrap_or_default())?,
                 _ => work::set_aside(c, task, "You stopped it. What was built is kept.")?,
-            }
-            return Ok(());
-        }
-        (DecisionKind::Ticket, Some(task)) => {
-            match chosen {
-                LINK => review::link(c, task, note.as_deref().unwrap_or_default())?,
-                _ => work::set_aside(c, task, "You set it aside: it has no ticket.")?,
             }
             return Ok(());
         }
@@ -676,7 +734,7 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
                 work::go_back_to_work(c, task);
             }
         },
-        (_, Some(task)) => after_answer(c, &d, task, chosen),
+        (_, Some(task)) => after_answer(c, &d, task, chosen)?,
         (_, None) => {}
     }
     if chosen == NEXT_STAGE {
@@ -691,19 +749,21 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
 }
 
 /// What a task does once the Lead's question about it is answered.
-fn after_answer(c: &mut Change<'_>, d: &Decision, task: u32, chosen: &str) {
+fn after_answer(c: &mut Change<'_>, d: &Decision, task: u32, chosen: &str) -> IdeResult<()> {
     let now = c.now_ms;
-    if chosen == ALLOW && d.kind == DecisionKind::Protected {
+    // A task that is done meanwhile needs no access any more.
+    let done = c.state.tasks.get(&task).is_none_or(|t| t.card.state == TaskState::Done);
+    if chosen == ALLOW && d.kind == DecisionKind::Protected && !done {
         let files = d.diff.as_deref().map(diff_files).unwrap_or_default();
         access::give(c, task, &d.by, files, &d.question);
     }
-    let Some(t) = c.state.tasks.get_mut(&task) else { return };
+    let Some(t) = c.state.tasks.get_mut(&task) else { return Ok(()) };
     if t.card.state != TaskState::NeedsYou {
-        return;
+        return Ok(());
     }
     if chosen == DECLINE {
-        let _ = work::set_aside(c, task, "You declined it.");
-        return;
+        // Refused while it is being merged: the question waits until that is over.
+        return work::set_aside(c, task, "You declined it.");
     }
     if d.kind == DecisionKind::Publish {
         // The factory has no way to publish and never claims it did.
@@ -712,9 +772,10 @@ fn after_answer(c: &mut Change<'_>, d: &Decision, task: u32, chosen: &str) {
             text: "You said yes. Publishing itself is done by you, not by the factory.".into(),
             since_ms: now,
         });
-        return;
+        return Ok(());
     }
     work::go_back_to_work(c, task);
+    Ok(())
 }
 
 /// Files a unified diff changes.
@@ -760,6 +821,22 @@ pub(super) fn did_in(
     would_ask: Option<String>,
     undo: Option<Undo>,
 ) -> String {
+    let author = c.author();
+    did_by(c, &author, said_in, task, what, why, would_ask, undo)
+}
+
+/// [`did_in`], by a member the host acts for.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn did_by(
+    c: &mut Change<'_>,
+    author: &str,
+    said_in: Option<u32>,
+    task: Option<u32>,
+    what: &str,
+    why: &str,
+    would_ask: Option<String>,
+    undo: Option<Undo>,
+) -> String {
     let id = talk::new_id();
     c.state.changes.push(LeadChange {
         id: id.clone(),
@@ -772,13 +849,14 @@ pub(super) fn did_in(
         at_ms: c.now_ms,
         undoable: undo.is_some(),
         undone: false,
+        asked: None,
+        ticket: None,
     });
     if let Some(undo) = undo {
         c.state.book.undo.insert(id.clone(), undo);
     }
     c.state.book.unexplained.insert(id.clone());
-    let author = c.author();
-    let message = talk::say(c, said_in, MessageKind::Change, &author, what);
+    let message = talk::say(c, said_in, MessageKind::Change, author, what);
     if let Some(m) = c.state.message_mut(&message) {
         m.change = Some(id.clone());
     }
@@ -887,10 +965,7 @@ fn take_back(c: &mut Change<'_>, change: &LeadChange, undo: Undo) -> IdeResult<(
             work::set_aside(c, task, "You took it back.")
         }
         Undo::Edited { task, before, after } => work::undo_edit(c, task, &before, &after),
-        Undo::Ordered { before } => {
-            work::reorder(c, &before);
-            Ok(())
-        }
+        Undo::Ordered { before, after } => work::undo_order(c, &before, &after),
         Undo::Aside { task } => work::take_back(c, task),
         Undo::TakenBack { task, reason } => work::set_aside(c, task, &reason),
         Undo::Model { member, before, effort, after } => {
@@ -899,6 +974,9 @@ fn take_back(c: &mut Change<'_>, change: &LeadChange, undo: Undo) -> IdeResult<(
         }
         Undo::Specialist { member } => team::dismiss(c, &member),
         Undo::Ticket { task } => review::unlink(c, task),
+        Undo::Closed { task } => on_word::open_again(c, task),
+        Undo::Moved { ticket, from, .. } => on_word::is_back(c, &ticket, &from),
+        Undo::Work { ticket, work } => worked::unlink(c, &ticket, &work),
         Undo::Lesson { lesson } => learn::forget(c, &lesson),
         // Nothing else keeps it.
         Undo::Standing => Ok(()),

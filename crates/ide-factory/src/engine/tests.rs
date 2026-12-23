@@ -6,6 +6,8 @@ use ide_core::error::ErrorKind;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+mod on_word;
+
 /// An active project with a Lead and a number of Builders and Testers.
 pub(crate) fn project(builders: u32, testers: u32) -> State {
     let mut state = State::new("p", "Bookings", "web");
@@ -350,7 +352,8 @@ pub(crate) fn check(state: &State) {
                 assert!(t.candidates.iter().all(|c| c.by != holder), "{holder} tests its own work in #{id}");
             }
         }
-        if t.card.state == TaskState::NeedsYou {
+        // A ticket is blocked in Jira, whoever asked there.
+        if t.card.state == TaskState::NeedsYou && !t.is_mirror() {
             assert!(
                 t.card.hold.is_some() || state.waiting().any(|d| d.task == Some(id)),
                 "#{id} waits for the person without a question"
@@ -1695,7 +1698,7 @@ pub(crate) fn anything(state: &State, dice: &mut Dice) -> (Actor, FactoryAction)
         .filter_map(|d| Some((d.member.clone()?, d.id.clone())))
         .collect();
     let (person, lead, someone) = (Actor::Person, lead(), member(state, &name));
-    match dice.roll(31) {
+    match dice.roll(33) {
         0..=3 => {
             let after = if dice.roll(3) == 0 { vec![task] } else { vec![] };
             let checks = if dice.roll(6) == 0 { vec![] } else { vec!["It opens".into(), "It saves".into()] };
@@ -1788,6 +1791,8 @@ pub(crate) fn anything(state: &State, dice: &mut Dice) -> (Actor, FactoryAction)
             }
         }
         29 => (person, A::SetTaskServers { task, off: vec!["jira".into()] }),
+        30 => (person, A::MarkDone { tasks: vec![task], message: None }),
+        31 => (person, A::Reopen { tasks: vec![task], message: None }),
         _ => (
             someone,
             A::Post {
@@ -2547,10 +2552,12 @@ fn update(state: PullRequestState, comments: Vec<ReviewComment>) -> ReviewUpdate
 }
 
 impl World {
-    /// Answers the ticket question with `key`, as the host read it.
+    /// The Lead links the task that waits for a ticket to `key`, as the host read it.
     fn link(&mut self, key: &str, found: bool) -> IdeResult<Option<String>> {
+        let waits = |t: &&TaskRecord| t.card.state == TaskState::Planned && t.ticket_lookup.is_some();
+        let task = self.state.tasks.values().find(waits).expect("no task waits for a ticket").card.id;
         self.ticket = found.then(|| ticket(key));
-        self.answer("link", Some(key))
+        self.by("Lead", FactoryAction::LinkTicket { task, ticket: key.into(), why: "It asks for the same.".into() })
     }
 
     fn seen(&mut self, id: u32, update: ReviewUpdate) {
@@ -2596,30 +2603,52 @@ fn a_pull_request_that_conflicts_goes_to_the_builder_and_then_to_the_person() {
 }
 
 #[test]
-fn a_task_for_no_ticket_waits_for_one_before_it_starts() {
+fn the_lead_finds_the_ticket_of_a_task_that_names_none() {
     let mut w = by_pull_request();
     let id = w.add(new_task("Store the round table"));
-    assert_eq!(w.is(id), TaskState::NeedsYou);
+    assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Planned, 0), "the person is not asked");
     assert!(w.task(id).holder().is_none());
     assert!(!w.effects.iter().any(|e| matches!(e.kind, EffectKind::StartWork { .. })));
-    let d = w.decision();
-    assert_eq!((d.kind, d.id.as_str()), (DecisionKind::Ticket, "ticket-1"));
-    // Only one ticket question at a time.
-    let other = w.add(new_task("Show the round table"));
-    assert_eq!(w.is(other), TaskState::Planned);
-    assert_eq!(w.state.waiting().count(), 1);
+    assert_eq!(w.task(id).card.hold.as_ref().unwrap().text, "The Lead is looking for its Jira ticket.");
+    assert_eq!(told_lead(&w, "#1 waits for its Jira ticket."), 1);
+    w.tick(60_000.0);
+    assert_eq!(told_lead(&w, "#1 waits for its Jira ticket."), 1, "told once");
+    w.tick(30.0 * 60_000.0);
+    assert_eq!(told_lead(&w, "#1 waits for its Jira ticket."), 2, "and again when nothing came of it");
 
     let error = w.link("CRT-1", false).unwrap_err();
     assert!(error.message.contains("could not be found"), "{}", error.message);
-    assert_eq!(w.decision().kind, DecisionKind::Ticket, "a key nobody found changes nothing");
-    assert!(w.answer("link", None).is_err(), "a link needs its key");
+    assert_eq!(w.task(id).ticket, None, "a key nobody found changes nothing");
+    let link = |why: &str| FactoryAction::LinkTicket { task: id, ticket: "CRT-719".into(), why: why.into() };
+    assert!(w.by("Lead", link(" ")).is_err(), "a link needs its reason");
+    assert!(w.you(link("Mine")).is_err(), "nobody links by hand");
+    assert!(w.by("Builder-1", link("Mine")).is_err());
 
     w.link("CRT-719", true).unwrap();
     assert_eq!(w.task(id).ticket.as_ref().map(|t| t.key.as_str()), Some("CRT-719"));
     assert_eq!(w.task(id).card.ticket.as_deref(), Some("CRT-719"));
     assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Building, Some("Builder-1")));
-    // The next one is asked about when it could start: the only Builder is busy.
-    assert_eq!((w.is(other), w.state.waiting().count()), (TaskState::Planned, 0));
+    let record = w.state.changes.last().unwrap();
+    assert_eq!((record.what.as_str(), record.undoable), ("Linked CRT-719 (It asks for the same)", true));
+}
+
+#[test]
+fn a_task_no_ticket_is_about_goes_out_without_one() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Store the round table"));
+    let without = || FactoryAction::NoTicket { task: id, why: "Nothing in Jira is about it.".into() };
+    assert!(w.you(without()).is_err());
+    w.by("Lead", without()).unwrap();
+    assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Building, Some("Builder-1")));
+    assert_eq!(w.state.changes.last().unwrap().what, "Goes out without a ticket");
+
+    // Taken back before it starts, the Lead looks again.
+    let next = w.add(new_task("Show the round table"));
+    w.by("Lead", FactoryAction::NoTicket { task: next, why: "None".into() }).unwrap();
+    let undo = w.state.changes.last().unwrap().id.clone();
+    w.you(FactoryAction::UndoChange { change: undo }).unwrap();
+    assert_eq!(w.task(next).no_ticket, None);
+    assert!(w.task(next).ticket_lookup.is_some());
 }
 
 impl World {
@@ -2668,24 +2697,20 @@ fn a_ticket_its_title_names_is_linked_without_a_question() {
 }
 
 #[test]
-fn a_ticket_is_asked_for_when_none_or_several_are_named_or_jira_has_none() {
+fn the_lead_decides_when_several_are_named_or_jira_has_none() {
     let mut w = by_pull_request();
     let id = w.add(new_task("Merge CRT-1 into CRT-2"));
     assert_eq!(w.looks_up(), Some(vec!["CRT-1".to_owned(), "CRT-2".to_owned()]));
     w.looked_up(id, no_ticket("It names CRT-1 and CRT-2.", false));
-    let d = w.decision();
-    assert_eq!((d.kind, d.recommendation.as_deref()), (DecisionKind::Ticket, None));
-    assert!(d.why.as_deref().unwrap().starts_with("It names CRT-1 and CRT-2."), "{:?}", d.why);
+    assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Planned, 0));
+    assert_eq!(told_lead(&w, "It names CRT-1 and CRT-2."), 1);
     w.tick(10.0 * 60.0 * 1000.0);
     assert_eq!(w.looks_up(), None, "an answer of Jira is not asked for again");
-    w.answer("stop", None).unwrap();
 
     let mut w = by_pull_request();
     let id = w.add(new_task("[CRT-9] Store the round table"));
     w.looked_up(id, no_ticket("Jira has no ticket CRT-9.", false));
-    let d = w.decision();
-    assert_eq!(d.recommendation, None, "a key Jira doesn't know is not recommended");
-    assert!(d.why.as_deref().unwrap().starts_with("Jira has no ticket CRT-9."));
+    assert_eq!(told_lead(&w, "Jira has no ticket CRT-9."), 1);
     w.link("CRT-719", true).unwrap();
     assert_eq!(w.is(id), TaskState::Building);
 }
@@ -2695,49 +2720,64 @@ fn a_ticket_jira_could_not_be_asked_about_links_itself_later() {
     let mut w = by_pull_request();
     let id = w.add(new_task("[CRT-692] Validate the scope standards"));
     w.looked_up(id, no_ticket("Jira asked to sign in.", true));
-    let d = w.decision();
-    assert_eq!(d.recommendation.as_deref(), Some("Link CRT-692"));
+    assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Planned, 0));
     assert_eq!(
-        d.why.as_deref(),
-        Some("Jira couldn't be reached: Jira asked to sign in. Link it here, or sign in to Jira and it links itself.")
+        w.task(id).card.hold.as_ref().unwrap().text,
+        "Jira couldn't be asked about its ticket: Jira asked to sign in. It is tried again."
     );
+    assert_eq!(told_lead(&w, "waits for its Jira ticket"), 0, "the Lead could not read Jira either");
     w.tick(30.0 * 1000.0);
     assert_eq!(w.looks_up(), None, "not again right away");
     w.tick(2.0 * 60.0 * 1000.0);
     assert_eq!(w.looks_up(), Some(vec!["CRT-692".to_owned()]));
 
     w.looked_up(id, found("CRT-692"));
-    assert_eq!(w.state.waiting().count(), 0, "the question is withdrawn");
-    assert!(w.state.decisions.iter().any(|d| d.id == "ticket-1" && d.state == DecisionState::Withdrawn));
     assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Building, Some("Builder-1")));
 }
 
 #[test]
-fn a_waiting_ticket_question_is_settled_by_a_lookup_and_undone_back_to_it() {
+fn a_link_taken_back_is_not_made_again() {
     let mut w = by_pull_request();
     let busy = w.add(new_task("Store the round table"));
     w.link("CRT-719", true).unwrap();
     assert_eq!(w.is(busy), TaskState::Building);
-    // Asked before lookups existed, as a record from an earlier version has it.
+    w.mirror(vec![mirrored("CRT-692", "ToDo", TaskState::Planned)]);
     let id = w.add(new_task("[CRT-692] Validate the scope standards"));
-    assert_eq!(w.looks_up(), None, "the only Builder is busy");
+    w.found(&worked::Seen::default());
+    assert_eq!(w.task(id).card.ticket.as_deref(), Some("CRT-692"));
+    let undo = w.state.changes.last().unwrap().id.clone();
+    w.you(FactoryAction::UndoChange { change: undo }).unwrap();
+    assert_eq!((&w.task(id).ticket, &w.task(id).card.ticket), (&None, &None));
+    w.tick(10.0 * 60.0 * 1000.0);
+    w.found(&worked::Seen::default());
+    assert_eq!((w.looks_up(), &w.task(id).ticket), (None, &None));
+    assert!(w.task(id).ticket_lookup.as_ref().unwrap().reason.contains("took back the link to CRT-692"));
+}
+
+#[test]
+fn a_ticket_question_of_an_earlier_version_is_withdrawn() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Store the round table"));
+    // As the record of that version has it.
+    let mut old = serde_json::to_value(w.task(id)).unwrap();
+    old.as_object_mut().unwrap().remove("noTicket").unwrap();
+    old["ticketLookup"].as_object_mut().unwrap().remove("askedMs").unwrap();
+    let mut task: TaskRecord = serde_json::from_value(old).unwrap();
+    task.card.state = TaskState::NeedsYou;
+    task.ticket_lookup = None;
+    w.state.tasks.insert(id, task);
+    w.state.decisions.push(Decision {
+        id: format!("ticket-{id}"),
+        blocks: vec![id],
+        ..decide::blank(DecisionKind::Ticket, Some(id), "Which ticket is it for?".into())
+    });
     w.change(&Actor::Host, None, |c| {
-        review::ask_ticket(c, id);
+        super::resume(c, false);
         Ok(())
     })
     .unwrap();
-    assert_eq!(w.decision().id, "ticket-2");
-
-    w.tick(1000.0);
-    w.looked_up(id, found("CRT-692"));
     assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Planned, 0));
-    let undo = w.state.changes.last().unwrap().id.clone();
-    w.you(FactoryAction::UndoChange { change: undo }).unwrap();
-    assert_eq!(w.task(id).ticket, None);
-    assert_eq!(w.task(id).card.ticket, None);
-    w.tick(10.0 * 60.0 * 1000.0);
-    assert_eq!(w.looks_up(), None, "a link taken back is not made again");
-    assert!(review::ticket_why(w.task(id)).starts_with("You took back the link to CRT-692."));
+    assert_eq!(w.state.decisions.last().unwrap().state, DecisionState::Withdrawn);
 }
 
 #[test]
@@ -2986,6 +3026,12 @@ fn mirrored(key: &str, status: &str, state: TaskState) -> super::mirror::Mirrore
 impl World {
     fn mirror(&mut self, tickets: Vec<super::mirror::MirroredTicket>) {
         self.change(&Actor::Host, None, |c| super::mirror::sync(c, tickets)).unwrap();
+    }
+
+    /// The host read the work there is.
+    fn found(&mut self, seen: &worked::Seen) {
+        self.change(&Actor::Host, None, |c| worked::found(c, seen)).unwrap();
+        assert!(!worked::changes(&self.state, seen), "the same reading changes something again");
     }
 
     fn mirror_of(&self, key: &str) -> u32 {
@@ -3238,7 +3284,10 @@ fn a_card_that_needs_the_person_stands_where_its_work_is() {
     let mut w = by_pull_request();
     let id = w.add(new_task("Store the round table"));
     let column = |w: &World| view::task(&w.state, id).unwrap().card.waits_in;
-    assert_eq!((w.is(id), column(&w)), (TaskState::NeedsYou, Some(TaskState::Planned)));
+    assert_eq!((w.is(id), column(&w)), (TaskState::Planned, None));
+    let mut asks = w.state.clone();
+    asks.tasks.get_mut(&id).unwrap().card.state = TaskState::NeedsYou;
+    assert_eq!(view::task(&asks, id).unwrap().card.waits_in, Some(TaskState::Planned), "it had not begun");
     w.link("CRT-719", true).unwrap();
     assert_eq!((w.is(id), column(&w)), (TaskState::Building, None));
     w.start_all();
@@ -3278,6 +3327,229 @@ fn the_lead_notes_where_a_ticket_is_in_the_code() {
     assert_eq!((touches.endpoints[0].method.as_str(), touches.endpoints[0].path.as_str()), ("POST", "/orders"));
     assert_eq!(touches.files, ["src/Orders.cs"]);
     assert!(notes.looking_ms.is_none());
+}
+
+fn conversation(id: &str, title: &str) -> worked::SeenConversation {
+    worked::SeenConversation {
+        id: id.into(),
+        provider: "claude".into(),
+        agent: "Claude".into(),
+        title: title.into(),
+        at_ms: 1e12,
+        ..Default::default()
+    }
+}
+
+fn commit(id: &str, message: &str, at_ms: f64) -> worked::SeenCommit {
+    worked::SeenCommit { id: id.into(), who: "Ana".into(), at_ms, message: message.into() }
+}
+
+fn seen_pull_request(id: u32, title: &str, source: &str) -> worked::SeenPullRequest {
+    worked::SeenPullRequest {
+        id,
+        title: title.into(),
+        url: format!("https://dev.azure.com/o/p/_git/r/pullrequest/{id}"),
+        source: source.into(),
+        who: "Ana".into(),
+        state: TicketWorkState::Open,
+        at_ms: 1e12,
+    }
+}
+
+fn two_tickets() -> World {
+    let mut w = World::new(1, 1);
+    w.mirror(vec![
+        mirrored("CRT-69", "ToDo", TaskState::Planned),
+        mirrored("CRT-692", "In Progress", TaskState::Building),
+    ]);
+    w
+}
+
+impl World {
+    fn work_on(&self, key: &str) -> Vec<TicketWork> {
+        let shown = view::tickets(&self.state);
+        shown.into_iter().find(|t| t.key == key).map(|t| t.work).unwrap_or_default()
+    }
+
+    fn reasons(&self, key: &str) -> Vec<(String, String)> {
+        self.work_on(key).into_iter().map(|w| (w.id, w.why)).collect()
+    }
+}
+
+fn pairs(of: &[(&str, &str)]) -> Vec<(String, String)> {
+    of.iter().map(|(a, b)| ((*a).to_owned(), (*b).to_owned())).collect()
+}
+
+#[test]
+fn every_kind_of_work_is_linked_to_its_ticket_with_its_reason() {
+    let mut w = two_tickets();
+    let seen = worked::Seen {
+        conversations: Some(vec![
+            worked::SeenConversation {
+                ticket: Some("crt-692".into()),
+                branch: Some("feature/CRT-69-other".into()),
+                ..conversation("a", "Validate")
+            },
+            worked::SeenConversation {
+                branch: Some("feature/crt-692-validate".into()),
+                worktree: Some("/w/quiet-otter".into()),
+                outside: true,
+                ..conversation("b", "Look at CRT-69")
+            },
+            worked::SeenConversation { worktree: Some("/w/CRT-69-rules/".into()), ..conversation("c", "Rules") },
+            conversation("d", "CRT-692: what is left?"),
+            conversation("e", "Compare CRT-69 with CRT-692"),
+            conversation("f", "Something else, UTF-8"),
+        ]),
+        branches: Some(vec![
+            worked::SeenBranch { name: "feature/CRT-692-validate".into(), at_ms: 5.0, ..Default::default() },
+            worked::SeenBranch { name: "spike".into(), worktree: Some("/w/crt-69".into()), ..Default::default() },
+            worked::SeenBranch { name: "feature/CRT-6920-other".into(), ..Default::default() },
+        ]),
+        commits: Some(vec![
+            commit("c1", "[CRT-692] Refuse late orders", 1.0),
+            commit("c2", "Refuse more\n\nRefs: CRT-692", 2.0),
+            commit("c3", "Move CRT-69 to CRT-692", 3.0),
+            commit("c4", "fix(CRT-69): rules", 4.0),
+            commit("c5", "CRT-692 landed\n\nFactory-Landing: 3", 5.0),
+        ]),
+        pull_requests: Some(vec![
+            seen_pull_request(8801, "Validate", "feature/CRT-692-validate"),
+            seen_pull_request(8802, "[CRT-69] Rules", "rules"),
+        ]),
+    };
+    w.found(&seen);
+    assert_eq!(
+        w.reasons("CRT-692"),
+        pairs(&[
+            ("conversation:a", "its workflow is for it"),
+            ("conversation:b", "its branch names it"),
+            ("conversation:d", "its title names it"),
+            ("branch:feature/CRT-692-validate", "its name has the key"),
+            ("commits", "the message names it"),
+            ("pullRequest:8801", "its branch names it"),
+        ])
+    );
+    assert_eq!(
+        w.reasons("CRT-69"),
+        pairs(&[
+            ("conversation:c", "its worktree is named after it"),
+            ("branch:spike", "its worktree is named after it"),
+            ("commits", "the message names it"),
+            ("pullRequest:8802", "its title names it"),
+        ])
+    );
+    let commits = w.work_on("CRT-692").into_iter().find(|k| k.kind == TicketWorkKind::Commits).unwrap();
+    assert_eq!((commits.count, commits.target.as_str(), commits.title.as_str()), (2, "c2", "Refuse more"));
+    let card = w.mirror_of("CRT-692");
+    let said: Vec<&str> = w.state.changes.iter().filter(|k| k.task == Some(card)).map(|k| k.what.as_str()).collect();
+    assert_eq!(
+        said,
+        [
+            "Linked CRT-692 to the conversation “Validate” (its workflow is for it)",
+            "Linked CRT-692 to the conversation “Look at CRT-69” (its branch names it)",
+            "Linked CRT-692 to the conversation “CRT-692: what is left?” (its title names it)",
+            "Linked CRT-692 to the branch `feature/CRT-692-validate` (its name has the key)",
+            "Linked CRT-692 to 2 commits (their messages name it)",
+            "Linked CRT-692 to pull request 8801 (its branch names it)",
+        ]
+    );
+    assert!(w.state.changes.iter().all(|k| k.undoable));
+}
+
+#[test]
+fn work_taken_off_a_ticket_stays_off_and_new_commits_count_again() {
+    let mut w = two_tickets();
+    let mut seen = worked::Seen {
+        conversations: Some(vec![conversation("a", "CRT-692 rules")]),
+        commits: Some(vec![commit("c1", "CRT-692 one", w.now)]),
+        ..Default::default()
+    };
+    w.found(&seen);
+    for change in w.work_on("CRT-692").into_iter().filter_map(|k| k.change) {
+        w.you(FactoryAction::UndoChange { change }).unwrap();
+    }
+    assert_eq!(w.work_on("CRT-692"), []);
+    assert!(!worked::changes(&w.state, &seen), "it is linked again");
+    // Out of a reading and back in it, it is still off.
+    w.found(&worked::Seen { conversations: None, ..seen.clone() });
+    w.found(&seen);
+    assert_eq!(w.work_on("CRT-692"), []);
+
+    let later = w.now + 60_000.0;
+    seen.commits.as_mut().unwrap().push(commit("c2", "CRT-692 two", later));
+    w.now = later;
+    w.found(&seen);
+    let work = w.work_on("CRT-692");
+    assert_eq!((work.len(), work[0].count, work[0].target.as_str()), (1, 1, "c2"));
+    assert!(work[0].change.is_some());
+}
+
+#[test]
+fn a_source_that_was_not_read_takes_nothing_away() {
+    let mut w = two_tickets();
+    let seen = worked::Seen {
+        conversations: Some(vec![conversation("a", "CRT-692 rules")]),
+        branches: Some(vec![worked::SeenBranch { name: "CRT-692".into(), ..Default::default() }]),
+        pull_requests: Some(vec![seen_pull_request(1, "CRT-692", "x")]),
+        ..Default::default()
+    };
+    w.found(&seen);
+    let change = w.work_on("CRT-692")[0].change.clone().unwrap();
+    assert!(!worked::changes(&w.state, &worked::Seen::default()));
+    // What is gone can't be opened; a pull request further back than the reading still happened.
+    let none = worked::Seen {
+        conversations: Some(vec![]),
+        branches: Some(vec![]),
+        commits: Some(vec![]),
+        pull_requests: Some(vec![]),
+    };
+    w.found(&none);
+    assert_eq!(w.reasons("CRT-692"), pairs(&[("pullRequest:1", "its title names it")]));
+    assert!(w.you(FactoryAction::UndoChange { change }).is_err(), "there is nothing left to take back");
+}
+
+#[test]
+fn the_teams_own_work_is_not_found_as_somebody_elses() {
+    let mut w = two_tickets();
+    let id = w.add(new_task("[CRT-692] Validate"));
+    w.state.tasks.get_mut(&id).unwrap().workspace.branch = Some("factory/CRT-692".into());
+    let seen = worked::Seen {
+        branches: Some(vec![
+            worked::SeenBranch { name: "factory/CRT-692".into(), ..Default::default() },
+            worked::SeenBranch { name: "mine/CRT-692".into(), ..Default::default() },
+        ]),
+        pull_requests: Some(vec![seen_pull_request(1, "CRT-692", "factory/CRT-692")]),
+        ..Default::default()
+    };
+    w.found(&seen);
+    assert_eq!(w.reasons("CRT-692"), pairs(&[("branch:mine/CRT-692", "its name has the key")]));
+    // Its title names the ticket on the board, however finished work lands.
+    assert_eq!(w.task(id).card.ticket.as_deref(), Some("CRT-692"));
+    let linked: Vec<_> = w.state.changes.iter().filter(|k| k.what.starts_with("Linked")).collect();
+    assert_eq!(linked[0].what, "Linked CRT-692 (named in its title)");
+    assert_eq!(linked[1].what, "Linked CRT-692 to the branch `mine/CRT-692` (its name has the key)");
+    assert!(linked.iter().all(|k| k.task == Some(id)), "the team's task keeps the record");
+}
+
+#[test]
+fn a_ticket_handed_to_the_team_says_what_was_done_on_it() {
+    let mut w = two_tickets();
+    w.found(&worked::Seen {
+        branches: Some(vec![worked::SeenBranch { name: "mine/CRT-692".into(), ..Default::default() }]),
+        ..Default::default()
+    });
+    let id = w.mirror_of("CRT-692");
+    w.you(FactoryAction::HandToTeam { task: id }).unwrap();
+    assert!(w.task(id).goal.contains("There is work on it already: the branch `mine/CRT-692`."), "{}", w.task(id).goal);
+
+    let own = w.add(new_task("[CRT-69] Rules"));
+    w.found(&worked::Seen::default());
+    let refused = w.you(FactoryAction::HandToTeam { task: w.mirror_of("CRT-69") }).unwrap_err();
+    assert_eq!(refused.message, format!("The team works on CRT-69 already, as #{own}."));
+    // Its own card follows Jira while the team has a task for it.
+    w.mirror(vec![mirrored("CRT-69", "Testing", TaskState::Testing)]);
+    assert_eq!(w.is(w.mirror_of("CRT-69")), TaskState::Testing);
 }
 
 #[test]

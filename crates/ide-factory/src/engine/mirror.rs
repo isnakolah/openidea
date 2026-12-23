@@ -3,7 +3,7 @@
 //! the team works on such a card until the person hands it over ([`hand_to_team`]).
 
 use super::work::{self, enter};
-use super::{Change, outside};
+use super::{Change, outside, worked};
 use crate::model::*;
 use crate::state::TaskRecord;
 use ide_core::{IdeError, IdeResult};
@@ -35,16 +35,17 @@ pub fn sync(c: &mut Change<'_>, tickets: Vec<MirroredTicket>) -> IdeResult<()> {
         let key = ticket.mirror.key.as_str();
         let ours: Vec<u32> = c.state.tasks.values().filter(|t| owned(t, key)).map(|t| t.card.id).collect();
         if !ours.is_empty() {
-            for id in ours {
-                if outside::ticket(work::get_mut(c.state, id)?, ticket, now) {
-                    c.touch(id);
+            for id in &ours {
+                if outside::ticket(work::get_mut(c.state, *id)?, ticket, now) {
+                    c.touch(*id);
                 }
             }
-            continue;
         }
         let found = c.state.tasks.values().find(|t| t.card.mirror.as_ref().is_some_and(|m| m.key == key));
         let id = match found {
             Some(t) => t.card.id,
+            // The team's own card stands for it.
+            None if !ours.is_empty() => continue,
             None => {
                 let id = c.state.next_task.max(c.state.tasks.keys().max().map_or(1, |m| m + 1));
                 c.state.next_task = id + 1;
@@ -135,23 +136,44 @@ pub fn moved(c: &mut Change<'_>, moved: &MovedTicket) -> IdeResult<()> {
 pub fn unchanged(state: &crate::state::State, tickets: &[MirroredTicket]) -> bool {
     let shown = |k: &MirroredTicket| {
         let mut ours = state.tasks.values().filter(|t| owned(t, &k.mirror.key)).peekable();
-        if ours.peek().is_some() {
-            return ours.all(|t| outside::is_read(t, k));
+        let own = ours.peek().is_some();
+        if own && !ours.all(|t| outside::is_read(t, k)) {
+            return false;
         }
-        state
-            .tasks
-            .values()
-            .any(|t| t.card.mirror.as_ref() == Some(&k.mirror) && t.card.title == k.title && t.card.state == k.state)
+        let mut cards = state.tasks.values().filter(|t| t.card.mirror.as_ref().is_some_and(|m| m.key == k.mirror.key));
+        if own && cards.clone().next().is_none() {
+            return true;
+        }
+        cards.any(|t| t.card.mirror.as_ref() == Some(&k.mirror) && t.card.title == k.title && t.card.state == k.state)
     };
     let still = |m: &Mirror| m.gone || tickets.iter().any(|k| k.mirror.key == m.key);
     tickets.iter().all(shown) && state.tasks.values().filter_map(|t| t.card.mirror.as_ref()).all(still)
+}
+
+/// The ticket `key` as its card on the board has it.
+pub(super) fn ticket(state: &crate::state::State, key: &str) -> Option<Ticket> {
+    let of = |t: &TaskRecord| {
+        let mirror = t.card.mirror.as_ref().filter(|m| m.key == key)?;
+        let url = t.card.external.as_ref().and_then(|e| e.url.clone());
+        Some(Ticket { key: key.to_owned(), title: t.card.title.clone(), kind: mirror.issue_type.clone(), url })
+    };
+    state.tasks.values().find_map(of)
 }
 
 /// The person gives the ticket to the team: it becomes planned work for that ticket. Its checks
 /// are written before it starts, as for any task.
 pub(super) fn hand_to_team(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     let now = c.now_ms;
+    let key = work::get(c.state, id)?.card.mirror.as_ref().map(|m| m.key.clone()).unwrap_or_default();
+    if let Some(at) = worked::team_task(c.state, &key) {
+        return Err(IdeError::invalid(format!("The team works on {key} already, as #{at}.")));
+    }
+    let so_far = worked::on(c.state, &key);
     let order = c.state.tasks.values().map(|t| t.card.order).max().unwrap_or(0) + 1;
+    // The team has it now, whether the person followed it or not.
+    if work::get(c.state, id)?.is_aside() {
+        work::bring_back(c, id);
+    }
     let task = work::get_mut(c.state, id)?;
     let mirror = task.card.mirror.take().ok_or_else(|| IdeError::invalid(format!("#{id} is the team's already.")))?;
     let url = task.card.external.as_ref().and_then(|e| e.url.clone());
@@ -164,6 +186,9 @@ pub(super) fn hand_to_team(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
             "Jira ticket {}: {}. Read it with jira_read_issue; it is the source of what to build.",
             mirror.key, task.card.title
         );
+        if let Some(so_far) = so_far {
+            task.goal = format!("{} There is work on it already: {so_far}. Look at that first.", task.goal);
+        }
     }
     task.card.order = order;
     task.card.line.clear();

@@ -12,11 +12,14 @@ pub mod goal;
 mod heal;
 pub mod learn;
 pub mod mirror;
+pub mod on_word;
 mod orders;
 mod outside;
 mod plan;
 mod review;
 pub mod reviewing;
+#[cfg(test)]
+mod scenarios;
 mod standup;
 mod start;
 mod talk;
@@ -26,6 +29,7 @@ pub(crate) mod tests;
 mod ticket;
 pub mod view;
 mod work;
+pub mod worked;
 
 use crate::change::Change;
 use crate::health::{self, IncidentKind};
@@ -75,6 +79,8 @@ pub struct Book {
     pub woken: BTreeMap<String, f64>,
     /// Members with a live session, as far as the host said.
     pub running: BTreeSet<String>,
+    /// When each member last gave a sign of life.
+    pub heard: BTreeMap<String, f64>,
     /// A stronger model was given for this task only.
     pub model_for: BTreeMap<String, u32>,
     /// Paused because a limit was reached: goes on by itself when there is room again.
@@ -136,6 +142,8 @@ pub enum Undo {
     },
     Ordered {
         before: Vec<u32>,
+        #[serde(default)]
+        after: Vec<u32>,
     },
     Aside {
         task: u32,
@@ -153,9 +161,24 @@ pub enum Undo {
     Specialist {
         member: String,
     },
-    /// A ticket the factory linked by itself.
+    /// A ticket the factory or the Lead linked, or that a task goes out without one.
     Ticket {
         task: u32,
+    },
+    /// The person said the task is done ([`on_word`]).
+    Closed {
+        task: u32,
+    },
+    /// A ticket the Lead moved in Jira for the person. The host moves it back first.
+    Moved {
+        ticket: String,
+        from: String,
+        to: String,
+    },
+    /// Work somebody else did, linked to its ticket ([`worked`]).
+    Work {
+        ticket: String,
+        work: String,
     },
     /// Something Health wrote down for whoever starts work.
     Lesson {
@@ -289,6 +312,8 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::OrderPlanned { tasks } => work::order(c, &tasks),
         A::SetAside { task, reason } => work::set_aside(c, task, &reason),
         A::TakeBack { task } => work::take_back(c, task),
+        A::MarkDone { tasks, message } => on_word::mark_done(c, &tasks, message.as_deref()),
+        A::Reopen { tasks, message } => on_word::reopen(c, &tasks, message.as_deref()),
         A::Restart { task } => work::restart(c, task),
         A::TakeMerge { task } => work::take_merge(c, task),
         A::RunChecks { task, checks } => work::run_checks(c, task, &checks),
@@ -297,6 +322,8 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::AskAboutTicket { ticket, ask, note } => ticket::ask(c, &ticket, ask, &note),
         A::DraftComment { ticket, text } => ticket::draft(c, &ticket, &text),
         A::DropDraft { ticket } => ticket::drop_draft(c, &ticket),
+        A::LinkTicket { task, ticket, why } => review::link(c, task, &ticket, &why),
+        A::NoTicket { task, why } => review::goes_without(c, task, &why),
         A::NoteTouches { ticket, endpoints, files } => ticket::touches(c, &ticket, endpoints, files),
         A::StartReview { .. }
         | A::ReadReviewAgain { .. }
@@ -419,6 +446,7 @@ fn sign_of_life(c: &mut Change<'_>, name: &str) {
         m.since_ms = Some(now);
     }
     c.state.book.running.insert(name.to_owned());
+    c.state.book.heard.insert(name.to_owned(), now);
     for task in c.state.tasks.values_mut() {
         if let Some(lease) = task.lease.as_mut().filter(|l| l.member == name) {
             lease.until_ms = now + LEASE_MS;
@@ -431,7 +459,9 @@ fn sign_of_life(c: &mut Change<'_>, name: &str) {
 /// The host saw `member` at work (a tool call, an answer of its session).
 pub fn renew(c: &mut Change<'_>, member: &str, activity: Option<String>) {
     sign_of_life(c, member);
-    if let Some(m) = c.state.member_mut(member)
+    // The last call of a turn may be heard after its task was taken away.
+    let over = |m: &Member| m.state == MemberState::Idle && m.role != Role::Lead;
+    if let Some(m) = c.state.member_mut(member).filter(|m| !over(m))
         && activity.is_some()
     {
         m.activity = activity;
@@ -552,6 +582,7 @@ pub fn settle(c: &mut Change<'_>) {
         let _ = go_on(c);
     }
     talk::route_waiting(c);
+    on_word::merged_outside(c);
     if !c.state.paused {
         work::seat_testers(c);
         work::continue_returned(c);
@@ -560,16 +591,19 @@ pub fn settle(c: &mut Change<'_>) {
     }
     work::show_holds(c);
     team::end_holds(c);
+    talk::work_taken(c);
     team::release_idle(c);
     team::states(c);
     work::show_numbers(c);
     comments::settle(c);
     let undo = &mut c.state.book.undo;
+    // Many of these may come at once, and each lasts as long as what it linked.
+    let linked = |u: &Undo| matches!(u, Undo::Work { .. });
     // What is in effect in Health can be removed for as long as it is.
     let rules: BTreeSet<&String> = c.state.book.health.rules.iter().map(|r| &r.id).collect();
-    while undo.len() > UNDO_STEPS {
+    while undo.values().filter(|u| !linked(u)).count() > UNDO_STEPS {
         // The oldest records lose their button, not their entry.
-        let loses = |ch: &&LeadChange| undo.contains_key(&ch.id) && !rules.contains(&ch.id);
+        let loses = |ch: &&LeadChange| undo.get(&ch.id).is_some_and(|u| !linked(u)) && !rules.contains(&ch.id);
         let Some(oldest) = c.state.changes.iter().find(loses).map(|ch| ch.id.clone()) else {
             break;
         };
@@ -605,6 +639,7 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
             health::note(c.state, c.now_ms, kind, task, member, reason);
         }
         match &outcome {
+            O::Failed { .. } | O::Unclear { .. } if !concerns(c.state, effect) => {}
             O::Failed { reason } if tried && !gave_up && effect.attempts >= MAX_TRIES => {
                 let what = if matches!(effect.kind, K::Integrate { .. }) { "Merging" } else { "Starting" };
                 work::keeps_failing(c, task, what, reason);
@@ -616,6 +651,8 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
             _ => {}
         }
     }
+    // What the task has left behind stops nobody who goes on with it.
+    let gave_up = gave_up && concerns(c.state, effect);
     match (&effect.kind, outcome) {
         (K::StartWork { member }, O::Started { session, worktree, branch, .. }) => {
             work::started(c, effect.task, member, Some(session), worktree, branch);
@@ -751,6 +788,10 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
             let text =
                 format!("It is not clear whether {what} happened: {reason}. Nothing is repeated until you say so.");
             match effect.task {
+                Some(task) if !concerns(c.state, effect) => {
+                    let text = format!("It is not clear whether {what} happened: {reason}. #{task} went on meanwhile.");
+                    talk::tell_lead(c, Some(task), &text);
+                }
                 Some(task) => work::hold_and_ask(c, task, &text),
                 None => decide::tell_person(c, "Please check", &text),
             }
@@ -759,6 +800,20 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
         _ => {}
     }
     Ok(())
+}
+
+/// Whether the task is still where this step of it was meant for.
+fn concerns(state: &crate::state::State, effect: &Effect) -> bool {
+    let Some(t) = effect.task.and_then(|t| state.tasks.get(&t)) else { return true };
+    match &effect.kind {
+        EffectKind::StartWork { member } => t.holder() == Some(member) && !t.is_aside(),
+        EffectKind::Integrate { candidate }
+        | EffectKind::OpenPullRequest { candidate }
+        | EffectKind::PushUpdate { candidate } => {
+            t.candidate().is_some_and(|k| k.letter == *candidate && k.state == CandidateState::Passed)
+        }
+        _ => true,
+    }
 }
 
 fn required(effect: &Effect) -> IdeResult<u32> {
@@ -853,6 +908,7 @@ pub fn tick(c: &mut Change<'_>) {
     work::forgotten(c);
     goal::still(c);
     review::look_up_tickets(c);
+    team::free_silent(c);
     team::let_go(c, IDLE_MS);
 }
 
@@ -949,10 +1005,14 @@ pub fn resume(c: &mut Change<'_>, closed: bool) {
     c.state.book.running.clear();
     // The page the person had is gone with the host.
     c.state.book.held.clear();
+    // Nobody could be heard while it was down.
+    c.state.book.heard = c.state.members.iter().map(|m| (m.name.clone(), now)).collect();
     if c.state.external == ExternalMode::Inspect {
         return;
     }
     comments::cut_off(c);
+    review::ask_no_more(c);
+    talk::work_taken(c);
     let holding: Vec<(u32, String)> = c
         .state
         .tasks

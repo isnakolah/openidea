@@ -120,6 +120,8 @@ fn answer(change: &mut Change<'_>, id: &str, approve: bool) -> IdeResult<()> {
             at_ms: change.now_ms,
             undoable: true,
             undone: false,
+            asked: None,
+            ticket: None,
         });
     }
     limits::refresh(change.state, change.now_ms);
@@ -479,7 +481,7 @@ fn spent(state: &State, task: &TaskRecord, from_ms: f64, now_ms: f64) -> Spent {
     let mut out = Spent::default();
     let Some(started) = task.started_ms else { return out };
     let window = (from_ms, now_ms);
-    let end = task.done_ms.unwrap_or(now_ms);
+    let end = task.ended_ms().unwrap_or(now_ms);
     // The time the person took to answer belongs to no stage.
     let asked: Vec<Span> = state
         .decisions

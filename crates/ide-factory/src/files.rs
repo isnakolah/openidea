@@ -187,6 +187,15 @@ fn card(state: &State, task: &TaskRecord) -> String {
 /// How a landed card ended, from the record.
 fn outcome(state: &State, task: &TaskRecord) -> Vec<String> {
     let mut out = Vec::new();
+    if let Some(closed) = &task.card.closed {
+        let on = day(closed.at_ms);
+        out.push(match &closed.merged {
+            Some(label) => format!("Merged outside the factory in {label}, seen on {on}."),
+            None => format!("Marked done by the person on {on}. Nothing was merged by it."),
+        });
+        outcome_of_checks(&mut out, task);
+        return out;
+    }
     let Some(landing) = &task.landing else {
         if task.card.state == TaskState::Done {
             out.push("Done before the factory started.".into());
@@ -195,6 +204,23 @@ fn outcome(state: &State, task: &TaskRecord) -> Vec<String> {
     };
     let commit: String = landing.commit.chars().take(12).collect();
     out.push(format!("Landed as Version {} on {}, commit `{commit}`.", landing.version, day(landing.at_ms)));
+    outcome_of_checks(&mut out, task);
+    for candidate in task.candidates.iter().filter(|k| k.state == CandidateState::Returned) {
+        let why = candidate.note.as_deref().unwrap_or("no reason was recorded");
+        out.push(format!("Candidate {} was sent back: {why}.", candidate.letter));
+    }
+    if let Some(cost) = task.card.cost_usd {
+        out.push(format!("Cost: {}.", crate::limits::money(cost)));
+    }
+    let versions: Vec<u32> = state.versions.iter().filter(|v| v.task == Some(task.card.id)).map(|v| v.number).collect();
+    if versions.len() > 1 {
+        let all: Vec<String> = versions.iter().map(ToString::to_string).collect();
+        out.push(format!("Its versions: {}.", all.join(", ")));
+    }
+    out
+}
+
+fn outcome_of_checks(out: &mut Vec<String>, task: &TaskRecord) {
     for (i, check) in task.checks.iter().enumerate() {
         let n = i + 1;
         let note = check.note.as_deref().map(|n| format!(": {}", n.trim())).unwrap_or_default();
@@ -213,19 +239,6 @@ fn outcome(state: &State, task: &TaskRecord) -> Vec<String> {
             CheckState::NoRunner | CheckState::NotRun | CheckState::Running => format!("Check {n} was not run{note}."),
         });
     }
-    for candidate in task.candidates.iter().filter(|k| k.state == CandidateState::Returned) {
-        let why = candidate.note.as_deref().unwrap_or("no reason was recorded");
-        out.push(format!("Candidate {} was sent back: {why}.", candidate.letter));
-    }
-    if let Some(cost) = task.card.cost_usd {
-        out.push(format!("Cost: {}.", crate::limits::money(cost)));
-    }
-    let versions: Vec<u32> = state.versions.iter().filter(|v| v.task == Some(task.card.id)).map(|v| v.number).collect();
-    if versions.len() > 1 {
-        let all: Vec<String> = versions.iter().map(ToString::to_string).collect();
-        out.push(format!("Its versions: {}.", all.join(", ")));
-    }
-    out
 }
 
 /// Reads a card file back.

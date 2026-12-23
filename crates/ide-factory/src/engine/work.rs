@@ -121,7 +121,10 @@ fn begin(c: &mut Change<'_>, task: u32, member: &str) {
         l.until_ms = now + LEASE_MS;
     }
     c.freed.remove(member);
-    c.effect(Some(task), EffectKind::StartWork { member: member.into() });
+    // Resuming starts everybody who has something to do.
+    if !c.state.paused {
+        c.effect(Some(task), EffectKind::StartWork { member: member.into() });
+    }
     c.touch(task);
 }
 
@@ -214,10 +217,16 @@ pub(super) fn restart(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
 pub(super) fn hold_and_ask(c: &mut Change<'_>, task: u32, why: &str) {
     release(c, task);
     let now = c.now_ms;
+    c.touch(task);
     let Some(t) = c.state.tasks.get_mut(&task) else { return };
     enter(t, TaskState::NeedsYou, now);
+    if t.is_aside() {
+        // It is asked when the task is taken back.
+        t.held = Some(TaskHold { reason: HoldReason::FailedRestarts, text: why.into(), since_ms: now });
+        decide::stuck(c, Some(task), why);
+        return;
+    }
     set_hold(t, now, Some((HoldReason::FailedRestarts, why.into())));
-    c.touch(task);
     c.state.book.trouble.remove(&task);
     decide::stuck(c, Some(task), why);
     // The question is there for the person, but nothing has to wait for them.
@@ -742,19 +751,25 @@ fn checks_changed(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
         let now = c.now_ms;
         enter(t, TaskState::Testing, now);
         stop_merge(c, id)?;
-        decide::withdraw(c, id, |d| d.kind == DecisionKind::Result);
+        decide::withdraw(c, id, |d| matches!(d.kind, DecisionKind::Result | DecisionKind::PullRequest));
     }
     Ok(())
 }
 
 /// Takes back a merge that has not begun.
-fn stop_merge(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+pub(super) fn stop_merge(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     let merge = |k: &EffectKind| matches!(k, EffectKind::Integrate { .. });
     c.drop_pending(Some(id), merge);
     if c.pending(Some(id), merge) {
         return Err(IdeError::unavailable(format!("#{id} is being merged right now. Try again when it is done.")));
     }
     Ok(())
+}
+
+/// Takes back a pull request that has not begun to open and a push to it.
+pub(super) fn keep_in(c: &mut Change<'_>, id: u32) {
+    let goes_out = |k: &EffectKind| matches!(k, EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. });
+    c.drop_pending(Some(id), goes_out);
 }
 
 /// Puts back what still is as the Lead's edit left it.
@@ -821,9 +836,23 @@ pub(super) fn order(c: &mut Change<'_>, tasks: &[u32]) -> IdeResult<()> {
             None => "Changed the order of Planned".into(),
         };
         let (was, is) = (numbers(&before), numbers(&after));
-        let id = decide::did(c, None, &what, "", None, Some(Undo::Ordered { before }));
+        let id = decide::did(c, None, &what, "", None, Some(Undo::Ordered { before, after }));
         decide::shows(c, &id, Some(was), Some(is));
     }
+    Ok(())
+}
+
+/// Puts back the order the Lead changed, unless somebody ordered them since.
+pub(super) fn undo_order(c: &mut Change<'_>, before: &[u32], after: &[u32]) -> IdeResult<()> {
+    let now = planned(c.state);
+    let still = |ids: &[u32]| ids.iter().filter(|id| now.contains(id)).copied().collect::<Vec<u32>>();
+    let stands = now.iter().filter(|id| after.contains(id)).copied().collect::<Vec<u32>>();
+    if stands != still(after) {
+        return Err(stale("Planned was put in another order since. Order it as you want it now."));
+    }
+    let mut order = still(before);
+    order.extend(now.iter().filter(|id| !before.contains(id)));
+    reorder(c, &order);
     Ok(())
 }
 
@@ -1095,10 +1124,8 @@ pub(super) fn refill(c: &mut Change<'_>) {
         };
         let Some(member) = member else { continue };
         if review::needs_ticket(c.state, task) {
-            // A ticket it names is looked up first; one question at a time, the others wait in Planned.
-            if !review::find_ticket(c, id) && !c.state.waiting().any(|d| d.kind == DecisionKind::Ticket) {
-                review::ask_ticket(c, id);
-            }
+            // It is looked up or the Lead finds it; meanwhile the others go on.
+            review::find_ticket(c, id);
             continue;
         }
         if limits::reserve(c, id).is_err() {
@@ -1232,14 +1259,13 @@ pub(super) fn seat_testers(c: &mut Change<'_>) {
         .collect();
     waiting.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
     for (_, _, id) in waiting {
-        let busy = c.state.tasks.values().filter(|t| t.card.state == TaskState::Testing && t.lease.is_some()).count();
+        let full = testing_full(c.state);
         let task = &c.state.tasks[&id];
         let request = tester_request(c.state, id);
         let named = request.as_ref().and_then(|(_, _, name)| name.clone());
         // An independent Tester that was asked by name is waited for; one that can't judge this
         // candidate is not.
         let named = named.filter(|n| policy::not_independent(c.state, task, n).is_none());
-        let full = busy >= c.state.limits.testers.max(1) as usize;
         let (member, reason) = match &named {
             _ if full => (None, Some("Every place in Testing is taken. The first one free takes it.".to_owned())),
             Some(name) => match c.state.member(name).map(|m| seat(c.state, m, Some(task))) {
@@ -1280,7 +1306,10 @@ pub(super) fn show_holds(c: &mut Change<'_>) {
     let mut holds: Vec<(u32, Option<(HoldReason, String)>)> = Vec::new();
     for id in &order {
         let task = &c.state.tasks[id];
-        let hold = waits(c.state, task).or_else(|| global.clone()).or_else(|| limits::fits(c.state, *id));
+        let hold = waits(c.state, task)
+            .or_else(|| review::waits_for_ticket(c.state, task))
+            .or_else(|| global.clone())
+            .or_else(|| limits::fits(c.state, *id));
         if hold.is_none() && next.is_none() {
             next = Some(*id);
         }
@@ -1371,6 +1400,7 @@ pub(super) fn take(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
             if c.state.paused {
                 return Err(IdeError::unavailable("The factory is paused."));
             }
+            place_in_testing(c.state)?;
             if let Some((m, d, _)) = tester_request(c.state, id) {
                 c.state.messages[m].deliveries[d].member = Some(name.clone());
                 c.state.messages[m].deliveries[d].reason = None;
@@ -1388,6 +1418,19 @@ pub(super) fn take(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
         _ if tester => Err(IdeError::invalid(format!("#{id} has no candidate that waits for a Tester."))),
         _ => Err(IdeError::invalid(format!("#{id} is not planned."))),
     }
+}
+
+/// Whether every place in Testing is taken.
+fn testing_full(state: &State) -> bool {
+    let busy = state.tasks.values().filter(|t| t.card.state == TaskState::Testing && t.lease.is_some()).count();
+    busy >= state.limits.testers.max(1) as usize
+}
+
+fn place_in_testing(state: &State) -> IdeResult<()> {
+    if testing_full(state) {
+        return Err(IdeError::unavailable("Every place in Testing is taken."));
+    }
+    Ok(())
 }
 
 /// Whether a planned task may start now, for somebody who asks for it by name.
@@ -1460,6 +1503,9 @@ pub(super) fn assign(c: &mut Change<'_>, id: u32, member: &str) -> IdeResult<()>
             if task.candidate().is_none_or(|k| k.state != CandidateState::Testing) {
                 return Err(IdeError::invalid(format!("#{id} has no candidate to test.")));
             }
+            if task.holder().is_none() {
+                place_in_testing(c.state)?;
+            }
             hand_to(c, id, &name)
         }
         TaskState::Review => {
@@ -1518,6 +1564,12 @@ pub(super) fn stuck(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<()> 
     if matches!(task.card.state, TaskState::Done | TaskState::Planned) {
         return Err(IdeError::invalid(format!("Nobody works on #{id} now.")));
     }
+    if task.is_aside() {
+        return Err(IdeError::invalid(format!("#{id} is set aside. Take it back first.")));
+    }
+    if task.card.state == TaskState::NeedsYou {
+        return Err(IdeError::unavailable(format!("#{id} waits for the person's decision.")));
+    }
     let author = c.author();
     let now = c.now_ms;
     if c.is_lead() || matches!(c.actor, Actor::Host | Actor::Person) {
@@ -1531,6 +1583,10 @@ pub(super) fn stuck(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<()> 
     }
     if task.holder() != Some(&author) {
         return Err(denied(format!("You don't work on #{id}. Write in its conversation instead.")));
+    }
+    if task.card.hold.as_ref().is_some_and(|h| h.reason == HoldReason::Blocked && h.text == reason) {
+        c.next = Some("The Lead has been asked. Its answer comes in this conversation.".into());
+        return Ok(());
     }
     health::note(c.state, now, IncidentKind::Stuck, id, Some(&author), reason);
     let times = c.state.book.stuck.entry(id).or_default();
@@ -1574,10 +1630,13 @@ pub(super) fn set_aside(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<
         )));
     }
     stop_merge(c, id)?;
+    keep_in(c, id);
     release(c, id);
     let now = c.now_ms;
     let text = if reason.trim().is_empty() { "Set aside.".to_owned() } else { reason.trim().to_owned() };
-    set_hold(get_mut(c.state, id)?, now, Some((HoldReason::SetAside, text.clone())));
+    let task = get_mut(c.state, id)?;
+    task.held = task.card.hold.take().filter(|_| task.card.state == TaskState::NeedsYou);
+    set_hold(task, now, Some((HoldReason::SetAside, text.clone())));
     if get(c.state, id)?.trial {
         // Without it the goal is not being closed any more.
         c.state.book.closing = None;
@@ -1601,7 +1660,7 @@ pub(super) fn set_aside(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<
 }
 
 /// Requests nobody works on any more.
-fn close_requests(c: &mut Change<'_>, id: u32, why: &str) {
+pub(super) fn close_requests(c: &mut Change<'_>, id: u32, why: &str) {
     let now = c.now_ms;
     for d in c.state.messages.iter_mut().filter(|m| m.task == Some(id)).flat_map(|m| &mut m.deliveries) {
         if d.state == DeliveryState::Queued {
@@ -1616,14 +1675,19 @@ fn close_requests(c: &mut Change<'_>, id: u32, why: &str) {
 pub(super) fn take_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     let task = get(c.state, id)?;
     c.task = Some(id);
+    if task.is_closed_on_word() {
+        return Err(IdeError::invalid(format!("#{id} is done. Reopen it when the person asks.")));
+    }
     if !task.is_aside() && !is_held(task) {
         return Ok(());
     }
     let reason = task.card.hold.as_ref().map(|h| h.text.clone()).unwrap_or_default();
     let (aside, review) = (task.is_aside(), task.is_review());
-    decide::withdraw(c, id, |d| d.kind == DecisionKind::Stuck);
     if aside && !review {
-        goal::goes_further(c);
+        goal::taken_back(c);
+        bring_back(c, id);
+    } else {
+        decide::withdraw(c, id, |d| d.kind == DecisionKind::Stuck);
     }
     go_back_to_work(c, id);
     talk::say(c, Some(id), MessageKind::Notice, "Factory", "Taken back");
@@ -1631,6 +1695,14 @@ pub(super) fn take_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
         decide::did(c, Some(id), &format!("Took #{id} back"), "", None, Some(Undo::TakenBack { task: id, reason }));
     }
     Ok(())
+}
+
+/// A task that was set aside asks again what it asked then.
+pub(super) fn bring_back(c: &mut Change<'_>, id: u32) {
+    let Some(t) = c.state.tasks.get_mut(&id) else { return };
+    let held = t.held.take();
+    let Some(aside) = std::mem::replace(&mut t.card.hold, held) else { return };
+    decide::ask_what_waited(c, id, aside.since_ms);
 }
 
 /// The person wants to see checks of the newest candidate run once more. What is being put right
@@ -1710,10 +1782,14 @@ pub(super) fn run_checks(c: &mut Change<'_>, id: u32, which: &[String]) -> IdeRe
     Ok(())
 }
 
-/// Puts a task where its last candidate says it belongs.
+/// Puts a task where its last candidate says it belongs, once nothing it asked waits any more.
 pub(super) fn go_back_to_work(c: &mut Change<'_>, id: u32) {
     let now = c.now_ms;
+    let asks = decide::holds(c.state, id);
     let Some(t) = c.state.tasks.get_mut(&id) else { return };
+    if asks && t.card.state == TaskState::NeedsYou && !t.is_review() && !t.is_mirror() {
+        return c.touch(id);
+    }
     t.card.hold = None;
     t.failed_restarts = 0;
     if t.is_review() {
@@ -2466,6 +2542,11 @@ fn send_back(c: &mut Change<'_>, id: u32, message: &str, failed: &[String]) {
 
 /// Work goes back to whoever built it, or to a free Builder when they are gone.
 fn return_to_builder(c: &mut Change<'_>, id: u32, message: &str, text: String) {
+    if decide::holds(c.state, id) {
+        // It goes on with this once the person has answered.
+        talk::deliver(c, message, "Builder", None, DeliveryState::Queued, Some(text));
+        return wait_for_person(c, id);
+    }
     let Some(task) = c.state.tasks.get(&id) else { return };
     let by = task.candidate().map(|k| k.by.clone());
     let builder = by.as_deref().and_then(|b| match talk::resolve(c.state, b)? {
@@ -2543,6 +2624,9 @@ pub(super) fn land(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
             "In this project work lands through its pull request. #{id} gets one when the person agrees."
         )));
     }
+    if task.is_closed_on_word() {
+        return Err(IdeError::invalid(format!("#{id} is done. Reopen it when the person asks.")));
+    }
     let passed = task.candidate().filter(|k| k.state == CandidateState::Passed).map(|k| k.letter.clone());
     let Some(candidate) = passed else {
         return Err(IdeError::invalid(format!("#{id} has no candidate that passed every check.")));
@@ -2568,7 +2652,10 @@ pub(super) fn keep(c: &mut Change<'_>, id: u32, candidate: &str) -> IdeResult<()
     if task.candidate().is_none_or(|k| k.letter != candidate || k.state != CandidateState::Passed) {
         return Err(stale(format!("Candidate {candidate} of #{id} is not the newest one any more.")));
     }
-    integrate(c, id, candidate);
+    // Something else it asked still waits; it lands after that.
+    if !decide::holds(c.state, id) {
+        integrate(c, id, candidate);
+    }
     Ok(())
 }
 
@@ -2595,7 +2682,8 @@ fn after_landing(before: Option<u32>, landing: &Landing) -> String {
 
 pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: Landing) -> IdeResult<()> {
     let task = get(c.state, id)?;
-    if task.landing.as_ref().is_some_and(|l| l.commit == landing.commit) {
+    let known = |v: &Version| v.task == Some(id) && v.commit == landing.commit;
+    if task.landing.as_ref().is_some_and(|l| l.commit == landing.commit) || c.state.versions.iter().any(known) {
         return Ok(());
     }
     // The branch has moved, whatever happened to the card meanwhile: the version is recorded.
@@ -2677,7 +2765,7 @@ pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: 
 }
 
 /// Everyone who built or tested a task.
-fn people_of(state: &State, id: u32) -> Vec<String> {
+pub(super) fn people_of(state: &State, id: u32) -> Vec<String> {
     let mut people: Vec<String> = Vec::new();
     let built = state.tasks.get(&id).into_iter().flat_map(|t| t.candidates.iter().map(|k| k.by.clone()));
     for name in built.chain(testers_of(state, id)) {
@@ -2702,6 +2790,9 @@ fn finished(c: &mut Change<'_>, id: u32, people: Vec<String>) {
     enter(task, TaskState::Done, now);
     task.attempts = 0;
     task.done_ms = Some(now);
+    // What was closed on the person's word and then landed after all is proven now.
+    task.card.closed = None;
+    task.closed_from = None;
     task.card.hold = None;
     task.card.people = people;
     task.card.line = String::new();
@@ -2715,6 +2806,8 @@ fn finished(c: &mut Change<'_>, id: u32, people: Vec<String>) {
     close_requests(c, id, "The task is done");
     super::team::usual_model_again(c, id);
     access::end_task(c, id);
+    // Whether to publish what is done is still theirs to say.
+    decide::withdraw(c, id, |d| d.kind != DecisionKind::Publish);
     c.touch(id);
     goal::look_back(c, false);
 }
@@ -2889,6 +2982,9 @@ pub(super) fn next_round(c: &mut Change<'_>, id: u32, asked: Vec<String>, text: 
     let now = c.now_ms;
     // One that is being merged lands as its own version; the round goes on from there.
     let _ = stop_merge(c, id);
+    if get(c.state, id)?.is_aside() {
+        bring_back(c, id);
+    }
     decide::withdraw(c, id, |d| {
         matches!(d.kind, DecisionKind::Result | DecisionKind::Stuck | DecisionKind::PullRequest)
     });
@@ -2909,6 +3005,8 @@ pub(super) fn next_round(c: &mut Change<'_>, id: u32, asked: Vec<String>, text: 
         k.note = Some(ASKED.into());
     }
     task.done_ms = None;
+    task.card.closed = None;
+    task.closed_from = None;
     task.attempts = 0;
     task.card.cost_usd = None;
     task.card.hold = None;

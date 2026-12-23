@@ -33,7 +33,7 @@ const PATIENT_TRIES: u32 = 10;
 const BACKOFF_MS: [f64; 7] =
     [10_000.0, 60_000.0, 5.0 * 60_000.0, 15.0 * 60_000.0, 30.0 * 60_000.0, 60.0 * 60_000.0, 90.0 * 60_000.0];
 
-fn tries(kind: &EffectKind) -> u32 {
+pub(crate) fn tries(kind: &EffectKind) -> u32 {
     if matches!(kind, EffectKind::StartWork { .. } | EffectKind::Integrate { .. }) { PATIENT_TRIES } else { TRIES }
 }
 /// How often the agreement's files are compared with the record.
@@ -141,7 +141,7 @@ fn detail(text: String) -> String {
 }
 
 /// Whether two records of a task differ in something an editor of it has to know about.
-fn differs(before: &TaskRecord, after: &TaskRecord) -> bool {
+pub(crate) fn differs(before: &TaskRecord, after: &TaskRecord) -> bool {
     let mut same = after.clone();
     same.step.clone_from(&before.step);
     same.steps.clone_from(&before.steps);
@@ -586,8 +586,8 @@ impl Factory {
         self.run(actor, request, None, None).await
     }
 
-    /// [`Self::act`] for an answer that links a ticket, with the ticket as the host read it in the
-    /// tracker. An answer that names a ticket nobody read is refused.
+    /// [`Self::act`] for [`FactoryAction::LinkTicket`], with the ticket as the host read it in the
+    /// tracker. A link to a ticket nobody read is refused.
     pub async fn link_ticket(
         &self,
         actor: Actor,

@@ -221,7 +221,9 @@ fn events(state: &State, from: f64, to: f64) -> Vec<BriefLine> {
     for d in state.decisions.iter().filter(|d| d.state == DecisionState::Waiting && within(d.asked_ms)) {
         out.push(BriefLine { task: d.task, at_ms: Some(d.asked_ms), ..plain(format!("Asks you: {}", d.question)) });
     }
-    for ch in state.changes.iter().filter(|ch| within(ch.at_ms) && !ch.undone) {
+    // What was linked to a ticket the team does not work on is no news about the team.
+    let ours = |ch: &&LeadChange| !ch.task.and_then(|t| state.tasks.get(&t)).is_some_and(TaskRecord::is_mirror);
+    for ch in state.changes.iter().filter(|ch| within(ch.at_ms) && !ch.undone).filter(ours) {
         out.push(BriefLine {
             task: ch.task,
             at_ms: Some(ch.at_ms),
