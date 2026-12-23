@@ -5,6 +5,7 @@ import { executeAction, useActions } from "@/platform/actions";
 import { t, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, LeadChange, Member, Message } from "@/platform/ipc";
 import { Button, Icon, IconButton, Popup, showContextMenu, type MenuItem } from "@/ui";
+import { worded, wordedAll } from "../shared/hostWords";
 import { LeadRecord } from "../shared/Message";
 import { clock, duration, useNow, when } from "../shared/format";
 import { Avatar, FactoryRow, LinkedText, personLabel, TaskRef, Tag } from "../shared/ui";
@@ -318,7 +319,7 @@ function Rules({ member: m, factory }: { member: Member; factory: FactorySnapsho
   const { delegation: d } = factory;
   const writes = m.role === "builder" || m.role === "designer";
   const rows: [string, ReactNode][] = [
-    [tx("Responsible for"), m.responsibility],
+    [tx("Responsible for"), worded(m.responsibility)],
     [
       tx("May always"),
       m.tools.length ? (
@@ -338,7 +339,7 @@ function Rules({ member: m, factory }: { member: Member; factory: FactorySnapsho
     rows.push([tx("Must ask the Lead"), <Paths key="p" paths={d.byRequest} />]);
   rows.push([
     m.role === "lead" ? tx("Must ask you") : tx("Never"),
-    <Paths key="n" paths={[...d.protected, ...d.alwaysAsk]} />,
+    <Paths key="n" paths={[...d.protected, ...d.alwaysAsk.map(worded)]} />,
   ]);
   return (
     <dl className={styles.rules}>
@@ -360,7 +361,7 @@ function eventsOf(messages: readonly Message[], changes: readonly LeadChange[]):
     .map((m) => ({ atMs: m.atMs, who: m.author, text: m.text }));
   const decided = changes
     .filter((c) => !c.undone)
-    .map((c) => ({ atMs: c.atMs, who: "Lead", text: `${c.what}. ${c.why}` }));
+    .map((c) => ({ atMs: c.atMs, who: "Lead", text: wordedAll(`${c.what}.`, c.why) }));
   return [...moves, ...decided].sort((a, b) => a.atMs - b.atMs);
 }
 

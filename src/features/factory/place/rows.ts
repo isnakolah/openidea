@@ -4,6 +4,7 @@ import type { FactorySnapshot, Member, TaskCard } from "@/platform/ipc";
 import type { AgentMark, AgentRow } from "@/workbench/contributions";
 import { isFixed, isHeld, lead, leadAway, waitingDecisions } from "../board/model";
 import { clock, duration, now } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { stateWord } from "../shared/ui";
 
 export const LEAD_ROW = "lead";
@@ -88,7 +89,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       key: card ? taskRow(card.id) : askRow(d.id),
       group: "needs",
       mark: "asks",
-      title: card ? `#${card.id} ${card.title}` : d.question,
+      title: card ? `#${card.id} ${card.title}` : worded(d.question),
       note: tx("asks you"),
       end: duration(now() - d.askedMs),
     });

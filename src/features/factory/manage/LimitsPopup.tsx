@@ -7,6 +7,7 @@ import { Button, Icon, IconButton, Input, Popup, T, tooltipAttrs, type PopupAnch
 import { factoryClient } from "../client";
 import { answerDecision, declining, inOrder, wantsWords } from "../shared/decide";
 import { bytes, clock, day, dollars, money, now, useNow } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { RoleFace } from "../shared/RoleFace";
 import { LinkedText } from "../shared/ui";
 import {
@@ -75,8 +76,8 @@ function LimitRequest({ decision, revision, cleanUp }: LimitRequestProps) {
   const no = declining(decision.options);
   const free = useReclaimable(isAboutDisk(decision), revision)?.freedBytes ?? 0;
   return (
-    <section className={styles.ask} aria-label={decision.question}>
-      <h3>{decision.question}</h3>
+    <section className={styles.ask} aria-label={worded(decision.question)}>
+      <h3>{worded(decision.question)}</h3>
       {decision.why && (
         <p>
           <LinkedText>{decision.why}</LinkedText>

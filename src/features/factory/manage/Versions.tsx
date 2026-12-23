@@ -6,6 +6,7 @@ import type { FactoryRestorePreview, FactorySnapshot, ResumeReport, Version } fr
 import { Button, Checkbox, Dialog, EmptyState, Icon, Spinner, T } from "@/ui";
 import { factoryClient } from "../client";
 import { bytes, clock, restartedName, when } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { LinkedText, Tag, TaskRef } from "../shared/ui";
 import { loadTask, recreateWorkspace, useFactory } from "../store";
 import { Lines, Problem, Section } from "./parts";
@@ -49,7 +50,7 @@ function Workspace({ task }: { task: number }) {
             <div className={styles.box} data-warning="">
               <span className={styles.withIcon}>
                 <Icon name="warning" size={14} />
-                <span>{w.note}</span>
+                <span>{worded(w.note)}</span>
               </span>
               <div className={styles.answers}>
                 <Button size="small" variant="primary" disabled={state === "busy"} onClick={() => void recreate()}>
@@ -70,7 +71,9 @@ function Workspace({ task }: { task: number }) {
           <span>
             {w.state === "reclaimed"
               ? tx("Its worktree was cleaned up. The version, conversation and proof were kept.")
-              : (w.note ?? tx("Its worktree can't be opened."))}
+              : w.note
+                ? worded(w.note)
+                : tx("Its worktree can't be opened.")}
           </span>
           <div className={styles.answers}>
             <Button size="small" variant="primary" disabled={state === "busy"} onClick={() => void recreate()}>
@@ -124,10 +127,10 @@ function Restarted({ report, host }: { report: ResumeReport; host: string }) {
       <Lines
         icon="refresh"
         items={[
-          ...(report.reason ? [report.reason] : []),
+          ...(report.reason ? [worded(report.reason)] : []),
           going === 1 ? tx("1 task went on by itself.") : tx`${going} tasks went on by themselves.`,
-          ...report.redone.map((text) => <LinkedText key={text}>{tx`Done again: ${text}`}</LinkedText>),
-          ...report.kept.map((text) => <LinkedText key={text}>{tx`Kept: ${text}`}</LinkedText>),
+          ...report.redone.map((text) => <LinkedText key={text}>{tx`Done again: ${worded(text)}`}</LinkedText>),
+          ...report.kept.map((text) => <LinkedText key={text}>{tx`Kept: ${worded(text)}`}</LinkedText>),
           ...(report.held.length
             ? [<LinkedText key="held">{tx`Held: ${report.held.map((t) => `#${t}`).join(", ")}`}</LinkedText>]
             : []),

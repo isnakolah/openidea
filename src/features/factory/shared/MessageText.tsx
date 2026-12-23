@@ -19,6 +19,7 @@ import {
   type Item,
   type Span,
 } from "./message-blocks";
+import { worded } from "./hostWords";
 import { calledIn, memberWord } from "./mentions";
 import styles from "./MessageText.module.css";
 import { codeName } from "./proof-name";
@@ -40,7 +41,7 @@ export const Named = createContext(false);
 const OpenFile = createContext<((name: string) => void) | null>(null);
 
 export function useVoice(): (text: string) => string {
-  return useContext(Named) ? String : inOneVoice;
+  return useContext(Named) ? worded : inOneVoice;
 }
 
 /** The project's team, or who is in the conversation when it has none yet. */

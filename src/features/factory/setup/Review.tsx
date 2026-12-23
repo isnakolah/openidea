@@ -5,6 +5,7 @@ import { t, tx, useTx } from "@/platform/i18n";
 import type { Limits, Plan, Role, RoleSetup, Setup } from "@/platform/ipc";
 import { Button, Dialog, Icon, Kbd, SegmentedControl, T } from "@/ui";
 import { day, dollars } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { PriorityTag, SizeTag, Tag } from "../shared/ui";
 import { Facts, Foot, Head, LinkButton, Section } from "./parts";
 import { acceptSetup, blockers, editSetup, planned, useSetup } from "./store";
@@ -138,7 +139,7 @@ export function Review({ setup }: { setup: Setup }) {
                       {(delegation.protected.length > 0 || delegation.alwaysAsk.length === 0) &&
                         paths(delegation.protected)}
                       {delegation.protected.length > 0 && delegation.alwaysAsk.length > 0 && "; "}
-                      {delegation.alwaysAsk.map((a) => tx(a)).join(t("factory.listComma"))}
+                      {delegation.alwaysAsk.map(worded).join(t("factory.listComma"))}
                       <br />
                       {tx("Any change here comes to you.")}
                     </span>
@@ -257,7 +258,7 @@ export function Review({ setup }: { setup: Setup }) {
                   <tr key={r.role}>
                     <td>{roleLine(r)}</td>
                     <td>{r.model ?? tx("The provider's default")}</td>
-                    <td>{tx(r.when)}</td>
+                    <td>{worded(r.when)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -274,18 +275,18 @@ export function Review({ setup }: { setup: Setup }) {
                 <div key={q.id} className={styles.question}>
                   <span>
                     <i>{i + 1}</i>
-                    {q.question}
+                    {worded(q.question)}
                   </span>
                   <div>
                     <SegmentedControl
-                      aria-label={q.question}
+                      aria-label={worded(q.question)}
                       value={String(q.answer)}
-                      options={q.options.map((label, at) => ({ value: String(at), label }))}
+                      options={q.options.map((label, at) => ({ value: String(at), label: worded(label) }))}
                       disabled={busy}
                       onChange={(v) => void editSetup({ type: "answer", question: q.id, option: Number(v) })}
                     />
                   </div>
-                  {q.note && <span className={styles.tiny}>{q.note}</span>}
+                  {q.note && <span className={styles.tiny}>{worded(q.note)}</span>}
                 </div>
               ))}
             </Section>

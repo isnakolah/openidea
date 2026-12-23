@@ -8,6 +8,7 @@ import { useProject } from "@/platform/project";
 import { Button, Dialog, Icon, Input, SegmentedControl, Select, Spinner, T, type DialogButton } from "@/ui";
 import { factoryClient } from "../client";
 import { day, dollars } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { Avatar } from "../shared/ui";
 import {
   closeNewProject,
@@ -255,17 +256,17 @@ function Questions({ setup }: { setup: Setup }) {
         <div key={q.id} className={styles.new}>
           <div>
             <i>{i + 1}</i>
-            <b>{q.question}</b>
+            <b>{worded(q.question)}</b>
           </div>
           <div>
             <SegmentedControl
-              aria-label={q.question}
+              aria-label={worded(q.question)}
               value={String(q.answer)}
-              options={q.options.map((label, at) => ({ value: String(at), label }))}
+              options={q.options.map((label, at) => ({ value: String(at), label: worded(label) }))}
               disabled={busy}
               onChange={(v) => void editSetup({ type: "answer", question: q.id, option: Number(v) })}
             />
-            {q.note && <span className={styles.muted}>{q.note}</span>}
+            {q.note && <span className={styles.muted}>{worded(q.note)}</span>}
           </div>
         </div>
       ))}

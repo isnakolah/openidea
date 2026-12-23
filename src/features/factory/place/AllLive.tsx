@@ -8,6 +8,7 @@ import { Button, Icon, Spinner } from "@/ui";
 import { pickAgent, useAgentPlace } from "@/workbench/contributions";
 import { waitingDecisions } from "../board/model";
 import { duration, useNow } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { CodeText, FactoryRow, stateWord } from "../shared/ui";
 import { useFactory } from "../store";
 import { holderOf, isRunning, taskRow } from "./rows";
@@ -37,8 +38,8 @@ function LiveTile({ card, factory }: { card: TaskCard; factory: FactorySnapshot 
       <span className={styles.body}>
         {asks ? (
           <span className={styles.asked}>
-            <b>{asked?.question ?? card.line}</b>
-            {asked?.why && <span>{asked.why}</span>}
+            <b>{worded(asked?.question ?? card.line)}</b>
+            {asked?.why && <span>{worded(asked.why)}</span>}
           </span>
         ) : session && Tile ? (
           createElement(Tile, { session })

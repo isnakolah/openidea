@@ -6,6 +6,7 @@ import type { BriefLine, FactorySnapshot, Message, Source, SourceState } from "@
 import { Button, Icon, IconButton, Select, Spinner, T } from "@/ui";
 import { factoryClient } from "../client";
 import { clock, when } from "../shared/format";
+import { wordedAll } from "../shared/hostWords";
 import { stateWord } from "../shared/ui";
 import { act, refreshFactory, useFactory } from "../store";
 import { Facts, Problem, Section } from "./parts";
@@ -128,7 +129,7 @@ export function Difference({ line, source, factory }: { line: BriefLine; source:
   if (card?.external?.state) rows.push([tx`On ${source.title}`, `${card.external.label}: ${card.external.state}`]);
   if (card) rows.push(["Here", `#${card.id} ${card.title}: ${tx(stateWord(card.state))}`]);
   if (decided) {
-    rows.push(["The Lead", `${decided.what}. ${decided.why}`]);
+    rows.push(["The Lead", wordedAll(`${decided.what}.`, decided.why)]);
     rows.push(["Allowed by", tx("Your delegation. You can undo it in the Plan tab.")]);
   }
   return (
