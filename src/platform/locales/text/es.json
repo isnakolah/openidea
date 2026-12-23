@@ -4675,6 +4675,7 @@
   "Repository: {repo}": "Repositorio: {repo}",
   "Git branch: {head}": "Rama de Git: {head}",
   "Tracking {upstream}": "Rastreando {upstream}",
+  "{current} of {count} difference": "{current} de {count} diferencia",
   "{current} of {count} differences": "{current} de {count} diferencias",
   "{count} difference": "{count} diferencia",
   "{count} differences": "{count} diferencias",

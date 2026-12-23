@@ -4574,6 +4574,7 @@
   "Repository: {repo}": "Dépôt : {repo}",
   "Git branch: {head}": "Branche Git : {head}",
   "Tracking {upstream}": "Suit {upstream}",
+  "{current} of {count} difference": "Différence {current} sur {count}",
   "{current} of {count} differences": "Différence {current} sur {count}",
   "{count} difference": "{count} différence",
   "{count} differences": "{count} différences",
