@@ -38,9 +38,10 @@ export function landOn(el: HTMLElement | null): void {
 export async function showTab(tab: TaskTab, focus = false): Promise<void> {
   const key = tabKey(tab);
   if (tab.task) pickAgent(taskRow(tab.task), { quiet: true });
-  if (focus) usePlace.setState({ land: key });
   const editors = editorService();
   await editors.openInput(taskInput(tab), { focus: false });
+  // Once the tab shows the page: what had the keyboard on the page before it may be gone by then.
+  if (focus) usePlace.setState({ land: key });
   if (!tab.task) return;
   // A session from before had a tab for every page of the task.
   const earlier = editors.openTabs?.().map((t) => t.input) ?? [];
