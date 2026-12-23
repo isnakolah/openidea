@@ -6,12 +6,8 @@
   flex-direction: column;
   container-type: inline-size;
   font-size: var(--fs-ui);
-}
-.menuButton,
-.icon,
-.lead,
-.send,
-.tag button {
+  overflow-wrap: anywhere;
+
   --icon-color: currentColor;
 }
 .unread {
@@ -53,11 +49,6 @@
 .written {
   font-size: var(--fs-small);
   color: var(--fg-muted);
-}
-.copy {
-  display: flex;
-  align-items: center;
-  gap: var(--space-0-5);
 }
 .menuButton {
   display: flex;
@@ -142,6 +133,16 @@
 }
 .tag > span:last-child {
   padding-right: 5px;
+}
+/* What the Lead keeps to is read in full. */
+.wish {
+  height: auto;
+  min-height: 22px;
+}
+.wish > span {
+  padding-block: 2px;
+  line-height: 18px;
+  white-space: normal;
 }
 .tag button {
   flex: none;
@@ -230,6 +231,13 @@
   align-items: center;
   height: 20px;
 }
+/* Whatever its column, amber waits for the person and red came back. */
+.waits > [data-state] {
+  --ring: var(--warning);
+}
+.failed > [data-state] {
+  --ring: var(--danger);
+}
 .body {
   flex: 1;
   min-width: 0;
@@ -298,11 +306,14 @@ button.title:hover {
   text-wrap: pretty;
 }
 .meta {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 14px;
-  min-height: 18px;
+  min-height: 20px;
+  /* The room of the button to ask about it, which never takes a row of its own. */
+  padding-right: 30px;
   font-size: var(--fs-small);
   color: var(--fg-secondary);
 }
@@ -324,13 +335,28 @@ button.title:hover {
   align-items: center;
   gap: 3px;
 }
-.meta .spark {
-  height: 18px;
+/* What it is about shows in the question's box, so a pressed one looks like the others. */
+.about.about {
+  width: 22px;
+  height: 20px;
+}
+.about.about[aria-pressed="true"]:not(:hover) {
+  background: none;
+  color: var(--fg-muted);
+}
+.spark {
   opacity: 0;
 }
+.meta > .spark {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+.line > .spark {
+  align-self: center;
+}
 .item:hover .spark,
-.item .spark:focus-visible,
-.item .spark[aria-pressed="true"] {
+.spark:focus-visible {
   opacity: 1;
 }
 .ask {
@@ -424,7 +450,7 @@ button.title:hover {
   display: flex;
   align-items: center;
   gap: var(--space-0-5);
-  height: 36px;
+  height: 38px;
   padding: 0 4px 0 10px;
   border: 1px solid var(--border-popup);
   border-radius: 10px;
@@ -434,8 +460,8 @@ button.title:hover {
   border-color: var(--focus-ring);
 }
 .form input {
-  flex: 1 1 120px;
-  min-width: 0;
+  flex: 1 1 160px;
+  min-width: min(160px, 100%);
   height: 28px;
   padding: 0 8px;
   border: 0;
@@ -446,21 +472,29 @@ button.title:hover {
 }
 .form input::placeholder {
   color: var(--fg-muted);
+  text-overflow: ellipsis;
 }
 .lead {
   flex: none;
   display: flex;
   color: var(--fg-secondary);
 }
+/* Gives way before what the question is about does, and both before the words. */
 .context {
-  flex: 0 1 auto;
+  flex: 0 100 auto;
+  min-width: 48px;
   margin-left: 6px;
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 .scope {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 64px;
   padding: 0 4px 0 8px;
   color: var(--fg);
+}
+.scope > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .send {
   flex: none;
@@ -493,5 +527,39 @@ button.title:hover {
   }
   .line > .grow {
     display: none;
+  }
+  .line > .spark {
+    order: 1;
+    margin-left: auto;
+  }
+}
+@container (max-width: 400px) {
+  /* One row of them, so that the standup keeps its room. */
+  .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-top: 2px;
+    scrollbar-width: none;
+  }
+  .chip {
+    flex: none;
+  }
+  /* The words have a row of their own, and what they are about stands under them. */
+  .form {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 4px;
+  }
+  .form input {
+    flex-basis: 100%;
+  }
+  .lead {
+    display: none;
+  }
+  .context {
+    max-width: calc(100% - 6px);
+  }
+  .send {
+    margin-left: auto;
   }
 }

@@ -6,6 +6,7 @@ import { copyText, type IconName } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { clock, day as shortDay, now, when } from "../shared/format";
+import { memberWord } from "../shared/mentions";
 import { act, refused, useFactory } from "../store";
 import { landsByPullRequest } from "./model";
 
@@ -50,8 +51,21 @@ export function placeOf(standup: Standup, { task, section }: Pick<StandupNote, "
 }
 
 let turn = 0;
+let latest: Promise<void> = Promise.resolve();
 
+/** Reads it as the page is set now. Done when nothing newer is being read either. */
 export async function loadStandup(project: string): Promise<void> {
+  const mine = read(project);
+  latest = mine;
+  await settled(mine);
+}
+
+async function settled(reading: Promise<void>): Promise<void> {
+  await reading;
+  if (reading !== latest) await settled(latest);
+}
+
+async function read(project: string): Promise<void> {
   const mine = ++turn;
   if (useStandup.getState().project !== project) useStandup.setState({ project, ...FRESH });
   const { range, day } = useStandup.getState();
@@ -92,7 +106,13 @@ const format = (at: Date | number, options: Intl.DateTimeFormatOptions) => {
 };
 
 /** "Tuesday, 22 December". */
-export const dayText = (day: string) => format(dateOf(day), { weekday: "long", day: "numeric", month: "long" });
+export function dayText(day: string): string {
+  const at = dateOf(day);
+  // Whether English has the comma differs between browsers.
+  if (useI18n.getState().locale === "en")
+    return `${format(at, { weekday: "long" })}, ${format(at, { day: "numeric", month: "long" })}`;
+  return format(at, { weekday: "long", day: "numeric", month: "long" });
+}
 
 const HOUR = 3_600_000;
 const midnight = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
@@ -194,6 +214,11 @@ function requestText({ id, state, threads, approvals, rejections }: NonNullable<
   return tx`${id}, waits for a reviewer`;
 }
 
+function checksText({ checksTotal, checksPassed, flows }: StandupItem): string {
+  if (flows === 0) return tx`${checksPassed} of ${checksTotal} checks`;
+  return flows === 1 ? tx("1 API flow passes") : tx`${flows} API flows pass`;
+}
+
 /** The row of facts under a task. */
 export function factsOf(item: StandupItem, byPullRequest: boolean): Fact[] {
   const { pullRequest, checksTotal: total, checksPassed: passed, checksFailed: failed, diff, worktree, place } = item;
@@ -209,7 +234,7 @@ export function factsOf(item: StandupItem, byPullRequest: boolean): Fact[] {
     out.push(
       failed > 0
         ? { kind: "checks", icon: "error", tone: "bad", text: tx`${failed} of ${total} checks failed` }
-        : { kind: "checks", icon: "check", tone: "ok", text: tx`${passed} of ${total} checks` },
+        : { kind: "checks", icon: "check", tone: "ok", text: checksText(item) },
     );
   if (diff)
     out.push({
@@ -287,12 +312,18 @@ function openOne({ sections, notes, pending }: Standup, scope: Scope): number | 
   return task?.task ?? null;
 }
 
+const openQuestion = (task: number) => tx`What is still open on ${`#${task}`}?`;
+
+/** What was asked, as it reads in front of the answer. */
+export const askedText = ({ task, question }: Pick<StandupNote, "task" | "question">) =>
+  task !== null && question === openQuestion(task) ? tx("You asked what is still open.") : question;
+
 /** What can be asked with one press, made from the standup itself. */
 export function chipsOf(standup: Standup, scope: Scope): Chip[] {
   const out: Chip[] = [];
   const open = openOne(standup, scope);
   if (open !== null) {
-    const label = tx`What is still open on ${`#${open}`}?`;
+    const label = openQuestion(open);
     out.push({ id: "ask", label, run: () => ask({ task: open }, label) });
   }
   // How it reads is settled for a section or the whole, not for one task.
@@ -303,12 +334,12 @@ export function chipsOf(standup: Standup, scope: Scope): Chip[] {
   const people = all.every((id) => namesPeople(standup, id));
   out.push({
     id: "short",
-    label: short ? tx("Show the detail again") : tx("Make it shorter"),
+    label: short ? tx("Show the Detail Again") : tx("Make It Shorter"),
     run: () => setForm(section, { short: !short }),
   });
   out.push({
     id: "people",
-    label: people ? tx("Leave out who worked on it") : tx("Add who worked on each"),
+    label: people ? tx("Leave Out Who Worked on It") : tx("Add Who Worked on Each"),
     run: () => setForm(section, { people: !people }),
   });
   return out;
@@ -353,7 +384,7 @@ export function standupText(standup: Standup, as: "text" | "markdown", byPullReq
             .map((f) => plain(f.kind === "request" ? tx`PR ${f.text}` : f.text))
             .join(" · "),
         ];
-    const people = namesPeople(standup, section.id) ? i.people.map((p) => plain(tx(p.label))).join(", ") : "";
+    const people = namesPeople(standup, section.id) ? i.people.map((p) => plain(memberWord(p.label))).join(", ") : "";
     const question = i.ask && `${plain(tx`Ask ${i.ask.who}`)}: ${plain(i.ask.text)}`;
     const under = [...detail, people, question, ...notesAt({ task: i.task })].filter(Boolean);
     return [`- ${head}`, ...under.map((line) => `  ${line}`)];
@@ -387,7 +418,8 @@ export async function copyStandup(as: "text" | "markdown"): Promise<void> {
   if (!factory) return;
   await loadStandup(factory.projectId);
   const { standup, unread } = useStandup.getState();
-  if (!standup) return refused("The standup could not be read.", unread ?? "");
+  // The one on the page is then an older one.
+  if (!standup || unread !== null) return refused("The standup could not be read.", unread ?? "");
   await copyText(standupText(standup, as, landsByPullRequest(factory)));
   notifications().notify({
     level: "info",
