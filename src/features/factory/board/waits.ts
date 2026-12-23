@@ -55,13 +55,15 @@ export function waitsOf(
   });
   for (const [task, all] of needs) {
     const card = cards.find((c) => c.id === task)!;
-    const own = all.filter((n) => !asked.has(n.key));
+    // Of those who ask from outside, the first: the others are in the task, and one answer may do for them.
+    const first = card.state === "planned" ? undefined : all.find((n) => n.kind === "asks");
+    const own = all.filter((n) => !asked.has(n.key) && (n.kind !== "asks" || n === first));
     for (const need of own)
       out.push({
         key: need.key,
         task,
         title: card.title,
-        question: need.text,
+        question: need.words ? `${need.text}: ${need.words}` : need.text,
         why: null,
         blocking: need.blocking,
         decision: null,

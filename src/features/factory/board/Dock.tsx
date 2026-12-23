@@ -151,7 +151,7 @@ function Open({ wait, project, onLeave, onStay }: OpenProps) {
               title={need.tip}
               onClick={(e) => need.run(e.currentTarget)}
             >
-              {blocking ? "Open" : "Reply"}
+              {need.kind === "asks" ? "Reply" : "Open"}
             </Button>
           ) : (
             <Button size="small" variant="primary" onClick={() => void openTask(task!, "overview")}>

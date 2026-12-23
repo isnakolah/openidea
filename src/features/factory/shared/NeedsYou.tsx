@@ -29,7 +29,10 @@ export function NeedsYou({ needs }: { needs: readonly Need[] }) {
             <CodeText>{need.text}</CodeText>
           </span>
           <span className={styles.sub}>
-            <i className={clsx(styles.dot, need.blocking && styles.blocking)} aria-hidden="true" />
+            <i
+              className={clsx(styles.dot, (need.blocking || need.kind === "draft") && styles.blocking)}
+              aria-hidden="true"
+            />
             {need.sub}
           </span>
         </button>
