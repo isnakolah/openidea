@@ -983,8 +983,13 @@ function TwoPaneDiff({
     const textA = typed("a") ?? attached.a?.text() ?? (indexSide === "a" ? stagedText : undefined) ?? staticA ?? "";
     const textB = typed("b") ?? attached.b?.text() ?? (indexSide === "b" ? stagedText : undefined) ?? staticB ?? "";
     const prev = viewsRef.current;
+    const same = prev?.key === builtKey ? prev : null;
+    const hadFocus = !!same && (!!same.a?.hasFocus || same.b.hasFocus);
+    const sameLayout = !!same && same.unifiedOnLeft === unifiedOnLeft && !!same.a === (viewMode === "split");
+    // The same panes built anew (the language came, an option changed) keep their carets and the keyboard.
+    const kept = sameLayout ? { a: same.a?.state, b: same.b.state } : null;
     const carry =
-      prev?.key === builtKey && prev.unifiedOnLeft !== unifiedOnLeft
+      prev && same && (prev.unifiedOnLeft !== unifiedOnLeft || (hadFocus && !sameLayout))
         ? (() => {
             const side = prev.a ? focusedSide.current : mainSide(prev);
             const view = side === "a" && prev.a ? prev.a : prev.b;
@@ -1400,6 +1405,14 @@ function TwoPaneDiff({
       destroyViews();
     };
     viewerRef.current = built;
+    if (kept) {
+      const keep = (view: EditorView | null, was: EditorView["state"] | undefined) => {
+        if (view && was?.doc.eq(view.state.doc)) view.dispatch({ selection: was.selection });
+      };
+      keep(views.a, kept.a);
+      keep(views.b, kept.b);
+      if (hadFocus) ((focusedSide.current === "a" && views.a) || views.b).focus();
+    }
     if (carry) {
       const at = built.locate(carry.side, carry.line);
       if (at) {
@@ -1669,31 +1682,32 @@ function TwoPaneDiff({
   // A file-backed side is the source; for a diff of revisions (Git Log, Compare) the
   // working copy of the path is, while it exists. Probed once per diff.
   const fileSource = sideFile(left, path) ?? sideFile(right, path);
+  const workingPath = data.source ?? path;
   const [onDisk, setOnDisk] = useState<string | null>(null);
   useEffect(() => {
     // A virtual path (a plugin's text diff) names no file on disk.
-    if (metadataLoading || gitlink || fileSource || isVirtualUri(path)) return;
+    if (metadataLoading || gitlink || fileSource || isVirtualUri(workingPath)) return;
     let alive = true;
-    void call(commands.fsProbe(path)).then(
-      () => alive && setOnDisk(path),
+    void call(commands.fsProbe(workingPath)).then(
+      () => alive && setOnDisk(workingPath),
       () => alive && setOnDisk(null),
     );
     return () => {
       alive = false;
     };
-  }, [path, fileSource, gitlink, metadataLoading]);
-  const worktreeSource = onDisk === path ? path : null;
+  }, [workingPath, fileSource, gitlink, metadataLoading]);
+  const worktreeSource = onDisk === workingPath ? workingPath : null;
   const statusDir = useVcs((s) => s.status.some((f) => stripSlash(f.path) === stripSlash(path) && f.dir));
   const isDir = !gitlink && (statusDir || sourceIsDir === path);
   const source = gitlink || metadataLoading || isDir ? null : (fileSource ?? worktreeSource);
 
   const toWorkingCopy = useCallback(
     async (view: EditorView, offset: number): Promise<WorkingCopyTarget> => {
-      const text = await readWorkingText(path);
+      const text = await readWorkingText(workingPath);
       const target = text === null ? null : mapToWorkingCopy(view.state.doc, text, offset);
-      return target ? { path, ...target } : { hint: "Cannot find this position in the current file" };
+      return target ? { path: workingPath, ...target } : { hint: "Cannot find this position in the current file" };
     },
-    [path],
+    [workingPath],
   );
 
   const jumpToSource = useCallback(() => {
@@ -2253,12 +2267,14 @@ function TwoPaneDiff({
       editableB && isWorktree(right) && left.type === "rev" && !!useVcs.getState().root && hasIndex(path);
   const hasSource = !!source;
 
+  const projectRoot = useProject((s) => s.project?.root);
   const paneTitle = (s: DiffSide): PaneTitle => {
     if (s.type === "worktree" || s.type === "text") return { label: sideLabel(s), detail: s.labelDetail };
     if (s.type !== "rev") return { label: sideLabel(s) };
     const file = s.path ?? path;
-    const root = repoOf(file);
-    const commit = !s.label && s.rev === "HEAD" && root ? heads[root]?.headCommit : null;
+    const repo = repoOf(file);
+    const commit = !s.label && s.rev === "HEAD" && repo ? heads[repo]?.headCommit : null;
+    const root = repo ?? projectRoot;
     return {
       label: commit ? commit.slice(0, 8) : sideLabel(s),
       badge: s.badge,

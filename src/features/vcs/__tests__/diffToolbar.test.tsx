@@ -830,6 +830,19 @@ describe("Compare Previous / Next File buttons (#2492)", () => {
     expect(labels).toEqual(["a", "x.txt", "b", "y.txt"]);
   });
 
+  it("lists the files in the order the arrows go through them", () => {
+    const side = (path: string) => ({ type: "text" as const, text: "", label: path });
+    const chain: DiffData[] = ["/p/src/Order.ts", "/p/tests/a.test.ts", "/p/flows/b.http", "/p/tests/A.test.ts"].map(
+      (path) => ({ path, left: side(path), right: side(path) }),
+    );
+    for (const byDir of [true, false]) {
+      const { roots, indexOf } = chainTree(chain, "/p", { byDir, byRepo: false, byModule: false }, []);
+      const files = (nodes: typeof roots): number[] =>
+        nodes.flatMap((n) => (n.type === "file" ? [indexOf.get(n.files[0]!)!] : files(n.children ?? [])));
+      expect(files(roots)).toEqual(byDir ? [0, 1, 3, 2] : [0, 1, 2, 3]);
+    }
+  });
+
   it("has no repository rows when a file in the project is outside every repository", () => {
     const side = (path: string) => ({ type: "text" as const, text: "", label: path });
     const chain: DiffData[] = ["/p/api/src/x.ts", "/p/notes/y.txt"].map((path) => ({
