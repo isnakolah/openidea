@@ -1,6 +1,7 @@
 use super::*;
 use crate::engine::tests::{lead, member, project};
 use crate::engine::{apply, settle as settle_all};
+use crate::state::EffectKind;
 
 const JIRA: TaskCommentSource = TaskCommentSource::Jira;
 const PULL_REQUEST: TaskCommentSource = TaskCommentSource::PullRequest;
@@ -9,6 +10,9 @@ const PULL_REQUEST: TaskCommentSource = TaskCommentSource::PullRequest;
 struct Work {
     state: State,
     now: f64,
+    /// What the host was given to do by the last change.
+    effects: Vec<EffectKind>,
+    made: Option<String>,
 }
 
 impl Work {
@@ -36,9 +40,12 @@ impl Work {
             merge_commit: None,
             opened_ms: 0.0,
             checked_ms: None,
+            required: None,
+            build: None,
+            build_url: None,
         });
         state.tasks.insert(1, task);
-        Self { state, now: 1e12 }
+        Self { state, now: 1e12, effects: vec![], made: None }
     }
 
     fn change<R>(&mut self, actor: &Actor, f: impl FnOnce(&mut Change<'_>) -> IdeResult<R>) -> IdeResult<R> {
@@ -47,6 +54,8 @@ impl Work {
         let mut c = Change::new(&mut after, actor, self.now);
         let result = f(&mut c)?;
         settle_all(&mut c);
+        self.effects = c.effects.iter().map(|(_, kind)| kind.clone()).collect();
+        self.made = c.made.clone();
         self.state = after;
         Ok(result)
     }
@@ -227,6 +236,134 @@ fn a_new_comment_is_a_draft_until_it_is_there() {
 
     w.state.tasks.get_mut(&1).unwrap().ticket = None;
     assert!(w.you(write(JIRA)).is_err(), "there is no ticket to write to");
+}
+
+fn post_now(source: TaskCommentSource, text: &str, reply_to: Option<&str>) -> FactoryAction {
+    FactoryAction::CommentPostNow { task: 1, source, text: text.into(), reply_to: reply_to.map(Into::into) }
+}
+
+#[test]
+fn a_comment_goes_to_jira_at_once_and_the_lead_is_not_asked() {
+    let mut w = Work::new();
+    // Only the Lead is woken then: whatever wakes it here is the comment.
+    w.state.paused = true;
+    assert!(w.you(post_now(JIRA, "  ", None)).is_err());
+    assert!(w.you(post_now(TaskCommentSource::TeamReview, "Hi", None)).is_err());
+    assert!(w.act(&lead(), post_now(JIRA, "Hi", None)).is_err());
+    let before = w.state.messages.len();
+    w.you(post_now(JIRA, "Closing time is fixed.", None)).unwrap();
+    let id = w.made.clone().unwrap();
+    assert!(!w.effects.iter().any(|k| matches!(k, EffectKind::Wake { .. })));
+    assert_eq!(w.state.messages.len(), before, "nobody is asked to read it first");
+    assert_eq!(draft_of(&w.state, 1, &id).unwrap(), "Closing time is fixed.");
+    assert_eq!(place(&w.state, 1, &id, None).unwrap(), Place::Jira { key: "CRT-1".into(), comment: None });
+    assert_eq!(w.state.outward, None);
+    w.posted(&id, sent("jira:20", false));
+    assert_eq!(w.one("jira:20").text, "Closing time is fixed.");
+    assert_eq!(w.state.outward.as_deref(), Some("A comment was posted in CRT-1"));
+    w.you(FactoryAction::CommentDelete { task: 1, comment: "jira:20".into(), reply: None }).unwrap();
+    assert!(w.all().is_empty());
+}
+
+#[test]
+fn a_reply_goes_to_the_pull_request_at_once_and_is_named_by_its_own_id() {
+    let mut w = Work::new();
+    w.read(PULL_REQUEST, vec![noor(TaskThreadStatus::Active, vec![])]);
+    let id = "pr:7:3:1";
+    assert!(w.you(post_now(JIRA, "Added.", Some(id))).is_err(), "it is not in Jira");
+    assert!(w.you(post_now(PULL_REQUEST, "Added.", Some("pr:7:9:1"))).is_err());
+    w.you(post_now(PULL_REQUEST, "Added.", Some(id))).unwrap();
+    assert_eq!(w.made.as_deref(), Some(id));
+    assert_eq!(place(&w.state, 1, id, None).unwrap(), Place::PullRequest { id: 7, thread: Some((3, 1)) });
+    assert!(w.you(post_now(PULL_REQUEST, "Added.", Some(id))).is_err(), "it is on its way");
+    w.posted(id, sent("pr:7:3:2", false));
+    assert_eq!(w.one(id).replies[0].text, "Added.");
+    assert_eq!(w.state.outward.as_deref(), Some("A comment was posted on pull request 7"));
+    // Undo has only the id of what was posted.
+    assert_eq!(place(&w.state, 1, "pr:7:3:2", None).unwrap(), Place::PullRequest { id: 7, thread: Some((3, 2)) });
+    w.you(FactoryAction::CommentDelete { task: 1, comment: "pr:7:3:2".into(), reply: None }).unwrap();
+    assert!(w.one(id).replies.is_empty());
+    assert!(w.you(FactoryAction::CommentDelete { task: 1, comment: id.into(), reply: None }).is_err());
+}
+
+#[test]
+fn what_could_not_be_posted_stays_as_a_draft_with_its_reason() {
+    let mut w = Work::new();
+    w.you(post_now(JIRA, "Closing time is fixed.", None)).unwrap();
+    let id = w.made.clone().unwrap();
+    w.posted(&id, Err("Jira did not respond in time".into()));
+    let d = w.one(&id).draft.as_ref().unwrap();
+    assert_eq!((d.text.as_str(), d.posting_ms), ("Closing time is fixed.", None));
+    assert_eq!(d.failed.as_deref(), Some("Jira did not respond in time"));
+    assert_eq!(w.state.outward, None);
+    // Sent once more, it is the same comment.
+    w.you(post_now(JIRA, "Closing time is fixed.", None)).unwrap();
+    assert_eq!((w.made.as_ref(), w.all().len()), (Some(&id), 1));
+    w.posted(&id, sent("jira:20", false));
+}
+
+const THREAD: &str = "pr:7:3:1";
+
+/// A thread under which a reply of the Lead's waits.
+fn with_a_draft_of_the_leads() -> Work {
+    let mut w = Work::new();
+    w.read(PULL_REQUEST, vec![noor(TaskThreadStatus::Active, vec![])]);
+    w.act(&lead(), FactoryAction::CommentAnswer { task: 1, comment: THREAD.into(), text: "Done.".into() }).unwrap();
+    w
+}
+
+/// The comment as the record stores it.
+fn stored(w: &Work) -> String {
+    serde_json::to_string(w.one(THREAD)).unwrap()
+}
+
+#[test]
+fn a_reply_posted_over_the_leads_draft_drops_it_only_once_it_is_there() {
+    let mut w = with_a_draft_of_the_leads();
+    let before = stored(&w);
+    assert!(!before.contains("kept"), "a record without one is as it was");
+
+    w.you(post_now(PULL_REQUEST, "Added.", Some(THREAD))).unwrap();
+    assert_eq!(draft_of(&w.state, 1, THREAD).unwrap(), "Added.");
+    w.posted(THREAD, Err("Azure DevOps did not respond in time".into()));
+    assert_eq!(stored(&w), before);
+
+    w.you(post_now(PULL_REQUEST, "Added.", Some(THREAD))).unwrap();
+    w.posted(THREAD, sent("pr:7:3:2", false));
+    let k = w.one(THREAD);
+    assert_eq!((&k.draft, &k.kept, k.replies[0].text.as_str()), (&None, &None, "Added."));
+}
+
+#[test]
+fn a_crash_while_a_reply_is_posted_over_the_leads_draft_loses_neither() {
+    let mut w = with_a_draft_of_the_leads();
+    let before = stored(&w);
+    w.you(post_now(PULL_REQUEST, "Added.", Some(THREAD))).unwrap();
+    // The record is read again after the crash.
+    let record = serde_json::to_string(&w.state.tasks[&1]).unwrap();
+    w.state.tasks.insert(1, serde_json::from_str(&record).unwrap());
+    w.change(&Actor::Host, |c| {
+        cut_off(c);
+        Ok(())
+    })
+    .unwrap();
+    // It was not there, and the pull request was read since.
+    w.read(PULL_REQUEST, vec![noor(TaskThreadStatus::Active, vec![])]);
+    let k = w.one(THREAD);
+    let d = k.draft.as_ref().unwrap();
+    assert_eq!((d.text.as_str(), d.posting_ms, d.failed.is_some()), ("Added.", None, true));
+    assert_eq!(k.kept.as_ref().unwrap().text, "Done.");
+
+    // Posted once more from the draft, a failure leaves these words: they are nowhere else now.
+    w.you(post(THREAD, false)).unwrap();
+    w.posted(THREAD, Err("Azure DevOps did not respond in time".into()));
+    assert_eq!(draft_of(&w.state, 1, THREAD).unwrap(), "Added.");
+
+    // Discarded, the Lead's is back. What is heard of the old post does not touch it.
+    w.you(FactoryAction::CommentDiscard { task: 1, comment: THREAD.into() }).unwrap();
+    assert_eq!(stored(&w), before);
+    w.posted(THREAD, sent("pr:7:3:2", false));
+    assert_eq!(stored(&w), before);
 }
 
 #[test]

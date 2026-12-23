@@ -6,7 +6,7 @@
 
 use super::comments::status_of;
 use super::resources::Places;
-use super::{git, review};
+use super::{git, review, saved, undo_start};
 use crate::Host;
 use ide_agent::automation::parse_iso_timestamp_ms;
 use ide_azure_devops::{
@@ -20,10 +20,14 @@ use ide_factory::{
     Factory, MergeCheck, MergeCheckState, PullRequestComment, PullRequestReview, PullRequestReviewer,
     PullRequestThread, ReviewFinding, ReviewVote, Ticket, Workspace, WorkspaceState,
 };
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 const REMOTE: &str = "origin";
+/// The commit the factory brought a copy to. Git keeps such a ref with the worktree alone. After a
+/// forced push no branch has that commit any more, and it is still nobody's work.
+const GIVEN: &str = "refs/worktree/openidea/given";
 /// Requests that are read at once; older ones stay in the pull requests window.
 const REQUESTS: u32 = 50;
 
@@ -200,11 +204,11 @@ fn thread(t: &AdoThread, me: &str) -> Option<PullRequestThread> {
 }
 
 /// The most approvals a blocking policy asks for.
-fn approvals(policies: &[AdoPolicyCheck]) -> Option<u32> {
+pub(super) fn approvals(policies: &[AdoPolicyCheck]) -> Option<u32> {
     policies.iter().filter(|p| p.blocking).filter_map(|p| p.approvals).max()
 }
 
-fn check_state(p: &AdoPolicyCheck) -> MergeCheckState {
+pub(super) fn check_state(p: &AdoPolicyCheck) -> MergeCheckState {
     match p.state {
         AdoCheckState::Succeeded | AdoCheckState::NotApplicable if !p.expired => MergeCheckState::Passed,
         AdoCheckState::Failed | AdoCheckState::Error => MergeCheckState::Failed,
@@ -213,9 +217,12 @@ fn check_state(p: &AdoPolicyCheck) -> MergeCheckState {
 }
 
 /// The build that holds the merge up most, of those that have to pass.
+pub(super) fn worst_build(policies: &[AdoPolicyCheck]) -> Option<&AdoPolicyCheck> {
+    policies.iter().filter(|p| p.blocking && p.kind == "Build").max_by_key(|p| check_state(p))
+}
+
 fn build(policies: &[AdoPolicyCheck]) -> Option<MergeCheck> {
-    let builds = policies.iter().filter(|p| p.blocking && p.kind == "Build");
-    let worst = builds.max_by_key(|p| check_state(p))?;
+    let worst = worst_build(policies)?;
     let state = check_state(worst);
     // The time of a build for an older commit says nothing of this one.
     let ended = worst.completed_at.as_deref().filter(|_| state != MergeCheckState::Running);
@@ -247,9 +254,10 @@ pub async fn prepare(
     let reading = read(host, &places.root, review.id, true, cancel).await?;
     let (places, cancel, id) = (places.clone(), cancel.clone(), review.id);
     let (source, target, commit) = (reading.source.clone(), reading.target.clone(), reading.commit.clone());
+    let known = factory.read(undo_start::known).await?;
     let checkout = super::blocking(move || {
         let commit = commit.ok_or_else(|| IdeError::unavailable("The pull request has no pushes yet"))?;
-        check_out(&places, id, (&source, &target, &commit), &cancel)
+        check_out(&places, id, (&source, &target, &commit), &known, &cancel)
     });
     Ok(EffectOutcome::ReviewPrepared { reading: Box::new(reading), checkout: checkout.await? })
 }
@@ -265,6 +273,7 @@ fn check_out(
     places: &Places,
     id: u32,
     (source, target, commit): (&str, &str, &str),
+    known: &BTreeSet<String>,
     cancel: &CancellationToken,
 ) -> IdeResult<ReviewCheckout> {
     let root = &places.root;
@@ -285,10 +294,16 @@ fn check_out(
     let at = places.worktrees.join(format!("pr-{id}"));
     let mut note = None;
     // What the person tried in it is theirs.
-    if at.is_dir() && !git::changed(&at, "", git::says_nothing).is_ok_and(|c| c.is_empty()) {
-        note = Some("It has changes of yours, so it was not moved to the newest push.".to_owned());
+    if at.is_dir()
+        && let Some(what) = theirs(places, &at, known)
+    {
+        note = Some(format!("It {what}, so it was not moved to the newest push."));
     } else {
+        if at.is_dir() && matches!(git::commit_of(&at, GIVEN), Ok(None)) && lead_to(&at, known, &git::head(&at)?) {
+            note = Some("It was made by the previous version and has no changes of yours.".to_owned());
+        }
         git::moved(root, &at, commit, false)?;
+        git::text(&at, &["update-ref", GIVEN, commit])?;
     }
     let workspace = Workspace {
         state: WorkspaceState::Ready,
@@ -298,6 +313,41 @@ fn check_out(
         running: None,
     };
     Ok(ReviewCheckout { workspace, base: Some(base), files, added, removed })
+}
+
+/// Why the copy at `at` has to stay as it is. What nobody can tell counts as the person's own, but
+/// is not said to be: the previous version did not note which commit it had put there.
+fn theirs(places: &Places, at: &Path, known: &BTreeSet<String>) -> Option<&'static str> {
+    const CHANGES: &str = "has changes of yours";
+    let given = git::commit_of(at, GIVEN).ok().flatten();
+    let (commit, unclear) = match given {
+        Some(_) => ("has a commit of yours", CHANGES),
+        None => {
+            let unclear = "was made by the previous version and what is in it can't be told apart from your work";
+            (unclear, unclear)
+        }
+    };
+    match saved::needed(&places.data, at, &[]) {
+        Ok(None) => {}
+        Ok(Some(_)) => return Some(CHANGES),
+        Err(_) => return Some(unclear),
+    }
+    let Ok(head) = git::head(at) else { return Some(unclear) };
+    if known.contains(&head) || given.as_ref() == Some(&head) || (given.is_none() && lead_to(at, known, &head)) {
+        return None;
+    }
+    match saved::is_on_a_ref(at, &head, &[]) {
+        Ok(true) => None,
+        Ok(false) => Some(commit),
+        Err(_) => Some(unclear),
+    }
+}
+
+/// Whether `commit` is in the history of one of those the record knows.
+fn lead_to(at: &Path, known: &BTreeSet<String>, commit: &str) -> bool {
+    let mut args = vec!["rev-list", "--count", "--ignore-missing", commit, "--not"];
+    args.extend(known.iter().map(String::as_str));
+    !known.is_empty() && git::text(at, &args).is_ok_and(|count| count.trim() == "0")
 }
 
 /// ` 6 files changed, 142 insertions(+), 18 deletions(-)`; what is zero is left out by Git.
@@ -364,24 +414,31 @@ pub async fn drop_checkout(
     let (_, review, workspace) = record(factory, task).await?;
     let at: PathBuf = places.worktrees.join(format!("pr-{}", review.id));
     let open = workspace.path.as_ref().is_some_and(|p| host.window_project(&p.0).is_some());
-    let root = places.root.clone();
-    let workspace = super::blocking(move || {
-        if at.is_dir() {
-            let why = if open {
-                Some("It is kept because you have it open.")
-            } else if !git::changed(&at, "", git::says_nothing).is_ok_and(|c| c.is_empty()) {
-                Some("It is kept because it has changes of yours.")
-            } else {
-                None
-            };
-            if let Some(why) = why {
-                return Ok(Workspace { note: Some(why.into()), ..workspace });
-            }
-            git::drop_checkout(&root, &at)?;
-        }
-        Ok(Workspace { state: WorkspaceState::Reclaimed, path: None, note: None, running: None, ..workspace })
-    });
+    let known = factory.read(undo_start::known).await?;
+    let places = places.clone();
+    let workspace = super::blocking(move || remove(&places, &at, &known, open, workspace));
     Ok(EffectOutcome::Workspace { workspace: workspace.await? })
+}
+
+fn remove(
+    places: &Places,
+    at: &Path,
+    known: &BTreeSet<String>,
+    open: bool,
+    workspace: Workspace,
+) -> IdeResult<Workspace> {
+    if at.is_dir() {
+        let why = if open {
+            Some("It is kept because you have it open.".to_owned())
+        } else {
+            theirs(places, at, known).map(|what| format!("It is kept because it {what}."))
+        };
+        if why.is_some() {
+            return Ok(Workspace { note: why, ..workspace });
+        }
+        git::drop_checkout(&places.root, at)?;
+    }
+    Ok(Workspace { state: WorkspaceState::Reclaimed, path: None, note: None, running: None, ..workspace })
 }
 
 /// Reads the pull request of card `task` again, for the board. A failure is only logged: it is
@@ -508,40 +565,213 @@ mod tests {
         }
     }
 
+    /// The project `orders` with the pull request 7, checked out.
+    struct Reviewed {
+        _dir: tempfile::TempDir,
+        places: Places,
+        at: PathBuf,
+        commit: String,
+        /// The commits the record knows.
+        known: BTreeSet<String>,
+    }
+
+    impl Reviewed {
+        fn new() -> Self {
+            let dir = tempfile::tempdir().unwrap();
+            let base = dunce::canonicalize(dir.path()).unwrap();
+            let (origin, root) = (base.join("origin.git"), base.join("orders"));
+            git::text(&base, &["init", "-q", "--bare", "-b", "main", origin.to_str().unwrap()]).unwrap();
+            git::text(&base, &["clone", "-q", origin.to_str().unwrap(), root.to_str().unwrap()]).unwrap();
+            let run = |args: &[&str]| git::text(&root, args).unwrap();
+            run(&["config", "user.email", "ida@example.com"]);
+            run(&["config", "user.name", "Ida Holm"]);
+            run(&["checkout", "-q", "-b", "main"]);
+            std::fs::write(root.join("a.txt"), "one\n").unwrap();
+            git::commit_all(&root, "first").unwrap();
+            run(&["push", "-q", "origin", "main"]);
+            let places = Places { root, data: base.join("data"), worktrees: base.join("worktrees") };
+            std::fs::create_dir_all(&places.data).unwrap();
+            let at = places.worktrees.join("pr-7");
+            let mut copy = Self { _dir: dir, places, at, commit: String::new(), known: BTreeSet::new() };
+            copy.push("one\ntwo\n");
+            let made = copy.check_out();
+            assert_eq!((made.files, made.added, made.removed, made.workspace.note), (1, 1, 0, None));
+            copy
+        }
+
+        /// It did not note which commit it had put there.
+        fn of_the_previous_version() -> Self {
+            let copy = Self::new();
+            git::text(&copy.at, &["update-ref", "-d", GIVEN]).unwrap();
+            copy
+        }
+
+        /// The pull request is one commit with this text, whatever it was before.
+        fn push(&mut self, text: &str) {
+            let run = |args: &[&str]| git::text(&self.places.root, args).unwrap();
+            run(&["checkout", "-q", "-b", "feature/x", "main"]);
+            std::fs::write(self.places.root.join("a.txt"), text).unwrap();
+            git::commit_all(&self.places.root, "second").unwrap();
+            run(&["push", "-q", "--force", "origin", "feature/x"]);
+            let commit = run(&["rev-parse", "HEAD"]).trim().to_owned();
+            run(&["checkout", "-q", "main"]);
+            run(&["branch", "-q", "-D", "feature/x"]);
+            self.commit = commit;
+        }
+
+        fn check_out(&self) -> ReviewCheckout {
+            let change = ("feature/x", "main", self.commit.as_str());
+            check_out(&self.places, 7, change, &self.known, &CancellationToken::new()).unwrap()
+        }
+
+        fn remove(&self, open: bool) -> Workspace {
+            let workspace = Workspace {
+                state: WorkspaceState::Ready,
+                path: Some(IpcPath(self.at.clone())),
+                branch: Some("feature/x".into()),
+                note: None,
+                running: None,
+            };
+            remove(&self.places, &self.at, &self.known, open, workspace).unwrap()
+        }
+
+        fn text(&self) -> String {
+            std::fs::read_to_string(self.at.join("a.txt")).unwrap()
+        }
+    }
+
     #[test]
     fn a_pull_request_is_checked_out_beside_the_project_and_removed_again() {
-        let dir = tempfile::tempdir().unwrap();
-        let base = dunce::canonicalize(dir.path()).unwrap();
-        let (origin, root) = (base.join("origin.git"), base.join("shop"));
-        git::text(&base, &["init", "-q", "--bare", "-b", "main", origin.to_str().unwrap()]).unwrap();
-        git::text(&base, &["clone", "-q", origin.to_str().unwrap(), root.to_str().unwrap()]).unwrap();
-        let run = |args: &[&str]| git::text(&root, args).unwrap();
-        run(&["config", "user.email", "a@example.com"]);
-        run(&["config", "user.name", "A"]);
-        run(&["checkout", "-q", "-b", "main"]);
-        std::fs::write(root.join("a.txt"), "one\n").unwrap();
-        git::commit_all(&root, "first").unwrap();
-        run(&["push", "-q", "origin", "main"]);
-        run(&["checkout", "-q", "-b", "feature/x"]);
-        std::fs::write(root.join("a.txt"), "one\ntwo\n").unwrap();
-        git::commit_all(&root, "second").unwrap();
-        run(&["push", "-q", "origin", "feature/x"]);
-        let commit = run(&["rev-parse", "HEAD"]).trim().to_owned();
-        run(&["checkout", "-q", "main"]);
-        run(&["branch", "-q", "-D", "feature/x"]);
-
-        let places = Places { root: root.clone(), data: base.join("data"), worktrees: base.join("worktrees") };
-        let cancel = CancellationToken::new();
-        let made = check_out(&places, 7, ("feature/x", "main", &commit), &cancel).unwrap();
-        assert_eq!((made.files, made.added, made.removed), (1, 1, 0));
-        let at = places.worktrees.join("pr-7");
-        assert_eq!(std::fs::read_to_string(at.join("a.txt")).unwrap(), "one\ntwo\n");
+        let copy = Reviewed::new();
+        assert_eq!(copy.text(), "one\ntwo\n");
         // No branch of the person's is made or moved for it.
-        assert!(git::commit_of(&root, "refs/heads/feature/x").unwrap().is_none());
+        assert!(git::commit_of(&copy.places.root, "refs/heads/feature/x").unwrap().is_none());
         // What they tried in it is not overwritten by the next push.
-        std::fs::write(at.join("a.txt"), "mine\n").unwrap();
-        let again = check_out(&places, 7, ("feature/x", "main", &commit), &cancel).unwrap();
-        assert!(again.workspace.note.is_some());
-        assert_eq!(std::fs::read_to_string(at.join("a.txt")).unwrap(), "mine\n");
+        std::fs::write(copy.at.join("a.txt"), "mine\n").unwrap();
+        assert!(copy.check_out().workspace.note.is_some());
+        assert_eq!(copy.text(), "mine\n");
+
+        std::fs::write(copy.at.join("a.txt"), "one\ntwo\n").unwrap();
+        assert_eq!(copy.remove(true).note.as_deref(), Some("It is kept because you have it open."));
+        assert!(copy.at.is_dir());
+        let gone = copy.remove(false);
+        assert_eq!((gone.state, gone.path, gone.note), (WorkspaceState::Reclaimed, None, None));
+        assert!(!copy.at.exists());
+    }
+
+    #[test]
+    fn an_untouched_copy_follows_a_forced_push() {
+        let mut copy = Reviewed::new();
+        copy.push("one\nthree\n");
+        assert_eq!(copy.check_out().workspace.note, None);
+        assert_eq!(copy.text(), "one\nthree\n");
+        // Its commit is on no branch any more, and still nobody's work.
+        copy.push("one\nfour\n");
+        assert_eq!(copy.remove(false).state, WorkspaceState::Reclaimed);
+        assert!(!copy.at.exists());
+    }
+
+    #[test]
+    fn a_copy_of_the_previous_version_moves_when_the_record_leads_to_its_commit() {
+        for later in [false, true] {
+            let mut copy = Reviewed::of_the_previous_version();
+            let mut known = copy.commit.clone();
+            if later {
+                let tree = format!("{known}^{{tree}}");
+                let args: [&str; 6] = ["commit-tree", &tree, "-p", &known, "-m", "third"];
+                let made = git::text(&copy.places.root, &args).unwrap();
+                known = made.trim().to_owned();
+            }
+            copy.known = BTreeSet::from([known, "0123456789abcdef0123456789abcdef01234567".to_owned()]);
+            copy.push("one\nthree\n");
+            let note = copy.check_out().workspace.note;
+            assert_eq!(note.as_deref(), Some("It was made by the previous version and has no changes of yours."));
+            assert_eq!(copy.text(), "one\nthree\n");
+            // From now on it is a copy like any other.
+            copy.push("one\nfour\n");
+            assert_eq!(copy.check_out().workspace.note, None);
+            assert_eq!(copy.text(), "one\nfour\n");
+        }
+    }
+
+    #[test]
+    fn a_copy_of_the_previous_version_that_the_record_knows_is_removed() {
+        let mut copy = Reviewed::of_the_previous_version();
+        copy.known = BTreeSet::from([copy.commit.clone()]);
+        copy.push("one\nthree\n");
+        assert_eq!(copy.remove(false).state, WorkspaceState::Reclaimed);
+        assert!(!copy.at.exists());
+    }
+
+    #[test]
+    fn a_copy_of_the_previous_version_stays_when_nobody_can_tell_whose_its_commit_is() {
+        for by_hand in [false, true] {
+            let mut copy = Reviewed::of_the_previous_version();
+            if by_hand {
+                std::fs::write(copy.at.join("a.txt"), "mine\n").unwrap();
+                git::commit_all(&copy.at, "a try").unwrap();
+                copy.known = BTreeSet::from([copy.commit.clone()]);
+            }
+            let text = copy.text();
+            copy.push("one\nthree\n");
+            let note = copy.check_out().workspace.note;
+            assert_eq!(
+                note.as_deref(),
+                Some(
+                    "It was made by the previous version and what is in it can't be told apart from your work, \
+                     so it was not moved to the newest push."
+                )
+            );
+            let kept = copy.remove(false);
+            assert_eq!(kept.state, WorkspaceState::Ready);
+            assert_eq!(
+                kept.note.as_deref(),
+                Some(
+                    "It is kept because it was made by the previous version and what is in it can't be told apart \
+                     from your work."
+                )
+            );
+            assert_eq!(copy.text(), text);
+        }
+    }
+
+    #[test]
+    fn changes_in_a_copy_of_the_previous_version_are_the_persons() {
+        let mut copy = Reviewed::of_the_previous_version();
+        copy.known = BTreeSet::from([copy.commit.clone()]);
+        std::fs::write(copy.at.join("a.txt"), "mine\n").unwrap();
+        copy.push("one\nthree\n");
+        let note = copy.check_out().workspace.note;
+        assert_eq!(note.as_deref(), Some("It has changes of yours, so it was not moved to the newest push."));
+        assert_eq!(copy.text(), "mine\n");
+    }
+
+    #[test]
+    fn a_copy_with_changes_stays_where_it_is() {
+        let mut copy = Reviewed::new();
+        std::fs::write(copy.at.join("notes.txt"), "ask Noor\n").unwrap();
+        copy.push("one\nthree\n");
+        let note = copy.check_out().workspace.note;
+        assert_eq!(note.as_deref(), Some("It has changes of yours, so it was not moved to the newest push."));
+        let kept = copy.remove(false);
+        assert_eq!((kept.state, kept.path), (WorkspaceState::Ready, Some(IpcPath(copy.at.clone()))));
+        assert_eq!(kept.note.as_deref(), Some("It is kept because it has changes of yours."));
+        assert_eq!(copy.text(), "one\ntwo\n");
+        assert_eq!(std::fs::read_to_string(copy.at.join("notes.txt")).unwrap(), "ask Noor\n");
+        assert!(!copy.places.data.join(saved::FOLDER).exists());
+    }
+
+    #[test]
+    fn a_commit_made_by_hand_in_a_copy_stays() {
+        let mut copy = Reviewed::new();
+        std::fs::write(copy.at.join("a.txt"), "mine\n").unwrap();
+        git::commit_all(&copy.at, "a try").unwrap();
+        copy.push("one\nthree\n");
+        let note = copy.check_out().workspace.note;
+        assert_eq!(note.as_deref(), Some("It has a commit of yours, so it was not moved to the newest push."));
+        let kept = copy.remove(false);
+        assert_eq!(kept.state, WorkspaceState::Ready);
+        assert_eq!(kept.note.as_deref(), Some("It is kept because it has a commit of yours."));
+        assert_eq!(copy.text(), "mine\n");
     }
 }

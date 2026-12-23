@@ -68,6 +68,12 @@ fn setup(found: Vec<FoundTask>) -> Setup {
         untouched: vec![],
         external: ExternalMode::None,
         error: None,
+        facts: None,
+        talk: vec![],
+        stopped: false,
+        accepted_ms: None,
+        progress: None,
+        share: None,
     }
 }
 
@@ -84,6 +90,7 @@ fn host() -> FactoryHost {
     }
 }
 
+/// A card the person gave the team; finished work is whoever's it was.
 fn found(title: &str, state: FoundState) -> FoundTask {
     FoundTask {
         id: title.into(),
@@ -98,7 +105,42 @@ fn found(title: &str, state: FoundState) -> FoundTask {
         checks: vec!["It opens".into()],
         partial: false,
         accepted: true,
+        whose: FoundWhose::Team,
+        column: if state >= FoundState::Delivered { TaskState::Done } else { TaskState::Planned },
+        reason: None,
+        order: None,
+        work: None,
+        key: None,
+        status: None,
+        assignee: None,
+        drafted: vec![],
+        evidence: vec![],
+        number: None,
     }
+}
+
+/// Work the person has begun on a branch of their own.
+fn branch(name: &str, commits: u32, uncommitted: u32) -> OwnWork {
+    OwnWork {
+        kind: OwnWorkKind::Branch,
+        label: name.into(),
+        branch: Some(name.into()),
+        commit: Some("89abcdef01234567".into()),
+        commits,
+        uncommitted,
+        last_ms: Some(1.0),
+        session: None,
+        agent: None,
+        pull_request: None,
+        url: None,
+        threads: 0,
+        author: None,
+        asks_review: false,
+    }
+}
+
+fn said<'a>(s: &'a State, task: Option<u32>) -> Vec<&'a str> {
+    s.messages.iter().filter(|m| m.task == task).map(|m| m.text.as_str()).collect()
 }
 
 fn ask(id: &str, action: FactoryAction) -> FactoryRequest {
@@ -163,6 +205,208 @@ async fn an_accepted_review_becomes_a_factory_and_opens_again() {
 }
 
 #[tokio::test]
+async fn only_what_the_person_gave_the_team_is_the_teams() {
+    let place = Place::new();
+    let mine = |f: FoundTask| FoundTask { whose: FoundWhose::You, ..f };
+    let jira = |key: &str| ExternalRef {
+        provider: "Jira".into(),
+        label: key.into(),
+        url: Some(format!("https://jira.example.org/browse/{key}")),
+        state: Some("In Progress".into()),
+        pending: None,
+    };
+    let ticket = |title: &str, key: &str| FoundTask {
+        key: Some(key.into()),
+        status: Some("In Progress".into()),
+        sources: vec![jira(key)],
+        column: TaskState::Building,
+        ..found(title, FoundState::Started)
+    };
+    let mut review = setup(vec![
+        FoundTask { order: Some(2), ..found("Export the day's orders", FoundState::ToDo) },
+        FoundTask { assignee: Some("Ida Holm".into()), ..mine(ticket("Refund report", "CRT-806")) },
+        FoundTask {
+            work: Some(branch("csv-export", 6, 0)),
+            column: TaskState::Building,
+            ..mine(found("CSV export", FoundState::Started))
+        },
+        FoundTask { whose: FoundWhose::Other, ..ticket("Split bills", "CRT-820") },
+        FoundTask { order: Some(1), column: TaskState::Planned, ..ticket("Refuse late orders", "CRT-733") },
+        mine(found("Rename the menu", FoundState::ToDo)),
+        mine(found("Sign in", FoundState::Verified)),
+        FoundTask { accepted: false, ..found("Not this", FoundState::ToDo) },
+    ]);
+    // The numbers the plan showed: a card nobody makes keeps its own free.
+    for (number, f) in (1..).zip(review.found.iter_mut().filter(|f| f.accepted)) {
+        f.number = Some(number + 50);
+    }
+    let promised = files::preview(&place.paths().root, &review);
+    let f = place.activate(review).await;
+    let s = state(&f).await;
+    assert_eq!(s.tasks.keys().copied().collect::<Vec<_>>(), [51, 52, 53, 55, 57]);
+    assert_eq!(s.next_task, 58);
+    assert!(s.started_ms.is_some());
+
+    let (own, theirs) = (&s.tasks[&53], &s.tasks[&52]);
+    assert_eq!(own.card.own.as_ref().unwrap().label, "csv-export");
+    assert_eq!((own.card.state, &own.card.mirror, &own.start_commit), (TaskState::Building, &None, &None));
+    let mirror = theirs.card.mirror.as_ref().unwrap();
+    assert_eq!(
+        (mirror.key.as_str(), mirror.status.as_str(), mirror.kind),
+        ("CRT-806", "In Progress", MirrorKind::Assigned)
+    );
+    assert_eq!((theirs.card.state, &theirs.card.own), (TaskState::Building, &None));
+    assert!(own.holder().is_none() && theirs.holder().is_none(), "nobody on the team takes them");
+
+    let (first, second) = (&s.tasks[&55], &s.tasks[&51]);
+    assert!(first.card.order < second.card.order, "in the order of the plan");
+    assert_eq!(first.card.ticket.as_deref(), Some("CRT-733"));
+    assert!(!first.is_mirror() && !second.is_mirror());
+    assert_eq!(s.tasks[&57].card.state, TaskState::Done);
+    let lead = said(&s, None).into_iter().find(|t| t.contains("The plan is approved")).unwrap();
+    assert!(lead.contains("left these out of the team's plan: Rename the menu."), "{lead}");
+
+    // Only the team's cards and finished work are agreed on.
+    let cards: Vec<&str> = promised.iter().filter_map(|p| p.path.strip_prefix(".openidea/factory/cards/")).collect();
+    assert_eq!(cards.len(), 3, "{cards:?}");
+    assert!(cards.iter().all(|c| ["051", "055", "057"].iter().any(|n| c.starts_with(n))), "{cards:?}");
+}
+
+#[tokio::test]
+async fn work_of_the_person_is_handed_over_without_its_branch() {
+    let place = Place::new();
+    let own = |title: &str, work: OwnWork| FoundTask {
+        whose: FoundWhose::You,
+        work: Some(work),
+        column: TaskState::Building,
+        checks: vec![],
+        drafted: vec!["The file has every order of the day".into()],
+        ..found(title, FoundState::Started)
+    };
+    let gone = OwnWork { commit: None, ..branch("feature/totals", 2, 0) };
+    let review = setup(vec![
+        found("Pay", FoundState::ToDo),
+        own("CSV export", branch("csv-export", 6, 3)),
+        own("Totals", gone),
+        own("Opening hours", branch("hours", 0, 1)),
+    ]);
+    let f = place.activate(review).await;
+    let hand = |id: &str, task| ask(id, FactoryAction::HandToTeam { task });
+    assert!(f.act(lead(), hand("r1", 2)).await.is_err(), "only the person gives it away");
+    f.act(Actor::Person, hand("r2", 2)).await.unwrap();
+    let s = state(&f).await;
+    let task = &s.tasks[&2];
+    assert_eq!((&task.card.own, task.start_commit.as_deref()), (&None, Some("89abcdef01234567")));
+    assert_eq!(
+        task.checks.iter().map(|k| k.text.as_str()).collect::<Vec<_>>(),
+        ["The file has every order of the day"]
+    );
+    assert!(task.checks_locked && task.goal.contains("csv-export"), "{}", task.goal);
+    assert!(
+        said(&s, Some(2)).contains(
+            &"It goes on from your 6 commits, in its own copy. Your branch stays as it is. \
+              3 files you have not committed are not taken along."
+        ),
+        "{:?}",
+        said(&s, Some(2))
+    );
+    // It can't be handed over twice, and not without its commits.
+    assert!(f.act(Actor::Person, hand("r3", 2)).await.is_err());
+    let error = f.act(Actor::Person, hand("r4", 3)).await.unwrap_err();
+    assert!(error.message.contains("feature/totals are not on this computer"), "{}", error.message);
+    assert!(state(&f).await.tasks[&3].card.own.is_some(), "it is still the person's");
+    // Without a commit of its own it starts from the project's branch.
+    f.act(Actor::Person, hand("r5", 4)).await.unwrap();
+    let s = state(&f).await;
+    assert_eq!(s.tasks[&4].start_commit, None);
+    assert!(said(&s, Some(4)).iter().any(|t| t.starts_with("It starts in its own copy.")));
+}
+
+#[tokio::test]
+async fn a_card_of_the_plan_goes_on_from_the_persons_commits() {
+    let place = Place::new();
+    let card = FoundTask { work: Some(branch("csv-export", 1, 0)), ..found("CSV export", FoundState::Started) };
+    let s = state(&place.activate(setup(vec![card])).await).await;
+    assert_eq!(s.tasks[&1].start_commit.as_deref(), Some("89abcdef01234567"));
+    let told = "It goes on from your commit, in its own copy. Your branch stays as it is.";
+    assert!(said(&s, Some(1)).contains(&told), "{:?}", said(&s, Some(1)));
+}
+
+#[tokio::test]
+async fn the_talk_of_the_plan_goes_on_and_its_commands_are_agreed_on() {
+    let place = Place::new();
+    let line = |who: &str, text: &str, at_ms: f64, pending: bool| SetupLine {
+        id: text.into(),
+        who: who.into(),
+        text: text.into(),
+        at_ms,
+        options: vec![],
+        question: None,
+        answered: false,
+        pending,
+    };
+    let mut review = setup(vec![found("Pay", FoundState::ToDo)]);
+    review.talk = vec![
+        line("Lead", "Start with paying.", 1000.0, false),
+        line("You", "Do the export last.", 2000.0, false),
+        line("Lead", "", 3000.0, true),
+    ];
+    let mut known = SetupFacts::unknown();
+    known.build.command = Some("dotnet build".into());
+    known.tests.command = Some("dotnet test".into());
+    review.facts = Some(known);
+    let promised = files::preview(&place.paths().root, &review);
+    let f = place.activate(review).await;
+    let s = state(&f).await;
+    let name = s.members.iter().find(|m| m.role == Role::Lead).unwrap().name.as_str();
+    let talk: Vec<(&str, &str, f64)> =
+        s.messages.iter().filter(|m| m.task.is_none()).map(|m| (m.author.as_str(), m.text.as_str(), m.at_ms)).collect();
+    assert_eq!(talk[0], (name, "Start with paying.", 1000.0));
+    assert_eq!(talk[1], ("You", "Do the export last.", 2000.0));
+    assert_eq!((talk[2].0, talk[2].1), ("Factory", "You started the team."));
+
+    let commands = files::Commands { build: Some("dotnet build".into()), tests: Some("dotnet test".into()) };
+    assert_eq!(files::commands(&place.paths().root), commands);
+    let config = ".openidea/factory/factory.toml";
+    let was = std::fs::read_to_string(place.file(config)).unwrap();
+    assert_eq!(promised.iter().find(|p| p.path == config).unwrap().text, was);
+    // They are still known after a restart, when the file is written again.
+    drop(f);
+    std::fs::remove_file(place.file(config)).unwrap();
+    place.open().await;
+    assert_eq!(files::commands(&place.paths().root), commands);
+}
+
+#[tokio::test]
+async fn an_erased_record_leaves_what_was_found_and_an_earlier_factory() {
+    let place = Place::new();
+    let data = place.paths().data;
+    let f = place.activate(setup(vec![])).await;
+    f.keep_proof(b"run".to_vec(), "text/plain").await.unwrap();
+    assert!(!f.written().await.unwrap().is_empty());
+    let lock = || WriterLock::take(&data).unwrap();
+    assert!(lock().is_none(), "it is still open");
+    drop(f);
+    std::fs::write(data.join("setup.json"), "{}").unwrap();
+    for _ in 0..2 {
+        Factory::erase(&place.paths(), &lock().unwrap()).await.unwrap();
+    }
+    assert!(!data.join(crate::store::DATABASE).exists() && !data.join("proof").exists());
+    assert!(data.join("setup.json").exists());
+    assert!(Factory::open_at(place.paths(), place.clock()).await.unwrap().is_none());
+
+    // The proof is shared with a record that was set aside.
+    let f = place.activate(setup(vec![])).await;
+    f.keep_proof(b"run".to_vec(), "text/plain").await.unwrap();
+    drop(f);
+    let earlier = data.join("replaced/1").join(crate::store::DATABASE);
+    std::fs::create_dir_all(earlier.parent().unwrap()).unwrap();
+    std::fs::write(&earlier, "record").unwrap();
+    Factory::erase(&place.paths(), &lock().unwrap()).await.unwrap();
+    assert!(earlier.exists() && data.join("proof").exists());
+}
+
+#[tokio::test]
 async fn a_repeated_request_gets_its_first_answer() {
     let place = Place::new();
     let f = place.activate(setup(vec![])).await;
@@ -223,6 +467,27 @@ async fn what_keeps_failing_is_tried_patiently_and_then_the_person_is_asked() {
     assert_eq!(s.tasks[&1].card.state, TaskState::NeedsYou);
     assert_eq!(s.tasks[&1].card.hold.as_ref().unwrap().reason, HoldReason::FailedRestarts);
     assert!(s.waiting().next().unwrap().why.as_ref().unwrap().contains("No network"));
+}
+
+#[tokio::test]
+async fn what_is_refused_for_good_is_asked_at_once_and_never_tried_again() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    work(&f).await;
+    f.act(lead(), ask("r1", add("One"))).await.unwrap();
+    let taken = f.take_effects().await.unwrap();
+    let start = taken.iter().find(|e| matches!(e.kind, EffectKind::StartWork { .. })).unwrap();
+    assert_eq!(start.attempts, 1);
+    f.refuse_effect(&start.id, "Its commit is gone".into()).await.unwrap();
+    let s = state(&f).await;
+    assert_eq!(s.tasks[&1].card.state, TaskState::NeedsYou);
+    assert!(s.tasks[&1].card.hold.as_ref().unwrap().text.contains("Its commit is gone"));
+    assert!(s.waiting().next().unwrap().why.as_ref().unwrap().contains("Its commit is gone"));
+    assert!(!f.unfinished().await.unwrap().iter().any(|e| e.id == start.id));
+    place.later(24.0 * 3_600_000.0);
+    assert!(!f.take_effects().await.unwrap().iter().any(|e| e.id == start.id));
+    f.refuse_effect(&start.id, "Once more".into()).await.unwrap();
+    assert!(!state(&f).await.tasks[&1].card.hold.as_ref().unwrap().text.contains("Once more"), "it has ended");
 }
 
 #[tokio::test]

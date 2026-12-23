@@ -9,7 +9,7 @@
 
 use super::agent::{Execution, tab_name};
 use super::agent_tools::{Tab, launch_tab};
-use super::configs::{JVM_APPLICATION_KINDS, load_configs, run_exit, start_in_run_window, supports_overrides};
+use super::configs::{JVM_APPLICATION_KINDS, load_configs, run_exit, start_in_place, supports_overrides};
 use super::output::OutputCollector;
 use super::process::{quote, split_words};
 use crate::mcp::tool::{Call, Output, Param, ParamType, Tool};
@@ -54,6 +54,13 @@ struct ExecRun {
 }
 
 static RUNS: LazyLock<Mutex<HashMap<RunId, ExecRun>>> = LazyLock::new(Default::default);
+
+/// The next Stop of run `id` is the agent's.
+pub(crate) fn agent_stopping(id: RunId) {
+    if let Some(run) = RUNS.lock().get_mut(&id) {
+        run.agent_stopped = true;
+    }
+}
 
 /// A Stop of run `id`: the user's unless the agent asked for it.
 pub(crate) fn stopping(id: RunId) {
@@ -129,22 +136,119 @@ pub(crate) fn caller_worktree(call: &Call) -> Option<PathBuf> {
     (task != root && (!task.starts_with(&root) || task.join(".git").is_file())).then_some(task)
 }
 
-/// `config` run from `worktree` instead of the project `root`: its directory, and the paths
-/// into the root its command and arguments name (`--project <root>/api/Api.csproj`).
-pub(crate) fn into_worktree(config: &mut RunConfig, root: &Path, worktree: &Path) {
-    let dir = config_dir(config, &[root], worktree);
-    config.cwd = Some(dir.into());
-    let (from, to) = (root.to_string_lossy().into_owned(), worktree.to_string_lossy().into_owned());
-    let sep = std::path::MAIN_SEPARATOR;
-    let moved = |s: &str| -> String {
-        if s == from {
-            return to.clone();
+/// Rewrites paths into the project, as text, to the same places in a worktree of it.
+struct Mover {
+    /// The spellings of the project's root and what each becomes, the longest first.
+    pairs: Vec<(String, String)>,
+    /// The spellings of the worktree, which may lie inside the project: left as they are.
+    there: Vec<String>,
+}
+
+impl Mover {
+    fn new(root: &Path, worktree: &Path) -> Self {
+        let spellings = |path: &Path| [path.to_string_lossy().into_owned(), ide_core::ipc_path::to_ipc(path)];
+        let to = spellings(worktree);
+        let mut pairs: Vec<(String, String)> = [root.to_path_buf(), canonical(root)]
+            .iter()
+            .flat_map(|root| spellings(root).into_iter().zip(to.clone()))
+            .filter(|(from, _)| from.len() > 1)
+            .collect();
+        pairs.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then_with(|| a.cmp(b)));
+        pairs.dedup_by(|a, b| a.0 == b.0);
+        let mut there: Vec<String> = to.into_iter().chain(spellings(&canonical(worktree))).collect();
+        there.sort_by_key(|path| std::cmp::Reverse(path.len()));
+        Self { pairs, there }
+    }
+
+    fn text(&self, text: &str) -> String {
+        let names = |rest: &str, path: &str| {
+            rest.strip_prefix(path).is_some_and(|after| {
+                after.chars().next().is_none_or(|c| {
+                    matches!(c, '/' | '\\' | ':' | ';' | ',' | '"' | '\'' | ')' | '&' | '|') || c.is_whitespace()
+                })
+            })
+        };
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text;
+        while let Some(c) = rest.chars().next() {
+            let there = self.there.iter().find(|path| names(rest, path));
+            let from = self.pairs.iter().find(|(from, _)| names(rest, from));
+            let (taken, put) = match (there, from) {
+                (Some(path), Some((from, to))) if from.len() > path.len() => (from.len(), to.as_str()),
+                (Some(path), _) => (path.len(), path.as_str()),
+                (None, Some((from, to))) => (from.len(), to.as_str()),
+                (None, None) => (c.len_utf8(), &rest[..c.len_utf8()]),
+            };
+            out.push_str(put);
+            rest = &rest[taken..];
         }
-        s.replace(&format!("{from}{sep}"), &format!("{to}{sep}"))
+        out
+    }
+
+    fn change(&self, text: &mut String) {
+        *text = self.text(text);
+    }
+}
+
+/// `config` run from `worktree` instead of the project `root`: its directory, and the paths into
+/// the root its command, arguments, variables, fields and files name (`--project
+/// <root>/api/Api.csproj`). What already names the worktree stays, so moving twice changes nothing.
+pub(crate) fn into_worktree(config: &mut RunConfig, root: &Path, worktree: &Path) {
+    let mover = Mover::new(root, worktree);
+    let original = config.clone();
+    config.cwd = Some(match config.cwd.as_deref() {
+        Some(dir) if dir.is_absolute() => PathBuf::from(mover.text(&dir.to_string_lossy())).into(),
+        Some(dir) if !dir.as_os_str().is_empty() => worktree.join(dir).into(),
+        _ => worktree.to_path_buf().into(),
+    });
+    mover.change(&mut config.command);
+    config.args.iter_mut().for_each(|arg| mover.change(arg));
+    config.env.values_mut().for_each(|value| mover.change(value));
+    config.extras.params.values_mut().for_each(|value| mover.change(value));
+    if let Some(stop) = &mut config.extras.stop_command {
+        mover.change(stop);
+    }
+    // Relative ones start at the project's root, wherever the process runs.
+    let there = |path: &mut String| {
+        let moved = if path.is_empty() { worktree.to_path_buf() } else { worktree.join(mover.text(path)) };
+        *path = ide_core::ipc_path::to_ipc(&moved);
     };
-    config.command = moved(&config.command);
-    for arg in &mut config.args {
-        *arg = moved(arg);
+    let extras = &mut config.extras;
+    extras.env_files.iter_mut().for_each(there);
+    [&mut extras.module, &mut extras.stdin_file, &mut extras.output_file].into_iter().flatten().for_each(there);
+    let fields: &[&str] = match config.kind.as_str() {
+        "go" => &["module", "outputDir"],
+        "dotnet" | "dotnet-test" => &["project", "targetPath"],
+        _ => &[],
+    };
+    for field in fields {
+        if let Some(value) = extras.params.get_mut(*field).filter(|v| !v.is_empty()) {
+            there(value);
+        }
+    }
+    if ide_run::is_python_kind(&config.kind) {
+        keep_interpreter(config, &original);
+    }
+}
+
+/// A worktree seldom has a virtual environment of its own: its Python runs on the project's.
+fn keep_interpreter(config: &mut RunConfig, original: &RunConfig) {
+    let missing = |now: &str, before: &str| now != before && !Path::new(now).exists() && Path::new(before).exists();
+    if missing(&config.command, &original.command) {
+        config.command.clone_from(&original.command);
+    }
+    if let (Some(now), Some(before)) = (config.env.get_mut("VIRTUAL_ENV"), original.env.get("VIRTUAL_ENV"))
+        && missing(now, before)
+    {
+        now.clone_from(before);
+    }
+    if let (Some(now), Some(before)) = (config.env.get_mut("PATH"), original.env.get("PATH")) {
+        let kept = std::env::split_paths(now)
+            .zip(std::env::split_paths(before))
+            .map(|(now, before)| if !now.exists() && before.exists() { before } else { now });
+        if let Ok(joined) = std::env::join_paths(kept) {
+            *now = joined.to_string_lossy().into_owned();
+        }
     }
 }
 
@@ -229,15 +333,22 @@ async fn start_config(
     env: Vec<(String, String)>,
 ) -> IdeResult<Output> {
     call.project().require_trust()?;
-    config.env.extend(env);
     config.extras.before_launch.clear();
+    let place = if in_worktree { caller_worktree(call) } else { None };
+    if let Some(worktree) = &place {
+        // The agent typed the command and its arguments; the rest follows it into its worktree.
+        let typed = (config.command.clone(), config.args.clone());
+        into_worktree(&mut config, call.root(), worktree);
+        (config.command, config.args) = typed;
+    }
     if in_worktree {
         config.cwd = Some(dir.into());
     }
+    config.env.extend(env);
     let name = config.name.clone();
     let collector = Arc::new(Mutex::new(OutputCollector::create(&name)?));
     let output = collector.lock().path.clone();
-    let info = match start_in_run_window(call, config, collector).await {
+    let info = match start_in_place(call, config, collector, place).await {
         Ok(info) => info,
         Err(e) => {
             let _ = std::fs::remove_file(&output);
@@ -268,6 +379,14 @@ async fn start_tab(
     }
     let name = name.ok_or_else(|| IdeError::invalid(format!("too many `{label}` commands are running")))?;
     let command = argv.iter().map(|a| quote(a)).collect::<Vec<_>>().join(" ");
+    let root = crate::ops::run::worktree_of(call.root(), &cwd).unwrap_or_else(|| call.root().to_path_buf());
+    let root = ide_core::ipc_path::to_ipc(&root);
+    for run in host.mcp_agent_runs.list(call.root()).iter().filter(|r| r.command() == command) {
+        let Some(info) = run.live_process().and_then(|id| crate::ops::run::info(&host, id)) else { continue };
+        if info.root.as_deref() == Some(root.as_str()) {
+            crate::ops::run::refuse_taken(&info)?;
+        }
+    }
     let tab = Tab {
         subject: name.clone(),
         name: name.clone(),
@@ -327,9 +446,11 @@ up, `agent_exec_stop` stops it.",
             let roots = [call.root(), canonical_root.as_path()];
             if let Some((config, dir)) = matching_config(&configs, &roots, &base, &cwd, &argv) {
                 let in_worktree = base != canonical_root;
-                return start_config(&call, config.clone(), dir, in_worktree, env).await;
+                let started = start_config(&call, config.clone(), dir, in_worktree, env).await;
+                return super::build::follow(&call, &argv, &base, started).await;
             }
-            start_tab(&call, &label, &argv, cwd, env).await
+            let started = start_tab(&call, &label, &argv, cwd, env).await;
+            super::build::follow(&call, &argv, &base, started).await
         },
     )
     .write()
@@ -456,16 +577,13 @@ got SIGINT or SIGTERM).",
             match (call.opt_i64("runId")?, call.opt_str("name")?) {
                 (Some(id), None) => {
                     let id = RunId(u32::try_from(id).map_err(|_| IdeError::invalid("invalid runId"))?);
-                    let window = {
-                        let mut runs = RUNS.lock();
-                        let run = runs
-                            .get_mut(&id)
-                            .ok_or_else(|| IdeError::not_found(format!("no run {} started by agent_exec", id.0)))?;
-                        run.agent_stopped = true;
-                        run.window.clone()
-                    };
+                    let window = RUNS
+                        .lock()
+                        .get(&id)
+                        .map(|run| run.window.clone())
+                        .ok_or_else(|| IdeError::not_found(format!("no run {} started by agent_exec", id.0)))?;
                     if run_exit(&host, id).is_none() {
-                        crate::ops::run::run_stop(&host, &window, id)?;
+                        crate::ops::run::agent_stop(&host, &window, id)?;
                     }
                 }
                 (None, Some(name)) => {
@@ -475,8 +593,11 @@ got SIGINT or SIGTERM).",
                         .get(call.root(), &name)
                         .ok_or_else(|| IdeError::not_found(format!("no agent tab named `{name}`")))?;
                     if let Some(id) = run.live_process() {
+                        if let Some(info) = crate::ops::run::info(&host, id) {
+                            crate::ops::run::refuse_taken(&info)?;
+                        }
                         run.agent_stopping();
-                        crate::ops::run::run_stop(&host, &run.window(), id)?;
+                        crate::ops::run::agent_stop(&host, &run.window(), id)?;
                     }
                 }
                 _ => return Err(IdeError::invalid("pass either `runId` or `name`")),
@@ -568,6 +689,51 @@ mod tests {
         assert_eq!(c.command, "/repo-tools/run.sh");
         assert_eq!(c.args, ["/repo.worktrees/fix"]);
         assert_eq!(c.cwd.as_deref().map(|p| p.to_path_buf()), Some(PathBuf::from("/repo.worktrees/fix")));
+    }
+
+    #[test]
+    fn everything_a_configuration_names_moves_into_the_worktree_once() {
+        // The worktree lies inside the project, as some tools make them.
+        let (root, worktree) = (Path::new("/orders"), Path::new("/orders/.trees/43"));
+        let mut c = config("Api", "/orders/run.sh && cat /orders", &[], Some("api"));
+        c.env.insert("LIBS".into(), "/orders/lib:/usr/lib:/orders".into());
+        c.extras.params.insert("project".into(), "api/Api.csproj".into());
+        c.extras.params.insert("note".into(), "/orders-old/x".into());
+        c.extras.env_files = vec![".env".into()];
+        c.extras.output_file = Some("/orders/out.log".into());
+        c.kind = "dotnet".into();
+        into_worktree(&mut c, root, worktree);
+        assert_eq!(c.command, "/orders/.trees/43/run.sh && cat /orders/.trees/43");
+        assert_eq!(c.cwd.as_deref(), Some(Path::new("/orders/.trees/43/api")));
+        assert_eq!(c.env["LIBS"], "/orders/.trees/43/lib:/usr/lib:/orders/.trees/43");
+        assert_eq!(c.extras.params["project"], "/orders/.trees/43/api/Api.csproj");
+        assert_eq!(c.extras.params["note"], "/orders-old/x");
+        assert_eq!(c.extras.env_files, ["/orders/.trees/43/.env"]);
+        assert_eq!(c.extras.output_file.as_deref(), Some("/orders/.trees/43/out.log"));
+        let once = c.clone();
+        into_worktree(&mut c, root, worktree);
+        assert_eq!(c, once);
+    }
+
+    #[test]
+    fn python_in_a_worktree_keeps_the_projects_interpreter_unless_it_has_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dunce::canonicalize(dir.path()).unwrap();
+        let (root, worktree) = (base.join("orders"), base.join("orders.worktrees/43"));
+        let python = |root: &Path| root.join(".venv/bin/python").to_string_lossy().into_owned();
+        std::fs::create_dir_all(root.join(".venv/bin")).unwrap();
+        std::fs::create_dir_all(&worktree).unwrap();
+        std::fs::write(python(&root), "").unwrap();
+        let mut c = config("tests", &python(&root), &[&root.join("a.py").to_string_lossy()], None);
+        c.kind = "python".into();
+        let mut own = c.clone();
+        into_worktree(&mut c, &root, &worktree);
+        assert_eq!(c.command, python(&root));
+        assert_eq!(c.args, [worktree.join("a.py").to_string_lossy()]);
+        std::fs::create_dir_all(worktree.join(".venv/bin")).unwrap();
+        std::fs::write(python(&worktree), "").unwrap();
+        into_worktree(&mut own, &root, &worktree);
+        assert_eq!(own.command, python(&worktree));
     }
 
     #[test]

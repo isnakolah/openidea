@@ -281,6 +281,60 @@ pub enum OutputChunk {
     },
 }
 
+/// Who a run belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum RunOwnerKind {
+    /// The person at the IDE.
+    You,
+    /// A member of the project's factory.
+    Member,
+    /// An agent session outside a factory.
+    Agent,
+}
+
+/// Whose run it is, as it was when the run started: a member may be replaced later.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RunOwner {
+    pub kind: RunOwnerKind,
+    /// The shown name of the member or agent that started it; empty for the person.
+    pub name: String,
+    /// The member's role id (`tester`).
+    #[serde(default)]
+    pub role: Option<String>,
+    /// The task the member worked on.
+    #[serde(default)]
+    pub task: Option<u32>,
+    /// The agent that started a run the person took over.
+    #[serde(default)]
+    pub started_by: Option<String>,
+    /// The person took it over: no agent stops, restarts or replaces it.
+    #[serde(default)]
+    pub taken: bool,
+}
+
+impl RunOwner {
+    pub fn person() -> Self {
+        Self { kind: RunOwnerKind::You, name: String::new(), role: None, task: None, started_by: None, taken: false }
+    }
+
+    /// The run of this agent once the person took it over; its role and task stay known.
+    pub fn taken_over(self) -> Self {
+        Self { kind: RunOwnerKind::You, started_by: Some(self.name), name: String::new(), taken: true, ..self }
+    }
+}
+
+/// What a take-over and a hand back answer for a run that is over, and for one of the person.
+pub fn changes_hands(running: bool, starter: Option<&RunOwner>) -> IdeResult<&RunOwner> {
+    if !running {
+        return Err(ide_core::IdeError::invalid("The run has ended"));
+    }
+    starter
+        .filter(|o| o.kind != RunOwnerKind::You)
+        .ok_or_else(|| ide_core::IdeError::invalid("No agent started this run"))
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RunInfo {
@@ -291,6 +345,21 @@ pub struct RunInfo {
     pub running: bool,
     /// Runs on a pseudo-terminal: output is raw terminal data, input goes in keystroke by keystroke.
     pub pty: bool,
+    /// The folder it belongs to: the project's root or a worktree of it. With `config_id` it is
+    /// the run's identity.
+    #[serde(default)]
+    #[specta(optional)]
+    pub root: Option<String>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub started_ms: Option<f64>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub owner: Option<RunOwner>,
+    /// The port it serves on, declared by its configuration or read from its process.
+    #[serde(default)]
+    #[specta(optional)]
+    pub port: Option<u16>,
 }
 
 /// Snapshot and live output binding returned when reattaching to a running process.

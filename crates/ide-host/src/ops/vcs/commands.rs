@@ -163,7 +163,7 @@ impl LogAccess {
             .read()
             .get(host.owner_window(window))
             .and_then(|rs| rs.iter().find(|r| Some(r.root()) == at).cloned())
-            .filter(|repo| project.as_ref().is_none_or(|p| p.repos().at_root(repo.root()).is_none()));
+            .filter(|repo| project.as_ref().is_none_or(|p| p.known_repos().at_root(repo.root()).is_none()));
         Self { project, external, cache: host.local_data_dir.join("cache/git-log") }
     }
     fn with_log_repo_at<T>(&self, at: Option<&Path>, f: impl FnOnce(&Repo) -> IdeResult<T>) -> IdeResult<T> {
@@ -257,6 +257,10 @@ pub struct VcsRoot {
     #[serde(default)]
     #[specta(optional)]
     pub has_tags: Option<bool>,
+    /// Not a repository of the project: a worktree that a window of it shows ([`vcs_show_place`]).
+    #[serde(default)]
+    #[specta(optional)]
+    pub place: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize, Type)]
@@ -534,7 +538,7 @@ fn per_repo(
     recorded: Option<&str>,
     f: impl Fn(&Repo, &[PathBuf]) -> IdeResult<()>,
 ) -> IdeResult<()> {
-    let groups = project.repos().group(paths);
+    let groups = project.known_repos().group(paths);
     if groups.is_empty() {
         return project.with_repo_recorded(None, recorded, |r| f(r, paths));
     }
@@ -574,7 +578,7 @@ fn per_backend(
 
 fn with_shelf_batch<T>(project: &Project, batch: Option<String>, operation: impl FnOnce() -> T) -> T {
     let Some(batch) = batch.and_then(|id| uuid::Uuid::parse_str(&id).ok()) else { return operation() };
-    let repos = project.repos();
+    let repos = project.known_repos();
     let Some(base) = project.root.ancestors().find(|base| repos.all().iter().all(|repo| repo.root().starts_with(base)))
     else {
         return operation();
@@ -618,7 +622,7 @@ fn create_staging_patch(
     reverse: bool,
     base: Option<&Path>,
 ) -> IdeResult<String> {
-    let repos = project.repos();
+    let repos = project.known_repos();
     let mut groups = BTreeMap::<_, Vec<_>>::new();
     for entry in entries {
         let repo = repos.for_path(&entry.path.0).ok_or_else(|| ide_core::IdeError::invalid("no files selected"))?;
@@ -689,6 +693,7 @@ fn unavailable_vcs_root(root: &Path) -> VcsRoot {
         unavailable: true,
         refs_version: None,
         has_tags: None,
+        place: false,
     }
 }
 
@@ -707,11 +712,23 @@ pub async fn vcs_refresh_roots(host: &Host, window: &str) -> IdeResult<()> {
     .await
 }
 
-/// The project's repositories, the primary one first.
+/// The window shows the worktree at `root` instead of the project's own folder, or the project again
+/// when `None`: the worktree's repository, changes and history follow, and end with it. `root` is a
+/// worktree of a repository of the project, or the folder in one that stands for the project.
+/// Answers with the root of the worktree's repository.
+#[command(trust = always)]
+pub async fn vcs_show_place(host: &Host, window: &str, root: Option<PathBuf>) -> IdeResult<Option<ide_core::IpcPath>> {
+    let project = host.project(window)?;
+    let window = window.to_owned();
+    blocking(move || Ok(project.show_place(&window, root.as_deref())?.map(Into::into))).await
+}
+
+/// The project's repositories, the primary one first, and the worktrees its windows show.
 #[command(trust = always)]
 pub async fn vcs_roots(host: &Host, window: &str) -> IdeResult<Vec<VcsRoot>> {
     let project = host.project(window)?;
-    let repos = project.repos();
+    let own = project.repos().roots();
+    let repos = project.known_repos();
     let backends = project.backends();
     let trusted = project.is_trusted();
     blocking(move || {
@@ -782,6 +799,7 @@ pub async fn vcs_roots(host: &Host, window: &str) -> IdeResult<Vec<VcsRoot>> {
                     unavailable: false,
                     refs_version,
                     has_tags,
+                    place: false,
                 }
             })
             .collect();
@@ -793,6 +811,9 @@ pub async fn vcs_roots(host: &Host, window: &str) -> IdeResult<Vec<VcsRoot>> {
             head: b.head_label(),
             ..VcsRoot::default()
         }));
+        for root in &mut roots {
+            root.place = root.kind == VcsKind::Git && !own.contains(&root.root.0);
+        }
         Ok(roots)
     })
     .await
@@ -904,7 +925,7 @@ pub async fn vcs_image_at(host: &Host, window: &str, path: PathBuf, rev: String)
         let bytes = if let Some(project) = project {
             if !ide_vfs::on_local_drive(&path)
                 && external.is_none()
-                && !project.repos().all().iter().any(|repo| ide_vfs::same_share(repo.root(), &path))
+                && !project.known_repos().all().iter().any(|repo| ide_vfs::same_share(repo.root(), &path))
             {
                 return Err(ide_core::IdeError::invalid("image is not on a local drive or an opened share"));
             }
@@ -1450,7 +1471,7 @@ pub async fn vcs_add_to_ignore(
         // attached ones'): a path inside the project folder, or in any of those repositories.
         // The folder check stays so a request right after opening, before the repositories
         // are discovered, still works.
-        let repos = project.repos();
+        let repos = project.known_repos();
         for path in &paths {
             let in_project = path != &project.root && path.starts_with(&project.root);
             if !in_project && repos.for_path(path).is_none() {
@@ -2112,7 +2133,7 @@ pub async fn vcs_project_update_plan(
     let project = host.project(window)?;
     blocking(move || {
         project.refresh_repositories();
-        project.repos().project_update_plan(&roots)
+        project.known_repos().project_update_plan(&roots)
     })
     .await
 }
@@ -3140,7 +3161,7 @@ pub async fn vcs_move_worktree(
 #[command(trust = always)]
 pub async fn vcs_compare_scope(host: &Host, window: &str, paths: Vec<PathBuf>) -> IdeResult<CompareScope> {
     let project = host.project(window)?;
-    blocking(move || Ok(project.repos().compare_scope(&paths))).await
+    blocking(move || Ok(project.known_repos().compare_scope(&paths))).await
 }
 
 #[command(trust = always)]
@@ -3155,7 +3176,8 @@ pub async fn vcs_compare_paths(
     let project = host.project(window)?;
     let cancel = host.begin_request(request);
     let result =
-        blocking(move || project.repos().compare_paths(&paths, &revision, repositories.as_deref(), &cancel)).await;
+        blocking(move || project.known_repos().compare_paths(&paths, &revision, repositories.as_deref(), &cancel))
+            .await;
     host.end_request(request);
     result
 }
@@ -3262,7 +3284,7 @@ pub async fn vcs_create_patch(
                         export_patch(r.create_patch(&paths, reverse)?, r.root(), base)
                     });
                 }
-                let groups = project.repos().group(&paths);
+                let groups = project.known_repos().group(&paths);
                 if groups.is_empty() || groups.iter().map(|(_, paths)| paths.len()).sum::<usize>() != paths.len() {
                     return Err(ide_core::IdeError::invalid("The selected files must belong to Git repositories"));
                 }
@@ -3334,7 +3356,7 @@ fn mapped_patch(
     if base.is_some_and(|base| !base.is_absolute() || !project.root.starts_with(base)) {
         return Err(ide_core::IdeError::invalid("The patch base is outside the project"));
     }
-    MappedPatch::new(&project.repos(), repo, base, patch, paths, mappings)
+    MappedPatch::new(&project.known_repos(), repo, base, patch, paths, mappings)
 }
 
 #[command(trust = trusted)]
@@ -3348,7 +3370,7 @@ pub async fn vcs_patch_preview(
 ) -> IdeResult<PatchPreview> {
     let project = host.project(window)?;
     blocking(move || {
-        let repos = project.repos();
+        let repos = project.known_repos();
         let plan = if target != Some(PatchTarget::Repository) && (repos.all().len() > 1 || target.is_some()) {
             ProjectPatch::discover(&repos, &project.root, &patch, target.is_none())?
         } else {
@@ -3439,7 +3461,7 @@ pub async fn vcs_patch_file_diff(
         }
         if let Some(base) = base {
             let plan = ProjectPatch::at_base(
-                &project.repos(),
+                &project.known_repos(),
                 &project.root,
                 &base,
                 &patch,
@@ -3529,7 +3551,7 @@ pub async fn vcs_apply_project_patch(
     host.require_trust(window)?;
     let project = host.project(window)?;
     blocking(move || {
-        let plan = ProjectPatch::at_base(&project.repos(), &project.root, &base, &patch, paths.as_deref())?;
+        let plan = ProjectPatch::at_base(&project.known_repos(), &project.root, &base, &patch, paths.as_deref())?;
         apply_patch_groups(&project, plan.groups, |group| &group.root, |group, repo| group.apply(repo))
     })
     .await
@@ -3565,7 +3587,7 @@ pub async fn vcs_shelve(host: &Host, window: &str, name: String, paths: Vec<Path
         if let Some(backend) = paths.iter().find_map(|path| project.backend_of(path)) {
             return shelve_working_copy(&project, backend.as_ref(), &shelf, &name, &paths);
         }
-        let groups = project.repos().group(&paths);
+        let groups = project.known_repos().group(&paths);
         if groups.is_empty() || groups.iter().map(|(_, selected)| selected.len()).sum::<usize>() != paths.len() {
             return Err(ide_core::IdeError::invalid("select files in a git repository to shelve"));
         }
@@ -3633,7 +3655,7 @@ pub async fn vcs_shelves(host: &Host, window: &str) -> IdeResult<Vec<ShelvedChan
     let project = host.project(window)?;
     blocking(move || {
         let mut shelves = ide_vcs::shelf::list(&shelf_dir(&project.root))?;
-        let primary = project.repos().primary().map(|r| ide_core::IpcPath::from(r.root().to_path_buf()));
+        let primary = project.known_repos().primary().map(|r| ide_core::IpcPath::from(r.root().to_path_buf()));
         for entry in &mut shelves {
             if entry.repo.is_none() {
                 entry.repo = primary.clone();
@@ -3714,7 +3736,7 @@ pub async fn vcs_shelf_patch(
         let shelf = shelf_dir(&project.root);
         let Some(base) = base else { return ide_vcs::shelf::selected_patch(&shelf, &id, path.as_deref()) };
         let base = patch_export_base(&project, base)?;
-        let repos = project.repos();
+        let repos = project.known_repos();
         let fallback = repos.primary().map_or(project.root.as_path(), |repo| repo.root());
         let mut patch = String::new();
         for selection in ide_vcs::shelf::selections(&shelf, &id, path.as_deref())? {
@@ -3759,7 +3781,7 @@ pub async fn vcs_shelf_import(
 ) -> IdeResult<()> {
     let project = host.project(window)?;
     blocking(move || {
-        if repo.is_none() && project.repos().is_empty() {
+        if repo.is_none() && project.known_repos().is_empty() {
             return ide_vcs::shelf::import_patch(&shelf_dir(&project.root), &name, &patch, None);
         }
         project.with_repo_at(repo.as_deref(), |r| {
@@ -4067,6 +4089,7 @@ ide_command::domain!(
     vcs_shelf_rename,
     vcs_shelve,
     vcs_shelves,
+    vcs_show_place,
     vcs_stage,
     vcs_stage_without_content,
     vcs_stage_formatted_text,

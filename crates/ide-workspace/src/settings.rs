@@ -1343,6 +1343,65 @@ mod tests {
         assert_eq!(reader.effective(&workspace).general.project_name, "Shop");
     }
 
+    /// Written out as the version with factory records of format 1 left them.
+    #[test]
+    fn settings_of_an_earlier_version_are_all_read_and_stay_when_one_changes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (config, project) = (tmp.path().join("config"), tmp.path().join("orders"));
+        let own = project_dir::path(&project, PROJECT_FILE);
+        std::fs::create_dir_all(&config).unwrap();
+        std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+        let user = r#"keymap = "custom.mine"
+
+[appearance]
+locale = "zh"
+
+[editor]
+fontSize = 15
+tabSize = 8
+
+[keymapOverrides]
+"file.save" = ["Meta+S", "Ctrl+S"]
+"factory.message" = ["Meta+J"]
+"factory.task.back" = []
+
+[customKeymaps."custom.mine"]
+name = "Mine"
+parent = "intellij-macos"
+
+[customKeymaps."custom.mine".overrides]
+"factory.board.open" = ["Meta+Shift+1"]
+
+[run]
+pinTabs = true
+
+[agentSecurity]
+blockedCommands = ["sudo"]
+"#;
+        std::fs::write(config.join(PROJECT_FILE), user).unwrap();
+        std::fs::write(&own, "[editor]\ntabSize = 2\n").unwrap();
+        let store = SettingsStore::load(&config, Some(&project));
+        assert!(store.warnings().is_empty(), "{:?}", store.warnings());
+        let check = |s: &Settings, font_size: f64| {
+            assert_eq!((s.keymap.as_str(), s.appearance.locale.as_str()), ("custom.mine", "zh"));
+            assert_eq!(serde_json::to_value(&s.editor).unwrap()["fontSize"].as_f64(), Some(font_size));
+            assert_eq!(serde_json::to_value(&s.editor).unwrap()["tabSize"], json!(2));
+            let overrides = json!({
+                "file.save": ["Meta+S", "Ctrl+S"], "factory.message": ["Meta+J"], "factory.task.back": [],
+            });
+            assert_eq!(serde_json::to_value(&s.keymap_overrides).unwrap(), overrides);
+            let mine = &s.custom_keymaps["custom.mine"];
+            assert_eq!((mine.name.as_str(), mine.parent.as_str()), ("Mine", "intellij-macos"));
+            assert_eq!(mine.overrides["factory.board.open"], ["Meta+Shift+1"]);
+            assert!(s.run.pin_tabs);
+            assert_eq!(s.agent_security.blocked_commands, ["sudo"]);
+        };
+        check(&store.effective(), 15.0);
+        store.set(SettingsScope::Global, "editor.fontSize", json!(16)).unwrap();
+        check(&SettingsStore::load(&config, Some(&project)).effective(), 16.0);
+        assert_eq!(std::fs::read_to_string(&own).unwrap(), "[editor]\ntabSize = 2\n");
+    }
+
     #[test]
     fn initializes_global_locale_once() {
         let config = tempfile::tempdir().unwrap();

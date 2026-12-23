@@ -170,7 +170,8 @@ fn commits(root: &Path) -> IdeResult<Vec<SeenCommit>> {
             id: id.to_owned(),
             who: who.to_owned(),
             at_ms: at.parse::<f64>().ok()? * 1000.0,
-            message: message.to_owned(),
+            // It is shown, and stands in the goal of a ticket that is handed to the team.
+            message: ide_factory::secrets::mask(message),
         };
         // A rebased or picked commit is one piece of work.
         let first = message.lines().next().unwrap_or_default().to_owned();
@@ -243,6 +244,14 @@ mod tests {
 
         assert_eq!(tree_of(&trees, &at.join("src")), Some(&trees[0]));
         assert_eq!(tree_of(&trees, &root), None, "the project's own checkout is no worktree of one piece of work");
+    }
+
+    #[test]
+    fn a_secret_in_the_message_of_a_commit_is_masked() {
+        let (_dir, root) = repo();
+        let value = format!("ghp_{}", "4Kd9Xz2Lq7Rm5Tn8Vb3W");
+        git::text(&root, &["commit", "-q", "--allow-empty", "-m", &format!("CRT-1 clone with {value}")]).unwrap();
+        assert_eq!(commits(&root).unwrap()[0].message, "CRT-1 clone with ghp_••••••••");
     }
 
     #[test]

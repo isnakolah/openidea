@@ -3,11 +3,12 @@
 
 use crate::junit::{ReportSnapshot, TestCaseReport};
 use crate::utf8::OutputDecoder;
-use crate::{OutputChunk, RunAttach, RunConfig, RunInfo};
+use crate::{OutputChunk, RunAttach, RunConfig, RunInfo, RunOwner};
 use ide_core::pty::native_pty_system;
 use ide_core::{IdeError, IdeEvent, IdeResult, RunId, SharedSink};
 use parking_lot::Mutex;
 use portable_pty::{CommandBuilder, MasterPty, PtySize};
+use std::any::Any;
 use std::collections::{BTreeMap, VecDeque};
 use std::ffi::OsStr;
 use std::io::{Read, Write};
@@ -16,7 +17,7 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const BATCH_INTERVAL: Duration = Duration::from_millis(8);
 
@@ -160,6 +161,17 @@ struct StopCommand {
 
 struct Entry {
     project_root: PathBuf,
+    /// The folder it runs in for the project: a worktree, or the project's root.
+    place: PathBuf,
+    started_ms: f64,
+    owner: Mutex<Option<RunOwner>>,
+    /// Who owned it when it started, for a hand back.
+    starter: Option<RunOwner>,
+    /// The agent session that started it.
+    session: Option<String>,
+    port: Mutex<Option<u16>>,
+    /// Released when the run is over.
+    held: Mutex<Option<Arc<dyn Any + Send + Sync>>>,
     test_reports: Option<Arc<ReportSnapshot>>,
     id: RunId,
     config: RunConfig,
@@ -197,6 +209,10 @@ impl Entry {
             pid: *self.pid.lock(),
             running: !self.exited.load(Ordering::Acquire),
             pty: self.pty.is_some(),
+            root: Some(ide_core::ipc_path::to_ipc(&self.place)),
+            started_ms: Some(self.started_ms),
+            owner: self.owner.lock().clone(),
+            port: *self.port.lock(),
         }
     }
 }
@@ -227,6 +243,20 @@ pub struct StartOptions {
     pub direct_stop: Option<DirectStop>,
     /// Set by `ide-host` after authorizing a plugin-owned run configuration.
     pub plugin_authorized: bool,
+    /// The worktree of the project the run belongs to: its relative paths start there. `None`:
+    /// the project's root.
+    pub place: Option<PathBuf>,
+    pub owner: Option<RunOwner>,
+    /// The agent session that starts it.
+    pub session: Option<String>,
+    /// The port its configuration declares.
+    pub port: Option<u16>,
+    /// Kept until the run is over.
+    pub held: Option<Arc<dyn Any + Send + Sync>>,
+}
+
+fn now_ms() -> f64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as f64
 }
 
 /// Owns the run process trees and kills any remaining processes on drop.
@@ -587,6 +617,8 @@ impl ProcessManager {
         if config.command.trim().is_empty() {
             return Err(IdeError::invalid("run configuration has no command"));
         }
+        let project_root = root;
+        let root = options.place.as_deref().unwrap_or(root);
         let approved = if crate::external::is_plugin_owned(config) {
             if options.plugin_authorized {
                 None
@@ -693,7 +725,19 @@ impl ProcessManager {
             return Err(IdeError::invalid("Go build and run requires the output console"));
         }
         if extras.emulate_terminal {
-            return self.start_pty(root, config, &inv, &cwd, &env, stop, options, sink, on_output, client, temp);
+            return self.start_pty(
+                project_root,
+                config,
+                &inv,
+                &cwd,
+                &env,
+                stop,
+                options,
+                sink,
+                on_output,
+                client,
+                temp,
+            );
         }
 
         let mut cmd = Command::new(&inv.program);
@@ -764,7 +808,14 @@ impl ProcessManager {
             let _ = child.wait();
         })?;
         let entry = Arc::new(Entry {
-            project_root: root.to_path_buf(),
+            project_root: project_root.to_path_buf(),
+            place: options.place.clone().unwrap_or_else(|| root.to_path_buf()),
+            started_ms: now_ms(),
+            owner: Mutex::new(options.owner.clone()),
+            starter: options.owner.clone(),
+            session: options.session.clone(),
+            port: Mutex::new(options.port),
+            held: Mutex::new(options.held.clone()),
             id,
             test_reports,
             config: config.clone(),
@@ -819,6 +870,7 @@ impl ProcessManager {
             let _ = child.kill();
             let _ = child.wait();
             entry.exited.store(true, Ordering::Release);
+            entry.held.lock().take();
             return Err(IdeError::internal(format!("failed to start output threads: {e}")));
         }
         // The waiter owns the child; it must exist for the pump to ever finish.
@@ -923,6 +975,13 @@ impl ProcessManager {
         })?;
         let entry = Arc::new(Entry {
             project_root: root.to_path_buf(),
+            place: options.place.clone().unwrap_or_else(|| root.to_path_buf()),
+            started_ms: now_ms(),
+            owner: Mutex::new(options.owner.clone()),
+            starter: options.owner.clone(),
+            session: options.session.clone(),
+            port: Mutex::new(options.port),
+            held: Mutex::new(options.held.clone()),
             id,
             test_reports,
             config: config.clone(),
@@ -962,6 +1021,7 @@ impl ProcessManager {
             let _ = child.kill();
             let _ = child.wait();
             entry.exited.store(true, Ordering::Release);
+            entry.held.lock().take();
             return Err(IdeError::internal(format!("failed to start output threads: {e}")));
         }
         std::thread::Builder::new()
@@ -990,7 +1050,9 @@ impl ProcessManager {
 
     fn register(&self, entry: Arc<Entry>) {
         let mut runs = self.runs.lock();
-        runs.retain(|_, e| !(e.config_id == entry.config_id && e.exited.load(Ordering::Acquire)));
+        runs.retain(|_, e| {
+            !(e.config_id == entry.config_id && e.place == entry.place && e.exited.load(Ordering::Acquire))
+        });
         let finished: Vec<RunId> = runs.values().filter(|e| e.exited.load(Ordering::Acquire)).map(|e| e.id).collect();
         if finished.len() >= MAX_FINISHED {
             for id in &finished[..=finished.len() - MAX_FINISHED] {
@@ -1014,7 +1076,7 @@ impl ProcessManager {
             Some(snapshot) => snapshot.read(),
             None => {
                 // A client without snapshot support may have started this run before reattaching.
-                let cwd = resolve_cwd(root, entry.config.cwd.as_deref());
+                let cwd = resolve_cwd(&entry.place, entry.config.cwd.as_deref());
                 crate::junit::read_reports(&crate::junit::report_dirs(&cwd), since)
             }
         };
@@ -1138,6 +1200,38 @@ impl ProcessManager {
 
     pub fn list(&self) -> Vec<RunInfo> {
         self.runs.lock().values().map(|e| e.info()).collect()
+    }
+
+    pub fn info(&self, id: RunId) -> IdeResult<RunInfo> {
+        Ok(self.entry(id)?.info())
+    }
+
+    /// The agent session that started run `id`.
+    pub fn session(&self, id: RunId) -> Option<String> {
+        self.entry(id).ok()?.session.clone()
+    }
+
+    /// Remembers the port run `id` was found to serve on.
+    pub fn set_port(&self, id: RunId, port: u16) {
+        if let Ok(entry) = self.entry(id) {
+            *entry.port.lock() = Some(port);
+        }
+    }
+
+    /// Makes run `id`, which an agent started, the person's.
+    pub fn take_over(&self, id: RunId) -> IdeResult<RunInfo> {
+        let entry = self.entry(id)?;
+        let starter = crate::changes_hands(!entry.exited.load(Ordering::Acquire), entry.starter.as_ref())?;
+        *entry.owner.lock() = Some(starter.clone().taken_over());
+        Ok(entry.info())
+    }
+
+    /// Gives a run the person took over back to the agent that started it.
+    pub fn hand_back(&self, id: RunId) -> IdeResult<RunInfo> {
+        let entry = self.entry(id)?;
+        let starter = crate::changes_hands(!entry.exited.load(Ordering::Acquire), entry.starter.as_ref())?;
+        *entry.owner.lock() = Some(starter.clone());
+        Ok(entry.info())
     }
 
     /// The runs started for the project at `root` (that root exactly) that have not exited.
@@ -1829,6 +1923,7 @@ fn spawn_pump(
         }
         *entry.code.lock() = code;
         entry.exited.store(true, Ordering::Release);
+        entry.held.lock().take();
         tracing::debug!(id = %entry.id, ?code, "run exited");
         let target_sink = entry.sink.lock().clone();
         target_sink.emit(IdeEvent::RunExited { run: entry.id, code });
@@ -1958,6 +2053,13 @@ mod tests {
     fn test_entry(pid: Option<u32>) -> Arc<Entry> {
         Arc::new(Entry {
             project_root: PathBuf::from("."),
+            place: PathBuf::from("."),
+            started_ms: 0.0,
+            owner: Mutex::new(None),
+            starter: None,
+            session: None,
+            port: Mutex::new(None),
+            held: Mutex::new(None),
             test_reports: None,
             id: RunId::next(),
             config: bare_config(BTreeMap::new()),
@@ -2359,6 +2461,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let entry = Arc::new(Entry {
             project_root: dir.path().to_path_buf(),
+            place: dir.path().to_path_buf(),
+            started_ms: 0.0,
+            owner: Mutex::new(None),
+            starter: None,
+            session: None,
+            port: Mutex::new(None),
+            held: Mutex::new(None),
             test_reports: None,
             id,
             config: bare_config(BTreeMap::new()),

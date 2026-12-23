@@ -1145,10 +1145,13 @@ fn a_factory_from_before_takes_over_the_new_models_once() {
     w.state.team[1].model = Some("claude-opus-5-5".into());
     w.state.book.team_edition = 0;
     w.tick(1.0);
-    let models: Vec<_> = w.state.team.iter().map(|r| (r.model.clone().unwrap(), r.effort.clone())).collect();
-    assert_eq!(models[0], ("claude-opus-5-6".into(), Some("high".into())));
-    assert_eq!(models[1], ("claude-opus-5-5".into(), None), "the person picked this one");
-    assert_eq!(models[2], ("claude-sonnet-5-6".into(), Some("medium".into())));
+    let model = |role: Role| {
+        let r = w.state.team.iter().find(|r| r.role == role).unwrap();
+        (r.model.as_deref().unwrap(), r.effort.as_deref())
+    };
+    assert_eq!(model(Role::Lead), ("claude-opus-5-6", Some("high")));
+    assert_eq!(model(Role::Builder), ("claude-opus-5-5", None), "the person picked this one");
+    assert_eq!(model(Role::Tester), ("claude-sonnet-5-6", Some("medium")));
     // Picked again later, it stays.
     first(&mut w);
     w.tick(1.0);
@@ -1318,6 +1321,311 @@ fn a_record_from_before_holds_and_kept_steps_still_loads() {
     let book: Book = serde_json::from_value(old["book"].take()).unwrap();
     assert_eq!(book, w.state.book);
     assert_eq!(serde_json::from_value::<TaskRecord>(task).unwrap(), w.state.tasks[&1]);
+}
+
+#[test]
+fn a_record_of_format_1_loads_and_what_is_new_has_its_default() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Refuse orders after closing"));
+    let without = |value: &mut serde_json::Value, fields: &[&str]| {
+        for field in fields {
+            assert!(value.as_object_mut().unwrap().remove(*field).is_some(), "{field}");
+        }
+    };
+    let mut old = serde_json::to_value(&w.state).unwrap();
+    without(&mut old, &["startedMs", "outward"]);
+    without(&mut old["delegation"], &["commit", "ownFiles"]);
+    let task = &mut old["tasks"][id.to_string()];
+    let new = [
+        "overview",
+        "sheet",
+        "movesWanted",
+        "notSecret",
+        "sheetDecided",
+        "workspaceMs",
+        "ticketMoves",
+        "startCommit",
+        "leftPatch",
+    ];
+    without(task, &new);
+    without(&mut task["card"], &["own"]);
+    let back: State = serde_json::from_value(old).unwrap();
+    assert_eq!(back, w.state);
+
+    assert_eq!((back.started_ms, back.outward), (None, None));
+    assert_eq!((back.delegation.commit, back.delegation.own_files), (CommitRules::default(), OwnFiles::InHistory));
+    let task = &back.tasks[&id];
+    assert_eq!((&task.overview, &task.sheet, &task.card.own), (&None, &None, &None));
+    assert!(task.moves_wanted.is_empty() && task.not_secret.is_empty() && task.sheet_decided.is_empty());
+    assert!(task.ticket_moves.is_empty());
+    assert_eq!((task.workspace_ms, &task.start_commit, &task.left_patch), (None, &None, &None));
+}
+
+#[test]
+fn what_an_earlier_version_wrote_is_read_with_defaults() {
+    fn read<T: serde::de::DeserializeOwned>(old: &str) -> T {
+        serde_json::from_str(old).unwrap()
+    }
+    let handed: Delegation = read(
+        r#"{"goal":"Orders","mayChange":["src/**"],"byRequest":[],"protected":[],"alwaysAsk":[],"autoLand":true,
+            "branch":"main","leadMayAddTasks":true,"leadMayAddSpecialists":true}"#,
+    );
+    assert_eq!((handed.own_files, handed.landing), (OwnFiles::InHistory, LandingMode::Merge));
+    let rules = handed.commit;
+    assert_eq!(rules.never, [".openidea/**", ".env*", "*.pem", "*.key", "test-results/**", "tmp/**"]);
+    assert_eq!(
+        (rules.larger_than_kb, rules.group, rules.message, rules.last_line),
+        (1024, CommitGroup::Concern, CommitMessageStyle::History, CommitLastLine::Nothing)
+    );
+
+    let found: FoundTask = read(
+        r#"{"id":"branch:card-deposits","title":"Card deposits","size":"medium","priority":"normal","state":"started",
+            "origin":"A branch","who":"","sources":[],"commits":[],"checks":[],"partial":false,"accepted":true}"#,
+    );
+    assert_eq!(
+        (found.whose, found.column, found.order, found.number),
+        (FoundWhose::You, TaskState::Planned, None, None)
+    );
+    assert!(found.work.is_none() && found.drafted.is_empty() && found.evidence.is_empty());
+
+    let about: TalkAbout = read(r##"{"label":"#52","task":52,"ticket":null,"file":null,"quote":null}"##);
+    assert_eq!((about.place, about.of), (None, None));
+    let pr: PullRequest = read(
+        r#"{"provider":"azureDevOps","id":8768,"url":null,"title":"Late orders","source":"fix/late","target":"main",
+            "state":"open","approvals":1,"rejections":0,"checks":"build running","threads":0,"candidate":"A",
+            "pushed":"c","mergeCommit":null,"openedMs":1,"checkedMs":null}"#,
+    );
+    assert_eq!((pr.required, pr.build, pr.build_url), (None, None, None));
+    let part: UsagePart = read(
+        r#"{"place":"main","name":"orders","task":null,"member":null,"role":null,"cpuCores":1,"memoryGb":2,"diskGb":null}"#,
+    );
+    assert_eq!((part.agents_cpu, part.agents_memory_gb), (None, None));
+    let waits: WaitingStart = read(
+        r#"{"kind":"build","task":52,"member":"Builder-1","what":"dotnet build","reason":"memory","text":"Waits","sinceMs":1}"#,
+    );
+    assert_eq!((waits.id, waits.yours, waits.config, waits.place), (None, false, None, None));
+    let rule: HealthRule = read(
+        r#"{"id":"r","source":"lesson","about":null,"title":"Test each edge","by":"You","atMs":1,"tasks":[],
+            "before":{"hits":0,"of":0,"ms":null},"since":{"hits":0,"of":0,"ms":null}}"#,
+    );
+    assert!(rule.name.is_none() && rule.group.is_none() && rule.text.is_none() && rule.earlier.is_empty());
+    let model: RetroModel =
+        read(r#"{"work":"Small","model":"claude-sonnet-5-6","tasks":[52],"sentBack":0,"costUsd":null}"#);
+    assert_eq!((model.size, model.at_least_usd), (None, None));
+    assert_eq!(read::<RetroTime>(r#"{"what":"Building","ms":5}"#).span, None);
+}
+
+#[test]
+fn when_a_workspace_was_made_is_noted_once() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    let e = w.take(|k| matches!(k, EffectKind::StartWork { .. })).unwrap();
+    let EffectKind::StartWork { member } = e.kind.clone() else { unreachable!() };
+    let started = |worktree: Option<&str>| EffectOutcome::Started {
+        member: member.clone(),
+        session: "s".into(),
+        worktree: worktree.map(|at| ide_core::IpcPath(at.into())),
+        branch: None,
+    };
+    w.end(&e, started(None));
+    assert_eq!(w.task(id).workspace_ms, None, "there is none yet");
+    w.end(&e, started(Some("/copies/1")));
+    let made = Some(w.now);
+    assert_eq!(w.task(id).workspace_ms, made);
+    w.end(&e, started(Some("/copies/1")));
+    assert_eq!(view::task(&w.state, id).unwrap().workspace_ms, made, "it is the same one");
+    // A record from before has the workspace, and nobody knows since when.
+    w.state.tasks.get_mut(&id).unwrap().workspace_ms = None;
+    w.end(&e, started(Some("/copies/1")));
+    assert_eq!(w.task(id).workspace_ms, None);
+}
+
+#[test]
+fn a_start_can_be_undone_until_something_is_finished_or_leaves_the_project() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    let undoable = |state: &State| {
+        let shown = view::snapshot(state, crate::kinds::built_in().remove(0), here(), state.alive_ms);
+        assert_eq!(shown.started_ms, state.started_ms);
+        shown.start_can_be_undone
+    };
+    assert!(!undoable(&w.state), "a record from before does not say what left the project");
+    w.state.started_ms = Some(w.now);
+    assert!(undoable(&w.state));
+    let mut told = w.state.clone();
+    told.outward = Some("A pull request was opened for CRT-733".into());
+    assert!(!undoable(&told));
+    w.build(id);
+    assert_eq!(w.is(id), TaskState::Done);
+    assert!(!undoable(&w.state));
+}
+
+#[test]
+fn the_page_of_a_task_has_its_sheet_and_the_moves_of_its_ticket() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Refuse orders after closing"));
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    let before = view::task(&w.state, id).unwrap();
+    super::scenarios::with_sheet(&mut w.state, id);
+    let moved = TicketMove {
+        from: Some("To Do".into()),
+        to: "In Progress".into(),
+        by: TicketMover::You,
+        who: None,
+        at_ms: w.now,
+    };
+    w.state.tasks.get_mut(&id).unwrap().ticket_moves.push(moved.clone());
+    let after = view::task(&w.state, id).unwrap();
+    assert!(before.ticket_moves.is_empty());
+    assert_eq!(after.ticket_moves, [moved]);
+    let sheet = after.sheet.unwrap();
+    assert_eq!((sheet.candidate.as_deref(), sheet.commits.len(), sheet.left.len()), (Some("A"), 1, 3));
+}
+
+#[test]
+fn a_step_that_failed_says_how_often_only_when_it_was_tried_again() {
+    let candidate = || "A".to_owned();
+    for (kind, once, often) in [
+        (
+            EffectKind::StartWork { member: "Builder-1".into() },
+            "The work could not be started: It holds a secret",
+            "The work could not be started, 3 times in a row: It holds a secret",
+        ),
+        (
+            EffectKind::Integrate { candidate: candidate() },
+            "Merging it failed: It holds a secret",
+            "Merging it failed 3 times: It holds a secret",
+        ),
+        (
+            EffectKind::OpenPullRequest { candidate: candidate() },
+            "Opening the pull request failed: It holds a secret",
+            "Opening the pull request failed 3 times: It holds a secret",
+        ),
+        (
+            EffectKind::PushUpdate { candidate: candidate() },
+            "Pushing to the pull request failed: It holds a secret",
+            "Pushing to the pull request failed 3 times: It holds a secret",
+        ),
+    ] {
+        for (attempts, said) in [(1, once), (3, often)] {
+            let mut w = World::new(1, 1);
+            let id = w.add(new_task("Sign in"));
+            let mut step = w.take(|k| matches!(k, EffectKind::StartWork { .. })).unwrap();
+            // A merge or a pull request concerns the task only while its candidate has passed.
+            if !matches!(kind, EffectKind::StartWork { .. }) {
+                w.end(&step, EffectOutcome::Done);
+                w.hand_over(id, &["src/a.ts"], "").unwrap();
+                w.start_all();
+                w.report(id, &[]).unwrap();
+                step = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
+            }
+            let failed = Effect { kind: kind.clone(), attempts, ..step };
+            w.end(&failed, EffectOutcome::Failed { reason: "It holds a secret".into() });
+            assert_eq!(w.is(id), TaskState::NeedsYou);
+            assert_eq!(w.task(id).card.hold.as_ref().unwrap().text, said);
+            assert_eq!(w.state.waiting().next().unwrap().why.as_deref(), Some(said));
+        }
+    }
+}
+
+#[test]
+fn only_the_person_has_old_saved_files_removed_and_only_when_they_say_so() {
+    let mut w = World::new(1, 1);
+    let mut cleanup = |by: Option<&str>, action: FactoryAction| {
+        w.effects.clear();
+        match by {
+            Some(name) => w.by(name, action),
+            None => w.you(action),
+        }
+        .map(|_| w.take(|k| matches!(k, EffectKind::CleanUp { .. })).unwrap().kind)
+    };
+    let with = |old_saved| FactoryAction::CleanUp { old_saved };
+    let kind = |old_saved| EffectKind::CleanUp { task: None, old_saved };
+    assert_eq!(cleanup(None, with(true)).unwrap(), kind(true));
+    assert_eq!(cleanup(None, with(false)).unwrap(), kind(false));
+    assert_eq!(cleanup(Some("Lead"), with(true)).unwrap_err().kind, ErrorKind::PermissionDenied);
+    assert_eq!(cleanup(Some("Lead"), with(false)).unwrap(), kind(false));
+
+    // An older window, and a cleanup that was stored before there was the choice.
+    let asked: FactoryAction = serde_json::from_str(r#"{"type":"cleanUp"}"#).unwrap();
+    assert_eq!(cleanup(None, asked).unwrap(), kind(false));
+    let mut stored = serde_json::to_value(kind(true)).unwrap();
+    assert!(stored.as_object_mut().unwrap().remove("oldSaved").is_some());
+    assert_eq!(serde_json::from_value::<EffectKind>(stored).unwrap(), kind(false));
+}
+
+#[test]
+fn a_cleanup_says_how_much_the_old_saved_files_take() {
+    let old = r#"{"atMs":1,"freedBytes":0,"reclaimed":[],"kept":[],"leftAlone":[]}"#;
+    let receipt: CleanupReceipt = serde_json::from_str(old).unwrap();
+    assert_eq!(receipt.old_saved_bytes, None);
+    let shown = serde_json::to_value(CleanupReceipt { old_saved_bytes: Some(2048.0), ..receipt }).unwrap();
+    assert_eq!(shown["oldSavedBytes"], 2048.0);
+}
+
+#[test]
+fn a_card_says_what_was_committed_until_the_first_check_has_run() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Refuse orders after closing"));
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    let line = |w: &World| view::task(&w.state, id).unwrap().card.line;
+    assert_eq!((w.is(id), line(&w).as_str()), (TaskState::Testing, "Being tried out."), "nothing was sorted");
+
+    super::scenarios::with_sheet(&mut w.state, id);
+    let task = w.state.tasks.get_mut(&id).unwrap();
+    let sheet = task.sheet.as_mut().unwrap();
+    let second = SheetCommit { commit: "second".into(), ..sheet.commits[0].clone() };
+    sheet.commits.push(second);
+    task.card.line = commits::checks_run(task);
+    assert_eq!(line(&w), "2 commits. The checks run");
+
+    w.state.tasks.get_mut(&id).unwrap().checks[0].state = CheckState::Passed;
+    assert_eq!(line(&w), "One check passed.");
+}
+
+#[test]
+fn a_card_of_the_persons_own_work_says_what_is_there_and_stays_theirs() {
+    let mut w = World::new(1, 1);
+    let id = w.add(NewTask { checks: vec![], ..new_task("Card deposits") });
+    let own = OwnWork {
+        kind: OwnWorkKind::Branch,
+        label: "card-deposits".into(),
+        branch: Some("card-deposits".into()),
+        commit: Some("c".into()),
+        commits: 6,
+        uncommitted: 1,
+        last_ms: None,
+        session: None,
+        agent: None,
+        pull_request: None,
+        url: None,
+        threads: 0,
+        author: None,
+        asks_review: false,
+    };
+    let mut said = |own: OwnWork| {
+        let task = w.state.tasks.get_mut(&id).unwrap();
+        task.card.hold = None;
+        task.card.own = Some(own);
+        assert!(task.is_mirror());
+        view::task(&w.state, id).unwrap().card.line
+    };
+    assert_eq!(said(own.clone()), "Your branch, 6 commits, 1 file not committed");
+    let talk = OwnWork {
+        kind: OwnWorkKind::Conversation,
+        agent: Some("Claude".into()),
+        commits: 0,
+        uncommitted: 3,
+        ..own.clone()
+    };
+    assert_eq!(said(talk), "You and Claude, 3 files not committed");
+    let request = OwnWork { kind: OwnWorkKind::PullRequest, uncommitted: 0, threads: 2, ..own };
+    assert_eq!(said(request.clone()), "Your pull request, 2 comments to answer");
+    let asked = OwnWork { asks_review: true, author: Some("Noor Bakr".into()), ..request };
+    assert_eq!(said(asked), "Noor Bakr asks for your review");
 }
 
 #[test]
@@ -2297,7 +2605,8 @@ fn here() -> FactoryHost {
 fn waiting(w: &World) -> usize {
     let kind = crate::kinds::built_in().remove(0);
     let count = view::snapshot(&w.state, kind, here(), w.now).health_waiting as usize;
-    assert_eq!(shown(w).suggestions.len(), count);
+    let health = shown(w);
+    assert_eq!(health.suggestions.len() + health.proposals.len(), count);
     count
 }
 
@@ -2534,6 +2843,9 @@ fn pull_request(id: u32, candidate: &str) -> PullRequest {
         merge_commit: None,
         opened_ms: 0.0,
         checked_ms: None,
+        required: None,
+        build: None,
+        build_url: None,
     }
 }
 
@@ -2548,6 +2860,9 @@ fn update(state: PullRequestState, comments: Vec<ReviewComment>) -> ReviewUpdate
         merge_commit: (state == PullRequestState::Merged).then(|| "merged1".into()),
         note: None,
         conflict: None,
+        required: None,
+        build: None,
+        build_url: None,
     }
 }
 
@@ -2819,7 +3134,7 @@ fn a_task_lands_when_its_pull_request_is_merged() {
     assert_eq!((w.is(id), w.task(id).card.version), (TaskState::Done, Some(1)));
     assert_eq!(w.state.versions[0].commit, "merged1");
     assert_eq!(w.task(id).landing.as_ref().map(|l| l.branch.as_str()), Some("main"));
-    assert!(w.effects.iter().any(|e| e.kind == EffectKind::CleanUp { task: Some(id) }));
+    assert!(w.effects.iter().any(|e| e.kind == EffectKind::CleanUp { task: Some(id), old_saved: false }));
     // Read again, the merge makes no second version.
     w.seen(id, update(PullRequestState::Merged, vec![]));
     assert_eq!(w.state.versions.len(), 1);
@@ -3986,6 +4301,8 @@ fn to_lead(text: &str, task: Option<u32>, quote: Option<TalkQuote>) -> FactoryAc
         ticket: None,
         file: None,
         quote,
+        place: None,
+        of: None,
     };
     FactoryAction::AskLead { text: text.into(), about: Some(about), proof: vec![] }
 }

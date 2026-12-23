@@ -6,9 +6,9 @@ use super::review;
 use crate::Host;
 use ide_azure_devops::{AdoPrQuery, AdoPrScope, AdoPrStatus, AdoPrSummary};
 use ide_core::{CancellationToken, IdeResult};
-use ide_factory::engine::mirror::{MirroredTicket, MovedTicket};
-use ide_factory::{Mirror, MirrorKind, MirrorPullRequest, TaskState};
-use ide_jira::{JiraIssueSummary, JiraTransitionOutcome};
+use ide_factory::engine::mirror::{MirroredTicket, MovedTicket, SeenMove, moved_since, moves_seen};
+use ide_factory::{Mirror, MirrorKind, MirrorPullRequest, TaskState, TicketMover};
+use ide_jira::{JiraActivity, JiraActivityKind, JiraClient, JiraIssueSummary, JiraTransitionOutcome};
 use ide_workspace::workflow::Workflow;
 use std::path::Path;
 use std::sync::Arc;
@@ -21,6 +21,8 @@ const FOLLOWING: &str = "(watcher = currentUser() OR reporter = currentUser()) A
 const MOST: u32 = 200;
 /// Pull requests read per state; older ones are not matched.
 const PULL_REQUESTS: u32 = 200;
+/// Tickets whose history is read at once to see who moved them.
+const HISTORIES: usize = 20;
 
 /// The tickets now, or `None` when the project names no Jira site.
 pub async fn read(
@@ -42,7 +44,69 @@ pub async fn read(
             }
         }
     }
+    if let Err(e) = who_moved(host, root, &client, &workflow, &out, cancel).await {
+        tracing::info!("factory: reading who moved tickets: {}", e.message);
+    }
     Ok(Some(out))
+}
+
+/// Writes down who moved the tickets that are in another status than the board knows. Without it
+/// their moves are still seen, only nobody is named.
+async fn who_moved(
+    host: &Arc<Host>,
+    root: &Path,
+    client: &JiraClient,
+    workflow: &Workflow,
+    tickets: &[MirroredTicket],
+    cancel: &CancellationToken,
+) -> IdeResult<()> {
+    let Some((window, _)) = host.window_project(root) else { return Ok(()) };
+    let Some(factory) = host.factory.of(host, &window).await? else { return Ok(()) };
+    let now: Vec<(String, String)> = tickets.iter().map(|t| (t.mirror.key.clone(), t.mirror.status.clone())).collect();
+    let moved = {
+        let now = now.clone();
+        factory.read(move |s| moved_since(s, &now)).await?
+    };
+    if moved.is_empty() {
+        return Ok(());
+    }
+    let me = ide_jira::api::myself(client, cancel).await?.display_name;
+    let mut seen = Vec::new();
+    for (key, may_be_ours) in moved.into_iter().take(HISTORIES) {
+        let Some((_, status)) = now.iter().find(|(k, _)| *k == key) else { continue };
+        let ours = may_be_ours && is_step(workflow, status);
+        match ide_jira::api::activity(client, &key, ide_jira::activity::MAX_ACTIVITY, cancel).await {
+            Ok(events) => seen.extend(last_move(&key, status, &events, ours.then_some(me.as_str()))),
+            Err(e) => tracing::info!("factory: reading the history of {key}: {}", e.message),
+        }
+    }
+    if seen.is_empty() {
+        return Ok(());
+    }
+    factory.record(move |c| moves_seen(c, &seen)).await
+}
+
+/// Whether the factory moves tickets to `status` by itself.
+fn is_step(workflow: &Workflow, status: &str) -> bool {
+    let steps = workflow.jira.as_ref().map(|j| &j.transitions);
+    ["review", "merged"]
+        .iter()
+        .any(|step| steps.and_then(|t| t.get(*step)).is_some_and(|s| s.eq_ignore_ascii_case(status)))
+}
+
+/// How ticket `key` came to `status`, from its history, newest first. The factory uses the sign-in
+/// of `me`: what they did then was its own step.
+fn last_move(key: &str, status: &str, events: &[JiraActivity], me: Option<&str>) -> Option<SeenMove> {
+    let of = events.iter().find(|e| e.kind == JiraActivityKind::Status && e.to.as_deref() == Some(status))?;
+    let by = if me.is_some() && of.author.as_deref() == me { TicketMover::Lead } else { TicketMover::Outside };
+    Some(SeenMove {
+        key: key.to_owned(),
+        from: of.from.clone(),
+        to: status.to_owned(),
+        by,
+        who: of.author.clone().filter(|_| by == TicketMover::Outside),
+        at_ms: ide_factory::engine::comments::time_ms(&of.at)?,
+    })
 }
 
 /// Recent pull requests of the project's repository; `None` when it is not on Azure DevOps.
@@ -186,7 +250,7 @@ fn pull_request(pr: &AdoPrSummary) -> MirrorPullRequest {
 mod tests {
     use super::*;
 
-    fn certmngr() -> Workflow {
+    fn orders() -> Workflow {
         Workflow::parse(
             "version = 1\n[jira]\nbase_url = \"https://jira.example.org\"\nproject = \"CRT\"\n\
              transitions = { start = \"In Progress\", review = \"Review\", merged = \"Testing\" }\n",
@@ -196,7 +260,7 @@ mod tests {
 
     #[test]
     fn each_status_has_its_column() {
-        let w = certmngr();
+        let w = orders();
         let at = |s: &str, c: Option<&str>| column(s, c, Some(&w));
         assert_eq!(at("ToDo", Some("new")), TaskState::Planned);
         assert_eq!(at("Backlog", Some("new")), TaskState::Planned);
@@ -206,6 +270,30 @@ mod tests {
         assert_eq!(at("Done", Some("done")), TaskState::Done);
         assert_eq!(at("Cancelled", None), TaskState::Done);
         assert_eq!(at("Blocked", Some("indeterminate")), TaskState::NeedsYou);
+    }
+
+    #[test]
+    fn a_move_is_the_factorys_only_when_it_made_that_step() {
+        let event = |kind, author: &str, to: &str| JiraActivity {
+            kind,
+            author: Some(author.into()),
+            at: "1970-01-01T01:00:01.000+0100".into(),
+            from: Some("In Progress".into()),
+            to: Some(to.into()),
+            text: None,
+            url: String::new(),
+        };
+        let events = [
+            event(JiraActivityKind::Priority, "Ida Holm", "High"),
+            event(JiraActivityKind::Status, "Noor Bakr", "Review"),
+            event(JiraActivityKind::Status, "Ida Holm", "In Progress"),
+        ];
+        let of = |me| last_move("CRT-733", "Review", &events, me).map(|m| (m.by, m.who, m.at_ms));
+        assert_eq!(of(None), Some((TicketMover::Outside, Some("Noor Bakr".into()), 1000.0)));
+        assert_eq!(of(Some("Sam Okoro")), of(None));
+        assert_eq!(of(Some("Noor Bakr")), Some((TicketMover::Lead, None, 1000.0)));
+        assert_eq!(last_move("CRT-733", "Done", &events, None), None);
+        assert!(is_step(&orders(), "review") && !is_step(&orders(), "In Progress"));
     }
 
     fn pr(branch: &str, title: &str) -> AdoPrSummary {

@@ -32,7 +32,7 @@ mod shown;
 pub mod stage;
 mod symbols;
 mod terminal;
-mod tool;
+pub(crate) mod tool;
 mod workflow;
 
 pub(crate) use tool::{PROJECT_PATH, trusted_attachments};

@@ -61,6 +61,8 @@ pub struct Change<'a> {
     pub open: Vec<Effect>,
     /// Open effects that lost their point and need not run.
     pub dropped: BTreeSet<String>,
+    /// The move of the Committer this change is the result of: its effect ends right after it.
+    pub(crate) recommitted: Option<String>,
     /// Members whose task ended in this change; who gets no other one is released.
     pub(crate) freed: BTreeSet<String>,
 }
@@ -82,6 +84,7 @@ impl<'a> Change<'a> {
             ticket: None,
             open: Vec::new(),
             dropped: BTreeSet::new(),
+            recommitted: None,
             freed: BTreeSet::new(),
         }
     }
@@ -139,5 +142,6 @@ fn may_have_landed(effect: &Effect) -> bool {
                 | EffectKind::RestoreVersion { .. }
                 | EffectKind::OpenPullRequest { .. }
                 | EffectKind::PushUpdate { .. }
+                | EffectKind::Recommit { .. }
         )
 }

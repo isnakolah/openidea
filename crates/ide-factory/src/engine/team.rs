@@ -10,8 +10,16 @@ use crate::state::{EffectKind, State, TaskRecord};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
 
-const ROLES: [Role; 7] =
-    [Role::Lead, Role::Builder, Role::Tester, Role::Designer, Role::Architect, Role::Reviewer, Role::Specialist];
+const ROLES: [Role; 8] = [
+    Role::Lead,
+    Role::Builder,
+    Role::Committer,
+    Role::Tester,
+    Role::Designer,
+    Role::Architect,
+    Role::Reviewer,
+    Role::Specialist,
+];
 
 fn living(state: &State, role: Role) -> impl Iterator<Item = &Member> {
     state.members.iter().filter(move |m| m.role == role && m.state != MemberState::Gone)
@@ -48,13 +56,15 @@ fn new_member(role: Role, number: Option<u32>, setup: Option<&RoleSetup>) -> Mem
     }
 }
 
-/// How many of a role there should be. There is always a Lead, a Builder and a Tester.
+/// How many of a role there should be. There is always a Lead, a Builder and a Tester. Every hand-over
+/// goes through the one Committer.
 fn wanted(role: Role, team: &[RoleSetup], limits: Option<&Limits>) -> u32 {
     let count = setup(team, role).map_or(0, |s| s.count);
     match role {
         Role::Lead => 1,
         Role::Builder => count.max(limits.map_or(1, |l| l.builders)).max(1),
         Role::Tester => count.max(limits.map_or(1, |l| l.testers)).max(1),
+        Role::Committer => count.min(1),
         // Specialists come by name.
         Role::Specialist => 0,
         _ => count,
@@ -84,9 +94,21 @@ fn next_number(state: &State, role: Role) -> u32 {
     highest.unwrap_or(u32::from(!of_role.is_empty())) + 1
 }
 
+/// A team from before there was a Committer gets one, after its Builders. Everything else about it
+/// stays as the person has it.
+fn add_committer(team: &mut Vec<RoleSetup>) {
+    if team.is_empty() || setup(team, Role::Committer).is_some() {
+        return;
+    }
+    let Some(new) = default_team().into_iter().find(|r| r.role == Role::Committer) else { return };
+    let builder = team.iter().position(|r| r.role == Role::Builder);
+    team.insert(builder.map_or(team.len(), |i| i + 1), new);
+}
+
 /// A role that is still as an earlier edition made it gets today's model. Happens once for each
 /// edition, so that what the person picks later stays.
 pub(super) fn take_over_defaults(state: &mut State) {
+    add_committer(&mut state.team);
     let from = state.book.team_edition;
     if from >= TEAM_EDITION {
         return;
@@ -148,7 +170,13 @@ pub(super) fn sync(c: &mut Change<'_>) {
         for _ in have..count {
             let known = c.state.members.iter().any(|m| m.role == role);
             let number = (known || numbered(role, count as u32)).then(|| next_number(c.state, role));
-            let member = new_member(role, number, setup(&c.state.team, role));
+            let mut member = new_member(role, number, setup(&c.state.team, role));
+            // A specialist from before there was this role may have its name.
+            let mut free = number.unwrap_or(0);
+            while c.state.members.iter().any(|m| m.name.eq_ignore_ascii_case(&member.name)) {
+                free += 1;
+                member = new_member(role, Some(free), setup(&c.state.team, role));
+            }
             let at = c.state.members.iter().rposition(|m| m.role <= role).map_or(0, |i| i + 1);
             c.state.members.insert(at, member);
         }
@@ -219,13 +247,16 @@ pub(super) fn set(c: &mut Change<'_>, team: Vec<RoleSetup>) -> IdeResult<()> {
             return Err(IdeError::invalid(format!("{} is in the team twice", word(role))));
         }
     }
-    for role in [Role::Lead, Role::Builder, Role::Tester] {
+    for role in [Role::Lead, Role::Builder, Role::Committer, Role::Tester] {
         if setup(&team, role).is_none_or(|r| r.count == 0) {
             return Err(IdeError::invalid(format!("The team needs a {}", word(role))));
         }
     }
     if setup(&team, Role::Lead).is_some_and(|r| r.count > 1) {
         return Err(IdeError::invalid("There is one Lead: two would decide against each other"));
+    }
+    if setup(&team, Role::Committer).is_some_and(|r| r.count > 1) {
+        return Err(IdeError::invalid("There is one Committer: every hand-over goes through it"));
     }
     c.state.team = team;
     c.next = Some("Whoever is at work finishes first. New sessions use the new settings.".into());
@@ -314,6 +345,9 @@ pub(super) fn replace(c: &mut Change<'_>, member: &str, reason: &str) -> IdeResu
     }
     if old.role == Role::Specialist {
         return Err(IdeError::invalid("A specialist is one of a kind. Add another one instead."));
+    }
+    if old.role == Role::Committer {
+        return Err(IdeError::invalid("The Committer starts anew at every hand-over. There is nobody to replace."));
     }
     let number = next_number(c.state, old.role);
     let mut new = new_member(old.role, Some(number), setup(&c.state.team, old.role));

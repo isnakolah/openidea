@@ -194,23 +194,64 @@ fn corrections_survive_another_reading_and_can_be_taken_back() {
 fn an_older_revision_is_refused_and_changes_nothing() {
     let kinds = kinds();
     let rules = Rules { kinds: &kinds, files: &files };
-    let mut r = review(Evidence { commits: vec![commit("a1", "One", 1.0, &["a/b.ts"])], ..Default::default() });
+    let mut r = review(Evidence {
+        commits: vec![commit("a1", "One", 1.0, &["a/b.ts"])],
+        tickets: vec![issue("#1", "Two prices", true)],
+        ..Default::default()
+    });
     let read = r.setup.revision;
     let limits = Limits { spend_usd: Some(60.0), ..r.setup.limits.clone() };
     edit(&mut r, SetupEdit::SetLimits { limits });
     let before = r.clone();
-    let id = r.setup.found[0].id.clone();
-    let refused = r.edit(read, SetupEdit::Accept { task: id, accepted: false }, &rules).unwrap_err();
+    let refused = r.edit(read, SetupEdit::Skip { source: source::DOCS.into() }, &rules).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::OutOfSync);
     assert_eq!(r, before);
     assert_eq!(r.acceptable(read).unwrap_err().kind, ErrorKind::OutOfSync);
     assert!(r.acceptable(r.setup.revision).is_ok());
-    r.accepted_ms = Some(1.0);
+    r.accept(Some(1.0));
+    assert_eq!(r.setup.accepted_ms, Some(1.0));
     assert!(r.acceptable(r.setup.revision).is_err(), "accepted once");
+    let id = card(&r, "One").id.clone();
+    assert!(r.edit(r.setup.revision, SetupEdit::Accept { task: id, accepted: false }, &rules).is_err());
 }
 
 #[test]
-fn an_uncertain_commit_must_be_answered_when_it_touches_open_work() {
+fn an_edit_that_names_its_card_is_taken_at_an_older_revision() {
+    let kinds = kinds();
+    let rules = Rules { kinds: &kinds, files: &files };
+    let mut r = review(Evidence {
+        commits: vec![commit("a1", "One", 1.0, &["a/b.ts"])],
+        tickets: vec![issue("#1", "Two prices", true)],
+        ..Default::default()
+    });
+    let read = r.setup.revision;
+    let limits = Limits { spend_usd: Some(60.0), ..r.setup.limits.clone() };
+    edit(&mut r, SetupEdit::SetLimits { limits });
+    let one = card(&r, "One").id.clone();
+    r.edit(read, SetupEdit::Accept { task: one, accepted: false }, &rules).unwrap();
+    assert!(!card(&r, "One").accepted);
+    assert_eq!(r.setup.limits.spend_usd, Some(60.0), "the edit before it stays");
+    assert_eq!(r.acceptable(read).unwrap_err().kind, ErrorKind::OutOfSync);
+
+    let before = r.clone();
+    let gone = || "ticket:Jira:CRT-1".to_owned();
+    for wrong in [
+        SetupEdit::Whose { task: gone(), whose: FoundWhose::Team },
+        SetupEdit::First { task: gone() },
+        SetupEdit::Order { tasks: vec![gone()], undo_first: None, to_team: None },
+        SetupEdit::Same { task: gone(), other: gone() },
+        SetupEdit::NotPart { task: gone(), evidence: "session:s1".into() },
+        SetupEdit::Accept { task: gone(), accepted: false },
+        SetupEdit::Follow { path: "docs/gone.md".into(), on: false },
+        SetupEdit::AnswerQuestion { line: "l9".into(), text: "Tests".into() },
+    ] {
+        assert_eq!(r.edit(read, wrong, &rules).unwrap_err().kind, ErrorKind::NotFound);
+    }
+    assert_eq!(r, before);
+}
+
+#[test]
+fn an_uncertain_commit_is_on_its_card_until_somebody_takes_it_off() {
     let mut r = review(Evidence {
         commits: vec![
             commit("a1", "Menu page #12", 1.0, &["src/menu/Menu.tsx"]),
@@ -228,22 +269,25 @@ fn an_uncertain_commit_must_be_answered_when_it_touches_open_work() {
         }],
         ..Default::default()
     });
+    let commits = |r: &Review| card(r, "Menu with prices").commits.len();
     let c = r.setup.corrections[0].clone();
-    assert_eq!((c.kind, c.required), (CorrectionKind::Attach, true));
+    assert_eq!((c.kind, c.required), (CorrectionKind::Attach, false));
     assert!(c.evidence.iter().any(|l| l.contains("src/layout/Image.tsx")));
-    assert!(r.acceptable(r.setup.revision).is_err());
-    // "Not Sure" is an answer: the commit stays unlinked and the factory may start.
+    assert!(r.acceptable(r.setup.revision).is_ok(), "it holds nothing up");
+    let menu = card(&r, "Menu with prices");
+    let row = menu.evidence.iter().find(|e| e.id == "commit:7c00000").unwrap();
+    assert_eq!(row.meta.as_deref(), Some("same folder"));
+    assert_eq!(commits(&r), 2);
+
     edit(&mut r, SetupEdit::Unsure { correction: c.id.clone() });
-    assert!(r.acceptable(r.setup.revision).is_ok());
     assert!(r.setup.corrections[0].unsure && r.setup.corrections[0].answer.is_none());
     assert!(r.setup.plan.text.contains("For the Lead to find out first"));
-    assert_eq!(card(&r, "Menu with prices").commits.len(), 1);
-    edit(&mut r, SetupEdit::Correct { correction: c.id, apply: Some(true) });
-    assert_eq!(card(&r, "Menu with prices").commits.len(), 2);
+    assert_eq!(commits(&r), 1);
+    edit(&mut r, SetupEdit::Correct { correction: c.id.clone(), apply: Some(true) });
+    assert_eq!(commits(&r), 2);
     assert!(!r.setup.corrections[0].unsure);
-    let again = r.setup.corrections[0].id.clone();
-    edit(&mut r, SetupEdit::Correct { correction: again, apply: None });
-    assert!(r.acceptable(r.setup.revision).is_err(), "open again");
+    edit(&mut r, SetupEdit::Correct { correction: c.id, apply: Some(false) });
+    assert_eq!(commits(&r), 1);
 }
 
 #[test]
@@ -440,4 +484,483 @@ fn a_project_on_azure_devops_suggests_landing_by_pull_request() {
     delegation.landing = LandingMode::Merge;
     edit(&mut r, SetupEdit::SetDelegation { delegation });
     assert_eq!(r.setup.delegation.landing, LandingMode::Merge);
+}
+
+fn conclude(r: &mut Review) {
+    let kinds = kinds();
+    r.conclude(&Rules { kinds: &kinds, files: &files });
+}
+
+fn refused(r: &mut Review, e: SetupEdit) -> ErrorKind {
+    let kinds = kinds();
+    let revision = r.setup.revision;
+    r.edit(revision, e, &Rules { kinds: &kinds, files: &files }).unwrap_err().kind
+}
+
+fn by_id<'a>(r: &'a Review, id: &str) -> &'a FoundTask {
+    r.setup.found.iter().find(|f| f.id == id).unwrap_or_else(|| panic!("no {id}: {:#?}", r.setup.found))
+}
+
+fn rows(f: &FoundTask) -> Vec<&str> {
+    f.evidence.iter().map(|r| r.id.as_str()).collect()
+}
+
+fn jira(label: &str, title: &str) -> TicketFact {
+    TicketFact { provider: "Jira".into(), state: "To do".into(), ..issue(label, title, true) }
+}
+
+fn pull(label: &str, title: &str, branch: &str) -> TicketFact {
+    TicketFact { merged: Some(false), branch: Some(branch.into()), ..issue(label, title, true) }
+}
+
+fn on(branch: &str, c: CommitFact) -> CommitFact {
+    CommitFact { landed: false, branch: Some(branch.into()), ..c }
+}
+
+/// One of each: a free ticket, one of somebody else, a branch, a conversation with files, both kinds
+/// of pull request, and one piece of work that is in all of them.
+fn mixed() -> Evidence {
+    Evidence {
+        commits: vec![
+            on("quieter-logs", commit("a1", "Write fewer log lines", 1.0, &["src/logs.cs"])),
+            on("CRT-806-refund-report", commit("b1", "Count refunds per day", 2.0, &["src/refunds.cs"])),
+        ],
+        sessions: vec![
+            SessionFact {
+                branch: Some("csv-export".into()),
+                ..session("s1", "Export orders as a table", 5.0, &["src/export.cs"])
+            },
+            SessionFact {
+                branch: Some("CRT-806-refund-report".into()),
+                ..session("s2", "What counts as a refund", 9.0, &["src/refunds.cs"])
+            },
+        ],
+        tickets: vec![
+            jira("CRT-812", "Round the total to cents"),
+            TicketFact { assignee: Some("Noor Bakr".into()), ..jira("CRT-820", "Split the bill") },
+            TicketFact { mine: true, assignee: Some("Ida Holm".into()), ..jira("CRT-806", "Report of refunds") },
+            TicketFact { mine: true, ..pull("#41", "Try the printer again", "printer-retry") },
+            TicketFact {
+                assignee: Some("Noor Bakr".into()),
+                asks_review: true,
+                ..pull("#43", "Opening hours per day", "opening-hours")
+            },
+            TicketFact { mine: true, threads: 2, ..pull("#44", "Refunds per day", "CRT-806-refund-report") },
+        ],
+        worktrees: vec![WorktreeFact {
+            name: "orders-csv".into(),
+            branch: Some("csv-export".into()),
+            dirty: ["a.cs", "b.cs", "c.cs", "d.cs"].map(Into::into).to_vec(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn every_card_says_whose_it_is_and_where_it_stands() {
+    let r = review(mixed());
+    assert_eq!(r.setup.found.len(), 7, "{:#?}", r.setup.found);
+    let is = |id: &str| {
+        let f = by_id(&r, id);
+        (f.whose, f.column, f.order)
+    };
+    assert_eq!(is("ticket:Jira:CRT-812"), (FoundWhose::Team, TaskState::Planned, Some(1)));
+    assert!(by_id(&r, "ticket:Jira:CRT-812").reason.is_some());
+    assert_eq!(by_id(&r, "ticket:Jira:CRT-812").number, Some(1));
+    assert_eq!(is("ticket:Jira:CRT-820"), (FoundWhose::Other, TaskState::Planned, None));
+
+    assert_eq!(is("branch:quieter-logs"), (FoundWhose::You, TaskState::Building, None));
+    let work = by_id(&r, "branch:quieter-logs").work.clone().unwrap();
+    assert_eq!((work.kind, work.label.as_str(), work.commits), (OwnWorkKind::Branch, "quieter-logs", 1));
+
+    assert_eq!(is("branch:csv-export"), (FoundWhose::You, TaskState::Building, None));
+    let export = by_id(&r, "branch:csv-export");
+    let work = export.work.clone().unwrap();
+    assert_eq!((work.kind, work.uncommitted), (OwnWorkKind::Conversation, 4));
+    assert_eq!((work.session.as_deref(), work.agent.as_deref()), (Some("s1"), Some("Claude Code")));
+    assert_eq!(rows(export), ["session:s1", "folder:csv-export"]);
+
+    assert_eq!(is("ticket:GitHub:#41"), (FoundWhose::You, TaskState::Review, None));
+    let work = by_id(&r, "ticket:GitHub:#41").work.clone().unwrap();
+    assert_eq!((work.kind, work.pull_request, work.author), (OwnWorkKind::PullRequest, Some(41), None));
+
+    assert_eq!(is("ticket:GitHub:#43"), (FoundWhose::Other, TaskState::Review, None));
+    let work = by_id(&r, "ticket:GitHub:#43").work.clone().unwrap();
+    assert_eq!((work.asks_review, work.author.as_deref()), (true, Some("Noor Bakr")));
+
+    // The ticket, the branch, the conversation and the pull request are one card.
+    assert_eq!(is("ticket:Jira:CRT-806"), (FoundWhose::You, TaskState::Review, None));
+    let refunds = by_id(&r, "ticket:Jira:CRT-806");
+    assert_eq!(refunds.key.as_deref(), Some("CRT-806"));
+    let work = refunds.work.clone().unwrap();
+    assert_eq!((work.pull_request, work.threads, work.commits), (Some(44), 2, 1));
+    assert_eq!(
+        rows(refunds),
+        ["ticket:Jira:CRT-806", "pull:GitHub:#44", "comments:GitHub:#44", "branch:CRT-806-refund-report", "session:s2"]
+    );
+    assert_eq!(r.card("branch:CRT-806-refund-report").unwrap().id, "ticket:Jira:CRT-806");
+}
+
+#[test]
+fn at_most_three_start_as_the_teams_and_none_moves_up_by_itself() {
+    let mut tickets: Vec<TicketFact> = (1..=5).map(|n| jira(&format!("CRT-{n}"), &format!("Wish {n}"))).collect();
+    tickets[4].labels = vec!["urgent".into()];
+    let mut r = review(Evidence { tickets, ..Default::default() });
+    let team = |r: &Review| -> Vec<String> {
+        let of = r.setup.found.iter().filter(|f| f.whose == FoundWhose::Team);
+        of.filter_map(|f| f.key.clone()).collect()
+    };
+    assert_eq!(team(&r), ["CRT-5", "CRT-1", "CRT-2"]);
+    edit(&mut r, SetupEdit::Whose { task: "ticket:Jira:CRT-1".into(), whose: FoundWhose::You });
+    assert_eq!(team(&r), ["CRT-5", "CRT-2"]);
+    edit(&mut r, SetupEdit::First { task: "ticket:Jira:CRT-4".into() });
+    assert_eq!(team(&r), ["CRT-4", "CRT-5", "CRT-2"]);
+    let orders: Vec<_> = r.setup.found.iter().map(|f| f.order).collect();
+    assert_eq!(orders, [Some(1), Some(2), Some(3), None, None]);
+}
+
+#[test]
+fn whose_a_card_is_survives_the_next_source() {
+    let evidence = mixed();
+    let mut r = review(Evidence { tickets: Vec::new(), ..evidence.clone() });
+    // Named by its branch, before the ticket was read.
+    edit(&mut r, SetupEdit::Whose { task: "branch:CRT-806-refund-report".into(), whose: FoundWhose::Team });
+    edit(&mut r, SetupEdit::Whose { task: "branch:csv-export".into(), whose: FoundWhose::Team });
+    r.evidence = evidence;
+    conclude(&mut r);
+    for id in ["ticket:Jira:CRT-806", "branch:csv-export"] {
+        let f = by_id(&r, id);
+        assert_eq!((f.whose, f.column), (FoundWhose::Team, TaskState::Planned), "{id}");
+        assert!(f.order.is_some() && f.work.is_some(), "{id}");
+    }
+    let noors = SetupEdit::Whose { task: "ticket:Jira:CRT-820".into(), whose: FoundWhose::Team };
+    assert_eq!(refused(&mut r, noors), ErrorKind::InvalidInput);
+}
+
+#[test]
+fn what_is_not_part_of_a_card_stays_off_and_goes_to_the_lead() {
+    let mut r = review(mixed());
+    let id = "ticket:Jira:CRT-806";
+    let about = SetupEdit::NotPart { task: id.into(), evidence: id.into() };
+    assert_eq!(refused(&mut r, about), ErrorKind::InvalidInput);
+    edit(&mut r, SetupEdit::NotPart { task: id.into(), evidence: "session:s2".into() });
+    r.evidence.tickets.push(jira("CRT-830", "Print the table number"));
+    conclude(&mut r);
+    assert!(!rows(by_id(&r, id)).contains(&"session:s2"));
+    assert_eq!(by_id(&r, id).work.as_ref().unwrap().session, None);
+    let apart = r.setup.corrections.iter().find(|c| c.id.starts_with("apart:")).unwrap().id.clone();
+    assert!(r.setup.plan.text.contains("What counts as a refund"));
+
+    edit(&mut r, SetupEdit::Correct { correction: apart, apply: Some(true) });
+    assert!(rows(by_id(&r, id)).contains(&"session:s2"));
+    assert!(r.edits.is_empty());
+}
+
+#[test]
+fn two_cards_said_to_be_the_same_become_one() {
+    let mut r = review(mixed());
+    let (task, other) = ("ticket:Jira:CRT-812".to_owned(), "branch:quieter-logs".to_owned());
+    edit(&mut r, SetupEdit::Same { task: task.clone(), other: other.clone() });
+    assert_eq!(r.setup.found.len(), 6);
+    let f = by_id(&r, &task);
+    assert_eq!((f.whose, f.column), (FoundWhose::You, TaskState::Building));
+    assert_eq!(rows(f), [task.as_str(), other.as_str()]);
+}
+
+#[test]
+fn a_project_without_open_work_asks_what_comes_first() {
+    let evidence = Evidence {
+        project: ProjectFacts { areas: vec!["src/Billing".into()], ..Default::default() },
+        commits: vec![commit("a1", "Add receipts", 1.0, &["src/Billing/a.cs"])],
+        ..Default::default()
+    };
+    let mut r = review(evidence.clone());
+    assert_eq!(r.setup.questions.len(), 1);
+    assert_eq!(r.setup.questions[0].id, FIRST_QUESTION);
+    assert_eq!(r.setup.questions[0].options[0], "Add tests for Billing");
+    assert!(r.acceptable(r.setup.revision).is_err());
+    assert_eq!(refused(&mut r, SetupEdit::Add { title: "  ".into() }), ErrorKind::InvalidInput);
+
+    let line = SetupLine {
+        id: "l1".into(),
+        who: "Lead".into(),
+        text: "What should come first?".into(),
+        at_ms: 0.0,
+        options: r.setup.questions[0].options.clone(),
+        question: Some(FIRST_QUESTION.into()),
+        answered: false,
+        pending: false,
+    };
+    r.setup.talk.push(line);
+    let mut answered = r.clone();
+    edit(&mut r, SetupEdit::Add { title: "show the tip on the receipt.".into() });
+    edit(&mut answered, SetupEdit::AnswerQuestion { line: "l1".into(), text: "show the tip on the receipt.".into() });
+    for r in [&r, &answered] {
+        let f = card(r, "Show the tip on the receipt");
+        assert_eq!((f.whose, f.order, f.origin.as_str()), (FoundWhose::Team, Some(1), "You asked for it"));
+        assert!(r.setup.questions.iter().all(|q| q.id != FIRST_QUESTION));
+        assert!(r.setup.talk[0].answered);
+        assert!(r.acceptable(r.setup.revision).is_ok());
+    }
+
+    let mut picked = review(evidence);
+    edit(&mut picked, SetupEdit::Answer { question: FIRST_QUESTION.into(), option: 1 });
+    assert_eq!(card(&picked, "Look for faults and list them").order, Some(1));
+}
+
+#[test]
+fn tests_that_fail_today_are_repaired_first() {
+    let mut r = review(Evidence { tickets: vec![jira("CRT-812", "Round the total")], ..Default::default() });
+    let failing = ["Totals.Rounds", "Totals.Adds"].map(|name| FailingTest { name: name.into(), why: None }).to_vec();
+    r.facts().found_command(SetupCommand::Tests, Some("dotnet test".into()), None);
+    r.facts().failed(SetupCommand::Tests, 1_000.0, Some((309, 311)), failing, None);
+    conclude(&mut r);
+    let repair = card(&r, "Repair 2 failing tests").clone();
+    assert_eq!((repair.order, repair.whose, repair.number), (Some(0), FoundWhose::Team, Some(1)));
+    assert_eq!(repair.origin, "They fail on main today, before anybody changed anything");
+    assert_eq!(repair.checks.len(), 2);
+    assert_eq!(by_id(&r, "ticket:Jira:CRT-812").order, Some(1));
+
+    edit(&mut r, SetupEdit::Accept { task: repair.id.clone(), accepted: false });
+    r.evidence.tickets.push(jira("CRT-813", "Print the table number"));
+    conclude(&mut r);
+    let left = by_id(&r, &repair.id);
+    assert_eq!((left.accepted, left.order, left.number), (false, None, None));
+    assert_eq!(by_id(&r, "ticket:Jira:CRT-812").order, Some(1));
+}
+
+#[test]
+fn a_command_that_holds_a_secret_is_refused() {
+    let mut r = review(Evidence::default());
+    let secret = format!("API_TOKEN={} make test", ["not-a-real", "-value-123456"].concat());
+    let command = |line: &str| SetupEdit::Command { which: SetupCommand::Tests, line: line.into() };
+    assert_eq!(refused(&mut r, command(&secret)), ErrorKind::InvalidInput);
+    r.facts();
+    edit(&mut r, command(" make test "));
+    assert_eq!(r.setup.facts.as_ref().unwrap().tests.command.as_deref(), Some("make test"));
+}
+
+#[test]
+fn a_new_factory_keeps_its_files_out_and_has_a_committer() {
+    let mut r = review(Evidence::default());
+    assert_eq!(r.setup.delegation.own_files, OwnFiles::KeptOut);
+    assert_eq!(r.setup.delegation.commit, CommitRules::default());
+    assert!(!r.setup.delegation.auto_land, "without pull requests the person says yes each time");
+    let place = |r: &Review, role| r.setup.team.iter().position(|m| m.role == role).unwrap();
+    assert_eq!(place(&r, Role::Committer), place(&r, Role::Builder) + 1);
+    // A team from before the Committer gets one.
+    let team = r.setup.team.iter().filter(|m| m.role != Role::Committer).cloned().collect();
+    edit(&mut r, SetupEdit::SetTeam { team });
+    assert_eq!(place(&r, Role::Committer), place(&r, Role::Builder) + 1);
+    let project = ProjectFacts { pull_requests: true, ..Default::default() };
+    assert!(review(Evidence { project, ..Default::default() }).setup.delegation.auto_land);
+}
+
+#[test]
+fn a_review_of_the_previous_version_loads() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("setup.json");
+    let mut r = review(Evidence {
+        commits: vec![commit("a1", "One", 1.0, &["a/b.ts"])],
+        tickets: vec![issue("#1", "Two prices", true)],
+        ..Default::default()
+    });
+    r.source(source::GITHUB).unwrap().state = SourceState::Done;
+    let mut old = serde_json::to_value(&r).unwrap();
+    for key in ["planned", "aliases", "unfollowed", "edition"] {
+        old.as_object_mut().unwrap().remove(key);
+    }
+    let setup = old["setup"].as_object_mut().unwrap();
+    for key in ["facts", "talk", "stopped", "acceptedMs", "progress", "share"] {
+        setup.remove(key);
+    }
+    for f in setup["found"].as_array_mut().unwrap() {
+        let f = f.as_object_mut().unwrap();
+        for key in ["whose", "column", "reason", "order", "work", "key", "status", "assignee"] {
+            f.remove(key);
+        }
+        for key in ["drafted", "evidence", "number"] {
+            f.remove(key);
+        }
+    }
+    for key in ["commit", "ownFiles"] {
+        setup["delegation"].as_object_mut().unwrap().remove(key);
+    }
+    std::fs::write(&file, old.to_string()).unwrap();
+
+    let mut back = Review::load(&file).unwrap().unwrap();
+    assert_eq!(card(&back, "One").column, TaskState::Done);
+    // Whose the tickets are is not known yet, so they are read again before the team gets any.
+    assert!(back.setup.stopped);
+    assert_eq!(back.source(source::GITHUB).unwrap().state, SourceState::Waiting);
+    conclude(&mut back);
+    assert_eq!(card(&back, "Two prices").whose, FoundWhose::You);
+    back.setup.stopped = false;
+    conclude(&mut back);
+    assert_eq!(card(&back, "Two prices").whose, FoundWhose::Team);
+}
+
+fn wishes() -> Review {
+    let tickets = (1..=3).map(|n| jira(&format!("CRT-{n}"), &format!("Wish {n}"))).collect();
+    review(Evidence { tickets, ..Default::default() })
+}
+
+fn wish(n: u32) -> String {
+    format!("ticket:Jira:CRT-{n}")
+}
+
+fn plan_order(r: &Review) -> Vec<&str> {
+    r.setup.found.iter().filter(|f| f.order.is_some()).map(|f| f.id.rsplit(':').next().unwrap()).collect()
+}
+
+fn tests_fail(r: &mut Review) {
+    r.facts().found_command(SetupCommand::Tests, Some("dotnet test".into()), None);
+    r.facts().failed(SetupCommand::Tests, 1_000.0, Some((9, 10)), Vec::new(), None);
+    conclude(r);
+}
+
+/// The whole review as it is kept, without its revision.
+fn kept(r: &Review) -> String {
+    let mut r = r.clone();
+    r.setup.revision = 0;
+    serde_json::to_string(&r).unwrap()
+}
+
+#[test]
+fn taking_back_do_first_leaves_the_plan_as_it_was() {
+    // Nobody put a card first; one did; and the card itself was put first before.
+    for earlier in [vec![], vec![2], vec![3, 2]] {
+        let mut r = wishes();
+        for n in &earlier {
+            edit(&mut r, SetupEdit::First { task: wish(*n) });
+        }
+        let before = r.clone();
+        let tasks = r.setup.found.iter().filter(|f| f.order.is_some()).map(|f| f.id.clone()).collect();
+        edit(&mut r, SetupEdit::First { task: wish(3) });
+        assert_eq!(plan_order(&r)[0], "CRT-3");
+        let read = r.setup.revision;
+        edit(&mut r, SetupEdit::Order { tasks, undo_first: Some(wish(3)), to_team: None });
+        assert_eq!(r.setup.revision, read + 1);
+        assert_eq!(kept(&r), kept(&before), "{earlier:?}");
+
+        // A repair found later stands behind the cards the person put first, and only behind those.
+        tests_fail(&mut r);
+        assert_eq!(plan_order(&r).iter().position(|id| *id == "tests"), Some(earlier.len()), "{earlier:?}");
+    }
+}
+
+#[test]
+fn an_order_names_the_cards_that_come_first_and_marks_none() {
+    let mut r = wishes();
+    let read = r.setup.revision;
+    edit(&mut r, SetupEdit::Order { tasks: vec![wish(3)], undo_first: None, to_team: None });
+    assert_eq!(plan_order(&r), ["CRT-3", "CRT-1", "CRT-2"]);
+    assert_eq!(r.setup.revision, read + 1);
+    edit(&mut r, SetupEdit::Order { tasks: vec![wish(2), wish(1)], undo_first: None, to_team: None });
+    assert_eq!(plan_order(&r), ["CRT-2", "CRT-1", "CRT-3"]);
+    assert_eq!(r.edits.len(), 1);
+    tests_fail(&mut r);
+    assert_eq!(plan_order(&r), ["tests", "CRT-2", "CRT-1", "CRT-3"]);
+}
+
+#[test]
+fn a_refused_order_changes_nothing() {
+    let mut r = wishes();
+    edit(&mut r, SetupEdit::Whose { task: wish(1), whose: FoundWhose::You });
+    edit(&mut r, SetupEdit::First { task: wish(3) });
+    let before = r.clone();
+    let undo_first = Some(wish(3));
+    let not_ours = SetupEdit::Order { tasks: vec![wish(2), wish(1)], undo_first: undo_first.clone(), to_team: None };
+    assert_eq!(refused(&mut r, not_ours), ErrorKind::InvalidInput);
+    let gone = SetupEdit::Order { tasks: vec![wish(2), wish(9)], undo_first, to_team: None };
+    assert_eq!(refused(&mut r, gone), ErrorKind::NotFound);
+    assert_eq!(r, before);
+}
+
+#[test]
+fn an_order_is_one_message_on_the_wire() {
+    let sent = r#"{"type":"order","tasks":["a","b"],"undoFirst":"a","toTeam":"b"}"#;
+    let edit = SetupEdit::Order {
+        tasks: vec!["a".into(), "b".into()],
+        undo_first: Some("a".into()),
+        to_team: Some("b".into()),
+    };
+    assert_eq!(serde_json::from_str::<SetupEdit>(sent).unwrap(), edit);
+    let plain = SetupEdit::Order { tasks: vec!["a".into()], undo_first: None, to_team: None };
+    assert_eq!(serde_json::from_str::<SetupEdit>(r#"{"type":"order","tasks":["a"]}"#).unwrap(), plain);
+}
+
+fn team_ids(r: &Review) -> Vec<String> {
+    r.setup.found.iter().filter(|f| f.order.is_some()).map(|f| f.id.clone()).collect()
+}
+
+#[test]
+fn taking_back_leave_it_alone_leaves_the_plan_as_it_was() {
+    let logs = || "branch:quieter-logs".to_owned();
+    let hand_over = |id: String| SetupEdit::Whose { task: id, whose: FoundWhose::Team };
+    // A card of the plan; one the person put first; one they handed over; one they put in its place.
+    let cases = [
+        (wishes(), vec![], wish(2)),
+        (wishes(), vec![SetupEdit::First { task: wish(2) }], wish(2)),
+        (review(mixed()), vec![hand_over(logs()), hand_over("branch:csv-export".into())], logs()),
+        (wishes(), vec![SetupEdit::Order { tasks: vec![wish(3)], undo_first: None, to_team: None }], wish(3)),
+    ];
+    for (mut r, earlier, id) in cases {
+        for e in earlier {
+            edit(&mut r, e);
+        }
+        let before = r.clone();
+        let tasks = team_ids(&r);
+        edit(&mut r, SetupEdit::Whose { task: id.clone(), whose: FoundWhose::You });
+        assert!(!team_ids(&r).contains(&id));
+        let read = r.setup.revision;
+        edit(&mut r, SetupEdit::Order { tasks, undo_first: None, to_team: Some(id) });
+        assert_eq!(r.setup.revision, read + 1);
+        assert_eq!(kept(&r), kept(&before));
+    }
+}
+
+#[test]
+fn a_card_joins_the_team_in_its_place() {
+    let mut r = review(mixed());
+    let (logs, total) = ("branch:quieter-logs".to_owned(), "ticket:Jira:CRT-812".to_owned());
+    let read = r.setup.revision;
+    let tasks = vec![logs.clone(), total.clone()];
+    edit(&mut r, SetupEdit::Order { tasks, undo_first: None, to_team: Some(logs.clone()) });
+    assert_eq!(team_ids(&r), [logs, total]);
+    assert_eq!(r.setup.revision, read + 1);
+}
+
+#[test]
+fn a_card_that_can_not_join_the_team_changes_nothing() {
+    let mut r = review(mixed());
+    let (logs, total) = ("branch:quieter-logs".to_owned(), "ticket:Jira:CRT-812".to_owned());
+    edit(&mut r, SetupEdit::Whose { task: total.clone(), whose: FoundWhose::You });
+    edit(&mut r, SetupEdit::Accept { task: logs.clone(), accepted: false });
+    let before = r.clone();
+    let join = |tasks: Vec<String>, id: &str| SetupEdit::Order { tasks, undo_first: None, to_team: Some(id.into()) };
+    let noors = "ticket:Jira:CRT-820";
+    assert_eq!(refused(&mut r, join(vec![noors.into()], noors)), ErrorKind::InvalidInput);
+    assert_eq!(refused(&mut r, join(vec![logs.clone()], &logs)), ErrorKind::InvalidInput, "off the board");
+    assert_eq!(refused(&mut r, join(vec![logs, total.clone()], &total)), ErrorKind::InvalidInput);
+    assert_eq!(refused(&mut r, join(vec![total], "ticket:Jira:CRT-1")), ErrorKind::NotFound);
+    assert_eq!(r, before);
+}
+
+#[test]
+fn a_stopped_review_can_not_be_accepted() {
+    let mut r = wishes();
+    r.setup.stopped = true;
+    conclude(&mut r);
+    // The person can hand over a card meanwhile, so the team not being empty is no answer.
+    edit(&mut r, SetupEdit::Whose { task: wish(1), whose: FoundWhose::Team });
+    assert_eq!(plan_order(&r), ["CRT-1"]);
+    let refused = r.acceptable(r.setup.revision).unwrap_err();
+    assert_eq!(refused.kind, IdeError::unavailable("").kind);
+    assert_eq!(refused.message, "The reading was stopped. Go on with it, or read again, before starting.");
+
+    r.setup.stopped = false;
+    conclude(&mut r);
+    assert!(r.acceptable(r.setup.revision).is_ok(), "gone on with and read to the end");
 }

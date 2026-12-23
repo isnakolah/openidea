@@ -4,7 +4,7 @@
 
 use ide_core::remote_settings::RunTarget;
 use ide_core::{CancellationToken, IdeError, IdeEvent, IdeResult, RunId, SharedSink};
-use ide_run::{OutputChunk, RunConfig, RunInfo};
+use ide_run::{OutputChunk, RunConfig, RunInfo, RunOwner};
 use ide_ssh::sftp::join;
 use ide_ssh::{Output, RemoteProcess, Session, Sig};
 use parking_lot::Mutex;
@@ -403,6 +403,8 @@ const KILL_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
 struct RemoteRun {
     info: Mutex<RunInfo>,
+    /// Who started it, and the agent session that did.
+    starter: Mutex<(Option<RunOwner>, Option<String>)>,
     process: Mutex<Option<Arc<RemoteProcess>>>,
     cancel: CancellationToken,
     /// Stop gave up waiting for the channel to report the exit: the run finishes locally.
@@ -452,6 +454,46 @@ impl RemoteRuns {
         self.runs.lock().values().map(|r| r.info.lock().clone()).collect()
     }
 
+    pub fn info(&self, id: RunId) -> IdeResult<RunInfo> {
+        Ok(self.run(id)?.info.lock().clone())
+    }
+
+    /// Says who started run `id`.
+    pub fn set_starter(&self, id: RunId, owner: RunOwner, session: Option<String>) -> IdeResult<RunInfo> {
+        let run = self.run(id)?;
+        *run.starter.lock() = (Some(owner.clone()), session);
+        let mut info = run.info.lock();
+        info.owner = Some(owner);
+        Ok(info.clone())
+    }
+
+    /// The agent session that started run `id`.
+    pub fn session(&self, id: RunId) -> Option<String> {
+        self.run(id).ok()?.starter.lock().1.clone()
+    }
+
+    /// Makes run `id`, which an agent started, the person's.
+    pub fn take_over(&self, id: RunId) -> IdeResult<RunInfo> {
+        self.change_hands(id, RunOwner::taken_over)
+    }
+
+    /// Gives a run the person took over back to the agent that started it.
+    pub fn hand_back(&self, id: RunId) -> IdeResult<RunInfo> {
+        self.change_hands(id, |starter| starter)
+    }
+
+    fn change_hands(&self, id: RunId, owner: impl FnOnce(RunOwner) -> RunOwner) -> IdeResult<RunInfo> {
+        let run = self.run(id)?;
+        let starter = run.starter.lock().0.clone();
+        let mut info = run.info.lock();
+        info.owner = Some(owner(ide_run::changes_hands(info.running, starter.as_ref())?.clone()));
+        Ok(info.clone())
+    }
+
+    fn run(&self, id: RunId) -> IdeResult<Arc<RemoteRun>> {
+        self.runs.lock().get(&id).cloned().ok_or_else(|| IdeError::not_found(format!("no such run: {id}")))
+    }
+
     /// Starts `config` on the target; returns at once (synchronisation and the
     /// remote process follow in the background, reported as output).
     pub fn start(
@@ -463,10 +505,22 @@ impl RemoteRuns {
     ) -> RunInfo {
         let id = RunId::next();
         let pty = config.extras.emulate_terminal;
-        let info =
-            RunInfo { id, config_id: config.id.clone(), name: config.name.clone(), pid: None, running: true, pty };
+        let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        let info = RunInfo {
+            id,
+            config_id: config.id.clone(),
+            name: config.name.clone(),
+            pid: None,
+            running: true,
+            pty,
+            root: Some(ide_core::ipc_path::to_ipc(&start.root)),
+            started_ms: Some(started.as_millis() as f64),
+            owner: None,
+            port: None,
+        };
         let run = Arc::new(RemoteRun {
             info: Mutex::new(info.clone()),
+            starter: Mutex::default(),
             process: Mutex::new(None),
             cancel: CancellationToken::new(),
             abandon: CancellationToken::new(),
@@ -521,8 +575,7 @@ impl RemoteRuns {
     /// `INT`, then `KILL` (closing the channel) after `grace`; a channel that still reports no
     /// exit after another [`KILL_WAIT`] is left behind and the run finishes as stopped.
     pub fn stop(&self, id: RunId, grace: std::time::Duration) -> IdeResult<()> {
-        let run =
-            self.runs.lock().get(&id).cloned().ok_or_else(|| IdeError::not_found(format!("no such run: {id}")))?;
+        let run = self.run(id)?;
         run.stopping.store(true, Ordering::Release);
         run.cancel.cancel();
         let Some(process) = run.process.lock().clone() else { return Ok(()) };
@@ -540,8 +593,7 @@ impl RemoteRuns {
     }
 
     fn process(&self, id: RunId) -> IdeResult<(Arc<RemoteProcess>, tokio::runtime::Handle)> {
-        let run =
-            self.runs.lock().get(&id).cloned().ok_or_else(|| IdeError::not_found(format!("no such run: {id}")))?;
+        let run = self.run(id)?;
         let process = run.process.lock().clone();
         let process = process.ok_or_else(|| IdeError::unavailable("the remote process has not started yet"))?;
         Ok((process, run.runtime.clone()))

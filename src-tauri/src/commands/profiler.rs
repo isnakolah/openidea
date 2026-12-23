@@ -237,7 +237,18 @@ mod tests {
     use super::*;
 
     fn info(id: u32, pid: Option<u32>, running: bool) -> RunInfo {
-        RunInfo { id: RunId(id), config_id: String::new(), name: String::new(), pid, running, pty: false }
+        RunInfo {
+            id: RunId(id),
+            config_id: String::new(),
+            name: String::new(),
+            pid,
+            running,
+            pty: false,
+            root: None,
+            started_ms: None,
+            owner: None,
+            port: None,
+        }
     }
 
     #[test]

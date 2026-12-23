@@ -2,7 +2,7 @@
 //! speak up when something keeps going wrong. What there is to suggest is worked out in
 //! [`crate::health`].
 
-use super::{Undo, access, learn, talk};
+use super::{Undo, access, learn, rules, talk};
 use crate::change::Change;
 use crate::health::{self, Answer, Fix, Found, Rule};
 use crate::limits;
@@ -132,6 +132,13 @@ fn carry_out(c: &mut Change<'_>, id: &str, fix: &Fix, cause: &str) -> IdeResult<
             Undo::Lesson { lesson }
         }
         Fix::Access { .. } => Undo::Standing,
+        Fix::Ignore { pattern } => {
+            let ignore = &mut c.state.book.health.ignore;
+            if !ignore.contains(pattern) {
+                ignore.push(pattern.clone());
+            }
+            Undo::Standing
+        }
         Fix::Skill { skill, .. } => {
             turn(c, skill, false)?;
             Undo::SkillOff { skill: skill.clone() }
@@ -154,9 +161,16 @@ fn tell_lead(c: &mut Change<'_>, kind: MessageKind, change: &str, text: &str) {
 
 /// The change `id` was taken back: its rule is over, and with it what was given because of it.
 pub(super) fn removed(c: &mut Change<'_>, id: &str) -> IdeResult<()> {
-    let kept = &mut c.state.book.health;
-    let Some(at) = kept.rules.iter().position(|r| r.id == id) else { return Ok(()) };
-    let rule = kept.rules.remove(at);
+    let Some(at) = c.state.book.health.rules.iter().position(|r| r.id == id) else { return Ok(()) };
+    let rule = c.state.book.health.rules.remove(at);
+    if let Fix::Ignore { pattern } = &rule.fix {
+        if health::ignored(c.state, pattern, false) {
+            return Err(IdeError::unavailable(format!(
+                "The commit that adds {pattern} to .gitignore is made already. Take the line out of that file instead."
+            )));
+        }
+        c.state.book.health.ignore.retain(|p| p != pattern);
+    }
     let given: Vec<String> = c
         .state
         .grants
@@ -238,6 +252,8 @@ pub(super) fn skill_on(c: &mut Change<'_>, skill: &str) -> IdeResult<()> {
 
 /// Looks for patterns whenever the record has something new to make one of.
 pub(super) fn watch(c: &mut Change<'_>) {
+    rules::keep_true(c.state);
+    health::note_left(c.state, c.now_ms);
     let seen = health::mark(c.state);
     if c.state.book.health.seen != seen {
         c.state.book.health.seen = seen;
@@ -248,7 +264,8 @@ pub(super) fn watch(c: &mut Change<'_>) {
 /// The Lead tells about each pattern once, in its window, and asks nothing.
 pub(super) fn tell(c: &mut Change<'_>) {
     let open = health::open(c.state, c.now_ms);
-    let waiting = open.len();
+    // What the Lead proposes after a message waits beside them; it has said so in its answer.
+    let waiting = open.len() + health::proposals(c.state).len();
     let kept = &mut c.state.book.health;
     let new: Vec<_> = open.into_iter().map(|f| f.pattern).filter(|p| !health::known(&kept.told, p)).collect();
     if new.is_empty() {

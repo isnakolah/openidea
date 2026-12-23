@@ -4,6 +4,7 @@ use super::{Seat, busy_with, team, work};
 use crate::change::Change;
 use crate::model::*;
 use crate::policy::{denied, word};
+use crate::secrets;
 use crate::state::{Actor, EffectKind, State};
 use ide_core::{IdeError, IdeResult};
 
@@ -106,8 +107,8 @@ pub(super) fn unheard(state: &State) -> bool {
     let now = state.alive_ms;
     // An option that was pressed is carried out by then; words are for the Lead to act on.
     let said = |m: &Message| {
-        // A question about the standup changes no work.
-        if state.book.standups.asked(&m.id).is_some() {
+        // A question about the standup, an overview or something in Health changes no work.
+        if state.book.standups.asked(&m.id).is_some() || only_asks(m) {
             return false;
         }
         let asked = m.decision.as_deref().and_then(|id| state.decisions.iter().find(|d| d.id == id));
@@ -119,6 +120,13 @@ pub(super) fn unheard(state: &State) -> bool {
                 d.member.as_deref() == Some(&lead) && matches!(d.state, DeliveryState::Queued | DeliveryState::PickedUp)
             })
     })
+}
+
+/// Said about a suggestion or a rule in Health, or about an overview: nothing in it is an order for
+/// the board, however it reads.
+pub(super) fn only_asks(m: &Message) -> bool {
+    let place = m.about.as_ref().and_then(|a| a.place);
+    matches!(place, Some(TalkPlace::Health | TalkPlace::Overview))
 }
 
 /// Tells the host that messages wait for a member. Several in one change wake it once.
@@ -141,7 +149,11 @@ pub(super) fn wake(c: &mut Change<'_>, member: &str, delivery: &str) {
         }
     }
     let task = find(c.state, delivery).and_then(|(m, _)| c.state.messages[m].task);
-    let mut deliveries = if lead { std::mem::take(&mut c.state.book.untold) } else { Vec::new() };
+    let mut deliveries = Vec::new();
+    if lead {
+        super::overview::tell_old(c, member);
+        deliveries = std::mem::take(&mut c.state.book.untold);
+    }
     deliveries.retain(|d| d != delivery);
     deliveries.push(delivery.into());
     c.effect(task, EffectKind::Wake { member: member.into(), deliveries });
@@ -274,7 +286,12 @@ pub(super) fn resolve(state: &State, name: &str) -> Option<Target> {
         }
     }
     if let Some(m) = member.filter(|m| m.state != MemberState::Gone) {
-        return Some(Target::Member(m.name.clone()));
+        // The Committer works inside a hand-over and has nobody to talk with: the Lead answers for it.
+        let name = if m.role == Role::Committer { lead_name(state)? } else { m.name.clone() };
+        return Some(Target::Member(name));
+    }
+    if word(Role::Committer).eq_ignore_ascii_case(name) {
+        return lead_name(state).map(Target::Member);
     }
     let role = ROLES.into_iter().find(|r| word(*r).eq_ignore_ascii_case(name))?;
     let mut of_role = state.members.iter().filter(|m| m.role == role && m.state != MemberState::Gone);
@@ -544,7 +561,7 @@ pub(super) fn post(
     asked |= dispatch(c, &id, task, &names);
     // What they plainly ordered is done before anybody has read it.
     if c.is_person() {
-        super::orders::carry_out(c, task, text);
+        super::orders::carry_out(c, task, text, None);
     }
     // The person talks to the Lead, on a task too.
     if c.is_person()
@@ -587,21 +604,8 @@ pub(super) fn ask_lead(c: &mut Change<'_>, text: &str, about: Option<TalkAbout>,
     if text.trim().is_empty() && proof.is_empty() {
         return Err(IdeError::invalid("The message is empty"));
     }
-    let about = match about {
-        None => None,
-        Some(mut about) => {
-            for task in about.task.iter().chain(about.quote.iter().filter_map(|q| q.task.as_ref())) {
-                work::get(c.state, *task)?;
-            }
-            if let Some(quote) = &mut about.quote
-                && let Some((end, _)) = quote.text.char_indices().nth(QUOTE)
-            {
-                quote.text.truncate(end);
-                quote.text.push('…');
-            }
-            Some(about)
-        }
-    };
+    let about = about.map(|a| known_about(c.state, a)).transpose()?;
+    let place = about.as_ref().and_then(|a| a.place);
     let proof = known_proof(c, proof)?;
     let id = say(c, None, MessageKind::Text, "You", text);
     if let Some(m) = c.state.message_mut(&id) {
@@ -609,13 +613,73 @@ pub(super) fn ask_lead(c: &mut Change<'_>, text: &str, about: Option<TalkAbout>,
         m.proof = proof;
     }
     // What they plainly ordered is done before anybody has read it.
-    super::orders::carry_out(c, None, text);
+    super::orders::carry_out(c, None, text, place);
     if let Some(lead) = lead_name(c.state) {
         let reason = delay(c.state, &lead, None);
         send(c, &id, "Lead", Some(&lead), DeliveryState::Queued, reason);
     }
     c.message = Some(id);
     Ok(())
+}
+
+/// The person asks inside a task: see [`FactoryAction::AskInTask`]. It goes to the Lead unless it
+/// names somebody of the team. On a ticket that is only the person's the team has no say, so there
+/// the Lead answers, whoever is named, and nothing is carried out.
+pub(super) fn ask_in_task(
+    c: &mut Change<'_>,
+    task: u32,
+    text: &str,
+    about: Option<TalkAbout>,
+    proof: Vec<Proof>,
+) -> IdeResult<()> {
+    if text.trim().is_empty() && proof.is_empty() {
+        return Err(IdeError::invalid("The message is empty"));
+    }
+    let own = work::get(c.state, task)?.is_mirror();
+    let about = about.map(|a| known_about(c.state, a)).transpose()?;
+    let place = about.as_ref().and_then(|a| a.place);
+    let proof = known_proof(c, proof)?;
+    let names = if own { Vec::new() } else { mentions(text) };
+    let asks = names.iter().any(|n| !n.informs && resolve(c.state, &n.name).is_some());
+    let kind = if asks { MessageKind::Handoff } else { MessageKind::Text };
+    let id = say(c, Some(task), kind, "You", text);
+    if let Some(m) = c.state.message_mut(&id) {
+        m.about = about;
+        m.proof = proof;
+    }
+    c.task = Some(task);
+    let mut asked = dispatch(c, &id, Some(task), &names);
+    if !own {
+        super::orders::carry_out(c, Some(task), text, place);
+    }
+    if !asked && let Some(lead) = lead_name(c.state) {
+        let reason = delay(c.state, &lead, Some(task));
+        send(c, &id, "Lead", Some(&lead), DeliveryState::Queued, reason);
+        asked = true;
+    }
+    c.next = Some(if asked {
+        "Delivered. The answer comes in this conversation.".into()
+    } else {
+        "Noted. There is no Lead to answer it.".into()
+    });
+    c.message = Some(id);
+    Ok(())
+}
+
+/// What a message is about, when the record has it.
+fn known_about(state: &State, mut about: TalkAbout) -> IdeResult<TalkAbout> {
+    for task in about.task.iter().chain(about.quote.iter().filter_map(|q| q.task.as_ref())) {
+        work::get(state, *task)?;
+    }
+    if let Some(quote) = &mut about.quote {
+        // It may be a piece of a file or a diff, and an agent reads it.
+        quote.text = secrets::mask(&quote.text);
+        if let Some((end, _)) = quote.text.char_indices().nth(QUOTE) {
+            quote.text.truncate(end);
+            quote.text.push('…');
+        }
+    }
+    Ok(about)
 }
 
 /// The Lead passes on what the person wrote: see [`FactoryAction::PassToTeam`]. The team reads it
@@ -693,7 +757,7 @@ pub(super) fn tell(c: &mut Change<'_>, task: Option<u32>, text: &str, proof: Vec
 }
 
 fn builds(role: Role) -> bool {
-    !matches!(role, Role::Lead | Role::Tester | Role::Reviewer)
+    !matches!(role, Role::Lead | Role::Committer | Role::Tester | Role::Reviewer)
 }
 
 /// `author` answered `message` with `reply`: closes its request and tells who asked.
@@ -965,6 +1029,8 @@ pub(super) fn busy_reason(state: &State, member: &Member) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::tests::project;
+    use crate::state::TaskRecord;
 
     fn names(text: &str) -> Vec<String> {
         mentions(text).into_iter().map(|m| m.name).collect()
@@ -980,5 +1046,108 @@ mod tests {
         assert!(mentions("Done. cc @Lead")[0].informs);
         assert!(mentions("FYI: @Lead")[0].informs);
         assert!(!mentions("Thanks @Lead")[0].informs);
+    }
+
+    /// Two tasks, of which #2 is only the person's in Jira.
+    fn two_tasks() -> State {
+        let mut state = project(1, 1);
+        for id in [1, 2] {
+            let mut task = TaskRecord::new(id, "Refuse orders after closing", 1000.0);
+            task.checks_locked = true;
+            state.tasks.insert(id, task);
+        }
+        state.tasks.get_mut(&2).unwrap().card.mirror = Some(Mirror {
+            kind: MirrorKind::Following,
+            key: "CRT-806".into(),
+            status: "In Progress".into(),
+            category: None,
+            issue_type: None,
+            assignee: Some("Ida Holm".into()),
+            updated: None,
+            pull_requests: vec![],
+            comments: None,
+            gone: false,
+        });
+        state
+    }
+
+    fn about(place: TalkPlace) -> TalkAbout {
+        TalkAbout {
+            label: "CRT-733".into(),
+            task: Some(1),
+            ticket: None,
+            file: None,
+            quote: Some(TalkQuote { label: "Ida Holm".into(), text: "When does it open again?".into(), task: Some(1) }),
+            place: Some(place),
+            of: Some("jira:10".into()),
+        }
+    }
+
+    fn ask(state: &mut State, task: u32, text: &str, about: Option<TalkAbout>) -> IdeResult<Message> {
+        let actor = Actor::Person;
+        let mut c = Change::new(state, &actor, 1e12);
+        ask_in_task(&mut c, task, text, about, vec![])?;
+        let id = c.message.clone().unwrap();
+        Ok(c.state.message(&id).unwrap().clone())
+    }
+
+    fn to(m: &Message) -> Vec<&str> {
+        m.deliveries.iter().filter_map(|d| d.member.as_deref()).collect()
+    }
+
+    #[test]
+    fn a_question_inside_a_task_stays_there_and_goes_to_the_lead() {
+        let mut state = two_tasks();
+        let m = ask(&mut state, 1, "Can we do it without changing the API?", Some(about(TalkPlace::Comment))).unwrap();
+        assert_eq!((m.task, m.kind, to(&m)), (Some(1), MessageKind::Text, vec!["Lead"]));
+        assert_eq!(m.about.unwrap().of.as_deref(), Some("jira:10"));
+        let m = ask(&mut state, 1, "@Builder-1 how long does it take?", None).unwrap();
+        assert_eq!((m.kind, to(&m)), (MessageKind::Handoff, vec!["Builder-1"]));
+        let m = ask(&mut state, 1, "@Committer why two commits?", None).unwrap();
+        assert_eq!(to(&m), ["Lead"], "the Committer talks with nobody");
+        assert!(ask(&mut state, 1, " ", None).is_err());
+        assert!(ask(&mut state, 9, "Hm?", None).is_err());
+    }
+
+    #[test]
+    fn a_secret_in_what_is_quoted_reaches_nobody() {
+        let mut state = two_tasks();
+        let value = format!("ghp_{}", "4Kd9Xz2Lq7Rm5Tn8Vb3W");
+        let mut of = about(TalkPlace::Comment);
+        of.quote.as_mut().unwrap().text = format!("clone with {value}");
+        let m = ask(&mut state, 1, "Is this right?", Some(of.clone())).unwrap();
+        assert_eq!(m.about.unwrap().quote.unwrap().text, "clone with ghp_••••••••");
+        let mut c = Change::new(&mut state, &Actor::Person, 1e12);
+        ask_lead(&mut c, "And here?", Some(of), vec![]).unwrap();
+        assert!(!serde_json::to_string(&state).unwrap().contains(&value));
+    }
+
+    #[test]
+    fn on_a_ticket_of_the_persons_own_the_lead_answers_and_nothing_is_done() {
+        let mut state = two_tasks();
+        let m = ask(&mut state, 2, "@Builder-1 set #1 aside", None).unwrap();
+        assert_eq!(to(&m), ["Lead"]);
+        ask(&mut state, 2, "Set #1 aside.", None).unwrap();
+        assert!(!state.tasks[&1].is_aside());
+        ask(&mut state, 1, "Set #1 aside.", None).unwrap();
+        assert!(state.tasks[&1].is_aside());
+    }
+
+    #[test]
+    fn without_a_lead_the_question_is_kept() {
+        let mut state = two_tasks();
+        state.members.retain(|m| m.role != Role::Lead);
+        let m = ask(&mut state, 1, "Why?", None).unwrap();
+        assert!(m.deliveries.is_empty());
+    }
+
+    #[test]
+    fn a_question_about_an_overview_or_health_holds_no_work_up() {
+        for (place, holds) in [(TalkPlace::Overview, false), (TalkPlace::Health, false), (TalkPlace::Comment, true)] {
+            let mut state = two_tasks();
+            ask(&mut state, 1, "Why?", Some(about(place))).unwrap();
+            state.alive_ms = 1e12;
+            assert_eq!(unheard(&state), holds, "{place:?}");
+        }
     }
 }

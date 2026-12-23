@@ -1008,7 +1008,8 @@ mod tests {
                     config.extras.params.insert(crate::mcp::SHELL_PARAM.into(), "/bin/sh".into());
                     config.extras.target = Some(String::new());
                     let result =
-                        crate::ops::run::run_start(&host, "main", config, crate::ops::Channel::new(|_| {}), None).await;
+                        crate::ops::run::run_start(&host, "main", config, None, crate::ops::Channel::new(|_| {}), None)
+                            .await;
                     let error = result.err().map(|e| e.message);
                     let _ = host.mcp_requests.answer("main", id, error.is_none(), error);
                 }

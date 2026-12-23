@@ -10,8 +10,8 @@ use super::gate::{self, Gate};
 use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
-    FactoryService, Listed, comments, design, erase, git, landing, mirror, now_ms, prompts, review, reviewing, serving,
-    skills, tools, usage, versions, worked,
+    FactoryService, Listed, comments, committer, design, erase, git, landing, made, mirror, now_ms, prompts, review,
+    reviewing, saved, serving, skills, tools, undo_start, usage, versions, worked, workspace,
 };
 use crate::Host;
 use futures::FutureExt as _;
@@ -19,6 +19,7 @@ use ide_agent::{
     AgentEntry, AgentEvent, AgentManager, AgentPrompt, AgentStatus, AgentTask, AgentTaskFactory, FactoryCall,
     Isolation, NewAgentTask,
 };
+use ide_core::error::ErrorKind;
 use ide_core::event::{IdeEvent, NotifyLevel};
 use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath};
 use ide_factory::limits::{self, SpendReport};
@@ -26,7 +27,7 @@ use ide_factory::line::Start;
 use ide_factory::state::{Effect, EffectKind, EffectOutcome, TaskRecord};
 use ide_factory::{
     Actor, DeliveryState, Factory, FactoryAction, FactoryPaths, FactoryRequest, LandingMode, Member, MemberState,
-    Message, OutsideReading, PlanWindow, PullRequest, PullRequestState, Role, StartKind, State, TaskState,
+    Message, MessageKind, OutsideReading, PlanWindow, PullRequest, PullRequestState, Role, StartKind, State, TaskState,
     WorkspaceState, engine,
 };
 use parking_lot::Mutex;
@@ -58,7 +59,7 @@ const READ_COMMENTS: Duration = Duration::from_secs(3 * 60);
 /// A session has this long to begin its turn.
 const TO_BEGIN: Duration = Duration::from_secs(180);
 /// A turn that ends when its member is taken off or paused has this long to end by itself.
-const TO_END: Duration = Duration::from_secs(20);
+const TO_END: Duration = Duration::from_secs(engine::TO_END_SECONDS);
 /// How soon an agent that was told to stop answers.
 const CANCELLED: Duration = Duration::from_secs(5);
 /// Turns that may end with the work still open before the member counts as stuck.
@@ -150,6 +151,16 @@ impl Seated {
     }
 }
 
+/// How the turn of a member that was told to stop ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TurnEnd {
+    ByItself,
+    /// It took too long and was cancelled.
+    Stopped,
+    /// Cancelled, and its agent has not answered yet.
+    StillRuns,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Need {
     Nothing,
@@ -190,6 +201,10 @@ pub struct Running {
     pids: Mutex<BTreeMap<String, u32>>,
     /// What was in no commit when a turn ended in a workspace: work of agents, not of the person.
     left: Mutex<HashMap<PathBuf, BTreeSet<String>>>,
+    /// What the person edited by hand in the workspace of each task, as the record has it.
+    edited: Mutex<BTreeMap<u32, BTreeSet<String>>>,
+    /// Held while the commits of a task are changed, merged or pushed, or its workspace is made.
+    commits: Mutex<HashMap<u32, Arc<tokio::sync::Mutex<()>>>>,
     /// When the connected sources are read again.
     read_at: Mutex<Instant>,
     /// When the open pull requests are read again.
@@ -231,6 +246,8 @@ impl Running {
             env: Mutex::default(),
             pids: Mutex::default(),
             left: Mutex::default(),
+            edited: Mutex::default(),
+            commits: Mutex::default(),
             read_at: Mutex::new(Instant::now() + READ_AGAIN),
             reviewed_at: Mutex::new(Instant::now()),
             jira_at: Mutex::new(Instant::now()),
@@ -270,7 +287,13 @@ impl Running {
         let agents = self.subscribed.lock().upgrade();
         if let Some(agents) = agents {
             agents.unsubscribe(&self.subscriber());
-            self.end_turns(&agents, &sessions).await;
+            let ends = self.end_turns(&agents, &sessions).await;
+            // Turning off pauses first, and this may have ended that pause's own wait.
+            if self.factory.read(|s| s.paused).await.unwrap_or_default()
+                && let Err(e) = self.note_stopped(&ends).await
+            {
+                tracing::warn!("factory: who was stopped: {}", e.message);
+            }
             agents.detach_factory();
         }
         if let Err(e) = self.factory.close().await {
@@ -278,6 +301,7 @@ impl Running {
         }
     }
 
+    /// What every program of a member gets. Where a name is in it twice, the last one counts.
     pub fn build_env(&self) -> Vec<(String, String)> {
         let mut env = self.env.lock().clone();
         // Git's tidying after a commit is for the whole repository, which a member can't write.
@@ -285,6 +309,8 @@ impl Running {
             let quiet = [("GIT_CONFIG_KEY_0", "maintenance.auto"), ("GIT_CONFIG_VALUE_0", "false")];
             env.extend([("GIT_CONFIG_COUNT", "1")].into_iter().chain(quiet).map(|(k, v)| (k.to_owned(), v.to_owned())));
         }
+        // The factory pushes; a script a member runs must not.
+        env.extend(permit::without_push(&self.places.root, &env));
         env
     }
 
@@ -478,6 +504,7 @@ impl Running {
                 }
             }
             erase(self.list()).await;
+            self.note_edited().await;
             tokio::select! {
                 _ = self.stop.cancelled() => return,
                 event = changed.recv() => {
@@ -496,6 +523,14 @@ impl Running {
                 }
                 _ = tick.tick() => {
                     if self.host().is_ok_and(|host| FactoryService::is_wanted(&host, &self.places.data)) {
+                        erase(self.shut()).await;
+                        if let Ok(host) = self.host() {
+                            host.factory.forget(&self.places.root);
+                        }
+                        return;
+                    }
+                    // Another process undid the start: there is nothing to follow or to take over.
+                    if undo_start::is_undone(&self.places.data) {
                         erase(self.shut()).await;
                         if let Ok(host) = self.host() {
                             host.factory.forget(&self.places.root);
@@ -947,29 +982,7 @@ impl Running {
     }
 
     fn queue(self: &Arc<Self>, effect: Effect) {
-        let lane = match &effect.kind {
-            EffectKind::StartWork { member }
-            | EffectKind::Wake { member, .. }
-            | EffectKind::EndTurn { member }
-            | EffectKind::Release { member }
-            | EffectKind::HoldMember { member }
-            | EffectKind::FreeMember { member } => format!("member {member}"),
-            // The branch moves for one at a time.
-            EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. } => "branch".into(),
-            EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } | EffectKind::SendReview => {
-                "review".into()
-            }
-            EffectKind::DescribePullRequest { .. } => "describe".into(),
-            EffectKind::FindTicket { .. } => "tickets".into(),
-            EffectKind::RecreateWorkspace
-            | EffectKind::CleanUp { .. }
-            | EffectKind::PrepareTry { .. }
-            | EffectKind::PrepareReview { .. }
-            | EffectKind::DropReview => "folders".into(),
-            EffectKind::PauseAll | EffectKind::ResumeAll => "pause".into(),
-            EffectKind::Notify { .. } => "notify".into(),
-            EffectKind::RefreshSources | EffectKind::ResolveSkills => "read".into(),
-        };
+        let lane = lane_of(&effect);
         let mut lanes = self.lanes.lock();
         let sender = lanes.entry(lane).or_insert_with(|| {
             let (sender, mut effects) = mpsc::unbounded_channel::<Effect>();
@@ -987,15 +1000,16 @@ impl Running {
                         // A fault in one step must not end the lane: nothing after it would happen.
                         outcome = AssertUnwindSafe(erase(running.perform(&effect))).catch_unwind() => outcome,
                     };
-                    let outcome =
-                        outcome.unwrap_or_else(|_| Err(IdeError::internal("this step broke off inside OpenIDEA")));
-                    let outcome = outcome.unwrap_or_else(|e| EffectOutcome::Failed { reason: e.message });
+                    let done = outcome
+                        .unwrap_or_else(|_| Err(IdeError::internal("this step broke off inside OpenIDEA").into()));
+                    let for_good = done.as_ref().is_err_and(|e| e.for_good);
+                    let outcome = ended(done);
                     if let EffectOutcome::Failed { reason } = &outcome {
                         tracing::warn!("factory: {:?} failed: {reason}", effect.kind);
                     }
                     // What isn't recorded as ended is never handed out again while this host lives.
                     let mut wait = Duration::from_secs(1);
-                    while let Err(e) = running.factory.finish_effect(&effect.id, outcome.clone()).await {
+                    while let Err(e) = running.record_end(&effect.id, &outcome, for_good).await {
                         tracing::error!("factory: recording the end of a step: {}", e.message);
                         // The process that has the record now finds out for itself.
                         if !running.factory.is_writer().await {
@@ -1013,9 +1027,26 @@ impl Running {
         let _ = sender.send(effect);
     }
 
-    async fn perform(self: &Arc<Self>, effect: &Effect) -> IdeResult<EffectOutcome> {
-        match &effect.kind {
-            EffectKind::StartWork { member } => erase(self.start_work(effect, member)).await,
+    async fn record_end(&self, id: &str, outcome: &EffectOutcome, for_good: bool) -> IdeResult<()> {
+        match outcome {
+            EffectOutcome::Failed { reason } if for_good => self.factory.refuse_effect(id, reason.clone()).await,
+            _ => self.factory.finish_effect(id, outcome.clone()).await,
+        }
+    }
+
+    async fn perform(self: &Arc<Self>, effect: &Effect) -> Result<EffectOutcome, Stopped> {
+        let _commits = match (&effect.kind, effect.task) {
+            (
+                EffectKind::Integrate { .. }
+                | EffectKind::OpenPullRequest { .. }
+                | EffectKind::PushUpdate { .. }
+                | EffectKind::Recommit { .. },
+                Some(task),
+            ) => Some(self.commits_of(task).await),
+            _ => None,
+        };
+        let done: IdeResult<EffectOutcome> = match &effect.kind {
+            EffectKind::StartWork { member } => Ok(erase(self.start_work(effect, member)).await?),
             EffectKind::Wake { member, deliveries } => erase(self.wake(effect, member, deliveries)).await,
             EffectKind::EndTurn { member } => {
                 if let Some(session) = self.holder(member) {
@@ -1031,7 +1062,12 @@ impl Running {
             EffectKind::FreeMember { member } => erase(self.free(&effect.id, member)).await,
             EffectKind::Integrate { candidate } => {
                 let task = effect.task.ok_or_else(|| IdeError::internal("a landing without a task"))?;
-                let outcome = erase(landing::integrate(self, task, candidate, &self.stop)).await?;
+                self.remind_waits_out(task, candidate).await?;
+                self.note_copy(landing_folder(task), false).await?;
+                let outcome = match erase(landing::integrate(self, task, candidate, &self.stop)).await {
+                    Ok(outcome) => outcome,
+                    Err(e) => return Err(self.not_landed(task, candidate, e).await),
+                };
                 if let EffectOutcome::Integrated { landing } = &outcome {
                     erase(self.keep_version(Some(task), &landing.commit, None)).await?;
                     self.sampler.lock().disk_changed();
@@ -1043,7 +1079,9 @@ impl Running {
             EffectKind::RestoreVersion { version } => {
                 let (root, state) = (self.places.root.clone(), self.factory.read(State::clone).await?);
                 let (version, id) = (*version, effect.id.clone());
-                let commit = super::blocking(move || versions::restore(&root, &state, version, &id)).await?;
+                let restored = super::blocking(move || versions::restore(&root, &state, version, &id)).await;
+                // The version is gone, or the product is as it was in it.
+                let commit = restored.map_err(Stopped::when(&[ErrorKind::NotFound, ErrorKind::InvalidInput]))?;
                 erase(self.keep_version(None, &commit, Some(version))).await?;
                 Ok(EffectOutcome::Restored { commit })
             }
@@ -1054,7 +1092,7 @@ impl Running {
                     .iter()
                     .find(|k| &k.letter == candidate)
                     .cloned()
-                    .ok_or_else(|| IdeError::not_found(format!("There is no candidate {candidate}")))?;
+                    .ok_or_else(|| Stopped::because(format!("There is no candidate {candidate}")))?;
                 let root = self.places.root.clone();
                 let diff = super::blocking(move || review::describe(&root, &k.base, &k.commit)).await?;
                 Ok(EffectOutcome::Described { diff })
@@ -1063,15 +1101,26 @@ impl Running {
                 let host = self.host()?;
                 erase(review::look_up_ticket(&host, &self.places.root, keys)).await
             }
-            EffectKind::OpenPullRequest { candidate } => erase(self.open_pull_request(effect, candidate)).await,
+            EffectKind::OpenPullRequest { candidate } => Ok(erase(self.open_pull_request(effect, candidate)).await?),
             EffectKind::PushUpdate { candidate } => {
                 let (branch, commit) = self.branch_at(effect, candidate).await?;
+                self.may_leave(effect, &commit).await?;
                 let (root, cancel, pushed) = (self.places.root.clone(), self.stop.clone(), commit.clone());
                 super::blocking(move || review::push(&root, &branch, &pushed, &cancel)).await?;
                 Ok(EffectOutcome::Pushed { commit })
             }
+            // After a cut-off it looks at the branch itself, so the move always ends: done or refused.
+            EffectKind::Recommit { move_id } => {
+                let task = effect.task.ok_or_else(|| IdeError::internal("a change of commits without a task"))?;
+                self.note_copy(format!("commit-{task}"), false).await?;
+                erase(committer::recommit(self, task, move_id, &self.stop)).await?;
+                Ok(EffectOutcome::Done)
+            }
             EffectKind::PrepareReview { .. } => {
                 let host = self.host()?;
+                if let Some(review) = self.record_of(effect.task).await?.review {
+                    self.note_copy(format!("pr-{}", review.id), true).await?;
+                }
                 erase(reviewing::prepare(&host, &self.factory, &self.places, effect.task, &self.stop)).await
             }
             EffectKind::SendReview => {
@@ -1086,25 +1135,39 @@ impl Running {
                 let record = self.record_of(effect.task).await?;
                 let places = self.places.clone();
                 let made = super::blocking(move || versions::recreate(&places.root, &places.worktrees, &record));
-                Ok(EffectOutcome::Workspace { workspace: made.await? })
+                // No commit of the task is left.
+                let workspace = made.await.map_err(Stopped::when(&[ErrorKind::NotFound]))?;
+                Ok(EffectOutcome::Workspace { workspace })
             }
             EffectKind::PrepareTry { version } => {
+                self.note_copy(TRY.into(), true).await?;
                 let (root, at, version) = (self.places.root.clone(), self.places.worktrees.join(TRY), *version);
-                let folder = super::blocking(move || {
+                let (data, known) = (self.places.data.clone(), self.factory.read(undo_start::known).await?);
+                let prepared = blocking_step(move || {
                     let commit = versions::commit_of(&root, &versions::version_ref(version))
-                        .ok_or_else(|| IdeError::not_found(format!("Version {version} is not kept here")))?;
-                    // What the person made while trying the last one stays.
+                        .ok_or_else(|| Stopped::because(format!("Version {version} is not kept here")))?;
+                    // New files the person made while trying the last one stay, but what they changed
+                    // in the project's own files is written over.
+                    let kept = saved::keep(&data, &at, &known, saved::Kind::Task)
+                        .map_err(Stopped::when(&[ErrorKind::InvalidInput]))?;
                     git::moved(&root, &at, &commit, false)?;
-                    Ok(at.join(git::project_folder(&root)?))
+                    Ok((at.join(git::project_folder(&root)?), kept))
                 });
-                Ok(EffectOutcome::Prepared { folder: IpcPath(folder.await?) })
+                let (folder, kept) = prepared.await?;
+                if let (Some(kept), Ok(host)) = (kept, self.host()) {
+                    super::tell_saved(&host, &self.places.root, &[kept]);
+                }
+                Ok(EffectOutcome::Prepared { folder: IpcPath(folder) })
             }
-            EffectKind::CleanUp { task } => {
+            EffectKind::CleanUp { task, old_saved } => {
                 let host = self.host()?;
-                let receipt = erase(resources::clean_up(&host, &self.factory, &self.places, *task, &effect.id)).await?;
+                let wanted = resources::Wanted { task: *task, old_saved: *old_saved };
+                let receipt =
+                    erase(resources::clean_up(&host, &self.factory, &self.places, wanted, &effect.id)).await?;
                 self.sampler.lock().disk_changed();
                 if let Some(id) = task {
                     erase(self.forget_branch(*id)).await;
+                    erase(self.forget_commits(*id)).await;
                 }
                 Ok(EffectOutcome::Cleaned { receipt })
             }
@@ -1124,26 +1187,65 @@ impl Running {
                 erase(skills::refresh(&self.factory, &self.paths(), dirs::home_dir())).await?;
                 Ok(EffectOutcome::Done)
             }
+        };
+        Ok(done?)
+    }
+
+    /// Why a merge failed. It fails every time when its candidate or the commit is gone, and when it was
+    /// refused: the branch has it already, or the copy it is made in holds work of somebody.
+    async fn not_landed(&self, task: u32, candidate: &str, error: IdeError) -> Stopped {
+        let read = self.factory.read(|s| {
+            let all = s.tasks.get(&task).map(|t| t.candidates.as_slice()).unwrap_or_default();
+            all.iter().find(|k| k.letter == candidate).map(|k| k.commit.clone())
+        });
+        let commit = match read.await {
+            Ok(Some(commit)) => commit,
+            Ok(None) => return Stopped::because(error.message),
+            Err(_) => return error.into(),
+        };
+        let root = self.places.root.clone();
+        if super::blocking(move || is_gone(&root, &commit)).await.unwrap_or(false) {
+            return Stopped::because(commit_gone(candidate));
         }
+        Stopped::when(&[ErrorKind::InvalidInput])(error)
     }
 
     /// The task's branch and the commit of `candidate` on it.
-    async fn branch_at(&self, effect: &Effect, candidate: &str) -> IdeResult<(String, String)> {
+    async fn branch_at(&self, effect: &Effect, candidate: &str) -> Result<(String, String), Stopped> {
         let record = self.record_of(effect.task).await?;
         let k = record
             .candidates
             .iter()
             .find(|k| k.letter == candidate)
-            .ok_or_else(|| IdeError::not_found(format!("There is no candidate {candidate}")))?;
+            .ok_or_else(|| Stopped::because(format!("There is no candidate {candidate}")))?;
         let branch = record.workspace.branch.clone().unwrap_or_else(|| k.branch.clone());
+        let (root, commit) = (self.places.root.clone(), k.commit.clone());
+        if super::blocking(move || is_gone(&root, &commit)).await? {
+            return Err(Stopped::because(commit_gone(candidate)));
+        }
         Ok((branch, k.commit.clone()))
+    }
+
+    /// Refuses a commit that would take a secret along, also one that a later commit took out again.
+    /// Every push of the factory asks this first; the commits can't change until it is done. A secret
+    /// stays in them until the next hand-over; only a look that failed is worth another try.
+    async fn may_leave(&self, effect: &Effect, commit: &str) -> Result<(), Stopped> {
+        let known = self.record_of(effect.task).await?.not_secret;
+        let (branch, by_pull_request) =
+            self.factory.read(|s| (s.delegation.branch.clone(), review::by_pull_request(s))).await?;
+        let (root, commit) = (self.places.root.clone(), commit.to_owned());
+        super::blocking(move || committer::may_leave(&root, &branch, by_pull_request, &commit, &known))
+            .await
+            .map_err(Stopped::when(&[ErrorKind::InvalidInput]))
     }
 
     /// Pushes the task's branch and opens its pull request, or finds the one a cut-off attempt
     /// opened; then moves its ticket to review.
-    async fn open_pull_request(&self, effect: &Effect, candidate: &str) -> IdeResult<EffectOutcome> {
+    async fn open_pull_request(&self, effect: &Effect, candidate: &str) -> Result<EffectOutcome, Stopped> {
         let task = effect.task.ok_or_else(|| IdeError::internal("a pull request without a task"))?;
         let (branch, commit) = self.branch_at(effect, candidate).await?;
+        // Before anything is said or sent, so a refusal never reads as if something had gone out.
+        self.may_leave(effect, &commit).await?;
         let (record, text, target) = self
             .factory
             .read(|s| {
@@ -1157,26 +1259,34 @@ impl Running {
             })
             .await?;
         let (Some(record), Some((title, description))) = (record, text) else {
-            return Err(IdeError::not_found(format!("There is no task #{task}")));
+            return Err(Stopped::because(format!("There is no task #{task}")));
         };
+        self.remind_waits_out(task, candidate).await?;
         let host = self.host()?;
         let root = self.places.root.clone();
-        let (client, repo) = {
+        let ((client, repo), pushed) = {
             let (host, root, branch, commit, cancel) =
                 (host.clone(), root.clone(), branch.clone(), commit.clone(), self.stop.clone());
-            super::blocking(move || {
-                let found = review::ado(&host, &root)?;
-                review::push(&root, &branch, &commit, &cancel)?;
-                Ok(found)
+            blocking_step(move || {
+                // Where `origin` leads is for the person to change.
+                let found = review::ado(&host, &root).map_err(Stopped::when(&[ErrorKind::Unavailable]))?;
+                Ok((found, review::push(&root, &branch, &commit, &cancel)))
             })
             .await?
         };
+        if let Err(e) = pushed {
+            self.went_out(format!("{branch} was being pushed when it failed, and it may have arrived")).await?;
+            return Err(e.into());
+        }
         let opened = review::open(&client, &repo, &branch, &target, (&title, &description), &self.stop).await;
+        if opened.is_err() {
+            self.went_out(format!("{branch} was pushed")).await?;
+        }
         let pr = match opened {
             Ok(pr) => pr,
             // A cut-off attempt may have opened it, and it can't be looked up now.
             Err(e) if effect.interrupted => return Ok(EffectOutcome::Unclear { reason: e.message }),
-            Err(e) => return Err(e),
+            Err(e) => return Err(e.into()),
         };
         let note = review::move_ticket(&host, &root, &record, "review").await;
         Ok(EffectOutcome::PullRequestOpened {
@@ -1185,18 +1295,48 @@ impl Running {
         })
     }
 
+    /// Something left this computer without a result that says so, so the start can't be undone.
+    async fn went_out(&self, what: String) -> IdeResult<()> {
+        self.factory
+            .record(|c| {
+                c.state.outward.get_or_insert(what);
+                Ok(())
+            })
+            .await
+    }
+
     /// The local branch of a task whose pull request was merged goes once its workspace has.
     async fn forget_branch(&self, task: u32) {
         let gone = self.factory.read(|s| {
             let t = s.tasks.get(&task)?;
             let merged = t.card.pull_request.as_ref().is_some_and(|p| p.state == PullRequestState::Merged);
             let reclaimed = t.workspace.state == WorkspaceState::Reclaimed;
-            if merged && reclaimed { t.workspace.branch.clone() } else { None }
+            let ours: Vec<String> = t.candidates.iter().map(|k| k.commit.clone()).collect();
+            if merged && reclaimed { t.workspace.branch.clone().zip(Some(ours)) } else { None }
         });
-        let Ok(Some(branch)) = gone.await else { return };
+        let Ok(Some((branch, ours))) = gone.await else { return };
         let root = self.places.root.clone();
-        if let Err(e) = super::blocking(move || review::forget_branch(&root, &branch)).await {
+        let forgotten = super::blocking(move || {
+            if has_more(&root, &branch, &ours)? {
+                tracing::info!("factory: {branch} stays: it has commits that nobody handed over");
+                return Ok(());
+            }
+            review::forget_branch(&root, &branch)
+        });
+        if let Err(e) = forgotten.await {
             tracing::warn!("factory: deleting the branch of #{task}: {}", e.message);
+        }
+    }
+
+    /// What the Committer kept of a task's folder goes once the folder has.
+    async fn forget_commits(&self, task: u32) {
+        let gone = |s: &State| s.tasks.get(&task).is_some_and(|t| t.workspace.state == WorkspaceState::Reclaimed);
+        if !self.factory.read(gone).await.unwrap_or_default() {
+            return;
+        }
+        let places = self.places.clone();
+        if let Err(e) = super::blocking(move || committer::forget(&places, task)).await {
+            tracing::warn!("factory: removing what was kept of #{task}: {}", e.message);
         }
     }
 
@@ -1247,13 +1387,21 @@ impl Running {
     // -----------------------------------------------------------------------------------------
     // Members at work
 
-    async fn start_work(self: &Arc<Self>, effect: &Effect, name: &str) -> IdeResult<EffectOutcome> {
+    async fn start_work(self: &Arc<Self>, effect: &Effect, name: &str) -> Result<EffectOutcome, Stopped> {
         let task = effect.task.ok_or_else(|| IdeError::internal("work without a task"))?;
-        let start = Start { kind: StartKind::Session, task: Some(task), member: Some(name.to_owned()), what: None };
         // Paused meanwhile, it starts with everybody else when the factory goes on.
         let wanted = |s: &State| !s.paused && s.tasks.get(&task).is_some_and(|t| t.holder() == Some(name));
-        let Some(_room) = erase(gate::room(self, start, wanted, &self.stop)).await? else {
-            return Ok(EffectOutcome::Done);
+        let (_room, _commits) = loop {
+            let start = Start { kind: StartKind::Session, task: Some(task), member: Some(name.to_owned()), what: None };
+            let Some(room) = erase(gate::room(self, start, wanted, &self.stop)).await? else {
+                return Ok(EffectOutcome::Done);
+            };
+            if let Ok(commits) = self.commits_lock(task).try_lock_owned() {
+                break (room, commits);
+            }
+            // A merge that has the commits may wait for room itself, so the room is given back first.
+            drop(room);
+            drop(self.commits_of(task).await);
         };
         let state = self.factory.read(State::clone).await?;
         let (Some(member), Some(record)) = (state.member(name), state.tasks.get(&task)) else {
@@ -1319,58 +1467,47 @@ impl Running {
 
     /// The folder a member works in on `record`: the task's own workspace, or for a Tester a copy
     /// of exactly the candidate.
-    async fn workspace(&self, state: &State, member: &Member, record: &TaskRecord) -> IdeResult<PathBuf> {
+    async fn workspace(
+        self: &Arc<Self>,
+        state: &State,
+        member: &Member,
+        record: &TaskRecord,
+    ) -> Result<PathBuf, Stopped> {
         let id = record.card.id;
-        let (root, worktrees) = (self.places.root.clone(), self.places.worktrees.clone());
         if member.role == Role::Tester {
-            let candidate = record.candidate().ok_or_else(|| IdeError::invalid(format!("#{id} has no candidate")))?;
+            self.note_copy(check_folder(id), false).await?;
+            let (root, worktrees) = (self.places.root.clone(), self.places.worktrees.clone());
+            let candidate = record.candidate().ok_or_else(|| Stopped::because(format!("#{id} has no candidate")))?;
+            // Git goes on when this is cut off: whoever waits for the factory to stop waits for that too.
+            let alive = self.clone();
             let (at, commit) = (worktrees.join(check_folder(id)), candidate.commit.clone());
-            return super::blocking(move || {
+            let (data, known) = (self.places.data.clone(), undo_start::known(state));
+            return blocking_step(move || {
+                let _alive = alive;
+                // A check left it, as far as anybody knows.
+                let kept = saved::keep(&data, &at, &known, saved::Kind::Check)
+                    .map_err(Stopped::when(&[ErrorKind::InvalidInput]))?;
+                if let Some(kept) = kept {
+                    tracing::info!("factory: {}", kept.said());
+                }
                 git::moved(&root, &at, &commit, true)?;
                 Ok(at.join(git::project_folder(&root)?))
             })
             .await;
         }
-        let (known, branch) = (record.workspace.path.clone(), record.workspace.branch.clone());
         let pull_request = review::by_pull_request(state);
-        let ticket = record.ticket.clone().filter(|_| pull_request);
-        let own = state.delegation.branch.clone();
-        super::blocking(move || {
-            let folder = git::project_folder(&root)?;
-            if let Some(known) = known.map(|p| p.0).filter(|p| p.is_dir()) {
-                return Ok(known);
-            }
-            // A task for a ticket is named like any branch of that ticket.
-            let named = ticket.as_ref().map(|t| review::names(&root, t)).transpose()?;
-            let branch =
-                branch.or_else(|| named.as_ref().map(|n| n.0.clone())).unwrap_or_else(|| format!("factory/{id}"));
-            // A workspace that was begun, or whose folder is gone while its branch is there.
-            if let Some(there) = git::checkout_of(&root, &branch)? {
-                if named.is_some() && !there.starts_with(&worktrees) {
-                    return Err(IdeError::unavailable(format!(
-                        "{branch} is checked out in {}. Finish or remove that worktree first.",
-                        there.display()
-                    )));
-                }
-                return Ok(there.join(folder));
-            }
-            let base = review::base_ref(&root, pull_request, &own, true);
-            let path = worktrees.join(named.map_or_else(|| format!("factory-{id}"), |n| n.1));
-            std::fs::create_dir_all(&worktrees)?;
-            let repo = ide_vcs::Repo::discover(&root)?
-                .ok_or_else(|| IdeError::unavailable("The project is not in a Git repository"))?;
-            git::run(&root, &["worktree", "prune"])?;
-            if git::commit_of(&root, &git::branch_ref(&branch))?.is_some() {
-                repo.add_worktree(&path, &branch, None)?;
-            } else {
-                repo.add_worktree(&path, &base, Some(&branch))?;
-            }
-            if let Err(e) = repo.copy_worktree_config(&path, ide_vcs::copy_worktree_dependencies_enabled()) {
-                tracing::warn!("preparing {}: {}", path.display(), e.message);
-            }
-            Ok(path.join(folder))
-        })
-        .await
+        let wanted = workspace::Wanted {
+            task: id,
+            path: record.workspace.path.clone().map(|p| p.0),
+            branch: record.workspace.branch.clone(),
+            start: record.start_commit.clone(),
+            patch: record.left_patch.as_ref().map(|file| self.places.data.join(file)),
+            ticket: record.ticket.clone().filter(|_| pull_request),
+            pull_request,
+            base: state.delegation.branch.clone(),
+        };
+        let alive = self.clone();
+        blocking_step(move || workspace::of_task(&alive.places, &wanted)).await
     }
 
     /// A session that already has this seat and folder. A Tester goes on with the next candidate in the
@@ -1733,8 +1870,9 @@ impl Running {
         Ok(Some(last.id.clone()))
     }
 
-    /// Asks the sessions to stop and waits a moment for their turns to end.
-    async fn end_turns(&self, agents: &AgentManager, sessions: &[String]) {
+    /// Asks the sessions to stop and waits a moment for their turns to end. Returns how those that had
+    /// a turn ended it.
+    async fn end_turns(&self, agents: &AgentManager, sessions: &[String]) -> Vec<(String, TurnEnd)> {
         for seat in self.seats.lock().values_mut().filter(|s| sessions.contains(&s.session)) {
             seat.stopping = true;
         }
@@ -1743,6 +1881,7 @@ impl Running {
                 matches!(t.status, AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput)
             })
         };
+        let at_work: Vec<&String> = sessions.iter().filter(|id| busy(id)).collect();
         // Every call is refused by now, so a turn normally ends by itself.
         let until = Instant::now() + TO_END;
         while Instant::now() < until && sessions.iter().any(busy) {
@@ -1757,6 +1896,37 @@ impl Running {
         while Instant::now() < until && cancelled.iter().any(|id| busy(id)) {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
+        let end = |id: &String| match (cancelled.contains(&id), busy(id)) {
+            (false, _) => TurnEnd::ByItself,
+            (true, false) => TurnEnd::Stopped,
+            (true, true) => TurnEnd::StillRuns,
+        };
+        let had_one = sessions.iter().filter(|id| at_work.contains(id) || cancelled.contains(id));
+        had_one.map(|id| (id.clone(), end(id))).collect()
+    }
+
+    /// Says in a task's conversation that a pause cut its member off. One that ended its turn by itself
+    /// needs no word.
+    async fn note_stopped(&self, ends: &[(String, TurnEnd)]) -> IdeResult<()> {
+        let cut: Vec<(String, TurnEnd)> = ends
+            .iter()
+            .filter(|(_, end)| *end != TurnEnd::ByItself)
+            .filter_map(|(session, end)| Some((self.name_of(session)?, *end)))
+            .collect();
+        if cut.is_empty() {
+            return Ok(());
+        }
+        self.factory
+            .record(|c| {
+                for (name, end) in cut {
+                    if let Some(message) = stopped_word(c.state, &name, end, c.now_ms) {
+                        c.tasks.extend(message.task);
+                        c.state.messages.push(message);
+                    }
+                }
+                Ok(())
+            })
+            .await
     }
 
     async fn release(self: &Arc<Self>, name: &str) -> IdeResult<EffectOutcome> {
@@ -1781,14 +1951,22 @@ impl Running {
             && self.factory.read(|s| s.tasks.get(&task).is_none_or(|t| !engine::comes_again(t))).await?
         {
             let (root, at) = (self.places.root.clone(), self.places.worktrees.join(check_folder(task)));
-            if let Err(e) = super::blocking(move || git::drop_checkout(&root, &at)).await {
+            let (data, known) = (self.places.data.clone(), self.factory.read(undo_start::known).await?);
+            let gone = super::blocking(move || {
+                if let Some(kept) = saved::keep(&data, &at, &known, saved::Kind::Check)? {
+                    tracing::info!("factory: {}", kept.said());
+                }
+                git::drop_checkout(&root, &at)
+            });
+            if let Err(e) = gone.await {
                 tracing::warn!("factory: removing a Tester's copy: {}", e.message);
             }
         }
         Ok(EffectOutcome::Done)
     }
 
-    /// The members stop; the Lead still answers. Their steps stay on record as begun.
+    /// The members stop; the Lead still answers. A step is on record since it began, so nobody is asked
+    /// to save one.
     async fn pause(self: &Arc<Self>) -> IdeResult<EffectOutcome> {
         let agents = self.agents()?;
         let leads: Vec<String> = self
@@ -1798,7 +1976,8 @@ impl Running {
         let seats = self.seats.lock().clone();
         let (names, sessions): (Vec<String>, Vec<String>) =
             seats.into_iter().filter(|(name, _)| !leads.contains(name)).map(|(name, s)| (name, s.session)).unzip();
-        self.end_turns(&agents, &sessions).await;
+        let ends = self.end_turns(&agents, &sessions).await;
+        self.note_stopped(&ends).await?;
         self.off_the_canvas(&names).await?;
         Ok(EffectOutcome::Done)
     }
@@ -1888,7 +2067,8 @@ impl Running {
             interrupted: true,
             due_ms: 0.0,
         };
-        erase(self.start_work(&effect, &member.name)).await.map(drop)
+        let started = erase(self.start_work(&effect, &member.name)).await;
+        started.map(drop).map_err(|e| IdeError::unavailable(e.message))
     }
 
     // -----------------------------------------------------------------------------------------
@@ -1976,6 +2156,90 @@ impl Running {
             AgentStatus::Failed => erase(self.session_failed(&name, &task)).await,
             _ => Ok(()),
         }
+    }
+
+    /// Notes a copy in the folder of the worktrees that is about to be made, unless it is there.
+    async fn note_copy(&self, folder: String, persons: bool) -> IdeResult<()> {
+        let (data, at) = (self.places.data.clone(), self.places.worktrees.join(folder));
+        super::blocking(move || made::copy(&data, &at, persons)).await
+    }
+
+    fn commits_lock(&self, task: u32) -> Arc<tokio::sync::Mutex<()>> {
+        self.commits.lock().entry(task).or_default().clone()
+    }
+
+    /// Whoever holds it is the only one that changes the commits of `task`.
+    async fn commits_of(&self, task: u32) -> tokio::sync::OwnedMutexGuard<()> {
+        self.commits_lock(task).lock_owned().await
+    }
+
+    /// Says once for each candidate which files still wait for the person's word when it goes out.
+    /// It stops nothing.
+    async fn remind_waits_out(&self, task: u32, candidate: &str) -> IdeResult<()> {
+        let about = format!("waits-out {task} {candidate}");
+        let due = |s: &State| !s.book.said.contains_key(&about) && engine::commits::reminder(s, task).is_some();
+        if !self.factory.read(due).await? {
+            return Ok(());
+        }
+        self.factory
+            .record(|c| {
+                if let Some(text) = engine::commits::reminder(c.state, task) {
+                    c.state.book.said.insert(about.clone(), String::new());
+                    let message = committers_word(c.state, task, &text, c.now_ms);
+                    c.state.messages.push(message);
+                    c.touch(task);
+                }
+                Ok(())
+            })
+            .await
+    }
+
+    async fn note_edited(&self) {
+        let read = self.factory.read(|s| {
+            let mut all: BTreeMap<u32, BTreeSet<String>> = BTreeMap::new();
+            for edit in &s.edits {
+                let Some(task) = edit.task else { continue };
+                let own = s.tasks.get(&task).and_then(|t| t.workspace.path.as_ref());
+                // One in the project's own folder may be filed under a task, but it is not in its workspace.
+                if own.is_some_and(|p| versions::same(&p.0, &edit.worktree.0)) {
+                    all.entry(task).or_default().extend(edit.files.iter().cloned());
+                }
+            }
+            all
+        });
+        if let Ok(edited) = read.await {
+            *self.edited.lock() = edited;
+        }
+    }
+
+    pub(super) fn edited_in(&self, task: u32) -> BTreeSet<String> {
+        self.edited.lock().get(&task).cloned().unwrap_or_default()
+    }
+
+    /// Whether an agent is at work in the workspace of `record` now.
+    fn is_written(&self, record: &TaskRecord) -> bool {
+        record
+            .holder()
+            .and_then(|h| self.seats.lock().get(h).map(|s| s.status))
+            .is_some_and(|s| matches!(s, AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput))
+    }
+
+    fn left_in(&self, path: &Path) -> Option<BTreeSet<String>> {
+        self.left.lock().iter().find(|(at, _)| versions::same(at, path)).map(|(_, files)| files.clone())
+    }
+
+    /// Whose the open files in the workspace of each task are.
+    pub(super) fn wrote(&self, state: &State) -> BTreeMap<u32, undo_start::Wrote> {
+        let of = |t: &TaskRecord| {
+            let wrote = if self.is_written(t) {
+                undo_start::Wrote::Everything
+            } else {
+                let left = t.workspace.path.as_ref().and_then(|p| self.left_in(&p.0));
+                left.map_or(undo_start::Wrote::Unknown, undo_start::Wrote::Only)
+            };
+            (t.card.id, wrote)
+        };
+        state.tasks.values().map(of).collect()
     }
 
     async fn note_left(&self, at: &Path) -> IdeResult<()> {
@@ -2460,13 +2724,7 @@ impl Running {
             let Some(path) = record.workspace.path.as_ref().map(|p| p.0.clone()).filter(|p| p.is_dir()) else {
                 continue;
             };
-            let writes = record
-                .holder()
-                .and_then(|h| self.seats.lock().get(h).map(|s| s.status))
-                .is_some_and(|s| matches!(s, AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput));
-            let left =
-                self.left.lock().iter().find(|(at, _)| versions::same(at, &path)).map(|(_, files)| files.clone());
-            if let Some(by_agents) = left.filter(|_| !writes) {
+            if let Some(by_agents) = self.left_in(&path).filter(|_| !self.is_written(record)) {
                 checkouts.push(versions::Checkout { path, task: Some(record.card.id), by_agents });
             }
         }
@@ -2511,6 +2769,7 @@ fn role_id(role: Role) -> &'static str {
     match role {
         Role::Lead => "lead",
         Role::Builder => "builder",
+        Role::Committer => "committer",
         Role::Tester => "tester",
         Role::Designer => "designer",
         Role::Architect => "architect",
@@ -2523,9 +2782,219 @@ pub(super) fn check_folder(task: u32) -> String {
     format!("check-{task}")
 }
 
+/// As [`landing`] names the copy it merges in.
+fn landing_folder(task: u32) -> String {
+    format!("land-{task}")
+}
+
+/// Whether the repository answers and does not have `commit`.
+fn is_gone(root: &Path, commit: &str) -> IdeResult<bool> {
+    Ok(git::commit_of(root, commit)?.is_none() && git::commit_of(root, "HEAD")?.is_some())
+}
+
+fn commit_gone(candidate: &str) -> String {
+    format!("The commit of candidate {candidate} is gone")
+}
+
+/// Why a step did not come to its end.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Stopped {
+    pub message: String,
+    /// Trying again can't change it: somebody has to do something first. Anything else may pass.
+    pub for_good: bool,
+}
+
+impl Stopped {
+    /// A reason that stays.
+    pub fn because(message: impl Into<String>) -> Self {
+        Self { message: message.into(), for_good: true }
+    }
+
+    /// For good when the error is of one of `kinds`, for a call where these say nothing that may pass.
+    fn when(kinds: &'static [ErrorKind]) -> impl Fn(IdeError) -> Self {
+        // A program that is missing can be installed meanwhile.
+        move |e| Self { for_good: e.data.is_none() && kinds.contains(&e.kind), message: e.message }
+    }
+}
+
+impl From<IdeError> for Stopped {
+    fn from(e: IdeError) -> Self {
+        Self { message: e.message, for_good: false }
+    }
+}
+
+async fn blocking_step<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, Stopped> + Send + 'static,
+) -> Result<T, Stopped> {
+    super::blocking(move || Ok(f())).await?
+}
+
+/// How a step ended, for the record.
+fn ended(done: Result<EffectOutcome, Stopped>) -> EffectOutcome {
+    done.unwrap_or_else(|e| EffectOutcome::Failed { reason: e.message })
+}
+
+/// Whether the local branch has commits that are in no hand-over and on no remote or tag.
+fn has_more(root: &Path, branch: &str, handed_over: &[String]) -> IdeResult<bool> {
+    let name = git::branch_ref(branch);
+    if git::commit_of(root, &name)?.is_none() {
+        return Ok(false);
+    }
+    let mut args = vec!["rev-list", "--max-count=1", &name, "--not"];
+    args.extend(handed_over.iter().map(String::as_str));
+    args.extend(["--remotes", "--tags"]);
+    Ok(!git::text(root, &args)?.is_empty())
+}
+
+/// Effects of one lane happen one after another, in the order they were made.
+fn lane_of(effect: &Effect) -> String {
+    match &effect.kind {
+        EffectKind::StartWork { member }
+        | EffectKind::Wake { member, .. }
+        | EffectKind::EndTurn { member }
+        | EffectKind::Release { member }
+        | EffectKind::HoldMember { member }
+        | EffectKind::FreeMember { member } => format!("member {member}"),
+        // The branch moves for one at a time.
+        EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. } => "branch".into(),
+        EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } | EffectKind::SendReview => "review".into(),
+        EffectKind::Recommit { .. } => format!("commits {}", effect.task.unwrap_or_default()),
+        EffectKind::DescribePullRequest { .. } => "describe".into(),
+        EffectKind::FindTicket { .. } => "tickets".into(),
+        EffectKind::RecreateWorkspace
+        | EffectKind::CleanUp { .. }
+        | EffectKind::PrepareTry { .. }
+        | EffectKind::PrepareReview { .. }
+        | EffectKind::DropReview => "folders".into(),
+        EffectKind::PauseAll | EffectKind::ResumeAll => "pause".into(),
+        EffectKind::Notify { .. } => "notify".into(),
+        EffectKind::RefreshSources | EffectKind::ResolveSkills => "read".into(),
+    }
+}
+
+/// A message of the Committer that asks nobody for anything.
+fn committers_word(state: &State, task: u32, text: &str, at_ms: f64) -> Message {
+    let record = state.tasks.get(&task);
+    Message {
+        id: uuid::Uuid::new_v4().simple().to_string(),
+        task: Some(task),
+        kind: MessageKind::Notice,
+        author: "Committer".into(),
+        text: text.into(),
+        at_ms,
+        edited_ms: None,
+        earlier: Vec::new(),
+        reply_to: None,
+        round: record.and_then(|t| t.rounds.last()).map(|r| r.number),
+        candidate: record.and_then(TaskRecord::candidate).map(|k| k.letter.clone()),
+        deliveries: Vec::new(),
+        proof: Vec::new(),
+        grant: None,
+        decision: None,
+        change: None,
+        links: Vec::new(),
+        pin: None,
+        trail: None,
+        about: None,
+        passed: Vec::new(),
+        through: None,
+    }
+}
+
+/// What the task of `name` says after a pause, when its turn did not end by itself.
+fn stopped_word(state: &State, name: &str, end: TurnEnd, at_ms: f64) -> Option<Message> {
+    let member = state.member(name).filter(|m| m.role != Role::Lead)?;
+    let task = member.task?;
+    let record = state.tasks.get(&task).filter(|t| t.holder() == Some(name))?;
+    let label = &member.label;
+    let files = "The files it changed are still in its workspace.";
+    let text = match (end, &record.step) {
+        (TurnEnd::ByItself, _) => return None,
+        (TurnEnd::Stopped, Some(step)) => format!(
+            "{label} did not end its turn in time after the pause and was stopped. {files} What it was in the middle of \
+             is cut off. The last step on record is “{}”.",
+            step.text
+        ),
+        (TurnEnd::Stopped, None) => format!(
+            "{label} did not end its turn in time after the pause and was stopped. {files} What it was in the middle of \
+             is cut off, and no step is on record yet."
+        ),
+        (TurnEnd::StillRuns, _) => {
+            format!("{label} was told to stop after the pause, but its turn has not ended yet. {files}")
+        }
+    };
+    Some(Message { author: "Factory".into(), ..committers_word(state, task, &text, at_ms) })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_task_says_when_a_pause_cut_its_member_off() {
+        let shop = Shop::new().await;
+        let builder = shop.builder.clone();
+        shop.running.seats.lock().insert(builder.clone(), Seated::new("s1".into()));
+        let said = async || {
+            let read = |s: &State| {
+                let of_task = s.messages.iter().filter(|m| m.task == Some(1) && m.author == "Factory");
+                of_task.map(|m| (m.text.clone(), m.deliveries.len())).collect::<Vec<_>>()
+            };
+            shop.running.factory.read(read).await.unwrap()
+        };
+        let note = async |end| shop.running.note_stopped(&[("s1".into(), end)]).await.unwrap();
+
+        note(TurnEnd::ByItself).await;
+        assert!(said().await.is_empty(), "it ended in order");
+        note(TurnEnd::Stopped).await;
+        let now = said().await;
+        assert!(now.len() == 1 && now[0].0.contains("was stopped") && now[0].0.contains("no step is on record"));
+        assert_eq!(now[0].1, 0, "it asks nobody");
+
+        shop.running.factory.record(|c| engine::begin_step(c, 1, "Writes the form", Some(4))).await.unwrap();
+        note(TurnEnd::Stopped).await;
+        assert!(said().await[1].0.ends_with("The last step on record is “Writes the form”."));
+        note(TurnEnd::StillRuns).await;
+        assert!(said().await[2].0.contains("has not ended yet"));
+
+        // Someone else has the task by now.
+        shop.running
+            .factory
+            .record(|c| {
+                c.state.tasks.get_mut(&1).unwrap().lease = None;
+                Ok(())
+            })
+            .await
+            .unwrap();
+        note(TurnEnd::Stopped).await;
+        assert_eq!(said().await.len(), 3);
+    }
+
+    #[test]
+    fn the_commits_of_a_task_are_changed_one_move_at_a_time() {
+        let effect = |id: &str, task| Effect {
+            id: id.into(),
+            kind: EffectKind::Recommit { move_id: id.into() },
+            task: Some(task),
+            at_ms: 0.0,
+            attempts: 0,
+            started_ms: None,
+            interrupted: false,
+            due_ms: 0.0,
+        };
+        assert_eq!(lane_of(&effect("m1", 7)), lane_of(&effect("m2", 7)));
+        assert_ne!(lane_of(&effect("m1", 7)), lane_of(&effect("m1", 8)), "another task does not wait");
+        assert_eq!(role_id(Role::Committer), "committer");
+    }
+
+    #[test]
+    fn the_reminder_is_a_plain_message_of_the_committer() {
+        let mut state = State::new("p", "Orders", "web");
+        state.tasks.insert(7, TaskRecord::new(7, "Refuse late orders", 0.0));
+        let said = committers_word(&state, 7, "1 file still waits for you: a.txt. It is not in the pull request.", 5.0);
+        assert_eq!((said.author.as_str(), said.kind, said.task), ("Committer", MessageKind::Notice, Some(7)));
+        assert!(said.deliveries.is_empty() && said.decision.is_none(), "it asks nobody and stops nothing");
+    }
 
     #[test]
     fn a_turn_that_hangs_is_stopped_and_then_closed() {
@@ -2555,5 +3024,528 @@ mod tests {
         assert_eq!(seat.needs(false, at), Need::Nothing);
         assert!(AGAIN.windows(2).all(|w| w[0] < w[1]));
         assert_eq!((in_words(AGAIN[0]), in_words(AGAIN[2])), ("in 10 seconds".into(), "in 2 minutes".into()));
+    }
+
+    /// A factory whose own loop does nothing, with task 1 in the hands of its Builder. The tests
+    /// carry out steps themselves; no agent is ever started.
+    struct Shop {
+        p: super::super::versions::tests::Project,
+        running: Arc<Running>,
+        builder: String,
+        /// `running` only knows it weakly.
+        _host: Arc<Host>,
+    }
+
+    impl Drop for Shop {
+        fn drop(&mut self) {
+            self.running.halt();
+        }
+    }
+
+    impl Shop {
+        async fn new() -> Self {
+            let p = super::super::versions::tests::project();
+            let base = p.dir.path().join("host");
+            std::fs::create_dir_all(&base).unwrap();
+            let host = Host::new(crate::HostConfig::for_test(&base)).shared();
+            let places =
+                Places { root: p.root.clone(), data: p.dir.path().join("data"), worktrees: p.worktrees.clone() };
+            let paths = FactoryPaths { root: places.root.clone(), data: places.data.clone() };
+            let factory = Factory::activate(paths, super::super::on_word::tests::setup()).await.unwrap();
+            let builder = factory
+                .record(|c| {
+                    let member = c.state.members.iter_mut().find(|m| m.role == Role::Builder).unwrap();
+                    member.task = Some(1);
+                    let name = member.name.clone();
+                    let mut task = TaskRecord::new(1, "Refuse late orders", c.now_ms);
+                    task.card.state = TaskState::Building;
+                    let until_ms = c.now_ms + 3_600_000.0;
+                    task.lease = Some(ide_factory::state::Lease { member: name.clone(), generation: 1, until_ms });
+                    c.state.tasks.insert(1, task);
+                    c.state.tasks.insert(2, TaskRecord::new(2, "Round the bill", c.now_ms));
+                    c.touch(1);
+                    Ok(name)
+                })
+                .await
+                .unwrap();
+            let running = Running::start(&host, factory, places, "orders".into(), false);
+            Self { p, running, builder, _host: host }
+        }
+
+        fn effect(kind: EffectKind, task: u32, interrupted: bool) -> Effect {
+            Effect {
+                id: uuid::Uuid::new_v4().simple().to_string(),
+                kind,
+                task: Some(task),
+                at_ms: 0.0,
+                attempts: 1,
+                started_ms: Some(1.0),
+                interrupted,
+                due_ms: 0.0,
+            }
+        }
+
+        /// Puts `kind` on record, has the runner carry it out once and waits until it has ended. One that
+        /// is only put off for another try never ends here.
+        async fn order(&self, kind: EffectKind, task: u32) {
+            let factory = &self.running.factory;
+            let wanted = kind.clone();
+            factory
+                .record(move |c| {
+                    c.effect(Some(task), wanted);
+                    Ok(())
+                })
+                .await
+                .unwrap();
+            let taken = factory.take_effects().await.unwrap();
+            let effect = taken.into_iter().find(|e| e.kind == kind && e.task == Some(task)).expect("it is handed out");
+            assert_eq!(effect.attempts, 1);
+            let id = effect.id.clone();
+            self.running.queue(effect);
+            let until = Instant::now() + SOON;
+            loop {
+                let open = factory.unfinished().await.unwrap().into_iter().find(|e| e.id == id);
+                let Some(open) = open else { return };
+                assert!(open.started_ms.is_some(), "{kind:?} is put off and tried again");
+                assert!(Instant::now() < until, "{kind:?} never ended");
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }
+
+        /// Carries `kind` out beside the test.
+        fn begin(&self, kind: EffectKind, task: u32) -> tokio::task::JoinHandle<EffectOutcome> {
+            let (running, effect) = (self.running.clone(), Self::effect(kind, task, false));
+            tokio::spawn(async move { ended(erase(running.perform(&effect)).await) })
+        }
+    }
+
+    const SOON: Duration = Duration::from_secs(20);
+    const A_WHILE: Duration = Duration::from_millis(300);
+
+    fn recommit(id: &str) -> EffectKind {
+        EffectKind::Recommit { move_id: id.into() }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn commits_are_not_changed_beside_a_merge_or_a_push() {
+        let shop = Shop::new().await;
+        let letter = || "A".to_owned();
+        let kinds = [
+            EffectKind::Integrate { candidate: letter() },
+            EffectKind::OpenPullRequest { candidate: letter() },
+            EffectKind::PushUpdate { candidate: letter() },
+            recommit("m2"),
+        ];
+        for kind in kinds {
+            // A change of the commits is under way.
+            let held = shop.running.commits_of(1).await;
+            let mut waits = shop.begin(kind.clone(), 1);
+            assert!(tokio::time::timeout(A_WHILE, &mut waits).await.is_err(), "{kind:?} did not wait");
+            // Another task's commits are its own.
+            tokio::time::timeout(SOON, shop.begin(recommit("m3"), 2)).await.expect("it waited for task 1").unwrap();
+            drop(held);
+            tokio::time::timeout(SOON, waits).await.unwrap_or_else(|_| panic!("{kind:?} never went on")).unwrap();
+        }
+        assert!(shop.running.commits_lock(1).try_lock().is_ok(), "nobody keeps it");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn work_on_a_task_does_not_begin_while_its_commits_change() {
+        let shop = Shop::new().await;
+        let holder = shop.running.factory.read(|s| s.tasks[&1].holder().map(str::to_owned)).await.unwrap();
+        assert_eq!(holder.as_ref(), Some(&shop.builder));
+        let held = shop.running.commits_of(1).await;
+        let starts = shop.begin(EffectKind::StartWork { member: shop.builder.clone() }, 1);
+        // The limits let it in, so that only the commits keep it.
+        let line = || shop.running.gate.with(|line| (line.shown(), false));
+        let until = Instant::now() + SOON;
+        while line().is_empty() {
+            assert!(!starts.is_finished() && Instant::now() < until, "it never asked for room");
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let id = line()[0].id.clone().unwrap();
+        gate::start_now(&shop.running, &id).await.unwrap();
+        while !line().is_empty() {
+            assert!(Instant::now() < until, "it was not let in");
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        tokio::time::sleep(A_WHILE).await;
+        assert!(!starts.is_finished(), "it began beside a change of the commits");
+        assert!(line().is_empty(), "it waits for the commits and not for room");
+
+        // The factory is paused by the time the commits are free, so it ends without an agent.
+        shop.running
+            .factory
+            .record(|c| {
+                c.state.paused = true;
+                Ok(())
+            })
+            .await
+            .unwrap();
+        drop(held);
+        let outcome = tokio::time::timeout(SOON, starts).await.expect("it never went on").unwrap();
+        assert_eq!(outcome, EffectOutcome::Done);
+    }
+
+    /// A sheet with one file that waits for the person.
+    fn sheet() -> ide_factory::CommitSheet {
+        let file = ide_factory::SheetFile {
+            path: "src/clock.ts".into(),
+            from: None,
+            state: ide_factory::CommitFileState::Modified,
+            added: 1,
+            removed: 1,
+        };
+        ide_factory::CommitSheet {
+            state: ide_factory::CommitState::Ready,
+            candidate: Some("A".into()),
+            commits: vec![],
+            left: vec![ide_factory::LeftFile {
+                file,
+                reason: ide_factory::LeftReason::EitherWay,
+                why: "It stops the clock at 22:00".into(),
+                by: None,
+                secrets: vec![],
+                decision: None,
+                can_discard: true,
+                moved_to: None,
+            }],
+            sorting: vec![],
+            adding: vec![],
+            decision: None,
+            note: None,
+            undo: None,
+            pushed: false,
+            at_ms: 1.0,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_change_of_commits_that_was_cut_off_always_ends() {
+        let shop = Shop::new().await;
+        let again =
+            async |id: &str, task| ended(erase(shop.running.perform(&Shop::effect(recommit(id), task, true))).await);
+        // It was carried out before the computer stopped.
+        assert_eq!(again("m1", 1).await, EffectOutcome::Done);
+
+        // It can't be carried out any more: the task's folder is gone. The record says so.
+        shop.running
+            .factory
+            .record(|c| {
+                let before = sheet();
+                let mut now = before.clone();
+                now.left[0].decision = Some(ide_factory::LeftDecision::Included);
+                let task = c.state.tasks.get_mut(&1).unwrap();
+                task.sheet = Some(now);
+                task.moves_wanted.push(ide_factory::SheetMove {
+                    id: "m2".into(),
+                    path: "src/clock.ts".into(),
+                    decision: ide_factory::LeftDecision::Included,
+                    at_ms: 1.0,
+                    before: Some(before),
+                });
+                Ok(())
+            })
+            .await
+            .unwrap();
+        assert_eq!(again("m2", 1).await, EffectOutcome::Done);
+        let note = shop.running.factory.read(|s| s.tasks[&1].sheet.as_ref().and_then(|s| s.note.clone()));
+        let note = note.await.unwrap().expect("why it was refused");
+        assert!(note.contains("could not be included") && note.contains("is gone"), "{note}");
+
+        // An error is a failure with its reason, which is tried again. It is never unclear.
+        let failed = again("m3", 9).await;
+        assert_eq!(failed, EffectOutcome::Failed { reason: "There is no task #9.".into() });
+    }
+
+    #[tokio::test]
+    async fn files_that_wait_are_named_once_for_each_candidate() {
+        let shop = Shop::new().await;
+        let said = async || {
+            let of = |s: &State| {
+                let all =
+                    s.messages.iter().filter(|m| m.author == "Committer" && m.text.contains("still waits for you"));
+                all.map(|m| (m.task, m.text.contains("clock.ts"))).collect::<Vec<_>>()
+            };
+            shop.running.factory.read(of).await.unwrap()
+        };
+        shop.running.remind_waits_out(1, "A").await.unwrap();
+        assert!(said().await.is_empty(), "nothing waits");
+        let with = |sheet: ide_factory::CommitSheet| {
+            shop.running.factory.record(move |c| {
+                c.state.tasks.get_mut(&1).unwrap().sheet = Some(sheet);
+                Ok(())
+            })
+        };
+        with(sheet()).await.unwrap();
+        for _ in 0..3 {
+            // A push that failed is tried again.
+            shop.running.remind_waits_out(1, "A").await.unwrap();
+        }
+        assert_eq!(said().await, [(Some(1), true)]);
+        for _ in 0..2 {
+            shop.running.remind_waits_out(1, "B").await.unwrap();
+        }
+        assert_eq!(said().await.len(), 2, "the next candidate goes out without it too");
+        // Once the person has decided, there is nothing to say.
+        let mut decided = sheet();
+        decided.left[0].decision = Some(ide_factory::LeftDecision::LeftOut);
+        with(decided).await.unwrap();
+        shop.running.remind_waits_out(1, "C").await.unwrap();
+        assert_eq!(said().await.len(), 2);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn nothing_leaves_while_a_commit_of_the_branch_holds_a_secret() {
+        use super::super::versions::tests::{commit, git_in};
+        let shop = Shop::new().await;
+        let root = &shop.p.root;
+        let remote = shop.p.dir.path().join("origin.git");
+        git_in(root, &["init", "-q", "--bare", remote.to_str().unwrap()]);
+        git_in(root, &["remote", "add", "origin", remote.to_str().unwrap()]);
+        git_in(root, &["push", "-q", "origin", "main"]);
+        let there = || git_in(&remote, &["for-each-ref", "--format=%(refname) %(objectname)"]);
+        let before = there();
+
+        // The Builder's own step has it; the next one took it out again.
+        let at = shop.p.worktrees.join("factory-1");
+        git_in(root, &["worktree", "add", "-q", "-b", "factory/1", at.to_str().unwrap(), "main"]);
+        let secret = ["f2Lm9Pz4", "Rt8Wn3Vb"].concat();
+        std::fs::write(at.join("step.ts"), format!("const token: string = \"{secret}\";\n")).unwrap();
+        commit(&at, "Try the token");
+        std::fs::write(at.join("step.ts"), "export const read = () => process.env.TOKEN;\n").unwrap();
+        let tip = commit(&at, "Read it from outside");
+        let candidate = |commit: String| ide_factory::Candidate {
+            letter: "A".into(),
+            round: 1,
+            commit,
+            base: "main".into(),
+            branch: "factory/1".into(),
+            by: "Builder".into(),
+            at_ms: 1.0,
+            files: 1,
+            added: 1,
+            removed: 0,
+            state: ide_factory::CandidateState::Passed,
+            note: None,
+        };
+        let hand_over = |commit: String| {
+            shop.running.factory.record(move |c| {
+                c.state.delegation.landing = LandingMode::PullRequest { target: Some("main".into()) };
+                let task = c.state.tasks.get_mut(&1).unwrap();
+                task.candidates = vec![candidate(commit)];
+                task.workspace.branch = Some("factory/1".into());
+                Ok(())
+            })
+        };
+        hand_over(tip).await.unwrap();
+
+        let why = "An earlier commit on this branch holds a secret in step.ts, line 1. Nothing was pushed or merged. \
+                   Hand over again, so that the commits are made without it.";
+        let letter = || "A".to_owned();
+        let kinds =
+            [EffectKind::PushUpdate { candidate: letter() }, EffectKind::OpenPullRequest { candidate: letter() }];
+        for kind in kinds {
+            let refused = erase(shop.running.perform(&Shop::effect(kind.clone(), 1, false))).await.unwrap_err();
+            assert_eq!(refused, Stopped::because(why), "{kind:?}");
+
+            // As the runner does it: after one try the task waits for the person and says why.
+            shop.order(kind.clone(), 1).await;
+            assert_eq!(there(), before, "{kind:?} sent something");
+            let state = shop.running.factory.read(State::clone).await.unwrap();
+            let task = &state.tasks[&1];
+            assert!(task.card.pull_request.is_none() && state.outward.is_none(), "nothing went out");
+            assert_eq!(task.card.state, TaskState::NeedsYou);
+            assert!(task.card.hold.as_ref().unwrap().text.contains(why), "{:?}", task.card.hold);
+            assert!(!serde_json::to_string(&state).unwrap().contains(&secret));
+        }
+
+        // Handed over again, the commits are made without it, and the push arrives.
+        git_in(&at, &["reset", "-q", "--soft", "main"]);
+        let clean = commit(&at, "Read the token from outside");
+        hand_over(clean.clone()).await.unwrap();
+        let push = Shop::effect(EffectKind::PushUpdate { candidate: letter() }, 1, false);
+        let outcome = erase(shop.running.perform(&push)).await.unwrap();
+        assert_eq!(outcome, EffectOutcome::Pushed { commit: clean.clone() });
+        assert!(there().contains(&format!("refs/heads/factory/1 {clean}")));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_script_a_member_runs_cannot_push_and_can_fetch() {
+        use super::super::versions::tests::{commit, git_in};
+        let shop = Shop::new().await;
+        let root = &shop.p.root;
+        let remote = shop.p.dir.path().join("origin.git");
+        git_in(root, &["init", "-q", "--bare", "-b", "main", remote.to_str().unwrap()]);
+        git_in(root, &["remote", "add", "origin", remote.to_str().unwrap()]);
+        git_in(root, &["push", "-q", "origin", "main"]);
+        let there = || git_in(&remote, &["for-each-ref", "--format=%(refname) %(objectname)"]);
+
+        // The member's worktree has a commit, and somebody else pushed one meanwhile.
+        let at = shop.p.worktrees.join("factory-1");
+        git_in(root, &["worktree", "add", "-q", "-b", "factory/1", at.to_str().unwrap(), "main"]);
+        std::fs::write(at.join("b.txt"), "two\n").unwrap();
+        commit(&at, "Refuse late orders");
+        std::fs::write(root.join("own.txt"), "newer\n").unwrap();
+        let newer = commit(root, "Round the bill");
+        git_in(root, &["push", "-q", remote.to_str().unwrap(), "main"]);
+        git_in(root, &["update-ref", "-d", "refs/remotes/origin/main"]);
+        let before = there();
+
+        let script = |text: &str, env: Vec<(String, String)>| {
+            std::fs::write(at.join("release.sh"), text).unwrap();
+            let out = std::process::Command::new("sh").arg("release.sh").current_dir(&at).envs(env).output().unwrap();
+            let said = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_owned();
+            (out.status.success(), said(&out.stdout), said(&out.stderr))
+        };
+        let env = || shop.running.build_env();
+        for line in ["git push origin HEAD", "git push --all origin"] {
+            let (went, _, said) = script(line, env());
+            assert!(!went && said.contains("openidea-factory-no-push"), "{line}: {said}");
+            assert_eq!(there(), before, "{line} sent something");
+        }
+        let (went, tip, said) = script("git fetch -q origin && git rev-parse origin/main", env());
+        assert!(went, "{said}");
+        assert_eq!(tip, newer);
+        if std::env::var_os("GIT_CONFIG_COUNT").is_none() {
+            assert_eq!(script("git config maintenance.auto", env()).1, "false", "the earlier setting still counts");
+        }
+        // It is these settings that stop it.
+        assert!(script("git push -q origin HEAD", Vec::new()).0);
+        assert_ne!(there(), before);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn what_can_never_work_is_not_tried_again() {
+        use super::super::versions::tests::{commit, git_in};
+        let shop = Shop::new().await;
+        let root = &shop.p.root;
+        let refused = async |kind: EffectKind, task| {
+            erase(shop.running.perform(&Shop::effect(kind, task, false))).await.unwrap_err()
+        };
+        let letter = || "A".to_owned();
+        // No such candidate, no such version.
+        for kind in [
+            EffectKind::Integrate { candidate: letter() },
+            EffectKind::PushUpdate { candidate: letter() },
+            EffectKind::OpenPullRequest { candidate: letter() },
+            EffectKind::DescribePullRequest { candidate: letter() },
+            EffectKind::RestoreVersion { version: 7 },
+            EffectKind::PrepareTry { version: 7 },
+        ] {
+            assert!(refused(kind.clone(), 1).await.for_good, "{kind:?}");
+        }
+
+        let hand_over = |commit: String| {
+            let running = &shop.running;
+            running.factory.record(move |c| {
+                let candidate = ide_factory::Candidate {
+                    letter: "A".into(),
+                    round: 1,
+                    commit,
+                    base: "main".into(),
+                    branch: "factory/1".into(),
+                    by: "Builder".into(),
+                    at_ms: 1.0,
+                    files: 1,
+                    added: 1,
+                    removed: 0,
+                    state: ide_factory::CandidateState::Passed,
+                    note: None,
+                };
+                c.state.tasks.get_mut(&1).unwrap().candidates = vec![candidate];
+                Ok(())
+            })
+        };
+        // The commit is gone; and the person merged it by hand.
+        hand_over("0".repeat(40)).await.unwrap();
+        for kind in [
+            EffectKind::Integrate { candidate: letter() },
+            EffectKind::PushUpdate { candidate: letter() },
+            EffectKind::OpenPullRequest { candidate: letter() },
+        ] {
+            assert_eq!(refused(kind, 1).await, Stopped::because("The commit of candidate A is gone"));
+        }
+        std::fs::write(root.join("b.txt"), "two\n").unwrap();
+        let merged = commit(root, "Merged by hand");
+        hand_over(merged).await.unwrap();
+        let why = refused(EffectKind::Integrate { candidate: letter() }, 1).await;
+        assert!(why.for_good && why.message.contains("already has everything"), "{why:?}");
+
+        // The copy it is merged in has a commit that somebody made there.
+        let copy = shop.p.worktrees.join(landing_folder(1));
+        git::detached(root, &copy, "main").unwrap();
+        std::fs::write(copy.join("own.txt"), "mine\n").unwrap();
+        commit(&copy, "My own fix");
+        let why = refused(EffectKind::Integrate { candidate: letter() }, 1).await;
+        assert!(why.for_good && why.message.contains("on no branch"), "{why:?}");
+        assert_eq!(std::fs::read_to_string(copy.join("own.txt")).unwrap(), "mine\n");
+
+        // A remote that does not answer may be there again in a moment.
+        git_in(root, &["remote", "add", "origin", shop.p.dir.path().join("not-there.git").to_str().unwrap()]);
+        assert!(!refused(EffectKind::PushUpdate { candidate: letter() }, 1).await.for_good);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_choice_to_remove_old_saved_files_reaches_the_cleanup() {
+        let shop = Shop::new().await;
+        let folder = shop.running.places.data.join(saved::FOLDER).join("CRT-733");
+        std::fs::create_dir_all(folder.join("files")).unwrap();
+        std::fs::write(folder.join("files/a.txt"), "mine\n").unwrap();
+        let long_ago = std::time::SystemTime::now() - Duration::from_secs(40 * 24 * 3600);
+        for (file, text) in [("about.json", "{}"), (saved::FROM, "task")] {
+            std::fs::write(folder.join(file), text).unwrap();
+            std::fs::File::options().write(true).open(folder.join(file)).unwrap().set_modified(long_ago).unwrap();
+        }
+        for (old_saved, stays) in [(false, true), (true, false)] {
+            let effect = Shop::effect(EffectKind::CleanUp { task: None, old_saved }, 1, false);
+            let outcome = erase(shop.running.perform(&effect)).await.unwrap();
+            assert!(matches!(outcome, EffectOutcome::Cleaned { .. }), "{outcome:?}");
+            assert_eq!(folder.join("files/a.txt").exists(), stays, "chosen: {old_saved}");
+        }
+    }
+
+    #[test]
+    fn a_branch_with_more_than_was_handed_over_is_not_deleted() {
+        use super::super::versions::tests::{commit, git_in, project};
+        let p = project();
+        git_in(&p.root, &["switch", "-q", "-c", "factory/1"]);
+        std::fs::write(p.root.join("a.txt"), "two\n").unwrap();
+        let handed_over = commit(&p.root, "Refuse late orders");
+        assert!(!has_more(&p.root, "factory/1", std::slice::from_ref(&handed_over)).unwrap());
+        assert!(!has_more(&p.root, "factory/9", &[]).unwrap(), "there is no such branch");
+        std::fs::write(p.root.join("own.txt"), "mine\n").unwrap();
+        commit(&p.root, "My own fix");
+        assert!(has_more(&p.root, "factory/1", std::slice::from_ref(&handed_over)).unwrap());
+        assert!(has_more(&p.root, "factory/1", &["0".repeat(40)]).is_err(), "then nobody knows, and it stays");
+    }
+
+    #[tokio::test]
+    async fn an_edit_in_the_copy_to_try_is_saved_before_the_next_version() {
+        let shop = Shop::new().await;
+        use super::super::versions::tests::{commit, git_in};
+        let root = &shop.p.root;
+        let first = git_in(root, &["rev-parse", "HEAD"]);
+        std::fs::write(root.join("a.txt"), "two\n").unwrap();
+        let second = commit(root, "Refuse late orders");
+        for (n, at) in [(1, &first), (2, &second)] {
+            git_in(root, &["update-ref", &versions::version_ref(n), at]);
+        }
+        let ready = async |version| {
+            let effect = Shop::effect(EffectKind::PrepareTry { version }, 1, false);
+            match erase(shop.running.perform(&effect)).await.unwrap() {
+                EffectOutcome::Prepared { folder } => folder.0,
+                other => panic!("{other:?}"),
+            }
+        };
+        let at = ready(1).await;
+        std::fs::write(at.join("a.txt"), "mine\n").unwrap();
+        ready(2).await;
+        assert_eq!(std::fs::read_to_string(at.join("a.txt")).unwrap(), "two\n");
+        let kept = shop.running.places.data.join(saved::FOLDER).join(TRY);
+        assert_eq!(std::fs::read_to_string(kept.join("files/a.txt")).unwrap(), "mine\n");
+        assert!(kept.join("changes.patch").exists());
+        assert_eq!(saved::Kind::of(&kept), Some(saved::Kind::Task), "no cleanup takes it by itself");
     }
 }

@@ -6,7 +6,7 @@ use super::output::RUN_PREVIEW_MAX_LENGTH;
 use crate::mcp::page::{OFFSET, Page};
 use crate::mcp::run::timeout;
 use crate::mcp::tool::{Call, Output, Param, ParamType, Tool};
-use ide_core::{IdeError, IdeEvent, IdeResult};
+use ide_core::{IdeError, IdeEvent, IdeResult, RunId};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -53,6 +53,14 @@ fn find(call: &Call) -> IdeResult<Arc<AgentRun>> {
         .mcp_agent_runs
         .get(call.root(), &name)
         .ok_or_else(|| IdeError::not_found(format!("no agent tab named `{name}` (see list_runs)")))
+}
+
+/// Refuses what would end run `id`, or start another in its tab, once the person took it over.
+fn refuse_taken(call: &Call, id: RunId) -> IdeResult<()> {
+    match crate::ops::run::info(&call.host(), id) {
+        Some(info) => crate::ops::run::refuse_taken(&info),
+        None => Ok(()),
+    }
 }
 
 /// Tells the tab's window which line the wait's `pattern` matched, so the console marks it.
@@ -176,6 +184,9 @@ pub(crate) async fn launch_tab(call: &Call, mut tab: Tab, confirm: bool) -> IdeR
     let host = call.host();
     let runs = &host.mcp_agent_runs;
     if let Some(run) = runs.get(call.root(), &name).filter(|r| r.running()) {
+        if let Some(id) = run.live_process() {
+            refuse_taken(call, id)?;
+        }
         return Err(busy(&run));
     }
     if confirm && tab.always_ask && call.workbench_agent() {
@@ -249,7 +260,7 @@ process) and its output so far.{OUTPUT}{SEQUENCE}{INTERVENTIONS}"
                     }
                     path
                 }
-                None => call.root().to_path_buf(),
+                None => super::exec::caller_worktree(&call).unwrap_or_else(|| call.root().to_path_buf()),
             };
             let env = call.args.get("envs").filter(|v| !v.is_null()).map(|_| call.str_map("envs")).transpose()?;
             let shown_cwd = call.display(&cwd);
@@ -284,7 +295,8 @@ process) and its output so far.{OUTPUT}{SEQUENCE}{INTERVENTIONS}"
     .param(Param::optional(
         "workingDirectory",
         ParamType::String,
-        "Directory inside the project to run in, relative to the project root; default: the project root",
+        "Directory inside the project to run in, relative to the project root; default: your worktree when \
+you work in one, else the project root",
     ))
     .param(Param::optional("envs", ParamType::StringMap, "Environment variables added for this command"))
     .param(Param::optional(
@@ -488,6 +500,10 @@ input). Terminal keys (arrows, Escape, Backspace, Ctrl+Z…) are refused. To ans
                 return Err(IdeError::invalid("pass `text`, `keys` or both"));
             }
             let id = run.live_process().ok_or_else(|| IdeError::invalid(format!("`{}` is not running", run.name)))?;
+            // Before anything is typed: the end of its input ends many commands too.
+            if keys.iter().any(|key| matches!(key, Key::Interrupt | Key::EndOfInput)) {
+                refuse_taken(&call, id)?;
+            }
             call.project().require_trust()?;
             // The shell's folder is not known here; its environment carries the git guard.
             super::git_guard::refuse_git_writes(&call, &text, None).await?;
@@ -504,7 +520,7 @@ input). Terminal keys (arrows, Escape, Backspace, Ctrl+Z…) are refused. To ans
                             crate::ops::run::run_close_stdin(&host, id)?;
                         } else {
                             run.agent_stopping();
-                            crate::ops::run::run_stop(&host, &run.window(), id)?;
+                            crate::ops::run::agent_stop(&host, &run.window(), id)?;
                             break;
                         }
                     }
@@ -543,11 +559,12 @@ its `state` (`stopped` or `stopping`) and `exitCode` when it has one."
             let force = call.flag("force", false)?;
             let deadline = deadline(&call, STOP_TIMEOUT_MS)?;
             let host = call.host();
+            refuse_taken(&call, id)?;
             run.agent_stopping();
-            crate::ops::run::run_stop(&host, &run.window(), id)?;
+            crate::ops::run::agent_stop(&host, &run.window(), id)?;
             if force {
                 // A second Stop kills the tree.
-                crate::ops::run::run_stop(&host, &run.window(), id)?;
+                crate::ops::run::agent_stop(&host, &run.window(), id)?;
             }
             let end = run.wait(deadline, None, run.log_len(), &call.cancel).await?;
             let mut extra = Map::new();
@@ -564,13 +581,13 @@ its `state` (`stopped` or `stopping`) and `exitCode` when it has one."
 
 /// `stop_run` for a run `execute_run_configuration` started (#6127).
 async fn stop_configuration_run(call: &Call, raw: i64) -> IdeResult<Output> {
-    use super::configs::{forget_started, run_exit, started_by_mcp, wait_exit};
+    use super::configs::{forget_started, run_exit, started_by_mcp, stopped_by_user, wait_exit};
     if call.opt_str("name")?.is_some() {
         return Err(IdeError::invalid("pass either `name` or `runId`, not both"));
     }
     let id = u32::try_from(raw)
         .ok()
-        .map(ide_core::RunId)
+        .map(RunId)
         .filter(|id| started_by_mcp(*id))
         .ok_or_else(|| IdeError::not_found(format!("no run {raw} started by execute_run_configuration")))?;
     let host = call.host();
@@ -578,14 +595,15 @@ async fn stop_configuration_run(call: &Call, raw: i64) -> IdeResult<Output> {
     let exit = match run_exit(&host, id) {
         Some(exit) => Some(exit),
         None => {
-            crate::ops::run::run_stop(&host, call.window(), id)?;
+            crate::ops::run::agent_stop(&host, call.window(), id)?;
             if call.flag("force", false)? {
                 // A second Stop kills the tree.
-                crate::ops::run::run_stop(&host, call.window(), id)?;
+                crate::ops::run::agent_stop(&host, call.window(), id)?;
             }
             wait_exit(call, id, Some(deadline)).await?
         }
     };
+    let by_user = exit.is_some() && stopped_by_user(id);
     if exit.is_some() {
         forget_started(id);
     }
@@ -594,6 +612,9 @@ async fn stop_configuration_run(call: &Call, raw: i64) -> IdeResult<Output> {
     out.insert("state".into(), if exit.is_some() { "stopped" } else { "stopping" }.into());
     if let Some(Some(code)) = exit {
         out.insert("exitCode".into(), code.into());
+    }
+    if by_user {
+        out.insert("stoppedByUser".into(), true.into());
     }
     Output::json(Value::Object(out))
 }
@@ -605,6 +626,198 @@ pub fn tools() -> Vec<Tool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    use crate::{
+        Host, HostConfig,
+        ops::{Channel, run},
+    };
+    #[cfg(unix)]
+    use ide_core::event::{McpAgentRunTarget, McpUiRequest};
+    #[cfg(unix)]
+    use ide_run::{RunConfig, RunInfo, RunOwner, RunOwnerKind};
+    #[cfg(unix)]
+    use serde_json::json;
+    #[cfg(unix)]
+    use std::time::Duration;
+
+    #[cfg(unix)]
+    const TAKEN_OVER: &str = "The person took this run over. Leave it alone, and use the one that runs.";
+
+    /// The project `orders`, open in the window `main`, and an agent's worktree beside it.
+    #[cfg(unix)]
+    struct Orders {
+        host: Arc<Host>,
+        root: PathBuf,
+        worktree: PathBuf,
+        events: Arc<parking_lot::Mutex<Vec<IdeEvent>>>,
+        _temp: tempfile::TempDir,
+    }
+
+    #[cfg(unix)]
+    impl Orders {
+        fn new() -> Self {
+            let temp = tempfile::tempdir().unwrap();
+            let base = ide_core::canonicalize(temp.path()).unwrap();
+            let (root, worktree) = (base.join("orders"), base.join("orders.worktrees/CRT-733"));
+            std::fs::create_dir_all(&root).unwrap();
+            std::fs::create_dir_all(&worktree).unwrap();
+            let events: Arc<parking_lot::Mutex<Vec<IdeEvent>>> = Arc::default();
+            let seen = events.clone();
+            let host = Host::new(HostConfig {
+                sink_for: Box::new(move |_| {
+                    let seen = seen.clone();
+                    Arc::new(move |event: IdeEvent| seen.lock().push(event))
+                }),
+                ..HostConfig::for_test(&base)
+            })
+            .shared();
+            host.trust.decide(&root, true, false).unwrap();
+            host.open_project("main", &root).unwrap();
+            host.mcp_requests.set_ready("main", true);
+            Self { host, root, worktree, events, _temp: temp }
+        }
+
+        async fn call(&self, tool: Tool, args: Value) -> IdeResult<Value> {
+            let call = Call {
+                client: "claude-code".into(),
+                caller_session: Some(ide_agent::McpCallerSession {
+                    is_automation_session: false,
+                    task_automation_id: None,
+                    in_scheduled_turn: false,
+                    active_automation_id: None,
+                    task_id: "t1".into(),
+                    title: "Orders API".into(),
+                    provider: "Claude Code".into(),
+                    branch: None,
+                    cwd: self.worktree.clone(),
+                    workbench: true,
+                    factory: false,
+                }),
+                tool: "run_command".into(),
+                host: self.host.clone(),
+                project: self.host.project("main").unwrap(),
+                window: "main".into(),
+                args,
+                cancel: ide_core::CancellationToken::new(),
+                confirm_wait_ms: Default::default(),
+            };
+            (tool.handler)(call).await.map(|out| serde_json::from_str(&out.0).unwrap())
+        }
+
+        async fn refused(&self, tool: Tool, args: Value) {
+            assert_eq!(self.call(tool, args.clone()).await.unwrap_err().message, TAKEN_OVER, "{args}");
+        }
+
+        /// The agent's tab `server`, started as the Run tool window does.
+        async fn tab(&self) -> RunInfo {
+            let runs = &self.host.mcp_agent_runs;
+            assert!(runs.prepare(&self.root, "main", "_agent_server", "sleep 60", "", Execution::Host).is_ok());
+            let mut config = config("mcp-agent:server", "sleep 60", &[]);
+            let target = serde_json::to_string(&McpAgentRunTarget::Host).unwrap();
+            config.extras.params.insert(super::super::agent::AGENT_PARAM.into(), "_agent_server".into());
+            config.extras.params.insert(super::super::agent::TARGET_PARAM.into(), target);
+            run::run_start(&self.host, "main", config, None, Channel::new(|_| {}), None).await.unwrap()
+        }
+
+        fn running(&self, id: RunId) -> bool {
+            self.host.processes.info(id).is_ok_and(|run| run.running)
+        }
+    }
+
+    #[cfg(unix)]
+    impl Drop for Orders {
+        fn drop(&mut self) {
+            self.host.processes.kill_all();
+        }
+    }
+
+    #[cfg(unix)]
+    fn config(id: &str, command: &str, args: &[&str]) -> RunConfig {
+        RunConfig {
+            id: id.into(),
+            name: "Orders API".into(),
+            kind: "shell".into(),
+            command: command.into(),
+            args: args.iter().map(|arg| (*arg).to_owned()).collect(),
+            cwd: None,
+            env: Default::default(),
+            detected: false,
+            is_test: false,
+            debug_adapter: None,
+            allow_parallel: false,
+            extras: Default::default(),
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn no_tool_ends_or_replaces_a_tab_the_person_took_over() {
+        let orders = Orders::new();
+        let id = orders.tab().await.id;
+        run::run_take_over(&orders.host, "main", id).unwrap();
+
+        orders.refused(stop_run(), json!({ "name": "server" })).await;
+        orders.refused(stop_run(), json!({ "name": "server", "force": true })).await;
+        orders.refused(send_run_input(), json!({ "name": "server", "text": "q", "keys": ["Ctrl+C"] })).await;
+        orders.refused(send_run_input(), json!({ "name": "server", "keys": ["Ctrl+D"] })).await;
+        orders.refused(run_command(), json!({ "name": "server", "command": "sleep 60" })).await;
+        assert!(orders.running(id));
+
+        run::run_hand_back(&orders.host, "main", id).await.unwrap();
+        let stopped = orders.call(stop_run(), json!({ "name": "server", "force": true })).await.unwrap();
+        assert_eq!(stopped["state"], "stoppedByAgent", "{stopped}");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn stop_run_leaves_a_configuration_alone_that_the_person_took_over() {
+        let orders = Orders::new();
+        let starter = run::Starter {
+            owner: RunOwner { kind: RunOwnerKind::Agent, name: "Claude Code".into(), ..RunOwner::person() },
+            session: None,
+            place: None,
+        };
+        let sleeps = config("orders-api", "/bin/sleep", &["60"]);
+        let started = run::start_for_agent(&orders.host, "main", sleeps, Channel::new(|_| {}), starter).await;
+        let id = started.unwrap().id;
+        super::super::configs::mark_started(id);
+        run::run_take_over(&orders.host, "main", id).unwrap();
+
+        orders.refused(stop_run(), json!({ "runId": id.0 })).await;
+        orders.refused(stop_run(), json!({ "runId": id.0, "force": true })).await;
+        assert!(orders.running(id));
+
+        run::run_hand_back(&orders.host, "main", id).await.unwrap();
+        let stopped = orders.call(stop_run(), json!({ "runId": id.0, "force": true })).await.unwrap();
+        assert_eq!(stopped["state"], "stopped", "{stopped}");
+        assert!(stopped.get("stoppedByUser").is_none(), "{stopped}");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_command_without_a_folder_runs_in_the_agents_worktree() {
+        let orders = Orders::new();
+        let asked = async {
+            loop {
+                let request = orders.events.lock().iter().find_map(|event| match event {
+                    IdeEvent::McpRequest { id, request: McpUiRequest::AgentRun { cwd, .. } } => {
+                        Some((*id, cwd.to_path_buf()))
+                    }
+                    _ => None,
+                });
+                if let Some((id, cwd)) = request {
+                    orders.host.mcp_requests.answer("main", id, false, Some("not now".into())).unwrap();
+                    return cwd;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        let command = orders.call(run_command(), json!({ "name": "list", "command": "ls" }));
+        let both = async { tokio::join!(command, asked) };
+        let (answer, cwd) = tokio::time::timeout(Duration::from_secs(20), both).await.expect("the window is asked");
+        assert!(answer.is_err());
+        assert_eq!(cwd, orders.worktree);
+    }
 
     #[test]
     fn listed_tabs_are_brief_and_their_commands_cut_short() {

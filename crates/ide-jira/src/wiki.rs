@@ -1,8 +1,8 @@
 //! Jira wiki markup ↔ Markdown, for the parts both can say: headings, bullet and numbered
 //! lists (nested and mixed), bold, italic, strike-through, `{{code}}`, links, code and
-//! `{noformat}` blocks, tables, quotes and rules. What Markdown can't hold (panels, info boxes,
-//! colours, images, user mentions…) is converted to the nearest Markdown and named in `lossy`,
-//! so a caller can warn before sending converted text back to Jira.
+//! `{noformat}` blocks, tables, line breaks, quotes and rules. What Markdown can't hold (panels,
+//! info boxes, colours, images, user mentions…) is converted to the nearest Markdown and named in
+//! `lossy`, so a caller can warn before sending converted text back to Jira.
 
 use crate::model::JiraConversion;
 use std::collections::BTreeSet;
@@ -109,7 +109,7 @@ fn wiki_heading(line: &str) -> Option<(usize, &str)> {
     (1..=6).contains(&level).then_some((level, text.trim()))
 }
 
-/// Splits a wiki table row into cells; `|` inside `[…]` and `{{…}}` belongs to the cell.
+/// Splits a wiki table row into cells; `|` inside `[…]` and `{{…}}`, and `\|`, belongs to the cell.
 fn wiki_row(line: &str) -> (bool, Vec<String>) {
     let t = line.trim();
     let header = t.starts_with("||");
@@ -129,6 +129,15 @@ fn wiki_row(line: &str) -> (bool, Vec<String>) {
         if code && c == '}' && chars.get(i + 1) == Some(&'}') {
             code = false;
             cur.push_str("}}");
+            i += 2;
+            continue;
+        }
+        // `\|` is a bar in the text. In `\\|` the bar ends the cell, after a line break.
+        if !code && c == '\\' && matches!(chars.get(i + 1), Some('|' | '\\')) {
+            if chars[i + 1] == '\\' {
+                cur.push(c);
+            }
+            cur.push(chars[i + 1]);
             i += 2;
             continue;
         }
@@ -158,8 +167,15 @@ fn wiki_row(line: &str) -> (bool, Vec<String>) {
     (header, cells.into_iter().map(|c| c.trim().to_owned()).collect())
 }
 
+/// A Markdown table row. A bar ends a cell there even inside code, unless it is escaped.
 fn md_row(cells: &[String]) -> String {
+    let cells: Vec<String> = cells.iter().map(|c| c.replace('|', "\\|")).collect();
     format!("| {} |", cells.join(" | "))
+}
+
+/// Text from [`wiki_inline`] with its line breaks written as `with`.
+fn broken(text: &str, with: &str) -> String {
+    text.trim_matches(BREAK).replace(BREAK, with)
 }
 
 fn wiki_blocks(wiki: &str, lossy: &mut Lossy) -> String {
@@ -230,13 +246,24 @@ fn wiki_blocks(wiki: &str, lossy: &mut Lossy) -> String {
             i = next;
             continue;
         }
+        if let Some((params, after)) = macro_open(t, "expand") {
+            let (body, next) = macro_body(&lines, i, after, "expand");
+            flag(lossy, "expand");
+            let title = param(params, "title").unwrap_or(if params.contains('=') { "" } else { params.trim() });
+            if !title.is_empty() {
+                out.push(format!("#### {}\n", broken(&wiki_inline(title, lossy), " ")));
+            }
+            out.push(wiki_blocks(&body.join("\n"), lossy));
+            i = next;
+            continue;
+        }
         if let Some((level, text)) = wiki_heading(line) {
-            out.push(format!("{} {}", "#".repeat(level), wiki_inline(text, lossy)));
+            out.push(format!("{} {}", "#".repeat(level), broken(&wiki_inline(text, lossy), " ")));
             i += 1;
             continue;
         }
         if let Some(text) = t.strip_prefix("bq. ") {
-            out.push(format!("> {}", wiki_inline(text, lossy)));
+            out.push(format!("> {}", broken(&wiki_inline(text, lossy), "  \n> ")));
             i += 1;
             continue;
         }
@@ -253,7 +280,7 @@ fn wiki_blocks(wiki: &str, lossy: &mut Lossy) -> String {
             }
             let columns = rows.iter().map(|(_, c)| c.len()).max().unwrap_or(0);
             let pad = |mut cells: Vec<String>, lossy: &mut Lossy| {
-                cells = cells.iter().map(|c| wiki_inline(c, lossy)).collect();
+                cells = cells.iter().map(|c| broken(&wiki_inline(c, lossy), "<br>")).collect();
                 cells.resize(columns, String::new());
                 cells
             };
@@ -294,11 +321,13 @@ fn wiki_blocks(wiki: &str, lossy: &mut Lossy) -> String {
             };
             let indent: usize = widths[..depth - 1].iter().sum();
             widths[depth - 1] = marker.len();
-            out.push(format!("{}{marker}{}", " ".repeat(indent), wiki_inline(text, lossy)));
+            let next_line = format!("  \n{}", " ".repeat(indent + marker.len()));
+            let text = broken(&wiki_inline(text, lossy), &next_line);
+            out.push(format!("{}{marker}{text}", " ".repeat(indent)));
             i += 1;
             continue;
         }
-        out.push(if t.is_empty() { String::new() } else { wiki_inline(line.trim_end(), lossy) });
+        out.push(broken(&wiki_inline(line.trim_end(), lossy), "  \n"));
         i += 1;
     }
     out.join("\n")
@@ -372,6 +401,39 @@ fn md_cells(line: &str) -> Vec<String> {
     cells.into_iter().map(|c| c.trim().to_owned()).collect()
 }
 
+/// A table cell in wiki markup: `<br>` is a line break, and a bar outside code and links is escaped.
+fn md_cell(cell: &str, lossy: &mut Lossy) -> String {
+    let mut text = String::with_capacity(cell.len());
+    let mut code = false;
+    let mut rest = cell;
+    while let Some(c) = rest.chars().next() {
+        let tag = ["<br>", "<br/>", "<br />"].into_iter().find(|tag| !code && rest.starts_with(tag));
+        code ^= c == '`';
+        text.push(if tag.is_some() { BREAK } else { c });
+        rest = &rest[tag.map_or(c.len_utf8(), str::len)..];
+    }
+    let wiki = md_inline(&text, lossy);
+    let mut out = String::with_capacity(wiki.len());
+    let (mut bracket, mut code) = (0i32, false);
+    let mut chars = wiki.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '{' if chars.peek() == Some(&'{') => code = true,
+            '}' if chars.peek() == Some(&'}') => code = false,
+            '[' if !code => bracket += 1,
+            ']' if !code => bracket = (bracket - 1).max(0),
+            '|' if !code && bracket == 0 => out.push('\\'),
+            BREAK => {
+                out.push_str("\\\\ ");
+                continue;
+            }
+            _ => {}
+        }
+        out.push(c);
+    }
+    out
+}
+
 fn is_separator_row(line: &str) -> bool {
     let cells = md_cells(line);
     !cells.is_empty()
@@ -431,7 +493,8 @@ fn md_blocks(md: &str, lossy: &mut Lossy) -> String {
         if !stack.is_empty() && !t.is_empty() && line.starts_with(' ') {
             // A list item's continuation: Jira's items are one line.
             if let Some(last) = out.last_mut() {
-                last.push(' ');
+                last.truncate(last.trim_end().len());
+                last.push_str(if lines[i - 1].ends_with("  ") { "\\\\ " } else { " " });
                 last.push_str(&md_inline(t, lossy));
             }
             i += 1;
@@ -475,7 +538,7 @@ fn md_blocks(md: &str, lossy: &mut Lossy) -> String {
                 if header && n == 1 {
                     continue;
                 }
-                let cells: Vec<String> = md_cells(row).iter().map(|c| md_inline(c, lossy)).collect();
+                let cells: Vec<String> = md_cells(row).iter().map(|c| md_cell(c, lossy)).collect();
                 if header && n == 0 {
                     // A header row with nothing in it stands for a wiki table without one.
                     if cells.iter().all(String::is_empty) {
@@ -501,6 +564,8 @@ const OPEN: char = '\u{E000}';
 const CLOSE: char = '\u{E001}';
 const BOLD_OPEN: char = '\u{E002}';
 const BOLD_CLOSE: char = '\u{E003}';
+/// A line break inside a line: `\\` in wiki markup.
+const BREAK: char = '\u{E004}';
 
 /// Text with pieces set aside (code, links) so formatting is not looked for inside them.
 struct Stash(Vec<String>);
@@ -593,6 +658,29 @@ fn is_url(s: &str) -> bool {
     ["https://", "http://", "mailto:", "ftp://"].iter().any(|p| s.starts_with(p))
 }
 
+/// Marks each `\\` as a [`BREAK`], without the spaces around it. One that begins a word is a path of
+/// a shared folder (`\\server\files`).
+fn mark_breaks(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("\\\\") {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + 2..];
+        let begins = out.chars().next_back().is_none_or(|c| c.is_whitespace() || "|[(\"'".contains(c));
+        if begins && after.starts_with(|c: char| !c.is_whitespace() && c != '\\') {
+            out.push_str("\\\\");
+            rest = after;
+        } else {
+            out.truncate(out.trim_end().len());
+            out.push(BREAK);
+            rest = after.trim_start();
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Inline wiki markup as Markdown; line breaks stay [`BREAK`]s, for [`broken`].
 fn wiki_inline(text: &str, lossy: &mut Lossy) -> String {
     let mut stash = Stash(Vec::new());
     let mut s = String::with_capacity(text.len());
@@ -606,6 +694,7 @@ fn wiki_inline(text: &str, lossy: &mut Lossy) -> String {
         rest = &after[end + 2..];
     }
     s.push_str(rest);
+    let s = mark_breaks(&s);
     // [text|url], [url], [~user]
     let mut linked = String::with_capacity(s.len());
     let mut rest = s.as_str();
@@ -887,6 +976,50 @@ mod tests {
         assert_eq!(headless.lossy, ["table without a header row"]);
         assert_eq!(wiki(&headless.text), "|a|b|\n|c|d|");
         assert_eq!(wiki("| A | B |\n|:--|--:|\n| `x|y` | 2 |"), "||A||B||\n|{{x|y}}|2|");
+    }
+
+    #[test]
+    fn a_table_without_a_header_keeps_its_rows() {
+        let out = wiki_to_markdown("Hours:\n|Mon|11-22|\n|Sun|closed|\nAfter");
+        assert_eq!(out.text, "Hours:\n|  |  |\n| --- | --- |\n| Mon | 11-22 |\n| Sun | closed |\nAfter");
+        assert_eq!(wiki(&out.text), "Hours:\n|Mon|11-22|\n|Sun|closed|\nAfter");
+    }
+
+    #[test]
+    fn a_bar_in_a_cell_is_escaped_both_ways() {
+        let source = r"||Kind||Values||
+|a \| b|{{x|y}}|
+|[site|https://e.org]|c|";
+        let shown = md(source);
+        assert_eq!(
+            shown,
+            r"| Kind | Values |
+| --- | --- |
+| a \| b | `x\|y` |
+| [site](https://e.org) | c |"
+        );
+        round_trip(source);
+    }
+
+    #[test]
+    fn two_backslashes_break_the_line() {
+        assert_eq!(md(r"first \\ second\\third"), "first  \nsecond  \nthird");
+        assert_eq!(md(r"*both \\ bold*"), "**both  \nbold**");
+        assert_eq!(md(r"ends here\\"), "ends here");
+        assert_eq!(md(r"in {{a\\b}} and \\server\files"), r"in `a\\b` and \\server\files");
+        assert_eq!(md("* one\\\\ more\n* two"), "- one  \n  more\n- two");
+        assert_eq!(wiki("- one  \n  more\n- two"), "* one\\\\ more\n* two");
+        assert_eq!(md("||A||B||\n|x\\\\|y \\\\ z|"), "| A | B |\n| --- | --- |\n| x | y<br>z |");
+        round_trip("||A||B||\n|x|y\\\\ z|");
+    }
+
+    #[test]
+    fn what_an_expand_hides_stands_under_its_title() {
+        let out = wiki_to_markdown("{expand:Steps to repeat}\n* order at 22:01\n{expand}\nAfter");
+        assert_eq!(out.text, "#### Steps to repeat\n\n- order at 22:01\nAfter");
+        assert_eq!(out.lossy, ["expand"]);
+        assert_eq!(md("{expand:title=Log}one line{expand}"), "#### Log\n\none line");
+        assert_eq!(md("{expand}one line{expand}"), "one line");
     }
 
     #[test]

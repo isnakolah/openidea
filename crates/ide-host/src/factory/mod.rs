@@ -8,6 +8,7 @@
 mod checks;
 pub mod cli;
 pub(crate) mod comments;
+pub(crate) mod committer;
 mod confine;
 pub mod coverage;
 mod craft;
@@ -15,33 +16,38 @@ pub mod design;
 pub mod discovery;
 pub mod flow_runs;
 pub mod game;
-mod gate;
+pub(crate) mod gate;
 mod git;
 mod landing;
+mod made;
 pub(crate) mod mirror;
 mod notify;
 pub(crate) mod on_word;
 mod permit;
 mod prompts;
+pub mod push_check;
 pub mod resources;
 pub(crate) mod review;
 pub(crate) mod reviewing;
 mod runner;
+mod saved;
 mod serving;
 pub mod skills;
 mod tools;
+pub(crate) mod undo_start;
 mod usage;
 pub mod versions;
 mod worked;
+mod workspace;
 
 use crate::Host;
 use crate::project::{Project, agent_worktrees_dir, project_key};
 use discovery::Discovery;
-use ide_core::event::IdeEvent;
+use ide_core::event::{IdeEvent, NotifyLevel};
 use ide_core::{IdeError, IdeResult};
 use ide_factory::{
-    Actor, CleanupReceipt, Factory, FactoryAction, FactoryHost, FactoryPaths, FactoryRequest, OutsideReading, Proof,
-    State, TaskState,
+    Actor, CleanupReceipt, Factory, FactoryAction, FactoryHost, FactoryPaths, FactoryRequest, OutsideReading, OwnFiles,
+    Proof, State, TaskState,
 };
 use parking_lot::Mutex;
 use resources::Places;
@@ -227,6 +233,21 @@ fn home(project: &Project) -> PathBuf {
     ide_core::canonicalize(&root).unwrap_or(root)
 }
 
+/// Every window of the project hears where the person's changes in a copy are now.
+fn tell_saved(host: &Host, root: &Path, saved: &[saved::Saved]) {
+    if saved.is_empty() {
+        return;
+    }
+    let body = saved.iter().map(|s| format!("{}.", s.said())).collect::<Vec<_>>().join(" ");
+    for project in host.projects().iter().filter(|p| !p.light && home(p) == root) {
+        project.sink.emit(IdeEvent::Notify {
+            level: NotifyLevel::Info,
+            title: "Your changes were saved".into(),
+            body: Some(body.clone()),
+        });
+    }
+}
+
 fn store(host: &Host) -> PathBuf {
     host.data_dir.join("factory")
 }
@@ -239,6 +260,18 @@ fn trial_folder(task: u32, letter: &str) -> String {
 
 fn paths_of(host: &Host, root: &Path) -> FactoryPaths {
     FactoryPaths { root: root.to_path_buf(), data: store(host).join(project_key(root)) }
+}
+
+fn places_of(host: &Host, paths: &FactoryPaths) -> Places {
+    Places {
+        // As its agents have it: a session is only taken into a folder in there.
+        worktrees: agent_worktrees_dir(&paths.root, || {
+            let home = dirs::home_dir().unwrap_or_else(|| host.data_dir.clone());
+            home.join(".openidea").join("worktrees").join(project_key(&paths.root))
+        }),
+        root: paths.root.clone(),
+        data: paths.data.clone(),
+    }
 }
 
 impl FactoryService {
@@ -290,21 +323,32 @@ impl FactoryService {
     ) -> IdeResult<()> {
         let (running, commit) = self.candidate(host, window, task, letter).await?;
         let (root, worktrees) = (running.places.root.clone(), running.places.worktrees.clone());
+        let data = running.places.data.clone();
+        let known = running.factory.read(undo_start::known).await?;
         let at = worktrees.join(trial_folder(task, letter));
-        blocking(move || {
+        let saved = blocking(move || {
+            let mut saved = Vec::new();
             for old in std::fs::read_dir(&worktrees).into_iter().flatten().flatten().map(|e| e.path()) {
                 let name = old.file_name().unwrap_or_default().to_string_lossy();
-                if name.starts_with(TRIAL)
-                    && old != at
-                    && !in_use(&old)
-                    && let Err(e) = git::drop_checkout(&root, &old)
-                {
-                    tracing::warn!("factory: removing a copy to try: {}", e.message);
+                if name.starts_with(TRIAL) && old != at && !in_use(&old) {
+                    // What the person changed while they tried it is theirs.
+                    let gone = saved::keep(&data, &old, &known, saved::Kind::Task).and_then(|kept| {
+                        saved.extend(kept);
+                        git::drop_checkout(&root, &old)
+                    });
+                    if let Err(e) = gone {
+                        tracing::warn!("factory: removing a copy to try: {}", e.message);
+                    }
                 }
             }
-            git::detached(&root, &at, &commit)
+            saved.extend(saved::keep(&data, &at, &known, saved::Kind::Task)?);
+            made::copy(&data, &at, true)?;
+            git::detached(&root, &at, &commit)?;
+            Ok(saved)
         })
-        .await
+        .await?;
+        tell_saved(host, &running.places.root, &saved);
+        Ok(())
     }
 
     async fn candidate(&self, host: &Host, window: &str, task: u32, letter: &str) -> IdeResult<(Arc<Running>, String)> {
@@ -339,8 +383,15 @@ impl FactoryService {
         }
     }
 
-    fn running(&self, root: &Path) -> Option<Arc<Running>> {
+    pub(crate) fn running(&self, root: &Path) -> Option<Arc<Running>> {
         self.live.lock().get(root).filter(|r| !r.is_stopped()).cloned()
+    }
+
+    /// Lets a start that waits at a limit go past it, this once.
+    pub async fn start_now(&self, host: &Host, window: &str, id: &str) -> IdeResult<()> {
+        let paths = self.paths(host, window)?;
+        let running = self.running(&paths.root).ok_or_else(|| IdeError::unavailable("This project has no factory"))?;
+        gate::start_now(&running, id).await
     }
 
     async fn open(&self, host: &Host, paths: FactoryPaths) -> IdeResult<Option<Arc<Running>>> {
@@ -362,21 +413,18 @@ impl FactoryService {
         if let Some(owner) = Owner::of(&paths).filter(|_| self.started.load(Ordering::Acquire)) {
             return Err(owner.refusal());
         }
+        let shared = host.this.upgrade().ok_or_else(|| IdeError::unavailable("The host is closing"))?;
+        if undo_start::finish_cut_off(&shared, &paths).await? {
+            return Ok(None);
+        }
         let Some(factory) = Factory::open(paths.clone()).await? else { return Ok(None) };
+        discovery::finish_site(&paths, &factory).await;
         self.adopt(host, paths, factory).map(Some)
     }
 
     fn adopt(&self, host: &Host, paths: FactoryPaths, factory: Factory) -> IdeResult<Arc<Running>> {
         let host = host.this.upgrade().ok_or_else(|| IdeError::unavailable("The host is closing"))?;
-        let places = Places {
-            // As its agents have it: a session is only taken into a folder in there.
-            worktrees: agent_worktrees_dir(&paths.root, || {
-                let home = dirs::home_dir().unwrap_or_else(|| host.data_dir.clone());
-                home.join(".openidea").join("worktrees").join(project_key(&paths.root))
-            }),
-            root: paths.root.clone(),
-            data: paths.data,
-        };
+        let places = places_of(&host, &paths);
         let own = FactoryPaths { root: places.root.clone(), data: places.data.clone() };
         if own.data.starts_with(store(&host))
             && let Err(e) = Owner::claim(&host, &own)
@@ -397,6 +445,7 @@ impl FactoryService {
             if self.running(&paths.root).is_some() {
                 return Err(IdeError::invalid("This project already has a factory"));
             }
+            undo_start::finish_cut_off(host, &paths).await?;
             Owner::claim(host, &paths)?;
             let factory = match self.discovery.accept(host, window, &paths, revision).await {
                 Ok(factory) => factory,
@@ -405,6 +454,11 @@ impl FactoryService {
                     return Err(e);
                 }
             };
+            let own_files = factory.read(|s| s.delegation.own_files).await?;
+            // What an undo has to know was noted before anything of the start was there.
+            if own_files == OwnFiles::KeptOut {
+                own_files_changed(&paths, own_files).await;
+            }
             self.adopt(host, paths, factory)?;
         }
         Self::sync_boot(host).await
@@ -588,7 +642,7 @@ impl FactoryService {
         host.blocking(move || resources::cleanup_preview(&places, &state, None, &open)).await
     }
 
-    /// Turns the project's factory off: its members stop at a saved step, its record stays.
+    /// Turns the project's factory off: its members stop as at a pause, its record stays.
     pub async fn turn_off(&self, host: &Arc<Host>, window: &str) -> IdeResult<()> {
         let paths = self.paths(host, window)?;
         // Opened first when it isn't, so that work under way is paused and not refused.
@@ -634,6 +688,7 @@ impl FactoryService {
     pub async fn turn_on(&self, host: &Arc<Host>, window: &str, fresh: bool) -> IdeResult<()> {
         let paths = self.paths(host, window)?;
         let _one = self.opening.lock().await;
+        undo_start::finish_cut_off(host, &paths).await?;
         if fresh {
             return self.start_over(host, &paths).await;
         }
@@ -645,6 +700,7 @@ impl FactoryService {
             let id = uuid::Uuid::new_v4().simple().to_string();
             factory.act(Actor::Person, FactoryRequest { id, action: FactoryAction::Resume }).await?;
         }
+        discovery::finish_site(&paths, &factory).await;
         self.adopt(host, paths, factory)?;
         Self::sync_boot(host).await
     }
@@ -662,8 +718,16 @@ impl FactoryService {
                 agents.archive(&task.id)?;
             }
         }
-        let root = paths.root.clone();
-        host.blocking(move || versions::set_aside(&root, now_ms() as u64)).await
+        let (root, data) = (paths.root.clone(), paths.data.clone());
+        host.blocking(move || {
+            versions::set_aside(&root, now_ms() as u64)?;
+            // The next factory makes its own.
+            match std::fs::remove_file(data.join(made::FILE)) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+                _ => Ok(()),
+            }
+        })
+        .await
     }
 
     pub(super) fn forget(&self, root: &Path) {
@@ -767,6 +831,15 @@ pub async fn design_changed(factory: &Factory, paths: &FactoryPaths) {
     }
 }
 
+/// Git shows or hides the factory's own files as the person has just chosen. A failure only leaves
+/// them shown as before.
+pub(crate) async fn own_files_changed(paths: &FactoryPaths, own: OwnFiles) {
+    let root = paths.root.clone();
+    if let Err(e) = blocking(move || landing::keep_own_files(&root, own)).await {
+        tracing::warn!("factory: the factory's own files: {}", e.message);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -784,5 +857,79 @@ mod tests {
         s.tasks.get_mut(&1).unwrap().card.state = TaskState::Review;
         s.paused = true;
         assert!(!active(&s), "a paused factory stays off");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn opening_writes_the_site_a_cut_off_start_noted_and_only_once() {
+        let p = versions::tests::project();
+        let base = p.dir.path().join("host");
+        std::fs::create_dir_all(&base).unwrap();
+        let host = Host::new(crate::HostConfig::for_test(&base)).shared();
+        let paths = FactoryPaths { root: p.root.clone(), data: p.dir.path().join("data") };
+        let file = p.root.join(ide_workspace::workflow::FILE);
+        let text = || std::fs::read_to_string(&file).unwrap();
+        let own = "# Ours\nversion = 1\n";
+        let wanted = format!("{own}\n[jira]\nbase_url = \"https://jira.example.org\"\nproject = \"CRT\"\n");
+        std::fs::write(&file, own).unwrap();
+
+        // The start noted the site and began the record. Then the app ended.
+        std::fs::create_dir_all(&paths.data).unwrap();
+        made::tests::note(&paths.data, Some(own), &wanted);
+        made::copy(&paths.data, &p.worktrees.join("check-1"), false).unwrap();
+        let noted = made::read(&paths.data).unwrap();
+        let waits = paths.data.join("site-waits");
+        std::fs::write(&waits, "").unwrap();
+        Factory::activate(paths.clone(), on_word::tests::setup()).await.unwrap().close().await.unwrap();
+        assert_eq!(text(), own);
+
+        let open_and_close = async || {
+            let running = host.factory.open(&host, paths.clone()).await.unwrap().expect("there is a factory");
+            assert!(running.factory.is_writer().await);
+            let seen = text();
+            running.shut().await;
+            host.factory.forget(&paths.root);
+            let gone = Arc::downgrade(&running);
+            drop(running);
+            for _ in 0..500 {
+                if gone.strong_count() == 0 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            assert_eq!(gone.strong_count(), 0, "it still has the record");
+            seen
+        };
+        assert_eq!(open_and_close().await, wanted, "it is there before the work begins");
+        assert!(!waits.exists());
+        let site = made::read(&paths.data).unwrap().site.unwrap();
+        assert_eq!(site.now(&paths.root).unwrap(), made::SiteNow::Ours, "an undo takes it out");
+        assert_eq!(open_and_close().await, wanted);
+
+        // Taken out by hand, it does not come back.
+        std::fs::write(&file, own).unwrap();
+        assert_eq!(open_and_close().await, own);
+        assert_eq!(made::read(&paths.data).unwrap(), noted, "opening begins no new list");
+    }
+
+    #[tokio::test]
+    async fn the_choice_about_the_own_files_shows_at_once() {
+        use versions::tests::{git_in, project};
+        let p = project();
+        git_in(&p.root, &["rm", "-r", "-q", "--cached", ".openidea/factory"]);
+        git_in(&p.root, &["commit", "-q", "-m", "without an agreement"]);
+        let paths = FactoryPaths { root: p.root.clone(), data: p.dir.path().join("data") };
+        let shown = || git_in(&p.root, &["status", "--porcelain", "--untracked-files=all"]);
+        let there = shown();
+        assert!(there.contains(".openidea/factory/plan.md"), "{there}");
+        for _ in 0..2 {
+            own_files_changed(&paths, OwnFiles::KeptOut).await;
+            assert_eq!(shown(), "");
+        }
+        own_files_changed(&paths, OwnFiles::InHistory).await;
+        assert_eq!(shown(), there);
+        // Where there is no repository it is only logged.
+        let bare = tempfile::tempdir().unwrap();
+        let paths = FactoryPaths { root: bare.path().to_path_buf(), ..paths };
+        own_files_changed(&paths, OwnFiles::KeptOut).await;
     }
 }

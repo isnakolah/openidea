@@ -6,26 +6,34 @@
 
 pub(super) mod files;
 mod history;
+pub(crate) mod look;
 mod quipu;
+pub(crate) mod repository;
 mod sessions;
+pub(crate) mod talk;
 #[cfg(test)]
 mod tests;
 mod trackers;
+pub(crate) mod trying;
 
-use super::git;
+use super::made::{self, Made, MadeSite};
+use super::resources::Places;
+use super::{blocking, git};
 use crate::Host;
+use crate::ops::jira::SiteSource;
 use crate::project::Project;
 use ide_agent::{AgentConfigChoice, AgentEntry, AgentPrompt, AgentStatus, Isolation, NewAgentTask, SessionScope};
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeEvent, IdeResult};
 use ide_factory::setup::{
-    ADDED, DocFact, Evidence, LEFT_OUT, Machine, NoteFact, Review, Rules, TicketFact, added_path, is_secret_file,
-    source, ticket_changes, understand, understanding_prompt,
+    ADDED, DocFact, Evidence, FIRST_QUESTION, LEFT_OUT, Machine, NoteFact, Review, Rules, TicketFact, added_path,
+    is_secret_file, source, ticket_changes, understand, understanding_prompt,
 };
 use ide_factory::{
-    BriefLine, ExternalMode, Factory, FactoryHost, FactoryKind, FactoryPaths, FactorySnapshot, HostKind, Setup,
-    SetupEdit, SetupFile, SetupStart, Source, SourceState,
+    BriefLine, ExternalMode, Factory, FactoryHost, FactoryKind, FactoryPaths, FactorySnapshot, FollowedFile, HostKind,
+    Message, MessageKind, Setup, SetupCommand, SetupEdit, SetupFile, SetupStart, SkillSource, Source, SourceState,
 };
+use ide_workspace::workflow;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -36,6 +44,8 @@ use trackers::Read;
 
 const REVIEW: &str = "setup.json";
 const SOURCES: &str = "sources.json";
+/// Present from the note of the Jira site in the list of what the factory made until the site is written.
+const SITE_WAITS: &str = "site-waits";
 /// Present while the factory of a project is turned off.
 const OFF: &str = "off";
 const UNDERSTANDING: Duration = Duration::from_secs(180);
@@ -61,11 +71,41 @@ struct Open {
     files: fn(&Path, &Setup) -> Vec<SetupFile>,
     review: Mutex<Option<Review>>,
     reading: Mutex<Option<CancellationToken>>,
+    /// Stops the build and the tests that run on their own, not as part of a reading.
+    trying: Mutex<CancellationToken>,
+    /// Held while the copy of the project is there: there is one at a time.
+    copy: tokio::sync::Mutex<()>,
+    /// Stops the Lead's answers.
+    answering: Mutex<CancellationToken>,
+    /// Held while an answer is written, so that they come in the order of the questions.
+    answer: tokio::sync::Mutex<()>,
+}
+
+/// The steps of a reading, in order.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Step {
+    Branches,
+    Files,
+    PullRequests,
+    Tickets,
+    Conversations,
+    Finished,
+    Building,
+    Testing,
+}
+
+impl Step {
+    /// How much of the whole is read when `part` of this step is.
+    fn share(self, part: f64) -> f64 {
+        // One more than there are, so that the line is full only at the end.
+        (f64::from(self as u8) + 1.0 + part.clamp(0.0, 1.0)) / 9.0
+    }
 }
 
 impl Open {
     fn load(discovery: &Discovery, paths: &FactoryPaths) -> IdeResult<Self> {
         let file = paths.data.join(REVIEW);
+        trying::clear_left_over(paths);
         let mut kinds = (discovery.kinds)();
         // The project's own kinds.
         for kind in ide_factory::kinds::all(&paths.root) {
@@ -81,16 +121,65 @@ impl Open {
             kinds,
             files: discovery.files,
             reading: Mutex::new(None),
+            trying: Mutex::default(),
+            copy: tokio::sync::Mutex::default(),
+            answering: Mutex::default(),
+            answer: tokio::sync::Mutex::default(),
         })
     }
 
+    /// The review, also after the factory started from it.
     fn setup(&self) -> Option<Setup> {
-        self.review.lock().as_ref().filter(|r| r.accepted_ms.is_none()).map(|r| r.setup.clone())
+        self.review.lock().as_ref().map(|r| r.setup.clone())
+    }
+
+    /// The review as long as nothing was started from it.
+    fn unaccepted(&self) -> IdeResult<Setup> {
+        let setup = self.setup().ok_or_else(|| IdeError::not_found("No setup is open for this project"))?;
+        if setup.accepted_ms.is_some() {
+            return Err(IdeError::new(ErrorKind::OutOfSync, "The factory was already started from this review"));
+        }
+        Ok(setup)
+    }
+
+    fn named_tickets(&self) -> Vec<String> {
+        self.review.lock().as_ref().map(|r| named_tickets(&r.evidence)).unwrap_or_default()
+    }
+
+    /// Stops everything that is under way for the review.
+    fn stop(&self) {
+        if let Some(cancel) = self.reading.lock().as_ref() {
+            cancel.cancel();
+        }
+        self.trying.lock().cancel();
+        self.answering.lock().cancel();
+    }
+
+    /// Changes what is shown and does not keep it: a restart begins that part again.
+    fn show(&self, f: impl FnOnce(&mut Review)) {
+        if let Some(review) = self.review.lock().as_mut() {
+            f(review);
+        }
+    }
+
+    /// Says how far the reading is.
+    fn step(&self, step: Step, part: f64, words: impl Into<String>) {
+        self.show(|r| {
+            if r.setup.reading {
+                r.setup.progress = Some(words.into());
+                r.setup.share = Some(step.share(part));
+                talk::doing(r, step);
+            }
+        });
     }
 
     /// Changes the review with the rules for concluding from it, and keeps it.
     fn change<R>(&self, f: impl FnOnce(&mut Review, &Rules<'_>) -> IdeResult<R>) -> IdeResult<R> {
-        let files = |setup: &Setup| (self.files)(&self.root, setup);
+        let files = |setup: &Setup| {
+            let mut files = (self.files)(&self.root, setup);
+            files.extend(trackers::site_change(&self.root, setup).map(trackers::workflow_file));
+            files
+        };
         let mut slot = self.review.lock();
         let mut next = slot.clone().ok_or_else(|| IdeError::not_found("No setup is open for this project"))?;
         let made = f(&mut next, &Rules { kinds: &self.kinds, files: &files })?;
@@ -125,7 +214,7 @@ impl Open {
         state: SourceState,
         detail: String,
         read: u32,
-        found: impl FnOnce(&mut Evidence),
+        found: impl FnOnce(&mut Review),
     ) -> IdeResult<()> {
         self.change(|r, rules| {
             // Left out by the person while it was read.
@@ -139,8 +228,9 @@ impl Open {
                 s.total = None;
                 s.last_ms = Some(now_ms());
             }
-            found(&mut r.evidence);
+            found(r);
             r.conclude(rules);
+            talk::write(r);
             Ok(())
         })
     }
@@ -152,7 +242,9 @@ impl Open {
         }
         self.progress(id, 0, None);
         match read_text(&self.root, id, cancel) {
-            Ok(text) => self.end(id, SourceState::Done, text.detail(), text.count(), |e| text.put(e, id)),
+            Ok(text) => self.end(id, SourceState::Done, text.detail(), text.count(), |r| {
+                text.put(&mut r.evidence, id);
+            }),
             Err(e) => {
                 if e.kind == ErrorKind::Cancelled
                     && let Some(s) = self.review.lock().as_mut().and_then(|r| r.source(id))
@@ -241,7 +333,7 @@ impl Discovery {
         Ok(open)
     }
 
-    /// The open review, continued after a restart; `None` when none is open.
+    /// The review, continued after a restart; `None` when there is none. One that was accepted says when.
     pub fn current(&self, paths: &FactoryPaths) -> IdeResult<Option<Setup>> {
         Ok(self.open(paths)?.setup())
     }
@@ -263,7 +355,7 @@ impl Discovery {
             return Ok(setup);
         }
         let idea = start.idea.as_deref().map(str::trim).filter(|i| !i.is_empty());
-        let goes_on = open.setup().is_some_and(|s| s.idea.is_none() && idea.is_none());
+        let goes_on = open.unaccepted().is_ok_and(|s| s.idea.is_none() && idea.is_none());
         if !goes_on {
             let mut review = Review::new(&start, of_project(host, &paths.root), machine, &open.kinds)?;
             if idea.is_none() && quipu::find(&paths.root).is_some() {
@@ -282,10 +374,12 @@ impl Discovery {
             // With an idea only the agent that works out what the person wants has anything to do.
             let asks = r.setup.sources.iter().any(|s| s.state == SourceState::Waiting);
             r.setup.reading = r.setup.external == ExternalMode::None && (r.setup.idea.is_none() || asks);
+            r.setup.stopped = false;
             if goes_on {
                 read_again(&mut r.setup.sources, now_ms());
             }
             r.conclude(rules);
+            talk::write(r);
             Ok(())
         })?;
         let setup = open.setup().ok_or_else(|| IdeError::internal("the setup is gone"))?;
@@ -296,20 +390,7 @@ impl Discovery {
             let sink = project.sink.clone();
             super::spawn(&host.runtime.clone(), async move {
                 let ended = read(&host, &window, &project, &open, &cancel).await;
-                let kept = open.change(|r, rules| {
-                    r.setup.reading = false;
-                    for s in r.setup.sources.iter_mut().filter(|s| s.state == SourceState::Reading) {
-                        s.state = SourceState::Waiting;
-                    }
-                    if let Err(e) = ended
-                        && e.kind != ErrorKind::Cancelled
-                    {
-                        r.setup.error = Some(e.message);
-                    }
-                    r.conclude(rules);
-                    Ok(())
-                });
-                if let Err(e) = kept {
+                if let Err(e) = open.ended(ended) {
                     tracing::warn!("keeping the setup: {e}");
                 }
                 *open.reading.lock() = None;
@@ -321,12 +402,10 @@ impl Discovery {
         Ok(setup)
     }
 
-    /// One correction by the person, on the revision they read.
+    /// One correction by the person. One that names what it is about counts at any revision.
     pub fn edit(&self, paths: &FactoryPaths, revision: u32, edit: SetupEdit) -> IdeResult<Setup> {
         let open = self.open(paths)?;
-        if open.setup().is_none() {
-            return Err(IdeError::not_found("No setup is open for this project"));
-        }
+        open.unaccepted()?;
         let mut edit = edit;
         if let SetupEdit::AddSource { path } = &mut edit {
             *path = path.trim().trim_end_matches(['/', '\\']).to_owned();
@@ -338,7 +417,8 @@ impl Discovery {
             _ => None,
         };
         let setup = open.change(|r, rules| {
-            r.edit(revision, edit, rules)?;
+            edited(r, revision, edit, rules, &open.root)?;
+            talk::write(r);
             Ok(r.setup.clone())
         })?;
         let Some(id) = added else { return Ok(setup) };
@@ -351,12 +431,24 @@ impl Discovery {
         open.setup().ok_or_else(|| IdeError::not_found("No setup is open for this project"))
     }
 
-    /// Stops reading. What was read stays for the next time.
+    /// Stops reading, building and testing. What was read stays for the next time.
     pub fn cancel(&self, paths: &FactoryPaths) -> IdeResult<()> {
-        if let Some(cancel) = self.open(paths)?.reading.lock().as_ref() {
-            cancel.cancel();
-        }
+        self.open(paths)?.stop();
         Ok(())
+    }
+
+    /// The start was undone: the review it was made from is open again, as it was.
+    pub(crate) fn taken_back(&self, paths: &FactoryPaths) -> IdeResult<()> {
+        let open = self.open(paths)?;
+        if open.setup().is_none() {
+            return Ok(());
+        }
+        open.change(|r, rules| {
+            r.accept(None);
+            r.conclude(rules);
+            talk::write(r);
+            Ok(())
+        })
     }
 
     /// Accepts the review as it was read at `revision`, as a whole: the project's files and the
@@ -369,23 +461,27 @@ impl Discovery {
         revision: u32,
     ) -> IdeResult<Factory> {
         let open = self.open(paths)?;
-        let review = {
+        let mut review = {
             let slot = open.review.lock();
-            let review = slot
-                .as_ref()
-                .filter(|r| r.accepted_ms.is_none())
-                .ok_or_else(|| IdeError::not_found("No setup is open for this project"))?;
+            let review = slot.as_ref().ok_or_else(|| IdeError::not_found("No setup is open for this project"))?;
             review.acceptable(revision)?;
             review.clone()
         };
+        // From here on the team builds and answers.
+        open.stop();
+        // The copy and the folder made for it are gone before the start notes what is there. One that
+        // takes longer doesn't hold up the start.
+        let _copy = tokio::time::timeout(look::STOPPING, open.copy.lock()).await.ok();
+        nothing_goes_on(&mut review);
         if review.setup.idea.is_some() {
             begin(host, paths, &review.setup).await?;
         }
-        let factory = Factory::activate(paths.clone(), review.setup.clone()).await?;
+        let factory = activated(paths, super::places_of(host, paths), review.setup).await?;
         let _ = std::fs::remove_file(paths.data.join(OFF));
         keep_sources(paths, &review.evidence.tickets)?;
         open.change(|r, _| {
-            r.accepted_ms = Some(now_ms());
+            r.accept(Some(now_ms()));
+            nothing_goes_on(r);
             Ok(())
         })?;
         if let Ok(project) = host.project(window) {
@@ -485,12 +581,9 @@ impl Discovery {
         let project = host.project(window)?;
         let cancel = CancellationToken::new();
         let before = kept_sources(paths)?;
-        let mut keys: Vec<String> =
-            before.tickets.iter().filter(|t| t.provider == "Jira").map(|t| t.label.clone()).collect();
         let (root, git) = (project.root.clone(), project.git_executable());
         let stop = cancel.clone();
-        // Commits name the Jira tickets.
-        let (with_commits, with_github) = (wants(source::COMMITS) || wants(source::JIRA), wants(source::GITHUB));
+        let (with_commits, with_github) = (wants(source::COMMITS), wants(source::GITHUB));
         let (commits, github) = host
             .blocking(move || {
                 let commits = with_commits.then(|| -> IdeResult<_> {
@@ -503,18 +596,18 @@ impl Discovery {
                 Ok((commits.map(|c| c.map_err(|e| e.message)), github))
             })
             .await?;
-        if let Some(Ok(commits)) = &commits {
-            keys.extend(commits.iter().flat_map(|c| &c.refs).filter(|r| !r.starts_with('#')).cloned());
-        }
-        let commits = commits.filter(|_| wants(source::COMMITS));
         let failed = |e: IdeError| Read::Failed(e.message);
         let github = github.map(|read| read.unwrap_or_else(failed));
         let jira = match wants(source::JIRA) {
-            true => Some(trackers::jira(host, window, &keys, &cancel).await.unwrap_or_else(failed)),
+            true => {
+                let known = before.tickets.iter().filter(|t| t.provider == "Jira").map(|t| &t.label);
+                let keys: Vec<String> = known.chain(before.tickets.iter().flat_map(|t| &t.refs)).cloned().collect();
+                Some(trackers::jira(host, window, &paths.root, &keys, &cancel).await.unwrap_or_else(failed))
+            }
             false => None,
         };
         let azure = match wants(source::AZURE) {
-            true => Some(trackers::azure(host, window, &cancel).await.unwrap_or_else(failed)),
+            true => Some(trackers::azure(host, window, &paths.root, &cancel).await.unwrap_or_else(failed)),
             false => None,
         };
 
@@ -526,7 +619,7 @@ impl Discovery {
         {
             let Some(read) = read else { continue };
             let (state, detail, count) = match read {
-                Read::Tickets { tickets: new, cut } => {
+                Read::Tickets { tickets: new, cut, .. } => {
                     let count = new.len();
                     // A shorter answer doesn't mean the older tickets are gone.
                     tickets.retain(|t| t.provider != provider || (cut && !new.iter().any(|n| n.label == t.label)));
@@ -679,6 +772,264 @@ impl Discovery {
     }
 }
 
+impl Open {
+    /// The reading is over, as far as it came.
+    fn ended(&self, ended: IdeResult<()>) -> IdeResult<()> {
+        self.change(|r, rules| {
+            r.setup.reading = false;
+            r.setup.progress = None;
+            r.setup.share = None;
+            // One that was asked for on its own goes on.
+            if self.copy.try_lock().is_ok() {
+                r.facts().nothing_runs();
+            }
+            for s in r.setup.sources.iter_mut().filter(|s| s.state == SourceState::Reading) {
+                s.state = SourceState::Waiting;
+            }
+            if let Err(e) = ended {
+                // Half of it is no plan to start from.
+                r.setup.stopped = r.setup.idea.is_none();
+                if e.kind != ErrorKind::Cancelled {
+                    r.setup.error = Some(e.message);
+                }
+            }
+            r.conclude(rules);
+            talk::write(r);
+            Ok(())
+        })
+    }
+}
+
+/// The factory starts: no command is running and no answer is being written for the review any more.
+fn nothing_goes_on(r: &mut Review) {
+    r.setup.talk.retain(|l| !l.pending);
+    if let Some(facts) = &mut r.setup.facts {
+        facts.nothing_runs();
+    }
+}
+
+/// Makes one correction with what the host knows about it: a followed file's lines, and the talk
+/// that goes with the answer to the Lead's question.
+fn edited(r: &mut Review, revision: u32, mut edit: SetupEdit, rules: &Rules<'_>, root: &Path) -> IdeResult<()> {
+    let mut followed = None;
+    if let SetupEdit::Follow { path, on: true } = &mut edit {
+        *path = path.trim().trim_end_matches(['/', '\\']).to_owned();
+        // A skill the person takes back has no path in the project.
+        let back = r.edits.iter().any(|e| matches!(e, SetupEdit::Follow { path: p, on: false } if p == path));
+        if !back {
+            let real = added_place(root, path)?;
+            // The team works in copies of the project and finds only what is in it.
+            if !ide_core::canonicalize(root).is_ok_and(|root| real.starts_with(root)) {
+                return Err(IdeError::invalid("The team can only follow what is in the project"));
+            }
+            let found = files::followed(root, path);
+            followed =
+                Some(found.ok_or_else(|| IdeError::invalid(format!("{path} is not a text file and not a folder")))?);
+        }
+    }
+    let answer = match &edit {
+        SetupEdit::AnswerQuestion { line, text } => {
+            let asks = |l: &&ide_factory::SetupLine| l.id == *line && l.question.as_deref() == Some(FIRST_QUESTION);
+            r.setup.talk.iter().find(asks).map(|_| text.trim().to_owned())
+        }
+        SetupEdit::Answer { question, option } if question == FIRST_QUESTION => {
+            let asked = r.setup.questions.iter().find(|q| q.id == *question);
+            asked.and_then(|q| q.options.get(*option as usize)).cloned()
+        }
+        _ => None,
+    };
+    r.edit(revision, edit, rules)?;
+    if let Some(file) = followed {
+        r.facts().follow(file);
+    }
+    if let Some(answer) = answer {
+        talk::answered(r, &answer);
+    }
+    Ok(())
+}
+
+/// Starts the factory. The Jira site goes into the workflow file in two steps: what will be written
+/// and what the file held is noted first, so that undoing the start takes out exactly that, also
+/// when the app ends between the two. [`finish_site`] does the second step, then or at the next open.
+async fn activated(paths: &FactoryPaths, places: Places, mut setup: Setup) -> IdeResult<Factory> {
+    let read = setup.clone();
+    let (site, held) = blocking(move || {
+        let site = trackers::site_change(&places.root, &read);
+        let held = note_start(&places, site.clone())?;
+        Ok((site, held))
+    })
+    .await?;
+    // The file may have changed since the review was read.
+    setup.files.retain(|f| f.path != workflow::FILE);
+    setup.files.extend(site.map(trackers::workflow_file));
+    let started = Factory::activate(paths.clone(), setup).await;
+    match &started {
+        Ok(factory) => finish_site(paths, factory).await,
+        // Then the list is that of the factory that is there.
+        Err(e) if e.kind == ErrorKind::AlreadyExists => {
+            let data = paths.data.clone();
+            if let Err(e) = blocking(move || put_back(&data, held)).await {
+                tracing::warn!("factory: the list of what the factory made: {}", e.message);
+            }
+        }
+        Err(_) => {}
+    }
+    started
+}
+
+/// What was there before a start noted anything.
+struct Held {
+    list: Option<Vec<u8>>,
+    waits: bool,
+}
+
+/// Notes what undoing the start has to know, before anything of the start is there.
+fn note_start(places: &Places, site: Option<MadeSite>) -> IdeResult<Held> {
+    std::fs::create_dir_all(&places.data)?;
+    let held = note_site(&places.data, site)?;
+    made::begin(places)?;
+    Ok(held)
+}
+
+/// Notes `site` in the list of what the factory makes, and that it still has to be written.
+fn note_site(data: &Path, site: Option<MadeSite>) -> IdeResult<Held> {
+    let list = data.join(made::FILE);
+    let text = match std::fs::read(&list) {
+        Ok(text) => Some(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e.into()),
+    };
+    let held = Held { list: text, waits: data.join(SITE_WAITS).exists() };
+    let waits = site.is_some();
+    if waits || held.list.is_some() {
+        // The start begins a new list, whatever an earlier factory left.
+        let made = Made { site, ..made::read(data).unwrap_or_default() };
+        let text = serde_json::to_vec_pretty(&made).map_err(|e| IdeError::internal(e.to_string()))?;
+        std::fs::create_dir_all(data)?;
+        ide_vfs::write_atomic_private(&list, &text)?;
+    }
+    site_waits(data, waits)?;
+    Ok(held)
+}
+
+fn put_back(data: &Path, held: Held) -> IdeResult<()> {
+    let list = data.join(made::FILE);
+    match held.list {
+        Some(text) => ide_vfs::write_atomic_private(&list, &text).map(drop)?,
+        None => gone(&list)?,
+    }
+    site_waits(data, held.waits)
+}
+
+fn site_waits(data: &Path, waits: bool) -> IdeResult<()> {
+    let mark = data.join(SITE_WAITS);
+    if waits { ide_vfs::write_atomic_private(&mark, b"").map(drop) } else { gone(&mark) }
+}
+
+fn gone(file: &Path) -> IdeResult<()> {
+    match std::fs::remove_file(file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
+}
+
+/// Writes the Jira site a start noted and did not come to write, before the factory's work begins.
+/// A workflow file that changed since the note stays, and the person is told once what to add.
+/// What fails is tried again at the next open.
+pub(super) async fn finish_site(paths: &FactoryPaths, factory: &Factory) {
+    // Another process that has the factory does it.
+    if !paths.data.join(SITE_WAITS).exists() || !factory.is_writer().await {
+        return;
+    }
+    let done = async {
+        let at = paths.clone();
+        if let Some(text) = blocking(move || write_site(&at.root, &at.data)).await? {
+            factory
+                .record(move |c| {
+                    if c.state.book.said.insert(SITE_WAITS.into(), String::new()).is_none() {
+                        let notice = notice(&text, c.now_ms);
+                        c.state.messages.push(notice);
+                    }
+                    Ok(())
+                })
+                .await?;
+        }
+        let data = paths.data.clone();
+        blocking(move || site_waits(&data, false)).await
+    };
+    let done: IdeResult<()> = done.await;
+    if let Err(e) = done {
+        tracing::warn!("factory: the Jira site in the workflow file: {}", e.message);
+    }
+}
+
+/// Writes what was noted when the file still holds what it held then, and below what the person
+/// wrote. Otherwise it answers what the person has to know, if anything.
+fn write_site(root: &Path, data: &Path) -> IdeResult<Option<String>> {
+    let Some(site) = made::read(data)?.site else { return Ok(None) };
+    // One that can't be read as text is not as it was.
+    let now = match made::workflow_file(root) {
+        Err(e) if e.kind != ErrorKind::InvalidInput => return Err(e),
+        now => now.ok(),
+    };
+    let path = root.join(workflow::FILE);
+    if now.as_ref() == Some(&site.before) {
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        return ide_vfs::write_atomic(&path, site.text.as_bytes()).map(|_| None);
+    }
+    let named = |text: &str| workflow::Workflow::parse(text).is_ok_and(|w| w.jira.is_some());
+    if now.as_ref().and_then(Option::as_deref).is_some_and(named) {
+        return Ok(None);
+    }
+    let Some((_, lines)) = site.text.rsplit_once("\n[jira]\n") else { return Ok(None) };
+    let start = if now == Some(None) { format!("version = {}\n\n", workflow::VERSION) } else { String::new() };
+    Ok(Some(format!(
+        "The Jira site was not added to {}, because the file changed before that was done. Until it is \
+         there, the board reads no tickets from Jira. Add this at the end of the file:\n\n```toml\n{start}[jira]\n{}\n```",
+        workflow::FILE,
+        lines.trim_end()
+    )))
+}
+
+/// A message of the factory in the talk with the Lead that asks nobody for anything.
+fn notice(text: &str, at_ms: f64) -> Message {
+    Message {
+        id: uuid::Uuid::new_v4().simple().to_string(),
+        task: None,
+        kind: MessageKind::Notice,
+        author: "Factory".into(),
+        text: text.into(),
+        at_ms,
+        edited_ms: None,
+        earlier: Vec::new(),
+        reply_to: None,
+        round: None,
+        candidate: None,
+        deliveries: Vec::new(),
+        proof: Vec::new(),
+        grant: None,
+        decision: None,
+        change: None,
+        links: Vec::new(),
+        pin: None,
+        trail: None,
+        about: None,
+        passed: Vec::new(),
+        through: None,
+    }
+}
+
+/// The Jira tickets that what was read so far names.
+fn named_tickets(e: &Evidence) -> Vec<String> {
+    let said = e.commits.iter().flat_map(|c| &c.refs).chain(e.sessions.iter().flat_map(|s| &s.refs));
+    let mut keys: Vec<String> = said.chain(e.tickets.iter().flat_map(|t| &t.refs)).cloned().collect();
+    keys.extend(e.branches.iter().flat_map(|b| trackers::branch_keys(&b.name)));
+    keys.retain(|key| ide_jira::is_issue_key(key));
+    keys
+}
+
 fn told(sink: &ide_core::SharedSink) {
     sink.emit(IdeEvent::FactoryChanged { revision: 0, tasks: Vec::new() });
 }
@@ -763,7 +1114,8 @@ async fn machine(host: &Arc<Host>, window: &str) -> Machine {
     }
 }
 
-/// Reads every wanted source. A source that fails says so and the others go on.
+/// Reads every wanted source, then builds and tests a copy. A source that fails says so and the
+/// others go on.
 async fn read(
     host: &Arc<Host>,
     window: &str,
@@ -771,28 +1123,29 @@ async fn read(
     open: &Arc<Open>,
     cancel: &CancellationToken,
 ) -> IdeResult<()> {
-    let sink = project.sink.clone();
-    let (o, stop, git) = (open.clone(), cancel.clone(), project.git_executable());
-    let agents = project.agents.clone();
-    let home = dirs::home_dir();
-    let idea = open.setup().is_some_and(|s| s.idea.is_some());
-    if !idea {
+    if open.setup().is_some_and(|s| s.idea.is_some()) {
+        return understanding(project, open, cancel).await;
+    }
+    let git = project.git_executable();
+    let trackers = {
+        let (o, stop, git, sink) = (open.clone(), cancel.clone(), git.clone(), project.sink.clone());
+        let (at, window) = (host.clone(), window.to_owned());
         host.blocking(move || {
             let tell = || told(&sink);
-            read_local(&o, git.as_deref(), &stop, &tell)?;
-            read_sessions(&o, git.as_deref(), &sessions::Homes::find(home), &stop, &tell, || own_and_external(&agents))
+            read_branches(&o, git.as_deref(), &stop, &tell)?;
+            read_files(&o, &stop, &tell)?;
+            run_configurations(&o, &at, &window)?;
+            tell();
+            Ok(look::trackers(&o.root))
         })
-        .await?;
-    }
-
-    let keys: Vec<String> = {
-        let review = open.review.lock();
-        let e = review.as_ref().map(|r| &r.evidence);
-        let commits = e.into_iter().flat_map(|e| &e.commits).flat_map(|c| &c.refs);
-        let sessions = e.into_iter().flat_map(|e| &e.sessions).flat_map(|s| &s.refs);
-        commits.chain(sessions).filter(|r| !r.starts_with('#')).cloned().collect()
+        .await?
     };
+    let uses = |name: &str| trackers.iter().any(|t| t == name);
+
     if open.wanted(source::GITHUB) {
+        if uses("GitHub") {
+            open.step(Step::PullRequests, 0.0, "Issues and pull requests on GitHub");
+        }
         open.progress(source::GITHUB, 0, None);
         told(&project.sink);
         let (root, stop) = (open.root.clone(), cancel.clone());
@@ -800,63 +1153,126 @@ async fn read(
         took(open, source::GITHUB, read)?;
         told(&project.sink);
     }
-    if open.wanted(source::JIRA) {
-        open.progress(source::JIRA, 0, None);
-        took(open, source::JIRA, trackers::jira(host, window, &keys, cancel).await)?;
-        told(&project.sink);
-    }
     if open.wanted(source::AZURE) {
-        open.progress(source::AZURE, 0, None);
-        took(open, source::AZURE, trackers::azure(host, window, cancel).await)?;
-        told(&project.sink);
-    }
-    if open.wanted(source::AGENT) {
-        open.progress(source::AGENT, 0, None);
-        told(&project.sink);
-        let prompt = {
-            let review = open.review.lock();
-            review.as_ref().map(|r| understanding_prompt(r, &open.kinds)).unwrap_or_default()
-        };
-        match ask_agent(project, &open.root, prompt, cancel).await {
-            Ok((name, answer)) => open.change(|r, rules| {
-                let (state, detail) = match understand(&answer, &r.evidence, &r.setup.found) {
-                    Ok(understood) => {
-                        r.understood = understood;
-                        (SourceState::Done, format!("{name} read the findings. Only what they back up is used."))
-                    }
-                    Err(_) => (
-                        SourceState::Failed,
-                        format!("{name}'s answer could not be used. The cards come from the records alone."),
-                    ),
-                };
-                if let Some(s) = r.source(source::AGENT) {
-                    s.state = state;
-                    s.detail = detail;
-                    s.last_ms = Some(now_ms());
-                }
-                r.conclude(rules);
-                Ok(())
-            })?,
-            Err(e) if e.kind == ErrorKind::Cancelled => return Err(e),
-            Err(e) => open.end(
-                source::AGENT,
-                // A failure is tried again with the next start; a missing agent is not.
-                if e.kind == ErrorKind::NotFound { SourceState::Skipped } else { SourceState::Failed },
-                format!(
-                    "{}. {}",
-                    e.message.trim_end_matches('.'),
-                    if open.setup().is_some_and(|s| s.idea.is_some()) {
-                        "The goal is your sentence as it is. Edit the plan to say it in more lines."
-                    } else {
-                        "Titles come from commits and tickets as they are, and who uses it is not worked out."
-                    }
-                ),
-                0,
-                |_| {},
-            )?,
+        if uses("Azure DevOps") {
+            open.step(Step::PullRequests, 0.5, "Pull requests in Azure DevOps");
         }
+        open.progress(source::AZURE, 0, None);
+        told(&project.sink);
+        took(open, source::AZURE, trackers::azure(host, window, &open.root, cancel).await)?;
+        told(&project.sink);
     }
+    // The person's own site says nothing about this project until something names a ticket. The
+    // conversations may be the first to do so.
+    let site = trackers::jira_site(host, window).await.ok().flatten();
+    let later = site == Some(SiteSource::Saved) && open.named_tickets().is_empty();
+    if !later {
+        read_jira(host, window, project, open, site.is_some(), cancel).await?;
+    }
+    {
+        let (o, stop, sink) = (open.clone(), cancel.clone(), project.sink.clone());
+        let (agents, homes) = (project.agents.clone(), sessions::Homes::find(dirs::home_dir()));
+        host.blocking(move || {
+            let tell = || told(&sink);
+            read_sessions(&o, git.as_deref(), &homes, &stop, &tell, || own_and_external(&agents))?;
+            read_finished(&o, git.as_deref(), &stop, &tell)
+        })
+        .await?;
+    }
+    if later {
+        read_jira(host, window, project, open, false, cancel).await?;
+    }
+    let tell = || told(&project.sink);
+    let tried = async {
+        let tried = trying::while_reading(open, cancel, &tell).await;
+        // The agent may still be at it.
+        open.step(Step::Testing, 0.5, "Writing the plan");
+        tell();
+        tried
+    };
+    let (tried, understood) = tokio::join!(tried, understanding(project, open, cancel));
+    tried.and(understood)
+}
+
+/// `steps`: whether the line of the reading says so.
+async fn read_jira(
+    host: &Arc<Host>,
+    window: &str,
+    project: &Arc<Project>,
+    open: &Open,
+    steps: bool,
+    cancel: &CancellationToken,
+) -> IdeResult<()> {
+    if !open.wanted(source::JIRA) {
+        return Ok(());
+    }
+    if steps {
+        open.step(Step::Tickets, 0.0, "Jira tickets");
+    }
+    open.progress(source::JIRA, 0, None);
+    told(&project.sink);
+    let keys = open.named_tickets();
+    let read = trackers::jira(host, window, &open.root, &keys, cancel).await;
+    if let Ok(Read::Tickets { tickets, total: Some(total), .. }) = &read
+        && steps
+    {
+        let shown = tickets.iter().filter(|t| t.open).count() as u32;
+        open.step(Step::Tickets, 1.0, format!("Jira tickets, {shown} of {}", (*total).max(shown)));
+    }
+    took(open, source::JIRA, read)?;
+    told(&project.sink);
     Ok(())
+}
+
+/// Lets an agent say what the findings mean.
+async fn understanding(project: &Arc<Project>, open: &Arc<Open>, cancel: &CancellationToken) -> IdeResult<()> {
+    if !open.wanted(source::AGENT) {
+        return Ok(());
+    }
+    open.progress(source::AGENT, 0, None);
+    told(&project.sink);
+    let prompt = {
+        let review = open.review.lock();
+        review.as_ref().map(|r| understanding_prompt(r, &open.kinds)).unwrap_or_default()
+    };
+    match ask_agent(project, &open.root, prompt, cancel).await {
+        Ok((name, answer)) => open.change(|r, rules| {
+            let (state, detail) = match understand(&answer, &r.evidence, &r.setup.found) {
+                Ok(understood) => {
+                    r.understood = understood;
+                    (SourceState::Done, format!("{name} read the findings. Only what they back up is used."))
+                }
+                Err(_) => (
+                    SourceState::Failed,
+                    format!("{name}'s answer could not be used. The cards come from the records alone."),
+                ),
+            };
+            if let Some(s) = r.source(source::AGENT) {
+                s.state = state;
+                s.detail = detail;
+                s.last_ms = Some(now_ms());
+            }
+            r.conclude(rules);
+            Ok(())
+        }),
+        Err(e) if e.kind == ErrorKind::Cancelled => Err(e),
+        Err(e) => open.end(
+            source::AGENT,
+            // A failure is tried again with the next start; a missing agent is not.
+            if e.kind == ErrorKind::NotFound { SourceState::Skipped } else { SourceState::Failed },
+            format!(
+                "{}. {}",
+                e.message.trim_end_matches('.'),
+                if open.setup().is_some_and(|s| s.idea.is_some()) {
+                    "The goal is your sentence as it is. Edit the plan to say it in more lines."
+                } else {
+                    "Titles come from commits and tickets as they are, and who uses it is not worked out."
+                }
+            ),
+            0,
+            |_| {},
+        ),
+    }
 }
 
 fn tickets_line(count: usize, cut: bool) -> String {
@@ -866,10 +1282,11 @@ fn tickets_line(count: usize, cut: bool) -> String {
 
 fn took(open: &Open, id: &str, read: IdeResult<Read>) -> IdeResult<()> {
     match read {
-        Ok(Read::Tickets { tickets, cut }) => {
-            open.end(id, SourceState::Done, tickets_line(tickets.len(), cut), tickets.len() as u32, |e| {
-                e.forget(id);
-                e.tickets.extend(tickets);
+        Ok(Read::Tickets { tickets, cut, total }) => {
+            open.end(id, SourceState::Done, tickets_line(tickets.len(), cut), tickets.len() as u32, |r| {
+                r.evidence.forget(id);
+                r.evidence.tickets.extend(tickets);
+                count(r, id, total);
             })
         }
         Ok(Read::NotUsed(why)) => open.end(id, SourceState::Skipped, why, 0, |_| {}),
@@ -877,6 +1294,26 @@ fn took(open: &Open, id: &str, read: IdeResult<Read>) -> IdeResult<()> {
         Ok(Read::Failed(why)) => open.end(id, SourceState::Failed, why, 0, |_| {}),
         Err(e) => open.failed(id, e),
     }
+}
+
+/// Counts the tickets of the source `id`, the person's and those of others. `total`: all open ones
+/// the tracker has for the project.
+fn count(r: &mut Review, id: &str, total: Option<u32>) {
+    let tracker = match id {
+        source::GITHUB => "GitHub",
+        source::JIRA => "Jira",
+        _ => "Azure DevOps",
+    };
+    let tickets = std::mem::take(&mut r.evidence.tickets);
+    let facts = r.facts();
+    facts.count_tickets(tracker, &tickets, total);
+    if let Some(total) = total
+        && let Some(counts) = facts.tickets.iter_mut().find(|t| t.tracker == tracker)
+    {
+        // Most tickets of others are only counted, never read.
+        counts.others = counts.others.max(total.saturating_sub(counts.mine));
+    }
+    r.evidence.tickets = tickets;
 }
 
 /// Folders that hold keys and sign-ins, whatever their files are called.
@@ -995,44 +1432,26 @@ fn read_text(root: &Path, id: &str, cancel: &CancellationToken) -> IdeResult<Tex
     Ok(out)
 }
 
-/// The project's files and its Git history.
-fn read_local(open: &Open, git: Option<&Path>, cancel: &CancellationToken, tell: &dyn Fn()) -> IdeResult<()> {
+/// The branches and the checkouts: what is under way.
+fn read_branches(open: &Open, git: Option<&Path>, cancel: &CancellationToken, tell: &dyn Fn()) -> IdeResult<()> {
     let root = open.root.as_path();
+    open.step(Step::Branches, 0.0, "Branches and worktrees");
+    tell();
     let branch = history::main_branch(root, git, cancel)?;
-    let listing = files::list(root, cancel)?;
-    let facts = files::facts(root, &listing);
-    // Shown once with the review; a skill that can't be read says why itself.
-    let skills = super::skills::for_review(&open.paths, dirs::home_dir().as_deref(), now_ms())?;
-    open.change(|r, _| {
-        r.setup.skills = skills;
-        // What the person left out stays out.
-        let skipped = r.source(source::CHECKS).is_none_or(|s| s.state == SourceState::Skipped);
-        r.evidence.project = facts.clone();
+    let state = look::git_state(root, branch.is_some());
+    let branches = match &branch {
+        Some(main) if open.wanted(source::COMMITS) => Some(history::branches(root, git, main, cancel)?),
+        _ => None,
+    };
+    open.change(|r, rules| {
+        r.facts().git = state;
         r.evidence.project.branch = branch.clone().unwrap_or_default();
-        if skipped {
-            r.evidence.forget(source::CHECKS);
+        if let Some(branches) = branches {
+            r.evidence.branches = branches;
         }
+        r.conclude(rules);
         Ok(())
     })?;
-    if open.wanted(source::COMMITS) {
-        open.progress(source::COMMITS, 0, None);
-        tell();
-        match branch.as_deref().map(|b| history::commits(root, git, b, cancel)) {
-            None => open.end(source::COMMITS, SourceState::Skipped, "There are no commits yet".into(), 0, |_| {})?,
-            Some(Ok((commits, left))) => {
-                let mut detail = many(commits.len(), "commit", "commits");
-                if left > 0 {
-                    detail.push_str(&format!(". {left} older ones were not read"));
-                }
-                open.end(source::COMMITS, SourceState::Done, detail, commits.len() as u32, |e| {
-                    e.commits = commits;
-                    files::areas_from_history(e);
-                })?;
-            }
-            Some(Err(e)) => open.failed(source::COMMITS, e)?,
-        }
-        tell();
-    }
     if open.wanted(source::WORKTREES) {
         match history::worktrees(root, git, cancel) {
             Ok((trees, unread)) => {
@@ -1044,24 +1463,70 @@ fn read_local(open: &Open, git: Option<&Path>, cancel: &CancellationToken, tell:
                 if !unread.is_empty() {
                     detail.push_str(&format!(". Not readable: {}", unread.join(", ")));
                 }
-                open.end(source::WORKTREES, SourceState::Done, detail, trees.len() as u32, |e| e.worktrees = trees)?;
+                open.end(source::WORKTREES, SourceState::Done, detail, trees.len() as u32, |r| {
+                    r.facts().left_alone(&trees);
+                    r.evidence.worktrees = trees;
+                })?;
             }
             Err(e) if branch.is_none() && e.kind != ErrorKind::Cancelled => {
                 open.end(source::WORKTREES, SourceState::Skipped, "The project is not in Git yet".into(), 0, |_| {})?;
             }
             Err(e) => open.failed(source::WORKTREES, e)?,
         }
-        tell();
     }
+    tell();
+    Ok(())
+}
+
+/// The project's own files: how it is built, what is written down and what the person added.
+fn read_files(open: &Open, cancel: &CancellationToken, tell: &dyn Fn()) -> IdeResult<()> {
+    const WORDS: &str = "Build files, documents and skills";
+    let root = open.root.as_path();
+    open.step(Step::Files, 0.0, WORDS);
+    tell();
+    let listing = files::list(root, cancel)?;
+    let facts = files::facts(root, &listing);
+    let (build, tests) = (super::checks::build_command(root), super::checks::test_command(root));
+    let follows = files::follows(root);
+    // Shown once with the review; a skill that can't be read says why itself.
+    let skills = super::skills::for_review(&open.paths, dirs::home_dir().as_deref(), now_ms())?;
+    open.change(|r, rules| {
+        // What the person left out stays out.
+        let skipped = r.source(source::CHECKS).is_none_or(|s| s.state == SourceState::Skipped);
+        let branch = std::mem::take(&mut r.evidence.project.branch);
+        r.evidence.project = facts.clone();
+        r.evidence.project.branch = branch;
+        if skipped {
+            r.evidence.forget(source::CHECKS);
+        }
+        for (which, found) in [(SetupCommand::Build, build), (SetupCommand::Tests, tests)] {
+            // The person's own command stays, with its result.
+            let own = r.edits.iter().any(|e| matches!(e, SetupEdit::Command { which: w, .. } if *w == which));
+            if !skipped && !own {
+                let (command, from) = found.map(|f| (f.command, f.from)).unzip();
+                r.facts().found_command(which, command, from);
+            }
+        }
+        let known = r.facts();
+        known.follows.retain(|f| !f.skill && root.join(&f.path).exists());
+        follows.into_iter().for_each(|f| known.follow(f));
+        for skill in skills.iter().filter(|s| s.source == SkillSource::Project) {
+            known.follow(FollowedFile { path: skill.name.clone(), lines: None, items: None, skill: true });
+        }
+        r.setup.skills = skills;
+        r.conclude(rules);
+        Ok(())
+    })?;
+    tell();
     if open.wanted(source::DOCS) {
         let (docs, left) = files::docs(root, &listing, cancel)?;
         let mut detail = many(docs.len(), "document", "documents");
         if left > 0 {
             detail.push_str(&format!(". {left} more were not read"));
         }
-        open.end(source::DOCS, SourceState::Done, detail, docs.len() as u32, |e| {
-            e.forget(source::DOCS);
-            e.docs.extend(docs);
+        open.end(source::DOCS, SourceState::Done, detail, docs.len() as u32, |r| {
+            r.evidence.forget(source::DOCS);
+            r.evidence.docs.extend(docs);
         })?;
         tell();
     }
@@ -1080,8 +1545,9 @@ fn read_local(open: &Open, git: Option<&Path>, cancel: &CancellationToken, tell:
         tell();
     }
     if open.wanted(source::NOTES) {
-        let progress = |read, total| {
+        let progress = |read: u32, total: u32| {
             open.progress(source::NOTES, read, Some(total));
+            open.step(Step::Files, f64::from(read) / f64::from(total.max(1)), WORDS);
             tell();
         };
         let (notes, unread) = files::notes(root, &listing, progress, cancel)?;
@@ -1092,9 +1558,9 @@ fn read_local(open: &Open, git: Option<&Path>, cancel: &CancellationToken, tell:
         if listing.secrets > 0 {
             detail.push_str(&format!(". {} with secrets left closed", many(listing.secrets, "file", "files")));
         }
-        open.end(source::NOTES, SourceState::Done, detail, notes.len() as u32, |e| {
-            e.forget(source::NOTES);
-            e.notes.extend(notes);
+        open.end(source::NOTES, SourceState::Done, detail, notes.len() as u32, |r| {
+            r.evidence.forget(source::NOTES);
+            r.evidence.notes.extend(notes);
         })?;
         tell();
     }
@@ -1109,6 +1575,50 @@ fn read_local(open: &Open, git: Option<&Path>, cancel: &CancellationToken, tell:
     Ok(())
 }
 
+/// The names of what the person can run. Their own configurations stand for the found ones.
+fn run_configurations(open: &Open, host: &Host, window: &str) -> IdeResult<()> {
+    const MOST: usize = 20;
+    // A project whose configurations can't be read is still read.
+    let all = crate::ops::run::configs(host, window).unwrap_or_else(|e| {
+        tracing::info!("setup: reading the run configurations: {}", e.message);
+        Vec::new()
+    });
+    let own = all.iter().any(|c| !c.detected && !c.is_test);
+    let names = all.into_iter().filter(|c| !c.is_test && c.detected != own).map(|c| c.name).take(MOST).collect();
+    open.change(|r, _| {
+        r.facts().runs = names;
+        Ok(())
+    })
+}
+
+/// What is finished already: the commits.
+fn read_finished(open: &Open, git: Option<&Path>, cancel: &CancellationToken, tell: &dyn Fn()) -> IdeResult<()> {
+    if !open.wanted(source::COMMITS) {
+        return Ok(());
+    }
+    open.step(Step::Finished, 0.0, "Finished work");
+    open.progress(source::COMMITS, 0, None);
+    tell();
+    let root = open.root.as_path();
+    match history::main_branch(root, git, cancel)?.map(|b| history::commits(root, git, &b, cancel)) {
+        None => open.end(source::COMMITS, SourceState::Skipped, "There are no commits yet".into(), 0, |_| {})?,
+        Some(Ok((commits, left))) => {
+            let count = many(commits.len(), "commit", "commits");
+            open.step(Step::Finished, 1.0, format!("Finished work, {count}"));
+            let detail = if left > 0 { format!("{count}. {left} older ones were not read") } else { count };
+            let read = commits.len() as u32;
+            open.end(source::COMMITS, SourceState::Done, detail, read, |r| {
+                r.facts().commits_read = read;
+                r.evidence.commits = commits;
+                files::areas_from_history(&mut r.evidence);
+            })?;
+        }
+        Some(Err(e)) => open.failed(source::COMMITS, e)?,
+    }
+    tell();
+    Ok(())
+}
+
 fn read_sessions(
     open: &Open,
     git: Option<&Path>,
@@ -1120,6 +1630,7 @@ fn read_sessions(
     if !open.wanted(source::SESSIONS) {
         return Ok(());
     }
+    open.step(Step::Conversations, 0.0, "Conversations with agents");
     open.progress(source::SESSIONS, 0, None);
     tell();
     let found = find();
@@ -1127,8 +1638,10 @@ fn read_sessions(
     if let Ok((trees, _)) = history::worktrees(&open.root, git, cancel) {
         checkouts.extend(trees.into_iter().map(|t| PathBuf::from(t.path)));
     }
-    let progress = |read, total| {
+    let progress = |read: u32, total: u32| {
         open.progress(source::SESSIONS, read, Some(total));
+        let part = f64::from(read) / f64::from(total.max(1));
+        open.step(Step::Conversations, part, format!("Conversations with agents, {} of {total}", read + 1));
         if read % 10 == 0 {
             tell();
         }
@@ -1139,7 +1652,7 @@ fn read_sessions(
     if dated > 0 {
         detail.push_str(&format!(". {dated} without a readable transcript, so only the dates are known"));
     }
-    open.end(source::SESSIONS, SourceState::Done, detail, read.len() as u32, |e| e.sessions = read)?;
+    open.end(source::SESSIONS, SourceState::Done, detail, read.len() as u32, |r| r.evidence.sessions = read)?;
     tell();
     Ok(())
 }
@@ -1170,6 +1683,15 @@ pub(super) fn own_tasks(agents: &ide_agent::AgentManager) -> Vec<ide_agent::Agen
     all
 }
 
+/// The installed agent that can be asked without giving it tools. Only Claude Code can be held to
+/// that in a way that is checked.
+async fn reader(project: &Arc<Project>) -> IdeResult<ide_agent::AgentProvider> {
+    let agents = project.agents.clone();
+    crate::ops::blocking(move || Ok(agents.providers().into_iter().find(|p| p.id == "claude" && p.installed)))
+        .await?
+        .ok_or_else(|| IdeError::not_found("No agent that can read this without tools is installed here"))
+}
+
 /// One question to an installed agent that may use no tools. Its name and its answer.
 async fn ask_agent(
     project: &Arc<Project>,
@@ -1178,12 +1700,7 @@ async fn ask_agent(
     cancel: &CancellationToken,
 ) -> IdeResult<(String, String)> {
     let agents = project.agents.clone();
-    let a = agents.clone();
-    let claude =
-        crate::ops::blocking(move || Ok(a.providers().into_iter().find(|p| p.id == "claude" && p.installed))).await?;
-    // Only Claude Code can be held to answering without tools in a way that is checked.
-    let claude =
-        claude.ok_or_else(|| IdeError::not_found("No agent that can read this without tools is installed here"))?;
+    let claude = reader(project).await?;
     let choice = |id: &str, value: &str| AgentConfigChoice { id: id.into(), value: value.into() };
     let task = agents
         .create(NewAgentTask {

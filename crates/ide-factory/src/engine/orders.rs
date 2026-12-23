@@ -77,7 +77,11 @@ fn named<'a>(words: impl Iterator<Item = &'a str>) -> Vec<u32> {
     out
 }
 
-pub(super) fn carry_out(c: &mut Change<'_>, said_in: Option<u32>, text: &str) {
+/// `place`: what the person had in front of them. A question about something in Health orders nothing.
+pub(super) fn carry_out(c: &mut Change<'_>, said_in: Option<u32>, text: &str, place: Option<TalkPlace>) {
+    if place == Some(TalkPlace::Health) {
+        return;
+    }
     let about = c.task;
     let mut done = Vec::new();
     for id in left_alone(text) {
@@ -96,6 +100,75 @@ pub(super) fn carry_out(c: &mut Change<'_>, said_in: Option<u32>, text: &str) {
 #[cfg(test)]
 mod tests {
     use super::left_alone;
+    use crate::engine::tests::{lead, project};
+    use crate::engine::{apply, settle};
+    use crate::model::*;
+    use crate::state::{Actor, State, TaskRecord};
+    use crate::{change::Change, policy};
+    use ide_core::IdeResult;
+
+    fn act(state: &mut State, actor: &Actor, now: f64, action: FactoryAction) -> IdeResult<Option<String>> {
+        policy::check(state, actor, &action)?;
+        let mut after = state.clone();
+        let mut c = Change::new(&mut after, actor, now);
+        apply(&mut c, action)?;
+        settle(&mut c);
+        let message = c.message.clone();
+        *state = after;
+        Ok(message)
+    }
+
+    /// What the person writes to the Lead: under something in Health or an overview, or in the Lead's
+    /// own window.
+    fn said(state: &mut State, text: &str, place: Option<TalkPlace>) -> String {
+        let about = place.map(|place| TalkAbout {
+            label: "Two tasks wait for the same file".into(),
+            task: None,
+            ticket: None,
+            file: None,
+            quote: None,
+            place: Some(place),
+            of: Some("s1".into()),
+        });
+        act(state, &Actor::Person, 1e12, FactoryAction::AskLead { text: text.into(), about, proof: vec![] })
+            .unwrap()
+            .unwrap()
+    }
+
+    fn two_tasks() -> State {
+        let mut state = project(1, 1);
+        for id in [1, 2] {
+            let mut task = TaskRecord::new(id, "Refuse orders after closing", 1000.0);
+            task.checks_locked = true;
+            state.tasks.insert(id, task);
+        }
+        state.next_task = 3;
+        state.paused = true;
+        state
+    }
+
+    #[test]
+    fn an_order_under_health_is_not_one_for_the_board() {
+        let mut state = two_tasks();
+        said(&mut state, "Set #1 aside.", Some(TalkPlace::Health));
+        assert!(!state.tasks[&1].is_aside());
+        said(&mut state, "Set #1 aside.", None);
+        assert!(state.tasks[&1].is_aside());
+    }
+
+    #[test]
+    fn those_are_done_closes_tasks_from_the_leads_window_and_nothing_from_health() {
+        let mut state = two_tasks();
+        let done = |message: String| FactoryAction::MarkDone { tasks: vec![1, 2], message: Some(message) };
+        for place in [TalkPlace::Health, TalkPlace::Overview] {
+            let message = said(&mut state, "Those are done.", Some(place));
+            assert!(act(&mut state, &lead(), 1e12 + 1000.0, done(message)).is_err(), "{place:?}");
+        }
+        assert!(state.tasks.values().all(|t| t.card.state == TaskState::Planned));
+        let message = said(&mut state, "Those are done.", None);
+        act(&mut state, &lead(), 1e12 + 1000.0, done(message)).unwrap();
+        assert!(state.tasks.values().all(|t| t.card.state == TaskState::Done));
+    }
 
     #[test]
     fn only_a_plain_order_is_carried_out() {

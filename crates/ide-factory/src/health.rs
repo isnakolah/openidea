@@ -13,6 +13,7 @@ use crate::policy::{self, word};
 use crate::retro::{self, Span, duration, given, short, times};
 use crate::state::{State, TaskRecord};
 use ide_core::{IdeError, IdeResult};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -43,6 +44,13 @@ const SAME_ACCESS: usize = 3;
 const REFUSED: usize = 3;
 /// Runs that failed for the same cause outside the product.
 const TOOL_FAILURES: usize = 3;
+/// Tasks the Committer left the same files out of, or hand-overs when it is always the same few.
+const LEFT_TASKS: usize = 3;
+const LEFT_OFTEN: usize = 5;
+/// It costs little each time, so it is looked for longer than the rest.
+const LEFT_WINDOW: f64 = 30.0 * DAY;
+/// Files of one hand-over that are remembered: a trial may leave hundreds.
+const LEFT_FILES: usize = 200;
 /// First-time passes that are enough to say what the tasks that came back had and they had not.
 const ENOUGH_PASSED: usize = 3;
 /// A suggestion the person put off comes back by itself after a week: by then there is another
@@ -58,6 +66,8 @@ const INCIDENTS: usize = 200;
 const LINES: usize = 5;
 /// Paths a check or rule is bound to; with more it applies everywhere.
 const PATHS: usize = 6;
+/// Characters of a rule's name.
+pub(crate) const NAME: usize = 60;
 
 /// Where people read what was agreed, below `.openidea/factory/`.
 pub const FILE: &str = "learned.md";
@@ -75,26 +85,85 @@ pub(crate) const AGREED: &str = "You agreed to it in Health.";
 pub struct Kept {
     /// What went wrong and was dealt with on the spot, oldest first.
     pub incidents: Vec<Incident>,
-    /// Incidents ever noted: grows when old ones are dropped.
+    /// Incidents and hand-overs ever noted: grows when old ones are dropped.
     pub noted: u32,
     /// What the person agreed to, oldest first.
+    #[serde(deserialize_with = "readable")]
     pub rules: Vec<Rule>,
     /// What they agreed to and removed again: it can be put back as it was.
+    #[serde(deserialize_with = "readable")]
     pub removed: Vec<Rule>,
     /// What they put off or did not want.
     #[serde(deserialize_with = "readable")]
     pub answers: Vec<Answer>,
     /// Patterns the Lead has told about.
+    #[serde(deserialize_with = "readable")]
     pub told: Vec<Pattern>,
     /// How much of the record was looked at last: without anything new there is no new pattern.
     pub seen: u64,
+    /// Rules and wordings of the Lead that wait for the person, oldest first.
+    #[serde(deserialize_with = "readable")]
+    pub proposals: Vec<RuleProposal>,
+    /// The last ones they answered: the answer can be taken back.
+    #[serde(deserialize_with = "readable")]
+    pub settled: Vec<Settled>,
+    /// Names and wordings of the rules in effect.
+    #[serde(deserialize_with = "readable")]
+    pub words: Vec<Words>,
+    /// Lines the person wants in `.gitignore`.
+    pub ignore: Vec<String>,
+    /// What was left out of the hand-overs of the last weeks, oldest first.
+    #[serde(deserialize_with = "readable")]
+    pub left: Vec<LeftBehind>,
 }
 
-/// What an earlier version wrote differently is left out: a suggestion that was put off is made
-/// again, which is better than a record that does not open.
-fn readable<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Answer>, D::Error> {
+/// What another version wrote differently is left out: one rule less, or a suggestion that is made
+/// again, is better than a record that does not open.
+fn readable<'de, D: Deserializer<'de>, T: DeserializeOwned>(from: D) -> Result<Vec<T>, D::Error> {
     let all = Vec::<serde_json::Value>::deserialize(from)?;
     Ok(all.into_iter().filter_map(|a| serde_json::from_value(a).ok()).collect())
+}
+
+/// How a rule is called and worded. A change, a proposal of a look back and a lesson each keep their
+/// own text; this is the same for all of them.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Words {
+    /// [`HealthRule::id`].
+    pub rule: String,
+    pub name: Option<String>,
+    pub group: Option<RuleGroup>,
+    /// The words since they were changed.
+    pub text: Option<String>,
+    /// The newest last.
+    pub earlier: Vec<RuleWording>,
+    pub reworded_ms: Option<f64>,
+    /// When the person or the Lead approved it, for what a look back proposed.
+    pub decided_ms: Option<f64>,
+    /// The Lead thought of it: the person had not asked for it.
+    pub suggested: bool,
+}
+
+/// A proposed rule that was answered, with what it takes to have it wait again.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settled {
+    pub proposal: RuleProposal,
+    pub accepted: bool,
+    /// Where it stood among those that waited.
+    pub place: usize,
+    /// The words the rule had, when it got new ones.
+    pub before: Option<Words>,
+}
+
+/// Files the team or a tool had made, left out of one hand-over.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LeftBehind {
+    pub task: u32,
+    pub candidate: String,
+    pub at_ms: f64,
+    pub files: Vec<String>,
 }
 
 /// What keeps going wrong, by the pattern that shows it.
@@ -108,6 +177,7 @@ pub enum HealthKind {
     Asked,
     Refused,
     Tool,
+    LeftOut,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,6 +247,10 @@ pub enum Fix {
     Skill {
         skill: String,
         name: String,
+    },
+    /// Git does not see what matches this line any more.
+    Ignore {
+        pattern: String,
     },
 }
 
@@ -301,7 +375,8 @@ impl Pattern {
 // Reading the record
 
 fn role_of(state: &State, name: &str) -> Option<Role> {
-    let roles = [Role::Lead, Role::Builder, Role::Tester, Role::Designer, Role::Architect, Role::Reviewer];
+    let roles =
+        [Role::Lead, Role::Builder, Role::Committer, Role::Tester, Role::Designer, Role::Architect, Role::Reviewer];
     state.member(name).map(|m| m.role).or_else(|| roles.into_iter().find(|r| name.starts_with(word(*r))))
 }
 
@@ -423,6 +498,40 @@ fn may_stand(state: &State, action: &str, target: &str) -> bool {
 }
 
 impl Fix {
+    /// What agents read about it.
+    fn words(&self) -> String {
+        match self {
+            Self::Check { text, .. } | Self::Rule { text, .. } => text.clone(),
+            Self::Member { role, count } => format!("{count} {}s can work at once.", word(*role)),
+            Self::Access { role, action, target } => {
+                let rest = if policy::is_edit(action) {
+                    " Everything else outside the task still needs an answer."
+                } else {
+                    ""
+                };
+                format!("{}s may {} `{target}` without asking.{rest}", word(*role), action.to_lowercase())
+            }
+            Self::Skill { name, .. } => format!("The skill `{name}` is not used any more."),
+            Self::Ignore { pattern } => {
+                format!("`{pattern}` is never committed. The factory adds it to `.gitignore` by itself.")
+            }
+        }
+    }
+
+    /// What a setting is called; words somebody wrote have the name they were given.
+    fn name(&self) -> Option<String> {
+        let name = match self {
+            Self::Check { .. } | Self::Rule { .. } => return None,
+            Self::Member { role, count } => format!("{count} {}s", word(*role)),
+            Self::Access { role, action, target } => {
+                format!("{}s {} {target} without asking", word(*role), action.to_lowercase())
+            }
+            Self::Skill { name, .. } => format!("Without the skill {name}"),
+            Self::Ignore { pattern } => format!("Ignore {pattern}"),
+        };
+        (name.chars().count() <= NAME).then_some(name)
+    }
+
     /// Whether this gives a member of `asks` exactly this: the same action on a part of the place
     /// that was named, or the very same command.
     pub(crate) fn gives(&self, asks: Role, action: &str, target: &str) -> bool {
@@ -506,6 +615,7 @@ fn found(pattern: Pattern, fix: Fix, told: Told) -> Found {
             (HealthFixKind::Access, format!("allow {} {action} {target}", word(*role)))
         }
         Fix::Skill { name, .. } => (HealthFixKind::Skill, format!("{name}: off")),
+        Fix::Ignore { pattern } => (HealthFixKind::Ignore, format!(".gitignore: {pattern}")),
     };
     let suggestion = HealthSuggestion {
         id: pattern.id(),
@@ -725,7 +835,10 @@ fn stopped(state: &State, from: f64, now: f64) -> Option<Found> {
 /// Work that waits until somebody of a role is free.
 fn waiting(state: &State, from: f64, now: f64) -> Vec<Found> {
     let mut out = Vec::new();
-    for setup in state.team.iter().filter(|s| s.role != Role::Lead && (1..MOST_OF_A_ROLE).contains(&s.count)) {
+    // There is one Lead and one Committer, never more.
+    let more =
+        |s: &&RoleSetup| !matches!(s.role, Role::Lead | Role::Committer) && (1..MOST_OF_A_ROLE).contains(&s.count);
+    for setup in state.team.iter().filter(more) {
         let (role, count) = (setup.role, setup.count);
         let waits = retro::waits_for(state, role, None, from, now);
         let tasks: BTreeSet<u32> = waits.iter().map(|(t, _)| *t).collect();
@@ -897,6 +1010,173 @@ fn tool(state: &State, from: f64, now: f64) -> Vec<Found> {
     out
 }
 
+/// Folders that trials, tests and builds write to.
+const MADE_IN: &[&str] = &[
+    "test-results",
+    "playwright-report",
+    "screenshots",
+    "coverage",
+    "tmp",
+    "temp",
+    "logs",
+    "dist",
+    "build",
+    "out",
+    "obj",
+    "bin",
+    "target",
+    "node_modules",
+    "__pycache__",
+    ".cache",
+];
+/// Endings nobody gives a file they want to keep.
+const MADE_AS: &[&str] = &["log", "tmp", "bak", "orig", "pyc", "tsbuildinfo", "hprof"];
+
+/// The line of `.gitignore` that covers `path` and nothing the team commits or works on. `left`:
+/// everything that was left out, which shows what a folder with another name is for.
+fn ignorable(state: &State, committed: &BTreeSet<&str>, left: &BTreeSet<&str>, path: &str) -> Option<String> {
+    // Signs with a meaning of their own there.
+    if path.contains(['*', '?', '[', ']', '\\', '\n']) || path.starts_with(['#', '!']) || path.ends_with(' ') {
+        return None;
+    }
+    let free = |folder: &str| !committed.iter().any(|c| c.starts_with(folder));
+    let (folder, name) = path.rsplit_once('/').map_or(("", path), |(f, n)| (f, n));
+    let parts: Vec<&str> = folder.split('/').collect();
+    if let Some(at) = parts.iter().position(|p| MADE_IN.contains(&p.to_lowercase().as_str())) {
+        let top = format!("{}/", parts[..=at].join("/"));
+        if free(&top) {
+            return Some(top);
+        }
+    }
+    let ending = name.rsplit_once('.').map(|(_, e)| e.to_lowercase()).filter(|e| MADE_AS.contains(&e.as_str()));
+    if let Some(ending) = ending.map(|e| format!(".{e}"))
+        && !committed.iter().any(|c| c.ends_with(&ending))
+    {
+        return Some(format!("*{ending}"));
+    }
+    if folder.is_empty() {
+        return Some(format!("/{path}"));
+    }
+    let own = format!("{folder}/");
+    let worked_on = || {
+        let mut places = state.tasks.values().flat_map(|t| &t.may_touch).filter(|p| !p.starts_with('*'));
+        places.any(|p| policy::overlap(p, &format!("{own}**")))
+    };
+    let only_made = left.iter().filter(|l| l.starts_with(&own)).count() >= LEFT_TASKS;
+    Some(if only_made && free(&own) && !worked_on() { own } else { format!("/{path}") })
+}
+
+fn covers(line: &str, path: &str) -> bool {
+    match line.strip_prefix('*') {
+        Some(ending) => path.ends_with(ending),
+        None if line.ends_with('/') => path.starts_with(line),
+        None => path == line.trim_start_matches('/'),
+    }
+}
+
+/// Remembers what the Committer left out: a task only keeps the sheet of its last hand-over.
+pub(crate) fn note_left(state: &mut State, now: f64) {
+    let mut found = Vec::new();
+    for task in builds(state) {
+        let recent = |s: &&CommitSheet| s.state != CommitState::Sorting && now - s.at_ms < LEFT_WINDOW;
+        let Some(sheet) = task.sheet.as_ref().filter(recent) else { continue };
+        let last = || task.candidate().filter(|k| k.at_ms >= sheet.at_ms).map(|k| k.letter.clone());
+        // Nothing was handed over yet.
+        let Some(candidate) = sheet.candidate.clone().or_else(last) else { continue };
+        let made = |f: &&LeftFile| {
+            matches!(f.reason, LeftReason::Made | LeftReason::Generated)
+                && matches!(f.decision, None | Some(LeftDecision::LeftOut))
+        };
+        let files = sheet.left.iter().filter(made).take(LEFT_FILES).map(|f| f.file.path.clone()).collect();
+        found.push(LeftBehind { task: task.card.id, candidate, at_ms: sheet.at_ms, files });
+    }
+    let kept = &mut state.book.health;
+    kept.left.retain(|l| now - l.at_ms < LEFT_WINDOW);
+    for new in found {
+        match kept.left.iter_mut().find(|l| l.task == new.task && l.candidate == new.candidate) {
+            // The person may have decided about some of them since.
+            Some(known) => known.files = new.files,
+            None if new.files.is_empty() => {}
+            None => {
+                kept.noted += 1;
+                kept.left.push(new);
+            }
+        }
+    }
+}
+
+/// The Committer leaves the same files out again and again.
+fn left_out(state: &State, now: f64) -> Vec<Found> {
+    let sheets = state.tasks.values().filter_map(|t| t.sheet.as_ref());
+    let committed: BTreeSet<&str> =
+        sheets.flat_map(|s| &s.commits).flat_map(|k| &k.files).map(|f| f.path.as_str()).collect();
+    let recent = || state.book.health.left.iter().filter(|l| now - l.at_ms < LEFT_WINDOW);
+    let every: BTreeSet<&str> = recent().flat_map(|l| &l.files).map(String::as_str).collect();
+    let mut by_line: BTreeMap<String, Vec<(&LeftBehind, Vec<&str>)>> = BTreeMap::new();
+    for left in recent() {
+        let mut lines: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        for file in &left.files {
+            if let Some(line) = ignorable(state, &committed, &every, file) {
+                lines.entry(line).or_default().push(file);
+            }
+        }
+        for (line, files) in lines {
+            by_line.entry(line).or_default().push((left, files));
+        }
+    }
+    let mut out = Vec::new();
+    for (pattern, mut all) in by_line {
+        let tasks: BTreeSet<u32> = all.iter().map(|(l, _)| l.task).collect();
+        if tasks.len() < LEFT_TASKS && all.len() < LEFT_OFTEN {
+            continue;
+        }
+        all.sort_by(|a, b| b.0.at_ms.total_cmp(&a.0.at_ms));
+        // One line for each task, with what its last hand-over left.
+        let mut told = BTreeSet::new();
+        let last = all.iter().filter(|(l, _)| told.insert(l.task)).take(LINES);
+        let evidence = last
+            .map(|(l, files)| {
+                let name = files[0].rsplit('/').next().unwrap_or(files[0]);
+                let more = if files.len() > 1 { format!(" and {} more", files.len() - 1) } else { String::new() };
+                HealthEvidence {
+                    text: format!("Left out `{name}`{more}"),
+                    task: Some(l.task),
+                    at_ms: l.at_ms,
+                    failed: false,
+                    ms: None,
+                }
+            })
+            .collect();
+        out.push(found(
+            Pattern::new(HealthKind::LeftOut, pattern.clone()),
+            Fix::Ignore { pattern: pattern.clone() },
+            Told {
+                about: HealthAbout::LeftOut { pattern: pattern.clone(), times: all.len() as u32 },
+                times: all.len(),
+                since_ms: first(all.iter().map(|(l, _)| l.at_ms)),
+                average_ms: None,
+                evidence,
+                counted: part(tasks.len(), all.len()),
+                cause: format!(
+                    "Files like `{pattern}` are left out of each commit, and they show as changes in every worktree."
+                ),
+                proposal: format!("Add `{pattern}` to `.gitignore`, as its own commit with the next task."),
+                tasks,
+            },
+        ));
+    }
+    out
+}
+
+/// Whether a task has the commit that adds `pattern` to `.gitignore`; with `landed`, whether that
+/// task is done.
+pub(crate) fn ignored(state: &State, pattern: &str, landed: bool) -> bool {
+    let subject = format!("Ignore {pattern}");
+    let there = |t: &&TaskRecord| !t.is_aside() && (!landed || t.card.state == TaskState::Done);
+    let sheets = state.tasks.values().filter(there).filter_map(|t| t.sheet.as_ref());
+    sheets.flat_map(|s| &s.commits).any(|k| k.subject.ends_with(&subject))
+}
+
 /// Every pattern the record shows now, also those that were answered. What costs the most work
 /// comes first.
 pub(crate) fn patterns(state: &State, now: f64) -> Vec<Found> {
@@ -909,6 +1189,7 @@ pub(crate) fn patterns(state: &State, now: f64) -> Vec<Found> {
     out.extend(asked(state, from, to));
     out.extend(waiting(state, from, to));
     out.extend(refused(state, from, to));
+    out.extend(left_out(state, now));
     out
 }
 
@@ -942,6 +1223,7 @@ pub(crate) fn in_effect(state: &State, rule: &Rule) -> bool {
         Fix::Member { role, count } => state.team.iter().any(|s| s.role == *role && s.count >= *count),
         Fix::Access { .. } => true,
         Fix::Skill { skill, .. } => state.skills.iter().any(|s| s.id == *skill && !s.enabled),
+        Fix::Ignore { pattern } => state.book.health.ignore.contains(pattern),
     }
 }
 
@@ -977,6 +1259,12 @@ pub(crate) fn measure(state: &State, pattern: &Pattern, from: f64, to: f64, new:
             let named = words(&pattern.subject);
             let all = stops(&[IncidentKind::Environment]);
             let hits = all.iter().filter(|i| alike(&named, &words(&i.what))).map(|i| i.task).collect();
+            of_tasks(hits, worked(state, from, to))
+        }
+        HealthKind::LeftOut => {
+            let there = |l: &&LeftBehind| l.at_ms >= from && l.at_ms < to;
+            let all = state.book.health.left.iter().filter(there);
+            let hits = all.filter(|l| l.files.iter().any(|f| covers(&pattern.subject, f))).map(|l| l.task).collect();
             of_tasks(hits, worked(state, from, to))
         }
         HealthKind::Waiting => {
@@ -1033,55 +1321,195 @@ fn finished(state: &State, from: f64, to: f64, paths: &[String]) -> HealthMeasur
     HealthMeasure { hits: all.iter().filter(|t| retro::came_back(t)).count() as u32, of: all.len() as u32, ms: None }
 }
 
-fn rules(state: &State, now: f64) -> Vec<HealthRule> {
-    let kept = &state.book.health;
-    let mut out: Vec<HealthRule> = Vec::new();
-    for r in kept.rules.iter().filter(|r| in_effect(state, r)) {
-        // Another member and an access help the work that has begun as well.
-        let new = !matches!(r.fix, Fix::Member { .. } | Fix::Access { .. });
-        out.push(HealthRule {
-            id: r.id.clone(),
-            source: HealthSource::Change,
-            about: r.about.clone(),
-            title: r.title.clone(),
-            by: "You".into(),
-            at_ms: r.at_ms,
-            tasks: r.tasks.clone(),
-            before: r.before.clone(),
-            since: measure(state, &r.pattern, r.at_ms, now + 1.0, new),
-        });
+/// Where something in effect is kept.
+#[derive(Clone, Copy)]
+pub(crate) enum Origin<'a> {
+    Change(&'a Rule),
+    Proposal(&'a RetroProposal),
+    Lesson(&'a Lesson),
+}
+
+/// Something in effect, without what came of it.
+pub(crate) struct InEffect<'a> {
+    /// [`HealthRule::id`].
+    pub id: &'a str,
+    pub origin: Origin<'a>,
+    /// Exactly what agents read.
+    pub text: String,
+    pub by: &'a str,
+    pub at_ms: f64,
+    pub words: Option<&'a Words>,
+}
+
+impl InEffect<'_> {
+    pub fn name(&self) -> Option<String> {
+        let given = self.words.and_then(|w| w.name.clone());
+        given.or_else(|| match self.origin {
+            Origin::Change(r) => r.fix.name(),
+            _ => None,
+        })
     }
-    for retro in &state.retros {
-        for p in retro.proposals.iter().filter(|p| p.approved == Some(true)) {
-            out.push(HealthRule {
-                id: p.id.clone(),
-                source: HealthSource::Proposal,
-                about: None,
-                title: p.title.clone(),
-                by: if state.changes.iter().any(|c| c.id == p.id) { "Lead" } else { "You" }.into(),
-                at_ms: retro.to_ms,
-                tasks: p.from.clone(),
-                before: finished(state, retro.to_ms - WINDOW, retro.to_ms, &[]),
-                since: finished(state, retro.to_ms, now + 1.0, &[]),
+
+    pub fn group(&self) -> RuleGroup {
+        let permits = match self.origin {
+            Origin::Change(r) => matches!(r.fix, Fix::Access { .. }),
+            Origin::Proposal(p) => retro::permits(&p.id),
+            Origin::Lesson(_) => false,
+        };
+        let usual = if permits { RuleGroup::Hands } else { RuleGroup::Work };
+        self.words.and_then(|w| w.group).unwrap_or(usual)
+    }
+
+    /// Since when it has the words it has now.
+    pub fn since(&self) -> f64 {
+        self.words.and_then(|w| w.reworded_ms).unwrap_or(self.at_ms)
+    }
+
+    /// Where it applies; everywhere when empty.
+    pub fn paths(&self) -> &[String] {
+        match self.origin {
+            Origin::Change(r) => match &r.fix {
+                Fix::Check { paths, .. } | Fix::Rule { paths, .. } => paths,
+                _ => &[],
+            },
+            Origin::Proposal(_) => &[],
+            Origin::Lesson(l) => &l.paths,
+        }
+    }
+
+    fn tasks(&self) -> BTreeSet<u32> {
+        match self.origin {
+            Origin::Change(r) => r.tasks.iter().copied().collect(),
+            Origin::Proposal(p) => p.from.iter().copied().collect(),
+            Origin::Lesson(l) => l.task.into_iter().collect(),
+        }
+    }
+}
+
+/// Everything in effect, the newest first.
+pub(crate) fn in_force(state: &State) -> Vec<InEffect<'_>> {
+    let kept = &state.book.health;
+    let words = |id: &str| kept.words.iter().find(|w| w.rule == id);
+    let said = |words: Option<&Words>| words.and_then(|w| w.text.clone());
+    let mut out: Vec<InEffect<'_>> = Vec::new();
+    for r in kept.rules.iter().filter(|r| in_effect(state, r)) {
+        let words = words(&r.id);
+        let text = said(words).unwrap_or_else(|| r.fix.words());
+        out.push(InEffect { id: &r.id, origin: Origin::Change(r), text, by: "You", at_ms: r.at_ms, words });
+    }
+    for look_back in &state.retros {
+        for p in look_back.proposals.iter().filter(|p| p.approved == Some(true)) {
+            let words = words(&p.id);
+            out.push(InEffect {
+                id: &p.id,
+                origin: Origin::Proposal(p),
+                text: said(words).or_else(|| retro::told(state, &p.id)).unwrap_or_else(|| p.title.clone()),
+                by: if state.changes.iter().any(|c| c.id == p.id) { "Lead" } else { "You" },
+                at_ms: words.and_then(|w| w.decided_ms).unwrap_or(look_back.to_ms),
+                words,
             });
         }
     }
     let agreed: BTreeSet<&String> = kept.rules.iter().filter_map(|r| r.lesson.as_ref()).collect();
     for l in state.book.lessons.iter().filter(|l| !l.retired && l.by != "Factory" && !agreed.contains(&l.id)) {
-        out.push(HealthRule {
-            id: l.id.clone(),
-            source: HealthSource::Lesson,
-            about: None,
-            title: l.text.clone(),
-            by: l.by.clone(),
+        let words = words(&l.id);
+        out.push(InEffect {
+            id: &l.id,
+            origin: Origin::Lesson(l),
+            text: l.text.clone(),
+            by: &l.by,
             at_ms: l.at_ms,
-            tasks: l.task.into_iter().collect(),
-            before: finished(state, l.at_ms - WINDOW, l.at_ms, &l.paths),
-            since: HealthMeasure { hits: l.came_back.len() as u32, of: l.given.len() as u32, ms: None },
+            words,
         });
     }
     out.sort_by(|a, b| b.at_ms.total_cmp(&a.at_ms));
     out
+}
+
+/// The name and wordings of a rule, to change them.
+pub(crate) fn words_mut<'a>(state: &'a mut State, rule: &str) -> &'a mut Words {
+    let all = &mut state.book.health.words;
+    let at = all.iter().position(|w| w.rule == rule).unwrap_or_else(|| {
+        all.push(Words { rule: rule.into(), ..Words::default() });
+        all.len() - 1
+    });
+    &mut all[at]
+}
+
+/// What waits for the person, the newest first, with the words each rule has now.
+pub(crate) fn proposals(state: &State) -> Vec<RuleProposal> {
+    let waiting = &state.book.health.proposals;
+    if waiting.is_empty() {
+        return Vec::new();
+    }
+    let now = in_force(state);
+    let shown = |p: &RuleProposal| match &p.rule {
+        None => Some(p.clone()),
+        Some(rule) => {
+            let rule = now.iter().find(|e| e.id == rule)?;
+            Some(RuleProposal { before: Some(rule.text.clone()), ..p.clone() })
+        }
+    };
+    waiting.iter().rev().filter_map(shown).collect()
+}
+
+/// Everything in effect with what came of it, the newest first.
+pub(crate) fn rules(state: &State, now: f64) -> Vec<HealthRule> {
+    let to = now + 1.0;
+    let ran = |from: f64| {
+        let began = |t: &&TaskRecord| !t.is_mirror() && t.started_ms.is_some_and(|s| s >= from);
+        state.tasks.values().filter(began).count() as u32
+    };
+    let shown = |e: InEffect<'_>| {
+        let from = e.since();
+        let suggested = !matches!(e.origin, Origin::Lesson(_)) || e.words.is_some_and(|w| w.suggested);
+        let (source, about, title, before, since) = match e.origin {
+            Origin::Change(r) => {
+                // Another member and an access help the work that has begun as well.
+                let new = !matches!(r.fix, Fix::Member { .. } | Fix::Access { .. });
+                let since = measure(state, &r.pattern, from, to, new);
+                (HealthSource::Change, r.about.clone(), r.title.clone(), r.before.clone(), since)
+            }
+            Origin::Proposal(p) => {
+                let before = finished(state, e.at_ms - WINDOW, e.at_ms, &[]);
+                (HealthSource::Proposal, None, p.title.clone(), before, finished(state, from, to, &[]))
+            }
+            Origin::Lesson(l) => {
+                let since = if e.words.is_some_and(|w| w.name.is_some()) {
+                    // It is told to everybody, so nobody notes who was.
+                    finished(state, from, to, &l.paths)
+                } else {
+                    let reworded = e.words.and_then(|w| w.reworded_ms);
+                    let began = |t: &&u32| {
+                        let started = state.tasks.get(*t).and_then(|t| t.started_ms);
+                        reworded.is_none_or(|at| started.is_some_and(|s| s >= at))
+                    };
+                    part(l.came_back.iter().filter(began).count(), l.given.iter().filter(began).count())
+                };
+                let before = finished(state, l.at_ms - WINDOW, l.at_ms, &l.paths);
+                (HealthSource::Lesson, None, l.text.clone(), before, since)
+            }
+        };
+        HealthRule {
+            id: e.id.to_owned(),
+            source,
+            about,
+            title,
+            by: e.by.to_owned(),
+            at_ms: e.at_ms,
+            tasks: e.tasks().into_iter().collect(),
+            before,
+            since,
+            name: e.name(),
+            group: Some(e.group()),
+            suggested_by: suggested.then(|| "Lead".into()),
+            ran_under: Some(ran(from)),
+            reworded_ms: e.words.and_then(|w| w.reworded_ms),
+            earlier: e.words.map(|w| w.earlier.clone()).unwrap_or_default(),
+            text: Some(e.text),
+        }
+    };
+    in_force(state).into_iter().map(shown).collect()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1221,48 +1649,39 @@ pub fn look(state: &State, edges: &[f64], now: f64) -> IdeResult<Health> {
             .collect(),
         kept_in: format!("{}/{FILE}", policy::AGREEMENT),
         kept: learned(state).is_some(),
+        proposals: proposals(state),
     })
 }
 
 /// `learned.md`: what holds in this project because of what happened in it. Numbers stay out of
 /// it, so that the file changes only with what was agreed. `None` while there is nothing.
 pub(crate) fn learned(state: &State) -> Option<String> {
-    let kept = &state.book.health;
-    let mut agreed: Vec<String> = Vec::new();
-    for r in kept.rules.iter().filter(|r| in_effect(state, r)) {
-        let tasks: BTreeSet<u32> = r.tasks.iter().copied().collect();
+    let place = |paths: &[String]| if paths.is_empty() { String::new() } else { format!(" In {}.", paths.join(", ")) };
+    let (mut agreed, mut written) = (Vec::new(), Vec::new());
+    for e in in_force(state).iter().rev() {
+        let name = e.name().map(|n| format!("**{n}**: ")).unwrap_or_default();
+        let tasks = e.tasks();
         let from = if tasks.is_empty() { String::new() } else { format!(" Because of {}.", refs(&tasks)) };
-        let said = match &r.fix {
-            Fix::Rule { text, .. } => text.clone(),
-            _ => r.title.clone(),
-        };
-        agreed.push(format!("{said} ({}){from}", day(r.at_ms)));
+        let line = format!("{name}{}{} ({}){from}", e.text, place(e.paths()), day(e.at_ms));
+        let of_team = matches!(e.origin, Origin::Lesson(_)) && e.by != "You";
+        if of_team { written.push(line) } else { agreed.push(line) }
     }
-    for p in state.retros.iter().flat_map(|r| &r.proposals).filter(|p| p.approved == Some(true)) {
-        agreed.push(p.title.clone());
-    }
-    let rules: BTreeSet<&String> = kept.rules.iter().filter_map(|r| r.lesson.as_ref()).collect();
-    let line = |l: &Lesson| {
-        let at = if l.paths.is_empty() { String::new() } else { format!(" In {}.", l.paths.join(", ")) };
-        format!("{}{at}", l.text)
-    };
-    let lessons = |drawn: bool| -> Vec<String> {
-        let wanted = |l: &&Lesson| !l.retired && (l.by == "Factory") == drawn && !rules.contains(&l.id);
-        state.book.lessons.iter().filter(wanted).map(line).collect()
-    };
-    let not_wanted: Vec<String> = kept.answers.iter().filter(|a| a.refused).map(|a| a.proposal.clone()).collect();
+    let drawn = state.book.lessons.iter().filter(|l| !l.retired && l.by == "Factory");
+    let drawn: Vec<String> = drawn.map(|l| format!("{}{}", l.text, place(&l.paths))).collect();
+    let not_wanted: Vec<String> =
+        state.book.health.answers.iter().filter(|a| a.refused).map(|a| a.proposal.clone()).collect();
     let parts = [
         ("Agreed", agreed),
-        ("Written down by the team", lessons(false)),
-        ("Drawn from work that came back", lessons(true)),
+        ("Written down by the team", written),
+        ("Drawn from work that came back", drawn),
         ("Not wanted", not_wanted),
     ];
     if parts.iter().all(|(_, lines)| lines.is_empty()) {
         return None;
     }
     let mut out = String::from(
-        "# What this project learned\n\nOpenIDEA writes this file; change it in Health. Each agent is told what \
-         applies to its task when it starts.\n",
+        "# What this project learned\n\nOpenIDEA writes this file; change it in Health. Every agent reads the \
+         rules when it starts, and what was drawn from work that came back where it applies.\n",
     );
     for (title, lines) in parts.into_iter().filter(|(_, lines)| !lines.is_empty()) {
         out.push_str(&format!("\n## {title}\n"));

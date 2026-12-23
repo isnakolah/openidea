@@ -1,9 +1,10 @@
 use super::{Channel, Emit};
 use crate::Host;
 use ide_command::command;
+use ide_core::ipc_path::to_ipc;
 use ide_core::remote_settings::RunTargetKind;
 use ide_core::{IdeError, IdeResult, RunId};
-use ide_run::{OutputChunk, RunAttach, RunClient, RunConfig, RunInfo, StartOptions};
+use ide_run::{OutputChunk, RunAttach, RunClient, RunConfig, RunInfo, RunOwner, RunOwnerKind, StartOptions};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -450,8 +451,33 @@ pub async fn run_start(
     host: &Host,
     window: &str,
     config: RunConfig,
+    place: Option<String>,
     on_output: Channel<OutputChunk>,
     request: Option<ide_core::RequestId>,
+) -> IdeResult<RunInfo> {
+    start(host, window, config, place, on_output, request, None).await
+}
+
+/// A start an agent asked for that no window shows. `config` was moved into the starter's place
+/// already.
+pub(crate) async fn start_for_agent(
+    host: &Host,
+    window: &str,
+    config: RunConfig,
+    on_output: Channel<OutputChunk>,
+    starter: Starter,
+) -> IdeResult<RunInfo> {
+    start(host, window, config, None, on_output, None, Some(starter)).await
+}
+
+async fn start(
+    host: &Host,
+    window: &str,
+    config: RunConfig,
+    place: Option<String>,
+    on_output: Channel<OutputChunk>,
+    request: Option<ide_core::RequestId>,
+    starter: Option<Starter>,
 ) -> IdeResult<RunInfo> {
     super::term::apply_output_rate(host, window);
     let operation = config.extras.params.get("plugin.operation").cloned();
@@ -461,6 +487,8 @@ pub async fn run_start(
     let user_config_snap = user_owner.as_ref().map(|_| config.clone());
     let mut config = config;
     let project = host.project(window)?;
+    let tab = config.extras.params.get(crate::mcp::AGENT_PARAM).cloned();
+    let tab_cwd = config.cwd.as_deref().map(|dir| project.root.join(dir));
     let window_end = Arc::new(WindowEnd::new(on_output));
     let client = RunClient::new(project.sink.clone(), {
         let window_end = window_end.clone();
@@ -491,9 +519,21 @@ pub async fn run_start(
         Some(plugins) => plugins.wrap_run_output(window, &config.id, on_output),
         None => (on_output, None),
     };
-    let result = start_inner(host, window, config, client, on_output, agent.as_ref(), &cancel).await;
+    let mut origin = Origin { starter, asked: place, tab: None, cancel };
+    if let Some(mcp) = &mcp {
+        origin.starter = Some(mcp.starter());
+    } else if let Some(name) = tab {
+        origin.tab = tab_cwd.and_then(|dir| worktree_of(&project.root, &dir));
+        // The agent's own start of its tab; a rerun from the tab is the person's.
+        let by = host.mcp_agent_runs.get(&project.root, &name).and_then(|run| run.status().remove("startedBy"));
+        if by.is_some_and(|by| by == "agent") {
+            origin.starter = Some(tab_starter(host, window, &config, origin.tab.clone()).await);
+        }
+    }
+    let result = start_inner(host, window, config, client, on_output, agent.as_ref(), origin).await;
     if let Ok(info) = &result {
         host.run_clients.insert(host, info.id, window_end);
+        announcer(host, &project, info.root.clone().unwrap_or_default())();
     }
     if let Some(agent) = &agent {
         agent.started(&result);
@@ -517,6 +557,287 @@ pub async fn run_start(
     result
 }
 
+/// Who starts a run that is not the person's, and where.
+#[derive(Clone, Debug)]
+pub(crate) struct Starter {
+    pub owner: RunOwner,
+    /// The agent session (`AgentTask::id`); a client of the MCP server has none.
+    pub session: Option<String>,
+    /// The worktree it runs in; `None`: the project's own folder.
+    pub place: Option<PathBuf>,
+}
+
+/// Where a start comes from.
+struct Origin {
+    /// `None`: the person.
+    starter: Option<Starter>,
+    /// The folder the person asked for.
+    asked: Option<String>,
+    /// The worktree the command of an agent's tab runs in.
+    tab: Option<PathBuf>,
+    cancel: ide_core::CancellationToken,
+}
+
+impl Origin {
+    fn place(&self, root: &Path) -> IdeResult<Option<PathBuf>> {
+        match (&self.starter, &self.asked) {
+            (Some(starter), _) => Ok(starter.place.clone()),
+            (None, Some(asked)) => place_of(root, asked),
+            (None, None) => Ok(self.tab.clone()),
+        }
+    }
+}
+
+const TAKEN_OVER: &str = "The person took this run over. Leave it alone, and use the one that runs.";
+
+/// `dir` with the relative `rel`, without the separator an empty one would add.
+fn join(dir: &Path, rel: &Path) -> PathBuf {
+    if rel.as_os_str().is_empty() { dir.to_path_buf() } else { dir.join(rel) }
+}
+
+fn canonical(path: &Path) -> PathBuf {
+    ide_core::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// The top of the checkout `dir` is in, and the repository's main checkout.
+fn checkout_of(dir: &Path) -> Option<(PathBuf, PathBuf)> {
+    let top = dir.ancestors().find(|d| d.join(".git").exists())?.to_path_buf();
+    let main = ide_vcs::ref_state::linked_worktree_main(&top).unwrap_or_else(|| top.clone());
+    Some((top, main))
+}
+
+/// The folder that stands for the project at `root` in the other checkout of its repository that
+/// `dir` is in; `None` when `dir` is in the project's own checkout or in no checkout of it.
+pub(crate) fn worktree_of(root: &Path, dir: &Path) -> Option<PathBuf> {
+    let (root, dir) = (canonical(root), canonical(dir));
+    let ((own, own_main), (top, main)) = (checkout_of(&root)?, checkout_of(&dir)?);
+    if top == own || main != own_main {
+        return None;
+    }
+    let place = join(&top, root.strip_prefix(&own).ok()?);
+    place.is_dir().then_some(place)
+}
+
+/// The place a person asked for: `None` for the project's own folder.
+fn place_of(root: &Path, asked: &str) -> IdeResult<Option<PathBuf>> {
+    let path =
+        ide_core::canonicalize(asked).map_err(|_| IdeError::not_found(format!("The folder {asked} does not exist")))?;
+    if path == canonical(root) {
+        return Ok(None);
+    }
+    match worktree_of(root, &path).filter(|place| *place == path) {
+        Some(place) => Ok(Some(place)),
+        None => Err(IdeError::invalid(format!("{asked} is not a worktree of this project"))),
+    }
+}
+
+/// A worktree as people call it: by its folder.
+pub(crate) fn place_name(place: &Path) -> String {
+    let top = checkout_of(place).map_or_else(|| place.to_path_buf(), |(top, _)| top);
+    top.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// Why a configuration whose class path belongs to the project does not run in a worktree.
+pub(crate) fn built_for_the_project(name: &str, place: &Path) -> String {
+    format!(
+        "'{name}' can not run in {}: its classes are built for the project. Run it there through Maven or Gradle.",
+        place_name(place)
+    )
+}
+
+/// Refuses what works only in the project's own folder.
+fn check_place(config: &RunConfig, place: &Path, person: bool) -> IdeResult<()> {
+    if config.kind == "tomcat" {
+        return Err(IdeError::invalid(format!(
+            "'{}' can not run in {}: Tomcat deploys only what the project builds. Run it in the project, or open that \
+             folder as a project.",
+            config.name,
+            place_name(place)
+        )));
+    }
+    let only_there = |kind: &str| matches!(kind, "tool" | "buildArtifacts" | "tomcatBuild");
+    if person && let Some(task) = config.extras.before_launch.iter().find(|t| only_there(&t.kind)) {
+        let what = if task.kind == "tool" { "an external tool" } else { "a build of artifacts" };
+        return Err(IdeError::invalid(format!(
+            "'{}' can not run in {}: {what} runs before it, and that works only in the project.",
+            config.name,
+            place_name(place)
+        )));
+    }
+    Ok(())
+}
+
+/// Refuses a JVM in the worktree `place` that would load classes of the project at `root`: from a
+/// folder in it, or from `built`, where the IDE keeps what it built for it. Jars are libraries.
+fn check_classes(config: &RunConfig, root: &Path, built: &Path, place: &Path) -> IdeResult<()> {
+    const OPTIONS: [&str; 5] = ["-cp", "-classpath", "--class-path", "-p", "--module-path"];
+    if !ide_run::java_cmdline::is_java_launcher(Path::new(&config.command)) {
+        return Ok(());
+    }
+    let (root, built) = (canonical(root), canonical(built));
+    let of_the_project = |entry: PathBuf| {
+        let entry = canonical(&entry);
+        entry.starts_with(&built) || (entry.starts_with(&root) && !entry.starts_with(place) && entry.is_dir())
+    };
+    let after = config.args.windows(2).filter(|pair| OPTIONS.contains(&pair[0].as_str())).map(|pair| pair[1].as_str());
+    let joined = config.args.iter().filter_map(|arg| {
+        let (option, value) = arg.split_once('=')?;
+        OPTIONS.contains(&option).then_some(value)
+    });
+    if after.chain(joined).flat_map(std::env::split_paths).filter(|p| p.is_absolute()).any(of_the_project) {
+        return Err(IdeError::invalid(built_for_the_project(&config.name, place)));
+    }
+    Ok(())
+}
+
+/// The run `id`, on this machine or on a run target.
+pub(crate) fn info(host: &Host, id: RunId) -> Option<RunInfo> {
+    host.processes.info(id).or_else(|_| host.remote.runs.info(id)).ok()
+}
+
+/// Refuses an agent what it asks of a run the person took over.
+pub(crate) fn refuse_taken(run: &RunInfo) -> IdeResult<()> {
+    if run.running && run.owner.as_ref().is_some_and(|o| o.taken) {
+        return Err(IdeError::invalid(TAKEN_OVER));
+    }
+    Ok(())
+}
+
+/// Refuses an agent's start of a configuration in `root` where the person took its run over.
+pub(crate) fn refuse_replacing(host: &Host, config_id: &str, root: &str) -> IdeResult<()> {
+    let same = |r: &&RunInfo| r.config_id == config_id && r.root.as_deref() == Some(root);
+    run_list(host).iter().filter(same).try_for_each(refuse_taken)
+}
+
+/// An agent's Stop of run `id`: refused once the person took it over.
+pub(crate) fn agent_stop(host: &Host, window: &str, id: RunId) -> IdeResult<()> {
+    if let Some(run) = info(host, id) {
+        refuse_taken(&run)?;
+    }
+    crate::mcp::run::configs::agent_stopping(id);
+    crate::mcp::run::exec::agent_stopping(id);
+    run_stop(host, window, id)
+}
+
+/// The agent `call` comes from, as the owner of what it starts in `place`.
+pub(crate) async fn starter_of(call: &crate::mcp::tool::Call, place: Option<PathBuf>) -> Starter {
+    match &call.caller_session {
+        Some(caller) => Starter {
+            owner: agent_owner(&call.host(), call.window(), &caller.task_id, &caller.provider).await,
+            session: Some(caller.task_id.clone()),
+            place,
+        },
+        None => Starter { owner: agent_named(&call.client), session: None, place },
+    }
+}
+
+/// The agent that starts its tab: the window names the session in the configuration.
+async fn tab_starter(host: &Host, window: &str, config: &RunConfig, place: Option<PathBuf>) -> Starter {
+    let param = |name: &str| config.extras.params.get(name).cloned();
+    let provider = param("agent.provider").unwrap_or_else(|| "Agent".into());
+    match param("agent.task") {
+        Some(session) => {
+            let owner = agent_owner(host, window, &session, &provider).await;
+            Starter { owner, session: Some(session), place }
+        }
+        None => Starter { owner: agent_named(&provider), session: None, place },
+    }
+}
+
+fn agent_named(name: &str) -> RunOwner {
+    RunOwner { kind: RunOwnerKind::Agent, name: name.to_owned(), ..RunOwner::person() }
+}
+
+fn agent_task(host: &Host, window: &str, session: &str) -> Option<ide_agent::AgentTask> {
+    let project = host.project(window).ok()?;
+    project
+        .agents
+        .task_snapshot(session)
+        .or_else(|| host.automations.factory_agents_there(host, project.agents.project_root())?.task_snapshot(session))
+}
+
+/// The agent session `session` as an owner: the factory's member it is, if any, else its provider.
+async fn agent_owner(host: &Host, window: &str, session: &str, provider: &str) -> RunOwner {
+    let Some(seat) = agent_task(host, window, session).and_then(|task| task.factory) else {
+        return agent_named(provider);
+    };
+    let label = match crate::factory::erase(host.factory.of(host, window)).await {
+        Ok(Some(factory)) => factory.read(|state| state.label(&seat.member)).await.ok(),
+        _ => None,
+    };
+    RunOwner {
+        kind: RunOwnerKind::Member,
+        name: label.unwrap_or_else(|| seat.member.clone()),
+        role: Some(seat.role.clone()),
+        task: seat.task,
+        ..RunOwner::person()
+    }
+}
+
+/// The factory's task that is worked on in `place`.
+async fn task_in(host: &Host, window: &str, place: &Path) -> Option<u32> {
+    let factory = crate::factory::erase(host.factory.of(host, window)).await.ok()??;
+    let at = |m: &ide_factory::Member| m.worktree.as_ref().is_some_and(|w| canonical(w) == place);
+    factory.read(|state| state.members.iter().find(|m| m.task.is_some() && at(m)).and_then(|m| m.task)).await.ok()?
+}
+
+/// Tells every window of the project that a run in `root` changed.
+fn announcer(host: &Host, project: &Arc<crate::project::Project>, root: String) -> impl Fn() + Send + Sync + use<> {
+    let (host, project) = (host.this.clone(), project.clone());
+    move || {
+        let event = || ide_core::IdeEvent::RunsChanged { root: root.clone() };
+        project.sink.emit(event());
+        let Some(host) = host.upgrade() else { return };
+        for other in host.projects() {
+            if !Arc::ptr_eq(&other, &project)
+                && !other.light
+                && (canonical(&other.root) == canonical(&project.root)
+                    || worktree_of(&other.root, &project.root).is_some())
+            {
+                other.sink.emit(event());
+            }
+        }
+    }
+}
+
+/// A start that gets its room within this time is not shown as waiting.
+const SHOWN_AS_WAITING: Duration = Duration::from_millis(150);
+
+/// Waits for `asked`, the room a start of the person needs. Meanwhile `waiting` is among the
+/// project's runs, and stopping it gives the start up.
+async fn wait_for_room<T>(
+    runs: &RunClients,
+    waiting: RunInfo,
+    cancel: &ide_core::CancellationToken,
+    changed: &(impl Fn() + Sync),
+    asked: impl Future<Output = IdeResult<Option<T>>> + Send,
+) -> IdeResult<Option<T>> {
+    struct Waits<'a, F: Fn()>(&'a RunClients, RunId, &'a F);
+    impl<F: Fn()> Drop for Waits<'_, F> {
+        fn drop(&mut self) {
+            self.0.waiting.lock().remove(&self.1);
+            (self.2)();
+        }
+    }
+    tokio::pin!(asked);
+    let room = tokio::select! {
+        biased;
+        room = &mut asked => room?,
+        () = tokio::time::sleep(SHOWN_AS_WAITING) => {
+            let id = waiting.id;
+            runs.waiting.lock().insert(id, (waiting, cancel.clone()));
+            let _waits = Waits(runs, id, changed);
+            changed();
+            asked.await?
+        }
+    };
+    // The wait may have been long, and the room may come in the moment the person gives up.
+    if cancel.is_cancelled() {
+        return Err(IdeError::cancelled());
+    }
+    Ok(room)
+}
+
 async fn start_inner(
     host: &Host,
     window: &str,
@@ -524,8 +845,9 @@ async fn start_inner(
     client: RunClient,
     on_output: Emit<OutputChunk>,
     agent: Option<&crate::mcp::run::agent::Launch>,
-    cancel: &ide_core::CancellationToken,
+    origin: Origin,
 ) -> IdeResult<RunInfo> {
+    let cancel = &origin.cancel;
     if cancel.is_cancelled() {
         return Err(IdeError::cancelled());
     }
@@ -556,11 +878,73 @@ async fn start_inner(
     if let Some(agent) = agent {
         sink = agent.wrap_sink(sink);
     }
+    // On a run target there is only the project's own folder.
+    let on_target = config.extras.target.as_deref().is_some_and(|t| !t.is_empty());
+    let place = if on_target { None } else { origin.place(&project.root)? };
+    if let Some(place) = &place {
+        check_place(&config, place, origin.starter.is_none())?;
+        if origin.asked.is_some() && origin.starter.is_none() {
+            crate::mcp::run::exec::into_worktree(&mut config, &project.root, place);
+        }
+        check_classes(&config, &project.root, &project.build_cache_dir(), place)?;
+    }
+    // The folder that stands for the project's root in this run.
+    let base = place.clone().unwrap_or_else(|| project.root.clone());
     // A worktree runs on its own endpoints beside the main checkout's ([`crate::checkout_ports`]).
-    crate::checkout_ports::apply(&mut config, &project.root, host.checkout_slots.slot(&project.root));
+    crate::checkout_ports::apply(&mut config, &base, host.checkout_slots.slot(&base));
     if config.command.is_empty() {
         return Err(IdeError::invalid("run configuration has no command"));
     }
+    let root_shown = to_ipc(&base);
+    sink = {
+        let changed = announcer(host, &project, root_shown.clone());
+        Arc::new(move |event: ide_core::IdeEvent| {
+            let ended = matches!(event, ide_core::IdeEvent::RunExited { .. });
+            sink.emit(event);
+            if ended {
+                changed();
+            }
+        })
+    };
+    let owner = origin.starter.as_ref().map_or_else(RunOwner::person, |s| s.owner.clone());
+    let session = origin.starter.as_ref().and_then(|s| s.session.clone());
+    let mut held: Option<Arc<dyn std::any::Any + Send + Sync>> = None;
+    if origin.starter.is_some() {
+        refuse_replacing(host, &config.id, &root_shown)?;
+    } else if !on_target {
+        let wanted = crate::factory::gate::PersonStart {
+            config: config.name.clone(),
+            task: match &place {
+                Some(place) => task_in(host, window, place).await,
+                None => None,
+            },
+        };
+        let waiting = RunInfo {
+            id: RunId::next(),
+            config_id: config.id.clone(),
+            name: config.name.clone(),
+            pid: None,
+            running: false,
+            pty: false,
+            root: Some(root_shown.clone()),
+            started_ms: None,
+            owner: Some(owner.clone()),
+            port: None,
+        };
+        let changed = announcer(host, &project, root_shown);
+        let asked = crate::factory::erase(crate::factory::gate::person_start(host, &project.root, wanted, cancel));
+        if let Some(room) = wait_for_room(&host.run_clients, waiting, cancel, &changed, asked).await? {
+            held = Some(Arc::new(room));
+        }
+    }
+    let belongs = StartOptions {
+        place: place.clone(),
+        owner: Some(owner.clone()),
+        session: session.clone(),
+        port: if on_target { None } else { crate::checkout_ports::declared(&config, &base) },
+        held,
+        ..Default::default()
+    };
     // A JVM on a run target gets no plugin agents; a local one gets them once its JDK is resolved.
     if config.extras.target.as_deref().is_some_and(|t| !t.is_empty()) {
         add_java_agents(&mut config, &on_output, None);
@@ -604,6 +988,7 @@ async fn start_inner(
                     conda: None,
                     direct_stop: None,
                     plugin_authorized: true,
+                    ..belongs
                 },
                 client,
                 sink,
@@ -638,6 +1023,7 @@ async fn start_inner(
                 conda: None,
                 direct_stop: None,
                 plugin_authorized,
+                ..belongs
             };
             project.require_trust()?;
             return host.processes.start_tapped(
@@ -651,13 +1037,16 @@ async fn start_inner(
         }
         let out = on_output.clone();
         let debugpy = container::ide_debugpy(&host.data_dir);
-        return host
+        let info = host
             .remote
             .run(&settings, &project.root, &config, debugpy.as_deref(), sink.clone(), Box::new(move |c| out(c)))
-            .await;
+            .await?;
+        return host.remote.runs.set_starter(info.id, owner, session);
     }
     let mut config = config;
     let (root, settings, fallback) = settings_for(host, &project, &mut config)?;
+    let in_place = |path: PathBuf| path.strip_prefix(&project.root).map(|rel| join(&base, rel)).unwrap_or(path);
+    let (root, fallback) = (in_place(root), fallback.map(in_place));
     // A CMake profile's toolchain environment: its script or vcvarsall can take seconds the first time.
     if super::build::cmake_toolchain_of(&config).is_some() {
         let mut applied = config.clone();
@@ -700,12 +1089,11 @@ async fn start_inner(
         );
         ide_sdk::go::apply_to_run(&mut config, &settings.languages.go.build_tags);
     }
-    let run_dir = project.root.join(config.cwd.as_deref().unwrap_or(Path::new("")));
+    let run_dir = base.join(config.cwd.as_deref().unwrap_or(Path::new("")));
     // A single Java source file runs on the project's JDK: JDK 6/8 compile it with javac
     // first (their launchers have no JEP 330 source mode), and its Eclipse module's class
     // path is honoured. The rewritten command starts below like any other.
-    java_file::prepare(project.documents.clone(), &project.root, root, &settings, &mut config, &on_output, cancel)
-        .await?;
+    java_file::prepare(project.documents.clone(), &base, root, &settings, &mut config, &on_output, cancel).await?;
     add_java_agents(&mut config, &on_output, Some(&run_dir));
     let (data_dir, trace_root, trace_dir) = (host.local_data_dir.clone(), project.root.clone(), run_dir.clone());
     config = host
@@ -721,7 +1109,7 @@ async fn start_inner(
     // process spawn otherwise; name the cause and the fix like PyCharm's "Invalid SDK".
     let is_python = ide_run::is_python_kind(&config.kind);
     if is_python && Path::new(&config.command).components().count() > 1 {
-        let cwd = project.root.join(config.cwd.as_deref().unwrap_or(Path::new("")));
+        let cwd = base.join(config.cwd.as_deref().unwrap_or(Path::new("")));
         let executable = ide_core::project_roots::resolve(&cwd, Path::new(&config.command));
         if !executable.is_file() {
             return Err(IdeError::invalid(format!(
@@ -810,7 +1198,7 @@ async fn start_inner(
             .await?;
     }
     if config.kind == "go" {
-        let root = project.root.clone();
+        let root = base.clone();
         config = host
             .blocking(move || {
                 ide_sdk::go::check_run_sdk(&root, &config)?;
@@ -823,7 +1211,7 @@ async fn start_inner(
     }
     if config.kind == "xcode-test" {
         let bundles = project.cache_dir.join("xcresult");
-        let dir = project.root.clone();
+        let dir = base.clone();
         config = host
             .blocking(move || {
                 ide_run::xcode::prepare_test(&mut config, &dir, &bundles)?;
@@ -831,10 +1219,14 @@ async fn start_inner(
             })
             .await?;
     }
-    let mut python_paths = if *root != project.root { vec![root.clone()] } else { super::python::paths(&project) };
+    let mut python_paths = if *root != base {
+        vec![root.clone()]
+    } else {
+        super::python::paths(&project).into_iter().map(in_place).collect()
+    };
     let mut conda = None;
     if is_python {
-        let near = ide_run::scope::owner(&project.root, &config);
+        let near = ide_run::scope::owner(&base, &config);
         python_paths = super::python::with_user_paths(
             python_paths,
             &host.config_dir,
@@ -880,6 +1272,7 @@ async fn start_inner(
         conda,
         direct_stop,
         plugin_authorized,
+        ..belongs
     };
     project.require_trust()?;
     if config.kind == "r"
@@ -908,7 +1301,7 @@ async fn start_inner(
             } else {
                 "project.pbxproj"
             });
-            let parser = ide_build::compile::OutputMessages::xcodebuild(&project.root, &run_dir);
+            let parser = ide_build::compile::OutputMessages::xcodebuild(&base, &run_dir);
             let (output, problems, _) =
                 build_problems(&project, XCODEBUILD_SOURCE, &config.id, parser, project_file, on_output, sink);
             sink = problems;
@@ -1149,11 +1542,19 @@ fn ruby_reporter_dir(host: &Host, config: &RunConfig) -> Option<std::path::PathB
 
 #[command(trust = always)]
 pub fn run_stop(host: &Host, window: &str, id: RunId) -> IdeResult<()> {
+    if host.run_clients.give_up(id) {
+        return Ok(());
+    }
     // Interrupt, then kill after Settings › Run's termination timeout.
     if let Some(plugins) = host.plugin_host() {
         plugins.run_operation_stopped(id);
     }
     host.mcp_agent_runs.stopping(id);
+    if info(host, id).is_some_and(|run| crate::mcp::run::configs::restarts(&run)) {
+        crate::mcp::run::configs::agent_stopping(id);
+        crate::mcp::run::exec::agent_stopping(id);
+    }
+    crate::mcp::run::configs::stopping(id);
     crate::mcp::run::exec::stopping(id);
     let settings = match host.project(window) {
         Ok(p) => p.settings.effective(),
@@ -1206,6 +1607,128 @@ pub fn run_list(host: &Host) -> Vec<RunInfo> {
 #[command(trust = always)]
 pub fn run_running(host: &Host, window: &str) -> IdeResult<Vec<RunInfo>> {
     Ok(host.processes.running_in(&host.project(window)?.root))
+}
+
+/// The runs of this window's project and of its worktrees that have not ended, whoever started
+/// them, and the starts that wait for room (`running` is false, and there is no process).
+#[command(trust = always)]
+pub async fn run_place_list(host: &Host, window: &str) -> IdeResult<Vec<RunInfo>> {
+    let root = host.project(window)?.root.clone();
+    let mut runs = run_list(host);
+    runs.retain(|r| r.running);
+    runs.extend(host.run_clients.waiting.lock().values().map(|(run, _)| run.clone()));
+    let runs = host
+        .blocking(move || {
+            let mut known = std::collections::HashMap::new();
+            runs.retain(|r| {
+                let Some(place) = r.root.clone() else { return false };
+                *known.entry(place).or_insert_with_key(|place| {
+                    let place = Path::new(place);
+                    canonical(place) == canonical(&root) || worktree_of(&root, place).is_some()
+                })
+            });
+            serving_ports(&mut runs);
+            Ok(runs)
+        })
+        .await?;
+    for run in &runs {
+        if let Some(port) = run.port {
+            host.processes.set_port(run.id, port);
+        }
+    }
+    Ok(runs)
+}
+
+/// Where Node's and the JVM's debuggers listen, not the app.
+const DEBUGGERS: [u16; 2] = [9229, 5005];
+
+/// Fills in the ports the processes of `runs` listen on, where the system tells.
+fn serving_ports(runs: &mut [RunInfo]) {
+    if !cfg!(unix) {
+        return;
+    }
+    let mut of = std::collections::BTreeMap::new();
+    for run in runs.iter() {
+        let Some(pid) = run.pid else { continue };
+        for pid in std::iter::once(pid).chain(ide_core::process::descendants(pid)) {
+            of.insert(pid, run.id);
+        }
+    }
+    if of.is_empty() {
+        return;
+    }
+    let pids = of.keys().map(u32::to_string).collect::<Vec<_>>().join(",");
+    let mut lsof = std::process::Command::new("lsof");
+    lsof.args(["-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-Fpn", "-p", &pids]);
+    let Ok(out) = ide_core::process::prepare(&mut lsof).output() else { return };
+    let listening = listening(&String::from_utf8_lossy(&out.stdout));
+    for run in runs {
+        let ports: std::collections::BTreeSet<u16> = listening
+            .iter()
+            .filter(|(pid, port)| of.get(pid) == Some(&run.id) && !DEBUGGERS.contains(port))
+            .map(|(_, port)| *port)
+            .collect();
+        // A server may have moved on from a port that was taken; the lowest of several is the app's.
+        if run.port.is_none_or(|port| !ports.contains(&port)) {
+            run.port = ports.first().copied().or(run.port);
+        }
+    }
+}
+
+/// `lsof -Fpn`: a line `p<pid>`, then `n<address>:<port>` for each of its sockets.
+fn listening(text: &str) -> Vec<(u32, u16)> {
+    let mut pid = None;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if let Some(p) = line.strip_prefix('p') {
+            pid = p.parse().ok();
+        } else if let Some(name) = line.strip_prefix('n')
+            && let (Some(pid), Some(port)) = (pid, name.rsplit(':').next().and_then(|p| p.parse().ok()))
+        {
+            out.push((pid, port));
+        }
+    }
+    out
+}
+
+/// Makes a run an agent started the person's: no agent stops, restarts or replaces it.
+#[command(trust = trusted)]
+pub fn run_take_over(host: &Host, window: &str, id: RunId) -> IdeResult<RunInfo> {
+    let project = host.project(window)?;
+    let remote = host.remote.runs.contains(id);
+    let run = if remote { host.remote.runs.take_over(id) } else { host.processes.take_over(id) }?;
+    announcer(host, &project, run.root.clone().unwrap_or_default())();
+    Ok(run)
+}
+
+/// Gives a run back to the agent that started it, while that one still works on the task.
+#[command(trust = trusted)]
+pub async fn run_hand_back(host: &Host, window: &str, id: RunId) -> IdeResult<RunInfo> {
+    let project = host.project(window)?;
+    let remote = host.remote.runs.contains(id);
+    let session = if remote { host.remote.runs.session(id) } else { host.processes.session(id) };
+    if let (Some(session), Some(owner)) = (session, info(host, id).and_then(|run| run.owner))
+        && owner.taken
+        && !still_works(host, window, &session, &owner).await
+    {
+        let name = owner.started_by.unwrap_or_default();
+        return Err(IdeError::invalid(format!("{name} does not work on this any more")));
+    }
+    let run = if remote { host.remote.runs.hand_back(id) } else { host.processes.hand_back(id) }?;
+    announcer(host, &project, run.root.clone().unwrap_or_default())();
+    Ok(run)
+}
+
+/// Whether the agent session that started a run is still there, a member still on its task.
+async fn still_works(host: &Host, window: &str, session: &str, owner: &RunOwner) -> bool {
+    if owner.role.is_none() {
+        return agent_task(host, window, session).is_some();
+    }
+    let Ok(Some(factory)) = crate::factory::erase(host.factory.of(host, window)).await else { return false };
+    let there = |m: &ide_factory::Member| {
+        m.session.as_deref() == Some(session) && m.task == owner.task && m.state != ide_factory::MemberState::Gone
+    };
+    factory.read(|state| state.members.iter().any(there)).await.unwrap_or(false)
 }
 
 /// Reattaches to a running process `id` on this host, returning its buffered output
@@ -1270,7 +1793,7 @@ mod ownership_tests {
             allow_parallel: false,
             extras: ide_run::RunExtras { test_runner: Some("jvm".into()), ..Default::default() },
         };
-        let info = run_start(&host, "main", config, Channel::new(|_| {}), None).await.unwrap();
+        let info = run_start(&host, "main", config, None, Channel::new(|_| {}), None).await.unwrap();
         let code = tokio::time::timeout(Duration::from_secs(10), async {
             loop {
                 if let Some(code) = host.processes.exit_code(info.id).unwrap() {
@@ -1285,6 +1808,365 @@ mod ownership_tests {
         let reports = host.processes.test_reports(info.id, &root, std::time::SystemTime::UNIX_EPOCH);
         assert_eq!(reports.into_iter().map(|r| r.name).collect::<Vec<_>>(), ["first"]);
         host.close_project("main");
+    }
+
+    /// The project `orders` with two worktrees, open in the window `main`.
+    #[cfg(unix)]
+    struct Orders {
+        host: Arc<Host>,
+        root: PathBuf,
+        trees: [PathBuf; 2],
+        events: Arc<parking_lot::Mutex<Vec<ide_core::IdeEvent>>>,
+        _temp: tempfile::TempDir,
+    }
+
+    #[cfg(unix)]
+    impl Orders {
+        fn new() -> Self {
+            let temp = tempfile::tempdir().unwrap();
+            let base = ide_core::canonicalize(temp.path()).unwrap();
+            let root = base.join("orders");
+            std::fs::create_dir(&root).unwrap();
+            let git = |args: &[&str]| {
+                let out = std::process::Command::new("git").current_dir(&root).args(args).output().unwrap();
+                assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            };
+            git(&["init", "-q"]);
+            git(&["config", "user.name", "Ida Holm"]);
+            git(&["config", "user.email", "ida@example.com"]);
+            git(&["commit", "-q", "--allow-empty", "-m", "one"]);
+            git(&["worktree", "add", "-q", "--detach", "../orders.worktrees/CRT-733"]);
+            git(&["worktree", "add", "-q", "--detach", "../orders.worktrees/CRT-734"]);
+            let events: Arc<parking_lot::Mutex<Vec<ide_core::IdeEvent>>> = Arc::default();
+            let seen = events.clone();
+            let host = Host::new(crate::HostConfig {
+                sink_for: Box::new(move |_| {
+                    let seen = seen.clone();
+                    Arc::new(move |event: ide_core::IdeEvent| seen.lock().push(event))
+                }),
+                ..crate::HostConfig::for_test(&base)
+            })
+            .shared();
+            host.trust.decide(&root, true, false).unwrap();
+            host.open_project("main", &root).unwrap();
+            let trees = ["CRT-733", "CRT-734"].map(|name| base.join("orders.worktrees").join(name));
+            Self { host, root, trees, events, _temp: temp }
+        }
+
+        fn starter(&self, place: Option<&Path>) -> Starter {
+            Starter {
+                owner: RunOwner {
+                    kind: RunOwnerKind::Member,
+                    name: "Tester".into(),
+                    role: Some("tester".into()),
+                    task: Some(43),
+                    ..RunOwner::person()
+                },
+                session: None,
+                place: place.map(Path::to_path_buf),
+            }
+        }
+
+        async fn run(&self, config: RunConfig, place: Option<&Path>) -> IdeResult<RunInfo> {
+            let place = place.map(|p| p.to_string_lossy().into_owned());
+            run_start(&self.host, "main", config, place, Channel::new(|_| {}), None).await
+        }
+
+        async fn by_agent(&self, config: RunConfig, place: Option<&Path>) -> IdeResult<RunInfo> {
+            start_for_agent(&self.host, "main", config, Channel::new(|_| {}), self.starter(place)).await
+        }
+
+        async fn ended(&self, id: RunId) {
+            tokio::time::timeout(Duration::from_secs(20), async {
+                while self.host.processes.exit_code(id).is_ok_and(|code| code.is_none()) {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("the run ends");
+        }
+
+        async fn listed(&self) -> Vec<RunId> {
+            run_place_list(&self.host, "main").await.unwrap().into_iter().map(|r| r.id).collect()
+        }
+    }
+
+    #[cfg(unix)]
+    impl Drop for Orders {
+        fn drop(&mut self) {
+            self.host.processes.kill_all();
+        }
+    }
+
+    /// A process that serves nothing but takes an address the way a Django server does.
+    #[cfg(unix)]
+    fn api() -> RunConfig {
+        RunConfig {
+            id: "orders-api".into(),
+            name: "Orders API".into(),
+            kind: "shell".into(),
+            command: "/bin/sh".into(),
+            args: vec!["-c".into(), "sleep 60".into(), "runserver".into()],
+            cwd: None,
+            env: Default::default(),
+            detected: false,
+            is_test: false,
+            debug_adapter: None,
+            allow_parallel: false,
+            extras: Default::default(),
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn one_configuration_runs_in_the_project_and_in_two_worktrees() {
+        let orders = Orders::new();
+        let main = orders.run(api(), None).await.unwrap();
+        let first = orders.run(api(), Some(&orders.trees[0])).await.unwrap();
+        let second = orders.run(api(), Some(&orders.trees[1])).await.unwrap();
+        assert_eq!(main.root.as_deref(), Some(to_ipc(&orders.root).as_str()));
+        assert_eq!(first.root.as_deref(), Some(to_ipc(&orders.trees[0]).as_str()));
+        assert_eq!(first.owner, Some(RunOwner::person()));
+        assert!(first.started_ms.is_some());
+        assert_eq!(main.port, None, "nothing declares the project's port");
+        assert!(first.port.is_some() && second.port.is_some());
+        assert_ne!(first.port, second.port);
+        assert_eq!(orders.listed().await, [main.id, first.id, second.id]);
+
+        run_stop(&orders.host, "main", first.id).unwrap();
+        orders.ended(first.id).await;
+        assert_eq!(orders.listed().await, [main.id, second.id]);
+        let told = orders.events.lock().iter().any(
+            |event| matches!(event, ide_core::IdeEvent::RunsChanged { root } if *root == to_ipc(&orders.trees[0])),
+        );
+        assert!(told);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn without_a_place_a_configuration_runs_unchanged_and_as_often_as_wanted() {
+        let orders = Orders::new();
+        let one = orders.run(api(), None).await.unwrap();
+        let two = orders.run(api(), None).await.unwrap();
+        assert_ne!(one.id, two.id);
+        assert_eq!(orders.listed().await, [one.id, two.id]);
+        let own = orders.root.to_string_lossy().into_owned();
+        let named = orders.run(api(), Some(Path::new(&own))).await.unwrap();
+        for id in [one.id, named.id] {
+            let ran = orders.host.processes.rebind(id, || {}).unwrap().config;
+            assert_eq!(serde_json::to_string(&ran).unwrap(), serde_json::to_string(&api()).unwrap());
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_agent_leaves_a_run_alone_that_the_person_took_over() {
+        let orders = Orders::new();
+        let place = Some(orders.trees[0].as_path());
+        let run = orders.by_agent(api(), place).await.unwrap();
+        assert_eq!(run.owner.as_ref().map(|o| o.kind), Some(RunOwnerKind::Member));
+
+        let taken = run_take_over(&orders.host, "main", run.id).unwrap().owner.unwrap();
+        assert_eq!((taken.kind, taken.taken), (RunOwnerKind::You, true));
+        assert_eq!((taken.started_by.as_deref(), taken.role.as_deref()), (Some("Tester"), Some("tester")));
+        assert_eq!(agent_stop(&orders.host, "main", run.id).unwrap_err().message, TAKEN_OVER);
+        assert_eq!(orders.by_agent(api(), place).await.unwrap_err().message, TAKEN_OVER);
+        assert_eq!(orders.listed().await, [run.id], "it still runs, and nothing beside it");
+        // Elsewhere the agent may start the same configuration.
+        orders.by_agent(api(), Some(&orders.trees[1])).await.unwrap();
+
+        let back = run_hand_back(&orders.host, "main", run.id).await.unwrap();
+        assert_eq!(back.owner, run.owner);
+        agent_stop(&orders.host, "main", run.id).unwrap();
+        orders.ended(run.id).await;
+        orders.by_agent(api(), place).await.unwrap();
+
+        let own = orders.run(api(), None).await.unwrap();
+        assert!(run_take_over(&orders.host, "main", own.id).is_err());
+        assert!(run_hand_back(&orders.host, "main", own.id).await.is_err());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_worktree_refuses_what_would_run_the_projects_code() {
+        let orders = Orders::new();
+        let place = Some(orders.trees[0].as_path());
+        // What the IDE built for the project, for anyone; an agent's folder in the project as well
+        // (a person's is moved to the worktree).
+        let built = orders.host.project("main").unwrap().build_cache_dir().join("classes");
+        let classes = orders.root.join("target/classes");
+        std::fs::create_dir_all(&classes).unwrap();
+        let java = |classes: &Path| {
+            let args = vec!["-cp".into(), classes.to_string_lossy().into_owned(), "com.example.orders.App".into()];
+            RunConfig { kind: "application".into(), command: "java".into(), args, ..api() }
+        };
+        for refused in [
+            orders.run(java(&built), place).await,
+            orders.by_agent(java(&built), place).await,
+            orders.by_agent(java(&classes), place).await,
+        ] {
+            let refused = refused.unwrap_err().message;
+            assert!(refused.starts_with("'Orders API' can not run in CRT-733: its classes"), "{refused}");
+        }
+        let mut tomcat = api();
+        tomcat.kind = "tomcat".into();
+        let refused = orders.run(tomcat, place).await.unwrap_err().message;
+        assert!(refused.starts_with("'Orders API' can not run in CRT-733: Tomcat deploys"), "{refused}");
+        let mut tool = api();
+        tool.extras.before_launch = vec![ide_run::BeforeLaunchTask { kind: "tool".into(), ..Default::default() }];
+        let refused = orders.run(tool, place).await.unwrap_err().message;
+        assert!(refused.contains("works only in the project"), "{refused}");
+        let elsewhere = tempfile::tempdir().unwrap();
+        let refused = orders.run(api(), Some(elsewhere.path())).await.unwrap_err().message;
+        assert!(refused.ends_with("is not a worktree of this project"), "{refused}");
+        assert!(orders.listed().await.is_empty());
+    }
+
+    #[cfg(unix)]
+    async fn java_launch(orders: &Orders, module: PathBuf) -> IdeResult<ide_lsp::jdtls::JavaLaunchInfo> {
+        let (request, silent) = (ide_core::RequestId::next(), Channel::new(|_| {}));
+        let policy = ide_run::BuildPolicy::Make;
+        crate::ops::java::java_resolve_launch(
+            &orders.host,
+            "main",
+            module,
+            false,
+            false,
+            policy,
+            request,
+            false,
+            silent,
+        )
+        .await
+    }
+
+    /// Needs `mvn` and a JDK (`JAVA_HOME`), else it is skipped.
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_java_application_in_a_worktree_runs_the_worktrees_classes() {
+        let has_jdk = std::env::var_os("JAVA_HOME").is_some_and(|h| Path::new(&h).join("bin").is_dir());
+        if !has_jdk || ide_core::process::find_executable("mvn", &ide_core::tool_path::search_path()).is_none() {
+            eprintln!("skipped: needs JAVA_HOME and mvn");
+            return;
+        }
+        let orders = Orders::new();
+        let tree = &orders.trees[0];
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/java-app");
+        for checkout in [&orders.root, tree] {
+            for part in ["pom.xml", "src"] {
+                let copied = std::process::Command::new("cp").arg("-R").arg(fixture.join(part)).arg(checkout).status();
+                assert!(copied.unwrap().success());
+            }
+        }
+        let main = tree.join("src/main/java/com/example/orders/App.java");
+        let text = std::fs::read_to_string(&main).unwrap();
+        assert!(text.contains("Largest: "));
+        std::fs::write(&main, text.replace("Largest: ", "Largest in CRT-733: ")).unwrap();
+
+        let launch = java_launch(&orders, tree.clone()).await.unwrap();
+        let of_the_project = |path: &String| Path::new(path).starts_with(&orders.root);
+        assert!(!launch.class_paths.is_empty() && !launch.class_paths.iter().any(of_the_project), "{launch:?}");
+        assert!(!orders.root.join("target").exists(), "nothing is built in the project");
+
+        let mut app = api();
+        app.kind = "application".into();
+        app.command = launch.java_exec.clone().unwrap();
+        app.args = vec!["-cp".into(), launch.class_paths.join(":"), "com.example.orders.App".into()];
+        let printed: Arc<parking_lot::Mutex<String>> = Arc::default();
+        let sink = printed.clone();
+        let output = Channel::new(move |chunk| {
+            if let OutputChunk::Stdout { text } = chunk {
+                sink.lock().push_str(&text);
+            }
+        });
+        let place = Some(tree.to_string_lossy().into_owned());
+        let run = run_start(&orders.host, "main", app, place, output, None).await.unwrap();
+        assert_eq!(run.root.as_deref(), Some(to_ipc(tree).as_str()));
+        orders.ended(run.id).await;
+        let waited = tokio::time::timeout(Duration::from_secs(10), async {
+            while !printed.lock().contains("alice placed") {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        });
+        assert!(waited.await.is_ok(), "{}", printed.lock());
+        assert!(printed.lock().contains("Largest in CRT-733: "), "{}", printed.lock());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_java_module_whose_class_path_a_worktree_can_not_tell_is_refused() {
+        let orders = Orders::new();
+        let tree = &orders.trees[0];
+        std::fs::create_dir(tree.join("src")).unwrap();
+        std::fs::write(tree.join("src/App.java"), "class App {}\n").unwrap();
+        let refused = java_launch(&orders, tree.clone()).await.unwrap_err().message;
+        assert!(refused.starts_with("This module can not run in CRT-733: only Maven modules"), "{refused}");
+        assert!(refused.ends_with("Run it in the project, or open that folder as a project."), "{refused}");
+        let refused = java_launch(&orders, tree.join("billing")).await.unwrap_err().message;
+        assert!(refused.starts_with("This module can not run in CRT-733: billing does not exist there"), "{refused}");
+    }
+
+    fn waiting() -> RunInfo {
+        RunInfo {
+            id: RunId::next(),
+            config_id: "orders-api".into(),
+            name: "Orders API".into(),
+            pid: None,
+            running: false,
+            pty: false,
+            root: Some("/orders".into()),
+            started_ms: None,
+            owner: Some(RunOwner::person()),
+            port: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_waiting_start_is_listed_and_stopping_it_takes_it_out_of_the_line() {
+        let (runs, cancel, run) = (RunClients::default(), ide_core::CancellationToken::new(), waiting());
+        let id = run.id;
+        // As the gate waits: it ends with an error once it is cancelled.
+        let asked = async {
+            cancel.cancelled().await;
+            Err::<Option<()>, _>(IdeError::cancelled())
+        };
+        let changes = std::sync::atomic::AtomicU32::new(0);
+        let changed = || {
+            changes.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        };
+        let stop = async {
+            while !runs.waiting.lock().contains_key(&id) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            assert!(!runs.give_up(RunId::next()));
+            assert!(runs.give_up(id));
+        };
+        let (waited, ()) = tokio::join!(wait_for_room(&runs, run, &cancel, &changed, asked), stop);
+        assert_eq!(waited.unwrap_err().kind, ide_core::error::ErrorKind::Cancelled);
+        assert!(runs.waiting.lock().is_empty());
+        assert_eq!(changes.into_inner(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_start_cancelled_while_it_waits_does_not_start_when_room_comes_at_that_moment() {
+        let (runs, cancel) = (RunClients::default(), ide_core::CancellationToken::new());
+        let room = Arc::new(());
+        let given = room.clone();
+        let asked = async {
+            tokio::time::sleep(SHOWN_AS_WAITING * 2).await;
+            cancel.cancel();
+            Ok(Some(given))
+        };
+        let waited = wait_for_room(&runs, waiting(), &cancel, &|| {}, asked).await;
+        assert_eq!(waited.unwrap_err().kind, ide_core::error::ErrorKind::Cancelled);
+        assert_eq!(Arc::strong_count(&room), 1, "the room is given back");
+        assert!(runs.waiting.lock().is_empty());
+    }
+
+    #[test]
+    fn listening_ports_are_read_with_their_process() {
+        let text = "p12\nf20\nn127.0.0.1:5173\nf21\nn[::1]:5173\np14\nf3\nn*:5001\n";
+        assert_eq!(listening(text), [(12, 5173), (12, 5173), (14, 5001)]);
     }
 
     #[cfg(unix)]
@@ -1783,30 +2665,44 @@ impl WindowEnd {
     }
 }
 
-/// The window ends of the runs started from the Run tool window, by run.
+/// The window ends of the runs started from the Run tool window, by run, and the starts of the
+/// person that wait for room.
 #[derive(Default)]
-pub(crate) struct RunClients(parking_lot::Mutex<std::collections::HashMap<RunId, Arc<WindowEnd>>>);
+pub(crate) struct RunClients {
+    ends: parking_lot::Mutex<std::collections::HashMap<RunId, Arc<WindowEnd>>>,
+    waiting: parking_lot::Mutex<std::collections::BTreeMap<RunId, (RunInfo, ide_core::CancellationToken)>>,
+}
 
 impl RunClients {
+    /// Takes the start `id` out of the line; false when none of that id waits.
+    fn give_up(&self, id: RunId) -> bool {
+        let waiting = self.waiting.lock();
+        let start = waiting.get(&id);
+        if let Some((_, cancel)) = start {
+            cancel.cancel();
+        }
+        start.is_some()
+    }
+
     fn insert(&self, host: &Host, id: RunId, client: Arc<WindowEnd>) {
         let live: std::collections::HashSet<RunId> = host.processes.list().into_iter().map(|r| r.id).collect();
-        let mut clients = self.0.lock();
+        let mut clients = self.ends.lock();
         clients.retain(|id, _| live.contains(id));
         clients.insert(id, client);
     }
 
     fn get(&self, id: RunId) -> Option<Arc<WindowEnd>> {
-        self.0.lock().get(&id).cloned()
+        self.ends.lock().get(&id).cloned()
     }
 
     /// Forgets every window end (the remote client went and its runs' callbacks with it).
     pub(crate) fn clear(&self) {
-        self.0.lock().clear();
+        self.ends.lock().clear();
     }
 
     /// The window stops showing the runs in `root`: they keep running, unread until a reattach.
     pub(crate) fn mute_root(&self, host: &Host, root: &Path) {
-        let clients = self.0.lock();
+        let clients = self.ends.lock();
         for run in host.processes.running_in(root) {
             if let Some(client) = clients.get(&run.id) {
                 client.mute();
@@ -1824,12 +2720,15 @@ ide_command::domain!(
     run_configs,
     run_container_path,
     run_container_xdebug,
+    run_hand_back,
     run_list,
+    run_place_list,
     run_resize,
     run_running,
     run_save_configs,
     run_start,
     run_stdin,
     run_stop,
+    run_take_over,
     run_without_derived,
 );

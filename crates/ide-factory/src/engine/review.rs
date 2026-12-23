@@ -142,7 +142,9 @@ fn put(c: &mut Change<'_>, id: u32, ticket: Ticket, because: &str) -> IdeResult<
 
 /// Jira knows the ticket the task names.
 pub(super) fn found_ticket(c: &mut Change<'_>, id: u32, keys: &[String], ticket: Ticket) -> IdeResult<()> {
-    if named_tickets(work::get(c.state, id)?) != keys {
+    let task = work::get(c.state, id)?;
+    // The person may have taken it back from the team while Jira was asked.
+    if task.is_mirror() || named_tickets(task) != keys {
         return Ok(());
     }
     link_named(c, id, ticket)
@@ -160,7 +162,7 @@ pub(super) fn link_named(c: &mut Change<'_>, id: u32, ticket: Ticket) -> IdeResu
 /// The ticket could not be linked by itself.
 pub(super) fn no_ticket(c: &mut Change<'_>, id: u32, keys: &[String], reason: &str, unreachable: bool) {
     let now = c.now_ms;
-    let Some(task) = c.state.tasks.get_mut(&id).filter(|t| t.ticket.is_none()) else { return };
+    let Some(task) = c.state.tasks.get_mut(&id).filter(|t| t.ticket.is_none() && !t.is_mirror()) else { return };
     task.ticket_lookup = Some(TicketLookup {
         keys: keys.to_vec(),
         at_ms: now,
@@ -392,8 +394,10 @@ pub(super) fn opened(c: &mut Change<'_>, id: u32, pull_request: PullRequest, not
     let (number, url) = (pull_request.id, pull_request.url.clone());
     let candidate = pull_request.candidate.clone();
     task.card.pull_request = Some(pull_request);
+    let called = outside::called(task);
     let passed = task.candidate().filter(|k| k.state == CandidateState::Passed).map(|k| k.letter.clone());
     let aside = task.is_aside();
+    outside::went_out(c.state, || format!("A pull request was opened for {called}"));
     if !known {
         let at = url.map(|u| format!(": {u}")).unwrap_or_default();
         let mut text = format!("Pull request {number} is open{at}");
@@ -432,6 +436,7 @@ pub(super) fn pushed(c: &mut Change<'_>, id: u32, candidate: &str, commit: Strin
         let text = format!("What was built is added to pull request {number}.");
         talk::say(c, Some(id), MessageKind::Notice, "Factory", &text);
     }
+    outside::went_out(c.state, || format!("Work was pushed to pull request {number}"));
     if !newest {
         return Ok(());
     }
@@ -456,6 +461,9 @@ pub fn seen(c: &mut Change<'_>, id: u32, update: ReviewUpdate) -> IdeResult<()> 
     pr.rejections = update.rejections;
     pr.checks = update.checks;
     pr.threads = update.threads;
+    // The policies can't always be read; how many have to approve does not change with that.
+    pr.required = update.required.or(pr.required);
+    (pr.build, pr.build_url) = (update.build, update.build_url);
     pr.checked_ms = Some(now);
     let (number, target, candidate) = (pr.id, pr.target.clone(), pr.candidate.clone());
     match update.state {
@@ -482,7 +490,7 @@ pub fn seen(c: &mut Change<'_>, id: u32, update: ReviewUpdate) -> IdeResult<()> 
             }
             let text = format!("Pull request {number} was merged");
             outside::mark(work::get_mut(c.state, id)?, outside::PULL_REQUESTS, CardUpdateKind::Merged, None, text, now);
-            c.effect(Some(id), EffectKind::CleanUp { task: Some(id) });
+            c.effect(Some(id), EffectKind::CleanUp { task: Some(id), old_saved: false });
         }
         PullRequestState::Abandoned if before.state == PullRequestState::Open => {
             pr.state = PullRequestState::Abandoned;
@@ -530,6 +538,60 @@ pub fn seen(c: &mut Change<'_>, id: u32, update: ReviewUpdate) -> IdeResult<()> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::tests::project;
+    use crate::state::Actor;
+
+    #[test]
+    fn a_pull_request_goes_out_and_shows_its_build_and_who_has_to_approve() {
+        let mut state = project(1, 1);
+        let mut task = TaskRecord::new(1, "Refuse orders after closing", 0.0);
+        task.ticket = Some(Ticket { key: "CRT-733".into(), title: String::new(), kind: None, url: None });
+        state.tasks.insert(1, task);
+        let mut c = Change::new(&mut state, &Actor::Host, 1e12);
+        let pull_request = PullRequest {
+            provider: "azureDevOps".into(),
+            id: 8768,
+            url: None,
+            title: "Late orders".into(),
+            source: "fix/CRT-733-late-orders".into(),
+            target: "main".into(),
+            state: PullRequestState::Open,
+            approvals: 0,
+            rejections: 0,
+            checks: None,
+            threads: 0,
+            candidate: "A".into(),
+            pushed: "c".into(),
+            merge_commit: None,
+            opened_ms: 1e12,
+            checked_ms: None,
+            required: None,
+            build: None,
+            build_url: None,
+        };
+        opened(&mut c, 1, pull_request, None).unwrap();
+        assert_eq!(c.state.outward.as_deref(), Some("A pull request was opened for CRT-733"));
+
+        let update = |required, build| ReviewUpdate {
+            state: PullRequestState::Open,
+            approvals: 1,
+            rejections: 0,
+            checks: None,
+            threads: 0,
+            comments: vec![],
+            merge_commit: None,
+            note: None,
+            conflict: None,
+            required,
+            build,
+            build_url: None,
+        };
+        seen(&mut c, 1, update(Some(2), Some(BuildState::Running))).unwrap();
+        // The policies could not be read this time.
+        seen(&mut c, 1, update(None, None)).unwrap();
+        let pr = c.state.tasks[&1].card.pull_request.as_ref().unwrap();
+        assert_eq!((pr.approvals, pr.required, pr.build), (1, Some(2), None));
+    }
 
     #[test]
     fn a_ticket_key_is_found_in_a_title() {

@@ -10,8 +10,8 @@
 //! in one step and deleted from there, with a journal in the factory's private folder, so a
 //! cleanup that was cut off is finished by the next one.
 
-use super::git;
 use super::versions::{self, same};
+use super::{gate, git, saved};
 use crate::Host;
 use ide_core::{IdeError, IdeResult, IpcPath};
 use ide_factory::limits::{self, Sample};
@@ -21,7 +21,7 @@ use ide_factory::{
     UsagePlace, WorkspaceState,
 };
 use ide_vcs::Repo;
-use ide_workspace::memory::{self, CpuSampler, ProcessTable};
+use ide_workspace::memory::{self, CpuSampler, ProcEntry, ProcessTable};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -37,6 +37,13 @@ const JOURNAL: &str = "cleanup.json";
 /// Runnable copies kept besides the current version.
 const RECENT_BUILDS: usize = 3;
 const OLD_TRANSCRIPT: Duration = Duration::from_secs(30 * 24 * 3600);
+/// In a folder of [`saved::FOLDER`]: the kind of checkout it was saved from.
+const CAME_FROM: &str = "from";
+/// The factory's own short-lived copies. What was saved from anything else may be a person's work.
+const TEMPORARY: &[&str] = &["land", "try", "check", "pr", "commit", "setup"];
+const OLD_TEMPORARY: Duration = Duration::from_secs(14 * 24 * 3600);
+const OLD_SAVED: Duration = Duration::from_secs(30 * 24 * 3600);
+const TEMPORARY_GOES: &str = "Mostly build and test output, saved more than 14 days ago";
 const DISK_EVERY: Duration = Duration::from_secs(600);
 const LIST_EVERY: Duration = Duration::from_secs(60);
 /// Ignored folders that a build or an install makes again.
@@ -255,6 +262,84 @@ fn owners(
     out
 }
 
+/// The agents and the helpers they started for themselves, such as MCP servers. A process that may
+/// be a build, a test or a run is the project's, with all it started.
+fn own_of_agents(table: &ProcessTable, agents: &[u32], helps: impl Fn(&ProcEntry) -> bool) -> HashSet<u32> {
+    let mut own = HashSet::new();
+    let mut next: Vec<u32> = agents.iter().copied().filter(|pid| table.get(*pid).is_some()).collect();
+    while let Some(pid) = next.pop() {
+        if own.insert(pid) {
+            let children = table.children(pid).iter().copied();
+            next.extend(children.filter(|child| table.get(*child).is_some_and(&helps)));
+        }
+    }
+    own
+}
+
+/// Programs that run what they are told, so what they are for is not known without that.
+const RUNNERS: &[&str] = &["node", "nodejs", "bun", "deno", "python", "python3", "ruby", "perl", "php", "npm exec"];
+/// What agents run their commands in, and programs whose label never says what they run.
+const COMMANDS: &[&str] = &[
+    "sh",
+    "bash",
+    "zsh",
+    "dash",
+    "ash",
+    "ksh",
+    "fish",
+    "cmd",
+    "powershell",
+    "pwsh",
+    "env",
+    "sudo",
+    "sandbox-exec",
+    "bwrap",
+    "codex-linux-sandbox",
+    "java",
+    "javaw",
+    "uv",
+    "uvx",
+    "npx",
+];
+
+/// Whether a child of an agent is a helper of its own. In doubt it is not.
+fn is_helper(program: &str, runs: Option<&str>) -> bool {
+    let name = program.trim_start_matches('-').to_ascii_lowercase();
+    let name = name.strip_suffix(".exe").unwrap_or(&name);
+    !(name.is_empty()
+        || COMMANDS.contains(&name)
+        || runs.is_none() && (RUNNERS.contains(&name) || name.starts_with("python3."))
+        || gate::may_build(name, runs))
+}
+
+/// Adds up what every process takes, as (cores, bytes), into the part of its owner: the IDE's first,
+/// then one for each folder. Returns the sum of all of them. What agents take for themselves (`own`)
+/// is told apart within a folder's part; in the IDE's own part everything is the IDE's.
+fn add_up(
+    parts: &mut [UsagePart],
+    owners: &BTreeMap<u32, Owner>,
+    own: &HashSet<u32>,
+    mut takes: impl FnMut(u32) -> (f64, f64),
+) -> (f64, f64) {
+    let (mut cores, mut bytes) = (0.0, 0.0);
+    for (pid, owner) in owners {
+        let part = match owner {
+            Owner::Ide => &mut parts[0],
+            Owner::Folder(i) => &mut parts[i + 1],
+            Owner::Other => continue,
+        };
+        let (load, memory) = takes(*pid);
+        (cores, bytes) = (cores + load, bytes + memory);
+        part.cpu_cores += load;
+        part.memory_gb += memory / limits::MEMORY_GB;
+        if part.place != UsagePlace::Ide && own.contains(pid) {
+            *part.agents_cpu.get_or_insert(0.0) += load;
+            *part.agents_memory_gb.get_or_insert(0.0) += memory / limits::MEMORY_GB;
+        }
+    }
+    (cores, bytes)
+}
+
 impl Sampler {
     /// One look at the processes. Blocks for a moment.
     pub fn look(&mut self, places: &Places, state: &State, roots: &[(Option<String>, u32)], around: &Around) -> Sample {
@@ -275,6 +360,11 @@ impl Sampler {
         let helpers: Vec<u32> =
             memory::responsible_webkit_helpers(&table, me).into_iter().map(|(pid, _)| pid).collect();
         let owners = owners(&table, me, &helpers, around, &folders, &members, ide_terminal::process_cwd);
+        let agents: Vec<u32> = roots.iter().filter(|(name, _)| name.is_some()).map(|(_, pid)| *pid).collect();
+        let own = own_of_agents(&table, &agents, |p| {
+            let (program, runs) = memory::process_label(p.pid, &p.name);
+            is_helper(&program, runs.as_deref())
+        });
         self.cpu.retain(&table);
 
         let part = |place, name: String, size: Option<&f64>| UsagePart {
@@ -286,6 +376,8 @@ impl Sampler {
             cpu_cores: 0.0,
             memory_gb: 0.0,
             disk_gb: size.map(|b| b / limits::DISK_GB),
+            agents_cpu: None,
+            agents_memory_gb: None,
         };
         let mut parts = vec![part(UsagePlace::Ide, "OpenIDEA".into(), self.sizes.get(&places.data))];
         parts.extend(folders.iter().map(|f| UsagePart {
@@ -298,24 +390,17 @@ impl Sampler {
                 self.sizes.get(&f.path),
             )
         }));
-        let (mut cores, mut bytes, mut seen) = (0.0, 0.0, false);
+        let mut seen = false;
         let mut memory_of: BTreeMap<u32, f64> = BTreeMap::new();
-        for (pid, owner) in owners {
-            let part = match owner {
-                Owner::Ide => &mut parts[0],
-                Owner::Folder(i) => &mut parts[i + 1],
-                Owner::Other => continue,
-            };
+        let (cores, bytes) = add_up(&mut parts, &owners, &own, |pid| {
             // The first look at a process only starts its counter.
             let load = self.cpu.percent(pid).map_or(0.0, |p| f64::from(p) / 100.0);
             let memory = memory::footprint_bytes(pid);
             seen |= memory.is_some();
             let memory = memory.unwrap_or(0) as f64;
             memory_of.insert(pid, memory);
-            (cores, bytes) = (cores + load, bytes + memory);
-            part.cpu_cores += load;
-            part.memory_gb += memory / limits::MEMORY_GB;
-        }
+            (load, memory)
+        });
         let mut workers: BTreeMap<String, f64> = BTreeMap::new();
         for part in parts.iter().filter(|p| p.place == UsagePlace::Worktree) {
             if let Some(member) = &part.member {
@@ -332,6 +417,8 @@ impl Sampler {
             part.cpu_cores = limits::round(part.cpu_cores);
             part.memory_gb = limits::round(part.memory_gb);
             part.disk_gb = part.disk_gb.map(limits::round);
+            part.agents_cpu = part.agents_cpu.map(limits::round);
+            part.agents_memory_gb = part.agents_memory_gb.map(limits::round);
         }
         // Checkouts nobody uses and nobody has measured say nothing.
         let says = |p: &UsagePart| {
@@ -607,6 +694,24 @@ enum Kind {
 struct Plan {
     items: Vec<Item>,
     left: Vec<CleanupLine>,
+    /// Sizes of what only goes when the person chooses it ([`Wanted::old_saved`]).
+    old_saved: Vec<Option<u64>>,
+}
+
+/// What a cleanup is for.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Wanted {
+    /// One finished task; everything when `None`.
+    pub task: Option<u32>,
+    /// Also the uncommitted files that were saved more than 30 days ago and may be a person's work.
+    /// Only the person chooses this, each time anew.
+    pub old_saved: bool,
+}
+
+impl From<Option<u32>> for Wanted {
+    fn from(task: Option<u32>) -> Self {
+        Self { task, old_saved: false }
+    }
 }
 
 fn line(what: impl Into<String>, why: impl Into<String>, bytes: Option<u64>) -> CleanupLine {
@@ -621,14 +726,15 @@ pub fn cleanup_preview(
     task: Option<u32>,
     open: &[PathBuf],
 ) -> IdeResult<CleanupReceipt> {
-    let plan = plan(places, state, task, open)?;
+    let plan = plan(places, state, task.into(), open)?;
     let gone: Vec<u32> = plan
         .items
         .iter()
         .filter_map(|i| if let Kind::Worktree { task } = i.kind { Some(task) } else { None })
         .collect();
+    let old_saved_bytes = plan.old_saved.iter().flatten().copied().reduce(|a, b| a + b).map(|b| b as f64);
     let reclaimed: Vec<CleanupLine> = plan.items.into_iter().map(|i| i.line).collect();
-    Ok(receipt(state, &gone, reclaimed, plan.left))
+    Ok(CleanupReceipt { old_saved_bytes, ..receipt(state, &gone, reclaimed, plan.left) })
 }
 
 /// Removes what can go, for one finished task or everywhere, and says what happened. `open` are
@@ -636,7 +742,7 @@ pub fn cleanup_preview(
 pub fn clean(
     places: &Places,
     state: &State,
-    task: Option<u32>,
+    wanted: Wanted,
     open: &[PathBuf],
     request: &str,
 ) -> IdeResult<CleanupReceipt> {
@@ -662,7 +768,7 @@ pub fn clean(
     }
     write_journal(places, &journal)?;
 
-    let mut plan = plan(places, state, task, open)?;
+    let mut plan = plan(places, state, wanted, open)?;
     for item in std::mem::take(&mut plan.items) {
         // Time has passed since the plan: look again.
         let why = match &item.kind {
@@ -699,16 +805,17 @@ pub async fn clean_up(
     host: &Host,
     factory: &Factory,
     places: &Places,
-    task: Option<u32>,
+    wanted: impl Into<Wanted>,
     request: &str,
 ) -> IdeResult<CleanupReceipt> {
+    let wanted = wanted.into();
     let state = factory.read(State::clone).await?;
     let open: Vec<PathBuf> =
         host.projects().iter().map(|p| p.root.clone()).filter(|r| !same(r, &places.root)).collect();
     let (places, request) = (places.clone(), request.to_owned());
     let (receipt, builds, workspaces) = host
         .blocking(move || {
-            let receipt = clean(&places, &state, task, &open, &request)?;
+            let receipt = clean(&places, &state, wanted, &open, &request)?;
             let (builds, workspaces) = gone(&places, &state, &receipt);
             Ok((receipt, builds, workspaces))
         })
@@ -758,8 +865,10 @@ fn build_name(version: u32) -> String {
     format!("Runnable copy of version {version}")
 }
 
-/// Everything that may go, in the order it goes: build output, caches, worktrees, transcripts.
-fn plan(places: &Places, state: &State, only: Option<u32>, open: &[PathBuf]) -> IdeResult<Plan> {
+/// Everything that may go, in the order it goes: build output, caches, worktrees, transcripts,
+/// saved copies.
+fn plan(places: &Places, state: &State, wanted: Wanted, open: &[PathBuf]) -> IdeResult<Plan> {
+    let only = wanted.task;
     let mut plan = Plan::default();
     let folder = git::project_folder(&places.root)?;
     let mut worktrees = Vec::new();
@@ -813,6 +922,7 @@ fn plan(places: &Places, state: &State, only: Option<u32>, open: &[PathBuf]) -> 
     plan.items.extend(worktrees);
     if only.is_none() {
         plan.items.extend(old_transcripts(places));
+        saved_copies(places, state, wanted.old_saved, open, &mut plan);
     }
     Ok(plan)
 }
@@ -1055,6 +1165,91 @@ fn old_transcripts(places: &Places) -> Vec<Item> {
     found
 }
 
+/// What was saved before a checkout went. Copies of the factory's own temporary checkouts go when
+/// they are old; anything else stays, unless the person chose to remove what is old (`old_saved`).
+fn saved_copies(places: &Places, state: &State, old_saved: bool, open: &[PathBuf], plan: &mut Plan) {
+    let all = places.data.join(saved::FOLDER);
+    let mut folders: Vec<PathBuf> = std::fs::read_dir(&all)
+        .into_iter()
+        .flatten()
+        .flatten()
+        // A dot: a copy that is being written, or one a cleanup moved aside.
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && !e.file_name().to_string_lossy().starts_with('.'))
+        .map(|e| e.path())
+        .collect();
+    folders.sort();
+    let (mut theirs, mut temporary) = (Vec::new(), Vec::new());
+    for path in folders {
+        let bytes = size_of(&path);
+        let is_temporary = is_temporary(&path);
+        let age = saved_ago(&path);
+        let goes = if is_temporary { age >= OLD_TEMPORARY } else { old_saved && age >= OLD_SAVED };
+        if !goes {
+            if !is_temporary && age >= OLD_SAVED && occupied(state, &path, open).is_none() {
+                plan.old_saved.push(bytes);
+            }
+            if is_temporary {
+                temporary.push(bytes)
+            } else {
+                theirs.push(bytes)
+            }
+            continue;
+        }
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let (what, why) = if is_temporary {
+            (format!("Saved temporary copy {name}"), TEMPORARY_GOES)
+        } else {
+            (format!("Saved uncommitted files {name}"), "You chose to remove what was saved more than 30 days ago")
+        };
+        match occupied(state, &path, open) {
+            Some(why) => plan.left.push(line(what, why, bytes)),
+            None => plan.items.push(Item { path, kind: Kind::Folder, line: line(what, why, bytes) }),
+        }
+    }
+    let sum = |sizes: &[Option<u64>]| sizes.iter().flatten().copied().reduce(|a, b| a + b);
+    if !theirs.is_empty() {
+        let why = format!("They may be your work, so only you remove them: {}", all.display());
+        plan.left.push(line("Saved uncommitted files", why, sum(&theirs)));
+    }
+    if !temporary.is_empty() {
+        let why = format!("Removed by a cleanup once older than 14 days: {}", all.display());
+        plan.left.push(line(temporary_copies(temporary.len()), why, sum(&temporary)));
+    }
+}
+
+/// Without a readable mark that says so, it is not one.
+fn is_temporary(folder: &Path) -> bool {
+    std::fs::read_to_string(folder.join(CAME_FROM)).is_ok_and(|kind| TEMPORARY.contains(&kind.trim()))
+}
+
+/// How long ago it was saved, by the newest of the files that describe the copy: the copied files
+/// have times of their own. What can't be read counts as new.
+fn saved_ago(folder: &Path) -> Duration {
+    let mut newest: Option<SystemTime> = None;
+    for entry in std::fs::read_dir(folder).into_iter().flatten() {
+        let Ok(meta) = entry.and_then(|e| e.metadata()) else { return Duration::ZERO };
+        if meta.is_file() {
+            let Ok(at) = meta.modified() else { return Duration::ZERO };
+            newest = newest.max(Some(at));
+        }
+    }
+    newest.and_then(|at| SystemTime::now().duration_since(at).ok()).unwrap_or_default()
+}
+
+fn temporary_copies(n: usize) -> String {
+    if n == 1 { "1 saved temporary copy".to_owned() } else { format!("{n} saved temporary copies") }
+}
+
+/// The saved temporary copies that went as one line: how many and how much.
+fn together(lines: Vec<CleanupLine>) -> Vec<CleanupLine> {
+    let (copies, mut lines): (Vec<_>, Vec<_>) = lines.into_iter().partition(|l| l.why == TEMPORARY_GOES);
+    if !copies.is_empty() {
+        let bytes = copies.iter().filter_map(|l| l.bytes).reduce(|a, b| a + b);
+        lines.push(CleanupLine { what: temporary_copies(copies.len()), why: TEMPORARY_GOES.to_owned(), bytes });
+    }
+    lines
+}
+
 const ASIDE: &str = ".openidea-reclaim-";
 
 /// Moves a folder aside in one step, then deletes it.
@@ -1249,16 +1444,26 @@ fn receipt(state: &State, tasks: &[u32], reclaimed: Vec<CleanupLine>, left_alone
             kept.push(line(format!("Branch {branch}"), "With every commit on it", None));
         }
     }
+    let reclaimed = together(reclaimed);
     let freed_bytes = reclaimed.iter().filter_map(|l| l.bytes).sum();
     let at_ms = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis() as f64;
-    CleanupReceipt { at_ms, freed_bytes, reclaimed, kept, left_alone }
+    CleanupReceipt { at_ms, freed_bytes, reclaimed, kept, left_alone, old_saved_bytes: None }
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::versions::tests::{Project, commit, git_in, landed, project};
     use super::*;
-    use ide_workspace::memory::ProcEntry;
+
+    fn clean(
+        places: &Places,
+        state: &State,
+        task: Option<u32>,
+        open: &[PathBuf],
+        request: &str,
+    ) -> IdeResult<CleanupReceipt> {
+        super::clean(places, state, task.into(), open, request)
+    }
 
     /// Task 1 landed as version 1 from its worktree, which is clean.
     fn finished() -> (Project, Places, PathBuf) {
@@ -1291,6 +1496,8 @@ mod tests {
             cpu_cores,
             memory_gb,
             disk_gb: None,
+            agents_cpu: None,
+            agents_memory_gb: None,
         };
         let sample = Sample {
             parts: vec![
@@ -1489,6 +1696,93 @@ mod tests {
         assert_eq!(read_transcript(&new).unwrap(), text.as_bytes());
     }
 
+    /// A saved copy of `days` ago, named like everything a cleanup takes elsewhere.
+    fn saved_copy(places: &Places, name: &str, from: Option<&str>, days: u64) -> PathBuf {
+        let folder = places.data.join(saved::FOLDER).join(name);
+        let mut files = vec!["about.json", "files/a.txt", "files/node_modules/x/i.js", "files/caches/npm/x"];
+        files.extend(from.map(|_| CAME_FROM));
+        let then = SystemTime::now() - Duration::from_secs(days * 24 * 3600 + 60);
+        for file in files {
+            let path = folder.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, if file == CAME_FROM { from.unwrap() } else { "mine\n" }).unwrap();
+            std::fs::File::options().write(true).open(&path).unwrap().set_modified(then).unwrap();
+        }
+        folder
+    }
+
+    fn is_whole(folder: &Path) -> bool {
+        ["about.json", "files/a.txt", "files/node_modules/x/i.js", "files/caches/npm/x"]
+            .iter()
+            .all(|file| std::fs::read_to_string(folder.join(file)).is_ok_and(|text| text == "mine\n"))
+    }
+
+    #[test]
+    fn saved_files_stay_and_only_old_temporary_copies_go() {
+        let (p, places, path) = finished();
+        let stay = [
+            saved_copy(&places, "CRT-733", Some("task"), 400),
+            saved_copy(&places, "CRT-734", None, 400),
+            // Its name alone says nothing.
+            saved_copy(&places, "land-9", None, 400),
+            saved_copy(&places, "check-3", Some("check"), 13),
+        ];
+        let go = [saved_copy(&places, "land-1", Some("land\n"), 14), saved_copy(&places, "try-2", Some("try"), 90)];
+        let writing = saved_copy(&places, ".land-4.part", Some("land"), 90);
+        let folder = places.data.join(saved::FOLDER).display().to_string();
+
+        let told = |receipt: &CleanupReceipt| {
+            let left = |what: &str| receipt.left_alone.iter().find(|l| l.what == what).cloned().unwrap();
+            let (theirs, young) = (left("Saved uncommitted files"), left("1 saved temporary copy"));
+            assert!(theirs.why.contains(&folder) && theirs.why.contains("only you remove them"), "{theirs:?}");
+            assert!(young.why.contains(&folder) && young.why.contains("14 days"), "{young:?}");
+            assert!(theirs.bytes > young.bytes && young.bytes > Some(0.0), "{receipt:?}");
+            let gone: Vec<_> = receipt.reclaimed.iter().filter(|l| l.why == TEMPORARY_GOES).collect();
+            assert_eq!(gone.len(), 1, "{receipt:?}");
+            assert_eq!(gone[0].what, "2 saved temporary copies");
+            assert!(gone[0].bytes > Some(0.0) && receipt.freed_bytes >= gone[0].bytes.unwrap());
+        };
+        told(&cleanup_preview(&places, &p.state, None, &[]).unwrap());
+        assert!(go.iter().all(|f| is_whole(f)), "a preview removes nothing");
+        // The cleanup of one task has nothing to do with them.
+        let one = cleanup_preview(&places, &p.state, Some(1), &[]).unwrap();
+        assert!(
+            !one.left_alone.iter().chain(&one.reclaimed).any(|l| l.what.to_lowercase().contains("saved")),
+            "{one:?}"
+        );
+
+        told(&clean(&places, &p.state, None, &[], "e1").unwrap());
+        assert!(!path.exists(), "the cleanup did its work");
+        assert!(stay.iter().all(|f| is_whole(f)) && is_whole(&writing));
+        assert!(!go.iter().any(|f| f.exists()));
+    }
+
+    #[test]
+    fn the_choice_removes_old_saved_files_and_nothing_else_that_was_saved() {
+        let (p, places, _) = finished();
+        let (old, open) = (saved_copy(&places, "CRT-733", Some("task"), 31), saved_copy(&places, "CRT-735", None, 31));
+        let stay = [saved_copy(&places, "CRT-734", None, 29), saved_copy(&places, "pr-5", Some("pr"), 13)];
+
+        let offered = |opened: &[PathBuf]| cleanup_preview(&places, &p.state, None, opened).unwrap().old_saved_bytes;
+        assert_eq!(offered(std::slice::from_ref(&open)), size_of(&old).map(|b| b as f64));
+        assert_eq!(offered(&[old.clone(), open.clone()]), None);
+        assert!(is_whole(&old), "an offer removes nothing");
+
+        let wanted = Wanted { task: None, old_saved: true };
+        let done = super::clean(&places, &p.state, wanted, std::slice::from_ref(&open), "e1").unwrap();
+        let gone: Vec<_> = done.reclaimed.iter().filter(|l| l.what.starts_with("Saved")).collect();
+        assert_eq!(gone.len(), 1, "{done:?}");
+        assert_eq!(gone[0].what, "Saved uncommitted files CRT-733");
+        assert!(gone[0].bytes > Some(0.0));
+        assert!(!old.exists() && stay.iter().all(|f| is_whole(f)));
+        assert!(is_whole(&open), "the person has it open");
+        assert!(done.left_alone.iter().any(|l| l.what.ends_with("CRT-735") && l.why == "You have it open"));
+
+        // The next cleanup is without it again.
+        clean(&places, &p.state, None, &[], "e2").unwrap();
+        assert!(is_whole(&open));
+    }
+
     fn member(name: &str, role: Role, task: u32, worktree: &Path) -> Member {
         let mut m: Member = serde_json::from_value(serde_json::json!({
             "name": name, "label": name, "short": name, "role": role, "state": "working", "task": task, "queued": 0,
@@ -1572,5 +1866,82 @@ mod tests {
         assert!(build_env(&limits, 3).contains(&("CARGO_BUILD_JOBS".into(), "2".into())));
         assert!(build_env(&limits, 20).contains(&("MAKEFLAGS".into(), "-j1".into())));
         assert!(build_env(&Limits { cpu_cores: None, ..limits }, 3).is_empty());
+    }
+    #[test]
+    fn what_agents_take_for_themselves_and_what_the_project_takes_make_the_total() {
+        // 1 the IDE; 2 an agent in a worktree with its MCP server 3 and that one's own child 4, and a
+        // shell 5 with a build 6; 7 a test run it started without a shell; 8 the Lead in the main
+        // checkout; 9 a routed run in the worktree, started by the host.
+        let programs = [
+            (1, 0, "openidea"),
+            (2, 1, "claude"),
+            (3, 2, "notes-mcp"),
+            (4, 3, "notes-index"),
+            (5, 2, "zsh"),
+            (6, 5, "cargo"),
+            (7, 2, "vitest"),
+            (8, 1, "claude"),
+            (9, 1, "orders-api"),
+        ];
+        let entry = |(pid, ppid, name): (u32, u32, &str)| ProcEntry { pid, ppid, name: name.into() };
+        let table = ProcessTable::from_entries(programs.map(entry));
+        let own = own_of_agents(&table, &[2, 8, 99], |p| is_helper(&p.name, None));
+        assert_eq!(own, HashSet::from([2, 3, 4, 8]));
+
+        let folder = |path: &str, place| Folder { path: path.into(), place, task: None, member: None, role: None };
+        let folders = [folder("/orders", UsagePlace::Main), folder("/trees/a", UsagePlace::Worktree)];
+        let cwd = |pid: u32| (pid == 9).then(|| PathBuf::from("/trees/a"));
+        let owners = owners(&table, 1, &[], &Around::default(), &folders, &[(Some(1), 2), (Some(0), 8)], cwd);
+        let part = |place| UsagePart {
+            place,
+            name: String::new(),
+            task: None,
+            member: None,
+            role: None,
+            cpu_cores: 0.0,
+            memory_gb: 0.0,
+            disk_gb: None,
+            agents_cpu: None,
+            agents_memory_gb: None,
+        };
+        let mut parts = [UsagePlace::Ide, UsagePlace::Main, UsagePlace::Worktree].map(part);
+        // Each takes as many cores and GB as its number.
+        let (cores, bytes) =
+            add_up(&mut parts, &owners, &own, |pid| (f64::from(pid), f64::from(pid) * limits::MEMORY_GB));
+        assert_eq!((cores, bytes / limits::MEMORY_GB), (45.0, 45.0));
+        assert_eq!(parts.each_ref().map(|p| p.cpu_cores), [1.0, 8.0, 36.0]);
+        assert_eq!(parts.each_ref().map(|p| p.agents_cpu), [None, Some(8.0), Some(9.0)]);
+        assert_eq!(parts.each_ref().map(|p| p.agents_memory_gb), [None, Some(8.0), Some(9.0)]);
+        let ide = parts[0].cpu_cores + parts.iter().filter_map(|p| p.agents_cpu).sum::<f64>();
+        let project: f64 = parts[1..].iter().map(|p| p.cpu_cores - p.agents_cpu.unwrap_or(0.0)).sum();
+        assert_eq!((ide, project, ide + project), (18.0, 27.0, cores));
+    }
+
+    #[test]
+    fn a_child_of_an_agent_is_its_helper_only_when_that_is_plain() {
+        for (program, runs) in [
+            ("claude", None),
+            ("openidea", Some("MCP")),
+            ("npm exec", Some("@acme/notes-mcp")),
+            ("node", Some("notes-mcp")),
+            ("mcp-remote", None),
+        ] {
+            assert!(is_helper(program, runs), "{program} {runs:?}");
+        }
+        for (program, runs) in [
+            ("zsh", None),
+            ("-zsh", None),
+            ("bash.exe", None),
+            ("node", None),
+            ("node", Some("vitest")),
+            ("npm exec", None),
+            ("python3.12", None),
+            ("java", Some("server.jar")),
+            ("uv", Some("run")),
+            ("cargo", Some("test")),
+            ("", None),
+        ] {
+            assert!(!is_helper(program, runs), "{program} {runs:?}");
+        }
     }
 }

@@ -1,0 +1,315 @@
+//! The folder a task is worked on in: a worktree on a branch of its own.
+//!
+//! A branch the person made is never checked out here and never moved. Work that goes on from their
+//! commits gets a new branch that begins at them.
+//!
+//! These functions run Git and block.
+
+use super::git::{self, branch_ref};
+use super::made::{self, MadeBranch};
+use super::resources::Places;
+use super::runner::Stopped;
+use super::{review, versions};
+use ide_core::{IdeError, IdeResult};
+use ide_factory::Ticket;
+use ide_vcs::Repo;
+use std::path::{Path, PathBuf};
+
+/// What the record says about it.
+pub struct Wanted {
+    pub task: u32,
+    pub path: Option<PathBuf>,
+    pub branch: Option<String>,
+    /// The commit of the person it goes on from.
+    pub start: Option<String>,
+    /// What another task left out, as a file.
+    pub patch: Option<PathBuf>,
+    /// The ticket that names the branch, where branches are named like that.
+    pub ticket: Option<Ticket>,
+    pub pull_request: bool,
+    /// The project's own branch.
+    pub base: String,
+}
+
+/// The project's folder in the task's worktree, made when it isn't there. Asked again after it was
+/// cut off, it goes on with what it began.
+pub fn of_task(places: &Places, wanted: &Wanted) -> Result<PathBuf, Stopped> {
+    let root = &places.root;
+    let folder = git::project_folder(root)?;
+    let noted: Vec<MadeBranch> =
+        made::read(&places.data)?.branches.into_iter().filter(|b| b.task == wanted.task).collect();
+    if let Some(known) = wanted.path.as_ref().filter(|p| p.is_dir()) {
+        // The person may have moved the task to a branch of theirs in it: that is theirs to do.
+        return Ok(known.clone());
+    }
+    let repo = Repo::discover(root)?.ok_or_else(|| IdeError::unavailable("The project is not in a Git repository"))?;
+    std::fs::create_dir_all(&places.worktrees).map_err(IdeError::from)?;
+
+    if let Some(name) = &wanted.branch {
+        let ours = noted.iter().find(|b| b.name == *name);
+        return again(places, &repo, wanted, name, ours).map(|top| top.join(folder));
+    }
+    // Begun by an attempt that was cut off before the record had it.
+    for begun in noted.iter().rev() {
+        let tip = git::commit_of(root, &branch_ref(&begun.name))?;
+        let there = git::checkout_of(root, &begun.name)?;
+        match (tip, there) {
+            (Some(_), Some(at)) if versions::same(&at, &begun.path) => {
+                return finish(places, &repo, wanted, begun.clone()).map(|top| top.join(folder));
+            }
+            (None, None) if std::fs::symlink_metadata(&begun.path).is_err() => {
+                return make(places, &repo, wanted, begun.clone()).map(|top| top.join(folder));
+            }
+            // Somebody has the name or the folder now.
+            _ => {}
+        }
+    }
+    // A task for a ticket is named like any branch of that ticket.
+    let (name, dir) = match &wanted.ticket {
+        Some(ticket) => review::names(root, ticket)?,
+        None => (format!("factory/{}", wanted.task), format!("factory-{}", wanted.task)),
+    };
+    let start = start_of(root, wanted)?;
+    let (name, path) = free(root, &repo, &name, &places.worktrees.join(dir))?;
+    let branch = MadeBranch { task: wanted.task, name, start, path, ready: false };
+    make(places, &repo, wanted, branch).map(|top| top.join(folder))
+}
+
+/// A workspace the record knows, whose folder is gone or was moved.
+fn again(
+    places: &Places,
+    repo: &Repo,
+    wanted: &Wanted,
+    name: &str,
+    ours: Option<&MadeBranch>,
+) -> Result<PathBuf, Stopped> {
+    let root = &places.root;
+    if let Some(there) = git::checkout_of(root, name)? {
+        if !there.starts_with(&places.worktrees) && ours.is_none_or(|b| !versions::same(&b.path, &there)) {
+            return Err(IdeError::unavailable(format!(
+                "{name} is checked out in {}. Finish or remove that worktree first.",
+                there.display()
+            ))
+            .into());
+        }
+        return Ok(there);
+    }
+    let path = ours.map_or_else(|| places.worktrees.join(format!("factory-{}", wanted.task)), |b| b.path.clone());
+    // Git still lists the folder that is gone: that entry ends, and no other.
+    let gone = repo.worktrees()?.into_iter().find(|w| w.branch.as_deref() == Some(name) && !w.path.0.exists());
+    if let Some(gone) = gone.filter(|w| !w.locked) {
+        repo.remove_worktree(&gone.path.0, true)?;
+    }
+    if git::commit_of(root, &branch_ref(name))?.is_some() {
+        let (_, path) = free_folder(repo, &path)?;
+        if let Some(ours) = ours {
+            made::branch(&places.data, MadeBranch { path: path.clone(), ..ours.clone() })?;
+        }
+        repo.add_worktree(&path, name, None)?;
+        prepare(repo, &path);
+        return Ok(path);
+    }
+    let (_, path) = free_folder(repo, &path)?;
+    let start = start_of(root, wanted)?;
+    make(places, repo, wanted, MadeBranch { task: wanted.task, name: name.to_owned(), start, path, ready: false })
+}
+
+/// The commit the work begins at.
+fn start_of(root: &Path, wanted: &Wanted) -> Result<String, Stopped> {
+    if let Some(start) = &wanted.start {
+        return git::commit_of(root, start)?.ok_or_else(|| {
+            Stopped::because(format!(
+                "The commit {} that #{} goes on from is not on this computer any more. Fetch its branch, then start the task again.",
+                start.get(..7).unwrap_or(start),
+                wanted.task
+            ))
+        });
+    }
+    let base = review::base_ref(root, wanted.pull_request, &wanted.base, true);
+    let start = git::commit_of(root, &base)?;
+    // The person may be about to make the first one.
+    Ok(start.ok_or_else(|| IdeError::unavailable(format!("The branch {} has no commit to start from", wanted.base)))?)
+}
+
+/// `name` and `path`, or the first of `-2`, `-3`… that nobody has.
+fn free(root: &Path, repo: &Repo, name: &str, path: &Path) -> IdeResult<(String, PathBuf)> {
+    let mut from = 1;
+    loop {
+        let (n, path) = free_after(repo, path, from)?;
+        let name = if n == 1 { name.to_owned() } else { format!("{name}-{n}") };
+        if git::commit_of(root, &branch_ref(&name))?.is_none() {
+            return Ok((name, path));
+        }
+        from = n + 1;
+    }
+}
+
+fn free_folder(repo: &Repo, path: &Path) -> IdeResult<(u32, PathBuf)> {
+    free_after(repo, path, 1)
+}
+
+fn free_after(repo: &Repo, path: &Path, from: u32) -> IdeResult<(u32, PathBuf)> {
+    let listed = repo.worktrees()?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    (from..)
+        .map(|n| (n, if n == 1 { path.to_path_buf() } else { path.with_file_name(format!("{name}-{n}")) }))
+        // One that Git lists may be on a disk that is not connected now.
+        .find(|(_, p)| std::fs::symlink_metadata(p).is_err() && !listed.iter().any(|w| versions::same(&w.path.0, p)))
+        .ok_or_else(|| IdeError::internal("no free folder"))
+}
+
+fn make(places: &Places, repo: &Repo, wanted: &Wanted, branch: MadeBranch) -> Result<PathBuf, Stopped> {
+    made::branch(&places.data, branch.clone())?;
+    repo.add_worktree(&branch.path, &branch.start, Some(&branch.name))?;
+    finish(places, repo, wanted, branch)
+}
+
+/// Everything after Git has made the worktree.
+fn finish(places: &Places, repo: &Repo, wanted: &Wanted, branch: MadeBranch) -> Result<PathBuf, Stopped> {
+    if branch.ready {
+        return Ok(branch.path);
+    }
+    if let Some(patch) = &wanted.patch {
+        apply(&branch.path, patch, wanted.task)?;
+    }
+    prepare(repo, &branch.path);
+    let path = branch.path.clone();
+    made::branch(&places.data, MadeBranch { ready: true, ..branch })?;
+    Ok(path)
+}
+
+fn apply(top: &Path, patch: &Path, task: u32) -> Result<(), Stopped> {
+    if !patch.is_file() {
+        return Err(Stopped::because(format!("The change #{task} starts with is not kept any more")));
+    }
+    let file = patch.to_string_lossy();
+    // It is in there already when an attempt was cut off right after it.
+    if git::run(top, &["apply", "--check", "--reverse", "--", &file])?.ok {
+        return Ok(());
+    }
+    let put_in = git::run(top, &["apply", "--whitespace=nowarn", "--", &file])?;
+    if put_in.ok {
+        return Ok(());
+    }
+    Err(Stopped::because(format!(
+        "The change #{task} starts with does not fit the project any more: {}",
+        put_in.stderr
+    )))
+}
+
+fn prepare(repo: &Repo, path: &Path) {
+    if let Err(e) = repo.copy_worktree_config(path, ide_vcs::copy_worktree_dependencies_enabled()) {
+        tracing::warn!("preparing {}: {}", path.display(), e.message);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::versions::tests::{Project, commit, git_in, project};
+    use super::*;
+
+    fn places(p: &Project) -> Places {
+        let data = p.dir.path().join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        Places { root: p.root.clone(), data, worktrees: p.worktrees.clone() }
+    }
+
+    fn wanted(task: u32) -> Wanted {
+        Wanted {
+            task,
+            path: None,
+            branch: None,
+            start: None,
+            patch: None,
+            ticket: None,
+            pull_request: false,
+            base: "main".into(),
+        }
+    }
+
+    fn on(dir: &Path) -> String {
+        git_in(dir, &["branch", "--show-current"])
+    }
+
+    #[test]
+    fn work_handed_over_goes_on_beside_the_persons_branch() {
+        let p = project();
+        let places = places(&p);
+        git_in(&p.root, &["switch", "-q", "-c", "csv-export"]);
+        std::fs::write(p.root.join("export.txt"), "half\n").unwrap();
+        let mine = commit(&p.root, "Begin the export");
+        std::fs::write(p.root.join("own.txt"), "not committed\n").unwrap();
+        std::fs::write(p.root.join("notes.txt"), "mine\n").unwrap();
+
+        let at = of_task(&places, &Wanted { start: Some(mine.clone()), ..wanted(2) }).unwrap();
+        assert_eq!((on(&at).as_str(), git_in(&at, &["rev-parse", "HEAD"])), ("factory/2", mine.clone()));
+        assert_eq!(std::fs::read_to_string(at.join("own.txt")).unwrap(), "own\n");
+        assert!(!at.join("notes.txt").exists());
+        std::fs::write(at.join("export.txt"), "whole\n").unwrap();
+        commit(&at, "Finish the export");
+        // The person's branch, checkout and open files are as they were.
+        assert_eq!((on(&p.root).as_str(), git_in(&p.root, &["rev-parse", "csv-export"])), ("csv-export", mine));
+        assert_eq!(std::fs::read_to_string(p.root.join("own.txt")).unwrap(), "not committed\n");
+        assert_eq!(std::fs::read_to_string(p.root.join("notes.txt")).unwrap(), "mine\n");
+        assert_eq!(std::fs::read_to_string(p.root.join("export.txt")).unwrap(), "half\n");
+    }
+
+    #[test]
+    fn a_commit_that_is_gone_starts_nothing() {
+        let p = project();
+        let places = places(&p);
+        let error = of_task(&places, &Wanted { start: Some("1".repeat(40)), ..wanted(2) }).unwrap_err();
+        assert!(error.message.contains("1111111 that #2 goes on from is not on this computer"), "{}", error.message);
+        assert!(!p.worktrees.join("factory-2").exists());
+        assert_eq!(git_in(&p.root, &["branch", "--format=%(refname:short)"]), "main");
+    }
+
+    #[test]
+    fn names_the_person_has_are_left_to_them() {
+        let p = project();
+        let places = places(&p);
+        git_in(&p.root, &["branch", "factory/3"]);
+        std::fs::create_dir_all(p.worktrees.join("factory-3-2")).unwrap();
+        let at = of_task(&places, &wanted(3)).unwrap();
+        assert_eq!((on(&at).as_str(), at.file_name().unwrap().to_str()), ("factory/3-3", Some("factory-3-3")));
+        let made = made::read(&places.data).unwrap().branches;
+        assert_eq!(made.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["factory/3-3"]);
+        // Asked again before the record has it: the same one.
+        assert_eq!(of_task(&places, &wanted(3)).unwrap(), at);
+        // The record has it and its folder is gone.
+        std::fs::remove_dir_all(&at).unwrap();
+        let known = Wanted { path: Some(at.clone()), branch: Some("factory/3-3".into()), ..wanted(3) };
+        assert_eq!(of_task(&places, &known).unwrap(), at);
+        assert_eq!(on(&at), "factory/3-3");
+    }
+
+    #[test]
+    fn a_change_that_was_left_out_is_what_the_task_starts_with() {
+        let p = project();
+        let places = places(&p);
+        std::fs::write(p.root.join("a.txt"), "two\n").unwrap();
+        let patch = places.data.join("m1.patch");
+        std::fs::write(&patch, format!("{}\n", git_in(&p.root, &["diff"]))).unwrap();
+        git_in(&p.root, &["checkout", "-q", "--", "a.txt"]);
+
+        let task = |id| Wanted { patch: Some(patch.clone()), ..wanted(id) };
+        let at = of_task(&places, &task(4)).unwrap();
+        assert_eq!(std::fs::read_to_string(at.join("a.txt")).unwrap(), "two\n");
+        // Cut off right after it was applied.
+        let begun = made::read(&places.data).unwrap().branches.remove(0);
+        made::branch(&places.data, MadeBranch { ready: false, ..begun }).unwrap();
+        assert_eq!(of_task(&places, &task(4)).unwrap(), at);
+        assert_eq!(std::fs::read_to_string(at.join("a.txt")).unwrap(), "two\n");
+        // Later the agent goes on in it: nothing is put in again.
+        std::fs::write(at.join("a.txt"), "three\n").unwrap();
+        assert_eq!(of_task(&places, &task(4)).unwrap(), at);
+        assert_eq!(std::fs::read_to_string(at.join("a.txt")).unwrap(), "three\n");
+
+        std::fs::write(p.root.join("a.txt"), "other\n").unwrap();
+        commit(&p.root, "meanwhile");
+        let error = of_task(&places, &task(5)).unwrap_err();
+        assert!(error.message.contains("does not fit the project any more"), "{}", error.message);
+        std::fs::remove_file(&patch).unwrap();
+        assert!(of_task(&places, &task(6)).unwrap_err().message.contains("not kept any more"));
+    }
+}

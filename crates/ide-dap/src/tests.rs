@@ -4670,6 +4670,85 @@ async fn cell_breakpoints_go_only_to_their_notebooks_kernel_session() {
     assert!(python.session.takes(Path::new("/p/lib.py")));
 }
 
+/// java-debug names the files of the project its language server imported, also for a JVM that a
+/// worktree's build started.
+#[tokio::test]
+async fn a_worktrees_session_stops_in_its_own_files_and_leaves_the_projects_breakpoints() {
+    let dir = tempfile::tempdir().unwrap();
+    let (project, worktree) = (dir.path().join("orders"), dir.path().join("CRT-733"));
+    for root in [&project, &worktree] {
+        std::fs::create_dir_all(root).unwrap();
+        std::fs::write(root.join("Order.java"), "class Order {}").unwrap();
+    }
+    let (theirs, own) = (project.join("Order.java"), worktree.join("Order.java"));
+    let h = harness(Script { source_path: Some(theirs.to_string_lossy().into_owned()), ..Script::default() });
+    for path in [&theirs, &own] {
+        h.manager.set_breakpoints(&h.owner.key(), path.clone(), vec![bp(4)]).await.unwrap();
+    }
+    let place = json!({ "project": project, "worktree": worktree });
+    let extra = json!({ "hostName": "10.0.0.5", "port": 5005, "__openideaPlace": place });
+    let id = h
+        .start(LaunchConfig { extra_json: Some(extra.to_string()), ..remote_attach("java-debug", &worktree) })
+        .await
+        .unwrap();
+    h.wait_event(|e| matches!(e, DebugEvent::Stopped { .. })).await;
+    assert!(h.request("attach")["arguments"].get("__openideaPlace").is_none());
+    let sent = || -> Vec<(PathBuf, usize)> {
+        requests(&h, "setBreakpoints")
+            .iter()
+            .map(|r| {
+                let path = r["source"]["path"].as_str().unwrap().replace('\\', "/");
+                (path.into(), r["breakpoints"].as_array().unwrap().len())
+            })
+            .collect()
+    };
+    assert_eq!(sent(), [(own.clone(), 1)]);
+    assert!(!h.manager.capabilities(id).unwrap().hot_code_replace, "it would load the project's classes");
+    assert!(h.manager.redefine_classes(id, None, None).await.is_err());
+
+    let frames = h.manager.stack_trace(id, 1).await.unwrap();
+    assert_eq!(frames[0].path.as_deref(), Some(own.as_path()));
+    assert_eq!(frames[1].path.as_deref(), Some(std::path::Path::new("/usr/lib/x.py")), "a library's file stays");
+
+    // Run to Cursor in the project's copy adds its own line only, not the breakpoints of that file.
+    h.manager.run_to(id, 1, theirs.clone(), 9, false).await.unwrap();
+    assert_eq!(sent().last(), Some(&(theirs, 1)));
+}
+
+/// Every copy of a class has its name: a breakpoint in a worktree's file must not stop the project's
+/// program, also when the worktree came after the session started.
+#[tokio::test]
+async fn a_projects_session_gets_no_breakpoints_of_its_worktrees() {
+    use crate::place::tests::link_worktree;
+    let dir = tempfile::tempdir().unwrap();
+    let (project, early, late) = (dir.path().join("orders"), dir.path().join("CRT-733"), dir.path().join("CRT-734"));
+    link_worktree(&project, &early);
+    let (own, other, later) = (project.join("Order.java"), early.join("Order.java"), late.join("Order.java"));
+    let h = harness(Script { source_path: Some(own.to_string_lossy().into_owned()), ..Script::default() });
+    for path in [&own, &other] {
+        h.manager.set_breakpoints(&h.owner.key(), path.clone(), vec![bp(4)]).await.unwrap();
+    }
+    let place = json!({ "project": project, "worktree": project });
+    let extra = json!({ "hostName": "10.0.0.5", "port": 5005, "__openideaPlace": place });
+    let id = h
+        .start(LaunchConfig { extra_json: Some(extra.to_string()), ..remote_attach("java-debug", &project) })
+        .await
+        .unwrap();
+    h.wait_event(|e| matches!(e, DebugEvent::Stopped { .. })).await;
+    link_worktree(&project, &late);
+    let states = h.manager.set_breakpoints(&h.owner.key(), later, vec![bp(4)]).await.unwrap();
+    assert!(!states[0].verified);
+    h.manager.set_breakpoints(&h.owner.key(), own.clone(), vec![bp(4), bp(6)]).await.unwrap();
+    let sent: Vec<PathBuf> = requests(&h, "setBreakpoints")
+        .iter()
+        .map(|r| r["source"]["path"].as_str().unwrap().replace('\\', "/").into())
+        .collect();
+    assert_eq!(sent, [own.clone(), own.clone()]);
+    assert_eq!(h.manager.stored_breakpoints(&h.owner.key(), &other).len(), 1, "kept for that worktree's sessions");
+    assert_eq!(h.manager.stack_trace(id, 1).await.unwrap()[0].path.as_deref(), Some(own.as_path()));
+    assert!(h.manager.capabilities(id).unwrap().hot_code_replace, "the project's classes are its own");
+}
+
 #[tokio::test]
 async fn a_moved_owner_keeps_its_sessions_and_breakpoints() {
     let h = harness(Script::default());

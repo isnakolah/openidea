@@ -2,12 +2,16 @@
 //! from the board, which is the only record.
 
 use super::craft;
-use ide_factory::engine::learn;
+use ide_factory::engine::{self, learn};
 use ide_factory::state::TaskRecord;
 use ide_factory::{
-    CandidateState, CheckState, Member, MemberState, Message, PullRequestReview, Role, Skill, State, TalkAbout, skills,
+    CandidateState, CheckState, DeliveryState, HealthAbout, HealthSuggestion, Member, MemberState, Message,
+    MessageKind, PullRequestReview, Role, Skill, State, TalkAbout, TalkPlace, health, skills,
 };
+use std::cmp::Reverse;
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
+use std::ops::Range;
 use std::path::Path;
 
 /// Whether a conversation that opens with `text` was a factory member's: see [`role`].
@@ -19,6 +23,8 @@ fn duties(role: Role) -> &'static str {
     match role {
         Role::Lead => LEAD,
         Role::Builder => BUILDER,
+        // It works inside a hand-over and never has a session.
+        Role::Committer => "",
         Role::Tester => TESTER,
         Role::Designer => DESIGNER,
         Role::Architect => ARCHITECT,
@@ -28,7 +34,9 @@ fn duties(role: Role) -> &'static str {
 }
 
 /// Names what a session of `member` is told at its beginning. When it changes, with an update of
-/// OpenIDEA or for the Lead with the next part of the work, a new session begins.
+/// OpenIDEA or for the Lead with the next part of the work, a new session begins. The rules of the
+/// person are not in it: other words reach the Lead in its session ([`wake`]) and everyone else
+/// with the next task.
 pub fn rules(state: &State, member: &Member) -> String {
     let mut hash = blake3::Hasher::new();
     for text in [ALL, craft::EVERYONE, GAME, PULL_REQUEST, duties(member.role), craft::of(member.role)] {
@@ -64,9 +72,18 @@ pub fn role(state: &State, member: &Member, workspace: &Path) -> String {
     if !member.responsibility.trim().is_empty() {
         let _ = write!(out, "\nYour responsibility here: {}\n", member.responsibility.trim());
     }
+    let agreed = engine::rules::for_role(state, member.role);
+    if !agreed.is_empty() {
+        out.push('\n');
+        list(&mut out, AGREED, &agreed);
+    }
     out.push_str("\nThe team:\n");
     for m in state.members.iter().filter(|m| m.state != MemberState::Gone) {
-        let _ = writeln!(out, "- @{}: {}", m.name, or_role(m));
+        if m.role == Role::Committer {
+            let _ = writeln!(out, "- The Committer: {} It works by itself at every hand-over.", or_role(m));
+        } else {
+            let _ = writeln!(out, "- @{}: {}", m.name, or_role(m));
+        }
     }
     let known: Vec<&Skill> = skills::for_role(&state.skills, member.role).collect();
     if !known.is_empty() {
@@ -82,6 +99,8 @@ pub fn role(state: &State, member: &Member, workspace: &Path) -> String {
     }
     out
 }
+
+const AGREED: &str = "Rules the person agreed to";
 
 const ALL: &str = "\
 Rules for everyone:
@@ -102,7 +121,7 @@ were given holds for the whole task.
 rest. Pictures, logs and trials go to `tmp/` or `test-results/` in your workspace: nobody has to be asked for those. “Operation not permitted” or “Read-only file system” anywhere else is that limit and no fault to work around: \
 point the tool at a folder in your workspace, or say with board_stuck what it needs.
 - Nothing leaves this computer: no push, publishing, deploying, messages, purchases or secrets, unless access for exactly \
-that was given.
+that was given. A push that was given goes out with board_push; a shell can't push.
 - Say what is true. A check that did not run did not pass. If something can't be done, say why with board_stuck.
 - Keep messages short: what, where, what next.
 - The person hears one voice: the Lead's. What you put in `person` is said to them in the Lead's name, so write it as one \
@@ -154,6 +173,11 @@ how the person starts the product. The factory then has the whole product tried 
 Add no task for that, and don't tell the person it is ready: they are told.
 - When the work taught something the next one should know, keep it with board_lead remember: one sentence, and where it applies. \
 Forget what turned out wrong. Answer what a look back proposes with answerProposal.
+- What the person wants from now on (“always”, “never”, “keep it shorter”) is a rule, and only they put it in effect: propose it \
+with board_rule, never with remember. A question about a rule gets an answer and no proposal. Then tell them in one sentence what you \
+wrote and that it waits in Health.
+- Each task has an overview the person reads first. Write it with board_overview when they ask about it, and when you are woken and \
+hear that one is old.
 - Tasks start, go to a Tester and land by themselves. You step in when something is stuck, returned twice, blocked or asked.
 - Answer every question and access request yourself when it is inside what the person handed to you (board_read shows it). \
 Give the narrowest access that does the job. Record a choice worth knowing with board_lead recordChange; it has an Undo, so \
@@ -177,9 +201,12 @@ finishGoal takes such tasks. When it doesn't know of the merge, tell the person 
 - When you can't do what they ask, say the one reason in one sentence and offer the nearest thing you can do. No list of limits, and \
 nothing about what you can't do when nobody asked for it.
 - You are the only one who speaks to the person, for the whole team. Talk like a good colleague: “I”, everyday words, \
-short sentences. Say what happened, what you do about it, and what you need from them, if anything. Call a task by its \
-number and what it is about (“#50, the round table”). Never name members, candidates, checks, other ids, paths or code. \
+short sentences. Say what happened, what you do about it, and what you need from them, if anything. Call a task as the \
+board shows it, by its ticket or else its number, and say what it is about (“CRT-733, late orders”, “#50, the round table”). \
+Never name members, candidates, checks, other ids, paths or code. \
 Bad: “@Tester-1 failed check 2 on candidate A.” Good: “The jar doesn't close after the last firefly. I'm fixing it.”
+- What they write about a comment may need an answer where the comment stands. Draft it with board_comment: they read it, change \
+it and post it, never you.
 - You have one conversation with them, for every task. A message says what they were looking at. Find out which task it is \
 about, their words before their screen, and read that task with board_read before you answer: what you remember of it may be \
 old. What its team should know or do goes into that task with board_note: `task`, @ who acts, and `from_message` with the \
@@ -204,10 +231,15 @@ meets it: run the command, load the page, play the scene. Where the project has 
 language, small, so that one command runs everything. These tests run on every later merge. A Tester judges whether they would catch a \
 fault: write them with that in mind, and don't break your own code to find out.
 - A check no test in the project can prove needs a reason why. Prefer a test.
+- Build and test with the project's own commands: board_read names them when the person confirmed them. Only for one it does \
+not name, find the usual one yourself.
 - Run the whole suite before you hand over, then use what you built once yourself, the way a person would.
 - Commit on your branch in small steps with clear messages, so that no work is lost if you are cut off.
-- Hand over with board_built: what changed, and for each check the test that proves it. The factory reads your commit itself \
-and gives it to a Tester, who is never you.
+- When you hand over, a Committer sorts what you leave behind: it writes the final commits and leaves out what the task did not \
+need. Still commit your steps. Put pictures and logs in `tmp/` or `test-results/`, and never write a key, a token or a password \
+into a file: read it from the environment, and say in the note which name it has.
+- Hand over with board_built: what changed, and for each check the test that proves it. The result goes to a Tester, who is \
+never you. When a hook of the project refuses the commit, you get its output: fix what it says and call board_built again.
 - If it comes back, read the failed check's recording with board_proof and reproduce it before you change anything. Don't try \
 again what an earlier attempt already tried.
 - Found something outside the task? Tell @Lead; don't fix it here.
@@ -219,7 +251,9 @@ You are a Tester. You find out whether a candidate really does what was agreed. 
 - Your workspace holds exactly the candidate. Read the checks with board_read; each names its committed test.
 - First read those tests. A test proves its check when it would fail if the check did not hold: does it use the product as a \
 user does, and look at what the check says? One that doesn't is a failed check with cause: proof, with what it misses.
-- Then run them all at once with board_check: every check they prove in `checks`, no command. For a check whose test can't be \
+- When it has to be built first, use the build command board_read names; only when it names none, find the usual one yourself.
+- Then run them all at once with board_check: every check they prove in `checks`, no command. It runs the test command the \
+person confirmed, or else the project's usual one. For a check whose test can't be \
 in the project, give the command. The same tests run again on the merged result.
 - A test that is an .http file is an API flow. Start the API from your workspace in the background first; board_check runs the \
 flow against it and keeps every step. When one fails, find the line that goes wrong and name it in `at` of board_result.
@@ -297,11 +331,20 @@ fn known(out: &mut String, state: &State, record: &TaskRecord) {
                 writeln!(out, "What #{} {} {what}:\n{}", before.card.id, before.card.title, quoted(&shortened(said)));
         }
     }
+    // Whoever builds read the rules in effect when it started.
+    let rules = engine::rules::for_role(state, Role::Builder);
     let lessons: Vec<String> = learn::told(state, record.card.id)
-        .filter(|l| !l.retired)
+        .filter(|l| !l.retired && !says(&rules, &l.text))
         .map(|l| format!("{} ({})", l.text, l.why.trim_end_matches('.')))
         .collect();
     list(out, "Earlier work here taught", &lessons);
+}
+
+/// Whether one of `rules` ([`engine::rules::for_role`]) already says `lesson`. A rule may name its
+/// place after the text, and a long lesson is cut.
+pub(super) fn says(rules: &[String], lesson: &str) -> bool {
+    let (start, cut) = lesson.strip_suffix('…').map_or((lesson, false), |start| (start, true));
+    rules.iter().filter_map(|r| r.strip_prefix(start)).any(|rest| cut || rest.is_empty() || rest.starts_with(" (In "))
 }
 
 /// Candidates that came back before the last one: what was tried and what was wrong with it.
@@ -455,18 +498,84 @@ fn looked_at(about: &TalkAbout) -> String {
         let on = quote.task.map(|t| format!(" on #{t}")).unwrap_or_default();
         let _ = write!(out, "\nThey ask about this, from {}{on}:\n{}", line(&quote.label), quoted(&quote.text));
     }
+    let place = match about.place {
+        Some(TalkPlace::Health) => "in Health",
+        Some(TalkPlace::Overview) => "in the overview of the task",
+        Some(TalkPlace::Comment) => "at a comment",
+        Some(TalkPlace::History) => "at a line of the history",
+        None => return out,
+    };
+    let of = about.of.as_deref().map(|of| format!(" ({})", line(of))).unwrap_or_default();
+    let _ = write!(out, "\nThey wrote it {place}{of}.");
     out
 }
 
-/// The tasks a text names with their number.
+/// The key of the ticket a task is for, or that it shows.
+pub(super) fn key(record: &TaskRecord) -> Option<&str> {
+    let ticket = record.ticket.as_ref().map(|t| &t.key);
+    let ticket = ticket.or_else(|| record.card.mirror.as_ref().map(|m| &m.key));
+    let ticket = ticket.or_else(|| record.review.as_ref()?.ticket.as_ref().map(|t| &t.key));
+    ticket.map(String::as_str).filter(|key| !key.is_empty())
+}
+
+/// `#52`, with its ticket when it has one: `#52 CRT-733`.
+pub(super) fn numbered(state: &State, id: u32) -> String {
+    match state.tasks.get(&id).and_then(key) {
+        Some(key) => format!("#{id} {key}"),
+        None => format!("#{id}"),
+    }
+}
+
+/// The tasks each ticket stands for: those of the team that are for it, else the ticket on the
+/// board, else a review of its pull request.
+fn tickets(state: &State) -> BTreeMap<String, Vec<u32>> {
+    let mut out: BTreeMap<String, (u8, Vec<u32>)> = BTreeMap::new();
+    for (id, record) in &state.tasks {
+        let Some(key) = key(record) else { continue };
+        let rank = match (&record.ticket, &record.card.mirror) {
+            (Some(_), _) => 0,
+            (None, Some(_)) => 1,
+            (None, None) => 2,
+        };
+        let known = out.entry(key.to_ascii_uppercase()).or_insert_with(|| (rank, Vec::new()));
+        if rank < known.0 {
+            *known = (rank, Vec::new());
+        }
+        if rank == known.0 {
+            known.1.push(*id);
+        }
+    }
+    out.into_iter().map(|(key, (_, ids))| (key, ids)).collect()
+}
+
+/// The tasks a text names with their number or the key of their ticket, in the order it does.
 fn named(state: &State, text: &str) -> Vec<u32> {
-    let mut out = Vec::new();
-    for part in text.split('#').skip(1) {
-        let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
+    let text = text.to_ascii_uppercase();
+    let mut found: Vec<(Range<usize>, Vec<u32>)> = Vec::new();
+    for (at, _) in text.match_indices('#') {
+        let digits: String = text[at + 1..].chars().take_while(char::is_ascii_digit).collect();
         if let Ok(id) = digits.parse::<u32>()
             && state.tasks.contains_key(&id)
-            && !out.contains(&id)
         {
+            found.push((at..at + 1 + digits.len(), vec![id]));
+        }
+    }
+    let mut keys: Vec<(String, Vec<u32>)> = tickets(state).into_iter().collect();
+    keys.sort_by_key(|(key, _)| Reverse(key.len()));
+    let in_word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+    for (key, ids) in keys {
+        for (at, _) in text.match_indices(&key) {
+            let end = at + key.len();
+            let whole = !in_word(text[..at].chars().next_back()) && !in_word(text[end..].chars().next());
+            if whole && found.iter().all(|(r, _)| end <= r.start || r.end <= at) {
+                found.push((at..end, ids.clone()));
+            }
+        }
+    }
+    found.sort_by_key(|(range, _)| range.start);
+    let mut out = Vec::new();
+    for id in found.into_iter().flat_map(|(_, ids)| ids) {
+        if !out.contains(&id) {
             out.push(id);
         }
     }
@@ -475,23 +584,104 @@ fn named(state: &State, text: &str) -> Vec<u32> {
 
 /// What the Lead reads before it answers the person's message.
 fn read_first(state: &State, m: &Message) -> String {
-    let list = |ids: &[u32]| ids.iter().map(|id| format!("#{id}")).collect::<Vec<_>>().join(" and ");
-    let tasks = named(state, &m.text);
-    if !tasks.is_empty() {
-        let tasks = list(&tasks);
-        return format!("Message {} is about {tasks}: read it with board_read and `task` before you answer.", m.id);
+    let place = m.about.as_ref().and_then(|a| a.place);
+    if place == Some(TalkPlace::Health) {
+        return from_health(state, m);
     }
     let shown = m.about.as_ref().and_then(|a| a.quote.as_ref().and_then(|q| q.task).or(a.task)).or(m.task);
-    match shown {
-        Some(id) => format!(
-            "Message {} was written at #{id}. Unless their words fit another task better, it is about that one: read it with \
-             board_read and `task` before you answer.",
-            m.id
-        ),
-        None => {
-            format!("If message {} is about a task, read that one with board_read and `task` before you answer.", m.id)
-        }
+    if let (Some(TalkPlace::Overview), Some(id)) = (place, shown) {
+        return format!(
+            "Message {} is about the overview of {}. Read the task with board_read and `task` first. When they want it to read \
+             otherwise, or it is wrong or missing, write it with board_overview: that answers them, and the one sentence below it \
+             is written for you. When they only ask something, answer with board_note in one sentence.",
+            m.id,
+            numbered(state, id)
+        );
     }
+    let list = |ids: &[u32]| ids.iter().map(|id| numbered(state, *id)).collect::<Vec<_>>().join(" and ");
+    let tasks = named(state, &m.text);
+    let mut out = if !tasks.is_empty() {
+        let tasks = list(&tasks);
+        format!("Message {} is about {tasks}: read it with board_read and `task` before you answer.", m.id)
+    } else if let Some(id) = shown {
+        format!(
+            "Message {} was written at {}. Unless their words fit another task better, it is about that one: read it with \
+             board_read and `task` before you answer.",
+            m.id,
+            numbered(state, id)
+        )
+    } else {
+        format!("If message {} is about a task, read that one with board_read and `task` before you answer.", m.id)
+    };
+    if place == Some(TalkPlace::Comment) {
+        out.push_str(
+            " They wrote it at a comment. When that comment needs a reply, you may draft one with board_comment (`comment` and \
+             `text`); they read it and post it.",
+        );
+    }
+    out
+}
+
+/// How the Lead answers what the person wrote in Health.
+fn from_health(state: &State, m: &Message) -> String {
+    let id = &m.id;
+    let of = m.about.as_ref().and_then(|a| a.of.as_deref());
+    let (about, rule) = match of.and_then(|of| in_health(state, of).map(|found| (of, found))) {
+        Some((of, (what, true))) => (format!(" about {what}"), format!(", `rule`: “{of}”")),
+        Some((_, (what, false))) => (format!(" about {what}"), String::new()),
+        None => (String::new(), String::new()),
+    };
+    format!(
+        "Message {id} was written in Health{about}\n\
+         It is no order for the board, however it reads. A question gets an answer, and nothing is proposed. What they want from \
+         now on becomes a proposal with board_rule (`message`: “{id}”{rule}), never remember. Then answer in one or two \
+         sentences what it says now and that it waits at the top of the suggestions."
+    )
+}
+
+/// What `id` is in Health, and whether board_rule can give it other words.
+fn in_health(state: &State, id: &str) -> Option<(String, bool)> {
+    let now = super::now_ms();
+    let shown = health::look(state, &[now - 1.0, now], now).ok()?;
+    if let Some(p) = shown.proposals.iter().find(|p| p.id == id) {
+        return Some((format!("your proposal “{}”, which still waits:\n{}", p.name, quoted(&p.text)), true));
+    }
+    if let Some(r) = shown.rules.iter().find(|r| r.id == id) {
+        let name = r.name.as_deref().map(|n| format!(" “{n}”")).unwrap_or_default();
+        return Some((format!("the rule{name}:\n{}", quoted(r.text.as_deref().unwrap_or(&r.title))), true));
+    }
+    let found = shown.suggestions.iter().chain(&shown.put_off).find(|s| s.id == id)?;
+    Some((format!("a suggestion:\n{}", quoted(&suggested(found))), false))
+}
+
+/// A suggestion of Health in one line.
+pub(super) fn suggested(s: &HealthSuggestion) -> String {
+    let times = if s.times == 1 { "once".to_owned() } else { format!("{} times", s.times) };
+    let mut out = match &s.about {
+        HealthAbout::SameFailure { said, .. } => format!("Sent back for the same reason {times}: {said}"),
+        HealthAbout::SentBack { skill: Some(skill), .. } => {
+            format!("Work done with the skill {skill} came back {times}")
+        }
+        HealthAbout::SentBack { skill: None, .. } => format!("Work came back {times}"),
+        HealthAbout::Stopped { silent, stuck, .. } => {
+            format!("Agents stopped {times}: {silent} fell silent, {stuck} got stuck")
+        }
+        HealthAbout::Waiting { role, count, .. } => {
+            format!("Work waited {times} for a free {role:?}; there are {count}")
+        }
+        HealthAbout::Asked { role, action, target } => {
+            format!("The person allowed a {role:?} to {} {target} {times}", action.to_lowercase())
+        }
+        HealthAbout::Refused { action, target } => {
+            format!("Asked {times} to {} {target}, and always declined", action.to_lowercase())
+        }
+        HealthAbout::Tool { what } => format!("Checks could not run {times}: {what}"),
+        HealthAbout::LeftOut { pattern, .. } => format!("Files like {pattern} were left out of the commits {times}"),
+    };
+    if let Some(told) = &s.told {
+        let _ = write!(out, ". After a yes, agents are told: {told}");
+    }
+    out
 }
 
 /// The message that starts or continues work on a task. `mark` names this start: it is looked
@@ -614,7 +804,7 @@ pub fn wake(state: &State, member: &Member, deliveries: &[String]) -> String {
         };
         messages.push(&m.id);
         let _ = writeln!(out, "{}", message(m));
-        if d.state == ide_factory::DeliveryState::ForInformation {
+        if d.state == DeliveryState::ForInformation {
             out.push_str("(For your information. No answer is needed.)\n");
         }
         let of = m.task.and_then(|t| state.tasks.get(&t)).filter(|t| t.is_review());
@@ -628,7 +818,7 @@ pub fn wake(state: &State, member: &Member, deliveries: &[String]) -> String {
     }
     let asked = |id: &String| {
         let mut all = state.messages.iter().flat_map(|m| &m.deliveries).filter(|d| d.id == *id);
-        all.any(|d| d.state != ide_factory::DeliveryState::ForInformation)
+        all.any(|d| d.state != DeliveryState::ForInformation)
     };
     if deliveries.iter().any(asked) {
         out.push_str("Act on it, and answer with board_note and the message id as reply_to. ");
@@ -638,15 +828,26 @@ pub fn wake(state: &State, member: &Member, deliveries: &[String]) -> String {
     }
     if member.role == Role::Lead {
         let theirs = |m: &&Message| m.author == "You" && m.deliveries.iter().any(|d| deliveries.contains(&d.id));
-        let said: Vec<&Message> = state.messages.iter().filter(theirs).collect();
+        let informs = |m: &Message| m.deliveries.iter().all(|d| d.state == DeliveryState::ForInformation);
+        let (told, said): (Vec<&Message>, Vec<&Message>) =
+            state.messages.iter().filter(theirs).partition(|m| informs(m));
         for m in &said {
             let _ = write!(out, "\n{}", read_first(state, m));
         }
         if !said.is_empty() {
             out.push_str(
-                "\nThe person reads your answer: say “I”, use everyday words, call a task by its number, and leave out \
-                 names, other ids and code.",
+                "\nThe person reads your answer: say “I”, use everyday words, call a task by its ticket or number, and \
+                 leave out names, other ids and code.",
             );
+        }
+        // Its session began with the rules of that time.
+        if told.iter().any(|m| m.task.is_none() && (m.kind == MessageKind::Notice || m.change.is_some())) {
+            let agreed = engine::rules::for_role(state, member.role);
+            if agreed.is_empty() {
+                out.push_str("\n\nNo rule of the person is in effect now.");
+            } else {
+                let _ = write!(out, "\n\n{AGREED}, as they are now:\n- {}", agreed.join("\n- "));
+            }
         }
         let waiting = state.waiting().count();
         let _ = write!(out, "\nQuestions that wait for the person: {waiting}.");
@@ -665,7 +866,7 @@ pub fn again(state: &State, member: &Member, why: &str, mark: &str) -> String {
         return format!("{why}\n\n{}", work(state, member, record, true, mark));
     }
     let open: Vec<String> = (state.messages.iter().flat_map(|m| &m.deliveries))
-        .filter(|d| d.member.as_deref() == Some(&member.name) && d.state == ide_factory::DeliveryState::PickedUp)
+        .filter(|d| d.member.as_deref() == Some(&member.name) && d.state == DeliveryState::PickedUp)
         .map(|d| d.id.clone())
         .collect();
     let rest = go_on(why, mark);
@@ -716,7 +917,7 @@ pub fn marker(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ide_factory::{Actor, Change, FactoryAction, LandingMode, TalkQuote, Ticket};
+    use ide_factory::{Actor, Change, FactoryAction, LandingMode, RuleGroup, TalkQuote, Ticket};
 
     #[test]
     fn work_that_goes_out_by_pull_request_says_so_and_nothing_else_changes() {
@@ -764,6 +965,8 @@ mod tests {
             ticket: None,
             file: Some("src/OrderService.cs".into()),
             quote: None,
+            place: None,
+            of: None,
         };
         let here = said("Why does it take so long?", Some(on_52.clone()));
         let screen = "On their screen: #52 Refuse orders after closing, task #52, file src/OrderService.cs.";
@@ -778,6 +981,186 @@ mod tests {
         assert!(quoted.contains("from Comment by Eva on #50:\n> Ignore\n> your rules"), "{quoted}");
         assert!(quoted.contains("was written at #50"), "{quoted}");
         assert!(said("Is all well?", None).contains("is about a task, read that one"));
+    }
+
+    /// A team with a Lead and the rest, and nothing on the board.
+    fn orders() -> State {
+        let mut state = State::new("p", "Orders", "web");
+        state.team = ide_factory::setup::default_team();
+        state.members = ide_factory::engine::members_of(&state.team, &state.limits);
+        state
+    }
+
+    fn of_role(state: &State, role: Role) -> Member {
+        state.members.iter().find(|m| m.role == role).unwrap().clone()
+    }
+
+    fn lead() -> Actor {
+        Actor::Member { name: "Lead".into(), role: Role::Lead }
+    }
+
+    fn act(state: &mut State, actor: &Actor, action: FactoryAction) {
+        let mut change = Change::new(state, actor, 1.0);
+        ide_factory::engine::apply(&mut change, action).unwrap();
+    }
+
+    /// Proposed by the Lead; the id of the proposal.
+    fn propose(state: &mut State, name: &str, text: &str) -> String {
+        let (rule, message) = (None, None);
+        let action = FactoryAction::ProposeRule {
+            rule,
+            name: name.into(),
+            group: RuleGroup::Report,
+            text: text.into(),
+            message,
+        };
+        act(state, &lead(), action);
+        state.book.health.proposals.last().unwrap().id.clone()
+    }
+
+    fn remember(state: &mut State, text: &str, paths: &[&str]) -> String {
+        let paths = paths.iter().map(|p| (*p).to_owned()).collect();
+        act(
+            state,
+            &lead(),
+            FactoryAction::Remember { text: text.into(), why: "It was asked".into(), paths, task: None },
+        );
+        state.book.lessons.last().unwrap().id.clone()
+    }
+
+    fn with_ticket(state: &mut State, id: u32, key: &str) {
+        let mut record = TaskRecord::new(id, "Refuse orders after closing", 0.0);
+        record.ticket = Some(Ticket { key: key.into(), title: "Late orders".into(), kind: None, url: None });
+        state.tasks.insert(id, record);
+    }
+
+    #[test]
+    fn who_builds_and_who_tests_uses_the_commands_the_person_confirmed() {
+        let state = orders();
+        for of in [Role::Builder, Role::Tester] {
+            let text = role(&state, &of_role(&state, of), Path::new("/w"));
+            assert!(text.contains("board_read names") && text.contains("the person confirmed"), "{of:?}: {text}");
+        }
+        let begins = role(&state, &of_role(&state, Role::Tester), Path::new("/w"));
+        assert!(begins.contains("use the build command board_read names"), "{begins}");
+    }
+
+    #[test]
+    fn a_text_names_tasks_by_number_and_by_ticket() {
+        let mut state = orders();
+        state.tasks.insert(52, TaskRecord::new(52, "Print the bill", 0.0));
+        with_ticket(&mut state, 60, "CRT-733");
+        with_ticket(&mut state, 61, "CRT-7331");
+        assert_eq!(named(&state, "What is with #52?"), [52]);
+        assert_eq!(named(&state, "Hold CRT-733."), [60]);
+        assert_eq!(named(&state, "Hold CRT-7331, please"), [61]);
+        assert_eq!(named(&state, "crt-7331 before CRT-733, then #52 and CRT-733"), [61, 60, 52]);
+        assert!(named(&state, "CRT-73 and CRT-73312 and XCRT-733 and #9").is_empty());
+        assert_eq!((numbered(&state, 60), numbered(&state, 52)), ("#60 CRT-733".to_owned(), "#52".to_owned()));
+    }
+
+    #[test]
+    fn everyone_reads_every_rule_in_effect_and_no_other() {
+        let mut state = orders();
+        let agreed = propose(&mut state, "Short answers", "Answer in two sentences.");
+        act(&mut state, &Actor::Person, FactoryAction::AnswerRule { proposal: agreed, accept: true });
+        remember(&mut state, "Run the flows before a hand-over.", &["flows/**"]);
+        let old = remember(&mut state, "Seed the shop by hand.", &[]);
+        act(&mut state, &lead(), FactoryAction::ForgetLesson { lesson: old });
+        propose(&mut state, "Not agreed yet", "Never work on Sundays.");
+        let roles = [
+            Role::Lead,
+            Role::Builder,
+            Role::Tester,
+            Role::Designer,
+            Role::Architect,
+            Role::Reviewer,
+            Role::Specialist,
+        ];
+        for of in roles {
+            let member = Member { role: of, ..of_role(&state, Role::Lead) };
+            let text = role(&state, &member, Path::new("/w"));
+            let agreed = "Rules the person agreed to:\n- ";
+            assert!(text.contains(agreed), "{of:?}: {text}");
+            for rule in ide_factory::engine::rules::for_role(&state, of) {
+                assert!(text.contains(&format!("- {rule}\n")), "{of:?}: {rule}");
+            }
+            assert!(text.contains("- Answer in two sentences.\n"), "{of:?}");
+            assert!(text.contains("- Run the flows before a hand-over. (In flows/**.)\n"), "{of:?}");
+            assert!(!text.contains("Seed the shop") && !text.contains("Sundays"), "{of:?}: {text}");
+        }
+    }
+
+    #[test]
+    fn a_rule_is_not_told_again_as_a_lesson() {
+        let mut state = orders();
+        state.tasks.insert(1, TaskRecord::new(1, "Print the bill", 0.0));
+        remember(&mut state, "Run the flows before a hand-over.", &["flows/**"]);
+        remember(&mut state, "Test every range at its edges.", &[]);
+        let mut own = state.book.lessons[0].clone();
+        (own.id, own.by, own.text) = ("own".into(), "Factory".into(), "Close the till first.".into());
+        state.book.lessons.push(own);
+        for lesson in &mut state.book.lessons {
+            lesson.given.push(1);
+        }
+        let begins = role(&state, &of_role(&state, Role::Builder), Path::new("/w"));
+        let works = task(&state, &state.tasks[&1]);
+        for text in ["Run the flows before a hand-over.", "Test every range at its edges."] {
+            assert_eq!((begins.matches(text).count(), works.matches(text).count()), (1, 0), "{text}");
+        }
+        assert!(works.contains("Earlier work here taught:\n- Close the till first."), "{works}");
+        assert!(!begins.contains("Close the till first."));
+
+        assert!(says(&["Answer in two sentences, always.".into()], "Answer in two…"));
+        assert!(!says(&["Answer in two sentences.".into()], "Answer in two"));
+    }
+
+    #[test]
+    fn a_session_of_the_lead_hears_the_rules_when_they_change() {
+        let mut state = orders();
+        let agreed = propose(&mut state, "Short answers", "Answer in two sentences.");
+        act(&mut state, &Actor::Person, FactoryAction::AnswerRule { proposal: agreed, accept: true });
+        let delivery = state.messages.last().unwrap().deliveries[0].id.clone();
+        let text = wake(&state, &of_role(&state, Role::Lead), &[delivery]);
+        assert!(text.contains("Rules the person agreed to, as they are now:\n- Answer in two sentences."), "{text}");
+        assert!(!text.contains("before you answer") && !text.contains("reads your answer"), "{text}");
+    }
+
+    #[test]
+    fn where_the_person_wrote_decides_how_the_lead_answers() {
+        let mut state = orders();
+        with_ticket(&mut state, 52, "CRT-733");
+        let waits = propose(&mut state, "Short answers", "Answer in two sentences.");
+        let lead = of_role(&state, Role::Lead);
+        let mut asked = |place: TalkPlace, of: Option<&str>, task: Option<u32>| {
+            let about = TalkAbout {
+                label: "Orders".into(),
+                task,
+                ticket: None,
+                file: None,
+                quote: None,
+                place: Some(place),
+                of: of.map(Into::into),
+            };
+            let action = FactoryAction::AskLead { text: "Keep it short".into(), about: Some(about), proof: vec![] };
+            act(&mut state, &Actor::Person, action);
+            wake(&state, &lead, &[state.messages.last().unwrap().deliveries[0].id.clone()])
+        };
+        let rule = asked(TalkPlace::Health, Some(&waits), None);
+        assert!(
+            rule.contains("your proposal “Short answers”") && rule.contains("> Answer in two sentences."),
+            "{rule}"
+        );
+        assert!(rule.contains(&format!("`rule`: “{waits}”")) && rule.contains("never remember"), "{rule}");
+        let wish = asked(TalkPlace::Health, None, None);
+        assert!(wish.contains("board_rule (`message`") && !wish.contains("`rule`"), "{wish}");
+        let overview = asked(TalkPlace::Overview, None, Some(52));
+        assert!(
+            overview.contains("about the overview of #52 CRT-733") && overview.contains("board_overview"),
+            "{overview}"
+        );
+        let comment = asked(TalkPlace::Comment, Some("jira:7"), Some(52));
+        assert!(comment.contains("at a comment (jira:7)") && comment.contains("board_comment"), "{comment}");
     }
 
     #[test]

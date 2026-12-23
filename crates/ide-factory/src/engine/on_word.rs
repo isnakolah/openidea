@@ -25,14 +25,16 @@ pub fn order(state: &State, lead: &str, message: &str, now: f64) -> IdeResult<As
     let m = state.message(message.trim()).ok_or_else(|| {
         IdeError::not_found("There is no such message. Name the one in which the person asked for this.")
     })?;
-    // An option they pressed was worded by somebody else, and a question about the standup changes nothing.
+    // An option they pressed was worded by somebody else, and a question about the standup, an overview
+    // or something in Health changes nothing.
     let answer = m.decision.as_deref().and_then(|id| state.decisions.iter().find(|d| d.id == id));
     let wrote = match m.kind {
         MessageKind::Text | MessageKind::Handoff | MessageKind::Question => true,
         MessageKind::Decision => answer.and_then(|d| d.answer.as_deref()).is_some_and(decide::in_words),
         _ => false,
     };
-    if m.author != "You" || !wrote || m.text.trim().is_empty() || state.book.standups.asked(&m.id).is_some() {
+    let asks = talk::only_asks(m) || state.book.standups.asked(&m.id).is_some();
+    if m.author != "You" || !wrote || m.text.trim().is_empty() || asks {
         return Err(denied(
             "This is done only when the person asks for it in their own words, and that message is not one they wrote. \
              Leave it, or ask them.",
@@ -370,7 +372,7 @@ pub fn ticket_moved(
     from: &str,
     moved: &mirror::MovedTicket,
 ) -> IdeResult<()> {
-    mirror::moved(c, moved)?;
+    mirror::moved_by(c, moved, TicketMover::Lead)?;
     let (key, to) = (moved.key.as_str(), moved.status.as_str());
     let task = worked::card_of(c.state, key);
     let what = format!("Moved {key} from {from} to {to} in Jira");

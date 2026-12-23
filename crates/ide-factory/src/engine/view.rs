@@ -1,6 +1,6 @@
 //! What the clients see, worked out from the record.
 
-use super::{starts_held, work};
+use super::{overview, starts_held, work};
 use crate::model::*;
 use crate::policy::{self, MAX_WAITING};
 use crate::state::{State, TaskRecord};
@@ -68,6 +68,9 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
     if let Some(hold) = &card.hold {
         return hold.text.clone();
     }
+    if let Some(own) = &card.own {
+        return stored(own_line(own));
+    }
     match card.state {
         TaskState::Planned if !card.people.is_empty() => "Starts as soon as there is room.".into(),
         TaskState::Planned => stored("Starts as soon as there is room.".into()),
@@ -107,7 +110,7 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
                     parts.push(format!("{}{what} {word}", number_word(n, parts.is_empty())));
                 }
             }
-            if parts.is_empty() { "Being tried out.".into() } else { format!("{}.", parts.join(", ")) }
+            if parts.is_empty() { stored("Being tried out.".into()) } else { format!("{}.", parts.join(", ")) }
         }
         TaskState::Review => card.pull_request.as_ref().map_or_else(|| stored(String::new()), review_line),
         TaskState::NeedsYou => match state.waiting().find(|d| d.task == Some(card.id)) {
@@ -148,6 +151,31 @@ fn mirror_line(mirror: &Mirror) -> String {
         parts.push(format!("PR {} {state}", pr.id));
     }
     parts.join(" · ")
+}
+
+/// "Your branch, 6 commits", "You and Claude, 3 files not committed".
+fn own_line(own: &OwnWork) -> String {
+    let what = match own.kind {
+        OwnWorkKind::Branch => "Your branch".into(),
+        OwnWorkKind::Conversation => {
+            own.agent.as_ref().map_or_else(|| "Your conversation".into(), |agent| format!("You and {agent}"))
+        }
+        OwnWorkKind::PullRequest if own.asks_review => {
+            return format!("{} asks for your review", own.author.as_deref().unwrap_or("Somebody"));
+        }
+        OwnWorkKind::PullRequest => "Your pull request".into(),
+    };
+    let mut parts = vec![what];
+    if own.commits > 0 && own.kind == OwnWorkKind::Branch {
+        parts.push(digits(own.commits as usize, "commit", "commits"));
+    }
+    if own.uncommitted > 0 {
+        parts.push(digits(own.uncommitted as usize, "file not committed", "files not committed"));
+    }
+    if own.threads > 0 {
+        parts.push(digits(own.threads as usize, "comment to answer", "comments to answer"));
+    }
+    parts.join(", ")
 }
 
 /// "PR 8768 · 1 approval · build running".
@@ -383,9 +411,20 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
         // The host knows this one.
         outside: None,
         tickets: tickets(state),
-        health_waiting: crate::health::open(state, now).len() as u32,
+        health_waiting: (crate::health::open(state, now).len() + crate::health::proposals(state).len()) as u32,
         designs_waiting: state.design.pages.iter().filter(|p| design::waits(p)).count() as u32,
+        rules_in_effect: crate::health::rules(state, now).len() as u32,
+        started_ms: state.started_ms,
+        start_can_be_undone: start_can_be_undone(state),
     }
+}
+
+/// Whether nothing would be lost and nobody outside has heard of the factory yet. A record that
+/// doesn't say when it was started doesn't say what left the project either.
+fn start_can_be_undone(state: &State) -> bool {
+    // A card outside the team's flow ends without the team.
+    let finished = |t: &TaskRecord| !t.is_mirror() && t.ended_ms().is_some();
+    state.started_ms.is_some() && state.outward.is_none() && !state.tasks.values().any(finished)
 }
 
 /// What is known of each Jira ticket, without what was taken off it.
@@ -450,6 +489,10 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         steps: task.steps.clone(),
         comments: task.comments.clone(),
         moves: task.moves.clone(),
+        overview: overview::shown(state, task),
+        sheet: task.sheet.clone(),
+        ticket_moves: task.ticket_moves.clone(),
+        workspace_ms: task.workspace_ms,
         messages,
     })
 }

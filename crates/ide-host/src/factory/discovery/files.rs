@@ -1,6 +1,8 @@
 //! What the project's own files say: its stack, checks, documents and notes in the code.
 
+use crate::factory::checks;
 use ide_core::{CancellationToken, IdeError, IdeResult};
+use ide_factory::FollowedFile;
 use ide_factory::setup::{Command, DocFact, Evidence, NoteFact, ProjectFacts, is_secret_file, scrub, short};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -20,27 +22,20 @@ pub(in crate::factory) struct Listing {
     pub secrets: usize,
 }
 
+/// Folders with nothing of the project's own work in them.
+fn stays_closed(name: &str) -> bool {
+    matches!(
+        name,
+        ".git" | "node_modules" | "target" | "dist" | "build" | ".venv" | "venv" | "vendor" | ".openidea" | ".idea"
+    )
+}
+
 pub(in crate::factory) fn list(root: &Path, cancel: &CancellationToken) -> IdeResult<Listing> {
     let mut out = Listing::default();
     let walk = ignore::WalkBuilder::new(root)
         .hidden(false)
         .require_git(false)
-        .filter_entry(|e| {
-            let name = e.file_name().to_string_lossy();
-            !matches!(
-                name.as_ref(),
-                ".git"
-                    | "node_modules"
-                    | "target"
-                    | "dist"
-                    | "build"
-                    | ".venv"
-                    | "venv"
-                    | "vendor"
-                    | ".openidea"
-                    | ".idea"
-            )
-        })
+        .filter_entry(|e| !stays_closed(&e.file_name().to_string_lossy()))
         .build();
     for entry in walk.flatten() {
         if cancel.is_cancelled() {
@@ -109,8 +104,60 @@ const PACKAGES: &[(&str, &str)] = &[
 ];
 const PAGES: &[&str] = &["React", "Next.js", "Vue", "Nuxt", "Svelte", "Angular", "Astro", "Vite", "Electron", "Tauri"];
 
+const LANGUAGES: &[(&str, &[&str])] = &[
+    ("C#", &["cs", "razor", "cshtml"]),
+    ("TypeScript", &["ts", "tsx", "mts", "cts"]),
+    ("JavaScript", &["js", "jsx", "mjs", "cjs"]),
+    ("Vue", &["vue"]),
+    ("Svelte", &["svelte"]),
+    ("Rust", &["rs"]),
+    ("Go", &["go"]),
+    ("Python", &["py"]),
+    ("Java", &["java"]),
+    ("Kotlin", &["kt", "kts"]),
+    ("F#", &["fs"]),
+    ("Ruby", &["rb"]),
+    ("PHP", &["php"]),
+    ("Swift", &["swift"]),
+    ("Dart", &["dart"]),
+    ("C++", &["cc", "cpp", "cxx", "hpp"]),
+    ("C", &["c", "h"]),
+    ("Godot", &["gd"]),
+    ("Elixir", &["ex", "exs"]),
+];
+/// Files a quick look counts.
+const MOST_LOOKED_AT: usize = 20_000;
+
+/// The languages most of the code is in, the largest first. Opens no file.
+pub(super) fn languages(root: &Path, cancel: &CancellationToken) -> IdeResult<Vec<String>> {
+    let mut counts = vec![0_usize; LANGUAGES.len()];
+    let walk = ignore::WalkBuilder::new(root)
+        .require_git(false)
+        .filter_entry(|e| !stays_closed(&e.file_name().to_string_lossy()))
+        .build();
+    for entry in walk.flatten().take(MOST_LOOKED_AT) {
+        if cancel.is_cancelled() {
+            return Err(IdeError::cancelled());
+        }
+        let Some(end) = entry.path().extension().map(|e| e.to_string_lossy().to_lowercase()) else { continue };
+        if let Some(i) = LANGUAGES.iter().position(|(_, ends)| ends.contains(&end.as_str())) {
+            counts[i] += 1;
+        }
+    }
+    let most = counts.iter().copied().max().unwrap_or(0);
+    let mut found: Vec<(usize, &str)> = counts
+        .into_iter()
+        .zip(LANGUAGES)
+        // A settings file in another language does not make it one of the project's.
+        .filter(|(n, _)| *n > 0 && n * 10 >= most)
+        .map(|(n, (name, _))| (n, *name))
+        .collect();
+    found.sort_by_key(|(n, _)| std::cmp::Reverse(*n));
+    Ok(found.into_iter().take(3).map(|(_, name)| name.to_owned()).collect())
+}
+
 /// Whether the project's work goes out through pull requests in Azure DevOps.
-fn by_pull_request(root: &Path) -> bool {
+pub(super) fn by_pull_request(root: &Path) -> bool {
     let workflow = ide_workspace::workflow::Workflow::load(root).ok().flatten();
     if workflow.is_some_and(|w| w.azure_devops.is_some()) {
         return true;
@@ -139,7 +186,6 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
                 p.stack.push(what.to_owned());
             }
         };
-        let mut test = None;
         match file {
             "package.json" => {
                 let Some(json) = text(root, path).and_then(|t| serde_json::from_str::<Value>(&t).ok()) else {
@@ -164,21 +210,15 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
                     };
                     for script in json["scripts"].as_object().into_iter().flat_map(|s| s.keys()) {
                         let word = script.split(':').next().unwrap_or(script);
-                        if matches!(word, "test" | "e2e" | "lint" | "typecheck" | "check") && !script.contains("watch")
-                        {
+                        let checks = matches!(word, "test" | "e2e" | "lint" | "typecheck" | "check");
+                        if checks && script != "test" && !script.contains("watch") {
                             p.tests.push(Command { command: format!("{run} {script}"), from: path.clone() });
                         }
                     }
                 }
             }
-            "Cargo.toml" => {
-                stack("Rust");
-                test = Some("cargo test");
-            }
-            "go.mod" => {
-                stack("Go");
-                test = Some("go test ./...");
-            }
+            "Cargo.toml" => stack("Rust"),
+            "go.mod" => stack("Go"),
             "pyproject.toml" | "requirements.txt" => {
                 stack("Python");
                 let read = text(root, path).unwrap_or_default().to_lowercase();
@@ -187,50 +227,36 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
                         stack(title);
                     }
                 }
-                test = read.contains("pytest").then_some("pytest");
             }
-            "pom.xml" => {
-                stack("Java");
-                test = Some(if has("mvnw") { "./mvnw test" } else { "mvn test" });
-            }
-            "build.gradle" | "build.gradle.kts" => {
-                stack(if file.ends_with("kts") { "Kotlin" } else { "Java" });
-                test = Some(if has("gradlew") { "./gradlew test" } else { "gradle test" });
-            }
+            "pom.xml" => stack("Java"),
+            "build.gradle" | "build.gradle.kts" => stack(if file.ends_with("kts") { "Kotlin" } else { "Java" }),
             "Gemfile" => stack("Ruby"),
             "composer.json" => stack("PHP"),
-            "pubspec.yaml" => {
-                stack("Flutter");
-                test = Some("flutter test");
-            }
-            "Package.swift" => {
-                stack("Swift");
-                test = Some("swift test");
-            }
+            "pubspec.yaml" => stack("Flutter"),
+            "Package.swift" => stack("Swift"),
             "project.godot" => {
                 stack("Godot");
                 game = true;
             }
             "Dockerfile" => stack("Docker"),
             "index.html" => pages = true,
-            _ if file.ends_with(".csproj") => {
-                stack("C#");
-                test = Some("dotnet test");
-            }
+            _ if file.ends_with(".csproj") => stack("C#"),
             "Makefile" | "justfile" if at_root => {
                 let run = if file == "justfile" { "just" } else { "make" };
                 for line in text(root, path).unwrap_or_default().lines() {
                     let target = line.split(':').next().unwrap_or_default().trim();
-                    if line.contains(':') && matches!(target, "test" | "check" | "lint") {
+                    if line.contains(':') && (matches!(target, "check" | "lint") || (target == "test" && run == "just"))
+                    {
                         p.tests.push(Command { command: format!("{run} {target}"), from: path.clone() });
                     }
                 }
             }
             _ => {}
         }
-        if let Some(command) = test.filter(|c| at_root && !p.tests.iter().any(|t| t.command == **c)) {
-            p.tests.push(Command { command: command.into(), from: path.clone() });
-        }
+    }
+    // The same one a landing runs.
+    if let Some(all) = checks::test_command(root) {
+        p.tests.insert(0, Command { command: all.command, from: all.from });
     }
     p.kind = if game {
         "game"
@@ -362,7 +388,7 @@ fn doc(path: &str, text: &str) -> DocFact {
     let mut paragraph = String::new();
     // Under a heading such as "TODO" a plain list is open work as well.
     let mut listed = says_open(name(path).split('.').next().unwrap_or_default());
-    for line in scrub(text).lines() {
+    for (n, line) in (1_u32..).zip(scrub(text).lines()) {
         let nested = line.starts_with([' ', '\t']);
         let line = line.trim();
         if line.starts_with("```") {
@@ -376,6 +402,7 @@ fn doc(path: &str, text: &str) -> DocFact {
         if item.len() < line.len() {
             if let Some(open) = item.strip_prefix("[ ] ") {
                 d.open.push(short(open, 160));
+                d.lines.push(n);
                 continue;
             }
             if let Some(done) = item.strip_prefix("[x] ").or_else(|| item.strip_prefix("[X] ")) {
@@ -386,6 +413,7 @@ fn doc(path: &str, text: &str) -> DocFact {
             let plain = ["- ", "* ", "+ "].iter().any(|mark| line.starts_with(mark)) && !item.starts_with("~~");
             if listed && plain && !nested {
                 d.open.push(short(item, 160));
+                d.lines.push(n);
                 continue;
             }
         }
@@ -413,8 +441,46 @@ fn doc(path: &str, text: &str) -> DocFact {
         d.title = name(path).to_owned();
     }
     d.open.truncate(60);
+    d.lines.truncate(60);
     d.done.truncate(60);
     d
+}
+
+/// What everybody who works here is asked to keep to: instructions and decisions, or the README
+/// when there are none.
+pub(super) fn follows(root: &Path) -> Vec<FollowedFile> {
+    const FILES: &[&str] = &["CLAUDE.md", "AGENTS.md", ".github/copilot-instructions.md", "CONTRIBUTING.md"];
+    const FOLDERS: &[&str] = &["docs/decisions", "docs/adr", "docs/architecture/decisions", "doc/adr", "adr"];
+    let mut texts: Vec<String> = Vec::new();
+    let mut out: Vec<FollowedFile> = Vec::new();
+    for path in FILES {
+        let Some(text) = text(root, path).filter(|t| !t.trim().is_empty()) else { continue };
+        // Often the same file under another name.
+        if !texts.contains(&text) {
+            out.extend(followed(root, path));
+            texts.push(text);
+        }
+    }
+    out.extend(FOLDERS.iter().filter_map(|path| followed(root, path)).filter(|f| f.items.is_some_and(|n| n > 0)));
+    if out.is_empty() {
+        out.extend(followed(root, "README.md"));
+    }
+    out
+}
+
+/// One file with its lines, or a folder with its documents; `None` when it can't be read as text.
+pub(super) fn followed(root: &Path, path: &str) -> Option<FollowedFile> {
+    let at = root.join(path);
+    let (lines, items) = if at.is_dir() {
+        let documents = std::fs::read_dir(&at).ok()?.flatten().filter(|e| {
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            name.ends_with(".md") || name.ends_with(".mdx")
+        });
+        (None, Some(documents.count() as u32))
+    } else {
+        (Some(text(root, path)?.lines().count() as u32), None)
+    };
+    Some(FollowedFile { path: path.into(), lines, items, skill: false })
 }
 
 /// Whether a heading or file name announces work that is not done.
@@ -515,12 +581,12 @@ mod tests {
         std::fs::create_dir_all(root.join(".openidea")).unwrap();
         std::fs::write(
             root.join(".openidea/workflow.toml"),
-            "version = 1\n[azure_devops]\norg = \"RALandingZone\"\nproject = \"P\"\nrepo = \"R\"\n",
+            "version = 1\n[azure_devops]\norg = \"example\"\nproject = \"orders\"\nrepo = \"orders\"\n",
         )
         .unwrap();
         assert!(by_pull_request(root));
         std::fs::remove_file(root.join(".openidea/workflow.toml")).unwrap();
-        let origin = "https://RALandingZone@dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr";
+        let origin = "https://example@dev.azure.com/example/orders/_git/orders";
         crate::factory::git::text(root, &["remote", "add", "origin", origin]).unwrap();
         assert!(by_pull_request(root));
         crate::factory::git::text(root, &["remote", "set-url", "origin", "https://github.com/a/b.git"]).unwrap();
@@ -544,6 +610,44 @@ mod tests {
         );
         assert_eq!((d.title.as_str(), d.text.as_str()), ("Table for Two", "Book a table without calling."));
         assert_eq!((d.open, d.done), (vec!["Waiting list".to_owned()], vec!["Booking form".to_owned()]));
+        assert_eq!(d.lines, [8]);
+    }
+
+    #[test]
+    fn a_quick_look_names_the_languages_of_the_code() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |path: String| {
+            let at = dir.path().join(path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, "").unwrap();
+        };
+        assert!(languages(dir.path(), &CancellationToken::new()).unwrap().is_empty());
+        (0..30).for_each(|n| write(format!("src/Orders/File{n}.cs")));
+        (0..12).for_each(|n| write(format!("web/src/file{n}.tsx")));
+        (0..90).for_each(|n| write(format!("web/node_modules/a/file{n}.js")));
+        write("web/eslint.config.js".into());
+        assert_eq!(languages(dir.path(), &CancellationToken::new()).unwrap(), ["C#", "TypeScript"]);
+    }
+
+    #[test]
+    fn a_project_says_what_everybody_keeps_to() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let at = dir.path().join(path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        };
+        let read = || {
+            let all = follows(dir.path()).into_iter();
+            all.map(|f| (f.path, f.lines, f.items)).collect::<Vec<_>>()
+        };
+        write("README.md", "# Orders\n");
+        assert_eq!(read(), [("README.md".to_owned(), Some(1), None)]);
+        write("CLAUDE.md", "one\ntwo\n");
+        write("AGENTS.md", "one\ntwo\n");
+        write("docs/decisions/1.md", "");
+        write("docs/decisions/2.md", "");
+        assert_eq!(read(), [("CLAUDE.md".to_owned(), Some(2), None), ("docs/decisions".to_owned(), None, Some(2))]);
     }
 
     #[test]
@@ -564,7 +668,7 @@ mod tests {
             "README.md",
             "# Shop\n\nSells things.\n\n- fast\n\n## TODO\n\n- Add a `median` function\n  - with a test\n- ~~Dark mode~~\n- [x] Prices\n\n**Later** we see.\n\n---\n\n## Use\n\n- Run it\n",
         );
-        assert_eq!(read.open, ["Add a `median` function"]);
+        assert_eq!((read.open, read.lines), (vec!["Add a `median` function".to_owned()], vec![9]));
         assert_eq!(read.done, ["Prices"]);
         assert_eq!(doc("TODO.md", "* First\n* Second\n").open, ["First", "Second"]);
     }

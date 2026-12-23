@@ -1,5 +1,5 @@
 use super::*;
-use ide_factory::{Correction, FoundState, Setup};
+use ide_factory::{Correction, FoundState, FoundWhose, GitState, Setup, TryState};
 use std::process::Command;
 
 fn kinds() -> Vec<FactoryKind> {
@@ -24,12 +24,12 @@ fn render(_: &Path, setup: &Setup) -> Vec<SetupFile> {
 }
 
 /// A repository with some history.
-struct Repo {
+pub(super) struct Repo {
     dir: tempfile::TempDir,
 }
 
 impl Repo {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let repo = Self { dir: tempfile::tempdir().unwrap() };
         std::fs::create_dir(repo.root()).unwrap();
         repo.git(&["init", "-q", "-b", "main"]);
@@ -45,6 +45,11 @@ impl Repo {
 
     fn paths(&self) -> FactoryPaths {
         FactoryPaths { root: self.root(), data: self.dir.path().join("data") }
+    }
+
+    fn places(&self) -> Places {
+        let FactoryPaths { root, data } = self.paths();
+        Places { root, data, worktrees: self.dir.path().join("app.worktrees") }
     }
 
     fn git(&self, args: &[&str]) {
@@ -81,7 +86,7 @@ impl Repo {
     }
 }
 
-fn discovery() -> Discovery {
+pub(super) fn discovery() -> Discovery {
     Discovery::new(kinds, render)
 }
 
@@ -99,7 +104,7 @@ fn host_info() -> FactoryHost {
 }
 
 /// An open review of `repo` with nothing read yet.
-fn opened(d: &Discovery, repo: &Repo) -> Arc<Open> {
+pub(super) fn opened(d: &Discovery, repo: &Repo) -> Arc<Open> {
     let open = d.open(&repo.paths()).unwrap();
     let start = SetupStart { idea: None, kind: None, sources: None, host: None };
     let machine = Machine { now_ms: now_ms(), ..Default::default() };
@@ -107,9 +112,16 @@ fn opened(d: &Discovery, repo: &Repo) -> Arc<Open> {
     open
 }
 
+/// What the project's own folder says.
+fn read_local(open: &Open, cancel: &CancellationToken, tell: &dyn Fn()) -> IdeResult<()> {
+    read_branches(open, None, cancel, tell)?;
+    read_files(open, cancel, tell)?;
+    read_finished(open, None, cancel, tell)
+}
+
 fn read_all(open: &Open) {
     let cancel = CancellationToken::new();
-    read_local(open, None, &cancel, &|| {}).unwrap();
+    read_local(open, &cancel, &|| {}).unwrap();
     read_sessions(open, None, &sessions::Homes::default(), &cancel, &|| {}, Vec::new).unwrap();
 }
 
@@ -140,7 +152,7 @@ fn a_project_is_read_without_touching_it() {
         (e.project.name.as_str(), e.project.branch.as_str(), e.project.kind.as_str()),
         ("table-for-two", "main", "web")
     );
-    assert_eq!(e.project.tests[0].command, "npm run test");
+    assert_eq!(e.project.tests[0].command, "npm test");
     assert!(e.project.protected.contains(&"src/payments/**".to_owned()));
     assert_eq!(e.commits.iter().filter(|c| c.landed).count(), 2);
     let form = e.commits.iter().find(|c| c.refs == ["#27"]).unwrap();
@@ -181,7 +193,7 @@ fn a_ticket_that_disagrees_with_git_is_shown_with_both_sides() {
         updated_ms: now_ms(),
         ..Default::default()
     };
-    took(&open, source::GITHUB, Ok(Read::Tickets { tickets: vec![ticket], cut: false })).unwrap();
+    took(&open, source::GITHUB, Ok(Read::Tickets { tickets: vec![ticket], cut: false, total: None })).unwrap();
     let setup = open.setup().unwrap();
     let c: &Correction = setup.corrections.iter().find(|c| c.evidence.iter().any(|e| e.contains("#27"))).unwrap();
     assert!(c.evidence.len() >= 2, "{:?}", c.evidence);
@@ -194,7 +206,7 @@ fn a_half_done_review_goes_on_after_a_restart() {
         let d = discovery();
         let open = opened(&d, &repo);
         // Stopped after the files.
-        read_local(&open, None, &CancellationToken::new(), &|| {}).unwrap();
+        read_local(&open, &CancellationToken::new(), &|| {}).unwrap();
         let setup = open.setup().unwrap();
         let task = setup.found[0].id.clone();
         d.edit(&repo.paths(), setup.revision, SetupEdit::Accept { task, accepted: false }).unwrap();
@@ -219,7 +231,7 @@ fn stopping_keeps_what_was_read() {
     let open = opened(&d, &repo);
     let cancel = CancellationToken::new();
     let stop = cancel.clone();
-    let ended = read_local(&open, None, &cancel, &move || stop.cancel());
+    let ended = read_local(&open, &cancel, &move || stop.cancel());
     assert_eq!(ended.unwrap_err().kind, ErrorKind::Cancelled);
     assert!(open.setup().is_some());
     read_all(&open);
@@ -325,4 +337,486 @@ fn a_review_that_was_left_reads_the_project_again_but_not_what_was_left_out() {
         sources.map(|s| s.state),
         [SourceState::Waiting, SourceState::Done, SourceState::Skipped, SourceState::Done]
     );
+}
+
+/// Gives the review a build and a test command, as the project's files would, and lets it be read.
+fn commands(open: &Open, build: &str, tests: &str) {
+    open.change(|r, rules| {
+        r.facts().found_command(SetupCommand::Build, Some(build.into()), Some("orders.sln".into()));
+        r.facts().found_command(SetupCommand::Tests, Some(tests.into()), Some("orders.sln".into()));
+        r.setup.reading = true;
+        r.setup.stopped = false;
+        r.conclude(rules);
+        Ok(())
+    })
+    .unwrap();
+}
+
+fn states(open: &Open) -> (TryState, TryState) {
+    let facts = open.setup().unwrap().facts.unwrap();
+    (facts.build.state, facts.tests.state)
+}
+
+const THREE_PASS: &str = "echo 'test result: ok. 3 passed; 0 failed; 0 ignored'";
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_build_that_is_stopped_leaves_nothing_and_goes_on_after_a_restart() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    let before = files(&repo.root());
+    // Beside the project, never in it.
+    let copy = repo.dir.path().join("app.worktrees").join("setup-main");
+    {
+        let d = discovery();
+        let open = opened(&d, &repo);
+        read_local(&open, &CancellationToken::new(), &|| {}).unwrap();
+        commands(&open, "touch begun && sleep 60", THREE_PASS);
+        let cancel = CancellationToken::new();
+        let stop = async {
+            while !copy.join("begun").exists() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            assert_eq!(files(&repo.root()), before, "nothing is built in the person's folder");
+            assert_eq!(states(&open), (TryState::Trying, TryState::Trying));
+            assert_eq!(open.setup().unwrap().progress.as_deref(), Some("Building a copy of main"));
+            cancel.cancel();
+        };
+        let both = async { tokio::join!(trying::while_reading(&open, &cancel, &|| {}), stop) };
+        let (ended, ()) = tokio::time::timeout(Duration::from_secs(60), both).await.unwrap();
+        assert_eq!(ended.as_ref().unwrap_err().kind, ErrorKind::Cancelled);
+        open.ended(ended).unwrap();
+        assert!(!copy.exists() && !repo.paths().data.join("setup-copy").exists());
+        assert_eq!(
+            git::text(&repo.root(), &["worktree", "list", "--porcelain"]).unwrap().matches("worktree ").count(),
+            1
+        );
+        assert_eq!(states(&open), (TryState::NotTried, TryState::NotTried));
+    }
+    let d = discovery();
+    let setup = d.current(&repo.paths()).unwrap().unwrap();
+    assert!(setup.stopped && !setup.reading && setup.progress.is_none());
+    assert!(setup.talk.iter().any(|l| l.text == "I stopped. What I read is kept."));
+
+    let open = d.open(&repo.paths()).unwrap();
+    commands(&open, "echo built", THREE_PASS);
+    trying::while_reading(&open, &CancellationToken::new(), &|| {}).await.unwrap();
+    open.ended(Ok(())).unwrap();
+    assert_eq!(states(&open), (TryState::Passed, TryState::Passed));
+    let setup = open.setup().unwrap();
+    assert!(!setup.stopped && !setup.reading);
+    assert_eq!(setup.facts.unwrap().tests.total, Some(3));
+    assert!(!copy.exists());
+    assert_eq!(files(&repo.root()), before);
+
+    // The same commit again: both results are known.
+    let told = std::sync::atomic::AtomicBool::new(false);
+    let tell = || told.store(true, std::sync::atomic::Ordering::Relaxed);
+    trying::while_reading(&open, &CancellationToken::new(), &tell).await.unwrap();
+    assert!(!told.into_inner(), "nothing is built twice");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn without_a_build_the_tests_are_not_run() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    let d = discovery();
+    let open = opened(&d, &repo);
+    commands(&open, "echo 'no dish' && exit 3", THREE_PASS);
+    trying::while_reading(&open, &CancellationToken::new(), &|| {}).await.unwrap();
+    assert_eq!(states(&open), (TryState::Failed, TryState::CanNotRun));
+    let facts = open.setup().unwrap().facts.unwrap();
+    assert_eq!(facts.build.note.as_deref(), Some("no dish"));
+    assert_eq!(facts.tests.note.as_deref(), Some("The build fails, so the tests were not run."));
+}
+
+#[test]
+fn a_copy_that_was_left_behind_is_removed_at_the_next_start() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    let copy = repo.dir.path().join("app.worktrees").join("setup-main");
+    let head = git::head(&repo.root()).unwrap();
+    git::detached(&repo.root(), &copy, &head).unwrap();
+    std::fs::create_dir_all(repo.paths().data).unwrap();
+    // No process has this number.
+    std::fs::write(repo.paths().data.join("setup-copy"), "0").unwrap();
+    discovery().open(&repo.paths()).unwrap();
+    assert!(!copy.exists() && !repo.paths().data.join("setup-copy").exists());
+    assert!(repo.root().join("README.md").is_file());
+}
+
+#[test]
+fn the_team_gets_cards_only_when_everything_is_read() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    let d = discovery();
+    let open = opened(&d, &repo);
+    commands(&open, "echo built", THREE_PASS);
+    let ticket = |label: &str, title: &str, mine: bool, assignee: &str| TicketFact {
+        provider: "Jira".into(),
+        label: label.into(),
+        title: title.into(),
+        state: "To Do".into(),
+        open: true,
+        mine,
+        assignee: Some(assignee.into()),
+        created_ms: 1.0,
+        updated_ms: now_ms(),
+        ..Default::default()
+    };
+    let tickets = vec![
+        ticket("CRT-733", "Refuse orders after closing", true, "Ida Holm"),
+        ticket("CRT-806", "Show the queue", false, "Noor Bakr"),
+    ];
+    took(&open, source::JIRA, Ok(Read::Tickets { tickets, cut: false, total: Some(31) })).unwrap();
+    let team = || open.setup().unwrap().found.iter().filter(|f| f.whose == FoundWhose::Team).count();
+    assert_eq!(team(), 0, "it is still read");
+    open.ended(Err(IdeError::cancelled())).unwrap();
+    assert_eq!(team(), 0, "it was stopped");
+    commands(&open, "echo built", THREE_PASS);
+    open.ended(Ok(())).unwrap();
+    let setup = open.setup().unwrap();
+    let whose = |key: &str| setup.found.iter().find(|f| f.key.as_deref() == Some(key)).map(|f| f.whose);
+    assert_eq!(whose("CRT-733"), Some(FoundWhose::Team));
+    assert_ne!(whose("CRT-806"), Some(FoundWhose::Team), "somebody else has it");
+    let counts = &setup.facts.as_ref().unwrap().tickets[0];
+    assert_eq!((counts.mine, counts.others, counts.total), (1, 30, Some(31)));
+    assert!(setup.talk.iter().any(|l| l.text.starts_with("I would start with CRT-733.")), "{:?}", setup.talk);
+}
+
+#[tokio::test]
+async fn a_review_is_kept_after_the_start_and_forgotten_only_before_it() {
+    let repo = Repo::sample();
+    let d = discovery();
+    let open = opened(&d, &repo);
+    read_all(&open);
+    let paths = repo.paths();
+    std::fs::write(paths.data.join("sources.json"), "{}").unwrap();
+    open.change(|r, _| {
+        r.accept(Some(5.0));
+        Ok(())
+    })
+    .unwrap();
+    let setup = d.current(&paths).unwrap().unwrap();
+    assert_eq!(setup.accepted_ms, Some(5.0));
+    let edit = SetupEdit::Add { title: "Opening hours".into() };
+    assert_eq!(d.edit(&paths, setup.revision, edit).unwrap_err().kind, ErrorKind::OutOfSync);
+    assert_eq!(look::forget_review(&open).await.unwrap_err().kind, ErrorKind::OutOfSync);
+
+    d.taken_back(&paths).unwrap();
+    assert_eq!(d.current(&paths).unwrap().unwrap().accepted_ms, None);
+    look::forget_review(&open).await.unwrap();
+    assert_eq!(d.current(&paths).unwrap(), None);
+    assert!(!paths.data.join(REVIEW).exists() && paths.data.join("sources.json").exists());
+}
+
+#[test]
+fn what_is_known_of_the_project_is_filled_in() {
+    let repo = Repo::sample();
+    repo.write("CLAUDE.md", "Write tests first.\nKeep it small.\n");
+    repo.write("docs/rules.md", "one\ntwo\nthree\n");
+    let d = discovery();
+    let open = opened(&d, &repo);
+    read_all(&open);
+    let facts = open.setup().unwrap().facts.unwrap();
+    assert_eq!(facts.git, GitState::Ready);
+    assert_eq!(facts.commits_read as usize, open.review.lock().as_ref().unwrap().evidence.commits.len());
+    assert_eq!((facts.tests.command.as_deref(), facts.tests.from.as_deref()), (Some("npm test"), Some("package.json")));
+    assert_eq!(facts.build.command, None);
+    assert!(facts.left.iter().any(|l| l.here && l.uncommitted == 2), "{:?}", facts.left);
+    let branches = open.review.lock().as_ref().unwrap().evidence.branches.clone();
+    let named: Vec<_> = branches.iter().map(|b| (b.name.as_str(), b.ahead, b.mine)).collect();
+    assert_eq!(named, [("staff-view", 1, true)]);
+
+    let follow = |path: &str, on: bool| d.edit(&repo.paths(), 0, SetupEdit::Follow { path: path.into(), on });
+    let lines = |setup: &Setup, path: &str| {
+        let follows = &setup.facts.as_ref().unwrap().follows;
+        follows.iter().find(|f| f.path == path).map(|f| f.lines)
+    };
+    assert_eq!(lines(&follow("docs/rules.md", true).unwrap(), "docs/rules.md"), Some(Some(3)));
+    assert_eq!(lines(&follow("CLAUDE.md", false).unwrap(), "CLAUDE.md"), None);
+    assert_eq!(lines(&follow("CLAUDE.md", true).unwrap(), "CLAUDE.md"), Some(Some(2)));
+    assert!(follow("docs/nowhere.md", true).is_err());
+    std::fs::write(repo.dir.path().join("outside.md"), "x").unwrap();
+    assert!(follow("../outside.md", true).is_err());
+}
+
+/// An open review of `repo` with the ticket CRT-733 of `https://jira.example.org`.
+fn with_a_ticket(d: &Discovery, repo: &Repo) -> Setup {
+    let open = opened(d, repo);
+    let ticket = TicketFact {
+        provider: "Jira".into(),
+        label: "CRT-733".into(),
+        title: "Refuse orders after closing".into(),
+        state: "To Do".into(),
+        open: true,
+        mine: true,
+        url: Some("https://jira.example.org/browse/CRT-733".into()),
+        created_ms: 1.0,
+        updated_ms: now_ms(),
+        ..Default::default()
+    };
+    took(&open, source::JIRA, Ok(Read::Tickets { tickets: vec![ticket], cut: false, total: None })).unwrap();
+    open.setup().unwrap()
+}
+
+const OWN_WORKFLOW: &str = "# Ours\nversion = 1\n\n[[stage]]\nid = \"build\"\nlabel = \"Build\"\n\n";
+
+/// A project whose workflow file holds `own`, and its setup with a ticket.
+fn with_workflow(own: Option<&str>) -> (Repo, Setup) {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    if let Some(own) = own {
+        repo.write(workflow::FILE, own);
+    }
+    let setup = with_a_ticket(&discovery(), &repo);
+    (repo, setup)
+}
+
+#[tokio::test]
+async fn the_start_leaves_the_tickets_site_where_the_board_reads_it() {
+    for own in [None, Some(OWN_WORKFLOW)] {
+        let (repo, setup) = with_workflow(own);
+        let text = || made::workflow_file(&repo.root()).unwrap();
+        let shown = setup.files.iter().find(|f| f.path == workflow::FILE).expect("the person sees it before the start");
+        assert_eq!((shown.exists, text().as_deref()), (own.is_some(), own), "nothing is written before the start");
+
+        let factory = activated(&repo.paths(), repo.places(), setup.clone()).await.unwrap();
+        assert_eq!(text().as_ref(), Some(&shown.text));
+        assert!(shown.text.starts_with(own.unwrap_or("version = 1").trim_end()));
+        let jira = workflow::Workflow::load(&repo.root()).unwrap().unwrap().jira.unwrap();
+        assert_eq!((jira.base_url.as_str(), jira.project.as_str()), ("https://jira.example.org", "CRT"));
+        let noted = made::read(&repo.paths().data).unwrap().site.unwrap();
+        assert_eq!((noted.before.as_deref(), &noted.text), (own, &shown.text));
+
+        // A second start is refused and leaves the list of the first.
+        assert_eq!(activated(&repo.paths(), repo.places(), setup).await.err().unwrap().kind, ErrorKind::AlreadyExists);
+        assert_eq!(made::read(&repo.paths().data).unwrap().site.as_ref(), Some(&noted));
+        drop(factory);
+        assert!(noted.take_back(&repo.root()).unwrap());
+        assert_eq!(text().as_deref(), own, "to the last line end");
+    }
+}
+
+#[tokio::test]
+async fn a_stop_right_after_the_record_keeps_every_note_of_the_start() {
+    for there in [false, true] {
+        let (repo, setup) = with_workflow(None);
+        let places = repo.places();
+        if there {
+            std::fs::create_dir_all(places.root.join(crate::factory::design::FOLDER)).unwrap();
+            std::fs::create_dir_all(&places.worktrees).unwrap();
+        }
+        let site = trackers::site_change(&places.root, &setup);
+        // The app ends as soon as the record is there.
+        cut_off(&repo, setup).await;
+        let made = made::read(&places.data).unwrap();
+        assert_eq!((made.design, made.folder), (!there, !there), "only what was not there goes with an undo");
+        assert_eq!(made.site, site);
+        assert!(made.branches.is_empty() && made.copies.is_empty());
+    }
+}
+
+/// The factory as an app left it that ended after the note and before the site was added to the file.
+async fn cut_off(repo: &Repo, setup: Setup) {
+    note_start(&repo.places(), trackers::site_change(&repo.root(), &setup)).unwrap();
+    let factory = Factory::activate(repo.paths(), setup).await.unwrap();
+    factory.close().await.unwrap();
+}
+
+/// What the factory said about the site after the project was opened again.
+async fn opened_again(repo: &Repo) -> Vec<String> {
+    let factory = Factory::open(repo.paths()).await.unwrap().unwrap();
+    finish_site(&repo.paths(), &factory).await;
+    let about = |s: &ide_factory::State| {
+        let said = s.messages.iter().filter(|m| m.task.is_none() && m.text.contains("The Jira site"));
+        said.map(|m| m.text.clone()).collect::<Vec<_>>()
+    };
+    let said = factory.read(about).await.unwrap();
+    factory.close().await.unwrap();
+    said
+}
+
+#[test]
+fn a_stop_between_the_note_and_the_file_leaves_nothing_to_undo() {
+    for own in [None, Some(OWN_WORKFLOW)] {
+        let (repo, setup) = with_workflow(own);
+        let (root, data) = (repo.root(), repo.paths().data);
+        let text = || made::workflow_file(&root).unwrap();
+        note_site(&data, trackers::site_change(&root, &setup)).unwrap();
+        // The app ends here.
+        let noted = made::read(&data).unwrap().site.expect("it is noted before the file is written");
+        assert_eq!(text().as_deref(), own);
+        assert_eq!(noted.now(&root).unwrap(), made::SiteNow::Gone);
+        assert!(noted.take_back(&root).unwrap());
+        assert_eq!(text().as_deref(), own);
+
+        // Or right after the file, before anything else is noted.
+        assert_eq!(write_site(&root, &data).unwrap(), None);
+        assert_eq!(noted.now(&root).unwrap(), made::SiteNow::Ours);
+        assert!(noted.take_back(&root).unwrap());
+        assert_eq!(text().as_deref(), own);
+    }
+}
+
+#[tokio::test]
+async fn the_next_open_writes_the_site_a_cut_off_start_noted() {
+    let (repo, setup) = with_workflow(Some(OWN_WORKFLOW));
+    let text = || made::workflow_file(&repo.root()).unwrap();
+    cut_off(&repo, setup).await;
+    assert_eq!(text().as_deref(), Some(OWN_WORKFLOW));
+
+    assert_eq!(opened_again(&repo).await, Vec::<String>::new());
+    let noted = made::read(&repo.paths().data).unwrap().site.unwrap();
+    assert_eq!(text().as_ref(), Some(&noted.text));
+    assert!(workflow::Workflow::load(&repo.root()).unwrap().unwrap().jira.is_some());
+    assert_eq!(noted.now(&repo.root()).unwrap(), made::SiteNow::Ours, "an undo takes it out");
+
+    // The person takes it out by hand: it does not come back.
+    repo.write(workflow::FILE, OWN_WORKFLOW);
+    assert_eq!(opened_again(&repo).await, Vec::<String>::new());
+    assert_eq!(text().as_deref(), Some(OWN_WORKFLOW));
+}
+
+#[tokio::test]
+async fn a_workflow_file_that_changed_since_the_note_stays_and_it_is_said_once() {
+    let (repo, setup) = with_workflow(Some(OWN_WORKFLOW));
+    cut_off(&repo, setup).await;
+    let mine = format!("{OWN_WORKFLOW}# Mine\n");
+    repo.write(workflow::FILE, &mine);
+    let said = opened_again(&repo).await;
+    assert_eq!(said.len(), 1);
+    let lines = said[0].split_once("```toml\n").unwrap().1.strip_suffix("\n```").unwrap();
+    let added = workflow::Workflow::parse(&format!("{mine}\n{lines}\n")).unwrap().jira.unwrap();
+    assert_eq!((added.base_url.as_str(), added.project.as_str()), ("https://jira.example.org", "CRT"));
+    assert_eq!(made::workflow_file(&repo.root()).unwrap(), Some(mine));
+    assert_eq!(opened_again(&repo).await, said, "not a second time");
+
+    // The person named a site meanwhile: there is nothing to say.
+    let (repo, setup) = with_workflow(Some(OWN_WORKFLOW));
+    cut_off(&repo, setup).await;
+    let named = format!("{OWN_WORKFLOW}[jira]\nbase_url = \"https://tickets.example.org\"\nproject = \"CRT\"\n");
+    repo.write(workflow::FILE, &named);
+    assert_eq!(opened_again(&repo).await, Vec::<String>::new());
+    assert_eq!(made::workflow_file(&repo.root()).unwrap(), Some(named));
+}
+
+#[test]
+fn a_workflow_file_that_names_a_site_or_cant_be_read_is_left_alone() {
+    let named = "version = 1\n[jira]\nbase_url = \"https://tickets.example.org\"\nproject = \"CRT\"\n";
+    for own in [named, "version = 9\n"] {
+        let (repo, setup) = with_workflow(Some(own));
+        assert!(!setup.files.iter().any(|f| f.path == workflow::FILE));
+        assert_eq!(trackers::site_change(&repo.root(), &setup), None);
+    }
+}
+
+#[test]
+fn what_somebody_wrote_into_the_copy_is_saved_before_it_goes() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    let data = repo.paths().data;
+    let (copy, note) = (repo.dir.path().join("app.worktrees").join("setup-main"), data.join("setup-copy"));
+    let first = git::head(&repo.root()).unwrap();
+    git::detached(&repo.root(), &copy, &first).unwrap();
+    // The branch went on without the commit of the copy.
+    repo.git(&["commit", "-q", "--amend", "-m", "Orders again"]);
+    std::fs::write(copy.join("notes.md"), "Ask Noor").unwrap();
+    std::fs::write(copy.join("README.md"), "Changed by hand").unwrap();
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(&note, format!("0 {first}")).unwrap();
+
+    // Without a place to save it, the copy stays.
+    let recovered = data.join(crate::factory::saved::FOLDER);
+    std::fs::write(&recovered, "in the way").unwrap();
+    discovery().open(&repo.paths()).unwrap();
+    assert_eq!(std::fs::read_to_string(copy.join("notes.md")).unwrap(), "Ask Noor");
+    assert!(note.exists(), "the next start tries again");
+
+    std::fs::remove_file(&recovered).unwrap();
+    discovery().open(&repo.paths()).unwrap();
+    assert!(!copy.exists() && !note.exists());
+    let kept = |path: &str| std::fs::read_to_string(recovered.join("setup-main/files").join(path)).unwrap();
+    assert_eq!((kept("notes.md").as_str(), kept("README.md").as_str()), ("Ask Noor", "Changed by hand"));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn the_folder_made_for_the_copy_goes_with_it_and_the_start_notes_its_own() {
+    for there in [false, true] {
+        let repo = Repo::new();
+        repo.commit("README.md", "Orders");
+        let places = repo.places();
+        if there {
+            std::fs::create_dir(&places.worktrees).unwrap();
+        }
+        let d = discovery();
+        let open = opened(&d, &repo);
+        commands(&open, "echo built", THREE_PASS);
+        trying::while_reading(&open, &CancellationToken::new(), &|| {}).await.unwrap();
+        assert_eq!(states(&open), (TryState::Passed, TryState::Passed));
+        assert_eq!(places.worktrees.exists(), there, "an empty folder of the person's stays");
+        note_start(&places, None).unwrap();
+        assert_eq!(made::read(&places.data).unwrap().folder, !there);
+    }
+}
+
+#[test]
+fn the_folder_of_the_copy_stays_when_anything_is_in_it() {
+    for (mark, other) in [(" folder", true), (" folder", false), ("", false)] {
+        let repo = Repo::new();
+        repo.commit("README.md", "Orders");
+        let places = repo.places();
+        let (copy, head) = (places.worktrees.join("setup-main"), git::head(&repo.root()).unwrap());
+        git::detached(&repo.root(), &copy, &head).unwrap();
+        if other {
+            std::fs::write(places.worktrees.join("notes.md"), "Ask Noor").unwrap();
+        }
+        std::fs::create_dir_all(&places.data).unwrap();
+        std::fs::write(places.data.join("setup-copy"), format!("0 {head}{mark}")).unwrap();
+        discovery().open(&repo.paths()).unwrap();
+        assert!(!copy.exists() && !places.data.join("setup-copy").exists());
+        assert_eq!(places.worktrees.exists(), other || mark.is_empty(), "{mark:?} {other}");
+        assert_eq!(places.worktrees.join("notes.md").exists(), other);
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_copy_that_cant_be_saved_is_not_built_over() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    let d = discovery();
+    let open = opened(&d, &repo);
+    let copy = repo.dir.path().join("app.worktrees").join("setup-main");
+    let recovered = repo.paths().data.join(crate::factory::saved::FOLDER);
+    std::fs::create_dir_all(&repo.paths().data).unwrap();
+    std::fs::write(&recovered, "in the way").unwrap();
+    commands(&open, "echo 'Ask Noor' > notes.md", THREE_PASS);
+    trying::while_reading(&open, &CancellationToken::new(), &|| {}).await.unwrap();
+    assert!(copy.join("notes.md").exists(), "it was not removed");
+
+    commands(&open, "echo built", THREE_PASS);
+    trying::while_reading(&open, &CancellationToken::new(), &|| {}).await.unwrap();
+    assert_eq!(states(&open), (TryState::CanNotRun, TryState::CanNotRun));
+    let why = open.setup().unwrap().facts.unwrap().build.note.unwrap();
+    assert!(why.contains("could not be saved"), "{why}");
+    assert!(copy.join("notes.md").exists());
+
+    std::fs::remove_file(&recovered).unwrap();
+    commands(&open, "echo built again", THREE_PASS);
+    trying::while_reading(&open, &CancellationToken::new(), &|| {}).await.unwrap();
+    assert_eq!(states(&open), (TryState::Passed, TryState::Passed));
+    assert!(!copy.exists() && recovered.join("setup-main/files/notes.md").exists());
+}
+
+#[test]
+fn what_was_read_names_the_projects_tickets() {
+    let named = named_tickets(&Evidence {
+        branches: vec![ide_factory::setup::BranchFact { name: "CRT-815-allergens".into(), ..Default::default() }],
+        tickets: vec![TicketFact { refs: vec!["#12".into(), "CRT-806".into()], ..Default::default() }],
+        ..Default::default()
+    });
+    assert_eq!(named, ["CRT-806", "CRT-815"]);
 }

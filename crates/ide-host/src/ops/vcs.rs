@@ -60,7 +60,7 @@ pub async fn vcs_ignored_files(host: &Host, window: &str) -> IdeResult<Vec<FileS
     let project = host.project(window)?;
     host.blocking(move || {
         let settings = project.settings.effective();
-        let repos = project.repos();
+        let repos = project.known_repos();
         let ignored = settings.ignored_names();
         for repo in repos.all() {
             repo.set_ignored_names(ignored.clone());
@@ -97,7 +97,8 @@ static LAST_ROWS: parking_lot::Mutex<std::collections::BTreeMap<std::path::PathB
 /// stay.
 fn merged_status(project: &crate::Project, paths: Option<&[std::path::PathBuf]>) -> IdeResult<Vec<FileStatus>> {
     let settings = project.settings.effective();
-    let repos = project.repos();
+    // The full status is that of the project. A worktree a window shows is asked for by its path.
+    let repos = if paths.is_some() { project.known_repos() } else { project.repos() };
     let backends = project.backends();
     if repos.is_empty() && backends.is_empty() {
         return Err(ide_core::IdeError::unavailable("project is not a git repository"));

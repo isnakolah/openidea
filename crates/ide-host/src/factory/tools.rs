@@ -4,15 +4,16 @@
 
 use super::on_word::MoveTickets;
 use super::runner::Running;
-use super::{checks, confine, flow_runs, gate, git, prompts, versions};
+use super::{checks, committer, confine, flow_runs, gate, git, permit, prompts, versions};
 use ide_agent::{AgentTaskFactory, FactoryCall, FactorySeats};
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::line::Start;
 use ide_factory::{
-    Actor, CheckResult, CheckState, CheckTest, ChoiceOption, DecisionKind, DecisionOption, DeliveryState, DesignFrame,
-    FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HoldReason, MemberState, MemoryQuery,
-    NewDecision, NewDefect, NewFinding, NewTask, Proof, ProofKind, ReviewTag, Role, StandupLine, StandupText,
-    StartKind, State, TaskPriority, TaskSize, TaskState, engine,
+    Actor, CheckResult, CheckState, CheckTest, ChoiceOption, CommitSheet, CommitState, DecisionKind, DecisionOption,
+    DeliveryState, DesignFrame, FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HealthSource,
+    HoldReason, LeftDecision, LeftFile, MemberState, MemoryQuery, NewDecision, NewDefect, NewFinding, NewTask,
+    OverviewLine, Proof, ProofKind, ReviewTag, Role, RuleGroup, SecretKind, StandupLine, StandupText, StartKind, State,
+    TaskPriority, TaskSize, TaskState, engine, files, health, secrets,
 };
 use ide_mcp::Tool;
 use serde::Deserialize;
@@ -28,6 +29,9 @@ const LAST_MESSAGES: usize = 12;
 /// Of a recorded run, what is shown at once: the end says what went wrong.
 const PROOF_LINES: usize = 200;
 const PROOF_BYTES: usize = 24 << 10;
+/// Characters a Builder reads of what stopped its hand-over.
+const STOPPED: usize = 4000;
+const AGAIN: &str = "Fix it and call board_built again.";
 /// A command that passed is run once more, unless it took longer than this.
 const REPEATED: Duration = Duration::from_secs(60);
 /// Goes to Jira, so the host carries it out ([`super::on_word`]).
@@ -91,6 +95,7 @@ impl FactorySeats for Seats {
     fn permit(&self, session: &str, seat: &AgentTaskFactory, call: &FactoryCall) -> Result<(), String> {
         let running = self.0.upgrade().ok_or("The factory is not running")?;
         let asked = async {
+            permit::may_leave(&running, session, seat, call).await?;
             running.permit(session, seat, call).await?;
             gate::shell(&running, seat, call).await
         };
@@ -144,7 +149,7 @@ fn list() -> Vec<Tool> {
         tool(
             "board_read",
             "Reads the board. Without arguments: the goal, every open task, the team and what waits. With `task`: that task, \
-             its checks and conversation. With `search`: what was said, decided or changed about something.",
+             its checks and conversation. Both name the build and test commands the person confirmed. With `search`: what was said, decided or changed about something.",
             false,
             json!({
                 "task": task(), "search": text("Words to look for"),
@@ -206,8 +211,9 @@ fn list() -> Vec<Tool> {
         ),
         tool(
             "board_built",
-            "Hands your task over for testing. The factory reads your latest commit itself, so commit first. Uncommitted or \
-             forbidden changes are refused with their names.",
+            "Hands your task over for testing. Commit your steps first. A Committer then sorts everything you changed: it writes \
+             the final commits and leaves out what the task did not need. Forbidden changes are refused with their names. When \
+             a hook of the project refuses the commit, you get its output: fix it and call this again.",
             true,
             json!({
                 "note": text("What changed and what to look at"),
@@ -257,7 +263,8 @@ fn list() -> Vec<Tool> {
         ),
         tool(
             "board_check",
-            "Runs the project's own tests in your copy of the candidate (a game's play tests) and records it: exit code, output \
+            "Runs the project's own tests in your copy of the candidate (a game's play tests), with the test command the person \
+             confirmed when there is one, and records it: exit code, output \
              and the files it leaves. This is the only proof a check can pass with. Returns the proof ids for board_result. With \
              `command` it runs that instead, for what you try by hand; one that passes is run a second time, because a pass \
              has to repeat. Checks whose test is an API flow (an .http file) are proven by running it, step by step, against \
@@ -365,6 +372,14 @@ fn list() -> Vec<Tool> {
             &["action", "target", "why"],
         ),
         tool(
+            "board_push",
+            "Pushes a branch to a remote of the project, with a push you have access for: board_access with the action Run and \
+             exactly this command. A shell can't push. It is refused while a commit it would send holds a secret.",
+            true,
+            json!({ "command": text("git push <remote> <branch>, or git push <remote> <branch>:<name there>") }),
+            &["command"],
+        ),
+        tool(
             "board_stuck",
             "Says that you can't go on with your task, what you tried and what would help. The Lead is asked.",
             true,
@@ -441,6 +456,51 @@ fn list() -> Vec<Tool> {
                 "people": { "type": "boolean", "description": "Shows who worked on each task, or hides it" }
             }),
             &[],
+        ),
+        tool(
+            "board_overview",
+            "Lead: writes the overview of a task, the lines the person reads before anything else. 1 to 5 lines. The first says \
+             what the task is for, in one sentence. Each next one says what is true now, in words that somebody who did not \
+             follow the work understands: no names of the team, no files, no code. The last says what waits for the person, when \
+             something does. It also answers what the person asked about the overview.",
+            true,
+            json!({
+                "task": task(),
+                "lines": {
+                    "type": "array", "minItems": 1, "maxItems": 5,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "mark": one_of(
+                                &["none", "passed", "failed", "you", "waits"],
+                                "The sign before the line. none: what it is for. passed: it is so now. failed: it does not work. \
+                                 you: it waits for the person. waits: it waits for something else"
+                            ),
+                            "text": text("One sentence, at most 240 characters")
+                        },
+                        "required": ["mark", "text"], "additionalProperties": false
+                    }
+                }
+            }),
+            &["task", "lines"],
+        ),
+        tool(
+            "board_rule",
+            "Lead: proposes a rule every agent reads, or new words for one. What the person wants from now on is a proposal, \
+             never `remember`. It waits in Health, and nothing changes before they agree. When they only ask something, answer \
+             and propose nothing.",
+            true,
+            json!({
+                "rule": text("The id of the rule, or of the proposal that still waits, that gets new words. Left out for a new rule"),
+                "name": text("What it is called: at most four words"),
+                "group": one_of(
+                    &["work", "report", "hands"],
+                    "What it is about. work: how the work is done. report: how you tell about it. hands: what agents may do by themselves"
+                ),
+                "text": text("The whole rule, exactly as agents will read it. With `rule`: all of the new words, not only what changes"),
+                "message": text("The id of the person's message it comes from")
+            }),
+            &["name", "group", "text"],
         ),
         tool(
             "board_lead",
@@ -740,6 +800,19 @@ struct WriteStandup {
     people: Option<bool>,
 }
 #[derive(Deserialize)]
+struct WriteOverview {
+    task: u32,
+    lines: Vec<OverviewLine>,
+}
+#[derive(Deserialize)]
+struct ProposeRule {
+    rule: Option<String>,
+    name: String,
+    group: RuleGroup,
+    text: String,
+    message: Option<String>,
+}
+#[derive(Deserialize)]
 struct LeadAction {
     action: Value,
 }
@@ -781,6 +854,10 @@ struct Offer {
     options: Vec<Offered>,
 }
 #[derive(Deserialize)]
+struct OfPush {
+    command: String,
+}
+#[derive(Deserialize)]
 struct Compared {
     page: String,
     picture: Option<String>,
@@ -817,14 +894,21 @@ async fn call(
         "board_read" => return super::erase(read(running, seat, role, args(arguments)?)).await,
         "design_read" => return super::erase(design(running, args(arguments)?)).await,
         "board_proof" => return super::erase(evidence(running, args(arguments)?)).await,
+        "board_push" => {
+            let _stop = running.stop_with(&cancel);
+            let OfPush { command } = args(arguments)?;
+            return super::erase(permit::push(running, session, seat, &command, &cancel)).await;
+        }
         "board_check" => return super::erase(check(running, session, seat, role, args(arguments)?, cancel)).await,
         "board_built" => {
             let Built { note, tests, person } = args(arguments)?;
             let task = own()?;
-            let facts = super::erase(facts(running, session, seat, task)).await?;
+            // Said before the commits are made, which takes a while.
             if role == Role::Builder {
                 super::erase(tested(running, session, task, &tests)).await?;
             }
+            let facts = super::erase(committer::hand_over(running, session, seat, task, &cancel)).await;
+            let facts = facts.map_err(stopped)?;
             let (commit, action) = (facts.commit.clone(), FactoryAction::Handover { task, note, tests, person });
             let receipt = super::erase(running.factory.hand_over(actor.clone(), request(action), facts)).await?;
             running.acted(&seat.member);
@@ -966,6 +1050,8 @@ async fn call(
             let WriteStandup { summary, items, reply_to, remember, short, people } = args(arguments)?;
             FactoryAction::StandupWrite { text: StandupText { summary, items, reply_to, remember, short, people } }
         }
+        "board_overview" => overview_of(arguments)?,
+        "board_rule" => rule_of(arguments)?,
         "board_lead" => {
             let action = args::<LeadAction>(arguments)?.action;
             if action.get("type").and_then(Value::as_str) == Some(MOVE_TICKETS) {
@@ -1100,10 +1186,21 @@ fn ask(role: Role, seat: &AgentTaskFactory, a: Ask) -> IdeResult<FactoryAction> 
             why: a.why,
             impact: a.impact,
             options,
-            diff: a.diff,
+            diff: a.diff.map(|diff| secrets::mask_diff(&diff)),
             blocks: a.blocks,
         },
     })
+}
+
+fn overview_of(arguments: Value) -> IdeResult<FactoryAction> {
+    let WriteOverview { task, lines } = args(arguments)?;
+    Ok(FactoryAction::OverviewWrite { task, lines })
+}
+
+fn rule_of(arguments: Value) -> IdeResult<FactoryAction> {
+    let ProposeRule { rule, name, group, text, message } = args(arguments)?;
+    let given = |id: Option<String>| id.filter(|id| !id.trim().is_empty());
+    Ok(FactoryAction::ProposeRule { rule: given(rule), name, group, text, message: given(message) })
 }
 
 fn moves(role: Role, action: Value) -> IdeResult<MoveTickets> {
@@ -1138,33 +1235,30 @@ fn lead(mut action: Value) -> IdeResult<FactoryAction> {
 // ---------------------------------------------------------------------------------------------
 // Handing over and proving
 
-async fn facts(
-    running: &Arc<Running>,
-    session: &str,
-    seat: &AgentTaskFactory,
-    task: u32,
-) -> IdeResult<ide_factory::change::CandidateFacts> {
-    let workspace = running.ground(session)?.worktree;
-    let (branch, title, pull_request) = running
-        .factory
-        .read(|s| {
-            let title = s.tasks.get(&task).map(|t| t.card.title.clone()).unwrap_or_default();
-            (s.delegation.branch.clone(), title, super::review::by_pull_request(s))
-        })
-        .await?;
-    let (root, member) = (running.places.root.clone(), seat.member.clone());
-    super::blocking(move || {
-        if workspace == root {
-            return Err(IdeError::invalid(
-                "This session has no workspace of its own, so there is nothing to hand over.",
-            ));
-        }
-        // What only its author has seen must not get lost between here and the test.
-        git::commit_all(&workspace, &format!("{title}\n\nFactory-Task: #{task} by {member}\n"))?;
-        let base = super::review::base_ref(&root, pull_request, &branch, false);
-        git::facts(&workspace, &base, &git::project_folder(&workspace)?)
-    })
-    .await
+/// What stopped a hand-over, as its Builder reads it: without secrets and not too long. The output
+/// of a hook ends with what to do about it.
+fn stopped(mut e: IdeError) -> IdeError {
+    // Masked first: half a secret is not known as one.
+    let text = secrets::mask(&e.message);
+    let text = text.trim().trim_end_matches(AGAIN).trim_end();
+    let (first, rest) = text.split_once('\n').unwrap_or((text, ""));
+    let hook = first.to_lowercase().contains("hook");
+    // The first line says what it is, and the end what went wrong.
+    let left = STOPPED.saturating_sub(first.chars().count() + 5);
+    let length = text.chars().count();
+    let mut out = if length <= STOPPED {
+        text.to_owned()
+    } else if rest.is_empty() || left == 0 {
+        text.chars().take(STOPPED).collect()
+    } else {
+        let end: String = rest.chars().skip(rest.chars().count().saturating_sub(left)).collect();
+        format!("{first}\n[…]\n{end}")
+    };
+    if hook {
+        let _ = write!(out, "\n{AGAIN}");
+    }
+    e.message = out;
+    e
 }
 
 /// Every check has its test in the project, or a reason why not, and the project can run them.
@@ -1215,7 +1309,7 @@ async fn tested(running: &Arc<Running>, session: &str, task: u32, tests: &[Check
         }
         // A flow needs no suite: the factory runs it itself.
         let suites = named.iter().any(|t| !flow_runs::is_flow(t));
-        if suites && !game && checks::suite(&dir).is_none() {
+        if suites && !game && test_command(&project, &dir).is_none() {
             return Err(IdeError::invalid(
                 "The project does not say how its tests are run, so nobody could run yours. Add that the way its language \
                  usually does (a `test` script in package.json, a `test` target in a Makefile, a tests folder), commit and \
@@ -1282,7 +1376,8 @@ async fn check(
                 c.checks = rest;
             }
             let (dir, project) = (ground.worktree.clone(), running.places.root.clone());
-            let line = super::blocking(move || Ok(checks::suite(&dir.join(git::project_folder(&project)?)))).await?;
+            let line =
+                super::blocking(move || Ok(test_command(&project, &dir.join(git::project_folder(&project)?)))).await?;
             line.ok_or_else(|| {
                 IdeError::invalid(
                     "The project does not say how its tests are run. Name the command that proves the check.",
@@ -1303,6 +1398,7 @@ async fn check(
         cwd: ground.worktree.clone(),
         ..Default::default()
     };
+    permit::may_leave(running, session, seat, &asked).await?;
     running.permit(session, seat, &asked).await?;
     let _held = running.stop_with(&cancel);
     let _room = room(running, seat, task, &candidate, Some(command.clone()), &cancel).await?;
@@ -1480,9 +1576,12 @@ async fn keep_runs(running: &Arc<Running>, task: u32, runs: Vec<checks::Run>) ->
     running.factory.record(|c| engine::proved(c, task, proof, passed)).await
 }
 
-/// Refuses a checkout that is not the candidate as it was handed over.
+/// Refuses a checkout that is not the candidate as it was handed over. Another commit with the same
+/// files is the same candidate: only its message or its steps are others.
 pub(super) fn exact(dir: &Path, commit: &str) -> IdeResult<()> {
-    if git::head(dir)? != commit {
+    let head = git::head(dir)?;
+    let same_files = || matches!((git::tree(dir, &head), git::tree(dir, commit)), (Ok(a), Ok(b)) if a == b);
+    if head != commit && !same_files() {
         return Err(IdeError::invalid(
             "Your copy is no longer at the candidate's commit, so a run here proves nothing about it.",
         ));
@@ -1537,6 +1636,9 @@ async fn evidence(running: &Arc<Running>, OfProof { proof }: OfProof) -> IdeResu
     }
     let text = super::blocking(move || Ok(std::fs::read(&path)?)).await?;
     let text = String::from_utf8_lossy(&text);
+    if text.starts_with("diff --git ") || text.contains("\ndiff --git ") {
+        return Ok(ending(&secrets::mask_diff(&text)));
+    }
     Ok(flow_runs::proof_text(&text).unwrap_or_else(|| ending(&text)))
 }
 
@@ -1646,10 +1748,44 @@ async fn read(running: &Arc<Running>, seat: &AgentTaskFactory, role: Role, r: Re
         }
         return Ok(out);
     }
-    match r.task {
-        Some(task) => running.factory.read(|s| one(s, task, r.all)).await?,
-        None => running.factory.read(|s| Ok(overview(s, seat.task, role))).await?,
+    let (text, game) = running
+        .factory
+        .read(|s| {
+            let text = match r.task {
+                Some(task) => one(s, task, r.all),
+                None => Ok(overview(s, seat.task, role)),
+            };
+            (text, s.kind == super::game::kind().id)
+        })
+        .await?;
+    let root = running.places.root.clone();
+    let known = super::blocking(move || Ok(files::commands(&root))).await?;
+    Ok(text? + &own_commands(&known, game))
+}
+
+/// The commands the person confirmed at setup, for whoever builds or tests. A game is tested by its
+/// play tests.
+fn own_commands(known: &files::Commands, game: bool) -> String {
+    let tests = known.tests.as_deref().filter(|_| !game);
+    let mut out = String::new();
+    for (what, line) in [("Build", known.build.as_deref()), ("Tests", tests)] {
+        if let Some(line) = line {
+            let _ = write!(out, "\n{what}: `{line}`");
+        }
     }
+    if out.is_empty() {
+        return out;
+    }
+    format!(
+        "\nThe project's own commands, as the person confirmed them. Run them in the project's folder of your workspace:{out}\n"
+    )
+}
+
+/// The command that runs all tests: what the person confirmed for the project at `root`, else what
+/// the files in `dir`, its folder in a workspace, say. The agreement is read at `root` because it
+/// may be kept out of the history, and then no workspace has it.
+fn test_command(root: &Path, dir: &Path) -> Option<String> {
+    files::commands(root).tests.or_else(|| checks::suite(dir))
 }
 
 /// The board as `member` reads it, for a session that begins in the middle of the work.
@@ -1700,19 +1836,21 @@ fn overview(s: &State, own: Option<u32>, role: Role) -> String {
         for t in cards {
             let who = t.holder().map(|h| format!(", {}", s.label(h))).unwrap_or_default();
             let hold = t.card.hold.as_ref().map(|h| format!(". {}", h.text)).unwrap_or_default();
-            let after: Vec<String> = t.card.after.iter().map(|a| format!("#{a}")).collect();
-            let after = if after.is_empty() { String::new() } else { format!(", after {}", after.join(" ")) };
+            let after: Vec<String> = t.card.after.iter().map(|a| prompts::numbered(s, *a)).collect();
+            let after = if after.is_empty() { String::new() } else { format!(", after {}", after.join(", ")) };
             let back = match t.card.returns {
                 0 => String::new(),
                 1 => ", came back once".into(),
                 n => format!(", came back {n} times"),
             };
             let finds = if t.finds { " (findings)" } else { "" };
-            let _ = writeln!(out, "- #{} {}{finds}{who}{after}{back}{hold}", t.card.id, t.card.title);
+            let _ =
+                writeln!(out, "- {} {}{finds}{who}{after}{back}{hold}", prompts::numbered(s, t.card.id), t.card.title);
         }
     }
-    let aside: Vec<String> =
-        s.tasks.values().filter(|t| t.is_aside()).map(|t| format!("#{} {}", t.card.id, t.card.title)).collect();
+    let aside: Vec<String> = (s.tasks.values().filter(|t| t.is_aside()))
+        .map(|t| format!("{} {}", prompts::numbered(s, t.card.id), t.card.title))
+        .collect();
     list(&mut out, "\nSet aside", &aside);
     let done: Vec<String> = s
         .tasks
@@ -1724,7 +1862,7 @@ fn overview(s: &State, own: Option<u32>, role: Role) -> String {
                 (_, None) => " (the person said so; nothing proves it)",
                 (_, Some(_)) => " (merged outside the factory; nothing proves its checks)",
             };
-            format!("#{} {}{word}", t.card.id, t.card.title)
+            format!("{} {}{word}", prompts::numbered(s, t.card.id), t.card.title)
         })
         .collect();
     list(&mut out, "\nDone", &done[done.len().saturating_sub(15)..]);
@@ -1745,9 +1883,10 @@ fn overview(s: &State, own: Option<u32>, role: Role) -> String {
         &jira,
     );
     out.push_str("\nTeam:\n");
-    for m in s.members.iter().filter(|m| m.state != MemberState::Gone) {
+    // The Committer works inside a hand-over: nobody gives it work or writes to it.
+    for m in s.members.iter().filter(|m| m.state != MemberState::Gone && m.role != Role::Committer) {
         let doing = match m.task {
-            Some(task) => format!("on #{task}"),
+            Some(task) => format!("on {}", prompts::numbered(s, task)),
             None if m.state == MemberState::NotAnswering => "not answering".into(),
             None => "free".into(),
         };
@@ -1757,12 +1896,25 @@ fn overview(s: &State, own: Option<u32>, role: Role) -> String {
     for g in s.grants.iter().filter(|g| g.state == GrantState::Waiting) {
         let _ = writeln!(
             out,
-            "Access asked: {} (revision {}), #{} {} wants to {} {}: {}",
-            g.id, g.revision, g.task, g.by, g.action, g.target, g.why
+            "Access asked: {} (revision {}), {} {} wants to {} {}: {}",
+            g.id,
+            g.revision,
+            prompts::numbered(s, g.task),
+            g.by,
+            g.action,
+            g.target,
+            g.why
         );
     }
     for d in s.waiting() {
         let _ = writeln!(out, "Waits for the person: {} ({})", d.question, d.id);
+    }
+    for (id, sheet) in s.tasks.iter().filter_map(|(id, t)| Some((*id, t.sheet.as_ref()?))) {
+        if matches!(sheet.state, CommitState::Asks | CommitState::HeldBack) && !sheet.left.is_empty() {
+            let left: Vec<String> = sheet.left.iter().map(left_out).collect();
+            let task = prompts::numbered(s, id);
+            let _ = writeln!(out, "The Committer asks about {task}. Left out so far: {}", left.join("; "));
+        }
     }
     if role == Role::Lead {
         for e in s.edits.iter().filter(|e| e.task.is_none()) {
@@ -1772,7 +1924,8 @@ fn overview(s: &State, own: Option<u32>, role: Role) -> String {
         record(&mut out, s);
     }
     if let Some(task) = own {
-        let _ = writeln!(out, "\nYour task is #{task}. Read it with board_read and `task`.");
+        let task = prompts::numbered(s, task);
+        let _ = writeln!(out, "\nYour task is {task}. Read it with board_read and `task`.");
     }
     out
 }
@@ -1785,15 +1938,20 @@ pub(super) fn goal_lines(s: &State) -> String {
             s.book.tried.get(line).map(|v| format!(" (held when it was tried at Version {v})")).unwrap_or_default();
         let _ = writeln!(out, "{}. {line}{tried}", i + 1);
         for d in ide_factory::engine::goal::open_defects(s).filter(|d| d.line.as_deref() == Some(line)) {
-            let fix = d.fix.map(|t| format!(", repaired by #{t}")).unwrap_or_default();
+            let fix = d.fix.map(|t| format!(", repaired by {}", prompts::numbered(s, t))).unwrap_or_default();
             let _ = writeln!(out, "   Open defect {}: {}{fix}", d.id, d.what);
         }
     }
     out
 }
 
-/// What the Lead plans with: what it cost, how models did, what was learned and what is proposed.
+/// What the Lead plans with: what it cost, how models did, the rules in effect, what was learned and
+/// what is proposed.
 fn record(out: &mut String, s: &State) {
+    let old: Vec<String> = engine::overview::stale(s).into_iter().map(|id| prompts::numbered(s, id)).collect();
+    if !old.is_empty() {
+        let _ = writeln!(out, "Overviews that are old, the work went on since: {}", old.join(", "));
+    }
     let usd = s.usage.spend_usd.used;
     if usd > 0.0 {
         let limit = s.limits.spend_usd.map(|l| format!(" of {l:.2}")).unwrap_or_default();
@@ -1809,7 +1967,9 @@ fn record(out: &mut String, s: &State) {
     for p in s.retros.last().iter().flat_map(|r| &r.proposals).filter(|p| p.approved.is_none()) {
         let _ = writeln!(out, "Proposed {}: {}. {}", p.id, p.title, p.why);
     }
-    let known: Vec<_> = s.book.lessons.iter().filter(|l| !l.retired).collect();
+    in_health(out, s);
+    let rules = engine::rules::for_role(s, Role::Lead);
+    let known: Vec<_> = s.book.lessons.iter().filter(|l| !l.retired && !prompts::says(&rules, &l.text)).collect();
     if !known.is_empty() {
         out.push_str("What the team remembers:\n");
         for l in &known[known.len().saturating_sub(15)..] {
@@ -1817,6 +1977,79 @@ fn record(out: &mut String, s: &State) {
             let _ =
                 writeln!(out, "- {} {}{paths}: told {}, came back {}", l.id, l.text, l.given.len(), l.came_back.len());
         }
+    }
+}
+
+/// The rules in effect and what waits for the person in Health, each with the id board_rule takes.
+fn in_health(out: &mut String, s: &State) {
+    let now = super::now_ms();
+    let Ok(shown) = health::look(s, &[now - 1.0, now], now) else { return };
+    let named = |name: Option<&str>| name.map(|n| format!(" “{n}”")).unwrap_or_default();
+    if !shown.rules.is_empty() {
+        out.push_str("Rules in effect, as every agent reads them when it starts:\n");
+    }
+    for r in shown.rules.iter().rev() {
+        let lesson = s.book.lessons.iter().find(|l| r.source == HealthSource::Lesson && l.id == r.id);
+        let place = lesson.filter(|l| !l.paths.is_empty()).map(|l| format!(" (In {}.)", l.paths.join(", ")));
+        let helped = lesson.filter(|l| !l.given.is_empty());
+        let helped = helped.map(|l| format!(" [told {}, came back {}]", l.given.len(), l.came_back.len()));
+        let text = r.text.as_deref().unwrap_or(&r.title);
+        let (place, helped) = (place.unwrap_or_default(), helped.unwrap_or_default());
+        let _ = writeln!(out, "- {}{}: {text}{place}{helped}", r.id, named(r.name.as_deref()));
+    }
+    if !shown.proposals.is_empty() {
+        out.push_str("Your proposals that wait for the person in Health:\n");
+    }
+    for p in &shown.proposals {
+        let of = p.rule.as_deref().map(|rule| format!(", new words for {rule}")).unwrap_or_default();
+        let _ = writeln!(out, "- {}{}{of}: {}", p.id, named(Some(&p.name)), p.text);
+    }
+    if !shown.suggestions.is_empty() {
+        out.push_str("Suggestions that wait for the person in Health:\n");
+    }
+    for found in &shown.suggestions {
+        let _ = writeln!(out, "- {}: {}", found.id, prompts::suggested(found));
+    }
+}
+
+/// A file the Committer left out, and why. Of a secret only its place is said.
+fn left_out(f: &LeftFile) -> String {
+    let mut out = format!("{}: {}", f.file.path, f.why.trim_end_matches('.'));
+    let lines: Vec<String> =
+        f.secrets.iter().filter(|x| x.kind != SecretKind::FileName).map(|x| (x.line + 1).to_string()).collect();
+    if !lines.is_empty() {
+        let _ = write!(out, " (a secret in line {})", lines.join(", "));
+    }
+    match (f.decision, f.moved_to) {
+        (Some(LeftDecision::Moved), Some(task)) => {
+            let _ = write!(out, "; the person moved it to #{task}");
+        }
+        (Some(LeftDecision::Moved), None) => out.push_str("; the person moves it to a task of its own"),
+        (Some(LeftDecision::Included), _) => out.push_str("; the person takes it in"),
+        (Some(LeftDecision::LeftOut), _) => out.push_str("; the person leaves it out"),
+        (Some(LeftDecision::Discarded), _) => out.push_str("; the person threw it away"),
+        (None, _) => {}
+    }
+    out
+}
+
+/// What the Committer made of the last hand-over.
+fn commits(out: &mut String, sheet: &CommitSheet) {
+    let state = match sheet.state {
+        CommitState::Sorting => "the Committer sorts them now",
+        CommitState::Ready => "sorted",
+        CommitState::Asks => "sorted; a file waits for the person and stays out meanwhile",
+        CommitState::HeldBack => "nothing goes on before the person answers",
+    };
+    let _ = writeln!(out, "Commits: {state}.");
+    for c in &sheet.commits {
+        let _ = writeln!(out, "- {} {}", c.commit.get(..8).unwrap_or(&c.commit), c.subject);
+    }
+    if !sheet.left.is_empty() {
+        out.push_str("Left out of them:\n");
+    }
+    for f in &sheet.left {
+        let _ = writeln!(out, "- {}", left_out(f));
     }
 }
 
@@ -1842,11 +2075,14 @@ fn one(s: &State, id: u32, all: bool) -> IdeResult<String> {
             k.note.as_deref().map(|n| format!(". {n}")).unwrap_or_default()
         );
     }
+    if let Some(sheet) = &t.sheet {
+        commits(&mut out, sheet);
+    }
     if let Some(found) = &t.findings {
         let _ = writeln!(out, "What it found:\n{}", found.trim());
     }
     for l in t.links.iter().filter(|l| !l.removed) {
-        let to = l.task.map(|t| format!("#{t} ")).unwrap_or_default();
+        let to = l.task.map(|t| format!("{} ", prompts::numbered(s, t))).unwrap_or_default();
         let _ = writeln!(out, "Link {}: {:?} {to}{}", l.id, l.kind, l.title);
     }
     for g in s.grants.iter().filter(|g| g.task == id) {
@@ -2111,6 +2347,169 @@ mod tests {
         let findings: Vec<NewFinding> = findings.into_iter().map(drafted).collect();
         assert_eq!((task, findings[0].line, findings[0].tag), (4, Some(40), ReviewTag::MustFix));
         assert_eq!((findings[1].path.as_deref(), findings[1].line), (None, None));
+    }
+
+    /// A team with nothing on the board, and what `role` in it may do.
+    fn orders() -> State {
+        let mut state = State::new("p", "Orders", "web");
+        state.team = ide_factory::setup::default_team();
+        state.members = engine::members_of(&state.team, &state.limits);
+        state
+    }
+
+    fn allowed(state: &State, role: Role, action: &FactoryAction) -> bool {
+        let member = state.members.iter().find(|m| m.role == role).unwrap();
+        ide_factory::policy::check(state, &Actor::Member { name: member.name.clone(), role }, action).is_ok()
+    }
+
+    fn act(state: &mut State, actor: &Actor, action: FactoryAction) {
+        engine::apply(&mut ide_factory::Change::new(state, actor, 1.0), action).unwrap();
+    }
+
+    fn the_lead() -> Actor {
+        Actor::Member { name: "Lead".into(), role: Role::Lead }
+    }
+
+    #[test]
+    fn overviews_and_rules_are_the_leads() {
+        let mut state = orders();
+        state.tasks.insert(52, ide_factory::TaskRecord::new(52, "Refuse orders after closing", 0.0));
+        let line = json!({ "mark": "you", "text": "You decide whether the message names the opening time." });
+        let overview = overview_of(json!({ "task": 52, "lines": [line] })).unwrap();
+        assert!(matches!(&overview, FactoryAction::OverviewWrite { task: 52, lines } if lines.len() == 1));
+        let rule =
+            json!({ "rule": "", "name": "Short answers", "group": "report", "text": "Answer in two sentences." });
+        let rule = rule_of(rule).unwrap();
+        assert!(matches!(
+            &rule,
+            FactoryAction::ProposeRule { rule: None, group: RuleGroup::Report, message: None, .. }
+        ));
+        for action in [&overview, &rule] {
+            assert!(allowed(&state, Role::Lead, action), "{action:?}");
+            for role in [Role::Builder, Role::Tester, Role::Designer, Role::Architect, Role::Reviewer] {
+                if state.members.iter().any(|m| m.role == role) {
+                    assert!(!allowed(&state, role, action), "{role:?}: {action:?}");
+                }
+            }
+        }
+        assert!(rule_of(json!({ "name": "x", "group": "other", "text": "y" })).is_err());
+        assert!(overview_of(json!({ "task": 52, "lines": [{ "mark": "done", "text": "x" }] })).is_err());
+    }
+
+    #[test]
+    fn the_lead_reads_tickets_rules_and_proposals_on_the_board() {
+        let mut state = orders();
+        let mut task = ide_factory::TaskRecord::new(52, "Refuse orders after closing", 0.0);
+        task.ticket =
+            Some(ide_factory::Ticket { key: "CRT-733".into(), title: "Late orders".into(), kind: None, url: None });
+        state.tasks.insert(52, task);
+        let remember =
+            json!({ "type": "remember", "text": "Seed the shop first.", "why": "It is empty", "paths": ["flows/**"] });
+        act(&mut state, &the_lead(), lead(remember).unwrap());
+        let rule = json!({ "name": "Short answers", "group": "report", "text": "Answer in two sentences." });
+        act(&mut state, &the_lead(), rule_of(rule).unwrap());
+        let (lesson, proposal) = (state.book.lessons[0].id.clone(), state.book.health.proposals[0].id.clone());
+
+        let board = overview(&state, None, Role::Lead);
+        assert!(board.contains("- #52 CRT-733 Refuse orders after closing"), "{board}");
+        assert!(board.contains(&format!("- {lesson}: Seed the shop first. (In flows/**.)")), "{board}");
+        assert_eq!(board.matches("Seed the shop first.").count(), 1, "{board}");
+        assert!(board.contains(&format!("- {proposal} “Short answers”: Answer in two sentences.")), "{board}");
+        assert!(!board.contains("@Committer"), "{board}");
+        assert!(!overview(&state, None, Role::Builder).contains("Answer in two sentences."));
+    }
+
+    #[test]
+    fn the_commands_the_person_confirmed_come_first() {
+        let (root, copy) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        assert_eq!(test_command(root.path(), copy.path()), None);
+        std::fs::write(copy.path().join("Cargo.toml"), "").unwrap();
+        assert_eq!(test_command(root.path(), copy.path()).as_deref(), Some("cargo test --workspace"));
+
+        let agreement = root.path().join(ide_factory::policy::AGREEMENT);
+        std::fs::create_dir_all(&agreement).unwrap();
+        let config = agreement.join("factory.toml");
+        std::fs::write(&config, "build = \"make shop\"\n").unwrap();
+        assert_eq!(test_command(root.path(), copy.path()).as_deref(), Some("cargo test --workspace"));
+        let known = own_commands(&files::commands(root.path()), false);
+        assert!(known.contains("\nBuild: `make shop`\n") && !known.contains("Tests:"), "{known}");
+
+        std::fs::write(&config, "build = \"make shop\"\ntests = \"make check\"\n").unwrap();
+        assert_eq!(test_command(root.path(), copy.path()).as_deref(), Some("make check"));
+        let known = files::commands(root.path());
+        assert!(own_commands(&known, false).ends_with("\nBuild: `make shop`\nTests: `make check`\n"));
+        assert!(!own_commands(&known, true).contains("make check"), "a game is played");
+        assert_eq!(own_commands(&files::Commands::default(), false), "");
+    }
+
+    #[test]
+    fn what_was_left_out_is_named_without_the_secret() {
+        let file = ide_factory::SheetFile {
+            path: "src/pay.ts".into(),
+            from: None,
+            state: ide_factory::CommitFileState::Modified,
+            added: 1,
+            removed: 0,
+        };
+        let secret = ide_factory::SecretFound {
+            line: 8,
+            masked: "abcd••••••••".into(),
+            kind: SecretKind::Token,
+            print: "p1".into(),
+        };
+        let left = LeftFile {
+            file,
+            reason: ide_factory::LeftReason::Secret,
+            why: "It holds a key.".into(),
+            by: None,
+            secrets: vec![secret],
+            decision: Some(LeftDecision::LeftOut),
+            can_discard: false,
+            moved_to: None,
+        };
+        assert_eq!(left_out(&left), "src/pay.ts: It holds a key (a secret in line 9); the person leaves it out");
+    }
+
+    #[test]
+    fn what_a_hook_says_is_masked_and_cut() {
+        let key = ["gh", "p_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"].concat();
+        let said = |text: String| stopped(IdeError::invalid(text)).message;
+        let short = said(format!("The pre-commit hook refused the commit:\nfound {key} in src/pay.ts"));
+        assert!(!short.contains(&key) && short.contains("in src/pay.ts"), "{short}");
+        assert!(short.ends_with(&format!("\n{AGAIN}")), "{short}");
+        assert_eq!(said(short.clone()), short, "said twice it stays the same");
+
+        // The key lies where the text is cut.
+        let end = format!("{}\nlint failed", "x ".repeat(1960));
+        let long = said(format!("The pre-commit hook refused the commit:\n{}{key} {end}", "line\n".repeat(3000)));
+        assert!(long.starts_with("The pre-commit hook") && long.ends_with(&format!("lint failed\n{AGAIN}")), "{long}");
+        assert!(long.chars().count() <= STOPPED + AGAIN.len() + 1 && !long.contains(&key[20..]), "{long}");
+
+        let waits = said("It waits for the person: src/pay.ts, line 9.".into());
+        assert_eq!(waits, "It waits for the person: src/pay.ts, line 9.");
+    }
+
+    #[test]
+    fn the_same_files_under_another_commit_are_the_same_candidate() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let commit = |args: &[&str]| {
+            let who = ["-c", "user.name=Ida Holm", "-c", "user.email=ida@example.test", "commit", "-q"];
+            git::text(at, &[&who[..], args].concat()).unwrap();
+            git::head(at).unwrap()
+        };
+        git::text(at, &["init", "-q", "-b", "main"]).unwrap();
+        std::fs::write(at.join("a.txt"), "one").unwrap();
+        git::text(at, &["add", "a.txt"]).unwrap();
+        let first = commit(&["-m", "first"]);
+        let renamed = commit(&["--amend", "-m", "Refuse late orders"]);
+        assert_ne!(first, renamed);
+        exact(at, &first).unwrap();
+        exact(at, &renamed).unwrap();
+        std::fs::write(at.join("a.txt"), "two").unwrap();
+        assert!(exact(at, &renamed).unwrap_err().message.contains("a.txt"));
+        commit(&["-a", "-m", "second"]);
+        assert!(exact(at, &first).unwrap_err().message.contains("no longer at"));
     }
 
     #[test]

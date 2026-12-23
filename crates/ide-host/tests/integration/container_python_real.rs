@@ -138,6 +138,7 @@ async fn compose_target_is_the_python_interpreter() {
         &host,
         WINDOW,
         config,
+        None,
         ide_host::ops::Channel::new(move |chunk| match chunk {
             OutputChunk::Stdout { text } | OutputChunk::Stderr { text } | OutputChunk::System { text } => {
                 sink.lock().unwrap().push_str(&text)

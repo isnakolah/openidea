@@ -2,15 +2,15 @@
 //! its pull request in Azure DevOps, moves the ticket in Jira and reads the pull request until it
 //! is merged or abandoned. Only the host pushes; the agents still can't.
 
-use super::git;
+use super::{git, reviewing};
 use crate::Host;
 use ide_azure_devops::{
-    AdoCheckState, AdoClient, AdoCommentKind, AdoPrStatus, AdoPrSummary, AdoRepoRef, AdoThreadStatus,
+    AdoCheckState, AdoClient, AdoCommentKind, AdoPolicyCheck, AdoPrStatus, AdoPrSummary, AdoRepoRef, AdoThreadStatus,
 };
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::state::{EffectOutcome, ReviewComment, ReviewUpdate, TaskRecord};
-use ide_factory::{LandingMode, PullRequest, PullRequestState, State, Ticket};
+use ide_factory::{BuildState, LandingMode, MergeCheckState, PullRequest, PullRequestState, State, Ticket, secrets};
 use ide_jira::{JiraClient, JiraSite};
 use ide_workspace::workflow::{Workflow, WorkflowWorktree};
 use std::path::Path;
@@ -63,10 +63,11 @@ pub fn base_ref(root: &Path, pull_request: bool, branch: &str, fetch: bool) -> S
     }
 }
 
-/// The candidate's changes, for the question whether to open its pull request.
+/// The candidate's changes, for the question whether to open its pull request. An earlier commit of
+/// it may hold a secret: it is masked before the text is cut, or half of one could stay.
 pub fn describe(root: &Path, base: &str, commit: &str) -> IdeResult<String> {
-    let stat = git::text(root, &["diff", "--stat", base, commit])?;
-    let mut diff = git::text(root, &["diff", "--no-ext-diff", "-M", base, commit])?;
+    let stat = secrets::mask(&git::text(root, &["diff", "--stat", base, commit])?);
+    let mut diff = secrets::mask_diff(&git::text(root, &["diff", "--no-ext-diff", "-M", base, commit])?);
     if diff.len() > MAX_DIFF {
         let mut end = MAX_DIFF;
         while !diff.is_char_boundary(end) {
@@ -128,6 +129,9 @@ pub fn pull_request(pr: &AdoPrSummary, candidate: &str, commit: &str, opened_ms:
         merge_commit: None,
         opened_ms,
         checked_ms: None,
+        required: None,
+        build: None,
+        build_url: None,
     }
 }
 
@@ -168,13 +172,16 @@ pub async fn read(
     let people = details.pr.reviewers.iter().filter(|r| !r.is_container);
     let approvals = people.clone().filter(|r| r.vote >= 5).count() as u32;
     let rejections = people.filter(|r| r.vote == -10).count() as u32;
-    let checks = match api::pr_checks(client, repo, id, cancel).await {
-        Ok(found) => checks_line(&found),
+    let found = match api::pr_checks(client, repo, id, cancel).await {
+        Ok(found) => Some(found),
         Err(e) => {
             tracing::info!("factory: reading the checks of pull request {id}: {}", e.message);
             None
         }
     };
+    let checks = found.as_ref().and_then(checks_line);
+    let policies = found.map(|f| f.policies).unwrap_or_default();
+    let (build, build_url) = build_of(&policies, &details.pr.web_url);
     let threads = api::pr_threads(client, repo, id, None, cancel).await?;
     let comments: Vec<ReviewComment> = threads
         .into_iter()
@@ -207,10 +214,27 @@ pub async fn read(
         comments,
         merge_commit: None,
         note: None,
+        required: reviewing::approvals(&policies),
+        build,
+        build_url,
         conflict: details.source_commit.filter(|_| details.pr.merge_status.as_deref() == Some("conflicts")),
     };
     let merged = (state == PullRequestState::Merged).then_some(details.merge_commit).flatten();
     Ok((update, merged))
+}
+
+/// How the build the merge waits for stands, and its page: a pull request's page and its builds are
+/// in the same project.
+fn build_of(policies: &[AdoPolicyCheck], pull_request: &str) -> (Option<BuildState>, Option<String>) {
+    let Some(build) = reviewing::worst_build(policies) else { return (None, None) };
+    let state = match reviewing::check_state(build) {
+        MergeCheckState::Running => BuildState::Running,
+        MergeCheckState::Passed => BuildState::Passed,
+        MergeCheckState::Failed => BuildState::Failed,
+    };
+    let project = pull_request.split_once("/_git/").map(|(project, _)| project);
+    let page = build.build_id.zip(project).map(|(id, project)| format!("{project}/_build/results?buildId={id}"));
+    (Some(state), page)
 }
 
 /// "build running", "Build failed", "checks passed".
@@ -350,7 +374,7 @@ mod tests {
     fn clone() -> Clone {
         let dir = tempfile::tempdir().unwrap();
         let base = dunce::canonicalize(dir.path()).unwrap();
-        let (origin, root) = (base.join("origin.git"), base.join("certmngr"));
+        let (origin, root) = (base.join("origin.git"), base.join("orders"));
         git::text(&base, &["init", "-q", "--bare", "-b", "main", origin.to_str().unwrap()]).unwrap();
         git::text(&base, &["clone", "-q", origin.to_str().unwrap(), root.to_str().unwrap()]).unwrap();
         let c = Clone { _dir: dir, root, origin };
@@ -427,6 +451,24 @@ mod tests {
     }
 
     #[test]
+    fn a_secret_never_gets_into_the_question_about_the_pull_request() {
+        let c = clone();
+        let value = format!("ghp_{}", "4Kd9Xz2Lq7Rm5Tn8Vb3W");
+        let shown = |filler: usize| {
+            std::fs::write(c.root.join("a.txt"), format!("{}\nclone with {value}\n", "a ".repeat(filler))).unwrap();
+            git::commit_all(&c.root, "Read the menu").unwrap();
+            let raw = git::text(&c.root, &["diff", "--no-ext-diff", "-M", "origin/main", "HEAD"]).unwrap();
+            (raw.find(&value).unwrap(), describe(&c.root, "origin/main", "HEAD").unwrap())
+        };
+        let (at, diff) = shown(1);
+        assert!(!diff.contains(&value) && diff.contains("+clone with ghp_••••"), "{diff}");
+        // The text is cut in the middle of the value.
+        let (at, diff) = shown(1 + (MAX_DIFF - at - 10) / 2);
+        assert!((MAX_DIFF - value.len()..MAX_DIFF).contains(&at), "{at}");
+        assert!(!diff.contains(&value[..8]) && diff.contains("The rest is in"));
+    }
+
+    #[test]
     fn the_merge_is_read_from_the_remote_and_the_branch_goes() {
         let c = clone();
         c.git(&["checkout", "-q", "-b", "fix/CRT-719-x"]);
@@ -479,6 +521,30 @@ mod tests {
             checks_line(&checks(vec![policy("Build", AdoCheckState::Succeeded, true)])).as_deref(),
             Some("checks passed")
         );
+    }
+
+    #[test]
+    fn a_build_has_a_state_and_a_page() {
+        let policy = |kind: &str, state, build_id| AdoPolicyCheck {
+            id: kind.into(),
+            name: kind.into(),
+            kind: kind.into(),
+            state,
+            blocking: true,
+            expired: false,
+            build_id,
+            approvals: None,
+            completed_at: None,
+        };
+        let at = "https://dev.azure.com/example/Orders%20App/_git/orders/pullrequest/8768";
+        assert_eq!(build_of(&[], at), (None, None));
+        assert_eq!(build_of(&[policy("Comment requirements", AdoCheckState::Failed, None)], at), (None, None));
+        let builds =
+            [policy("Build", AdoCheckState::Succeeded, Some(1)), policy("Build", AdoCheckState::Failed, Some(2))];
+        let page = "https://dev.azure.com/example/Orders%20App/_build/results?buildId=2";
+        assert_eq!(build_of(&builds, at), (Some(BuildState::Failed), Some(page.into())));
+        let queued = [policy("Build", AdoCheckState::Pending, None)];
+        assert_eq!(build_of(&queued, at), (Some(BuildState::Running), None));
     }
 
     #[test]

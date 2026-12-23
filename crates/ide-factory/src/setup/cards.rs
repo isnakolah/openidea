@@ -2,6 +2,7 @@
 //! far it got, and where the sources disagree. The same evidence always gives the same cards with
 //! the same ids, so a correction survives a second reading.
 
+use super::board;
 use super::evidence::*;
 use crate::model::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -11,13 +12,18 @@ const DAY: f64 = 24.0 * 60.0 * MINUTE;
 /// Delivered cards made from commits alone; older work becomes one card.
 const MOST_DELIVERED: usize = 40;
 const MOST_MERGES: usize = 5;
-const MOST_REQUIRED: usize = 3;
+/// Work without a ticket that nobody touched for this long is not on the board.
+const OLD: f64 = 60.0 * DAY;
 
 /// The cards with the sources' disagreements as questions.
 #[derive(Clone, Debug, Default)]
 pub struct Cards {
     pub found: Vec<FoundTask>,
     pub corrections: Vec<Correction>,
+    /// What a card was called before a ticket or branch turned out to be the same work, to its id now.
+    pub aliases: BTreeMap<String, String>,
+    /// Branches too old to be on the board.
+    pub old_branches: u32,
 }
 
 #[derive(Default)]
@@ -28,6 +34,10 @@ struct Draft {
     sessions: Vec<usize>,
     tickets: Vec<usize>,
     worktrees: Vec<usize>,
+    /// Branches with work the main one does not have.
+    branches: BTreeSet<String>,
+    /// What a document or the code says about it.
+    rows: Vec<FoundEvidence>,
     /// Made from a document or notes in the code.
     said: Option<String>,
     /// Only an idea until the person says otherwise.
@@ -40,7 +50,8 @@ impl Draft {
     }
 }
 
-pub fn work_out(e: &Evidence) -> Cards {
+/// `now_ms`: 0 when not known; nothing counts as old then.
+pub fn work_out(e: &Evidence, now_ms: f64) -> Cards {
     let mut drafts = tickets(e);
     let mut used = vec![false; e.commits.len()];
     let mut corrections = Vec::new();
@@ -68,8 +79,23 @@ pub fn work_out(e: &Evidence) -> Cards {
         for c in &mine {
             used[*c] = true;
         }
-        let at = match named.first() {
-            Some(&at) => at,
+        let own = session.branch.as_deref().filter(|b| !is_main(e, b));
+        let there = || own.and_then(|b| drafts.iter().position(|d| on_branch(e, d, b)));
+        let at = match named.first().copied().or_else(there) {
+            Some(at) => {
+                drafts[at].idea &= mine.is_empty() && session.files.is_empty();
+                at
+            }
+            None if own.is_some_and(|b| has_work(e, b)) => {
+                let branch = own.unwrap_or_default();
+                let mut draft = branch_draft(e, branch);
+                if !e.commits.iter().any(|c| !c.landed && c.branch.as_deref() == Some(branch)) {
+                    // Nothing is committed yet, so the conversation says best what it is.
+                    draft.title = title_of(&session.title);
+                }
+                drafts.push(draft);
+                drafts.len() - 1
+            }
             None => {
                 let mut draft = Draft::new(format!("session:{}", session.id), title_of(&session.title));
                 draft.idea = mine.is_empty() && session.files.is_empty();
@@ -99,20 +125,38 @@ pub fn work_out(e: &Evidence) -> Cards {
     delivered(e, &mut drafts, &mut used);
     said(e, &mut drafts);
 
-    let dirty: BTreeMap<&str, usize> =
-        e.worktrees.iter().enumerate().filter_map(|(i, w)| Some((w.branch.as_deref()?, i))).collect();
+    let dirty: BTreeMap<&str, usize> = e
+        .worktrees
+        .iter()
+        .enumerate()
+        .filter(|(_, w)| holds_work(e, w))
+        .filter_map(|(i, w)| Some((w.branch.as_deref()?, i)))
+        .collect();
     for draft in &mut drafts {
         draft.commits.sort_by(|a, b| e.commits[*a].at_ms.total_cmp(&e.commits[*b].at_ms));
-        let branches = draft
-            .commits
-            .iter()
-            .filter_map(|c| e.commits[*c].branch.as_deref())
-            .chain(draft.sessions.iter().filter_map(|s| e.sessions[*s].branch.as_deref()));
+        let open = draft.commits.iter().map(|c| &e.commits[*c]).filter(|c| !c.landed);
+        draft.branches.extend(open.filter_map(|c| c.branch.clone()));
+        let on = draft.sessions.iter().filter_map(|s| e.sessions[*s].branch.as_deref());
         let mut trees: Vec<usize> =
-            branches.filter_map(|b| dirty.get(b).copied()).filter(|w| !e.worktrees[*w].main).collect();
+            draft.branches.iter().map(String::as_str).chain(on).filter_map(|b| dirty.get(b).copied()).collect();
         trees.sort_unstable();
         trees.dedup();
         draft.worktrees = trees;
+    }
+    let mut old_branches = 0;
+    drafts.retain(|d| {
+        let old = is_old(e, d, now_ms);
+        old_branches += if old { d.branches.len() as u32 } else { 0 };
+        !old
+    });
+    let mut aliases = BTreeMap::new();
+    for d in &drafts {
+        let branches = d.branches.iter().map(|b| format!("branch:{b}"));
+        let sessions = d.sessions.iter().map(|s| format!("session:{}", e.sessions[*s].id));
+        let tickets = d.tickets.iter().map(|t| ticket_id(&e.tickets[*t]));
+        for name in branches.chain(sessions).chain(tickets).filter(|name| *name != d.id) {
+            aliases.entry(name).or_insert_with(|| d.id.clone());
+        }
     }
 
     let found: Vec<FoundTask> = drafts.iter().map(|d| card(e, d)).collect();
@@ -122,13 +166,63 @@ pub fn work_out(e: &Evidence) -> Cards {
     corrections.extend(who(e, &drafts, &found));
     let known: BTreeSet<&str> = found.iter().map(|f| f.id.as_str()).collect();
     corrections.retain(|c| c.tasks.iter().all(|t| known.contains(t.as_str())));
-    let mut required = 0;
-    for c in &mut corrections {
-        c.required &= required < MOST_REQUIRED;
-        required += usize::from(c.required);
-    }
-    corrections.sort_by_key(|c| !c.required);
-    Cards { found, corrections }
+    Cards { found, corrections, aliases, old_branches }
+}
+
+fn is_main(e: &Evidence, branch: &str) -> bool {
+    let main = if e.project.branch.is_empty() { "main" } else { e.project.branch.as_str() };
+    branch == main
+}
+
+/// Commits the main branch does not have, or files that are not committed.
+fn has_work(e: &Evidence, branch: &str) -> bool {
+    e.commits.iter().any(|c| !c.landed && c.branch.as_deref() == Some(branch))
+        || e.worktrees.iter().any(|w| holds_work(e, w) && w.branch.as_deref() == Some(branch))
+}
+
+/// Files that are not committed and belong to a branch of their own. Those on the main branch are
+/// nobody's piece of work yet.
+pub(super) fn holds_work(e: &Evidence, w: &WorktreeFact) -> bool {
+    !w.dirty.is_empty() && (!w.main || w.branch.as_deref().is_some_and(|b| !is_main(e, b)))
+}
+
+/// Whether `branch` is where the work of a card is.
+fn on_branch(e: &Evidence, d: &Draft, branch: &str) -> bool {
+    d.branches.contains(branch)
+        || d.sessions.iter().any(|s| e.sessions[*s].branch.as_deref() == Some(branch))
+        || d.tickets
+            .iter()
+            .any(|t| e.tickets[*t].branch.as_deref() == Some(branch) || names_ticket(branch, &e.tickets[*t].label))
+        || d.commits.iter().any(|c| e.commits[*c].branch.as_deref() == Some(branch))
+}
+
+fn branch_draft(e: &Evidence, branch: &str) -> Draft {
+    let mut draft = Draft::new(format!("branch:{branch}"), title_of(&branch_title(branch)));
+    draft.said = Some(match e.worktrees.iter().find(|w| w.branch.as_deref() == Some(branch)) {
+        Some(w) => format!("Worktree {}", w.name),
+        None => format!("Branch {branch}"),
+    });
+    draft.branches.insert(branch.to_owned());
+    draft
+}
+
+/// Begun and left: no ticket asks for it and nothing of it lies around uncommitted.
+fn is_old(e: &Evidence, d: &Draft, now_ms: f64) -> bool {
+    let begun = !d.branches.is_empty() || (!d.sessions.is_empty() && !d.idea);
+    let landed = d.commits.iter().any(|c| e.commits[*c].landed);
+    let commits = d.commits.iter().map(|c| e.commits[*c].at_ms);
+    let last = commits.chain(d.sessions.iter().map(|s| e.sessions[*s].to_ms)).fold(0.0, f64::max);
+    now_ms > 0.0
+        && begun
+        && !landed
+        && d.tickets.is_empty()
+        && d.worktrees.is_empty()
+        && last > 0.0
+        && now_ms - last > OLD
+}
+
+fn ticket_id(t: &TicketFact) -> String {
+    format!("ticket:{}:{}", t.provider, t.label)
 }
 
 /// Issues become cards; a pull request joins the issue it names.
@@ -141,16 +235,24 @@ fn tickets(e: &Evidence) -> Vec<Draft> {
         if !t.open && !t.done && !worked {
             continue;
         }
-        let mut draft = Draft::new(format!("ticket:{}:{}", t.provider, t.label), title_of(&t.title));
+        let mut draft = Draft::new(ticket_id(t), title_of(&t.title));
         draft.tickets.push(n);
         at.insert(&t.label, drafts.len());
         drafts.push(draft);
     }
     for (n, t) in e.tickets.iter().enumerate().filter(|(_, t)| t.merged.is_some()) {
-        if let Some(&i) = t.refs.iter().find_map(|r| at.get(r.as_str())) {
+        let in_title = refs(&t.title);
+        let named = t.refs.iter().chain(&in_title).find_map(|r| at.get(r.as_str()).copied());
+        // `CRT-806-refund-report` is the branch of CRT-806.
+        let by_branch = || {
+            let branch = t.branch.as_deref()?;
+            let names = |i: &usize| !e.tickets[*i].label.starts_with('#') && names_ticket(branch, &e.tickets[*i].label);
+            drafts.iter().position(|d| d.tickets.iter().any(names))
+        };
+        if let Some(i) = named.or_else(by_branch) {
             drafts[i].tickets.push(n);
         } else if t.open || t.merged == Some(true) {
-            let mut draft = Draft::new(format!("ticket:{}:{}", t.provider, t.label), title_of(&t.title));
+            let mut draft = Draft::new(ticket_id(t), title_of(&t.title));
             draft.tickets.push(n);
             drafts.push(draft);
         }
@@ -160,7 +262,7 @@ fn tickets(e: &Evidence) -> Vec<Draft> {
 
 /// Commits made in a conversation: those its transcript names, else those made while it ran that
 /// touch its files.
-fn commits_of(e: &Evidence, s: &SessionFact) -> Vec<usize> {
+pub(super) fn commits_of(e: &Evidence, s: &SessionFact) -> Vec<usize> {
     let named: Vec<usize> = e
         .commits
         .iter()
@@ -192,29 +294,21 @@ fn branches(e: &Evidence, drafts: &mut Vec<Draft>, used: &mut [bool]) {
             used[n] = true;
         }
     }
-    for w in e.worktrees.iter().filter(|w| !w.main && !w.dirty.is_empty()) {
+    for w in e.worktrees.iter().filter(|w| holds_work(e, w)) {
         if let Some(branch) = &w.branch {
             by_branch.entry(branch).or_default();
         }
     }
     for (branch, commits) in by_branch {
         // The branch of a card that is already there.
-        let same = drafts.iter().position(|d| {
-            d.sessions.iter().any(|s| e.sessions[*s].branch.as_deref() == Some(branch))
-                || d.tickets.iter().any(|t| {
-                    e.tickets[*t].branch.as_deref() == Some(branch) || names_ticket(branch, &e.tickets[*t].label)
-                })
-                || d.commits.iter().any(|c| e.commits[*c].branch.as_deref() == Some(branch))
-        });
-        match same {
-            Some(i) => drafts[i].commits.extend(commits),
+        match drafts.iter().position(|d| on_branch(e, d, branch)) {
+            Some(i) => {
+                drafts[i].commits.extend(commits);
+                drafts[i].branches.insert(branch.to_owned());
+            }
             None => {
-                let mut draft = Draft::new(format!("branch:{branch}"), title_of(&branch_title(branch)));
+                let mut draft = branch_draft(e, branch);
                 draft.commits = commits;
-                draft.said = Some(match e.worktrees.iter().find(|w| w.branch.as_deref() == Some(branch)) {
-                    Some(w) => format!("Worktree {}", w.name),
-                    None => format!("Branch {branch}"),
-                });
                 drafts.push(draft);
             }
         }
@@ -228,7 +322,8 @@ fn names_ticket(branch: &str, label: &str) -> bool {
         .any(|part| part.eq_ignore_ascii_case(digits) || part.to_ascii_uppercase().starts_with(&format!("{digits}-")))
 }
 
-/// A landed commit near a card in place and time that nothing ties to it: the person decides.
+/// A landed commit near a card in place and time that nothing ties to it: it is shown on the card
+/// and the person can take it off.
 fn uncertain(e: &Evidence, drafts: &[Draft], used: &mut [bool]) -> Vec<Correction> {
     let mut out = Vec::new();
     for (n, commit) in e.commits.iter().enumerate() {
@@ -270,9 +365,7 @@ fn uncertain(e: &Evidence, drafts: &[Draft], used: &mut [bool]) -> Vec<Correctio
             tasks: vec![draft.id.clone()],
             question: format!("Is commit {} part of {}?", short_id(&commit.id), draft.title),
             evidence,
-            // Only unfinished work can be planned wrongly because of it.
-            required: draft.tickets.iter().any(|t| e.tickets[*t].open)
-                || draft.commits.iter().any(|c| !e.commits[*c].landed),
+            required: false,
             answer: None,
             unsure: false,
         });
@@ -335,14 +428,24 @@ fn delivered(e: &Evidence, drafts: &mut Vec<Draft>, used: &mut [bool]) {
 /// Open boxes in the documents and notes in the code.
 fn said(e: &Evidence, drafts: &mut Vec<Draft>) {
     for doc in &e.docs {
-        for text in doc.open.iter().take(20) {
+        for (n, text) in doc.open.iter().take(20).enumerate() {
             let words = words(text);
             if drafts.iter().any(|d| alike(&words, &self::words(&d.title)) >= 0.6 && !d.tickets.is_empty()) {
                 continue;
             }
             let id = blake3::hash(format!("{}\0{text}", doc.path).as_bytes()).to_hex()[..10].to_owned();
             let mut draft = Draft::new(format!("doc:{id}"), title_of(text));
-            draft.said = Some(format!("An open item in {}", doc.path));
+            draft.said = Some(format!("{}{}", board::OPEN_ITEM, doc.path));
+            draft.rows.push(FoundEvidence {
+                id: format!("doc:{id}"),
+                kind: EvidenceKind::Document,
+                text: match doc.lines.get(n) {
+                    Some(line) => format!("{}, line {line}", doc.path),
+                    None => doc.path.clone(),
+                },
+                meta: None,
+                url: None,
+            });
             drafts.push(draft);
         }
     }
@@ -362,6 +465,13 @@ fn said(e: &Evidence, drafts: &mut Vec<Draft>) {
             notes[0].line,
             short(&notes[0].text, 60)
         ));
+        draft.rows.extend(notes.iter().take(5).map(|note| FoundEvidence {
+            id: format!("note:{}:{}", note.path, note.line),
+            kind: EvidenceKind::File,
+            text: format!("{}, line {}", note.path, note.line),
+            meta: Some(short(&note.text, 60)),
+            url: None,
+        }));
         drafts.push(draft);
     }
 }
@@ -371,11 +481,13 @@ fn card(e: &Evidence, d: &Draft) -> FoundTask {
     let commits: Vec<&CommitFact> = d.commits.iter().map(|c| &e.commits[*c]).collect();
     let sessions: Vec<&SessionFact> = d.sessions.iter().map(|s| &e.sessions[*s]).collect();
     let landed = commits.iter().any(|c| c.landed);
-    let unlanded = commits.iter().any(|c| !c.landed) || !d.worktrees.is_empty() || d.id.starts_with("branch:");
+    let trees: Vec<&WorktreeFact> = d.worktrees.iter().map(|w| &e.worktrees[*w]).collect();
+    let unlanded = commits.iter().any(|c| !c.landed) || !trees.is_empty() || d.id.starts_with("branch:");
     let issue_open = tickets.iter().any(|t| t.open);
     let closed = !tickets.is_empty() && tickets.iter().all(|t| !t.open);
     let merged = tickets.iter().any(|t| t.merged == Some(true));
-    let started = !commits.is_empty() || sessions.iter().any(|s| !s.files.is_empty()) || unlanded;
+    let sent = tickets.iter().any(|t| t.open && t.merged.is_some());
+    let started = !commits.is_empty() || sessions.iter().any(|s| !s.files.is_empty()) || unlanded || sent;
     let tests = proven(&commits, &sessions);
     let state = if unlanded || issue_open {
         if started || merged { FoundState::Started } else { FoundState::ToDo }
@@ -436,7 +548,9 @@ fn card(e: &Evidence, d: &Draft) -> FoundTask {
     if no_transcript {
         origin.push("no transcript".into());
     }
-    FoundTask {
+    let mut evidence = board::rows(e, &tickets, &commits, &sessions, &d.branches, &trees);
+    evidence.extend(d.rows.iter().cloned());
+    let mut card = FoundTask {
         id: d.id.clone(),
         title: d.title.clone(),
         size,
@@ -446,10 +560,23 @@ fn card(e: &Evidence, d: &Draft) -> FoundTask {
         who: author(&commits).or_else(|| sessions.last().map(|s| s.provider.clone())).unwrap_or_default(),
         sources: tickets.iter().map(|t| reference(t)).collect(),
         commits: commits.iter().map(|c| c.id.clone()).collect(),
+        drafted: asks.clone(),
         checks: asks,
         partial: no_transcript || d.title == "Earlier work",
         accepted: !d.idea,
-    }
+        evidence,
+        whose: FoundWhose::default(),
+        column: TaskState::Planned,
+        reason: None,
+        order: None,
+        work: None,
+        key: None,
+        status: None,
+        assignee: None,
+        number: None,
+    };
+    board::settle(e, &mut card);
+    card
 }
 
 fn reference(t: &TicketFact) -> ExternalRef {
@@ -659,6 +786,13 @@ pub fn correct(e: &Evidence, found: &mut Vec<FoundTask>, c: &Correction, apply: 
                 card.commits.extend(gone.commits);
                 card.sources.extend(gone.sources);
                 card.checks.extend(gone.checks);
+                card.drafted.extend(gone.drafted);
+                for row in gone.evidence {
+                    if !card.evidence.iter().any(|r| r.id == row.id) {
+                        card.evidence.push(row);
+                    }
+                }
+                board::settle(e, card);
             }
         }
         CorrectionKind::Split if apply => {
@@ -688,6 +822,7 @@ pub fn correct(e: &Evidence, found: &mut Vec<FoundTask>, c: &Correction, apply: 
             let Some(commit) = e.commits.iter().find(|c| short_id(&c.id) == short) else { return };
             if apply && let Some(i) = c.tasks.first().and_then(|t| at(found, t)) {
                 found[i].commits.push(commit.id.clone());
+                found[i].evidence.push(board::commit_row(commit, Some("same folder")));
             }
         }
         CorrectionKind::Drop if apply => {
@@ -696,6 +831,7 @@ pub fn correct(e: &Evidence, found: &mut Vec<FoundTask>, c: &Correction, apply: 
                 if c.id.starts_with("finished:") {
                     // Delivered, but only a recorded check verifies.
                     found[i].state = FoundState::Delivered;
+                    board::settle(e, &mut found[i]);
                 } else {
                     found[i].accepted = false;
                 }
@@ -807,27 +943,37 @@ pub fn propose(
             for f in found.iter_mut() {
                 f.commits.retain(|c| !commits.iter().any(|n| n.id == *c));
                 f.sources.retain(|s| !tickets.iter().any(|t| t.provider == s.provider && t.label == s.label));
+                f.evidence.retain(|r| {
+                    !commits.iter().any(|n| r.id == board::commit_id(n))
+                        && !tickets.iter().any(|t| r.id == board::ticket_row_id(t))
+                });
             }
             let i = at(found, &tasks[0])?;
             let card = &mut found[i];
             card.commits.extend(commits.iter().map(|c| c.id.clone()));
+            card.evidence.extend(commits.iter().map(|c| board::commit_row(c, None)));
+            card.evidence.extend(tickets.iter().map(|t| board::ticket_row(t)));
             card.sources.extend(tickets.into_iter().map(reference));
+            found.iter_mut().for_each(|f| board::settle(e, f));
         }
         CorrectionKind::Split => {
             let i = at(found, &tasks[0])?;
             for (n, title) in note.lines().map(str::trim).filter(|l| !l.is_empty()).enumerate() {
                 // What proves the whole doesn't say which piece it proves.
                 let state = found[i].state.min(FoundState::Delivered);
-                let piece = FoundTask {
+                let mut piece = FoundTask {
                     id: format!("{}:{n}", correction.id),
                     title: short(title, 70),
                     state,
                     origin: format!("split from {} by you", found[i].title),
                     commits: Vec::new(),
                     checks: Vec::new(),
+                    drafted: Vec::new(),
+                    evidence: Vec::new(),
                     partial: true,
                     ..found[i].clone()
                 };
+                board::settle(e, &mut piece);
                 found.push(piece);
             }
         }

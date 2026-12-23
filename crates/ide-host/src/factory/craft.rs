@@ -20,6 +20,8 @@ pub(super) fn of(role: Role) -> &'static str {
     match role {
         Role::Lead => LEAD,
         Role::Builder => BUILDER,
+        // It works inside a hand-over and never has a session.
+        Role::Committer => "",
         Role::Tester => TESTER,
         Role::Designer => DESIGNER,
         Role::Architect => ARCHITECT,
@@ -134,5 +136,6 @@ mod tests {
             // The rules of one way to land work are added apart, and only when it is in use.
             assert!(!text.contains("pull request"), "{text}");
         }
+        assert!(of(Role::Committer).is_empty());
     }
 }

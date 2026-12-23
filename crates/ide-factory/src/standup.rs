@@ -796,6 +796,9 @@ mod tests {
             merge_commit: None,
             opened_ms: 0.0,
             checked_ms: Some(5.0),
+            required: None,
+            build: None,
+            build_url: None,
         }
     }
 

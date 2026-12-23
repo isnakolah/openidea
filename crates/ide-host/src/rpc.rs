@@ -561,6 +561,8 @@ pub fn client_accepts(event: &IdeEvent, trusted: bool) -> bool {
         | IdeEvent::TerminalOpened { .. }
         | IdeEvent::TerminalExited { .. }
         | IdeEvent::RunExited { .. }
+        | IdeEvent::RunsChanged { .. }
+        | IdeEvent::BuildsChanged { .. }
         | IdeEvent::CheckoutActivity { .. }
         | IdeEvent::Debug { .. }
         | IdeEvent::Notify { .. }

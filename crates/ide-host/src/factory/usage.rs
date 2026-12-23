@@ -78,7 +78,7 @@ impl Look<'_> {
             None => None,
         };
         let context = if ended { self.agents.context_usage(session).await.ok().flatten() } else { None };
-        let role = self.factory.read(|s| s.member(member).map(|m| m.role)).await?.unwrap_or(Role::Specialist);
+        let role = self.factory.read(|s| s.member(member).map(|m| m.role)).await?;
         let (agents, id, name) = (self.agents.clone(), session.to_owned(), member.to_owned());
         let note = super::blocking(move || {
             let snapshot = agents.task_observability_snapshot(&id)?;
@@ -88,7 +88,7 @@ impl Look<'_> {
             Ok(SessionNote {
                 session: id,
                 member: name,
-                role,
+                role: role.unwrap_or_else(|| role_of(snapshot.task.factory.as_ref().map(|f| f.role.as_str()))),
                 provider: snapshot.task.provider.clone(),
                 model: snapshot.task.model.clone(),
                 task: snapshot.task.factory.as_ref().and_then(|f| f.task),
@@ -140,6 +140,12 @@ impl Look<'_> {
         }
         Ok(())
     }
+}
+
+/// The role of one that is not in the team's list: the Committer works inside a hand-over and has no
+/// seat of its own.
+fn role_of(seat: Option<&str>) -> Role {
+    if seat == Some("committer") { Role::Committer } else { Role::Specialist }
 }
 
 /// The session's own choices with the task's: what `ours` turned off and nobody `wanted` any more
