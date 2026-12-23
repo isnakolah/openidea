@@ -2,34 +2,38 @@
 import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { TaskDetail } from "@/platform/ipc";
 import { shortcutLabel } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
 import { IconButton, Spinner, Toolbar, tooltipAttrs } from "@/ui";
 import { recordedTests } from "@/workbench/contributions";
 import { factoryClient } from "../client";
+import { useSaySeen } from "../place/seen";
 import { clock, whenShort } from "../shared/format";
-import { personLabel } from "../shared/ui";
 import { useFactory } from "../store";
 import { useChecksView } from "./checksActions";
 import {
+  addedTests,
   canRunAgain,
   checksNow,
   countOf,
   filesOf,
+  firstRow,
   readRun,
+  rowForCheck,
   rowsOf,
   rowWith,
   runsOf,
   tallyOf,
+  whoIn,
   type ReadRun,
-  type Row,
 } from "./checksModel";
 import { coverageOf, percentOf } from "./coverage";
 import { CoveragePane } from "./CoveragePane";
 import { currentCandidate } from "./places";
 import { readProof, useRead } from "./proof";
+import { parsePatch } from "./patch";
 import { RowPane } from "./RowPane";
 import { useTaskSubViewAt } from "./taskViews";
 import { TestsTree } from "./TestsTree";
@@ -60,6 +64,17 @@ function useRuns(detail: TaskDetail): { runs: ReadonlyMap<string, ReadRun>; read
   return read.state === "ready"
     ? { runs: read.data, reading: false }
     : { runs: NO_RUNS, reading: read.state === "loading" && digests.length > 0 && reader !== null };
+}
+
+/** Tells the tests the newest candidate adds, once its change is read. */
+function useAdded(detail: TaskDetail) {
+  const candidate = currentCandidate(detail);
+  const task = detail.card.id;
+  const read = useRead(candidate ? `${task}:${candidate.letter}:${candidate.commit}` : null, () =>
+    factoryClient().candidateDiff(task, candidate!.letter, null),
+  );
+  const patch = read.state === "ready" ? read.data : "";
+  return useMemo(() => addedTests(parsePatch(patch)), [patch]);
 }
 
 /** What the newest candidate's checks covered; `data` is `null` when none of them left a report. */
@@ -102,7 +117,9 @@ export function ChecksPage({ detail }: { detail: TaskDetail }) {
   const project = useProject((s) => s.project?.root ?? "");
   const { mode, passed: showPassed } = useChecksView();
   const at = useTaskSubViewAt(task);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ check: string } | { row: string } | null>(null);
+  /** The row beside the list; a row that only holds more of them leaves it as it was. */
+  const [beside, setBeside] = useState<string | null>(null);
   const { runs, reading } = useRuns(detail);
   const { letter, read, data, covered } = useCovered(detail);
   const folder = data?.folder;
@@ -112,21 +129,31 @@ export function ChecksPage({ detail }: { detail: TaskDetail }) {
   const [opened, setOpened] = useState<typeof at>(null);
   if (opened !== at) {
     setOpened(at);
-    if (at?.check) setPicked(`check:${at.check}`);
+    if (at?.check) setPicked({ check: at.check });
   }
   useEffect(() => {
     if (at?.check) useChecksView.setState({ mode: "tests" });
   }, [at]);
 
-  const all = useMemo(() => rowsOf(detail, runs), [detail, runs]);
-  const rows = useMemo(() => (showPassed ? all : rowsOf(detail, runs, false)), [all, detail, runs, showPassed]);
+  const added = useAdded(detail);
+  const all = useMemo(() => rowsOf(detail, runs, { added }), [detail, runs, added]);
+  const rows = useMemo(
+    () => (showPassed ? all : rowsOf(detail, runs, { added, passed: false })),
+    [all, detail, runs, added, showPassed],
+  );
   // What was asked for shows even while what passed is left out of the list.
-  const shown: Row | undefined = (picked && rowWith(all, picked)) || rows[0];
+  const chosen = picked && ("check" in picked ? rowForCheck(all, picked.check) : rowWith(all, picked.row));
+  const selected = chosen ?? firstRow(rows);
+  const shown = selected?.kind === "more" ? (beside && rowWith(all, beside)) || firstRow(rows) : selected;
 
   const tests = countOf(all);
   const spent = [...runs.values()].reduce((sum, r) => sum + (r.recorded.durationMs ?? 0), 0);
   const checks = tallyOf(detail);
-  const counted = tests.total > 0 ? tests : checks;
+  // Some runners name only what failed, and count the rest.
+  const most = [...runs.values()]
+    .map(({ recorded: { passed, failed } }) => ({ passed, failed, total: passed + failed }))
+    .reduce((a, b) => (b.total > a.total ? b : a), tests);
+  const counted = most.total > 0 ? most : checks;
   const failed = Math.max(tests.failed, checks.failed);
   const latest = checksNow(detail)
     .filter((c) => c.state !== "notRun" && c.check.by && c.check.atMs)
@@ -134,19 +161,21 @@ export function ChecksPage({ detail }: { detail: TaskDetail }) {
       (last, { check }) => (last && last.atMs >= check.atMs! ? last : { by: check.by!, atMs: check.atMs! }),
       null,
     );
-  const member = latest && detail.people.find((p) => p.name === latest.by);
   const percent = covered && percentOf(covered.covered, covered.lines);
   const wholePercent = covered && percentOf(covered.whole.covered, covered.whole.total);
   const again = canRunAgain(detail, factory);
   const notNow = tx("Checks run again while the newest candidate is being tested");
   const coverage = mode === "coverage";
+  useSaySeen(`task:${task}:checks`, tx(coverage ? "Coverage" : "Tests"));
 
   return (
     <div className={styles.view} data-factory-checks={task}>
       <Toolbar aria-label="Checks" className={styles.toolbar}>
         <Segment
           label={tx("Tests")}
-          count={failed ? tx`${failed} failed` : counted.total ? String(counted.total) : null}
+          count={
+            failed ? t("factory.check.failedCount", { count: failed }) : counted.total ? String(counted.total) : null
+          }
           bad={failed > 0}
           on={!coverage}
           onPick={() => useChecksView.setState({ mode: "tests" })}
@@ -160,14 +189,15 @@ export function ChecksPage({ detail }: { detail: TaskDetail }) {
         <span className={styles.separator} />
         <IconButton
           icon="rerun"
-          title={again ? tx("Run Again") : notNow}
-          aria-label={tx("Run Again")}
+          title={again ? tx("Rerun") : notNow}
+          aria-label={tx("Rerun")}
           shortcut={shortcutLabel("run.rerun")}
           disabled={!again}
           onClick={() => void executeAction("factory.checks.rerun", { task })}
         />
         <IconButton
-          icon="test-failed"
+          icon="rerun"
+          tone="danger"
           title={again ? tx("Rerun Failed Tests") : notNow}
           aria-label={tx("Rerun Failed Tests")}
           shortcut={shortcutLabel("run.rerunFailed")}
@@ -207,9 +237,9 @@ export function ChecksPage({ detail }: { detail: TaskDetail }) {
             </span>
             {latest && (
               <span className={styles.by} {...tooltipAttrs(whenShort(latest.atMs), undefined, true)}>
-                {[personLabel(latest.by, member || undefined), clock(latest.atMs), spent > 0 && took(spent)]
+                {[whoIn(detail, latest.by), clock(latest.atMs), spent > 0 && took(spent)]
                   .filter(Boolean)
-                  .join(", ")}
+                  .join(t("factory.comma"))}
               </span>
             )}
           </>
@@ -219,21 +249,23 @@ export function ChecksPage({ detail }: { detail: TaskDetail }) {
         <CoveragePane task={task} letter={letter} read={read} data={data} covered={covered} files={files} />
       ) : !detail.checks.length ? (
         <p className={styles.empty}>{tx("This task has no checks yet")}</p>
+      ) : reading ? (
+        <div className={styles.waiting}>
+          <Spinner size={18} />
+        </div>
       ) : (
         <div className={styles.body}>
           <TestsTree
-            detail={detail}
             rows={rows}
-            selected={shown?.key ?? null}
+            selected={selected?.key ?? null}
             files={files}
-            onPick={(row) => setPicked(row.key)}
+            onPick={(row) => {
+              setPicked({ row: row.key });
+              if (row.kind === "more") setBeside(shown?.key ?? null);
+            }}
           />
-          {reading ? (
-            <div className={styles.waiting}>
-              <Spinner size={18} />
-            </div>
-          ) : (
-            shown && <RowPane key={shown.key} detail={detail} row={shown} runs={runs} files={files} />
+          {shown && shown.kind !== "more" && (
+            <RowPane key={shown.key} detail={detail} row={shown} runs={runs} files={files} />
           )}
         </div>
       )}

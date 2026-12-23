@@ -1,50 +1,55 @@
-/** What the tests ran of the lines a candidate changes, file by file, with what they left out. */
+/** What the tests ran: the whole report in its folders, and of a file the lines a candidate changes. */
 import clsx from "clsx";
 import { useMemo, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import type { FactoryCoverage } from "@/platform/ipc";
 import { shortcutLabel } from "@/platform/keymap";
-import { Button, Icon, Spinner, Tree } from "@/ui";
+import { Button, fileIconName, Icon, showContextMenu, Spinner, tooltipAttrs, Tree } from "@/ui";
 import { editorService } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { coverageInEditor } from "./checksActions";
 import type { Files } from "./checksModel";
 import { CodeLines } from "./CodeLines";
-import { markOf, percentOf, windowsOf, type ChangedFile, type Covered, type Gap } from "./coverage";
+import {
+  countsOf,
+  markOf,
+  reachedOf,
+  shareOf,
+  windowsOf,
+  type Covered,
+  type Gap,
+  type Measured,
+  type MeasuredFile,
+} from "./coverage";
 import { useRead, type Loaded } from "./proof";
 import { openTaskSubView } from "./taskViews";
 import styles from "./checks.module.css";
 
-const baseOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+const Share = ({ of: [percent, of] }: { of: [string, string] }) => (
+  <span>
+    {percent} <span className={styles.of}>{of}</span>
+  </span>
+);
 
-/** The changed lines of a file as one bar: run, run in part, never run. */
-function Bar({ file }: { file: ChangedFile }) {
+function MeasuredRow({ node, branches }: { node: Measured; branches: boolean }) {
+  const tx = useTx();
+  const counts = countsOf(node);
   return (
-    <span className={styles.bar} aria-hidden="true">
-      {(
-        [
-          ["covered", file.covered],
-          ["partial", file.partial],
-          ["uncovered", file.missed],
-        ] as const
-      ).map(([mark, lines]) => lines > 0 && <i key={mark} className={styles[mark]} style={{ flexGrow: lines }} />)}
-    </span>
-  );
-}
-
-function FileRow({ file }: { file: ChangedFile }) {
-  const reached = file.covered + file.partial;
-  return (
-    <span className={styles.fileRow} data-file={file.path}>
+    <span className={styles.fileRow} data-file={node.path}>
       <span className={styles.fileName}>
-        <Icon name="file" size={14} />
-        <span>{baseOf(file.path)}</span>
+        <Icon name={node.kind === "folder" ? "folder" : fileIconName(node.name)} size={16} />
+        <span>{node.name}</span>
+        {node.kind === "file" && node.changed && (
+          <i
+            className={styles.changed}
+            role="img"
+            aria-label={tx("Changed by this task")}
+            {...tooltipAttrs(tx("Changed by this task"), undefined, true)}
+          />
+        )}
       </span>
-      <span className={styles.measured}>
-        <Bar file={file} />
-        <span>{`${percentOf(reached, file.lines.length)}% (${reached}/${file.lines.length})`}</span>
-      </span>
-      <span>{file.branches > 0 && `${file.branches - file.branchesMissed}/${file.branches}`}</span>
+      <Share of={shareOf(counts.linesCovered, counts.linesTotal)} />
+      {branches && <Share of={shareOf(counts.branchesCovered, counts.branchesTotal)} />}
     </span>
   );
 }
@@ -68,52 +73,56 @@ function GapRow({ gap, onOpen }: { gap: Gap; onOpen: () => void }) {
   );
 }
 
+/** Where a file is opened: what no test runs, else the first line of the change. */
+const lineOf = ({ changed, file }: MeasuredFile) =>
+  changed?.gaps[0]?.from ?? changed?.lines[0]?.line ?? file.lines.find((l) => l.hits === 0)?.line ?? 0;
+
 function FilePane({
   task,
-  letter,
-  file,
+  node,
   data,
   files,
 }: {
   task: number;
-  letter: string;
-  file: ChangedFile;
+  node: MeasuredFile;
   data: FactoryCoverage;
   files: Files;
 }) {
   const tx = useTx();
-  const path = `${files.top}/${file.path}`;
+  const { file, changed } = node;
+  const path = `${files.top}/${node.path}`;
   const source = useRead(`${path}\n${data.atMs}`, () => factoryClient().readFile(path));
-  const marks = useMemo(() => new Map(file.file.lines.map((l) => [l.line, markOf(l)])), [file]);
-  const windows = useMemo(() => windowsOf(file.lines.map((l) => l.line)), [file]);
-  const first = (file.gaps[0] ?? { from: file.lines[0]!.line }).from;
-  const reached = file.covered + file.partial;
+  const marks = useMemo(() => new Map(file.lines.map((l) => [l.line, markOf(l)])), [file]);
+  // Of a file the task leaves alone: what no test runs in it.
+  const { lines, covered, partial, branches, branchesMissed, gaps } = useMemo(
+    () => changed ?? reachedOf(file.lines),
+    [changed, file],
+  );
+  const windows = useMemo(() => {
+    const missed = file.lines.filter((l) => markOf(l) !== "covered");
+    return windowsOf((changed ? lines : missed.length ? missed : lines.slice(0, 12)).map((l) => l.line));
+  }, [changed, file, lines]);
+  const reached = covered + partial;
   return (
     <div className={styles.pane}>
       <header className={styles.head}>
-        <h2 className={styles.mono} title={file.path}>
-          {baseOf(file.path)}
+        <h2 className={styles.mono} title={node.path}>
+          {node.name}
         </h2>
         <span className={styles.quiet}>
-          {file.branches === 0
-            ? tx`changed lines ${reached} of ${file.lines.length}`
-            : file.branchesMissed === 0
-              ? tx`changed lines ${reached} of ${file.lines.length}, every branch`
-              : tx`changed lines ${reached} of ${file.lines.length}, branches ${file.branches - file.branchesMissed} of ${file.branches}`}
+          {!changed
+            ? tx("not changed by this task")
+            : branches === 0
+              ? tx`changed lines ${reached} of ${lines.length}`
+              : branchesMissed === 0
+                ? tx`changed lines ${reached} of ${lines.length}, every branch`
+                : tx`changed lines ${reached} of ${lines.length}, branches ${branches - branchesMissed} of ${branches}`}
         </span>
         <span className={styles.buttons}>
           <Button
             size="small"
-            icon="toolwindow-coverage"
-            title={tx("Shows this coverage in the editor and in the Coverage tool window")}
-            onClick={() => void coverageInEditor(`#${task} ${letter}`, data.suite, files.top, file.path, first)}
-          >
-            Show in Editor
-          </Button>
-          <Button
-            size="small"
             title={[tx("Jump to Source"), shortcutLabel("view.jumpToSource", "F4")].filter(Boolean).join("  ")}
-            onClick={() => openAt(path, first)}
+            onClick={() => openAt(path, lineOf(node))}
           >
             Jump to Source
           </Button>
@@ -123,7 +132,7 @@ function FilePane({
         <Spinner size={16} />
       ) : source.state === "failed" ? (
         <p className={styles.quiet}>{tx("The file is not in the task’s checkout any more.")}</p>
-      ) : (
+      ) : windows.length === 0 ? null : (
         <CodeLines
           path={path}
           text={source.data}
@@ -146,19 +155,16 @@ function FilePane({
           {tx("Not covered")}
         </li>
       </ul>
-      {file.gaps.length > 0 && (
-        <section className={styles.gaps} aria-label={tx("What no test runs")}>
-          <h3>{tx("What no test runs")}</h3>
-          <ul>
-            {file.gaps.map((gap) => (
-              <GapRow
-                key={gap.from}
-                gap={gap}
-                onOpen={() => void openTaskSubView(task, "changes", { path: file.path, line: gap.from + 1 })}
-              />
-            ))}
-          </ul>
-        </section>
+      {changed && gaps.length > 0 && (
+        <ul className={styles.gaps} aria-label={tx("What no test runs")}>
+          {gaps.map((gap) => (
+            <GapRow
+              key={gap.from}
+              gap={gap}
+              onOpen={() => void openTaskSubView(task, "changes", { path: node.path, line: gap.from + 1 })}
+            />
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -184,6 +190,18 @@ export function CoveragePane({
 }) {
   const tx = useTx();
   const [picked, setPicked] = useState<string | null>(null);
+  /** The folders the person opened or closed; the others are open where something changed. */
+  const [turned, setTurned] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const expanded = useMemo(() => {
+    const open = new Set<string>();
+    const visit = (node: Measured) => {
+      if (node.kind === "file") return;
+      if (turned.get(node.path) ?? node.changed) open.add(node.path);
+      node.children.forEach(visit);
+    };
+    covered?.roots.forEach(visit);
+    return open;
+  }, [covered, turned]);
   if (letter !== null && read.state === "loading")
     return (
       <div className={styles.waiting}>
@@ -205,30 +223,50 @@ export function CoveragePane({
         </small>
       </div>
     );
-  const shown = covered.files.find((f) => f.path === picked) ?? covered.files[0];
+  const inTree = fileAt(covered.roots, picked);
+  const shown = inTree ?? covered.files[0] ?? null;
+  const { hasBranches } = data.suite;
+  const jump = (node: Measured) => {
+    if (node.kind === "folder") return false;
+    openAt(`${files.top}/${node.path}`, lineOf(node));
+    return true;
+  };
   return (
     <div className={styles.body}>
-      <div className={clsx(styles.list, styles.table)}>
+      <div className={clsx(styles.list, styles.table, !hasBranches && styles.linesOnly)}>
         <div className={styles.columns} aria-hidden="true">
           <span>{tx("Element")}</span>
-          <span>{tx("Changed lines")}</span>
-          <span>{tx("Branches")}</span>
+          <span>{tx("Line, %")}</span>
+          {hasBranches && <span>{tx("Branch, %")}</span>}
         </div>
-        <Tree<ChangedFile>
-          roots={covered.files}
-          aria-label={tx("Changed files")}
-          getKey={(f) => f.path}
-          getLabel={(f) => baseOf(f.path)}
-          getTooltip={(f) => f.path}
-          getChildren={() => undefined}
-          isExpandable={() => false}
-          isOccurrence={(f) => f.gaps.length > 0}
-          selected={new Set(shown ? [shown.path] : [])}
-          onSelectionChange={(_, f) => f && setPicked(f.path)}
-          onActivate={(f) => openAt(`${files.top}/${f.path}`, (f.gaps[0] ?? { from: f.lines[0]!.line }).from)}
-          onJumpToSource={(f) => openAt(`${files.top}/${f.path}`, (f.gaps[0] ?? { from: f.lines[0]!.line }).from)}
-          renderNode={(f) => <FileRow file={f} />}
-          empty={<p className={styles.empty}>{tx("No changed line is in the report")}</p>}
+        <Tree<Measured>
+          roots={covered.roots}
+          aria-label={tx("Coverage")}
+          getKey={(n) => n.path}
+          getLabel={(n) => n.name}
+          getTooltip={(n) => n.path}
+          getChildren={(n) => (n.kind === "folder" ? n.children : undefined)}
+          isExpandable={(n) => n.kind === "folder"}
+          isOccurrence={(n) => n.kind === "file" && !!n.changed?.gaps.length}
+          expanded={expanded}
+          onExpandedChange={(_, n, open) => setTurned((was) => new Map(was).set(n.path, open))}
+          selected={new Set(picked !== null ? [picked] : shown ? [shown.path] : [])}
+          onSelectionChange={(_, n) => n && setPicked(n.path)}
+          onActivate={jump}
+          onJumpToSource={jump}
+          onContextMenu={(n, _, e) => {
+            if (n?.kind !== "file") return;
+            showContextMenu(e, [
+              { id: "source", label: "Jump to Source", run: () => void jump(n) },
+              {
+                id: "editor",
+                label: "Show in Editor",
+                icon: "toolwindow-coverage",
+                run: () => void coverageInEditor(`#${task} ${letter}`, data.suite, files.top, n.path, lineOf(n)),
+              },
+            ]);
+          }}
+          renderNode={(n) => <MeasuredRow node={n} branches={hasBranches} />}
         />
         {covered.unmeasured.length > 0 && (
           <p className={styles.unmeasured} title={covered.unmeasured.join("\n")}>
@@ -238,7 +276,16 @@ export function CoveragePane({
           </p>
         )}
       </div>
-      {shown && <FilePane key={shown.path} task={task} letter={letter} file={shown} data={data} files={files} />}
+      {shown && <FilePane key={shown.path} task={task} node={shown} data={data} files={files} />}
     </div>
   );
+}
+
+function fileAt(nodes: readonly Measured[], path: string | null): MeasuredFile | null {
+  if (path === null) return null;
+  for (const node of nodes) {
+    const found = node.kind === "folder" ? fileAt(node.children, path) : node.path === path ? node : null;
+    if (found) return found;
+  }
+  return null;
 }

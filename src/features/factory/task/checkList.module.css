@@ -66,7 +66,9 @@
 .passed {
   color: var(--success);
 }
-.failed,
+.wrong {
+  --icon-color: var(--danger);
+}
 .checks small.failed {
   color: var(--danger);
 }
@@ -75,23 +77,18 @@
 }
 .ring {
   flex: none;
-  width: 10px;
-  height: 10px;
-  margin: 3px;
-  border: 1px solid var(--fg-faint);
+  width: 12px;
+  height: 12px;
+  margin: 2px;
+  border: 1.5px dashed var(--fg-faint);
   border-radius: 50%;
   box-sizing: border-box;
 }
 .text {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.whole {
-  padding: 6px 0;
-  white-space: normal;
+  padding-block: 5px;
+  overflow-wrap: anywhere;
 }
 .faces {
   display: flex;

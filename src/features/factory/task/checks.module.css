@@ -47,8 +47,9 @@
   background: var(--bg-tab-hover);
 }
 
-.segment[aria-pressed="true"] {
-  background: var(--bg-toolbar-pressed);
+.segment[aria-pressed="true"],
+.segment[aria-pressed="true"]:hover {
+  background: var(--bg-toolbar-selected);
   color: var(--fg-strong);
 }
 
@@ -94,19 +95,25 @@
 }
 
 .list {
+  --tree-inset: 6px;
+
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 40%;
+  width: 41.5%;
   min-width: 280px;
   min-height: 0;
   border-inline-end: 1px solid var(--border);
 }
 
 .table {
-  --coverage-tracks: minmax(0, 1fr) 160px 64px;
-  width: 46%;
+  --coverage-tracks: minmax(0, 1fr) 124px 96px;
+  width: 48%;
   min-width: 320px;
+}
+
+.linesOnly {
+  --coverage-tracks: minmax(0, 1fr) 124px;
 }
 
 .pane {
@@ -117,6 +124,11 @@
   min-width: 0;
   padding: 10px 16px 16px;
   overflow-y: auto;
+}
+
+/* The pane scrolls: a part of it squeezed below its own height would lie over the next one. */
+.pane > * {
+  flex-shrink: 0;
 }
 
 .waiting {
@@ -147,29 +159,7 @@
   flex: none;
 }
 
-.lines {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 18px;
-}
-
-.first,
-.second {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.second {
-  color: var(--fg-muted);
-  font-size: var(--fs-small);
-}
-
 .name {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -181,8 +171,27 @@
   font-size: var(--fs-small);
 }
 
+.more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  text-align: start;
+}
+
+.new {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--link);
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+}
+
 .side {
   flex: none;
+  margin-inline-start: auto;
   padding-inline-end: 8px;
   color: var(--fg-muted);
   font-size: var(--fs-small);
@@ -292,14 +301,14 @@
   border-radius: var(--radius-small);
 }
 
-.expected {
-  border-color: color-mix(in srgb, var(--success) 40%, transparent);
-  background: color-mix(in srgb, var(--success) 12%, transparent);
+.compared > .expected {
+  border-color: var(--border-feedback-success);
+  background: var(--bg-feedback-success);
 }
 
-.actual {
-  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+.compared > .actual {
+  border-color: var(--border-feedback-error);
+  background: var(--bg-feedback-error);
 }
 
 .compared dt {
@@ -312,7 +321,7 @@
   overflow: auto;
   color: var(--fg-strong);
   font-family: var(--font-mono);
-  font-size: var(--fs-small);
+  font-size: var(--fs-ui);
   line-height: 18px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -321,12 +330,10 @@
 }
 
 .at {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
   color: var(--fg-secondary);
   font-family: var(--font-mono);
   font-size: var(--fs-small);
+  line-height: 18px;
 }
 
 .output {
@@ -334,7 +341,7 @@
   max-height: 320px;
   margin: 0;
   overflow: auto;
-  color: var(--fg-secondary);
+  color: var(--fg-muted);
   font-family: var(--font-mono);
   font-size: var(--fs-small);
   line-height: 18px;
@@ -348,7 +355,7 @@
   flex: none;
   padding: 6px 0;
   overflow-x: auto;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: 6px;
   color: var(--fg-editor);
   font-family: var(--font-mono);
@@ -378,13 +385,18 @@
 
 .line > b {
   flex: none;
-  width: 40px;
+  width: 52px;
   padding-inline-end: 12px;
   color: var(--fg-line-number);
   font-weight: 400;
   text-align: end;
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* The mark takes its width from the number. */
+.line > i + b {
+  width: 49px;
 }
 
 .line > span {
@@ -434,8 +446,8 @@
 .columns {
   flex: none;
   height: 28px;
-  /* The tree's inset and the place of its chevron. */
-  padding-inline: 30px 12px;
+  /* The tree's own insets. */
+  padding-inline: 12px 8px;
   border-bottom: 1px solid var(--border);
   color: var(--fg-muted);
   font-size: var(--fs-small);
@@ -452,12 +464,16 @@
   white-space: nowrap;
 }
 
-.fileName,
-.measured {
+.fileName {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
   min-width: 0;
+}
+
+.fileName > svg {
+  flex: none;
+  color: var(--fg-muted);
 }
 
 .fileName {
@@ -470,13 +486,12 @@
   white-space: nowrap;
 }
 
-.bar {
-  display: flex;
+.changed {
   flex: none;
-  width: 48px;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vcs-modified);
 }
 
 .unmeasured {
@@ -488,7 +503,7 @@
 }
 
 .legend,
-.gaps > ul {
+.gaps {
   padding: 0;
   list-style: none;
 }
@@ -525,6 +540,22 @@
   min-height: 24px;
 }
 
+/* The names keep their room: the counts go before them. */
+@container (min-width: 641px) and (max-width: 900px) {
+  .table {
+    --coverage-tracks: minmax(0, 1fr) 48px 60px;
+    width: 41.5%;
+  }
+
+  .linesOnly {
+    --coverage-tracks: minmax(0, 1fr) 48px;
+  }
+
+  .of {
+    display: none;
+  }
+}
+
 @container (max-width: 640px) {
   .body {
     flex-direction: column;
@@ -537,10 +568,6 @@
     height: 40%;
     border-inline-end: 0;
     border-bottom: 1px solid var(--border);
-  }
-
-  .table {
-    --coverage-tracks: minmax(0, 1fr) 140px 48px;
   }
 
   .compared {

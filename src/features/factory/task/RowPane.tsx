@@ -1,29 +1,31 @@
 /** What the picked row of the Checks view shows: how it went, where it failed, and everything recorded for it. */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FailureCause, Proof, TaskCheck, TaskDetail } from "@/platform/ipc";
 import { shortcutLabel } from "@/platform/keymap";
-import { Button, Spinner } from "@/ui";
+import { basename } from "@/platform/project";
+import { Button, Spinner, tooltipAttrs } from "@/ui";
 import { recordedTests, type RecordedTest } from "@/workbench/contributions";
-import { FileLabel } from "../shared/FileLabel";
 import { clock } from "../shared/format";
 import { proofInFull, proofName } from "../shared/proof-name";
 import { RoleFace } from "../shared/RoleFace";
-import { CodeText, personLabel, Tag } from "../shared/ui";
+import { CodeText, Tag } from "../shared/ui";
 import { openPlace } from "./checksActions";
 import {
   countOf,
+  failedRow,
   findFile,
-  firstFailed,
-  leavesOf,
+  leafRows,
+  messageOf,
   placeOf,
+  whoIn,
   windowOf,
   type CheckRow,
   type Files,
   type FoundFile,
   type ReadRun,
-  type Row,
+  type TestRow,
 } from "./checksModel";
 import { CodeLines } from "./CodeLines";
 import { ProofContent, ProofFacts } from "./ProofContent";
@@ -40,16 +42,15 @@ const CAUSE: Record<FailureCause, string> = {
 };
 
 /** The test of a row to look at: what failed first, or the only one there is. */
-function testIn(row: Row): RecordedTest | undefined {
-  const tests = row.kind === "check" ? row.children.map((c) => c.test) : [row.test];
-  const leaves = leavesOf(tests);
-  return firstFailed(tests) ?? (leaves.length === 1 ? leaves[0] : undefined);
+function testIn(row: CheckRow | TestRow): TestRow | undefined {
+  const leaves = leafRows(row);
+  return failedRow([row]) ?? (leaves.length === 1 ? leaves[0] : undefined);
 }
 
-function useSource(test: RecordedTest | undefined, run: ReadRun | null, files: Files): Loaded<FoundFile | null> {
-  const place = test ? placeOf(test) : null;
-  const key = place && run ? [files.root, run.proof.digest, test!.id, place.path, place.line].join("\n") : null;
-  return useRead(key, () => findFile(files, place!, run!.dir));
+function useSource(row: TestRow | undefined, files: Files): Loaded<FoundFile | null> {
+  const place = row ? placeOf(row.test) : null;
+  const key = place && [files.root, row!.run.proof.digest, row!.test.id, place.path, place.line].join("\n");
+  return useRead(key, () => findFile(files, place!, row!.run.dir));
 }
 
 /** Expected beside actual, as the diff of a failed comparison. */
@@ -113,13 +114,11 @@ function Output({ lines, files, dir }: { lines: readonly string[]; files: Files;
 
 /** One test as it went: the values, the line, the code around it and what it printed. */
 function TestRun({
-  test,
-  run,
+  row: { test, run },
   source,
   files,
 }: {
-  test: RecordedTest;
-  run: ReadRun;
+  row: TestRow;
   source: Loaded<FoundFile | null>;
   files: Files;
 }) {
@@ -128,19 +127,36 @@ function TestRun({
   const place = placeOf(test);
   const found = source.state === "ready" ? source.data : null;
   const line = place?.line ?? (found?.line == null ? null : found.line + 1);
-  const output = useMemo(() => {
-    const lines = [...test.output];
-    while (lines.length && !lines.at(-1)!.trim()) lines.pop();
-    return lines;
-  }, [test]);
+  const said = useMemo(() => messageOf(test, (l) => recordedTests()?.links(l) ?? []), [test]);
+  const time = test.durationMs === undefined ? null : took(test.durationMs);
+  const outcome =
+    time === null || (!failed && test.status !== "passed")
+      ? null
+      : failed
+        ? tx`Failed in ${time}.`
+        : tx`Passed in ${time}.`;
+  // One line of a message and how it ended are one line.
+  const output =
+    outcome === null
+      ? said
+      : said.length === 1
+        ? [`${said[0]!.replace(/[\s.]+$/, "")}. ${outcome}`]
+        : [...said, outcome];
   return (
     <>
       {test.comparison && <Compared of={test.comparison} />}
-      {place && (failed || found) && (
-        <div className={styles.at}>
-          {tx("at")}
-          <FileLabel path={place.path} line={line} onOpen={() => void openPlace(files, place, run.dir)} />
-        </div>
+      {place && failed && (
+        <p className={styles.at}>
+          {tx("at")}{" "}
+          <button
+            type="button"
+            className={styles.link}
+            onClick={() => void openPlace(files, place, run.dir)}
+            {...tooltipAttrs(place.path, undefined, true)}
+          >
+            {line === null ? basename(place.path) : `${basename(place.path)}:${line}`}
+          </button>
+        </p>
       )}
       {found && found.line !== null && (
         <CodeLines
@@ -151,47 +167,38 @@ function TestRun({
           label={tx("The code of the test")}
         />
       )}
-      {output.length > 0 ? (
-        <Output lines={output} files={files} dir={run.dir} />
-      ) : (
-        test.durationMs !== undefined &&
-        !failed && <p className={styles.quiet}>{tx`Passed in ${took(test.durationMs)}`}</p>
-      )}
+      {output.length > 0 && <Output lines={output} files={files} dir={run.dir} />}
     </>
   );
 }
 
 function Head({
   row,
-  name,
   test,
-  run,
   source,
   detail,
   files,
 }: {
-  row: Row;
-  name: string;
-  test: RecordedTest | undefined;
-  run: ReadRun | null;
+  row: CheckRow | TestRow;
+  test: TestRow | undefined;
   source: Loaded<FoundFile | null>;
   detail: TaskDetail;
   files: Files;
 }) {
   const tx = useTx();
-  const place = test && placeOf(test);
+  const place = test && placeOf(test.test);
   const found = source.state === "ready" ? source.data : null;
   const ready = detail.workspace.state === "ready";
   const debuggable = ready && !!found && found.line !== null;
-  const spent = row.kind === "test" ? row.test.durationMs : undefined;
+  const spent = row.kind === "test" && !row.children.length ? row.test.durationMs : undefined;
   return (
     <header className={styles.head}>
       <StateIcon state={stateOf(row)} />
       <h2 className={row.kind === "test" ? styles.mono : undefined}>
-        {row.kind === "check" ? <CodeText>{name}</CodeText> : name}
+        {row.kind === "check" ? <CodeText>{row.name}</CodeText> : row.name}
       </h2>
       {spent !== undefined && <span className={styles.quiet}>{took(spent)}</span>}
-      {place && run && (
+      {place && (
         <span className={styles.buttons}>
           <Button
             size="small"
@@ -206,12 +213,12 @@ function Head({
               void executeAction("factory.checks.debug", { task: detail.card.id, path: found!.path, line: found!.line })
             }
           >
-            Debug This Test
+            Debug
           </Button>
           <Button
             size="small"
             title={[tx("Jump to Source"), shortcutLabel("view.jumpToSource", "F4")].filter(Boolean).join("  ")}
-            onClick={() => void openPlace(files, place, run.dir)}
+            onClick={() => void openPlace(files, place, test.run.dir)}
           >
             Jump to Source
           </Button>
@@ -221,10 +228,40 @@ function Head({
   );
 }
 
-/** Who ran it and what they wrote about it. */
-function Said({ row, detail }: { row: CheckRow; detail: TaskDetail }) {
+const Cause = ({ cause }: { cause: FailureCause }) => {
   const tx = useTx();
-  const { check, state } = row;
+  return <Tag tone={cause === "product" ? "danger" : "warning"}>{tx(CAUSE[cause])}</Tag>;
+};
+
+/** What the Tester wrote about how a check went. */
+function Written({ check: { note, expected, state } }: { check: TaskCheck }) {
+  const tx = useTx();
+  if (!note && !expected) return null;
+  return (
+    <dl className={styles.said}>
+      {note && (
+        <>
+          <dt>{state === "failed" ? tx("What happened") : tx("Note")}</dt>
+          <dd>
+            <CodeText>{note}</CodeText>
+          </dd>
+        </>
+      )}
+      {expected && (
+        <>
+          <dt>{tx("What should happen")}</dt>
+          <dd>
+            <CodeText>{expected}</CodeText>
+          </dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+/** Who tried a check that no test speaks for, and what they wrote. */
+function Said({ row: { check, state }, detail }: { row: CheckRow; detail: TaskDetail }) {
+  const tx = useTx();
   const ran = state !== "notRun";
   const by = ran ? check.by : null;
   const member = by ? detail.people.find((p) => p.name === by) : undefined;
@@ -233,40 +270,37 @@ function Said({ row, detail }: { row: CheckRow; detail: TaskDetail }) {
       <div className={styles.facts}>
         {check.test && <span>{tx`Its test: ${check.test}`}</span>}
         {check.untested && <span>{tx`No test: ${check.untested}`}</span>}
+        {!check.test && !check.untested && <span>{tx("No test is named for it yet")}</span>}
         {by && (
           <span className={styles.who}>
             {member && <RoleFace role={member.role} size={16} />}
-            {check.atMs ? `${personLabel(by, member)}, ${clock(check.atMs)}` : personLabel(by, member)}
+            {check.atMs ? `${whoIn(detail, by)}, ${clock(check.atMs)}` : whoIn(detail, by)}
           </span>
         )}
-        {ran && check.cause && (
-          <Tag tone={check.cause === "product" ? "danger" : "warning"}>{tx(CAUSE[check.cause])}</Tag>
-        )}
+        {ran && check.cause && <Cause cause={check.cause} />}
       </div>
       {!ran && <p className={styles.quiet}>{tx("It has not run on the newest candidate yet")}</p>}
       {state === "running" && <p className={styles.quiet}>{tx("A Tester is running it now")}</p>}
-      {ran && (check.note || check.expected) && (
-        <dl className={styles.said}>
-          {check.note && (
-            <>
-              <dt>{state === "failed" ? tx("What happened") : tx("Note")}</dt>
-              <dd>
-                <CodeText>{check.note}</CodeText>
-              </dd>
-            </>
-          )}
-          {check.expected && (
-            <>
-              <dt>{tx("What should happen")}</dt>
-              <dd>
-                <CodeText>{check.expected}</CodeText>
-              </dd>
-            </>
-          )}
-        </dl>
+      {ran && <Written check={check} />}
+      {!ran && check.proof.length > 0 && check.candidate && (
+        <p className={styles.quiet}>{tx`Recorded on candidate ${check.candidate}, before this one`}</p>
       )}
     </>
   );
+}
+
+/** The checks a test proves, each a way back to the task, with what the Tester wrote. */
+function Proves({ row, detail }: { row: TestRow; detail: TaskDetail }) {
+  const tx = useTx();
+  return row.checks.map((check) => (
+    <div key={check.id} className={styles.proves}>
+      <span>{tx("Proves")}</span>
+      <button type="button" className={styles.link} onClick={() => void openTaskSubView(detail.card.id, null)}>
+        {check.text}
+      </button>
+      {check.cause && row.status === "failed" && <Cause cause={check.cause} />}
+    </div>
+  ));
 }
 
 function Recorded({ proof, listed }: { proof: Proof; listed: boolean }) {
@@ -288,10 +322,25 @@ function Recorded({ proof, listed }: { proof: Proof; listed: boolean }) {
 }
 
 /** Pictures and measurements first, the runs last; the same evidence once. */
-const proofsOf = (check: TaskCheck): Proof[] =>
-  check.proof
+const inOrder = (proofs: readonly Proof[]): Proof[] =>
+  proofs
     .filter((p, i, all) => all.findIndex((q) => q.digest === p.digest) === i)
     .sort((a, b) => Number(a.kind === "log") - Number(b.kind === "log"));
+
+/**
+ * The evidence shown with a row: all of a check's own; of a test that proves one what is no run, for the test
+ * itself shows how that went; of a group its run. A run that was asked for is shown wherever it belongs.
+ */
+function useProofs(row: CheckRow | TestRow): Proof[] {
+  const digest = usePickedProof((s) => s.digest);
+  const [asked, setAsked] = useState<string | null>(null);
+  if (digest !== null && digest !== asked) setAsked(digest);
+  if (row.kind === "check") return inOrder(row.check.proof);
+  return inOrder([
+    ...row.checks.flatMap((c) => c.proof).filter((p) => p.kind !== "log" || p.digest === asked),
+    ...(row.children.length ? [row.run.proof] : []),
+  ]);
+}
 
 export function RowPane({
   detail,
@@ -300,55 +349,38 @@ export function RowPane({
   files,
 }: {
   detail: TaskDetail;
-  row: Row;
+  row: CheckRow | TestRow;
   runs: ReadonlyMap<string, ReadRun>;
   files: Files;
 }) {
   const tx = useTx();
   const test = testIn(row);
-  const source = useSource(test, row.run, files);
+  const source = useSource(test, files);
+  const proofs = useProofs(row);
   const group = row.kind === "test" && row.children.length > 0 ? countOf([row]) : null;
-  const check = row.check;
   return (
     <div className={styles.pane}>
-      <Head
-        row={row}
-        name={row.kind === "check" ? row.check.text : row.test.name}
-        test={test}
-        run={row.run}
-        source={source}
-        detail={detail}
-        files={files}
-      />
-      {row.kind === "check" && <Said row={row} detail={detail} />}
-      {row.kind === "test" && check && (
-        <div className={styles.proves}>
-          <span>{tx("Proves")}</span>
-          <button type="button" className={styles.link} onClick={() => void openTaskSubView(detail.card.id, null)}>
-            {check.text}
-          </button>
-        </div>
-      )}
+      <Head row={row} test={test} source={source} detail={detail} files={files} />
+      {row.kind === "check" ? <Said row={row} detail={detail} /> : <Proves row={row} detail={detail} />}
       {group && (
         <p className={styles.quiet}>
           {group.failed ? tx`${group.passed} passed, ${group.failed} failed` : tx`${group.passed} passed`}
         </p>
       )}
-      {test && row.run && (
+      {test && (
         <>
-          {(row.kind === "check" || group) && <h3 className={styles.mono}>{test.name}</h3>}
-          {source.state === "loading" && placeOf(test) ? (
+          {group && <h3 className={styles.mono}>{test.name}</h3>}
+          {source.state === "loading" && placeOf(test.test) ? (
             <Spinner size={16} />
           ) : (
-            <TestRun test={test} run={row.run} source={source} files={files} />
+            <TestRun row={test} source={source} files={files} />
           )}
         </>
       )}
-      {row.kind === "check" && row.state === "notRun" && row.check.proof.length > 0 && row.check.candidate && (
-        <p className={styles.quiet}>{tx`Recorded on candidate ${row.check.candidate}, before this one`}</p>
-      )}
-      {row.kind === "check" &&
-        proofsOf(row.check).map((p) => <Recorded key={p.digest} proof={p} listed={runs.has(p.digest)} />)}
+      {row.kind === "test" && row.checks.map((check) => <Written key={check.id} check={check} />)}
+      {proofs.map((p) => (
+        <Recorded key={p.digest} proof={p} listed={runs.has(p.digest)} />
+      ))}
     </div>
   );
 }

@@ -1,5 +1,4 @@
 /** "When this is done": each check with how it stands; opened, what every agent did for it. */
-import clsx from "clsx";
 import { useId, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
@@ -8,7 +7,7 @@ import { Icon, Spinner, tooltipAttrs } from "@/ui";
 import { clock } from "../shared/format";
 import { RoleFace } from "../shared/RoleFace";
 import { CodeText } from "../shared/ui";
-import { didFor, worksOf, type Did } from "./standing";
+import { didFor, facesOf, worksOf, type Did } from "./standing";
 import { openTaskSubView, useTaskSubViews, type TaskSubView, type TaskSubViewEntry } from "./taskViews";
 import styles from "./checkList.module.css";
 
@@ -20,7 +19,7 @@ function StateIcon({ state }: { state: CheckState }) {
     case "passed":
       return <Icon name="check" size={16} className={styles.passed} label={tx("Passed")} />;
     case "failed":
-      return <Icon name="close" size={16} className={styles.failed} label={tx("Failed")} />;
+      return <Icon name="problems" size={16} className={styles.wrong} label={tx("Failed")} />;
     case "noRunner":
       return <Icon name="warning" size={16} className={styles.warned} label={tx("It can't be tried here")} />;
     case "notRun":
@@ -93,7 +92,6 @@ function Row({
   const last = did.at(-1);
   // One that went wrong says why without being opened.
   const why = !open && (state === "failed" || state === "noRunner") ? last : undefined;
-  const roles = [...new Set(did.map((d) => d.role))];
   const tip = !did.length
     ? tx("Nothing done for it yet")
     : open
@@ -111,12 +109,12 @@ function Row({
         {...tooltipAttrs(tip, undefined, true)}
       >
         <StateIcon state={state} />
-        <span className={clsx(styles.text, open && styles.whole)}>
+        <span className={styles.text}>
           <CodeText>{check.text}</CodeText>
         </span>
         {!open && !why && (
           <span className={styles.faces}>
-            {roles.map((role) => (
+            {facesOf(did).map((role) => (
               <RoleFace key={role} role={role} size={16} />
             ))}
           </span>
