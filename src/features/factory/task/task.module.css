@@ -38,21 +38,22 @@
   outline: none;
 }
 
-.page h1,
-.page h2,
-.page h3,
-.page p {
+/* Not a Markdown file of the change: it is set as the editor sets it. */
+.page h1:where(:not([data-rendered-markdown] *)),
+.page h2:where(:not([data-rendered-markdown] *)),
+.page h3:where(:not([data-rendered-markdown] *)),
+.page p:where(:not([data-rendered-markdown] *)) {
   margin: 0;
 }
 
-.page h1 {
+.page h1:where(:not([data-rendered-markdown] *)) {
   color: var(--fg-strong);
   font-size: var(--fs-input-large);
   font-weight: 600;
   line-height: 20px;
 }
 
-.page h2 {
+.page h2:where(:not([data-rendered-markdown] *)) {
   color: var(--fg-strong);
   font-size: var(--fs-ui);
   font-weight: 600;
@@ -65,7 +66,7 @@
   font-weight: 400;
 }
 
-.page h3 {
+.page h3:where(:not([data-rendered-markdown] *)) {
   color: var(--fg-secondary);
   font-size: var(--fs-tiny);
   font-weight: 600;

@@ -1,5 +1,5 @@
 /** Software Factory: the Changes view of a task, in the IDE's own diff viewer. */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 async function open(page: Page, screen: string, width = 1440, height = 900) {
@@ -17,21 +17,28 @@ const codeLine = (page: Page, text: string) => page.locator(".cm-line", { hasTex
 const note = (page: Page) => page.locator('[data-thread="note:now"]');
 const comment = (page: Page) => page.locator('[data-thread^="pr:8768"]');
 
-test("the change reads side by side and unified, with the same threads on their lines", async ({ page }) => {
+test("the change reads side by side and unified, with the same threads under the lines they are about", async ({
+  page,
+}) => {
   const done = await open(page, "Changes");
   await expect(page.locator(".cm-merge-a")).toBeVisible();
   await expect(note(page)).toContainText("nothing here the task does not need");
+  // The note is about the first of three added lines: it stands under the last, and they stay together.
   const under = async () => {
-    const line = await codeLine(page, "var now = clock.Now;").boundingBox();
+    const line = await codeLine(page, 'return Refuse("Shop is closed");').boundingBox();
     const card = await note(page).boundingBox();
     return card!.y - (line!.y + line!.height);
   };
   expect(await under()).toBeGreaterThanOrEqual(0);
   expect(await under()).toBeLessThan(16);
+  const first = (await codeLine(page, "var now = clock.Now;").boundingBox())!;
+  const second = (await codeLine(page, "if (now >= shop.ClosesAt)").boundingBox())!;
+  expect(second.y - (first.y + first.height)).toBeLessThan(1);
 
   await toolbar(page).getByRole("button", { name: "Unified Viewer" }).click();
   await expect(page.locator(".cm-merge-a")).toHaveCount(0);
   await expect(note(page)).toBeVisible();
+  expect(await under()).toBeGreaterThanOrEqual(0);
   expect(await under()).toBeLessThan(16);
   done();
 });
@@ -164,5 +171,122 @@ test("unified, with coverage of the changed lines on request", async ({ page }) 
   const files = page.getByRole("dialog", { name: "Changed files" });
   await files.getByRole("treeitem", { name: /OrderService\.cs/ }).dblclick();
   await expect(page.locator(".cm-factoryCoverageBar")).toHaveCount(4);
+  done();
+});
+
+const rendered = (page: Page) => page.getByRole("document", { name: "Rendered Markdown diff" });
+const top = (at: Locator) => at.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+/** Where it is once the scrolling is done. */
+async function settled(at: Locator) {
+  let last = Number.NaN;
+  await expect
+    .poll(async () => {
+      const [before, now] = [last, await top(at)];
+      last = now;
+      return now === before;
+    })
+    .toBe(true);
+  return last;
+}
+
+test("a rendered document folds what is unchanged, and opens it by click and by keyboard", async ({ page }) => {
+  const done = await open(page, "ChangesReadme");
+  const doc = rendered(page);
+  const folds = doc.locator("details:not([open]) > summary");
+  await expect(folds).toHaveText(["38 unchanged lines", "14 unchanged lines"]);
+  await expect(doc.getByRole("heading", { name: "Getting started" })).toBeHidden();
+  await expect(doc.getByText("An order is refused from closing time on")).toBeInViewport();
+
+  await folds.first().focus();
+  await page.keyboard.press("Enter");
+  await expect(doc.getByRole("heading", { name: "Getting started" })).toBeVisible();
+  await expect(doc).toBeFocused();
+  await folds.first().click();
+  await expect(folds).toHaveCount(0);
+
+  const collapse = toolbar(page).getByRole("button", { name: "Collapse Unchanged Fragments" });
+  await collapse.click();
+  await collapse.click();
+  await expect(folds).toHaveCount(2);
+  // The document's own headings, not those of the task's page.
+  const size = (at: Locator) => at.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+  expect(await size(doc.getByRole("heading", { name: "The states of an order" }))).toBeGreaterThan(
+    await size(doc.getByText("The clock of the server decides")),
+  );
+  expect(await doc.evaluate((el) => getComputedStyle(el).overflowX)).toBe("hidden");
+  done();
+});
+
+test("the next difference of a rendered document is counted, marked and scrolled to", async ({ page }) => {
+  const done = await open(page, "ChangesReadme", 1440, 600);
+  const doc = rendered(page);
+  const row = doc.getByRole("row", { name: /Order for tomorrow/ });
+  await expect(toolbar(page)).toContainText("1 of 2 differences");
+  await expect(row).not.toBeInViewport();
+  await toolbar(page).getByRole("button", { name: "Next Difference" }).click();
+  await expect(toolbar(page)).toContainText("2 of 2 differences");
+  await expect(row).toBeInViewport();
+  await expect(row).toHaveAttribute("data-current");
+  await page.keyboard.press("Shift+F7");
+  await expect(toolbar(page)).toContainText("1 of 2 differences");
+  await expect(doc.getByText("An order is refused from closing time on")).toBeInViewport();
+
+  // The text has the same difference, and its own controls again.
+  const preview = toolbar(page).getByRole("button", { name: "Show Rendered Markdown" });
+  await expect(toolbar(page).getByRole("button", { name: /^Unified Viewer: turn off/ })).toBeDisabled();
+  await expect(toolbar(page).getByRole("button", { name: "Show Coverage: this file has none" })).toBeVisible();
+  await preview.click();
+  await expect(toolbar(page)).toContainText("1 of 2 differences");
+  await expect(toolbar(page).getByRole("button", { name: "Side-by-side Viewer" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  done();
+});
+
+test("a comment on an unchanged line shows in the document and in the text", async ({ page }) => {
+  const done = await open(page, "ChangesReadme");
+  const said = (within: Locator) => within.locator("[data-thread]", { hasText: "A refused order has no state" });
+  await expect(said(rendered(page))).toBeVisible();
+  await toolbar(page).getByRole("button", { name: "Show Rendered Markdown" }).click();
+  await expect(rendered(page)).toHaveCount(0);
+  await expect(said(page.locator(".cm-merge-b"))).toBeVisible();
+  done();
+});
+
+test("the text keeps its place and its difference when it folds or changes its layout", async ({ page }) => {
+  const done = await open(page, "ChangesReadme");
+  const bar = toolbar(page);
+  await bar.getByRole("button", { name: "Show Rendered Markdown" }).click();
+  await bar.getByRole("button", { name: "Next Difference" }).click();
+  await expect(bar).toContainText("2 of 2 differences");
+  const line = codeLine(page, "Split the order");
+  await expect(line).toBeInViewport();
+  const before = await settled(line);
+  const collapse = bar.getByRole("button", { name: "Collapse Unchanged Fragments" });
+  await collapse.click();
+  await expect(collapse).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(async () => Math.abs((await top(line)) - before)).toBeLessThan(4);
+  await bar.getByRole("button", { name: "Unified Viewer" }).click();
+  await expect(bar).toContainText("2 of 2 differences");
+  await expect(line).toBeInViewport();
+  done();
+});
+
+test("renamed and deleted files are named, and a picture is compared as one", async ({ page }) => {
+  const done = await open(page, "ChangesOtherFiles");
+  const view = page.getByRole("tabpanel").or(page.locator("main")).first();
+  const next = page.getByRole("button", { name: "Compare Next File" });
+  await expect(view).toContainText("docs/orders-at-night.md");
+  await expect(view).toContainText("docs/late-orders.md");
+  await next.click();
+  await expect(view).toContainText("docs/phone-orders.md");
+  await expect(view).toContainText("(deleted)");
+  await next.click();
+  await expect(toolbar(page)).toContainText("Contents are identical");
+  await next.click();
+  await expect(page.getByText("docs/pictures/counter.png")).toBeVisible();
+  await expect(page.getByRole("button", { name: "4/4 files" })).toBeVisible();
+  await expect(page.getByText("320 × 180")).toHaveCount(2);
   done();
 });

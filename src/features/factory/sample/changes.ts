@@ -249,11 +249,129 @@ const orderFlow = ` ### 1. A guest orders
 
  > expect status 200`;
 
+/** What the team also wrote down: read as a document, with what changed far from the top. */
+const orderReadme = ` # Acme Orders
+
+ Takes the orders of a restaurant's guests, passes them to the kitchen and tells the guest when the food
+ is ready to be fetched.
+
+ ## Getting started
+
+ You need the .NET SDK and a database. The first start creates the tables and fills them with one shop.
+
+ \`\`\`bash
+ docker compose up --detach database
+ dotnet run --project src/Orders
+ dotnet test
+ \`\`\`
+
+ The service listens on port 5080. Open \`/health\` to see whether it found its database.
+
+ ## What a guest can do
+
+ - Look at the menu of a shop and at what is sold out today.
+ - Place an order, for now or for a time later the same evening.
+ - Follow the order until it is ready.
+ - Take the order back while the kitchen has not begun.
+ - Order the same again from an earlier visit.
+
+ ## Settings
+
+ Every setting can also be given as an environment variable, with \`ORDERS_\` before its name.
+
+ | Setting | Default | What it does |
+ | --- | --- | --- |
+ | \`Database\` | \`localhost\` | Where the orders are kept |
+ | \`Port\` | \`5080\` | The port of the service |
+ | \`KitchenDelay\` | \`20 min\` | How long the kitchen needs for an order |
+ | \`MaxLines\` | \`40\` | The most dishes in one order |
+
+ ## Opening hours
+
+ A shop has one opening and one closing time for each day of the week.
+
+-Orders are taken at any time. The kitchen finds the late ones in the morning.
++An order is refused from closing time on, and the guest is told that the shop is closed. An order at
++exactly closing time is late too.
+
+ The clock of the server decides, not the one of the guest's phone. A shop that is away for the day refuses
+ every order.
+
+ ## The states of an order
+
+ 1. **Accepted**: the kitchen has it.
+ 2. **Ready**: the guest can fetch it.
+ 3. **Fetched**: it is paid and gone.
+ 4. **Cancelled**: the guest took it back in time.
+
+ An order never goes back to an earlier state. A mistake at the counter is a new order.
+
+ ## Running the flows
+
+ The flows in \`flows/\` call a running service as a guest would. They bring their own shop and remove it
+ again afterwards.
+
+ \`\`\`bash
+ dotnet run --project src/Orders -- --test-clock
+ flows/run.sh place-an-order
+ \`\`\`
+
+ With \`--test-clock\` a request can say what time it is, in the \`X-Test-Clock\` header.
+
+ ## What is refused
+
+ The answer is always status 409 with a reason that can be shown to the guest.
+
+ | Reason | When | What the guest can do |
+ | --- | --- | --- |
+ | \`Shop is away\` | The shop closed for the day | Choose another shop |
+-| \`Too many lines\` | More dishes than \`MaxLines\` | Call the shop |
++| \`Shop is closed\` | From closing time on | Order for tomorrow |
++| \`Too many lines\` | More dishes than \`MaxLines\` | Split the order, or call the shop |
+ | \`Sold out\` | A dish ran out while the guest chose | Choose another dish |
+
+ ## Help
+
+ Ask in the kitchen channel, or open a ticket with the number of the order.`;
+
+export const ORDER_README = "README.md";
+
 const marked: Record<string, string[]> = Object.fromEntries(
   Object.entries({ [ORDER_SERVICE]: orderService, [ORDER_TESTS]: orderTests, [ORDER_FLOW]: orderFlow }).map(
     ([path, text]) => [path, text.split("\n")],
   ),
 );
+
+const markedReadme: Record<string, string[]> = { [ORDER_README]: orderReadme.split("\n") };
+
+/** A renamed page with a change, a removed one, a renamed file without a change, and a picture. */
+const LATE_PAGE = "docs/late-orders.md";
+const LATE_PAGE_BEFORE = "docs/orders-at-night.md";
+const OLD_PAGE = "docs/phone-orders.md";
+const HOURS = "src/Shops/OpeningHours.cs";
+const HOURS_BEFORE = "src/Shops/Hours.cs";
+const PICTURE = "docs/pictures/counter.png";
+
+const latePage = ` # Late orders
+
+ What happens to an order that comes in at the end of the evening.
+
+-The kitchen sees it in the morning.
++It is refused, with the reason.`.split("\n");
+const oldPage = `-# Orders by phone
+-
+-Write the order down and enter it at the counter.`.split("\n");
+const hours = ` namespace Acme.Shops;
+
+ public readonly record struct OpeningHours(TimeOnly OpensAt, TimeOnly ClosesAt);`.split("\n");
+
+const markedOthers: Record<string, string[]> = {
+  [LATE_PAGE]: latePage,
+  [LATE_PAGE_BEFORE]: latePage,
+  [OLD_PAGE]: oldPage,
+  [HOURS]: hours,
+  [HOURS_BEFORE]: hours,
+};
 
 const without = (mark: string, lines: readonly string[]) => lines.filter((l) => !l.startsWith(mark));
 
@@ -262,7 +380,8 @@ const asFirst = (text: string) => text.replace("now >= shop.ClosesAt", "now > sh
 
 /** A file's text at one of the commits; `null` when it is not of this change. */
 export function orderFileAt(path: string, commit: string): string | null {
-  const lines = marked[path.startsWith(`${ROOT}/`) ? path.slice(ROOT.length + 1) : path];
+  const name = path.startsWith(`${ROOT}/`) ? path.slice(ROOT.length + 1) : path;
+  const lines = marked[name] ?? markedReadme[name] ?? markedOthers[name];
   if (!lines || ![BASE, FIRST, HANDED].includes(commit)) return null;
   const text = `${without(commit === BASE ? "+" : "-", lines)
     .map((l) => l.slice(1))
@@ -273,17 +392,48 @@ export function orderFileAt(path: string, commit: string): string | null {
 /** The code of `ORDER_SERVICE` in the second try. */
 export const orderFile = orderFileAt(ORDER_SERVICE, HANDED)!;
 
-export const orderPatch = Object.entries(marked)
-  .map(([path, lines]) =>
-    [
-      `diff --git a/${path} b/${path}`,
-      `--- a/${path}`,
-      `+++ b/${path}`,
-      `@@ -1,${without("+", lines).length} +1,${without("-", lines).length} @@`,
-      ...lines.map((l) => l || " "),
-    ].join("\n"),
-  )
-  .join("\n");
+const patchOf = (files: Readonly<Record<string, readonly string[]>>) =>
+  Object.entries(files)
+    .map(([path, lines]) =>
+      [
+        `diff --git a/${path} b/${path}`,
+        `--- a/${path}`,
+        `+++ b/${path}`,
+        `@@ -1,${without("+", lines).length} +1,${without("-", lines).length} @@`,
+        ...lines.map((l) => l || " "),
+      ].join("\n"),
+    )
+    .join("\n");
+
+export const orderPatch = patchOf(marked);
+
+/** The second try with its README first, for the scene that reads it. */
+export const orderReadmePatches: Record<string, string> = { "52:B": `${patchOf(markedReadme)}\n${orderPatch}` };
+
+/** The second try as files that were renamed, removed or are pictures, for the scene that shows those. */
+export const orderOtherPatches: Record<string, string> = {
+  "52:B": [
+    `diff --git a/${LATE_PAGE_BEFORE} b/${LATE_PAGE}`,
+    `rename from ${LATE_PAGE_BEFORE}`,
+    `rename to ${LATE_PAGE}`,
+    `--- a/${LATE_PAGE_BEFORE}`,
+    `+++ b/${LATE_PAGE}`,
+    "@@ -1,5 +1,5 @@",
+    ...latePage.map((l) => l || " "),
+    `diff --git a/${OLD_PAGE} b/${OLD_PAGE}`,
+    "deleted file mode 100644",
+    `--- a/${OLD_PAGE}`,
+    "+++ /dev/null",
+    "@@ -1,3 +0,0 @@",
+    ...oldPage,
+    `diff --git a/${HOURS_BEFORE} b/${HOURS}`,
+    "similarity index 100%",
+    `rename from ${HOURS_BEFORE}`,
+    `rename to ${HOURS}`,
+    `diff --git a/${PICTURE} b/${PICTURE}`,
+    `Binary files a/${PICTURE} and b/${PICTURE} differ`,
+  ].join("\n"),
+};
 
 /** What each try of #52 changed, and what the second did about the first. */
 export const orderPatches: Record<string, string> = {
@@ -390,6 +540,28 @@ const placingAnOrder: TaskFlow = {
   })),
   run: null,
 };
+
+/** On a line of the README that the change leaves alone, between the two that it changes. */
+const noteOnStates = (): TaskComment =>
+  comment(
+    "note:states",
+    "teamReview",
+    "Reviewer",
+    at("14:59"),
+    "A refused order has no state, so it is right that this list stays as it is.",
+    { role: "reviewer", path: ORDER_README, line: 48, blocking: false, state: "answered" },
+  );
+
+/** #52 with its README among the changed files. */
+export function task52WithReadme(): TaskDetail {
+  const task = task52();
+  const last = task.candidates.length - 1;
+  return {
+    ...task,
+    comments: [...(task.comments ?? []), noteOnStates()],
+    candidates: task.candidates.map((c, i) => (i === last ? { ...c, files: c.files + 1 } : c)),
+  };
+}
 
 /** #52 in review: a note of the Reviewer and a comment on its pull request, each on its line. */
 export function task52(): TaskDetail {

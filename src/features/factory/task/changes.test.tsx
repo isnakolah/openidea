@@ -96,10 +96,11 @@ const thread = (who: string) => screen.findByRole("article", { name: `Comment by
 const lineAbove = (card: HTMLElement) => card.closest(".cm-lineInlay")!.previousElementSibling!.textContent;
 
 describe("the Changes view", () => {
-  it.each(["split", "unified"] as const)("shows a thread under its line, %s", async (mode) => {
+  it.each(["split", "unified"] as const)("shows a thread under the changed lines it is about, %s", async (mode) => {
     show(mode);
     const note = await thread("Reviewer");
-    expect(lineAbove(note)).toBe("        var now = clock.Now;");
+    // It is about the first of three added lines, which stay together.
+    expect(lineAbove(note)).toBe('            return Refuse("Shop is closed");');
     expect(note).toHaveTextContent("Not blocking");
     // What the team answered each other stands in the note.
     expect(note).toHaveTextContent("Review by the team");
@@ -180,7 +181,44 @@ describe("the Changes view", () => {
       [{ type: "commentReply", task: 52, comment: "note:now", text: "Good, keep it." }],
     ]);
     await waitFor(() => expect(within(note).queryByRole("textbox")).toBeNull());
-    expect(lineAbove(note)).toBe("        var now = clock.Now;");
+    expect(lineAbove(note)).toBe('            return Refuse("Shop is closed");');
+  });
+
+  describe("a thread", () => {
+    /** The task with notes on the lines of `path` that hold these texts, and their cards. */
+    const on = async (path: string, ...texts: string[]) => {
+      const lines = orderFileAt(path, "7c1e04d")!.split("\n");
+      const detail = task52();
+      const comments = texts.map((text, i) => ({
+        ...detail.comments![0]!,
+        id: `note:${i}`,
+        author: `Author ${i + 1}`,
+        role: null,
+        path,
+        line: lines.findIndex((l) => l.includes(text)),
+      }));
+      useFactory.setState({ details: new Map([[52, { ...detail, comments }]]) });
+      world.at = { path };
+      show();
+      return Promise.all(texts.map((_, i) => thread(`Author ${i + 1}`)));
+    };
+
+    it("about a line that did not change stands right under it", async () => {
+      const [card] = await on(ORDER_SERVICE, "var shop = shops.Get(order.ShopId);");
+      expect(lineAbove(card!)).toBe("        var shop = shops.Get(order.ShopId);");
+    });
+
+    it("follows the one about an earlier line of the same block", async () => {
+      const [later, first] = await on(ORDER_SERVICE, "now >= shop.ClosesAt", "var now = clock.Now;");
+      expect(lineAbove(first!)).toBe('            return Refuse("Shop is closed");');
+      expect(later!.closest(".cm-lineInlay")!.previousElementSibling).toBe(first!.closest(".cm-lineInlay"));
+    });
+
+    it("stays at its line when the end of the block is far from it", async () => {
+      const [far, near] = await on(ORDER_TESTS, "Refuses_an_order_after_closing", "Refuses_an_order_at_closing_time");
+      expect(lineAbove(far!)).toBe("    public void Refuses_an_order_after_closing()");
+      expect(lineAbove(near!)).toBe("    }");
+    });
   });
 
   it("hides and shows the comments", async () => {
