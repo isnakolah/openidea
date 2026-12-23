@@ -150,8 +150,10 @@
     border-left: 0;
   }
 }
+/* The More menu opens it in Jira and reads it again too. */
 @container ticket (max-width: 520px) {
-  .read {
+  .read,
+  .page .inJira {
     display: none;
   }
 }
