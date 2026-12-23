@@ -1,15 +1,25 @@
 /** A task's tab: its header over its overview, one of its views, its live work, its links or a proof. */
-import { createElement, lazy, Suspense, useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from "react";
+import {
+  createElement,
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
 import { Button, isPopupOpen, Spinner } from "@/ui";
 import { usePaneShown } from "@/ui/paneShown";
-import { maybeEditorService, pickAgent, pickedAgent, useAgentPlace, type EditorInput } from "@/workbench/contributions";
-import { LEAD_ROW, taskRow } from "../place/rows";
+import { pickAgent, pickedAgent, useAgentPlace, type EditorInput } from "@/workbench/contributions";
+import { taskRow } from "../place/rows";
 import { liveOf } from "../place/views";
 import { needsOf } from "../shared/needs";
 import { loadTask, useFactory } from "../store";
-import { landOn, usePlace } from "./open";
+import { landOn, leaveTask, usePlace } from "./open";
 import { Overview } from "./Overview";
 import { tabKey, type TaskTab } from "./places";
 import { useRead } from "./proof";
@@ -46,7 +56,11 @@ function LivePage({ task }: { task: number }) {
         </Button>
       </div>
     );
-  return createElement(Live, { session });
+  return (
+    <div className={styles.live} data-task-scroll="" tabIndex={-1}>
+      {createElement(Live, { session })}
+    </div>
+  );
 }
 
 /** Where Escape means something else: writing, code, and what is open over the page. */
@@ -62,14 +76,60 @@ const Scroll = ({ children }: { children: ReactNode }) => (
 
 const pageIn = (frame: HTMLElement | null) => frame?.querySelector<HTMLElement>("[data-task-scroll]") ?? frame;
 
-/** Around everything the tab shows; its page takes the keyboard when the task was opened here. */
-function Frame({ tab, children }: { tab: TaskTab; children: ReactNode }) {
-  const frame = useRef<HTMLDivElement>(null);
+/** Beside the page, so that it takes the keyboard once the page has loaded, when the task was opened here. */
+function Landing({ tab, frame }: { tab: TaskTab; frame: RefObject<HTMLElement | null> }) {
   const key = tabKey(tab);
   const land = usePlace((s) => s.land === key);
   useEffect(() => {
     if (land) landOn(pageIn(frame.current));
-  }, [land]);
+  }, [land, frame]);
+  return null;
+}
+
+/** What opens over the page and gives the keyboard back when it closes. */
+const OVER = '[role="dialog"], [role="menu"], [role="listbox"], [data-popup]';
+
+/**
+ * A button is often gone once it did its work, or off while the work runs, and the keyboard with it.
+ * It then stays with the page, and with the button when that is on again.
+ */
+function useKeyboardKept(frame: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    let last: HTMLElement | null = null;
+    let wasOff = false;
+    const onIn = (e: FocusEvent) => {
+      last = e.target as HTMLElement;
+      wasOff = false;
+    };
+    const onOut = ({ relatedTarget: to }: FocusEvent) => {
+      if (to instanceof Element && !el.contains(to) && !to.closest(OVER)) last = null;
+    };
+    const changed = new MutationObserver(() => {
+      const at = document.activeElement;
+      if (!last || (at && at !== document.body)) return;
+      if (!last.isConnected) {
+        last = null;
+        pageIn(el)?.focus({ preventScroll: true });
+      } else if (last.matches(":disabled")) wasOff = true;
+      else if (wasOff) last.focus({ preventScroll: true });
+    });
+    el.addEventListener("focusin", onIn);
+    el.addEventListener("focusout", onOut);
+    changed.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+    return () => {
+      changed.disconnect();
+      el.removeEventListener("focusin", onIn);
+      el.removeEventListener("focusout", onOut);
+    };
+  }, [frame]);
+}
+
+/** Around everything the tab shows. */
+function Frame({ tab, children }: { tab: TaskTab; children: ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null);
+  useKeyboardKept(frame);
   useEffect(() => {
     // The editor focuses the tab's wrapper; the page inside is what scrolls.
     const wrapper = frame.current?.closest<HTMLElement>("[data-editor-focus]");
@@ -88,12 +148,7 @@ function Frame({ tab, children }: { tab: TaskTab; children: ReactNode }) {
     e.preventDefault();
     e.stopPropagation();
     if (tab.task && tab.view !== "place") return void openTaskSubView(tab.task, null);
-    pickAgent(LEAD_ROW);
-    // The page that had the keyboard is gone: it is with the one that comes, not nowhere.
-    requestAnimationFrame(() => {
-      const at = document.activeElement;
-      if (!at || at === document.body || at.checkVisibility?.() === false) maybeEditorService()?.focus?.();
-    });
+    leaveTask();
   };
   return (
     <div
@@ -104,7 +159,10 @@ function Frame({ tab, children }: { tab: TaskTab; children: ReactNode }) {
       tabIndex={-1}
       onKeyDown={onKeyDown}
     >
-      <Suspense fallback={<Waiting />}>{children}</Suspense>
+      <Suspense fallback={<Waiting />}>
+        {children}
+        <Landing tab={tab} frame={frame} />
+      </Suspense>
     </div>
   );
 }
@@ -144,8 +202,8 @@ function OfTask({ tab }: { tab: TaskTab }) {
   // A restored tab reads its task again; one opened from the board has it.
   const read = useRead(detail ? null : `${tab.task}`, () => loadTask(tab.task));
   const needs = useMemo(
-    () => (factory && detail ? needsOf(factory, tab.task, detail) : []),
-    [factory, detail, tab.task],
+    () => (factory && detail ? needsOf(factory, tab.task, detail, tx) : []),
+    [factory, detail, tab.task, tx],
   );
   if (!detail && read.state === "failed")
     return (

@@ -21,7 +21,7 @@ import { PlaceBanner, usePlaceBanner } from "./banner";
 import { activateChanges } from "./activateChanges";
 import { activateChecks } from "./checksActions";
 import { tallyOf } from "./checksModel";
-import { openMerge, moveTicket, restartTask } from "./doing";
+import { openMerge, restartTask } from "./doing";
 import { showInPlace } from "./surface";
 import { activateFlows } from "./flowsView";
 import { activateUsage } from "./usageActions";
@@ -29,7 +29,7 @@ import { arrive, canGoBack, editThere, goBack, openTask, showMessage, showTab } 
 import { beforeIt, candidateOf, TASK_KIND, type TaskTab } from "./places";
 import { usePickedProof } from "./proof";
 import { openTaskSubView, registerTaskSubView } from "./taskViews";
-import { handOver, openTicket, TICKET_KIND, type TicketTab } from "./ticket";
+import { handOver, moveTicketTo, openTicket, TICKET_KIND, ticketTitle, type TicketTab } from "./ticket";
 import { reviewActions } from "./reviewActions";
 
 const numberIn = (arg: unknown, key = "task"): number | null => {
@@ -51,6 +51,7 @@ function titleOf(input: EditorInput): string {
   const { details, factory } = useFactory.getState();
   const card = details.get(task)?.card ?? factory?.cards.find((c) => c.id === task);
   const title = card?.title;
+  if (card?.mirror) return ticketTitle(card.mirror.key, title);
   if (card?.review) return `${tx`PR ${card.review.pullRequest}`} ${title}`;
   return title ? `#${task} ${title}` : `#${task}`;
 }
@@ -74,7 +75,10 @@ export function activateTask(): () => void {
       kind: TASK_KIND,
       component: lazyComponent(() => import("./TaskPage").then((m) => m.TaskPage)),
       title: titleOf,
-      icon: (input) => ((input.data as TaskTab).task ? "people" : "image"),
+      icon: (input) => {
+        const { task } = input.data as TaskTab;
+        return mirrored(task) ? "ticket" : task ? "people" : "image";
+      },
       restorable: true,
     }),
     registerTaskSubView({
@@ -90,7 +94,7 @@ export function activateTask(): () => void {
     registerEditorKind({
       kind: TICKET_KIND,
       component: lazyComponent(() => import("./TicketPage").then((m) => m.TicketTabPage)),
-      title: (input) => (input.data as TicketTab).key,
+      title: (input) => ticketTitle((input.data as TicketTab).key),
       icon: () => "ticket",
       restorable: true,
     }),
@@ -127,14 +131,16 @@ export function activateTask(): () => void {
       {
         id: "factory.task.back",
         title: "Back to the Board",
-        description: "Returns from a task to the whole work, or from its files to yours.",
+        description:
+          "Returns from a page of a task to the task, from there to the whole work, or from its files to yours.",
         category: "Software Factory",
         icon: "arrow-left",
         when: "projectOpen",
         // In the editor the same key is Navigate › Back.
         keyWhen: "factoryOpen && !editorFocus",
         enabled: canGoBack,
-        run: () => goBack(),
+        // `{ files: true }`: to your files, whatever page of the task is open.
+        run: ({ arg }) => goBack((arg as { files?: boolean } | null)?.files === true),
       },
       {
         id: "factory.task.worktree",
@@ -150,14 +156,14 @@ export function activateTask(): () => void {
         },
       },
       {
-        // `{ key }`: the ticket's card when the board has one, else its page alone.
+        // `{ key }` or the key alone: the ticket's card when the board has one, else its page alone.
         id: "factory.ticket.open",
         title: "Open Jira Ticket",
         category: "Software Factory",
         hidden: true,
         when: "projectOpen",
         run: async ({ arg }) => {
-          const key = textIn(arg, "key");
+          const key = typeof arg === "string" ? arg : textIn(arg, "key");
           if (key) await openTicket(key);
         },
       },
@@ -261,7 +267,8 @@ export function activateTask(): () => void {
         run: async ({ arg }) => {
           const task = taskIn(arg);
           const to = textIn(arg, "to");
-          if (task !== null && to) await moveTicket(task, to);
+          const key = task === null ? undefined : useFactory.getState().details.get(task)?.ticket?.key;
+          if (key && to) await moveTicketTo(key, to);
         },
       },
       {

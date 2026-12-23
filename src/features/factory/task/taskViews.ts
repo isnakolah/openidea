@@ -1,6 +1,7 @@
 /** The views of a task's page beside its overview: each belongs to its own area, the page draws their tabs. */
 import type { ReactNode } from "react";
 import { create } from "zustand";
+import { t, tx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
 import { showTab } from "./open";
 
@@ -29,12 +30,15 @@ export interface TaskSubViewAt {
 
 const ORDER: readonly TaskSubView[] = ["changes", "checks", "flows", "usage"];
 
-export const SUB_VIEW_TITLES: Record<TaskSubView, string> = {
+const TITLES: Record<TaskSubView, string> = {
   changes: "Changes",
   checks: "Checks",
   flows: "Flows",
   usage: "Usage",
 };
+
+/** The name of a view, translated. */
+export const subViewTitle = (view: TaskSubView) => (view === "usage" ? t("factory.usage") : tx(TITLES[view]));
 
 interface TaskSubViews {
   entries: readonly TaskSubViewEntry[];

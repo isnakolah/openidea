@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
 import type { DiffData } from "@/features/vcs/diffInput";
-import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
+import type { FactorySnapshot, JiraIssue, TaskDetail } from "@/platform/ipc";
 import type { EditorInput } from "@/workbench/contributions";
 import { keepSeen, useLooked } from "../board/updates";
 import { at } from "../sample/people";
@@ -12,10 +13,12 @@ import { task42 } from "../sample/task42";
 import { usageDetail } from "../sample/usage";
 import { useFactory } from "../store";
 import { ChangesPage } from "./ChangesPage";
+import { forgetPlaces } from "./changesView";
+import { rememberTicket } from "./jira";
 import { landOn, usePlace } from "./open";
 import { beforeIt, candidateOf, tabKey, type TaskView } from "./places";
 import { TaskPage } from "./TaskPage";
-import { registerTaskSubView } from "./taskViews";
+import { openTaskSubView, registerTaskSubView, type TaskSubViewAt } from "./taskViews";
 import { short, tokensOf, turnsOf } from "./usage";
 
 const world = vi.hoisted(() => ({
@@ -42,7 +45,7 @@ vi.mock("@/workbench/contributions", async (load) => ({
   ...(await load<object>()),
   editorService: () => ({ openInput: world.opened }),
 }));
-vi.mock("./Activity", () => ({ TaskActivity: () => null }));
+vi.mock("./Activity", () => ({ TaskActivity: ({ last }: { last?: ReactNode }) => <div role="log">{last}</div> }));
 vi.mock("@/features/vcs/DiffEditor", () => ({
   DiffEditor: ({ input }: { input: EditorInput }) => {
     world.shown(input.data);
@@ -63,6 +66,7 @@ const show = (detail: TaskDetail) =>
 beforeEach(() => {
   vi.clearAllMocks();
   world.place = false;
+  forgetPlaces();
   world.diff.mockResolvedValue(patchAToB);
   useFactory.setState(useFactory.getInitialState(), true);
   usePlace.setState({ from: null, show: null, land: null });
@@ -72,14 +76,19 @@ describe("what changed", () => {
   it("shows the change a question proposes before anything is built", () => {
     show(task50());
     useFactory.setState({ factory: tableForTwo({ decisions: [holdDecision] }) });
-    render(<ChangesPage detail={task50()} against={null} />);
+    render(<ChangesPage detail={task50()} />);
     expect(screen.getByText("Nothing is changed until you answer.")).toBeInTheDocument();
   });
 
   const last = () => world.shown.mock.lastCall![0] as DiffData;
+  /** The view as a link opens it. */
+  const changes = async (detail: TaskDetail, at?: TaskSubViewAt) => {
+    await act(() => openTaskSubView(detail.card.id, "changes", at));
+    return render(<ChangesPage detail={detail} />);
+  };
 
   it("compares the real files with the commit the work started from", async () => {
-    render(<ChangesPage detail={task42("10:55")} letter="B" against={null} />);
+    await changes(task42("10:55"), { letter: "B" });
     await screen.findByRole("region", { name: "Diff" });
     const { left, right, chain } = last();
     expect(left).toMatchObject({ type: "rev", rev: "5d20b7f1", label: "Where it started" });
@@ -89,7 +98,7 @@ describe("what changed", () => {
   });
 
   it("compares with an earlier try", async () => {
-    render(<ChangesPage detail={task42("10:55")} letter="B" against="A" />);
+    await changes(task42("10:55"), { letter: "B", against: "A" });
     await screen.findByRole("region", { name: "Diff" });
     expect(world.diff).toHaveBeenCalledWith(42, "B", "A");
     expect(last().left).toMatchObject({ type: "rev", label: "Try A" });
@@ -98,7 +107,7 @@ describe("what changed", () => {
   it("offers no diff when the start is not known", async () => {
     const detail = task42("10:55");
     const candidates = detail.candidates.map((c) => ({ ...c, base: "" }));
-    render(<ChangesPage detail={{ ...detail, candidates }} letter="B" against={null} />);
+    await changes({ ...detail, candidates }, { letter: "B" });
     expect(await screen.findByText(PAY_FOOTER)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open in the Diff Editor" })).toBeNull();
   });
@@ -108,7 +117,7 @@ describe("what changed", () => {
     const grant = detail.grants[0]!;
     const made = candidateOf(detail, grant)!;
     expect([made.letter, beforeIt(detail, made)?.letter]).toEqual(["B", "A"]);
-    render(<ChangesPage detail={detail} letter="B" against="A" grant={grant.id} />);
+    await changes(detail, { letter: "B", against: "A", grant: grant.id });
     expect(screen.getByText("Edited under a grant from the Lead · ended 10:41")).toBeInTheDocument();
     await screen.findByRole("region", { name: "Diff" });
     expect(last()).toMatchObject({ path: `${ROOT}/${INSET}` });
@@ -116,9 +125,40 @@ describe("what changed", () => {
     expect(last().chain).toBeUndefined();
   });
 
-  it("says so when nothing was built under the access yet", () => {
+  it("shows an earlier try when a link asks for it, and leads back to the latest", async () => {
+    await changes(task42("10:55"), { letter: "A" });
+    await screen.findByRole("region", { name: "Diff" });
+    expect(world.diff).toHaveBeenLastCalledWith(42, "A", null);
+    expect(screen.getByText(/^Try A, handed over .* A later one replaced it\.$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show the Latest Try" }));
+    await vi.waitFor(() => expect(world.diff).toHaveBeenLastCalledWith(42, "B", null));
+    expect(screen.queryByText(/A later one replaced it/)).toBeNull();
+  });
+
+  it("leads from what one access changed to all changes", async () => {
+    const detail = task42("10:41");
+    await changes(detail, { letter: "B", against: "A", grant: detail.grants[0]!.id });
+    fireEvent.click(screen.getByRole("button", { name: "Show All Changes" }));
+    await vi.waitFor(() => expect(world.diff).toHaveBeenLastCalledWith(42, "B", null));
+    await screen.findByRole("region", { name: "Diff" });
+    expect(last().chain).toHaveLength(3);
+  });
+
+  it("keeps the try and the file when the reader leaves the view and comes back", async () => {
+    const detail = task42("10:55");
+    const view = await changes(detail, { letter: "A", path: INSET });
+    await screen.findByRole("region", { name: "Diff" });
+    view.unmount();
+    // The tabs of the task ask for nothing.
+    await changes(detail);
+    await screen.findByRole("region", { name: "Diff" });
+    expect(world.diff).toHaveBeenLastCalledWith(42, "A", null);
+    expect(last()).toMatchObject({ path: `${ROOT}/${INSET}` });
+  });
+
+  it("says so when nothing was built under the access yet", async () => {
     const detail = task42("10:33");
-    render(<ChangesPage detail={detail} against={null} grant={detail.grants[0]!.id} />);
+    await changes(detail, { grant: detail.grants[0]!.id });
     expect(screen.getByText("What was changed there shows here once it is built.")).toBeInTheDocument();
   });
 });
@@ -162,16 +202,51 @@ describe("the page of a task", () => {
     expect(world.run).toHaveBeenCalledWith("factory.task.proof", expect.objectContaining({ proof: expect.anything() }));
   });
 
-  it("shows what else a question touches", () => {
+  it("says that a task that asks is with the person", () => {
     open(task50(), { decisions: [holdDecision] });
-    expect(screen.getByRole("heading", { name: "What else it touches" })).toBeInTheDocument();
     expect(properties()).toHaveTextContent("You, to answer");
   });
 
-  it("tells what a finished task cost and which version it is in", () => {
+  it("opens the ticket in the IDE, by its key", () => {
+    const ticket = { key: "CRT-722", title: "Clearer declined-card message", kind: "Bug", url: null };
+    open({ ...task42("10:10"), ticket });
+    fireEvent.click(within(properties()).getByRole("button", { name: "CRT-722" }));
+    expect(world.run).toHaveBeenCalledWith("factory.ticket.open", { key: "CRT-722" });
+  });
+
+  it("opens the ticket of a planned task that the team linked by itself, not one that was handed over", () => {
+    const ticket = { key: "CRT-801", title: "Clearer declined-card message", kind: "Bug", url: null };
+    const planned = { ...task47(), ticket };
+    rememberTicket({ key: "CRT-801", description: "The guest sees a code.", acceptance: [] } as unknown as JiraIssue);
+    const change = {
+      ...task42("10:41").changes[0]!,
+      id: "link",
+      what: "Linked CRT-801",
+      undoable: true,
+      undone: false,
+    };
+    const shown = () => within(screen.getByRole("region", { name: "Jira ticket" }));
+    const { unmount } = open({ ...planned, changes: [change] });
+    expect(shown().getByRole("button", { name: "Less" })).toHaveAttribute("aria-expanded", "true");
+    unmount();
+    open({ ...planned, changes: [] });
+    expect(shown().getByRole("button", { name: "Read" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("names the branch beside the task, but not one that is called what its folder is called", () => {
+    const base = task42("10:10");
+    const at = (branch: string) => ({ ...base, workspace: { ...base.workspace, path: "/work/task-42", branch } });
+    const { unmount } = open(at("task/task-42"));
+    expect(within(properties()).queryByText("Branch")).toBeNull();
+    expect(properties()).toHaveTextContent("Worktreetask-42");
+    unmount();
+    open(at("fix/late-orders"));
+    expect(properties()).toHaveTextContent("Branchfix/late-orders");
+  });
+
+  it("tells what a finished task cost", () => {
     open(task41());
     expect(screen.getByRole("heading", { name: "What works now" })).toBeInTheDocument();
-    expect(properties()).toHaveTextContent(/Version.*6/);
     expect(properties()).toHaveTextContent("Spent$3.20");
     expect(properties()).toHaveTextContent("Nobody, it is done");
   });
@@ -219,27 +294,49 @@ describe("the page of a task", () => {
     const detail = task42("10:24");
     open({ ...detail, silence: { member: "Builder-1", sinceMs: at("10:18"), restarts: 0 } });
     expect(screen.getByText("Stuck")).toBeInTheDocument();
-    expect(screen.getByText(/The Builder has not answered since 10:18/)).toBeInTheDocument();
+    const said = within(screen.getByRole("log"));
+    expect(said.getByText(/The Builder has not answered since 10:18/)).toBeInTheDocument();
+    expect(said.getByRole("button", { name: "Give It to Another Builder" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Restart It Now" }));
     expect(world.run).toHaveBeenCalledWith("factory.task.restart", { task: 42 });
   });
 
-  it("asks who merges when its branch changed the same lines", () => {
-    const detail = task42("10:24");
-    const conflict = { branch: "main", files: [PAY_FOOTER], atMs: at("10:20"), withPerson: true };
+  describe("when its branch changed the same lines", () => {
+    const conflict = { branch: "main", files: [PAY_FOOTER], atMs: at("10:20"), withPerson: false };
     const asked = decision("merge-42-A-1", "Which ones stay?", at("10:22"), { kind: "stuck", task: 42 });
-    open({ ...detail, card: { ...detail.card, state: "needsYou" }, conflict }, { decisions: [asked] });
-    expect(screen.getByText(/main changed the same lines as this task/)).toHaveTextContent("PayFooter.tsx");
-    expect(screen.getByRole("button", { name: "Let the Builder Do It" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open the Merge" }));
-    expect(world.run).toHaveBeenCalledWith("factory.task.merge", { task: 42 });
+    const said = () => screen.getByRole("log");
+
+    it("says that the Builder brings both together, and offers the merge", () => {
+      open({ ...task42("10:24"), conflict });
+      expect(said()).toHaveTextContent(/main changed the same lines as this task.*The Builder is bringing both/);
+      expect(said()).toHaveTextContent("PayFooter.tsx");
+      fireEvent.click(within(said()).getByRole("button", { name: "Open the Merge" }));
+      expect(world.run).toHaveBeenCalledWith("factory.task.merge", { task: 42 });
+    });
+
+    it("leaves the answers to the question that waits for the person", () => {
+      const detail = task42("10:24");
+      open(
+        { ...detail, card: { ...detail.card, state: "needsYou" }, conflict: { ...conflict, withPerson: true } },
+        { decisions: [asked] },
+      );
+      expect(said()).toBeEmptyDOMElement();
+    });
+
+    it("says that it is checked again once the person merged it", () => {
+      const merged = { ...asked, state: "answered" as const, answer: "merged", answeredMs: at("10:23") };
+      open({ ...task42("10:24"), conflict, decisions: [merged] });
+      expect(said()).toHaveTextContent("You brought main and this task together. It is checked again before it lands.");
+      expect(within(said()).queryByRole("button")).toBeNull();
+    });
   });
 });
 
 describe("the views of a task", () => {
-  const usage = () => registerTaskSubView({ id: "usage", count: () => "412k", render: () => <p>What it took</p> });
+  const made = (count: string) => (detail: TaskDetail) => (detail.candidates.length ? count : null);
+  const usage = () => registerTaskSubView({ id: "usage", count: made("412k"), render: () => <p>What it took</p> });
   const changes = () =>
-    registerTaskSubView({ id: "changes", count: () => "3", failed: () => true, render: () => null });
+    registerTaskSubView({ id: "changes", count: made("3"), failed: () => true, render: () => null });
   let off: (() => void)[] = [];
   beforeEach(() => (off = [usage(), changes()]));
   afterEach(() => off.forEach((d) => d()));
@@ -257,6 +354,16 @@ describe("the views of a task", () => {
       expect.objectContaining({ key: "factory.task:42", data: { task: 42, view: "usage" } }),
       expect.anything(),
     );
+  });
+
+  it("have no tab while they have nothing to show, but for the one that is open", () => {
+    off.push(registerTaskSubView({ id: "flows", count: () => null, render: () => <p>No flows</p> }));
+    const { unmount } = open(task42("10:24"));
+    expect(screen.queryByRole("button", { name: "Flows" })).toBeNull();
+    unmount();
+    open(task42("10:24"), {}, "flows");
+    expect(screen.getByRole("button", { name: "Flows" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Back to #42" })).toBeInTheDocument();
   });
 
   it("show their page in place of the overview", () => {
@@ -294,6 +401,24 @@ describe("the keyboard", () => {
     );
     act(() => container.querySelector<HTMLElement>("[data-editor-focus]")!.focus());
     expect(document.activeElement).toBe(container.querySelector("[data-task-scroll]"));
+  });
+
+  it("stays with the page when the button that had it is gone, and with one that is on again", async () => {
+    const detail = task42("10:24");
+    show({ ...detail, silence: { member: "Builder-1", sinceMs: at("10:18"), restarts: 0 } });
+    let ran = () => {};
+    world.run.mockReturnValueOnce(new Promise((done) => (ran = () => done(true))));
+    const { container } = render(<TaskPage input={input} />);
+    const restart = screen.getByRole("button", { name: "Restart It Now" });
+    restart.focus();
+    fireEvent.click(restart);
+    // As a browser does with a button that is turned off.
+    act(() => restart.blur());
+    expect(restart).toBeDisabled();
+    await act(async () => ran());
+    expect(document.activeElement).toBe(restart);
+    act(() => show(detail));
+    await vi.waitFor(() => expect(document.activeElement).toBe(container.querySelector("[data-task-scroll]")));
   });
 
   it("stays with someone who writes", () => {
