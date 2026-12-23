@@ -23,31 +23,35 @@ const MOST: u32 = 200;
 const PULL_REQUESTS: u32 = 200;
 
 /// The tickets now, or `None` when the project names no Jira site.
-pub async fn read(host: &Arc<Host>, root: &Path, cancel: &CancellationToken) -> IdeResult<Option<Vec<MirroredTicket>>> {
+pub async fn read(
+    host: &Arc<Host>,
+    root: &Path,
+    prs: &[AdoPrSummary],
+    cancel: &CancellationToken,
+) -> IdeResult<Option<Vec<MirroredTicket>>> {
     let (client, workflow) = review::jira(host, root).await?;
     let Some(workflow) = workflow.filter(|w| w.jira.is_some()) else { return Ok(None) };
     let assigned = ide_jira::api::search_commented(&client, ASSIGNED, MOST, cancel).await?;
     // Following is an extra: a site that refuses the query still shows the person's own.
     let following = ide_jira::api::search_commented(&client, FOLLOWING, MOST, cancel).await.unwrap_or_default();
-    let prs = pull_requests(host, root, cancel).await;
     let mut out: Vec<MirroredTicket> = Vec::new();
     for (issues, kind) in [(assigned, MirrorKind::Assigned), (following, MirrorKind::Following)] {
         for issue in issues {
             if !out.iter().any(|t| t.mirror.key == issue.key) {
-                out.push(ticket(&issue, kind, &workflow, &prs));
+                out.push(ticket(&issue, kind, &workflow, prs));
             }
         }
     }
     Ok(Some(out))
 }
 
-/// Recent pull requests of the project's repository; none when it is not on Azure DevOps.
-async fn pull_requests(host: &Arc<Host>, root: &Path, cancel: &CancellationToken) -> Vec<AdoPrSummary> {
+/// Recent pull requests of the project's repository; `None` when it is not on Azure DevOps.
+pub async fn pull_requests(host: &Arc<Host>, root: &Path, cancel: &CancellationToken) -> Option<Vec<AdoPrSummary>> {
     let found = {
         let (host, root) = (host.clone(), root.to_path_buf());
         super::blocking(move || review::ado(&host, &root)).await
     };
-    let Ok((client, repo)) = found else { return Vec::new() };
+    let Ok((client, repo)) = found else { return None };
     let mut out = Vec::new();
     for scope in [AdoPrScope::Active, AdoPrScope::Completed] {
         let query = AdoPrQuery { scope, skip: 0, top: PULL_REQUESTS };
@@ -56,7 +60,7 @@ async fn pull_requests(host: &Arc<Host>, root: &Path, cancel: &CancellationToken
             Err(e) => tracing::info!("factory: reading pull requests for Jira tickets: {}", e.message),
         }
     }
-    out
+    Some(out)
 }
 
 fn ticket(issue: &JiraIssueSummary, kind: MirrorKind, workflow: &Workflow, prs: &[AdoPrSummary]) -> MirroredTicket {
@@ -66,7 +70,7 @@ fn ticket(issue: &JiraIssueSummary, kind: MirrorKind, workflow: &Workflow, prs: 
     MirroredTicket {
         title: issue.summary.clone(),
         url: issue.url.clone(),
-        state: column(&name, category.as_deref(), workflow),
+        state: column(&name, category.as_deref(), Some(workflow)),
         mirror: Mirror {
             kind,
             key: issue.key.clone(),
@@ -90,13 +94,7 @@ pub async fn moved(host: &Arc<Host>, window: &str, key: &str, outcome: &JiraTran
         let Some(factory) = host.factory.of(host, window).await? else { return Ok(()) };
         let root = host.factory.paths(host, window)?.root;
         let Some(workflow) = super::blocking(move || Ok(review::workflow(&root))).await? else { return Ok(()) };
-        let category = outcome.transition.as_ref().and_then(|t| t.to.as_ref()).and_then(|s| s.category.clone());
-        let ticket = MovedTicket {
-            key: ide_jira::normalize_issue_key(key)?,
-            status: outcome.status.clone(),
-            state: column(&outcome.status, category.as_deref(), &workflow),
-            category,
-        };
+        let ticket = moved_ticket(&ide_jira::normalize_issue_key(key)?, outcome, Some(&workflow));
         factory.record(move |c| ide_factory::engine::mirror::moved(c, &ticket)).await
     };
     let shown: IdeResult<()> = shown.await;
@@ -105,11 +103,25 @@ pub async fn moved(host: &Arc<Host>, window: &str, key: &str, outcome: &JiraTran
     }
 }
 
+/// Where ticket `key` stands after `outcome`, for its cards.
+pub fn moved_ticket(key: &str, outcome: &JiraTransitionOutcome, workflow: Option<&Workflow>) -> MovedTicket {
+    let category = outcome.transition.as_ref().and_then(|t| t.to.as_ref()).and_then(|s| s.category.clone());
+    MovedTicket {
+        key: key.to_owned(),
+        status: outcome.status.clone(),
+        state: column(&outcome.status, category.as_deref(), workflow),
+        category,
+    }
+}
+
 /// The board's column for a Jira status: the workflow's own steps first (`start`, `review`,
 /// `merged`), then the status's words, then its category.
-pub fn column(status: &str, category: Option<&str>, workflow: &Workflow) -> TaskState {
+pub fn column(status: &str, category: Option<&str>, workflow: Option<&Workflow>) -> TaskState {
     let is = |step: &str| {
-        workflow.jira.as_ref().and_then(|j| j.transitions.get(step)).is_some_and(|s| s.eq_ignore_ascii_case(status))
+        workflow
+            .and_then(|w| w.jira.as_ref())
+            .and_then(|j| j.transitions.get(step))
+            .is_some_and(|s| s.eq_ignore_ascii_case(status))
     };
     if is("review") {
         return TaskState::Review;
@@ -185,7 +197,7 @@ mod tests {
     #[test]
     fn each_status_has_its_column() {
         let w = certmngr();
-        let at = |s: &str, c: Option<&str>| column(s, c, &w);
+        let at = |s: &str, c: Option<&str>| column(s, c, Some(&w));
         assert_eq!(at("ToDo", Some("new")), TaskState::Planned);
         assert_eq!(at("Backlog", Some("new")), TaskState::Planned);
         assert_eq!(at("In Progress", Some("indeterminate")), TaskState::Building);

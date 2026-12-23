@@ -2,6 +2,7 @@
 //! session's credential ([`ide_agent::FactorySeats`]), never from an argument, and every change
 //! goes through the same [`ide_factory::Factory::act`] as the person's window.
 
+use super::on_word::MoveTickets;
 use super::runner::Running;
 use super::{checks, confine, flow_runs, gate, git, prompts, versions};
 use ide_agent::{AgentTaskFactory, FactoryCall, FactorySeats};
@@ -29,12 +30,17 @@ const PROOF_LINES: usize = 200;
 const PROOF_BYTES: usize = 24 << 10;
 /// A command that passed is run once more, unless it took longer than this.
 const REPEATED: Duration = Duration::from_secs(60);
+/// Goes to Jira, so the host carries it out ([`super::on_word`]).
+const MOVE_TICKETS: &str = "moveTickets";
 /// What `board_lead` may ask for; everything else has its own tool or is the person's.
 const LEAD_ACTIONS: &[&str] = &[
     "editTask",
     "orderPlanned",
     "setAside",
     "takeBack",
+    "markDone",
+    "reopen",
+    MOVE_TICKETS,
     "restart",
     "link",
     "unlink",
@@ -57,6 +63,8 @@ const LEAD_ACTIONS: &[&str] = &[
     "forgetLesson",
     "draftComment",
     "noteTouches",
+    "linkTicket",
+    "noTicket",
     "answerProposal",
 ];
 
@@ -438,7 +446,9 @@ fn list() -> Vec<Tool> {
             "board_lead",
             "Lead: everything else you decide. `action.type` with its fields: editTask {task, revision, change: {title, goal, \
              size, priority, includes, excludes, mayTouch, after, checks, personJudges}}; orderPlanned {tasks}; setAside {task, reason}; \
-             takeBack {task}; restart {task}; link {task, kind, to, note}; answerAccess {grant, revision, answer: approveForTask | \
+             takeBack {task}; markDone {tasks, message} closes tasks without proof because the person said they are done, `message` being \
+             the id of what they wrote; reopen {tasks, message} takes that back when they ask; moveTickets {tickets: [\"ABC-1\"], to, message} \
+             moves Jira tickets to the status the person asked for; restart {task}; link {task, kind, to, note}; answerAccess {grant, revision, answer: approveForTask | \
              approveOnce | approveUntilHandoff | narrow | deny | escalate, note}; revokeAccess {grant}; recordChange {task, what, why, \
              wouldAsk}; setModel {member, model, effort, reason}; replaceMember {member, reason}; addSpecialist {name, \
              responsibility, tools}; addCriterion {task, text}; assignEdit {edit, task}; recreateWorkspace {task}; cleanUp; \
@@ -446,7 +456,8 @@ fn list() -> Vec<Tool> {
              finishGoal {items: [{text, tasks, note}], note} with each line of the goal, the done tasks that prove it, and in note how \
              the person starts it (the factory then has the whole product tried by itself); remember {text, why, paths} for what the next one should know; forgetLesson {lesson}; \
              draftComment {ticket, text} for a comment the person posts on a Jira ticket; noteTouches {ticket, endpoints: [{method, path, \
-             flows}], files} for where a ticket is in the code, `flows` being how many API flows call it if you looked; answerProposal \
+             flows}], files} for where a ticket is in the code, `flows` being how many API flows call it if you looked; linkTicket {task, ticket, \
+             why} for the Jira ticket a task is about, `why` in a few words; noTicket {task, why} when none is about it; answerProposal \
              {proposal, approve}.",
             true,
             json!({
@@ -955,7 +966,18 @@ async fn call(
             let WriteStandup { summary, items, reply_to, remember, short, people } = args(arguments)?;
             FactoryAction::StandupWrite { text: StandupText { summary, items, reply_to, remember, short, people } }
         }
-        "board_lead" => lead(args::<LeadAction>(arguments)?.action)?,
+        "board_lead" => {
+            let action = args::<LeadAction>(arguments)?.action;
+            if action.get("type").and_then(Value::as_str) == Some(MOVE_TICKETS) {
+                let moves = moves(role, action)?;
+                let site = super::on_word::Site::of(&*running.host()?, &running.paths().root).await?;
+                let moved = super::on_word::move_tickets(&site, &running.factory, &seat.member, &moves, &cancel);
+                let told = super::erase(moved).await?;
+                running.acted(&seat.member);
+                return Ok(told);
+            }
+            lead(action)?
+        }
         "design_save" => return super::erase(save(running, actor, seat, args(arguments)?)).await,
         "design_comment" => {
             let c: CommentOn = args(arguments)?;
@@ -987,7 +1009,13 @@ async fn call(
     };
     let taken = matches!(action, FactoryAction::Take { .. });
     let drawn = super::is_design(&action);
-    let receipt = super::erase(running.factory.act(actor.clone(), request(action))).await?;
+    let receipt = if let FactoryAction::LinkTicket { ticket, .. } = &action {
+        // Read in Jira first: nothing is linked to a ticket that is not there.
+        let ticket = super::review::find_ticket(&*running.host()?, &running.paths().root, ticket).await?;
+        super::erase(running.factory.link_ticket(actor.clone(), request(action), ticket)).await?
+    } else {
+        super::erase(running.factory.act(actor.clone(), request(action))).await?
+    };
     if let Some((task, person, proof)) = news {
         tell(running, actor, task, person, proof).await;
     }
@@ -1076,6 +1104,14 @@ fn ask(role: Role, seat: &AgentTaskFactory, a: Ask) -> IdeResult<FactoryAction> 
             blocks: a.blocks,
         },
     })
+}
+
+fn moves(role: Role, action: Value) -> IdeResult<MoveTickets> {
+    if role != Role::Lead {
+        return Err(IdeError::invalid("Only the Lead does this, when the person asks. Ask with @Lead."));
+    }
+    serde_json::from_value(action)
+        .map_err(|e| IdeError::invalid(format!("The fields of {MOVE_TICKETS} don't fit: {e}")))
 }
 
 /// One of the Lead's actions, as the window would ask for it.
@@ -1682,7 +1718,14 @@ fn overview(s: &State, own: Option<u32>, role: Role) -> String {
         .tasks
         .values()
         .filter(|t| t.card.state == TaskState::Done && !t.is_mirror())
-        .map(|t| format!("#{} {}", t.card.id, t.card.title))
+        .map(|t| {
+            let word = match (t.is_closed_on_word(), t.merged_outside()) {
+                (false, _) => "",
+                (_, None) => " (the person said so; nothing proves it)",
+                (_, Some(_)) => " (merged outside the factory; nothing proves its checks)",
+            };
+            format!("#{} {}{word}", t.card.id, t.card.title)
+        })
         .collect();
     list(&mut out, "\nDone", &done[done.len().saturating_sub(15)..]);
     // Jira's own tickets: shown on the board, nobody's work until the person hands one over.
@@ -1692,10 +1735,15 @@ fn overview(s: &State, own: Option<u32>, role: Role) -> String {
         .filter_map(|t| {
             let m = t.card.mirror.as_ref()?;
             let kind = if m.kind == ide_factory::MirrorKind::Following { ", followed" } else { "" };
-            Some(format!("#{} {} {} ({}{kind})", t.card.id, m.key, t.card.title, m.status))
+            let work = engine::worked::on(s, &m.key).map(|w| format!(" · others work on it: {w}")).unwrap_or_default();
+            Some(format!("#{} {} {} ({}{kind}){work}", t.card.id, m.key, t.card.title, m.status))
         })
         .collect();
-    list(&mut out, "\nThe person's Jira tickets (theirs until they hand one to the team)", &jira);
+    list(
+        &mut out,
+        "\nThe person's Jira tickets (theirs until they hand one to the team; move one only when they ask)",
+        &jira,
+    );
     out.push_str("\nTeam:\n");
     for m in s.members.iter().filter(|m| m.state != MemberState::Gone) {
         let doing = match m.task {
@@ -1974,6 +2022,25 @@ mod tests {
         );
         let wrong = lead(json!({ "type": "setAside", "task": 3 })).unwrap_err().message;
         assert!(wrong.contains("reason"), "{wrong}");
+    }
+
+    #[test]
+    fn what_the_person_orders_names_their_message() {
+        let mark = lead(json!({ "type": "markDone", "tasks": [3, 4], "message": "m7" })).unwrap();
+        assert!(matches!(mark, FactoryAction::MarkDone { tasks, message: Some(_) } if tasks == [3, 4]));
+        assert!(matches!(
+            lead(json!({ "type": "reopen", "tasks": [3], "message": "m8" })),
+            Ok(FactoryAction::Reopen { .. })
+        ));
+        let order = || json!({ "type": "moveTickets", "tickets": ["ABC-1"], "to": "Done", "message": "m7" });
+        let read = moves(Role::Lead, order()).unwrap();
+        assert_eq!(
+            (read.tickets.as_slice(), read.to.as_str(), read.message.as_str()),
+            (&["ABC-1".to_owned()][..], "Done", "m7")
+        );
+        assert!(moves(Role::Builder, order()).unwrap_err().message.contains("Only the Lead"));
+        let unsaid = json!({ "type": "moveTickets", "tickets": ["ABC-1"], "to": "Done" });
+        assert!(moves(Role::Lead, unsaid).unwrap_err().message.contains("message"));
     }
 
     #[test]

@@ -294,7 +294,7 @@ pub fn ticket_key(keys: &[String], project: Option<&str>) -> Result<String, Stri
     }
 }
 
-/// How a lookup of `key` ended: a ticket Jira doesn't have is asked for, one it couldn't be asked
+/// How a lookup of `key` ended: one Jira doesn't have the Lead looks for, one it couldn't be asked
 /// about is looked up again later.
 pub fn ticket_outcome(key: &str, found: IdeResult<Ticket>) -> EffectOutcome {
     match found {
@@ -492,7 +492,7 @@ mod tests {
     }
 
     #[test]
-    fn a_ticket_jira_lacks_is_asked_for_and_one_it_could_not_be_asked_about_is_looked_up_again() {
+    fn a_ticket_jira_lacks_is_reported_and_one_it_could_not_be_asked_about_is_looked_up_again() {
         assert_eq!(ticket_outcome("CRT-692", Ok(ticket())), EffectOutcome::TicketFound { ticket: ticket() });
         let missing = IdeError::new(ErrorKind::NotFound, "Issue Does Not Exist");
         assert_eq!(

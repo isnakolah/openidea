@@ -162,18 +162,7 @@ pub async fn factory_read_comments(
     read
 }
 
-/// The key an answer links its task to, when it is one.
-fn linked_ticket(action: &FactoryAction) -> Option<String> {
-    match action {
-        FactoryAction::Decide { decision, option, note, .. } if decision.starts_with("ticket-") && option == "link" => {
-            note.as_deref().map(str::trim).filter(|n| !n.is_empty()).map(str::to_owned)
-        }
-        _ => None,
-    }
-}
-
-/// One change asked by the person at this window. A ticket it links is looked up in Jira first, and
-/// what they do with a comment in Jira or on a pull request is done there before the record says so.
+/// One change asked by the person at this window. What they do with a comment or a move of a ticket outside is done there before the record says so.
 #[command(trust = trusted)]
 pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
     let factory = host.factory.required(host, window).await?;
@@ -188,19 +177,16 @@ pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest
         }
         return Ok(receipt);
     }
+    if let Some(step) = crate::factory::on_word::undoes(&factory, &request.action).await? {
+        let root = host.factory.paths(host, window)?.root;
+        crate::factory::on_word::undo(host, &root, &factory, &request.action, &step).await?;
+    }
     let drawn = crate::factory::is_design(&request.action);
     if let FactoryAction::StartReview { pull_request } = &request.action {
         let root = host.factory.paths(host, window)?.root;
         reviewing::reviewable(host, &root, *pull_request).await?;
     }
-    let receipt = match linked_ticket(&request.action) {
-        Some(key) => {
-            let root = host.factory.paths(host, window)?.root;
-            let ticket = crate::factory::review::find_ticket(host, &root, &key).await?;
-            factory.link_ticket(Actor::Person, request, ticket).await?
-        }
-        None => factory.act(Actor::Person, request).await?,
-    };
+    let receipt = factory.act(Actor::Person, request).await?;
     if drawn {
         crate::factory::design_changed(&factory, &host.factory.paths(host, window)?).await;
     }

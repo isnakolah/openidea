@@ -567,7 +567,7 @@ fn status(s: &FactorySnapshot, service: bool) -> String {
     out
 }
 
-fn task_text(d: &TaskDetail) -> String {
+pub(super) fn task_text(d: &TaskDetail) -> String {
     let c = &d.card;
     let mut out = format!("#{} {} · {} · revision {}\n", c.id, line(&c.title), state_word(c.state), c.revision);
     if !c.line.is_empty() {

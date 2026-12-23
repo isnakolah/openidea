@@ -3,7 +3,8 @@
 //! The site is the one a command names, else the project's `.openidea/workflow.toml`
 //! (`[jira] base_url`), else the one a token is saved for. Reads run for the UI and for the
 //! agent's read-only `jira_read_issue` tool; `jira_transition` and `jira_update_fields` write
-//! and are called only from a button the user clicks, never from an agent tool.
+//! and are called only from a button the user clicks, never from an agent tool. The factory's Lead
+//! moves a ticket only on the user's own message (`crate::factory::on_word`).
 
 use super::blocking;
 use crate::Host;
