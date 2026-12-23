@@ -23,7 +23,7 @@ function useColors(text: string, path: string): Colors {
   return colors?.text === text ? colors.colors : null;
 }
 
-function Hunk({ hunk, path }: { hunk: PatchHunk; path: string }) {
+function Hunk({ hunk, path, asked }: { hunk: PatchHunk; path: string; asked?: number }) {
   const tx = useTx();
   const { text, starts } = useMemo(() => {
     const at: number[] = [];
@@ -46,8 +46,16 @@ function Hunk({ hunk, path }: { hunk: PatchHunk; path: string }) {
         const start = starts[i]!;
         const end = start + line.text.length;
         return (
-          // oxlint-disable-next-line react/no-array-index-key -- lines repeat; position in the patch is the identity
-          <div key={i} className={clsx(styles.line, styles[line.kind])}>
+          <div
+            // oxlint-disable-next-line react/no-array-index-key -- lines repeat; position in the patch is the identity
+            key={i}
+            className={clsx(
+              styles.line,
+              styles[line.kind],
+              asked !== undefined && line.after === asked && styles.asked,
+            )}
+            data-line={line.after ?? undefined}
+          >
             <span className={styles.number}>{line.after ?? line.before}</span>
             <span className={styles.sign} aria-label={line.kind === "same" ? undefined : tx(line.kind)}>
               {line.kind === "added" ? "+" : line.kind === "removed" ? "−" : ""}
@@ -63,13 +71,14 @@ function Hunk({ hunk, path }: { hunk: PatchHunk; path: string }) {
 /** Lines of one file drawn before the reader asks for the rest. */
 const LIMIT = 600;
 
-export function PatchView({ file }: { file: PatchFile }) {
+/** `asked`: the line a link came for, 1-based and in the file after the change. */
+export function PatchView({ file, asked }: { file: PatchFile; asked?: number }) {
   const tx = useTx();
   const [all, setAll] = useState(false);
   const lines = file.hunks.reduce((n, h) => n + h.lines.length, 0);
   if (file.binary) return <div className={styles.empty}>{tx("Not a text file")}</div>;
   if (!lines) return <div className={styles.empty}>{tx("Only its name or its rights changed")}</div>;
-  if (lines > LIMIT && !all)
+  if (lines > LIMIT && !all && asked === undefined)
     return (
       <div className={styles.empty}>
         {tx`${lines} changed lines`}{" "}
@@ -83,7 +92,7 @@ export function PatchView({ file }: { file: PatchFile }) {
       <div>
         {file.hunks.map((hunk, i) => (
           // oxlint-disable-next-line react/no-array-index-key -- position in the patch is the identity
-          <Hunk key={i} hunk={hunk} path={file.path} />
+          <Hunk key={i} hunk={hunk} path={file.path} asked={asked} />
         ))}
       </div>
     </div>

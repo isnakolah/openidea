@@ -1,12 +1,78 @@
-/** What the Changes view shows on the lines beside the difference itself. */
+/** What the Changes view shows: the try and the file it is at, and what stands on their lines. */
+import { useCallback, useEffect, useState } from "react";
 import { create } from "zustand";
+import type { DiffData } from "@/features/vcs/diffInput";
+import { useTaskSubViewAt, type TaskSubViewAt } from "./taskViews";
 
 interface ChangesViewState {
   comments: boolean;
+  /** Threads that are resolved or closed too. */
+  resolved: boolean;
   coverage: boolean;
 }
 
-export const useChangesView = create<ChangesViewState>(() => ({ comments: true, coverage: false }));
+export const useChangesView = create<ChangesViewState>(() => ({ comments: true, resolved: false, coverage: false }));
 
 export const toggleComments = () => useChangesView.setState((s) => ({ comments: !s.comments }));
 export const toggleCoverage = () => useChangesView.setState((s) => ({ coverage: !s.coverage }));
+/** Threads show on their lines only while the comments do. */
+export const toggleResolved = () =>
+  useChangesView.setState((s) => (s.resolved && s.comments ? { resolved: false } : { resolved: true, comments: true }));
+
+/** Where in a task's changes the reader is. */
+export interface ChangesPlace {
+  /** The try that was asked for; without one it is the task's current try. */
+  letter?: string;
+  /** The try it is compared with; `null`: where the work started. */
+  against: string | null;
+  grant?: string;
+  /** The file, as the change names it or as a link did. */
+  path?: string;
+  /** 1-based. */
+  line?: number;
+  reveal?: DiffData["reveal"];
+  /** Counts what links asked for: asking twice for a line goes there twice. */
+  turn: number;
+  /** The reader came back: the file opens where the caret was. */
+  back?: boolean;
+}
+
+interface Kept {
+  /** The last request that was followed. */
+  asked: TaskSubViewAt | null;
+  place: ChangesPlace;
+}
+
+const kept = new Map<number, Kept>();
+
+/** Forgets every task's place (tests). */
+export const forgetPlaces = () => kept.clear();
+
+function comeBack(task: number): Kept {
+  const was = kept.get(task);
+  if (!was) return { asked: null, place: { against: null, turn: 0 } };
+  return { ...was, place: { ...was.place, line: undefined, reveal: undefined, back: true } };
+}
+
+function follow({ place }: Kept, asked: TaskSubViewAt | null, current?: string): Kept {
+  if (!asked || (asked.path ?? asked.letter ?? asked.grant ?? asked.against) == null) return { asked, place };
+  const { against = null, grant, path, line } = asked;
+  // A link to the newest try goes on to the next one with it.
+  const letter = asked.letter === current && !grant ? undefined : asked.letter;
+  return { asked, place: { letter, against, grant, path, line, turn: place.turn + 1 } };
+}
+
+/** The place in the changes of `task`: what a link asked for, else where the reader left it. */
+export function useChangesPlace(task: number, current?: string): [ChangesPlace, (to: Partial<ChangesPlace>) => void] {
+  const at = useTaskSubViewAt(task);
+  const [now, setNow] = useState(() => comeBack(task));
+  const shown = at === now.asked ? now : follow(now, at, current);
+  if (shown !== now) setNow(shown);
+  useEffect(() => void kept.set(task, now), [task, now]);
+  const go = useCallback(
+    (to: Partial<ChangesPlace>) =>
+      setNow((n) => ({ ...n, place: { ...n.place, line: undefined, reveal: undefined, back: false, ...to } })),
+    [],
+  );
+  return [shown.place, go];
+}

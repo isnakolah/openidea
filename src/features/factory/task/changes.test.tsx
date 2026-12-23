@@ -1,14 +1,14 @@
 /** The Changes view with the IDE's own diff viewer in it. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { DEFAULT_DIFF_OPTIONS, saveDiffOptions, type DiffMode } from "@/features/vcs/diffOptions";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { DEFAULT_DIFF_OPTIONS, loadDiffOptions, saveDiffOptions, type DiffMode } from "@/features/vcs/diffOptions";
 import { registerDiffViewerProvider } from "@/features/vcs/diffViewerProviders";
 import { useProject } from "@/platform/project";
 import { setInvokeRoute } from "@/platform/tauriCore";
 import { ContextMenuHost } from "@/ui";
 import { useLineCoverage } from "@/workbench/contributions";
-import { ORDER_SERVICE, ORDER_TESTS, orderCoverage, orderFileAt, orderPatch, task52 } from "../sample/changes";
+import { ORDER_SERVICE, ORDER_TESTS, orderCoverage, orderFileAt, orderPatches, task52 } from "../sample/changes";
 import { sampleClient } from "../sample/client";
 import { setScene } from "../sample/scene";
 import { tableForTwo } from "../sample/table";
@@ -17,7 +17,7 @@ import { setCommentBox } from "../shared/comments";
 import { useFactory } from "../store";
 import { ChangesPage } from "./ChangesPage";
 import { changesDiffProvider } from "./changesDiff";
-import { useChangesView } from "./changesView";
+import { forgetPlaces, useChangesView } from "./changesView";
 
 const world = vi.hoisted(() => ({
   at: null as { path?: string; line?: number } | null,
@@ -31,11 +31,19 @@ vi.mock("@/workbench/contributions", async (load) => ({
   notifications: () => ({ notify: world.notify }),
 }));
 
+/** How wide the view is. */
+let width = 1200;
 let off: () => void;
+let wide: MockInstance;
 let send: MockInstance<typeof sampleClient.act>;
 
+// The view loads the viewer when it is first shown; that is not what the first test waits for.
+beforeAll(() => import("@/features/vcs/DiffEditor"), 60_000);
 beforeEach(() => {
   world.at = null;
+  width = 1200;
+  wide = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
+  forgetPlaces();
   vi.clearAllMocks();
   send = vi.spyOn(sampleClient, "act");
   off = registerDiffViewerProvider(changesDiffProvider);
@@ -47,11 +55,12 @@ beforeEach(() => {
   useProject.setState({ project: { root: ROOT } as never });
   const factory = tableForTwo();
   const detail = task52();
-  setScene({ factory, tasks: { 52: detail }, texts: { "52:A": orderPatch } });
+  setScene({ factory, tasks: { 52: detail }, texts: orderPatches });
   useFactory.setState({ factory, details: new Map([[52, detail]]) });
 });
 afterEach(() => {
   cleanup();
+  wide.mockRestore();
   off();
   setInvokeRoute(null);
   setCommentBox(52, null);
@@ -67,12 +76,12 @@ afterEach(() => {
 /** The task as the store has it, which is how its page gets it. */
 function Page() {
   const detail = useFactory((s) => s.details.get(52));
-  return detail ? <ChangesPage detail={detail} against={null} /> : null;
+  return detail ? <ChangesPage detail={detail} /> : null;
 }
 
 function show(mode: DiffMode = "split") {
   saveDiffOptions({ ...DEFAULT_DIFF_OPTIONS, mode, collapse: false });
-  render(
+  return render(
     <>
       <Page />
       <ContextMenuHost />
@@ -93,33 +102,70 @@ describe("the Changes view", () => {
     expect(lineAbove(note)).toBe("        var now = clock.Now;");
     expect(note).toHaveTextContent("Not blocking");
     // What the team answered each other stands in the note.
-    const replies = [...note.querySelectorAll("[data-reply]")].map((r) => r.textContent);
-    expect(replies).toEqual([
-      expect.stringMatching(/^Builder 1.*uses the same reading of the clock/),
-      expect.stringMatching(/^Reviewer.*Agreed, keep it\./),
+    expect(note).toHaveTextContent("Review by the team");
+    expect(note).toHaveTextContent(/Builder 1.*15:00Yes\. The line that accepts the order uses the same reading/);
+    // What they said beyond the answer is one click away.
+    expect(note).not.toHaveTextContent("Agreed, keep it.");
+    const more = within(note).getByRole("button", { name: "What the agents told each other, 3 lines" });
+    fireEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(
+      within(note)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Reviewer → Builder 1 .*could be inlined/),
+      expect.stringMatching(/^Builder 1 → Reviewer .*reads it again/),
+      expect.stringMatching(/^Reviewer → Builder 1 Agreed, keep it\./),
     ]);
   });
 
-  it("resolves the Reviewer's note, which then leaves its line", async () => {
+  it("shows one pane where two leave no room, and keeps the choice for later", async () => {
+    width = 500;
+    show("split");
+    await thread("Reviewer");
+    expect(document.querySelectorAll(".cm-content")).toHaveLength(1);
+    expect(loadDiffOptions().mode).toBe("split");
+  });
+
+  it("folds a resolved note to one line, where it is taken back", async () => {
     show();
     const note = await thread("Reviewer");
-    fireEvent.click(within(note).getByRole("button", { name: "Resolve" }));
-    await waitFor(() => expect(screen.queryByRole("article")).toBeNull());
+    const resolve = within(note).getByRole("button", { name: "Resolve" });
+    resolve.focus();
+    fireEvent.click(resolve);
+    const undo = await within(note).findByRole("button", { name: "Undo" });
     expect(send.mock.calls).toEqual([[{ type: "commentThread", task: 52, comment: "note:now", status: "resolved" }]]);
+    expect(note).toHaveTextContent("Resolved");
+    expect(note).not.toHaveTextContent("variable needed");
+    // Resolve went away with the keyboard on it.
+    await waitFor(() => expect(undo).toHaveFocus());
     const toggle = screen.getByRole("button", { name: "Show Comments" });
     await waitFor(() => expect(toggle).toHaveTextContent("1"));
-    await waitFor(() =>
-      expect(world.notify).toHaveBeenCalledWith(expect.objectContaining({ title: "The note is Resolved." })),
-    );
-    // It left the diff, so what said so brings it back.
-    const [{ actions }] = world.notify.mock.lastCall as [{ actions: { label: string; run: () => void }[] }];
-    expect(actions.map((a) => a.label)).toEqual(["Undo"]);
-    actions[0]!.run();
-    expect(await thread("Reviewer")).toBeInTheDocument();
+    fireEvent.click(undo);
+    await waitFor(() => expect(note).toHaveTextContent("variable needed"));
     expect(send.mock.lastCall).toEqual([{ type: "commentThread", task: 52, comment: "note:now", status: "active" }]);
     await waitFor(() => expect(toggle).toHaveTextContent("2"));
-    await waitFor(() => expect(world.notify.mock.lastCall![0]).toMatchObject({ title: "The note is Active." }));
-    expect(world.notify.mock.lastCall![0]).not.toHaveProperty("actions");
+    await waitFor(() => expect(within(note).getByRole("button", { name: "Reply to the Reviewer" })).toHaveFocus());
+  });
+
+  it("shows resolved threads again when the viewer's settings say so", async () => {
+    const detail = task52();
+    const [note, asked] = detail.comments!;
+    const comments = [{ ...note!, thread: "resolved" as const, state: "closed" as const }, asked!];
+    useFactory.setState({ details: new Map([[52, { ...detail, comments }]]) });
+    show();
+    await waitFor(() => expect(document.querySelector(".cm-content")).toHaveTextContent("Acme.Orders"), {
+      timeout: 5_000,
+    });
+    expect(screen.queryByRole("article")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Settings/ }));
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Show Resolved Comments" }));
+    const shown = await thread("Reviewer");
+    expect(shown).not.toHaveTextContent("variable needed");
+    fireEvent.click(within(shown).getByRole("button", { name: "Show the Comment" }));
+    expect(shown).toHaveTextContent("variable needed");
+    expect(within(shown).getByRole("button", { name: "Reopen" })).toBeInTheDocument();
   });
 
   it("answers the Reviewer's note on its line", async () => {
@@ -157,12 +203,28 @@ describe("the Changes view", () => {
     await waitFor(() => expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(101));
   });
 
+  it("keeps the keyboard in the diff when it goes on to another file, and the file when the reader comes back", async () => {
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const first = show();
+    await thread("Reviewer");
+    fireEvent.click(screen.getByRole("button", { name: "Compare Next File" }));
+    await thread("Noor Bakr");
+    await waitFor(() => expect(document.activeElement).toHaveClass("cm-content"));
+    first.unmount();
+    show();
+    await thread("Noor Bakr");
+    expect(screen.getByRole("button", { name: "2/3 files" })).toBeInTheDocument();
+    focused.mockRestore();
+  });
+
   it("names both sides, the worktree and the pull request", async () => {
     show();
     await thread("Reviewer");
     expect(screen.getByText("main")).toBeInTheDocument();
     expect(screen.getByText("fix/CRT-733-refuse-late-orders")).toBeInTheDocument();
     expect(screen.getByText("worktree")).toBeInTheDocument();
+    // The file as the project names it, on both sides.
+    expect(screen.getAllByTitle(new RegExp(`(main|orders) ${ORDER_SERVICE}$`))).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Pull request 8768" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "1/3 files" })).toBeInTheDocument();
   });
