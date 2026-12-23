@@ -1,7 +1,7 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { FactoryAction, FactorySnapshot } from "@/platform/ipc";
+import type { FactoryAction, FactorySnapshot, Meter } from "@/platform/ipc";
 import { provideTalk, type TalkProps } from "@/workbench/contributions";
 import { emptyBox, useBox } from "../place/context";
 import { sampleClient } from "../sample/client";
@@ -85,6 +85,39 @@ describe("the conversation with the Lead", () => {
     expect(screen.getByRole("button", { name: /^Plan.*stage 5 of 9/ })).toBeInTheDocument();
   });
 
+  it("opens the plan to what was agreed, in place", () => {
+    const base = tableForTwo();
+    const plan = { ...base.plan, summary: "Guests pay on a phone." };
+    const delegation = { ...base.delegation, alwaysAsk: ["Payment rules", "Publishing"] };
+    const spend = (over: Partial<Meter>) => ({ ...base.usage, spendUsd: { ...base.usage.spendUsd, ...over } });
+    show({ plan, delegation, usage: spend({ used: 21, limit: null }) });
+    const row = screen.getByRole("button", { name: /^Plan/ });
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Guests pay on a phone.")).toBeNull();
+    fireEvent.click(row);
+    expect(row).toHaveAttribute("aria-expanded", "true");
+    const facts = document.getElementById(row.getAttribute("aria-controls")!)!;
+    expect([...facts.querySelectorAll("div")].map((d) => [...d.children].map((c) => c.textContent))).toEqual([
+      ["Goal", "Guests pay on a phone."],
+      ["Only you", "Payment rules, Publishing"],
+      ["Spent", "$21 so far. No limit is set."],
+    ]);
+    act(() =>
+      useFactory.setState((s) => ({
+        factory: {
+          ...s.factory!,
+          plan: { ...plan, summary: "" },
+          usage: spend({ used: 21, limit: 60, estimate: true }),
+        },
+      })),
+    );
+    expect(facts).toHaveTextContent("At least $21 so far. The limit is $60.");
+    expect(facts).not.toHaveTextContent("Goal");
+    fireEvent.click(row);
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    expect(facts).not.toBeInTheDocument();
+  });
+
   it("carries what the person asks about, once", async () => {
     const sent: FactoryAction[] = [];
     const real = sampleClient.act;
@@ -96,7 +129,9 @@ describe("the conversation with the Lead", () => {
         asked: "comment",
       }),
     );
-    expect(screen.getByRole("group", { name: "You ask about this" })).toHaveTextContent("Ida Holm in CRT-733");
+    const quote = screen.getByRole("group", { name: "You ask about this" });
+    expect(quote).toHaveTextContent("Ida Holm in CRT-733: When do they open?");
+    expect(within(quote).getByRole("button", { name: "Remove" })).toBeInTheDocument();
     const box = screen.getByPlaceholderText("Ask the Lead about this comment");
     fireEvent.change(box, { target: { value: "What do we answer?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -140,6 +175,18 @@ describe("the conversation with the Lead", () => {
     act(() => useFactory.setState((s) => ({ factory: { ...s.factory!, healthWaiting: 0 } })));
     expect(screen.queryByRole("button", { name: "Open Health" })).toBeNull();
     expect(screen.getByText("The deposit is in.")).toBeInTheDocument();
+  });
+
+  it("says what waits in Health also when no message of the Lead is there to say it", () => {
+    show({
+      healthWaiting: 1,
+      leadTalk: [say("o", "Lead", "15:07", "The deposit is in.", { task: null, kind: "told" })],
+    });
+    const line = screen.getByText(/One suggestion waits in Health/);
+    const said = screen.getByText("The deposit is in.");
+    expect(said.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    act(() => useFactory.setState((s) => ({ factory: { ...s.factory!, healthWaiting: 0 } })));
+    expect(screen.queryByText(/in Health/)).toBeNull();
   });
 
   it("says that it does not answer, what waits for it, and starts it again", async () => {

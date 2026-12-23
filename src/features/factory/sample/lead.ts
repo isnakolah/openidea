@@ -1,5 +1,5 @@
 /** What stands in the Lead's window beside every page of the design: one conversation, the plan and what waits. */
-import type { Decision, FactorySnapshot, Message, TaskCard, TaskComment, TaskDetail } from "@/platform/ipc";
+import type { Decision, FactorySnapshot, Member, Message, TaskCard, TaskComment, TaskDetail } from "@/platform/ipc";
 import { fromIda, fromNoor, lateOrders, noteOnNow } from "./activity";
 import { setNow } from "../shared/format";
 import { orders } from "./board";
@@ -17,6 +17,10 @@ function heard(card: TaskCard, question: Decision | undefined): TaskDetail {
   return { ...detail, card, decisions: question ? [question] : [] };
 }
 
+/** Whoever `factory` has nothing for is where the board has them. */
+const busyOnBoard = (factory: FactorySnapshot, board: FactorySnapshot): Member[] =>
+  factory.members.map((m) => (m.state === "idle" ? (board.members.find((b) => b.name === m.name) ?? m) : m));
+
 /** `scene` on the board of the design: its own tasks in their places there, with what they ask. */
 function onBoard({ factory, tasks = {}, ...rest }: Scene): Scene {
   if (!factory) return { factory, tasks, ...rest };
@@ -32,6 +36,7 @@ function onBoard({ factory, tasks = {}, ...rest }: Scene): Scene {
         projectId: board.projectId,
         title: board.title,
         setAside: board.setAside,
+        members: busyOnBoard(factory, board),
         cards: [...board.cards.map((c) => mine(c) ?? c), ...own.filter((o) => !board.cards.some((c) => mine(c) === o))],
         decisions: [
           ...factory.decisions.filter((d) => d.task === null || tasks[d.task]),
@@ -48,6 +53,14 @@ function onBoard({ factory, tasks = {}, ...rest }: Scene): Scene {
   return { ...rest, factory: whole, tasks: known ? { ...tasks, 52: known } : tasks };
 }
 
+/** What the plan's row in the window opens to. */
+const agreed = ({ plan, delegation, limits, usage }: FactorySnapshot) => ({
+  plan: { ...plan, outcome: "Usable checkout and menu", summary: "Guests order and pay on a phone without help." },
+  delegation: { ...delegation, alwaysAsk: ["Payment rules", "publishing", "changes to the API"] },
+  limits: { ...limits, spendUsd: null },
+  usage: { ...usage, spendUsd: { ...usage.spendUsd, limit: null } },
+});
+
 type Talk = () => Message[];
 
 /** The scenes `names` with the Lead's window as the design has it; `talks` has another conversation for some. */
@@ -61,7 +74,7 @@ export function besideLead(scenes: Scenes, names: readonly string[], talks: Reco
       ...scene,
       factory: {
         ...factory,
-        plan: { ...factory.plan, outcome: "Usable checkout and menu" },
+        ...agreed(factory),
         leadTalk: (talks[name] ?? leadTalk)(),
         healthWaiting: factory.healthWaiting ?? 3,
       },
