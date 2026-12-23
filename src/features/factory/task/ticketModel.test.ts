@@ -10,8 +10,11 @@ import {
   descriptionOf,
   forTheTeam,
   jiraTime,
+  looseFiles,
   mentionOf,
   peoplesThreads,
+  recordOf,
+  relationOf,
   threadCard,
 } from "./ticketModel";
 
@@ -117,7 +120,7 @@ describe("the comments", () => {
         comment("4", "noor"),
       ],
     });
-    expect(states.map((c) => c.state.label)).toEqual(["Answered", "Posted in Jira", "Waits for you", "Not answered"]);
+    expect(states.map((c) => c.state.label)).toEqual(["Answered", "Posted in Jira", "Waits for you", "New"]);
     expect(states.map((c) => c.author)).toEqual(["ida", "You", "ida", "noor"]);
     expect(states[2]!.tag?.label).toBe("Mentions you");
     expect(states[1]!.reply).toBeUndefined();
@@ -133,12 +136,38 @@ describe("the comments", () => {
     expect(sent!.state.label).toBe("Being worked on");
   });
 
+  it("are known to the task by their id or their link", () => {
+    const [ida] = late.comments;
+    expect(recordOf(task, ida!)?.state).toBe("waitsForYou");
+    expect(recordOf(task, { ...ida!, id: "1" })?.id).toBe("jira:90210");
+    expect(recordOf(task, comment("1", "ida"))).toBeUndefined();
+    expect(recordOf(null, ida!)).toBeUndefined();
+  });
+
+  it("show the person's answer under the comment it answers, not once more", () => {
+    const [asked] = task.comments!.filter((c) => c.source === "jira");
+    const reply = { id: "jira:9", author: "You", role: null, atMs: null, text: "Yes", own: true };
+    const answered = { ...task, comments: [{ ...asked!, replies: [reply] }] };
+    const both = { comments: [late.comments[0]!, comment("9", "dana")] };
+    expect(cards(both, answered).map((c) => c.id)).toEqual(["90210"]);
+    expect(cards(both, task).map((c) => c.id)).toEqual(["90210", "9"]);
+  });
+
   it("are answered by naming who wrote them, and quoted whole to the team", () => {
     const asked = comment("6", "ida", { markdown: "One\nTwo" });
     expect(mentionOf(asked)).toBe("[~ida] ");
     expect(mentionOf({ ...asked, author: null })).toBe("");
     expect(forTheTeam(asked, "CRT-820")).toBe(`@Lead ida commented on [CRT-820](${asked.url}):\n> One\n> Two`);
   });
+});
+
+it("lists only the files no text links to", () => {
+  expect(looseFiles(cancel)).toEqual([]);
+  expect(looseFiles({ ...cancel, comments: [] })).toHaveLength(2);
+});
+
+it("begins a relation as a sentence, whoever named it", () => {
+  expect(["is blocked by", "tested with"].map(relationOf)).toEqual(["Is blocked by", "Tested with"]);
 });
 
 describe("a pull request's threads", () => {

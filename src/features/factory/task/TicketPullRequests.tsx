@@ -5,6 +5,7 @@ import { call, commands, isTauri, type AdoThread, type MirrorPullRequest } from 
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, IconButton, Spinner } from "@/ui";
 import { CommentCard } from "../shared/CommentCard";
+import { useSendKey, useSendKeyName } from "../shared/sendKey";
 import { Tag } from "../shared/ui";
 import { peoplesThreads, threadCard } from "./ticketModel";
 import styles from "./TicketPage.module.css";
@@ -42,7 +43,7 @@ function PullRequestRow({ pr }: { pr: MirrorPullRequest }) {
         <IconButton
           icon={shown ? "chevron-down" : "chevron-right"}
           size="small"
-          title={shown ? "Hide the threads" : "Show the threads"}
+          title={shown ? "Hide the Threads" : "Show the Threads"}
           aria-expanded={shown}
           onClick={() => setShown(!shown)}
         />
@@ -103,9 +104,11 @@ function Threads({ pr }: { pr: MirrorPullRequest }) {
   );
 }
 
-/** It is posted with the person's own sign-in, and only by the button. */
+/** It is posted with the person's own sign-in, and only by them. */
 function Reply({ send, onClose }: { send: (text: string) => Promise<void>; onClose: () => void }) {
   const tx = useTx();
+  const sends = useSendKey();
+  const sendKey = useSendKeyName();
   const field = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -139,10 +142,10 @@ function Reply({ send, onClose }: { send: (text: string) => Promise<void>; onClo
         placeholder={tx("Reply in the thread")}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Escape") {
+          if (e.key === "Escape" && !e.nativeEvent.isComposing) {
             e.stopPropagation();
             onClose();
-          } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+          } else if (sends(e)) {
             e.preventDefault();
             void submit();
           }
@@ -154,7 +157,9 @@ function Reply({ send, onClose }: { send: (text: string) => Promise<void>; onClo
         </p>
       )}
       <div className={box.foot}>
-        <span className={box.hint}>{tx("Posts to the pull request as you")}</span>
+        <span className={box.hint}>
+          {text.trim() ? tx`${sendKey} posts to the pull request as you` : tx("Posts to the pull request as you")}
+        </span>
         <Button size="small" variant="ghost" onClick={onClose}>
           Cancel
         </Button>

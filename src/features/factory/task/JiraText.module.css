@@ -31,12 +31,10 @@
 }
 .key {
   padding: 0;
+  color: var(--link);
   font-family: var(--font-mono);
 }
-button.key {
-  color: var(--link);
-}
-button.key:hover {
+.key:hover {
   text-decoration: underline;
 }
 .title {
@@ -67,8 +65,7 @@ button.key:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
-  max-width: 72ch;
-  padding: 8px 12px 10px 32px;
+  padding: 8px max(12px, 100% - 72ch) 10px 32px;
   border-top: 1px solid var(--border);
   color: var(--fg-secondary);
   text-wrap: pretty;

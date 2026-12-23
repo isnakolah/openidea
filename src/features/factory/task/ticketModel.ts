@@ -1,5 +1,5 @@
 /** What a Jira ticket's page shows, read from the ticket as Jira gave it and from its task. */
-import { tx } from "@/platform/i18n";
+import { t, tx } from "@/platform/i18n";
 import type {
   AdoThread,
   AdoThreadStatus,
@@ -8,11 +8,12 @@ import type {
   JiraIssue,
   JiraStatus,
   MirrorPullRequest,
+  TaskComment,
   TaskDetail,
   TaskState,
 } from "@/platform/ipc";
 import type { CommentAction, CommentCardView } from "../shared/CommentCard";
-import { duration, when } from "../shared/format";
+import { duration, whenShort } from "../shared/format";
 import { checkState, currentCandidate } from "./places";
 
 /** Jira writes its zone as `+0000`, which WebKit does not read. */
@@ -26,7 +27,7 @@ const MINUTE = 60_000;
 /** "just now", "5 min ago", and the day once it is over. */
 export function ago(ms: number, now: number): string {
   if (now - ms < MINUTE) return tx("just now");
-  if (now - ms > 12 * 60 * MINUTE) return when(ms);
+  if (now - ms > 12 * 60 * MINUTE) return whenShort(ms);
   const age = duration(now - ms);
   return tx`${age} ago`;
 }
@@ -61,13 +62,13 @@ function withoutCriteria({ description, sections, acceptance }: JiraIssue): stri
 }
 
 /** What Jira's text shows as a picture needs Jira's sign-in, so it is a link to the attachment. */
-function withFiles(text: string, { attachments }: JiraDossier): string {
+function withFiles(text: string, { attachments }: JiraDossier, as: "link" | "file" = "link"): string {
   return text.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (whole, alt: string, src: string) => {
     if (/^https?:/i.test(src)) return whole;
     const file = attachments.find((a) => a.filename === src);
     if (!file) return `*${alt || src}*`;
     const url = file.url.replace(/[\s()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
-    return `[${alt || src}](${url})`;
+    return `${as === "file" ? "!" : ""}[${alt || src}](${url})`;
   });
 }
 
@@ -109,43 +110,83 @@ interface CommentTools {
   askLead?: (comment: JiraComment) => void;
 }
 
+/** What the task knows of a comment on its ticket: what the team does about it and what it asks. */
+export const recordOf = (task: TaskDetail | null, c: JiraComment): TaskComment | undefined =>
+  task?.comments?.find((r) => r.source === "jira" && r.text && (r.id === `jira:${c.id}` || r.url === c.url));
+
+/** A comment that shows under the one it answers, in the task's record of that. */
+const isReply = (task: TaskDetail | null, c: JiraComment) =>
+  !!task?.comments?.some((r) => r.source === "jira" && r.replies.some((reply) => reply.id === `jira:${c.id}`));
+
+/** The person's own comments that wait to be posted. */
+export const waitingComments = (task: TaskDetail | null): TaskComment[] =>
+  task?.comments?.filter((r) => r.source === "jira" && !r.text && r.draft) ?? [];
+
+/** The files Jira has that no text on the page links to. */
+export function looseFiles({ issue, comments, attachments }: JiraDossier): JiraDossier["attachments"] {
+  const texts = [issue.description ?? "", ...comments.map((c) => c.markdown)];
+  return attachments.filter((a) => !texts.some((t) => t.includes(`](${a.filename})`)));
+}
+
+const RELATIONS: Readonly<Record<string, string>> = {
+  blocks: "Blocks",
+  "is blocked by": "Is blocked by",
+  "relates to": "Relates to",
+  "is duplicated by": "Is duplicated by",
+  clones: "Clones",
+  "is cloned by": "Is cloned by",
+  causes: "Causes",
+  "is caused by": "Is caused by",
+};
+
+/** Jira's own relations in the language of the window; one an administrator made stays as it is. */
+export function relationOf(relation: string): string {
+  const name = relation.trim().toLowerCase();
+  // "Duplicates" alone names copied code elsewhere in the IDE.
+  if (name === "duplicates") return t("factory.duplicates");
+  const known = RELATIONS[name];
+  return known ? tx(known) : relation.charAt(0).toUpperCase() + relation.slice(1);
+}
+
 /** The ticket's comments as cards, the oldest first. */
-export function commentCards(dossier: JiraDossier, t: CommentTools): CommentCardView[] {
+export function commentCards(dossier: JiraDossier, tools: CommentTools): CommentCardView[] {
   const { comments, me } = dossier;
   const mine = (c: JiraComment) => me !== null && c.author?.name === me;
   const lastOwn = comments.reduce((at, c, i) => (mine(c) ? i : at), -1);
-  return comments.map((c, i): CommentCardView => {
+  return comments.flatMap((c, i): CommentCardView[] => {
+    if (isReply(tools.task, c)) return [];
     const asksMe = me !== null && c.mentions.includes(me);
-    const sent = !!t.task?.messages.some((m) => m.text.includes(c.url));
+    const sent = !!tools.task?.messages.some((m) => m.text.includes(c.url));
     const answered = i < lastOwn;
     const more: CommentAction[] = [
-      { id: "copyLink", label: tx("Copy Link"), run: () => t.copy(c.url) },
-      { id: "open", label: tx("Open in Jira"), run: () => t.openJira(c.url) },
+      { id: "copyLink", label: tx("Copy Link"), run: () => tools.copy(c.url) },
+      { id: "open", label: tx("Open in Jira"), run: () => tools.openJira(c.url) },
     ];
     const state: CommentCardView["state"] = mine(c)
       ? { label: tx("Posted in Jira"), tone: "ok" }
       : sent
-        ? { label: tx("Being worked on"), tone: "info", note: tx("Sent to the team.") }
+        ? { label: tx("Being worked on"), tone: "info", mark: "work", note: tx("Sent to the team.") }
         : answered
           ? { label: tx("Answered"), tone: "ok" }
           : asksMe
             ? { label: tx("Waits for you"), tone: "warn" }
-            : { label: tx("Not answered"), tone: "muted" };
-    return {
+            : { label: t("factory.new"), tone: "info" };
+    const view: CommentCardView = {
       id: c.id,
       source: "jira",
       author: mine(c) ? tx("You") : (c.author?.displayName ?? tx("Someone")),
       whenMs: jiraTime(c.created),
-      ref: { label: t.ticket, tip: tx`Written in Jira, on ${t.ticket}`, open: () => t.openJira(c.url) },
+      ref: { label: tools.ticket, tip: tx`Written in Jira, on ${tools.ticket}`, open: () => tools.openJira(c.url) },
       tag: asksMe && !mine(c) ? { label: tx("Mentions you"), tone: "info" } : null,
-      body: withFiles(c.markdown, dossier),
+      body: withFiles(c.markdown, dossier, "file"),
       replies: [],
       state,
-      reply: t.reply && !mine(c) ? () => t.reply!(c) : undefined,
-      sendToTeam: t.sendToTeam && t.task && !sent && !mine(c) ? () => t.sendToTeam!(c) : undefined,
-      askLead: t.askLead ? () => t.askLead!(c) : undefined,
+      reply: tools.reply && !mine(c) ? () => tools.reply!(c) : undefined,
+      sendToTeam: tools.sendToTeam && tools.task && !sent && !mine(c) ? () => tools.sendToTeam!(c) : undefined,
+      askLead: tools.askLead ? () => tools.askLead!(c) : undefined,
       more,
     };
+    return [view];
   });
 }
 
@@ -190,7 +231,7 @@ export function threadCard(
   reply: () => void,
 ): CommentCardView {
   const [first, ...rest] = thread.comments.filter((c) => c.kind === "text");
-  const label = tx(THREAD[thread.status]);
+  const label = thread.status === "active" ? t("factory.thread.active") : tx(THREAD[thread.status]);
   const { anchor } = thread;
   const at = anchor?.right ?? anchor?.left;
   return {

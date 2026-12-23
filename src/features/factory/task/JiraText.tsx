@@ -1,8 +1,8 @@
 /** The ticket a task came from, in a row; opened, all that Jira says of it. */
 import { useId, useState } from "react";
-import { useTx } from "@/platform/i18n";
+import { executeAction } from "@/platform/actions";
+import { t, useTx } from "@/platform/i18n";
 import type { CardUpdate, JiraIssue, Ticket } from "@/platform/ipc";
-import { openExternalUrl } from "@/platform/openUrl";
 import { Icon, tooltipAttrs } from "@/ui";
 import { duration, useNow } from "../shared/format";
 import { MessageText } from "../shared/MessageText";
@@ -33,7 +33,6 @@ export function JiraText({ ticket, issue, open: first, update }: JiraTextProps) 
   const tx = useTx();
   const id = useId();
   const [open, setOpen] = useState(first ?? false);
-  const url = issue?.url ?? ticket.url;
   const kind = issue?.type ?? ticket.kind;
   const meta = [kind, issue?.status?.name].filter(Boolean).join(", ");
   const by = issue?.reporter?.displayName;
@@ -45,19 +44,15 @@ export function JiraText({ ticket, issue, open: first, update }: JiraTextProps) 
   return (
     <section className={styles.ticket} aria-label={tx("Jira ticket")}>
       <header>
-        <Icon name="issue-open" size={14} />
-        {url ? (
-          <button
-            type="button"
-            className={styles.key}
-            onClick={() => void openExternalUrl(url)}
-            {...tooltipAttrs("Opens the ticket")}
-          >
-            {ticket.key}
-          </button>
-        ) : (
-          <span className={styles.key}>{ticket.key}</span>
-        )}
+        <Icon name="ticket" size={14} />
+        <button
+          type="button"
+          className={styles.key}
+          onClick={() => void executeAction("factory.ticket.open", { key: ticket.key })}
+          {...tooltipAttrs("Opens the ticket")}
+        >
+          {ticket.key}
+        </button>
         <span className={styles.title}>{issue?.summary ?? ticket.title}</span>
         {meta && <small>{meta}</small>}
         {reads && (
@@ -68,7 +63,7 @@ export function JiraText({ ticket, issue, open: first, update }: JiraTextProps) 
             aria-controls={open ? id : undefined}
             onClick={() => setOpen(!open)}
           >
-            {open ? tx("Less") : tx("Read")}
+            {open ? tx("Less") : t("factory.ticket.read")}
             <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
           </button>
         )}

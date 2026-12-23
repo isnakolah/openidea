@@ -5,8 +5,9 @@ import { useProject } from "@/platform/project";
 import { editorService, notifications, searchEndpoints } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { cardOfTicket } from "../shared/ticketSummary";
-import { act, refused, useFactory } from "../store";
-import { goBack, openTask } from "./open";
+import { act, refreshFactory, refused, useFactory } from "../store";
+import { knownTicket, readTicket, rememberTicket } from "./jira";
+import { goBack, openTask, showTab } from "./open";
 
 /** The page of a ticket that has no card of its own: the team works on it, or it is not on the board. */
 export const TICKET_KIND = "factory.ticket";
@@ -15,7 +16,14 @@ export interface TicketTab {
   key: string;
 }
 
+/** What a tab with a ticket is called: "CRT-820 Guests can cancel an order", once its title is known. */
+export function ticketTitle(key: string, title?: string): string {
+  const known = title ?? knownTicket(key)?.summary;
+  return known ? `${key} ${known}` : key;
+}
+
 export async function openTicket(key: string): Promise<void> {
+  if (!useFactory.getState().factory) await refreshFactory();
   const { factory } = useFactory.getState();
   const card = factory && cardOfTicket(factory, key);
   if (card) return openTask(card.id);
@@ -23,9 +31,32 @@ export async function openTicket(key: string): Promise<void> {
   await editorService().openInput({ kind: TICKET_KIND, key: `${TICKET_KIND}:${key}`, data });
 }
 
-/** The ticket becomes the team's task, and its page is that task's now. */
+/** The ticket becomes the team's task, and its page is that task's now, with the keyboard on it. */
 export async function handOver(task: number): Promise<void> {
-  if (await act({ type: "handToTeam", task })) await openTask(task);
+  if (!(await act({ type: "handToTeam", task }))) return;
+  await openTask(task);
+  await showTab({ task, view: "place" }, true);
+}
+
+/** Moves a ticket to status `to` in Jira, with a way back when Jira's workflow has one. */
+export async function moveTicketTo(key: string, to: string): Promise<void> {
+  const before = knownTicket(key);
+  const from = before?.status?.name;
+  try {
+    const { moved, status, transition } = await factoryClient().ticketMove(key, to);
+    if (before) rememberTicket({ ...before, status: transition?.to ?? { name: status, category: null } });
+    const [issue] = await Promise.all([readTicket(key), refreshFactory()]);
+    const back = moved && from && (!issue || issue.transitions.some((t) => (t.to?.name ?? t.name) === from));
+    notifications().notify({
+      level: "info",
+      title: moved ? tx`Moved ${key} to ${status}` : tx`${key} already has the status ${status}`,
+      userInitiated: true,
+      system: false,
+      actions: back ? [{ label: tx("Undo"), run: () => void moveTicketTo(key, from) }] : undefined,
+    });
+  } catch (e) {
+    refused(tx`${key} did not move in Jira`, e);
+  }
 }
 
 /** Takes the person off the ticket's watchers in Jira, and its card off the board. */
@@ -43,7 +74,11 @@ export async function stopFollowing(key: string, task: number): Promise<void> {
     } catch (e) {
       return refused(tx`You don't follow ${key}`, e);
     }
-    await act({ type: "takeBack", task });
+    // It comes back where it was; Jira may have moved it since.
+    if (await act({ type: "takeBack", task }))
+      await factoryClient()
+        .refreshSources(null)
+        .catch(() => undefined);
   };
   notifications().notify({
     level: "info",

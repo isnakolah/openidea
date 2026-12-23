@@ -1,18 +1,30 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
+import * as contributions from "@/workbench/contributions";
 import { sampleClient } from "../sample/client";
 import { at } from "../sample/people";
 import { currentScene, setScene } from "../sample/scene";
 import { ticketScenes } from "../sample/ticket";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
-import { TICKET_KIND } from "./ticket";
+import { TICKET_KIND, stopFollowing } from "./ticket";
 import { TicketTabPage } from "./TicketPage";
+
+let notify: ReturnType<typeof vi.fn>;
+/** Presses Undo of what was said last. */
+const undo = () =>
+  act(async () => {
+    const [last] = notify.mock.calls.at(-1) as [{ actions?: { label: string; run: () => void }[] }];
+    last.actions!.find((a) => a.label === "Undo")!.run();
+  });
 
 beforeEach(() => {
   setNow(at("15:05"));
   vi.spyOn(actions, "executeAction").mockResolvedValue(true);
+  notify = vi.fn();
+  vi.spyOn(contributions, "notifications").mockReturnValue({ notify } as never);
+  vi.spyOn(contributions, "editorService").mockReturnValue({ openInput: vi.fn(async () => {}) } as never);
 });
 afterEach(() => {
   cleanup();
@@ -71,7 +83,8 @@ it("leaves someone else's ticket to them", async () => {
 it("posts a comment as the person, and clears the box", async () => {
   await show("Ticket", "CRT-820");
   fireEvent.change(box(), { target: { value: "I'll ask support." } });
-  fireEvent.keyDown(box(), { key: "Enter", metaKey: true });
+  expect(screen.getByText(/posts to CRT-820 as you$/)).toBeVisible();
+  fireEvent.keyDown(box(), { key: "Enter" });
   await waitFor(() => expect(box().value).toBe(""));
   expect(currentScene()!.tickets!["CRT-820"]!.comments.at(-1)?.markdown).toBe("I'll ask support.");
 });
@@ -88,14 +101,58 @@ it("shows the Lead's draft, which only the person posts", async () => {
   await waitFor(() => expect(box().value).toBe(""));
 });
 
+it("keeps the Lead's draft when its button is pressed again, and a key pressed too often posts nothing", async () => {
+  const post = vi.spyOn(sampleClient, "ticketComment");
+  await show("Ticket", "CRT-820");
+  const draft = screen.getByRole("button", { name: "Lead Drafts It" });
+  draft.focus();
+  fireEvent.click(draft);
+  expect(box()).toHaveFocus();
+  await waitFor(() => expect(box().value).toMatch(/^Summary so far/));
+  fireEvent.keyDown(box(), { key: "Enter" });
+  fireEvent.click(draft);
+  await waitFor(() => expect(box().value).toMatch(/^Summary so far/));
+  expect(post).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+});
+
+it("takes the Lead's draft in place of the person's words, and puts those back", async () => {
+  await show("Ticket", "CRT-820");
+  fireEvent.change(box(), { target: { value: "My own words" } });
+  fireEvent.click(screen.getByRole("button", { name: "Lead Drafts It" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Use the Lead's Draft" }));
+  expect(box()).toHaveFocus();
+  expect(box().value).toMatch(/^Summary so far/);
+  fireEvent.click(screen.getByRole("button", { name: "Put My Words Back" }));
+  expect(box()).toHaveFocus();
+  expect(box().value).toBe("My own words");
+});
+
+it("answers the team's question about a comment at the comment", async () => {
+  await show("TicketLinked", "CRT-733");
+  const comment = await screen.findByRole("article", { name: "Comment by Ida Holm" });
+  expect(await within(comment).findByText("Waits for you")).toBeVisible();
+  fireEvent.click(within(comment).getByRole("button", { name: "Add It" }));
+  await waitFor(() => expect(within(comment).queryByRole("button", { name: "Add It" })).toBeNull());
+  expect(currentScene()!.factory!.decisions.some((d) => d.id === "d52")).toBe(false);
+});
+
+it("offers the sign-in when Jira asks for it", async () => {
+  await show("Ticket", "CRT-820");
+  currentScene()!.jiraDown = "Jira asked to sign in. Check the token in Settings › Version Control › Jira.";
+  fireEvent.click(screen.getByRole("button", { name: /^read/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Sign In to Jira" }));
+  expect(actions.executeAction).toHaveBeenCalledWith("file.settings", "vcs.jira");
+});
+
 it("asks the Lead instead of posting when @Lead is written", async () => {
   const post = vi.spyOn(sampleClient, "ticketComment");
-  const act = vi.spyOn(sampleClient, "act");
+  const asked = vi.spyOn(sampleClient, "act");
   await show("Ticket", "CRT-820");
   fireEvent.change(box(), { target: { value: "@Lead sum it up" } });
   fireEvent.keyDown(box(), { key: "Enter", metaKey: true });
   await waitFor(() =>
-    expect(act).toHaveBeenCalledWith({ type: "askAboutTicket", ticket: "CRT-820", ask: "draft", note: "sum it up" }),
+    expect(asked).toHaveBeenCalledWith({ type: "askAboutTicket", ticket: "CRT-820", ask: "draft", note: "sum it up" }),
   );
   expect(post).not.toHaveBeenCalled();
 });
@@ -109,22 +166,39 @@ it("keeps what the person wrote when Jira does not take the comment", async () =
   expect(box().value).toBe("Mine");
 });
 
-it("moves the ticket the way Jira allows", async () => {
+it("moves the ticket: the header, the banner and its card say so at once, and Undo moves it back", async () => {
   await show("Ticket", "CRT-820");
+  const card = () => currentScene()!.factory!.cards.find((c) => c.id === 57)!;
   fireEvent.click(screen.getByRole("button", { name: "Status: To Do" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "In Review" }));
   expect(await screen.findByRole("button", { name: "Status: In Review" })).toBeVisible();
+  expect(within(screen.getByRole("heading", { level: 1 }).parentElement!).getByText("In Review")).toBeVisible();
+  expect(screen.getByText("Yours in Jira, in progress")).toBeVisible();
+  expect(card()).toMatchObject({ state: "review", line: "In Review in Jira" });
+  await waitFor(() => expect(notify).toHaveBeenCalled());
+  await undo();
+  expect(await screen.findByRole("button", { name: "Status: To Do" })).toBeVisible();
+  expect(screen.getByText("Yours in Jira, not started")).toBeVisible();
+  expect(card().state).toBe("planned");
+});
+
+it("puts a ticket that is followed again back where it was", async () => {
+  await show("TicketFollow", "CRT-806");
+  const refresh = vi.spyOn(sampleClient, "refreshSources");
+  await act(() => stopFollowing("CRT-806", 58));
+  await undo();
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(currentScene()!.factory!.cards.find((c) => c.id === 58)?.state).toBe("building");
 });
 
 it("shows what was read last while Jira can't be read, and reads again when asked", async () => {
   await show("TicketOffline", "CRT-820");
   const trouble = screen.getByRole("alert");
   expect(within(trouble).getByText("Jira can't be read right now.")).toBeVisible();
-  expect(within(trouble).getByText(/This page shows what was read at/)).toBeVisible();
+  expect(within(trouble).getByText(/Cards show what was read at 14:40\./)).toBeVisible();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.queryByRole("button", { name: /^Status:/ })).toBeNull();
-  fireEvent.click(within(trouble).getByRole("button", { name: "Sign In to Jira" }));
-  expect(actions.executeAction).toHaveBeenCalledWith("file.settings", "vcs.jira");
+  expect(within(trouble).queryByRole("button", { name: "Sign In to Jira" })).toBeNull();
   currentScene()!.jiraDown = null;
   fireEvent.click(within(trouble).getByRole("button", { name: "Try Again" }));
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
