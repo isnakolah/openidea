@@ -1,17 +1,25 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
+import type { FactoryAction, FactorySnapshot, OwnWork, TaskCard } from "@/platform/ipc";
 import * as contributions from "@/workbench/contributions";
+import { pickAgent, pickedAgent, useAgentPlace } from "@/workbench/contributions";
 import { sampleClient } from "../sample/client";
 import { at } from "../sample/people";
 import { currentScene, setScene } from "../sample/scene";
 import { ticketScenes } from "../sample/ticket";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
-import { TICKET_KIND, stopFollowing } from "./ticket";
+import { useActivity } from "./activityState";
+import { forgetTickets } from "./jira";
+import { forgetJiraHistory } from "./jiraHistory";
+import { taskInput, ticketInput } from "./places";
+import { TaskPage } from "./TaskPage";
+import { handOver, stopFollowing } from "./ticket";
 import { TicketTabPage } from "./TicketPage";
 
 let notify: ReturnType<typeof vi.fn>;
+let closeInput: ReturnType<typeof vi.fn>;
 /** Presses Undo of what was said last. */
 const undo = () =>
   act(async () => {
@@ -23,209 +31,302 @@ beforeEach(() => {
   setNow(at("15:05"));
   vi.spyOn(actions, "executeAction").mockResolvedValue(true);
   notify = vi.fn();
+  closeInput = vi.fn(async () => {});
   vi.spyOn(contributions, "notifications").mockReturnValue({ notify } as never);
-  vi.spyOn(contributions, "editorService").mockReturnValue({ openInput: vi.fn(async () => {}) } as never);
+  const editors = { openInput: vi.fn(async () => {}), closeInput } as never;
+  vi.spyOn(contributions, "editorService").mockReturnValue(editors);
+  vi.spyOn(contributions, "maybeEditorService").mockReturnValue(editors);
+  useAgentPlace.setState({ picked: null });
 });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  setNow(null);
   setScene(null);
+  forgetTickets();
+  forgetJiraHistory();
+  useActivity.setState(useActivity.getInitialState(), true);
   useFactory.setState(useFactory.getInitialState(), true);
 });
 
-const show = async (name: string, key: string) => {
+/** The page of card `task`, which is for ticket `key`. */
+const show = async (name: string, task: number, key: string) => {
   const scene = ticketScenes[name]!();
   setScene(scene);
   useFactory.setState({ factory: scene.factory });
-  render(<TicketTabPage input={{ kind: TICKET_KIND, key: `${TICKET_KIND}:${key}`, data: { key } }} />);
-  await screen.findByRole("heading", { level: 1, name: scene.tickets![key]!.issue.summary });
-  await screen.findByRole("heading", { name: "Acceptance criteria" });
+  const view = render(<TaskPage input={taskInput({ task, view: "place" })} />);
+  await screen.findByRole("region", { name: "Jira ticket" });
+  await waitFor(() => expect(screen.queryByText("reading…")).toBeNull());
+  return { ...view, scene, issue: scene.tickets![key]!.issue };
 };
-const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: /^Comment in Jira/ });
+const header = () => within(screen.getByRole("heading", { level: 1 }).closest("header")!);
+const card = (id: number) => currentScene()!.factory!.cards.find((c) => c.id === id);
 
-it("offers a ticket of the person's to the team, and keeps every criterion open", async () => {
-  await show("Ticket", "CRT-820");
-  expect(screen.getByText("Yours in Jira, not started")).toBeVisible();
-  expect(screen.getByText(/Its 4 criteria become the task's checks\./)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Hand to Team" })).toBeEnabled();
+it("is headed by the ticket's status in Jira, its name, its key and when it was read", async () => {
+  const { issue } = await show("Ticket", 57, "CRT-820");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(issue.summary);
+  expect(header().getByText("To Do")).toBeVisible();
+  expect(header().getByText("CRT-820")).toBeVisible();
+  expect(header().getByRole("button", { name: /^read/ }).dataset.tooltip).toBe("Read Again from Jira");
+  expect(header().getByRole("button", { name: "Open in Jira" })).toBeVisible();
+  // Only what the team builds has views.
+  expect(screen.queryByRole("navigation", { name: "Views of the task" })).toBeNull();
+});
+
+it("shows what Jira asks for, with nothing of it done", async () => {
+  await show("Ticket", 57, "CRT-820");
+  const criteria = within(screen.getByRole("region", { name: "Acceptance criteria" }));
+  expect(criteria.getAllByRole("listitem")).toHaveLength(4);
   expect(screen.queryByText("Passed")).toBeNull();
-  expect(screen.getByText("no flow covers it")).toBeVisible();
-  expect(screen.getByText("Sprint 31")).toBeVisible();
 });
 
-it("hands the ticket over and goes to its task", async () => {
-  await show("Ticket", "CRT-820");
+it("becomes the task's page when the ticket is handed over: the same page, with other words", async () => {
+  const { container } = await show("Ticket", 57, "CRT-820");
+  const page = container.querySelector("[data-factory-task='57']");
+  const chip = container.querySelector("[data-chip]");
+  const ticket = screen.getByRole("region", { name: "Jira ticket" });
+  expect(page).toHaveAttribute("data-ticket", "CRT-820");
   fireEvent.click(screen.getByRole("button", { name: "Hand to Team" }));
-  await waitFor(() => expect(currentScene()!.factory!.cards.find((c) => c.id === 57)?.mirror).toBeNull());
-  expect(await screen.findByText("The team works on it as #57")).toBeVisible();
+  await waitFor(() => expect(card(57)?.mirror).toBeNull());
+  await waitFor(() => expect(header().getByText("Planned")).toBeVisible());
+  expect(container.querySelector("[data-factory-task='57']")).toBe(page);
+  expect(container.querySelector("[data-chip]")).toBe(chip);
+  expect(screen.getByRole("region", { name: "Jira ticket" })).toBe(ticket);
+  expect(page).not.toHaveAttribute("data-ticket");
+  expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "CRT-820 is handed to the team." }));
 });
 
-it("says which task works on it, what it waits for and which criteria hold", async () => {
-  await show("TicketLinked", "CRT-733");
-  expect(screen.getByText("The team works on it as #52")).toBeVisible();
-  expect(screen.getByText("It waits for you: Add opensAt to the refusal?")).toBeVisible();
-  expect(await screen.findByText("checked by #52")).toBeVisible();
-  expect(screen.getAllByText("Passed")).toHaveLength(2);
-  expect(screen.getByText("from Jira. Pull request comments are in #52")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Hand to Team" })).toBeNull();
+describe("taking a hand-over back", () => {
+  /** The sample's factory; `on` answers for it, or changes what it did. */
+  const engine = (on: Partial<Record<FactoryAction["type"], () => void>>) => {
+    const real = sampleClient.act;
+    return vi.spyOn(sampleClient, "act").mockImplementation(async (action) => {
+      if (action.type !== "takeFromTeam") {
+        const receipt = await real(action);
+        on[action.type]?.();
+        return receipt;
+      }
+      on.takeFromTeam!();
+      const { revision } = currentScene()!.factory!;
+      return { revision, task: action.task, message: null, made: null, next: null, repeated: false };
+    });
+  };
+  const hand = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Hand to Team" }));
+    await waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "CRT-820 is handed to the team." })),
+    );
+  };
+
+  it("is Undo of the notice: the ticket is the person's again, and they are on the board, at its card", async () => {
+    const { container } = await show("Ticket", 57, "CRT-820");
+    const scene = currentScene()!;
+    const before = { factory: scene.factory!, detail: scene.tasks![57]! };
+    const asked = engine({
+      takeFromTeam: () => {
+        scene.factory = { ...before.factory, revision: scene.factory!.revision + 1 };
+        scene.tasks![57] = before.detail;
+      },
+    });
+    const page = container.querySelector("[data-factory-task='57']")!;
+    await hand();
+    expect(page).not.toHaveAttribute("data-ticket");
+    expect(actions.executeAction).not.toHaveBeenCalledWith("factory.board.open", expect.anything());
+    await undo();
+    expect(asked).toHaveBeenLastCalledWith({ type: "takeFromTeam", task: 57 });
+    await waitFor(() => expect(page).toHaveAttribute("data-ticket", "CRT-820"));
+    expect(header().getByText("To Do")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Hand to Team" })).toBeEnabled();
+    await waitFor(() => expect(actions.executeAction).toHaveBeenLastCalledWith("factory.board.open", { task: 57 }));
+  });
+
+  it("says why when the team has begun meanwhile, by the ticket's key, and leaves the task", async () => {
+    const { container } = await show("Ticket", 57, "CRT-820");
+    engine({
+      takeFromTeam: () => {
+        throw new Error("The team has begun #57. Use Set Aside to stop it.");
+      },
+    });
+    await hand();
+    pickAgent("lead");
+    await undo();
+    await waitFor(() =>
+      expect(notify).toHaveBeenLastCalledWith(
+        expect.objectContaining({ level: "error", body: "The team has begun CRT-820. Use Set Aside to stop it." }),
+      ),
+    );
+    expect(container.querySelector("[data-factory-task='57']")).not.toHaveAttribute("data-ticket");
+    expect(actions.executeAction).not.toHaveBeenCalledWith("factory.board.open", expect.anything());
+    expect(pickedAgent()).toBe("lead");
+  });
+
+  it.each<[string, (c: TaskCard) => TaskCard]>([
+    ["a Builder has it, though it has not started", (c) => ({ ...c, people: ["Builder-1"] })],
+    ["it is being built", (c) => ({ ...c, state: "building" })],
+  ])("is not offered when %s: work of the person's own with checks goes on at once", async (_when, begun) => {
+    const scene = ticketScenes.Ticket!();
+    const own: OwnWork = {
+      kind: "branch",
+      label: "card-deposits",
+      branch: "card-deposits",
+      commit: "7d20c4e",
+      commits: 6,
+      uncommitted: 0,
+      lastMs: null,
+      session: null,
+      agent: null,
+      pullRequest: null,
+      url: null,
+      threads: 0,
+      author: null,
+      asksReview: false,
+    };
+    const mine = { ...scene.factory!.cards.find((c) => c.id === 57)!, id: 70, mirror: null, external: null, own };
+    scene.factory = { ...scene.factory!, cards: [...scene.factory!.cards, mine] };
+    setScene(scene);
+    useFactory.setState({ factory: scene.factory });
+    engine({
+      handToTeam: () => {
+        const now = currentScene()!;
+        const { factory } = now;
+        now.factory = { ...factory!, cards: factory!.cards.map((c) => (c.id === 70 ? begun(c) : c)) };
+      },
+    });
+    await act(() => handOver(70));
+    expect(notify.mock.lastCall![0].title).toMatch(/ is handed to the team\.$/);
+    expect(notify.mock.lastCall![0].actions).toBeUndefined();
+  });
 });
 
-it("leaves someone else's ticket to them", async () => {
-  await show("TicketFollow", "CRT-806");
-  expect(screen.getByText("Ida Holm works on it. You follow it")).toBeVisible();
+it("is the team's own page for a ticket they work on, and never sends the person to it again", async () => {
+  await show("TicketLinked", 52, "CRT-733");
+  expect(screen.queryByText(/The team works on it as/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Open (#52|CRT-733)$/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Hand to Team" })).toBeNull();
+  expect(header().getByRole("button", { name: "CRT-733" })).toBeEnabled();
+});
+
+it("keeps the page of a ticket the person stops following, and puts it back with Undo", async () => {
   const watch = vi.spyOn(sampleClient, "ticketWatch");
+  const refresh = vi.spyOn(sampleClient, "refreshSources");
+  const { issue } = await show("TicketFollow", 58, "CRT-806");
   fireEvent.click(screen.getByRole("button", { name: "Stop Following" }));
   await waitFor(() => expect(currentScene()!.factory!.setAside.some((c) => c.id === 58)).toBe(true));
   expect(watch).toHaveBeenCalledWith("CRT-806", false);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Stop Following" })).toBeNull());
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(issue.summary);
+  await undo();
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(card(58)?.state).toBe("building");
 });
 
-it("posts a comment as the person, and clears the box", async () => {
-  await show("Ticket", "CRT-820");
-  fireEvent.change(box(), { target: { value: "I'll ask support." } });
-  expect(screen.getByText(/posts to CRT-820 as you$/)).toBeVisible();
-  fireEvent.keyDown(box(), { key: "Enter" });
-  await waitFor(() => expect(box().value).toBe(""));
-  expect(currentScene()!.tickets!["CRT-820"]!.comments.at(-1)?.markdown).toBe("I'll ask support.");
+it("puts a ticket that is followed again back where it was", async () => {
+  await show("TicketFollow", 58, "CRT-806");
+  await act(() => stopFollowing("CRT-806", 58));
+  await undo();
+  await waitFor(() => expect(card(58)?.state).toBe("building"));
 });
 
-it("shows the Lead's draft, which only the person posts", async () => {
-  const post = vi.spyOn(sampleClient, "ticketComment");
-  await show("Ticket", "CRT-820");
-  fireEvent.click(screen.getByRole("button", { name: "Lead Drafts It" }));
-  await waitFor(() => expect(box().value).toMatch(/^Summary so far/));
-  expect(post).not.toHaveBeenCalled();
-  fireEvent.change(box(), { target: { value: `${box().value} Thanks.` } });
-  fireEvent.click(screen.getByRole("button", { name: "Comment in Jira" }));
-  await waitFor(() => expect(post).toHaveBeenCalledWith("CRT-820", expect.stringMatching(/four criteria\. Thanks\.$/)));
-  await waitFor(() => expect(box().value).toBe(""));
+it("offers a followed ticket to the team from its menu", async () => {
+  await show("TicketFollow", 58, "CRT-806");
+  fireEvent.click(screen.getByRole("button", { name: "More About This Ticket" }));
+  const names = (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+  expect(names).toEqual(["Hand to Team", "Open in Jira", "Copy Key", "Copy Name", "Read Again from Jira"]);
 });
 
-it("keeps the Lead's draft when its button is pressed again, and a key pressed too often posts nothing", async () => {
-  const post = vi.spyOn(sampleClient, "ticketComment");
-  await show("Ticket", "CRT-820");
-  const draft = screen.getByRole("button", { name: "Lead Drafts It" });
-  draft.focus();
-  fireEvent.click(draft);
-  expect(box()).toHaveFocus();
-  await waitFor(() => expect(box().value).toMatch(/^Summary so far/));
-  fireEvent.keyDown(box(), { key: "Enter" });
-  fireEvent.click(draft);
-  await waitFor(() => expect(box().value).toMatch(/^Summary so far/));
-  expect(post).not.toHaveBeenCalled();
-  expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+it("lists the pull requests that name it, with what people wrote on them", async () => {
+  await show("TicketFollow", 58, "CRT-806");
+  const requests = within(screen.getByRole("region", { name: "Pull requests" }));
+  expect(requests.getByRole("button", { name: "8812 [CRT-806] Refund report for shops" })).toBeVisible();
+  expect(requests.getByRole("button", { name: "Hide the Threads" })).toHaveAttribute("aria-expanded", "true");
 });
 
-it("takes the Lead's draft in place of the person's words, and puts those back", async () => {
-  await show("Ticket", "CRT-820");
-  fireEvent.change(box(), { target: { value: "My own words" } });
-  fireEvent.click(screen.getByRole("button", { name: "Lead Drafts It" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Use the Lead's Draft" }));
-  expect(box()).toHaveFocus();
-  expect(box().value).toMatch(/^Summary so far/);
-  fireEvent.click(screen.getByRole("button", { name: "Put My Words Back" }));
-  expect(box()).toHaveFocus();
-  expect(box().value).toBe("My own words");
+it("moves the ticket: the header and its card say so at once, and Undo moves it back", async () => {
+  await show("Ticket", 57, "CRT-820");
+  fireEvent.click(await screen.findByRole("button", { name: "Status: To Do" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "In Review" }));
+  await waitFor(() => expect(header().getByText("In Review")).toBeVisible());
+  await waitFor(() => expect(card(57)).toMatchObject({ state: "review", line: "In Review in Jira" }));
+  await waitFor(() =>
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Moved CRT-820 to In Review." })),
+  );
+  await undo();
+  await waitFor(() => expect(header().getByText("To Do")).toBeVisible());
+  expect(card(57)!.state).toBe("planned");
 });
 
-it("answers the team's question about a comment at the comment", async () => {
-  await show("TicketLinked", "CRT-733");
-  const comment = await screen.findByRole("article", { name: "Comment by Ida Holm" });
-  expect(await within(comment).findByText("Waits for you")).toBeVisible();
-  fireEvent.click(within(comment).getByRole("button", { name: "Add It" }));
-  await waitFor(() => expect(within(comment).queryByRole("button", { name: "Add It" })).toBeNull());
-  expect(currentScene()!.factory!.decisions.some((d) => d.id === "d52")).toBe(false);
+it("shows what was read last while Jira can't be read, and reads again when asked", async () => {
+  await show("TicketOffline", 57, "CRT-820");
+  const trouble = await screen.findByRole("alert");
+  expect(within(trouble).getByText("Jira can't be read right now.")).toBeVisible();
+  expect(within(trouble).getByText(/Cards show what was read at 14:40\./)).toBeVisible();
+  expect(header().getByRole("button", { name: "as read at 14:40" })).toBeVisible();
+  expect(within(trouble).queryByRole("button", { name: "Sign In to Jira" })).toBeNull();
+  currentScene()!.jiraDown = null;
+  const again = within(trouble).getByRole("button", { name: "Try Again" });
+  again.focus();
+  fireEvent.click(again);
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(header().getByRole("button", { name: /^read/ })).toHaveFocus();
 });
 
 it("offers the sign-in when Jira asks for it", async () => {
-  await show("Ticket", "CRT-820");
+  await show("Ticket", 57, "CRT-820");
   currentScene()!.jiraDown = "Jira asked to sign in. Check the token in Settings › Version Control › Jira.";
-  fireEvent.click(screen.getByRole("button", { name: /^read/ }));
+  fireEvent.click(header().getByRole("button", { name: /^read/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Sign In to Jira" }));
   expect(actions.executeAction).toHaveBeenCalledWith("file.settings", "vcs.jira");
 });
 
-it("asks the Lead instead of posting when @Lead is written", async () => {
-  const post = vi.spyOn(sampleClient, "ticketComment");
-  const asked = vi.spyOn(sampleClient, "act");
-  await show("Ticket", "CRT-820");
-  fireEvent.change(box(), { target: { value: "@Lead sum it up" } });
-  fireEvent.keyDown(box(), { key: "Enter", metaKey: true });
-  await waitFor(() =>
-    expect(asked).toHaveBeenCalledWith({ type: "askAboutTicket", ticket: "CRT-820", ask: "draft", note: "sum it up" }),
-  );
-  expect(post).not.toHaveBeenCalled();
+it("says once that a ticket is no longer the person's, in its overview", async () => {
+  await show("Ticket", 57, "CRT-820");
+  const { details } = useFactory.getState();
+  const detail = details.get(57)!;
+  const gone = { ...detail, card: { ...detail.card, mirror: { ...detail.card.mirror!, gone: true } } };
+  act(() => useFactory.setState({ details: new Map([[57, gone]]) }));
+  expect(screen.getAllByText(/No longer yours in Jira/)).toHaveLength(1);
+  const overview = within(screen.getByRole("region", { name: "Overview" }));
+  expect(overview.getByText("No longer yours in Jira.")).toBeVisible();
+  expect(header().getByRole("button", { name: "Open in Jira" })).toBeVisible();
 });
 
-it("keeps what the person wrote when Jira does not take the comment", async () => {
-  await show("Ticket", "CRT-820");
-  vi.spyOn(sampleClient, "ticketComment").mockRejectedValue(new Error("Jira answered 403"));
-  fireEvent.change(box(), { target: { value: "Mine" } });
-  fireEvent.click(screen.getByRole("button", { name: "Comment in Jira" }));
-  expect(await screen.findByText("Jira answered 403")).toBeVisible();
-  expect(box().value).toBe("Mine");
+it("reads the ticket once for all parts of the page", async () => {
+  const read = vi.spyOn(sampleClient, "ticket");
+  await show("TicketLinked", 52, "CRT-733");
+  expect(read.mock.calls.filter(([key]) => key === "CRT-733")).toHaveLength(1);
 });
 
-it("moves the ticket: the header, the banner and its card say so at once, and Undo moves it back", async () => {
-  await show("Ticket", "CRT-820");
-  const card = () => currentScene()!.factory!.cards.find((c) => c.id === 57)!;
-  fireEvent.click(screen.getByRole("button", { name: "Status: To Do" }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: "In Review" }));
-  expect(await screen.findByRole("button", { name: "Status: In Review" })).toBeVisible();
-  expect(within(screen.getByRole("heading", { level: 1 }).parentElement!).getByText("In Review")).toBeVisible();
-  expect(screen.getByText("Yours in Jira, in progress")).toBeVisible();
-  expect(card()).toMatchObject({ state: "review", line: "In Review in Jira" });
-  await waitFor(() => expect(notify).toHaveBeenCalled());
-  await undo();
-  expect(await screen.findByRole("button", { name: "Status: To Do" })).toBeVisible();
-  expect(screen.getByText("Yours in Jira, not started")).toBeVisible();
-  expect(card().state).toBe("planned");
-});
-
-it("puts a ticket that is followed again back where it was", async () => {
-  await show("TicketFollow", "CRT-806");
-  const refresh = vi.spyOn(sampleClient, "refreshSources");
-  await act(() => stopFollowing("CRT-806", 58));
-  await undo();
-  await waitFor(() => expect(refresh).toHaveBeenCalled());
-  expect(currentScene()!.factory!.cards.find((c) => c.id === 58)?.state).toBe("building");
-});
-
-it("shows what was read last while Jira can't be read, and reads again when asked", async () => {
-  await show("TicketOffline", "CRT-820");
-  const trouble = screen.getByRole("alert");
-  expect(within(trouble).getByText("Jira can't be read right now.")).toBeVisible();
-  expect(within(trouble).getByText(/Cards show what was read at 14:40\./)).toBeVisible();
-  expect(screen.queryByRole("textbox")).toBeNull();
-  expect(screen.queryByRole("button", { name: /^Status:/ })).toBeNull();
-  expect(within(trouble).queryByRole("button", { name: "Sign In to Jira" })).toBeNull();
-  currentScene()!.jiraDown = null;
-  fireEvent.click(within(trouble).getByRole("button", { name: "Try Again" }));
-  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-  expect(box()).toBeVisible();
-});
-
-it("lists the work others did on it with its reason, and each opens", async () => {
-  await show("TicketFollow", "CRT-806");
-  const details = within(screen.getByRole("complementary", { name: "Details" }));
-  expect(details.getByText("Conversation · Claude Code · its worktree is named after it")).toBeVisible();
-  expect(details.getByText("3 commits · Ida Holm · the message names it")).toBeVisible();
-  const opens = (name: string) => {
-    fireEvent.click(details.getByRole("button", { name }));
-    return vi.mocked(actions.executeAction).mock.calls.at(-1);
+describe("the tab of a ticket without a card", () => {
+  const tab = async (over: (all: FactorySnapshot) => void = () => {}) => {
+    const scene = ticketScenes.Ticket!();
+    const { factory } = scene;
+    const none = { ...factory!, cards: factory!.cards.filter((c) => c.id !== 57) };
+    setScene({ ...scene, factory: none });
+    useFactory.setState({ factory: none });
+    over(factory!);
+    render(<TicketTabPage input={ticketInput("CRT-820")} />);
+    await screen.findByRole("heading", { level: 1, name: scene.tickets!["CRT-820"]!.issue.summary });
+    return factory!;
   };
-  expect(opens("Fill the reason of older refunds")).toEqual(["agents.openTask", "refund-report"]);
-  expect(opens("feature/CRT-806-refund-report")).toEqual(["vcs.showLog", { branch: "feature/CRT-806-refund-report" }]);
-  expect(opens("[CRT-806] List the refunds of a month")).toEqual(["vcs.showCommit", "7d20c4e"]);
-  // Its pull request has its own place on the page.
-  expect(details.queryByRole("button", { name: /^8812/ })).toBeNull();
-  expect(screen.getByRole("button", { name: "8812 [CRT-806] Refund report for shops" })).toBeVisible();
-});
 
-it("offers no way to link or unlink by hand", async () => {
-  await show("TicketLinked", "CRT-733");
-  fireEvent.click(screen.getByRole("button", { name: "More About This Ticket" }));
-  expect(await screen.findByRole("menuitem", { name: "Copy Key" })).toBeVisible();
-  expect(screen.queryByRole("menuitem", { name: /link/i })).toBeNull();
-  expect(screen.queryByRole("button", { name: /^(Un)?link/i })).toBeNull();
+  it("shows the ticket for as long as there is none", async () => {
+    await tab();
+    expect(header().getByText("CRT-820")).toBeVisible();
+    expect(screen.getByRole("region", { name: "Acceptance criteria" })).toBeVisible();
+    expect(closeInput).not.toHaveBeenCalled();
+    expect(pickedAgent()).toBeNull();
+  });
+
+  it("gives way to the page of its card once it gets one", async () => {
+    const factory = await tab();
+    act(() => useFactory.setState({ factory }));
+    await waitFor(() => expect(closeInput).toHaveBeenCalledWith("factory.ticket:CRT-820"));
+    expect(pickedAgent()).toBe("task:57");
+  });
+
+  it("gives way at once when it is restored and the team has the ticket by now", async () => {
+    await tab((factory) => useFactory.setState({ factory }));
+    await waitFor(() => expect(closeInput).toHaveBeenCalledTimes(1));
+    expect(pickedAgent()).toBe("task:57");
+  });
 });

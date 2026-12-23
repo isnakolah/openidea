@@ -1,5 +1,5 @@
 /** Calls to the factory's host; in a plain browser (tests, design review) a sample answers. */
-import { call, commands, isTauri } from "@/platform/ipc";
+import { call, commands, isErrorKind, isTauri } from "@/platform/ipc";
 import type {
   CleanupReceipt,
   DesignBook,
@@ -14,19 +14,27 @@ import type {
   FactoryRestorePreview,
   FactorySnapshot,
   FactoryWorkDiff,
+  FirstCommitFile,
+  JiraActivity,
+  JiraComment,
   JiraDossier,
   JiraTransitionOutcome,
   Health,
   MemoryHit,
   MemoryQuery,
+  OwnCommitDone,
+  OwnCommitPlan,
   RequestId,
   Retro,
   Setup,
+  SetupCommand,
   SetupEdit,
+  SetupLook,
   SetupStart,
   Skill,
   Standup,
   StandupRange,
+  StartUndo,
   TaskCommentsRead,
   TaskDetail,
 } from "@/platform/ipc";
@@ -45,7 +53,22 @@ export interface FactoryClient {
   setup(): Promise<Setup | null>;
   setupEdit(revision: number, edit: SetupEdit): Promise<Setup>;
   setupCancel(): Promise<void>;
+  /** What is known of the project at once, before anything is read. */
+  setupLook(): Promise<SetupLook>;
+  /** Throws away what was read and corrected. */
+  setupForget(): Promise<void>;
+  /** Runs the build or the tests as the team would; the result comes with the setup. */
+  setupTry(which: SetupCommand[]): Promise<void>;
+  /** The person's words to the Lead before the start; the answer comes with the setup. */
+  setupAsk(text: string): Promise<void>;
+  /** What a first commit would hold, for a project without one. */
+  setupFirstCommit(): Promise<FirstCommitFile[]>;
+  /** Makes the project a repository where it is none, and commits `files`. */
+  setupRepository(files: string[], message: string): Promise<void>;
   activate(revision: number): Promise<void>;
+  /** What undoing the start would remove and leave, or why it can't be undone any more. */
+  undoStartPreview(): Promise<StartUndo>;
+  undoStart(): Promise<void>;
   kinds(): Promise<FactoryKind[]>;
   hosts(): Promise<FactoryHost[]>;
   projects(): Promise<FactoryProject[]>;
@@ -62,6 +85,17 @@ export interface FactoryClient {
   candidateDiff(task: number, letter: string, against: string | null): Promise<string>;
   /** What the worktree of a task changes so far, before it is handed over. */
   workDiff(task: number): Promise<FactoryWorkDiff>;
+  /**
+   * One commit of the task's sheet; without one every file that is left out, being added or being
+   * sorted. Secrets are masked.
+   */
+  sheetDiff(task: number, commit: string | null): Promise<string>;
+  /** How the Committer would commit the person's own changes; nothing is committed. */
+  commitPlan(paths: string[], request: RequestId): Promise<OwnCommitPlan>;
+  commitCreate(plan: OwnCommitPlan, request: RequestId): Promise<OwnCommitDone>;
+  commitUndo(commits: string[]): Promise<void>;
+  /** Lets a start of the person that waits at a limit go past it, once. */
+  startNow(id: string): Promise<void>;
   /** What the checks of a candidate covered; `null` when none of them left a report. */
   coverage(task: number, letter: string): Promise<FactoryCoverage | null>;
   /** The text of a file of a task's checkout. */
@@ -79,16 +113,51 @@ export interface FactoryClient {
   turnOff(): Promise<void>;
   /** A Jira ticket with all it holds; `offline` says why it is the copy read last. */
   ticket(key: string): Promise<JiraDossier>;
-  /** Writes to Jira as the person, as the next two do: only from a button they pressed. */
-  ticketComment(key: string, markdown: string): Promise<void>;
+  /** What was done to a ticket, as Jira kept it. */
+  ticketHistory(key: string): Promise<JiraActivity[]>;
+  /** Writes to Jira as the person, as the next three do: only from a button they pressed. */
+  ticketComment(key: string, markdown: string): Promise<JiraComment>;
+  /** Takes back a comment of the person's. */
+  ticketCommentDelete(key: string, comment: string): Promise<void>;
   /** `target` is a transition's id or name, or a status name; only from the person's click. */
   ticketMove(key: string, target: string): Promise<JiraTransitionOutcome>;
   ticketWatch(key: string, watch: boolean): Promise<void>;
   /** Whether a factory that was turned off left its record here. */
   kept(): Promise<boolean>;
+  /** Where the record from before is, once after a factory from an earlier version was updated. */
+  upgraded(): Promise<string | null>;
   /** Goes on with that record; `fresh` sets it aside for a new setup. */
   turnOn(fresh: boolean): Promise<void>;
 }
+
+/** A server from before a command says so; `before` is what the page did then. */
+async function orBefore<T>(asked: Promise<T>, before: () => T | Promise<T>): Promise<T> {
+  try {
+    return await asked;
+  } catch (e) {
+    if (isErrorKind(e, "protocol") && / is not available remotely$/.test((e as Error).message)) return before();
+    throw e;
+  }
+}
+
+/** Nothing is known and nothing stands in the way of a start, which then says what is missing. */
+const noLook = async (): Promise<SetupLook> => ({
+  stacks: [],
+  branches: 0,
+  trackers: [],
+  trackersSignedIn: false,
+  agent: null,
+  agentInstalled: true,
+  agentInstall: null,
+  git: "ready",
+  firstCommitFiles: 0,
+  leftOut: [],
+  host: null,
+  canOpenPullRequests: false,
+  kept: await call(commands.factoryKept()),
+});
+
+const noUndo = (): StartUndo => ({ possible: false, whyNot: null, removes: [], stays: [], keptFiles: [] });
 
 const hostClient: FactoryClient = {
   snapshot: () => call(commands.factorySnapshot()),
@@ -102,7 +171,15 @@ const hostClient: FactoryClient = {
   setup: () => call(commands.factorySetup()),
   setupEdit: (revision, edit) => call(commands.factorySetupEdit(revision, edit)),
   setupCancel: async () => void (await call(commands.factorySetupCancel())),
+  setupLook: () => orBefore(call(commands.factorySetupLook()), noLook),
+  setupForget: async () => void (await call(commands.factorySetupForget())),
+  setupTry: async (which) => void (await call(commands.factorySetupTry(which))),
+  setupAsk: async (text) => void (await call(commands.factorySetupAsk(text))),
+  setupFirstCommit: () => call(commands.factorySetupFirstCommit()),
+  setupRepository: async (files, message) => void (await call(commands.factorySetupRepository(files, message))),
   activate: async (revision) => void (await call(commands.factoryActivate(revision))),
+  undoStartPreview: () => orBefore(call(commands.factoryUndoStartPreview()), noUndo),
+  undoStart: async () => void (await call(commands.factoryUndoStart())),
   kinds: () => call(commands.factoryKinds()),
   hosts: () => call(commands.factoryHosts()),
   projects: () => call(commands.factoryProjects()),
@@ -116,6 +193,11 @@ const hostClient: FactoryClient = {
   flowRun: (digest) => call(commands.factoryFlowRun(digest)),
   candidateDiff: (task, letter, against) => call(commands.factoryCandidateDiff(task, letter, against)),
   workDiff: (task) => call(commands.factoryWorkDiff(task)),
+  sheetDiff: (task, commit) => call(commands.factorySheetDiff(task, commit)),
+  commitPlan: (paths, request) => call(commands.factoryCommitPlan(paths, request)),
+  commitCreate: (plan, request) => call(commands.factoryCommitCreate(plan, request)),
+  commitUndo: async (commits) => void (await call(commands.factoryCommitUndo(commits))),
+  startNow: async (id) => void (await call(commands.factoryStartNow(id))),
   coverage: (task, letter) => call(commands.factoryCoverage(task, letter)),
   readFile: (path) => call(commands.fsReadText(path)),
   restorePreview: (version) => call(commands.factoryRestorePreview(version)),
@@ -125,10 +207,13 @@ const hostClient: FactoryClient = {
   keepRunning: () => call(commands.factoryKeepRunning()),
   turnOff: async () => void (await call(commands.factoryTurnOff())),
   ticket: (key) => call(commands.jiraDossier(null, key)),
-  ticketComment: async (key, markdown) => void (await call(commands.jiraAddComment(null, key, markdown))),
+  ticketHistory: (key) => call(commands.jiraActivity(null, key, 200)),
+  ticketComment: (key, markdown) => call(commands.jiraAddComment(null, key, markdown)),
+  ticketCommentDelete: async (key, comment) => void (await call(commands.jiraDeleteComment(null, key, comment))),
   ticketMove: (key, target) => call(commands.jiraTransition(null, key, target)),
   ticketWatch: async (key, watch) => void (await call(commands.jiraWatch(null, key, watch))),
   kept: () => call(commands.factoryKept()),
+  upgraded: () => call(commands.factoryUpgraded()),
   turnOn: async (fresh) => void (await call(commands.factoryTurnOn(fresh))),
 };
 

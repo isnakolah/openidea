@@ -4,17 +4,20 @@ import { useLayoutEffect, useRef, useState, type RefCallback, type RefObject } f
 import { executeAction, getAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
-import { IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
+import { CountText, IconButton, Menu, mo, MotionGroup, tooltipAttrs, type MenuItem } from "@/ui";
 import { showAgentView, useContributions, type EditorInput } from "@/workbench/contributions";
 import { DESIGN_KIND } from "../design/kind";
 import { LEAD_ROW } from "../place/rows";
 import { useFactory } from "../store";
-import { setView } from "./view";
+import { setView, useBoardView } from "./view";
 import { openWorkView, titleOfView, useWorkEntries, useWorkView, WORK_VIEWS, type WorkView } from "./workViews";
 import styles from "./work.module.css";
 
 /** Pages opened from a view, which stays the one that is marked. */
 const PART_OF: Readonly<Record<string, WorkView>> = { [DESIGN_KIND]: "design", browser: "browser" };
+
+/** Its number is read from any view: it keeps its place in the row, however narrow that is. */
+const FACTORY: WorkView = "health";
 
 /** Beside the views while a page that is none of them shows. */
 const PAGE = "page";
@@ -25,12 +28,14 @@ interface Tab {
   /** What its dot says. */
   news: string | null;
   info: boolean;
+  count: number;
+  tip?: string;
   open: () => void;
 }
 
 const NOTHING: ReadonlySet<string> = new Set();
 
-/** The tabs that find no room in `nav`, the last ones first; the marked one always stays. */
+/** The tabs that find no room in `nav`, the last ones first; the marked one and the Factory always stay. */
 function useOverflow(nav: RefObject<HTMLElement | null>, ids: string, current: string): ReadonlySet<string> {
   const [over, setOver] = useState(NOTHING);
   useLayoutEffect(() => {
@@ -42,13 +47,14 @@ function useOverflow(nav: RefObject<HTMLElement | null>, ids: string, current: s
         id: (b as HTMLElement).dataset.workView!,
         width: Math.ceil(b.getBoundingClientRect().width) + gap,
       }));
-      let used = tabs.find((t) => t.id === current)?.width ?? 0;
+      const stays = (id: string) => id === current || id === FACTORY;
+      let used = tabs.reduce((sum, t) => (stays(t.id) ? sum + t.width : sum), 0);
       // The row gives the views what they need, and takes it back from them first.
       el.style.setProperty("--all", `${tabs.reduce((sum, t) => sum + t.width, 0)}px`);
       el.style.setProperty("--least", `${used}px`);
       let full = false;
       const next = tabs.filter((t) => {
-        if (t.id === current) return false;
+        if (stays(t.id)) return false;
         full ||= used + t.width > el.clientWidth + gap;
         if (!full) used += t.width;
         return full;
@@ -57,7 +63,7 @@ function useOverflow(nav: RefObject<HTMLElement | null>, ids: string, current: s
         was.size === next.length && next.every((t) => was.has(t.id)) ? was : new Set(next.map((t) => t.id)),
       );
     };
-    // Told once at the start, and whenever the row, a name in another language or a dot changes a width.
+    // Told once at the start, and whenever the row, a name in another language, a number or a dot changes a width.
     const resized = new ResizeObserver(measure);
     for (const part of [el, ...el.children]) resized.observe(part);
     return () => resized.disconnect();
@@ -79,6 +85,7 @@ export function WorkBar({
   const tx = useTx();
   const entries = useWorkEntries();
   const view = useWorkView();
+  const { searching } = useBoardView(factory.projectId);
   const [more, setMore] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
@@ -92,16 +99,18 @@ export function WorkBar({
         id,
         title: titleOfView(id),
         news: entry?.dot?.(factory) ?? null,
-        info: (entry?.tone ?? (id === "health" ? "info" : "warning")) === "info",
+        info: entry?.tone === "info",
+        count: entry?.count?.(factory) ?? 0,
+        tip: entry?.tip?.(factory),
         open: () =>
-          page ? void openWorkView(id) : setView(factory.projectId, { view: id, resume: false, adding: false }),
+          page ? void openWorkView(id, "left") : setView(factory.projectId, { view: id, resume: false, adding: false }),
       },
     ];
   });
   const part = page && PART_OF[page.kind];
   const current = !page ? view : part && tabs.some((t) => t.id === part) ? part : PAGE;
   if (page && current === PAGE)
-    tabs.push({ id: PAGE, title: pageTitle ?? page.key, news: null, info: false, open: () => {} });
+    tabs.push({ id: PAGE, title: pageTitle ?? page.key, news: null, info: false, count: 0, open: () => {} });
   const over = useOverflow(nav, tabs.map((t) => t.id).join(), current);
 
   const items: MenuItem[] = [
@@ -116,9 +125,11 @@ export function WorkBar({
       : []),
     { label: "Team", icon: "people", run: () => void executeAction("factory.team.open", {}) },
   ];
+  // What the board and the Factory put into the row fits beside the views; an open search takes a line of its own.
+  const oneLine = current === FACTORY || (current === "board" && !searching);
   return (
-    <div className={styles.host}>
-      <div className={styles.bar}>
+    <MotionGroup when={current} className={styles.host}>
+      <div className={clsx(styles.bar, oneLine && styles.oneLine)}>
         <nav ref={nav} aria-label={tx("Views")} className={styles.views}>
           {tabs.map((t) => (
             <button
@@ -127,10 +138,17 @@ export function WorkBar({
               className={clsx(styles.view, over.has(t.id) && styles.over)}
               data-work-view={t.id}
               aria-current={t.id === current ? "page" : undefined}
+              aria-label={t.count > 0 && t.tip ? tx`${t.title}. ${t.tip}` : undefined}
               onClick={t.open}
-              {...tooltipAttrs(t.news ?? undefined, undefined, true)}
+              {...tooltipAttrs(t.tip ?? t.news ?? undefined, undefined, true)}
             >
+              {t.id === current && <span {...mo("pill:work-view")} className={styles.mark} aria-hidden="true" />}
               {t.title}
+              {t.count > 0 && (
+                <span className={styles.count}>
+                  <CountText value={t.count} />
+                </span>
+              )}
               {t.news !== null && (
                 <i role="img" aria-label={t.news} className={clsx(styles.dot, t.info && styles.info)} />
               )}
@@ -155,7 +173,7 @@ export function WorkBar({
           items={more ? items : []}
         />
       </div>
-    </div>
+    </MotionGroup>
   );
 }
 

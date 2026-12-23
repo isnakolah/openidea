@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import type { DesignBook, DesignEntry, DesignPage } from "@/platform/ipc";
 import { Icon, IconButton, Spinner, tooltipAttrs } from "@/ui";
+import { taskName } from "../shared/names";
 import { showKind } from "./CanvasView";
 import {
   commentsOn,
@@ -180,7 +181,7 @@ function PageRows({
     <Group title="Pages">
       {pages.map((p) => {
         const letters = p.choice && isToChoose(p) ? lettersOf(p.choice, (a, b) => tx`${a} or ${b}`) : null;
-        const said = letters ?? (p.inUse ? tx("In use") : p.task !== null ? `#${p.task}` : undefined);
+        const said = letters ?? (p.inUse ? tx("In use") : p.task !== null ? taskName(p.task) : undefined);
         return (
           <Row
             key={p.id}

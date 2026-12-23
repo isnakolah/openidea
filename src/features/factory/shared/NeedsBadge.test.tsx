@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as actions from "@/platform/actions";
 import type { DecisionKind } from "@/platform/ipc";
 import { provideNotificationService } from "@/workbench/contributions";
 import { notificationServiceImpl } from "@/workbench/notificationStore";
@@ -7,6 +8,7 @@ import { sampleClient } from "../sample/client";
 import { at } from "../sample/people";
 import { currentScene, setScene } from "../sample/scene";
 import { decision, paymentRule, tableForTwo } from "../sample/table";
+import { proof } from "../sample/task-parts";
 import { useFactory } from "../store";
 import { setNow } from "./format";
 import { NeedsBadge } from "./NeedsBadge";
@@ -71,6 +73,29 @@ it.each<[DecisionKind, string]>([
   expect(icon.dataset.tooltip).toBe("Which one?");
 });
 
+it("says that a file that could go either way blocks nothing, and has its three answers", () => {
+  const options = [
+    { id: "leaveOut", label: "Leave It Out", detail: null, recommended: true },
+    { id: "include", label: "Include It", detail: null, recommended: false },
+    { id: "move", label: "Move to Its Own Task", detail: null, recommended: false },
+  ];
+  const question = "Does OrderMapper.cs belong to #50?";
+  const d = decision("commit-50", question, at("10:00"), { task: 50, kind: "choice", blocks: [], options });
+  const cards = factory.cards.map((c) => (c.id === 50 ? { ...c, ticket: "CRT-733" } : c));
+  useFactory.setState({ factory: { ...factory, cards, decisions: [d] } });
+  render(<NeedsBadge decision={d} />);
+  const badge = screen.getByRole("button", { name: "Needs your decision" });
+  expect(badge.dataset.tooltip).toBe("Does OrderMapper.cs belong to CRT-733?");
+  fireEvent.click(badge);
+  expect(within(popover()).getByText("Not blocking").dataset.tooltip).toBe(
+    "It is left out until you answer. The work goes on",
+  );
+  const names = within(popover())
+    .getAllByRole("button")
+    .map((b) => b.textContent);
+  expect(names.slice(-3)).toEqual(["Leave It Out", "Include It", "Move to Its Own Task"]);
+});
+
 describe("the question", () => {
   it("opens with its task, why, what the Lead suggests and the answers, recommended first", () => {
     open();
@@ -87,6 +112,38 @@ describe("the question", () => {
     expect(names.slice(-3)).toEqual(["Allow for #50 Only", "Ask for Changes", "Decline"]);
     // A key still held from opening it must not answer.
     expect(document.activeElement).toBe(within(dialog).getByRole("heading"));
+  });
+
+  it("has what an answer changes, its proof and the proposed change, and makes room for what they open", () => {
+    const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
+    const shot = proof("p1", "screenshot", "The card at booking");
+    const gone = { ...proof("p2", "measurement", "Time to answer", "p95 212 ms"), available: false };
+    const asked = { ...paymentRule, impact: ["Today: checked last", "#44 could say so too"], proof: [shot, gone] };
+    useFactory.setState({ factory: { ...factory, decisions: [asked] } });
+    open();
+    expect(
+      within(popover())
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(asked.impact);
+    fireEvent.click(answer("Show What It Changes"));
+    expect(run).toHaveBeenLastCalledWith("factory.changes.proposal", { task: 50, decision: "d50" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.click(bell());
+    const lost = within(popover()).getByRole("button", { name: /^Time to answer/ });
+    expect(lost).toBeDisabled();
+    fireEvent.click(answer("The card at booking"));
+    expect(run).toHaveBeenLastCalledWith("factory.task.proof", { proof: shot });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("has no empty place where nothing of that is known", () => {
+    const bare = { ...paymentRule, impact: [], diff: null };
+    useFactory.setState({ factory: { ...factory, decisions: [bare] } });
+    open();
+    expect(within(popover()).queryByRole("list")).toBeNull();
+    expect(within(popover()).queryByRole("button", { name: "Show What It Changes" })).toBeNull();
   });
 
   it("closes with Escape or a second press, and gives focus back", () => {

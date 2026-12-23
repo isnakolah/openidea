@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
   padding: 9px 8px 7px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-content);
   border-radius: 8px;
   background: var(--bg-elev);
   touch-action: pan-y;
@@ -26,7 +26,7 @@
   border-color: var(--border-feedback-error);
 }
 
-/* A Jira ticket the board only shows: a dashed edge until it is handed over. */
+/* What the board only shows, a Jira ticket or a branch of the person's: a dashed edge until it is handed over. */
 .mirror {
   border-color: var(--border-strong);
   border-style: dashed;
@@ -43,17 +43,7 @@
 
 .card:has(> .open:focus-visible) {
   outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
-
-.arrived {
-  animation: arrive 1.2s var(--ease);
-}
-
-@keyframes arrive {
-  from {
-    background: var(--bg-tab-selected);
-  }
+  outline-offset: -1px;
 }
 
 .grow {
@@ -77,6 +67,14 @@
 
 .ref {
   flex: none;
+}
+
+/* A branch can have a long name; the marks beside it stay whole. */
+.ref.branch {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chip {

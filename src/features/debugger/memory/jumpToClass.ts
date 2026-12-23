@@ -24,7 +24,7 @@ export async function jumpToClass(className: string): Promise<boolean> {
 async function openSymbol(hit: WorkspaceSymbol | undefined, name: string): Promise<boolean> {
   const editor = maybeEditorService();
   if (!hit || !editor) {
-    notifications().notify({ level: "warning", title: tx`Could not find the source of ${name}.` });
+    notifications().notify({ level: "info", title: tx`Could not find the source of ${name}.` });
     return false;
   }
   const { line, col } = hit.location.range.start;

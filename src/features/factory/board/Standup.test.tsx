@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Decision, FactoryAction, FactoryReceipt, FactorySnapshot, Standup, StandupRange } from "@/platform/ipc";
 import * as actions from "@/platform/actions";
+import { setLocale } from "@/platform/i18n";
 import { standupScenes } from "../sample/scenes/standup";
 import { applyStandup, dayBefore, openOn48, standup, standupOf } from "../sample/standup";
 import { setNow } from "../shared/format";
@@ -88,17 +89,28 @@ describe("the page", () => {
     expect(item(50).getByText("stopped in worktree task-50")).toBeInTheDocument();
     expect(item(44).getByText("Sent back once")).toBeInTheDocument();
     expect(item(44).getByText("1 of 4 checks failed")).toBeInTheDocument();
-    expect(item(47).getByText("After #52")).toBeInTheDocument();
+    expect(item(47).getByText("After CRT-733")).toBeInTheDocument();
     expect(item(45).getByText("Ask Noor Bakr")).toBeInTheDocument();
   });
 
-  it("opens the task from its number and the ticket from its key", async () => {
+  it("opens the task from its name, the ticket's key, which stands there once", async () => {
     const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
     await show();
-    await press("#52", item(52));
-    expect(run).toHaveBeenLastCalledWith("factory.task.open", { task: 52 });
     await press("CRT-733", item(52));
-    expect(run).toHaveBeenLastCalledWith("factory.ticket.open", "CRT-733");
+    expect(run).toHaveBeenLastCalledWith("factory.task.open", { task: 52 });
+    expect(item(52).getAllByText("CRT-733")).toHaveLength(1);
+    expect(item(52).queryByText("#52")).toBeNull();
+    await press("#46", item(46));
+    expect(run).toHaveBeenLastCalledWith("factory.task.open", { task: 46 });
+    expect(document.body.textContent).not.toContain("#CRT");
+  });
+
+  it("names a task whose card is gone by the ticket the standup kept", async () => {
+    factory = { ...factory, cards: factory.cards.filter((c) => c.id !== 52) };
+    useFactory.setState({ factory });
+    await show();
+    expect(item(52).getByRole("button", { name: "CRT-733" })).toBeInTheDocument();
+    expect(item(52).getByRole("button", { name: "Ask About CRT-733" })).toBeInTheDocument();
   });
 
   it("has the question in place of where the task is, until it is answered", async () => {
@@ -209,12 +221,14 @@ describe("the focus", () => {
 
 describe("asking", () => {
   it("can be done about every task, however little of it is shown", async () => {
+    const keys: Record<number, string> = { 52: "CRT-733", 45: "CRT-741", 47: "CRT-719" };
     const all = [46, 41, 52, 48, 45, 49, 50, 43, 44, 53, 47];
+    const about = (task: number) => item(task).getByRole("button", { name: `Ask About ${keys[task] ?? `#${task}`}` });
     await show();
-    for (const task of all) expect(item(task).getByRole("button", { name: `Ask About #${task}` })).toBeInTheDocument();
+    for (const task of all) expect(about(task)).toBeInTheDocument();
     await press("Make It Shorter");
     await waitFor(() => expect(item(46).queryByText("8755 merged")).toBeNull());
-    for (const task of all) expect(item(task).getByRole("button", { name: `Ask About #${task}` })).toBeInTheDocument();
+    for (const task of all) expect(about(task)).toBeInTheDocument();
   });
 
   it("puts the answer to a chip's question under its task, where it can be removed", async () => {
@@ -228,6 +242,29 @@ describe("asking", () => {
     expect(screen.queryByRole("button", { name: "What is still open on #48?" })).toBeNull();
     await press("Remove", item(48));
     await waitFor(() => expect(item(48).queryByText(/^Two comments from Noor Bakr/)).toBeNull());
+  });
+
+  it("shows a chip's question with the ticket's key and sends it with the number of the record", async () => {
+    const s = standup();
+    const sections = s.sections.map((x) => ({
+      ...x,
+      items: x.items.map((i) => (i.task === 52 ? { ...i, place: "changesAsked" as const } : i)),
+    }));
+    standups = [{ ...s, sections, notes: [openOn48] }];
+    await show();
+    await press("What is still open on CRT-733?");
+    const text = "What is still open on #52?";
+    expect(sent()).toEqual([{ type: "standupAsk", range: "lastWorkday", task: 52, section: null, text }]);
+  });
+
+  it("has the ticket's key in the question's box and in what waits for an answer", async () => {
+    const pending = { message: "m1", task: null, section: null, question: "Is #52 late?", atMs: 0, blocked: null };
+    standups = [standup({ pending: [pending] })];
+    await show();
+    expect(screen.getByText("Is CRT-733 late?")).toBeInTheDocument();
+    await press("Ask About CRT-733", item(52));
+    expect(document.querySelector("[data-context]")).toHaveTextContent("CRT-733 Refuse orders after closing");
+    expect(screen.getByRole("button", { name: "About CRT-733" })).toBeInTheDocument();
   });
 
   it("asks about a section, and about the whole again", async () => {
@@ -380,7 +417,7 @@ Done
   PR 8755 merged · 5 of 5 checks · 6 files, +212 −148
 
 Moving
-- #52 CRT-733 Orders placed after closing are refused, and the guest is told why (In review)
+- CRT-733 Orders placed after closing are refused, and the guest is told why (In review)
   It went back once: an order placed exactly at closing time still got through. That is fixed and has its own test.
   PR 8768, waits for a reviewer · 3 of 3 checks · 3 files, +27 −2
   Ask Ida Holm: Should the refusal also say when the shop opens again? It adds a field to the API, so it needs a yes.
@@ -394,7 +431,27 @@ Moving
     expect(text).toMatch(/^## Standup, Tuesday, 22 December\n\nOne is done\.\n\n### Done {2}\n\n- #46 /);
     expect(text).toContain("- #46 **Phone checkout takes three steps instead of five** (Released today, Version 7)");
     expect(text).toContain("\n  Builder 1, Tester 1  \n  Is \\`Pay\\` done? Yes.\n");
-    expect(text).toContain("- #52 [CRT-733](https://jira.example.org/browse/CRT-733) **Orders placed");
+    expect(text).toContain("- [CRT-733](https://jira.example.org/browse/CRT-733) **Orders placed");
+    expect(text).not.toContain("#52");
     expect(text).not.toContain("8755");
+  });
+
+  it("says the factory's own words in the person's language", async () => {
+    const s = small();
+    const sections = s.sections.map((x) => ({
+      ...x,
+      items: x.items.map((i) => ({ ...i, detail: "Starts as soon as there is room." })),
+    }));
+    await setLocale("zh");
+    try {
+      expect(standupText({ ...s, sections }, "text", true)).toContain("\n  有空位时立即开始。\n");
+    } finally {
+      await setLocale("en");
+    }
+  });
+
+  it("names tasks in what the Lead wrote as well", () => {
+    const text = standupText(small({ summary: "#52 waits for you, #46 is out." }), "text", true);
+    expect(text).toContain("\nCRT-733 waits for you, #46 is out.\n");
   });
 });

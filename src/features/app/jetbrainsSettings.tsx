@@ -644,7 +644,7 @@ export async function importJetBrainsSettings(path: string) {
   ) {
     const details = [...plan.invalid, ...(plan.liveTemplates?.skipped ?? [])].join(", ");
     notifications().notify({
-      level: "warning",
+      level: "info",
       title: "No settings OpenIDEA can import were found",
       body: details || undefined,
       key: "app.settingsImport",

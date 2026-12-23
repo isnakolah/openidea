@@ -6,7 +6,9 @@ import { copyText, type IconName } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { clock, day as shortDay, now, when } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { memberWord } from "../shared/mentions";
+import { taskName, withNames } from "../shared/names";
 import { act, refused, useFactory } from "../store";
 import { landsByPullRequest } from "./model";
 
@@ -44,6 +46,12 @@ const itemsOf = (standup: Standup) => standup.sections.flatMap((s) => s.items);
 
 export const itemOf = (standup: Standup, task: number) => itemsOf(standup).find((i) => i.task === task);
 
+/** What the task of a row is called. A card that is gone has the ticket the standup kept. */
+export function nameOfItem({ task, ticket }: Pick<StandupItem, "task" | "ticket">): string {
+  const name = taskName(task);
+  return name === `#${task}` && ticket ? ticket : name;
+}
+
 /** Where a note or a question stands: under its task or section, or on top when that is not shown. */
 export function placeOf(standup: Standup, { task, section }: Pick<StandupNote, "task" | "section">): Scope {
   if (task !== null) return itemOf(standup, task) ? { task } : null;
@@ -79,7 +87,7 @@ async function read(project: string): Promise<void> {
       scope: scope && "task" in scope && !itemOf(standup, scope.task) ? null : scope,
     }));
   } catch (e) {
-    if (mine === turn) useStandup.setState({ unread: e instanceof Error ? e.message : String(e) });
+    if (mine === turn) useStandup.setState({ unread: worded(e instanceof Error ? e.message : String(e)) });
   }
 }
 
@@ -183,7 +191,7 @@ export function whereText(item: StandupItem, atMs: number): string {
     case "noBuilder":
       return tx("Waits for a free Builder");
     case "after":
-      return tx`After ${item.after.map((id) => `#${id}`).join(", ")}`;
+      return tx`After ${item.after.map((id) => taskName(id)).join(", ")}`;
     case "waits":
       return tx("Waits");
     case "ready":
@@ -265,8 +273,13 @@ export const isShort = ({ form }: Standup, id: StandupSectionId) => form.short.i
 export const namesPeople = ({ form }: Standup, id: StandupSectionId) => form.people.includes(id);
 
 /** The scope as the question's button names it. */
-export const scopeText = (scope: Scope) =>
-  scope === null ? tx("Whole standup") : "task" in scope ? `#${scope.task}` : sectionName(scope.section);
+export function scopeText(scope: Scope): string {
+  if (scope === null) return tx("Whole standup");
+  if ("section" in scope) return sectionName(scope.section);
+  const { standup } = useStandup.getState();
+  const item = standup && itemOf(standup, scope.task);
+  return item ? nameOfItem(item) : taskName(scope.task);
+}
 
 export const isScope = (a: Scope, b: Scope) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -312,19 +325,20 @@ function openOne({ sections, notes, pending }: Standup, scope: Scope): number | 
   return task?.task ?? null;
 }
 
+/** As the record keeps it, with the number; it is drawn with the name. */
 const openQuestion = (task: number) => tx`What is still open on ${`#${task}`}?`;
 
 /** What was asked, as it reads in front of the answer. */
 export const askedText = ({ task, question }: Pick<StandupNote, "task" | "question">) =>
-  task !== null && question === openQuestion(task) ? tx("You asked what is still open.") : question;
+  task !== null && question === openQuestion(task) ? tx("You asked what is still open.") : withNames(question);
 
 /** What can be asked with one press, made from the standup itself. */
 export function chipsOf(standup: Standup, scope: Scope): Chip[] {
   const out: Chip[] = [];
   const open = openOne(standup, scope);
   if (open !== null) {
-    const label = openQuestion(open);
-    out.push({ id: "ask", label, run: () => ask({ task: open }, label) });
+    const question = openQuestion(open);
+    out.push({ id: "ask", label: withNames(question), run: () => ask({ task: open }, question) });
   }
   // How it reads is settled for a section or the whole, not for one task.
   if (scope && "task" in scope) return out;
@@ -368,31 +382,34 @@ const escaped = (text: string) => text.replace(/[\\*_[\]`<>]/g, "\\$&");
 export function standupText(standup: Standup, as: "text" | "markdown", byPullRequest: boolean): string {
   const md = as === "markdown";
   const plain = (text: string) => (md ? escaped(text) : text);
+  const said = (text: string) => plain(withNames(worded(text)));
   const title = tx`Standup, ${dayText(standup.day)}`;
   const notesAt = (at: Scope) =>
-    standup.notes.filter((n) => isScope(placeOf(standup, n), at)).map((n) => `${plain(n.question)} ${plain(n.text)}`);
+    standup.notes.filter((n) => isScope(placeOf(standup, n), at)).map((n) => `${said(n.question)} ${said(n.text)}`);
 
   const item = (section: StandupSection, i: StandupItem): string[] => {
-    const link = i.ticket && md && i.ticketUrl ? `[${i.ticket}](${i.ticketUrl})` : i.ticket;
-    const name = md ? `**${plain(i.title)}**` : i.title;
-    const head = [`#${i.task}`, link, name, `(${plain(whereText(i, standup.atMs))})`].filter(Boolean).join(" ");
+    const name = nameOfItem(i);
+    const linked = md && i.ticket && i.ticketUrl && name.startsWith(i.ticket);
+    const ref = linked ? `[${plain(name)}](${i.ticketUrl})` : plain(name);
+    const title = md ? `**${plain(i.title)}**` : i.title;
+    const head = `${ref} ${title} (${plain(whereText(i, standup.atMs))})`;
     const detail = isShort(standup, section.id)
       ? []
       : [
-          i.detail && plain(i.detail),
+          i.detail && said(i.detail),
           factsOf(i, byPullRequest)
             .map((f) => plain(f.kind === "request" ? tx`PR ${f.text}` : f.text))
             .join(" · "),
         ];
     const people = namesPeople(standup, section.id) ? i.people.map((p) => plain(memberWord(p.label))).join(", ") : "";
-    const question = i.ask && `${plain(tx`Ask ${i.ask.who}`)}: ${plain(i.ask.text)}`;
+    const question = i.ask && `${plain(tx`Ask ${i.ask.who}`)}: ${said(i.ask.text)}`;
     const under = [...detail, people, question, ...notesAt({ task: i.task })].filter(Boolean);
     return [`- ${head}`, ...under.map((line) => `  ${line}`)];
   };
 
   const blocks = [
     [md ? `## ${plain(title)}` : title],
-    [plain(standup.summary), ...notesAt(null)],
+    [said(standup.summary), ...notesAt(null)],
     ...standup.sections
       .filter((s) => s.items.length > 0)
       .map((s) => {

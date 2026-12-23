@@ -1,17 +1,30 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
+import type { OwnWork, TaskCard } from "@/platform/ipc";
+import { provideNotificationService, type notifications } from "@/workbench/contributions";
+import { notificationServiceImpl } from "@/workbench/notificationStore";
 import { workScenes } from "../sample/board";
+import { sampleClient } from "../sample/client";
 import { draftedReview, sentReview } from "../sample/review";
 import { currentScene, setScene } from "../sample/scene";
-import { tableForTwo } from "../sample/table";
+import { card as makeCard, tableForTwo } from "../sample/table";
+import type { CardMark } from "../setup/plan/foundCard";
 import { setNow } from "../shared/format";
 import { act as change, useFactory } from "../store";
+import { activityOf } from "../task/activityState";
+import { activateBoard } from "./activate";
 import { Board, BoardEditor } from "./Board";
+import { Lane } from "./Lane";
 import { NO_FILTER } from "./model";
 import { keepSeen } from "./updates";
 import { setView, viewOf } from "./view";
 import { registerWorkView } from "./workViews";
+
+vi.mock("../setup/page/SetupPage", () => ({
+  SetupPage: () => <h1>The start page</h1>,
+  StartedStrip: () => <p>The factory was just started</p>,
+}));
 
 const factory = tableForTwo();
 const lane = (name: string) => screen.getByRole("region", { name });
@@ -39,6 +52,16 @@ afterEach(() => {
   setScene(null);
   setNow(null);
   vi.restoreAllMocks();
+});
+
+it("shows the start page while there is no factory, and what was started over the columns", () => {
+  useFactory.setState({ factory: null });
+  render(<BoardEditor />);
+  expect(screen.getByRole("heading", { name: "The start page" })).toBeTruthy();
+  act(() => useFactory.setState({ factory }));
+  expect(screen.queryByRole("heading", { name: "The start page" })).toBeNull();
+  const strip = screen.getByText("The factory was just started");
+  expect(strip.compareDocumentPosition(lane("Planned")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it("walks the cards with the arrows and opens one with a press", () => {
@@ -123,6 +146,50 @@ it("keeps the focus on a ticket that was handed to the team", async () => {
   expect(document.activeElement).toBe(card(60));
 });
 
+describe("Undo of Hand to Team", () => {
+  /** Hands CRT-820 over, and presses Undo; `takeBack` is how the factory answers that. */
+  async function undo(takeBack: () => void) {
+    const notify = vi.fn<ReturnType<typeof notifications>["notify"]>();
+    provideNotificationService({ notify });
+    render(<BoardEditor />);
+    const real = sampleClient.act;
+    vi.spyOn(sampleClient, "act").mockImplementation(async (action) => {
+      if (action.type !== "takeFromTeam") return real(action);
+      takeBack();
+      const { revision } = currentScene()!.factory!;
+      return { revision, task: action.task, message: null, made: null, next: null, repeated: false };
+    });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Hand to Team" })));
+    await vi.waitFor(() => expect(notify).toHaveBeenCalled());
+    act(() => card(49).focus());
+    await act(async () => void notify.mock.lastCall![0].actions![0]!.run());
+    return notify;
+  }
+  afterEach(() => void provideNotificationService(notificationServiceImpl));
+
+  it("makes the card the person's ticket again, with the keyboard on it", async () => {
+    const main = orders();
+    await undo(() => setScene({ factory: { ...main, revision: main.revision + 2 } }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(card(60)));
+    expect(card(60).parentElement!).toHaveAttribute("data-mirror", "assigned");
+    expect(screen.getByRole("button", { name: "Hand to Team" })).toBeTruthy();
+  });
+
+  it("says why it came too late, by the ticket's key, and leaves the keyboard where it is", async () => {
+    orders();
+    const notify = await undo(() => {
+      throw new Error("The team has begun #60. Use Set Aside to stop it.");
+    });
+    await vi.waitFor(() =>
+      expect(notify).toHaveBeenLastCalledWith(
+        expect.objectContaining({ level: "error", body: "The team has begun CRT-820. Use Set Aside to stop it." }),
+      ),
+    );
+    expect(card(60).parentElement!).not.toHaveAttribute("data-mirror");
+    expect(document.activeElement).toBe(card(49));
+  });
+});
+
 it("keeps what was written for a new task when it is closed, and the keyboard on the button", async () => {
   orders();
   render(<BoardEditor />);
@@ -171,9 +238,124 @@ it("says on a finished card that its merge moved it, and nothing twice on any", 
 it("counts the comments of a ticket, also of one the board only shows", () => {
   orders();
   render(<BoardEditor />);
-  const comments = (id: number) => within(card(id).parentElement!).getByRole("img", { name: /comment/ });
-  expect(comments(60)).toHaveAccessibleName("2 comments in Jira");
-  expect(comments(62)).toHaveAccessibleName("1 comment in Jira");
+  const comments = (id: number) => within(card(id).parentElement!).getByRole("button", { name: /in Jira$|to answer$/ });
+  expect(comments(60)).toHaveAccessibleName("2 in Jira");
+  expect(comments(62)).toHaveAccessibleName("1 in Jira");
+  expect(comments(52)).toHaveAccessibleName("2 comments to answer");
+});
+
+it("opens the comments of a card from their mark", () => {
+  const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
+  orders();
+  render(<BoardEditor />);
+  const mark = screen.getAllByRole("button", { name: "2 comments to answer" })[0]!;
+  expect(mark.tabIndex).toBe(-1);
+  fireEvent.click(mark);
+  expect(activityOf(52).tab).toBe("comments");
+  expect(run).toHaveBeenCalledExactlyOnceWith("factory.task.open", { task: 52 });
+});
+
+it("calls a card by its ticket, once, and says where its work is", () => {
+  orders();
+  render(<BoardEditor />);
+  const late = card(52).parentElement!;
+  const name = within(late).getByText("CRT-733");
+  expect(name.dataset.tooltip).toBe("CRT-733 in Jira, linked automatically");
+  expect(late).not.toHaveTextContent("#52");
+  expect(within(late).getByRole("img", { name: "High priority in Jira" })).toBeTruthy();
+  expect(
+    within(late).getByRole("button", { name: /^Pull request \d+ in Azure DevOps: .*\. Worktree CRT-733$/ }),
+  ).toBeTruthy();
+  const own = card(49).parentElement!;
+  expect(within(own).getByText("#49").dataset.tooltip).toBe("A task of the team, not in Jira");
+  expect(within(own).getByRole("img", { name: "In worktree task-49. No pull request yet" })).toBeTruthy();
+  expect(within(card(60).parentElement!).getByText("CRT-820").dataset.tooltip).toBe(
+    "A Jira issue the team does not have",
+  );
+});
+
+it("shows a branch of the person's own dashed, and hands it to the team", async () => {
+  const main = orders();
+  const lastMs = Date.now() - 9 * 24 * 60 * 60_000;
+  const work: OwnWork = {
+    kind: "branch",
+    label: "card-deposits",
+    branch: "card-deposits",
+    commit: "c1",
+    commits: 6,
+    uncommitted: 0,
+    lastMs,
+    session: null,
+    agent: null,
+    pullRequest: null,
+    url: null,
+    threads: 0,
+    author: null,
+    asksReview: false,
+  };
+  const branch = { ...main.cards[0]!, id: 71, title: "Gift cards", line: "Your branch, 6 commits", own: work };
+  const factory = { ...main, cards: [...main.cards, branch] };
+  setScene({ factory });
+  setNow(Date.now());
+  useFactory.setState({ factory });
+  render(<BoardEditor />);
+  const mine = card(71).parentElement!;
+  expect(mine.className).toContain("mirror");
+  expect(mine).toHaveTextContent("card-deposits");
+  expect(mine).not.toHaveTextContent("#71");
+  expect(within(mine).getByText("9 d")).toBeTruthy();
+  await act(async () => void fireEvent.click(within(mine).getByRole("button", { name: "Hand to Team" })));
+  expect(currentScene()!.factory!.cards.find((c) => c.id === 71)!.own).toBeNull();
+});
+
+it("shows a question about a file that stays out as any other, and counts it", () => {
+  const main = orders();
+  const asked = { ...main.decisions[0]!, id: "commit-49", task: 49, kind: "choice" as const, blocks: [] };
+  useFactory.setState({ factory: { ...main, decisions: [...main.decisions, asked] } });
+  render(<BoardEditor />);
+  const at = card(49).parentElement!;
+  expect(within(at).getByRole("button", { name: "Needs your decision" })).toBeTruthy();
+  expect(at.className).toContain("asks");
+  expect(screen.getByRole("button", { name: "4 need you" })).toBeTruthy();
+});
+
+it("keeps the words of a counter for those who hear it, and has its number for a narrow row", () => {
+  orders();
+  render(<BoardEditor />);
+  const needs = screen.getByRole("button", { name: "3 need you" });
+  expect(needs).toHaveAttribute("aria-label", "3 need you");
+  expect(needs.querySelector("[class*=short]")).toHaveTextContent(/^3$/);
+});
+
+it("says what was read from where, and that a new reading brought nothing", async () => {
+  const main = orders();
+  const notify = vi.fn();
+  provideNotificationService({ notify });
+  vi.spyOn(sampleClient, "refreshSources").mockImplementation(async () => {
+    setScene({ factory: { ...main, outside: { ...main.outside!, lastMs: main.outside!.lastMs! + 60_000 } } });
+  });
+  render(<BoardEditor />);
+  fireEvent.click(screen.getByRole("button", { name: /ago$|^just now$/ }));
+  expect(screen.getByText(/^Jira: 5 tickets, read /)).toBeTruthy();
+  expect(screen.getByText(/^Azure DevOps: 3 pull requests, read /)).toBeTruthy();
+  await act(async () => void fireEvent.click(screen.getByRole("menuitem", { name: "Read Now" })));
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Read. Nothing new." })));
+  provideNotificationService(notificationServiceImpl);
+});
+
+it("says how old the cards are when Jira does not answer, and why", () => {
+  const main = orders();
+  const lastMs = main.outside!.lastMs!;
+  setNow(lastMs + 12 * 60_000);
+  const outside = { reading: false, lastMs, problem: "The sign-in has expired" };
+  useFactory.setState({ factory: { ...main, outside } });
+  render(<BoardEditor />);
+  const sync = screen.getByRole("button", { name: "Jira not reachable" });
+  expect(sync.dataset.tooltip).toBe(
+    "Jira does not answer. Cards show what was read 12 minutes ago. The sign-in has expired",
+  );
+  fireEvent.click(sync);
+  expect(screen.getByText("Jira: not reachable, last read 12 min ago")).toBeTruthy();
 });
 
 it("keeps the work under way dim while paused, and a review the person can do as it is", () => {
@@ -235,6 +417,47 @@ it("goes on from the last card to Done, and back", () => {
   expect(document.activeElement).toBe(rail());
   fireEvent.keyDown(rail(), { key: "ArrowLeft" });
   expect(document.activeElement).toBe(card(48));
+});
+
+describe("Work opened on a card", () => {
+  let stop = () => {};
+  const frames = () => act(async () => void (await new Promise((r) => setTimeout(r, 100))));
+  const open = (arg?: unknown) => act(async () => void (await actions.executeAction("factory.board.open", arg)));
+  beforeEach(() => {
+    orders();
+    stop = activateBoard();
+  });
+  afterEach(() => stop());
+
+  it("has the keyboard on the card, and the card in view", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    render(<BoardEditor />);
+    await open({ task: 60 });
+    await vi.waitFor(() => expect(document.activeElement).toBe(card(60)));
+    expect(useFactory.getState().selected).toBe(60);
+    expect(scroll.mock.contexts).toContain(card(60).parentElement);
+  });
+
+  it("waits for a board that is still to be drawn", async () => {
+    await open({ task: 60 });
+    render(<BoardEditor />);
+    await vi.waitFor(() => expect(document.activeElement).toBe(card(60)));
+  });
+
+  it("has it on Done when the card is in there and Done is closed", async () => {
+    render(<BoardEditor />);
+    await open({ task: 46 });
+    await vi.waitFor(() => expect(document.activeElement).toBe(rail()));
+    expect(rail()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("leaves the keyboard where it is when no card is named", async () => {
+    render(<BoardEditor />);
+    act(() => card(49).focus());
+    await open();
+    await frames();
+    expect(document.activeElement).toBe(card(49));
+  });
 });
 
 it("shows only what changed in Jira, and what changed in a line", () => {
@@ -314,8 +537,6 @@ it("offers what a card can do behind its dots, and opens nothing by that press",
   orders();
   render(<BoardEditor />);
   fireEvent.click(screen.getByRole("button", { name: "More actions for Waiting list" }));
-  fireEvent.click(screen.getByRole("button", { name: "CRT-733" }));
-  expect(run).toHaveBeenCalledWith("factory.ticket.open", "CRT-733");
   expect(run).not.toHaveBeenCalledWith("factory.task.open", expect.anything());
   // Anywhere else the card opens its task.
   fireEvent.click(card(49).parentElement!);
@@ -380,4 +601,96 @@ it("calls who has a card by role, with a number only among several", () => {
   first.unmount();
   render(<Board factory={{ ...main, members: main.members.filter((m) => m.role !== "builder" || m.task === 49) }} />);
   expect(face()).toMatch(/^Builder( ·|$)/);
+});
+
+describe("cards before the start", () => {
+  const show = (cards: TaskCard[], marks?: ReadonlyMap<number, CardMark>, onOpen = vi.fn()) => {
+    useFactory.setState({ factory: null });
+    const none = new Map<number, never>();
+    render(
+      <Lane
+        project="plan"
+        lane={{ state: "planned", total: cards.length, cards, asking: new Set(), limit: null, held: null }}
+        title="Planned"
+        count={cards.length}
+        now={Date.now()}
+        selected={null}
+        tabbable={null}
+        stale={false}
+        unsized
+        still={false}
+        holders={none}
+        asks={none}
+        stuck={new Set()}
+        marks={marks}
+        onOpen={onOpen}
+        onSelect={() => {}}
+        onMenu={() => {}}
+        onHand={() => {}}
+      />,
+    );
+    return onOpen;
+  };
+  const work: OwnWork = {
+    kind: "branch",
+    label: "card-deposits",
+    branch: "card-deposits",
+    commit: null,
+    commits: 6,
+    uncommitted: 0,
+    lastMs: 0,
+    session: null,
+    agent: null,
+    pullRequest: null,
+    url: null,
+    threads: 0,
+    author: null,
+    asksReview: false,
+  };
+
+  it("say what their marks say", () => {
+    show(
+      [makeCard(-1, { checksTotal: 3 }), makeCard(-2, { own: work }), makeCard(-3, { own: work })],
+      new Map<number, CardMark>([
+        [-1, { name: "#53", tag: "First", checks: "3 checks are drafted" }],
+        [-2, { branch: "A branch of yours" }],
+        [-3, { name: "Conversation", kept: true }],
+      ]),
+    );
+    const at = (id: number) => card(id).parentElement!;
+    expect(at(-1)).toHaveTextContent("#53");
+    expect(at(-1)).toHaveTextContent("First");
+    expect(within(at(-1)).getByRole("img", { name: "3 checks are drafted" })).toHaveTextContent("0/3");
+    expect(within(at(-2)).getByRole("img", { name: "A branch of yours" })).toBeTruthy();
+    expect(within(at(-2)).getByRole("button", { name: "Hand to Team" })).toBeTruthy();
+    expect(at(-3)).toHaveTextContent("Conversation");
+    expect(within(at(-3)).queryByRole("button", { name: "Hand to Team" })).toBeNull();
+  });
+
+  it("open a pull request to review where it is, and the card without a mark", () => {
+    const { review } = draftedReview().card;
+    const onReview = vi.fn();
+    const cards = [makeCard(-4, { review }), makeCard(61, { review })];
+    const onOpen = show(cards, new Map([[-4, { onReview }]]));
+    const press = (id: number) =>
+      fireEvent.click(within(card(id).parentElement!).getByRole("button", { name: "Review" }));
+    press(-4);
+    expect(onReview).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
+    press(61);
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it("never show a number below zero or a time nobody knows, whatever they are given", () => {
+    show([
+      makeCard(-5, { state: "done", sinceMs: 0 }),
+      makeCard(-6, { state: "building", sinceMs: 0 }),
+      makeCard(-7, { ticket: "CRT-733" }),
+      makeCard(-8, { own: { ...work, branch: null, kind: "conversation" } }),
+    ]);
+    const text = lane("Planned").textContent!;
+    expect(text).not.toMatch(/#-?\d|1970|1 Jan|\d+ (?:min|h|d)\b/);
+    expect(card(-5).parentElement!).toHaveTextContent("New");
+    expect(card(-7).parentElement!).toHaveTextContent("CRT-733");
+  });
 });

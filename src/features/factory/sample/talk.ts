@@ -1,5 +1,6 @@
 /** What the person and the Lead said to each other, at the times the pages of the design show. */
 import type { Message } from "@/platform/ipc";
+import { aboutGuest, guestText, TOO_LONG, TWO_SENTENCES } from "./rules";
 import { delivery, say } from "./task-parts";
 
 const said = (id: string, author: string, time: string, text: string, over: Partial<Message> = {}) =>
@@ -34,7 +35,8 @@ export const firstTalk = (): Message[] => [
 /** While the Lead doesn't answer. */
 export const heldTalk = (): Message[] => [opening(), asked("queued")];
 
-export const leadTalk = (): Message[] => [
+/** `suggestions`: how many wait in Health. */
+export const leadTalk = (suggestions = 3): Message[] => [
   ...firstTalk(),
   said(
     "talk:4",
@@ -43,7 +45,7 @@ export const leadTalk = (): Message[] => [
     "Two things changed in Jira. CRT-741 was raised to High, so #45 goes ahead of #44. Ida Holm commented on CRT-733; it is on #52.",
     { kind: "told" },
   ),
-  said("talk:5", "Lead", "15:06", "3 suggestions wait in Health.", { kind: "told", change: "health" }),
+  said("talk:5", "Lead", "15:06", `${suggestions} suggestions wait in Health.`, { kind: "told", change: "health" }),
 ];
 
 /** The person wrote from #52 for the team of #50; `message` is what became of it there. */
@@ -61,6 +63,25 @@ export const handoverTalk = (message: string): Message[] => [
     "#50 is in Building, as of 15:04. The card rule is written and its 4 tests pass. It waits for you: the Builder wants to change a payment rule.",
     { kind: "told", replyTo: "talk-1" },
   ),
+];
+
+/** What the person wrote under Health about the summaries, and the Lead's answer. */
+const HEALTH_ASKED = "talk-health";
+export const healthTalk = (): Message[] => [
+  ...leadTalk(),
+  said(HEALTH_ASKED, "You", "15:12", TOO_LONG, {
+    about: {
+      label: "Health",
+      task: null,
+      ticket: null,
+      file: null,
+      quote: { label: aboutGuest.name, text: guestText, task: null },
+      place: "health",
+      of: aboutGuest.id,
+    },
+    deliveries: [delivery("Lead", "Lead", "answered", "15:12", { answer: "talk-health-2" })],
+  }),
+  said("talk-health-2", "Lead", "15:12", TWO_SENTENCES, { kind: "told", replyTo: HEALTH_ASKED }),
 ];
 
 /** Before anything is planned, and while the first tickets are read. */

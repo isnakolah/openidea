@@ -1,4 +1,7 @@
-/** The box under a task's activity: to the team, to its Jira ticket or to its pull request. */
+/**
+ * The chat at the bottom of a task's or a ticket's page: to the team, to its Jira ticket or to its
+ * pull request. What was asked stands over the box with its answer until it is closed.
+ */
 import {
   useEffect,
   useId,
@@ -11,27 +14,52 @@ import {
 } from "react";
 import { toBase64 } from "@/platform/base64";
 import { useTx } from "@/platform/i18n";
-import type { FactorySnapshot, Member, Proof, Role, TaskDetail } from "@/platform/ipc";
+import type { FactoryReceipt, FactorySnapshot, Member, Role, TaskComment, TaskDetail } from "@/platform/ipc";
 import { IconButton, tooltipAttrs } from "@/ui";
+import { mo, MotionGroup } from "@/ui/motion";
+import { RoleFace } from "@/ui/RoleFace";
+import { notifications } from "@/workbench/contributions";
 import { isFixed } from "../board/model";
+import { factoryClient } from "../client";
 import { recorded } from "../shared/attachments";
-import { isChecked, refOf } from "../shared/comments";
+import { authorOf, postDraft, postNow, refOf } from "../shared/comments";
+import { now } from "../shared/format";
 import { calledIn, mentionsOf } from "../shared/mentions";
+import { nameOf } from "../shared/names";
 import { uncover } from "../shared/reveal";
-import { RoleFace } from "../shared/RoleFace";
-import { useAddedFiles, useImprove, Where, WriteBox } from "../shared/WriteBox";
-import { act, refused, setDraft, useFactory } from "../store";
+import { useSendKey } from "../shared/sendKey";
+import { ticketOf } from "../shared/ticketSummary";
+import { useAddedFiles, useImprove, WordButton, WriteBox } from "../shared/WriteBox";
+import { act, loadTask, refused, setDraft, useFactory } from "../store";
 import styles from "./ActivityBox.module.css";
 import {
   boxMounted,
   boxPlace,
   destinationsOf,
   setActivity,
-  showEnd,
   useActivity,
   useActivityOf,
+  type Attached,
   type Destination,
+  type PageKey,
 } from "./activityState";
+import { AttachedRow } from "./Attached";
+import {
+  arrived,
+  closeExchange,
+  draftedIn,
+  exchangeOf,
+  isMember,
+  keepExchange,
+  replyPosted,
+  sendingNow,
+  takenBack,
+  useStanding,
+} from "./exchange";
+import { readAgain, readTicket } from "./jira";
+import { TO_LEAD, useLeadDraft } from "./leadDraft";
+import { OpenExchange } from "./OpenExchange";
+import { cardOf, idOf, keyOf, type PageOf } from "./pageOf";
 
 interface Image {
   name: string | null;
@@ -39,11 +67,10 @@ interface Image {
   data: string;
 }
 
-const ICON: Record<Destination, string> = { team: "people", jira: "ticket", pullRequest: "toolwindow-pull-requests" };
-
 const DOES: Record<Role, string> = {
   lead: "plans and decides",
   builder: "builds one task at a time",
+  committer: "sorts and writes the commits",
   tester: "runs the checks",
   reviewer: "keeps the code simple",
   designer: "draws the screens",
@@ -62,7 +89,10 @@ export function mentionAt(text: string, caret: number): { from: number; query: s
 const spoken = (name: string) => name.toLowerCase().replace(/-/g, " ");
 
 const mentionable = (members: readonly Member[], query: string) =>
-  members.filter((m) => m.state !== "gone" && [m.name, m.label].some((n) => spoken(n).includes(spoken(query))));
+  members.filter(
+    (m) =>
+      m.state !== "gone" && m.role !== "committer" && [m.name, m.label].some((n) => spoken(n).includes(spoken(query))),
+  );
 
 function Mentions({
   id,
@@ -75,7 +105,7 @@ function Mentions({
   id: string;
   members: readonly Member[];
   all: readonly Member[];
-  task: number;
+  task: number | null;
   active: number;
   onPick: (member: Member) => void;
 }) {
@@ -106,20 +136,46 @@ function Mentions({
 
 // ------------------------------------------------------------------------------------- where it goes
 
-function WhereTo({ detail, to, all }: { detail: TaskDetail; to: Destination; all: readonly Destination[] }) {
+/** Where can be written from this page, the team first. A ticket the team does not have is written on in Jira only. */
+function placesOf(page: PageOf, detail: TaskDetail | undefined): Destination[] {
+  const card = cardOf(page);
+  if (!card || card.mirror?.kind === "following") return ["jira"];
+  return detail ? destinationsOf(detail) : ["team", "jira"];
+}
+
+function Pills({
+  to,
+  all,
+  ticket,
+  onPick,
+}: {
+  to: Destination;
+  all: readonly Destination[];
+  ticket: string;
+  onPick: (to: Destination) => void;
+}) {
   const tx = useTx();
-  const label = (d: Destination) => (d === "team" ? "" : (refOf(detail, d)?.label ?? ""));
-  const short = to === "team" ? tx("Team") : to === "jira" ? label(to) : tx`PR ${label(to)}`;
-  const long = (d: Destination) =>
-    d === "team" ? tx("The Team, Here") : d === "jira" ? tx`Jira, ${label(d)}` : tx`Pull Request ${label(d)}`;
+  const pills: Record<Destination, { label: string; tip: string }> = {
+    team: { label: tx("Team"), tip: tx("Write to the team. Nothing is posted outside") },
+    jira: { label: tx("Jira"), tip: tx`Comment on ${ticket} in Jira, as you` },
+    pullRequest: { label: tx("PR"), tip: tx("Comment on the pull request, as you") },
+  };
   return (
-    <Where
-      to={to}
-      all={all.map((id) => ({ id, label: long(id), icon: ICON[id] }))}
-      short={short}
-      label={tx`Where this comment goes: ${short}`}
-      onPick={(next) => setActivity(detail.card.id, { to: next })}
-    />
+    <div className={styles.pills} role="group" aria-label={tx("Where this comment goes")}>
+      {all.map((d) => (
+        <button
+          key={d}
+          type="button"
+          className={styles.pill}
+          aria-pressed={d === to}
+          onClick={() => onPick(d)}
+          {...tooltipAttrs(pills[d].tip, undefined, true)}
+        >
+          {d === to && <span className={styles.mark} {...mo("pill:dest")} />}
+          {pills[d].label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -131,42 +187,76 @@ const pictureOf = async (file: File): Promise<Image> => ({
   data: toBase64(new Uint8Array(await file.arrayBuffer())),
 });
 
-/**
- * Whether the factory took it. Words for Jira and the pull request wait as a draft; those for the
- * team are a message, also while a question waits: only its own buttons answer it.
- */
-async function send(
-  task: number,
-  to: Destination,
+/** Words that come back stand before what was written since. */
+const before = (words: string, since: string) => (since.trim() ? `${words}\n\n${since}` : words);
+
+/** The person's words as a message in the talk of the task; `null` when the factory did not take them. */
+async function ask(
+  { card }: TaskDetail,
   text: string,
+  attached: Attached | null,
   added: { files: readonly string[]; images: readonly Image[] },
-): Promise<boolean> {
-  if (to !== "team") return (await act({ type: "commentWrite", task, source: to, text })) !== null;
-  let proof: Proof[];
+): Promise<FactoryReceipt | null> {
   try {
-    proof = await recorded(added);
+    const proof = await recorded(added);
+    const about = attached && {
+      label: `#${card.id} ${card.title}`,
+      task: card.id,
+      ticket: ticketOf(card),
+      file: null,
+      quote: { label: attached.who, text: attached.text, task: card.id },
+      place: attached.place,
+      of: attached.of,
+    };
+    return await act({ type: "askInTask", task: card.id, text, about, proof });
   } catch (error) {
     refused("The file could not be added", error);
-    return false;
+    return null;
   }
-  return (await act({ type: "post", task, text, replyTo: null, proof, pin: null })) !== null;
 }
 
-/** Keeps the rows it stood under in view when the box grows, and what has the keyboard free of it. */
-function usePage(form: RefObject<HTMLFormElement | null>) {
+/** A comment on a ticket that has no card: Jira alone has it. */
+async function postOnTicket(key: string, text: string, said: (undo: () => void) => void): Promise<boolean> {
+  try {
+    const { id } = await factoryClient().ticketComment(key, text);
+    said(() => {
+      factoryClient()
+        .ticketCommentDelete(key, id)
+        .then(() => readAgain(key))
+        .catch((e: unknown) => refused("The comment is still in Jira", e));
+    });
+    void readTicket(key);
+    return true;
+  } catch (e) {
+    refused("The comment was not posted", e);
+    return false;
+  }
+}
+
+/** So close to its end the page is read from its end. */
+const NEAR_END = 24;
+
+/** What scrolls over the chat. */
+function pageAround(dock: HTMLElement | null): HTMLElement | null {
+  const around = dock?.closest("[data-factory-task], [data-ticket]") ?? dock?.parentElement?.parentElement;
+  return around?.querySelector<HTMLElement>("[data-task-scroll]") ?? null;
+}
+
+/** Keeps the rows it stood under in view when the chat grows, and what has the keyboard free of it. */
+function usePage(dock: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
-    const box = form.current;
-    if (!box) return;
-    let height = box.offsetHeight;
+    const el = dock.current;
+    if (!el) return;
+    let height = el.offsetHeight;
     const grown = new ResizeObserver(() => {
-      const more = box.offsetHeight - height;
-      height = box.offsetHeight;
-      const page = box.parentElement?.querySelector<HTMLElement>("[data-task-scroll]");
+      const more = el.offsetHeight - height;
+      height = el.offsetHeight;
+      const page = pageAround(el);
       if (!page || more <= 0) return;
       const left = page.scrollHeight - page.clientHeight - page.scrollTop;
-      if (left - more < NEAR_END) page.scrollBy({ top: more, behavior: "instant" });
+      if (page.scrollTop > 0 && left - more < NEAR_END) page.scrollBy({ top: more, behavior: "instant" });
     });
-    grown.observe(box);
+    grown.observe(el);
     const onFocus = ({ target }: FocusEvent) => {
       // A press goes to what is under the pointer: it must not move away.
       if (!(target instanceof Element) || !target.matches(":focus-visible")) return;
@@ -178,47 +268,80 @@ function usePage(form: RefObject<HTMLFormElement | null>) {
       grown.disconnect();
       document.removeEventListener("focusin", onFocus);
     };
-  }, [form]);
+  }, [dock]);
 }
 
-/** So close to its end the page is read from its end. */
-const NEAR_END = 24;
+/** The chat of a task's or a ticket's page, at the bottom of its column. */
+export function Chat({ page }: { page: PageOf }) {
+  const factory = useFactory((s) => s.factory);
+  const id = cardOf(page)?.id ?? null;
+  const read = useFactory((s) => (id === null ? undefined : s.details.get(id)));
+  const missing = page.kind === "ticket" && id !== null && !read;
+  useEffect(() => {
+    // Without it the ticket can still be commented on.
+    if (missing && id !== null) loadTask(id).catch(() => undefined);
+  }, [missing, id]);
+  if (!factory) return null;
+  const key = idOf(page);
+  return (
+    <Box key={key} page={page} place={key} detail={page.kind === "ticket" ? read : page.detail} factory={factory} />
+  );
+}
 
-export function ActivityBox({ detail, factory }: { detail: TaskDetail; factory: FactorySnapshot }) {
+function Box({
+  page,
+  place: key,
+  detail,
+  factory,
+}: {
+  page: PageOf;
+  place: PageKey;
+  detail: TaskDetail | undefined;
+  factory: FactorySnapshot;
+}) {
   const tx = useTx();
+  const sends = useSendKey();
   const listId = useId();
-  const task = detail.card.id;
-  const place = boxPlace(task);
-  const text = useFactory((s) => s.drafts[place] ?? "");
-  const set = useActivityOf(task);
-  const destinations = destinationsOf(detail);
-  const to = destinations.includes(set.to) ? set.to : "team";
-  const form = useRef<HTMLFormElement>(null);
+  const { members } = factory;
+  const card = cardOf(page);
+  const ticket = keyOf(page);
+  const place = boxPlace(key);
+  const set = useActivityOf(key);
+  const attached = set.attached ?? null;
+  const places = placesOf(page, detail);
+  const to = places.includes(set.to) ? set.to : places[0]!;
+  const team = to === "team";
+  const notes = factory.tickets?.find((t) => t.key === ticket);
+  const box = useLeadDraft(to === "jira" ? ticket : null, notes, place);
+  const text = box.value;
+
+  const dock = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const toBox = () => field.current?.focus();
-  const improving = useImprove(place, [set.own, (own) => setActivity(task, { own })], toBox);
-  const { files, chips, add, clear } = useAddedFiles(toBox);
+  const improving = useImprove(place, [set.own, (own) => setActivity(key, { own })], toBox);
+  const { files, chips, add, clear, putBack } = useAddedFiles(toBox);
   const [sending, setSending] = useState(false);
   const [images, setImages] = useState<readonly Image[]>([]);
   const [mention, setMention] = useState<{ from: number; query: string } | null>(null);
   const [active, setActive] = useState(0);
   const off = isFixed(factory);
-  const found = mention ? mentionable(factory.members, mention.query) : [];
-  const team = to === "team";
-  const listing = team && found.length > 0;
-  const focus = useActivity((s) => (s.focus?.task === task ? s.focus.turn : 0));
+  const lead = members.some((m) => m.role === "lead" && m.state !== "gone");
+  // On a ticket that is the person's own, only the Lead is asked.
+  const callable = team && !card?.mirror;
+  const found = mention && callable ? mentionable(members, mention.query) : [];
+  const listing = found.length > 0;
+  const focus = useActivity((s) => (s.focus?.task === key ? s.focus.turn : 0));
 
-  usePage(form);
-  useEffect(() => boxMounted(task), [task]);
+  const standing = useStanding((s) => s.pages[key]);
+  const exchange = detail ? exchangeOf(detail, standing, members) : null;
+  const drafted = exchange && detail ? draftedIn(exchange, detail.comments ?? []) : null;
+  const asked = exchange?.id ?? null;
   useEffect(() => {
-    const el = field.current;
-    if (!focus || !el) return;
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
-    el.scrollTop = el.scrollHeight;
-    // Taken: a box drawn later does not take the keyboard for it again.
-    useActivity.setState((s) => (s.focus?.task === task ? { focus: null } : s));
-  }, [focus, task]);
+    if (asked !== null && !(standing && "turn" in standing)) keepExchange(key, asked);
+  }, [asked, standing, key]);
+
+  usePage(dock);
+  useEffect(() => boxMounted(key), [key]);
 
   /** Where the caret goes in words that were put in: at once when they are drawn, before the next key. */
   const caretTo = useRef<number | null>(null);
@@ -230,17 +353,44 @@ export function ActivityBox({ detail, factory }: { detail: TaskDetail; factory: 
     field.current?.setSelectionRange(at, at);
   });
 
+  /** The member whose message is attached: an answer begins with their name. */
+  const speaker = attached && detail?.messages.find((m) => m.id === attached.of)?.author;
+  const calls = callable && speaker && isMember(speaker, members) ? `@${speaker} ` : "";
+  useEffect(() => {
+    const el = field.current;
+    if (!focus || !el) return;
+    if (calls && !el.value.trim()) {
+      setDraft(place, calls);
+      caretTo.current = calls.length;
+    } else {
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+      el.scrollTop = el.scrollHeight;
+    }
+    // Taken: a box drawn later does not take the keyboard for it again.
+    useActivity.setState((s) => (s.focus?.task === key ? { focus: null } : s));
+  }, [focus, key, calls, place]);
+
+  const seenDraft = useRef(box.draftMs);
+  useEffect(() => {
+    if (seenDraft.current === box.draftMs) return;
+    seenDraft.current = box.draftMs;
+    const el = field.current;
+    // The person waits for the Lead's draft in the box: they go on at its end.
+    if (el && document.activeElement === el) el.setSelectionRange(el.value.length, el.value.length);
+  }, [box.draftMs]);
+
   const write = (next: string, caret: number | null) => {
-    setDraft(place, next);
+    box.write(next);
     setActive(0);
     setMention(caret === null ? null : mentionAt(next, caret));
   };
   const pick = (member: Member) => {
     if (!mention) return;
     const caret = field.current?.selectionStart ?? text.length;
-    const before = `${text.slice(0, mention.from)}@${member.name} `;
-    caretTo.current = before.length;
-    write(before + text.slice(caret).replace(/^ /, ""), null);
+    const start = `${text.slice(0, mention.from)}@${member.name} `;
+    caretTo.current = start.length;
+    write(start + text.slice(caret).replace(/^ /, ""), null);
   };
   const startMention = () => {
     const el = field.current;
@@ -248,130 +398,328 @@ export function ActivityBox({ detail, factory }: { detail: TaskDetail; factory: 
     el.focus();
     if (mention) return setMention(null);
     const at = el.selectionStart;
-    const lead = at === 0 || /\s/.test(text[at - 1]!) ? "@" : " @";
-    caretTo.current = at + lead.length;
-    write(text.slice(0, at) + lead + text.slice(at), null);
-    setMention({ from: at + lead.length - 1, query: "" });
+    const sign = at === 0 || /\s/.test(text[at - 1]!) ? "@" : " @";
+    caretTo.current = at + sign.length;
+    write(text.slice(0, at) + sign + text.slice(at), null);
+    setMention({ from: at + sign.length - 1, query: "" });
+  };
+
+  const drop = () => {
+    // A name that only the attachment put there goes with it.
+    if (calls && text.trim() === calls.trim()) box.write("");
+    setActivity(key, { attached: null });
+    toBox();
   };
 
   const added = files.length + images.length;
-  const canSend = !sending && !improving.busy && !off && (team ? !!text.trim() || added > 0 : !!text.trim() && !added);
+  const words = text.trim();
+  /** Under which comment it goes. Words for somewhere else than where the comment is are a comment of their own. */
+  const replies = !team && attached?.source === to ? attached : null;
+  const forLead = to === "jira" && lead && TO_LEAD.test(text);
+  const canSend =
+    !sending && !improving.busy && !off && (team ? !!detail && (!!words || added > 0) : !!words && added === 0);
+
+  const draftIt = async (note: string) => {
+    if (ticket === null) return false;
+    const about = replies ? `It answers ${replies.who}, who wrote: "${replies.text}"\n${note}`.trim() : note;
+    return (await act({ type: "askAboutTicket", ticket, ask: "draft", note: about })) !== null;
+  };
+
+  const said = (undo: () => void) =>
+    notifications().notify({
+      level: "info",
+      title: tx("Posted in Jira as you."),
+      userInitiated: true,
+      system: false,
+      actions: [{ label: tx("Undo"), undo: true, run: undo }],
+    });
+
+  const post = async (source: "jira" | "pullRequest"): Promise<boolean> => {
+    if (!card) return ticket !== null && postOnTicket(ticket, words, said);
+    // A reply the Lead drafted there stays until this one is posted: the factory puts it back otherwise.
+    if (!(await postNow(card.id, source, words, replies?.of ?? null))) return false;
+    // What was asked before goes up into the activity, as if it was closed.
+    if (exchange) closeExchange(key, exchange.id);
+    return true;
+  };
+
   const submit = async () => {
     if (!canSend) return;
+    if (forLead) {
+      if (await draftIt(words.replace(TO_LEAD, " ").trim())) box.write("");
+      return toBox();
+    }
+    const stood = useStanding.getState().pages[key];
+    const about = attached && { who: attached.who, text: attached.text };
     setSending(true);
-    const sent = await send(task, to, text.trim(), { files, images }).catch((e: unknown) => {
-      refused("The comment was not sent", e);
-      return false;
-    });
-    setSending(false);
-    if (!sent) return;
-    setDraft(place, "");
-    setActivity(task, { own: null });
+    // The box is free at once; what was not taken comes back.
+    box.leave();
+    setActivity(key, { own: null, attached: null });
     clear();
     setImages([]);
-    showEnd(task);
+    setMention(null);
     toBox();
+    let taken: boolean;
+    if (to === "team") {
+      const known = new Set(detail!.messages.map((m) => m.id));
+      const turn = sendingNow(key, { text: words, atMs: now(), about, known });
+      const receipt = await ask(detail!, words, attached, { files, images });
+      taken = receipt !== null;
+      if (receipt) arrived(key, turn, receipt.message);
+      else takenBack(key, turn, stood);
+    } else {
+      taken = await post(to).catch((e: unknown) => {
+        refused("The comment was not posted", e);
+        return false;
+      });
+    }
+    setSending(false);
+    if (taken) return void box.posted();
+    setDraft(place, before(words, useFactory.getState().drafts[place] ?? ""));
+    if (attached) setActivity(key, { attached, to });
+    putBack(files);
+    setImages((since) => [...images, ...since]);
   };
 
   const onPaste = (e: ClipboardEvent) => {
     const pictures = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));
-    if (to !== "team" || !pictures.length) return;
+    if (!team || !pictures.length) return;
     e.preventDefault();
-    void Promise.all(pictures.map(pictureOf)).then((more) => setImages((now) => [...now, ...more]));
+    void Promise.all(pictures.map(pictureOf)).then((more) => setImages((since) => [...since, ...more]));
   };
 
-  /** The keys of the open list of people. */
+  /** The keys of the open list of people, and Escape, which takes the innermost. */
   const onKeyDown = (e: KeyboardEvent): boolean => {
-    if (!listing) return false;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp")
-      setActive((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + found.length) % found.length);
-    else if (e.key === "Enter" || e.key === "Tab") pick(found[Math.min(active, found.length - 1)]!);
-    else if (e.key === "Escape") {
+    if (e.key === "Escape") {
+      if (listing) setMention(null);
+      else if (improving.busy) return false;
+      else if (attached) drop();
+      else {
+        const around = pageAround(dock.current);
+        if (around) around.focus({ preventScroll: true });
+        else field.current?.blur();
+      }
       e.stopPropagation();
-      setMention(null);
-    } else return false;
+    } else if (listing && (e.key === "ArrowDown" || e.key === "ArrowUp"))
+      setActive((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + found.length) % found.length);
+    else if (listing && (e.key === "Enter" || e.key === "Tab")) pick(found[Math.min(active, found.length - 1)]!);
+    // Words nobody has read yet are not posted by a key pressed once too often.
+    else if (!(box.untouched && sends(e) && !e.metaKey && !e.ctrlKey)) return false;
     e.preventDefault();
     return true;
   };
 
-  const ref = to === "team" ? "" : (refOf(detail, to)?.label ?? "");
-  const placeholder =
-    to === "team"
-      ? tx("Leave a comment, or @ someone on the team")
-      : to === "jira"
-        ? tx`Comment on ${ref} in Jira`
-        : tx`Comment on pull request ${ref}`;
-  const checked = isChecked(detail, factory.members);
-  const hint = off
-    ? tx("The factory can't be reached. Your words stay here")
-    : improving.busy
-      ? tx("Claude is improving it. Escape stops it")
-      : to !== "team" && added > 0
-        ? tx("Files go only to the team")
-        : to === "team"
-          ? mentionsOf(text).length
-            ? ""
-            : tx("No @ goes to the Lead")
-          : to === "jira"
-            ? checked
-              ? tx("Posts in Jira as you, after the team has checked it")
-              : tx("Posts in Jira as you, once you confirm it")
-            : checked
-              ? tx("Posts on the pull request as you, after the team has checked it")
-              : tx("Posts on the pull request as you, once you confirm it");
+  const editDraft = (comment: TaskComment) => {
+    const next = before(comment.draft?.text ?? "", useFactory.getState().drafts[place] ?? "");
+    caretTo.current = next.length;
+    setDraft(place, next);
+    setActivity(key, {
+      to: comment.source === "teamReview" ? "team" : comment.source,
+      attached: {
+        place: "comment",
+        of: comment.id,
+        who: authorOf(comment, members),
+        text: comment.text,
+        source: comment.source === "teamReview" ? null : comment.source,
+      },
+    });
+  };
+  const postDrafted = async (comment: TaskComment) => {
+    if (card && (await postDraft(card.id, comment, false)))
+      replyPosted(key, { comment: comment.id, text: comment.draft?.text ?? "" });
+    toBox();
+  };
+  const putQuestionBack = () => {
+    if (!exchange) return;
+    const next = before(exchange.text, useFactory.getState().drafts[place] ?? "");
+    caretTo.current = next.length;
+    setDraft(place, next);
+    setActivity(key, { to: "team" });
+    closeExchange(key, exchange.id);
+  };
+
+  const ref = ticket ?? "";
+  const pr = (detail && refOf(detail, "pullRequest")?.label) ?? "";
+  const name = card ? nameOf(card, factory) : ref;
+  const placeholder = team
+    ? tx`Write to the team about ${name}, or @ someone`
+    : to === "jira"
+      ? tx`Comment in ${ref}`
+      : tx("Comment on the pull request");
+
+  const hint = ((): readonly [short: string, whole: string] => {
+    if (off) return [tx("Out of reach"), tx("The factory can't be reached. Your words stay here")];
+    if (improving.busy) return [tx("Improving…"), tx("Claude is improving it. Escape stops it")];
+    if (sending && !team) return [tx("Posting…"), ""];
+    if (!team && added > 0) return [tx("Files go only to the team"), ""];
+    if (team) {
+      const named = callable ? mentionsOf(text).filter((n) => isMember(n, members)) : [];
+      if (!named.length && !lead)
+        return [tx("Nobody answers"), tx("There is no Lead to answer it. It is kept in the activity.")];
+      if (!named.length)
+        return [
+          tx("To the Lead"),
+          attached
+            ? tx("Goes to the Lead, with the comment")
+            : callable
+              ? tx("Goes to the Lead unless you @ someone")
+              : tx("Goes to the Lead. The ticket stays yours"),
+        ];
+      const who = named.map((n) => tx(calledIn(n, members))).join(", ");
+      return [tx`To the ${who}`, attached ? tx`Goes to the ${who}, with the comment` : tx`Goes to the ${who}`];
+    }
+    if (box.drafting)
+      return [tx("The Lead is writing"), tx("The Lead is writing it. You read it here before it is posted")];
+    if (forLead) return [tx("To the Lead"), tx("Goes to the Lead, who drafts it here. Nothing is posted")];
+    if (box.byLead) return [tx("Lead's draft"), tx("Drafted by the Lead. Change it, then post")];
+    if (replies) {
+      const { who } = replies;
+      return [
+        tx`To ${who}`,
+        to === "jira"
+          ? tx`Posts in ${ref} as you, for ${who}. Jira has no threads`
+          : tx`Replies to ${who} on pull request ${pr} as you`,
+      ];
+    }
+    return [tx("As you"), to === "jira" ? tx`Posts in ${ref} as you` : tx`Posts on pull request ${pr} as you`];
+  })();
+
   const pictures = images.map((image, i) => ({
     key: `image-${i}`,
     name: image.name ?? tx`Picture ${i + 1}`,
-    drop: () => setImages((now) => now.filter((other) => other !== image)),
+    drop: () => setImages((since) => since.filter((other) => other !== image)),
   }));
+  const stages = exchange?.told.map((t) => t.stage).join() ?? "";
+  const draftState = drafted ? (drafted.posted ? "posted" : "waits") : "";
   return (
-    <WriteBox
-      ref={form}
-      aria-label={tx("Write a Comment")}
-      data-activity-box={to}
-      fieldRef={field}
-      text={text}
-      placeholder={placeholder}
-      hint={hint}
-      area={{
-        "aria-autocomplete": "list",
-        "aria-controls": listing ? listId : undefined,
-        "aria-activedescendant": listing ? `${listId}-${active}` : undefined,
-        onChange: (e) => write(e.target.value, e.target.selectionStart),
-        onBlur: () => setMention(null),
-        onPaste,
-        onKeyDown,
-      }}
-      added={[...chips, ...pictures]}
-      onAdd={() => void add()}
-      addOff={team ? null : "Files go only to the team"}
-      improving={improving}
-      // Words for the team alone are read by nobody else.
-      improves={destinations.length > 1}
-      sending={sending}
-      canSend={canSend}
-      onSend={() => void submit()}
-      over={
-        listing && (
-          <Mentions id={listId} members={found} all={factory.members} task={task} active={active} onPick={pick} />
-        )
-      }
-      tools={
-        <>
-          <IconButton
-            icon="mention"
-            title="Mention Someone"
-            disabled={!team}
-            aria-expanded={listing}
-            aria-haspopup="listbox"
-            // The caret stays where the name goes.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={startMention}
-            {...(team ? {} : tooltipAttrs("Only the team is called with an @"))}
+    <MotionGroup
+      className={styles.chat}
+      when={[exchange?.turn ?? -1, stages, draftState, attached?.of ?? null, to, places.length]}
+    >
+      <div ref={dock} className={styles.dock} {...mo("dock", undefined, { size: true, list: "dock" })}>
+        {exchange && detail && (
+          <OpenExchange
+            key={exchange.turn}
+            exchange={exchange}
+            detail={detail}
+            members={members}
+            draft={drafted}
+            onClose={() => {
+              closeExchange(key, exchange.id);
+              toBox();
+            }}
+            onPost={postDrafted}
+            onEdit={editDraft}
+            onPutBack={putQuestionBack}
           />
-          {destinations.length > 1 && <WhereTo detail={detail} to={to} all={destinations} />}
-        </>
-      }
-    />
+        )}
+        <WriteBox
+          docked
+          aria-label={tx("Write a Comment")}
+          data-activity-box={to}
+          fieldRef={field}
+          text={text}
+          placeholder={placeholder}
+          hint={hint[0]}
+          hintTip={hint[1]}
+          moName="chat"
+          top={attached && <AttachedRow what={attached} onDrop={drop} />}
+          start={
+            places.length > 1 && (
+              <Pills to={to} all={places} ticket={ref} onPick={(next) => setActivity(key, { to: next })} />
+            )
+          }
+          area={{
+            "aria-autocomplete": "list",
+            "aria-controls": listing ? listId : undefined,
+            "aria-activedescendant": listing ? `${listId}-${active}` : undefined,
+            onChange: (e) => write(e.target.value, e.target.selectionStart),
+            onBlur: () => setMention(null),
+            onPaste,
+            onKeyDown,
+          }}
+          added={[...chips, ...pictures]}
+          onAdd={() => void add()}
+          addOff={team ? null : "Files go only to the team"}
+          improving={improving}
+          // Words for the team alone are read by nobody else.
+          improves={places.length > 1 || !team}
+          sending={sending}
+          canSend={canSend}
+          onSend={() => void submit()}
+          over={
+            listing && (
+              <Mentions
+                id={listId}
+                members={found}
+                all={members}
+                task={card?.id ?? null}
+                active={active}
+                onPick={pick}
+              />
+            )
+          }
+          tools={
+            <>
+              {team ? (
+                callable && (
+                  <IconButton
+                    icon="mention"
+                    title="Mention Someone"
+                    aria-expanded={listing}
+                    aria-haspopup="listbox"
+                    // The caret stays where the name goes.
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={startMention}
+                  />
+                )
+              ) : (
+                <IconButton
+                  icon="mention"
+                  title="Mention Someone"
+                  disabled
+                  {...tooltipAttrs("Only the team is called with an @")}
+                />
+              )}
+              {to === "jira" && lead && (
+                <IconButton
+                  icon="role-lead"
+                  title="Lead Drafts It"
+                  disabled={off || box.drafting || sending}
+                  onClick={() => {
+                    const note = box.untouched ? "" : words;
+                    box.keep();
+                    // The button rests while the Lead writes; the draft comes into the box.
+                    toBox();
+                    void draftIt(note);
+                  }}
+                  {...tooltipAttrs("Lead Drafts It: the Lead writes the comment. You read it and post it")}
+                />
+              )}
+              {box.replaced && (
+                <WordButton
+                  label="Put My Words Back"
+                  tip="In place of the Lead's draft"
+                  onClick={() => {
+                    box.putBack();
+                    toBox();
+                  }}
+                />
+              )}
+              {box.offered && (
+                <WordButton
+                  label="Use the Lead's Draft"
+                  tip="Replaces what you wrote"
+                  onClick={() => {
+                    box.takeDraft();
+                    toBox();
+                  }}
+                />
+              )}
+            </>
+          }
+        />
+      </div>
+    </MotionGroup>
   );
 }

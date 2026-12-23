@@ -22,6 +22,8 @@ export interface PatchFile {
   added: number;
   removed: number;
   hunks: PatchHunk[];
+  /** Only its name is here: it is too large to compare. */
+  unread?: true;
 }
 
 /** Git quotes a path with unusual characters: `"a/na\303\257ve.ts"`. */
@@ -40,6 +42,9 @@ function unquote(path: string): string {
   return new TextDecoder().decode(new Uint8Array(bytes));
 }
 
+/** From nothing to an empty file, or back. */
+const EMPTY = /^index (?:0+\.\.e69de29[0-9a-f]*|e69de29[0-9a-f]*\.\.0+)/;
+
 const named = (header: string): string | null => {
   const path = unquote(header);
   return path === "/dev/null" ? null : path.replace(/^[ab]\//, "");
@@ -53,6 +58,8 @@ export function parsePatch(patch: string): PatchFile[] {
   let left = { before: 0, after: 0 };
   let at = { before: 0, after: 0 };
   let old: string | null = null;
+  /** Files of which the header says what happened to them: `true` when their contents differ. */
+  const compared = new Map<PatchFile, boolean>();
   const begin = (path: string) => {
     file = { path, from: null, state: "changed", binary: false, added: 0, removed: 0, hunks: [] };
     files.push(file);
@@ -107,6 +114,14 @@ export function parsePatch(patch: string): PatchFile[] {
     else if (file && line.startsWith("new file")) file.state = "added";
     else if (file && line.startsWith("deleted file")) file.state = "deleted";
     else if (file && (line.startsWith("Binary files ") || line === "GIT binary patch")) file.binary = true;
+    else if (file && line.startsWith("index ")) compared.set(file, !EMPTY.test(line));
+    else if (file && /^(?:similarity index|old mode|new mode) /.test(line)) compared.set(file, false);
+  }
+  for (const f of files) {
+    if (f.binary || f.hunks.length) continue;
+    // A sheet's patch has no "Binary files differ" line: contents that differ without a line of text are no text.
+    if (compared.get(f)) f.binary = true;
+    else if (!compared.has(f)) f.unread = true;
   }
   return files;
 }

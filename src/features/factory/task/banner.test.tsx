@@ -31,6 +31,12 @@ it("says whose files these are, and nothing about who works there", () => {
   expect(banner()).toBe("These are the files of #42.");
 });
 
+it("calls a task with a ticket by its key", () => {
+  const detail = task42("09:30");
+  stand({ ...detail, card: { ...detail.card, ticket: "CRT-722" } });
+  expect(banner()).toBe("These are the files of CRT-722.");
+});
+
 it("says while it is tried out that an edit is not part of it", () => {
   stand(task42("10:10"));
   expect(banner()).toContain("What you change here is not part of what is being tried out now.");

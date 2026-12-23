@@ -2,6 +2,7 @@
  * Tooltips are attribute-driven: any element with `data-tooltip` (and optional
  * `data-tooltip-shortcut`) gets one, shown by the single `<TooltipHost/>` after
  * 600ms of hover. Hidden on scroll, key press, pointer down or leave.
+ * With `data-tooltip-focus` it also shows while the element has the keyboard's focus.
  *
  * Text cut off with an ellipsis gets one too, showing it whole, while it is cut off and
  * has no tooltip or `title` of its own. An element with `data-tooltip-clipped` (a row whose
@@ -63,6 +64,14 @@ function isClipped(el: HTMLElement): boolean {
   return [...el.querySelectorAll<HTMLElement>("*")].some(isTruncated);
 }
 
+const takesFocus = (el: Element | null) => !!el?.hasAttribute("data-tooltip-focus") && el.matches(":focus-visible");
+
+/** A cut-off text of the focused `el` that its own tooltip does not say. */
+const cutInside = (el: HTMLElement) =>
+  [el, ...el.querySelectorAll<HTMLElement>("*")].find(
+    (part) => isTruncated(part) && !el.dataset.tooltip?.includes(part.textContent!.trim().replace(/\s+/g, " ")),
+  ) ?? null;
+
 interface TooltipContent {
   text: string;
   note?: string;
@@ -110,6 +119,8 @@ export function TooltipHost() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let lastHidden = 0;
     let visible = false;
+    // A text field is `:focus-visible` after a click too.
+    let pressed = false;
 
     const hide = () => {
       clearTimeout(timer);
@@ -165,20 +176,48 @@ export function TooltipHost() {
       hide();
     };
 
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target as HTMLElement;
+      if (pressed || !takesFocus(el)) return;
+      hide();
+      timer = setTimeout(() => show(el, cutInside(el), el), TOOLTIP_DELAY);
+      anchorRef.current = el;
+    };
+    const onBlur = (e: FocusEvent) => {
+      const el = e.target as HTMLElement;
+      if (anchorRef.current === el && el.hasAttribute("data-tooltip-focus")) hide();
+    };
+    const onPress = () => {
+      pressed = true;
+      hide();
+    };
+    const onKey = () => {
+      pressed = false;
+      hide();
+    };
+    // The focus scrolls its element into view before the tooltip is there.
+    const onScroll = () => {
+      if (visible || !takesFocus(anchorRef.current)) hide();
+    };
+
     document.addEventListener("pointerover", onOver);
     document.addEventListener("pointerout", onOut);
-    document.addEventListener("pointerdown", hide, true);
-    document.addEventListener("keydown", hide, true);
-    document.addEventListener("scroll", hide, true);
+    document.addEventListener("focusin", onFocus);
+    document.addEventListener("focusout", onBlur);
+    document.addEventListener("pointerdown", onPress, true);
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("scroll", onScroll, true);
     document.addEventListener("wheel", hide, { capture: true, passive: true });
     window.addEventListener("blur", hide);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("pointerover", onOver);
       document.removeEventListener("pointerout", onOut);
-      document.removeEventListener("pointerdown", hide, true);
-      document.removeEventListener("keydown", hide, true);
-      document.removeEventListener("scroll", hide, true);
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("focusout", onBlur);
+      document.removeEventListener("pointerdown", onPress, true);
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("scroll", onScroll, true);
       document.removeEventListener("wheel", hide, true);
       window.removeEventListener("blur", hide);
     };

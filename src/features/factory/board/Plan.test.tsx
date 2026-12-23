@@ -1,5 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as actions from "@/platform/actions";
+import type { ProjectInfo } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
 import { workScenes } from "../sample/board";
 import { sampleClient } from "../sample/client";
 import { currentScene, setScene } from "../sample/scene";
@@ -8,6 +11,7 @@ import { ChangeRows, movedIn } from "../shared/ui";
 import { useFactory } from "../store";
 import { changeOf, usePlanDraft } from "./PlanForm";
 import { PlanEditor } from "./Plan";
+import { usePlanView } from "./planView";
 
 const factory = tableForTwo();
 const field = (name: RegExp) => screen.getByLabelText<HTMLTextAreaElement>(name);
@@ -16,10 +20,12 @@ beforeEach(() => {
   setScene({ factory });
   useFactory.setState({ factory });
   usePlanDraft.setState({}, true);
+  usePlanView.setState({ view: "plan" });
 });
 afterEach(() => {
   cleanup();
   setScene(null);
+  useProject.setState({ project: null });
   vi.restoreAllMocks();
 });
 
@@ -30,6 +36,37 @@ it("lists the team's own tasks, not the tickets and reviews the board shows besi
   expect(screen.getByText("Waiting list")).toBeTruthy();
   for (const other of ["Refund report for shops", "Show allergens on the menu"])
     expect(screen.queryByText(other)).toBeNull();
+});
+
+it("offers to make the project a factory, by the name the command has", () => {
+  const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
+  useProject.setState({ project: { name: "orders" } as ProjectInfo });
+  useFactory.setState({ factory: null });
+  render(<PlanEditor />);
+  fireEvent.click(screen.getByRole("button", { name: "Make orders a Factory" }));
+  expect(run).toHaveBeenCalledWith("factory.setup.enable");
+});
+
+it("calls a task by its Jira key, in its row, its buttons and what it waits for", () => {
+  useFactory.setState({ factory: workScenes.Main!().factory });
+  render(<PlanEditor />);
+  const row = within(screen.getByText("Email confirmation").closest("li")!);
+  expect(row.getByRole("button", { name: /^CRT-719\s?Email confirmation$/ })).toBeTruthy();
+  expect(row.getByText("After CRT-733")).toBeTruthy();
+  for (const name of ["Move CRT-719 Up", "Move CRT-719 Down", "Edit CRT-719"])
+    expect(row.getByRole("button", { name })).toBeTruthy();
+  expect(document.body.textContent).toContain("#49");
+  expect(document.body.textContent).not.toContain("#CRT");
+});
+
+it("leads from the earlier look-backs to the newest one, in Health", async () => {
+  const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
+  useFactory.setState({ factory: workScenes.Main!().factory });
+  render(<PlanEditor />);
+  fireEvent.click(screen.getByRole("button", { name: "Retrospective" }));
+  expect(await screen.findByText(/^The newest one is in Health\./)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Open Health" }));
+  expect(run).toHaveBeenCalledWith("factory.manage.retro");
 });
 
 it("sends only what was changed, by the revision that was read", async () => {

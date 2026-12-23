@@ -23,5 +23,12 @@ describe("Latest", () => {
     expect(activityText(event({ kind: "criteria" }))).toBe("Tim edited the acceptance criteria");
     expect(activityText(event({ kind: "comment", text: "Approved" }))).toBe("Tim commented: Approved");
     expect(activityText(event({ kind: "description", author: null }))).toBe("Someone edited the description");
+    expect(activityText(event({ kind: "priority", from: "Medium", to: "High" }))).toBe("Tim set the priority to High");
+    expect(activityText(event({ kind: "priority", from: "High" }))).toBe("Tim removed the priority");
+    expect(activityText(event({ kind: "created" }))).toBe("Tim created it");
+    expect(activityText(event({ kind: "attachment", to: "late-order.png" }))).toBe("Tim attached late-order.png");
+    expect(activityText(event({ kind: "attachment", from: "old.png" }))).toBe("Tim removed the attachment old.png");
+    expect(activityText(event({ kind: "link", to: "CRT-741" }))).toBe("Tim linked it to CRT-741");
+    expect(activityText(event({ kind: "link", from: "CRT-741" }))).toBe("Tim removed the link to CRT-741");
   });
 });

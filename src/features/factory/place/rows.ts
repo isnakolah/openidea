@@ -1,10 +1,11 @@
 /** The factory in the Agents list: what needs the person, the Lead with the tasks under it, what is done. */
 import { tx } from "@/platform/i18n";
-import type { FactorySnapshot, Member, TaskCard } from "@/platform/ipc";
+import type { FactorySnapshot, Member, Setup, TaskCard } from "@/platform/ipc";
 import type { AgentMark, AgentRow } from "@/workbench/contributions";
 import { isFixed, isHeld, lead, leadAway, waitingDecisions } from "../board/model";
 import { clock, duration, now } from "../shared/format";
 import { worded } from "../shared/hostWords";
+import { taskTitle, withNames } from "../shared/names";
 import { stateWord } from "../shared/ui";
 
 export const LEAD_ROW = "lead";
@@ -76,6 +77,15 @@ function leadRow(factory: FactorySnapshot, running: readonly TaskCard[]): AgentR
   };
 }
 
+/** The only row before the start: the Lead, which reads the project. */
+export const planningRow = ({ reading }: Setup): AgentRow => ({
+  key: LEAD_ROW,
+  group: "now",
+  mark: reading ? "working" : "done",
+  title: tx("Lead"),
+  note: tx("only reads until you start"),
+});
+
 /** The rows of `factory`, as they stand at this moment. */
 export function rowsOf(factory: FactorySnapshot): AgentRow[] {
   const waiting = isFixed(factory) ? [] : waitingDecisions(factory);
@@ -89,7 +99,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       key: card ? taskRow(card.id) : askRow(d.id),
       group: "needs",
       mark: "asks",
-      title: card ? `#${card.id} ${card.title}` : worded(d.question),
+      title: card ? taskTitle(card, factory) : withNames(worded(d.question), factory),
       note: tx("asks you"),
       end: duration(now() - d.askedMs),
     });
@@ -103,7 +113,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       parent: LEAD_ROW,
       group: "now",
       mark,
-      title: `#${card.id} ${card.title}`,
+      title: taskTitle(card, factory),
       end: mark === "waiting" ? tx("Waiting") : tx(stateWord(card.state)),
     });
   }
@@ -113,7 +123,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       key: taskRow(card.id),
       group: "needs",
       mark: "asks",
-      title: `#${card.id} ${card.title}`,
+      title: taskTitle(card, factory),
       note: tx("asks you"),
       end: duration(now() - card.sinceMs),
     });
@@ -123,7 +133,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       key: taskRow(card.id),
       group: "finished",
       mark: card.fresh ? "unread" : "done",
-      title: `#${card.id} ${card.title}`,
+      title: taskTitle(card, factory),
       end: card.version === null ? tx("Done") : tx`Version ${card.version}`,
     });
   return rows;

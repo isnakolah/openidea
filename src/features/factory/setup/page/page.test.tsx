@@ -1,0 +1,620 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FoundTask, Setup, SetupFacts, SetupLook, StartUndo, TriedCommand } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
+import { provideEditorService, provideNotificationService, type EditorService } from "@/workbench/contributions";
+import { useManage } from "../../manage/state";
+import { historyRead } from "../../sample/setup";
+import { tableForTwo } from "../../sample/table";
+import { useFactory } from "../../store";
+import { SetupStatus } from "../SetupStatus";
+import { useSetup, type SetupPhase } from "../store";
+import { begin, hasBegun } from "./begun";
+import { factGroups } from "./factList";
+import { nameOfPath } from "./names";
+import { MakeFactory } from "./MakeFactory";
+import { SetupPage, StartedStrip } from "./SetupPage";
+
+const client = vi.hoisted(() => ({
+  setup: vi.fn(),
+  setupStart: vi.fn(),
+  setupEdit: vi.fn(),
+  setupCancel: vi.fn(),
+  setupForget: vi.fn(),
+  setupLook: vi.fn(),
+  setupFirstCommit: vi.fn(),
+  setupRepository: vi.fn(),
+  activate: vi.fn(),
+  undoStartPreview: vi.fn(),
+  undoStart: vi.fn(),
+  snapshot: vi.fn(),
+  kept: vi.fn(),
+}));
+vi.mock("../../client", () => ({ factoryClient: () => client }));
+const executeAction = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/platform/actions", async (original) => ({
+  ...(await original<typeof import("@/platform/actions")>()),
+  executeAction,
+}));
+const installCli = vi.hoisted(() => vi.fn());
+const cancelRequest = vi.hoisted(() => vi.fn());
+vi.mock("@/platform/ipc", async (original) => {
+  const ipc = await original<typeof import("@/platform/ipc")>();
+  return {
+    ...ipc,
+    call: (asked: Promise<unknown>) => asked,
+    commands: { ...ipc.commands, agentCliInstall: installCli, cancelRequest },
+  };
+});
+
+const look = (over: Partial<SetupLook> = {}): SetupLook => ({
+  stacks: ["C#", "TypeScript"],
+  branches: 5,
+  trackers: ["Jira", "Azure DevOps"],
+  trackersSignedIn: true,
+  agent: "Claude Code",
+  agentInstalled: true,
+  agentInstall: null,
+  git: "ready",
+  firstCommitFiles: 0,
+  leftOut: [],
+  host: null,
+  canOpenPullRequests: true,
+  kept: false,
+  ...over,
+});
+const tried = (over: Partial<TriedCommand> = {}): TriedCommand => ({
+  command: "dotnet test",
+  from: "orders.sln",
+  state: "notTried",
+  ms: null,
+  passed: null,
+  total: null,
+  failing: [],
+  missing: null,
+  note: null,
+  ...over,
+});
+const facts = (over: Partial<SetupFacts> = {}): SetupFacts => ({
+  build: tried({ command: "dotnet build" }),
+  tests: tried(),
+  runs: ["Orders API", "Web Shop"],
+  follows: [
+    { path: "CLAUDE.md", lines: 42, items: null, skill: false },
+    { path: ".claude/skills/release", lines: null, items: null, skill: true },
+  ],
+  tickets: [{ tracker: "Jira", mine: 5, others: 26, pullRequests: 0, read: 31, total: 31 }],
+  left: [{ path: "../orders-deposits", uncommitted: 3, here: false }],
+  oldBranches: 0,
+  git: "ready",
+  commitsRead: 412,
+  ...over,
+});
+const found = (id: string, title: string, over: Partial<FoundTask> = {}): FoundTask => ({
+  ...historyRead().found[0]!,
+  id,
+  title,
+  state: "toDo",
+  whose: "team",
+  column: "planned",
+  accepted: true,
+  evidence: [],
+  ...over,
+});
+const setup = (over: Partial<Setup> = {}): Setup =>
+  historyRead({
+    idea: null,
+    corrections: [],
+    external: "none",
+    error: null,
+    facts: facts(),
+    talk: [],
+    found: [
+      found("closed", "Refuse orders after closing", { key: "CRT-733", order: 0 }),
+      found("mail", "Send a receipt", { order: 1 }),
+      found("menu", "Menu photos", { whose: "you", column: "building" }),
+    ],
+    ...over,
+  });
+const asked = {
+  id: "q",
+  who: "Lead",
+  text: "What should come first?",
+  atMs: 1,
+  options: [],
+  question: "first",
+  answered: false,
+  pending: false,
+};
+
+const editor = { openTabs: () => [], openInput: vi.fn(async () => {}), closeInput: vi.fn(async () => true) };
+const notify = vi.fn();
+const fresh = useSetup.getInitialState();
+
+beforeEach(() => {
+  for (const f of [...Object.values(client), executeAction, installCli, cancelRequest, notify]) f.mockReset();
+  localStorage.clear();
+  client.setup.mockResolvedValue(null);
+  client.snapshot.mockResolvedValue(null);
+  client.setupLook.mockResolvedValue(look());
+  editor.closeInput.mockClear();
+  provideEditorService(editor as unknown as EditorService);
+  provideNotificationService({ notify } as never);
+  useProject.setState({ project: { root: "/work/orders", name: "orders" } as never });
+  useFactory.setState({ factory: null });
+  useSetup.setState(fresh, true);
+});
+afterEach(() => {
+  cleanup();
+  provideEditorService(undefined);
+  useFactory.setState({ factory: undefined });
+  useProject.setState({ project: null });
+});
+
+const show = async (now: Setup | null) => {
+  client.setup.mockResolvedValue(now);
+  useSetup.setState({ setup: now });
+  render(<SetupPage />);
+  await act(async () => {});
+};
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const press = (name: string | RegExp) => act(async () => fireEvent.click(button(name)));
+const go = () =>
+  // The one of the two that counts here.
+  act(async () => fireEvent.keyDown(document.activeElement!, { key: "Enter", metaKey: true, ctrlKey: true }));
+/** A row of a menu, with or without a check mark. */
+const item = (name: RegExp) =>
+  screen.queryByRole("menuitemcheckbox", { name }) ?? screen.getByRole("menuitem", { name });
+
+describe("the start page", () => {
+  it("says what is there and has its button under the keyboard; nothing is read yet", async () => {
+    begin();
+    await show(null);
+    const list = await screen.findByRole("list", { name: "What is here" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual([
+      "C# and TypeScript, 5 branches with open work",
+      "Jira and Azure DevOps, signed in",
+      "Claude Code is installed",
+    ]);
+    await waitFor(() => expect(document.activeElement).toBe(button(/^Make It a Factory/)));
+    expect(client.setupStart).not.toHaveBeenCalled();
+  });
+
+  it("goes away with Not Now", async () => {
+    begin();
+    await show(null);
+    await press("Not Now");
+    expect(hasBegun()).toBe(false);
+    expect(editor.closeInput).toHaveBeenCalledWith("factory.board");
+  });
+
+  it("reads with the keyboard, and the focus goes on to Stop", async () => {
+    begin();
+    await show(null);
+    await waitFor(() => expect(document.activeElement).toBe(button(/^Make It a Factory/)));
+    client.setupStart.mockResolvedValue(setup({ reading: true, share: 0.1, progress: "Branches and worktrees" }));
+    await go();
+    expect(client.setupStart).toHaveBeenCalledExactlyOnceWith({ idea: null, kind: null, sources: null, host: null });
+    expect(screen.getByRole("region", { name: "Reading orders" })).toBeTruthy();
+    expect(document.activeElement).toBe(button("Stop"));
+  });
+
+  it("says nothing of an agent that was not found out in time", async () => {
+    client.setupLook.mockResolvedValue(look({ agent: null, agentInstalled: false }));
+    await show(null);
+    await screen.findByText("Jira and Azure DevOps, signed in");
+    expect(screen.queryByText(/installed/)).toBeNull();
+    expect(button(/^Make It a Factory/)).toBeTruthy();
+  });
+
+  it("makes the repository with the chosen files, then reads", async () => {
+    client.setupLook.mockResolvedValueOnce(
+      look({ git: "noRepository", firstCommitFiles: 2, leftOut: ["bin", "obj", ".env"] }),
+    );
+    client.setupFirstCommit.mockResolvedValue([
+      { path: "src", folder: true, wanted: true, why: null },
+      { path: "orders.sln", folder: false, wanted: true, why: null },
+      { path: "bin", folder: true, wanted: false, why: "Made by a build" },
+      { path: "vendor", folder: true, wanted: false, why: "A repository of its own" },
+    ]);
+    client.setupRepository.mockResolvedValue(undefined);
+    client.setupStart.mockResolvedValue(setup({ reading: true }));
+    await show(null);
+    expect(await screen.findByText(/The first commit takes 2 files, without bin, obj and \.env\./)).toBeTruthy();
+    await press("Choose Files…");
+    const dialog = screen.getByRole("dialog", { name: "First commit" });
+    const box = (name: RegExp) => within(dialog).getByRole<HTMLInputElement>("checkbox", { name });
+    expect([box(/^src/).checked, box(/^bin/).checked, box(/^vendor/).disabled]).toEqual([true, false, true]);
+    fireEvent.click(box(/^src/));
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Use These Files" })));
+    await press(/^Create a Repository and Continue/);
+    expect(client.setupRepository).toHaveBeenCalledExactlyOnceWith(["orders.sln"], "Initial commit");
+    expect(client.setupStart).toHaveBeenCalledTimes(1);
+  });
+
+  it("installs the missing agent on the other computer, and says what that needs", async () => {
+    const install = "npm install -g an-agent";
+    client.setupLook.mockResolvedValue(look({ agentInstalled: false, agentInstall: install, host: "shop-server" }));
+    installCli.mockResolvedValue({ status: "nodeRequired" });
+    await show(null);
+    expect(await screen.findByText("Claude Code is not installed on shop-server")).toBeTruthy();
+    expect(screen.getByText("On shop-server over SSH")).toBeTruthy();
+    await press(/^Install Claude Code and Continue/);
+    expect(installCli).toHaveBeenCalledWith("claude", install, expect.anything());
+    expect(screen.getByRole("alert").textContent).toBe("Install Node.js with npm on the project host, then try again.");
+    expect(client.setupStart).not.toHaveBeenCalled();
+  });
+
+  describe("without a repository and without the agent", () => {
+    const bare = { git: "noRepository", firstCommitFiles: 1 } as const;
+    const missing = { agentInstalled: false, agentInstall: "npm install -g an-agent" };
+    beforeEach(() => {
+      client.setupFirstCommit.mockResolvedValue([{ path: "src", folder: true, wanted: true, why: null }]);
+      client.setupRepository.mockResolvedValue(undefined);
+      client.setupStart.mockResolvedValue(setup({ reading: true }));
+    });
+
+    it("makes the repository, installs the agent and reads in one go", async () => {
+      client.setupLook
+        .mockResolvedValueOnce(look({ ...bare, ...missing }))
+        .mockResolvedValueOnce(look(missing))
+        .mockResolvedValue(look());
+      installCli.mockResolvedValue({ status: "installed" });
+      await show(null);
+      expect(await screen.findByText("Claude Code is not installed")).toBeTruthy();
+      await press(/^Create a Repository and Continue/);
+      expect(client.setupRepository).toHaveBeenCalledTimes(1);
+      expect(installCli).toHaveBeenCalledExactlyOnceWith("claude", missing.agentInstall, expect.anything());
+      expect(client.setupStart).toHaveBeenCalledTimes(1);
+    });
+
+    it("goes on from the installation when that failed; the repository is made once", async () => {
+      client.setupLook.mockResolvedValueOnce(look({ ...bare, ...missing })).mockResolvedValue(look(missing));
+      installCli.mockResolvedValue({ status: "nodeRequired" });
+      await show(null);
+      await press(/^Create a Repository and Continue/);
+      expect(screen.getByRole("alert").textContent).toMatch(/^Install Node\.js/);
+      expect(client.setupStart).not.toHaveBeenCalled();
+      await press(/^Install Claude Code and Continue/);
+      expect(installCli).toHaveBeenCalledTimes(2);
+      expect(client.setupRepository).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not install what the page did not say is missing", async () => {
+      client.setupLook.mockResolvedValueOnce(look({ ...bare, agent: null })).mockResolvedValue(look(missing));
+      await show(null);
+      await press(/^Create a Repository and Continue/);
+      expect(installCli).not.toHaveBeenCalled();
+      expect(client.setupStart).not.toHaveBeenCalled();
+      expect(button(/^Install Claude Code and Continue/)).toBeTruthy();
+    });
+  });
+
+  it("begins nothing where another tool runs the project", async () => {
+    await show(setup({ external: "inspect" }));
+    expect(screen.getByText(/Another tool already runs this project\./)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Make It a Factory/ })).toBeNull();
+    expect(button("Not Now")).toBeTruthy();
+  });
+
+  it("says why it could not begin", async () => {
+    await show(null);
+    client.setupStart.mockRejectedValue(new Error("The disk is full"));
+    await press(/^Make It a Factory/);
+    expect(screen.getByRole("alert").textContent).toBe("The disk is full");
+  });
+});
+
+describe("the head of the plan", () => {
+  it("shows how far the reading is, stops it and goes on", async () => {
+    await show(setup({ reading: true, share: 0.4, progress: "Jira tickets, 14 of 31" }));
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("40");
+    expect(screen.getByText("Jira tickets, 14 of 31")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "More Actions" })).toBeNull();
+
+    client.setupCancel.mockResolvedValue(undefined);
+    await press("Stop");
+    expect(screen.getByRole("heading", { name: "Stopped" })).toBeTruthy();
+    expect(screen.getByText("What was read is kept.")).toBeTruthy();
+    expect(document.activeElement).toBe(button("Go On"));
+
+    client.setupStart.mockResolvedValue(setup({ reading: true, share: 0.4 }));
+    await press("Go On");
+    expect(document.activeElement).toBe(button("Stop"));
+  });
+
+  it("says why the reading failed and tries again", async () => {
+    await show(setup({ stopped: true, error: "The disk is full" }));
+    expect(screen.getByText("The disk is full")).toBeTruthy();
+    client.setupStart.mockResolvedValue(setup({ reading: true }));
+    await press("Try Again");
+    expect(client.setupStart).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts the team on its cards, once", async () => {
+    await show(setup({ revision: 7 }));
+    expect(screen.getByText("Nothing is changed yet. Starting adds one folder, .openidea/factory.")).toBeTruthy();
+    expect(document.activeElement).toBe(button(/^Start on 2 Tasks/));
+    client.activate.mockResolvedValue(undefined);
+    await go();
+    expect(client.activate).toHaveBeenCalledExactlyOnceWith(7);
+  });
+
+  it("can't start without a card for the team, and says why", async () => {
+    await show(setup({ found: [] }));
+    expect(screen.getByRole("heading", { name: "Nothing for the team" })).toBeTruthy();
+    const off = (why: string) => {
+      const start = button("Start");
+      expect(start.getAttribute("aria-disabled")).toBe("true");
+      expect(start.getAttribute("aria-description")).toBe(why);
+      expect(start.getAttribute("data-tooltip")).toBe(why);
+      fireEvent.click(start);
+    };
+    off("Hand a card to the team to start.");
+    await act(async () => useSetup.setState({ setup: setup({ found: [], talk: [asked] }) }));
+    expect(screen.getByRole("heading", { name: "One question left" })).toBeTruthy();
+    off("Tell the Lead what should come first.");
+    await go();
+    expect(client.activate).not.toHaveBeenCalled();
+  });
+
+  it("forgets what was found only after it was confirmed", async () => {
+    await show(setup());
+    client.setupForget.mockResolvedValue(undefined);
+    await press("More Actions");
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /^Forget What Was Found/ })));
+    expect(client.setupForget).not.toHaveBeenCalled();
+    await act(async () =>
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Forget What Was Found" })),
+    );
+    expect(client.setupForget).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Forgotten. Nothing was changed." }));
+    expect(button(/^Make It a Factory/)).toBeTruthy();
+  });
+});
+
+describe("the facts", () => {
+  const says = (over: Partial<Setup>, of: SetupLook | null = look()) =>
+    Object.fromEntries(factGroups(setup(over), of).flatMap((g) => g.map((f) => [f.id, f.say])));
+
+  it("says each in one line", () => {
+    const { delegation, limits } = setup();
+    expect(
+      says({
+        delegation: {
+          ...delegation,
+          branch: "main",
+          landing: { type: "pullRequest", target: "main" },
+          protected: ["src/Orders.Payments/**", "deploy/**", "src/Orders.Api/Auth/**"],
+        },
+        limits: { ...limits, builders: 3, testers: 1, spendUsd: 40 },
+        host: { ...setup().host, kind: "thisComputer" },
+        facts: facts({ tests: tried({ state: "passed", passed: 311, total: 311, ms: 72_000 }) }),
+      }),
+    ).toEqual({
+      build: "Build: dotnet build, not tried yet",
+      tests: "Tests: dotnet test, 311 pass",
+      run: "Run: Orders API, Web Shop",
+      finish: "Finished work: Pull request to main",
+      only: "Only you: Payments, deploy, 1 more",
+      limits: "Limits: 3 Builders, 1 Tester, $40",
+      follow: "Follows: CLAUDE.md, 1 skill",
+      tickets: "Tickets: Jira, 5 of 31 for you",
+      left: "Left alone: 1 folder you changed",
+    });
+  });
+
+  it("tells what is not read yet from what is not there", () => {
+    const none = facts({ build: tried({ command: null }), runs: [], follows: [], tickets: [], left: [] });
+    expect(says({ facts: none, reading: true, share: 0.05, sources: [] })).toMatchObject({
+      build: "Build: not read yet",
+      tickets: "Tickets: not read yet",
+      left: "Left alone: not read yet",
+    });
+    expect(says({ facts: none, sources: [] })).toMatchObject({
+      build: "Build: None found",
+      tickets: "Tickets: No tracker is connected",
+      left: "Left alone: This folder",
+    });
+  });
+
+  it("says what is wrong", () => {
+    const missing = { name: ".NET 9", said: "This computer has no .NET SDK.", install: null };
+    const failing = tried({ state: "failed", passed: 309, total: 311 });
+    expect(
+      says({
+        facts: facts({ build: tried({ command: "dotnet build", state: "canNotRun", missing }), tests: failing }),
+      }),
+    ).toMatchObject({ build: "Build: dotnet build, .NET 9 is missing", tests: "Tests: dotnet test, 2 of 311 fail" });
+  });
+
+  it("names a protected place as people do", () => {
+    expect(["src/Orders.Payments/**", "deploy/**", "app.config"].map(nameOfPath)).toEqual([
+      "Payments",
+      "deploy",
+      "app.config",
+    ]);
+  });
+
+  it("goes between the cells with the arrows, and from the last one to the cards", async () => {
+    await show(setup());
+    const cells = [...document.querySelectorAll<HTMLElement>("[data-fact]")];
+    cells.forEach((cell, i) => {
+      const [left, top] = [Math.floor(i / 3) * 300, (i % 3) * 26];
+      cell.getBoundingClientRect = () => ({ left, top }) as DOMRect;
+    });
+    const arrow = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+    cells[0]!.focus();
+    arrow("ArrowDown");
+    expect(document.activeElement).toBe(cells[1]);
+    arrow("ArrowRight");
+    expect(document.activeElement).toBe(cells[4]);
+    arrow("ArrowDown");
+    arrow("ArrowDown");
+    expect(document.activeElement?.closest("[data-card]")).toBeTruthy();
+  });
+
+  it("chooses where finished work goes; pull requests are off where none can be opened", async () => {
+    const { delegation } = setup();
+    client.setupLook.mockResolvedValue(look({ canOpenPullRequests: false }));
+    const now = setup({ delegation: { ...delegation, branch: "main", autoLand: false, landing: { type: "merge" } } });
+    await show(now);
+    client.setupEdit.mockResolvedValue({ ...now, revision: now.revision + 1 });
+    await press(/^Finished work/);
+    expect(item(/^Pull Request to main/).getAttribute("aria-disabled")).toBe("true");
+    await act(async () => fireEvent.click(item(/^Merge Into main When Every Check Passes/)));
+    expect(client.setupEdit).toHaveBeenCalledWith(now.revision, {
+      type: "setDelegation",
+      delegation: expect.objectContaining({ autoLand: true, landing: { type: "merge" } }),
+    });
+  });
+
+  it("sets how much runs at once, or opens each limit", async () => {
+    await show(setup());
+    client.setupEdit.mockResolvedValue(setup());
+    await press(/^Limits/);
+    await act(async () => fireEvent.click(item(/^5 Builders, 3 Testers, \$80/)));
+    expect(client.setupEdit.mock.calls[0]![1]).toMatchObject({
+      type: "setLimits",
+      limits: { builders: 5, testers: 3, spendUsd: 80 },
+    });
+    await press(/^Limits/);
+    await act(async () => fireEvent.click(item(/^Set Each Limit/)));
+    expect(executeAction).toHaveBeenCalledWith("factory.manage.edit", expect.objectContaining({ what: "limits" }));
+  });
+});
+
+describe("after the start", () => {
+  const started = (over = {}) => ({
+    ...tableForTwo(),
+    cards: tableForTwo().cards.filter((c) => c.state !== "done"),
+    startedMs: Date.now(),
+    startCanBeUndone: true,
+    ...over,
+  });
+  const preview: StartUndo = {
+    possible: true,
+    whyNot: null,
+    removes: [{ kind: "folder", text: "The folder .openidea/factory", meta: null }],
+    stays: [{ kind: "record", text: "What was found", meta: null }],
+    keptFiles: [".openidea/factory/notes.md"],
+  };
+  const strip = async (over = {}) => {
+    useFactory.setState({ factory: started(over) });
+    useSetup.setState({ setup: setup({ acceptedMs: 5 }) });
+    render(<StartedStrip />);
+    await act(async () => {});
+  };
+
+  it("shows what was found, to be read only", async () => {
+    await strip();
+    expect(screen.getByText("Started just now. Your files and branches are as they were.")).toBeTruthy();
+    const what = button("What Was Found");
+    expect(what.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(what);
+    const list = screen.getByRole("list", { name: "What was found" });
+    expect(within(list).queryAllByRole("button")).toEqual([]);
+    expect(within(list).getByRole("listitem", { name: "Build: dotnet build, not tried yet" })).toBeTruthy();
+  });
+
+  it("is there until something is finished, or until it was put away", async () => {
+    await strip({ cards: [{ ...tableForTwo().cards[0]!, state: "done", version: 1, mirror: null }] });
+    expect(screen.queryByText(/^Started just now/)).toBeNull();
+    cleanup();
+    await strip();
+    fireEvent.click(button("Dismiss"));
+    expect(screen.queryByText(/^Started just now/)).toBeNull();
+  });
+
+  it("says what goes and what stays, and takes the start back", async () => {
+    client.undoStartPreview.mockResolvedValue(preview);
+    client.undoStart.mockResolvedValue(undefined);
+    client.setup.mockResolvedValue(setup());
+    await strip();
+    await press("Undo the Start…");
+    const dialog = screen.getByRole("dialog", { name: "Undo the start?" });
+    await within(dialog).findByText(".openidea/factory/notes.md");
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancel" }));
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Undo the Start" })));
+    expect(client.undoStart).toHaveBeenCalledTimes(1);
+    expect(useSetup.getState().setup?.acceptedMs ?? null).toBeNull();
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "The factory is gone. orders is as it was." }),
+    );
+  });
+
+  it("has the way back off with the reason once it is too late", async () => {
+    const whyNot = "The start can't be undone any more: Version 1 was made.";
+    client.undoStartPreview.mockResolvedValue({ ...preview, possible: false, whyNot, removes: [], stays: [] });
+    await strip({ startCanBeUndone: false });
+    const undo = button("Undo the Start…");
+    expect(undo.getAttribute("aria-disabled")).toBe("true");
+    await waitFor(() => expect(undo.getAttribute("data-tooltip")).toBe(whyNot));
+    fireEvent.click(undo);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("a factory that an earlier version started", () => {
+  // Its record has neither field.
+  const { startedMs: _at, startCanBeUndone: _can, ...table } = tableForTwo();
+  const older = { ...table, cards: table.cards.filter((c) => c.state !== "done") };
+
+  it("has no strip, without a setup and with one that version kept", async () => {
+    useFactory.setState({ factory: older as never });
+    for (const now of [null, setup({ acceptedMs: 5, facts: undefined })]) {
+      useSetup.setState({ setup: now });
+      const { container } = render(<StartedStrip />);
+      // oxlint-disable-next-line no-await-in-loop -- each setup renders on its own
+      await act(async () => {});
+      expect(container.childElementCount).toBe(0);
+      cleanup();
+    }
+    expect(client.undoStartPreview).not.toHaveBeenCalled();
+  });
+
+  it("has nothing of the setup in the status bar", () => {
+    useFactory.setState({ factory: older as never });
+    for (const now of [null, setup()]) {
+      useSetup.setState({ setup: now });
+      const { container } = render(<SetupStatus />);
+      expect(container.childElementCount).toBe(0);
+      cleanup();
+    }
+  });
+});
+
+it("closes Settings before the start page opens behind them", async () => {
+  client.kept.mockResolvedValue(false);
+  useManage.setState({ overlays: true });
+  render(<MakeFactory />);
+  await press("Make It a Factory");
+  expect(executeAction.mock.calls).toEqual([["settings.close"], ["factory.setup.enable"]]);
+  cleanup();
+  // A Settings window of its own hands the command over first.
+  executeAction.mockClear();
+  useManage.setState({ overlays: false });
+  render(<MakeFactory />);
+  await press("Make It a Factory");
+  expect(executeAction.mock.calls).toEqual([["factory.setup.enable"], ["settings.close"]]);
+});
+
+it("says in the status bar where the project is on its way", () => {
+  const phases: [SetupPhase, Partial<Setup>, string | null][] = [
+    ["reading", { reading: true }, "Reading orders"],
+    ["stopped", { stopped: true }, "Reading stopped"],
+    ["ready", {}, "Plan ready, not started"],
+    ["question", { found: [], talk: [asked] }, "Nothing planned yet"],
+    ["started", { acceptedMs: 5 }, null],
+  ];
+  for (const [phase, over, words] of phases) {
+    useSetup.setState({ setup: setup(over) });
+    render(<SetupStatus />);
+    expect(screen.queryByRole("button")?.textContent ?? null, phase).toBe(words);
+    cleanup();
+  }
+});

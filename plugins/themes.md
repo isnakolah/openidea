@@ -386,7 +386,7 @@ a token.
 
 <!-- BEGIN GENERATED TOKEN REFERENCE: pnpm gen:theme-docs -->
 
-340 themeable tokens: 166 in the UI theme file, 174 in the editor colour scheme file.
+341 themeable tokens: 167 in the UI theme file, 174 in the editor colour scheme file.
 
 ### Surfaces (UI theme)
 
@@ -411,6 +411,7 @@ a token.
 | Token | Islands Dark | Islands Light |
 |---|---|---|
 | `--border` | `#26282c` | `#e9eaee` |
+| `--border-content` | `#33353b` | `#dddfe4` |
 | `--border-popup` | `#33353b` | `#d1d3d9` |
 | `--border-strong` | `#40434a` | `#d1d3d9` |
 | `--border-window` | `#40434a` | `#d1d3d9` |

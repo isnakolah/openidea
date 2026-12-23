@@ -16,6 +16,12 @@ import type { TitleItemContribution } from "./contributions";
 export const PROJECT_WIDGET = "project";
 /** Shown as "Version Control ▾" while the project has no repository. */
 export const VCS_WIDGET = "vcs.branch";
+/** Where Build and Run work; there is one only while the project has a factory. */
+export const PLACE_WIDGET = "workbench.place";
+export const BUILD_WIDGET = "build.project";
+export const RUN_WIDGET = "run.widget";
+/** The `group` of title items that lead Run's toolbar, before the place: the device choosers, what else runs. */
+export const RUN_LEAD_GROUP = "run.lead";
 export const ACTION_PREFIX = "action:";
 /** What an action without an icon of its own shows (IDEA's `Toolbar.Unknown`). */
 export const NO_ICON = "toolbar-unknown";
@@ -41,9 +47,9 @@ export const entryAction = (id: string) => id.slice(ACTION_PREFIX.length);
 const byPriority = (a: TitleItemContribution, b: TitleItemContribution) =>
   a.priority - b.priority || a.id.localeCompare(b.id);
 
-/** Widgets in their default place (built-ins included), by side. */
+/** Widgets in their default place (built-ins included), by side. One that sits in a group is no entry of its own. */
 function defaultWidgets(items: Iterable<TitleItemContribution>): { left: string[]; right: string[] } {
-  const all = [...items];
+  const all = [...items].filter((i) => !i.group);
   const left = all
     .filter((i) => i.align === "left")
     .sort(byPriority)
@@ -60,6 +66,54 @@ export function defaultToolbar(items: Iterable<TitleItemContribution>): ToolbarL
   return { left, center: [], right: [...right, SEARCH_ENTRY], hidden: [] };
 }
 
+const sideOf = (layout: ShownToolbar, id: string) => TOOLBAR_SIDES.find((side) => layout[side].includes(id));
+
+/**
+ * The saved layout. One from before the place button has Build where it was listed, though Run's
+ * group showed it: there it goes with Run.
+ */
+function savedLayout(saved: MainToolbarSettings): ToolbarLayout {
+  const layout: ToolbarLayout = {
+    left: [...(saved.left ?? [])],
+    center: [...(saved.center ?? [])],
+    right: [...(saved.right ?? [])],
+    hidden: [...(saved.hidden ?? [])],
+  };
+  const from = sideOf(layout, BUILD_WIDGET);
+  if (!from || sideOf(layout, PLACE_WIDGET) || layout.hidden.includes(PLACE_WIDGET)) return layout;
+  const to = sideOf(layout, RUN_WIDGET);
+  if (!to && !layout.hidden.includes(RUN_WIDGET)) return layout;
+  layout[from] = layout[from].filter((id) => id !== BUILD_WIDGET);
+  if (to) layout[to].splice(layout[to].indexOf(RUN_WIDGET), 0, BUILD_WIDGET);
+  else layout.hidden.push(BUILD_WIDGET);
+  return layout;
+}
+
+/**
+ * `layout` with the place button where `saved` has it, else before Build and Run: a layout edited
+ * in a project without a factory doesn't list it, and must not lose it.
+ */
+export function withPlace(layout: ToolbarLayout, saved: MainToolbarSettings | null | undefined): ToolbarLayout {
+  if (sideOf(layout, PLACE_WIDGET) || layout.hidden.includes(PLACE_WIDGET)) return layout;
+  const before = saved ? savedLayout(saved) : null;
+  if (before?.hidden.includes(PLACE_WIDGET)) return { ...layout, hidden: [...layout.hidden, PLACE_WIDGET] };
+  const put = (side: ToolbarSide, at: number): ToolbarLayout => ({
+    ...layout,
+    [side]: [...layout[side].slice(0, at), PLACE_WIDGET, ...layout[side].slice(at)],
+  });
+  const was = before && sideOf(before, PLACE_WIDGET);
+  if (was) {
+    const lead = before[was].slice(0, before[was].indexOf(PLACE_WIDGET)).reverse();
+    const beside = lead.find((id) => layout[was].includes(id));
+    return put(was, beside === undefined ? 0 : layout[was].indexOf(beside) + 1);
+  }
+  for (const id of [BUILD_WIDGET, RUN_WIDGET]) {
+    const side = sideOf(layout, id);
+    if (side) return put(side, layout[side].indexOf(id));
+  }
+  return put("right", 0);
+}
+
 /**
  * The entries to show per side: the saved order, plus widgets registered since
  * (not listed, not removed) next to their default neighbours.
@@ -73,15 +127,23 @@ export function resolveToolbar(
     const d = defaultToolbar(list);
     return { left: d.left, center: d.center, right: d.right };
   }
-  const left = [...(saved.left ?? [])];
-  const center = [...(saved.center ?? [])];
-  const right = [...(saved.right ?? [])];
-  const known = new Set([...left, ...center, ...right, ...(saved.hidden ?? [])]);
+  const layout = savedLayout(saved);
+  const known = new Set([...layout.left, ...layout.center, ...layout.right, ...layout.hidden]);
+  const shown = (side: ToolbarSide) => layout[side].filter((id) => isListed(id, list));
+  const [left, center, right] = [shown("left"), shown("center"), shown("right")];
   const d = defaultToolbar(list);
   for (const id of d.left) if (!known.has(id)) insertAtDefault(left, id, d.left);
-  for (const id of d.right) if (!known.has(id) && !isActionEntry(id)) insertAtDefault(right, id, d.right);
-  return { left, center, right };
+  for (const id of d.right)
+    if (!known.has(id) && !isActionEntry(id) && id !== PLACE_WIDGET) insertAtDefault(right, id, d.right);
+  if (known.has(PLACE_WIDGET) || !d.right.includes(PLACE_WIDGET)) return { left, center, right };
+  // Beside Build and Run, also where those were moved to another side.
+  const placed = withPlace({ left, center, right, hidden: [] }, null);
+  return { left: placed.left, center: placed.center, right: placed.right };
 }
+
+/** A saved entry stays listed while its widget is away, except the place button: without a factory there is none. */
+const isListed = (id: string, items: readonly TitleItemContribution[]) =>
+  id !== PLACE_WIDGET || items.some((i) => i.id === PLACE_WIDGET);
 
 /** Puts a new widget after its default predecessor on the side, else before its default successor, else at the end. */
 function insertAtDefault(side: string[], id: string, defaults: readonly string[]) {
@@ -102,7 +164,10 @@ export function editableToolbar(
   items: Iterable<TitleItemContribution>,
 ): ToolbarLayout {
   const list = [...items];
-  return { ...resolveToolbar(saved, list), hidden: saved ? [...(saved.hidden ?? [])] : [] };
+  return {
+    ...resolveToolbar(saved, list),
+    hidden: saved ? savedLayout(saved).hidden.filter((id) => isListed(id, list)) : [],
+  };
 }
 
 export function widgetTitle(id: string, items: ReadonlyMap<string, TitleItemContribution>): string {
@@ -138,12 +203,13 @@ export function useMainToolbarSettings(): MainToolbarSettings | null | undefined
 
 export type ToolbarIcons = Record<string, string>;
 
-const savedIcons = (): ToolbarIcons => ({ ...useProject.getState().settings?.appearance?.mainToolbar?.icons });
+const savedSettings = () => useProject.getState().settings?.appearance?.mainToolbar;
+const savedIcons = (): ToolbarIcons => ({ ...savedSettings()?.icons });
 
 /** Saves `layout` with the entries' chosen icons (the saved ones unless given); `null` restores the default toolbar. */
 export async function saveToolbar(layout: ToolbarLayout | null, icons: ToolbarIcons = savedIcons()): Promise<void> {
   if (!isTauri()) return;
-  const value = layout && { ...layout, icons };
+  const value = layout && { ...withPlace(layout, savedSettings()), icons };
   const settings = await call(commands.settingsSet("global", "appearance.mainToolbar", JSON.stringify(value)));
   useProject.setState({ settings });
 }

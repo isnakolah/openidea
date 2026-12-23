@@ -274,7 +274,7 @@ export function ringText(factory: FactorySnapshot, nowMs: number): string {
   const full = limitsNow(factory, nowMs).filter((l) => l.tone === "full");
   const reached = full.map((l) => l.full).reduce((all, one) => (all ? tx`${all}, ${one}` : one), "");
   const said = reached ? tx`Limits: ${reached}` : top ? tightText(top) : tx("Limits: none is set");
-  const n = factory.usage.queue?.length ?? 0;
+  const n = waitingNow(factory.usage).length;
   if (n === 0) return said;
   return n === 1 ? tx`${said}, 1 start waits` : tx`${said}, ${n} starts wait`;
 }
@@ -297,11 +297,11 @@ function tightText({ id, percent }: Tight): string {
 }
 
 const HOUR = 3_600_000;
-const WINDOWS: Record<string, { name: string; ms: number }> = {
-  five_hour: { name: "5 hours", ms: 5 * HOUR },
-  seven_day: { name: "Week", ms: 7 * 24 * HOUR },
-  seven_day_opus: { name: "Week, Opus", ms: 7 * 24 * HOUR },
-  seven_day_sonnet: { name: "Week, Sonnet", ms: 7 * 24 * HOUR },
+const WINDOWS: Record<string, { name: string; alone: string; ms: number }> = {
+  five_hour: { name: "5 hours", alone: "Plan, 5 hours", ms: 5 * HOUR },
+  seven_day: { name: "Week", alone: "Plan, week", ms: 7 * 24 * HOUR },
+  seven_day_opus: { name: "Week, Opus", alone: "Plan, week, Opus", ms: 7 * 24 * HOUR },
+  seven_day_sonnet: { name: "Week, Sonnet", alone: "Plan, week, Sonnet", ms: 7 * 24 * HOUR },
 };
 
 /** A window that has ended says nothing about the present. */
@@ -312,6 +312,8 @@ interface PlanRow {
   id: string;
   provider: string;
   name: string;
+  /** The name where no heading says that it is the plan's: "Plan, 5 hours". */
+  alone: string;
   percent: number;
   /** Where an even use of the window would stand now. */
   pace: number | null;
@@ -323,12 +325,14 @@ interface PlanRow {
 export function planRows(usage: Usage, nowMs: number): PlanRow[] {
   return plansNow(usage, nowMs).map((w) => {
     const known = WINDOWS[w.window];
+    const name = known ? tx(known.name) : w.window.replaceAll("_", " ");
     const percent = Math.min(100, Math.max(0, w.usedPercent));
     const left = w.resetsMs === null ? null : w.resetsMs - nowMs;
     return {
       id: `${w.provider}:${w.window}`,
       provider: w.provider.charAt(0).toUpperCase() + w.provider.slice(1),
-      name: known ? tx(known.name) : w.window.replaceAll("_", " "),
+      name,
+      alone: known ? tx(known.alone) : tx`Plan, ${name}`,
       percent,
       pace: known && left !== null ? Math.min(100, Math.max(0, (1 - left / known.ms) * 100)) : null,
       resets: w.resetsMs === null ? null : resetTime(w.resetsMs, nowMs),
@@ -339,9 +343,12 @@ export function planRows(usage: Usage, nowMs: number): PlanRow[] {
 
 function resetTime(ms: number, nowMs: number): string {
   if (dateOf(ms) === dateOf(nowMs)) return clock(ms);
-  const weekday = new Intl.DateTimeFormat(useI18n.getState().locale, { weekday: "short" }).format(ms);
-  return `${weekday} ${clock(ms)}`;
+  return `${weekday(ms)} ${clock(ms)}`;
 }
+
+/** "Mon", in the language of the window. */
+export const weekday = (ms: number): string =>
+  new Intl.DateTimeFormat(useI18n.getState().locale, { weekday: "short" }).format(ms);
 
 interface SpendNow {
   today: number;
@@ -373,25 +380,36 @@ export function partsShown(parts: readonly UsagePart[], most = 8): { shown: Usag
   return { shown: [...of("ide"), ...trees.slice(0, most), ...of("main")], rest: trees.slice(most) };
 }
 
-/** What waits, in its order: "#53 Staff view of the day and the tests of #45". */
+/** The starts a limit keeps waiting. One that only waits for the first look at the machine is not among them. */
+export const waitingNow = (usage: Usage): WaitingStart[] =>
+  (usage.queue ?? []).filter((s) => (s.state ?? "held") !== "looking");
+
+/**
+ * What waits, in its order: "Orders API in orders first, #53 Staff view of the day and the tests of #45". Tasks
+ * are written by their number: `LinkedText` or `withNames` puts in what they are called.
+ */
 export function queueText(queue: readonly WaitingStart[], cards: FactorySnapshot["cards"]): string {
-  const names = queue.map((s) => {
-    const n = s.task === null ? null : String(s.task);
+  const names = queue.map((s, i) => {
+    if (s.yours && s.config) {
+      if (!s.place) return s.config;
+      return i === 0 && queue.length > 1 ? tx`${s.config} in ${s.place} first` : tx`${s.config} in ${s.place}`;
+    }
+    const task = s.task === null ? null : `#${s.task}`;
     switch (s.kind) {
       case "task": {
         const title = cards.find((c) => c.id === s.task)?.title;
-        return title ? `#${n} ${title}` : `#${n}`;
+        return title ? `${task} ${title}` : (task ?? tx("a task"));
       }
       case "session":
-        return n ? tx`the next session of #${n}` : tx("a session");
+        return task ? tx`the next session of ${task}` : tx("a session");
       case "check":
-        return n ? tx`the tests of #${n}` : tx("a test run");
+        return task ? tx`the tests of ${task}` : tx("a test run");
       case "build":
-        return n ? tx`a build of #${n}` : tx("a build");
+        return task ? tx`a build of ${task}` : tx("a build");
       case "server":
-        return n ? tx`a dev server of #${n}` : tx("a dev server");
+        return task ? tx`a dev server of ${task}` : tx("a dev server");
       case "landing":
-        return n ? tx`the landing of #${n}` : tx("a landing");
+        return task ? tx`the landing of ${task}` : tx("a landing");
     }
   });
   return new Intl.ListFormat(useI18n.getState().locale, { type: "conjunction" }).format(names);
@@ -399,7 +417,8 @@ export function queueText(queue: readonly WaitingStart[], cards: FactorySnapshot
 
 /** Why the first in line waits: the limit that is reached, else the factory's own words. */
 export function reasonOf(first: WaitingStart, usage: Usage): string {
-  const full = (id: MeterRow["id"]) => shareOf(usage[id].used, usage[id].limit) >= 100;
+  // Use that could not be measured says nothing about its limit.
+  const full = (id: MeterRow["id"]) => first.state !== "unmeasured" && shareOf(usage[id].used, usage[id].limit) >= 100;
   if (first.reason === "memory" && full("memoryGb")) return tx("Memory is at its limit.");
   if (first.reason === "disk" && full("diskGb")) return tx("The disk is at its limit.");
   if (first.reason === "spend" && full("spendUsd")) return tx("The spend is at its limit.");

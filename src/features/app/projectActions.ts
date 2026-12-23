@@ -125,7 +125,7 @@ async function pickJetBrainsIde(title: string): Promise<string | undefined> {
   const ides = await call(commands.settingsListJetbrainsIdes());
   if (!ides.length) {
     notifications().notify({
-      level: "warning",
+      level: "info",
       title: "No JetBrains IDE settings were found on this computer",
       key: "app.settingsImport",
     });
@@ -166,7 +166,7 @@ export async function importJetBrainsRecentProjects() {
     void loadRecent();
     const { recentImportSummary } = await import("./jetbrainsSettings");
     notifications().notify({
-      level: result.imported || result.groups ? "info" : "warning",
+      level: "info",
       title: result.imported || result.groups ? "Recent projects imported" : "No new recent projects to import",
       body: recentImportSummary(result),
       key: "app.recentImport",
@@ -216,7 +216,7 @@ async function togglePowerSave() {
 
 const desktop = (run: () => Promise<void>) => () => {
   if (isTauri()) return run();
-  notifications().notify({ level: "warning", title: "This needs the desktop app" });
+  notifications().notify({ level: "info", title: "This needs the desktop app" });
 };
 
 export function projectActions(): Action[] {

@@ -24,7 +24,8 @@ vi.mock("../client", () => ({
 }));
 vi.mock("../shared/improve", async (load) => ({ ...(await load<object>()), improve: world.improve }));
 // The card has its own tests; here it is what the page gives it.
-vi.mock("../shared/CommentCard", () => ({
+vi.mock("../shared/CommentCard", async (load) => ({
+  ...(await load<object>()),
   CommentCard: ({ view, children }: { view: CommentCardView; children?: ReactNode }) => (
     <article aria-label={view.body}>
       <span>{view.state.label}</span>
@@ -271,7 +272,8 @@ describe("after it was sent", () => {
     expect(waits).not.toHaveTextContent("The Lead");
     expect(asked()).toEqual([{ type: "commentReply", task: REVIEW, comment: "pr:8790:311:1", text: "Thanks" }]);
     expect(merge()).toHaveTextContent("3 comments open");
-    fireEvent.click(within(waits).getByRole("button", { name: "Post and Resolve" }));
+    fireEvent.click(within(waits).getByRole("button", { name: "More for This Reply" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Post and Resolve" }));
     await waitFor(() => expect(merge()).toHaveTextContent("2 comments open"));
     expect(asked().at(-1)).toEqual({ type: "commentPost", task: REVIEW, comment: "pr:8790:311:1", resolve: true });
     expect(screen.queryByRole("region", { name: "Not posted yet" })).toBeNull();
@@ -290,6 +292,19 @@ describe("a comment that is deleted", () => {
     act(() => put(followed({ ...detail, comments: detail.comments!.filter((c) => c.id !== "pr:8790:312:1") })));
     expect(thread(312)).toBeNull();
     expect(thread(313)).toHaveFocus();
+  });
+});
+
+describe("the page of a review", () => {
+  it("opens the pull request from its menu, and says a task in a problem by its name", async () => {
+    const detail = draftedReview();
+    const factory = tableForTwo();
+    const cards = factory.cards.map((c) => (c.id === 52 ? { ...c, ticket: "CRT-733" } : c));
+    useFactory.setState({ factory: { ...factory, cards } });
+    show({ ...detail, review: { ...detail.review!, problem: "The work of #52 is in the way" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("The work of CRT-733 is in the way");
+    fireEvent.click(screen.getByRole("button", { name: "More About This Pull Request" }));
+    expect(await screen.findByRole("menuitem", { name: "Open on the Pull Request" })).toBeInTheDocument();
   });
 });
 

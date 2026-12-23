@@ -1,259 +1,118 @@
 /**
- * The activity of a task, read the way one reads a ticket: what the team did and said, what people
- * wrote in Jira and on the pull request, what waits for the person, and the box to write from.
+ * The activity of a task or a ticket in one list: what the team said, what people wrote in Jira and on
+ * the pull request, what waits for the person, and what happened.
  */
+import clsx from "clsx";
 import {
+  Component,
+  Fragment,
   memo,
   useCallback,
   useEffect,
-  useLayoutEffect,
+  useId,
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
-import type { Decision, DecisionOption, FactorySnapshot, Member, Message, TaskDetail, TaskState } from "@/platform/ipc";
-import { Button, Icon, IconButton, Menu, tooltipAttrs } from "@/ui";
-import { useWebRunConfigs } from "@/workbench/contributions";
+import { writeClipboardText } from "@/platform/clipboard";
+import { t, useI18n, useTx } from "@/platform/i18n";
+import type { Decision, Member, TaskDetail } from "@/platform/ipc";
+import { openExternalUrl } from "@/platform/openUrl";
+import { Icon, tooltipAttrs } from "@/ui";
+import { Dots, mo, MotionGroup } from "@/ui/motion";
+import { RoleFace } from "@/ui/RoleFace";
 import { isFixed } from "../board/model";
 import { readComments } from "../commentsReading";
+import { CommentRow } from "../shared/CommentCard";
 import { CommentThread } from "../shared/CommentThread";
-import { answerDecision, inOrder, wantsWords } from "../shared/decide";
-import { bytes, useStamp } from "../shared/format";
-import { wordedAll } from "../shared/hostWords";
+import { useNow } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { calledIn } from "../shared/mentions";
-import { MessageText, ProofTag, Say, TeamLine, TeamMessage } from "../shared/Message";
+import { MessageRow } from "../shared/Message";
 import { Named, People } from "../shared/MessageText";
-import { openNeed } from "../shared/NeedsBadge";
-import { askedFor } from "../shared/onWord";
 import { reveal } from "../shared/reveal";
-import { RoleFace } from "../shared/RoleFace";
-import { StatusGlyph } from "../shared/StatusChip";
-import { stateWord } from "../shared/ui";
-import { act, useFactory } from "../store";
+import { useFactory } from "../store";
 import styles from "./Activity.module.css";
-import { destinationsOf, markSeen, seenAt, setActivity, useActivity, useActivityOf } from "./activityState";
-import { Checked, checkedIn, Made, madeBy, WorkFold } from "./Brought";
-import { tryIt } from "./menu";
+import { ActivityFilter, ActivityOrder } from "./ActivityFilter";
+import {
+  attach,
+  destinationsOf,
+  markSeen,
+  seenAt,
+  setActivity,
+  UNFILTERED,
+  useActivity,
+  useActivityOf,
+  type ActivityTab,
+  type Attached,
+  type PageKey,
+} from "./activityState";
+import { useShownInChat } from "./exchange";
+import { historyLines } from "./historyLines";
+import { HistoryRow } from "./HistoryRow";
+import { useJiraHistory, useJiraHistoryState } from "./jiraHistory";
 import { usePlace } from "./open";
-import { closes, foldedOf, isUnread, isWaiting, matches, rowsOf, type StreamFilter, type StreamRow } from "./stream";
+import { idOf, keyOf, type PageOf } from "./pageOf";
+import { QuestionRow } from "./QuestionRow";
+import {
+  dayOf,
+  foldedOf,
+  isUnread,
+  isWaiting,
+  matches,
+  newestOf,
+  rowsOf,
+  tabOf,
+  type ActivityView,
+  type StreamRow,
+} from "./stream";
+import { commentCards } from "./ticketModel";
 
 // ------------------------------------------------------------------------------------- one row
 
-function Status({ state, atMs, note }: { state: TaskState; atMs: number; note?: string }) {
-  const tx = useTx();
-  const stamp = useStamp();
-  return (
-    <p className={styles.status}>
-      <StatusGlyph state={state} />
-      <span>
-        {tx("Status changed to")} <b>{tx(stateWord(state))}</b>
-        {note && `, ${note}`}
-      </span>
-      <time>{stamp(atMs)}</time>
-    </p>
-  );
+interface RowProps {
+  row: StreamRow;
+  /** `null` for a ticket the team has no task for. */
+  detail: TaskDetail | null;
+  /** Somebody answered this message. */
+  answered: boolean;
+  unread: boolean;
+  /** The factory only shows its record here. */
+  reading: boolean;
+  onAsk?: (what: Attached) => void;
 }
 
-/** "Linked CRT-733 (named in its title)": taking it back is called what it does. */
-const LINKED = /^Linked [A-Z][A-Z0-9]*-\d/;
-
-/** A line the factory writes by itself. One that can be taken back says so. */
-function EventRow({ message: m, detail }: { message: Message; detail: TaskDetail }) {
-  const tx = useTx();
-  const stamp = useStamp();
-  const [busy, setBusy] = useState(false);
-  const row = useRef<HTMLParagraphElement>(null);
-  const change = m.change === null ? undefined : detail.changes.find((c) => c.id === m.change);
-  const asked = change && askedFor(change);
-  const undo = async (id: string) => {
-    setBusy(true);
-    const undone = await act({ type: "undoChange", change: id });
-    setBusy(false);
-    // The button is gone with what it took back.
-    if (undone) row.current?.focus({ preventScroll: true });
-  };
-  return (
-    <p ref={row} tabIndex={-1} className={styles.event} data-message={m.id}>
-      <Icon name="code-link" size={14} />
-      <span {...tooltipAttrs(stamp(m.atMs), undefined, true)}>
-        <MessageText text={m.text} />
-        {asked && ` · ${tx`You asked: “${asked.words}”`}`}
-      </span>
-      {change?.undoable && !change.undone && (
-        <button type="button" className={styles.link} disabled={busy} onClick={() => void undo(change.id)}>
-          {LINKED.test(m.text) ? tx("Unlink") : tx("Undo")}
-        </button>
-      )}
-    </p>
-  );
-}
-
-function Cleaned({ atMs, freedBytes }: { atMs: number; freedBytes: number }) {
-  const tx = useTx();
-  const stamp = useStamp();
-  return (
-    <p className={styles.event}>
-      <Icon name="branch" size={14} />
-      <span {...tooltipAttrs(stamp(atMs), undefined, true)}>
-        {tx`Worktree removed, ${bytes(freedBytes)} freed. The conversation and its proof are kept.`}
-      </span>
-    </p>
-  );
-}
-
-const ASKS =
-  /^(?:Add|Allow|Are|Can|Change|Do|Does|How|Is|Keep|Main|May|Merge|Open|Remove|Should|Use|What|When|Which|Who)\b/;
-
-/** A question begins a sentence of its own; after a name it goes on. */
-const afterName = (question: string) => question.replace(ASKS, (word) => word.toLowerCase());
-
-/** A question or a permission: it carries its own answers, and stays when it is answered. */
-function Question({ decision: d, reading }: { decision: Decision; reading: boolean }) {
-  const tx = useTx();
-  const stamp = useStamp();
-  const [busy, setBusy] = useState(false);
-  const [stale, setStale] = useState(false);
-  const waiting = d.state === "waiting";
-  const root = useRef<HTMLDivElement>(null);
-  const answer = async (option: DecisionOption, button: HTMLElement) => {
-    // Some answers need words first: the popover has the place for them.
-    if (wantsWords(option)) return openNeed(d, button);
-    setBusy(true);
-    const outcome = await answerDecision(d, option.id);
-    setBusy(false);
-    setStale(outcome === "stale");
-    if (outcome === "done") root.current?.focus({ preventScroll: true });
-  };
-  return (
-    <div ref={root} tabIndex={-1} className={styles.question} data-question={d.id} data-state={d.state}>
-      <Say author={d.by === "Factory" ? "Lead" : d.by} atMs={d.askedMs} tone={waiting ? "waiting" : undefined}>
-        <p>
-          <MessageText text={`@You ${afterName(wordedAll(d.question, d.why))}`} />
-        </p>
-        {waiting && d.impact.length > 0 && (
-          <ul className={styles.impact}>
-            {d.impact.map((line) => (
-              <li key={line}>
-                <MessageText text={line} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {d.proof.length > 0 && (
-          <div className={styles.proof}>
-            {d.proof.map((p) => (
-              <ProofTag key={p.digest} proof={p} />
-            ))}
-          </div>
-        )}
-        {waiting ? (
-          <TeamLine waits>{tx("Waits for you")}</TeamLine>
-        ) : (
-          <TeamLine>
-            {d.state === "withdrawn"
-              ? tx("Taken back")
-              : d.answeredMs === null
-                ? tx("You answered")
-                : tx`You answered, ${stamp(d.answeredMs)}`}
-          </TeamLine>
-        )}
-        {stale && waiting && (
-          <p className={styles.stale} role="alert">
-            {tx("The question changed in the meantime. Read it again.")}
-          </p>
-        )}
-        {waiting && !reading && (
-          <div className={styles.answers}>
-            {inOrder(d.options).map((o, i) => (
-              <Button
-                key={o.id}
-                size="small"
-                variant={i === 0 ? "primary" : "secondary"}
-                disabled={busy}
-                onClick={(e) => void answer(o, e.currentTarget)}
-              >
-                {o.label}
-              </Button>
-            ))}
-            {d.diff && d.task !== null && (
-              <Button
-                size="small"
-                variant="ghost"
-                onClick={() => void executeAction("factory.task.changes", { task: d.task })}
-              >
-                Show What It Changes
-              </Button>
-            )}
-          </div>
-        )}
-      </Say>
-    </div>
-  );
-}
-
-/** What the Lead said last of work that is done: the way to what came of it. */
-function Outcome({ detail }: { detail: TaskDetail }) {
-  const tx = useTx();
-  const { card, landing } = detail;
-  const own = tryIt(
-    detail,
-    useWebRunConfigs((s) => s.configs),
-  );
-  const changed = landing !== null || card.candidate !== null;
-  if (!changed && !own) return null;
-  return (
-    <div className={styles.answers}>
-      {changed && (
-        <Button size="small" onClick={() => void executeAction("factory.task.changes", { task: card.id })}>
-          {tx("See What Changed")}
-        </Button>
-      )}
-      {own && (
-        <Button size="small" onClick={own.run}>
-          {own.label}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function Spoken({ message: m, detail }: { message: Message; detail: TaskDetail }) {
-  const made = madeBy(detail, m);
-  if (made) return <TeamMessage message={m} brought={<Made detail={detail} message={m} made={made} />} />;
-  if (checkedIn(detail, m).length) return <TeamMessage message={m} brought={<Checked detail={detail} message={m} />} />;
-  return (
-    <TeamMessage
-      message={m}
-      before={
-        <>
-          {m.trail && <WorkFold message={m} files={[]} />}
-          {closes(detail, m) && <Outcome detail={detail} />}
-        </>
-      }
-    />
-  );
-}
-
-const Row = memo(function Row({ row, detail, reading }: { row: StreamRow; detail: TaskDetail; reading: boolean }) {
+const Row = memo(function Row({ row, detail, answered, unread, reading, onAsk }: RowProps) {
   switch (row.type) {
-    case "status":
-      return <Status state={row.state} atMs={row.atMs} note={row.note} />;
-    case "event":
-      return <EventRow message={row.message} detail={detail} />;
-    case "cleanup":
-      return <Cleaned atMs={row.atMs} freedBytes={row.freedBytes} />;
+    case "history":
+      return <HistoryRow line={row.line} undo={reading ? undefined : row.undo} />;
     case "question":
-      return <Question decision={row.decision} reading={reading} />;
+      return <QuestionRow decision={row.decision} reading={reading} />;
+    case "note":
+      return <CommentRow view={row.view} onAsk={onAsk} />;
     case "comment":
-      return <CommentThread detail={detail} comment={row.comment} />;
+      return detail && <CommentThread detail={detail} comment={row.comment} />;
     default:
-      return <Spoken message={row.message} detail={detail} />;
+      return detail && <MessageRow message={row.message} detail={detail} answered={answered} unread={unread} />;
   }
 });
+
+/** "Today", "Yesterday", "9 December"; the year only when it is another one. */
+function dayWord(tx: ReturnType<typeof useTx>, locale: string, midnight: number, today: number): string {
+  const ago = Math.round((today - midnight) / 86_400_000);
+  if (ago === 0) return tx("Today");
+  if (ago === 1) return tx("Yesterday");
+  const sameYear = new Date(midnight).getFullYear() === new Date(today).getFullYear();
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
+    day: "numeric",
+    month: "long",
+    ...(!sameYear && { year: "numeric" }),
+  }).format(midnight);
+}
 
 const DOES = /^(writ(?:e|ing)|edit(?:ing)?|read(?:ing)?|run(?:ning)?) (.+)$/is;
 
@@ -276,10 +135,11 @@ function Typing({ members, detail }: { members: readonly Member[]; detail: TaskD
     .filter((m) => m.task === task && m.state === "working" && m.role !== "lead" && m.activity)
     .map((m) => (
       <p key={m.name} className={styles.typing} data-typing={m.name}>
-        <RoleFace role={m.role} />
+        <RoleFace role={m.role} size={16} />
         <span {...tooltipAttrs(m.activity ?? undefined, undefined, true)}>
           {doingNow(tx, tx(calledIn(m.name, members)), m.activity!)}
         </span>
+        <Dots />
         {m.session && (
           <button
             type="button"
@@ -291,48 +151,6 @@ function Typing({ members, detail }: { members: readonly Member[]; detail: TaskD
         )}
       </p>
     ));
-}
-
-// ------------------------------------------------------------------------------------- what is shown
-
-const FILTERS: readonly { id: StreamFilter; label: string; note: string }[] = [
-  { id: "all", label: "Everything", note: "" },
-  { id: "you", label: "Only What Is for You", note: "Only what is for you" },
-  { id: "comments", label: "Only Jira and Pull Requests", note: "Only Jira and the pull request" },
-  { id: "team", label: "Only the Team", note: "Only the team" },
-  { id: "changes", label: "Only Changes", note: "Only changes" },
-];
-
-function Filter({ task, filter }: { task: number; filter: StreamFilter }) {
-  const tx = useTx();
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <IconButton
-        ref={anchor}
-        icon="filter"
-        title="Show in the Activity"
-        pressed={filter !== "all"}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      />
-      <Menu
-        open={open}
-        onClose={() => setOpen(false)}
-        anchor={anchor}
-        placement="bottom-end"
-        aria-label={tx("Show in the Activity")}
-        items={FILTERS.map((f) => ({
-          id: f.id,
-          label: f.label,
-          checked: f.id === filter,
-          run: () => setActivity(task, { filter: f.id }),
-        }))}
-      />
-    </>
-  );
 }
 
 /** Reads the comments again where they were written, while the task is open. `first`: none are known yet. */
@@ -356,7 +174,7 @@ function Reading({ task, first }: { task: number; first: boolean }) {
       (e: unknown) => {
         if (!live) return;
         setBusy(false);
-        setFailed([e instanceof Error ? e.message : String(e)]);
+        setFailed([worded(e instanceof Error ? e.message : String(e))]);
       },
     );
     return () => {
@@ -390,21 +208,59 @@ function Reading({ task, first }: { task: number; first: boolean }) {
   );
 }
 
-// ------------------------------------------------------------------------------------- the activity
+// ------------------------------------------------------------------------------------- where the person reads
 
-const NO_DECISIONS: readonly Decision[] = [];
-const SAID = "said";
-/** The last message somebody asked for that was shown: opening the task again does not go back to it. */
-let brought: { message: string; turn: number } | null = null;
+/** The box that scrolls the page. */
+function scrollerOf(el: Element): HTMLElement | null {
+  for (let at = el.parentElement; at; at = at.parentElement)
+    if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
+  return null;
+}
 
-/** What was new when the task was opened stays marked until it is opened the next time. */
-function useSeen(factory: FactorySnapshot | null | undefined, task: number, rows: readonly StreamRow[]) {
-  const project = factory?.projectId ?? "";
+interface Kept {
+  scroller: HTMLElement;
+  row: string;
+  top: number;
+}
+
+const rowsIn = (root: Element | null) => [...(root?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+
+/**
+ * What arrives above the row the person reads does not push it away. While the top of the list is in view
+ * nothing is held: there new rows are meant to be seen. WebKit does not do this by itself.
+ */
+class Held extends Component<{ list: RefObject<HTMLElement | null>; what: string; children: ReactNode }> {
+  getSnapshotBeforeUpdate(prev: { what: string }): Kept | null {
+    const { list, what } = this.props;
+    const root = list.current;
+    if (!root || prev.what !== what) return null;
+    const scroller = scrollerOf(root);
+    if (!scroller?.scrollTop) return null;
+    const edge = scroller.getBoundingClientRect().top;
+    if (root.getBoundingClientRect().top >= edge) return null;
+    const row = rowsIn(root).find((el) => el.getBoundingClientRect().bottom > edge);
+    return row ? { scroller, row: row.dataset.key!, top: row.getBoundingClientRect().top } : null;
+  }
+
+  componentDidUpdate(_props: unknown, _state: unknown, kept: Kept | null) {
+    if (!kept) return;
+    const row = rowsIn(this.props.list.current).find((el) => el.dataset.key === kept.row);
+    const moved = row ? row.getBoundingClientRect().top - kept.top : 0;
+    if (Math.abs(moved) >= 1) kept.scroller.scrollTop += moved;
+  }
+
+  render() {
+    return this.props.children;
+  }
+}
+
+/** What was new when the page was opened stays marked until it is opened the next time. */
+function useSeen(project: string, task: number | null, rows: readonly StreamRow[]): number | null {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- read once for each task
-  const before = useMemo(() => seenAt(project, task), [project, task]);
-  const newest = rows.reduce((ms, r) => (r.atMs === Number.MAX_SAFE_INTEGER ? ms : Math.max(ms, r.atMs)), 0);
+  const before = useMemo(() => (task === null ? null : seenAt(project, task)), [project, task]);
+  const newest = newestOf(rows);
   useEffect(() => {
-    if (!newest) return;
+    if (task === null || !newest) return;
     const mark = () => document.visibilityState === "visible" && markSeen(project, task, newest);
     mark();
     document.addEventListener("visibilitychange", mark);
@@ -420,7 +276,7 @@ const SETTLES_MS = 2_000;
 function useStay(section: RefObject<HTMLElement | null>): (bring: () => void) => void {
   const aim = useRef<{ bring: () => void; until: number } | null>(null);
   useEffect(() => {
-    const page = section.current?.closest("article");
+    const page = section.current?.closest("article") ?? section.current;
     if (!page) return;
     const grown = new ResizeObserver(() => {
       if (aim.current && performance.now() < aim.current.until) aim.current.bring();
@@ -440,53 +296,50 @@ function useStay(section: RefObject<HTMLElement | null>): (bring: () => void) =>
   }, []);
 }
 
-/** `last`: what the Lead says of the task as it stands now, after all that happened. */
-export function TaskActivity({ detail, last: said }: { detail: TaskDetail; last?: ReactNode }) {
-  const tx = useTx();
-  const factory = useFactory((s) => s.factory);
-  const task = detail.card.id;
-  const { filter, whole } = useActivityOf(task);
-  const list = useRef<HTMLOListElement>(null);
-  const decisions = factory?.decisions ?? NO_DECISIONS;
-  const members = factory?.members.length ? factory.members : detail.people;
-  const reading = factory != null && isFixed(factory);
-  const all = useMemo(() => rowsOf(detail, decisions), [detail, decisions]);
-  const seen = useSeen(factory, task, all);
-  const rows = useMemo(() => all.filter((r) => matches(r, filter)), [all, filter]);
-  const hidden = filter === "all" ? foldedOf(rows) : 0;
-  const shown = whole ? rows : rows.slice(hidden);
-  const bring = useCallback((id: string) => {
-    const el = [...(list.current?.children ?? [])].find((o) => (o as HTMLElement).dataset.row === id);
-    if (el) reveal(el);
-    return el !== undefined;
-  }, []);
-  const section = useRef<HTMLElement>(null);
+/** The last message and the last look that were asked for and shown: a page that opens again does not go back there. */
+let brought: { message: string; turn: number } | null = null;
+let looked = 0;
+
+/** Goes where somebody asks to go in this activity; the row that was asked for is marked for a moment. */
+function useBrought(page: PageKey, section: RefObject<HTMLElement | null>, all: readonly StreamRow[]): string | null {
   const stay = useStay(section);
+  const rowOf = useCallback(
+    (id: string) => {
+      const rows = rowsIn(section.current).filter((el) => el.dataset.row === id);
+      // The history may tell of the same thing under the same name.
+      return rows.find((el) => el.dataset.type !== "history") ?? rows[0];
+    },
+    [section],
+  );
+  const bring = useCallback(
+    (id: string) => {
+      const el = rowOf(id);
+      if (el) reveal(el);
+      return el !== undefined;
+    },
+    [rowOf],
+  );
 
-  // The page opens so that what waits last for the person is in view.
-  const last = said ? SAID : all.findLast(isWaiting)?.id;
-  const opened = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    if (opened.current === task) return;
-    opened.current = task;
-    if (last !== undefined) stay(() => bring(last));
-  }, [task, last, bring, stay]);
-
-  // What the person just wrote stands at the end, with who begins to work on it.
-  const sent = useActivity((s) => (s.sent?.task === task ? s.sent.turn : 0));
-  const followed = useRef(sent);
+  // A question of it, or only the activity itself.
+  const look = useActivity((s) => (s.look?.task === page ? s.look : null));
+  const ready = look !== null && (look.question === null || all.some((r) => r.id === look.question));
   useEffect(() => {
-    if (followed.current === sent) return;
-    followed.current = sent;
-    stay(() => section.current && reveal(section.current, "end"));
-  }, [sent, stay]);
+    if (!look || !ready || look.turn <= looked) return;
+    looked = look.turn;
+    const { question } = look;
+    if (question === null) return stay(() => section.current?.scrollIntoView({ block: "start" }));
+    stay(() => bring(question));
+    const row = rowOf(question);
+    const at = row?.querySelector<HTMLElement>("[data-answer]:enabled") ?? row?.querySelector<HTMLElement>("article");
+    at?.focus({ preventScroll: true });
+  }, [look, ready, stay, bring, rowOf, section]);
 
-  // Somebody asked for one message of it.
+  // One message of it.
   const show = usePlace((s) => s.show);
   const [found, setFound] = useState<string | null>(null);
   useEffect(() => {
     if (!show || show === brought || !all.some((r) => r.id === show.message)) return;
-    setActivity(task, { filter: "all", whole: true });
+    setActivity(page, { tab: "all", ...UNFILTERED, whole: true });
     const frame = requestAnimationFrame(() => {
       brought = show;
       if (bring(show.message)) setFound(show.message);
@@ -498,56 +351,285 @@ export function TaskActivity({ detail, last: said }: { detail: TaskDetail; last?
     };
     // Once for each time it is asked, not for each new message.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show, task, bring]);
+  }, [show, page, bring]);
+  return found;
+}
 
-  const note = FILTERS.find((f) => f.id === filter)!.note;
+// ------------------------------------------------------------------------------------- the tabs
+
+const TABS = ["all", "comments", "team", "history"] as const;
+
+interface TabsProps {
+  page: PageKey;
+  tab: ActivityTab;
+  counts: Readonly<Record<ActivityTab, number>>;
+  panel: string;
+}
+
+function Tabs({ page, tab, counts, panel }: TabsProps) {
+  const tx = useTx();
+  const label: Record<ActivityTab, string> = {
+    all: tx("All"),
+    comments: t("factory.comments"),
+    team: tx("Team"),
+    history: tx("History"),
+  };
+  // A tab without anything in it is not there.
+  const tabs = TABS.filter((id) => id === "all" || counts[id] > 0);
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const at = tabs.indexOf(tab);
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const next = tabs[(to + tabs.length) % tabs.length]!;
+    setActivity(page, { tab: next });
+    e.currentTarget.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
+  };
+  return (
+    <MotionGroup when={[tab, ...tabs]} className={styles.tabs}>
+      <div role="tablist" aria-label={tx("Activity")} onKeyDown={onKeyDown}>
+        {tabs.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            data-tab={id}
+            aria-selected={id === tab}
+            aria-controls={panel}
+            tabIndex={id === tab ? 0 : -1}
+            onClick={() => setActivity(page, { tab: id })}
+          >
+            {id === tab && <span {...mo("activity:tab")} className={styles.pill} aria-hidden="true" />}
+            <span>{label[id]}</span>
+            {id !== "all" && <small>{counts[id]}</small>}
+          </button>
+        ))}
+      </div>
+    </MotionGroup>
+  );
+}
+
+// ------------------------------------------------------------------------------------- the activity
+
+const NO_DECISIONS: readonly Decision[] = [];
+const NO_MEMBERS: readonly Member[] = [];
+
+const rowKey = (row: StreamRow) => `${row.type}:${row.id}`;
+
+/** What of a row is worth showing as a change. */
+const stateOf = (row: StreamRow) =>
+  row.type === "question"
+    ? row.decision.state
+    : row.type === "comment"
+      ? `${row.comment.state}:${row.comment.replies.length}:${row.comment.draft?.id ?? ""}`
+      : "";
+
+/** Everything of a page as rows, oldest first, without what its open chat shows. */
+function useRows(page: PageOf, members: readonly Member[], inChat: ReadonlySet<string>): readonly StreamRow[] {
+  const tx = useTx();
+  const decisions = useFactory((s) => s.factory?.decisions ?? NO_DECISIONS);
+  const jira = useJiraHistory(keyOf(page));
+  const all = useMemo(() => {
+    const notes =
+      page.kind === "ticket" && page.dossier
+        ? commentCards(page.dossier, {
+            ticket: page.key,
+            task: null,
+            openJira: (url) => void openExternalUrl(url),
+            copy: (text) => void writeClipboardText(text),
+          })
+        : [];
+    return rowsOf(page, { decisions, lines: historyLines(page, jira), members, notes, tx });
+  }, [page, decisions, jira, members, tx]);
+  return useMemo(
+    () => (inChat.size ? all.filter((r) => r.type !== "message" || !inChat.has(r.id)) : all),
+    [all, inChat],
+  );
+}
+
+const NOTHING: ReadonlySet<string> = new Set();
+
+/** The messages the open chat shows, and those it showed until it closed. */
+function useChat(page: PageKey, detail: TaskDetail | null) {
+  const inChat = useShownInChat(page, detail);
+  const [chat, setChat] = useState({ inChat, left: NOTHING });
+  if (chat.inChat === inChat) return chat;
+  const gone = [...chat.inChat].filter((id) => !inChat.has(id));
+  const next = { inChat, left: gone.length ? new Set(gone) : chat.left };
+  setChat(next);
+  return next;
+}
+
+/**
+ * How many of the oldest rows are folded. What stood on the page when it was opened is not folded away
+ * later because more has arrived.
+ */
+function useFolded(rows: readonly StreamRow[], view: string): number {
+  const most = foldedOf(rows);
+  const [opened, setOpened] = useState({ view, first: rows[most]?.id });
+  if (opened.view !== view) {
+    setOpened({ view, first: rows[most]?.id });
+    return most;
+  }
+  const at = rows.findIndex((r) => r.id === opened.first);
+  return at < 0 ? most : Math.min(at, most);
+}
+
+/** Each page starts anew: what is folded, new and already there is its own. */
+export function Activity({ page }: { page: PageOf }) {
+  return <Stream key={idOf(page)} page={page} />;
+}
+
+function Stream({ page }: { page: PageOf }) {
+  const tx = useTx();
+  const locale = useI18n((s) => s.locale);
+  // Days pass while the page is open.
+  const today = new Date(useNow()).setHours(0, 0, 0, 0);
+  const factory = useFactory((s) => s.factory);
+  const key = idOf(page);
+  const detail = page.kind === "ticket" ? null : page.detail;
+  const members = factory?.members.length ? factory.members : (detail?.people ?? NO_MEMBERS);
+  const reading = factory != null && isFixed(factory);
+  const { who, kinds, oldestFirst, whole, tab: asked } = useActivityOf(key);
+  // What only shows its record has no chat.
+  const { inChat, left } = useChat(key, reading ? null : detail);
+  const all = useRows(page, members, inChat);
+  const seen = useSeen(factory?.projectId ?? "", detail?.card.id ?? null, all);
+
+  const counts = useMemo(() => {
+    const n = { all: all.length, comments: 0, team: 0, history: 0 };
+    for (const row of all) n[tabOf(row)]++;
+    return n;
+  }, [all]);
+  // The tab somebody was in may have nothing in it now.
+  const tab = counts[asked] ? asked : "all";
+  const view = useMemo<ActivityView>(() => ({ tab, who, kinds }), [tab, who, kinds]);
+  const inTab = useMemo(() => all.filter((r) => matches(r, { tab, ...UNFILTERED })), [all, tab]);
+  const rows = useMemo(() => inTab.filter((r) => matches(r, view)), [inTab, view]);
+  const chosen = [tab, ...who, "/", ...(tab === "history" ? kinds : [])].join("|");
+  const hidden = useFolded(rows, chosen);
+  const missing = useJiraHistoryState(keyOf(page)) === "missing" && tab === "history";
+  const shown = whole ? rows : rows.slice(hidden);
+  const listed = oldestFirst ? shown : shown.toReversed();
+
+  const answered = useMemo(
+    () =>
+      new Set(
+        detail?.messages.flatMap((m) => [
+          ...(m.replyTo ? [m.replyTo] : []),
+          ...(m.deliveries.some((d) => d.state === "answered") ? [m.id] : []),
+        ]),
+      ),
+    [detail],
+  );
+  const onAsk = useCallback((what: Attached) => attach(key, what), [key]);
+
+  const section = useRef<HTMLElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const found = useBrought(key, section, all);
+  const panel = useId();
+
+  const working = (tab === "all" || tab === "team") && detail && <Typing members={members} detail={detail} />;
+  const earlier = hidden > 0 && (
+    <button
+      type="button"
+      className={styles.earlier}
+      aria-expanded={whole}
+      onClick={() => setActivity(key, { whole: !whole })}
+    >
+      <Icon name="chevron-down" size={12} />
+      {whole ? tx`Hide ${hidden} earlier` : tx`Show ${hidden} earlier`}
+    </button>
+  );
+  // What Jira tells late about earlier days was there before; only what happens now arrives.
+  const [since] = useState(() => newestOf(all));
+  /** A message of the team is read in; one the chat showed goes up from there. */
+  const motionOf = (row: StreamRow) => {
+    const own = row.who === tx("You");
+    const name = `row:${rowKey(row)}`;
+    if (row.type === "message" && left.has(row.id)) return mo(name, "row", { from: `say:${row.id}` });
+    if (row.atMs <= since) return mo(name);
+    return mo(name, row.type === "message" && !own ? "say" : "row", { out: "row", trace: !own });
+  };
+
   return (
     <People.Provider value={members}>
-      <section ref={section} className={styles.activity} aria-label={tx("Activity")}>
+      <section ref={section} className={styles.activity} data-activity="" aria-label={tx("Activity")}>
         <header className={styles.head}>
           <h2>{tx("Activity")}</h2>
-          {note && <span className={styles.note}>{tx(note)}</span>}
-          {hidden > 0 && (
-            <button
-              type="button"
-              className={styles.earlier}
-              aria-expanded={whole}
-              onClick={() => setActivity(task, { whole: !whole })}
-            >
-              <Icon name="chevron-down" size={12} />
-              {whole ? tx`Hide ${hidden} earlier` : tx`Show ${hidden} earlier`}
-            </button>
-          )}
+          <Tabs page={key} tab={tab} counts={counts} panel={panel} />
           <span className={styles.grow} />
-          <Filter task={task} filter={filter} />
+          <ActivityFilter page={key} view={view} inTab={inTab} />
+          <ActivityOrder page={key} />
         </header>
         <Named.Provider value>
-          <ol ref={list} className={styles.stream}>
-            {shown.map((row) => {
-              const fresh = isUnread(row, seen);
-              return (
-                <li
-                  key={`${row.type}:${row.id}`}
-                  className={found === row.id ? styles.found : undefined}
-                  data-row={row.id}
-                  data-type={row.type}
-                  data-wait={isWaiting(row) || undefined}
-                >
-                  {fresh && <span className={styles.mark} role="img" aria-label={tx("New since you last looked")} />}
-                  <Row row={row} detail={detail} reading={reading} />
-                </li>
-              );
-            })}
-            {said && (
-              <li data-row={SAID} data-wait>
-                {said}
-              </li>
-            )}
-          </ol>
-          {!rows.length && !said && <p className={styles.empty}>{tx("Nothing here for this choice.")}</p>}
-          {(filter === "all" || filter === "team") && <Typing members={members} detail={detail} />}
+          <div id={panel} role="tabpanel" aria-label={tx("Activity")}>
+            <MotionGroup
+              when={[whole, hidden, missing, ...listed.map((r) => `${rowKey(r)}:${stateOf(r)}`)]}
+              page={`${chosen}|${oldestFirst}`}
+            >
+              {missing && (
+                <p {...mo("activity:missing", "fade")} className={styles.missing} role="status">
+                  {tx("Jira can't be read right now. Its part of the history is missing.")}
+                </p>
+              )}
+              {!oldestFirst && working}
+              {oldestFirst && earlier}
+              <Held list={list} what={`${chosen}|${oldestFirst}|${whole}`}>
+                <ol ref={list} className={styles.stream}>
+                  {listed.map((row, i) => {
+                    const day = dayOf(row);
+                    const before = listed[i - 1];
+                    const turned = !before || dayOf(before) !== day;
+                    const separated = turned && (i > 0 || day !== today);
+                    const word = separated ? dayWord(tx, locale, day, today) : undefined;
+                    const unread = isUnread(row, seen);
+                    return (
+                      <Fragment key={rowKey(row)}>
+                        {separated && (
+                          <li role="separator" className={styles.day} aria-label={word}>
+                            <span>{word}</span>
+                          </li>
+                        )}
+                        <li
+                          {...motionOf(row)}
+                          className={clsx(
+                            row.type !== "history" && i > 0 && !separated && styles.apart,
+                            found === row.id && styles.found,
+                          )}
+                          data-row={row.id}
+                          data-key={rowKey(row)}
+                          data-type={row.type}
+                          data-wait={isWaiting(row) || undefined}
+                        >
+                          {unread && row.type === "comment" && (
+                            <span className={styles.mark} role="img" aria-label={tx("New since you last looked")} />
+                          )}
+                          <Row
+                            row={row}
+                            detail={detail}
+                            answered={answered.has(row.id)}
+                            unread={unread}
+                            reading={reading}
+                            onAsk={reading ? undefined : onAsk}
+                          />
+                        </li>
+                      </Fragment>
+                    );
+                  })}
+                </ol>
+              </Held>
+              {!rows.length && !missing && <p className={styles.empty}>{tx("Nothing of this kind yet.")}</p>}
+              {!oldestFirst && earlier}
+              {oldestFirst && working}
+            </MotionGroup>
+          </div>
         </Named.Provider>
-        {!reading && destinationsOf(detail).length > 1 && <Reading task={task} first={!detail.comments?.length} />}
+        {detail && !reading && destinationsOf(detail).length > 1 && (
+          <Reading task={detail.card.id} first={!detail.comments?.length} />
+        )}
       </section>
     </People.Provider>
   );

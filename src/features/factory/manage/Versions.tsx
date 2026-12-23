@@ -1,21 +1,27 @@
 /** Versions to go back to, and the workspaces of finished tasks: what was cleaned up and what was kept. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
-import type { FactoryRestorePreview, FactorySnapshot, ResumeReport, Version } from "@/platform/ipc";
-import { Button, Checkbox, Dialog, EmptyState, Icon, Spinner, T } from "@/ui";
+import { t, useTx } from "@/platform/i18n";
+import type { FactoryRestorePreview, FactorySnapshot, PullRequest, ResumeReport, Version } from "@/platform/ipc";
+import { openExternalUrl } from "@/platform/openUrl";
+import { Button, Checkbox, Dialog, EmptyState, Icon, Spinner, T, tooltipAttrs } from "@/ui";
 import { factoryClient } from "../client";
-import { bytes, clock, restartedName, when } from "../shared/format";
+import { bytes, clock, clockOrDay, restartedName, when } from "../shared/format";
 import { worded } from "../shared/hostWords";
-import { LinkedText, Tag, TaskRef } from "../shared/ui";
+import { useTaskName, withNames } from "../shared/names";
+import { LinkedText } from "../shared/ui";
 import { loadTask, recreateWorkspace, useFactory } from "../store";
-import { Lines, Problem, Section } from "./parts";
-import { change, useManage } from "./state";
+import { registerSection } from "./FactoryView";
+import { Facts, GridTable, Lines, PageHead, Problem, Section } from "./parts";
+import { Cell, Entry, keepFocus, landOn, OfFactory, Part, TaskLink, useOpened } from "./records";
+import { change, useManage, useSection } from "./state";
 import { Receipt } from "./Usage";
 import styles from "./manage.module.css";
+import own from "./records.module.css";
 
 function Workspace({ task }: { task: number }) {
   const tx = useTx();
+  const name = useTaskName(task);
   const detail = useFactory((s) => s.details.get(task));
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   useEffect(() => {
@@ -32,7 +38,7 @@ function Workspace({ task }: { task: number }) {
   return (
     <div className={styles.workspace}>
       {w.state === "ready" && (
-        <Section title={tx`Workspace of #${task}`}>
+        <Section title={tx`Workspace of ${name}`}>
           <Lines
             icon="check"
             items={[
@@ -50,10 +56,15 @@ function Workspace({ task }: { task: number }) {
             <div className={styles.box} data-warning="">
               <span className={styles.withIcon}>
                 <Icon name="warning" size={14} />
-                <span>{worded(w.note)}</span>
+                <span>{withNames(worded(w.note))}</span>
               </span>
               <div className={styles.answers}>
-                <Button size="small" variant="primary" disabled={state === "busy"} onClick={() => void recreate()}>
+                <Button
+                  size="small"
+                  variant="primary"
+                  disabled={state === "busy"}
+                  onClick={(e) => void keepFocus(e.currentTarget, recreate)}
+                >
                   Try Again
                 </Button>
               </div>
@@ -72,11 +83,16 @@ function Workspace({ task }: { task: number }) {
             {w.state === "reclaimed"
               ? tx("Its worktree was cleaned up. The version, conversation and proof were kept.")
               : w.note
-                ? worded(w.note)
+                ? withNames(worded(w.note))
                 : tx("Its worktree can't be opened.")}
           </span>
           <div className={styles.answers}>
-            <Button size="small" variant="primary" disabled={state === "busy"} onClick={() => void recreate()}>
+            <Button
+              size="small"
+              variant="primary"
+              disabled={state === "busy"}
+              onClick={(e) => void keepFocus(e.currentTarget, recreate)}
+            >
               Recreate the Workspace
             </Button>
             {state === "busy" && <Spinner size={14} />}
@@ -100,21 +116,29 @@ function Cleanups({ factory }: { factory: FactorySnapshot }) {
   const all = factory.usage.record.filter((r) => r.kind === "cleanup").sort((a, b) => b.atMs - a.atMs);
   if (all.length === 0) return null;
   return (
-    <Section title="Earlier cleanups">
-      <ul className={styles.rows}>
+    <Part title="Earlier cleanups">
+      <GridTable
+        label="Earlier cleanups"
+        columns="112px minmax(0, 1fr) 80px"
+        head={[
+          "When",
+          "What",
+          <span key="freed" data-end="">
+            {tx("Freed")}
+          </span>,
+        ]}
+      >
         {all.map((r) => (
-          <li key={`${r.atMs}:${r.text}`}>
-            <time>{when(r.atMs)}</time>
-            <span className={styles.stack}>
-              <span>
-                <LinkedText>{r.text}</LinkedText>
-              </span>
-            </span>
-            {r.bytes !== null && <span className={styles.muted}>{tx`${bytes(r.bytes)} freed`}</span>}
-          </li>
+          <div role="row" key={`${r.atMs}:${r.text}`}>
+            <Cell tone="muted">{when(r.atMs)}</Cell>
+            <Cell>
+              <LinkedText>{r.text}</LinkedText>
+            </Cell>
+            <Cell end>{r.bytes !== null && bytes(r.bytes)}</Cell>
+          </div>
         ))}
-      </ul>
-    </Section>
+      </GridTable>
+    </Part>
   );
 }
 
@@ -123,7 +147,7 @@ function Restarted({ report, host }: { report: ResumeReport; host: string }) {
   const tx = useTx();
   const going = report.tasks.length - report.held.length;
   return (
-    <Section title={tx`${host} restarted at ${clock(report.upMs)}`}>
+    <Part title={tx`${host} restarted at ${clock(report.upMs)}`}>
       <Lines
         icon="refresh"
         items={[
@@ -136,80 +160,143 @@ function Restarted({ report, host }: { report: ResumeReport; host: string }) {
             : []),
         ]}
       />
-    </Section>
+    </Part>
+  );
+}
+
+/** The number of a version's pull request; opens it where it is. */
+function Request({ id, url }: { id: number; url: string | null }) {
+  const tx = useTx();
+  if (!url) return <code className={own.secondary}>{id}</code>;
+  return (
+    <button
+      type="button"
+      className={own.request}
+      aria-label={tx`Open PR ${id} in the browser`}
+      {...tooltipAttrs(tx`Open PR ${id} in the browser`, undefined, true)}
+      onClick={() => void openExternalUrl(url)}
+    >
+      {id}
+    </button>
+  );
+}
+
+interface RowProps {
+  version: Version;
+  pullRequest: PullRequest | null;
+  /** Some version came by a pull request, so there is a column for them. */
+  requests: boolean;
+  open: boolean;
+  onToggle: () => void;
+}
+
+function Row({ version: v, pullRequest, requests, open, onToggle }: RowProps) {
+  const tx = useTx();
+  const { number: version, task } = v;
+  const title = withNames(worded(v.title));
+  const facts: [string, ReactNode][] = [
+    ["When", when(v.atMs)],
+    ["Commit", <code key="commit">{v.commit.slice(0, 7)}</code>],
+  ];
+  if (pullRequest) facts.push(["Pull request", <Request key="pr" id={pullRequest.id} url={pullRequest.url} />]);
+  if (v.restores !== null) facts.push(["Brings back", tx`Version ${v.restores}`]);
+  if (v.neededBy.length > 0)
+    facts.push(["Needed by", v.neededBy.map((n) => tx`Version ${n}`).join(t("factory.listComma"))]);
+  return (
+    <Entry
+      id={String(version)}
+      name={tx`Version ${version}`}
+      open={open}
+      onToggle={onToggle}
+      cells={
+        <>
+          <Cell tone="strong">{tx`Version ${version}`}</Cell>
+          <Cell>{task === null ? title : <TaskLink id={task} title={title} />}</Cell>
+          {requests && <Cell>{pullRequest && <Request id={pullRequest.id} url={pullRequest.url} />}</Cell>}
+          <Cell tone="muted" tooltip={when(v.atMs)}>
+            {clockOrDay(v.atMs)}
+          </Cell>
+          <Cell act>
+            {v.current ? (
+              <span className={own.current}>{tx("Current")}</span>
+            ) : (
+              <Button
+                size="small"
+                className={own.small}
+                aria-label={tx`Restore Version ${version}`}
+                onClick={() => useManage.setState({ restore: version })}
+              >
+                Restore…
+              </Button>
+            )}
+          </Cell>
+        </>
+      }
+    >
+      <Facts rows={facts} />
+      {task !== null && <Workspace task={task} />}
+    </Entry>
   );
 }
 
 export function VersionsSection({ factory }: { factory: FactorySnapshot }) {
-  const tx = useTx();
-  const [shown, setShown] = useState<number | null>(takeAsked);
+  const table = useRef<HTMLDivElement>(null);
+  const { opened, toggle, show } = useOpened<number>();
   const versions = [...factory.versions].sort((a, b) => b.number - a.number);
-  if (versions.length === 0)
-    return (
-      <EmptyState title="No version yet">
-        <T>Each finished task makes a version you can return to.</T>
-      </EmptyState>
-    );
-  const chosen = versions.find((v) => v.task !== null && v.task === shown) ?? versions.find((v) => v.task !== null);
+  const cards = new Map([...factory.cards, ...factory.setAside].map((c) => [c.id, c]));
+  const requestOf = (v: Version) => (v.task === null ? null : (cards.get(v.task)?.pullRequest ?? null));
+  const requests = versions.some((v) => requestOf(v) !== null);
+  /** The task whose workspace somebody asked for, and the row that has it. */
+  const asked = useSection((s) => (s.part === "workspace" ? s.of : null));
+  const [taken, setTaken] = useState<typeof asked>(null);
+  const wanted = asked === null ? undefined : versions.find((v) => v.task === asked)?.number;
+  if (asked !== taken) {
+    setTaken(asked);
+    if (wanted !== undefined) show(wanted);
+  }
+  useEffect(() => {
+    if (asked === null) return;
+    useSection.setState({ part: null, of: null });
+    if (wanted !== undefined) landOn(table.current, String(wanted));
+  }, [asked, wanted]);
   return (
-    <div className={styles.pane}>
-      <div className={styles.two}>
-        <div>
-          <Section title="Versions">
-            <ul className={styles.rows}>
-              {versions.map((v) => (
-                <li key={v.number} data-shown={v === chosen || undefined}>
-                  <span className={styles.stack}>
-                    <span>
-                      <b>{tx`Version ${v.number}`}</b> {v.title} {v.current && <Tag tone="success">Current</Tag>}
-                    </span>
-                    <span className={styles.muted}>
-                      {when(v.atMs)} · <code>{v.commit.slice(0, 7)}</code>
-                      {v.restores !== null && ` · ${tx`brings back version ${v.restores}`}`}
-                      {v.neededBy.length > 0 &&
-                        ` · ${tx`needed by ${v.neededBy.map((n) => tx`version ${n}`).join(", ")}`}`}
-                    </span>
-                  </span>
-                  {v.task !== null && (
-                    <Button size="small" variant="ghost" aria-pressed={v === chosen} onClick={() => setShown(v.task)}>
-                      Workspace
-                    </Button>
-                  )}
-                  {!v.current && (
-                    <Button size="small" onClick={() => useManage.setState({ restore: v.number })}>
-                      Restore…
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Section>
-          {factory.resumed && <Restarted report={factory.resumed} host={restartedName(factory.host)} />}
-          <Cleanups factory={factory} />
+    <div className={own.records} data-records="">
+      <PageHead title="Versions" fact="Each finished task makes one you can go back to" />
+      {versions.length > 0 ? (
+        <div ref={table}>
+          <GridTable
+            label="Versions"
+            className={requests ? own.versions : own.landed}
+            columns={`76px minmax(0, 1fr) ${requests ? "86px " : ""}80px 84px 20px`}
+            head={["Version", "Task", ...(requests ? ["Pull request"] : []), "When", "", ""]}
+          >
+            {versions.map((v) => (
+              <Row
+                key={v.number}
+                version={v}
+                pullRequest={requestOf(v)}
+                requests={requests}
+                open={opened.has(v.number)}
+                onToggle={() => toggle(v.number)}
+              />
+            ))}
+          </GridTable>
         </div>
-        <div>
-          {chosen?.task != null && (
-            <>
-              <p>
-                <TaskRef id={chosen.task} title={chosen.title} />
-              </p>
-              <Workspace key={chosen.task} task={chosen.task} />
-            </>
-          )}
-        </div>
-      </div>
+      ) : (
+        <EmptyState title="No version yet">
+          <T>Each finished task makes a version you can return to.</T>
+        </EmptyState>
+      )}
+      {factory.resumed && <Restarted report={factory.resumed} host={restartedName(factory.host)} />}
+      <Cleanups factory={factory} />
     </div>
   );
 }
 
-/** The task `factory.manage.versions` was asked for, taken once. */
-let asked: number | null = null;
-export const showWorkspaceOf = (task: number) => void (asked = task);
-function takeAsked(): number | null {
-  const task = asked;
-  asked = null;
-  return task;
-}
+export const registerVersions = () =>
+  registerSection("versions", {
+    render: () => <OfFactory>{(factory) => <VersionsSection factory={factory} />}</OfFactory>,
+  });
 
 const titleOf = (versions: readonly Version[], n: number) => versions.find((v) => v.number === n)?.title ?? "";
 
@@ -291,7 +378,7 @@ export function RestoreDialog({ version, factory }: { version: number; factory: 
             </Section>
             {lasting.length > 0 && (
               <Section title="Can't be undone by this">
-                <Lines icon="warning" items={lasting} />
+                <Lines icon="warning" items={lasting.map((text) => withNames(worded(text)))} />
                 <Checkbox
                   checked={read}
                   onChange={(on) => setReadAt(on ? revision : null)}

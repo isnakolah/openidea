@@ -1,17 +1,29 @@
 import { act as reactAct, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { registerActions } from "@/platform/actions";
-import type { FactoryAction, FactorySnapshot, Usage, UsagePart } from "@/platform/ipc";
+import { executeAction, registerActions } from "@/platform/actions";
+import type { FactoryAction, FactorySnapshot, Usage, UsagePart, WaitingStart } from "@/platform/ipc";
 import { orders } from "../sample/board";
 import { inUse } from "../sample/limits";
 import { at } from "../sample/people";
 import { meter, tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
+import { taskName } from "../shared/names";
 import { useFactory } from "../store";
-import { partsShown, placesOf, planRows, readLimits, draftOf, reasonOf, ringText, spendNow, tightest } from "./limits";
+import {
+  draftOf,
+  partsShown,
+  placesOf,
+  planRows,
+  queueText,
+  readLimits,
+  reasonOf,
+  ringText,
+  spendNow,
+  tightest,
+} from "./limits";
 import { ManageOverlays } from "./Overlays";
 import { SpendStatus } from "./SpendStatus";
-import { showPopup, useManage, useSection } from "./state";
+import { showLimits, useManage, useSection } from "./state";
 
 const client = vi.hoisted(() => ({ snapshot: vi.fn(), act: vi.fn(), cleanupPreview: vi.fn() }));
 vi.mock("../client", () => ({ factoryClient: () => client }));
@@ -33,6 +45,19 @@ beforeEach(() => {
   client.act.mockResolvedValue({ revision: 1, task: null, message: null, made: null, next: null, repeated: false });
   client.cleanupPreview.mockResolvedValue(null);
   useManage.setState(useManage.getInitialState(), true);
+  useSection.setState(useSection.getInitialState(), true);
+});
+
+/** A start of the person's own: the Orders API in the project itself. */
+const yours = (over: Partial<WaitingStart> = {}): WaitingStart => ({
+  ...withLimits(true).usage.queue![0]!,
+  kind: "server",
+  task: null,
+  id: "start-1",
+  yours: true,
+  config: "Orders API",
+  place: "orders",
+  ...over,
 });
 
 describe("the tightest limit", () => {
@@ -114,6 +139,22 @@ describe("what the popup shows", () => {
     const first = { ...usage.queue![0]!, text: "Another worker needs about 2 GB of memory." };
     expect(reasonOf(first, usage)).toBe("Memory is at its limit.");
     expect(reasonOf(first, { ...usage, memoryGb: meter(3, 4) })).toBe(first.text);
+    // Use that could not be measured says nothing about its limit.
+    expect(reasonOf({ ...first, state: "unmeasured" }, usage)).toBe(first.text);
+  });
+
+  it("names a start of the person by its configuration and place, first in line", () => {
+    const { cards, usage } = withLimits(true);
+    expect(queueText([yours(), ...usage.queue!], cards)).toBe(
+      "Orders API in orders first, #53 Staff view of the day, and the tests of #45",
+    );
+    expect(queueText([yours({ place: "#52" })], cards)).toBe("Orders API in #52");
+  });
+
+  it("does not count a start that only waits for the first look at the machine", () => {
+    const queue = [yours({ state: "looking" })];
+    expect(ringText(using({ queue }), NOW)).toBe("Limits: memory is the fullest, at 73%");
+    expect(ringText(using({ queue: [yours({ state: "unmeasured" })] }), NOW)).toMatch(/, 1 start waits$/);
   });
 });
 
@@ -152,9 +193,15 @@ describe("a limit as it is typed", () => {
 
 describe("the ring and its popup", () => {
   const opened = vi.fn();
+  const started = vi.fn();
   beforeAll(() =>
     registerActions([
-      { id: "factory.limits.open", title: "Limits", run: () => showPopup("limits") },
+      { id: "factory.starts.now", title: "Start Now", run: ({ arg }) => started(arg) },
+      {
+        id: "factory.limits.open",
+        title: "Limits",
+        run: ({ arg }) => showLimits((arg as { anchor?: unknown } | undefined)?.anchor),
+      },
       { id: "factory.task.open", title: "Open Task", run: ({ arg }) => opened((arg as { task: number }).task) },
     ]),
   );
@@ -202,6 +249,47 @@ describe("the ring and its popup", () => {
     expect(document.activeElement).toBe(ring());
   });
 
+  describe("at a link of a page", () => {
+    const link = () => screen.getByRole("button", { name: "The link" });
+    const press = () => reactAct(async () => void executeAction("factory.limits.open", { anchor: link() }));
+    const startLinked = async () => {
+      await start(withLimits());
+      render(<button type="button">The link</button>);
+      await press();
+    };
+
+    it("stands there, and gives the focus back to the link on Escape and on Close", async () => {
+      await startLinked();
+      expect(useManage.getState()).toMatchObject({ popup: "limits", anchor: link() });
+      // The ring's own popup is held at the right edge of the window.
+      expect(popup().style.right).toBe("");
+      await reactAct(async () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(link());
+      await press();
+      await reactAct(async () => fireEvent.click(within(popup()).getByRole("button", { name: "Close" })));
+      expect(document.activeElement).toBe(link());
+    });
+
+    it("closes when the same link is pressed again", async () => {
+      await startLinked();
+      await press();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(useManage.getState()).toMatchObject({ popup: null, anchor: null });
+      expect(document.activeElement).toBe(link());
+    });
+
+    it("stands at the ring again without one", async () => {
+      await startLinked();
+      await press();
+      const p = await open();
+      expect(useManage.getState()).toMatchObject({ popup: "limits", anchor: null });
+      expect(popup().style.right).toBe("8px");
+      await reactAct(async () => fireEvent.click(p.getByRole("button", { name: "Close" })));
+      expect(document.activeElement).toBe(ring());
+    });
+  });
+
   it("changes one limit in its place", async () => {
     await start(withLimits());
     const p = await open();
@@ -234,9 +322,46 @@ describe("the ring and its popup", () => {
   it("says what waits at a limit and in which order", async () => {
     await start(withLimits(true));
     const p = await open();
+    const [staff, tests] = [taskName(53), taskName(45)];
     expect(p.getByRole("status").textContent).toBe(
-      "Memory is at its limit. 2 starts wait and go on by themselves: #53 Staff view of the day and the tests of #45.",
+      `Memory is at its limit. 2 starts wait and go on by themselves: ${staff} Staff view of the day and the tests of ${tests}.`,
     );
+    expect(p.queryByRole("button", { name: "Do Not Start" })).toBeNull();
+  });
+
+  it("lets a start of the person go past the limit, but not past the spend", async () => {
+    const full = withLimits(true);
+    const waits = (start: WaitingStart) => ({
+      ...full,
+      usage: { ...full.usage, queue: [start, ...full.usage.queue!] },
+    });
+    await start(waits(yours()));
+    const p = await open();
+    expect(p.getByRole("status").textContent).toContain(
+      "3 starts wait and go on by themselves: Orders API in orders first",
+    );
+    expect(p.getByRole("button", { name: "Do Not Start" })).toBeTruthy();
+    await reactAct(async () => fireEvent.click(p.getByRole("button", { name: "Start Now" })));
+    expect(started).toHaveBeenCalledWith({ id: "start-1", name: "Orders API" });
+    reactAct(() => useFactory.setState({ factory: waits(yours({ reason: "spend" })) }));
+    expect(p.queryByRole("button", { name: "Start Now" })).toBeNull();
+    expect(p.getByRole("button", { name: "Do Not Start" })).toBeTruthy();
+  });
+
+  it("tells the agents from what they build when the host does", async () => {
+    const { parts } = usageOf();
+    const [ide, ...rest] = parts!.map((part) =>
+      part.place === "ide" ? part : { ...part, agentsCpu: 0.1, agentsMemoryGb: part.place === "main" ? 0 : 0.2 },
+    );
+    await start(using({ parts: [ide!, ...rest] }));
+    const p = await open();
+    const cells = (name: RegExp) =>
+      within(p.getByRole("row", { name }))
+        .getAllByRole("cell")
+        .map((c) => c.textContent);
+    expect(cells(/^OpenIDEA/)).toEqual(["0.3", "0.7 GB", "0.5 GB"]);
+    expect(cells(/^Agents/)).toEqual(["0.3", "0.6 GB", ""]);
+    expect(cells(/^CRT-733/)).toEqual(["0.7", "0.9 GB", "1.2 GB"]);
   });
 
   it("refuses more than the machine has and says why in the field", async () => {
@@ -278,7 +403,7 @@ describe("the ring and its popup", () => {
   it("closes when a task is opened from it", async () => {
     await start(withLimits(true));
     const p = await open();
-    fireEvent.click(p.getByRole("button", { name: "#45" }));
+    fireEvent.click(p.getByRole("button", { name: taskName(45) }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(opened).toHaveBeenCalledWith(45);
   });
@@ -287,8 +412,8 @@ describe("the ring and its popup", () => {
     await start(withLimits());
     const p = await open();
     const said = (name: string) => p.getByText(name).closest("[data-tooltip]")?.getAttribute("data-tooltip");
-    expect(said("OpenIDEA")).toBe("OpenIDEA\neditor, servers, index");
-    expect(said("task-49")).toBe("task-49\n#49 Waiting list\nbuilding");
+    expect(said("OpenIDEA")).toBe("OpenIDEA\neditor, servers");
+    expect(said("task-49")).toBe(`task-49\n${taskName(49)} Waiting list\nbuilding`);
     expect(said("main")).toBe("orders, the main checkout\nyou");
   });
 
@@ -297,14 +422,14 @@ describe("the ring and its popup", () => {
     const p = await open();
     await reactAct(async () => fireEvent.click(p.getByRole("button", { name: "By Day and Task" })));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(useSection.getState()).toEqual({ section: "usage", part: "days" });
+    expect(useSection.getState()).toMatchObject({ section: "limits", part: "days" });
   });
 
-  it("hands over to the dialog of all limits", async () => {
+  it("opens the limits page with its fields", async () => {
     await start(withLimits());
     const p = await open();
     await reactAct(async () => fireEvent.click(p.getByRole("button", { name: "Change…" })));
-    expect(useManage.getState()).toMatchObject({ popup: null, edit: { what: "limits" } });
-    expect(screen.getByLabelText("Review date")).toBeTruthy();
+    expect(useManage.getState()).toMatchObject({ popup: null, edit: null });
+    expect(useSection.getState()).toMatchObject({ section: "limits", editing: "limits" });
   });
 });

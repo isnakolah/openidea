@@ -100,6 +100,7 @@ html[data-os="windows"] {
 
   /* lines */
   --border: #26282c;
+  --border-content: #33353b;
   --border-popup: #33353b;
   --border-strong: #40434a;
   --border-window: #40434a;
@@ -504,6 +505,7 @@ html[data-os="windows"] {
   --traffic-off-border: #404144;
 
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-leave: cubic-bezier(0.4, 0, 1, 1);
   --dur-fast: 80ms;
   --dur: 140ms;
 
@@ -552,6 +554,10 @@ html[data-os="windows"] {
   --z-toast: 1100;
   --z-tooltip: 1200;
   --dur-slow: 220ms;
+  /* A thing that travels, an answer that is read in (at most), the tint of a new arrival. */
+  --dur-move: 280ms;
+  --dur-read: 440ms;
+  --dur-trace: 600ms;
 
   /* PyCharm "Islands" contract */
   --bg-frame: #26282c;
@@ -722,6 +728,7 @@ html[data-os="windows"] {
 
   /* lines */
   --border: #e9eaee;
+  --border-content: #dddfe4;
   --border-popup: #d1d3d9;
   --border-strong: #d1d3d9;
   --border-window: #d1d3d9;
@@ -1111,6 +1118,7 @@ html[data-os="windows"] {
   --bg-input: #000000;
 
   --border: #45474d;
+  --border-content: #55585f;
   --border-popup: #55585f;
   --border-strong: #6f737a;
   --border-window: #6f737a;
@@ -1508,6 +1516,7 @@ html[data-os="windows"] {
   --bg-grid-row-hover: var(--palette-hover);
   --bg-injected-fragment: color-mix(in srgb, var(--palette-orange) 8%, var(--palette-bg));
   --border: var(--palette-border);
+  --border-content: color-mix(in srgb, var(--palette-border) 70%, var(--palette-muted));
   --border-gutter: var(--palette-border);
   --border-indent-guide: var(--palette-border);
   --border-right-margin: var(--palette-border);
@@ -1777,6 +1786,7 @@ html[data-os="windows"] {
 
 /* Plugin themes can opt into message and stripe colours; otherwise their base tokens win. */
 :root[data-plugin-theme] {
+  --border-content: var(--border);
   --bg-message-dialog: var(--bg-dialog);
   --bg-message-dialog-primary: var(--bg-button-primary);
   --bg-stripe-tooltip: var(--bg-tooltip);

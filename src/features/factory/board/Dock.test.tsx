@@ -76,8 +76,46 @@ describe("the dock", () => {
     const first = open("Change the payment rule?");
     expect(first).toHaveTextContent("Blocks it");
     expect(shut()).toEqual(["#52Add the opening time?", "#53Keep the old photos?"]);
+    fireEvent.click(screen.getByRole("button", { name: /Keep the old photos/ }));
+    expect(within(open("Keep the old photos?")).getByText("Not blocking")).toHaveAttribute(
+      "data-tooltip",
+      "The work goes on without your answer",
+    );
     fireEvent.click(screen.getByRole("button", { name: /Add the opening time/ }));
     expect(open("Add the opening time?")).toHaveTextContent("It changes the API.");
+  });
+
+  it("has the Committer's question after what blocks, by the key of its ticket and with its own answers", () => {
+    const words = ["Leave It Out", "Include It", "Move to Its Own Task"];
+    const either = decision("commit-52-1", "Keep the fixed clock?", at("14:00"), {
+      task: 52,
+      options: words.map((label, i) => ({ id: `o${i}`, label, detail: null, recommended: i === 0 })),
+      blocks: [],
+    });
+    show(either, deposit);
+    act(() =>
+      useFactory.setState((s) => ({
+        factory: {
+          ...s.factory!,
+          cards: s.factory!.cards.map((c) => (c.id === 52 ? { ...c, ticket: "CRT-733" } : c)),
+        },
+      })),
+    );
+    expect(within(dock()).getByText("1 blocking")).toBeInTheDocument();
+    expect(within(dock()).getByText("1 not blocking")).toBeInTheDocument();
+    expect(open("Change the payment rule?")).toHaveTextContent("Blocks it");
+    expect(shut()).toEqual(["CRT-733Keep the fixed clock?"]);
+    fireEvent.click(screen.getByRole("button", { name: /Keep the fixed clock/ }));
+    const question = open("Keep the fixed clock?");
+    expect(within(question).getByText("Not blocking")).toHaveAttribute(
+      "data-tooltip",
+      "It is left out until you answer. The work goes on",
+    );
+    expect(
+      within(question)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["CRT-733", ...words]);
   });
 
   it("is not there when nothing waits", () => {

@@ -1,12 +1,14 @@
 /** Tells the person what waits for them, once each, also across restarts of the window. */
 import { executeAction } from "@/platform/actions";
-import { tx } from "@/platform/i18n";
-import type { Decision, FactorySnapshot, LeadChange } from "@/platform/ipc";
+import { t, tx } from "@/platform/i18n";
+import type { Decision, FactorySnapshot, LeadChange, WaitingStart } from "@/platform/ipc";
 import { notifications } from "@/workbench/contributions";
+import { useNotifications } from "@/workbench/notificationStore";
 import { act, useFactory } from "../store";
 import { lead, leadAway, waitingDecisions } from "./model";
 import { agentsShown } from "./panels";
 import { worded } from "../shared/hostWords";
+import { taskName, withNames } from "../shared/names";
 import { askedFor, ticketStep } from "../shared/onWord";
 
 const STORE = "factory.told";
@@ -59,16 +61,16 @@ function moved(factory: FactorySnapshot, before: FactorySnapshot) {
     const steps = all.map((c) => ticketStep(c)!);
     const { key, to } = steps[0]!;
     const same = steps.every((s) => s.to === to);
+    const keys = steps.map((s) => s.key).join(", ");
     notifications().notify({
       level: "info",
       key: `factory.moved.${message}`,
       title:
         steps.length === 1
-          ? tx`Moved ${key} to ${to}`
+          ? tx`Moved ${key} to ${to}.`
           : same
-            ? tx`Moved ${steps.length} tickets to ${to}`
-            : tx`Moved ${steps.length} tickets in Jira`,
-      body: steps.length === 1 ? undefined : steps.map((s) => s.key).join(", "),
+            ? tx`Moved ${steps.length} tickets to ${to}: ${keys}.`
+            : tx`Moved ${steps.length} tickets in Jira: ${keys}.`,
       verbatim: true,
       system: false,
       actions: [
@@ -82,22 +84,79 @@ function moved(factory: FactorySnapshot, before: FactorySnapshot) {
   }
 }
 
+const LIMIT = "factory.limit";
+
+/** While what is in use is being looked at nobody knows yet whether a start has to wait. */
+const held = (factory: FactorySnapshot) => (factory.usage.queue ?? []).filter((s) => s.state !== "looking");
+
+/** Which limit the first in line waits at, and until when that lasts. */
+function limitOf(first: WaitingStart, count: number): { title: string; body: string } | null {
+  const room = () => t("factory.limit.untilRoom", { count });
+  const stops = () => t("factory.limit.untilStop", { count });
+  // Without a measure nobody can say that the limit is reached.
+  if (first.state === "unmeasured") return { title: worded(first.text), body: room() };
+  switch (first.reason) {
+    case "memory":
+      return { title: tx("Memory is at its limit"), body: stops() };
+    case "capacity":
+      return { title: tx("The processor is at its limit"), body: stops() };
+    case "disk":
+      return { title: tx("The disk is at its limit"), body: room() };
+    case "spend":
+      return { title: tx("The spend is at its limit"), body: t("factory.limit.untilRaised", { count }) };
+    case "decision":
+      return { title: tx("The limits are due for review"), body: t("factory.limit.untilRenewed", { count }) };
+    default:
+      return null;
+  }
+}
+
+/** Starts that wait at a limit: told when the first one has to, and taken back when none does any more. */
+function limitReached(factory: FactorySnapshot, before: FactorySnapshot) {
+  const waiting = held(factory);
+  const waited = held(before).length > 0;
+  if (!waiting.length) {
+    if (waited) notifications().expire?.(LIMIT);
+    return;
+  }
+  const says = limitOf(waiting[0]!, waiting.length);
+  if (!says) return;
+  if (waited) {
+    // While it is still shown its number stays true; one that was closed does not come back.
+    const shown = useNotifications.getState().items.find((n) => n.key === LIMIT && n.balloon);
+    if (!shown || (shown.title === says.title && shown.body === says.body)) return;
+  }
+  notifications().notify({
+    level: "warning",
+    key: LIMIT,
+    ...says,
+    verbatim: true,
+    system: false,
+    silent: waited,
+    actions: [
+      { label: tx("Open Limits"), run: () => void executeAction("factory.manage.open", { section: "limits" }) },
+    ],
+  });
+}
+
 export function announce(factory: FactorySnapshot, before: FactorySnapshot | null | undefined) {
   if (!factory.host.connected) return;
   const { projectId } = factory;
-  if (before?.projectId === projectId) moved(factory, before);
+  if (before?.projectId === projectId) {
+    moved(factory, before);
+    limitReached(factory, before);
+  }
   const waiting = waitingDecisions(factory);
   for (const d of waiting) {
     // A new revision is a new question.
     if (!first(keyOf(projectId, `${d.id}:${d.revision}`))) continue;
+    const question = withNames(worded(d.question), factory);
     notifications().notify({
-      level: "info",
-      icon: "warning",
+      level: "warning",
       key: balloon(d),
-      title: d.task === null ? worded(d.question) : `#${d.task} ${worded(d.question)}`,
-      body: worded(d.why ?? d.recommendation ?? "") || undefined,
+      title: d.task === null ? question : `${taskName(d.task, factory)} ${question}`,
+      body: withNames(worded(d.why ?? d.recommendation ?? ""), factory) || undefined,
       verbatim: true,
-      sticky: true,
       balloon: !agentsShown(),
       actions: [
         {

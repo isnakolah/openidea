@@ -14,7 +14,6 @@ import {
   canSuppress,
   clearNotifications,
   installNotifyEvents,
-  STICKY_BALLOON_TIMEOUT,
   notify,
   useNotifications,
 } from "./notificationStore";
@@ -151,7 +150,7 @@ describe("notifications", () => {
     });
     expect(screen.getByText("Saved")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Build failed");
-    act(() => vi.advanceTimersByTime(BALLOON_TIMEOUT.info! + 10));
+    act(() => vi.advanceTimersByTime(BALLOON_TIMEOUT.info + 10));
     expect(screen.queryByText("Saved")).toBeNull();
     expect(screen.getByText("Build failed")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Show log"));
@@ -165,21 +164,22 @@ describe("notifications", () => {
     render(<Balloons />);
     act(() => void notify({ level: "error", title: "Formatting failed", sticky: false }));
     expect(screen.getByRole("alert")).toHaveTextContent("Formatting failed");
-    act(() => vi.advanceTimersByTime(BALLOON_TIMEOUT.info! + 10));
+    act(() => vi.advanceTimersByTime(BALLOON_TIMEOUT.info + 10));
     expect(screen.queryByText("Formatting failed")).toBeNull();
     expect(useNotifications.getState().items[0]).toMatchObject({ sticky: false, balloon: false });
   });
 
-  it("sticky balloons fade into the tool window after 5 minutes, staying unread", () => {
+  it("a warning and an error stay until they are handled", () => {
     vi.useFakeTimers();
     vi.spyOn(document, "hasFocus").mockReturnValue(true);
     render(<Balloons />);
-    act(() => void notify({ level: "error", title: "Sync failed" }));
-    act(() => vi.advanceTimersByTime(STICKY_BALLOON_TIMEOUT - 1000));
+    act(() => {
+      notify({ level: "error", title: "Sync failed" });
+      notify({ level: "warning", title: "Push rejected" });
+    });
+    act(() => vi.advanceTimersByTime(60 * 60 * 1000));
     expect(screen.getByText("Sync failed")).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(1100));
-    expect(screen.queryByText("Sync failed")).toBeNull();
-    expect(useNotifications.getState().items[0]).toMatchObject({ title: "Sync failed", read: false, balloon: false });
+    expect(screen.getByText("Push rejected")).toBeInTheDocument();
   });
 
   it("pauses the balloon timeout while the app window is inactive", () => {
@@ -188,7 +188,7 @@ describe("notifications", () => {
     try {
       render(<Balloons />);
       act(() => notify({ level: "info", title: "Indexed" }));
-      act(() => vi.advanceTimersByTime(BALLOON_TIMEOUT.info! - 1000));
+      act(() => vi.advanceTimersByTime(BALLOON_TIMEOUT.info - 1000));
       hasFocus.mockReturnValue(false);
       act(() => void fireEvent.blur(window));
       act(() => vi.advanceTimersByTime(60_000));

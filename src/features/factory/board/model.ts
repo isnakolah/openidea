@@ -9,7 +9,10 @@ import type {
   TaskSize,
   TaskState,
 } from "@/platform/ipc";
+import { worded } from "../shared/hostWords";
+import { nameOf } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
+import { ticketOf } from "../shared/ticketSummary";
 
 /** A column of the board. A card that needs the person stays in the one its work has come to. */
 export type Column = Exclude<TaskState, "needsYou">;
@@ -22,17 +25,27 @@ export function columnOf(card: Pick<TaskCard, "state" | "waitsIn" | "pullRequest
   return at && at !== "needsYou" ? at : card.pullRequest ? "review" : "building";
 }
 
+/**
+ * Work the team does not have: a ticket as Jira has it, or a branch, a conversation or a pull request of the
+ * person's own. It can be handed to the team.
+ */
+export const isOutside = (card: Pick<TaskCard, "mirror" | "own">) => !!card.mirror || !!card.own;
+
+/** The Committer asks about a file that could go either way: it stays out until then, and the work goes on. */
+export const holdsNothing = (decision: Pick<Decision, "id" | "blocks">) =>
+  decision.id.startsWith("commit-") && decision.blocks.length === 0;
+
 /** The cards that wait for the person: stopped until they answer, or going on with a question open. */
 export function askingCards(factory: Pick<FactorySnapshot, "cards" | "decisions">): ReadonlySet<number> {
   const asked = decisionsByTask(factory);
-  // A blocked Jira ticket asks them nothing.
+  // A blocked Jira ticket and their own branch ask them nothing.
   return new Set(
-    factory.cards.filter((c) => !c.mirror && (c.state === "needsYou" || asked.has(c.id))).map((c) => c.id),
+    factory.cards.filter((c) => !isOutside(c) && (c.state === "needsYou" || asked.has(c.id))).map((c) => c.id),
   );
 }
 
 /** It has a place in the order of Planned, which the person can change. */
-export const isMovable = (card: TaskCard) => card.state === "planned" && !card.mirror;
+export const isMovable = (card: TaskCard) => card.state === "planned" && !isOutside(card);
 
 /** Finished work lands by pull request. */
 export const landsByPullRequest = (factory: Pick<FactorySnapshot, "delegation">) =>
@@ -88,15 +101,15 @@ export const wantsAttention = (card: TaskCard) =>
   card.state === "needsYou" || (card.state !== "done" && (card.checksFailed > 0 || card.returns > 0 || isHeld(card)));
 
 const isOnly: Record<OnlyCards, (card: TaskCard) => boolean> = {
-  working: (card) => !card.mirror && (card.state === "building" || card.state === "testing"),
-  jira: (card) => !!card.mirror || !!card.ticket,
+  working: (card) => !isOutside(card) && (card.state === "building" || card.state === "testing"),
+  jira: (card) => ticketOf(card) !== null,
   mine: (card) => card.mirror?.kind === "assigned",
 };
 
 const name = (person: string) => person.toLowerCase().replace(/-/g, " ");
 
 /** `asks`: the card waits for the person. */
-export function matches(card: TaskCard, f: BoardFilter, asks = card.state === "needsYou" && !card.mirror): boolean {
+export function matches(card: TaskCard, f: BoardFilter, asks = card.state === "needsYou" && !isOutside(card)): boolean {
   if (f.tasks.length && !f.tasks.includes(card.id)) return false;
   if (f.sizes.length && !f.sizes.includes(card.size)) return false;
   if (f.priorities.length && !f.priorities.includes(card.priority)) return false;
@@ -110,10 +123,11 @@ export function matches(card: TaskCard, f: BoardFilter, asks = card.state === "n
   const requests = [review?.pullRequest, pullRequest?.id, ...(mirror?.pullRequests ?? []).map((p) => p.id)];
   const text = [
     review ? "" : `#${card.id}`,
-    mirror?.key ?? card.ticket,
+    nameOf(card),
     ...requests.map((id) => id && `PR ${id}`),
     card.title,
     card.line,
+    worded(card.line),
     ...card.people.map(name),
     mirror?.assignee,
     review?.author,
@@ -142,8 +156,8 @@ export interface Lane {
 }
 
 /** What waits for the person first, then the team's own work, then what it does not build: Jira tickets and reviews. */
-const rank = (card: TaskCard, asking: ReadonlySet<number>) =>
-  card.mirror ? 2 : asking.has(card.id) ? 0 : card.review ? 2 : 1;
+const rank = (card: TaskCard, first: ReadonlySet<number>) =>
+  isOutside(card) ? 2 : first.has(card.id) ? 0 : card.review ? 2 : 1;
 
 /** Newest version first in Done, the agreed order everywhere else. */
 export function lanesOf(
@@ -152,6 +166,11 @@ export function lanesOf(
 ): Lane[] {
   const filtered = isFiltered(filter);
   const asking = askingCards(factory);
+  const held = new Set(waitingDecisions(factory).flatMap((d) => (holdsNothing(d) ? [] : [d.task])));
+  // What goes on without an answer keeps its place.
+  const first = new Set(
+    factory.cards.filter((c) => asking.has(c.id) && (c.state === "needsYou" || held.has(c.id))).map((c) => c.id),
+  );
   return COLUMNS.map((state) => {
     const all = factory.cards.filter((c) => columnOf(c) === state);
     const shown = filtered ? all.filter((c) => matches(c, filter, asking.has(c.id))) : all;
@@ -162,7 +181,7 @@ export function lanesOf(
       cards: shown.sort(
         state === "done"
           ? (a, b) => (b.version ?? 0) - (a.version ?? 0) || b.sinceMs - a.sinceMs
-          : (a, b) => rank(a, asking) - rank(b, asking) || a.order - b.order || a.id - b.id,
+          : (a, b) => rank(a, first) - rank(b, first) || a.order - b.order || a.id - b.id,
       ),
       asking,
       limit: column?.limit ?? null,
@@ -235,7 +254,8 @@ export function moveFrom(lanes: readonly Lane[], from: number | null, move: Move
 }
 
 /**
- * The card typing `text` reaches: by number ("42", "#42") or by the start of a word in the title.
+ * The card typing `text` reaches: by number ("42", "#42"), by its key ("crt-733", "733") or by the start of a word
+ * in the title.
  * One more letter keeps a card that still matches; the same letter again goes to the next one.
  */
 export function typeAhead(lanes: readonly Lane[], from: number | null, text: string): number | null {
@@ -248,11 +268,15 @@ export function typeAhead(lanes: readonly Lane[], from: number | null, text: str
   const at = cards.findIndex((c) => c.id === from);
   const start = at < 0 ? 0 : typed.length > 1 && !again ? at : at + 1;
   const order = [...cards.slice(start), ...cards.slice(0, start)];
-  const hit = (c: TaskCard) =>
+  const byItself = (c: TaskCard) =>
     number
       ? String(c.id).startsWith(query)
       : c.title.toLowerCase().startsWith(query) || c.title.toLowerCase().includes(` ${query}`);
-  return order.find(hit)?.id ?? null;
+  const byName = (c: TaskCard) => {
+    const name = nameOf(c).toLowerCase();
+    return number ? !typed.startsWith("#") && /\d+$/.exec(name)?.[0].startsWith(query) : name.startsWith(query);
+  };
+  return (order.find(byItself) ?? order.find(byName))?.id ?? null;
 }
 
 /** `ids` with `id` put before the card that is now at `index`. */
@@ -316,9 +340,12 @@ export interface Holder {
 
 /** Whose hands a card is in; one that waits for the person goes on with whoever does its column's work. */
 export function whoHas(factory: Pick<FactorySnapshot, "members">, card: TaskCard): Holder | null {
-  if (card.mirror || card.state === "planned" || card.state === "done") return null;
+  if (isOutside(card) || card.state === "planned" || card.state === "done") return null;
   const here = factory.members.filter((m) => m.role !== "lead" && m.state !== "gone");
-  const member = here.find((m) => m.task === card.id) ?? here.find((m) => card.people.includes(m.name));
+  // While what the Builder left is sorted into commits, the card is in the Committer's hands.
+  const sorts = (m: Member) => m.role === "committer" && m.state === "working" && m.task === card.id;
+  const member =
+    here.find(sorts) ?? here.find((m) => m.task === card.id) ?? here.find((m) => card.people.includes(m.name));
   if (member) return { role: member.role, member, team: factory.members };
   const role = card.state === "needsYou" ? NEXT_IN[columnOf(card)] : undefined;
   return role ? { role, member: null } : null;
@@ -344,6 +371,21 @@ export interface Sync {
 /** Where Jira tickets and pull requests come from, by the ids of their sources. */
 export const outsideSources = (factory: Pick<FactorySnapshot, "sources">) =>
   factory.sources.filter((s) => (s.id === "jira" || s.id === "azure") && s.state !== "skipped");
+
+/** How many open tickets and pull requests the board has from outside, by the ids of their sources. */
+export function outsideCounts({ cards }: Pick<FactorySnapshot, "cards">): Readonly<Record<string, number>> {
+  const open = cards.filter((c) => columnOf(c) !== "done");
+  const requests = open.flatMap((c) => [
+    c.review?.state === "open" ? c.review.pullRequest : null,
+    c.pullRequest?.state === "open" ? c.pullRequest.id : null,
+    c.own?.pullRequest ?? null,
+    ...(c.mirror?.pullRequests ?? []).filter((p) => p.status === "active").map((p) => p.id),
+  ]);
+  return {
+    jira: new Set(open.map(ticketOf).filter((key) => key !== null)).size,
+    azure: new Set(requests.filter((id) => id !== null)).size,
+  };
+}
 
 /** How fresh what comes from outside is; `null` when nothing does. */
 export function syncOf(factory: Pick<FactorySnapshot, "outside" | "sources" | "cards">): Sync | null {

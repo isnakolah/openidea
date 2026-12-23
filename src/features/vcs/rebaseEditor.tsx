@@ -16,6 +16,7 @@ import { openDialog } from "./dialogs";
 import { errorMessage, runGitOperationWith, type GitOperationOptions } from "./ops";
 import { RebasePlanDialog, useCloseRebasePlan } from "./RebasePlanDialog";
 import { nativePlanProblem, nativePlanReply, nativePlanRows } from "./rebasePlan";
+import { mayChangeRepos } from "./agentGuard";
 import { currentRepo } from "./store";
 import styles from "./common.module.css";
 
@@ -45,13 +46,14 @@ export function resumeRebaseWithEditor(
   );
 }
 
-function runWithEditor(
+async function runWithEditor(
   description: string,
   operation: RebaseEditorOperation,
   options: GitOperationOptions,
   repo: string | null,
   session?: { state: RebaseState; record: (head: HistoryTip) => void },
 ) {
+  if (operation.kind !== "continue" && !(await mayChangeRepos([repo]))) return false;
   return runGitOperationWith(description, options, async ({ request, output }) => {
     const edits = new Channel<RebaseEditorPrompt>();
     let closeEditor: (() => void) | undefined;

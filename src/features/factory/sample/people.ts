@@ -10,6 +10,7 @@ export function at(time: string, days = 0): number {
 const RESPONSIBILITY: Record<Role, string> = {
   lead: "Plans the work, gives it out, settles requests inside what you delegated and keeps you informed.",
   builder: "Building one task at a time and handing over a candidate. Cannot pass its own checks.",
+  committer: "Sorts what a hand-over changed, leaves out what the task did not need, and writes the commits.",
   tester: "Checking the exact candidate, with recorded proof. Never edits the product.",
   designer: "Drawing screens and keeping the design book.",
   architect: "Reading hard problems and proposing one approach.",

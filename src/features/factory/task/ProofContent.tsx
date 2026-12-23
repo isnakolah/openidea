@@ -4,6 +4,7 @@ import { useTx } from "@/platform/i18n";
 import type { Proof } from "@/platform/ipc";
 import { Icon, Spinner } from "@/ui";
 import { bytes } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { proofFailed, proofName } from "../shared/proof-name";
 import { Tag } from "../shared/ui";
 import { resultsOf, runOf, stepsOf, type RunResult } from "./log";
@@ -25,7 +26,7 @@ function Recording({ src, proof }: { src: string; proof: Proof }) {
   }, [proof]);
   return (
     // oxlint-disable-next-line jsx-a11y/media-has-caption -- a screen recording without speech
-    <video ref={video} className={styles.media} src={src} controls aria-label={proofName(proof)} />
+    <video ref={video} className={styles.media} src={src} controls aria-label={worded(proofName(proof))} />
   );
 }
 
@@ -119,7 +120,9 @@ export function ProofFacts({ proof }: { proof: Proof }) {
       {(passed || failed) && <Tag tone={passed ? "success" : "danger"}>{passed ? tx("Passed") : tx("Failed")}</Tag>}
       <span>
         {[
-          ...(passed ? facts : [outcome, ...facts]).map((f) => f?.replace(/^(commit [0-9a-f]{7})[0-9a-f]+$/, "$1")),
+          ...(passed ? facts : [outcome, ...facts]).map((f) =>
+            worded((f ?? "").replace(/^(commit [0-9a-f]{7})[0-9a-f]+$/, "$1")),
+          ),
           bytes(proof.bytes),
           tx("Recorded by the factory"),
         ]
@@ -149,7 +152,7 @@ export function ProofContent({ proof, listed = false }: { proof: Proof; listed?:
   if (loaded.state === "failed") return <p role="alert">{tx`Can't open it: ${loaded.why}`}</p>;
   const media = mediaSource(loaded.data);
   if (media?.type === "video") return <Recording src={media.src} proof={proof} />;
-  if (media) return <img className={styles.media} src={media.src} alt={proofName(proof)} />;
+  if (media) return <img className={styles.media} src={media.src} alt={worded(proofName(proof))} />;
   const { text, path } = loaded.data;
   if (proof.kind === "diff" && text)
     return parsePatch(text).map((f) => (

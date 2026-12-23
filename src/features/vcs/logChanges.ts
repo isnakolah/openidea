@@ -25,9 +25,10 @@ import type { FileTreeNode } from "./fileTree";
 import { baseName } from "./model";
 import { errorMessage, readWorkingText, runOp, saveAll, writeFileText } from "./ops";
 import { reportApply } from "./shelf";
-import { currentRepoRoot, useVcs, vcsKindOf } from "./store";
+import { currentRepoRoot, knownRoots, useVcs, vcsKindOf } from "./store";
 import { commitRepo } from "./multiRoot";
 import { repositoryPath } from "./repositoryPaths";
+import { mayChangeFiles } from "./agentGuard";
 import { confirmDialog } from "./dialogs";
 
 /** Git's empty tree: a file added in a root commit is diffed against this. */
@@ -176,7 +177,7 @@ export function logPatchRepository(changes: readonly LogChange[]): string | null
   const fallback = state.roots.length === 1 ? state.roots[0]! : state.roots.length ? null : (state.repo ?? state.root);
   const repo = changes[0]!.repo ?? fallback;
   if (!repo || changes.some((change) => (change.repo ?? fallback) !== repo)) return null;
-  return state.roots.length && !state.roots.includes(repo) ? null : repo;
+  return state.roots.length && !knownRoots(state).includes(repo) ? null : repo;
 }
 
 /** Create Patch is an export: empty, malformed, read-only external and mixed-repository selections cannot use it. */
@@ -407,7 +408,7 @@ export async function getFilesFromRevision(files: readonly RevisionFile[]): Prom
     okLabel: "Get",
     danger: true,
   });
-  if (!ok) return false;
+  if (!ok || !(await mayChangeFiles(files.map((f) => f.path)))) return false;
   await saveAll();
   await runOp(
     tx("Get from Revision"),

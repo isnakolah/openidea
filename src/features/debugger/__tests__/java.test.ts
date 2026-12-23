@@ -261,6 +261,38 @@ describe("Java debugging (java-debug through jdtls)", () => {
       projectName: "p",
     });
   });
+
+  describe("in a worktree", () => {
+    const late = "/work/CRT-733";
+    const verify: RunConfig = { ...app, kind: "maven", command: "mvn", params: { "run.place": late } };
+    const target = { name: "verify", module: `${late}/api`, hostName: "127.0.0.1", port: 5005, runConfig: verify };
+
+    it("asks the language server about the project's module", async () => {
+      const l = await javaAttachConfig(target, "/p");
+      expect(invoked).toEqual([
+        ["javaDebugAdapter", [`${late}/api`]],
+        ["javaDebugServer", ["/p/api"]],
+        ["javaProjectName", ["/p/api", null]],
+      ]);
+      expect(l).toMatchObject({ adapter: "java-debug", request: "attach", cwd: `${late}/api` });
+      expect(JSON.parse(l.extraJson!)).toMatchObject({ projectName: "api" });
+    });
+
+    it("takes a module named from the root, as Remote JVM Debug does, in the worktree", async () => {
+      const l = await javaAttachConfig({ ...target, module: "api" }, "/p");
+      expect(l.cwd).toBe(`${late}/api`);
+      expect(invoked).toContainEqual(["javaDebugServer", ["/p/api"]]);
+    });
+
+    it("gives the other JVM debuggers the worktree's sources", async () => {
+      debugAdapter = "java-analyzer";
+      const java = await javaAttachConfig(target, "/p");
+      kotlinFiles = true;
+      const kotlin = await javaAttachConfig(target, "/p");
+      expect([java.adapter, kotlin.adapter]).toEqual(["java-analyzer", "kotlin-debug-adapter"]);
+      for (const l of [java, kotlin]) expect(JSON.parse(l.extraJson!)).toMatchObject({ projectRoot: `${late}/api` });
+    });
+  });
 });
 
 it.each(["sibling", "/outside/modules"])("debugs from %s with the main class module", async (cwd) => {

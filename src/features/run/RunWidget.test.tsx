@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { executeAction, executeActionFrom, getAction, isActionEnabled, registerAction } from "@/platform/actions";
 import { setContext } from "@/platform/context";
-import type { ProjectInfo, RunConfig } from "@/platform/ipc";
+import type { ProjectInfo, RunConfig, RunInfo, RunOwner } from "@/platform/ipc";
 import {
+  provideNotificationService,
+  publishWorkPlaces,
   registerMenuGroup,
   registerRunConfigType,
   useDebugRunSessions,
@@ -16,8 +18,9 @@ import { activate } from "./index";
 import { ConfigChooserOverlay } from "./ConfigChooser";
 import { RunningItem } from "./RunningItem";
 import { RunWidget } from "./RunWidget";
-import { useRunProcesses } from "./processes";
-import { resetRuns, useRun, type RunSession } from "./store";
+import { useHostRuns } from "./places";
+import { usePendingLaunches, useRunProcesses } from "./processes";
+import { followSessions, resetRuns, selectConfig, useRun, type RunSession } from "./store";
 import { selectedTarget } from "./sessionTargets";
 import { putOnTop, shownConfigId } from "./top";
 import { withAgentStart } from "./agentConfig";
@@ -554,7 +557,7 @@ it("allows another configuration to launch while the first launch is pending", a
 
 /** The app of `c` as the run feature tracks it, at `url`. */
 const webApp = (c: RunConfig, url: string, answered = true) => ({
-  [c.id]: { sessionId: c.id, configId: c.id, name: c.name, startedAt: 1, url, answered },
+  [c.id]: { sessionId: c.id, configId: c.id, place: null, name: c.name, startedAt: 1, url, answered },
 });
 const SWITCH = "Click to switch run configuration";
 
@@ -689,10 +692,25 @@ it("brings whatever starts to the top, flashes once, and gives the selection bac
   expect(screen.getByRole("button", { name: `Run '${app.name}'` })).toBeEnabled();
 });
 
+it("brings what an agent starts to the top, and back to the newest process still running", () => {
+  const agent = { taskId: "t1", title: "Check the cache", provider: "Claude Code", branch: null };
+  render(<RunWidget />);
+  const byAgent = run(withAgentStart(npm, agent), 5);
+  act(() => useRun.setState({ sessions: [{ ...byAgent, status: "starting" }] }));
+  expect(screen.getByRole("button", { name: `Stop '${npm.name}'` })).toBeEnabled();
+  expect(useRun.getState().topTurn).toBe(1);
+  // One of the person's comes over it and ends: the agent's is the newest that still runs.
+  act(() => useRun.setState({ sessions: [byAgent, { ...run(app, 9), status: "starting" }] }));
+  expect(screen.getByRole("button", { name: `Stop '${app.name}'` })).toBeEnabled();
+  act(() => useRun.setState({ sessions: [byAgent] }));
+  expect(screen.getByRole("button", { name: `Stop '${npm.name}'` })).toBeEnabled();
+});
+
 it("puts a running one on top from the chooser without restarting it, and keeps the selection", () => {
   useRun.setState({ sessions: [run(app), run(npm, 3)], chooserOpen: true });
   render(
     <>
+      <RunningItem />
       <RunWidget />
       <ConfigChooserOverlay />
     </>,
@@ -735,4 +753,218 @@ it("keeps a compound on top while its children start, and selecting brings the s
   expect(useRun.getState().topId).toBe(docs.id);
   act(() => useRun.setState({ selectedId: app.id }));
   expect(useRun.getState().topId).toBeNull();
+});
+
+it("goes on without the debugger when there is none, and says so without asking for anything", async () => {
+  const notify = vi.fn();
+  provideNotificationService({ notify });
+  await executeAction("run.debug", "widget");
+  expect(notify).toHaveBeenCalledWith(expect.objectContaining({ level: "info", title: "Debugger is not available" }));
+});
+
+describe("in a project with a factory", () => {
+  const ROOT = "/w/orders";
+  const LATE = "/w/orders.worktrees/CRT-733";
+  const MENU = "/w/orders.worktrees/CRT-741";
+  const api: RunConfig = { ...config("api"), name: "Orders API" };
+  const web: RunConfig = { ...config("web"), name: "Shop Web" };
+  const you: RunOwner = { kind: "you", name: "", role: null, task: null, startedBy: null, taken: false };
+  const tester: RunOwner = { ...you, kind: "member", name: "Tester", role: "tester", task: 52 };
+  const place = (task: number | null, root: string, ref: string) => ({
+    id: task === null ? "project" : `task:${task}`,
+    root,
+    ref,
+    title: ref,
+    branch: null,
+    task,
+    isProject: task === null,
+    order: task ?? 0,
+  });
+  const places = [place(null, ROOT, "orders"), place(52, LATE, "CRT-733"), place(45, MENU, "CRT-741")];
+  const openTab = (tab: string) => publishWorkPlaces({ factory: true, tab, places });
+  const at = (c: RunConfig, root: string, over: Partial<RunSession> = {}): RunSession => ({
+    ...run(c, Date.now() - 12 * 60_000),
+    id: `${root}:${c.id}`,
+    runId: root.length * 10 + c.id.length,
+    root,
+    owner: you,
+    ...over,
+  });
+  const host = (over: Partial<RunInfo>): RunInfo => ({
+    id: 99,
+    configId: api.id,
+    name: api.name,
+    pid: null,
+    running: true,
+    pty: false,
+    ...over,
+  });
+  const button = (name: string | RegExp) => screen.getByRole("button", { name });
+  const phase = () => document.querySelector("[data-run-control]")!.getAttribute("data-run-phase");
+  const show = () =>
+    render(
+      <>
+        <RunningItem />
+        <RunWidget />
+      </>,
+    );
+  const notify = vi.fn();
+
+  beforeEach(() => {
+    localStorage.clear();
+    notify.mockClear();
+    provideNotificationService({ notify });
+    act(() => {
+      useProject.setState({
+        project: { root: ROOT, name: "orders", trusted: true, isGit: true, settings: {} as ProjectInfo["settings"] },
+      });
+      useRun.setState({ configs: [api, web], selectedId: api.id, loaded: true });
+      openTab("task:52");
+    });
+  });
+  afterEach(() => {
+    act(() => {
+      publishWorkPlaces({ factory: false, tab: null, places: [] });
+      useHostRuns.setState({ runs: [] });
+      usePendingLaunches.setState({ pending: [] });
+    });
+    localStorage.clear();
+  });
+
+  it("says what runs in the place of the tab, and whose it is", () => {
+    act(() => useRun.setState({ sessions: [at(api, LATE, { owner: tester, port: 5002 })] }));
+    show();
+    expect(button("Orders API in CRT-733, started by the Tester 12 min ago")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Tester" })).toBeInTheDocument();
+    expect(slot()).toHaveTextContent(":5002");
+    expect(slot()).toHaveAccessibleName("Open localhost:5002 in the Browser");
+    expect(button("Rerun Orders API in CRT-733")).toBeEnabled();
+    fireEvent.click(button("Stop Orders API in CRT-733, the Tester is told"));
+    expect(useRun.getState().sessions[0]?.stopped).toBe(true);
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Orders API in CRT-733 is stopped. The Tester is told." }),
+    );
+    // Another tab, another place: nothing runs there.
+    act(() => openTab("project"));
+    expect(button("Orders API in orders")).toBeInTheDocument();
+    expect(button("Run Orders API in orders")).toBeEnabled();
+    expect(button("Stop")).toBeDisabled();
+    expect(slot()).toBeNull();
+  });
+
+  it("follows a run that changes hands", () => {
+    act(() => useRun.setState({ sessions: [at(api, LATE, { owner: tester })] }));
+    show();
+    const taken = { ...tester, kind: "you" as const, name: "", startedBy: "Tester", taken: true };
+    act(() => followSessions([host({ id: at(api, LATE).runId!, root: LATE, owner: taken, port: 5002 })]));
+    expect(button("Orders API in CRT-733, yours, started by the Tester 12 min ago")).toBeInTheDocument();
+    expect(button("Stop Orders API in CRT-733")).toBeEnabled();
+    expect(slot()).toHaveTextContent(":5002");
+    act(() => followSessions([host({ id: at(api, LATE).runId!, root: LATE, owner: tester, port: 5002 })]));
+    expect(button("Orders API in CRT-733, started by the Tester 12 min ago")).toBeInTheDocument();
+  });
+
+  it("stays when an agent starts something, and goes to what the person starts elsewhere", () => {
+    show();
+    act(() => useRun.setState({ sessions: [at(web, LATE, { owner: tester, status: "starting" })] }));
+    expect(button("Run Orders API in CRT-733")).toBeEnabled();
+    expect(useRun.getState().topTurn).toBe(0);
+    act(() => useRun.setState((s) => ({ sessions: [...s.sessions, at(web, MENU, { status: "starting" })] })));
+    expect(button("Stop Shop Web in CRT-741")).toBeEnabled();
+    expect(useRun.getState().topTurn).toBe(1);
+    // It is over: the place of the tab again.
+    act(() => useRun.setState((s) => ({ sessions: s.sessions.slice(0, 1) })));
+    expect(button("Run Orders API in CRT-733")).toBeEnabled();
+  });
+
+  it("opens the app of the run in this place, never the project's", () => {
+    const served = (id: string, root: string | null, url: string) => ({
+      [id]: { sessionId: id, configId: api.id, place: root, name: api.name, startedAt: 1, url, answered: true },
+    });
+    act(() => {
+      useRun.setState({ sessions: [at(api, ROOT), at(api, LATE)] });
+      useWebApps.setState({ apps: served(`${ROOT}:api`, null, "http://localhost:5000/") });
+    });
+    show();
+    expect(slot()).toBeNull();
+    act(() =>
+      useWebApps.setState((s) => ({ apps: { ...s.apps, ...served(`${LATE}:api`, LATE, "http://localhost:5002/") } })),
+    );
+    expect(slot()).toHaveTextContent(":5002");
+    expect(slot()).toHaveAccessibleName("Open localhost:5002 in the Browser");
+    act(() => useWebApps.setState({ apps: {} }));
+  });
+
+  it("counts what runs elsewhere, without builds and starts that wait", () => {
+    act(() => {
+      useRun.setState({
+        sessions: [
+          at(api, LATE, { owner: tester }),
+          at(api, ROOT, { startedAt: 1 }),
+          at(web, MENU, { startedAt: 2 }),
+          at(web, ROOT, { runId: null, status: "starting", owner: tester }),
+        ],
+      });
+      useHostRuns.setState({ runs: [host({ configId: web.id, name: web.name, running: false, root: ROOT })] });
+      setContext("build.running", true);
+    });
+    show();
+    expect(others()).toHaveTextContent("+2");
+    expect(others()).toHaveAccessibleName("Also running: Orders API in orders, Shop Web in CRT-741");
+    act(() => setContext("build.running", false));
+  });
+
+  it("shows a start that waits for memory, and gives it up", () => {
+    act(() => {
+      useRun.setState({ sessions: [at(api, LATE, { runId: null, status: "starting" })] });
+      useHostRuns.setState({ runs: [host({ running: false, root: LATE, owner: you })] });
+    });
+    show();
+    expect(phase()).toBe("waiting");
+    expect(button("Orders API in CRT-733, waits for memory")).toBeInTheDocument();
+    expect(slot()).toHaveTextContent("Waits");
+    expect(button("Run Orders API in CRT-733")).toBeDisabled();
+    expect(button("Debug Orders API in CRT-733")).toBeDisabled();
+    fireEvent.click(button("Do Not Start Orders API"));
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Orders API will not start." }));
+  });
+
+  it("stops the build a launch waits for, in the place it is for", async () => {
+    const stop = vi.fn();
+    const off = registerAction({ id: "build.stop", title: "Stop Build", run: ({ arg }) => void stop(arg) });
+    try {
+      act(() =>
+        usePendingLaunches.setState({ pending: [{ configId: api.id, debug: false, place: LATE, builds: true }] }),
+      );
+      show();
+      expect(button("Orders API in CRT-733, starts when it is built")).toBeInTheDocument();
+      expect(button("Run Orders API in CRT-733")).toBeDisabled();
+      fireEvent.click(button("Stop the build"));
+      await vi.waitFor(() => expect(stop).toHaveBeenCalledWith({ place: LATE }));
+    } finally {
+      off();
+    }
+  });
+
+  it("remembers what was chosen in each place", () => {
+    show();
+    act(() => selectConfig(web.id));
+    expect(button("Run Shop Web in CRT-733")).toBeEnabled();
+    act(() => openTab("project"));
+    expect(button("Run Orders API in orders")).toBeEnabled();
+    act(() => openTab("task:52"));
+    expect(button("Run Shop Web in CRT-733")).toBeEnabled();
+    // A place without a choice of its own goes along with the project.
+    act(() => openTab("task:45"));
+    expect(button("Run Orders API in CRT-741")).toBeEnabled();
+  });
+
+  it("shows a run no tab here has, and lists it once", () => {
+    act(() => useHostRuns.setState({ runs: [host({ root: LATE, owner: tester, port: 5002, startedMs: Date.now() })] }));
+    show();
+    expect(button("Orders API in CRT-733, started by the Tester just now")).toBeInTheDocument();
+    expect(renderHook(() => useRunProcesses()).result.current.map((p) => p.key)).toEqual(["away:99"]);
+    act(() => useRun.setState({ sessions: [at(api, LATE, { runId: 99, owner: tester })] }));
+    expect(renderHook(() => useRunProcesses()).result.current.map((p) => p.key)).toEqual([`run:${LATE}:api`]);
+  });
 });

@@ -9,6 +9,7 @@ import { Button, Icon, IconButton, showContextMenu, tooltipAttrs, type MenuItem 
 import { AuthorFace, REPLY, type CommentCardView, type CommentMark, type CommentReply } from "../shared/CommentCard";
 import { useStamp } from "../shared/format";
 import { MessageText, WrittenText } from "../shared/MessageText";
+import { CodeText } from "../shared/ui";
 import { talkOf } from "./changesThreads";
 import styles from "./changes.module.css";
 
@@ -189,7 +190,11 @@ export function ChangesThreadCard({ view, undo, children }: ChangesThreadCardPro
             const after = before && !Array.isArray(before) ? before.author : view.author;
             return <ToldEachOther key={said[0]!.id} lines={said} after={after} />;
           })}
-          {view.state.note && <p className={styles.doing}>{view.state.note}</p>}
+          {view.state.note && (
+            <p className={styles.doing}>
+              <CodeText>{view.state.note}</CodeText>
+            </p>
+          )}
         </div>
       )}
       {children}

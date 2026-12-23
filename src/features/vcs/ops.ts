@@ -21,8 +21,10 @@ import { cancelTask, upsertTaskSoon, useTasks } from "@/workbench/tasks";
 import { progressFraction } from "./model";
 import { saveDiffWindows } from "./diffWindowSave";
 import { flushChangelists } from "./changelists";
+import { mayPush } from "./pushHold";
 import { pushHistoryRepo, rememberPushTarget } from "./pushHistory";
 import { describePush, formatPushOutcomes, partialPushReport, pushedCommits, type RepoPushOutcome } from "./pushReport";
+import { mayChangeRepos } from "./agentGuard";
 import { cancelIncomingCheck } from "./incomingRequest";
 import { githubHttpsFailureHelp } from "./githubHttpsFailure";
 import {
@@ -349,8 +351,9 @@ export async function runRemoteRound<Op extends RemoteOp>(
 ): Promise<RemoteFailure<Op>[] | null> {
   const first = targets[0]?.op;
   if (!first) return [];
+  if (!useVcs.getState().remoteBusy && !(await mayPush(targets))) return null;
   if (useVcs.getState().remoteBusy) {
-    notify({ level: "warning", title: "Another remote operation is in progress" });
+    notify({ level: "info", title: "Another remote operation is in progress" });
     return null;
   }
   const [progressText, doneTitle] = REMOTE_TITLE[first.op];
@@ -734,7 +737,7 @@ export async function runBranchUpdates(
   branches: ReadonlyMap<string | null, readonly string[]>,
 ): Promise<RepoBranchUpdate[] | null> {
   if (useVcs.getState().remoteBusy) {
-    notify({ level: "warning", title: "Another remote operation is in progress" });
+    notify({ level: "info", title: "Another remote operation is in progress" });
     return null;
   }
   const progressTitle = tx("Updating branches");
@@ -1011,6 +1014,8 @@ export interface GitOperationOptions {
   successActions?: (rewrite: RewrittenCommit | null) => Promise<{ label: string; run: () => void }[]>;
   /** Links of the error balloon, worked out after the status refreshed. */
   errorActions?: (message: string) => Array<{ label: string; run: () => void }>;
+  /** The person agreed already to change files an agent works on. */
+  agentsAsked?: boolean;
   /** After refresh, report a pause in place of success, or when cancellation leaves work in progress. */
   reportPause?: (cancelled: boolean) => boolean;
 }
@@ -1024,6 +1029,9 @@ export async function runGitOperation(
   opts: GitOperationOptions,
   repo = currentRepo(),
 ): Promise<boolean> {
+  // Going on with what was begun takes nothing away.
+  const goesOn = ["continue", "continueReviewedApply", "stageAndContinue", "finishMerge"].includes(op.op);
+  if (!goesOn && !opts.agentsAsked && !(await mayChangeRepos([repo]))) return false;
   let feedback: string | undefined;
   return runGitOperationWith(
     describeOperation(op, repo),
@@ -1062,7 +1070,7 @@ export async function runGitOperationWith(
 ): Promise<boolean> {
   if (!useVcs.getState().remoteBusy) await saveAll();
   if (useVcs.getState().remoteBusy) {
-    notify({ level: "warning", title: "Another Git operation is in progress" });
+    notify({ level: "info", title: "Another Git operation is in progress" });
     return false;
   }
   const request = nextRequestId();

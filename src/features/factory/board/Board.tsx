@@ -1,4 +1,5 @@
 /** The Work tab: its views, and the board with every task as a card in one of five columns. */
+import clsx from "clsx";
 import {
   useCallback,
   useEffect,
@@ -14,21 +15,23 @@ import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskCard } from "@/platform/ipc";
 import { Button, IconButton, showContextMenu, startPointerDrag } from "@/ui";
+import { MotionGroup } from "@/ui/motion";
 import { AgentsBarProvider } from "@/workbench/AgentsBar";
 import { usePaneShown } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
+import { SetupPage, StartedStrip } from "../setup/page/SetupPage";
 import { useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
+import { nameOf, taskName, withNames } from "../shared/names";
 import { FactoryRow, Note, stateWord } from "../shared/ui";
 import { Unread } from "../shared/Unread";
-import { act, useFactory } from "../store";
+import { useFactory } from "../store";
 import { useKept } from "./kept";
 import { CARD_DRAG, DoneRail, Lane } from "./Lane";
-import { cardMenu, orderPlanned } from "./menu";
+import { cardMenu, handToTeam, orderPlanned } from "./menu";
 import {
   besideGone,
   COLUMNS,
-  columnOf,
   decisionsByTask,
   filterCount,
   isEarlier,
@@ -62,8 +65,10 @@ import { WorkBar } from "./WorkBar";
 import { useWorkEntries, useWorkView } from "./workViews";
 import styles from "./board.module.css";
 
+/** More cards than this are not followed: they change places at once. */
+const MOST_MOVING = 60;
+
 export function BoardEditor() {
-  const tx = useTx();
   const factory = useFactory((s) => s.factory);
   const kept = useKept((s) => s.kept);
   const unread = useFactory((s) => s.unread !== null);
@@ -75,13 +80,7 @@ export function BoardEditor() {
     );
   if (factory === undefined) return <Coming />;
   if (factory === null && kept) return <TurnedOff />;
-  if (factory === null)
-    return (
-      <div className={styles.none}>
-        <p>{tx("This project has no software factory.")}</p>
-        <Button onClick={() => void executeAction("factory.setup.enable")}>Set Up a Software Factory…</Button>
-      </div>
-    );
+  if (factory === null) return <SetupPage />;
   return <Work factory={factory} />;
 }
 
@@ -117,7 +116,6 @@ function Coming() {
             holders={NOBODY}
             asks={NOBODY}
             stuck={NO_CARDS}
-            arrived={NO_CARDS}
             onOpen={nothing}
             onSelect={nothing}
             onMenu={nothing}
@@ -172,22 +170,6 @@ const MOVES: Readonly<Record<string, Move>> = {
 const TYPE_AHEAD_MS = 900;
 const NO_CARDS: ReadonlySet<number> = new Set();
 
-/** Cards that changed column since the last drawing, while the board was on screen. */
-function useArrived(cards: readonly TaskCard[]): ReadonlySet<number> {
-  const [known, setKnown] = useState(() => ({ cards, places: placesOf(cards), arrived: NO_CARDS }));
-  if (known.cards !== cards) {
-    const places = placesOf(cards);
-    const arrived = new Set(
-      cards.filter((c) => known.places.has(c.id) && known.places.get(c.id) !== columnOf(c)).map((c) => c.id),
-    );
-    const next = { cards, places, arrived: arrived.size ? arrived : known.arrived };
-    setKnown(next);
-    return next.arrived;
-  }
-  return known.arrived;
-}
-const placesOf = (cards: readonly TaskCard[]) => new Map(cards.map((c) => [c.id, columnOf(c)]));
-
 export function Board({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const now = useNow();
@@ -202,7 +184,6 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
   const [said, setSaid] = useState("");
   const addButton = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const arrived = useArrived(factory.cards);
 
   // The order the person just gave stands until the factory answers with its own.
   const [ordered, setOrdered] = useState<{ ids: number[]; revision: number } | null>(null);
@@ -311,18 +292,18 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
       select(card.id);
       showContextMenu(at, cardMenu(card, { planned, offline, fixed, ask: asks.get(card.id) }), {
         owner: root.current,
-        title: `#${card.id} ${card.title}`,
+        title: `${nameOf(card)} ${card.title}`,
       });
     },
     [planned, offline, fixed, asks, select],
   );
 
-  const hand = useCallback((card: TaskCard) => void act({ type: "handToTeam", task: card.id }), []);
+  const hand = useCallback((card: TaskCard) => void handToTeam(card), []);
 
   const place = async (id: number, next: number[]) => {
     if (sameOrder(planned, next)) return;
     setOrdered({ ids: next, revision: factory.revision });
-    setSaid(tx`#${id} is number ${next.indexOf(id) + 1} of ${next.length} in Planned`);
+    setSaid(tx`${taskName(id)} is number ${next.indexOf(id) + 1} of ${next.length} in Planned`);
     await orderPlanned(next);
     setOrdered(null);
   };
@@ -415,7 +396,10 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
   };
 
   const empty = (state: Column): ReactNode => {
-    if (state !== "planned" || first) return null;
+    if (first) return null;
+    if (state === "testing" && !filtering && !fixed && !bare)
+      return <p className={styles.say}>{tx("Work comes here when a Builder hands it over.")}</p>;
+    if (state !== "planned") return null;
     if (none)
       return (
         <div className={styles.nothing} role="status">
@@ -480,7 +464,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     if (l.held && !fixed && !leadAway(factory))
       return (
         <p className={styles.held}>
-          <b>{tx("Held.")}</b> {worded(l.held)}
+          <b>{tx("Held.")}</b> {withNames(worded(l.held))}
         </p>
       );
     return null;
@@ -505,7 +489,6 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
       holders={holders}
       asks={asks}
       stuck={stuck}
-      arrived={arrived}
       onOpen={open}
       onSelect={onSelect}
       onMenu={menu}
@@ -557,7 +540,12 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
           />
         }
       />
-      <div className={styles.lanes} data-done-open={doneOpen || undefined}>
+      <StartedStrip />
+      <MotionGroup
+        when={factory.revision}
+        off={visible.reduce((sum, l) => sum + l.cards.length, 0) > MOST_MOVING}
+        className={clsx(styles.lanes, doneOpen && styles.withDone)}
+      >
         {visible.filter((l) => l.state !== "done" || doneOpen).map(lane)}
         {!doneOpen && (
           <DoneRail
@@ -568,7 +556,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
             onBack={() => goTo(startCard(visible, selected))}
           />
         )}
-      </div>
+      </MotionGroup>
       <span className={styles.said} role="status">
         {said}
       </span>

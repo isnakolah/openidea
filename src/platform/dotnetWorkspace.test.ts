@@ -35,6 +35,8 @@ vi.mock("./project", () => ({
 }));
 import { dotnetWorkspace } from "./dotnet";
 
+type Output = { onmessage: (chunk: unknown) => void };
+
 const file = (path: string) => ({ name: path.slice(path.lastIndexOf("/") + 1), path, kind: "file" });
 const dir = (path: string) => ({ name: path.slice(path.lastIndexOf("/") + 1), path, kind: "dir" });
 
@@ -81,7 +83,7 @@ describe(".NET workspace scan", () => {
     let peak = 0;
     let solutionsSeen = false;
     let run = 0;
-    host.start.mockImplementation(async (config: { args: string[] }, channel: { onmessage: (c: unknown) => void }) => {
+    host.start.mockImplementation(async (config: { args: string[] }, _place: null, channel: Output) => {
       expect(solutionsSeen).toBe(true);
       const id = ++run;
       const path = config.args[1]!;
@@ -120,7 +122,7 @@ describe(".NET workspace scan", () => {
     const late = { peak: 0 };
     let run = 0;
     host.start.mockReset();
-    host.start.mockImplementation(async (config: { args: string[] }, channel: { onmessage: (c: unknown) => void }) => {
+    host.start.mockImplementation(async (config: { args: string[] }, _place: null, channel: Output) => {
       const id = ++run;
       const path = config.args[1]!;
       const name = path.slice(path.lastIndexOf("/") + 1, -".csproj".length);

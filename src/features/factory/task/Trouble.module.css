@@ -22,11 +22,6 @@
   max-width: 72ch;
   text-wrap: pretty;
 }
-.said {
-  margin: 0;
-  max-width: 72ch;
-  text-wrap: pretty;
-}
 .actions {
   display: flex;
   flex-wrap: wrap;

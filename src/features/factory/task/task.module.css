@@ -11,6 +11,35 @@
   outline: none;
 }
 
+/* What stands under the header: the page, and the details beside it. */
+.under {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.beside {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* A narrow page has its details over it, from the right. */
+.away {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+}
+.over {
+  position: absolute;
+  z-index: 6;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: min(300px, 100%);
+}
+
 /* ---------------------------------------------------------------- pages */
 .page {
   display: flex;
@@ -318,7 +347,7 @@
 }
 
 .fileChange > .fileBody {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
 }
 
 .linkLog time {
@@ -468,7 +497,7 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 29px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
 }
 
 .linkLog li > span:nth-child(3) {

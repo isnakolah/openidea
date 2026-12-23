@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTx } from "@/platform/i18n";
 import { Button, Icon } from "@/ui";
 import { refreshFactory, useFactory } from "../store";
+import { worded } from "./hostWords";
 import styles from "./unread.module.css";
 
 export function Unread() {
@@ -14,7 +15,7 @@ export function Unread() {
       <p role="alert" className={styles.why}>
         <Icon name="warning" size={14} />
         <span>
-          {tx("The factory could not be read.")} {why}
+          {tx("The factory could not be read.")} {why && worded(why)}
         </span>
       </p>
       <Button

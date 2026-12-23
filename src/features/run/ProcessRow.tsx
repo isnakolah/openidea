@@ -39,7 +39,7 @@ function uptime(ms: number): string {
 }
 
 /** Opens `url` in the IDE browser, or the system browser when there is none. */
-function openApp(url: string, runConfigId: string | null) {
+export function openApp(url: string, runConfigId: string | null) {
   if (getAction("browser.openUrl")) {
     void executeAction("browser.openUrl", { url, reuse: true, source: "run", runConfigId });
   } else void openUrl(url, { outside: true });
@@ -58,6 +58,8 @@ export function processMenu(
   onClose: () => void,
   /** Edit and Pin, for a process its configuration started. */
   own: MenuItem[],
+  /** Its console is in the menu already. */
+  hasConsole = false,
 ): MenuItem[] {
   const { session, url } = process;
   const profile = session?.config.params?.launchProfile ?? "";
@@ -96,22 +98,30 @@ export function processMenu(
       icon: "cookie",
       run: () => leave(() => void executeAction("browser.showSiteData")),
     });
-  if (session)
+  if (session && !hasConsole)
     items.push({ label: "Show Log", icon: "text-lines", run: () => leave(() => showRunConsole(session.id)) });
   if (!config) return items;
   return items.length ? [...items, { kind: "separator" }, ...own] : own;
 }
 
-function TestCounts({ sessionId }: { sessionId: string }) {
-  const tx = useTx();
+/** How far a test run is; `null` before it has tests. */
+export function useTestCounts(sessionId: string): { done: number; failed: number; total: number } | null {
   // Progress lives in the runtime; a version bump says it moved.
   useRun((s) => s.versions);
   const counts = runtime(sessionId)?.tests?.counts();
   if (!counts?.total) return null;
   const { passed, failed, skipped, total } = counts;
+  return { done: passed + failed + skipped, failed, total };
+}
+
+function TestCounts({ sessionId }: { sessionId: string }) {
+  const tx = useTx();
+  const counts = useTestCounts(sessionId);
+  if (!counts) return null;
+  const { done, failed, total } = counts;
   return (
     <span className={styles.meta}>
-      {`${passed + failed + skipped} / ${total}`}
+      {`${done} / ${total}`}
       {failed > 0 && (
         <>
           {" · "}

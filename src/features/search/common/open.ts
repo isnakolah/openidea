@@ -23,7 +23,7 @@ export async function openLocation(
   if (!service) {
     notifications().notify({
       group: "search",
-      level: "warning",
+      level: "info",
       title: "No editor available",
       body: path,
       key: "search.noEditor",

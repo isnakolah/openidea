@@ -368,3 +368,63 @@
     display: none;
   }
 }
+
+/* ---- a project with a factory: where Build and Run work, and flat checkout buttons ---- */
+
+.factory {
+  --toolbar-item-gap: var(--space-1-5);
+}
+.buildAndRun {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--toolbar-item-gap);
+}
+.factory > .item,
+.factory > .tools,
+.buildAndRun > .item,
+.factory .checkout > .widget,
+.factory .checkout > .item {
+  flex: none;
+}
+/* The branch gives way before anything else: it takes the room the others leave. Of its words only
+   what makes the button 64px wide counts when the other labels share the bar (toolbarLabelWidth.ts). */
+.factory > .checkout {
+  flex: 0 1 auto;
+}
+.factory .checkout > [data-title-item="vcs.branch"] {
+  flex: 0 1 auto;
+  min-width: 64px;
+}
+.factory [data-branches-widget] [data-toolbar-label] {
+  --toolbar-label-max: 12px;
+  max-inline-size: none;
+}
+/* Then what else runs and the port go, and the names get short. */
+@media (max-width: 860px) {
+  .factory [data-run-others],
+  .factory [data-run-slot],
+  .buildAndRun > .item:not(:has(> :not([data-run-others]))) {
+    display: none;
+  }
+  .factory [data-branches-widget] {
+    max-width: 96px;
+  }
+  .factory [data-run-control] {
+    inline-size: auto;
+  }
+  .factory [data-run-control] [data-toolbar-label] {
+    --toolbar-label-max: 84px;
+  }
+}
+@media (max-width: 560px) {
+  .factory {
+    --toolbar-item-gap: var(--space-0-5);
+  }
+}
+/* The icons alone are left of the project and the branch. */
+@media (max-width: 480px) {
+  .factory .checkout > [data-title-item="vcs.branch"] {
+    min-width: 0;
+  }
+}

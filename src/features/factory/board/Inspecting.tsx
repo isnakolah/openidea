@@ -6,6 +6,7 @@ import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Dialog, Icon } from "@/ui";
 import { factoryClient } from "../client";
 import { clock } from "../shared/format";
+import { nameOf } from "../shared/names";
 import { LinkedText } from "../shared/ui";
 import { refreshFactory, refused } from "../store";
 import styles from "./lead.module.css";
@@ -92,10 +93,10 @@ function Move({ factory, onClose }: { factory: FactorySnapshot; onClose: () => v
             <li key={c.id}>
               {c.external?.url ? (
                 <button type="button" className={styles.link} onClick={() => void openExternalUrl(c.external!.url!)}>
-                  #{c.id}
+                  {nameOf(c)}
                 </button>
               ) : (
-                <span>#{c.id}</span>
+                <span>{nameOf(c)}</span>
               )}
               <span>{c.title}</span>
               <small>{c.external?.state}</small>
@@ -126,7 +127,7 @@ function Move({ factory, onClose }: { factory: FactorySnapshot; onClose: () => v
           <ol>
             <li>{tx("Let the other tool finish its work, then stop it for this project.")}</li>
             <li>{tx("Remove its settings file from the project, so that two tools never run the same work.")}</li>
-            <li>{tx("Choose Set Up a Software Factory… and review the cards.")}</li>
+            <li>{tx`Choose Make ${factory.title} a Factory and review the plan.`}</li>
           </ol>
         </section>
       </div>

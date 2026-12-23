@@ -23,6 +23,7 @@ import { ask, confirmChecked, showError } from "@/workbench/messages";
 import { branchNamePrefixes, isFavoriteBranch, isProtectedBranch, pushRecent, shortRemoteName } from "./branches";
 import { showCommitRanges } from "./CompareBranches";
 import type { AffectedFiles } from "./LocalChangesReviewDialog";
+import { mayChangeRepos } from "./agentGuard";
 import { confirmDialog, promptText } from "./dialogs";
 import { cleanUpBranchNameOnTyping } from "@/platform/gitRefName";
 import {
@@ -161,6 +162,8 @@ async function performCheckout(
 ): Promise<boolean> {
   const project = useProject.getState().project;
   const root = repo ?? currentRepoRoot();
+  // Several repositories are asked about together, before the first of them.
+  if (!batch && !(await mayChangeRepos([root]))) return false;
   await saveAll();
   const choose = batch?.choose ?? localChangesChoices("checkout", rev, [root]);
   const result = await reviewCheckout(
@@ -518,6 +521,7 @@ async function createBranch(
     }
   }
   const checkout = r.checked;
+  if (checkout && !(await mayChangeRepos(targets.map(({ repo }) => repo)))) return;
   if (checkout) await saveAll();
   if (useProject.getState().project !== project) return;
   const selected = targets.map(({ repo }) => repo);
@@ -647,6 +651,7 @@ export async function checkoutRevision(scope?: CheckoutRevisionScope) {
     await performCheckout(target, () => success, roots[0]);
     return;
   }
+  if (!(await mayChangeRepos(repositories))) return;
   const choose = localChangesChoices("checkout", target, repositories);
   await eachRepo(
     repositories,
@@ -792,6 +797,7 @@ export async function mergeIntoCurrent(branch: string, repo: string | null = cur
   const current = (repo === currentRepo() ? useVcs.getState().branch?.head : null) ?? "HEAD";
   const root = repo ?? currentRepoRoot();
   const project = useProject.getState().project;
+  if (!(await mayChangeRepos([root]))) return;
   const cleanup = await captureMergedBranch(branch, ref, root ? [root] : []);
   await saveAll();
   const outcome = await performMerge(ref, tx`Merge ${branch} into ${current}`, repo);
@@ -808,6 +814,7 @@ export async function mergeIntoCurrent(branch: string, repo: string | null = cur
 export async function rebaseOnto(branch: string, ref = branch) {
   const repo = currentRepo();
   const current = useVcs.getState().branch?.head ?? "HEAD";
+  if (!(await mayChangeRepos([repo]))) return;
   await saveAll();
   await runOp(
     tx`Rebase ${current} onto ${branch}`,
@@ -933,8 +940,9 @@ async function deleteHoldingWorktree(repo: string | null, name: string): Promise
     message: tx`Branch '${name}' is checked out in the worktree at ${holding.path}.\nDelete the worktree and the branch? Its folder is deleted.`,
     okLabel: "Delete",
     danger: true,
+    namesFolder: true,
   });
-  if (!ok || useProject.getState().project !== project) return false;
+  if (!ok || !(await mayChangeRepos([holding.path])) || useProject.getState().project !== project) return false;
   try {
     await call(commands.vcsRemoveWorktree(repo, holding.path, false));
   } catch (e) {
@@ -943,6 +951,7 @@ async function deleteHoldingWorktree(repo: string | null, name: string): Promise
       message: tx`${errorMessage(e)}\n\nRemove it anyway, discarding its changes?`,
       okLabel: "Force Remove",
       danger: true,
+      namesFolder: true,
     });
     if (!force || useProject.getState().project !== project) return false;
     const removed = await runOp(tx`Delete branch ${name}`, async () => {
@@ -1740,6 +1749,7 @@ export async function checkoutInRepos(branch: NamedBranch, roots: readonly strin
     if (check.conflict) return newBranchInRepos(elsewhere, branch);
     label = check.label;
   }
+  if (!(await mayChangeRepos(elsewhere)) || useProject.getState().project !== project) return;
   const ref = branchRef(name, remote);
   const choose = localChangesChoices("checkout", ref, elsewhere);
   await eachRepo(
@@ -1775,6 +1785,7 @@ export async function newBranchInRepos(roots: readonly string[], from?: BranchSo
 /** Merges `branch` across repositories and reviews their conflicts together. */
 export async function mergeInRepos(branch: string, roots: readonly string[], ref = branch) {
   const project = useProject.getState().project;
+  if (!(await mayChangeRepos(roots))) return;
   const cleanup = await captureMergedBranch(branch, ref, roots);
   await saveAll();
   const choose = localChangesChoices("merge", ref, roots);
@@ -1802,7 +1813,7 @@ export async function mergeInRepos(branch: string, roots: readonly string[], ref
         if (result === "conflicts" && (await branchInfo(root))?.operation === "merge") {
           return runGitOperation(
             { op: "abort", expected: "merge" },
-            { progress: "Aborting merge", success: "Merge aborted", failure: "Abort failed" },
+            { progress: "Aborting merge", success: "Merge aborted", failure: "Abort failed", agentsAsked: true },
             root,
           );
         }

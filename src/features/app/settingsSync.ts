@@ -296,7 +296,7 @@ export function settingsSyncActions(): Action[] {
       run: () =>
         isTauri()
           ? syncSettings({ auto: false })
-          : notifications().notify({ level: "warning", title: "This needs the desktop app" }),
+          : notifications().notify({ level: "info", title: "This needs the desktop app" }),
     },
   ];
 }

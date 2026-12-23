@@ -84,7 +84,7 @@ describe("Manage IDE Settings › Import Settings from JetBrains IDE…", () => 
     await importFromJetBrainsIde();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(notify).toHaveBeenCalledWith(
-      expect.objectContaining({ level: "warning", title: "No JetBrains IDE settings were found on this computer" }),
+      expect.objectContaining({ level: "info", title: "No JetBrains IDE settings were found on this computer" }),
     );
   });
 
@@ -158,7 +158,7 @@ describe("Import Recent Projects from JetBrains IDE…", () => {
     importRecent.mockResolvedValue({ imported: 0, missing: 1, groups: 0 });
     await pickFirst(importJetBrainsRecentProjects);
     expect(notify).toHaveBeenCalledWith(
-      expect.objectContaining({ level: "warning", title: "No new recent projects to import" }),
+      expect.objectContaining({ level: "info", title: "No new recent projects to import" }),
     );
   });
 

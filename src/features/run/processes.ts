@@ -7,12 +7,20 @@ import { executeAction, getAction } from "@/platform/actions";
 import { create } from "zustand";
 import { useContextKeys } from "@/platform/context";
 import { tx } from "@/platform/i18n";
-import { toolWindowService, useDebugRunSessions, type DebugRunSession } from "@/workbench/contributions";
+import type { RunInfo, RunOwner } from "@/platform/ipc";
+import {
+  notifications,
+  toolWindowService,
+  useDebugRunSessions,
+  useWorkPlaces,
+  type DebugRunSession,
+} from "@/workbench/contributions";
 import { agentTask, startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
 import { compoundChildren } from "./configs";
-import { isLive, rerunSession, stopSession, useRun, type RunSession } from "./store";
-import { useShownConfigId } from "./top";
+import { placeOfConfig, useHostRuns, waitsInLine, worktreeAt, type Place } from "./places";
+import { isLive, placeOfSession, rerunSession, stopSession, stopWithoutTab, useRun, type RunSession } from "./store";
+import { awayRuns, useShownRun } from "./top";
 import { useWebApps, type WebApp } from "./webApp";
 
 const BUILD_PROCESS = "build";
@@ -22,7 +30,8 @@ export interface RunProcess {
   name: string;
   /** Null for a build, or a debug session no configuration started. */
   configId: string | null;
-  status: "starting" | "running" | "paused" | "stopping";
+  /** "waiting": it stands in line until there is room for it. */
+  status: "starting" | "waiting" | "running" | "paused" | "stopping";
   debug: boolean;
   /** Null for a build. */
   startedAt: number | null;
@@ -39,7 +48,31 @@ export interface RunProcess {
   color: string;
   rerun: (() => void) | null;
   stop: () => void;
+  /** The folder it belongs to; unset for the project's own. */
+  root?: string | null;
+  owner?: RunOwner | null;
+  port?: number | null;
 }
+
+/** The worktree a process works in; `null` in the project. */
+export const placeOfProcess = (process: Pick<RunProcess, "root">): Place => worktreeAt(process.root);
+
+/** Gives up a start that waits for room. */
+export function doNotStart(session: RunSession) {
+  const { name } = session.config;
+  void stopSession(session.id);
+  notifications().notify({
+    group: "run",
+    level: "info",
+    title: tx`${name} will not start.`,
+    // The list of limits says the same with this key.
+    key: `run.notStarted:${name}`,
+  });
+}
+
+/** Whether `session` is a start that stands in line. */
+export const isWaiting = (session: RunSession, hosts: readonly RunInfo[]): boolean =>
+  session.status === "starting" && waitsInLine(hosts, session.config.id, placeOfSession(session));
 
 /** Shows a session's output in the Run tool window. */
 export function showRunConsole(sessionId: string) {
@@ -73,6 +106,8 @@ export function runProcesses(
   building: boolean,
   /** `configId\u0000processId` of debuggers attached to a process Run started: that process is listed once. */
   attached: ReadonlySet<string> = new Set(),
+  /** What the host says runs and waits, in all places. */
+  hosts: readonly RunInfo[] = [],
 ): RunProcess[] {
   const list: RunProcess[] = [
     ...sessions
@@ -82,7 +117,11 @@ export function runProcesses(
         key: `run:${s.id}`,
         name: s.config.name,
         configId: s.config.id,
-        status: s.status === "starting" || s.status === "stopping" ? s.status : "running",
+        status: isWaiting(s, hosts)
+          ? "waiting"
+          : s.status === "starting" || s.status === "stopping"
+            ? s.status
+            : "running",
         debug: false,
         startedAt: s.startedAt,
         session: s,
@@ -92,12 +131,36 @@ export function runProcesses(
         agent: agentText(s),
         color: dotColor(s),
         rerun: () => rerunSession(s.id),
-        stop: () => void stopSession(s.id),
+        stop: () => (isWaiting(s, useHostRuns.getState().runs) ? doNotStart(s) : void stopSession(s.id)),
+        root: s.root,
+        owner: s.owner,
+        port: s.port,
       })),
+    ...awayRuns(hosts, sessions).map((r): RunProcess => ({
+      key: `away:${r.id}`,
+      name: r.name,
+      configId: r.configId,
+      status: "running",
+      debug: false,
+      startedAt: r.startedMs ?? 0,
+      url: null,
+      answered: false,
+      startedBy: null,
+      agent: null,
+      color: "var(--success)",
+      rerun: null,
+      stop: () => void stopWithoutTab(r.id),
+      root: r.root,
+      owner: r.owner,
+      port: r.port,
+    })),
     ...debug
       .filter((s) => s.status !== "terminated")
       .map((s): RunProcess => {
-        const app = Object.values(apps).find((a) => s.configId !== null && a.configId === s.configId);
+        const place = placeOfConfig(s.config);
+        const app = Object.values(apps).find(
+          (a) => s.configId !== null && a.configId === s.configId && a.place === place,
+        );
         return {
           key: `debug:${s.id}`,
           name: s.name,
@@ -112,6 +175,7 @@ export function runProcesses(
           color: "var(--success)",
           rerun: s.rerun,
           stop: s.stop,
+          root: place,
         };
       }),
   ].sort((a, b) => a.startedAt! - b.startedAt!);
@@ -140,23 +204,32 @@ export function useRunProcesses(): RunProcess[] {
   const apps = useWebApps((s) => s.apps);
   const services = useDebugRunSessions((s) => s.serviceSessions);
   const building = useContextKeys((s) => !!s["build.running"]);
+  const hosts = useHostRuns((s) => s.runs);
   const attached = new Set(
     services
       .filter((d) => d.status !== "terminated" && d.processId !== null)
       .map((d) => `${d.config.id}\u0000${d.processId}`),
   );
-  return runProcesses(sessions, debug, apps, building, attached);
+  return runProcesses(sessions, debug, apps, building, attached, hosts);
 }
 
-/** Launches the run control started whose session doesn't exist yet (before-launch tasks). */
-export const usePendingLaunches = create<{ pending: readonly { configId: string | null; debug: boolean }[] }>(() => ({
-  pending: [],
-}));
+interface PendingLaunch {
+  configId: string | null;
+  debug: boolean;
+  /** The worktree it will run in; unset or `null` for the project. */
+  place?: Place;
+  /** It waits for "Build Before Every Run". */
+  builds?: boolean;
+}
+
+/** Launches whose session doesn't exist yet: before-launch tasks run first. */
+export const usePendingLaunches = create<{ pending: readonly PendingLaunch[] }>(() => ({ pending: [] }));
 
 /** The processes the run control itself doesn't show: not those of the configuration on top, nor its compound's. */
 export function useOtherProcesses(): RunProcess[] {
   const configs = useRun((s) => s.configs);
-  const selectedId = useShownConfigId();
+  const factory = useWorkPlaces((s) => s.factory);
+  const { id: selectedId, place } = useShownRun();
   const processes = useRunProcesses();
   // The build a launch waits for is that launch: the control says "Building…".
   const launching = usePendingLaunches((s) => s.pending.some((l) => l.configId === selectedId));
@@ -165,6 +238,14 @@ export function useOtherProcesses(): RunProcess[] {
     selectedId,
     ...(selected?.kind === "compound" ? compoundChildren(selected, configs).map((c) => c.id) : []),
   ]);
+  // With a factory Build says that it runs itself, and what waits runs nowhere yet.
+  if (factory)
+    return processes.filter(
+      (p) =>
+        p.key !== BUILD_PROCESS &&
+        p.status !== "waiting" &&
+        !(p.configId !== null && own.has(p.configId) && placeOfProcess(p) === place),
+    );
   return processes.filter((p) =>
     p.configId === null ? !(launching && p.key === BUILD_PROCESS) : !own.has(p.configId),
   );

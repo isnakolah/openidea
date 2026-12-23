@@ -6,7 +6,8 @@ import { tableForTwo } from "../sample/table";
 import { task42 } from "../sample/task42";
 import { useFactory } from "../store";
 import { activatePlace } from "../place/source";
-import { editThere, goBack, openTask, showMessage, usePlace } from "./open";
+import { canGoBack, editThere, goBack, openTask, showMessage, usePlace } from "./open";
+import { ticketInput } from "./places";
 import { openTaskSubView } from "./taskViews";
 
 const world = vi.hoisted(() => ({
@@ -122,6 +123,15 @@ describe("opening and coming back", () => {
     await goBack();
     expect(world.active).toMatchObject({ kind: "factory.task", data: { task: 42, view: "place" } });
     expect(usePlace.getState().land).toBe("factory.task:42");
+    await goBack();
+    expect(world.active).toMatchObject({ kind: "factory.board" });
+  });
+
+  it("goes back from the page of a ticket that is no task", async () => {
+    useFactory.setState({ openTask: null });
+    expect(canGoBack()).toBe(false);
+    world.active = ticketInput("CRT-820");
+    expect(canGoBack()).toBe(true);
     await goBack();
     expect(world.active).toMatchObject({ kind: "factory.board" });
   });

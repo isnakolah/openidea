@@ -23,6 +23,7 @@ import {
 } from "@/ui";
 import { recentLocal, sortLocal, sortRemote } from "./branches";
 import { branchRef, conflictActions, openConflictsInstead, openMergeConflicts, recentBranches } from "./branchOps";
+import { mayChangeRepos } from "./agentGuard";
 import { confirmDialog, openDialog } from "./dialogs";
 import { rebaseFeedback } from "./operations";
 import { errorMessage, notifyUpdated, runOp, runRemote, saveAll } from "./ops";
@@ -178,7 +179,7 @@ export function remoteBranchesOf(branches: readonly Branch[], remote: string, re
 
 /** `repo`: the repository it starts on (the context's), else the selected one. */
 export function showPullDialog(repo?: string | null) {
-  openDialog((close) => <PullDialog initialRepo={repo} onClose={close} />);
+  openDialog((close) => <PullDialog initialRepo={repo} onClose={close} />, undefined, { repo });
 }
 
 /** The repository's branch info: the store's for the selected repository, else read from git. */
@@ -383,7 +384,7 @@ function PullDialog({ initialRepo, onClose }: { initialRepo?: string | null; onC
 
 /** `repo`: the repository it starts on (the context's), else the selected one. */
 export function showMergeDialog(repo?: string | null) {
-  openDialog((close) => <MergeDialog initialRepo={repo} onClose={close} />);
+  openDialog((close) => <MergeDialog initialRepo={repo} onClose={close} />, undefined, { repo });
 }
 
 type MergeFlag = IntegrationFlag | "message" | "noVerify" | "allowUnrelatedHistories";
@@ -526,6 +527,7 @@ function MergeDialog({ initialRepo, onClose }: { initialRepo?: string | null; on
       // Workspace preferences may be unavailable.
     }
     onClose();
+    if (!(await mayChangeRepos([repo]))) return;
     await saveAll();
     const target = head ?? "HEAD";
     const root = repo ?? useVcs.getState().roots[0] ?? useVcs.getState().root;
@@ -677,7 +679,7 @@ function MergeDialog({ initialRepo, onClose }: { initialRepo?: string | null; on
 
 /** `repo`: the repository it starts on (the context's), else the selected one. */
 export function showRebaseDialog(repo?: string | null) {
-  openDialog((close) => <RebaseDialog initialRepo={repo} onClose={close} />);
+  openDialog((close) => <RebaseDialog initialRepo={repo} onClose={close} />, undefined, { repo });
 }
 
 type RebaseFlag =
@@ -881,6 +883,7 @@ function RebaseDialog({ initialRepo, onClose }: { initialRepo?: string | null; o
       );
       return;
     }
+    if (!(await mayChangeRepos([repo]))) return;
     await saveAll();
     await runOp(
       target ? tx`Rebase ${current} onto ${target}` : tx`Rebase ${current} from the root`,

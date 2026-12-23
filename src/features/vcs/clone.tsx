@@ -172,13 +172,19 @@ export function showCloneDialog(initialUrl = "", initialSystem?: "git" | "subver
   if (!isTauri()) {
     notifications().notify({
       group: "vcs",
-      level: "warning",
+      level: "info",
       title: "Cloning requires the desktop app",
     });
     return;
   }
   const inPage = () =>
-    openDialog((close) => <CloneDialog onClose={close} initialUrl={initialUrl} initialSystem={initialSystem} />);
+    openDialog(
+      (close) => <CloneDialog onClose={close} initialUrl={initialUrl} initialSystem={initialSystem} />,
+      undefined,
+      {
+        anywhere: true,
+      },
+    );
   if (commandSession() || initialSystem === "subversion") {
     inPage();
     return;
@@ -194,7 +200,13 @@ export function showCloneDialog(initialUrl = "", initialSystem?: "git" | "subver
  * the dialog shows its progress and Cancel, then opens the working copy.
  */
 export function runSvnCheckout(plan: SvnCheckoutPlan) {
-  openDialog((close) => <CloneDialog onClose={close} initialUrl="" initialSystem="subversion" svnCheckout={plan} />);
+  openDialog(
+    (close) => <CloneDialog onClose={close} initialUrl="" initialSystem="subversion" svnCheckout={plan} />,
+    undefined,
+    {
+      anywhere: true,
+    },
+  );
 }
 
 /**

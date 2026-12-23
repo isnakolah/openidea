@@ -303,3 +303,100 @@ it("replaces a parent row's tooltip with an inner control's tooltip so only one 
   cleanup();
   vi.useRealTimers();
 });
+
+describe("data-tooltip-focus", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  const wait = () => act(() => void vi.advanceTimersByTime(TOOLTIP_DELAY));
+  function setup() {
+    render(
+      <>
+        <TooltipHost />
+        <input aria-label="Marked" data-tooltip-focus="" {...tooltipAttrs("4 GB in use", undefined, true)} />
+        <button type="button" {...tooltipAttrs("Save All", undefined, true)}>
+          Unmarked
+        </button>
+      </>,
+    );
+    return { marked: screen.getByRole("textbox"), unmarked: screen.getByRole("button") };
+  }
+  const tabTo = (el: HTMLElement) => {
+    fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+    act(() => el.focus());
+  };
+
+  it("shows the tooltip on the keyboard's focus, until the element loses it", () => {
+    const { marked, unmarked } = setup();
+    tabTo(marked);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    wait();
+    expect(screen.getByRole("tooltip").textContent).toBe("4 GB in use");
+    tabTo(unmarked);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("shows nothing on the focus of an element that is not marked", () => {
+    const { unmarked } = setup();
+    tabTo(unmarked);
+    wait();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("hides on blur and on Escape", () => {
+    const { marked } = setup();
+    tabTo(marked);
+    wait();
+    fireEvent.keyDown(marked, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    act(() => marked.blur());
+    tabTo(marked);
+    wait();
+    act(() => marked.blur());
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("shows nothing on the focus a click gives", () => {
+    const { marked } = setup();
+    fireEvent.pointerDown(marked);
+    act(() => marked.focus());
+    wait();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("waits through the scrolling that brings the element into view", () => {
+    const { marked } = setup();
+    tabTo(marked);
+    fireEvent.scroll(document);
+    wait();
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    fireEvent.scroll(document);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("tells a text inside that is cut off, with the element's own below it", () => {
+    render(
+      <>
+        <TooltipHost />
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a row of a table */}
+        <div role="row" tabIndex={0} data-tooltip-focus="" {...tooltipAttrs("4 GB in use", undefined, true)}>
+          <span style={{ textOverflow: "ellipsis" }}>2 starts wait</span>
+        </div>
+      </>,
+    );
+    const text = screen.getByText("2 starts wait");
+    Object.defineProperty(text, "scrollWidth", { configurable: true, value: 90 });
+    Object.defineProperty(text, "clientWidth", { configurable: true, value: 30 });
+    const row = screen.getByRole("row");
+    // jsdom only guesses at `:focus-visible` outside of text fields.
+    vi.spyOn(row, "matches").mockReturnValue(true);
+    tabTo(row);
+    wait();
+    const [whole, own] = screen.getByRole("tooltip").children;
+    expect(whole!.textContent).toBe("2 starts wait");
+    expect(own!.textContent).toBe("4 GB in use");
+  });
+});

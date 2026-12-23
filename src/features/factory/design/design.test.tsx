@@ -1,13 +1,17 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesignBook, FactoryAction, FactoryReceipt } from "@/platform/ipc";
+import { provideNotificationService } from "@/workbench/contributions";
+import { orders } from "../sample/board";
 import { applyDesign, designTexts, firstDesign, tableDesign } from "../sample/design";
 import { tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
+import { addPaths } from "./addFiles";
 import { pictureWidth } from "./BookView";
 import { mixText } from "./CanvasView";
 import { CommentsPanel } from "./CommentsPanel";
 import { DesignEditor } from "./DesignEditor";
+import { HistoryView } from "./HistoryView";
 import { groupPages, layOutBook, layOutOptions, stepComment, typeFacts, versionBefore } from "./model";
 import { loadBook, moveFrames, openComment, openPage, setNarrow, showsOptions, useDesign, useSideList } from "./state";
 
@@ -264,6 +268,33 @@ describe("choosing", () => {
     await press("Send");
     expect(screen.getByRole("textbox", { name: "Mix them" })).toHaveProperty("value", "B with A on top");
   });
+});
+
+it("says what the book takes when a file is none of it, as a hint", async () => {
+  const notify = vi.fn();
+  provideNotificationService({ notify });
+  await addPaths(["src/OrderService.cs"]);
+  expect(notify).toHaveBeenCalledWith(
+    expect.objectContaining({ level: "info", title: "The design book takes pages (HTML) and pictures." }),
+  );
+  expect(sent()).toEqual([]);
+});
+
+it("names a task once in a line of the history", () => {
+  useFactory.setState({ factory: orders() });
+  const line = (text: string, task: number) => ({ text, task, message: null, atMs: 1 });
+  const history = [
+    line("You chose B. It goes into #52", 52),
+    line("Designer saved version 2 of Menu", 45),
+    // The number of another task begins with it.
+    line("Designer drew what #52 needs", 5),
+  ];
+  render(<HistoryView book={{ ...book, history }} />);
+  expect(screen.getAllByRole("listitem").map((l) => l.textContent!.match(/CRT-\d+|#\d+/g))).toEqual([
+    ["CRT-733"],
+    ["CRT-741"],
+    ["CRT-733", "#5"],
+  ]);
 });
 
 it("finds the version a comment was about", () => {

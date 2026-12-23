@@ -7,13 +7,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 28px;
+  min-height: 28px;
 }
 .checks h2 {
   margin: 0;
   color: var(--fg-strong);
   font-size: var(--fs-ui);
   font-weight: 600;
+  white-space: nowrap;
 }
 .checks small {
   color: var(--fg-muted);
@@ -31,11 +32,11 @@
   list-style: none;
 }
 .list {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-content);
   border-radius: var(--radius-popup);
 }
 .list > li + li {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
 }
 
 .row {
@@ -45,6 +46,7 @@
   width: 100%;
   min-height: 30px;
   padding: 0 10px;
+  box-sizing: border-box;
   border: 0;
   border-radius: 7px;
   background: none;
@@ -52,19 +54,24 @@
   font: inherit;
   text-align: start;
 }
-.row:hover:not([aria-disabled]) {
+button.row:hover:not([aria-disabled]) {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
 }
 .row:focus-visible,
-.did button:focus-visible {
+.did button:focus-visible,
+.before > button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
-.row > svg {
+.mark {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
 }
 .passed {
-  color: var(--success);
+  --icon-color: var(--success);
 }
 .wrong {
   --icon-color: var(--danger);
@@ -73,22 +80,27 @@
   color: var(--danger);
 }
 .warned {
-  color: var(--warning);
+  --icon-color: var(--warning);
 }
-.ring {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  margin: 2px;
-  border: 1.5px dashed var(--fg-faint);
-  border-radius: 50%;
-  box-sizing: border-box;
+.pending {
+  --icon-color: var(--fg-faint);
 }
 .text {
   flex: 0 1 auto;
   min-width: 0;
   padding-block: 5px;
   overflow-wrap: anywhere;
+}
+/* Closed, a row is one line; opened, it says all of it */
+.row:not(.open) > .text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.added {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
 }
 .faces {
   display: flex;
@@ -111,13 +123,16 @@
 .did {
   padding: 0 10px 6px 32px;
 }
+.expected {
+  padding-inline-start: 22px;
+}
 .did > li > * {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
   max-width: 100%;
   min-height: 22px;
-  padding: 0;
+  padding-block: 0;
   border: 0;
   background: none;
   color: var(--fg-secondary);
@@ -125,6 +140,31 @@
   font-size: var(--fs-small);
   text-align: start;
 }
+.did button {
+  padding-inline: 0;
+}
 .did button:hover .text {
   text-decoration: underline;
+}
+
+.before {
+  padding: 0 0 6px 32px;
+}
+.before > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.before > button:hover {
+  color: var(--fg);
+}
+.before .did {
+  padding: 0 10px 0 0;
 }

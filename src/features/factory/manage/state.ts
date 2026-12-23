@@ -1,8 +1,12 @@
-/** Which dialog of this area is open, and the calls its views share. */
+/** Which section and which dialog of this area is open, and the calls its views share. */
 import { create } from "zustand";
 import type { Delegation, FactoryAction, FactoryHost, Limits, RoleSetup } from "@/platform/ipc";
-import { maybeEditorService } from "@/workbench/contributions";
+import { setView, viewOf } from "../board/view";
+import { openWorkView } from "../board/workViews";
 import { act, refreshFactory, useFactory } from "../store";
+import type { SectionId, SectionPart } from "./sections";
+
+export { SECTIONS, sectionOf, type SectionId, type SectionPart } from "./sections";
 
 export type EditRequest = { host: FactoryHost } & (
   | { what: "limits"; value: Limits; save: (value: Limits) => Promise<boolean> }
@@ -11,8 +15,10 @@ export type EditRequest = { host: FactoryHost } & (
 );
 
 interface ManageState {
-  popup: "limits" | "delegation" | "access" | "memory" | null;
-  /** The owner's settings being edited, over whatever is open. */
+  popup: "limits" | "memory" | null;
+  /** What the limits popup stands at; the ring in the status bar without it. */
+  anchor: Element | null;
+  /** The owner's settings being edited in a dialog, over whatever is open. */
   edit: EditRequest | null;
   /** The version whose restore is being looked at. */
   restore: number | null;
@@ -25,6 +31,7 @@ interface ManageState {
 
 export const useManage = create<ManageState>(() => ({
   popup: null,
+  anchor: null,
   edit: null,
   restore: null,
   cleaning: false,
@@ -32,12 +39,82 @@ export const useManage = create<ManageState>(() => ({
   overlays: false,
 }));
 
-export const showPopup = (popup: ManageState["popup"]) => useManage.setState({ popup });
+export const showPopup = (popup: ManageState["popup"], anchor: Element | null = null) =>
+  useManage.setState({ popup, anchor });
+
+/** Opens the limits popup at `at` when that is an element, else at the ring. Asked again from there, it closes. */
+export function showLimits(at?: unknown): void {
+  if (!(at instanceof HTMLElement)) return showPopup("limits");
+  const { popup, anchor } = useManage.getState();
+  if (popup === "limits" && anchor === at) return showPopup(null);
+  // The popup gives the focus back to what had it, and WebKit doesn't focus a clicked button.
+  at.focus({ preventScroll: true });
+  showPopup("limits", at);
+}
 
 export const change = async (action: FactoryAction): Promise<boolean> => (await act(action)) !== null;
 
-/** Edits what the running factory uses now. */
+/** The kind of the tab the sections had of their own; one that is restored goes on to the Factory view. */
+export const MANAGE_TAB = "factory.manage";
+
+interface SectionState {
+  section: SectionId;
+  /** Taken by the section once it is in view (`part: null`), so that asking again leads there again. */
+  part: SectionPart;
+  of: string | number | null;
+  /** The section whose values are fields now. */
+  editing: "limits" | "team" | null;
+}
+
+export const useSection = create<SectionState>(() => ({ section: "health", part: null, of: null, editing: null }));
+
+/** Turns the Factory view to `section`, wherever the person is; fields that are open there stay. */
+export function showSection(section: SectionId, part: SectionPart = null, of: string | number | null = null): void {
+  const project = useFactory.getState().factory?.projectId;
+  if (project) setView(project, { section });
+  useSection.setState(({ editing }) => ({ section, part, of, editing: editing === section ? editing : null }));
+}
+
+/** Opens Work › Factory at `section`. */
+export async function openSection(
+  section: SectionId,
+  part: SectionPart = null,
+  of: string | number | null = null,
+): Promise<void> {
+  showSection(section, part, of);
+  await openWorkView("health", "left");
+}
+
+/** Another project opens the section it was left at. */
+export function keepSection(): () => void {
+  const follow = () => {
+    const project = useFactory.getState().factory?.projectId;
+    const section = project ? viewOf(project).section : "health";
+    useSection.setState({ section, part: null, of: null, editing: null });
+  };
+  follow();
+  return useFactory.subscribe((s, before) => {
+    if (s.factory?.projectId !== before.factory?.projectId) follow();
+  });
+}
+
+/**
+ * Edits what the running factory uses now: the section opens with its values as fields. A window without
+ * the sections (Settings) has the dialog; before there is a factory, setup opens it with its own values.
+ */
 export function editNow(what: EditRequest["what"]): void {
+  const { factory } = useFactory.getState();
+  if (!factory) return;
+  if (!useManage.getState().overlays) return editInDialog(what);
+  const section = what === "limits" ? "limits" : "team";
+  if (factory.external === "none" && factory.host.connected) useSection.setState({ editing: section });
+  void openSection(section);
+}
+
+export const leaveEdit = (): void => useSection.setState({ editing: null });
+
+/** The same in a dialog, for a page that must not be left: Settings. */
+export function editInDialog(what: EditRequest["what"]): void {
   const { factory } = useFactory.getState();
   if (!factory) return;
   const { host } = factory;
@@ -53,25 +130,6 @@ export function editNow(what: EditRequest["what"]): void {
             save: (delegation) => change({ type: "setDelegation", delegation }),
           };
   useManage.setState({ edit });
-}
-
-export const SECTIONS = ["usage", "team", "edits", "versions", "retro", "access", "skills", "sources"] as const;
-export type SectionId = (typeof SECTIONS)[number];
-
-export const MANAGE_TAB = "factory.manage";
-
-export const sectionOf = (data: unknown): SectionId => {
-  const id = (data as { section?: unknown } | undefined)?.section;
-  return SECTIONS.find((s) => s === id) ?? "usage";
-};
-
-/** One tab for all sections; asking for another section turns the open tab to it. */
-export const useSection = create<{ section: SectionId; part: "days" | null }>(() => ({ section: "usage", part: null }));
-
-/** `part`: what of the section to bring into view. */
-export async function openSection(section: SectionId, part: "days" | null = null): Promise<void> {
-  useSection.setState({ section, part });
-  await maybeEditorService()?.openInput({ kind: MANAGE_TAB, key: MANAGE_TAB, data: { section } }, { preview: false });
 }
 
 /** A settings page can be the first part of the factory this window shows. */

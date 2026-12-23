@@ -5,12 +5,19 @@ import { registerActions } from "@/platform/actions";
 import { lazyComponent } from "@/ui";
 import { askTeamAboutLine, type AskedLine } from "./askLine";
 import { askAboutLineAtCaret, canAskAboutLine, changesDiffProvider } from "./changesDiff";
-import { toggleComments, toggleCoverage, toggleResolved } from "./changesView";
+import { toggleComments, toggleCoverage, toggleResolved, type ChangesAt } from "./changesView";
+import { filesIn } from "./commit/sheet";
+import { LIST_CONTEXT, onShownFile, shownFile } from "./commit/shownFile";
 import { currentCandidate } from "./places";
-import { registerTaskSubView } from "./taskViews";
+import { openTaskSubView, registerTaskSubView } from "./taskViews";
 import { workOf } from "./workSoFar";
 
 const Changes = lazyComponent(() => import("./ChangesPage").then((m) => m.ChangesPage));
+
+const isProposal = (arg: unknown): arg is { task: number; decision: string } => {
+  const { task, decision } = (arg ?? {}) as { task?: unknown; decision?: unknown };
+  return typeof task === "number" && typeof decision === "string";
+};
 
 const isAskedLine = (arg: unknown): arg is AskedLine => {
   const { task, path, line } = (arg ?? {}) as Partial<AskedLine>;
@@ -22,7 +29,9 @@ export function activateChanges(): () => void {
     registerTaskSubView({
       id: "changes",
       count: (detail) => {
-        const files = currentCandidate(detail)?.files ?? workOf(detail)?.files.length;
+        const files = detail.sheet
+          ? filesIn(detail.sheet)
+          : (currentCandidate(detail)?.files ?? workOf(detail)?.files.length);
         return files === undefined ? null : String(files);
       },
       render: ({ detail }) => createElement(Changes, { key: detail.card.id, detail }),
@@ -69,6 +78,85 @@ export function activateChanges(): () => void {
         when: "projectOpen",
         enabled: canAskAboutLine,
         run: toggleCoverage,
+      },
+      {
+        // `{ task, decision }`: the change that a question proposes, whatever else the task has.
+        id: "factory.changes.proposal",
+        title: "Show a Proposed Change",
+        category: "Software Factory",
+        hidden: true,
+        when: "projectOpen",
+        run: async ({ arg }) => {
+          if (!isProposal(arg)) return;
+          const at: ChangesAt = { decision: arg.decision };
+          await openTaskSubView(arg.task, "changes", at);
+        },
+      },
+      {
+        id: "factory.changes.leaveOut",
+        title: "Leave the File Out of the Commits",
+        description: "Takes the shown file of a task out of its commit. It stays in the folder.",
+        category: "Software Factory",
+        icon: "minus",
+        when: "projectOpen",
+        keyWhen: LIST_CONTEXT,
+        enabled: () => !!shownFile()?.leaveOut,
+        run: () => onShownFile("leaveOut"),
+      },
+      {
+        id: "factory.changes.include",
+        title: "Include the File in the Commits",
+        description: "Adds the shown file of a task in a commit of its own.",
+        category: "Software Factory",
+        icon: "plus",
+        when: "projectOpen",
+        keyWhen: LIST_CONTEXT,
+        enabled: () => !!shownFile()?.include,
+        run: () => onShownFile("include"),
+      },
+      {
+        id: "factory.changes.moveToTask",
+        title: "Move the File to Its Own Task",
+        description: "Takes the shown file of a task out of its change and puts it on the board as a task of its own.",
+        category: "Software Factory",
+        icon: "arrow-right",
+        when: "projectOpen",
+        keyWhen: LIST_CONTEXT,
+        enabled: () => !!shownFile()?.moveToTask,
+        run: () => onShownFile("moveToTask"),
+      },
+      {
+        id: "factory.changes.discard",
+        title: "Discard the File",
+        description: "Takes back what was changed in the shown file of a task, which is left out. Undo brings it back.",
+        category: "Software Factory",
+        icon: "revert",
+        when: "projectOpen",
+        keyWhen: LIST_CONTEXT,
+        enabled: () => !!shownFile()?.discard,
+        run: () => onShownFile("discard"),
+      },
+      {
+        id: "factory.changes.notASecret",
+        title: "Mark the File as Not a Secret",
+        description: "Says that what was found in the shown file of a task is no secret, so that the file goes in.",
+        category: "Software Factory",
+        icon: "check",
+        when: "projectOpen",
+        keyWhen: LIST_CONTEXT,
+        enabled: () => !!shownFile()?.notASecret,
+        run: () => onShownFile("notASecret"),
+      },
+      {
+        id: "factory.changes.editMessage",
+        title: "Edit the Message of the Commit",
+        description: "Changes the message of the commit that has the shown file, until it is pushed.",
+        category: "Software Factory",
+        icon: "edit",
+        when: "projectOpen",
+        keyWhen: LIST_CONTEXT,
+        enabled: () => !!shownFile()?.editMessage,
+        run: () => onShownFile("editMessage"),
       },
     ]),
   ];

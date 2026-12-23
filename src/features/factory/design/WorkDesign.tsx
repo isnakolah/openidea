@@ -7,6 +7,7 @@ import type { DesignBook, DesignPage, TaskCard } from "@/platform/ipc";
 import { Button, EmptyState, Icon, IconButton, Select, Spinner, tooltipAttrs } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { useSaySeen } from "../place/seen";
+import { nameOf, taskName } from "../shared/names";
 import { TaskRef } from "../shared/ui";
 import { loadTask, useFactory } from "../store";
 import { lettersOf } from "./model";
@@ -104,7 +105,7 @@ export function WorkDesign() {
                       <Standing book={book} page={p} card={cardOf(factory, p)} />
                     </span>
                   </span>
-                  {p.task !== null && <span className={styles.ref}>#{p.task}</span>}
+                  {p.task !== null && <span className={styles.ref}>{taskName(p.task)}</span>}
                 </button>
               </li>
             ))}
@@ -242,8 +243,8 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
       card === undefined
         ? undefined
         : card.state === "building"
-          ? tx`#${card.id} is being built now.`
-          : tx`The Builder starts when #${card.id} is in Building.`,
+          ? tx`${nameOf(card)} is being built now.`
+          : tx`The Builder starts when ${nameOf(card)} is in Building.`,
     );
   };
 
@@ -320,7 +321,7 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
           detail={detail}
           onSentBack={(id) => {
             goOn("chosen");
-            say(tx("Sent back with your note."), tx`The Builder works on #${id} again.`);
+            say(tx("Sent back with your note."), tx`The Builder works on ${taskName(id)} again.`);
           }}
         />
       )}

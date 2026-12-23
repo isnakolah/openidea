@@ -9,6 +9,7 @@ import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
 import { Icon, Select, showContextMenu, type SelectOption } from "@/ui";
+import { mayDisturbAgents } from "@/workbench/agentsAtWork";
 import { notifications } from "@/workbench/contributions";
 import styles from "./AgentBranchPicker.module.css";
 
@@ -121,7 +122,7 @@ export function AgentBranchPicker({
     }
   };
 
-  const handleChange = (selected: string) => {
+  const handleChange = async (selected: string) => {
     if (mode === "base") {
       onSelectBase?.(selected);
       return;
@@ -133,6 +134,7 @@ export function AgentBranchPicker({
     const isRemote = !create && branches.some((b) => b.remote && b.name === target);
     const localTarget = isRemote && target.includes("/") ? target.slice(target.indexOf("/") + 1) : target;
 
+    if (!taskId && repo && !(await mayDisturbAgents([repo]))) return;
     setSwitching(true);
     const run = taskId
       ? call(commands.agentCheckoutBranch(taskId, target, create))
@@ -205,7 +207,7 @@ export function AgentBranchPicker({
         options={options}
         customOption={customOption}
         onOpen={onOpen}
-        onChange={handleChange}
+        onChange={(selected) => void handleChange(selected)}
         renderValue={(current) => (
           <span className={styles.branchTrigger}>
             <Icon name="branch" size={13} />

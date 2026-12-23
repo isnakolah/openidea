@@ -5,6 +5,7 @@ import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskPriority, TaskSize } from "@/platform/ipc";
 import { formatBinding, isMacHost } from "@/platform/keymap";
 import { IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
+import { CountText } from "@/ui/motion";
 import { askingCards, filterCount, NO_FILTER, updatesOf, type BoardFilter, type OnlyCards } from "./model";
 import { SyncButton } from "./Sync";
 import { setFilter, setView, type BoardView } from "./view";
@@ -127,11 +128,17 @@ export function BoardTools({
         type="button"
         className={styles.only}
         aria-pressed={filter[key]}
+        aria-label={text}
         onClick={() => setFilter(projectId, { [key]: !filter[key] } satisfies Partial<BoardFilter>)}
         {...tooltipAttrs(tip, undefined, true)}
       >
         <i aria-hidden="true" className={clsx(styles.dot, key === "updates" && styles.info)} />
-        {text}
+        <span className={styles.long}>
+          <CountText value={text} />
+        </span>
+        <span className={styles.short}>
+          <CountText value={count} />
+        </span>
       </button>
     );
   return (

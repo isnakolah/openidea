@@ -13,8 +13,8 @@ export async function addPaths(paths: readonly string[]): Promise<void> {
   if (designs.length) await change({ type: "designAdd", paths: designs });
   else
     notifications().notify({
-      level: "warning",
-      title: tx("The design book takes pages (HTML) and pictures"),
+      level: "info",
+      title: tx("The design book takes pages (HTML) and pictures."),
       userInitiated: true,
     });
 }

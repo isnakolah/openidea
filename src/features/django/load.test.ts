@@ -31,7 +31,7 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
       findFilesNamed: () => ok(ipc.files),
       sdkPythonEffective: (dir: string) => ok(`${dir}/.venv/bin/python`),
       runStop: () => ok(null),
-      runStart: (_config: unknown, channel: (typeof ipc.helps)[number]["channel"]) => {
+      runStart: (_config: unknown, _place: null, channel: (typeof ipc.helps)[number]["channel"]) => {
         const run = ++id;
         ipc.helps.push({ channel, exit: () => ipc.exited({ run }) });
         return ok({ id: run });

@@ -26,7 +26,9 @@
    end state and transitions apply at once, so spinners stand still and popups appear without a
    fade. Animation events still fire. Transitions get no duration at all: with the default
    `transition-property: all`, any non-zero one would make every element, CodeMirror's height
-   gaps included, report its old size for a frame after a change and throw off layout reads. */
+   gaps included, report its old size for a frame after a change and throw off layout reads.
+   Script-driven motion (`src/ui/motion`) is not reached from here: it asks `calm()` and then only fades,
+   in at most 80ms. Its writing dots stand still at one strength, so they are left out of the end state. */
 :root[data-reduce-motion] *,
 :root[data-reduce-motion] *::before,
 :root[data-reduce-motion] *::after {

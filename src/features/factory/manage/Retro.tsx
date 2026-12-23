@@ -1,13 +1,13 @@
 /** Retrospectives: where the time went, what came back, and at most a few proposals to approve. */
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { t, useTx } from "@/platform/i18n";
 import type { BriefLine, FactorySnapshot, Retro, RetroProposal } from "@/platform/ipc";
-import { Button, EmptyState, Select, Spinner, T } from "@/ui";
-import { factoryClient } from "../client";
+import { Button, EmptyState, Select, Spinner, T, tooltipAttrs } from "@/ui";
 import { day, duration } from "../shared/format";
 import { LinkedText, Tag, TaskRef } from "../shared/ui";
 import { useFactory } from "../store";
+import { costOf, sizeOf, spentIn, useRetros } from "./health/retros";
 import { Problem, Section } from "./parts";
 import { change } from "./state";
 import styles from "./manage.module.css";
@@ -95,20 +95,21 @@ function Review({
   onAnswer: (p: RetroProposal, approve: boolean) => Promise<void>;
 }) {
   const tx = useTx();
-  const most = Math.max(...retro.time.map((t) => t.ms), 1);
+  const times = spentIn(retro.time);
+  const most = Math.max(...times.map((s) => s.ms), 1);
   const open = retro.proposals.filter((p) => p.approved === null).length;
   return (
     <div className={styles.two}>
       <div>
         <Section title="Where the time went">
           <div className={styles.times}>
-            {retro.time.map((t) => (
-              <div key={t.what}>
-                <span>{tx(t.what)}</span>
+            {times.map(({ name, ms }) => (
+              <div key={name}>
+                <span>{name}</span>
                 <i>
-                  <i style={{ width: `${(t.ms / most) * 100}%` }} />
+                  <i style={{ width: `${(ms / most) * 100}%` }} />
                 </i>
-                <span>{duration(t.ms)}</span>
+                <span>{duration(ms)}</span>
               </div>
             ))}
           </div>
@@ -123,7 +124,7 @@ function Review({
           <table className={styles.table}>
             <thead>
               <tr>
-                <th>{tx("Work")}</th>
+                <th>{tx("Size")}</th>
                 <th>{tx("Model")}</th>
                 <th>{tx("Tasks")}</th>
                 <th data-end="">{tx("Sent back")}</th>
@@ -131,17 +132,22 @@ function Review({
               </tr>
             </thead>
             <tbody>
-              {retro.models.map((m) => (
-                <tr key={`${m.work}:${m.model}`}>
-                  <td>{m.work}</td>
-                  <td>{m.model}</td>
-                  <td>
-                    <Tasks ids={m.tasks} />
-                  </td>
-                  <td data-end="">{m.sentBack}</td>
-                  <td data-end="">{m.costUsd === null ? tx("Unknown") : `$${m.costUsd.toFixed(2)}`}</td>
-                </tr>
-              ))}
+              {retro.models.map((m) => {
+                const cost = costOf(m);
+                return (
+                  <tr key={`${m.work}:${m.model}`}>
+                    <td>{sizeOf(m)}</td>
+                    <td>{m.model}</td>
+                    <td>
+                      <Tasks ids={m.tasks} />
+                    </td>
+                    <td data-end="">{m.sentBack}</td>
+                    <td data-end="" {...tooltipAttrs(cost.tip, undefined, true)}>
+                      {cost.text}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </Section>
@@ -192,34 +198,13 @@ function Agreed() {
 
 export function RetroSection({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
-  const [retros, setRetros] = useState<Retro[] | null>(null);
+  const { retros, error, busy, read, make: lookBack } = useRetros();
   const [shown, setShown] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const read = useCallback(
-    () =>
-      factoryClient()
-        .retros()
-        .then(
-          (list) => (setRetros(list), setError(null)),
-          (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
-        ),
-    [],
-  );
-  useEffect(() => void read(), [read]);
-  const sorted = [...(retros ?? [])].sort((a, b) => b.toMs - a.toMs);
+  const sorted = retros ?? [];
   const retro = sorted.find((r) => r.id === shown) ?? sorted[0];
   const make = async () => {
-    setBusy(true);
-    try {
-      const made = await factoryClient().retroMake(sorted[0]?.toMs ?? null);
-      await read();
-      setShown(made.id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
+    const made = await lookBack();
+    if (made) setShown(made.id);
   };
   const finished = factory.cards.some((c) => c.state === "done");
   const button = (

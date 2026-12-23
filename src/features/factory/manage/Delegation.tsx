@@ -1,16 +1,14 @@
-/** "What you delegated to the Lead", and "Access the Lead has given": records to open, nothing to answer. */
-import { useState } from "react";
-import { executeAction } from "@/platform/actions";
-import { t, tx, useTx } from "@/platform/i18n";
-import type { FactorySnapshot, Grant, GrantState } from "@/platform/ipc";
-import { Button, Dialog, Icon, T } from "@/ui";
+/** "What you delegated to the Lead" in one look, for Settings, and the order of what the Lead has given. */
+import { tx, useTx } from "@/platform/i18n";
+import type { FactorySnapshot, Grant } from "@/platform/ipc";
+import { Button, Icon, T } from "@/ui";
 import { day, dollars, useStamp } from "../shared/format";
 import { worded } from "../shared/hostWords";
-import { LinkedText, Tag, TaskRef, type Tone } from "../shared/ui";
+import { LinkedText } from "../shared/ui";
 import { act } from "../store";
 import { Protected } from "./EditDialog";
 import { Facts, Lines, LinkButton, Section } from "./parts";
-import { change, editNow, showPopup } from "./state";
+import { openSection, useManage } from "./state";
 import { roleCount } from "./team";
 import styles from "./manage.module.css";
 
@@ -36,6 +34,8 @@ function limitsLine({ limits, usage }: FactorySnapshot): string {
 export function DelegationView({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const stamp = useStamp();
+  // The Settings window has no Factory view to go to.
+  const views = useManage((s) => s.overlays);
   const { delegation: d, limits, plan } = factory;
   const pullRequests = d.landing?.type === "pullRequest";
   const recent = [...plan.changes].sort((a, b) => b.atMs - a.atMs).slice(0, 5);
@@ -112,7 +112,13 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
       </div>
       <Section
         title="Recent uses"
-        action={<LinkButton onClick={() => showPopup("access")}>{tx("Access the Lead has given")}</LinkButton>}
+        action={
+          views && (
+            <LinkButton onClick={() => void openSection("access")}>
+              <T>Access Given</T>
+            </LinkButton>
+          )
+        }
       >
         {recent.length === 0 ? (
           <p className={styles.muted}>
@@ -168,104 +174,9 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
   );
 }
 
-const GRANTS: Record<GrantState, { word: string; tone: Tone }> = {
-  waiting: { word: "Waiting for the Lead", tone: "warning" },
-  active: {
-    get word() {
-      return t("factory.grant.active");
-    },
-    tone: "accent",
-  },
-  used: { word: "Used", tone: "quiet" },
-  ended: { word: "Ended", tone: "quiet" },
-  denied: { word: "Not given", tone: "quiet" },
-  revoked: { word: "Revoked", tone: "quiet" },
-  escalated: { word: "Asked you", tone: "warning" },
-};
-
 /** What still opens a door first, then the newest. */
 export const inLedgerOrder = (grants: readonly Grant[]): Grant[] =>
   [...grants].sort((a, b) => Number(b.state === "active") - Number(a.state === "active") || b.askedMs - a.askedMs);
-
-const given = (g: Grant) =>
-  g.state === "denied" || g.state === "waiting" || g.state === "escalated" ? null : g.answeredMs;
-
-export function AccessView({ factory }: { factory: FactorySnapshot }) {
-  const tx = useTx();
-  const stamp = useStamp();
-  const [asked, setAsked] = useState<string | null>(null);
-  const grants = inLedgerOrder(factory.grants);
-  const yours = factory.decisions.filter((d) => d.kind === "protected" && d.state === "waiting" && d.task !== null);
-  const revoke = async (grant: string) => {
-    setAsked(grant);
-    await change({ type: "revokeAccess", grant }).finally(() => setAsked(null));
-  };
-  return (
-    <div className={styles.stackWide}>
-      <p className={styles.muted}>
-        <T>
-          Extra access, on top of what each role always has. This is a record: nothing here needs an answer. Each entry
-          is also in its task's conversation.
-        </T>
-      </p>
-      {grants.length === 0 ? (
-        <p>
-          <T>The Lead has not given anyone extra access.</T>
-        </p>
-      ) : (
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              {["Task", "What", "Given", "Until", "Used for", "State"].map((h) => (
-                <th key={h}>{tx(h)}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {grants.map((g) => (
-              <tr key={g.id}>
-                <td>
-                  <TaskRef id={g.task} />
-                </td>
-                <td className={styles.target}>
-                  {g.action} <code>{g.target}</code>
-                </td>
-                <td className={styles.nowrap}>
-                  {given(g) === null ? <span className={styles.muted}>{tx("Not given")}</span> : stamp(given(g)!)}
-                </td>
-                <td>
-                  {g.endedMs !== null ? tx`Ended ${stamp(g.endedMs)}` : g.state === "active" ? worded(g.until) : ""}
-                </td>
-                <td className={styles.muted}>
-                  <LinkedText>{g.used ?? g.note ?? g.why}</LinkedText>
-                </td>
-                <td>
-                  <span className={styles.person}>
-                    <Tag tone={GRANTS[g.state].tone}>{GRANTS[g.state].word}</Tag>
-                    {g.state === "active" && (
-                      <Button size="small" disabled={asked === g.id} onClick={() => void revoke(g.id)}>
-                        Revoke
-                      </Button>
-                    )}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <p className={styles.muted}>
-        {tx("Requests outside what you delegated come to you.")}{" "}
-        {yours.map((d) => (
-          <span key={d.id}>
-            <TaskRef id={d.task!} /> {tx("is waiting.")}{" "}
-          </span>
-        ))}
-        <LinkButton onClick={() => showPopup("delegation")}>{tx("What you delegated to the Lead")}</LinkButton>
-      </p>
-    </div>
-  );
-}
 
 export function PauseButton({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
@@ -279,97 +190,5 @@ export function PauseButton({ factory }: { factory: FactorySnapshot }) {
       </Button>
       {!factory.paused && <span className={styles.muted}>{tx("Work stops at a safe point. Nothing is lost.")}</span>}
     </>
-  );
-}
-
-export function DelegationDialog({ factory }: { factory: FactorySnapshot }) {
-  return (
-    <Dialog
-      open
-      title="What you delegated to the Lead"
-      width={820}
-      onClose={() => showPopup(null)}
-      footerStart={<PauseButton factory={factory} />}
-      buttons={[
-        { label: "Change…", role: "extra", onClick: () => editNow("delegation") },
-        { label: "Close", role: "default", autoFocus: true, onClick: () => showPopup(null) },
-      ]}
-    >
-      <div className={styles.form}>
-        <DelegationView factory={factory} />
-      </div>
-    </Dialog>
-  );
-}
-
-export function AccessDialog({ factory }: { factory: FactorySnapshot }) {
-  return (
-    <Dialog
-      open
-      title="Access the Lead has given"
-      width={960}
-      onClose={() => showPopup(null)}
-      footerStart={<PauseButton factory={factory} />}
-      buttons={[{ label: "Close", role: "default", autoFocus: true, onClick: () => showPopup(null) }]}
-    >
-      <div className={styles.form}>
-        <AccessView factory={factory} />
-      </div>
-    </Dialog>
-  );
-}
-
-export function TeamView({ factory }: { factory: FactorySnapshot }) {
-  const tx = useTx();
-  return (
-    <div className={styles.pane}>
-      <Section
-        title="Team and models"
-        action={
-          <>
-            <Button size="small" variant="ghost" onClick={() => void executeAction("factory.team.open")}>
-              Show Who Is at Work
-            </Button>
-            <Button size="small" onClick={() => editNow("team")}>
-              Change…
-            </Button>
-          </>
-        }
-      >
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              {["Role", "Model", "Effort", "If it is not available", "When", "What it does"].map((h) => (
-                <th key={h}>{tx(h)}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {factory.team.map((r) => (
-              <tr key={r.role}>
-                <td>
-                  <b>{roleCount(r)}</b>
-                </td>
-                <td>{r.model ?? tx("Chosen by the Lead")}</td>
-                <td>{r.effort ? tx(r.effort) : tx("Automatic")}</td>
-                <td>{r.fallback.length ? r.fallback.join(", ") : tx("Waits")}</td>
-                <td>{worded(r.when)}</td>
-                <td className={styles.muted}>{worded(r.responsibility)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Section>
-      <Section
-        title="What you delegated to the Lead"
-        action={
-          <Button size="small" onClick={() => editNow("delegation")}>
-            Change…
-          </Button>
-        }
-      >
-        <DelegationView factory={factory} />
-      </Section>
-    </div>
   );
 }

@@ -1,0 +1,208 @@
+.frame {
+  container: overview / inline-size;
+}
+.overview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  line-height: 20px;
+}
+.goal {
+  max-width: 72ch;
+  margin: 0 0 6px;
+  color: var(--fg-strong);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+/* Room for the two buttons */
+.beside {
+  margin-inline-end: 60px;
+}
+
+.buttons {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: 0;
+  display: flex;
+  gap: var(--space-0-5);
+}
+.buttons > button[aria-disabled] {
+  opacity: 0.5;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin-block: 0;
+  padding: 0;
+  list-style: none;
+}
+.lines > li {
+  display: flex;
+  gap: var(--space-2);
+}
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 20px;
+}
+.passed {
+  --icon-color: var(--success);
+}
+.failed {
+  --icon-color: var(--danger);
+}
+.you {
+  --icon-color: var(--warning);
+}
+.open {
+  --icon-color: var(--fg-faint);
+}
+.text {
+  min-width: 0;
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+
+.link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.link:focus-visible,
+.tone:focus-visible,
+.send:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* What was said about it */
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 6px 0 0 22px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--border-content);
+}
+.earlier {
+  align-self: flex-start;
+  font-size: var(--fs-small);
+  line-height: 20px;
+}
+.said {
+  display: flex;
+  gap: var(--space-1-5);
+}
+.said > b {
+  flex: none;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.writing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 20px;
+  color: var(--fg-secondary);
+}
+.undone {
+  color: var(--fg-secondary);
+}
+
+/* One line to write in */
+.form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  height: 32px;
+  margin: 6px 0 0 22px;
+  padding: 0 4px 0 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-popup);
+  background: var(--bg-input);
+  box-sizing: border-box;
+}
+.form:focus-within {
+  border-color: var(--focus-ring);
+}
+.form > input {
+  flex: 1;
+  min-width: 96px;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.form > input::placeholder {
+  color: var(--fg-muted);
+}
+.tone {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tone:hover:not(:disabled) {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg);
+}
+.send {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  --icon-color: currentColor;
+}
+.send:disabled {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-secondary);
+}
+/* The menu has them as well */
+@container overview (max-width: 480px) {
+  .tone {
+    display: none;
+  }
+}
+
+.step {
+  display: flex;
+  margin-top: 8px;
+}

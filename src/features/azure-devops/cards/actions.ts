@@ -16,6 +16,7 @@ import {
   type ChatCardActionArgs,
   type TicketTransitionArgs,
 } from "@/workbench/contributions";
+import { readStatusOf } from "@/features/vcs/store";
 import { confirm } from "@/workbench/messages";
 import { reloadBranchPr, useBranchPr } from "../data/branchPr";
 import { connectedRoot } from "../data/connection";
@@ -65,7 +66,7 @@ export async function createFromDraft(args: ChatCardActionArgs): Promise<void> {
   const description = prDescription(edits.sections);
   setBusy(key, true);
   try {
-    const statuses = await call(commands.vcsStatus());
+    const statuses = await readStatusOf(root);
     const changed = statuses.filter((s) => !s.dir && String(s.path).startsWith(`${root}/`));
     if (changed.length) {
       const paths = changed.map((s) => s.path);

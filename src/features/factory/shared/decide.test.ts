@@ -1,9 +1,17 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setLocale } from "@/platform/i18n";
 import type { DecisionOption } from "@/platform/ipc";
+import { tableForTwo } from "../sample/table";
+import { useFactory } from "../store";
 import { answerWord, inOrder } from "./decide";
+import { worded } from "./hostWords";
+import { withNames } from "./names";
 
-afterEach(() => setLocale("en"));
+const fresh = useFactory.getInitialState();
+afterEach(() => {
+  useFactory.setState(fresh, true);
+  return setLocale("en");
+});
 
 const option = (id: string, label: string, detail: string | null = null, recommended = false): DecisionOption => ({
   id,
@@ -23,6 +31,13 @@ describe("the answers of a question", () => {
     expect(inOrder(asked).map((o) => o.label)).toEqual(["Allow for #50 Only", "Ask for Changes", "Decline"]);
   });
 
+  it("has one name for setting work aside, also in a question from before", async () => {
+    expect(answerWord("Set It Aside")).toBe("Set Aside");
+    await setLocale("zh");
+    expect(answerWord("Set It Aside")).toBe("搁置");
+    expect(answerWord("Set Aside")).toBe("搁置");
+  });
+
   it("reads in the person's language", async () => {
     await setLocale("zh");
     expect(inOrder(asked).map((o) => o.label)).toEqual(["仅允许 #50", "要求修改", "拒绝"]);
@@ -32,6 +47,28 @@ describe("the answers of a question", () => {
     expect(answerWord("Take the Task's")).toBe("保留任务的");
     // The pull request is made here, not looked at.
     expect(answerWord("Open Pull Request")).toBe("创建拉取请求");
+  });
+
+  it("calls a task by the key of its ticket", async () => {
+    const f = tableForTwo();
+    const cards = f.cards.map((c, i) => (i === 0 ? { ...c, ticket: "CRT-733" } : c));
+    useFactory.setState({ factory: { ...f, cards } });
+    expect(answerWord(`Allow for #${cards[0]!.id} Only`)).toBe("Allow for CRT-733 Only");
+    await setLocale("zh");
+    expect(answerWord(`Allow for #${cards[0]!.id} Only`)).toBe("仅允许 CRT-733");
+  });
+
+  it("calls it by that key also where the team no longer gives it back", async () => {
+    const f = tableForTwo();
+    const cards = f.cards.map((c, i) => (i === 0 ? { ...c, ticket: "CRT-733" } : c));
+    useFactory.setState({ factory: { ...f, cards } });
+    const id = cards[0]!.id;
+    const begun = `The team has begun #${id}. Use Set Aside to stop it.`;
+    const unknown = `Nothing shows how #${id} was before the team had it.`;
+    expect(withNames(worded(begun))).toBe("The team has begun CRT-733. Use Set Aside to stop it.");
+    await setLocale("zh");
+    expect(withNames(worded(begun))).toBe("团队已开始处理 CRT-733。请使用“搁置”停止它。");
+    expect(withNames(worded(unknown))).toBe("没有记录显示团队接手之前 CRT-733 是什么样。");
   });
 
   it("keeps what an agent wrote for its own question", async () => {

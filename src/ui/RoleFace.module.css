@@ -1,0 +1,55 @@
+.face {
+  --icon-color: currentcolor;
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-color: color-mix(in srgb, var(--face) 40%, transparent);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--face) 16%, transparent);
+  color: color-mix(in srgb, var(--face) 76%, var(--fg-strong));
+  font-weight: 600;
+  line-height: 1;
+}
+
+.lead {
+  --face: var(--role-lead);
+}
+
+.builder {
+  --face: var(--role-builder);
+}
+
+.face.committer {
+  --face: color-mix(in srgb, var(--danger) 55%, var(--warning));
+
+  color: color-mix(in srgb, var(--face) 80%, var(--fg-strong));
+}
+
+.tester {
+  --face: var(--role-tester);
+}
+
+.reviewer,
+.pullRequest {
+  --face: var(--role-reviewer);
+}
+
+.jira {
+  --face: var(--info);
+}
+
+.face.plain {
+  border-color: var(--border-strong);
+  background: none;
+  color: var(--fg-secondary);
+}
+
+.face.you {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--fg-on-accent);
+}

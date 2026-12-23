@@ -24,14 +24,13 @@ export function LinkButton({ label, children, onClick }: { label?: string; child
   );
 }
 
-export function Head({ title, text, end }: { title: string; text: string; end?: ReactNode }) {
+export function Head({ title, text }: { title: string; text: string }) {
   return (
     <div className={styles.head}>
       <div>
         <h1>{title}</h1>
         <p className={styles.muted}>{text}</p>
       </div>
-      {end}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { setLocale } from "@/platform/i18n";
 import { currentScene, setScene } from "../sample/scene";
 import { tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
@@ -19,6 +20,23 @@ it("names a member's task and gives the Lead's session the question that waits",
   expect(lead.question!.proposed).toBe("hold.ts +8 −7");
   expect(sessionWork.of("s-Lead")).toBe(lead);
   expect(sessionWork.of("somebody else's")).toBeNull();
+});
+
+it("calls the task by the key of its ticket", () => {
+  const cards = factory.cards.map((c) => (c.id === 44 ? { ...c, ticket: "CRT-733" } : c));
+  useFactory.setState({ factory: { ...factory, cards } });
+  expect(sessionWork.of("s-Builder-2")!.title).toBe("CRT-733 Payment recovery copy");
+});
+
+it("says what a member does in the person's language", async () => {
+  const members = factory.members.map((m) => ({ ...m, activity: "Starts as soon as there is room." }));
+  await setLocale("zh");
+  try {
+    useFactory.setState({ factory: { ...factory, members } });
+    expect(sessionWork.of("s-Builder-2")!.line).toBe("有空位时立即开始。");
+  } finally {
+    await setLocale("en");
+  }
 });
 
 it("answers with an option, takes words as a wish for changes, and never guesses", async () => {

@@ -161,7 +161,7 @@ async function removeFrame(frame: DesignFrame) {
   if (!(await change({ type: "designFrameRemove", frame: frame.id }))) return;
   notifications().notify({
     level: "info",
-    title: translate`Removed ${frame.title}`,
+    title: translate`Removed ${frame.title}.`,
     key: `design-remove-${frame.id}`,
     system: false,
     actions: [{ label: "Undo", undo: true, run: () => void putFrame({ ...frame, holder: null }) }],
@@ -478,7 +478,9 @@ export function ChoiceCanvas({ book, page, choice }: { book: DesignBook; page: D
 
 /** The task a choice is for: what is built from the chosen one. */
 function Fed({ task }: { task: number }) {
-  const title = useFactory((s) => s.factory?.cards.find((c) => c.id === task)?.title);
+  const title = useFactory(({ factory }) =>
+    factory ? [...factory.cards, ...factory.setAside].find((c) => c.id === task)?.title : undefined,
+  );
   return <TaskRef id={task} title={title} />;
 }
 

@@ -1,28 +1,53 @@
-/** The "Factory setup" tab: reading, checking and the one review of a project without a factory. */
-import { useEffect, type KeyboardEvent } from "react";
+/** The "Factory setup" tab: the one review of a project made from an idea. An existing project is set up on Work. */
+import { useEffect, type KeyboardEvent, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { hasPrimaryModifier } from "@/platform/keymap";
 import { useTx } from "@/platform/i18n";
 import { Button, EmptyState, IconButton, Spinner, T } from "@/ui";
+import { worded } from "../shared/hostWords";
 import { Note } from "../shared/ui";
 import { useFactory } from "../store";
-import { Findings } from "./Findings";
-import { Reading } from "./Reading";
+import { makeTitle, useProjectName } from "./page/names";
 import { Review, start } from "./Review";
-import { loadSetup, startSetup, useSetup, type SetupStep } from "./store";
-import { wantTab } from "./tabFollows";
+import { cancelReading, isUnaccepted, loadSetup, useSetup } from "./store";
+import { wantTab } from "./wanted";
 import styles from "./setup.module.css";
 
-const closeTab = () => void executeAction("factory.setup.background");
+/** The tab is still there from the last session, but its review is not: where to go on. */
+function Elsewhere({ inSetup }: { inSetup: boolean }) {
+  const tx = useTx();
+  const project = useProjectName();
+  const factory = useFactory((s) => s.factory);
+  const lead = (action: string, label: ReactNode) => (
+    <Button variant="primary" onClick={() => void executeAction(action)}>
+      {label}
+    </Button>
+  );
+  if (factory)
+    return <EmptyState title="This project has a factory" actions={lead("factory.board.open", tx("Open the Board"))} />;
+  if (inSetup)
+    return (
+      <EmptyState
+        title="This project is set up on the Work tab"
+        actions={lead("factory.setup.open", tx("Open the Board"))}
+      />
+    );
+  return (
+    <EmptyState
+      title="This project has no factory"
+      actions={lead("factory.setup.enable", project ? makeTitle(project) : tx("Make This Project a Factory"))}
+    />
+  );
+}
 
 export function SetupTab() {
   const tx = useTx();
-  const { setup, step, moved, busy, error } = useSetup();
-  const factory = useFactory((s) => s.factory);
+  const { setup, moved, busy } = useSetup();
+  const review = isUnaccepted(setup) && setup.idea !== null ? setup : null;
   useEffect(() => {
     if (useSetup.getState().setup === undefined) void loadSetup();
   }, []);
-  const id = setup?.id;
+  const id = review?.id;
   useEffect(() => {
     if (id) wantTab(id);
   }, [id]);
@@ -35,41 +60,30 @@ export function SetupTab() {
         </EmptyState>
       </div>
     );
-  if (setup === null)
+  if (!review)
     return (
       <div className={styles.tab}>
-        {factory ? (
-          <EmptyState
-            title="This project has a factory"
-            actions={
-              <Button variant="primary" onClick={() => void executeAction("factory.board.open")}>
-                Open the Board
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState
-            title="Enable Factory"
-            actions={
-              <Button variant="primary" disabled={busy} onClick={() => void enable()}>
-                Read This Project
-              </Button>
-            }
-          >
-            <T>The factory reads commits, worktrees, past agent sessions and connected trackers. It writes nothing.</T>
-            {error && (
-              <p className={styles.error} role="alert">
-                {error}
-              </p>
-            )}
-          </EmptyState>
-        )}
+        <Elsewhere inSetup={isUnaccepted(setup)} />
+      </div>
+    );
+  if (review.reading)
+    return (
+      <div className={styles.tab}>
+        <EmptyState
+          title="The Lead is thinking it through"
+          actions={
+            <Button disabled={busy} onClick={() => void cancelReading()}>
+              Stop
+            </Button>
+          }
+        >
+          <Spinner size={14} />
+        </EmptyState>
       </div>
     );
 
-  const shown: SetupStep = setup.reading ? "read" : step;
   const onKeyDown = (e: KeyboardEvent) => {
-    if (shown !== "review" || e.key !== "Enter" || !hasPrimaryModifier(e.nativeEvent)) return;
+    if (e.key !== "Enter" || !hasPrimaryModifier(e.nativeEvent)) return;
     e.preventDefault();
     e.stopPropagation();
     void start();
@@ -91,18 +105,8 @@ export function SetupTab() {
           <T>The review changed while you were looking at it. This is the newer one; your last change was not made.</T>
         </Note>
       )}
-      {setup.external === "inspect" && (
-        <Note tone="info">
-          <T>Another tool already runs this project. The factory can show its work, but it changes nothing.</T>
-        </Note>
-      )}
-      {setup.error && <Note tone="danger">{setup.error}</Note>}
-      {shown === "read" && <Reading setup={setup} onBackground={closeTab} />}
-      {shown === "check" && <Findings setup={setup} />}
-      {shown === "review" && <Review setup={setup} />}
+      {review.error && <Note tone="danger">{worded(review.error)}</Note>}
+      <Review setup={review} />
     </div>
   );
 }
-
-/** Reads everything that is connected; a reading stopped earlier continues. */
-export const enable = () => startSetup({ idea: null, kind: null, sources: null, host: null });

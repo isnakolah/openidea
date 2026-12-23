@@ -8,22 +8,25 @@ import {
   type FoundTask,
   type Setup,
   type SetupEdit,
+  type SetupLine,
+  type SetupLook,
   type SetupStart,
 } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 import { factoryClient } from "../client";
+import { worded } from "../shared/hostWords";
 import { refreshFactory, useFactory } from "../store";
 
-/** Reading the history, checking what was found, the review itself. */
-export type SetupStep = "read" | "check" | "review";
+/** What the page says about the project, each in a cell of its own. */
+export type FactId = "build" | "tests" | "run" | "finish" | "only" | "limits" | "follow" | "tickets" | "left";
+
+/** Where a project without a factory is on its way to one. */
+export type SetupPhase = "start" | "reading" | "stopped" | "question" | "ready" | "started";
 
 interface SetupState {
   /** `undefined` until it was asked for; `null` when no review is open. */
   setup: Setup | null | undefined;
-  step: SetupStep;
-  /** What the evidence side shows: a correction or a found task. */
-  shown: string | null;
   /** A change on its way; the controls wait for it. */
   busy: boolean;
   /** Why the last request was refused, in the host's words. */
@@ -34,51 +37,67 @@ interface SetupState {
   stopped: boolean;
   /** Values an owner's edit replaced, for the review's Undo. */
   before: Pick<Setup, "limits" | "team" | "delegation"> | null;
+  /** The quick look at the project, before anything is read. */
+  look: SetupLook | null;
+  /** The fact or the found card whose popover is open. */
+  open: { fact: FactId } | { card: string } | null;
+  /** What was found is shown again over the running board. */
+  foundShown: boolean;
+  /** This window made the project's repository. */
+  repositoryMade: boolean;
 }
 
 const EMPTY: SetupState = {
   setup: undefined,
-  step: "read",
-  shown: null,
   busy: false,
   error: null,
   moved: false,
   stopped: false,
   before: null,
+  look: null,
+  open: null,
+  foundShown: false,
+  repositoryMade: false,
 };
 
 export const useSetup = create<SetupState>(() => EMPTY);
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const message = (e: unknown) => worded(e instanceof Error ? e.message : String(e));
 
 /** Answers of an earlier project or request are dropped. */
 let turn = 0;
+/** The reading asked for last, for those that were overtaken by it. */
+let latest: { turn: number; asked: Promise<Setup | null> } | null = null;
 
 function show(setup: Setup | null) {
   useSetup.setState((s) => ({
     setup,
-    // A review left open earlier goes on where the person has something to do.
-    step: s.setup || !setup || setup.reading ? s.step : openCorrections(setup).length ? "check" : "review",
     before: s.before ?? (setup && !setup.reading ? pick(setup) : null),
   }));
 }
 
 const pick = ({ limits, team, delegation }: Setup) => ({ limits, team, delegation });
 
-export async function loadSetup(): Promise<Setup | null> {
+export function loadSetup(): Promise<Setup | null> {
   const mine = ++turn;
+  const asked = read(mine);
+  latest = { turn: mine, asked };
+  return asked;
+}
+
+async function read(mine: number): Promise<Setup | null> {
+  const overtaken = () => (latest && latest.turn > mine ? latest.asked : (useSetup.getState().setup ?? null));
   try {
     const setup = await factoryClient().setup();
-    if (mine !== turn) return null;
+    if (mine !== turn) return overtaken();
     const { setup: now } = useSetup.getState();
     // An edit answered while this was on its way.
     if (setup && now?.id === setup.id && setup.revision < now.revision) return now;
     show(setup);
     return setup;
   } catch (e) {
-    if (mine === turn) {
-      useSetup.setState((s) => ({ setup: s.setup ?? null, error: message(e) }));
-    }
+    if (mine !== turn) return overtaken();
+    useSetup.setState((s) => ({ setup: s.setup ?? null, error: message(e) }));
     return null;
   }
 }
@@ -105,17 +124,25 @@ export async function startSetup(start: SetupStart): Promise<Setup | null> {
   const setup = await request(() => factoryClient().setupStart(start));
   if (setup) {
     show(setup);
-    useSetup.setState({ stopped: false, step: setup.idea === null ? "read" : "review" });
+    useSetup.setState({ stopped: false });
   }
   return setup;
 }
 
-export async function editSetup(edit: SetupEdit): Promise<boolean> {
-  const { setup, busy } = useSetup.getState();
-  if (!setup || busy) return false;
-  const next = await request(() => factoryClient().setupEdit(setup.revision, edit));
-  if (next) show(next);
-  return next !== null;
+/** Changes go one after the other, each at the revision the one before it made. */
+let edits: Promise<unknown> = Promise.resolve();
+
+export function editSetup(edit: SetupEdit): Promise<boolean> {
+  const id = useSetup.getState().setup?.id;
+  const sent = edits.then(async () => {
+    const { setup } = useSetup.getState();
+    if (!setup || setup.id !== id) return false;
+    const next = await request(() => factoryClient().setupEdit(setup.revision, edit));
+    if (next) show(next);
+    return next !== null;
+  });
+  edits = sent;
+  return sent;
 }
 
 export async function cancelReading(): Promise<void> {
@@ -125,31 +152,114 @@ export async function cancelReading(): Promise<void> {
     return true;
   });
   if (!done) return void loadSetup();
-  useSetup.setState((s) => ({ stopped: true, setup: s.setup && { ...s.setup, reading: false } }));
+  useSetup.setState((s) => ({ stopped: true, setup: s.setup && { ...s.setup, reading: false, stopped: true } }));
 }
+
+let accepting = false;
 
 /** Accepts the review as it is shown. True once the factory runs. */
 export async function acceptSetup(): Promise<boolean> {
-  const { setup, busy } = useSetup.getState();
-  if (!setup || busy || blockers(setup).length) return false;
-  const done = await request(async () => {
-    await factoryClient().activate(setup.revision);
+  if (accepting) return false;
+  accepting = true;
+  try {
+    await edits;
+    const { setup } = useSetup.getState();
+    if (!setup || setup.acceptedMs != null) return false;
+    const stops = blockers(setup);
+    if (stops.length) {
+      useSetup.setState({ error: stops.join(" ") });
+      return false;
+    }
+    const done = await request(async () => {
+      await factoryClient().activate(setup.revision);
+      return true;
+    });
+    if (!done) return false;
+    turn++;
+    await refreshFactory();
+    // What was found stays to be read.
+    useSetup.setState(({ look }) => ({ ...EMPTY, look, setup: { ...setup, acceptedMs: Date.now() } }));
+    await loadSetup();
     return true;
-  });
-  if (!done) return false;
+  } finally {
+    accepting = false;
+  }
+}
+
+/** Asks the host for something that has no revision; why it was refused is kept in `error`. */
+async function ask(run: () => Promise<void>): Promise<boolean> {
+  useSetup.setState({ busy: true, error: null });
+  try {
+    await run();
+    return true;
+  } catch (e) {
+    useSetup.setState({ error: message(e) });
+    return false;
+  } finally {
+    useSetup.setState({ busy: false });
+  }
+}
+
+/** What is there, in a moment and without reading it; `null` when that can't be told. */
+export async function lookAtProject(): Promise<SetupLook | null> {
+  const root = useProject.getState().project?.root;
+  const look = await factoryClient()
+    .setupLook()
+    .catch(() => null);
+  if (useProject.getState().project?.root !== root) return null;
+  if (look) useSetup.setState({ look });
+  return look;
+}
+
+/** Takes the start back: the plan is open again, as it was. */
+export async function undoStart(): Promise<boolean> {
+  if (!(await ask(() => factoryClient().undoStart()))) return false;
   turn++;
-  useSetup.setState({ ...EMPTY, setup: null });
+  useSetup.setState((s) => ({ open: null, foundShown: false, setup: s.setup && { ...s.setup, acceptedMs: null } }));
+  // The setup first: without one that is open the Work tab would go with the factory.
+  await loadSetup();
   await refreshFactory();
-  // The board's note says that nothing else changed, so it stays away when an existing file did.
-  const untouched = setup.files.every((f) => !f.exists);
-  useFactory.setState({ started: untouched ? setup.files.length : null });
   return true;
 }
 
-/** Neither answered nor left to the Lead. */
-export const isOpen = (c: Correction): boolean => c.answer === null && !c.unsure;
+/** Removes what was read. Nothing in the project changes. */
+export async function forgetFound(): Promise<boolean> {
+  if (!(await ask(() => factoryClient().setupForget()))) return false;
+  turn++;
+  useSetup.setState({ ...EMPTY, setup: null });
+  return true;
+}
 
-export const openCorrections = (setup: Setup): Correction[] => setup.corrections.filter(isOpen);
+/** Makes the project's repository, with a first commit of `files`. */
+export async function makeRepository(files: string[], text: string): Promise<boolean> {
+  const made = await ask(() => factoryClient().setupRepository(files, text));
+  if (made) useSetup.setState({ repositoryMade: true });
+  return made;
+}
+
+/** Read or being read, and nothing was started from it. */
+export const isUnaccepted = (setup: Setup | null | undefined): setup is Setup => !!setup && setup.acceptedMs == null;
+
+/** The cards the team starts with, in the Lead's order. */
+export const teamCards = (setup: Setup): FoundTask[] =>
+  planned(setup)
+    .filter((f) => f.whose === "team")
+    .sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER));
+
+const isQuestion = (line: SetupLine) => line.question === "first" && !line.answered;
+
+export function setupPhase({ setup }: { setup: Setup | null | undefined }): SetupPhase {
+  if (!setup) return "start";
+  if (setup.acceptedMs != null) return "started";
+  if (setup.reading) return "reading";
+  if (setup.stopped) return "stopped";
+  return setup.talk?.some(isQuestion) && !teamCards(setup).length ? "question" : "ready";
+}
+
+/** Neither answered nor left to the Lead. */
+const isOpen = (c: Correction): boolean => c.answer === null && !c.unsure;
+
+const openCorrections = (setup: Setup): Correction[] => setup.corrections.filter(isOpen);
 
 /** What has to happen before the review can be accepted. */
 export function blockers(setup: Setup): string[] {
@@ -159,15 +269,13 @@ export function blockers(setup: Setup): string[] {
   if (needed === 1) out.push(tx("1 question about your history needs an answer."));
   else if (needed) out.push(tx`${needed} questions about your history need an answer.`);
   if (setup.external === "inspect") out.push(tx("Another tool already runs this project."));
-  if (!setup.delegation.goal.trim()) out.push(tx("The goal is empty."));
+  // The goal of an existing project comes from its first card.
+  if (setup.idea !== null && !setup.delegation.goal.trim()) out.push(tx("The goal is empty."));
   return out;
 }
 
-export const planned = (setup: Setup): FoundTask[] =>
+const planned = (setup: Setup): FoundTask[] =>
   setup.found.filter((t) => t.accepted && (t.state === "toDo" || t.state === "started"));
-
-export const delivered = (setup: Setup): FoundTask[] =>
-  setup.found.filter((t) => t.accepted && (t.state === "delivered" || t.state === "verified"));
 
 /** Follows the window's project; a review left open is found again after a restart. */
 export function startSetupStore(): () => void {
@@ -178,7 +286,11 @@ export function startSetupStore(): () => void {
     void loadSetup();
   });
   const offChanged = onIdeEvent("factoryChanged", () => {
-    if (useSetup.getState().setup) void loadSetup();
+    if (isUnaccepted(useSetup.getState().setup)) void loadSetup();
+  });
+  // Another window can take the start back.
+  const offFactory = useFactory.subscribe((s, before) => {
+    if (s.factory === null && before.factory && useSetup.getState().setup) void loadSetup();
   });
   // Events sent while the server was out of reach never came.
   const offRemote = useRemote.subscribe((s, before) => {
@@ -187,6 +299,7 @@ export function startSetupStore(): () => void {
   return () => {
     off();
     offChanged();
+    offFactory();
     offRemote();
     turn++;
   };

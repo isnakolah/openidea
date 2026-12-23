@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { useFormFactor } from "@/platform/formFactor";
@@ -20,7 +20,15 @@ import {
 import { useRowHeight } from "@/ui/density";
 import type { RunConfig } from "@/platform/ipc";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
-import { runExecutors, useRunExecutors } from "@/workbench/contributions";
+import {
+  placeItems,
+  runExecutors,
+  useRunExecutors,
+  useWorkPlace,
+  useWorkPlaces,
+  type PlaceItem,
+  type WorkPlace,
+} from "@/workbench/contributions";
 import { useProject } from "@/platform/project";
 import { commandLine, configIcon, groupConfigs } from "./configs";
 import { configFolder } from "./configRoot";
@@ -36,6 +44,7 @@ import { targetName } from "./remote";
 import {
   canDeleteConfig,
   CURRENT_FILE,
+  debugSession,
   deleteConfig,
   MAX_RECENT,
   saveTemporary,
@@ -48,6 +57,8 @@ import {
 } from "./store";
 import { showRunConsole, useRunProcesses, type RunProcess } from "./processes";
 import { putOnTop, useShownConfigId } from "./top";
+import { matchesRun, placedRuns, useWaitingStarts, type PlacedRun } from "./placed";
+import { placedMenu, PlacedRuns, showOutput } from "./PlacedRuns";
 import { ProcessRow, processMenu, useMinuteClock } from "./ProcessRow";
 import controlStyles from "./RunControl.module.css";
 import styles from "./Run.module.css";
@@ -67,6 +78,11 @@ type Row =
     }
   | { type: "running"; key: string; count: number }
   | { type: "process"; key: string; process: RunProcess }
+  /** With a factory: a run of any place, or a start that waits (drawn above the list). */
+  | { type: "run"; key: string; run: PlacedRun }
+  /** With a factory: what can be started in this place only. */
+  | { type: "item"; key: string; item: PlaceItem }
+  | { type: "nothing"; key: string }
   | { type: "config"; key: string; config: RunConfig; indices: number[] | null }
   | { type: "all"; key: string; count: number; expanded: boolean }
   | { type: "edit"; key: string }
@@ -74,6 +90,7 @@ type Row =
   | { type: "save"; key: string; config: RunConfig };
 
 const ROW = 24;
+const PLACED_ROW = 26;
 const SEPARATOR = 9;
 const CURRENT_FILE_LABEL = "Current File";
 const MIN_WIDTH = 400;
@@ -185,6 +202,31 @@ export function processRows(processes: readonly RunProcess[], query: string): Ro
   ];
 }
 
+/**
+ * With a factory: "Start in CRT-733" over the configurations, and "Only in CRT-733" over what that task
+ * brings. A few configurations are one short list; more keep Pinned, Recent and All Configurations.
+ */
+function placedRows(
+  rows: readonly Row[],
+  { short, place, query, found }: { short: boolean; place: WorkPlace; query: string; found: boolean },
+): Row[] {
+  const last = rows.at(-1)!;
+  const isLine = (r: Row) => r.type === "section" && !r.label;
+  const start = rows.slice(0, -1).filter((r) => !short || r.type !== "section");
+  while (start.length && isLine(start.at(-1)!)) start.pop();
+  const items = place.isProject ? [] : placeItems(place).filter((i) => !query || fuzzyMatch(i.label, query));
+  const shown: Row[] = [];
+  if (start.length) shown.push({ type: "section", key: "section:start", label: tx`Start in ${place.ref}` }, ...start);
+  if (items.length)
+    shown.push(
+      { type: "section", key: "section:only", label: tx`Only in ${place.ref}` },
+      ...items.map((item): Row => ({ type: "item", key: `item:${item.id}`, item })),
+    );
+  if (!shown.length && !found) shown.push({ type: "nothing", key: "nothing" });
+  if (shown.length) shown.push({ type: "section", key: "sep:edit", label: "" });
+  return [...shown, last];
+}
+
 const runningTitle = (count: number) => tx`Running · ${count}`;
 
 const heightOf = (r: Row, rowHeight: number) => (r.type === "section" && !r.label ? SEPARATOR : rowHeight);
@@ -253,7 +295,11 @@ export function mnemonics(rows: readonly Row[]): Map<string, number> {
 function ConfigChooser() {
   const mode = useRun((s) => s.chooserMode);
   const phone = useFormFactor((s) => s.formFactor === "phone");
-  const rowHeight = useRowHeight(phone ? 32 : ROW);
+  const place = useWorkPlace();
+  // Without a factory there is one place, and the chooser is what it always was.
+  const placed = useWorkPlaces((s) => s.factory) && place !== null;
+  const places = useWorkPlaces((s) => s.places);
+  const rowHeight = useRowHeight(phone ? 32 : placed ? PLACED_ROW : ROW);
   const configs = useRun((s) => s.configs);
   const project = useProject((s) => s.project);
   const selectedId = useRun((s) => s.selectedId);
@@ -268,9 +314,15 @@ function ConfigChooser() {
   const shownId = useShownConfigId();
   const now = useMinuteClock();
   const [query, setQuery] = useState("");
+  const waiting = useWaitingStarts(placed, place);
+  const runs = placed
+    ? placedRuns(processes, waiting?.starts ?? [], places, place).filter((r) => matchesRun(r, query))
+    : [];
+  const short =
+    placed && !pinned.length && cmakeChooserConfigs(configs).length < MAX_RECENT && !configs.some(isCMakeProjectConfig);
   // A running configuration is its process; one that allows several instances can still start another.
   const runningIds = configs
-    .filter((c) => !c.allowParallel && processes.some((p) => p.configId === c.id))
+    .filter((c) => !placed && !c.allowParallel && processes.some((p) => p.configId === c.id))
     .map((c) => c.id)
     .join("\n");
   const configRows = useMemo(
@@ -281,29 +333,39 @@ function ConfigChooser() {
         configs.find((c) => c.id === selectedId),
         temporary,
         pinned,
-        recent,
+        short ? [] : recent,
         allExpanded,
-        collapsedGroups,
+        short ? [] : collapsedGroups,
         new Set(runningIds.split("\n")),
       ),
-    [configs, query, selectedId, temporary, pinned, recent, allExpanded, collapsedGroups, runningIds],
+    [configs, query, selectedId, temporary, pinned, recent, allExpanded, collapsedGroups, runningIds, short],
   );
-  const rows = [...processRows(processes, query), ...configRows];
-  const isSection = (r: Row) => r.type === "section" || r.type === "running";
-  const [active, setActive] = useState(() =>
-    rows.findIndex(
+  const listed = placed
+    ? placedRows(configRows, { short, place, query, found: runs.length > 0 })
+    : [...processRows(processes, query), ...configRows];
+  // The runs have rows of their own above the list; the keyboard goes through both.
+  const rows: Row[] = [...runs.map((run): Row => ({ type: "run", key: run.key, run })), ...listed];
+  const isSection = (r: Row) => r.type === "section" || r.type === "running" || r.type === "nothing";
+  const [active, setActiveRow] = useState(() => {
+    const index = rows.findIndex(
       (r) =>
-        (r.type === "config" && r.config.id === selectedId) ||
+        (r.type === "config" && r.config.id === (placed ? shownId : selectedId)) ||
+        (r.type === "run" && r.run.here && r.run.configId !== null && r.run.configId === shownId) ||
         (r.type === "process" && r.process.configId !== null && r.process.configId === shownId) ||
         (r.type === "current" && selectedId === CURRENT_FILE),
-    ),
-  );
+    );
+    return { index, key: rows[index]?.key ?? null };
+  });
+  const setActive = (index: number) => setActiveRow({ index, key: rows[index]?.key ?? null });
   // The configuration whose actions menu (⋮) is open.
   const [menu, setMenu] = useState<{ name: string; anchor: Element; items: MenuItem[] } | null>(null);
   const [anchor] = useState(anchorElement);
   const width = useMemo(() => chooserWidth(cmakeChooserConfigs(configs), anchor), [configs, anchor]);
+  // Runs of other places come and go while the chooser is open: the row stays the same one.
+  const kept = placed && active.key !== null ? rows.findIndex((r) => r.key === active.key) : -1;
+  const at = kept < 0 ? active.index : kept;
   // Negative: the first row that can be selected (on opening without a visible selection, after a search).
-  const clamped = active < 0 ? firstSelectable(rows, isSection) : Math.min(active, rows.length - 1);
+  const clamped = at < 0 ? firstSelectable(rows, isSection) : Math.min(at, rows.length - 1);
   const numbers = useMemo(
     () => (mode === "select" || query ? new Map<string, number>() : mnemonics(configRows)),
     [mode, query, configRows],
@@ -340,6 +402,14 @@ function ConfigChooser() {
       void saveTemporary(row.config.id);
       return;
     }
+    if (row.type === "item") {
+      row.item.run();
+      return;
+    }
+    if (row.type === "run") {
+      activateRun(row.run, how);
+      return;
+    }
     if (row.type === "current") {
       selectConfig(CURRENT_FILE);
       if (how === "run" || how === "debug")
@@ -363,8 +433,24 @@ function ConfigChooser() {
     if (row.type !== "config") return;
     selectConfig(row.config.id);
     if (how === "edit") void executeAction("run.editConfigs", row.config.id);
-    if (how === "run") void startRun(row.config);
+    // The title bar's Run starts it in the place the window works in.
+    if (how === "run") void (placed ? executeAction("run.run", "widget") : startRun(row.config));
     if (how === "debug") void executeAction("run.debug");
+  };
+
+  /** A run comes to the title bar with its console; the selection stays for the next start. */
+  const activateRun = (run: PlacedRun, how: "select" | "run" | "debug" | "edit") => {
+    const { process, configId } = run;
+    if (run.waits || !process) {
+      void executeAction("factory.limits.open");
+      return;
+    }
+    const known = configId !== null && configs.some((c) => c.id === configId);
+    if (known) putOnTop(configId);
+    if (how === "edit" && known) void executeAction("run.editConfigs", configId);
+    else if (how === "run") process.rerun?.();
+    else if (how === "debug" && process.session) debugSession(process.session.id);
+    else showOutput(process);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -379,18 +465,19 @@ function ConfigChooser() {
     // IDEA: → opens the configuration's actions, as its ⋮ button does.
     if (
       e.key === "ArrowRight" &&
-      (row?.type === "config" || row?.type === "process") &&
+      (row?.type === "config" || row?.type === "process" || row?.type === "run") &&
       input().selectionStart === query.length
     ) {
       const anchor = document.querySelector("[data-lead] [data-chooser-more]")?.closest("[role='option']");
       if (anchor) {
         e.preventDefault();
         if (row.type === "config") openMenu(row.config, anchor);
+        else if (row.type === "run") openRunMenu(row.run, anchor);
         else openProcessMenu(row.process, anchor);
         return;
       }
     }
-    if (e.key === "F4" && (row?.type === "config" || row?.type === "process")) {
+    if (e.key === "F4" && (row?.type === "config" || row?.type === "process" || row?.type === "run")) {
       e.preventDefault();
       activate(row, "edit");
       return;
@@ -423,7 +510,7 @@ function ConfigChooser() {
   };
 
   const height = Math.min(
-    rows.reduce((sum, r) => sum + heightOf(r, rowHeight), 0),
+    listed.reduce((sum, r) => sum + heightOf(r, rowHeight), 0),
     (configs.some(isCMakeProjectConfig) ? 26 : 14) * rowHeight,
   );
 
@@ -468,6 +555,35 @@ function ConfigChooser() {
     ]);
     if (items.length) setMenu({ name: p.name, anchor: at, items });
   };
+  const openRunMenu = (run: PlacedRun, at: Element) => {
+    const config = configs.find((c) => c.id === run.configId);
+    const items = placedMenu(
+      run,
+      config,
+      close,
+      config
+        ? [
+            {
+              label: "Edit…",
+              icon: "edit",
+              run: () => {
+                close();
+                void executeAction("run.editConfigs", config.id);
+              },
+            },
+            pinItem(config),
+          ]
+        : [],
+    );
+    if (items.length) setMenu({ name: run.ref ? `${run.name} · ${run.ref}` : run.name, anchor: at, items });
+  };
+  const chosen = (id: string): ReactNode =>
+    placed && id === shownId ? (
+      <>
+        <Icon name="check" size={14} label={tx("Chosen")} className={styles.chooserCheck} />
+        <span className={styles.chooserPush} />
+      </>
+    ) : null;
   const more = (c: RunConfig) => (
     <IconButton
       icon="more"
@@ -491,8 +607,8 @@ function ConfigChooser() {
       onClose={close}
       placement="bottom-end"
       aria-label="Run/Debug Configurations"
-      className={styles.chooser}
-      style={{ width }}
+      className={clsx(styles.chooser, placed && styles.placed)}
+      style={placed ? { maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100vh - 80px)" } : { width }}
       trapFocus
     >
       {mode !== "select" && (
@@ -507,24 +623,41 @@ function ConfigChooser() {
             setQuery(v);
             setActive(-1);
           }}
-          placeholder="Search configurations"
-          aria-label="Search configurations"
+          placeholder={placed ? "Search configurations and runs" : "Search configurations"}
+          aria-label={placed ? "Search configurations and runs" : "Search configurations"}
           data-autofocus=""
           onKeyDown={onKeyDown}
           variant="bare"
         />
         <IconButton action="run.reloadConfigs" icon="refresh" size="small" />
       </div>
+      {runs.length > 0 && (
+        <PlacedRuns
+          runs={runs}
+          why={waiting?.why ?? null}
+          now={now}
+          shownId={shownId}
+          active={clamped < runs.length ? clamped : -1}
+          settled={waiting !== null}
+          onActive={setActive}
+          onActivate={(run) => activate({ type: "run", key: run.key, run })}
+          onMore={openRunMenu}
+          onClose={close}
+        />
+      )}
+      {runs.length > 0 && <div className={styles.chooserLine} role="separator" />}
       <div className={styles.chooserViewport} style={{ height }}>
         <List<Row>
           aria-label="Configurations"
           className={styles.chooserList}
-          items={rows}
+          items={listed}
           getKey={(r) => r.key}
           isSection={isSection}
           sectionHeightOf={(r) => (r.type === "section" && !r.label ? SEPARATOR : undefined)}
           renderSection={(r) =>
-            r.type === "running" ? (
+            r.type === "nothing" ? (
+              <T>Nothing has this name</T>
+            ) : r.type === "running" ? (
               <span className={controlStyles.running}>
                 <span>{runningTitle(r.count)}</span>
                 {r.count > 1 && (
@@ -565,8 +698,8 @@ function ConfigChooser() {
               <span className={styles.chooserSeparator} role="separator" />
             )
           }
-          activeIndex={clamped}
-          onActiveChange={setActive}
+          activeIndex={clamped - runs.length}
+          onActiveChange={(i) => setActive(i + runs.length)}
           focusable={false}
           hoverSelects={!phone}
           rowHeight={rowHeight}
@@ -582,6 +715,32 @@ function ConfigChooser() {
                   onClose={close}
                   onMore={process.session || process.configId ? (at) => openProcessMenu(process, at) : undefined}
                 />
+              );
+            }
+            if (r.type === "item") {
+              return (
+                <span className={styles.chooserRow}>
+                  <span className={styles.chooserIcon}>{r.item.icon}</span>
+                  <span className={styles.chooserName} title={r.item.label}>
+                    {r.item.label}
+                  </span>
+                  <span className={styles.chooserNote}>{r.item.detail}</span>
+                  {!phone && isActive && (
+                    <span className={styles.chooserActions}>
+                      <IconButton
+                        icon="run"
+                        size="small"
+                        iconSize={11}
+                        title={tx`Run '${r.item.label}'`}
+                        tabIndex={-1}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          activate(r);
+                        }}
+                      />
+                    </span>
+                  )}
+                </span>
               );
             }
             if (r.type === "save") {
@@ -643,9 +802,17 @@ function ConfigChooser() {
                   />
                 </span>
                 {numbers.size > 0 && <span className={styles.chooserMnemonic}>{numbers.get(r.key) ?? ""}</span>}
-                <span className={clsx(styles.chooserName, c.id === selectedId && styles.chooserSelected)} title={name}>
+                <span
+                  className={clsx(
+                    styles.chooserName,
+                    c.id === (placed ? shownId : selectedId) && styles.chooserSelected,
+                    placed && c.id === shownId && styles.chooserChosen,
+                  )}
+                  title={name}
+                >
                   {r.indices ? <HighlightedText text={name} indices={r.indices} /> : name}
                 </span>
+                {chosen(c.id)}
                 {folder && (
                   <span className={styles.chooserMuted} title={folder.root}>
                     {folder.name}

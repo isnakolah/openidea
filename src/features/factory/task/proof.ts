@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import type { FactoryProofData, Proof } from "@/platform/ipc";
 import { factoryClient } from "../client";
+import { worded } from "../shared/hostWords";
 
 /** The evidence that was asked for: its check brings it into view once, then this is `null` again. */
 export const usePickedProof = create<{ digest: string | null }>(() => ({ digest: null }));
@@ -18,7 +19,8 @@ export function useRead<T>(key: string | null, read: () => Promise<T>): Loaded<T
     read().then(
       (data) => live && setResult({ key, loaded: { state: "ready", data } }),
       (e: unknown) =>
-        live && setResult({ key, loaded: { state: "failed", why: e instanceof Error ? e.message : String(e) } }),
+        live &&
+        setResult({ key, loaded: { state: "failed", why: worded(e instanceof Error ? e.message : String(e)) } }),
     );
     return () => {
       live = false;

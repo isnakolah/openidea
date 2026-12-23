@@ -3,12 +3,15 @@ import type { TitleItemContribution } from "./contributions";
 import {
   defaultToolbar,
   editableToolbar,
+  PLACE_WIDGET,
   PROJECT_WIDGET,
   resolveToolbar,
+  RUN_LEAD_GROUP,
   SEARCH_ENTRY,
   toggleWidget,
   VCS_WIDGET,
   widgetIcon,
+  withPlace,
 } from "./mainToolbar";
 
 const item = (id: string, align: "left" | "right", priority: number): TitleItemContribution => ({
@@ -18,6 +21,8 @@ const item = (id: string, align: "left" | "right", priority: number): TitleItemC
   component: () => null,
 });
 const items = [item("run.widget", "right", 10), item("build.project", "right", 0), item(VCS_WIDGET, "left", 0)];
+/** As with a factory. */
+const placed = [...items, item(PLACE_WIDGET, "right", -2)];
 
 describe("main toolbar layout", () => {
   it("defaults to the project and VCS widgets, contributed widgets by priority, then Search Everywhere", () => {
@@ -84,5 +89,57 @@ describe("main toolbar layout", () => {
     // The "Version Control" fallback shown before a repository is detected.
     expect(widgetIcon(VCS_WIDGET, new Map())).toBe("branch");
     expect(widgetIcon("run.widget", byId)).toBe("main-menu");
+  });
+});
+
+describe("the place of Build and Run in the main toolbar", () => {
+  it("stands before Build and Run, and what sits in a group is no entry of its own", () => {
+    const lead = { ...item("run.lead", "right", -3), group: RUN_LEAD_GROUP };
+    expect(defaultToolbar([...placed, lead]).right).toEqual([
+      PLACE_WIDGET,
+      "build.project",
+      "run.widget",
+      SEARCH_ENTRY,
+    ]);
+  });
+
+  it("comes into a saved layout of the previous version beside Build and Run, wherever they are", () => {
+    const right = { left: ["project", VCS_WIDGET], right: ["build.project", "run.widget", SEARCH_ENTRY], hidden: [] };
+    expect(resolveToolbar(right, placed).right).toEqual([PLACE_WIDGET, "build.project", "run.widget", SEARCH_ENTRY]);
+    const left = { left: ["project", "run.widget"], right: ["build.project", SEARCH_ENTRY], hidden: [VCS_WIDGET] };
+    expect(resolveToolbar(left, placed)).toEqual({
+      left: ["project", PLACE_WIDGET, "build.project", "run.widget"],
+      center: [],
+      right: [SEARCH_ENTRY],
+    });
+  });
+
+  it("keeps Build with Run in a layout from when Run's group showed it, and hidden with it", () => {
+    const apart = { left: ["project"], center: ["run.widget"], right: ["build.project"], hidden: [VCS_WIDGET] };
+    expect(resolveToolbar(apart, items)).toEqual({
+      left: ["project"],
+      center: ["build.project", "run.widget"],
+      right: [],
+    });
+    const hidden = { left: ["project"], right: ["build.project"], hidden: ["run.widget", VCS_WIDGET] };
+    expect(resolveToolbar(hidden, items).right).toEqual([]);
+    expect(editableToolbar(hidden, items).hidden).toEqual(["run.widget", VCS_WIDGET, "build.project"]);
+    // One that lists the place was made since: Build stays where it was put.
+    const since = { ...apart, right: ["build.project", PLACE_WIDGET] };
+    expect(resolveToolbar(since, placed)).toMatchObject({ center: ["run.widget"], right: since.right });
+  });
+
+  it("isn't listed without a factory, and isn't lost when the layout is changed there", () => {
+    const saved = { left: ["project", PLACE_WIDGET, VCS_WIDGET], right: ["build.project", "run.widget"], hidden: [] };
+    const layout = editableToolbar(saved, items);
+    expect(layout.left).toEqual(["project", VCS_WIDGET]);
+    expect(withPlace(layout, saved).left).toEqual(["project", PLACE_WIDGET, VCS_WIDGET]);
+
+    const away = { ...saved, left: ["project", VCS_WIDGET], hidden: [PLACE_WIDGET] };
+    expect(editableToolbar(away, items).hidden).toEqual([]);
+    expect(withPlace(editableToolbar(away, items), away).hidden).toEqual([PLACE_WIDGET]);
+
+    // Never seen before: at its default place, so that the layout counts as made since.
+    expect(withPlace(defaultToolbar(items), null).right[0]).toBe(PLACE_WIDGET);
   });
 });

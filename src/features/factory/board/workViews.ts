@@ -14,7 +14,8 @@ const TITLES: readonly [WorkView, string][] = [
   ["standup", "Standup"],
   ["design", "Design"],
   ["browser", "Browser"],
-  ["health", "Health"],
+  // Its id is what is kept and asked for since it was Health alone.
+  ["health", "Factory"],
 ];
 
 export const WORK_VIEWS: readonly WorkView[] = TITLES.map(([id]) => id);
@@ -29,6 +30,12 @@ export interface WorkViewEntry {
   dot?: (factory: FactorySnapshot) => string | null;
   /** Blue instead of amber: something to read, nothing that waits. */
   tone?: "warning" | "info";
+  /** A number on the view's tab, shown above 0. */
+  count?: (factory: FactorySnapshot) => number;
+  /** The tab's tooltip; beside a number it is part of the tab's name too. */
+  tip?: (factory: FactorySnapshot) => string;
+  /** It was asked for by its name, not gone back to: it shows what that name says. */
+  named?: () => void;
   render: () => ReactNode;
 }
 
@@ -42,8 +49,13 @@ export function registerWorkView(entry: WorkViewEntry): () => void {
 
 export const useWorkEntries = (): readonly WorkViewEntry[] => useEntries((s) => s.entries);
 
-/** Opens the Work tab on `view`. */
-export async function openWorkView(view: WorkView): Promise<void> {
+/** Opens the Work tab on `view`; `left`: as it was left, not on what its name says. */
+export async function openWorkView(view: WorkView, how: "named" | "left" = "named"): Promise<void> {
+  if (how === "named")
+    useEntries
+      .getState()
+      .entries.find((e) => e.id === view)
+      ?.named?.();
   const project = useFactory.getState().factory?.projectId;
   if (project) setView(project, { view, resume: false, adding: false });
   await openTab(BOARD);

@@ -40,10 +40,11 @@ import {
   type EditorDocContext,
   type ScrollbarMark,
 } from "@/editor/api";
+import { changeLines } from "./agentGuard";
 import { renamedFromPath } from "./changes";
 import { currentHunkText, lineStarts, rollbackEdit } from "./hunks";
 import { hasIndex, onStagingAreaChange, stagingAreaOn } from "./staging";
-import { hasNoCommits, repoOf, statusOf, useVcs } from "./store";
+import { hasNoCommits, knownRoots, repoOf, statusOf, useVcs } from "./store";
 import { tx } from "@/platform/i18n";
 import { runOp } from "./ops";
 
@@ -414,7 +415,7 @@ class HunkFetcher implements PluginValue {
     this.unsub = useVcs.subscribe((s, prev) => {
       const repositoryChanged =
         s.available !== prev.available ||
-        (s.roots !== prev.roots && repoOf(this.path, s.roots) !== repoOf(this.path, prev.roots));
+        (s.roots !== prev.roots && repoOf(this.path, knownRoots(s)) !== repoOf(this.path, knownRoots(prev)));
       if (repositoryChanged) this.linkedHistoryProbe = undefined;
       const historyStatusChanged = hasNoCommits(s.byPath.get(this.path)) !== hasNoCommits(prev.byPath.get(this.path));
       if (s.version !== prev.version || repositoryChanged || historyStatusChanged) this.schedule(60);
@@ -636,21 +637,26 @@ export function hunksInSelection(state: EditorState): EditorHunk[] {
 export function rollbackHunks({ view, path, hunks }: GutterChangeTarget): boolean {
   const eligible = hunks.filter((hunk) => (!hunk.staging || hunk.staging.unstaged) && editableHunk(view, hunk));
   if (!eligible.length || view.state.readOnly) return false;
-  const apply = () =>
-    view.dispatch({
-      changes: eligible.map((hunk) => ({
-        from: hunk.from,
-        to: hunk.to,
-        insert: hunk.staging?.indexText ?? hunk.oldText,
-      })),
-      userEvent: "input.rollback",
-      scrollIntoView: true,
-    });
-  if (eligible[0]!.staging) {
-    void editStagingHunks({ view, path, hunks: eligible }, tx("Rollback"), apply, false);
-  } else {
-    apply();
-  }
+  const { doc } = view.state;
+  changeLines(path, () => {
+    // The agent may have written the file while the question was open: other lines are not taken back.
+    if (view.state.doc !== doc) return;
+    const apply = () =>
+      view.dispatch({
+        changes: eligible.map((hunk) => ({
+          from: hunk.from,
+          to: hunk.to,
+          insert: hunk.staging?.indexText ?? hunk.oldText,
+        })),
+        userEvent: "input.rollback",
+        scrollIntoView: true,
+      });
+    if (eligible[0]!.staging) {
+      void editStagingHunks({ view, path, hunks: eligible }, tx("Rollback"), apply, false);
+    } else {
+      apply();
+    }
+  });
   return true;
 }
 

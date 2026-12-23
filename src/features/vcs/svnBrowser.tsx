@@ -40,9 +40,13 @@ function parentUrl(url: string): string {
 }
 
 export function openSvnRepositoryBrowser(initialUrl?: string, initialRevision?: string) {
-  openDialog((close) => (
-    <SvnRepositoryBrowserDialog initialUrl={initialUrl} initialRevision={initialRevision} onClose={close} />
-  ));
+  openDialog(
+    (close) => <SvnRepositoryBrowserDialog initialUrl={initialUrl} initialRevision={initialRevision} onClose={close} />,
+    undefined,
+    {
+      anywhere: true,
+    },
+  );
 }
 
 export interface PickedSvnTarget {
@@ -59,14 +63,18 @@ export function pickSvnRemoteTarget(initialUrl?: string, initialRevision?: strin
       close();
       resolve(value);
     };
-    openDialog((close) => (
-      <SvnRepositoryBrowserDialog
-        initialUrl={initialUrl}
-        initialRevision={initialRevision}
-        onPick={(url, revision) => finish({ url, revision }, close)}
-        onClose={() => finish(null, close)}
-      />
-    ));
+    openDialog(
+      (close) => (
+        <SvnRepositoryBrowserDialog
+          initialUrl={initialUrl}
+          initialRevision={initialRevision}
+          onPick={(url, revision) => finish({ url, revision }, close)}
+          onClose={() => finish(null, close)}
+        />
+      ),
+      undefined,
+      { anywhere: true },
+    );
   });
 }
 
@@ -75,9 +83,13 @@ export async function pickSvnRemoteUrl(initialUrl?: string): Promise<string | nu
 }
 
 export function openSvnExportDialog(initialSource?: string, initialRevision?: string) {
-  openDialog((close) => (
-    <SvnExportDialog initialSource={initialSource} initialRevision={initialRevision} onClose={close} />
-  ));
+  openDialog(
+    (close) => <SvnExportDialog initialSource={initialSource} initialRevision={initialRevision} onClose={close} />,
+    undefined,
+    {
+      anywhere: true,
+    },
+  );
 }
 
 type DetailTab = "history" | "preview";

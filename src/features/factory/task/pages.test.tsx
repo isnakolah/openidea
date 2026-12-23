@@ -1,9 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
 import type { DiffData } from "@/features/vcs/diffInput";
 import type { FactorySnapshot, JiraIssue, TaskDetail } from "@/platform/ipc";
-import type { EditorInput } from "@/workbench/contributions";
+import { pickedAgent, type EditorInput } from "@/workbench/contributions";
 import { keepSeen, useLooked } from "../board/updates";
 import { at } from "../sample/people";
 import { lateOrdersFailed } from "../sample/activity";
@@ -11,17 +10,15 @@ import { decision, tableForTwo } from "../sample/table";
 import { patchAToB, INSET, PAY_FOOTER, ROOT } from "../sample/task-files";
 import { holdDecision, task41, task47, task50 } from "../sample/task-others";
 import { task42 } from "../sample/task42";
-import { usageDetail } from "../sample/usage";
 import { useFactory } from "../store";
 import { activateChanges } from "./activateChanges";
 import { ChangesPage } from "./ChangesPage";
 import { forgetPlaces } from "./changesView";
-import { rememberTicket } from "./jira";
+import { forgetTickets, rememberTicket } from "./jira";
 import { landOn, usePlace } from "./open";
 import { beforeIt, candidateOf, tabKey, type TaskView } from "./places";
 import { TaskPage } from "./TaskPage";
 import { openTaskSubView, registerTaskSubView, type TaskSubViewAt } from "./taskViews";
-import { short, tokensOf, turnsOf } from "./usage";
 
 const world = vi.hoisted(() => ({
   opened: vi.fn(),
@@ -30,6 +27,7 @@ const world = vi.hoisted(() => ({
   work: vi.fn(),
   file: vi.fn(async (path: string) => `now ${path}`),
   run: vi.fn(async () => true),
+  url: vi.fn(),
   place: false,
 }));
 vi.mock("@/platform/ipc", async (load) => ({ ...(await load<object>()), isTauri: () => true }));
@@ -38,6 +36,7 @@ vi.mock("@/platform/actions", async (load) => ({
   executeAction: world.run,
   getAction: () => (world.place ? {} : undefined),
 }));
+vi.mock("@/platform/openUrl", () => ({ openExternalUrl: world.url }));
 vi.mock("@/platform/project", async (load) => ({
   ...(await load<object>()),
   useProject: Object.assign((pick: (s: object) => unknown) => pick({ project: { root: ROOT } }), {
@@ -49,7 +48,12 @@ vi.mock("@/workbench/contributions", async (load) => ({
   ...(await load<object>()),
   editorService: () => ({ openInput: world.opened }),
 }));
-vi.mock("./Activity", () => ({ TaskActivity: ({ last }: { last?: ReactNode }) => <div role="log">{last}</div> }));
+// These three have tests of their own; here is only where they stand.
+vi.mock("./Activity", () => ({ Activity: () => <div role="log" /> }));
+vi.mock("./ActivityBox", () => ({ Chat: () => <textarea aria-label="Chat" /> }));
+vi.mock("./Details", () => ({
+  Details: ({ over }: { over: boolean }) => <aside aria-label="Details" data-over={over} />,
+}));
 vi.mock("@/features/vcs/DiffEditor", () => ({
   DiffEditor: ({ input }: { input: EditorInput }) => {
     world.shown(input.data);
@@ -75,6 +79,7 @@ beforeEach(() => {
   forgetPlaces();
   world.diff.mockResolvedValue(patchAToB);
   world.work.mockResolvedValue({ base: "", diff: "" });
+  forgetTickets();
   useFactory.setState(useFactory.getInitialState(), true);
   usePlace.setState({ from: null, show: null, land: null });
 });
@@ -183,42 +188,59 @@ const open = (detail: TaskDetail, over: Partial<FactorySnapshot> = {}, view: Tas
   const tab = { task: id, view };
   return render(<TaskPage input={{ kind: "factory.task", key: tabKey(tab), data: tab } as EditorInput} />);
 };
-const properties = () => screen.getByRole("complementary", { name: "Properties" });
+const header = () => within(screen.getByRole("heading", { level: 1 }).closest("header")!);
+const details = () => screen.queryByRole("complementary", { name: "Details" });
+/** What keeps the task, over its overview. */
+const strip = () => screen.getByRole("status");
 
 describe("the page of a task", () => {
   it("says what works, and why something does not", () => {
     const { container } = open(task42("10:24"));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Finish mobile checkout");
-    expect(properties()).toHaveTextContent(/Status.*Building/);
+    expect(header().getByText("Building")).toBeInTheDocument();
     expect(container.querySelectorAll("[data-check]")).toHaveLength(6);
-    expect(screen.getByText("5 of 6, 1 failed")).toBeInTheDocument();
+    expect(screen.getByText("5 of 6 pass, 1 failed")).toBeInTheDocument();
     expect(container.querySelector("[data-check=failed]")).toHaveTextContent("sits on top of Pay");
     expect(container.querySelector("[data-check=passed]")).not.toHaveTextContent("Tested, it passes");
   });
 
   it("opens a check to what each agent did for it, and a line of it to its proof", () => {
     open(task42("10:24"));
+    // A criterion that failed is open at first; the way there is behind its result.
     const check = screen.getByRole("button", { name: /Pay is visible and reachable at 375 px/ });
-    expect(check).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(check);
     expect(check).toHaveAttribute("aria-expanded", "true");
-    const done = within(check.closest("li")!);
-    expect(done.getByText("Built in try A")).toBeInTheDocument();
-    const shown = done.getAllByRole("button").find((b) => b !== check)!;
-    fireEvent.click(shown);
+    const row = check.closest("li")!;
+    expect(within(row).queryByText("Built in try A")).toBeNull();
+    fireEvent.click(within(row).getByRole("button", { name: "Show what each agent did" }));
+    expect(within(row).getByText("Built in try A")).toBeInTheDocument();
+    fireEvent.click(row.querySelector('[data-tooltip="Opens the proof"]')!);
     expect(world.run).toHaveBeenCalledWith("factory.task.proof", expect.objectContaining({ proof: expect.anything() }));
   });
 
   it("says that a task that asks is with the person", () => {
     open(task50(), { decisions: [holdDecision] });
-    expect(properties()).toHaveTextContent("You, to answer");
+    expect(header().getByText("Needs you")).toBeInTheDocument();
   });
 
-  it("opens the ticket in the IDE, by its key", () => {
+  it("leads from the key of its ticket to Jira, when it is known where that is", () => {
     const ticket = { key: "CRT-722", title: "Clearer declined-card message", kind: "Bug", url: null };
-    open({ ...task42("10:10"), ticket });
-    fireEvent.click(within(properties()).getByRole("button", { name: "CRT-722" }));
-    expect(world.run).toHaveBeenCalledWith("factory.ticket.open", { key: "CRT-722" });
+    const { unmount } = open({ ...task42("10:10"), ticket });
+    expect(header().getByRole("button", { name: "CRT-722" })).toBeDisabled();
+    unmount();
+    const url = "https://jira.example.test/browse/CRT-722";
+    open({ ...task42("10:10"), ticket: { ...ticket, url } });
+    const key = header().getByRole("button", { name: "CRT-722" });
+    expect(key.dataset.tooltip).toBe("A Jira issue, linked automatically. Opens CRT-722 in Jira");
+    fireEvent.click(key);
+    expect(world.url).toHaveBeenCalledWith(url);
+    expect(world.run).not.toHaveBeenCalledWith("factory.ticket.open", expect.anything());
+  });
+
+  it("says what was agreed besides the criteria, and what it found", () => {
+    open({ ...task42("10:10"), excludes: ["Gift cards"], personJudges: ["The tone."], findings: "The page is slow." });
+    expect(screen.getByText("Not part of it: Gift cards")).toBeInTheDocument();
+    expect(screen.getByText("Only you can judge: The tone.")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "What it found" })).getByText("The page is slow.")).toBeVisible();
   });
 
   it("opens the ticket of a planned task that the team linked by itself, not one that was handed over", () => {
@@ -234,36 +256,16 @@ describe("the page of a task", () => {
     };
     const shown = () => within(screen.getByRole("region", { name: "Jira ticket" }));
     const { unmount } = open({ ...planned, changes: [change] });
-    expect(shown().getByRole("button", { name: "Less" })).toHaveAttribute("aria-expanded", "true");
+    expect(shown().getByRole("button", { name: "Fold the Ticket" })).toHaveAttribute("aria-expanded", "true");
     unmount();
     open({ ...planned, changes: [] });
-    expect(shown().getByRole("button", { name: "Read" })).toHaveAttribute("aria-expanded", "false");
+    expect(shown().getByRole("button", { name: "Read the Whole Ticket" })).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("names the branch beside the task, but not one that is called what its folder is called", () => {
-    const base = task42("10:10");
-    const at = (branch: string) => ({ ...base, workspace: { ...base.workspace, path: "/work/task-42", branch } });
-    const { unmount } = open(at("task/task-42"));
-    expect(within(properties()).queryByText("Branch")).toBeNull();
-    expect(properties()).toHaveTextContent("Worktreetask-42");
-    unmount();
-    open(at("fix/late-orders"));
-    expect(properties()).toHaveTextContent("Branchfix/late-orders");
-  });
-
-  it("tells what a finished task cost", () => {
+  it("says what works now once it is finished", () => {
     open(task41());
     expect(screen.getByRole("heading", { name: "What works now" })).toBeInTheDocument();
-    expect(properties()).toHaveTextContent("Spent$3.20");
-    expect(properties()).toHaveTextContent("Nobody, it is done");
-  });
-
-  it("says how many tokens the money bought, once its agents have used any", () => {
-    const detail = usageDetail();
-    const tokens = tokensOf(turnsOf(detail.usage!.sessions)).all;
-    open(detail);
-    expect(tokens).toBeGreaterThan(0);
-    expect(properties()).toHaveTextContent(new RegExp(`Spent\\$\\d+\\.\\d\\d, ${short(tokens)} tokens`));
+    expect(header().getByText("Done")).toBeInTheDocument();
   });
 
   it("keeps what changed in Jira on the page of the task that was opened for it", async () => {
@@ -281,27 +283,18 @@ describe("the page of a task", () => {
         factory: { ...s.factory!, cards: s.factory!.cards.map((c) => ({ ...c, update: null })) },
       })),
     );
-    expect(screen.getByRole("region", { name: "Jira ticket" })).toHaveTextContent(
-      /Changed .* ago: Ida Holm: Moved to Testing/,
-    );
+    const changed = within(screen.getByRole("region", { name: "Jira ticket" })).getByText(/^Changed .* ago$/);
+    expect(changed.dataset.tooltip).toBe("Ida Holm: Moved to Testing");
     act(() => useFactory.setState({ openTask: null }));
     expect(useLooked.getState().update).toBeNull();
     stop();
   });
 
-  it("leaves out what a planned task does not have yet", () => {
-    open(task47());
-    expect(properties()).toHaveTextContent("StartedNot yet");
-    expect(properties()).toHaveTextContent("Nobody yet");
-    for (const label of ["Branch", "Worktree", "Changes", "Pull request"])
-      expect(within(properties()).queryByText(label)).toBeNull();
-  });
-
   it("offers to restart whoever does not answer", () => {
     const detail = task42("10:24");
     open({ ...detail, silence: { member: "Builder-1", sinceMs: at("10:18"), restarts: 0 } });
-    expect(screen.getByText("Stuck")).toBeInTheDocument();
-    const said = within(screen.getByRole("log"));
+    expect(header().getByText("Stuck")).toBeInTheDocument();
+    const said = within(strip());
     expect(said.getByText(/The Builder has not answered since 10:18/)).toBeInTheDocument();
     expect(said.getByRole("button", { name: "Give It to Another Builder" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Restart It Now" }));
@@ -311,30 +304,32 @@ describe("the page of a task", () => {
   describe("when its branch changed the same lines", () => {
     const conflict = { branch: "main", files: [PAY_FOOTER], atMs: at("10:20"), withPerson: false };
     const asked = decision("merge-42-A-1", "Which ones stay?", at("10:22"), { kind: "stuck", task: 42 });
-    const said = () => screen.getByRole("log");
 
     it("says that the Builder brings both together, and offers the merge", () => {
       open({ ...task42("10:24"), conflict });
-      expect(said()).toHaveTextContent(/main changed the same lines as this task.*The Builder is bringing both/);
-      expect(said()).toHaveTextContent("PayFooter.tsx");
-      fireEvent.click(within(said()).getByRole("button", { name: "Open the Merge" }));
+      expect(strip()).toHaveTextContent(/main changed the same lines as this task.*The Builder is bringing both/);
+      expect(strip()).toHaveTextContent("PayFooter.tsx");
+      fireEvent.click(within(strip()).getByRole("button", { name: "Open the Merge" }));
       expect(world.run).toHaveBeenCalledWith("factory.task.merge", { task: 42 });
     });
 
-    it("leaves the answers to the question that waits for the person", () => {
+    it("leaves the answers and the merge to the question that waits for the person", () => {
       const detail = task42("10:24");
       open(
         { ...detail, card: { ...detail.card, state: "needsYou" }, conflict: { ...conflict, withPerson: true } },
         { decisions: [asked] },
       );
-      expect(said()).toBeEmptyDOMElement();
+      expect(strip()).toHaveTextContent("Which ones stay?");
+      expect(within(strip()).queryByRole("button", { name: "Open the Merge" })).toBeNull();
     });
 
     it("says that it is checked again once the person merged it", () => {
       const merged = { ...asked, state: "answered" as const, answer: "merged", answeredMs: at("10:23") };
       open({ ...task42("10:24"), conflict, decisions: [merged] });
-      expect(said()).toHaveTextContent("You brought main and this task together. It is checked again before it lands.");
-      expect(within(said()).queryByRole("button")).toBeNull();
+      expect(strip()).toHaveTextContent(
+        "You brought main and this task together. It is checked again before it lands.",
+      );
+      expect(within(strip()).queryByRole("button")).toBeNull();
     });
   });
 });
@@ -376,8 +371,21 @@ describe("the views of a task", () => {
   it("show their page in place of the overview", () => {
     open(task42("10:24"), {}, "usage");
     expect(screen.getByText("What it took")).toBeInTheDocument();
-    expect(screen.queryByRole("complementary", { name: "Properties" })).toBeNull();
+    expect(details()).toBeNull();
     expect(screen.getByRole("button", { name: /^Usage/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("are in the menu too, the open one checked: a narrow page has no room for them", async () => {
+    open(task42("10:24"), {}, "usage");
+    fireEvent.click(screen.getByRole("button", { name: "More About This Task" }));
+    const usageItem = await screen.findByRole("menuitemcheckbox", { name: /^Usage/ });
+    expect(usageItem).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menuitemcheckbox", { name: /^Changes/ })).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(usageItem);
+    expect(world.opened).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { task: 42, view: "place" } }),
+      expect.anything(),
+    );
   });
 
   it("are not there before anything is made", () => {
@@ -407,10 +415,9 @@ describe("work that is not handed over", () => {
   });
   afterEach(() => off());
 
-  it("is counted in the header and beside the task", async () => {
+  it("is counted in the header", async () => {
     open(building());
-    expect(await within(properties()).findByText("1 file, +3 −0")).toBeInTheDocument();
-    expect(tab()).toHaveTextContent("Changes1");
+    await vi.waitFor(() => expect(tab()).toHaveTextContent("Changes1"));
     expect(world.work).toHaveBeenCalledWith(52);
   });
 
@@ -422,7 +429,7 @@ describe("work that is not handed over", () => {
     open(building({ workspace: { ...workspace, state: "none", path: null } }));
     await act(async () => {});
     expect(world.work).not.toHaveBeenCalled();
-    expect(within(properties()).queryByText("Changes")).toBeNull();
+    expect(tab()).toBeNull();
   });
 
   it("reads as not finished, against where it started, with the files as they are now", async () => {
@@ -506,8 +513,56 @@ describe("the keyboard", () => {
   });
 });
 
+describe("a narrow page", () => {
+  const wide = (width: number) =>
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width, height: 700 } as DOMRect);
+  const button = () => header().getByRole("button", { name: "Details" });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("has its details beside it while there is room", () => {
+    wide(900);
+    open(task42("10:24"));
+    expect(details()).toHaveAttribute("data-over", "false");
+  });
+
+  it("opens its details over the page, and gives the keyboard back when they close", () => {
+    wide(600);
+    const { container } = open(task42("10:24"));
+    expect(details()).toBeNull();
+    const chat = screen.getByLabelText<HTMLTextAreaElement>("Chat");
+    fireEvent.change(chat, { target: { value: "Half a thought" } });
+    fireEvent.click(button());
+    expect(details()).toHaveAttribute("data-over", "true");
+    expect(button()).toHaveAttribute("aria-pressed", "true");
+    // The page under it is the same one: what was written there stays.
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Chat")).toBe(chat);
+    expect(chat.value).toBe("Half a thought");
+    fireEvent.click(container.querySelector("[class*=away]")!);
+    expect(details()).toBeNull();
+    expect(button()).toHaveFocus();
+  });
+
+  it("closes them with Escape before it leaves the page", () => {
+    wide(600);
+    const { container } = open(task42("10:24"));
+    fireEvent.click(button());
+    const page = container.querySelector("[data-task-scroll]")!;
+    fireEvent.keyDown(page, { key: "Escape" });
+    expect(details()).toBeNull();
+    expect(pickedAgent()).toBe("task:42");
+    fireEvent.keyDown(page, { key: "Escape" });
+    expect(pickedAgent()).toBe("lead");
+  });
+
+  it("has none while one of its views is open", () => {
+    wide(600);
+    open(task42("10:24"), {}, "links");
+    expect(header().queryByRole("button", { name: "Details" })).toBeNull();
+  });
+});
+
 describe("a task in review", () => {
-  it("shows its ticket and its pull request, each with a way to open it", () => {
+  it("says so, with the key of its ticket", () => {
     const base = task42("10:10");
     const detail: TaskDetail = {
       ...base,
@@ -518,7 +573,7 @@ describe("a task in review", () => {
         pullRequest: {
           provider: "azureDevOps",
           id: 8768,
-          url: "https://dev.azure.com/example/project/_git/repo/pullrequest/8768",
+          url: "https://dev.example.test/orders/pullrequest/8768",
           title: "[CRT-722] Clearer declined-card message",
           source: "fix/CRT-722-declined-card-message",
           target: "main",
@@ -538,14 +593,11 @@ describe("a task in review", () => {
         key: "CRT-722",
         title: "Clearer declined-card message",
         kind: "Bug",
-        url: "https://jira.example/CRT-722",
+        url: "https://jira.example.test/browse/CRT-722",
       },
     };
     open(detail);
-    expect(properties()).toHaveTextContent(/Status.*In review/);
-    expect(properties()).toHaveTextContent("8768open, 2 comments");
-    expect(properties()).toHaveTextContent("Buildbuild running");
-    expect(within(properties()).getByRole("button", { name: "8768" })).toBeInTheDocument();
-    expect(within(properties()).getByRole("button", { name: "CRT-722" })).toBeInTheDocument();
+    expect(header().getByText("In review")).toBeInTheDocument();
+    expect(header().getByRole("button", { name: "CRT-722" })).toBeEnabled();
   });
 });

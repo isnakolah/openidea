@@ -3,33 +3,24 @@
   flex: none;
   align-items: center;
   gap: var(--space-2);
-  min-height: 40px;
+  height: 40px;
   padding: 0 8px 0 6px;
   box-sizing: border-box;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
 }
 .header > * {
   flex: none;
-}
-.stuck {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 22px;
-  padding: 0 8px;
-  border-radius: var(--radius-tab);
-  background: var(--bg-elev);
-  color: var(--fg);
-  font-size: var(--fs-small);
 }
 .id {
   color: var(--fg-muted);
   font-family: var(--font-mono);
   font-size: var(--fs-small);
+  white-space: nowrap;
 }
 .header > h1 {
   flex: 0 1 auto;
-  min-width: 0;
+  /* Which task it is stays readable, whatever else is there. */
+  min-width: 120px;
   margin: 0;
   overflow: hidden;
   color: var(--fg-strong);
@@ -37,8 +28,10 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-  /* What follows stands at the right. */
-  margin-inline-end: auto;
+}
+.header > .grow {
+  flex: 1 0 0;
+  margin-inline-start: calc(-1 * var(--space-2));
 }
 .views {
   display: flex;
@@ -66,7 +59,8 @@
   color: var(--fg-strong);
 }
 .views > button:focus-visible,
-.tree:focus-visible {
+.tree:focus-visible,
+.read:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
@@ -85,7 +79,7 @@
   height: 24px;
   padding: 0 8px;
   border: 0;
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border-content);
   background: none;
   color: var(--fg-secondary);
   font-family: var(--font-mono);
@@ -104,29 +98,59 @@
   white-space: nowrap;
 }
 
-/* The number and the name keep the first line; the views stand under them. */
-@container task-tab (max-width: 860px) {
-  .header {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-  .header > * {
-    margin-block: 6px;
-  }
-  .header > h1 {
-    flex: 1 1 0;
-  }
-  .header > .views {
-    flex-basis: 100%;
-    order: 1;
-    margin-top: 0;
-    gap: var(--space-0-5);
-    overflow-x: auto;
-    scrollbar-width: none;
+.read {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.read:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+/* The details stand beside the page while there is room for them. */
+.header > .details {
+  display: none;
+}
+
+/* What goes is in the More menu, or in the details. The name, Details and More never go. */
+@container task-tab (max-width: 760px) {
+  .header > .tree {
+    display: none;
   }
 }
-@container task-tab (max-width: 460px) {
-  .tree > span {
+@container task-tab (max-width: 640px) {
+  .header > .details {
+    display: inline-flex;
+  }
+  .views > :nth-child(n + 4),
+  .header > .read,
+  .header > .files {
+    display: none;
+  }
+}
+@container task-tab (max-width: 540px) {
+  .views > :nth-child(n + 3),
+  .header > .inJira {
+    display: none;
+  }
+}
+@container task-tab (max-width: 440px) {
+  .header > .views,
+  .header > .after {
+    display: none;
+  }
+}
+/* Beside the Lead in a small window its sign says enough of where it stands. */
+@container task-tab (max-width: 400px) {
+  .header > [data-chip] {
+    padding: 0 5px;
+  }
+  .header > [data-chip] > :last-child {
     display: none;
   }
 }

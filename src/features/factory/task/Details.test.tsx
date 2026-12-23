@@ -1,0 +1,383 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as actions from "@/platform/actions";
+import type {
+  FactoryAction,
+  FactorySnapshot,
+  JiraActivity,
+  JiraDossier,
+  TaskCard,
+  TaskDetail,
+  TicketWork,
+} from "@/platform/ipc";
+import * as contributions from "@/workbench/contributions";
+import { lateOrders, lateOrdersFailed, pullRequest } from "../sample/activity";
+import { at } from "../sample/people";
+import { card, decision, tableForTwo } from "../sample/table";
+import { checksOf, detailOf } from "../sample/task-parts";
+import { ticketScenes } from "../sample/ticket";
+import { setNow } from "../shared/format";
+import { cardOfTicket } from "../shared/ticketSummary";
+import { useFactory } from "../store";
+import { useActivity } from "./activityState";
+import { Details } from "./Details";
+import { forgetTickets } from "./jira";
+import { forgetJiraHistory } from "./jiraHistory";
+import type { PageOf } from "./pageOf";
+import * as views from "./taskViews";
+import * as tickets from "./ticket";
+
+const host = vi.hoisted(() => ({
+  act: vi.fn(),
+  snapshot: vi.fn(),
+  ticket: vi.fn(),
+  ticketHistory: vi.fn(),
+}));
+vi.mock("../client", () => ({
+  factoryClient: () => ({ ...host, workDiff: async () => ({ base: "", diff: "" }) }),
+}));
+
+let notify: ReturnType<typeof vi.fn>;
+const offViews: (() => void)[] = [];
+
+beforeEach(() => {
+  setNow(at("15:05"));
+  forgetTickets();
+  forgetJiraHistory();
+  host.ticket.mockRejectedValue(new Error("No Jira here"));
+  host.ticketHistory.mockResolvedValue([]);
+  host.snapshot.mockImplementation(async () => useFactory.getState().factory);
+  vi.spyOn(actions, "executeAction").mockResolvedValue(true);
+  notify = vi.fn();
+  vi.spyOn(contributions, "notifications").mockReturnValue({ notify } as never);
+  for (const id of ["changes", "checks", "flows", "usage"] as const)
+    offViews.push(views.registerTaskSubView({ id, render: () => null }));
+});
+afterEach(() => {
+  cleanup();
+  for (const off of offViews.splice(0)) off();
+  vi.restoreAllMocks();
+  setNow(null);
+  useFactory.setState(useFactory.getInitialState(), true);
+  useActivity.setState(useActivity.getInitialState(), true);
+});
+
+const board = (cards: TaskCard[], over: Partial<FactorySnapshot> = {}) =>
+  tableForTwo({ cards, setAside: [], decisions: [], ...over });
+
+/** Draws the side, and waits for what it reads when it opens. */
+async function show(page: PageOf, factory: FactorySnapshot, over = false) {
+  useFactory.setState({ factory });
+  const onClose = vi.fn();
+  render(<Details page={page} over={over} onClose={onClose} />);
+  await act(async () => {});
+  return onClose;
+}
+const showTask = (detail: TaskDetail, over: Partial<FactorySnapshot> = {}) =>
+  show({ kind: "task", detail }, board([detail.card], over));
+
+const work = () => screen.getByRole("region", { name: "Where the work is" });
+/** Every row with its mark and its words. */
+const rows = () =>
+  Object.fromEntries(
+    [...work().querySelectorAll<HTMLElement>("[data-work]")].map((row) => [
+      row.dataset.work,
+      `${row.dataset.mark}: ${row.textContent}`,
+    ]),
+  );
+const row = (id: string) => within(work().querySelector<HTMLElement>(`[data-work="${id}"]`)!);
+
+const EVERY_ROW = ["branch", "changes", "commits", "checks", "flows", "pullRequest", "build", "merged"];
+
+describe("where the work of a task is", () => {
+  it("has every row before anything began", async () => {
+    await showTask(detailOf(card(60), { checks: checksOf(["It works", "It stays"]) }));
+    expect(rows()).toEqual({
+      branch: "none: BranchNot created yet",
+      changes: "none: ChangesNone yet",
+      commits: "none: CommitsNone yet",
+      checks: "none: ChecksNot run yet",
+      flows: "none: FlowsNot run yet",
+      pullRequest: "none: Pull requestNot open yet",
+      build: "none: BuildRuns with the pull request",
+      merged: "none: MergedNot yet",
+    });
+    expect(screen.getByText("Nobody yet")).toBeVisible();
+  });
+
+  it("waits for the checks while it is tested", async () => {
+    await showTask(detailOf(card(60, { state: "testing" }), { checks: checksOf(["It works", "It stays"]) }));
+    expect(rows().checks).toBe("now: Checks0 of 2 run");
+    expect(Object.keys(rows())).toEqual(EVERY_ROW);
+  });
+
+  it("says what failed", async () => {
+    await showTask(lateOrdersFailed());
+    expect(rows()).toMatchObject({
+      changes: "ok: Changes3 files, +27 −2",
+      commits: "ok: Commits2b90f3c",
+      checks: "bad: Checks1 of 3 pass, 1 failed",
+      flows: "bad: FlowsStep 4 failed",
+      pullRequest: "none: Pull requestNot open yet",
+    });
+    expect(Object.keys(rows())).toEqual(EVERY_ROW);
+  });
+
+  it("says who is waited for once the pull request is open", async () => {
+    await showTask(lateOrders());
+    expect(rows()).toMatchObject({
+      checks: "ok: Checks3 of 3 pass",
+      pullRequest: "now: Pull request8768No approvals, 1 comment",
+      build: "ok: BuildValidation passed",
+      merged: "you: MergedWaits for your answer",
+    });
+    expect(screen.getByText("You, to answer")).toBeVisible();
+  });
+
+  it("counts approvals only when it is known how many it takes", async () => {
+    const open = (over: object) => {
+      const { card: of, ...rest } = lateOrders();
+      const pr = { ...pullRequest, approvals: 1, threads: 0, ...over };
+      return { ...rest, card: { ...of, state: "review" as const, pullRequest: pr }, decisions: [] };
+    };
+    await showTask(open({ required: 2 }));
+    expect(rows()).toMatchObject({
+      pullRequest: "now: Pull request87681 of 2 approvals",
+      merged: "now: MergedWaits for 1 approval",
+    });
+    cleanup();
+    await showTask(open({ required: null, build: "running" }));
+    expect(rows()).toMatchObject({
+      pullRequest: "now: Pull request87681 approval",
+      merged: "now: MergedWaits for the build",
+    });
+  });
+
+  it("ends with the version it is in", async () => {
+    const { card: of, ...rest } = lateOrders();
+    const pr = { ...pullRequest, state: "merged" as const, approvals: 2 };
+    const landing = { version: 8, commit: "9ab10c2", branch: "main", atMs: at("15:01"), candidate: "B" };
+    await showTask({
+      ...rest,
+      card: { ...of, state: "done", pullRequest: pr },
+      decisions: [],
+      landing: landing as TaskDetail["landing"],
+    });
+    expect(rows()).toMatchObject({
+      pullRequest: "ok: Pull request8768Merged, 2 approvals",
+      merged: "ok: MergedInto main, version 8",
+    });
+    expect(screen.getByText("Nobody, it is done")).toBeVisible();
+  });
+
+  it("promises nothing more for a task that ended without them", async () => {
+    await showTask(detailOf(card(60, { state: "done" })));
+    expect(Object.keys(rows())).toEqual(EVERY_ROW);
+    expect(rows()).toMatchObject({ branch: "none: BranchNone", merged: "none: MergedNone" });
+  });
+
+  it("opens the view a row is about", async () => {
+    const open = vi.spyOn(views, "openTaskSubView").mockResolvedValue(undefined);
+    await showTask(lateOrders());
+    fireEvent.click(row("checks").getByRole("button", { name: "3 of 3 pass" }));
+    expect(open).toHaveBeenLastCalledWith(52, "checks", undefined);
+    fireEvent.click(row("commits").getByRole("button", { name: "7c1e04d" }));
+    expect(actions.executeAction).toHaveBeenLastCalledWith("vcs.showCommit", "7c1e04d");
+  });
+
+  it("says when it began and what it took", async () => {
+    const open = vi.spyOn(views, "openTaskSubView").mockResolvedValue(undefined);
+    const rounds = [{ number: 1, askedMs: at("14:05"), asked: [] }] as unknown as TaskDetail["rounds"];
+    await showTask({ ...detailOf(card(60, { state: "building", costUsd: 2.91 })), rounds });
+    expect(screen.getByText("Today, 14:05")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "$2.91" }));
+    expect(open).toHaveBeenLastCalledWith(60, "usage");
+  });
+});
+
+it("counts what waits for the person when it is more than one thing, and lists it", async () => {
+  const ask = (id: string) => decision(id, `${id}?`, at("15:00"), { task: 60, blocks: [60] });
+  const detail = detailOf(card(60, { state: "needsYou" }));
+  await showTask(detail, { decisions: [ask("One")] });
+  expect(screen.queryByRole("button", { name: /wait for you$/ })).toBeNull();
+  cleanup();
+  await showTask(detail, { decisions: [ask("One"), ask("Two")] });
+  fireEvent.click(screen.getByRole("button", { name: "2 things wait for you" }));
+  const list = await screen.findByRole("dialog", { name: "Needs you" });
+  expect(
+    within(list)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual([expect.stringMatching(/^One\?/), expect.stringMatching(/^Two\?/)]);
+});
+
+describe("a ticket nobody on the team has", () => {
+  const KEY = "CRT-806";
+  let taken: { work: TicketWork; at: number } | null = null;
+
+  /** Takes work off the ticket and puts it back, as the host does. */
+  const answer = async (action: FactoryAction) => {
+    const { factory } = useFactory.getState();
+    const change = (edit: (work: TicketWork[]) => TicketWork[]) =>
+      useFactory.setState({
+        factory: {
+          ...factory!,
+          tickets: factory!.tickets!.map((n) => (n.key === KEY ? { ...n, work: edit([...(n.work ?? [])]) } : n)),
+        },
+      });
+    if (action.type === "undoChange")
+      change((all) => {
+        const index = all.findIndex((w) => w.change === action.change);
+        taken = { work: all[index]!, at: index };
+        return all.toSpliced(index, 1);
+      });
+    if (action.type === "putBackWork") change((all) => all.toSpliced(taken!.at, 0, taken!.work));
+    return { revision: 2, task: null, message: null, made: null, next: null, repeated: false };
+  };
+
+  const showTicket = async (over: Partial<JiraDossier> = {}) => {
+    host.act.mockImplementation(answer);
+    const scene = ticketScenes.TicketFollow!();
+    const dossier = { ...scene.tickets![KEY]!, ...over };
+    host.ticket.mockResolvedValue(dossier);
+    const page: PageOf = { kind: "ticket", key: KEY, card: cardOfTicket(scene.factory!, KEY), dossier };
+    await show(page, scene.factory!);
+  };
+  const off = (what: string) => row(what).getByRole("button", { name: /^Take the .* off CRT-806$/ });
+  const kinds = () =>
+    [...work().querySelectorAll<HTMLElement>("[data-work]")].map((r) => r.dataset.work!.split(":")[0]);
+
+  it("shows what was found for it, and that the team leaves it alone", async () => {
+    await showTicket();
+    expect(within(work()).getByText("Found by itself. The team does not work on it.")).toBeVisible();
+    expect(kinds()).toEqual(["conversation", "branch", "commits", "pullRequest"]);
+    expect(row("commits:7d20c4e").getByRole("button", { name: "3 commits" })).toBeVisible();
+    expect(row("pullRequest:8812").getByText("Draft, by Ida Holm")).toBeVisible();
+    expect(screen.queryByText("Now with")).toBeNull();
+  });
+
+  it("takes the branch off, keeps the keyboard near, and puts it back", async () => {
+    await showTicket();
+    const cross = off("branch:feature/CRT-806-refund-report");
+    expect(cross).toHaveAccessibleName("Take the branch off CRT-806");
+    cross.focus();
+    fireEvent.click(cross);
+    await waitFor(() => expect(kinds()).toEqual(["conversation", "commits", "pullRequest"]));
+    expect(off("commits:7d20c4e")).toHaveFocus();
+    const [said] = notify.mock.lastCall as [{ title: string; actions: { label: string; run: () => void }[] }];
+    expect(said.title).toBe("Taken off CRT-806. It stays off unless new work names the ticket.");
+    expect(said.actions[0]!.label).toBe("Undo");
+    act(() => said.actions[0]!.run());
+    await waitFor(() => expect(kinds()).toEqual(["conversation", "branch", "commits", "pullRequest"]));
+    expect(host.act).toHaveBeenLastCalledWith({
+      type: "putBackWork",
+      task: cardOfTicket(useFactory.getState().factory!, KEY)!.id,
+      work: "branch:feature/CRT-806-refund-report",
+    });
+  });
+
+  it("gives the keyboard to the row before when the last one goes, and to the section after all", async () => {
+    await showTicket();
+    const press = async (what: string, left: number) => {
+      const cross = off(what);
+      cross.focus();
+      fireEvent.click(cross);
+      await waitFor(() => expect(work().querySelectorAll("[data-off]")).toHaveLength(left));
+    };
+    await press("pullRequest:8812", 3);
+    expect(off("commits:7d20c4e")).toHaveFocus();
+    await press("commits:7d20c4e", 2);
+    await press("branch:feature/CRT-806-refund-report", 1);
+    await press("conversation:refund-report", 0);
+    expect(work()).toHaveFocus();
+    // The board still knows of the pull request.
+    expect(kinds()).toEqual(["mirror"]);
+  });
+
+  it("has the ticket's fields, and moves it where Jira lets it go", async () => {
+    const move = vi.spyOn(tickets, "moveTicketTo").mockResolvedValue(undefined);
+    await showTicket();
+    const jira = within(screen.getByRole("region", { name: "In Jira" }));
+    for (const field of ["Task", "Medium", "Sprint 31", "Ida Holm", "You"]) expect(jira.getByText(field)).toBeVisible();
+    fireEvent.click(jira.getByRole("button", { name: "Status: In Progress" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "In Review" }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(KEY, "12"));
+  });
+
+  it("does not offer a move while Jira can't be read", async () => {
+    await showTicket({ offline: "Jira does not answer" });
+    expect(screen.queryByRole("button", { name: /^Status:/ })).toBeNull();
+    expect(within(screen.getByRole("region", { name: "In Jira" })).getByText("In Progress")).toBeVisible();
+  });
+
+  it("speaks to the person of what Jira tells by the name it shows for them", async () => {
+    const at0 = new Date(at("09:00")).toISOString();
+    const assigned = { kind: "assignee", author: "Ida Holm", at: at0, from: null, to: "Dana", text: null, url: "" };
+    host.ticketHistory.mockResolvedValue([assigned]);
+    await showTicket();
+    const history = within(screen.getByRole("region", { name: "History" }));
+    expect(history.getAllByRole("listitem")[0]).toHaveTextContent("Assigned to you, by Ida Holm");
+  });
+
+  it("opens what it is linked to", async () => {
+    const open = vi.spyOn(tickets, "openTicket").mockResolvedValue(undefined);
+    await showTicket();
+    const linked = within(screen.getByRole("region", { name: "Linked" }));
+    fireEvent.click(linked.getByRole("button", { name: /^Is blocked by\s*CRT-820/ }));
+    expect(open).toHaveBeenCalledWith("CRT-820");
+  });
+});
+
+describe("the history", () => {
+  const event = (minute: number): JiraActivity => ({
+    kind: "priority",
+    author: "Ida Holm",
+    at: new Date(at(`13:0${minute}`)).toISOString(),
+    from: "Low",
+    to: `High ${minute}`,
+    text: null,
+    url: "https://jira.example.test/browse/CRT-733",
+  });
+  const detail = () => detailOf(card(60, { state: "building", ticket: "CRT-733" }));
+  const history = () => screen.getByRole("region", { name: "History" });
+
+  it("shows the last four, and the way to all of them", async () => {
+    host.ticketHistory.mockResolvedValue([1, 2, 3, 4, 5, 6].map(event));
+    await showTask(detail());
+    expect(await within(history()).findAllByRole("listitem")).toHaveLength(4);
+    expect(within(history()).getAllByRole("listitem")[0]).toHaveTextContent("Priority Low → High 6, by Ida Holm13:06");
+    fireEvent.click(within(history()).getByRole("button", { name: "Show All 6" }));
+    expect(useActivity.getState().tasks[60]).toMatchObject({ tab: "history" });
+  });
+
+  it("offers no more than there is, and nothing at all when nothing happened", async () => {
+    host.ticketHistory.mockResolvedValue([1, 2].map(event));
+    await showTask(detail());
+    expect(await within(history()).findAllByRole("listitem")).toHaveLength(2);
+    expect(within(history()).queryByRole("button")).toBeNull();
+    cleanup();
+    await showTask(detailOf(card(61)));
+    expect(screen.queryByRole("region", { name: "History" })).toBeNull();
+  });
+
+  it("says that Jira's part is missing", async () => {
+    host.ticketHistory.mockRejectedValue(new Error("Jira does not answer"));
+    await showTask(detail());
+    expect(await screen.findByText("Jira can't be read right now. Its part of the history is missing.")).toBeVisible();
+    expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+it("over the page takes the keyboard, and Escape closes it", async () => {
+  const detail = detailOf(card(60));
+  const page: PageOf = { kind: "task", detail };
+  const close = await show(page, board([detail.card]), true);
+  const side = screen.getByRole("complementary", { name: "Details" });
+  expect(side).toHaveFocus();
+  fireEvent.keyDown(side, { key: "Escape" });
+  expect(close).toHaveBeenCalledTimes(1);
+  cleanup();
+  const beside = await show(page, board([detail.card]));
+  fireEvent.keyDown(screen.getByRole("complementary", { name: "Details" }), { key: "Escape" });
+  expect(beside).not.toHaveBeenCalled();
+});

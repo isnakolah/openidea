@@ -18,6 +18,8 @@ import {
 } from "@/workbench/contributions";
 import { useSaySeen } from "../place/seen";
 import { clock } from "../shared/format";
+import { worded } from "../shared/hostWords";
+import { taskName, taskTitle, withNames } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
 import { RoleFace } from "../shared/RoleFace";
 import { loadTask, useFactory } from "../store";
@@ -47,6 +49,7 @@ const ROLES: Record<Role, string> = {
   designer: "Designer",
   architect: "Architect",
   reviewer: "Reviewer",
+  committer: "Committer",
   specialist: "Specialist",
 };
 
@@ -54,16 +57,16 @@ const ROLES: Record<Role, string> = {
 const roleWord = (member: Member, kind: FactoryKind, tx: Tx) =>
   tx(member.role === "tester" ? kind.testerWord : ROLES[member.role]);
 
-/** "Main checkout", or "#52 Refuse orders after closing". */
+/** "Main checkout", or "CRT-733 Refuse orders after closing". */
 function titleOf(shown: Shown, factory: FactorySnapshot, tx: Tx) {
   if (shown === "merged") return tx("Main checkout");
-  const title = factory.cards.find((c) => c.id === shown)?.title;
-  return title ? `#${shown} ${title}` : `#${shown}`;
+  const card = [...factory.cards, ...factory.setAside].find((c) => c.id === shown);
+  return card ? taskTitle(card, factory) : taskName(shown, factory);
 }
 
 const startLabel = (shown: Shown, tx: Tx) => {
   if (shown === "merged") return tx("Start the App");
-  const id = `#${shown}`;
+  const id = taskName(shown);
   return tx`Start the Result of ${id}`;
 };
 
@@ -364,7 +367,7 @@ function Starting({ shown, onLeave }: { shown: Shown; onLeave: (hadKeyboard: boo
     onLeave(false);
     return () => onLeave(document.activeElement === el);
   }, [onLeave]);
-  const what = `#${shown}`;
+  const what = shown === "merged" ? "" : taskName(shown);
   return (
     <div className={styles.empty}>
       <Spinner size={24} />
@@ -454,7 +457,7 @@ function Nothing({
 
 function Recorded({ last }: { last: Recording }) {
   const tx = useTx();
-  const [task, time] = [`#${last.task}`, clock(last.atMs)];
+  const [task, time] = [taskName(last.task), clock(last.atMs)];
   return tx`Play the last recording, ${task} at ${time}`;
 }
 
@@ -464,7 +467,7 @@ function App({ look, factory }: { look: Look; factory: FactorySnapshot }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const { shown, running, startable } = look;
-  const id = `#${shown}`;
+  const id = typeof shown === "number" ? taskName(shown) : "";
   const name = shown === "merged" ? tx("main checkout") : tx`worktree of ${id}`;
   if (running.length + startable.length < 2) return name;
   const items: MenuItem[] = [
@@ -526,7 +529,7 @@ function Beside({
   const word = driver ? roleWord(driver, factory.kind, tx) : "";
   const task = typeof shown === "number" ? shown : null;
   const [errors, requests, refused] = [page?.errors ?? 0, page?.requests ?? 0, page?.refused ?? []];
-  const id = `#${task}`;
+  const id = task === null ? "" : taskName(task);
   const status = refused[0];
   return (
     <aside aria-label={tx("What was tried")} className={styles.beside}>
@@ -609,7 +612,8 @@ function StepText({ step, waiting }: { step: Tried; waiting: string | null }) {
   const tx = useTx();
   if (waiting !== null) return <span className={styles.text}>{tx`You are driving. The ${waiting} waits.`}</span>;
   const { proof } = step;
-  if (!proof?.available) return <span className={styles.text}>{step.text}</span>;
+  const text = withNames(worded(step.text));
+  if (!proof?.available) return <span className={styles.text}>{text}</span>;
   return (
     <button
       type="button"
@@ -617,7 +621,7 @@ function StepText({ step, waiting }: { step: Tried; waiting: string | null }) {
       onClick={() => void executeAction("factory.task.proof", { proof })}
       {...tooltipAttrs(tx("Show Proof"), undefined, true)}
     >
-      {step.text}
+      {text}
     </button>
   );
 }

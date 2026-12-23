@@ -1,31 +1,90 @@
-/** Over every page of a task: the way back, where it stands, its name, its views and where its files are. */
+/** Over every page of a task or a ticket: the way back, where it stands, its name, its views and its files. */
 import clsx from "clsx";
-import type { KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
+import { openExternalUrl } from "@/platform/openUrl";
 import { useProject } from "@/platform/project";
-import { Button, Icon, IconButton, tooltipAttrs } from "@/ui";
+import { Button, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import { isOpenHere } from "@/workbench/switchCheckout";
-import { TaskTools } from "../place/TaskTools";
-import { StatusChip, StatusGlyph } from "../shared/StatusChip";
-import { copyMenu } from "./menu";
+import { isFixed } from "../board/model";
+import { clock, day, duration, useNow, when } from "../shared/format";
+import { nameOf } from "../shared/names";
+import { StatusChip } from "../shared/StatusChip";
+import { readAgain, type TicketRead } from "./jira";
+import { copyMenu, taskMenu, ticketMenu } from "./menu";
 import { usePlace } from "./open";
+import { jiraUrlOf, keyOf, type PageOf } from "./pageOf";
 import { currentCandidate, type TaskView } from "./places";
 import { isStuck, stageOf, worksOf, type Trouble } from "./standing";
 import { openTaskSubView, subViewTitle, useTaskSubViews } from "./taskViews";
+import { TicketKey } from "./TicketKey";
+import { columnOf } from "./ticketModel";
 import { useReadWork, useWork } from "./workSoFar";
 import styles from "./TaskHeader.module.css";
 
-/** The arrows go along the views, as in any row of tabs. */
+const MINUTE = 60_000;
+
+/** "14:40", with its day once that is over. */
+export const readAt = (ms: number, now: number) => (day(ms) === day(now) ? clock(ms) : when(ms));
+
+/** The arrows go along the views, as in any row of tabs; those a narrow page hides are not in it. */
 function alongViews(e: KeyboardEvent<HTMLElement>) {
   const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
   if (!step || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-  const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+  const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")].filter(
+    (b) => b.checkVisibility?.() !== false,
+  );
   const at = all.indexOf(document.activeElement as HTMLButtonElement);
   if (at < 0) return;
   e.preventDefault();
   all[(at + step + all.length) % all.length]!.focus();
+}
+
+/** The views that have something to show, and the one that is open. */
+function useShownViews(detail: TaskDetail, factory: FactorySnapshot, view: TaskView) {
+  const views = useTaskSubViews();
+  // The number beside "Changes" follows it.
+  useWork(detail);
+  const tried = !!currentCandidate(detail) && worksOf(detail).some((w) => w.state !== "notRun");
+  return views.flatMap((v) => {
+    const count = v.count?.(detail, factory) ?? null;
+    return v.id === view || (count !== null && (v.id !== "checks" || tried)) ? [{ ...v, count }] : [];
+  });
+}
+
+interface OfTask {
+  detail: TaskDetail;
+  factory: FactorySnapshot;
+  view: TaskView;
+}
+
+function Views({ detail, factory, view }: OfTask) {
+  const tx = useTx();
+  useReadWork(detail);
+  const shown = useShownViews(detail, factory, view);
+  if (!shown.length) return null;
+  return (
+    <nav className={styles.views} aria-label={tx("Views of the task")} onKeyDown={alongViews}>
+      {shown.map((v) => {
+        const on = v.id === view;
+        const title = subViewTitle(v.id);
+        return (
+          <button
+            key={v.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => void openTaskSubView(detail.card.id, on ? null : v.id)}
+            {...tooltipAttrs(on ? tx("Back to the task") : tx`Open ${title}`, undefined, true)}
+          >
+            {title}
+            {v.count !== null && <small className={clsx(v.failed?.(detail) && styles.failed)}>{v.count}</small>}
+          </button>
+        );
+      })}
+    </nav>
+  );
 }
 
 function Worktree({ detail }: { detail: TaskDetail }) {
@@ -39,8 +98,8 @@ function Worktree({ detail }: { detail: TaskDetail }) {
   const name = path.split(/[\\/]/).findLast(Boolean)!;
   const branch = card.pullRequest?.source ?? workspace.branch;
   const tip = branch
-    ? tx`The task works in its own worktree, ${path}, on ${branch}.`
-    : tx`The task works in its own worktree, ${path}.`;
+    ? tx`This tab works in the task's worktree, ${path}, on ${branch}. Files, changes, runs and the terminal you open here are the task's.`
+    : tx`This tab works in the task's worktree, ${path}. Files, changes, runs and the terminal you open here are the task's.`;
   return (
     <>
       <button
@@ -61,7 +120,12 @@ function Worktree({ detail }: { detail: TaskDetail }) {
         <span>{name}</span>
       </button>
       {from && isOpenHere(path) && (
-        <Button size="small" variant="ghost" onClick={() => void executeAction("factory.task.back", { files: true })}>
+        <Button
+          className={styles.files}
+          size="small"
+          variant="ghost"
+          onClick={() => void executeAction("factory.task.back", { files: true })}
+        >
           Back to Your Files
         </Button>
       )}
@@ -69,71 +133,175 @@ function Worktree({ detail }: { detail: TaskDetail }) {
   );
 }
 
+function WhenRead({
+  ref,
+  ticket,
+  read: { dossier, failed, reading },
+}: {
+  ref: RefObject<HTMLButtonElement | null>;
+  ticket: string;
+  read: TicketRead;
+}) {
+  const tx = useTx();
+  const now = useNow();
+  if (!dossier) return null;
+  const { readMs } = dossier;
+  const age = duration(now - readMs);
+  const text = failed
+    ? tx`as read at ${readAt(readMs, now)}`
+    : now - readMs < MINUTE
+      ? tx("read just now")
+      : tx`read ${age} ago`;
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={styles.read}
+      aria-busy={reading || undefined}
+      onClick={() => readAgain(ticket)}
+      {...tooltipAttrs("Read Again from Jira")}
+    >
+      {reading ? tx("reading…") : text}
+    </button>
+  );
+}
+
+/** The three-dot menu. Its items are made when it opens. */
+function More({ title, items }: { title: string; items: () => MenuItem[] }) {
+  const tx = useTx();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <IconButton
+        ref={button}
+        icon="more-horizontal"
+        size="large"
+        title={title}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      />
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={button}
+        placement="bottom-end"
+        items={open ? items() : []}
+        aria-label={tx(title)}
+      />
+    </>
+  );
+}
+
+function MoreOfTask({ detail, factory, view }: OfTask) {
+  // A narrow page has no room for the views: they are here in every width.
+  const views = useShownViews(detail, factory, view).map((v): MenuItem => ({
+    id: `view:${v.id}`,
+    label: subViewTitle(v.id),
+    verbatim: true,
+    checked: v.id === view,
+    hint: v.count ?? undefined,
+    run: () => void openTaskSubView(detail.card.id, v.id === view ? null : v.id),
+  }));
+  return (
+    <More
+      title="More About This Task"
+      items={() => [...views, ...(views.length ? [{ kind: "separator" } as const] : []), ...taskMenu(detail, factory)]}
+    />
+  );
+}
+
 export function TaskHeader({
-  detail,
+  page,
+  read,
+  title,
   factory,
   view,
   trouble,
   asks,
+  details,
+  readButton,
 }: {
-  detail: TaskDetail;
-  factory: FactorySnapshot;
+  page: PageOf;
+  /** Its ticket in Jira. */
+  read: TicketRead;
+  title: string;
+  factory: FactorySnapshot | null;
   view: TaskView;
   trouble: Trouble | null;
   asks: boolean;
+  /** The details of a narrow page; `null` where there are none. */
+  details: { open: boolean; button: RefObject<HTMLButtonElement | null>; toggle: () => void } | null;
+  readButton: RefObject<HTMLButtonElement | null>;
 }) {
   const tx = useTx();
-  const views = useTaskSubViews();
-  const { card } = detail;
-  const stage = stageOf(detail);
-  useReadWork(detail);
-  // The number beside "Changes" follows it.
-  useWork(detail);
-  // A view that has nothing to show yet has no tab, but for the one that is open.
-  const tried = !!currentCandidate(detail) && worksOf(detail).some((w) => w.state !== "notRun");
-  const shown = views.flatMap((v) => {
-    const count = v.count?.(detail, factory) ?? null;
-    return v.id === view || (count !== null && (v.id !== "checks" || tried)) ? [{ ...v, count }] : [];
-  });
+  const key = keyOf(page);
+  const url = jiraUrlOf(page, read.dossier);
+  const detail = page.kind === "ticket" ? null : page.detail;
+  const mirror = page.kind === "ticket" ? page.card?.mirror : null;
+  const status = read.dossier?.issue.status ?? (mirror ? { name: mirror.status, category: mirror.category } : null);
+  const name = detail && nameOf(detail.card, factory);
   return (
     <header className={styles.header}>
       <IconButton
         icon="chevron-left"
-        action="factory.task.back"
-        title={view === "place" ? undefined : tx`Back to #${card.id}`}
+        size="large"
+        // The page of a ticket without a card belongs to no task there is a way back from.
+        action={page.kind === "ticket" && !page.card ? "factory.board.open" : "factory.task.back"}
+        title={view === "place" || !name ? undefined : tx`Back to ${name}`}
       />
-      {isStuck(trouble) && !asks ? (
-        <span className={styles.stuck} {...tooltipAttrs(tx("Nobody goes on with it"))}>
-          <StatusGlyph state={stage} stands />
-          {tx("Stuck")}
-        </span>
+      {detail ? (
+        <StatusChip
+          state={stageOf(detail)}
+          needsYou={asks}
+          stuck={isStuck(trouble)}
+          failed={worksOf(detail).some((w) => w.state === "failed")}
+        />
       ) : (
-        <StatusChip state={stage} needsYou={asks} failed={worksOf(detail).some((w) => w.state === "failed")} />
+        <StatusChip state={status ? columnOf(status) : "planned"} jira={status?.name ?? "Jira"} />
       )}
-      <span className={styles.id}>#{card.id}</span>
-      <h1>{card.title}</h1>
-      {shown.length > 0 && (
-        <nav className={styles.views} aria-label={tx("Views of the task")} onKeyDown={alongViews}>
-          {shown.map((v) => {
-            const on = v.id === view;
-            const title = subViewTitle(v.id);
-            return (
-              <button
-                key={v.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => void openTaskSubView(card.id, on ? null : v.id)}
-                {...tooltipAttrs(on ? tx("Back to the task") : tx`Open ${title}`, undefined, true)}
-              >
-                {title}
-                {v.count !== null && <small className={clsx(v.failed?.(detail) && styles.failed)}>{v.count}</small>}
-              </button>
-            );
-          })}
-        </nav>
+      {detail &&
+        (key ? <TicketKey ticket={key} url={url} text={name!} icon /> : <span className={styles.id}>{name}</span>)}
+      <h1 {...tooltipAttrs(title, undefined, true)}>{title}</h1>
+      {!detail && title !== key && <span className={clsx(styles.id, styles.after)}>{key}</span>}
+      <span className={styles.grow} />
+      {detail && factory && <Views detail={detail} factory={factory} view={view} />}
+      {detail && <Worktree detail={detail} />}
+      {!detail && <WhenRead ref={readButton} ticket={key!} read={read} />}
+      {!detail && url && (
+        <Button
+          className={styles.inJira}
+          size="small"
+          variant="ghost"
+          icon="external-link"
+          onClick={() => void openExternalUrl(url)}
+        >
+          Open in Jira
+        </Button>
       )}
-      <Worktree detail={detail} />
-      <TaskTools task={card.id} size="normal" />
+      {details && (
+        <IconButton
+          ref={details.button}
+          className={styles.details}
+          icon="info"
+          size="large"
+          title="Details: status, where the work is, Jira, history"
+          aria-label={tx("Details")}
+          // oxlint-disable-next-line react/refs -- open and toggle are state and a callback; only button is a ref
+          pressed={details.open}
+          aria-expanded={details.open}
+          onClick={details.toggle}
+        />
+      )}
+      {page.kind === "ticket" ? (
+        <More
+          title="More About This Ticket"
+          items={() => ticketMenu(page, { title, url, fixed: !factory || isFixed(factory) })}
+        />
+      ) : (
+        factory && <MoreOfTask detail={page.detail} factory={factory} view={view} />
+      )}
     </header>
   );
 }

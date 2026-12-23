@@ -1,0 +1,190 @@
+/** What was found, in cells of one line; each is corrected where it stands. */
+import clsx from "clsx";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { tx, useTx } from "@/platform/i18n";
+import type { Setup } from "@/platform/ipc";
+import { Icon, Menu, tooltipAttrs, type MenuItem } from "@/ui";
+import { mo } from "@/ui/motion";
+import { change } from "../Review";
+import { editSetup, useSetup } from "../store";
+import {
+  factGroups,
+  finishOf,
+  isAtOnce,
+  isMenu,
+  limitsSaid,
+  PRESETS,
+  targetOf,
+  withFinish,
+  type Fact,
+  type Finish,
+} from "./factList";
+import styles from "./page.module.css";
+
+/** Bars of three lengths, so that they do not read as a table. */
+const WAITS = [styles.short, styles.long, styles.middle];
+/** Cells this close are the same row or column, and further than this is another one. */
+const SAME = 8;
+const AWAY = 4;
+
+function finishItems(setup: Setup, canOpen: boolean): MenuItem[] {
+  const now = finishOf(setup.delegation);
+  const branch = targetOf(setup.delegation);
+  const item = (finish: Finish, label: string, more: Partial<MenuItem> = {}): MenuItem =>
+    ({
+      label,
+      verbatim: true,
+      checked: now === finish,
+      run: () => {
+        if (now !== finish) void editSetup({ type: "setDelegation", delegation: withFinish(setup.delegation, finish) });
+      },
+      ...more,
+    }) as MenuItem;
+  const off = !canOpen && now !== "pullRequest";
+  return [
+    item("pullRequest", tx`Pull Request to ${branch}`, {
+      disabled: off,
+      hint: off ? tx("Pull requests are opened in Azure DevOps only") : undefined,
+    }),
+    item("merge", tx`Merge Into ${setup.delegation.branch} When Every Check Passes`),
+    item("ask", tx("Ask Me Each Time")),
+  ];
+}
+
+const limitItems = (setup: Setup): MenuItem[] => [
+  ...PRESETS.map((preset): MenuItem => ({
+    label: limitsSaid(preset),
+    verbatim: true,
+    checked: isAtOnce(setup.limits, preset),
+    run: () => {
+      if (!isAtOnce(setup.limits, preset))
+        void editSetup({ type: "setLimits", limits: { ...setup.limits, ...preset } });
+    },
+  })),
+  { kind: "separator" },
+  { label: "Set Each Limit…", run: () => change("limits", setup) },
+];
+
+function Value({ fact, still }: { fact: Fact; still: boolean }) {
+  return (
+    <>
+      <span className={clsx(styles.value, fact.code && styles.code)} {...mo(`fact:${fact.id}`, "fade")}>
+        {fact.value}
+      </span>
+      {fact.meta && (
+        <span className={clsx(styles.meta, fact.mark === "wrong" && styles.wrong)}>
+          {fact.mark === "ok" && <Icon name="check" size={12} className={styles.ok} />}
+          {fact.mark === "wrong" && <Icon name="warning" size={12} />}
+          {fact.mark === "busy" && <i aria-hidden="true" className={clsx(styles.dot, still && styles.still)} />}
+          <span>{fact.meta}</span>
+        </span>
+      )}
+    </>
+  );
+}
+
+export function Facts({ setup, readOnly = false }: { setup: Setup; readOnly?: boolean }) {
+  const tx = useTx();
+  const look = useSetup((s) => s.look);
+  const open = useSetup((s) => s.open);
+  const root = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ fact: "finish" | "limits"; anchor: HTMLElement } | null>(null);
+  const still = readOnly || !setup.reading;
+  const shown = open && "fact" in open ? open.fact : null;
+
+  const press = (fact: Fact, anchor: HTMLElement) => {
+    if (fact.value === null) return;
+    if (isMenu(fact.id)) setMenu(menu ? null : { fact: fact.id, anchor });
+    else useSetup.setState({ open: shown === fact.id ? null : { fact: fact.id } });
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!/^Arrow/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    const from = (e.target as HTMLElement).closest<HTMLElement>("[data-fact]");
+    if (!from || !root.current?.contains(from)) return;
+    e.preventDefault();
+    const at = from.getBoundingClientRect();
+    const across = e.key === "ArrowLeft" || e.key === "ArrowRight";
+    const sign = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+    const far = (r: DOMRect) => (across ? r.left - at.left : r.top - at.top) * sign;
+    const beside = (r: DOMRect) => Math.abs(across ? r.top - at.top : r.left - at.left);
+    const [next] = [...root.current.querySelectorAll<HTMLElement>("[data-fact]")]
+      .map((el) => ({ el, r: el.getBoundingClientRect() }))
+      .filter(({ r }) => far(r) > AWAY && beside(r) < SAME)
+      .sort((a, b) => far(a.r) - far(b.r));
+    if (next) next.el.focus();
+    else if (e.key === "ArrowDown")
+      root.current.closest("[data-setup]")?.querySelector<HTMLElement>("[data-card] > button")?.focus();
+  };
+
+  const cell = (fact: Fact, at: number) => {
+    const inside = (
+      <>
+        <span className={styles.name}>{fact.name}</span>
+        {fact.value === null ? (
+          <i aria-hidden="true" className={clsx(styles.wait, WAITS[at % WAITS.length], still && styles.still)} />
+        ) : (
+          <Value fact={fact} still={still} />
+        )}
+      </>
+    );
+    if (readOnly)
+      return (
+        <div
+          key={fact.id}
+          role="listitem"
+          aria-label={fact.say}
+          className={styles.fact}
+          {...tooltipAttrs(fact.say, undefined, true)}
+        >
+          {inside}
+        </div>
+      );
+    return (
+      <button
+        key={fact.id}
+        type="button"
+        data-fact={fact.id}
+        className={clsx(styles.fact, styles.cell)}
+        aria-label={fact.say}
+        aria-disabled={fact.value === null || undefined}
+        aria-haspopup={isMenu(fact.id) ? "menu" : "dialog"}
+        aria-expanded={isMenu(fact.id) ? menu?.fact === fact.id : shown === fact.id}
+        onClick={(e) => press(fact, e.currentTarget)}
+        {...tooltipAttrs(fact.say, undefined, true)}
+      >
+        {inside}
+        {fact.value !== null && (
+          <span aria-hidden="true" className={styles.more}>
+            <Icon name="chevron-down" size={12} />
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  return (
+    <div
+      ref={root}
+      role={readOnly ? "list" : "group"}
+      aria-label={tx("What was found")}
+      className={styles.facts}
+      onKeyDown={readOnly ? undefined : onKeyDown}
+    >
+      {factGroups(setup, look).map((facts) => (
+        <div key={facts[0]!.id} role="presentation">
+          {facts.map(cell)}
+        </div>
+      ))}
+      {menu && (
+        <Menu
+          open
+          onClose={() => setMenu(null)}
+          anchor={menu.anchor}
+          title={menu.fact === "finish" ? "What happens to finished work" : "How much runs at once"}
+          items={menu.fact === "finish" ? finishItems(setup, !!look?.canOpenPullRequests) : limitItems(setup)}
+        />
+      )}
+    </div>
+  );
+}

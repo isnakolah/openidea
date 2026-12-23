@@ -2,65 +2,126 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  max-width: 760px;
+  min-width: 0;
   margin-top: 10px;
 }
 
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  height: 28px;
+  gap: var(--space-0-5) var(--space-1);
+  min-height: 28px;
 }
 
 .activity .head > h2 {
-  margin: 0;
+  margin: 0 6px 0 0;
   color: var(--fg-strong);
   font-size: var(--fs-ui);
   font-weight: 600;
-}
-
-.note {
-  color: var(--link);
-  font-size: var(--fs-small);
 }
 
 .grow {
   flex: 1;
 }
 
-.earlier {
+/* ---- tabs, filter, order ---- */
+
+.tabs {
+  min-width: 0;
+}
+
+.tabs > div {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-1);
+}
+
+.tabs button,
+.tool {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
   height: 22px;
-  padding: 0 6px 0 4px;
   border: 0;
   border-radius: var(--radius-small);
   background: none;
   color: var(--fg-secondary);
   font: inherit;
   font-size: var(--fs-small);
+  white-space: nowrap;
 }
 
+.tabs button {
+  position: relative;
+  isolation: isolate;
+  gap: 5px;
+  padding: 0 8px;
+}
+
+.tabs button[aria-selected="true"] {
+  color: var(--fg-strong);
+}
+
+.tabs small {
+  color: var(--fg-muted);
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--bg-toolbar-pressed);
+}
+
+.tool {
+  flex: none;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 24px;
+  padding: 0 5px;
+}
+
+.tool.on {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--link);
+}
+
+.tool.order {
+  padding: 0 6px 0 8px;
+}
+
+.tabs button:not([aria-selected="true"]):hover,
+.tool:not(.on):hover,
 .earlier:hover {
-  background: var(--bg-hover);
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
 }
 
-.earlier > svg {
-  transition: transform 120ms;
+.order > svg,
+.order > img,
+.earlier > svg,
+.earlier > img {
+  transition: transform var(--dur-slow) var(--ease);
 }
 
-.earlier[aria-expanded="true"] > svg {
+.order > .turned,
+.earlier[aria-expanded="true"] > svg,
+.earlier[aria-expanded="true"] > img {
   transform: rotate(180deg);
 }
 
+/* ---- the list ---- */
+
+/* `Held` keeps the place in every engine; two of them would correct it twice. */
 .stream {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
   margin: 0;
   padding: 0;
+  overflow-anchor: none;
   list-style: none;
 }
 
@@ -70,75 +131,241 @@
   scroll-margin: 12px 0;
 }
 
+.apart {
+  border-top: 1px solid var(--border-content);
+}
+
+.stream > .day {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 22px;
+  margin-top: 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.day::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border-content);
+  content: "";
+}
+
 /* What came since the person last looked */
 .mark {
   position: absolute;
-  top: 6px;
+  top: 0;
+  bottom: 0;
   left: -10px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  width: 2px;
   background: var(--info);
 }
 
 .found {
   border-radius: 8px;
   outline: 2px solid color-mix(in srgb, var(--focus-ring) 60%, transparent);
-  outline-offset: 4px;
+  outline-offset: 2px;
 }
 
-.activity .status,
-.activity .event,
+.earlier {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  height: 22px;
+  margin: 4px 0;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+
+/* ---- a line of history ---- */
+
+.history {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+
+.sign {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 20px;
+  color: var(--fg-muted);
+}
+
+.what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.what {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.what:hover {
+  color: var(--fg-strong);
+}
+
+.what b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.what code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+
+.by {
+  flex: none;
+  max-width: 120px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history > time {
+  flex: none;
+  min-width: 34px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* ---- a question ---- */
+
+.question {
+  display: flex;
+  gap: 10px;
+  margin-left: -10px;
+  padding: 10px 0 10px 8px;
+  border-left: 2px solid transparent;
+}
+
+.question.waits {
+  border-left-color: var(--warning);
+}
+
+.face {
+  flex: none;
+  padding-top: 1px;
+}
+
+.asked {
+  flex: 1;
+  min-width: 0;
+}
+
+.asked > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-height: 22px;
+}
+
+.asked > header b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.asked > header time {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.state {
+  min-width: 0;
+}
+
+.bell,
+.answered {
+  display: flex;
+  align-items: center;
+}
+
+.bell {
+  justify-content: center;
+  width: 16px;
+  color: var(--warning);
+}
+
+.answered {
+  gap: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.answered > span {
+  overflow-wrap: anywhere;
+}
+
+.words {
+  line-height: 20px;
+  text-wrap: pretty;
+}
+
+.words p {
+  margin: 0;
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  /* The ring of a focused answer is not cut off while they fold. */
+  margin: 0 -3px;
+  padding: 6px 3px 3px;
+}
+
+.question .stale {
+  margin: 4px 0 0;
+  color: var(--warning);
+  font-size: var(--fs-small);
+}
+
+/* ---- who is at work, and reading ---- */
+
 .activity .typing {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-height: 20px;
+  gap: 10px;
+  min-height: 26px;
   margin: 0;
   color: var(--fg-secondary);
   font-size: var(--fs-small);
 }
 
-.activity .status {
-  padding-left: 3px;
-}
-
-.status b {
-  color: var(--fg-strong);
-  font-weight: 600;
-}
-
-.status > time {
-  flex: none;
-  color: var(--fg-muted);
-}
-
-.activity .event {
-  align-items: baseline;
-  gap: var(--space-1-5);
-  padding-left: 24px;
-}
-
-.event:focus {
-  outline: none;
-}
-
-/* Beside the first line, however many there are. */
-.event > svg {
-  position: relative;
-  top: 2px;
-  flex: none;
-}
-
-.event > span {
-  min-width: 0;
-  text-wrap: pretty;
-}
-
-.activity .typing {
-  gap: var(--space-1-5);
-  min-height: 22px;
-  padding-top: 8px;
+.typing > :first-child {
+  margin: 0 2px;
 }
 
 .typing > span:nth-child(2) {
@@ -146,13 +373,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  animation: at-work 1.8s ease-in-out infinite;
-}
-
-@keyframes at-work {
-  50% {
-    opacity: 0.5;
-  }
 }
 
 .link {
@@ -170,53 +390,18 @@
   text-decoration: underline;
 }
 
-.earlier:focus-visible,
-.link:focus-visible,
-.event:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
-
-.question {
-  outline: none;
-}
-
-.question:focus-visible {
-  border-radius: 8px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.question p {
-  margin: 0;
-  text-wrap: pretty;
-}
-
-.impact {
-  margin: 0;
-  padding-left: 16px;
-  color: var(--fg-secondary);
-  font-size: var(--fs-small);
-}
-
-.proof,
-.answers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1-5);
-  margin-top: 6px;
-}
-
-.question .stale {
-  color: var(--warning);
-  font-size: var(--fs-small);
-}
-
 .empty {
   margin: 0;
-  padding: 12px 0;
+  padding: 8px 0;
+  color: var(--fg-secondary);
+}
+
+.missing {
+  margin: 0;
+  padding: 4px 0;
   color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 18px;
 }
 
 .failed {
@@ -238,12 +423,31 @@
   min-width: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .typing > span:nth-child(2) {
-    animation: none;
-  }
+/* ---- focus ---- */
 
-  .earlier > svg {
-    transition: none;
-  }
+.history:focus,
+.question:focus {
+  outline: none;
+}
+
+.tabs button:focus-visible,
+.tool:focus-visible,
+.earlier:focus-visible,
+.link:focus-visible,
+.history:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Inside, where the ellipsis does not cut it off. */
+button.what:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.question:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }

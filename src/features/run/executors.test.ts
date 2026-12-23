@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const ipc = vi.hoisted(() => ({
-  runStart: vi.fn((_config: unknown, _channel: unknown) =>
+  runStart: vi.fn((_config: unknown, _place: unknown, _channel: unknown) =>
     Promise.resolve({ status: "ok" as const, data: { id: 7, configId: "c", name: "c", pid: 1, running: true } }),
   ),
 }));

@@ -8,6 +8,8 @@ import { writeClipboardText } from "@/platform/clipboard";
 import { Channel } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { withChain, type DiffData } from "@/features/vcs/diffInput";
+import { useVcs } from "@/features/vcs/store";
+import { mayDisturbAgents } from "@/workbench/agentsAtWork";
 import { executeAction } from "@/platform/actions";
 import type { PrDiffRevisions, RequestId } from "@/platform/ipc";
 import { call, commands, isCancelled, nextRequestId } from "@/platform/ipc";
@@ -69,6 +71,8 @@ export function cancelBusy() {
 
 /** "Checkout Branch": fetches and checks out the pull request's branch (gh's local name) in `root`. */
 export async function checkoutPullRequest(number: number, root: string | null = connectedRoot()): Promise<boolean> {
+  const at = root ?? useVcs.getState().repo;
+  if (at && !(await mayDisturbAgents([at]))) return false;
   // The command resolves with nothing (`null`), which `withBusy` reports as a failure.
   const op = { title: tx`Checking out #${number}…`, failure: tx`Couldn't check out #${number}` };
   const done = await withBusy(op, async (r, out) => {

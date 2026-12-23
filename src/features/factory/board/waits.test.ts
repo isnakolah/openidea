@@ -48,6 +48,19 @@ describe("what waits for the person", () => {
     expect(whole).toMatchObject({ task: null, ref: null, title: "Table for Two" });
   });
 
+  it("calls a task by the key of its ticket", () => {
+    const cards = [card(52, { state: "review", title: "Refuse orders", ticket: "CRT-733" })];
+    expect(waitsOf(factory([asks("a", 52, "15:03")], { cards }), NO_DETAILS)[0]).toMatchObject({ ref: "CRT-733" });
+  });
+
+  it("holds nothing up while the Committer asks about a file that stays out", () => {
+    const f = factory([asks("commit-52", 52, "15:03", { kind: "choice", blocks: [] }), asks("b", 53, "15:04")]);
+    expect(waitsOf(f, NO_DETAILS).map((w) => [w.key, w.blocking])).toEqual([
+      ["b", true],
+      ["commit-52", false],
+    ]);
+  });
+
   it("names a review by its pull request", () => {
     const review = draftedReview().card;
     const [wait] = waitsOf(factory([asks("a", review.id, "15:03")], { cards: [review] }), NO_DETAILS);

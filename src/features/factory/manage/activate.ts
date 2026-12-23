@@ -1,6 +1,6 @@
 import { createElement } from "react";
-import { executeAction, registerActions, type Action } from "@/platform/actions";
-import { tx } from "@/platform/i18n";
+import { registerActions, type Action } from "@/platform/actions";
+import { t, tx } from "@/platform/i18n";
 import type { MemoryHit } from "@/platform/ipc";
 import {
   registerEditorKind,
@@ -9,53 +9,66 @@ import {
   registerStatusItem,
   type SearchCategory,
 } from "@/workbench/contributions";
-import { openWorkView, registerWorkView } from "../board/workViews";
+import { registerWorkView } from "../board/workViews";
 import { factoryClient } from "../client";
+import { wordedAs } from "../shared/hostWords";
+import { taskName, withNames } from "../shared/names";
 import { useFactory } from "../store";
-import { healthDot } from "./healthNumbers";
-import { HealthView } from "./Health";
-import { ManageTab, SECTION_TITLES } from "./ManageTab";
+import { registerAccess } from "./AccessPage";
+import { registerEdits } from "./Edits";
+import { FactoryView } from "./FactoryView";
+import { registerHealth } from "./Health";
+import { ManageTab } from "./ManageTab";
 import { ManageOverlays } from "./Overlays";
 import { openHit } from "./search";
-import { useSkills } from "./Skills";
+import { iconOfSection, partOf } from "./sections";
+import { registerSkills, useSkills } from "./Skills";
+import { registerSources } from "./Sources";
 import { SpendStatus } from "./SpendStatus";
 import {
+  keepSection,
   MANAGE_TAB,
   openSection,
-  SECTIONS,
   sectionOf,
-  showPopup,
+  showLimits,
+  showSection,
   useManage,
   useSection,
   type EditRequest,
-  type SectionId,
 } from "./state";
-import { showWorkspaceOf } from "./Versions";
+import { registerTeam } from "./TeamPage";
+import { registerLimits } from "./Usage";
+import { registerVersions } from "./Versions";
 
 const CATEGORY = "Software Factory";
 const has = () => !!useFactory.getState().factory;
 const field = (arg: unknown, name: string) => (arg as Record<string, unknown> | undefined)?.[name];
 
-const KEYWORDS: Record<SectionId, string[]> = {
-  usage: ["cost", "spend", "memory", "disk", "processor", "clean up", "record"],
-  team: ["models", "builders", "testers", "lead", "effort"],
-  edits: ["manual", "unassigned", "my changes"],
-  versions: ["restore", "roll back", "recreate", "worktree", "cleanup"],
-  retro: ["review", "proposals", "what went wrong"],
-  access: ["grants", "permissions", "ledger", "revoke"],
-  skills: ["skill", "update", "conflict"],
-  sources: ["github", "jira", "issues", "refresh"],
-};
-
-const NAMES: Record<SectionId, string> = {
-  usage: "Show Limits and Use of the Factory",
-  team: "Show the Factory's Team and Models",
-  edits: "Show Your Unassigned Edits",
-  versions: "Show Versions and Workspaces",
-  retro: "Show the Retrospective",
-  access: "Show Access Given in the Factory",
-  skills: "Show the Factory's Skills",
-  sources: "Show the Factory's Sources",
+/** Every id that opens a section: `factory.manage.<name>`. Shortcuts are bound to the older names too. */
+const DOORS: Readonly<Record<string, { title: string; keywords?: string[]; hidden?: boolean }>> = {
+  usage: {
+    title: "Show Limits and Use of the Factory",
+    keywords: ["cost", "spend", "memory", "disk", "processor", "clean up", "record"],
+  },
+  team: {
+    title: "Show the Factory's Team and Models",
+    keywords: ["models", "builders", "testers", "lead", "effort", "delegation"],
+  },
+  edits: { title: "Show Your Unassigned Edits", keywords: ["manual", "unassigned", "my changes"] },
+  versions: {
+    title: "Show Versions and Workspaces",
+    keywords: ["restore", "roll back", "recreate", "worktree", "cleanup"],
+  },
+  retro: { title: "Show the Retrospective", keywords: ["review", "proposals", "looking back", "what went wrong"] },
+  access: {
+    title: "Show Access Given in the Factory",
+    keywords: ["grants", "permissions", "ledger", "revoke"],
+  },
+  skills: { title: "Show the Factory's Skills", keywords: ["skill", "update", "conflict"] },
+  sources: { title: "Show the Factory's Sources", keywords: ["github", "jira", "issues", "refresh"] },
+  // The sections' own names, for those who go by them.
+  limits: { title: "Show Limits and Use of the Factory", hidden: true },
+  health: { title: "Show the Factory's Health", hidden: true },
 };
 
 const factoryAction = (a: Omit<Action, "category" | "when" | "enabled">): Action => ({
@@ -86,7 +99,11 @@ const history: SearchCategory = {
       items: found.slice(0, limit).map((h) => ({
         id: h.id,
         title: h.text,
-        description: [h.who, h.task === null ? null : `#${h.task} ${h.taskTitle ?? ""}`.trim(), ...h.why]
+        description: [
+          h.who,
+          h.task === null ? null : `${taskName(h.task)} ${h.taskTitle ?? ""}`.trim(),
+          ...h.why.map((why) => withNames(wordedAs("found", why))),
+        ]
           .filter(Boolean)
           .join(" · "),
         target: { kind: "command", value: { id: "factory.manage.hit", arg: h.id } },
@@ -127,7 +144,16 @@ function offerHistory(): () => void {
 }
 
 export function activateManage(): () => void {
+  registerHealth();
+  registerLimits();
+  registerTeam();
+  registerAccess();
+  registerEdits();
+  registerVersions();
+  registerSkills();
+  registerSources();
   const disposers = [
+    keepSection(),
     registerEditorKind({
       kind: MANAGE_TAB,
       component: ManageTab,
@@ -136,7 +162,16 @@ export function activateManage(): () => void {
       restorable: true,
     }),
     registerOverlay({ id: MANAGE_TAB, component: ManageOverlays }),
-    registerWorkView({ id: "health", dot: healthDot, render: () => createElement(HealthView) }),
+    registerWorkView({
+      id: "health",
+      count: ({ healthWaiting = 0 }) => healthWaiting,
+      tip: ({ healthWaiting = 0 }) =>
+        healthWaiting > 0
+          ? t("factory.view.suggestions", { count: healthWaiting })
+          : tx("Health, limits, team and versions"),
+      named: () => showSection("health"),
+      render: () => createElement(FactoryView),
+    }),
     registerStatusItem({
       id: "factory.spend",
       title: "Factory limits",
@@ -155,29 +190,31 @@ export function activateManage(): () => void {
         title: "Show Factory Limits",
         description: "What the project uses of this computer, the plan and the budget, and what waits for room.",
         keywords: ["cost", "spend", "memory", "disk", "processor", "plan", "queue"],
-        run: () => showPopup("limits"),
+        // `{ anchor? }`: the element the popup opens at.
+        run: ({ arg }) => showLimits(field(arg, "anchor")),
       }),
       factoryAction({
         id: "factory.manage.open",
         title: "Manage the Factory",
         keywords: ["settings", "limits", "versions", "skills"],
         run: ({ arg }) =>
-          openSection(field(arg, "section") === undefined ? useSection.getState().section : sectionOf(arg)),
+          field(arg, "section") === undefined
+            ? openSection(useSection.getState().section)
+            : openSection(sectionOf(arg), partOf(arg)),
       }),
-      ...SECTIONS.map((section) =>
+      ...Object.entries(DOORS).map(([name, { title, keywords, hidden }]) =>
         factoryAction({
-          id: `factory.manage.${section}`,
-          title: NAMES[section],
-          icon: SECTION_TITLES[section].icon,
-          keywords: KEYWORDS[section],
+          id: `factory.manage.${name}`,
+          title,
+          icon: iconOfSection(sectionOf(name)),
+          keywords,
+          hidden,
           run: ({ arg }) => {
             const task = field(arg, "task");
-            if (section === "versions" && typeof task === "number") showWorkspaceOf(task);
+            if (name === "versions" && typeof task === "number") return openSection("versions", "workspace", task);
             const skill = field(arg, "skill");
-            if (section === "skills" && typeof skill === "string") useSkills.setState({ open: skill });
-            // Beside the plan it looks back on.
-            if (section === "retro") return void executeAction("factory.plan.retro");
-            return openSection(section);
+            if (name === "skills" && typeof skill === "string") useSkills.setState({ open: skill });
+            return openSection(sectionOf(name), partOf(name));
           },
         }),
       ),
@@ -185,9 +222,9 @@ export function activateManage(): () => void {
         id: "factory.health.open",
         title: "Show the Factory's Health",
         description: "What keeps going wrong, what the Lead suggests and what earlier changes did.",
-        icon: "shield-check",
+        icon: iconOfSection("health"),
         keywords: ["suggestions", "learned", "lessons", "rules", "failures", "restarts"],
-        run: () => openWorkView("health"),
+        run: () => openSection("health"),
       }),
       factoryAction({
         id: "factory.manage.memory",
@@ -203,13 +240,13 @@ export function activateManage(): () => void {
         id: "factory.manage.delegation",
         title: "What You Delegated to the Lead",
         keywords: ["protected", "allowed", "decide", "permissions"],
-        run: () => showPopup("delegation"),
+        run: () => openSection("team"),
       }),
       factoryAction({
         id: "factory.manage.ledger",
         title: "Access the Lead Has Given",
         keywords: ["grants", "revoke", "permissions"],
-        run: () => showPopup("access"),
+        run: () => openSection("access"),
       }),
       factoryAction({
         id: "factory.manage.cleanUp",

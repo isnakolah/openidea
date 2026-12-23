@@ -10,6 +10,7 @@ import type { PullRequestReview, TaskDetail } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Icon, IconButton, Menu, Spinner, tooltipAttrs } from "@/ui";
 import { People, WrittenText } from "../shared/MessageText";
+import { CodeText } from "../shared/ui";
 import { act, useFactory } from "../store";
 import { editThere } from "./open";
 import { isDraft, openTicket, standing } from "./review";
@@ -99,7 +100,8 @@ function Problem({ task, review }: { task: number; review: PullRequestReview }) 
     <div className={styles.problem} role="alert">
       <Icon name="warning" size={14} />
       <p>
-        <b>{unread ? tx("The pull request could not be read.") : tx("That did not work.")}</b> {review.problem}
+        <b>{unread ? tx("The pull request could not be read.") : tx("That did not work.")}</b>{" "}
+        <CodeText>{review.problem ?? ""}</CodeText>
       </p>
       {unread && (
         <Button size="small" onClick={() => void act({ type: "readReviewAgain", task })}>
@@ -158,7 +160,7 @@ function Head({ detail, review }: { detail: TaskDetail; review: PullRequestRevie
         aria-label={tx("More About This Pull Request")}
         items={[
           {
-            label: "Open in Azure DevOps",
+            label: "Open on the Pull Request",
             icon: "external-link",
             disabled: !review.url,
             run: () => void openExternalUrl(review.url),

@@ -1,90 +1,170 @@
 import { describe, expect, it } from "vitest";
 import type { TaskDetail } from "@/platform/ipc";
-import { deposit, deposits, fromIda, lateOrders, lateOrdersFailed, noteOnNow, opensAt } from "../sample/activity";
-import { at } from "../sample/people";
+import { deposit, deposits, fromIda, lateOrders, noteOnNow, opensAt } from "../sample/activity";
+import { at, lead } from "../sample/people";
 import { event, say } from "../sample/task-parts";
-import { foldedOf, isUnread, isWaiting, matches, questionsOf, rowsOf, type StreamFilter } from "./stream";
+import type { HistoryKind, HistoryLine } from "./historyLines";
+import type { PageOf } from "./pageOf";
+import {
+  dayOf,
+  foldedOf,
+  isUnread,
+  isWaiting,
+  matches,
+  newestOf,
+  questionsOf,
+  rowsOf,
+  tabOf,
+  type ActivityView,
+  type StreamRow,
+  type StreamSources,
+} from "./stream";
 
-const kinds = (detail: TaskDetail) =>
-  rowsOf(detail, []).map((r) => (r.type === "status" ? `status:${r.state}` : `${r.type}:${r.id}`));
+const line = (
+  id: string,
+  time: string,
+  kind: HistoryKind,
+  text: string,
+  over: Partial<HistoryLine> = {},
+): HistoryLine => ({ id, atMs: at(time), kind, who: "Lead", icon: null, text, ...over });
+
+/** Newest first, as `historyLines` gives them. */
+const LINES: readonly HistoryLine[] = [
+  line("to-review", "14:52", "status", "Status **Testing** → **In review**"),
+  line("opened", "14:52", "pullRequest", "Pull request **8768** opened"),
+  line("to-testing", "14:32", "status", "Status **Building** → **Testing**", { who: "Builder" }),
+  line("to-building", "14:05", "status", "Status **Planned** → **Building**"),
+];
+
+const page = (detail: TaskDetail): PageOf => ({ kind: "task", detail });
+const read = (detail: TaskDetail, over: Partial<StreamSources> = {}) =>
+  rowsOf(page(detail), { decisions: [], lines: LINES, members: detail.people, ...over });
+const ids = (rows: readonly StreamRow[]) => rows.map((r) => r.id);
+
+const EVERYTHING: ActivityView = { tab: "all", who: new Set(), kinds: new Set() };
+const only = (over: Partial<ActivityView>): ActivityView => ({ ...EVERYTHING, ...over });
 
 describe("the rows of an activity", () => {
-  it("stand in the order things happened, each change of state before what follows it", () => {
-    expect(kinds(lateOrders())).toEqual([
-      "status:planned",
-      "message:a1",
-      "message:a2",
-      "event:a3",
-      "status:building",
-      "message:a4",
-      "event:a5",
-      "message:a6",
-      "status:testing",
-      "message:a7",
-      "message:a8",
-      "message:a9",
-      "status:review",
-      "message:a10",
-      "message:a11",
-      "comment:note:now",
-      "comment:pr:8768:12:1",
-      "comment:jira:90210",
-      "question:opens-at",
+  it("bring together what was said, written, asked and done, oldest first", () => {
+    expect(ids(read(lateOrders()))).toEqual([
+      "a1",
+      "a3",
+      "a2",
+      "to-building",
+      "a5",
+      "a4",
+      "a6",
+      "to-testing",
+      "a7",
+      "a8",
+      "a9",
+      "opened",
+      "to-review",
+      "a10",
+      "a11",
+      "note:now",
+      "pr:8768:12:1",
+      "jira:90210",
+      "opens-at",
     ]);
   });
 
-  it("says a move once, and leaves waiting for the person to the question", () => {
-    const detail = deposits();
-    const twice = { ...detail, messages: [...detail.messages, event("e", "11:20", "**Building**", { kind: "round" })] };
-    expect(kinds(twice).filter((k) => k.startsWith("status") || k === "event:e")).toEqual([
-      "status:planned",
-      "status:building",
-    ]);
+  it("have what caused a move before the move, whichever way the list runs", () => {
+    const handed = say("h", "Builder-1", "14:32", "Ready.", { kind: "handoff" });
+    const rows = ids(read({ ...lateOrders(), messages: [handed] }));
+    const chain = ["h", "to-testing", "opened", "to-review"];
+    expect(rows.filter((id) => chain.includes(id))).toEqual(chain);
+    // Newest first is the same story read backwards: the cause is still the earlier one.
+    expect(rows.toReversed().filter((id) => chain.includes(id))).toEqual(chain.toReversed());
   });
 
-  it("reads the moves of a task without their record from the lines that say them", () => {
-    const { messages } = lateOrdersFailed();
-    const said = [
-      event("m1", "14:05", "**Moved to Building**"),
-      event("m2", "14:32", "**Moved to Testing**"),
-      event("m3", "14:36", "**Back to Building** · sent back once", { kind: "round" }),
-      event("m4", "14:37", "**You approved the plan**"),
+  it("tell once what the history and a line of the factory both know", () => {
+    const moved = event("m", "14:32", "**Moved to Testing**");
+    const back = event("r", "14:36", "**Back to Building** · sent back once", { kind: "round" });
+    const detail = lateOrders();
+    const rows = read({ ...detail, messages: [...detail.messages, moved, back] });
+    expect(ids(rows)).not.toContain("m");
+    // Nothing in the history says this one, so it stays.
+    expect(rows.find((r) => r.id === "r")).toMatchObject({ type: "history", line: { kind: "status" } });
+  });
+
+  it("offer to take back what can be taken back, on the line that tells it", () => {
+    const undoable = (rows: readonly StreamRow[]) =>
+      rows.flatMap((r) => (r.type === "history" && r.undo ? [[r.id, r.undo.id]] : []));
+    expect(undoable(read(lateOrders()))).toEqual([["a3", "linked"]]);
+    const told = line("linked", "14:03", "code", "Linked by itself: the plan names **CRT-733**");
+    const rows = read(lateOrders(), { lines: [...LINES, told] });
+    expect(undoable(rows)).toEqual([["linked", "linked"]]);
+    expect(ids(rows)).not.toContain("a3");
+    const detail = lateOrders();
+    const undone = { ...detail, changes: detail.changes.map((c) => ({ ...c, undone: true })) };
+    expect(undoable(read(undone))).toEqual([]);
+  });
+
+  it("know the ticket's move by what it moved to, and a try that was sent back", () => {
+    const detail = lateOrders();
+    const ticket = { key: "CRT-733", from: "To Do", to: "In Progress" };
+    const change = { ...detail.changes[0]!, id: "c7", ticket, atMs: at("14:05"), undoable: true };
+    const back = event("r", "14:37", "**Back to Building** · sent back once", { kind: "round" });
+    const lines = [
+      line("back:A", "14:36", "code", "Sent back to the Builder, once"),
+      line(`ticket:${at("14:05")}:In Progress`, "14:05", "jira", "Jira **To Do** → **In Progress**"),
     ];
-    const detail = { ...lateOrdersFailed(), moves: undefined, messages: [...messages, ...said] };
-    const rows = rowsOf(detail, []);
-    expect(rows.filter((r) => r.type === "status").map((r) => [r.id, r.state, r.note])).toEqual([
-      ["m1", "building", undefined],
-      ["m2", "testing", undefined],
-      ["m3", "building", "sent back once"],
-    ]);
-    expect(rows.filter((r) => r.type === "event").map((r) => r.id)).toEqual(["a3", "a5", "m4"]);
-    // With the record, the lines that repeat it are left out.
-    const both = kinds({ ...lateOrdersFailed(), messages: [...messages, ...said] });
-    expect(both.filter((k) => /m[123]$/.test(k))).toEqual([]);
+    const rows = read({ ...detail, changes: [change], messages: [back] } as TaskDetail, { lines });
+    const history = rows.filter((r) => r.type === "history");
+    expect(ids(history)).toEqual([lines[1]!.id, "back:A"]);
+    expect(history[0]).toMatchObject({ undo: { id: "c7" } });
   });
 
-  it("knows where an older task is now, without the record of its moves", () => {
-    const detail = lateOrdersFailed();
-    expect(kinds({ ...detail, moves: undefined }).filter((k) => k.startsWith("status"))).toEqual(["status:testing"]);
+  it("say that the worktree is gone", () => {
+    const cleanup = { ...lateOrders(), cleanup: { atMs: at("15:31"), freedBytes: 640_000_000 } } as TaskDetail;
+    expect(read(cleanup).at(-1)).toMatchObject({ id: "cleanup", line: { kind: "code" } });
   });
 
-  it("shows a question as one card and the answer as the person's words", () => {
+  it("show a question once, and its answer in the question", () => {
     const detail = deposits();
     const asked = say("q", "Lead", "12:44", deposit.question, { kind: "decision", decision: deposit.id });
-    const answer = say("y", "You", "12:50", "Decline", { kind: "decision", decision: deposit.id });
-    const rows = kinds({ ...detail, messages: [...detail.messages, asked, answer] });
-    expect(rows.slice(-2)).toEqual(["question:deposit", "message:y"]);
+    const answered = { ...deposit, state: "answered" as const, answer: "decline", answeredMs: at("12:50") };
+    const answer = (text: string) => say("y", "You", "12:50", text, { kind: "decision", decision: deposit.id });
+    const rows = (text: string) =>
+      ids(read({ ...detail, messages: [asked, answer(text)] }, { decisions: [answered], lines: [] }));
+    expect(rows("Decline")).toEqual(["deposit"]);
+    // Words of the person's own are not lost.
+    expect(rows("Decline. The rule stays as it is.")).toEqual(["deposit", "y"]);
   });
 
-  it("leaves out what the Lead was asked about a comment: the card says it", () => {
+  it("leave out what the Lead was asked about a comment: the comment says it", () => {
     const detail = lateOrders([{ ...fromIda, requests: ["ask"] }]);
     const asked = say("ask", "Factory", "15:03", "@Lead Ida Holm wrote…");
-    expect(kinds({ ...detail, messages: [...detail.messages, asked] })).not.toContain("message:ask");
+    expect(ids(read({ ...detail, messages: [...detail.messages, asked] }))).not.toContain("ask");
   });
 
-  it("puts words that are not posted at the end", () => {
-    const detail = lateOrders([{ ...fromIda, id: "new:1", atMs: null }]);
-    expect(kinds(detail).at(-1)).toBe("comment:new:1");
+  it("have words that are not posted as the newest", () => {
+    const rows = read(lateOrders([{ ...fromIda, id: "new:1", atMs: null }]));
+    expect(rows.at(-1)?.id).toBe("new:1");
+    expect(newestOf(rows)).toBe(at("15:03"));
+    expect(dayOf(rows.at(-1)!)).toBe(new Date().setHours(0, 0, 0, 0));
+  });
+
+  it("of a ticket without a task are its comments and its history", () => {
+    const view = {
+      id: "90210",
+      source: "jira" as const,
+      author: "Ida Holm",
+      whenMs: at("15:02"),
+      ref: null,
+      body: "Can the message tell guests when the shop opens again?",
+      replies: [],
+      state: { label: "New", tone: "info" as const },
+    };
+    const created = line("created", "09:14", "jira", "**Ida Holm** created the ticket", { who: "Ida Holm" });
+    const rows = rowsOf(
+      { kind: "ticket", key: "CRT-733", card: null, dossier: null },
+      { decisions: [opensAt], lines: [created], members: [], notes: [view] },
+    );
+    expect(ids(rows)).toEqual(["created", "90210"]);
+    expect(rows.map(tabOf)).toEqual(["history", "comments"]);
+    expect(rows.some((r) => isUnread(r, at("09:00")))).toBe(false);
   });
 });
 
@@ -94,33 +174,65 @@ it("takes the newer copy of a question", () => {
 });
 
 describe("what is shown", () => {
-  const rows = rowsOf(lateOrders(), []);
-  const ids = (filter: StreamFilter) => rows.filter((r) => matches(r, filter)).map((r) => r.id);
+  const rows = read(lateOrders());
+  const shown = (view: Partial<ActivityView>) => ids(rows.filter((r) => matches(r, only(view))));
 
-  it("narrows to one kind", () => {
-    expect(ids("comments")).toEqual(["pr:8768:12:1", "jira:90210"]);
-    expect(ids("you")).toEqual(["a1", "pr:8768:12:1", "jira:90210", "opens-at"]);
-    expect(ids("changes").filter((id) => !id.startsWith("status"))).toEqual(["a6", "a7", "a8", "a9"]);
-    expect(ids("team")).toContain(noteOnNow.id);
-    expect(ids("team")).not.toContain("opens-at");
-    expect(ids("all")).toHaveLength(rows.length);
+  it("is in one tab besides All", () => {
+    expect(shown({ tab: "comments" })).toEqual(["a1", "pr:8768:12:1", "jira:90210"]);
+    expect(shown({ tab: "team" })).toContain(noteOnNow.id);
+    expect(shown({ tab: "team" })).toContain("opens-at");
+    expect(shown({ tab: "history" })).toEqual(["a3", "to-building", "a5", "to-testing", "opened", "to-review"]);
+    const [comments, team, history] = (["comments", "team", "history"] as const).map((tab) => shown({ tab }).length);
+    expect(comments! + team! + history!).toBe(shown({}).length);
   });
 
-  it("folds up to the last change of state, but nothing that waits and nothing short", () => {
-    expect(foldedOf(rows)).toBe(12);
-    expect(foldedOf(rowsOf(lateOrdersFailed(), []))).toBe(6);
-    expect(foldedOf(rowsOf(deposits(), []))).toBe(0);
-    const early = { ...opensAt, askedMs: at("14:04") };
-    expect(foldedOf(rowsOf({ ...lateOrders(), decisions: [early] }, []))).toBe(4);
+  it("counts what the Lead passed on as the person's own words", () => {
+    const passed = read(deposits(true), { lines: [] }).find((r) => r.id === "b9")!;
+    expect([tabOf(passed), passed.who]).toEqual(["comments", "You"]);
   });
 
-  it("knows what waits and what is new", () => {
-    expect(rows.filter(isWaiting).map((r) => r.id)).toEqual(["jira:90210", "opens-at"]);
-    expect(rows.filter((r) => isUnread(r, at("14:59"))).map((r) => r.id)).toEqual([
-      "pr:8768:12:1",
-      "jira:90210",
-      "opens-at",
-    ]);
-    expect(rows.some((r) => isUnread(r, null))).toBe(false);
+  it("is narrowed by who did it and, in History alone, by the kind of event", () => {
+    expect(shown({ who: new Set(["Ida Holm"]) })).toEqual(["jira:90210"]);
+    expect(shown({ who: new Set(["Ida Holm", "Noor Bakr"]) })).toEqual(["pr:8768:12:1", "jira:90210"]);
+    expect(shown({ tab: "history", kinds: new Set(["code"]) })).toEqual(["a3", "a5"]);
+    expect(shown({ tab: "history", kinds: new Set(["status"]), who: new Set(["Builder"]) })).toEqual(["to-testing"]);
+    expect(shown({ kinds: new Set(["code"]) })).toHaveLength(rows.length);
+    expect(shown({ tab: "history", who: new Set(["Ida Holm"]) })).toEqual([]);
   });
+
+  it("names a member as everywhere on the page", () => {
+    const by = (id: string, members: StreamSources["members"]) =>
+      read(lateOrders(), { members }).find((r) => r.id === id)?.who;
+    expect(by("a2", [lead])).toBe("Lead");
+    expect(by("a1", [lead])).toBe("You");
+  });
+});
+
+describe("a long activity", () => {
+  /** `n` old lines before the 19 rows there are. */
+  const long = (n: number, detail = lateOrders()) =>
+    read(detail, {
+      lines: [...LINES, ...Array.from({ length: n }, (_, i) => line(`old-${i}`, "09:00", "jira", "Priority changed"))],
+    });
+
+  it("folds its beginning, and nothing short", () => {
+    expect(foldedOf(long(0))).toBe(0);
+    expect(foldedOf(long(3))).toBe(0);
+    expect(foldedOf(long(4))).toBe(3);
+    expect(foldedOf(long(13))).toBe(12);
+  });
+
+  it("never folds what waits for the person", () => {
+    const early = { ...opensAt, askedMs: at("08:59") };
+    expect(foldedOf(long(13, { ...lateOrders(), decisions: [early] }))).toBe(0);
+  });
+});
+
+it("knows what waits and what is new", () => {
+  const rows = read(lateOrders());
+  expect(ids(rows.filter(isWaiting))).toEqual(["jira:90210", "opens-at"]);
+  expect(ids(rows.filter((r) => isUnread(r, at("14:59"))))).toEqual(["pr:8768:12:1", "jira:90210", "opens-at"]);
+  // What happened is not something to read: only words are marked.
+  expect(rows.some((r) => r.type === "history" && isUnread(r, 1))).toBe(false);
+  expect(rows.some((r) => isUnread(r, null))).toBe(false);
 });

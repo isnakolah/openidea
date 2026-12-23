@@ -4,7 +4,7 @@ import { writeClipboardText } from "@/platform/clipboard";
 import { tx } from "@/platform/i18n";
 import { useSettingsPages } from "@/workbench/contributions";
 import { breadcrumb, buildPageTree } from "./model/pages";
-import { useSettingsDialog } from "./model/staging";
+import { closeSettings, useSettingsDialog } from "./model/staging";
 import { nativeToAsciiAction } from "./nativeToAscii";
 
 /** Java's page first: JDK, Maven and the language server are what new projects most often need. */
@@ -42,6 +42,13 @@ export function settingsActions(open: (page?: string, newProjects?: boolean) => 
       run: async ({ arg }) => {
         await copySettingsPath(typeof arg === "string" ? arg : undefined);
       },
+    },
+    // For pages that lead back into the project. Like Cancel: what was not applied is dropped.
+    {
+      id: "settings.close",
+      title: "Close Settings",
+      hidden: true,
+      run: closeSettings,
     },
     {
       id: "file.newProjectsSettings",

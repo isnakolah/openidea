@@ -9,7 +9,7 @@ import { isGitActionArgument } from "@/workbench/gitActions";
 import { rootOf } from "./model";
 import { commitRepo } from "./multiRoot";
 import { provideVcsScope } from "@/workbench/contributions";
-import { focusRepo, selectRepo, useVcs } from "./store";
+import { focusRepo, knownRoots, selectRepo, useVcs } from "./store";
 
 /** The roots `arg` names: paths, commits of a repository, or a `{ path | repo | root }` target. */
 function rootsOf(arg: unknown, roots: readonly string[]): (string | null)[] {
@@ -32,7 +32,8 @@ function rootsOf(arg: unknown, roots: readonly string[]): (string | null)[] {
 
 /** `vcsKind` of what `arg` acts on, when all of it is in roots of one system. */
 export function vcsArgContext(arg: unknown): Partial<ContextKeys> | null {
-  const { roots, kinds } = useVcs.getState();
+  const { kinds } = useVcs.getState();
+  const roots = knownRoots();
   if (!roots.length) return null;
   const found = rootsOf(arg, roots).filter((r): r is string => !!r);
   if (!found.length) return null;
@@ -56,7 +57,10 @@ export function installVcsArgContext(): () => void {
  * repository: it is selected first, when the project has several and another is selected.
  */
 function scopeOf(paths: readonly string[]): (() => Promise<void>) | undefined {
-  const { roots, repo, kinds } = useVcs.getState();
+  const { repo, kinds, place } = useVcs.getState();
+  // Repository-wide actions work in the worktree that is shown.
+  if (place) return undefined;
+  const roots = knownRoots();
   // Files of several repositories: no one repository to act on.
   const found = new Set(rootsOf([...paths], roots));
   const [root] = found;

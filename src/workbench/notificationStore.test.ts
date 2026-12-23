@@ -1,15 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "@/platform/i18n";
+import { emitLocalIdeEvent } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
+import { provideNoticeWords } from "./contributions";
 import {
+  BALLOON_TIMEOUT,
+  balloonTimeout,
   canSuppress,
   canSuppressInProject,
   clearNotifications,
+  installNotifyEvents,
   isMuted,
   notify,
   projectMutedNotifications,
   restoreInProject,
   suppressKey,
   suppressKeyInProject,
+  UNDO_BALLOON_TIMEOUT,
   useNotifications,
 } from "./notificationStore";
 
@@ -356,5 +363,79 @@ describe("muted notifications", () => {
       openProject(null);
       expect(canSuppressInProject({ level: "info", group: "system", key: "k2" })).toBe(false);
     });
+  });
+});
+
+describe("how long a notice stays", () => {
+  const savedSettings = useProject.getState().settings;
+  const display = (value: string) =>
+    useProject.setState({
+      settings: { notifications: { groups: { system: { display: value, log: true } } } } as never,
+    });
+  const told = (n: Parameters<typeof notify>[0]) => {
+    const id = notify(n);
+    return useNotifications.getState().items.find((x) => x.id === id)!;
+  };
+  const undo = [{ label: "Undo", undo: true, run: () => {} }];
+  afterEach(() => {
+    clearNotifications();
+    useProject.setState({ settings: savedSettings });
+  });
+
+  it("is 8 seconds, 12 with Undo, and for a warning or an error until it is handled", () => {
+    expect([BALLOON_TIMEOUT.info, UNDO_BALLOON_TIMEOUT]).toEqual([8000, 12_000]);
+    expect(balloonTimeout(told({ level: "info", title: "Saved" }))).toBe(8000);
+    expect(balloonTimeout(told({ level: "info", title: "CRT-733 is set aside.", actions: undo }))).toBe(12_000);
+    for (const level of ["warning", "error"] as const) {
+      const item = told({ level, title: "Push rejected" });
+      expect(item.logged).toBe(true);
+      expect(balloonTimeout(item)).toBeNull();
+    }
+    expect(balloonTimeout(told({ level: "warning", title: "Formatting failed", sticky: false }))).toBe(8000);
+  });
+
+  it("follows the settings of its group first", () => {
+    display("sticky");
+    expect(balloonTimeout(told({ level: "info", title: "Saved" }))).toBeNull();
+    display("none");
+    expect(told({ level: "error", title: "Sync failed" })).toMatchObject({ balloon: false, logged: true });
+    expect(told({ level: "info", title: "CRT-733 is set aside.", actions: undo })).toMatchObject({ balloon: false });
+  });
+
+  it("keeps a tone of its own", () => {
+    expect(told({ level: "info", tone: "ok", title: "Pushed" }).tone).toBe("ok");
+  });
+});
+
+describe("the text of a backend notice", () => {
+  const two = "3 files are saved. The rest stays.";
+  const say = (text: string) => (text === two ? "3 个文件已保存。其余保留。" : text);
+  const told = (body: string) => {
+    emitLocalIdeEvent({ type: "notify", level: "info", title: "Notifications", body });
+    return useNotifications.getState().items[0]!;
+  };
+  let uninstall = () => {};
+  beforeEach(async () => {
+    await setLocale("zh");
+    uninstall = installNotifyEvents();
+  });
+  afterEach(async () => {
+    uninstall();
+    clearNotifications();
+    await setLocale("en");
+  });
+
+  it("is said by the feature that knows its sentences, until that is gone", () => {
+    expect(told(two).body).toBe(two);
+    const dispose = provideNoticeWords(say);
+    expect(told(two).body).toBe("3 个文件已保存。其余保留。");
+    dispose();
+    expect(told(two).body).toBe(two);
+  });
+
+  it("comes from the catalog when no feature knows it", () => {
+    const dispose = provideNoticeWords(say);
+    expect(told("Dismiss")).toMatchObject({ title: "通知", body: "关闭" });
+    dispose();
   });
 });

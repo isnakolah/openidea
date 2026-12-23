@@ -11,6 +11,7 @@ import {
   provideEditorService,
   provideNotificationService,
   provideToolWindowService,
+  publishWorkPlaces,
   useContributions,
   type BuildCompletedEvent,
   type EditorService,
@@ -19,8 +20,9 @@ import {
 } from "@/workbench/contributions";
 import { useTasks } from "@/workbench/tasks";
 import { BuildTitleItem } from "./BuildTitleItem";
-import { BuildHeaderActions, BuildView, useBuildFilters } from "./BuildView";
+import { BuildHeader, BuildHeaderActions, BuildView, useBuildFilters } from "./BuildView";
 import { activate } from "./index";
+import { markOf, setMarksReader, useBuildMarks } from "./places";
 import * as buildModel from "./model";
 import {
   appendOutput,
@@ -40,6 +42,7 @@ import {
   applyBuildEvents,
   BUILD_TASK_ID,
   followLaunchBuild,
+  INITIAL,
   rerunBuild,
   setBuildBackend,
   startBuild,
@@ -147,6 +150,7 @@ function applyBuildEventsPerEvent(s: BuildState, events: readonly BuildEvent[]):
 describe("build store batch flush", () => {
   it("matches per-event state and appends console output once per batch", () => {
     const initial: BuildState = {
+      ...INITIAL,
       request: 1,
       kind: "build",
       file: null,
@@ -202,6 +206,7 @@ describe("build store batch flush", () => {
 
   it("applies the finished-build output filter like executeBuild flush", () => {
     const initial: BuildState = {
+      ...INITIAL,
       request: 1,
       kind: "build",
       file: null,
@@ -245,7 +250,7 @@ describe("build store batch flush", () => {
 type Note = Parameters<NotificationService["notify"]>[0];
 
 class FakeBackend implements BuildBackend {
-  calls: Array<{ kind: string; file: string | null; clear: string[]; cmake?: string }> = [];
+  calls: Array<{ kind: string; file: string | null; clear: string[]; cmake?: string; place?: string }> = [];
   cancelled: number[] = [];
   private finish?: (r: BuildResult) => void;
   private fail?: (e: unknown) => void;
@@ -257,8 +262,9 @@ class FakeBackend implements BuildBackend {
     clear: string[],
     onEvent: (e: BuildEvent) => void,
     cmake: string | null,
+    place: string | null,
   ) {
-    this.calls.push({ kind, file, clear, ...(cmake ? { cmake } : {}) });
+    this.calls.push({ kind, file, clear, ...(cmake ? { cmake } : {}), ...(place ? { place } : {}) });
     this.emit = onEvent;
     return new Promise<BuildResult>((resolve, reject) => {
       this.finish = resolve;
@@ -626,6 +632,16 @@ describe("build feature", () => {
     await act(async () => {
       fake.resolve(result([], true));
     });
+  });
+
+  it("tells of compiler warnings without a notice that stays", async () => {
+    const run = startBuild("build");
+    await act(async () => {});
+    await act(async () => {
+      fake.resolve(result([warn("/p/A.java", 3)], true));
+      await run;
+    });
+    expect(notes.at(-1)).toMatchObject({ level: "info", actions: [{ label: "Show Build" }] });
   });
 
   it("registers the Build menu actions, shortcuts and an on-use bottom tool window", () => {
@@ -1355,5 +1371,172 @@ describe("build feature", () => {
     await act(async () => {
       fake.resolve(result([], true));
     });
+  });
+
+  describe("in the places of a factory", () => {
+    const TREE = "/p.worktrees/CRT-733";
+    const task = {
+      id: "task:52",
+      root: TREE,
+      ref: "CRT-733",
+      title: "Refuse orders after closing",
+      branch: "CRT-733",
+      task: 52,
+      isProject: false,
+      order: 1,
+    };
+    const project = { ...task, id: "project", root: "/p", ref: "orders", title: "orders", task: null, isProject: true };
+    const show52 = () => publishWorkPlaces({ factory: true, tab: "task:52", places: [project, task] });
+    const showProject = () => publishWorkPlaces({ factory: true, tab: "project", places: [project, task] });
+
+    beforeEach(() => {
+      setContext("build.maven", true);
+      act(show52);
+    });
+    afterEach(() => {
+      setMarksReader(null);
+      act(() => publishWorkPlaces({ factory: false, tab: null, places: [] }));
+    });
+
+    it("builds the worktree of the open task from the hammer and the shortcut's action", async () => {
+      setContext("run.buildTarget", "/p/core");
+      setContext("run.buildTargetName", "App");
+      render(<BuildTitleItem />);
+      const hammer = screen.getByRole("button", { name: "Build in CRT-733" });
+      fireEvent.click(hammer);
+      await act(async () => {});
+      expect(fake.calls).toEqual([{ kind: "build", file: null, clear: [], place: TREE }]);
+      expect(hammer).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(hammer);
+      expect(fake.calls).toHaveLength(1);
+      await act(async () => fake.resolve(result([], true)));
+      expect(notes.at(-1)).toMatchObject({ body: "In CRT-733" });
+
+      void executeAction("build.buildProject");
+      await act(async () => {});
+      expect(fake.calls.at(-1)).toMatchObject({ file: null, place: TREE });
+      await act(async () => fake.resolve(result([], true)));
+    });
+
+    it("builds two places at once and shows the one of the open tab", async () => {
+      const first = fake;
+      const inTask = startBuild("build", null, false, null, null, TREE);
+      await act(async () => {});
+      expect(isActionEnabled(getAction("build.buildProject")!)).toBe(false);
+
+      act(showProject);
+      expect(useBuildRun.getState().status).toBeNull();
+      expect(isActionEnabled(getAction("build.buildProject")!)).toBe(true);
+      const second = new FakeBackend();
+      setBuildBackend(second);
+      const inProject = startBuild("build", null, false);
+      await act(async () => {});
+      expect(second.calls).toEqual([{ kind: "build", file: null, clear: [] }]);
+
+      await act(async () => {
+        first.resolve(result([err(`${TREE}/A.java`, 30)], false));
+        await inTask;
+      });
+      expect(useBuildRun.getState()).toMatchObject({ root: "/p", status: "running" });
+      expect(openFile).not.toHaveBeenCalled();
+      expect(markOf(TREE)).toMatchObject({ result: "failed", problems: [{ file: "A.java", line: 30 }] });
+
+      act(show52);
+      expect(useBuildRun.getState()).toMatchObject({ root: TREE, status: "failed" });
+      expect(getContext()["build.running"]).toBe(false);
+      act(showProject);
+      expect(useBuildRun.getState()).toMatchObject({ root: "/p", status: "running" });
+      await act(async () => {
+        second.resolve(result([], true));
+        await inProject;
+      });
+    });
+
+    it("shows the errors of an agent's build, and Build Again builds in its worktree", async () => {
+      const builder = {
+        kind: "member",
+        name: "Builder",
+        role: "builder",
+        task: 52,
+        startedBy: null,
+        taken: false,
+      } as const;
+      act(() =>
+        useBuildMarks.setState({
+          marks: [
+            {
+              root: TREE,
+              running: false,
+              share: null,
+              result: "failed",
+              endedMs: new Date().setHours(15, 4, 0, 0),
+              by: builder,
+              problems: [{ file: "src/File.cs", line: 30, column: 4, message: "No member 'First'" }],
+              more: 1,
+              changedSince: null,
+              known: true,
+            },
+          ],
+        }),
+      );
+      render(
+        <>
+          <BuildHeader />
+          <BuildHeaderActions />
+          <BuildTitleItem />
+        </>,
+      );
+      expect(screen.getByText("Failed at 15:04, in CRT-733, built by the Builder")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "2 errors, built at 15:04 by the Builder" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: /No member 'First'.*File\.cs:31/ }));
+      expect(openFile).toHaveBeenCalledWith(
+        `${TREE}/src/File.cs`,
+        expect.objectContaining({ selection: { line: 30, col: 4 } }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Build Again" }));
+      await act(async () => {});
+      expect(fake.calls.at(-1)).toMatchObject({ kind: "build", place: TREE });
+      await act(async () => fake.resolve(result([], true)));
+    });
+  });
+
+  it("has no group where there is nothing to build", () => {
+    const { container } = render(<BuildTitleItem />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("changes the mark for one module only when it fails", async () => {
+    const build = async (file: string | null, ok: boolean) => {
+      const run = startBuild("build", file, false);
+      await act(async () => {});
+      await act(async () => {
+        fake.resolve(result(ok ? [] : [err("/p/core/A.java", 2)], ok));
+        await run;
+      });
+    };
+    await build(null, false);
+    expect(markOf("/p")).toMatchObject({ result: "failed" });
+    await build("/p/other", true);
+    expect(markOf("/p")).toMatchObject({ result: "failed", problems: [{ file: "core/A.java", line: 2 }] });
+    await build(null, true);
+    expect(markOf("/p")).toMatchObject({ result: "passed", problems: [] });
+    await build("/p/core", false);
+    expect(markOf("/p")).toMatchObject({ result: "failed" });
+  });
+
+  it("marks the build before a launch, with its share", () => {
+    vi.useFakeTimers();
+    try {
+      const follower = followLaunchBuild(44 as never, "Build before launch: App");
+      follower.onEvent({ kind: "started", system: "maven", title: "App" });
+      follower.onEvent({ kind: "progress", message: "Building app", fraction: 0.5 });
+      vi.advanceTimersByTime(20);
+      expect(markOf("/p")).toMatchObject({ running: true, share: 0.5, by: { kind: "you" } });
+      follower.onEvent({ kind: "message", message: err("/p/app/A.java", 3) });
+      follower.finish("failed");
+      expect(markOf("/p")).toMatchObject({ running: false, result: "failed", problems: [{ file: "app/A.java" }] });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

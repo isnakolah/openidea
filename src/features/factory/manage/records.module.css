@@ -1,0 +1,399 @@
+/* A section between its head and its end. It brings no width and no padding: the frame has them. */
+.records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+
+.bar > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find {
+  flex: 0 1 160px;
+  min-width: 90px;
+}
+
+.part > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+
+.part h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.records p {
+  margin: 0;
+}
+
+.foot {
+  padding: 0 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 17px;
+  overflow-wrap: anywhere;
+}
+
+/* The selectors name the element too: the table of the frame styles the same rows. */
+div.entry > [role="row"] {
+  min-height: 30px;
+}
+
+div.entry[data-open] > [role="row"] {
+  border-bottom-color: transparent;
+}
+
+div.entry [role="cell"].act {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1-5);
+  overflow: visible;
+}
+
+.strong {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.secondary {
+  color: var(--fg-secondary);
+}
+
+.muted {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.danger {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+
+.off {
+  color: var(--fg-secondary);
+  opacity: 0.55;
+}
+
+.current {
+  color: var(--success);
+  font-size: var(--fs-small);
+}
+
+.toggle > svg {
+  transition: transform var(--dur-slow) var(--ease);
+}
+
+.toggle[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+
+/* What is behind a row */
+
+div.entry div.detail[role="row"] {
+  display: block;
+  min-height: 0;
+  padding: 4px 6px 12px;
+}
+
+div.entry div.detail[role="row"]:hover {
+  background: none;
+}
+
+div.entry div.detail > [role="cell"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow: visible;
+  white-space: normal;
+}
+
+/* Buttons and links in a row */
+
+.records button.small {
+  display: block;
+  flex: 0 1 auto;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  overflow: hidden;
+  line-height: 22px;
+  text-overflow: ellipsis;
+}
+
+.records button.quiet {
+  padding: 0 6px;
+}
+
+.task,
+.request {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task > span,
+.request {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.task > span {
+  color: var(--link);
+}
+
+.request {
+  color: var(--fg-secondary);
+}
+
+.task:hover,
+.request:hover {
+  text-decoration: underline;
+}
+
+.task:focus-visible,
+.request:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* A cell with a picture, and words that give way to what stands after them */
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.line > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+
+.line > .words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line > svg.warn {
+  color: var(--warning);
+}
+
+/* Beside a button in the same cell. */
+.what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faces {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.faces[data-off] {
+  opacity: 0.55;
+}
+
+/* An update that waits: one line, the button keeps its room. */
+.waits {
+  flex-direction: row;
+  align-items: center;
+}
+
+.waits > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+
+.waits > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Your edits */
+
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: 8px 10px 10px 12px;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+}
+
+.question strong {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.question .about {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  color: var(--fg-secondary);
+}
+
+.files > code {
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.files > span {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: 2px;
+}
+
+.diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: 4px;
+}
+
+/* Columns that are given up, the least needed first. What was in them is behind the row. */
+
+@container (max-width: 560px) {
+  .own {
+    --columns: minmax(0, 1fr) 80px minmax(0, 1.2fr) 20px;
+  }
+
+  .own [role="row"] > :nth-child(2),
+  .own [role="row"] > :nth-child(4) {
+    display: none;
+  }
+
+  .versions {
+    --columns: 76px minmax(0, 1fr) 80px 84px 20px;
+  }
+
+  .versions [role="row"] > :nth-child(3) {
+    display: none;
+  }
+
+  .skills {
+    --columns: minmax(110px, 0.6fr) minmax(0, 1fr) 64px 78px 20px;
+  }
+
+  .skills [role="row"] > :nth-child(4) {
+    display: none;
+  }
+
+  .sources {
+    --columns: 150px minmax(0, 1fr) 80px 24px 20px;
+  }
+
+  .sources [role="row"] > :nth-child(3) {
+    display: none;
+  }
+}
+
+@container (max-width: 440px) {
+  .own {
+    --columns: minmax(0, 1fr) 80px 20px;
+  }
+
+  .own [role="row"] > :nth-child(5) {
+    display: none;
+  }
+
+  .drafts {
+    --columns: minmax(0, 1fr) 80px 104px 20px;
+  }
+
+  .drafts [role="row"] > :nth-child(3) {
+    display: none;
+  }
+
+  .versions {
+    --columns: 76px minmax(0, 1fr) 84px 20px;
+  }
+
+  .versions [role="row"] > :nth-child(4) {
+    display: none;
+  }
+
+  .landed {
+    --columns: 76px minmax(0, 1fr) 84px 20px;
+  }
+
+  .landed [role="row"] > :nth-child(3) {
+    display: none;
+  }
+
+  .skills {
+    --columns: minmax(0, 1fr) 64px 78px 20px;
+  }
+
+  .skills [role="row"] > :nth-child(2) {
+    display: none;
+  }
+
+  .sources {
+    --columns: 116px minmax(0, 1fr) 72px 24px 20px;
+  }
+}

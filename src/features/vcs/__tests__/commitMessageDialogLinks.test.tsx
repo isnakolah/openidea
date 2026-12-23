@@ -91,7 +91,7 @@ describe("commit hash links (#7554)", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() =>
       expect(mocks.notify).toHaveBeenCalledWith(
-        expect.objectContaining({ level: "warning", title: `'${TARGET}' was not found in the log` }),
+        expect.objectContaining({ level: "info", title: `'${TARGET}' was not found in the log` }),
       ),
     );
   });

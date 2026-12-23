@@ -5,7 +5,7 @@ import type { FactorySnapshot } from "@/platform/ipc";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
-import { BarButton, Icon, Spinner, tooltipAttrs } from "@/ui";
+import { BarButton, Icon, tooltipAttrs } from "@/ui";
 import { maybeEditorService, useProjectViewLead } from "@/workbench/contributions";
 import { clock } from "../shared/format";
 import { openNeed } from "../shared/NeedsBadge";
@@ -142,13 +142,7 @@ export function FactoryActivity() {
       onClick={() => void executeAction("factory.board.open")}
     >
       <span className={styles.activity}>
-        {factory.paused ? (
-          <Icon name="pause" size={12} />
-        ) : busy > 0 && known ? (
-          <Spinner size={12} />
-        ) : (
-          <Icon name="clock" size={12} />
-        )}
+        <Icon name={factory.paused ? "pause" : "toolwindow-agents"} size={14} />
         {known || busy === 0 ? text : `${text} · ${clock(factory.host.asOfMs)}`}
       </span>
     </BarButton>

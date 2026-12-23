@@ -1,0 +1,202 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as actions from "@/platform/actions";
+import type { JiraAttachment } from "@/platform/ipc";
+import { tableForTwo } from "../sample/table";
+import { useFactory } from "../store";
+import { DocText, MessageText, WrittenText } from "./MessageText";
+import { LinkedText } from "./ui";
+
+const fresh = useFactory.getInitialState();
+const run = vi.spyOn(actions, "executeAction");
+
+beforeEach(() => {
+  const factory = tableForTwo();
+  const [first, ...others] = factory.cards;
+  const cards = [{ ...first!, ticket: "CRT-733" }, ...others];
+  useFactory.setState({ ...fresh, factory: { ...factory, cards } }, true);
+  run.mockReset();
+  run.mockResolvedValue(true);
+});
+afterEach(() => useFactory.setState(fresh, true));
+
+const file = (filename: string, size: number): JiraAttachment => ({
+  id: filename,
+  filename,
+  mimeType: null,
+  size,
+  url: `https://jira.example.org/secure/attachment/1/${filename}`,
+  created: null,
+  author: null,
+});
+
+const PEOPLE = new Map([["noor.bakr", "Noor Bakr"]]);
+
+const TICKET = `Trattoria Nove closes at 22:00. Three orders came in after that.
+
+## What happens today
+
+The page reads the hours **when it loads**, and \`POST /orders\` answers \`201 Created\`.
+
+Orders after closing, last four weeks
+| Shop | Closes | Late orders | What the guest saw |
+| --- | --- | --- | --- |
+| Trattoria Nove | 22:00 | 3 | Order accepted, then a refund email |
+| Bar Lumen | 01:00 | 5 | Order accepted. Three guests came to a closed door |
+
+### How to see it
+
+1. Set the opening hours.
+2. Place the order.
+
+- A refused order is not charged.
+
+> A guest should never have to call.
+>
+> Support review, March
+
+\`\`\`json
+{ "reason": "shop_closed" }
+\`\`\`
+
+[^friday-orders.csv] ![](closed-door.png)`;
+
+const doc = (text: string, over: Partial<Parameters<typeof DocText>[0]> = {}) =>
+  render(<DocText id="CRT-733" text={text} people={PEOPLE} {...over} />);
+
+describe("a ticket", () => {
+  it("has every part its writer gave it", async () => {
+    const onFile = vi.fn();
+    const { container } = doc(TICKET, { files: [file("friday-orders.csv", 6_000)], onFile });
+    expect(screen.getByRole("heading", { name: "What happens today", level: 4 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "How to see it", level: 5 })).toBeInTheDocument();
+    expect(screen.getByText("when it loads").closest("b")).not.toBeNull();
+    expect(screen.getByText("POST /orders").tagName).toBe("CODE");
+
+    const table = screen.getByRole("region", { name: "Orders after closing, last four weeks" });
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(4);
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    expect(screen.getAllByText("Orders after closing, last four weeks")).toHaveLength(1);
+
+    const [steps, points] = screen.getAllByRole("list");
+    expect(steps!.tagName).toBe("OL");
+    expect(within(steps!).getAllByRole("listitem")[1]).toHaveAttribute("data-mark", "2.");
+    expect(points!.tagName).toBe("UL");
+
+    const quote = container.querySelector("blockquote")!;
+    expect(quote.querySelector("p")).toHaveTextContent("A guest should never have to call.");
+    expect(quote.querySelector("footer")).toHaveTextContent("Support review, March");
+
+    const code = container.querySelector("pre > code")!;
+    expect(code.textContent).toBe('{ "reason": "shop_closed" }');
+    await waitFor(() => expect(code.querySelector("[class^=tok-]")).not.toBeNull(), { timeout: 5_000 });
+
+    const chip = screen.getByRole("button", { name: /friday-orders\.csv/ });
+    expect(chip).toHaveTextContent("friday-orders.csv6 KB");
+    expect(chip).toHaveAttribute("data-tooltip", "Attached in Jira. Opens here");
+    fireEvent.click(chip);
+    expect(onFile).toHaveBeenCalledWith("friday-orders.csv");
+  });
+
+  it("is not reshaped: no label is stressed, no paragraph is split, no name is changed", () => {
+    const text = "Steps to take:\nOpen src/Orders/OrderService.cs. Then Tester-1 looks.\nNot checked: the card.";
+    const { container } = doc(text);
+    const [only, ...others] = container.querySelectorAll("p");
+    expect(others).toEqual([]);
+    expect(only!.textContent).toBe(text);
+    expect(container.querySelector("b, code")).toBeNull();
+  });
+
+  it("shows a table that was written without a head, and names its columns by their place", () => {
+    doc("|  |  |\n| --- | --- |\n| Bar Lumen | 5 |\n| Casa Verde | 1 |");
+    expect(screen.queryAllByRole("columnheader")).toEqual([]);
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+    expect(screen.getByRole("separator", { name: "Width of Column 2" })).toBeInTheDocument();
+  });
+
+  it("leaves code of a language nobody knows as it is", async () => {
+    const { container } = doc("```qwertz-9\nlet x = 1\n```\n\n```\nplain\n```");
+    await Promise.resolve();
+    const codes = [...container.querySelectorAll("pre > code")];
+    expect(codes.map((c) => c.innerHTML)).toEqual(["let x = 1", "plain"]);
+  });
+
+  it("mentions people by their name, and by their login when nobody knows it", () => {
+    const { container } = doc("Ask @noor.bakr or @sam.okoro, not noor@example.org.");
+    expect(container).toHaveTextContent("Ask @Noor Bakr or @sam.okoro, not noor@example.org.");
+  });
+
+  it("breaks a line where Jira's or HTML's writer did", () => {
+    const { container } = doc("Open the page.\\\\ Wait.<br>Pay with `a<br>b`.");
+    expect(container.querySelector("p")!.textContent).toBe("Open the page.\nWait.\nPay with a<br>b.");
+  });
+
+  it("shows only the first lines of its first paragraph when asked to", () => {
+    const { container } = doc("## Why\n\nThe page reads\nthe hours, see [^hours.png].\n\nMore.", { lines: 2 });
+    const p = container.querySelector("p")!;
+    expect(container.children).toHaveLength(1);
+    expect(p.textContent).toBe("The page reads\nthe hours, see hours.png.");
+    expect(p.style.maxHeight).toBe("40px");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("what a text refers to", () => {
+  const link = (name: string) => screen.getByRole("button", { name });
+
+  it("opens the team's task for a ticket, else the ticket", () => {
+    const { cards } = useFactory.getState().factory!;
+    doc("CRT-733 and CRT-741, not UTF-8 or fix/CRT-733-refuse.");
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(link("CRT-733"));
+    expect(run).toHaveBeenLastCalledWith("factory.task.open", { task: cards[0]!.id });
+    fireEvent.click(link("CRT-741"));
+    expect(run).toHaveBeenLastCalledWith("factory.ticket.open", { key: "CRT-741" });
+  });
+
+  it("names a task by its ticket, also in a message and in a line of the factory", () => {
+    const { cards } = useFactory.getState().factory!;
+    const [named, plain] = cards;
+    const text = `#${named!.id}, then #${plain!.id}. PR #${plain!.id} and #99999 are others.`;
+    const said = `CRT-733, then #${plain!.id}. PR #${plain!.id} and #99999 are others.`;
+    for (const view of [
+      <DocText key="d" id="d" text={text} />,
+      <MessageText key="m" text={text} />,
+      <LinkedText key="l">{text}</LinkedText>,
+    ]) {
+      const { container, unmount } = render(view);
+      expect(container).toHaveTextContent(said);
+      expect(screen.getAllByRole("button")).toHaveLength(2);
+      unmount();
+    }
+  });
+
+  it("knows a task that is set aside", () => {
+    const { factory } = useFactory.getState();
+    const [card, ...cards] = factory!.cards;
+    useFactory.setState({ factory: { ...factory!, cards, setAside: [card!] } });
+    render(<LinkedText>{`It waits for #${card!.id}.`}</LinkedText>);
+    fireEvent.click(link("CRT-733"));
+    expect(run).toHaveBeenLastCalledWith("factory.task.open", { task: card!.id });
+  });
+
+  it("opens the page of a ticket here when its address is written", () => {
+    doc("See [the other one](https://jira.example.org/browse/CRT-741) and https://example.org/browse/ABC-1.");
+    fireEvent.click(link("the other one"));
+    expect(run).toHaveBeenLastCalledWith("factory.ticket.open", { key: "CRT-741" });
+    expect(screen.getByRole("link")).toHaveAttribute("href", "https://example.org/browse/ABC-1");
+  });
+});
+
+it("folds a long comment, says what else it holds, and opens it in place", () => {
+  render(<WrittenText text={TICKET} people={PEOPLE} />);
+  const more = screen.getByRole("button", { name: "Show All" });
+  expect(more.parentElement).toHaveTextContent("and a table, 2 steps, 1 point, a quote, code and 2 files");
+  expect(screen.queryByRole("table")).toBeNull();
+  fireEvent.click(more);
+  expect(screen.getByRole("table")).toBeInTheDocument();
+  expect(more).toHaveAttribute("aria-expanded", "true");
+  expect(more).toHaveTextContent("Show Less");
+  fireEvent.click(more);
+  expect(screen.queryByRole("table")).toBeNull();
+});

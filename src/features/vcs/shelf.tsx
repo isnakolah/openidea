@@ -58,6 +58,7 @@ import {
 import { ChangelistNamePicker } from "./changelistsUi";
 import { useCommit } from "./commitStore";
 import { showLocalChanges } from "./commitUi";
+import { mayChangeFiles } from "./agentGuard";
 import { confirmDialog, openDialog, promptText } from "./dialogs";
 import {
   KIND_COLOR,
@@ -189,6 +190,7 @@ export async function shelveSilently(paths?: readonly string[]) {
     notifications().notify({ group: "vcs", level: "info", title: "No changes to shelve" });
     return;
   }
+  if (!(await mayChangeFiles(files.map((f) => f.path)))) return;
   const state = useChangelists.getState().state;
   const byList = new Map<string, string[]>();
   for (const f of files) {
@@ -413,7 +415,7 @@ function ShelveDialog({
     if (!chosen.length || !name.trim()) return;
     onClose();
     await saveAll();
-    await shelveFiles(name.trim(), chosen);
+    if (await mayChangeFiles(chosen)) await shelveFiles(name.trim(), chosen);
   };
   return (
     <Dialog

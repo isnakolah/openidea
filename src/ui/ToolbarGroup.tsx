@@ -5,15 +5,24 @@ import styles from "./ToolbarGroup.module.css";
 
 /**
  * A main toolbar control made of several parts (checkout, run, session): a soft tint on the frame,
- * so it reads as one thing without a border. Each part fills it from top to bottom.
+ * so it reads as one thing without a border. Each part fills it from top to bottom. `flat`: without
+ * the tint, as buttons side by side that each show their own highlight.
  */
 export function ToolbarGroup({
   "aria-label": label,
   className,
+  flat,
   ...rest
-}: Omit<ComponentProps<"div">, "role"> & { "aria-label": string }) {
+}: Omit<ComponentProps<"div">, "role"> & { "aria-label": string; flat?: boolean }) {
   const given = useGivenTx();
-  return <div role="group" aria-label={given(label)} className={clsx(styles.group, className)} {...rest} />;
+  return (
+    <div
+      role="group"
+      aria-label={given(label)}
+      className={clsx(styles.group, flat && styles.flat, className)}
+      {...rest}
+    />
+  );
 }
 
 /** The group's name: one width whatever the text, which ends in an ellipsis when it is longer. */

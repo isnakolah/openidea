@@ -489,7 +489,16 @@ function Machine({ detail, use, at }: { detail: TaskDetail; use: TaskUse; at: nu
         )
       }
       end={
-        <button type="button" className={styles.link} onClick={() => void executeAction("factory.limits.open")}>
+        <button
+          type="button"
+          className={styles.link}
+          aria-haspopup="dialog"
+          onClick={(e) => {
+            // WebKit doesn't focus a clicked button, and the popup gives the focus back to where it was.
+            e.currentTarget.focus();
+            void executeAction("factory.limits.open", { anchor: e.currentTarget });
+          }}
+        >
           {tx("Limits")}
         </button>
       }

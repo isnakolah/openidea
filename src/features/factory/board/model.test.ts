@@ -1,19 +1,25 @@
 import { describe, expect, it } from "vitest";
+import { setLocale } from "@/platform/i18n";
+import type { Member, OwnWork } from "@/platform/ipc";
 import { boardScenes } from "../sample/scenes/board";
 import { workScenes } from "../sample/board";
 import { card as makeCard, tableForTwo } from "../sample/table";
+import { nameOf } from "../shared/names";
 import {
   askingCards,
   besideGone,
   columnOf,
   dropIndex,
   filterCount,
+  holdsNothing,
   isFiltered,
   isNewlyDone,
   lanesOf,
   matches,
+  isMovable,
   moveFrom,
   NO_FILTER,
+  outsideCounts,
   reorder,
   reorderShown,
   shownLanes,
@@ -24,6 +30,30 @@ import {
   whoHas,
   isEarlier,
 } from "./model";
+
+/** Work of the person's own that is no ticket. */
+const own = (id: number, over: Partial<OwnWork> = {}) =>
+  makeCard(id, {
+    title: "Card deposits",
+    line: "Your branch, 6 commits",
+    own: {
+      kind: "branch",
+      label: "card-deposits",
+      branch: "card-deposits",
+      commit: "c1",
+      commits: 6,
+      uncommitted: 0,
+      lastMs: null,
+      session: null,
+      agent: null,
+      pullRequest: null,
+      url: null,
+      threads: 0,
+      author: null,
+      asksReview: false,
+      ...over,
+    },
+  });
 
 const OPEN = { done: true, earlier: false };
 const factory = tableForTwo();
@@ -123,7 +153,63 @@ describe("a card that leaves the board", () => {
   });
 });
 
+describe("work of the person's own", () => {
+  it("goes by its branch, its pull request, or its number", () => {
+    expect(nameOf(own(70))).toBe("card-deposits");
+    expect(nameOf(own(71, { kind: "pullRequest", pullRequest: 8790 }))).toBe("PR 8790");
+    expect(nameOf(own(72, { kind: "conversation", label: "Waiting list", branch: null }))).toBe("#72");
+  });
+
+  it("is not the team's: no order, nobody on it, nothing asked, below the team's cards", () => {
+    const mine = own(70);
+    const board = { ...factory, cards: [mine, ...factory.cards] };
+    expect(isMovable(mine)).toBe(false);
+    expect(whoHas(board, { ...mine, state: "building" })).toBeNull();
+    expect(askingCards({ ...board, cards: [{ ...mine, state: "needsYou" }] }).size).toBe(0);
+    const planned = lanesOf(board, NO_FILTER).find((l) => l.state === "planned")!;
+    expect(planned.cards.at(-1)!.id).toBe(70);
+    expect(matches(mine, { ...NO_FILTER, text: "card-dep" })).toBe(true);
+  });
+});
+
+describe("the Committer", () => {
+  it("has the card while it sorts what the Builder left", () => {
+    const builder = orders.members.find((m) => m.task === 49)!;
+    const committer: Member = { ...builder, name: "Committer", role: "committer", state: "working" };
+    const at = orders.cards.find((c) => c.id === 49)!;
+    expect(whoHas({ members: [...orders.members, committer] }, at)).toMatchObject({ role: "committer" });
+    const done: Member = { ...committer, state: "idle" };
+    expect(whoHas({ members: [...orders.members, done] }, at)).toMatchObject({ role: "builder" });
+  });
+
+  it("holds nothing up with a question about a file that stays out", () => {
+    expect(holdsNothing({ id: "commit-52", blocks: [] })).toBe(true);
+    expect(holdsNothing({ id: "commit-52", blocks: [52] })).toBe(false);
+    expect(holdsNothing({ id: "d52", blocks: [] })).toBe(false);
+  });
+
+  it("leaves the card it asks about in its place, and counts it among those that need the person", () => {
+    const testing = (decisions: typeof orders.decisions) =>
+      lanesOf({ ...orders, decisions }, NO_FILTER)
+        .find((l) => l.state === "testing")!
+        .cards.map((c) => c.id);
+    const asks = { ...orders.decisions[0]!, task: 44, blocks: [] };
+    expect(testing([{ ...asks, id: "commit-44" }])).toEqual([45, 44]);
+    expect(testing([{ ...asks, id: "d44" }])).toEqual([44, 45]);
+    expect(askingCards({ ...orders, decisions: [{ ...asks, id: "commit-44" }] }).has(44)).toBe(true);
+  });
+});
+
 describe("typing", () => {
+  it("finds a card by its key, and by the number in it", () => {
+    const all = lanesOf(orders, NO_FILTER);
+    expect(typeAhead(all, 53, "crt-733")).toBe(52);
+    expect(typeAhead(all, 53, "733")).toBe(52);
+    expect(typeAhead(all, 53, "#733")).toBeNull();
+    // A number of the board's own comes first.
+    expect(typeAhead(all, 53, "49")).toBe(49);
+  });
+
   it("finds a card by number and by the start of a word", () => {
     expect(typeAhead(lanes, 47, "44")).toBe(44);
     expect(typeAhead(lanes, 47, "#5")).toBe(52);
@@ -145,6 +231,17 @@ describe("filter", () => {
   it("reads every word in any order, people included", () => {
     expect(matches(card(43), { ...NO_FILTER, text: "drag builder 3" })).toBe(true);
     expect(matches(card(43), { ...NO_FILTER, text: "drag builder 1" })).toBe(false);
+  });
+
+  it("finds a card by the words it shows, in the person's language", async () => {
+    const waiting = { ...card(43), line: "Starts as soon as there is room." };
+    await setLocale("zh");
+    try {
+      expect(matches(waiting, { ...NO_FILTER, text: "有空位" })).toBe(true);
+      expect(matches(waiting, { ...NO_FILTER, text: "as soon as" })).toBe(true);
+    } finally {
+      await setLocale("en");
+    }
   });
 
   it("finds what wants a look", () => {
@@ -190,6 +287,7 @@ describe("filter", () => {
   it("finds a card by the key of its ticket", () => {
     expect(shown({ text: "crt-733" })).toEqual([52]);
     expect(shown({ text: "crt-806" })).toEqual([62]);
+    expect(shown({ text: "#52" })).toEqual([52]);
     // And by what else the card says: its pull request, and who changed what.
     expect(shown({ text: "pr 8768" })).toEqual([52]);
     expect(shown({ text: "8790" })).toEqual([61]);
@@ -221,6 +319,10 @@ describe("what changed outside", () => {
     expect(syncOf(again)).toMatchObject({ first: false, reading: true });
     expect(syncOf(factory)).toBeNull();
   });
+});
+
+it("counts the open tickets and pull requests that are read", () => {
+  expect(outsideCounts(orders)).toEqual({ jira: 5, azure: 3 });
 });
 
 describe("who has a card", () => {

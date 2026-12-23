@@ -7,6 +7,7 @@ import { bindingsFor, normalizeBinding, registerKeyClaim } from "@/platform/keym
 import { useProject } from "@/platform/project";
 import { editorService, notifications, recordedTests, type RecordedLocation } from "@/workbench/contributions";
 import { isOpenHere, switchCheckout } from "@/workbench/switchCheckout";
+import { taskName } from "../shared/names";
 import { act, loadTask, useFactory } from "../store";
 import { canRunAgain, checksNow, findFile, type Files } from "./checksModel";
 import { suiteAt } from "./coverage";
@@ -47,7 +48,7 @@ async function runAgain(task: number, checks: string[]): Promise<void> {
   if (!(await act({ type: "runChecks", task, checks }))) return;
   notifications().notify({
     level: "info",
-    title: "The Tester runs them again in the task’s worktree",
+    title: "The Tester runs them again in the task’s worktree.",
     key: "factory.checks.rerun",
   });
 }
@@ -89,7 +90,7 @@ async function debugTest(task: number, path: string, line: number): Promise<void
     { action: "factory.checks.debugHere", arg: { task, from, path, line } },
   );
   if (shown === false)
-    notifications().notify({ level: "warning", title: tx`The files of #${task} could not be opened here` });
+    notifications().notify({ level: "warning", title: tx`The files of ${taskName(task)} could not be opened here` });
 }
 
 const CATEGORY = "Software Factory";

@@ -21,7 +21,7 @@ import {
   useNewProject,
 } from "./newProject";
 import { roleLine } from "./Review";
-import { editSetup, startSetup, useSetup } from "./store";
+import { editSetup, isUnaccepted, startSetup, useSetup } from "./store";
 import styles from "./setup.module.css";
 
 export function NewFactoryOverlay() {
@@ -34,7 +34,7 @@ const LEAD_DECIDES = "";
 function NewFactory() {
   const form = useNewProject();
   const { setup, busy, error } = useSetup();
-  const review = setup && setup.idea !== null ? setup : null;
+  const review = isUnaccepted(setup) && setup.idea !== null ? setup : null;
   const [kinds, setKinds] = useState<FactoryKind[]>([]);
   const [hosts, setHosts] = useState<FactoryHost[]>([]);
   useEffect(() => {
@@ -62,7 +62,6 @@ function NewFactory() {
         role: "default",
         disabled: busy || review.reading || again,
         onClick: () => {
-          useSetup.setState({ step: "review" });
           closeNewProject();
           void executeAction("factory.setup.open");
         },
@@ -312,7 +311,6 @@ function Assumes({ setup, kinds }: { setup: Setup; kinds: FactoryKind[] }) {
   const { limits, team, host, plan } = setup;
   /** The review page has the editor of each; this box shows what they start from. */
   const change = () => {
-    useSetup.setState({ step: "review" });
     closeNewProject();
     void executeAction("factory.setup.open");
   };

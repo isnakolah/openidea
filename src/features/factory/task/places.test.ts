@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setLocale } from "@/platform/i18n";
 import type { PullRequest, TaskCheck, TaskDetail, TaskHold } from "@/platform/ipc";
 import { setNow } from "../shared/format";
 import { at } from "../sample/people";
@@ -6,7 +7,7 @@ import { tableForTwo } from "../sample/table";
 import { task41, task47 } from "../sample/task-others";
 import { proof } from "../sample/task-parts";
 import { task42 } from "../sample/task42";
-import { checkState, inFolder, pictureOf, tabKey } from "./places";
+import { checkState, inFolder, pictureOf, tabKey, TICKET_KIND, ticketInput } from "./places";
 import { didFor, facesOf, isStuck, stageOf, troubleOf, worksOf } from "./standing";
 
 setNow(at("11:00"));
@@ -93,6 +94,18 @@ describe("what was done for a check", () => {
     expect(tested({ untested: "A matter of taste" })!.text).toContain("A matter of taste");
   });
 
+  it("names what was recorded in the person's language", async () => {
+    const detail = task42("10:24");
+    const played = proof("p-did", "log", "Play tests on the merged result");
+    await setLocale("zh");
+    try {
+      const lines = done({ ...detail, checks: [{ ...detail.checks[1]!, proof: [played] }] }, 0);
+      expect(lines.find((d) => d.key === "p-did")!.text).toBe("对合并结果的试玩测试");
+    } finally {
+      await setLocale("en");
+    }
+  });
+
   it("says what a call answered instead of what it should", () => {
     const detail = task42("10:24");
     const failed = (note: string, expected: string) =>
@@ -131,6 +144,14 @@ describe("the tab of a task", () => {
   it("is one, whatever it shows", () => {
     expect(tabKey({ task: 42, view: "changes" })).toBe(tabKey({ task: 42, view: "place" }));
     expect(tabKey({ task: 42, view: "place" })).not.toBe(tabKey({ task: 41, view: "place" }));
+  });
+
+  it("of a ticket without a card is named by its key", () => {
+    expect(ticketInput("CRT-820")).toEqual({
+      kind: TICKET_KIND,
+      key: "factory.ticket:CRT-820",
+      data: { key: "CRT-820" },
+    });
   });
 
   it("is one for each proof of no task", () => {

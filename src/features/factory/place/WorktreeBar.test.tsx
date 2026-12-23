@@ -50,6 +50,15 @@ it("says over a file of a task's worktree whose it is, and leads into the worktr
   dispose();
 });
 
+it("calls the task by the key of its ticket", () => {
+  const { factory } = useFactory.getState();
+  const cards = [card(52, { title: "Refuse orders", ticket: "CRT-733" })];
+  useFactory.setState({ factory: { ...factory!, cards } });
+  render(<Shown path={FILE} />);
+  expect(screen.getByRole("note")).toHaveTextContent(/the worktree of CRT-733Edit/);
+  expect(screen.getByRole("button", { name: "Back to CRT-733" })).toBeInTheDocument();
+});
+
 it("is not there over the person's own files, nor when the worktree is what is open", () => {
   const { rerender } = render(<Shown path="/app/src/a.ts" />);
   expect(screen.queryByRole("note")).toBeNull();

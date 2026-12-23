@@ -20,7 +20,7 @@ import { DEFAULT_LIST_ID, listOf, useChangelists } from "./changelists";
 import { groupOf } from "./changes";
 import { relTo, rootOf, stripSlash } from "./model";
 import { errorMessage } from "./ops";
-import { useVcs } from "./store";
+import { knownRoots, knownStatus, useVcs } from "./store";
 
 /** Project-relative path → the list's name in the working copy; absent = in no list. */
 export type Membership = ReadonlyMap<string, string>;
@@ -124,7 +124,8 @@ export function installBackendChangelists(): () => void {
   let disposed = false;
 
   const run = async () => {
-    const { status, root, roots, kinds, statusLoaded } = useVcs.getState();
+    const { root, kinds, statusLoaded } = useVcs.getState();
+    const [status, roots] = [knownStatus(), knownRoots()];
     const backendRoots = roots.filter((r) => reconciled(kinds[r]));
     if (!root || !statusLoaded || !backendRoots.length || !useChangelists.getState().loaded || !isTauri()) {
       previous = null;

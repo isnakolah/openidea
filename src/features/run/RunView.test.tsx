@@ -1,13 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { RunConfig } from "@/platform/ipc";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { commands, type RunConfig, type RunInfo, type RunOwner as Owner } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
+import { publishWorkPlaces } from "@/workbench/contributions";
 import { debugSession, resetRuns, useRun, type RunSession } from "./store";
 import { AgentRunHeader, RunTabs, sessionIcon, testsRun } from "./RunView";
 import { agentConfig, withAgentStart } from "./agentConfig";
 import { resetAgentTabs, runAgent, useAgentTabs } from "./agentRuns";
+import { ownerText, type PlacedSession } from "./owner";
+import { RunOwner } from "./RunOwner";
 
 const actions = vi.hoisted(() => ({ executeAction: vi.fn() }));
 vi.mock("@/platform/actions", async (orig) => ({ ...(await orig<object>()), executeAction: actions.executeAction }));
+const notices = vi.hoisted(() => ({ notify: vi.fn() }));
+vi.mock("@/workbench/contributions", async (orig) => ({ ...(await orig<object>()), notifications: () => notices }));
 
 const config = (extra: Partial<RunConfig> = {}): RunConfig => ({
   id: "c",
@@ -169,5 +175,108 @@ describe("agent tabs", () => {
     };
     rerender(<AgentRunHeader session={stopped} agent={runAgent(api.config)!} ready />);
     expect(screen.getByText("Stopped by you")).toBeTruthy();
+  });
+});
+
+describe("whose run it is", () => {
+  const TREE = "/dev/orders.worktrees/CRT-733";
+  const at = { branch: null, isProject: false, order: 1 };
+  const tester: Owner = { kind: "member", name: "Tester", role: "tester", task: 52, startedBy: null, taken: false };
+  const taken: Owner = { kind: "you", name: "", role: "tester", task: 52, startedBy: "Tester", taken: true };
+  const NOW = 100 * 60_000;
+  const run = (extra: Partial<PlacedSession> = {}): PlacedSession => ({
+    ...session({
+      config: config({ name: "Orders API" }),
+      runId: 7,
+      status: "running",
+      startedAt: Date.now() - 12 * 60_000,
+    }),
+    root: TREE,
+    owner: tester,
+    ...extra,
+  });
+  const answer = (owner: Owner) => ({ status: "ok", data: { owner } as RunInfo }) as const;
+  function Header() {
+    const shown = useRun((s) => s.sessions[0]);
+    return shown ? <RunOwner session={shown} /> : null;
+  }
+
+  beforeEach(() => {
+    resetRuns(false);
+    notices.notify.mockClear();
+    useProject.setState({ project: { root: "/dev/orders", name: "orders" } as never });
+    publishWorkPlaces({
+      factory: true,
+      tab: null,
+      places: [{ ...at, id: "task:52", root: TREE, ref: "CRT-733", title: "Refuse orders after closing", task: 52 }],
+    });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    publishWorkPlaces({ factory: false, tab: null, places: [] });
+    useProject.setState({ project: null });
+  });
+
+  it("says who started it, and when", () => {
+    const you: Owner = { ...taken, role: null, startedBy: null, taken: false };
+    const agent: Owner = { ...tester, kind: "agent", name: "Claude Code", role: null };
+    const said = (owner: Owner, minutes: number) => ownerText(owner, NOW - minutes * 60_000, NOW);
+    expect(said(tester, 12)).toBe("Started by the Tester 12 min ago");
+    expect(said(taken, 12)).toBe("Yours. The Tester started it 12 min ago");
+    expect(said(you, 0)).toBe("Started by you just now");
+    expect(said(agent, 95)).toBe("Started by Claude Code 1 h ago");
+    expect(said({ ...agent, name: "" }, 1)).toBe("Started by an agent 1 min ago");
+  });
+
+  it("is not there without a factory", () => {
+    publishWorkPlaces({ factory: false, tab: null, places: [] });
+    const { container } = render(<RunOwner session={run()} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("changes hands with Take Over and Hand Back, and each can be undone", async () => {
+    const take = vi.spyOn(commands, "runTakeOver").mockResolvedValue(answer(taken));
+    const back = vi.spyOn(commands, "runHandBack").mockResolvedValue(answer(tester));
+    useRun.setState({ sessions: [run()] });
+    render(<Header />);
+    expect(screen.getByText("CRT-733")).toBeTruthy();
+    const button = screen.getByRole("button", { name: "Take Over" });
+    button.focus();
+    fireEvent.click(button);
+    await screen.findByText("Yours. The Tester started it 12 min ago");
+    expect(take).toHaveBeenCalledWith(7);
+    expect(screen.getByRole("button", { name: "Hand Back" })).toBe(document.activeElement);
+    const notice = notices.notify.mock.calls[0]![0];
+    expect(notice.title).toBe("It is yours now. The Tester leaves it alone.");
+    notice.actions[0].run();
+    await screen.findByRole("button", { name: "Take Over" });
+    expect(back).toHaveBeenCalledWith(7);
+    // Undoing says nothing of its own.
+    expect(notices.notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays as it is when the host refuses, and says why", async () => {
+    vi.spyOn(commands, "runHandBack").mockResolvedValue({
+      status: "error",
+      error: { kind: "other", message: "Tester does not work on this any more" } as never,
+    });
+    useRun.setState({ sessions: [run({ owner: taken })] });
+    render(<Header />);
+    fireEvent.click(screen.getByRole("button", { name: "Hand Back" }));
+    await waitFor(() => expect(notices.notify).toHaveBeenCalledTimes(1));
+    expect(notices.notify.mock.calls[0]![0]).toMatchObject({
+      level: "error",
+      body: "Tester does not work on this any more",
+    });
+    expect(screen.getByRole("button", { name: "Hand Back" })).toBeTruthy();
+  });
+
+  it("offers nothing for your own run or one that is over", () => {
+    const { rerender } = render(<RunOwner session={run({ owner: { ...taken, taken: false, startedBy: null } })} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(<RunOwner session={run({ status: "finished", exitCode: 0 })} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText("Finished · exit 0")).toBeTruthy();
   });
 });

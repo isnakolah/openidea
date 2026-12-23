@@ -6,7 +6,7 @@ import { draftedReview, followed, reviewed, sentReview } from "../sample/review"
 import { tableForTwo } from "../sample/table";
 import { viewOf } from "../shared/comments";
 import { clock } from "../shared/format";
-import { mergeOf, placeIn, pullRequestIn, standing } from "./review";
+import { mergeOf, placeIn, pullRequestIn, standing, votedAs } from "./review";
 
 const drafted = draftedReview().review!;
 const sent = sentReview().review!;
@@ -57,6 +57,11 @@ describe("what the merge waits for", () => {
     expect(merge.ready).toBe(true);
     expect(merge.rows.map((r) => r.value)).toEqual(["None needed", "None open"]);
   });
+});
+
+it("marks a reviewer who waits with an hourglass, and one without a vote with a dash", () => {
+  expect(votedAs("waitForAuthor")).toEqual({ label: "Waiting for the author", icon: "hourglass", tone: "warn" });
+  expect(votedAs(null)).toEqual({ label: "No vote yet", icon: "minus", tone: "muted" });
 });
 
 describe("a thread as a card", () => {

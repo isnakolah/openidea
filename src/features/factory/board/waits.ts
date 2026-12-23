@@ -2,15 +2,16 @@
 import { create } from "zustand";
 import { tx as txNow } from "@/platform/i18n";
 import type { Decision, FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
+import { nameOf } from "../shared/names";
 import { needsOf, type Need } from "../shared/needs";
 import { inOneVoice } from "../shared/voice";
-import { COLUMNS, columnOf, isFixed, waitingDecisions } from "./model";
+import { COLUMNS, columnOf, holdsNothing, isFixed, waitingDecisions } from "./model";
 
 export interface Wait {
   key: string;
   /** The task it is about; `null` for the whole project. */
   task: number | null;
-  /** "#50", or "PR 8790" for a pull request under review; `null` for the whole project. */
+  /** What the task is called: "CRT-733", "#50", "PR 8790"; `null` for the whole project. */
   ref: string | null;
   /** Of the task, or of the project. */
   title: string;
@@ -23,9 +24,6 @@ export interface Wait {
   /** Taken care of where it was asked: a comment in Jira, a drafted reply. */
   need: Need | null;
 }
-
-const refOf = (task: number, card: TaskCard | undefined, tx: typeof txNow) =>
-  card?.review ? tx`PR ${card.review.pullRequest}` : `#${task}`;
 
 /** Where each task stands on the board, lane by lane; what is about the whole project comes before them. */
 function placesOn(cards: readonly TaskCard[]): (w: Wait) => number {
@@ -58,11 +56,11 @@ export function waitsOf(
     return {
       key: d.id,
       task: d.task,
-      ref: card && refOf(card.id, card, tx),
+      ref: card && nameOf(card),
       title: card?.title ?? factory.title,
       question: inOneVoice(d.question),
       why: d.why && inOneVoice(d.why),
-      blocking: known?.blocking ?? (d.task !== null || d.blocks.length > 0),
+      blocking: !holdsNothing(d) && (known?.blocking ?? (d.task !== null || d.blocks.length > 0)),
       decision: d,
       need: null,
     };
@@ -76,7 +74,7 @@ export function waitsOf(
       out.push({
         key: need.key,
         task,
-        ref: refOf(task, card, tx),
+        ref: nameOf(card),
         title: card.title,
         question: need.words ? `${need.text}: ${need.words}` : need.text,
         why: null,
@@ -89,7 +87,7 @@ export function waitsOf(
       out.push({
         key: `look:${task}:${card.sinceMs}`,
         task,
-        ref: refOf(task, card, tx),
+        ref: nameOf(card),
         title: card.title,
         question: inOneVoice(card.line) || card.title,
         why: null,

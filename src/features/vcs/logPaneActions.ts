@@ -231,7 +231,7 @@ function logPaneActions(): Action[] {
       run: async ({ arg }) => {
         const t = branchArg(arg);
         if (t && !(await goToRef(t.ref, t.repo)))
-          notifications().notify({ group: "vcs", level: "warning", title: `'${t.ref}' was not found in the log` });
+          notifications().notify({ group: "vcs", level: "info", title: `'${t.ref}' was not found in the log` });
       },
     },
 

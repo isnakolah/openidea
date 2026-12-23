@@ -4,6 +4,7 @@ import type { FactoryProject } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { Dialog, Icon, Radio } from "@/ui";
 import { factoryClient } from "../client";
+import { taskTitle } from "../shared/names";
 import { useFactory } from "../store";
 import { useQuit, type QuitAnswer } from "./leaving";
 import styles from "./quit.module.css";
@@ -92,7 +93,7 @@ function Question() {
               {c.value === "pause" && busy.length > 0 && (
                 <p>
                   {busy.length === 1 ? tx("In progress:") : tx`${busy.length} tasks in progress:`}{" "}
-                  {busy.map((t) => `#${t.id} ${t.title}`).join(", ")}
+                  {busy.map((c) => taskTitle(c, factory)).join(", ")}
                 </p>
               )}
             </div>

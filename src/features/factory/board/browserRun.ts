@@ -1,10 +1,9 @@
 /** Starting a result, and taking it from the member that drives it. */
 import { executeAction, executeActionOrThrow, getAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
-import { useProject } from "@/platform/project";
 import { runConfigurationChecks, useBrowserPages, useWebRunConfigs } from "@/workbench/contributions";
 import { act, loadTask, refused, useFactory } from "../store";
-import { inWorktree, lookAt, ofProject, useBrowserView, type Look, type Shown } from "./browserModel";
+import { lookAt, ofProject, useBrowserView, type Look, type Shown } from "./browserModel";
 import { openWorkView } from "./workViews";
 
 /** How long a result may take to serve its first page before the view stops waiting for it. */
@@ -48,12 +47,13 @@ export async function start(shown: Shown): Promise<void> {
     const config = runConfigurationChecks()
       ?.configurations()
       .find((c) => c.id === web.id);
-    const root = useProject.getState().project?.root;
-    if (!workspace.path || !config || !root) throw new Error(tx("Its worktree is not there any more."));
+    if (!workspace.path || !config) throw new Error(tx("Its worktree is not there any more."));
     await executeActionOrThrow("run.runConfig", {
-      config: inWorktree(config, shown, root, workspace.path),
-      temporary: true,
-      select: false,
+      // The factory's own browser shows it.
+      config: { ...config, params: { ...config.params, opensIn: "none" } },
+      place: workspace.path,
+      // Refused, or over before it served a page: nothing to wait for.
+      onExit: () => void done(),
     });
   } catch (e) {
     done();

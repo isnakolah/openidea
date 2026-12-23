@@ -140,6 +140,9 @@ export interface SheetNav {
   title?: ReactNode;
 }
 
+/** A line under the title of every titled dialog below it: what the dialog is about. */
+export const DialogContextLine = createContext<ReactNode>(null);
+
 export const SheetNavContext = createContext<(nav: SheetNav | null) => void>(() => {});
 
 /** A dialog's content at a sub-page: on a phone the header's Cancel becomes `‹ backLabel`. */
@@ -378,6 +381,7 @@ function DialogInner({
   const message = variant === "message" && !!icon && icon !== "app";
   const overlayTitleBar = usePlatform((s) => s.overlayTitleBar);
   const given = useGivenTx();
+  const contextLine = useContext(DialogContextLine);
   if (typeof title === "string") title = given(title);
   const popup = asPopup || position === "top" || (title == null && !icon);
   // A phone shows a dialog as a full-screen page: Cancel and the default button in its header.
@@ -878,6 +882,7 @@ function DialogInner({
           </div>
         ) : (
           <div className={styles.body} data-dialog-body="">
+            {title != null && contextLine != null && <div className={styles.contextLine}>{contextLine}</div>}
             <SheetNavContext.Provider value={setSheetNav}>{children}</SheetNavContext.Provider>
           </div>
         )}

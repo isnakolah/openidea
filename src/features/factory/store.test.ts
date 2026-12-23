@@ -1,8 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { setLocale } from "@/platform/i18n";
 import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
-import { tableForTwo } from "./sample/table";
+import { provideNotificationService } from "@/workbench/contributions";
+import { card, tableForTwo } from "./sample/table";
 import { task42 } from "./sample/task42";
-import { loadTask, refreshFactory, startFactoryStore, useFactory } from "./store";
+import { loadTask, refreshFactory, refused, startFactoryStore, useFactory } from "./store";
 
 const client = vi.hoisted(() => ({ snapshot: vi.fn(), task: vi.fn() }));
 vi.mock("./client", () => ({ factoryClient: () => client }));
@@ -69,4 +71,34 @@ it("reads every open task again when it is not told which ones changed", async (
   events.changed({ revision: 2, tasks: [] });
   await vi.waitFor(() => expect(useFactory.getState().details.get(42)?.card.title).toBe("Read again"));
   stop();
+});
+
+it("names the tasks in what was refused", () => {
+  const notify = vi.fn();
+  provideNotificationService({ notify } as never);
+  useFactory.setState({ factory: tableForTwo({ cards: [card(52, { ticket: "CRT-733" }), card(49)] }) });
+  refused("The task could not start", new Error("#52 waits for #49."));
+  expect(notify).toHaveBeenCalledWith(
+    expect.objectContaining({ title: "The task could not start", body: "CRT-733 waits for #49." }),
+  );
+});
+
+it.each([
+  [
+    "several sentences of the factory",
+    "One check passed. Starts as soon as there is room.",
+    "1 项检查已通过。有空位时立即开始。",
+  ],
+  ["a text of the catalog", "Your review of someone else's pull request", "你对他人拉取请求的审查"],
+  ["what nobody translated", "fatal: bad object 9e04c1d7", "fatal: bad object 9e04c1d7"],
+])("says why in the person's language: %s", async (_, why, body) => {
+  const notify = vi.fn();
+  provideNotificationService({ notify } as never);
+  await setLocale("zh");
+  try {
+    refused("Refused", new Error(why));
+  } finally {
+    await setLocale("en");
+  }
+  expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body }));
 });

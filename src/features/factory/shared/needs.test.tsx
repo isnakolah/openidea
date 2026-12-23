@@ -132,6 +132,13 @@ describe("what waits in Jira and on the pull request", () => {
     expect(useCommentBox.getState().boxes[52]).toEqual({ comment: "jira:1", mode: "reply" });
   });
 
+  it("calls a task with a ticket by the ticket's key", () => {
+    const named = { ...factory(), cards: [card(52, { state: "building", ticket: "CRT-733" })] };
+    const needs = needsOf(named, 52, built());
+    expect(needs[0]!.sub).toBe("Blocks CRT-733 until you answer");
+    expect(needs[1]!.tip).toBe("Open it in CRT-733");
+  });
+
   it("has the comment the Lead drafted for the task's ticket", () => {
     const linked = { ...factory(), cards: [card(52, { state: "building", ticket: "CRT-733" })], decisions: [] };
     const notes = { key: "CRT-733", draft: { text: "Done on Friday.", atMs: 7 }, draftingMs: null };

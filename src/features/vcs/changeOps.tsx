@@ -27,6 +27,7 @@ import { todoFilterSelection } from "@/platform/todoFilterSelection";
 import { notifyFileOperation } from "@/platform/fileOps";
 import { hostTrash } from "@/platform/trash";
 import { useProject } from "@/platform/project";
+import { mayChangeFiles, mayChangeRepos } from "./agentGuard";
 import { confirmDialog, openDialog } from "./dialogs";
 import { validateBranchName } from "./branchOps";
 import { useBranches, useBranchInfo } from "./gitMenuDialogs";
@@ -46,6 +47,7 @@ import {
   currentRepo,
   freezeLocalChanges,
   loadStashes,
+  readShownStatus,
   refreshNow,
   repoName,
   repoOf,
@@ -633,7 +635,7 @@ export async function deleteFiles(paths: readonly string[]) {
       </>
     ),
   });
-  if (!ok || commandSession() !== session) return;
+  if (!ok || !(await mayChangeFiles(paths)) || commandSession() !== session) return;
   await runOp(
     "Delete",
     async () => {
@@ -764,6 +766,7 @@ function RollbackDialog({
     if (!submodules || !chosen.length) return;
     onClose();
     try {
+      if (!(await mayChangeFiles(chosen.map((file) => file.path)))) return;
       await runOp(
         tx("Rollback"),
         async () => {
@@ -946,7 +949,7 @@ export async function stageAllChanges(includeUntracked: boolean) {
   await runOp(includeUntracked ? tx("Stage All") : tx("Stage All Tracked"), async () => {
     await saveAll();
     if (useProject.getState().project !== project) return;
-    const status = await call(commands.vcsStatus());
+    const status = await readShownStatus();
     if (useProject.getState().project !== project) return;
     const paths = bulkStagePaths(status, includeUntracked);
     if (paths.length) await call(commands.vcsStage(paths));
@@ -958,9 +961,10 @@ export async function stashSilently() {
   await runOp(tx("Stash Silently"), async () => {
     await saveAll();
     if (useProject.getState().project !== project) return;
-    const status = await call(commands.vcsStatus());
+    const roots = stashableRoots(await readShownStatus(), useVcs.getState().roots);
+    if (!(await mayChangeRepos(roots))) return;
     const stashed: string[] = [];
-    for (const root of stashableRoots(status, useVcs.getState().roots)) {
+    for (const root of roots) {
       if (useProject.getState().project !== project) return;
       const name = repoName(root);
       // oxlint-disable-next-line no-await-in-loop -- stashes are pushed one repository at a time with a project-change check; the stashed list is accumulated in order
@@ -1001,7 +1005,7 @@ export function stashChanges(paths: readonly string[] = [], repo = stashRepo()):
         pickRepo={!paths.length}
         onDone={async (r) => {
           close();
-          if (r) {
+          if (r && (await mayChangeRepos([r.repo]))) {
             await saveAll();
             await runOp(
               tx("Stash changes"),
@@ -1114,6 +1118,7 @@ export function unstashTitles(o: UnstashOptions): { title: string; success: stri
 
 async function unstash(stash: Stash, options: Omit<UnstashOptions, "index">, repo: string | null) {
   const project = useProject.getState().project?.root;
+  if (!(await mayChangeRepos([repo]))) return;
   await saveAll();
   if (project !== useProject.getState().project?.root) return;
   const completed = await runOp(
@@ -1141,11 +1146,13 @@ export function applyStash(stash: Stash, pop: boolean, repo = currentRepo()) {
 
 /** Unstash Changes dialog: pick a stash; Pop, Reinstate index, or As new branch; view or drop it. */
 export function showUnstashDialog(index = 0, repo = rootOfKind(currentRepo())) {
-  openDialog((close) => <UnstashDialog initial={index} repo={repo} onClose={close} />);
+  openDialog((close) => <UnstashDialog initial={index} repo={repo} onClose={close} />, undefined, { repo });
 }
 
 export function showUnstashAsDialog(stash: Stash, repo: string | null) {
-  openDialog((close) => <UnstashDialog initial={stash.index} repo={repo} fixed={stash} onClose={close} />);
+  openDialog((close) => <UnstashDialog initial={stash.index} repo={repo} fixed={stash} onClose={close} />, undefined, {
+    repo,
+  });
 }
 
 function UnstashDialog({

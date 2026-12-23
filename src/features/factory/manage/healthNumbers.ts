@@ -1,40 +1,66 @@
 /** What the Health view counts: its days and its numbers. */
 import { create } from "zustand";
 import { tx, useI18n } from "@/platform/i18n";
-import type { FactorySnapshot, Health, HealthMeasure, HealthNumbers } from "@/platform/ipc";
-import { day, duration } from "../shared/format";
+import type { FactorySnapshot, Health, HealthMeasure, HealthNumbers, Retro } from "@/platform/ipc";
+import { clock, day, daysAgo, duration } from "../shared/format";
+import { taskName } from "../shared/names";
 
-export const RANGES = ["thisWeek", "lastWeek", "twoWeeks", "fourWeeks"] as const;
+export const RANGES = ["sevenDays", "today", "lastWeek", "twoWeeks", "fourWeeks"] as const;
 export type Range = (typeof RANGES)[number];
 
-/** The time the numbers are for; kept while other views of the tab are open. */
-export const useHealthRange = create<{ range: Range }>(() => ({ range: "thisWeek" }));
+/** The time a retrospective looked at. */
+interface LookBack {
+  project: string;
+  id: string;
+  name: string;
+  fromMs: number;
+  toMs: number;
+}
+
+/** The time the numbers are for, a look-back before the range; kept while other views of the tab are open. */
+export const useHealthRange = create<{ range: Range; lookBack: LookBack | null }>(() => ({
+  range: "sevenDays",
+  lookBack: null,
+}));
 
 export const RANGE_NAMES: Record<Range, string> = {
-  thisWeek: "This Week",
-  lastWeek: "Last Week",
-  twoWeeks: "Last Two Weeks",
-  fourWeeks: "Last Four Weeks",
+  sevenDays: "Last 7 days",
+  today: "Today",
+  lastWeek: "Last week",
+  twoWeeks: "Last two weeks",
+  fourWeeks: "Last four weeks",
 };
 
 /** Whole days, and the day after the last one counted from today. A week on a Monday is not one day long. */
-const SPANS: Record<Range, { days: number; end: number }> = {
-  thisWeek: { days: 7, end: 1 },
+const SPANS: Record<Exclude<Range, "today">, { days: number; end: number }> = {
+  sevenDays: { days: 7, end: 1 },
   lastWeek: { days: 7, end: -6 },
   twoWeeks: { days: 14, end: 1 },
   fourWeeks: { days: 28, end: 1 },
 };
 const PARTS = 7;
+/** A day has six parts of four hours. */
+const HOURS = [0, 4, 8, 12, 16, 20, 24];
 
 export function dayStart(ms: number, days = 0): number {
   const d = new Date(ms);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime();
 }
 
-/** The borders of the seven parts of a range, at midnight here. */
+/** The borders of the parts of a range, each later than the one before: at midnight here, or by the hour for one day. */
 export function edgesOf(range: Range, today: number): number[] {
+  if (range === "today") {
+    const d = new Date(today);
+    return HOURS.map((hour) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour).getTime());
+  }
   const { days, end } = SPANS[range];
   return Array.from({ length: PARTS + 1 }, (_, i) => dayStart(today, end - days + (i * days) / PARTS));
+}
+
+/** The borders of a look-back, seven parts from its first moment to its last. */
+export function edgesBetween(fromMs: number, toMs: number): number[] {
+  const long = Math.max(toMs + 1 - fromMs, PARTS);
+  return Array.from({ length: PARTS + 1 }, (_, i) => Math.round(fromMs + (i * long) / PARTS));
 }
 
 const format = (options: Intl.DateTimeFormatOptions) => {
@@ -42,36 +68,49 @@ const format = (options: Intl.DateTimeFormatOptions) => {
   return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, options);
 };
 
-/** The last day that ends at `edge`; 25 hours when the clock goes back. */
-const before = (edge: number) => dayStart(edge, -1);
+/** The day a part that ends at `edge` ends on; 25 hours when the clock goes back. */
+const lastDay = (edge: number) => dayStart(edge - 1);
 
-/** "16 to 22 December". */
-function datesOf(from: number, to: number): string {
+/** "17 to 23 December", or one day alone. */
+export function datesOf(edges: readonly number[]): string {
+  const [from, to] = [dayStart(edges[0]!), lastDay(edges[edges.length - 1]!)];
   const month = format({ day: "numeric", month: "long" });
-  const sameMonth = new Date(from).getMonth() === new Date(to).getMonth();
+  if (from === to) return month.format(from);
   // Elsewhere the month may come first or join the day: the language knows how.
   if (useI18n.getState().locale !== "en") return month.formatRange(from, to);
+  const sameMonth = new Date(from).getMonth() === new Date(to).getMonth();
   return `${sameMonth ? new Date(from).getDate() : month.format(from)} to ${month.format(to)}`;
 }
 
-export function rangeText(range: Range, edges: readonly number[]): string {
-  const dates = datesOf(edges[0]!, before(edges[edges.length - 1]!));
-  if (range === "thisWeek") return tx`This week, ${dates}`;
-  if (range === "lastWeek") return tx`Last week, ${dates}`;
-  if (range === "twoWeeks") return tx`Last two weeks, ${dates}`;
-  return tx`Last four weeks, ${dates}`;
+/** What a retrospective looked at, by its finished tasks: "Tasks CRT-733 to CRT-741". */
+export function lookBackName({ costs, title }: Pick<Retro, "costs" | "title">): string {
+  const done = costs.filter((c) => c.done).map((c) => c.task);
+  if (done.length === 0) return title;
+  const [first, last] = [Math.min(...done), Math.max(...done)];
+  return first === last ? tx`Task ${taskName(first)}` : tx`Tasks ${taskName(first)} to ${taskName(last)}`;
+}
+
+/** The day a look-back was made: "yesterday", "18 Dec". */
+export function lookBackDay({ toMs }: Pick<Retro, "toMs">): string {
+  const ago = daysAgo(toMs);
+  return ago === 0 ? tx("today") : ago === 1 ? tx("yesterday") : day(toMs);
 }
 
 export const weekday = (ms: number, length: "short" | "long" = "short") => format({ weekday: length }).format(ms);
 
-/** "Mon", or "9 Dec – 12 Dec" when a part has more days. */
+/** "Mon 21 Dec", "9 Dec – 12 Dec" when a part has more days, "08:00 – 12:00" when it is less than one. */
 function partName(edges: readonly number[], i: number): string {
-  const [from, last] = [edges[i]!, before(edges[i + 1]!)];
-  if (last > from) return `${day(from)} – ${day(last)}`;
-  return `${weekday(from)} ${day(from)}`;
+  const [from, to] = [edges[i]!, edges[i + 1]!];
+  const last = lastDay(to);
+  if (from === dayStart(from) && to === dayStart(to)) {
+    if (last > from) return `${day(from)} – ${day(last)}`;
+    return daysAgo(from) === 0 ? tx("Today") : `${weekday(from)} ${day(from)}`;
+  }
+  if (last === dayStart(from)) return `${clock(from)} – ${clock(to)}`;
+  return `${day(from)}, ${clock(from)} – ${day(to)}, ${clock(to)}`;
 }
 
-export type HealthTone = "ok" | "warn" | "bad" | "info";
+export type HealthTone = "success" | "warning" | "danger" | "info";
 
 interface Bar {
   key: number;
@@ -120,22 +159,27 @@ export function tilesOf({ total: t, parts }: Pick<Health, "total" | "parts">, ed
     barsOf(parts.map(value), edges, say);
   const { done, firstTime, judged, sentBack, sameReason, restarts, restarted, asked, sameAccess } = t;
   const { minutes, say } = waited(t.longestWaitMs);
-  // The average before it names the unit; hours are rounded, so that the line fits its tile.
+  // The average above it names the unit; hours are rounded, so that the line fits its tile.
   const longest = minutes ? Math.round(t.longestWaitMs / MINUTE) : duration(Math.round(t.longestWaitMs / HOUR) * HOUR);
   return [
     {
       id: "done",
       icon: "check",
-      tone: "ok",
+      tone: "success",
       name: tx("Done"),
       value: done === 1 ? tx("1 task") : tx`${done} tasks`,
-      note: done === 0 ? tx("Nothing was finished") : tx`${firstTime} went through first time`,
+      note:
+        done === 0
+          ? tx("Nothing was finished")
+          : firstTime === 0
+            ? tx("none at first try")
+            : tx`${firstTime} at first try`,
       bars: bars((n) => n.done),
     },
     {
       id: "sentBack",
       icon: "undo",
-      tone: "warn",
+      tone: "warning",
       name: tx("Sent back"),
       value: tx`${sentBack} of ${judged}`,
       note:
@@ -149,7 +193,7 @@ export function tilesOf({ total: t, parts }: Pick<Health, "total" | "parts">, ed
     {
       id: "restarts",
       icon: "restart",
-      tone: "bad",
+      tone: "danger",
       name: tx("Restarts"),
       value: String(restarts),
       note:
@@ -168,7 +212,7 @@ export function tilesOf({ total: t, parts }: Pick<Health, "total" | "parts">, ed
       tone: "info",
       name: tx("Wait for a Tester"),
       value: t.waits === 0 ? tx("None") : say(t.waitMs),
-      note: t.waits === 0 ? tx("Nothing had to wait") : tx`on average, ${longest} at worst`,
+      note: t.waits === 0 ? tx("Nothing had to wait") : tx`${longest} at worst`,
       bars: bars(
         (n) => n.waitMs,
         (ms) => (ms > 0 ? say(ms) : tx("no waiting")),
@@ -177,7 +221,7 @@ export function tilesOf({ total: t, parts }: Pick<Health, "total" | "parts">, ed
     {
       id: "asked",
       icon: "bell",
-      tone: "warn",
+      tone: "warning",
       name: tx("Asked you"),
       value: asked === 0 ? tx("Never") : often(asked),
       note:
@@ -209,7 +253,3 @@ export function compared(before: HealthMeasure, since: HealthMeasure): [number, 
 /** Nothing can be answered here: another tool runs it, or its computer is out of reach. */
 export const readOnly = (factory: Pick<FactorySnapshot, "external" | "host">) =>
   factory.external !== "none" || !factory.host.connected;
-
-/** The dot on the view's tab. */
-export const healthDot = ({ healthWaiting }: FactorySnapshot): string | null =>
-  healthWaiting ? tx("The Lead has suggestions") : null;

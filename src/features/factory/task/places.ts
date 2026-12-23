@@ -5,6 +5,13 @@ import type { TaskSubView } from "./taskViews";
 
 export const TASK_KIND = "factory.task";
 
+/** The page of a ticket that has no card: neither the team works on it nor does the board show it. */
+export const TICKET_KIND = "factory.ticket";
+
+export interface TicketTab {
+  key: string;
+}
+
 /** What the task's tab shows: its overview (`place`), one of its views, or a page opened from it. */
 export type TaskView = "place" | "live" | "links" | "proof" | TaskSubView;
 
@@ -87,3 +94,8 @@ export const tabKey = ({ task, proof }: TaskTab): string =>
   task ? `${TASK_KIND}:${task}` : `${TASK_KIND}:proof:${proof?.digest ?? ""}`;
 
 export const taskInput = (tab: TaskTab): EditorInput => ({ kind: TASK_KIND, key: tabKey(tab), data: tab });
+
+export function ticketInput(key: string): EditorInput {
+  const data: TicketTab = { key };
+  return { kind: TICKET_KIND, key: `${TICKET_KIND}:${key}`, data };
+}

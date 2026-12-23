@@ -8,12 +8,10 @@ import {
   commentCards,
   criteriaOf,
   descriptionOf,
-  forTheTeam,
   jiraTime,
   looseFiles,
-  mentionOf,
+  peopleOf,
   peoplesThreads,
-  recordOf,
   relationOf,
   threadCard,
 } from "./ticketModel";
@@ -28,7 +26,7 @@ const comment = (id: string, name: string, over: Partial<JiraComment> = {}): Jir
   id,
   author: { name, displayName: name, email: null },
   markdown: "Text",
-  url: `https://jira.example.org/c/${id}`,
+  url: `https://jira.example.test/c/${id}`,
   ...over,
 });
 const cards = (dossier: Partial<JiraDossier>, of: TaskDetail | null = null) =>
@@ -91,7 +89,7 @@ describe("the description", () => {
 
   it("links a picture to its attachment", () => {
     const text = descriptionOf({ ...cancel, issue: { ...cancel.issue, description: "![](cancel-flow.png)" } });
-    expect(text).toBe(`[cancel-flow.png](${cancel.attachments[0]!.url})`);
+    expect(text).toBe(`![cancel-flow.png](${cancel.attachments[0]!.url})`);
   });
 });
 
@@ -130,18 +128,10 @@ describe("the comments", () => {
     const asked = comment("5", "ida");
     expect(cards({ comments: [asked] })[0]!.sendToTeam).toBeUndefined();
     expect(cards({ comments: [asked] }, task)[0]!.sendToTeam).toBeDefined();
-    const message = { ...scene.factory!.leadTalk[0]!, text: forTheTeam(asked, "CRT-820") };
+    const message = { ...scene.factory!.leadTalk[0]!, text: `@Lead Look at ${asked.url}` };
     const [sent] = cards({ comments: [asked] }, { ...task, messages: [message] });
     expect(sent!.sendToTeam).toBeUndefined();
     expect(sent!.state.label).toBe("Being worked on");
-  });
-
-  it("are known to the task by their id or their link", () => {
-    const [ida] = late.comments;
-    expect(recordOf(task, ida!)?.state).toBe("waitsForYou");
-    expect(recordOf(task, { ...ida!, id: "1" })?.id).toBe("jira:90210");
-    expect(recordOf(task, comment("1", "ida"))).toBeUndefined();
-    expect(recordOf(null, ida!)).toBeUndefined();
   });
 
   it("show the person's answer under the comment it answers, not once more", () => {
@@ -152,18 +142,16 @@ describe("the comments", () => {
     expect(cards(both, answered).map((c) => c.id)).toEqual(["90210"]);
     expect(cards(both, task).map((c) => c.id)).toEqual(["90210", "9"]);
   });
-
-  it("are answered by naming who wrote them, and quoted whole to the team", () => {
-    const asked = comment("6", "ida", { markdown: "One\nTwo" });
-    expect(mentionOf(asked)).toBe("[~ida] ");
-    expect(mentionOf({ ...asked, author: null })).toBe("");
-    expect(forTheTeam(asked, "CRT-820")).toBe(`@Lead ida commented on [CRT-820](${asked.url}):\n> One\n> Two`);
-  });
 });
 
 it("lists only the files no text links to", () => {
   expect(looseFiles(cancel)).toEqual([]);
   expect(looseFiles({ ...cancel, comments: [] })).toHaveLength(2);
+});
+
+it("knows the people around it by their login", () => {
+  const people = peopleOf(cancel);
+  expect(people.get(cancel.issue.reporter!.name!)).toBe(cancel.issue.reporter!.displayName);
 });
 
 it("begins a relation as a sentence, whoever named it", () => {
@@ -178,7 +166,7 @@ describe("a pull request's threads", () => {
       system: false,
       anchor: null,
       publishedAt: "2026-12-22T09:00:00Z",
-      webUrl: `https://dev.azure.com/t/${id}`,
+      webUrl: `https://dev.example.test/t/${id}`,
       comments: [
         { id: 1, kind: "text", content: "Why?", publishedAt: "2026-12-22T09:00:00Z", author: { displayName: "Ida" } },
         { id: 2, kind: "text", content: "Fixed.", publishedAt: null, author: { displayName: "Dana" } },

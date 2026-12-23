@@ -1,29 +1,48 @@
 /** Answers the factory's calls from the current scene; simple changes are applied to it. */
 import { docBackend } from "@/editor/core/backend";
 import type {
+  CommitSheet,
   Decision,
+  Delivery,
   FactoryAction,
   FactoryReceipt,
   FactorySnapshot,
+  FoundTask,
+  Grant,
+  Health,
+  HealthRule,
   JiraComment,
+  LeftFile,
   Limits,
   Message,
+  OverviewTone,
+  RuleProposal,
+  Setup,
+  SetupEdit,
+  SetupLine,
+  Source,
   TaskCard,
+  TaskComment,
+  TaskCommentReply,
   TaskDetail,
+  TaskOverview,
   TicketNotes,
+  TicketWork,
+  TriedCommand,
 } from "@/platform/ipc";
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
+import { mentionsOf } from "../shared/mentions";
 import { cardOfTicket } from "../shared/ticketSummary";
 import { columnOf } from "../task/ticketModel";
 import { waits } from "../design/work";
-import { keepAnswer, onComment } from "./comments";
+import { comment, keepAnswer, onComment } from "./comments";
 import { applyDesign } from "./design";
 import { applyHealth, healthOf, noHealth } from "./health";
 import { followed, reviewed } from "./review";
 import { currentScene, type Scene } from "./scene";
 import { applyStandup, standupOf } from "./standup";
-import { decision } from "./table";
+import { card, decision, message } from "./table";
 
 const missing = (what: string) => Promise.reject(new Error(`The sample has no ${what}`));
 let posted = 0;
@@ -45,6 +64,66 @@ const withNotes = (factory: FactorySnapshot, key: string, change: Partial<Ticket
   return { ...factory, tickets: [...tickets.filter((t) => t !== was), { ...was, ...change }] };
 };
 
+/** All that the person wrote on a task's ticket and pull request. */
+const ownPosts = (detail: TaskDetail | undefined) =>
+  (detail?.comments ?? []).flatMap((c) => [c, ...c.replies]).filter((c) => c.own && c.text !== "");
+
+/** Keeps a card as it is now and as the team got it: `takeFromTeam` compares and brings back. */
+function keepHanded(scene: Scene, factory: FactorySnapshot, card: TaskCard, detail: TaskDetail | undefined) {
+  const given = scene.tasks?.[card.id];
+  beforeIn(scene).handed.set(card.id, {
+    card,
+    detail,
+    known: new Set([
+      ...factory.decisions.map((d) => d.id),
+      ...(given?.messages ?? []).map((m) => m.id),
+      ...(given?.comments ?? []).map((c) => c.id),
+      ...ownPosts(given).map((c) => c.id),
+    ]),
+  });
+}
+
+/** The card as it was before the hand-over, while nobody has begun. What others wrote meanwhile stays. */
+function takenBack(scene: Scene, factory: FactorySnapshot, id: number): FactorySnapshot {
+  const { handed } = beforeIn(scene);
+  const before = handed.get(id);
+  if (!before) throw new Error(`Nothing shows how #${id} was before the team had it.`);
+  const { known } = before;
+  const isNew = (one: { id: string }) => !known.has(one.id);
+  const card = [...factory.cards, ...factory.setAside].find((c) => c.id === id)!;
+  const detail = scene.tasks?.[id];
+  const hasBegun =
+    card.state !== "planned" ||
+    card.people.length > 0 ||
+    card.candidate !== null ||
+    factory.members.some((m) => m.task === id) ||
+    factory.decisions.some((d) => d.task === id && isNew(d)) ||
+    ownPosts(detail).some(isNew);
+  if (hasBegun) throw new Error(`The team has begun #${id}. Use Set Aside to stop it.`);
+  handed.delete(id);
+  if (detail && before.detail)
+    scene.tasks![id] = {
+      ...before.detail,
+      messages: [
+        ...before.detail.messages,
+        ...detail.messages.filter(isNew),
+        message(`sample-${++posted}`, "Factory", now(), "Taken back from the team", { task: id, kind: "notice" }),
+      ],
+      comments: [...(before.detail.comments ?? []), ...(detail.comments ?? []).filter(isNew)],
+      links: detail.links,
+      ticketMoves: detail.ticketMoves,
+    };
+  // It was opened only since then, and is read again.
+  else if (detail) delete scene.tasks![id];
+  const back: TaskCard = { ...before.card, revision: card.revision + 1, update: card.update };
+  const isOnBoard = factory.cards.some((c) => c.id === id);
+  return {
+    ...factory,
+    cards: isOnBoard ? factory.cards.map((c) => (c.id === id ? back : c)) : [...factory.cards, back],
+    setAside: factory.setAside.filter((c) => c.id !== id),
+  };
+}
+
 /** What the person does with a Jira ticket; `null` for any other change. */
 function onTicket(
   scene: Scene,
@@ -54,20 +133,23 @@ function onTicket(
   switch (action.type) {
     case "handToTeam": {
       const card = factory.cards.find((c) => c.id === action.task)!;
-      const ticket = card.mirror!.key;
+      const ticket = card.mirror?.key ?? null;
       const detail = scene.tasks?.[action.task];
       const checksTotal = detail?.checks.length ?? 0;
-      const handed: Partial<TaskCard> = { mirror: null, ticket, state: "planned", line: "", checksTotal };
-      const issue = scene.tickets?.[ticket]?.issue;
+      const handed: Partial<TaskCard> = { mirror: null, own: null, ticket, state: "planned", line: "", checksTotal };
+      const issue = (ticket !== null && scene.tickets?.[ticket]?.issue) || null;
       if (detail)
         scene.tasks![action.task] = {
           ...detail,
           ...scene.handed?.[action.task]?.(),
           card: { ...detail.card, ...handed },
-          ticket: issue ? { key: ticket, title: issue.summary, kind: issue.type, url: issue.url } : null,
+          ticket: issue && { key: ticket!, title: issue.summary, kind: issue.type, url: issue.url },
         };
+      keepHanded(scene, factory, card, detail);
       return { next: withCard(factory, action.task, handed), task: action.task };
     }
+    case "takeFromTeam":
+      return { next: takenBack(scene, factory, action.task), task: action.task };
     case "askAboutTicket": {
       const text = scene.leadDrafts?.[action.ticket];
       const change =
@@ -286,6 +368,7 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
       return {
         next: withCard(factory, card.id, {
           mirror: null,
+          own: null,
           ticket: card.mirror?.key ?? null,
           state: "planned",
           line: "The Lead is writing its checks.",
@@ -312,7 +395,663 @@ function withNewLimits(factory: FactorySnapshot, limits: Limits): FactorySnapsho
   return { ...factory, limits, usage: { ...usage, ...meters, queue } };
 }
 
-export const sampleClient: FactoryClient = {
+/** How long the team takes for what it does after the answer: long enough to be seen on its way. */
+const MOMENT = 300;
+
+/** What a change of a scene replaced, for the change that takes it back. */
+interface Before {
+  overviews: Map<number, TaskOverview[]>;
+  sheets: Map<number, { id: string; detail: TaskDetail; card?: TaskCard; decision?: Decision; made: number | null }[]>;
+  rules: Map<string, HealthRule[]>;
+  answered: Map<string, { proposal: RuleProposal; rule: HealthRule | null }>;
+  removed: Map<string, { rule: HealthRule; at: number }>;
+  taken: Map<string, { key: string; at: number; work: TicketWork }>;
+  /** `known`: the questions, messages and comments there were at the hand-over. */
+  handed: Map<number, { card: TaskCard; detail: TaskDetail | undefined; known: ReadonlySet<string> }>;
+  grants: Map<string, Grant>;
+}
+const befores = new WeakMap<Scene, Before>();
+
+function beforeIn(scene: Scene): Before {
+  let before = befores.get(scene);
+  if (!before) {
+    before = {
+      overviews: new Map(),
+      sheets: new Map(),
+      rules: new Map(),
+      answered: new Map(),
+      removed: new Map(),
+      taken: new Map(),
+      handed: new Map(),
+      grants: new Map(),
+    };
+    befores.set(scene, before);
+  }
+  return before;
+}
+
+const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => void map.set(key, [...(map.get(key) ?? []), value]);
+
+function taskOf(scene: Scene, id: number): TaskDetail {
+  const detail = scene.tasks?.[id];
+  if (!detail) throw new Error(`The sample has no task ${id}`);
+  return detail;
+}
+
+/** Loaded on demand: the stores read this client. */
+async function readAgain(what: number | "board" | "setup") {
+  if (what === "setup") {
+    const { loadSetup } = await import("../setup/store");
+    await loadSetup();
+    return;
+  }
+  const { loadTask, refreshFactory, useFactory } = await import("../store");
+  await refreshFactory();
+  if (typeof what === "number" && useFactory.getState().details.has(what)) await loadTask(what);
+}
+
+/** Changes the scene a moment later. The window then reads `what` again, a task together with the board. */
+function later(scene: Scene, what: number | "board" | "setup", change: () => void) {
+  setTimeout(() => {
+    if (currentScene() !== scene) return;
+    change();
+    readAgain(what).catch(() => undefined);
+  }, MOMENT);
+}
+
+/** `detail` with the Lead's `text` as the answer to the message `asked`. */
+function answered(detail: TaskDetail, asked: string, text: string): TaskDetail {
+  const id = `sample-${++posted}`;
+  const messages = detail.messages.map((m) =>
+    m.id === asked
+      ? { ...m, deliveries: m.deliveries.map((d) => ({ ...d, state: "answered" as const, answer: id })) }
+      : m,
+  );
+  const answer = message(id, "Lead", now(), text, { task: detail.card.id, replyTo: asked });
+  return { ...detail, messages: [...messages, answer] };
+}
+
+/** The person's message in the talk of a task, and who reads it: the Lead unless it names somebody. */
+function written(factory: FactorySnapshot, task: number, text: string, over: Partial<Message>): Message {
+  const [mention] = mentionsOf(text);
+  const named = factory.members.find((m) => m.name === mention || (mention && m.name.startsWith(`${mention}-`)));
+  const to = named ?? factory.members.find((m) => m.role === "lead");
+  const delivery: Delivery = {
+    id: `sample-delivery-${++posted}`,
+    to: mention ?? "Lead",
+    member: to?.name ?? null,
+    state: to?.state === "notAnswering" ? "queued" : "pickedUp",
+    atMs: now(),
+    reason: null,
+    answer: null,
+    attempts: 0,
+  };
+  return message(`sample-${posted}`, "You", now(), text, { task, deliveries: [delivery], ...over });
+}
+
+const TONES: Record<OverviewTone, string> = {
+  shorter: "Shorter.",
+  plainer: "Plainer words.",
+  detailed: "More detail.",
+};
+
+/** An overview for a task that has none yet: what is to be reached. */
+const firstOverview = (detail: TaskDetail): TaskOverview => ({
+  lines: [{ mark: "none", text: detail.goal }],
+  tone: null,
+  reworded: false,
+  atMs: now(),
+  asked: [],
+  pending: false,
+  canUndo: false,
+});
+
+/** What was asked inside a task, and its overview; `null` for any other change. */
+function onTalk(
+  scene: Scene,
+  factory: FactorySnapshot,
+  action: FactoryAction,
+): { task: number; message: string | null } | null {
+  switch (action.type) {
+    case "askInTask": {
+      const { task, text, about, proof } = action;
+      const detail = taskOf(scene, task);
+      const asked = written(factory, task, text, { about, proof });
+      scene.tasks![task] = { ...detail, messages: [...detail.messages, asked] };
+      const answer = scene.replies?.({ task, text });
+      if (answer) later(scene, task, () => void (scene.tasks![task] = answered(taskOf(scene, task), asked.id, answer)));
+      return { task, message: asked.id };
+    }
+    case "overviewAsk": {
+      const { task, tone } = action;
+      const text = action.text.trim() || (tone && TONES[tone]);
+      if (!text) throw new Error("Say how it should read, or choose a tone");
+      const detail = taskOf(scene, task);
+      const was = detail.overview ?? firstOverview(detail);
+      const asked = written(factory, task, text, {
+        about: { label: "The overview", task, ticket: null, file: null, quote: null, place: "overview", of: null },
+      });
+      scene.tasks![task] = {
+        ...detail,
+        messages: [...detail.messages, asked],
+        overview: { ...was, asked: [...was.asked, asked.id], pending: true },
+      };
+      later(scene, task, () => {
+        const answer = scene.replies?.({ task, text });
+        const said = "Reworded. The facts are the same, and the old wording is one click away.";
+        const next = answered(taskOf(scene, task), asked.id, answer ?? said);
+        const { lines, asked: all } = next.overview!;
+        push(beforeIn(scene).overviews, task, { ...was, pending: false });
+        // What waits for the person or failed is never left out.
+        const short = lines.filter((l, i) => i === 0 || l.mark === "you" || l.mark === "failed");
+        scene.tasks![task] = {
+          ...next,
+          overview: {
+            lines: tone === "shorter" ? short : lines,
+            tone,
+            reworded: true,
+            atMs: now(),
+            asked: all,
+            pending: false,
+            canUndo: true,
+          },
+        };
+      });
+      return { task, message: asked.id };
+    }
+    case "overviewWrite":
+    case "overviewUndo":
+    case "overviewFirst": {
+      const { task } = action;
+      const detail = taskOf(scene, task);
+      const { overviews } = beforeIn(scene);
+      const is = detail.overview ?? firstOverview(detail);
+      const kept = overviews.get(task) ?? [];
+      const of = { asked: is.asked, pending: false, atMs: now() };
+      let overview: TaskOverview;
+      if (action.type === "overviewWrite") {
+        push(overviews, task, is);
+        overview = { ...is, ...of, lines: action.lines, canUndo: true };
+      } else {
+        const back = action.type === "overviewUndo" ? kept.at(-1) : kept[0];
+        if (!back) throw new Error("There is no earlier wording");
+        if (action.type === "overviewUndo") overviews.set(task, kept.slice(0, -1));
+        else push(overviews, task, is);
+        overview = { ...back, ...of, canUndo: action.type === "overviewFirst" || kept.length > 1 };
+      }
+      scene.tasks![task] = { ...detail, overview };
+      return { task, message: null };
+    }
+    default:
+      return null;
+  }
+}
+
+/** What the person posts at once in Jira or on the pull request; `null` for any other change. */
+function onPost(scene: Scene, action: FactoryAction): { task: number; made: string } | null {
+  if (action.type !== "commentPostNow") return null;
+  const { task, source, text, replyTo } = action;
+  if (source === "jira" && scene.jiraDown) throw new Error(scene.jiraDown);
+  const detail = taskOf(scene, task);
+  const comments = detail.comments ?? [];
+  const id = `posted-${++posted}`;
+  const reply: TaskCommentReply = { id, author: "You", role: null, atMs: now(), text, own: true };
+  // What waited to be posted there gives way to the person's own words.
+  const withReply = (c: TaskComment): TaskComment => ({
+    ...c,
+    draft: null,
+    state: c.state === "new" || c.state === "replyWaits" ? "answered" : c.state,
+    replies: [...c.replies, reply],
+  });
+  const next = comments.some((c) => c.id === replyTo)
+    ? comments.map((c) => (c.id === replyTo ? withReply(c) : c))
+    : [...comments, comment(id, source, "You", now(), text, { own: true, state: "posted" })];
+  scene.tasks![task] = { ...detail, comments: next };
+  return { task, made: id };
+}
+
+/** Undo of `commentPostNow` names what was made, which may stand under another comment. */
+function namingReply(scene: Scene, action: FactoryAction): FactoryAction {
+  if (action.type !== "commentDelete" || action.reply !== null) return action;
+  const comments = scene.tasks?.[action.task]?.comments ?? [];
+  if (comments.some((c) => c.id === action.comment)) return action;
+  const under = comments.find((c) => c.replies.some((r) => r.id === action.comment));
+  return under ? { ...action, comment: under.id, reply: action.comment } : action;
+}
+
+const notMeasured = { hits: 0, of: 0, ms: null };
+
+/** What the person says about a rule or a proposal of one; `null` for any other change. */
+function onRule(scene: Scene, health: Health, action: FactoryAction): { health: Health; made: string | null } | null {
+  const before = beforeIn(scene);
+  const proposals = health.proposals ?? [];
+  const ruleOf = (id: string | null) => {
+    const rule = health.rules.find((r) => r.id === id);
+    if (!rule) throw new Error("The rule is gone");
+    return rule;
+  };
+  const put = (rule: HealthRule) => health.rules.map((r) => (r.id === rule.id ? rule : r));
+  const reworded = (rule: HealthRule, text: string): HealthRule => {
+    push(before.rules, rule.id, rule);
+    const was = { text: rule.text ?? rule.title, atMs: rule.rewordedMs ?? rule.atMs, by: rule.by };
+    return { ...rule, text, ranUnder: 0, rewordedMs: now(), earlier: [...(rule.earlier ?? []), was].slice(-10) };
+  };
+  switch (action.type) {
+    case "rewordRule": {
+      const rule = reworded(ruleOf(action.rule), action.text);
+      return { health: { ...health, rules: put(rule) }, made: rule.id };
+    }
+    case "undoWording": {
+      const rule = ruleOf(action.rule);
+      const kept = before.rules.get(rule.id) ?? [];
+      const last = rule.earlier?.at(-1);
+      if (!last) throw new Error("There is no earlier wording");
+      before.rules.set(rule.id, kept.slice(0, -1));
+      const back = kept.at(-1) ?? { ...rule, text: last.text, rewordedMs: null, earlier: rule.earlier!.slice(0, -1) };
+      return { health: { ...health, rules: put(back) }, made: rule.id };
+    }
+    case "proposeRule": {
+      const { rule, name, group, text, message: from } = action;
+      const proposal: RuleProposal = {
+        id: `proposal-${++posted}`,
+        kind: rule === null ? "newRule" : "newWording",
+        rule,
+        name,
+        group,
+        text,
+        before: rule === null ? null : (ruleOf(rule).text ?? ruleOf(rule).title),
+        message: from,
+        said: scene.factory?.leadTalk.find((m) => m.id === from)?.text ?? null,
+        atMs: now(),
+      };
+      const others = proposals.filter((p) => rule === null || p.rule !== rule);
+      return { health: { ...health, proposals: [...others, proposal] }, made: proposal.id };
+    }
+    case "answerRule": {
+      const proposal = proposals.find((p) => p.id === action.proposal);
+      if (!proposal) throw new Error("The proposal was answered already");
+      const rest = proposals.filter((p) => p !== proposal);
+      const was = proposal.rule === null ? null : ruleOf(proposal.rule);
+      before.answered.set(proposal.id, { proposal, rule: was });
+      if (!action.accept) return { health: { ...health, proposals: rest }, made: null };
+      const rule: HealthRule = was
+        ? reworded(was, proposal.text)
+        : {
+            // It keeps its id, so that its row goes from the one list to the other.
+            id: proposal.id,
+            source: "lesson",
+            about: null,
+            title: proposal.text,
+            by: "You",
+            atMs: now(),
+            tasks: [],
+            before: notMeasured,
+            since: notMeasured,
+            name: proposal.name,
+            group: proposal.group,
+            text: proposal.text,
+            suggestedBy: proposal.message === null ? "Lead" : null,
+            ranUnder: 0,
+            rewordedMs: null,
+            earlier: [],
+          };
+      const rules = was ? put(rule) : [rule, ...health.rules];
+      return { health: { ...health, proposals: rest, rules }, made: rule.id };
+    }
+    case "reopenRule": {
+      const kept = before.answered.get(action.proposal);
+      if (!kept) throw new Error("The proposal is gone");
+      const { proposal, rule } = kept;
+      before.answered.delete(proposal.id);
+      const rules = rule ? put(rule) : health.rules.filter((r) => r.id !== proposal.id);
+      const all = [...proposals, proposal].sort((a, b) => a.atMs - b.atMs);
+      return { health: { ...health, rules, proposals: all }, made: null };
+    }
+    // A rule that was a proposal here; `applyHealth` knows the ones the scenes begin with.
+    case "forgetLesson": {
+      const at = health.rules.findIndex((r) => r.id === action.lesson);
+      if (at < 0 || !before.answered.has(action.lesson)) return null;
+      before.removed.set(action.lesson, { rule: health.rules[at]!, at });
+      return { health: { ...health, rules: health.rules.filter((_, i) => i !== at) }, made: null };
+    }
+    case "putBack": {
+      const was = before.removed.get(action.rule);
+      if (!was) return null;
+      before.removed.delete(action.rule);
+      const rules = [...health.rules];
+      rules.splice(was.at, 0, was.rule);
+      return { health: { ...health, rules }, made: action.rule };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Access that is taken back, or given back as it was; `null` for any other change. */
+function onAccess(
+  scene: Scene,
+  factory: FactorySnapshot,
+  action: FactoryAction,
+): { next: FactorySnapshot; task: number } | null {
+  if (action.type !== "revokeAccess" && action.type !== "giveBackAccess") return null;
+  const { grants } = beforeIn(scene);
+  const details = Object.values(scene.tasks ?? {});
+  const was = [...factory.grants, ...details.flatMap((d) => d.grants)].find((g) => g.id === action.grant);
+  if (!was) throw new Error("The access is gone");
+  const before = grants.get(was.id);
+  const again: Grant = before ?? { ...was, state: "active", endedMs: null };
+  if (action.type === "revokeAccess") grants.set(was.id, was);
+  const grant: Grant = action.type === "revokeAccess" ? { ...was, state: "revoked", endedMs: now() } : again;
+  const put = (list: Grant[]) => list.map((g) => (g.id === grant.id ? grant : g));
+  for (const d of details) scene.tasks![d.card.id] = { ...d, grants: put(d.grants) };
+  return { next: { ...factory, grants: put(factory.grants) }, task: grant.task };
+}
+
+/** Keeps the work a change linked, before the change is undone. */
+function keepTaken(scene: Scene, factory: FactorySnapshot, change: string) {
+  for (const { key, work } of factory.tickets ?? [])
+    work?.forEach((w, at) => {
+      if (w.change === change) beforeIn(scene).taken.set(w.id, { key, at, work: w });
+    });
+}
+
+/** The ticket's work with what was taken off it, in its place. */
+function withWorkBack(scene: Scene, factory: FactorySnapshot, id: string): FactorySnapshot {
+  const { taken } = beforeIn(scene);
+  const was = taken.get(id);
+  if (!was) throw new Error("This work was not taken off its ticket");
+  taken.delete(id);
+  const work = [...(factory.tickets?.find((t) => t.key === was.key)?.work ?? [])];
+  work.splice(was.at, 0, was.work);
+  return withNotes(factory, was.key, { work });
+}
+
+const SHEET_ACTIONS = [
+  "commitInclude",
+  "commitLeaveOut",
+  "commitDiscard",
+  "commitMoveToTask",
+  "commitMessage",
+  "commitNotSecret",
+  "commitUndo",
+] as const satisfies readonly FactoryAction["type"][];
+type OnSheet = Extract<FactoryAction, { type: (typeof SHEET_ACTIONS)[number] }>;
+type Decide = Extract<FactoryAction, { type: "decide" }>;
+const isOnSheet = (action: FactoryAction): action is OnSheet => SHEET_ACTIONS.some((type) => type === action.type);
+
+const nameIn = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+
+/** The sheet after `action`; `task` is the number of a task that is made of its files. */
+function sheetAfter(sheet: CommitSheet, action: Exclude<OnSheet, { type: "commitUndo" }>, task: number): CommitSheet {
+  if (sheet.pushed && action.type !== "commitInclude") throw new Error("These commits are on the pull request already");
+  if (action.type === "commitMessage") {
+    const [subject = "", ...body] = action.message.trim().split("\n");
+    const said = { subject, body: body.join("\n").trim() || null };
+    return { ...sheet, commits: sheet.commits.map((c) => (c.commit === action.commit ? { ...c, ...said } : c)) };
+  }
+  const paths = action.type === "commitNotSecret" ? [action.path] : action.paths;
+  const change = (to: (f: LeftFile) => Partial<LeftFile>) =>
+    sheet.left.map((f) => (paths.includes(f.file.path) ? { ...f, ...to(f) } : f));
+  const staying = sheet.adding.filter((path) => !paths.includes(path));
+  switch (action.type) {
+    case "commitInclude":
+      if (sheet.left.some((f) => paths.includes(f.file.path) && f.secrets.length)) throw new Error("It holds a secret");
+      return { ...sheet, left: change(() => ({ decision: "included" })), adding: [...staying, ...paths] };
+    case "commitNotSecret": {
+      const left = change((f) => {
+        const secrets = f.secrets.filter((s) => !action.prints.includes(s.print));
+        return { secrets, decision: secrets.length ? f.decision : "included" };
+      });
+      const goesIn = left.some((f) => f.file.path === action.path && !f.secrets.length);
+      return { ...sheet, left, adding: goesIn ? [...staying, action.path] : staying };
+    }
+    case "commitDiscard":
+      if (sheet.left.some((f) => paths.includes(f.file.path) && !f.canDiscard))
+        throw new Error("You changed it by hand, so it stays");
+      return { ...sheet, left: change(() => ({ decision: "discarded" })), adding: staying };
+    case "commitMoveToTask":
+      return { ...sheet, left: change(() => ({ decision: "moved", movedTo: task })), adding: staying };
+    case "commitLeaveOut": {
+      const out = sheet.commits.flatMap((c) => c.files).filter((f) => paths.includes(f.path));
+      const commits = sheet.commits
+        .map((c) => ({ ...c, files: c.files.filter((f) => !paths.includes(f.path)) }))
+        .filter((c) => c.files.length);
+      const added = out.map((file): LeftFile => ({
+        file,
+        reason: "notPartOfTask",
+        why: "You left it out",
+        by: "You",
+        secrets: [],
+        decision: "leftOut",
+        canDiscard: true,
+        movedTo: null,
+      }));
+      return { ...sheet, commits, left: [...added, ...change(() => ({ decision: "leftOut" }))], adding: staying };
+    }
+  }
+}
+
+const isAsked = (sheet: CommitSheet) => (f: LeftFile) =>
+  sheet.decision !== null && f.decision === null && f.reason === (sheet.state === "heldBack" ? "secret" : "eitherWay");
+
+/**
+ * What the person does with a task's changed files. It settles the question about them, which
+ * `given` answers when it was the question they answered.
+ */
+function onSheet(
+  scene: Scene,
+  factory: FactorySnapshot,
+  action: OnSheet,
+  given: Decide | null,
+): { next: FactorySnapshot; made: string | null } {
+  const { task } = action;
+  const detail = taskOf(scene, task);
+  const { sheet } = detail;
+  if (!sheet) throw new Error("Nothing was sorted for this task yet");
+  const { sheets } = beforeIn(scene);
+  const kept = sheets.get(task) ?? [];
+  if (action.type === "commitUndo") {
+    const last = kept.at(-1);
+    if (last?.id !== action.undo) throw new Error("This can't be undone any more");
+    sheets.set(task, kept.slice(0, -1));
+    const messages = detail.messages.filter((m) => m.id !== `answer-${last.decision?.id}`);
+    scene.tasks![task] = { ...detail, messages, sheet: last.detail.sheet, decisions: last.detail.decisions };
+    const cards = factory.cards.filter((c) => c.id !== last.made).map((c) => (c.id === task && last.card) || c);
+    const others = factory.decisions.filter((d) => d.id !== last.decision?.id);
+    return { next: { ...factory, cards, decisions: last.decision ? [...others, last.decision] : others }, made: null };
+  }
+  const ids = [...factory.cards, ...factory.setAside].map((c) => c.id);
+  const number = action.type === "commitMoveToTask" ? Math.max(0, ...ids) + 1 : null;
+  const id = `move-${++posted}`;
+  const asked = factory.decisions.find((d) => d.id === sheet.decision);
+  const after = sheetAfter(sheet, action, number ?? 0);
+  push(sheets, task, {
+    id,
+    detail,
+    card: factory.cards.find((c) => c.id === task),
+    decision: asked,
+    made: number,
+  });
+  // One question at a time: it is settled once none of the files it is about is open.
+  const settled = sheet.left.some(isAsked(sheet)) && !after.left.some(isAsked(sheet));
+  scene.tasks![task] = {
+    ...detail,
+    sheet: { ...after, undo: id, atMs: now(), ...(settled && { decision: null, state: "ready" as const }) },
+  };
+  let next = factory;
+  if (action.type === "commitMoveToTask") {
+    const [file] = sheet.left.filter((f) => action.paths.includes(f.file.path));
+    const name = nameIn(action.paths[0] ?? "");
+    const title = file?.reason === "onlySpaces" ? `Reformat ${name}` : `Change ${name}`;
+    const made = card(number!, { title, order: factory.cards.length, checksTotal: 1, sinceMs: now() });
+    next = { ...factory, cards: [...factory.cards, made] };
+  }
+  if (settled && asked) {
+    const option = {
+      commitInclude: "include",
+      commitLeaveOut: "leaveOut",
+      commitDiscard: "leaveOut",
+      commitMoveToTask: "move",
+      commitNotSecret: "notSecret",
+      commitMessage: "",
+    }[action.type];
+    const answer: Decide = given ?? {
+      type: "decide",
+      decision: asked.id,
+      revision: asked.revision,
+      option,
+      note: null,
+    };
+    keepAnswer(scene.tasks, factory, answer);
+    next = changed(next, answer).next;
+  }
+  return { next, made: number === null ? null : String(number) };
+}
+
+/** An answer to the Committer's question moves the files it is about; `null` when it is another question. */
+function onSheetAnswer(scene: Scene, factory: FactorySnapshot, { decision: id, option }: Decide): OnSheet | null {
+  const detail = Object.values(scene.tasks ?? {}).find((d) => d.sheet && d.sheet.decision === id);
+  const sheet = detail?.sheet;
+  if (!sheet || !factory.decisions.some((d) => d.id === id)) return null;
+  const task = detail.card.id;
+  const files = sheet.left.filter(isAsked(sheet));
+  const paths = files.map((f) => f.file.path);
+  const [first] = files;
+  if (!first) return null;
+  switch (option) {
+    case "include":
+      return { type: "commitInclude", task, paths };
+    case "leaveOut":
+      return { type: "commitLeaveOut", task, paths };
+    case "move":
+      return { type: "commitMoveToTask", task, paths };
+    // The value is out of the file, by the person's word or by the Builder's hand.
+    case "moveKey":
+    case "notSecret":
+      return { type: "commitNotSecret", task, path: first.file.path, prints: first.secrets.map((s) => s.print) };
+    default:
+      return null;
+  }
+}
+
+const withFound = (setup: Setup, id: string, change: (t: FoundTask) => Partial<FoundTask>): Setup => ({
+  ...setup,
+  found: setup.found.map((t) => (t.id === id ? { ...t, ...change(t) } : t)),
+});
+
+/** The setup after one correction of the person's. */
+function edited(setup: Setup, edit: SetupEdit): Setup {
+  const { facts } = setup;
+  switch (edit.type) {
+    case "accept":
+      return withFound(setup, edit.task, () => ({ accepted: edit.accepted }));
+    case "editTask": {
+      const { title, size, priority } = edit;
+      return withFound(setup, edit.task, () => ({ title, size, priority }));
+    }
+    case "whose":
+      return withFound(setup, edit.task, () => ({ whose: edit.whose }));
+    case "first":
+      return {
+        ...setup,
+        found: setup.found.map((t, i) => ({ ...t, order: t.id === edit.task ? 0 : (t.order ?? i) + 1 })),
+      };
+    case "same": {
+      const other = setup.found.find((t) => t.id === edit.other);
+      if (!other) throw new Error("The other task is gone");
+      const both = withFound(setup, edit.task, (t) => ({
+        sources: [...t.sources, ...other.sources],
+        commits: [...t.commits, ...other.commits],
+        evidence: [...(t.evidence ?? []), ...(other.evidence ?? [])],
+      }));
+      return { ...both, found: both.found.filter((t) => t.id !== other.id) };
+    }
+    case "notPart":
+      return withFound(setup, edit.task, (t) => ({ evidence: t.evidence?.filter((e) => e.id !== edit.evidence) }));
+    case "add": {
+      const added: FoundTask = {
+        id: `added-${++posted}`,
+        title: edit.title,
+        size: "medium",
+        priority: "normal",
+        state: "toDo",
+        origin: "Added by you",
+        who: "You",
+        sources: [],
+        commits: [],
+        checks: [],
+        partial: false,
+        accepted: true,
+        whose: "team",
+        column: "planned",
+      };
+      return { ...setup, found: [...setup.found, added] };
+    }
+    case "command": {
+      if (!facts) throw new Error("Nothing was read yet");
+      const command: TriedCommand = {
+        command: edit.line,
+        from: null,
+        state: "notTried",
+        ms: null,
+        passed: null,
+        total: null,
+        failing: [],
+        missing: null,
+        note: null,
+      };
+      return { ...setup, facts: { ...facts, [edit.which]: command } };
+    }
+    case "follow": {
+      if (!facts) throw new Error("Nothing was read yet");
+      const others = facts.follows.filter((f) => f.path !== edit.path);
+      const file = facts.follows.find((f) => f.path === edit.path);
+      const again = file ?? { path: edit.path, lines: null, items: null, skill: false };
+      return { ...setup, facts: { ...facts, follows: edit.on ? [...others, again] : others } };
+    }
+    case "answerQuestion": {
+      const talk = (setup.talk ?? []).map((l) => (l.id === edit.line ? { ...l, answered: true } : l));
+      return { ...setup, talk: [...talk, spoken("You", edit.text)] };
+    }
+    case "setLimits":
+      return { ...setup, limits: edit.limits };
+    case "setTeam":
+      return { ...setup, team: edit.team };
+    case "setDelegation":
+      return { ...setup, delegation: edit.delegation };
+    case "setPlan":
+      return { ...setup, plan: edit.plan };
+    default:
+      return setup;
+  }
+}
+
+const spoken = (who: string, text: string, over: Partial<SetupLine> = {}): SetupLine => ({
+  id: `line-${++posted}`,
+  who,
+  text,
+  atMs: now(),
+  options: [],
+  question: null,
+  answered: false,
+  pending: false,
+  ...over,
+});
+
+/** The setup of the scene that answers, to change it. */
+function openSetup(): { scene: Scene; setup: Setup; put: (next: Partial<Setup>) => Setup } {
+  const scene = currentScene();
+  if (!scene?.setup) throw new Error("The sample has no setup");
+  const put = (next: Partial<Setup>) => {
+    const { setup } = scene;
+    if (!setup) throw new Error("The sample has no setup");
+    return (scene.setup = { ...setup, ...next, revision: setup.revision + 1 });
+  };
+  return { scene, setup: scene.setup, put };
+}
+
+/** Answers from the scene as it is; `sampleClient` asks the scene's own answers first. */
+const own: FactoryClient = {
   snapshot: async () => currentScene()?.factory ?? null,
   task: async (id) => {
     const { factory, tasks, beside } = currentScene() ?? {};
@@ -332,7 +1071,7 @@ export const sampleClient: FactoryClient = {
     let task: number | null = null;
     let made: string | null = null;
     let next = { ...factory, revision };
-    const commented = onComment(scene.tasks, action);
+    const commented = onPost(scene, action) ?? onComment(scene.tasks, namingReply(scene, action));
     if (commented) {
       const after = scene.tasks?.[commented.task];
       // The card of a review counts the threads of its pull request.
@@ -344,12 +1083,26 @@ export const sampleClient: FactoryClient = {
       scene.factory = next;
       return { revision, ...commented, message: null, next: null, repeated: false };
     }
-    if (action.type === "decide") keepAnswer(scene.tasks, factory, action);
+    const answer = action.type === "decide" ? action : null;
+    const move = isOnSheet(action) ? action : answer && onSheetAnswer(scene, factory, answer);
+    if (answer && !move) keepAnswer(scene.tasks, factory, answer);
+    if (action.type === "undoChange") keepTaken(scene, factory, action.change);
     const shown = healthOf(scene);
-    const healed = shown && applyHealth(shown, action);
+    const healed = shown && (onRule(scene, shown, action) ?? applyHealth(shown, action));
+    const talked = onTalk(scene, factory, action);
+    const access = onAccess(scene, next, action);
+    let said: string | null = null;
     const open = "task" in action && typeof action.task === "number" ? scene.tasks?.[action.task] : undefined;
     const review = open && reviewed(open, action);
-    if (review) {
+    if (move) {
+      ({ next, made } = onSheet(scene, next, move, answer));
+      ({ task } = move);
+    } else if (talked) ({ task, message: said } = talked);
+    else if (access) ({ next, task } = access);
+    else if (action.type === "putBackWork") {
+      next = withWorkBack(scene, next, action.work);
+      ({ task } = action);
+    } else if (review) {
       task = review.card.id;
       scene.tasks![task] = review;
       next = withCard(next, task, review.card);
@@ -449,7 +1202,12 @@ export const sampleClient: FactoryClient = {
     } else if (healed) {
       scene.health = healed.health;
       made = healed.made;
-      next = { ...next, healthWaiting: healed.health.suggestions.length };
+      const { suggestions, proposals, rules } = healed.health;
+      next = {
+        ...next,
+        healthWaiting: suggestions.length + (proposals?.length ?? 0),
+        ...(next.rulesInEffect !== undefined && { rulesInEffect: rules.length }),
+      };
     } else if (!action.type.startsWith("standup")) {
       ({ next, task } = onTicket(scene, next, action) ?? changed(next, action));
       const detail = task === null ? undefined : scene.tasks?.[task];
@@ -472,27 +1230,94 @@ export const sampleClient: FactoryClient = {
       }
     }
     // The task's own page reads the same card, and its questions as the project has them.
-    const own = task === null ? undefined : scene.tasks?.[task];
+    const page = task === null ? undefined : scene.tasks?.[task];
     const fresh = [...next.cards, ...next.setAside].find((c) => c.id === task);
-    if (own && fresh)
-      scene.tasks![own.card.id] = {
-        ...own,
+    if (page && fresh)
+      scene.tasks![page.card.id] = {
+        ...page,
         ...(action.type === "undoChange" && {
           ticket: null,
-          changes: own.changes.map((c) => (c.id === action.change ? { ...c, undone: true } : c)),
+          changes: page.changes.map((c) => (c.id === action.change ? { ...c, undone: true } : c)),
         }),
         card: fresh,
-        decisions: own.decisions.map((d) => next.decisions.find((o) => o.id === d.id) ?? d),
+        decisions: page.decisions.map((d) => next.decisions.find((o) => o.id === d.id) ?? d),
       };
     if (scene.standups) scene.standups = applyStandup(scene.standups, action);
     scene.factory = next;
-    return { revision, task, message: null, made, next: null, repeated: false };
+    return { revision, task, message: said, made, next: null, repeated: false };
   },
   setupStart: async () => currentScene()?.setup ?? missing("setup"),
   setup: async () => currentScene()?.setup ?? null,
-  setupEdit: async () => currentScene()?.setup ?? missing("setup"),
+  setupEdit: async (_revision, edit) => {
+    const { setup, put } = openSetup();
+    const next = edited(setup, edit);
+    return next === setup ? setup : put(next);
+  },
   setupCancel: async () => {},
-  activate: async () => {},
+  setupLook: async () => {
+    const { setup, off } = currentScene() ?? {};
+    return {
+      stacks: [],
+      branches: 0,
+      trackers: [],
+      trackersSignedIn: false,
+      agent: "Claude Code",
+      agentInstalled: true,
+      agentInstall: null,
+      git: setup?.facts?.git ?? "ready",
+      firstCommitFiles: 0,
+      leftOut: [],
+      host: null,
+      canOpenPullRequests: false,
+      kept: !!off,
+    };
+  },
+  setupForget: async () => {
+    const scene = currentScene();
+    if (scene) scene.setup = null;
+  },
+  setupTry: async (which) => {
+    const { scene, setup, put } = openSetup();
+    if (!setup.facts) return missing("facts of the project");
+    const tried = (change: Partial<TriedCommand>) => {
+      const facts = scene.setup?.facts;
+      if (facts) put({ facts: { ...facts, ...Object.fromEntries(which.map((w) => [w, { ...facts[w], ...change }])) } });
+    };
+    tried({ state: "trying", ms: null, passed: null, total: null, failing: [], missing: null, note: null });
+    later(scene, "setup", () => tried({ state: "passed", ms: MOMENT }));
+  },
+  setupAsk: async (text) => {
+    const { scene, setup, put } = openSetup();
+    put({ talk: [...(setup.talk ?? []), spoken("You", text)] });
+    const answer = scene.replies?.({ task: null, text });
+    if (answer) later(scene, "setup", () => put({ talk: [...(scene.setup?.talk ?? []), spoken("Lead", answer)] }));
+  },
+  setupFirstCommit: async () => [],
+  setupRepository: async () => {
+    const { setup, put } = openSetup();
+    if (setup.facts) put({ facts: { ...setup.facts, git: "ready" } });
+  },
+  activate: async () => {
+    const scene = currentScene();
+    // It stays to be read, with what the team started from.
+    if (scene?.setup) scene.setup = { ...scene.setup, acceptedMs: now() };
+  },
+  undoStartPreview: async () => {
+    const possible = currentScene()?.factory?.startCanBeUndone ?? false;
+    return {
+      possible,
+      whyNot: possible ? null : "Work was finished since the start.",
+      removes: possible ? [{ kind: "record", text: "The factory's record", meta: null }] : [],
+      stays: [],
+      keptFiles: [],
+    };
+  },
+  undoStart: async () => {
+    const scene = currentScene();
+    if (!scene?.factory?.startCanBeUndone) return missing("start that can be undone");
+    scene.factory = null;
+    if (scene.setup) scene.setup = { ...scene.setup, acceptedMs: null };
+  },
   kinds: async () => [currentScene()?.factory?.kind].filter((k) => k !== undefined),
   hosts: async () => currentScene()?.hosts ?? [],
   projects: async () => currentScene()?.projects ?? [],
@@ -516,11 +1341,61 @@ export const sampleClient: FactoryClient = {
     currentScene()?.texts?.[[task, letter, ...(against ? [against] : [])].join(":")] ??
     (against ? missing(`change from ${against} to ${letter}`) : ""),
   workDiff: async (task) => ({ base: "9e04c1d7", diff: currentScene()?.texts?.[`${task}:work`] ?? "" }),
+  sheetDiff: async (task, commit) => currentScene()?.texts?.[`${task}:sheet:${commit ?? "left"}`] ?? "",
+  commitPlan: async (paths) => ({
+    id: `plan-${++posted}`,
+    branch: "main",
+    head: "9e04c1d7",
+    commits: [
+      {
+        id: "1",
+        subject: paths.length === 1 ? `Change ${nameIn(paths[0]!)}` : `Change ${paths.length} files`,
+        body: null,
+        files: paths.map((path) => ({ path, from: null, state: "modified", added: 1, removed: 1 })),
+      },
+    ],
+    left: [],
+    note: null,
+  }),
+  commitCreate: async (plan) => ({
+    branch: plan.branch,
+    commits: plan.commits.map(() => `c0${(++posted).toString(16).padStart(6, "0")}`),
+    note: null,
+  }),
+  commitUndo: async () => {},
+  startNow: async (id) => {
+    const scene = currentScene();
+    const factory = scene?.factory;
+    if (!factory?.usage.queue?.some((s) => s.id === id)) return missing(`waiting start ${id}`);
+    const usage = { ...factory.usage, queue: factory.usage.queue.filter((s) => s.id !== id) };
+    scene!.factory = { ...factory, usage, revision: factory.revision + 1 };
+  },
   coverage: async (task, letter) => currentScene()?.coverage?.[`${task}:${letter}`] ?? null,
   readFile: async (path) =>
     (docBackend() as { files?: Map<string, string> }).files?.get(path) ?? missing(`file ${path}`),
   restorePreview: async () => currentScene()?.restore ?? missing("version"),
-  refreshSources: async () => {},
+  refreshSources: async (source) => {
+    const scene = currentScene();
+    const factory = scene?.factory;
+    if (!factory) return missing("factory");
+    const { outside } = factory;
+    // A scene that shows Jira out of reach stays so, unless its `jiraDown` was taken back.
+    const problem = scene.jiraDown === undefined ? (outside?.problem ?? null) : scene.jiraDown;
+    const isRead = ({ id, state }: Source) =>
+      (source === null || id === source) &&
+      (state === "done" || state === "failed") &&
+      !(id === "jira" && problem !== null);
+    const sources = factory.sources.map((s): Source => (isRead(s) ? { ...s, state: "done", lastMs: now() } : s));
+    const reads = source === null && !!outside;
+    scene.factory = { ...factory, sources, ...(reads && { outside: { ...outside, reading: true } }) };
+    if (!reads) return;
+    later(scene, "board", () => {
+      const at = scene.factory;
+      if (!at?.outside) return;
+      const lastMs = problem === null ? now() : at.outside.lastMs;
+      scene.factory = { ...at, outside: { reading: false, lastMs, problem } };
+    });
+  },
   cleanupPreview: async () => currentScene()?.cleanup ?? missing("cleaning"),
   editDiff: async (edit) => currentScene()?.texts?.[edit] ?? "",
   keepRunning: async () => currentScene()?.factory?.host ?? missing("factory"),
@@ -537,6 +1412,11 @@ export const sampleClient: FactoryClient = {
     const readMs = now() - dossier.readMs < 5 * 60_000 ? dossier.readMs : now();
     return { ...dossier, readMs, offline: null };
   },
+  ticketHistory: async () => {
+    const down = currentScene()?.jiraDown;
+    if (down) throw new Error(down);
+    return [];
+  },
   ticketComment: async (key, markdown) => {
     const { dossier, put } = inJira(key);
     const written = new Date(now()).toISOString();
@@ -550,6 +1430,12 @@ export const sampleClient: FactoryClient = {
       url: `${dossier.issue.url}#comment`,
     };
     put({ ...dossier, comments: [...dossier.comments, comment] });
+    return comment;
+  },
+  ticketCommentDelete: async (key, id) => {
+    const { dossier, put } = inJira(key);
+    if (!dossier.comments.some((c) => c.id === id)) throw new Error("The comment is gone");
+    put({ ...dossier, comments: dossier.comments.filter((c) => c.id !== id) });
   },
   ticketMove: async (key, target) => {
     const { scene, dossier, put } = inJira(key);
@@ -579,6 +1465,7 @@ export const sampleClient: FactoryClient = {
   },
   ticketWatch: async (key) => void inJira(key),
   kept: async () => !!currentScene()?.off,
+  upgraded: async () => null,
   turnOn: async (fresh) => {
     const scene = currentScene();
     if (!scene?.off) return missing("factory that was turned off");
@@ -586,3 +1473,16 @@ export const sampleClient: FactoryClient = {
     scene.off = undefined;
   },
 };
+
+type Answer = (this: FactoryClient, ...asked: unknown[]) => unknown;
+
+/** Each call asks the scene's own answers first; one of those can hand on to the sample's with `this`. */
+export const sampleClient = Object.fromEntries(
+  Object.entries(own).map(([name, answer]) => [
+    name,
+    (...asked: unknown[]) => {
+      const mine = currentScene()?.answers?.[name as keyof FactoryClient];
+      return ((mine ?? answer) as Answer).apply(own, asked);
+    },
+  ]),
+) as unknown as FactoryClient;

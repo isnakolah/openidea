@@ -18,7 +18,7 @@ import {
 import { withListDefaults } from "./changelists";
 import { rootOf, stripSlash } from "./model";
 import { useCommit } from "./commitStore";
-import { useVcs } from "./store";
+import { knownRoots, useVcs } from "./store";
 
 export const STAGE_WITHOUT_CONTENT = "vcs.stageWithoutContent";
 export const STAGE_ALL_TRACKED = "vcs.stageAllTracked";
@@ -49,7 +49,7 @@ function anyGit(s: Kinds): boolean {
 }
 
 /** Whether `path` is in a Git repository, whose index the staging area shows. */
-export function hasIndex(path: string, s: Kinds = useVcs.getState()): boolean {
+export function hasIndex(path: string, s: Kinds = { roots: knownRoots(), kinds: useVcs.getState().kinds }): boolean {
   const root = rootOf(path, s.roots);
   return !root || (s.kinds[root] ?? "git") === "git";
 }

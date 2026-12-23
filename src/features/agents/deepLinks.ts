@@ -48,7 +48,7 @@ export function taskLink(id: string): string {
 function openLink(link: string): boolean {
   const parsed = parseAgentLink(link);
   if (!parsed) {
-    notifications().notify({ level: "warning", title: tx`Cannot open link`, body: link });
+    notifications().notify({ level: "info", title: tx`Cannot open link`, body: link });
     return false;
   }
   if (parsed.kind === "file") {
@@ -66,7 +66,7 @@ function openLink(link: string): boolean {
           .filter((t) => (branchIssueKey(t.branch) ?? t.branch ?? "").toLowerCase() === parsed.key.toLowerCase())
           .sort((a, b) => (b.updatedMs ?? 0) - (a.updatedMs ?? 0))[0];
   if (!task) {
-    notifications().notify({ level: "warning", title: tx`This agent session is not in this project`, body: link });
+    notifications().notify({ level: "info", title: tx`This agent session is not in this project`, body: link });
     return false;
   }
   openTask(task.id, { focus: true });

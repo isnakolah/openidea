@@ -117,12 +117,14 @@ import {
   showRebaseDialog,
   type DefineRemoteTarget,
 } from "./gitMenuDialogs";
+import { activeRepository, shownPlace } from "./activeRepository";
 import { showNewWorktree } from "./NewWorktreeDialog";
 import { OPEN_WORKTREE_REVIEW } from "./worktreeReviews";
 import {
   currentRepo,
   currentRepoRoot,
   hasNoCommits,
+  knownRoots,
   refreshNow,
   repoName,
   repoOf,
@@ -391,14 +393,17 @@ function submoduleRepos(arg: unknown, missing: boolean): string[] {
 /**
  * The repository a repository-wide dialog (Pull, Merge, Rebase) starts on: the one holding the
  * action's file, else the Project view's selection while it has focus, else the active editor's
- * file, else the selected repository.
+ * file, else the selected repository. With a factory, a worktree that is shown comes before
+ * everything but what the action was started on.
  */
 export function operationRepo(arg: unknown): string | null {
-  const roots = useVcs.getState().roots;
+  const roots = knownRoots();
   if (arg && typeof arg === "object" && "repo" in arg) return (arg as { repo: string | null }).repo;
   const inContext = (paths: readonly string[] | undefined) =>
     paths?.map((p) => repoOf(p, roots)).find((r) => r != null) ?? null;
   const fromProject = getContext().activeToolWindow === "project" ? projectViewSelection() : undefined;
+  const place = shownPlace();
+  if (place) return inContext(argPaths(arg)) ?? (place.isProject ? inContext(fromProject) : null) ?? activeRepository();
   const active = maybeEditorService()?.activePath();
   return inContext(argPaths(arg)) ?? inContext(fromProject) ?? inContext(active ? [active] : []) ?? currentRepo();
 }

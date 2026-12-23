@@ -32,7 +32,7 @@ afterEach(() => {
 });
 describe(".NET query lifecycle", () => {
   it("captures a fast exit before runStart resolves, ignoring another run", async () => {
-    host.start.mockImplementation(async (_config, channel) => {
+    host.start.mockImplementation(async (_config, _place, channel) => {
       channel.onmessage({ kind: "stdout", text: '{"ok":true}' });
       channel.onmessage(finished(0));
       exit(99, 1);
@@ -42,7 +42,7 @@ describe(".NET query lifecycle", () => {
     expect(await dotnet(["msbuild"], "/repo")).toContain('{"ok":true}');
   });
   it("keeps output the channel delivers after the exit event", async () => {
-    host.start.mockImplementation(async (_config, channel) => {
+    host.start.mockImplementation(async (_config, _place, channel) => {
       exit(7, 0);
       setTimeout(() => {
         channel.onmessage({ kind: "stdout", text: '{"late":true}' });
@@ -53,7 +53,7 @@ describe(".NET query lifecycle", () => {
     expect(await dotnet(["msbuild"], "/repo")).toContain('{"late":true}');
   });
   it("reports process failures and releases its event subscription", async () => {
-    host.start.mockImplementation(async (_config, channel) => {
+    host.start.mockImplementation(async (_config, _place, channel) => {
       exit(7, 1);
       channel.onmessage(finished(1));
       return { id: 7 };

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 
 const ipc = vi.hoisted(() => ({
-  runStart: vi.fn((_config: unknown, _channel: unknown) =>
+  runStart: vi.fn((_config: unknown, _place: unknown, _channel: unknown) =>
     Promise.resolve({
       status: "ok" as const,
       data: { id: 9, configId: "c", name: "c", pid: 1, running: true, pty: true },
@@ -53,7 +53,7 @@ const config = (extra: Partial<RunConfig> = {}): RunConfig => ({
   ...extra,
 });
 
-const lastChannel = () => ipc.runStart.mock.calls.at(-1)![1] as { onmessage: (m: OutputChunk) => void };
+const lastChannel = () => ipc.runStart.mock.calls.at(-1)![2] as { onmessage: (m: OutputChunk) => void };
 
 beforeEach(() => {
   resetRuns();

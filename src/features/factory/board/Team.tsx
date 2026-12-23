@@ -4,10 +4,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { executeAction, useActions } from "@/platform/actions";
 import { t, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, LeadChange, Member, Message } from "@/platform/ipc";
-import { Button, Icon, IconButton, Popup, showContextMenu, type MenuItem } from "@/ui";
+import { Button, Icon, IconButton, MotionGroup, Popup, showContextMenu, type MenuItem } from "@/ui";
 import { worded, wordedAll } from "../shared/hostWords";
 import { LeadRecord } from "../shared/Message";
 import { clock, duration, useNow, when } from "../shared/format";
+import { taskName, withNames } from "../shared/names";
 import { Avatar, FactoryRow, LinkedText, personLabel, TaskRef, Tag } from "../shared/ui";
 import { act, loadTask, useFactory } from "../store";
 import { writeToLead } from "../place/Conversation";
@@ -97,13 +98,16 @@ function AddSpecialist({ anchor, onClose }: { anchor: React.RefObject<HTMLElemen
 
 export function TeamEditor() {
   const tx = useTx();
+  const member = useTeamView((s) => s.member);
   return (
     <div className={styles.page}>
       <FactoryRow
         left={<span className={styles.summary}>{tx("Who does the work, and with which model")}</span>}
         right={<AddButton />}
       />
-      <TeamPanel />
+      <MotionGroup when={member} page={member ?? ""} className={styles.shown}>
+        <TeamPanel />
+      </MotionGroup>
     </div>
   );
 }
@@ -199,6 +203,12 @@ function Group({
   );
 }
 
+const titleOf = ({ cards, setAside }: FactorySnapshot, task: number | null) =>
+  [...cards, ...setAside].find((c) => c.id === task)?.title;
+
+/** What the member says it does, with the tasks by their names. */
+const activityOf = (m: Member) => m.activity && withNames(worded(m.activity));
+
 const quiet = (m: Member) => m.role !== "specialist" && m.label.toLowerCase().startsWith(m.role);
 
 /** "Sonnet 5.6 · medium"; the role only when the name does not say it. */
@@ -215,7 +225,7 @@ function memberMenu(m: Member, tx: ReturnType<typeof useTx>, factory: FactorySna
       ? []
       : [
           {
-            label: tx`Open #${m.task}`,
+            label: tx`Open ${taskName(m.task)}`,
             verbatim: true,
             disabled: offline,
             run: () => void executeAction("factory.task.open", { task: m.task }),
@@ -244,7 +254,7 @@ function memberMenu(m: Member, tx: ReturnType<typeof useTx>, factory: FactorySna
 function Row({ member: m, factory }: { member: Member; factory: FactorySnapshot }) {
   const tx = useTx();
   const open = useTeamView((s) => s.open === m.name);
-  const title = factory.cards.find((c) => c.id === m.task)?.title;
+  const title = titleOf(factory, m.task);
   const doing =
     m.state === "notAnswering"
       ? tx("not answering")
@@ -254,7 +264,7 @@ function Row({ member: m, factory }: { member: Member; factory: FactorySnapshot 
           : t("factory.left")
         : m.task !== null
           ? null
-          : (m.activity ?? (m.state === "paused" ? tx("paused") : tx("free")));
+          : (activityOf(m) ?? (m.state === "paused" ? tx("paused") : tx("free")));
   return (
     <li>
       <div className={clsx(styles.row, open && styles.openRow)}>
@@ -274,7 +284,7 @@ function Row({ member: m, factory }: { member: Member; factory: FactorySnapshot 
           <span className={styles.what}>
             {withModel(m, tx)}
             {doing && ` · ${doing}`}
-            {m.task !== null && ` · #${m.task} ${title ?? m.activity ?? ""}`}
+            {m.task !== null && ` · ${taskName(m.task)} ${title ?? activityOf(m) ?? ""}`}
           </span>
         </button>
         {m.queued > 0 && <Tag tooltip={tx("Requests waiting for this person")}>{String(m.queued)}</Tag>}
@@ -294,7 +304,7 @@ function Row({ member: m, factory }: { member: Member; factory: FactorySnapshot 
                 disabled={!factory.host.connected}
                 onClick={() => void executeAction("factory.task.open", { task: m.task })}
               >
-                {tx`Open #${m.task}`}
+                {tx`Open ${taskName(m.task)}`}
               </Button>
             )}
           </div>
@@ -374,9 +384,9 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
   const limits = useActions((s) => s.actions.has("factory.limits.open"));
   useEffect(() => {
     if (task === null || !factory.host.connected) return;
-    loadTask(task).catch((e: unknown) => setFailed(e instanceof Error ? e.message : String(e)));
+    loadTask(task).catch((e: unknown) => setFailed(worded(e instanceof Error ? e.message : String(e))));
   }, [task, factory.host.connected]);
-  const title = factory.cards.find((c) => c.id === task)?.title;
+  const title = titleOf(factory, task);
   const label = personLabel(m.name, m);
   const events = detail ? eventsOf(detail.messages, detail.changes) : [];
   const last = detail?.changes.findLast((c) => c.undoable && !c.undone);
@@ -415,7 +425,7 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
                   {m.sinceMs !== null && ` ${tx`for ${duration(now - m.sinceMs)}`}`}
                 </>
               ) : (
-                (m.activity ?? tx("free"))
+                (activityOf(m) ?? tx("free"))
               )}
             </span>
           </div>
@@ -437,7 +447,7 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
           {m.modelReason && (
             <div>
               <dt>{tx("Why this one")}</dt>
-              <dd>{m.modelReason}</dd>
+              <dd>{withNames(worded(m.modelReason))}</dd>
             </div>
           )}
           {m.branch && (
@@ -451,7 +461,7 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
         </dl>
         {task !== null && (
           <section>
-            <h2 className={styles.heading}>{tx`What happened on #${task}`}</h2>
+            <h2 className={styles.heading}>{tx`What happened on ${taskName(task)}`}</h2>
             {failed && !detail ? (
               <p className={styles.quiet}>{failed}</p>
             ) : detail && events.length === 0 ? (

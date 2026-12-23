@@ -50,7 +50,7 @@
   gap: var(--space-2);
   height: 40px;
   padding: 0 8px 0 6px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
 }
 .head h1 {
   overflow: hidden;
@@ -95,7 +95,7 @@
   height: 24px;
   padding: 0 8px;
   border: 0;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--border-content);
   background: none;
   color: var(--fg-secondary);
   font-family: var(--font-mono);
@@ -151,7 +151,7 @@
   gap: var(--space-2);
   min-height: 30px;
   padding: 0 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-content);
   border-radius: var(--radius-popup);
   background: none;
   color: var(--fg);
@@ -196,7 +196,7 @@
   align-items: flex-start;
   gap: var(--space-2);
   padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border-content));
   border-radius: var(--radius-popup);
 }
 .problem svg {
@@ -232,7 +232,7 @@
 
 .box {
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-content);
   border-radius: var(--radius-popup);
 }
 
@@ -248,7 +248,7 @@
   padding: 6px 10px 8px;
 }
 .finding + .finding {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
 }
 /* Left out of what is sent; in full again to read or change it. */
 .finding.out .what {
@@ -359,7 +359,7 @@ button.tag:hover {
 
 .own {
   padding: 8px 10px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
 }
 .own .row > :last-child {
   flex: 1;
@@ -374,7 +374,7 @@ button.tag:hover {
   gap: var(--space-2);
   min-height: 40px;
   padding: 6px 8px 6px 10px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
   background: var(--bg-elev);
   color: var(--fg-muted);
   font-size: var(--fs-small);
@@ -472,12 +472,12 @@ button.tag:hover {
   width: 248px;
   overflow: auto;
   padding: 14px 12px 12px 16px;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--border-content);
 }
 .page .aside > :not(:first-child) {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
 }
 .aside h3 {
   display: flex;
@@ -680,7 +680,7 @@ button.tag:hover {
   .aside {
     width: auto;
     overflow: visible;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--border-content);
     border-left: 0;
   }
   .number {

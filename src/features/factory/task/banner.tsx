@@ -4,6 +4,7 @@ import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import { Button } from "@/ui";
 import type { EditorBanner } from "@/workbench/contributions";
+import { nameOf } from "../shared/names";
 import { Note } from "../shared/ui";
 import { useFactory } from "../store";
 import { goBack, usePlace } from "./open";
@@ -17,12 +18,12 @@ export function usePlaceBanner(path: string): EditorBanner | null {
   const root = useProject((s) => s.project?.root);
   const unsaved = useDocMeta((s) => !!s[path]?.dirty);
   if (!detail || !root || !inside(path, root)) return null;
-  const { id, state } = detail.card;
+  const { state } = detail.card;
   const file = path.slice(root.length + 1).replaceAll("\\", "/");
   const keeps = kept?.find((g) => inFolder(file, g));
   if (keeps) return { text: tx`You kept ${keeps} for yourself. Agents can read this file, not change it.` };
   if (detail.workspace.path?.replace(/[\\/]+$/, "") !== root) return null;
-  const place = tx`These are the files of #${id}.`;
+  const place = tx`These are the files of ${nameOf(detail.card)}.`;
   const more =
     state === "testing"
       ? unsaved

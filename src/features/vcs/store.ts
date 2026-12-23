@@ -7,6 +7,10 @@
  * submodules). Status covers all of them; branch info, branches and stashes are
  * those of the selected repository (`repo`), which branch / log / remote
  * operations act on.
+ *
+ * With a factory the window can show a worktree of a task instead of the project (`place`).
+ * All of the above is then that worktree's alone, so whatever acts on the selected repository
+ * acts there; the project's own is kept in `elsewhere` until it is shown again.
  */
 import { onWorkflowSettingsChange, workflowSettings } from "@/platform/workflowSettings";
 import { create } from "zustand";
@@ -14,8 +18,8 @@ import type { Branch, BranchInfo, FileStatus, Stash, TrackedTip, UnfetchedBranch
 import { call, commands, isTauri, onIdeEvent } from "@/platform/ipc";
 import { setContext } from "@/platform/context";
 import { setOtherVcsRoots } from "@/platform/gitEnabled";
-import { useProject } from "@/platform/project";
-import { setFileDecorations } from "@/workbench/contributions";
+import { samePath, useProject } from "@/platform/project";
+import { setFileDecorations, useWorkPlaces } from "@/workbench/contributions";
 import { renamedFromPath } from "./changes";
 import { effectiveKind, repoLabel, rootOf, setIndexless, statusDecorations, stripSlash } from "./model";
 
@@ -38,6 +42,29 @@ export interface RepoHead {
   uninitializedSubmodules?: string[];
 }
 
+/** The worktree that is shown instead of the project. */
+export interface VcsPlace {
+  id: string;
+  /** Its folder: in it the one that stands for the project, where that is a folder of its repository. */
+  root: string;
+  /** The top of the worktree. */
+  repo: string;
+  /** It is also one of the project's own repositories. */
+  own: boolean;
+  /** The repository of the project it is a worktree of, once that is known. */
+  of: string | null;
+  /** Why Git can't work in it. */
+  refused: string | null;
+}
+
+/** What is known of the project's repositories while a worktree is shown. */
+interface Elsewhere {
+  roots: readonly string[];
+  status: readonly FileStatus[];
+  operations: Readonly<Record<string, string>>;
+  statusLoaded: boolean;
+}
+
 export interface VcsState {
   /** The open project is a git repository. */
   available: boolean;
@@ -58,6 +85,9 @@ export interface VcsState {
   kinds: Record<string, VcsKind>;
   /** The selected repository's root (branch widget, log, push…). */
   repo: string | null;
+  /** `null` while the project is shown, and always without a factory. */
+  place: VcsPlace | null;
+  elsewhere: Elsewhere;
   status: FileStatus[];
   /** Files whose Git conflict stages can be restored during the current operation. */
   resolvedConflicts: ReadonlySet<string>;
@@ -88,6 +118,8 @@ export interface VcsState {
   remoteBusy: string | null;
 }
 
+const NOTHING_ELSEWHERE: Elsewhere = { roots: [], status: [], operations: {}, statusLoaded: false };
+
 const initial: VcsState = {
   available: false,
   root: null,
@@ -100,6 +132,8 @@ const initial: VcsState = {
   heads: {},
   kinds: {},
   repo: null,
+  place: null,
+  elsewhere: NOTHING_ELSEWHERE,
   status: [],
   resolvedConflicts: new Set(),
   statusLoaded: false,
@@ -131,10 +165,35 @@ useVcs.subscribe((s, prev) => {
 
 // A file of another system's working copy has no index (its added files show as added).
 setIndexless((path) => {
-  const { roots, kinds } = useVcs.getState();
-  const root = rootOf(path, roots);
+  const { kinds } = useVcs.getState();
+  const root = rootOf(path, knownRoots());
   return !!root && (kinds[root] ?? "git") !== "git";
 });
+
+/** Every repository a path can be in: those of the place that is shown, and the others. */
+export function knownRoots(s: Pick<VcsState, "roots" | "elsewhere"> = useVcs.getState()): readonly string[] {
+  return s.elsewhere.roots.length ? [...s.roots, ...s.elsewhere.roots] : s.roots;
+}
+
+/** A worktree that is none of the project's repositories is shown: it is no directory mapping. */
+export const isWorktreeShown = (s: VcsState): boolean => !!s.place && !s.place.own;
+
+/** The changes of every known repository, also of those that are not shown. */
+export function knownStatus(s: Pick<VcsState, "status" | "elsewhere"> = useVcs.getState()): readonly FileStatus[] {
+  return s.elsewhere.status.length ? [...s.status, ...s.elsewhere.status] : s.status;
+}
+
+/** Of `status`, as the host lists it, what belongs to the place that is shown. */
+export function ofShownPlace(status: readonly FileStatus[]): FileStatus[] {
+  return split(status, useVcs.getState()).own;
+}
+
+/** Where work on the repository at `root` (`null`: the primary one) is done: in its worktree that is shown, else there. */
+export function workingRoot(root: string | null, s: Pick<VcsState, "place" | "elsewhere"> = useVcs.getState()) {
+  const { place, elsewhere } = s;
+  if (!place?.of || place.refused !== null) return root;
+  return (root ?? elsewhere.roots[0] ?? place.of) === place.of ? place.repo : root;
+}
 
 /** Root of the selected repository; `null` = the project's primary one. */
 export function currentRepo(): string | null {
@@ -228,7 +287,7 @@ export function unfetchedBranch(
 }
 
 /** Root of the innermost repository containing `path`. */
-export function repoOf(path: string, roots: readonly string[] = useVcs.getState().roots): string | null {
+export function repoOf(path: string, roots: readonly string[] = knownRoots()): string | null {
   return rootOf(path, roots);
 }
 
@@ -275,7 +334,9 @@ export function localChangesMayBeAside(): boolean {
 
 /** Selects the repository branch / log / remote operations act on. */
 export function selectRepo(root: string): Promise<void> {
-  if (useVcs.getState().repo === root) return Promise.resolve();
+  const { repo, place } = useVcs.getState();
+  // In a worktree that is shown there is no other repository to work in.
+  if (repo === root || place) return Promise.resolve();
   useVcs.setState({ repo: root, branches: [], branchesLoaded: false, stashes: [], stashesLoaded: false });
   setContext("vcsKind", kindOf(useVcs.getState(), root));
   return refreshNow();
@@ -297,6 +358,162 @@ export function conflictedFiles(status: readonly FileStatus[] = useVcs.getState(
 // Reopening the same root starts a new lifetime.
 let projectGeneration = 0;
 
+// ---------------------------------------------------------------------------
+// The place that is shown
+
+/** Counts the changes of the place: what was asked before one is not what is shown after it. */
+let placeTurn = 0;
+/** The host is being told which place is shown; what it lists before that lacks its repository. */
+let placeReady: Promise<void> | null = null;
+/** The repository that was selected in the project when a worktree took its place. */
+let projectRepo: string | null = null;
+/** Worktrees that only other windows of the project show. */
+let hiddenRoots: readonly string[] = [];
+/** The branch of each repository as it was last read, shown at once when its place is. */
+const lastBranches = new Map<string, BranchInfo>();
+
+function forgetPlaces() {
+  placeTurn++;
+  placeReady = null;
+  projectRepo = null;
+  hiddenRoots = [];
+  conflictsOf = null;
+  lastBranches.clear();
+}
+
+/** `status` by who it belongs to; rows of worktrees that other windows show are left out. */
+function split(
+  status: readonly FileStatus[],
+  s: Pick<VcsState, "place" | "roots" | "elsewhere">,
+): { own: FileStatus[]; other: FileStatus[] } {
+  if (!s.place && !hiddenRoots.length) return { own: status as FileStatus[], other: [] };
+  const known = [...knownRoots(s), ...hiddenRoots];
+  const own: FileStatus[] = [];
+  const other: FileStatus[] = [];
+  for (const file of status) {
+    const root = rootOf(file.path, known);
+    if (root !== null && hiddenRoots.includes(root)) continue;
+    (s.place && root !== s.place.repo ? other : own).push(file);
+  }
+  return { own, other };
+}
+
+/** The top of the worktree that `root` stands for the project in, as far as that is known already. */
+function topOf(root: string, projectRoots: readonly string[]): string {
+  const project = useVcs.getState().root;
+  const own = project && projectRoots.find((r) => stripSlash(project).startsWith(`${stripSlash(r)}/`));
+  if (!own || projectRoots.some((r) => samePath(r, project))) return stripSlash(root);
+  const folder = stripSlash(project).slice(stripSlash(own).length);
+  const top = stripSlash(root);
+  return top.endsWith(folder) ? top.slice(0, -folder.length) : top;
+}
+
+/** The changes of the project and, while a worktree is shown, those in it. */
+async function readStatus(place: VcsPlace | null): Promise<FileStatus[]> {
+  if (!place) return call(commands.vcsStatus());
+  const [ofProject, ofPlace] = await Promise.all([
+    call(commands.vcsStatus()),
+    call(commands.vcsStatusPaths([place.repo])),
+  ]);
+  // A worktree in a folder of the project is one untracked folder to the project.
+  const inPlace = (path: string) => rootOf(path, [place.repo]) !== null;
+  return [...ofProject.filter((f) => !inPlace(f.path)), ...ofPlace];
+}
+
+/** Read now: the changes in the worktree that is shown when `root` is its folder, else those of the whole project. */
+export function readStatusOf(root: string): Promise<FileStatus[]> {
+  const { place } = useVcs.getState();
+  return place && !place.own && samePath(place.repo, root)
+    ? call(commands.vcsStatusPaths([place.repo]))
+    : call(commands.vcsStatus());
+}
+
+/** Read now: the changes in the place that is shown. */
+export const readShownStatus = async () => ofShownPlace(await readStatus(useVcs.getState().place));
+
+const provisional = (head: string | null): BranchInfo | null =>
+  head ? { head, headCommit: null, operation: null, upstream: null, ahead: 0, behind: 0 } : null;
+
+/**
+ * Git works in `next` from now on: a worktree, or the project again (`null`). The selection follows
+ * at once; the changes, branches and stashes as soon as they are read.
+ */
+export function showPlace(next: { id: string; root: string; branch: string | null } | null): Promise<void> {
+  const s = useVcs.getState();
+  if (!s.available) return Promise.resolve();
+  if (next ? s.place?.id === next.id && samePath(s.place.root, next.root) : !s.place) return Promise.resolve();
+  const left = s.place;
+  if (!left) projectRepo = s.repo;
+  const projectRoots = !left ? s.roots : left.own ? [...s.elsewhere.roots, left.repo] : s.elsewhere.roots;
+  const known = knownRoots(s);
+  const rows = knownStatus(s).filter((f) => !left || left.own || rootOf(f.path, known) !== left.repo);
+  const projectOperations = left ? s.elsewhere.operations : s.operations;
+  const projectLoaded = left ? s.elsewhere.statusLoaded : s.statusLoaded;
+
+  let place: VcsPlace | null = null;
+  let repo: string | null;
+  if (next) {
+    const top = topOf(next.root, projectRoots);
+    const own = projectRoots.find((r) => samePath(r, top));
+    place = { id: next.id, root: next.root, repo: own ?? top, own: own !== undefined, of: null, refused: null };
+    if (projectRoots.length === 1) place.of = projectRoots[0]!;
+    repo = place.repo;
+  } else {
+    // A worktree that is a repository of the project is another place all the same.
+    const worktrees = useWorkPlaces.getState().places.filter((p) => !p.isProject);
+    const isPlace = (root: string) => worktrees.some((p) => samePath(p.root, root));
+    const kept = projectRoots.find((r) => r === projectRepo && !isPlace(r));
+    repo = kept ?? projectRoots.find((r) => !isPlace(r)) ?? projectRoots[0] ?? null;
+  }
+  const shown = place?.repo;
+  const operations = Object.fromEntries(Object.entries(projectOperations).filter(([root]) => !shown || root === shown));
+  const turn = ++placeTurn;
+  const generation = projectGeneration;
+  setContext("vcsKind", kindOf(s, repo));
+  applyStatus(rows, (repo ? lastBranches.get(repo) : null) ?? provisional(next?.branch ?? null), repo, {
+    place,
+    repo,
+    roots: shown ? [shown] : [...projectRoots],
+    elsewhere: shown
+      ? {
+          roots: projectRoots.filter((r) => r !== shown),
+          status: [],
+          operations: projectOperations,
+          statusLoaded: projectLoaded,
+        }
+      : NOTHING_ELSEWHERE,
+    unavailableRoots: [],
+    operations,
+    resolvedConflicts: new Set(),
+    branches: [],
+    branchesLoaded: false,
+    stashes: [],
+    stashesLoaded: false,
+    error: null,
+    statusLoaded: projectLoaded && (!place || place.own),
+  });
+
+  // One after the other: the last place that was chosen is the last one the host hears of.
+  const isCurrent = () => turn === placeTurn && generation === projectGeneration;
+  const told = (placeReady ?? Promise.resolve()).then(async () => {
+    if (!isCurrent()) return;
+    try {
+      const top = await call(commands.vcsShowPlace(next?.root ?? null));
+      const now = useVcs.getState().place;
+      if (!isCurrent() || !now || !top || top === now.repo) return;
+      useVcs.setState({ place: { ...now, repo: top }, repo: top, roots: [top], branchRoot: top });
+    } catch (e) {
+      const now = useVcs.getState().place;
+      if (isCurrent() && now)
+        useVcs.setState({ place: { ...now, refused: e instanceof Error ? e.message : String(e) } });
+    } finally {
+      if (isCurrent()) placeReady = null;
+    }
+  });
+  placeReady = told;
+  return refreshNow();
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** A full refresh is queued; it answers for every path an incremental one would. */
 let pendingFull = false;
@@ -312,6 +529,8 @@ let inflight: Promise<void> | null = null;
 let followUp: Promise<void> | null = null;
 let conflictListener: ((files: FileStatus[]) => void) | null = null;
 let conflictsClearedListener: ((files: FileStatus[]) => void) | null = null;
+/** The worktree the last status was of; the conflicts of two places are not compared. */
+let conflictsOf: string | null = null;
 
 /** Called when a changed set of conflicted files remains non-empty. */
 export function onConflictsChanged(fn: (files: FileStatus[]) => void) {
@@ -367,6 +586,7 @@ export function scheduleRepoRefresh(root: string, delay = 200) {
     return;
   }
   const norm = stripSlash(root);
+  if (hiddenRoots.some((r) => stripSlash(r) === norm)) return;
   const matched = s.roots.find((r) => stripSlash(r) === norm);
   if (matched && s.statusLoaded && s.roots.length > 1 && s.unavailableRoots.length === 0) {
     pendingRepoRoots.add(matched);
@@ -435,7 +655,7 @@ async function runScheduled(): Promise<void> {
     const repos = [...pendingRepoRoots];
     pendingRepoRoots.clear();
     if (pendingPaths.size > 0) {
-      const roots = useVcs.getState().roots;
+      const roots = knownRoots();
       for (const p of pendingPaths) {
         const owner = repoOf(p, roots);
         if (owner && !repos.includes(owner)) repos.push(owner);
@@ -474,6 +694,15 @@ export function refreshNow(): Promise<void> {
   return refreshStatus(true);
 }
 
+/** Asks again for a worktree Git could not work in: its folder may be there by now. */
+async function askAgain(): Promise<void> {
+  const { place } = useVcs.getState();
+  if (!place) return;
+  const top = await call(commands.vcsShowPlace(place.root)).catch(() => null);
+  if (!top || useVcs.getState().place !== place) return;
+  useVcs.setState({ place: { ...place, repo: top, refused: null }, repo: top, roots: [top], branchRoot: top });
+}
+
 function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Promise<void> {
   if (!useVcs.getState().available) return Promise.resolve();
   pendingRefs ||= checkRefs;
@@ -497,9 +726,17 @@ function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Pro
   const scopedList = scopedRepos?.length ? [...scopedRepos] : null;
   let bumpRefsVersion = false;
   let changedRefRepos: string[] = [];
+  let turn = placeTurn;
   inflight = (async () => {
     useVcs.setState({ loading: true });
     try {
+      while (placeReady) {
+        // oxlint-disable-next-line no-await-in-loop -- another place may be chosen while the host hears of this one
+        await placeReady;
+      }
+      if (useVcs.getState().place?.refused) await askAgain();
+      if (generation !== projectGeneration) return;
+      turn = placeTurn;
       const s = useVcs.getState();
       // Git's branches are local refs. Another system's lines are on its server: they are read
       // when the branches popup opens (`loadBranches`), never in a background refresh, so an
@@ -512,16 +749,20 @@ function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Pro
         (values) => ({ values }),
         (error: unknown) => ({ error }),
       );
-      const [vcsRoots, status, selected] = await Promise.all([
+      const [allRoots, status, selected] = await Promise.all([
         call(commands.vcsRoots()),
-        call(scopedList ? commands.vcsStatusPaths(scopedList) : commands.vcsStatus()).then(
+        (scopedList ? call(commands.vcsStatusPaths(scopedList)) : readStatus(s.place)).then(
           (files) => ({ files }),
           (error: unknown) => ({ error }),
         ),
         scoped,
       ]);
       if (generation !== projectGeneration) return;
-      if (!vcsRoots.length) {
+      if (turn !== placeTurn) {
+        void refreshNow();
+        return;
+      }
+      if (!allRoots.length) {
         useVcs.setState({ ...initial, root: s.root, version: s.version });
         setContext("vcsAvailable", false);
         setContext("vcsKind", "git");
@@ -533,8 +774,29 @@ function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Pro
         setFileDecorations("vcs", new Map());
         return;
       }
+      const { place } = s;
+      const ofProject = allRoots.filter((r) => !r.place && r.root !== place?.repo);
+      const vcsRoots = place ? allRoots.filter((r) => r.root === place.repo) : ofProject;
+      const listed = place ? [...vcsRoots, ...ofProject] : vcsRoots;
+      hiddenRoots = allRoots.filter((r) => !listed.includes(r)).map((r) => r.root);
+      if (place) {
+        const active = ofProject.filter((r) => !r.unavailable);
+        const own = vcsRoots.some((r) => !r.place);
+        const of = vcsRoots[0]?.branchRoot ?? place.of;
+        useVcs.setState({
+          place: own === place.own && of === place.of ? place : { ...place, own, of },
+          elsewhere: {
+            roots: active.map((r) => r.root),
+            status: s.elsewhere.status,
+            operations: Object.fromEntries(active.filter((r) => r.operation).map((r) => [r.root, r.operation!])),
+            statusLoaded: s.elsewhere.statusLoaded || "files" in status,
+          },
+        });
+      }
       const activeRoots = vcsRoots.filter((r) => !r.unavailable);
-      const unavailableRoots = vcsRoots.filter((r) => r.unavailable).map((r) => r.root);
+      // A worktree the host does not list is not there, or not one of this project.
+      const unavailableRoots =
+        place && !vcsRoots.length ? [place.repo] : vcsRoots.filter((r) => r.unavailable).map((r) => r.root);
       const roots = activeRoots.map((r) => r.root);
       const sameRoots = roots.join("\n") === s.roots.join("\n");
       const sameUnavailable = unavailableRoots.join("\n") === s.unavailableRoots.join("\n");
@@ -543,7 +805,7 @@ function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Pro
         useVcs.setState({
           roots: s.roots.length ? [] : s.roots,
           unavailableRoots: nextUnavailable,
-          repo: null,
+          repo: place?.repo ?? null,
           hasRemotes: null,
           operations: Object.keys(s.operations).length ? {} : s.operations,
           heads: Object.keys(s.heads).length ? {} : s.heads,
@@ -561,7 +823,7 @@ function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Pro
         setContext("vcsShallowRepositories", "");
         setContext("vcsLfsRepositories", false);
         setContext("vcsUninitializedSubmodules", false);
-        applyStatus([], null, null);
+        applyStatus(place && "files" in status ? status.files : [], null, null);
         return;
       }
       const queriedRepo = s.repo ?? vcsRoots[0]?.root ?? null;
@@ -592,11 +854,12 @@ function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Pro
         return;
       }
       const nextStatus = scopedList
-        ? mergeRepoStatus(currentState.status, roots, scopedList, status.files)
+        ? mergeRepoStatus(knownStatus(currentState), knownRoots(currentState), scopedList, status.files)
         : status.files;
-      const branchRoots = Object.fromEntries(activeRoots.map((r) => [r.root, r.branchRoot]));
+      // The branches of a worktree that is shown are listed as its own, not as those of the project.
+      const branchRoots = Object.fromEntries(activeRoots.map((r) => [r.root, place ? r.root : r.branchRoot]));
       const sameBranchRoots = sameRoots && roots.every((root) => branchRoots[root] === s.branchRoots[root]);
-      const kinds = Object.fromEntries(vcsRoots.map((r) => [r.root, r.kind]));
+      const kinds = Object.fromEntries(listed.map((r) => [r.root, r.kind]));
       const nextServerRefsKeys: Record<string, string> = {};
       const nextRepoHasTags: Record<string, boolean> = {};
       let unknownServerRefs = false;
@@ -634,7 +897,7 @@ function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Pro
       const ownership = {
         unavailableRoots: nextUnavailable,
         kinds:
-          Object.keys(s.kinds).length === vcsRoots.length && vcsRoots.every((r) => s.kinds[r.root] === r.kind)
+          Object.keys(s.kinds).length === listed.length && listed.every((r) => s.kinds[r.root] === r.kind)
             ? s.kinds
             : kinds,
         branchRoots: sameBranchRoots ? s.branchRoots : branchRoots,
@@ -649,22 +912,26 @@ function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Pro
         throw selected.error;
       }
       const [branch, stashes] = selected.values;
+      if (s.repo && branch) lastBranches.set(s.repo, branch);
       const operations = Object.fromEntries(activeRoots.filter((r) => r.operation).map((r) => [r.root, r.operation!]));
       // `null` (before the first refresh) is the primary repository, listed first.
       const shown = s.repo && roots.includes(s.repo) ? s.repo : (roots[0] ?? null);
       const repo = attentionRepo(shown, s.operations, operations) ?? shown;
+      // Those of the project too: they are what is known of it at once when it is shown again.
       const heads = Object.fromEntries(
-        activeRoots.map((r) => [
-          r.root,
-          {
-            head: r.head,
-            headCommit: r.headCommit,
-            shallow: !!r.shallow,
-            interactiveRebase: r.interactiveRebase,
-            lfs: r.lfs,
-            uninitializedSubmodules: r.uninitializedSubmodules,
-          },
-        ]),
+        listed
+          .filter((r) => !r.unavailable)
+          .map((r) => [
+            r.root,
+            {
+              head: r.head,
+              headCommit: r.headCommit,
+              shallow: !!r.shallow,
+              interactiveRebase: r.interactiveRebase,
+              lfs: r.lfs,
+              uninitializedSubmodules: r.uninitializedSubmodules,
+            },
+          ]),
       );
       const resolvedConflicts = new Set(activeRoots.flatMap((r) => r.resolvedConflicts ?? []));
       useVcs.setState({
@@ -711,7 +978,7 @@ function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Pro
           cachedGitBranches(selectedRepo) === undefined);
       if (needBranches) {
         const branches = await branchLines(selectedRepo, false);
-        if (generation !== projectGeneration) return;
+        if (generation !== projectGeneration || turn !== placeTurn) return;
         useVcs.setState({
           branches: sameBranches(useVcs.getState().branches, branches) ? useVcs.getState().branches : branches,
           stashes,
@@ -726,7 +993,7 @@ function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Pro
         void refreshNow();
       }
     } catch (e) {
-      if (generation === projectGeneration) {
+      if (generation === projectGeneration && turn === placeTurn) {
         useVcs.setState({ error: e instanceof Error ? e.message : String(e) });
       }
     } finally {
@@ -770,13 +1037,17 @@ export function refreshPathsNow(paths: readonly string[]): Promise<void> {
     return followUp;
   }
   const generation = projectGeneration;
+  const turn = placeTurn;
   const run = (async () => {
     try {
-      const fresh = await call(commands.vcsStatusPaths([...paths]));
-      if (generation !== projectGeneration) return false;
+      const read = await call(commands.vcsStatusPaths([...paths]));
+      if (generation !== projectGeneration || turn !== placeTurn) return false;
       const current = useVcs.getState();
+      const known = knownRoots(current);
+      // Another window may show a worktree this one has not heard of.
+      const fresh = known.length ? read.filter((f) => rootOf(f.path, known) !== null) : read;
       // The rename check already finds the rows outside the batch; the merge reuses them.
-      const merged = current.statusLoaded ? mergeScoped(current.status, paths, fresh) : null;
+      const merged = current.statusLoaded ? mergeScoped(knownStatus(current), paths, fresh) : null;
       if (!merged) return false;
       applyStatus(merged, current.branch);
       useVcs.setState((st) => ({ version: st.version + 1 }));
@@ -897,12 +1168,28 @@ export function applyStatus(
   status: FileStatus[],
   branch: BranchInfo | null,
   branchRoot = useVcs.getState().branchRoot,
+  patch: Partial<VcsState> = {},
 ) {
   const before = conflictedFiles();
-  const byPath = new Map(status.map((f) => [stripSlash(f.path), f]));
-  useVcs.setState({ status, byPath, branch, branchRoot, statusLoaded: true });
-  setFileDecorations("vcs", statusDecorations(status, workflowSettings().vcs.showDirtyDirectories));
-  const conflicts = conflictedFiles(status);
+  const { place, elsewhere, roots } = { ...useVcs.getState(), ...patch };
+  const { own, other } = split(status, { place, elsewhere, roots });
+  // The files of the other places keep their colours: they can be open beside those of this one.
+  const all = place ? [...own, ...other] : own;
+  const byPath = new Map(all.map((f) => [stripSlash(f.path), f]));
+  useVcs.setState({
+    status: own,
+    byPath,
+    branch,
+    branchRoot,
+    statusLoaded: true,
+    ...patch,
+    ...(place ? { elsewhere: { ...elsewhere, status: other } } : {}),
+  });
+  setFileDecorations("vcs", statusDecorations(all, workflowSettings().vcs.showDirtyDirectories));
+  const conflicts = conflictedFiles(own);
+  const sameRepository = conflictsOf === (place?.repo ?? null);
+  conflictsOf = place?.repo ?? null;
+  if (!sameRepository) return;
   if (conflicts.length === 0) {
     if (before.length > 0) conflictsClearedListener?.(before);
   } else if (before.length !== conflicts.length || before.some((f, i) => f.path !== conflicts[i]?.path)) {
@@ -1139,6 +1426,7 @@ export function installVcsStore(): () => void {
     const root = project?.root ?? null;
     if (useVcs.getState().root === root && useVcs.getState().available === available) return;
     projectGeneration++;
+    forgetPlaces();
     pendingRefs = false;
     pendingFull = false;
     clearTimeout(timer);
@@ -1180,7 +1468,7 @@ export function installVcsStore(): () => void {
   const offSettings = onWorkflowSettingsChange(
     (s) => s.vcs.showDirtyDirectories,
     (show) => {
-      if (useVcs.getState().available) setFileDecorations("vcs", statusDecorations(useVcs.getState().status, show));
+      if (useVcs.getState().available) setFileDecorations("vcs", statusDecorations([...knownStatus()], show));
     },
   );
   const onWindowFocus = () => {

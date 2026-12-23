@@ -1,238 +1,419 @@
-/** What the factory uses now, per day and per task, and cleaning up after finished work. */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useTx } from "@/platform/i18n";
-import type { CleanupLine, CleanupReceipt, FactorySnapshot, UsageDay, UsageKind } from "@/platform/ipc";
-import { Button, Dialog, EmptyState, Icon, Spinner, T, tooltipAttrs } from "@/ui";
+/** The limits page: what is in use, who uses it, what it cost by task and by day, and the record. */
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import clsx from "clsx";
+import { t, useTx } from "@/platform/i18n";
+import type {
+  CleanupLine,
+  CleanupReceipt,
+  FactorySnapshot,
+  Limits as LimitValues,
+  UsageDay,
+  UsageKind,
+  UsageRecord,
+} from "@/platform/ipc";
+import { Button, Checkbox, CountText, Dialog, EmptyState, Fold, Icon, Spinner, T, tooltipAttrs } from "@/ui";
 import { factoryClient } from "../client";
-import { bytes, day, dollars, when } from "../shared/format";
+import { bytes, clock, day, daysAgo, dollars, money, now, useNow, when } from "../shared/format";
 import { worded } from "../shared/hostWords";
+import { taskName, withNames } from "../shared/names";
 import { LinkedText, Tag } from "../shared/ui";
 import { useFactory } from "../store";
 import { openTaskSubView } from "../task/taskViews";
-import { meterRows, placesOf, receipts, type MeterRow } from "./limits";
-import { Lines, Problem, Section } from "./parts";
-import { change, editNow, useManage, useSection } from "./state";
+import { changeLimitsAndTell } from "./changeLimits";
+import { registerSection } from "./FactoryView";
+import { LimitRequest } from "./LimitRequest";
+import { countsAgents, limitsCount, limitsTip, splitOf, tenth, waitingElsewhere, withoutAgents } from "./limitRows";
+import { consequences, dateOf, draftOf, partsShown, readLimits, receipts, weekday, type LimitsDraft } from "./limits";
+import { LimitsTable, type LimitsEdit } from "./LimitsTable";
+import { aboutPart, PartName } from "./PartName";
+import { GridTable, PageHead, Problem, Section } from "./parts";
+import { Reason } from "./PathText";
+import { groupRecord, type RecordGroup } from "./record";
+import { keyTip, useRowKeys } from "./rowKeys";
+import { change, leaveEdit, useManage, useSection } from "./state";
+import { WaitingStarts } from "./WaitingStarts";
 import styles from "./manage.module.css";
+import page from "./Usage.module.css";
 
-const percent = (n: number, of: number) => `${Math.min(100, Math.max(0, (n / of) * 100))}%`;
+/** The same table where the limits are only read: in the settings. */
+export const Meters = ({ factory }: { factory: FactorySnapshot }) => <LimitsTable factory={factory} />;
 
-function MeterLine({ row }: { row: MeterRow }) {
+/** Focuses what a link led to, also when the area around it takes the focus for the tab it has just opened. */
+function land(el: HTMLElement | null, focus: (el: HTMLElement) => void) {
+  if (!el) return;
+  const again = () => focus(el);
+  again();
+  const host = el.closest("[data-editor-focus]");
+  host?.addEventListener("focus", again, { once: true });
+  setTimeout(() => host?.removeEventListener("focus", again), 1000);
+}
+
+/** A part of the page under its own heading. */
+function Part({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   const tx = useTx();
-  const { meter } = row;
-  const { limit } = meter;
   return (
-    <div className={styles.meterLine}>
-      <div>
-        <b>{tx(row.name)}</b>
-        <span>{row.use}</span>
-      </div>
-      {limit !== null && limit > 0 && (
-        <div className={styles.bar} role="img" aria-label={`${tx(row.name)}: ${row.use}. ${row.more}`}>
-          <i className={styles.reserved} style={{ width: percent(Math.max(meter.reserved, meter.used), limit) }} />
-          <i
-            className={meter.used >= limit ? styles.full : styles.used}
-            style={{ width: percent(meter.used, limit) }}
-          />
-          {row.id !== "spendUsd" && <i className={styles.peak} style={{ left: percent(meter.peak, limit) }} />}
-        </div>
-      )}
-      <p className={styles.muted}>
-        {row.more}
-        <br />
-        {row.held}
-      </p>
-    </div>
+    <section aria-label={tx(title)} className={page.part}>
+      <header>
+        <h2>{tx(title)}</h2>
+        {action}
+      </header>
+      {children}
+    </section>
   );
 }
 
-/** How many Builders and Testers are at work of those that may be. */
-function Places({ factory }: { factory: FactorySnapshot }) {
+const End = ({ children }: { children: string }) => {
   const tx = useTx();
-  return placesOf(factory).map(({ id, name, used, most }) => (
-    <div key={id} className={styles.meterLine}>
-      <div>
-        <b>{tx(name)}</b>
-        <span>{tx`${used} of ${most}`}</span>
-      </div>
-      <div className={styles.bar} aria-hidden="true">
-        <i className={used >= most ? styles.full : styles.used} style={{ width: percent(used, most) }} />
-      </div>
-      <p className={styles.muted}>
-        {used >= most ? <T>The next task waits for a free place.</T> : <T>How many may work at once.</T>}
-      </p>
-    </div>
-  ));
-}
+  return <span data-end="">{tx(children)}</span>;
+};
 
-export function Meters({ factory }: { factory: FactorySnapshot }) {
-  return (
-    <div className={styles.meters}>
-      {meterRows(factory.usage, factory.host).map((row) => (
-        <MeterLine key={row.id} row={row} />
-      ))}
-      <Places factory={factory} />
-      <div className={styles.legend}>
-        <span>
-          <i className={styles.used} />
-          <T>In use</T>
-        </span>
-        <span>
-          <i className={styles.reserved} />
-          <T>Reserved for running tasks</T>
-        </span>
-        <span>
-          <i className={styles.peakMark} />
-          <T>Peak today</T>
-        </span>
-      </div>
-    </div>
+const Empty = ({ children }: { children: string }) => (
+  <p className={page.empty}>
+    <T>{children}</T>
+  </p>
+);
+
+function Uses({ factory }: { factory: FactorySnapshot }) {
+  const tx = useTx();
+  const { usage, title } = factory;
+  const { shown, rest } = partsShown(usage.parts ?? []);
+  const cell = (value: string | null) => (
+    <span role="cell" data-end="">
+      {value === null ? <span aria-label={tx("Not measured yet")}>–</span> : <CountText value={value} />}
+    </span>
   );
-}
-
-/** What waits for room, in the factory's own words. */
-function Held({ factory }: { factory: FactorySnapshot }) {
-  const held = factory.columns.flatMap((c) => (c.held ? [c.held] : []));
-  if (held.length === 0) return null;
-  return (
-    <div className={styles.box}>
-      <Lines
-        icon="pause"
-        items={held.map((text) => (
-          <LinkedText key={text}>{text}</LinkedText>
-        ))}
-      />
-      <span className={styles.muted}>
-        <T>It starts by itself when a task ends and frees room.</T>
+  const cells = (cores: number | null, memory: number | null, disk: number | null) => (
+    <>
+      {cell(cores === null ? null : String(tenth(cores)))}
+      {cell(memory === null ? null : tx`${tenth(memory)} GB`)}
+      {cell(disk === null ? null : tx`${tenth(disk)} GB`)}
+    </>
+  );
+  const [cores, memory, disk] = [splitOf(usage, "cpuCores"), splitOf(usage, "memoryGb"), splitOf(usage, "diskGb")];
+  const places = shown
+    .filter((p) => p.place !== "ide")
+    .map((part, i) => ({ part, id: `${part.place}:${part.name}:${i}` }));
+  const keys = useRowKeys(["ide", "project", ...places.map((p) => p.id), ...(rest.length > 0 ? ["rest"] : [])]);
+  const top = (icon: string, name: string, what: string, of: "ide" | "project") => (
+    <div role="row" className={page.whole} {...keys(of)} {...keyTip(`${name}\n${what}`)}>
+      <span role="cell">
+        <span className={page.place}>
+          <Icon name={icon} size={14} />
+          <b>{name}</b>
+          <span>{what}</span>
+        </span>
       </span>
+      {cells(cores?.[of] ?? null, memory?.[of] ?? null, disk?.[of] ?? null)}
     </div>
+  );
+  // Without its own numbers for them, the host counts the agents where they work.
+  const agents = countsAgents(usage);
+  const sum = (of: (part: (typeof rest)[number]) => number | null) => rest.reduce((n, p) => n + (of(p) ?? 0), 0);
+  return (
+    <Part
+      title="What uses it"
+      action={
+        factory.external === "none" && (
+          <Button
+            size="small"
+            {...keyTip(tx("Give back the disk of build caches and finished work"))}
+            onClick={(e) => {
+              // WebKit doesn't focus a clicked button, and the dialog gives the focus back to where it was.
+              e.currentTarget.focus();
+              useManage.setState({ cleaning: true });
+            }}
+          >
+            Clean Up…
+          </Button>
+        )
+      }
+    >
+      {shown.length === 0 ? (
+        <Empty>Not measured yet</Empty>
+      ) : (
+        <GridTable
+          label="What uses it"
+          className={page.table}
+          columns="minmax(0, 1fr) 36px 50px 50px"
+          head={["Where", <End key="c">Cores</End>, <End key="m">Memory</End>, <End key="d">Disk</End>]}
+        >
+          {top("window", "OpenIDEA", agents ? tx("editor, servers, agents") : tx("editor, servers"), "ide")}
+          {top("folder", title, agents ? tx("builds, tests, runs") : tx("agents, builds, tests, runs"), "project")}
+          {places.map(({ part, id }) => (
+            <div
+              role="row"
+              key={id}
+              className={page.under}
+              {...keys(id)}
+              {...keyTip(aboutPart(part, factory.cards.find((c) => c.id === part.task)?.title, tx))}
+            >
+              <span role="cell">
+                <PartName part={part} />
+              </span>
+              {cells(withoutAgents(part, "cpuCores"), withoutAgents(part, "memoryGb"), part.diskGb)}
+            </div>
+          ))}
+          {rest.length > 0 && (
+            <div role="row" className={page.under} {...keys("rest")}>
+              <span role="cell">{rest.length === 1 ? tx("1 more worktree") : tx`${rest.length} more worktrees`}</span>
+              {cells(
+                sum((p) => withoutAgents(p, "cpuCores")),
+                sum((p) => withoutAgents(p, "memoryGb")),
+                sum((p) => p.diskGb),
+              )}
+            </div>
+          )}
+        </GridTable>
+      )}
+    </Part>
   );
 }
 
-function Costs({ factory }: { factory: FactorySnapshot }) {
+function Finished({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { byTask, suggestion } = factory.usage;
-  const done = byTask.filter((t) => t.done);
-  const open = byTask.filter((t) => !t.done);
+  const done = byTask.filter((task) => task.done);
+  const open = byTask.flatMap(({ task, usd, done: over }) => (over || usd === null ? [] : [{ ref: `#${task}`, usd }]));
   const versionOf = new Map(factory.cards.map((c) => [c.id, c.version]));
+  const estimate = suggestion ?? open.map(({ ref, usd }) => tx`${ref}: about ${dollars(usd)}`).join(" · ");
   return (
-    <Section title="Cost of finished tasks">
-      {done.length > 0 ? (
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>{tx("Task")}</th>
-              <th>{tx("Version")}</th>
-              <th data-end="">{tx("Cost")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {done.map((t) => (
-              <tr key={t.task}>
-                <td>
-                  <button
-                    type="button"
-                    className={styles.link}
-                    onClick={() => void openTaskSubView(t.task, "usage")}
-                    {...tooltipAttrs("Show what used the tokens and the time")}
-                  >
-                    #{t.task} {t.title}
-                  </button>
-                </td>
-                <td>{versionOf.get(t.task) ?? ""}</td>
-                <td data-end="">
-                  {t.usd === null ? (
-                    <span className={styles.muted}>{tx("Unknown")}</span>
-                  ) : t.estimate ? (
-                    tx`At least $${t.usd.toFixed(2)}`
-                  ) : (
-                    `$${t.usd.toFixed(2)}`
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <Part title="Finished tasks">
+      {done.length === 0 ? (
+        <Empty>No task is finished yet.</Empty>
       ) : (
-        <p className={styles.muted}>
-          <T>No task is finished yet.</T>
-        </p>
+        <GridTable
+          label="Cost of finished tasks"
+          className={page.table}
+          columns="minmax(0, 1fr) 46px 60px"
+          head={["Task", <End key="v">Version</End>, <End key="c">Cost</End>]}
+        >
+          {done.map(({ task, title, usd, estimate: atLeast }) => (
+            <div role="row" key={task}>
+              <span role="cell">
+                <button
+                  type="button"
+                  className={page.task}
+                  onClick={() => void openTaskSubView(task, "usage")}
+                  {...keyTip(
+                    [
+                      tx("Show what used the tokens and the time"),
+                      usd === null ? tx("An agent did not report its cost") : atLeast && tx`At least ${money(usd)}`,
+                    ]
+                      .filter(Boolean)
+                      .join("\n"),
+                  )}
+                >
+                  <code>{taskName(task, factory)}</code> {title}
+                </button>
+              </span>
+              <span role="cell" data-end="" className={page.quiet}>
+                {versionOf.get(task) ?? ""}
+              </span>
+              {usd === null ? (
+                <span
+                  role="cell"
+                  data-end=""
+                  className={page.quiet}
+                  {...tooltipAttrs("An agent did not report its cost")}
+                >
+                  {tx("Unknown")}
+                </span>
+              ) : (
+                <span
+                  role="cell"
+                  data-end=""
+                  {...tooltipAttrs(atLeast ? tx`At least ${money(usd)}` : undefined, undefined, true)}
+                >
+                  {atLeast ? `≥ ${money(usd)}` : money(usd)}
+                </span>
+              )}
+            </div>
+          ))}
+        </GridTable>
       )}
-      <p className={styles.muted}>
-        <T>A running task shows its cost when it is built and tested.</T>
-      </p>
-      {suggestion ? (
-        <p className={styles.estimate}>
+      {estimate && (
+        <p className={page.estimate}>
           <Tag tone="quiet">Estimate</Tag>
           <span>
-            <LinkedText>{suggestion}</LinkedText>
+            <LinkedText>{estimate}</LinkedText>
           </span>
         </p>
-      ) : (
-        open.some((t) => t.usd !== null) && (
-          <p className={styles.estimate}>
-            <Tag tone="quiet">Estimate</Tag>
-            <span>
-              {open
-                .filter((t) => t.usd !== null)
-                .map((t) => tx`#${t.task}: about ${dollars(t.usd!)}`)
-                .join(" · ")}
-            </span>
-          </p>
-        )
       )}
-    </Section>
+    </Part>
   );
+}
+
+const noon = (date: string) => new Date(`${date}T12:00`).getTime();
+
+/** The last seven days, today first; none from before the record began. */
+function lastDays(days: readonly UsageDay[], nowMs: number): UsageDay[] {
+  const known = new Map(days.map((d) => [d.day, d]));
+  const began = days.reduce((first, d) => (d.day < first ? d.day : first), dateOf(nowMs));
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(nowMs);
+    date.setDate(date.getDate() - i);
+    const name = dateOf(date.getTime());
+    return known.get(name) ?? { day: name, usd: 0, peakCpu: 0, peakMemoryGb: 0, peakDiskGb: 0 };
+  }).filter((d) => d.day >= began);
 }
 
 function Days({ days }: { days: readonly UsageDay[] }) {
   const tx = useTx();
-  const most = Math.max(...days.map((d) => d.usd), 0.01);
-  if (days.length === 0)
-    return (
-      <p className={styles.muted}>
-        <T>The first day is written when the first task has run.</T>
-      </p>
-    );
-  const cell = (n: number) => String(Math.round(n * 10) / 10);
+  const shown = lastDays(days, useNow());
+  const most = Math.max(...shown.map((d) => d.usd), 0.01);
+  const id = useId();
+  const keys = useRowKeys(shown.map((d) => d.day));
+  const wholeOf = (d: UsageDay) => {
+    const at = noon(d.day);
+    const [cores, memory, disk] = [tenth(d.peakCpu), tenth(d.peakMemoryGb), tenth(d.peakDiskGb)];
+    const peaks = tx`At most ${cores} cores, ${memory} GB of memory and ${disk} GB of disk`;
+    return `${weekday(at)}, ${day(at)}: ${money(d.usd)}\n${peaks}`;
+  };
+  if (days.length === 0) return <Empty>The first day is written when the first task has run.</Empty>;
   return (
-    <table className={styles.table}>
-      <thead>
-        <tr>
-          <th>{tx("Day")}</th>
-          <th className={styles.wide}>{tx("Spend")}</th>
-          <th data-end="">{tx("Peak cores")}</th>
-          <th data-end="">{tx("Peak memory")}</th>
-          <th data-end="">{tx("Peak disk")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {[...days].reverse().map((d) => (
-          <tr key={d.day}>
-            <td className={styles.nowrap}>{day(new Date(`${d.day}T12:00`).getTime())}</td>
-            <td>
-              <span className={styles.dayBar}>
-                <i style={{ width: `${(d.usd / most) * 60}%` }} aria-hidden="true" />
-                <span>{dollars(d.usd)}</span>
+    <>
+      <GridTable
+        label="Use by day"
+        className={clsx(page.table, page.days)}
+        columns="40px minmax(40px, 1fr) 56px 40px 50px 50px"
+        head={[
+          "Day",
+          "",
+          <End key="s">Spend</End>,
+          <End key="c">Cores</End>,
+          <End key="m">Memory</End>,
+          <End key="d">Disk</End>,
+        ]}
+      >
+        {shown.map((d) => {
+          const at = noon(d.day);
+          const today = daysAgo(at) === 0;
+          const [cores, memory, disk] = [tenth(d.peakCpu), tenth(d.peakMemoryGb), tenth(d.peakDiskGb)];
+          return (
+            <div
+              role="row"
+              key={d.day}
+              data-today={today ? "" : undefined}
+              aria-describedby={`${id}-${d.day}`}
+              {...keys(d.day)}
+              {...tooltipAttrs(wholeOf(d), undefined, true)}
+            >
+              <span role="cell">{today ? tx("Today") : weekday(at)}</span>
+              <span role="cell">
+                <span className={page.dayBar} aria-hidden="true">
+                  <i style={{ transform: `translateX(${(d.usd / most) * 100 - 100}%)` }} />
+                </span>
               </span>
-            </td>
-            <td data-end="">{cell(d.peakCpu)}</td>
-            <td data-end="">{tx`${cell(d.peakMemoryGb)} GB`}</td>
-            <td data-end="">{tx`${cell(d.peakDiskGb)} GB`}</td>
-          </tr>
+              <span role="cell" data-end="">
+                <CountText value={money(d.usd)} />
+              </span>
+              <span role="cell" data-end="" className={page.quiet}>
+                {cores}
+              </span>
+              <span role="cell" data-end="" className={page.quiet}>{tx`${memory} GB`}</span>
+              <span role="cell" data-end="" className={page.quiet}>{tx`${disk} GB`}</span>
+            </div>
+          );
+        })}
+      </GridTable>
+      <div hidden>
+        {shown.map((d) => (
+          <span key={d.day} id={`${id}-${d.day}`}>
+            {wholeOf(d)}
+          </span>
         ))}
-      </tbody>
-    </table>
+      </div>
+    </>
   );
 }
 
 const KINDS: Record<UsageKind, string> = {
-  wait: "pause",
+  wait: "hourglass",
   cleanup: "trash",
   limitReached: "warning",
   limitChanged: "edit",
-  peak: "toolwindow-profiler",
+  peak: "gauge",
   start: "run",
 };
+
+/** "14:31" of today, "Tue" of this week, else "12 Dec". */
+function recordTime(ms: number): string {
+  const ago = daysAgo(ms);
+  return ago === 0 ? clock(ms) : ago < 7 ? weekday(ms) : day(ms);
+}
+
+interface RecordLineProps {
+  group: RecordGroup;
+  /** Of the rows: a cut line is whole in its tooltip. */
+  keys: ReturnType<ReturnType<typeof useRowKeys>>;
+}
+
+function RecordLine({ group, keys }: RecordLineProps) {
+  const tx = useTx();
+  const [open, setOpen] = useState(false);
+  const [first] = group.lines as [UsageRecord, ...UsageRecord[]];
+  const n = group.lines.length;
+  const lineKeys = useRowKeys(group.lines.map((_, i) => String(i)));
+  const freed = group.bytes === null ? null : bytes(group.bytes);
+  const times = n > 1 ? t("factory.limits.times", { count: n }) : null;
+  const end = freed && times ? tx`${freed}, ${times}` : (freed ?? times);
+  const line = (text: ReactNode) => (
+    <>
+      <time dateTime={new Date(first.atMs).toISOString()}>{recordTime(first.atMs)}</time>
+      <Icon name={KINDS[first.kind]} size={14} />
+      <span className={page.text}>{text}</span>
+      {end && <span className={page.end}>{end}</span>}
+    </>
+  );
+  if (n === 1)
+    return (
+      <li data-kind={first.kind} {...keys}>
+        <div>{line(<LinkedText>{first.text}</LinkedText>)}</div>
+      </li>
+    );
+  return (
+    <li data-kind={first.kind}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} {...keys}>
+        {line(group.title ? tx(group.title) : withNames(worded(first.text)))}
+        <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
+      </button>
+      <Fold open={open}>
+        <ul data-rows="" className={page.lines}>
+          {group.lines.map((l, i) => (
+            // oxlint-disable-next-line react/no-array-index-key -- a line has no id
+            <li key={i} {...lineKeys(String(i))}>
+              <time dateTime={new Date(l.atMs).toISOString()}>{clock(l.atMs)}</time>
+              <span className={page.text}>
+                <LinkedText>{l.text}</LinkedText>
+              </span>
+              {l.bytes !== null && <span className={page.end}>{bytes(l.bytes)}</span>}
+            </li>
+          ))}
+        </ul>
+      </Fold>
+    </li>
+  );
+}
+
+function RecordList({ record }: { record: readonly UsageRecord[] }) {
+  // "Today" ends while the page is open.
+  useNow();
+  const groups = useMemo(() => groupRecord(record), [record]);
+  const keys = useRowKeys(groups.map((g) => g.key));
+  return (
+    <Part title="Record">
+      {groups.length === 0 ? (
+        <Empty>Nothing yet. Waits, peaks, cleanups and changed limits are written here.</Empty>
+      ) : (
+        <ul data-rows="" className={page.record}>
+          {groups.map((group) => (
+            <RecordLine key={group.key} group={group} keys={keys(group.key)} />
+          ))}
+        </ul>
+      )}
+    </Part>
+  );
+}
 
 function Lost({ title, icon, lines }: { title: string; icon: string; lines: readonly CleanupLine[] }) {
   if (lines.length === 0) return null;
@@ -242,8 +423,10 @@ function Lost({ title, icon, lines }: { title: string; icon: string; lines: read
         {lines.map((l) => (
           <li key={`${l.what}:${l.why}`}>
             <Icon name={icon} size={14} />
-            <span className={styles.what}>{worded(l.what)}</span>
-            <span className={styles.why}>{worded(l.why)}</span>
+            <span className={styles.what}>{withNames(worded(l.what))}</span>
+            <span className={styles.why}>
+              <Reason>{l.why}</Reason>
+            </span>
             {l.bytes !== null && <span className={styles.muted}>{bytes(l.bytes)}</span>}
           </li>
         ))}
@@ -267,87 +450,190 @@ export function Receipt({ receipt }: { receipt: CleanupReceipt }) {
   );
 }
 
-export function UsageSection({ factory }: { factory: FactorySnapshot }) {
+interface Form extends LimitsEdit {
+  wrong: boolean;
+  save: () => Promise<void>;
+}
+
+const FIELDS = ["cpuCores", "memoryGb", "diskGb", "builders", "testers", "spendUsd"] as const;
+
+/** The limits while they are fields: only what the person changed is saved, over what holds by then. */
+function useForm(factory: FactorySnapshot, editing: boolean): Form | null {
+  const tx = useTx();
+  const [started, setStarted] = useState<{ base: FactorySnapshot["limits"]; draft: LimitsDraft } | null>(null);
+  const [refused, setRefused] = useState(false);
+  const saving = useRef(false);
+  if (editing && !started) setStarted({ base: factory.limits, draft: draftOf(factory.limits) });
+  if (!editing && started) {
+    setStarted(null);
+    setRefused(false);
+  }
+  if (!editing || !started) return null;
+  const { base, draft } = started;
+  const { limits: read, errors } = readLimits(draft, base, now(), factory.host);
+  const before = consequences(base, factory.usage);
+  const save = async () => {
+    if (!read || saving.current) return;
+    const changed = FIELDS.filter((f) => read[f] !== base[f]);
+    if (changed.length === 0) return leaveEdit();
+    const to: LimitValues = Object.assign({ ...factory.limits }, ...changed.map((f) => ({ [f]: read[f] })));
+    saving.current = true;
+    const saved = await changeLimitsAndTell(factory, to);
+    saving.current = false;
+    if (saved) leaveEdit();
+    else setRefused(true);
+  };
+  return {
+    draft,
+    errors,
+    effects: [
+      ...(refused ? [tx("This was not saved. Your changes are still here.")] : []),
+      ...(read ? consequences(read, factory.usage).filter((line) => !before.includes(line)) : []),
+    ],
+    type: (field, value) => {
+      setStarted({ base, draft: { ...draft, [field]: value } });
+      setRefused(false);
+    },
+    wrong: read === null,
+    save,
+  };
+}
+
+function LimitsPage() {
+  const factory = useFactory((s) => s.factory);
+  return factory ? <Limits factory={factory} /> : null;
+}
+
+/** A field with something in it that is no limit. */
+const NO_LIMIT = 'input[aria-invalid="true"]';
+
+function Limits({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { usage } = factory;
+  const mine = factory.external === "none";
+  const editing = useSection((s) => s.editing === "limits") && mine;
+  const form = useForm(factory, editing);
+  const part = useSection((s) => s.part);
   const details = useFactory((s) => s.details);
   const written = useMemo(() => receipts(details), [details]);
-  const part = useSection((s) => s.part);
+  const root = useRef<HTMLDivElement>(null);
   const byDay = useRef<HTMLDivElement>(null);
+  const edited = useRef(false);
+
+  useEffect(() => {
+    if (editing) {
+      edited.current = true;
+      land(root.current?.querySelector("input") ?? null, (el) => {
+        el.focus({ preventScroll: true });
+        (el as HTMLInputElement).select();
+      });
+    } else if (edited.current) {
+      edited.current = false;
+      // The field or the button that had the focus is gone; somewhere else it stays.
+      if (document.activeElement === document.body)
+        root.current?.querySelector<HTMLElement>("[data-edit-limits]")?.focus({ preventScroll: true });
+    }
+  }, [editing]);
+
   useEffect(() => {
     if (part !== "days") return;
     useSection.setState({ part: null });
-    const el = byDay.current;
-    const land = () => el?.focus({ preventScroll: true });
-    el?.scrollIntoView({ block: "start" });
-    land();
-    // The editor area focuses the tab it has just opened: the focus goes on to where the link leads.
-    const host = el?.closest("[data-editor-focus]");
-    host?.addEventListener("focus", land, { once: true });
-    setTimeout(() => host?.removeEventListener("focus", land), 1000);
+    byDay.current?.scrollIntoView({ block: "start" });
+    land(byDay.current, (el) => el.focus({ preventScroll: true }));
   }, [part]);
+
+  const save = () => {
+    if (form?.wrong) root.current?.querySelector<HTMLElement>(NO_LIMIT)?.focus();
+    else void form?.save();
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // Keys of an open menu bubble here too, though it stands elsewhere in the document.
+    if (!form || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
+    if (e.key === "Escape") leaveEdit();
+    else if (e.key === "Enter" && (e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement)) save();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
   return (
-    <div className={styles.pane}>
-      <div className={styles.two}>
+    <div ref={root} className={page.limits} onKeyDown={onKeyDown}>
+      <PageHead title="Limits and use" fact="New starts wait at a limit. Nothing that runs is stopped.">
+        {form ? (
+          <>
+            <Button key="cancel" size="small" {...keyTip(tx("Cancel  Esc"))} onClick={leaveEdit}>
+              Cancel
+            </Button>
+            <Button
+              key="save"
+              size="small"
+              variant="primary"
+              className={page.save}
+              {...keyTip(tx("Save  ↵"))}
+              aria-disabled={form.wrong}
+              onClick={save}
+            >
+              Save
+            </Button>
+          </>
+        ) : (
+          mine &&
+          factory.host.connected && (
+            <Button
+              key="edit"
+              size="small"
+              data-edit-limits=""
+              {...keyTip(tx("Change the limits, here"))}
+              onClick={() => useSection.setState({ editing: "limits" })}
+            >
+              Edit
+            </Button>
+          )
+        )}
+      </PageHead>
+      {factory.decisions
+        .filter((d) => d.kind === "limit" && d.state === "waiting")
+        .map((d) => (
+          <LimitRequest
+            key={d.id}
+            decision={d}
+            revision={factory.revision}
+            cleanUp={(e) => {
+              e.currentTarget.focus();
+              useManage.setState({ cleaning: true });
+            }}
+          />
+        ))}
+      <LimitsTable factory={factory} edit={form} />
+      <WaitingStarts factory={factory} starts={waitingElsewhere(usage)} />
+      <div className={page.columns}>
         <div>
-          <Section
-            title="In use now"
-            action={
-              <Button size="small" onClick={() => editNow("limits")}>
-                Change Limits…
-              </Button>
-            }
-          >
-            <Meters factory={factory} />
-          </Section>
-          <Held factory={factory} />
-          <Section
-            title="Cleaning up"
-            action={
-              <Button size="small" onClick={() => useManage.setState({ cleaning: true })}>
-                Clean Up…
-              </Button>
-            }
-          >
-            <p className={styles.muted}>
-              <T>Finished tasks leave their worktree behind. Versions, proof and conversations are always kept.</T>
-            </p>
-            {written.map(({ task, receipt }) => (
-              <Receipt key={`${task}:${receipt.atMs}`} receipt={receipt} />
-            ))}
-          </Section>
+          <Uses factory={factory} />
+          <Finished factory={factory} />
         </div>
-        <div ref={byDay} className={styles.landing} role="group" aria-label={tx("By Day and Task")} tabIndex={-1}>
-          <Section title="By day">
-            <Days days={usage.days} />
-          </Section>
-          <Costs factory={factory} />
+        <div>
+          <div ref={byDay} className={page.landing} role="group" aria-label={tx("By Day and Task")} tabIndex={-1}>
+            <Part title="By day">
+              <Days days={usage.days} />
+            </Part>
+          </div>
+          <RecordList record={usage.record} />
         </div>
       </div>
-      <Section title="Record">
-        {usage.record.length === 0 ? (
-          <p className={styles.muted}>
-            <T>Nothing yet. Waits, peaks, cleanups and changed limits are written here.</T>
-          </p>
-        ) : (
-          <ul className={styles.rows}>
-            {[...usage.record].reverse().map((r, i) => (
-              // oxlint-disable-next-line react/no-array-index-key -- a record has no id
-              <li key={i}>
-                <Icon name={KINDS[r.kind]} size={14} />
-                <time>{when(r.atMs)}</time>
-                <span className={styles.grow}>
-                  <LinkedText>{r.text}</LinkedText>
-                </span>
-                {r.bytes !== null && <span className={styles.muted}>{tx`${bytes(r.bytes)} freed`}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      {written.length > 0 && (
+        <Part title="Where the cleaned-up things went">
+          {written.map(({ task, receipt }) => (
+            <Receipt key={`${task}:${receipt.atMs}`} receipt={receipt} />
+          ))}
+        </Part>
+      )}
     </div>
   );
 }
+
+/** The section of the Factory view. */
+export const registerLimits = (): void =>
+  registerSection("limits", { render: () => <LimitsPage />, count: limitsCount, tip: limitsTip });
 
 /** What a cleanup would take, before it takes anything. */
 export function CleanupDialog({ factory, onClose: close }: { factory: FactorySnapshot; onClose: () => void }) {
@@ -356,6 +642,7 @@ export function CleanupDialog({ factory, onClose: close }: { factory: FactorySna
   // Of one revision only: work that ended or began meanwhile changes what can go.
   const [looked, setLooked] = useState<{ at: number; preview?: CleanupReceipt; error?: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [oldSaved, setOldSaved] = useState(false);
   useEffect(() => {
     let left = false;
     factoryClient()
@@ -367,12 +654,16 @@ export function CleanupDialog({ factory, onClose: close }: { factory: FactorySna
     return () => void (left = true);
   }, [revision]);
   const { preview = null, error = null } = looked?.at === revision ? looked : {};
+  const offered = preview?.oldSavedBytes ?? null;
+  // Never without its choice in sight.
+  const also = oldSaved && offered !== null;
+  const frees = (preview?.freedBytes ?? 0) + (also ? offered : 0);
+  const some = preview !== null && (preview.reclaimed.length > 0 || also);
   const clean = async () => {
     setBusy(true);
-    if (await change({ type: "cleanUp" }).catch(() => false)) close();
+    if (await change(also ? { type: "cleanUp", oldSaved: true } : { type: "cleanUp" }).catch(() => false)) close();
     else setBusy(false);
   };
-  const some = preview !== null && preview.reclaimed.length > 0;
   return (
     <Dialog
       open
@@ -380,9 +671,9 @@ export function CleanupDialog({ factory, onClose: close }: { factory: FactorySna
       width={560}
       onClose={close}
       buttons={[
-        { label: "Cancel", role: "cancel" },
+        { label: "Cancel", role: "cancel", autoFocus: true },
         {
-          label: some && preview.freedBytes > 0 ? tx`Clean Up ${bytes(preview.freedBytes)} Now` : "Clean Up Now",
+          label: some && frees > 0 ? tx`Clean Up ${bytes(frees)} Now` : "Clean Up Now",
           role: "default",
           disabled: busy || !some,
           onClick: () => void clean(),
@@ -398,7 +689,7 @@ export function CleanupDialog({ factory, onClose: close }: { factory: FactorySna
           </EmptyState>
         ) : (
           <>
-            {some ? (
+            {preview.reclaimed.length > 0 ? (
               <Lost title="Can go" icon="trash" lines={preview.reclaimed} />
             ) : (
               <p>
@@ -407,6 +698,14 @@ export function CleanupDialog({ factory, onClose: close }: { factory: FactorySna
             )}
             <Lost title="Stays" icon="check" lines={preview.kept} />
             <Lost title="Left alone" icon="lock" lines={preview.leftAlone} />
+            {offered !== null && (
+              <Checkbox
+                checked={oldSaved}
+                disabled={busy}
+                onChange={setOldSaved}
+                label={tx`Also remove saved uncommitted files older than 30 days (${bytes(offered)})`}
+              />
+            )}
             <p className={styles.muted}>
               <T>Versions, proof and conversations are always kept. A receipt lists what went.</T>
             </p>

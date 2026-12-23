@@ -1,5 +1,28 @@
 /* In the conversation */
 
+.talk {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.after {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.reading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 20px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
 .waiting {
   display: flex;
   flex: 1;
@@ -86,7 +109,7 @@
   gap: var(--space-1-5);
   height: 32px;
   padding: 0 10px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
   font-size: var(--fs-small);
 }
 .tile > header > b {
@@ -126,7 +149,7 @@
   flex: none;
   flex-direction: column;
   padding: 6px 10px 8px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
   font-size: var(--fs-small);
   line-height: 16px;
 }

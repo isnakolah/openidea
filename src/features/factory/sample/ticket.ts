@@ -19,23 +19,24 @@ import { orders } from "./board";
 import { comment as taskComment } from "./comments";
 import { at } from "./people";
 import type { Scene, Scenes } from "./current";
+import { press } from "./press";
 import { card, message, tableForTwo } from "./table";
 import { checksOf, detailOf } from "./task-parts";
 
-const SITE = "https://jira.example.org";
+export const SITE = "https://jira.example.org";
 const NOW = "15:05";
-const iso = (time: string, days = 0) => new Date(at(time, days)).toISOString();
+export const iso = (time: string, days = 0) => new Date(at(time, days)).toISOString();
 const person = (name: string, displayName: string): JiraUser => ({ name, displayName, email: null });
-const DANA = person("dana", "Dana");
-const IDA = person("ida.holm", "Ida Holm");
-const NOOR = person("noor.bakr", "Noor Bakr");
+export const DANA = person("dana", "Dana");
+export const IDA = person("ida.holm", "Ida Holm");
+export const NOOR = person("noor.bakr", "Noor Bakr");
 
-const TO_DO = { name: "To Do", category: "new" };
-const IN_PROGRESS = { name: "In Progress", category: "indeterminate" };
+export const TO_DO = { name: "To Do", category: "new" };
+export const IN_PROGRESS = { name: "In Progress", category: "indeterminate" };
 const IN_REVIEW = { name: "In Review", category: "indeterminate" };
 const DONE = { name: "Done", category: "done" };
 
-function issue(key: string, summary: string, over: Partial<JiraIssue>): JiraIssue {
+export function issue(key: string, summary: string, over: Partial<JiraIssue>): JiraIssue {
   return {
     key,
     id: key,
@@ -65,7 +66,13 @@ function issue(key: string, summary: string, over: Partial<JiraIssue>): JiraIssu
   };
 }
 
-const comment = (id: string, key: string, author: JiraUser, created: string, markdown: string): JiraComment => ({
+export const commentIn = (
+  id: string,
+  key: string,
+  author: JiraUser,
+  created: string,
+  markdown: string,
+): JiraComment => ({
   id,
   author,
   created,
@@ -75,7 +82,7 @@ const comment = (id: string, key: string, author: JiraUser, created: string, mar
   url: `${SITE}/browse/${key}?focusedCommentId=${id}#comment-${id}`,
 });
 
-const dossier = (of: JiraIssue, over: Partial<JiraDossier> = {}): JiraDossier => ({
+export const dossier = (of: JiraIssue, over: Partial<JiraDossier> = {}): JiraDossier => ({
   issue: of,
   comments: [],
   links: [],
@@ -87,13 +94,13 @@ const dossier = (of: JiraIssue, over: Partial<JiraDossier> = {}): JiraDossier =>
   ...over,
 });
 
-const file = (id: string, filename: string, size: number) => ({
+export const file = (id: string, filename: string, size: number, created = iso("16:20", -1)) => ({
   id,
   filename,
   mimeType: null,
   size,
   url: `${SITE}/secure/attachment/${id}/${filename}`,
-  created: iso("16:20", -1),
+  created,
   author: "Ida Holm",
 });
 
@@ -129,14 +136,14 @@ POST /orders/1042/cancel
 ![cancel-flow.png](cancel-flow.png)
 ![support-calls-march.xlsx](support-calls-march.xlsx)`;
 
-const CANCEL = "Guests can cancel an order";
-const CANCEL_CRITERIA = [
+export const CANCEL = "Guests can cancel an order";
+export const CANCEL_CRITERIA = [
   "A guest cancels before cooking starts",
   "The shop sees the cancellation at once",
   "A cancelled order is refunded in full",
   "An order being cooked cannot be cancelled",
 ];
-const REPORT = "Refund report for shops";
+export const REPORT = "Refund report for shops";
 const REPORT_CRITERIA = [
   "One row per refund",
   "It can be downloaded as CSV",
@@ -154,8 +161,8 @@ const tickets = (): Record<string, JiraDossier> => ({
     }),
     {
       comments: [
-        comment("8200", "CRT-820", IDA, iso("16:22", -1), LONG_COMMENT),
-        comment(
+        commentIn("8200", "CRT-820", IDA, iso("16:22", -1), LONG_COMMENT),
+        commentIn(
           "8201",
           "CRT-820",
           NOOR,
@@ -182,7 +189,7 @@ const tickets = (): Record<string, JiraDossier> => ({
     }),
     {
       comments: [
-        comment(
+        commentIn(
           "8060",
           "CRT-806",
           IDA,
@@ -206,7 +213,7 @@ const tickets = (): Record<string, JiraDossier> => ({
     }),
     {
       comments: [
-        comment("90210", "CRT-733", IDA, iso("15:02"), "Can the message tell guests when the shop opens again?"),
+        commentIn("90210", "CRT-733", IDA, iso("15:02"), "Can the message tell guests when the shop opens again?"),
       ],
       readMs: at(NOW),
     },
@@ -314,10 +321,10 @@ function late(): TaskDetail {
 }
 
 /** The task the team made of CRT-820, and what Ida Holm and Noor Bakr wrote in the ticket. */
-const cancelHanded = (): Partial<TaskDetail> => {
+export const cancelHanded = (task = 57): Partial<TaskDetail> => {
   const moment = now();
   const line = (id: string, author: string, text: string, over: Partial<Message> = {}) =>
-    message(id, author, moment, text, { task: 57, ...over });
+    message(id, author, moment, text, { task, ...over });
   return {
     goal: "A guest can cancel an order until the kitchen starts on it.",
     moves: [{ state: "planned", atMs: moment }],
@@ -369,7 +376,7 @@ function ticketScene(key: string, over: Partial<Scene> = {}): Scene {
       52: task52,
     },
     tickets: tickets(),
-    handed: { 57: cancelHanded },
+    handed: { 57: () => cancelHanded() },
     leadDrafts: {
       "CRT-820":
         "Summary so far: a guest can cancel until the kitchen starts on any dish, and partly started orders stay with the shop. I am handing this to the team with those four criteria.",
@@ -415,14 +422,7 @@ const opened = (key: string, then: () => Promise<void>): Scene => {
 
 /** Opens the first comment that is folded, once the ticket was read. */
 async function unfold() {
-  for (let i = 0; i < 40; i++) {
-    const fold = document.querySelector<HTMLElement>(
-      "[data-ticket] li button[aria-expanded=false]:not([aria-haspopup])",
-    );
-    if (fold) return fold.click();
-    // oxlint-disable-next-line no-await-in-loop -- waits for the page
-    await new Promise((done) => setTimeout(done, 50));
-  }
+  await press("[data-ticket] li", "Show All");
 }
 
 export const ticketScenes: Scenes = {

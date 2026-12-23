@@ -126,7 +126,9 @@ function MappingsTable() {
     );
     const refreshRegistered = () =>
       call(commands.vcsRoots()).then(
-        (roots) => live && setRegistered(roots.map((repo) => ({ root: repo.root, kind: repo.kind }))),
+        // A worktree that is only shown is no mapping.
+        (roots) =>
+          live && setRegistered(roots.filter((r) => !r.place).map((repo) => ({ root: repo.root, kind: repo.kind }))),
         () => live && setRegistered([]),
       );
     void refreshRegistered();

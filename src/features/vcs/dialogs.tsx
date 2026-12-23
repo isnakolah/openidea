@@ -1,5 +1,5 @@
 /** Imperative dialogs for VCS actions, rendered by one overlay contribution. */
-import { Fragment, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import clsx from "clsx";
 import { create } from "zustand";
 import {
@@ -17,13 +17,16 @@ import {
 } from "@/ui";
 import type { SelectOption } from "@/ui/Select";
 import { isImeKey } from "@/platform/ime";
-import { useTx } from "@/platform/i18n";
+import { tx, useTx } from "@/platform/i18n";
+import { DialogContextLine } from "@/ui/Dialog";
 import { confirm } from "@/workbench/messages";
+import { folderOf, PlaceLine, type Folder } from "./PlaceLine";
 import styles from "./common.module.css";
 
 interface DialogEntry {
   id: number;
   key?: string;
+  folder: Folder | null;
   render: (close: () => void) => ReactNode;
 }
 
@@ -35,10 +38,25 @@ const closeEntry = (id: number) => useVcsDialogs.setState((s) => ({ stack: s.sta
 /** Whether a dialog opened with `key` is showing. */
 export const isDialogOpen = (key: string) => useVcsDialogs.getState().stack.some((e) => e.key === key);
 
-/** Shows `render(close)` above the workbench; returns `close`. `key` names it for `isDialogOpen`. */
-export function openDialog(render: (close: () => void) => ReactNode, key?: string): () => void {
+interface DialogWork {
+  /** The repository it works in; left out, the one that is shown. */
+  repo?: string | null;
+  /** It is about no repository of the project. */
+  anywhere?: boolean;
+}
+
+/**
+ * Shows `render(close)` above the workbench; returns `close`. `key` names it for `isDialogOpen`. While
+ * a worktree is shown instead of the project, it says which folder it works in.
+ */
+export function openDialog(
+  render: (close: () => void) => ReactNode,
+  key?: string,
+  { repo, anywhere }: DialogWork = {},
+): () => void {
   const id = ++seq;
-  useVcsDialogs.setState((s) => ({ stack: [...s.stack, { id, key, render }] }));
+  const folder = anywhere ? null : folderOf(repo);
+  useVcsDialogs.setState((s) => ({ stack: [...s.stack, { id, key, folder, render }] }));
   return () => closeEntry(id);
 }
 
@@ -47,7 +65,10 @@ export function VcsDialogHost() {
   return (
     <>
       {stack.map((e) => (
-        <Fragment key={e.id}>{e.render(() => closeEntry(e.id))}</Fragment>
+        // oxlint-disable-next-line react/jsx-no-constructed-context-values -- one line per open dialog, and a dialog is drawn again only when the stack changes
+        <DialogContextLine.Provider key={e.id} value={e.folder && <PlaceLine at={e.folder} />}>
+          {e.render(() => closeEntry(e.id))}
+        </DialogContextLine.Provider>
       ))}
     </>
   );
@@ -297,12 +318,29 @@ export interface ConfirmOptions {
   message: ReactNode;
   okLabel?: string;
   danger?: boolean;
+  /** The message names the folder itself. */
+  namesFolder?: boolean;
+}
+
+/** `message`, and in which folder it happens where that is not the project. */
+export function withFolder(message: ReactNode): ReactNode {
+  const at = folderOf();
+  if (!at) return message;
+  const { name: folder } = at;
+  const line = tx`In ${folder}`;
+  if (typeof message === "string") return `${tx(message)}\n\n${line}`;
+  return (
+    <>
+      {message}
+      <div>{line}</div>
+    </>
+  );
 }
 
 export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
   return confirm({
     title: opts.title,
-    message: opts.message,
+    message: opts.namesFolder ? opts.message : withFolder(opts.message),
     ok: opts.okLabel ?? "OK",
     icon: opts.danger ? "warning" : "question",
   });

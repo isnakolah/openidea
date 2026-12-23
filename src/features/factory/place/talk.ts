@@ -3,6 +3,7 @@ import type { Decision, Member, Message, PassedOn } from "@/platform/ipc";
 import { lead } from "../board/model";
 import { answerWord } from "../shared/decide";
 import { worded } from "../shared/hostWords";
+import { withNames } from "../shared/names";
 
 export type Said =
   | { kind: "you" | "them"; id: string; atMs: number; message: Message }
@@ -56,7 +57,7 @@ export function talkOf(
       out.push({
         kind: "answered",
         id: `answer:${id}`,
-        question: worded(d.question),
+        question: withNames(worded(d.question)),
         answer: words.get(d.id) ?? answerOf(d),
       });
     } else if (m.author === "You") {

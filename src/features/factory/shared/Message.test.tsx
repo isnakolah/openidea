@@ -1,15 +1,18 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/platform/i18n";
-import type { DeliveryState } from "@/platform/ipc";
+import type { DeliveryState, Message, TaskDetail } from "@/platform/ipc";
+import { lateOrders, lateOrdersFailed } from "../sample/activity";
 import { at, builder1, lead } from "../sample/people";
 import { setScene } from "../sample/scene";
 import { tableForTwo } from "../sample/table";
-import { delivery, grant, say } from "../sample/task-parts";
+import { delivery, grant, proof, say } from "../sample/task-parts";
 import { useFactory } from "../store";
+import { activityOf, attach } from "../task/activityState";
+import * as views from "../task/taskViews";
 import { declining, dockKey, inOrder } from "./decide";
 import { setNow } from "./format";
-import { AccessRecord, DeliveryLine, LeadRecord, MessageView, TeamMessage } from "./Message";
+import { AccessRecord, DeliveryLine, LeadRecord, MessageRow, MessageView, ProofChip, ProofTag } from "./Message";
 
 const fresh = useFactory.getInitialState();
 beforeEach(() => {
@@ -116,6 +119,32 @@ describe("a message", () => {
     expect(screen.queryByRole("button", { name: "UTF-8" })).toBeNull();
   });
 
+  it("says that it was written under Health, and about what", async () => {
+    const about = {
+      label: "Health",
+      task: null,
+      ticket: null,
+      file: null,
+      quote: { label: "Two tries for the same test", text: "It came back twice.", task: null },
+      place: "health" as const,
+      of: "s-1",
+    };
+    const asked = say("h", "You", "10:00", "Why is that?", { about });
+    render(<MessageView message={asked} members={[lead]} />);
+    const row = screen.getByRole("article", { name: "You, 10:00, from Health" });
+    expect(row).toHaveTextContent("About “Two tries for the same test”: Why is that?");
+    // What is changed is what the person wrote.
+    fireEvent.click(screen.getByRole("button", { name: "More for This Message" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    expect(await screen.findByRole("textbox", { name: "Edit the message" })).toHaveValue("Why is that?");
+    cleanup();
+    render(<MessageView message={{ ...asked, about: { ...about, quote: null } }} members={[lead]} />);
+    expect(screen.getByRole("article", { name: "You, 10:00, from Health" })).not.toHaveTextContent("About");
+    cleanup();
+    render(<MessageView message={{ ...asked, about: { ...about, place: "comment" } }} members={[lead]} />);
+    expect(screen.getByRole("article", { name: "You, 10:00" })).not.toHaveTextContent("About");
+  });
+
   it("folds a very long one and opens it again", () => {
     const text = Array.from({ length: 60 }, (_, i) => `- item ${i}`).join("\n");
     render(<MessageView message={say("l", "Lead", "10:00", text)} members={[]} />);
@@ -174,32 +203,120 @@ describe("the dock's keys", () => {
 
 describe("in a task's activity", () => {
   const team = [lead, builder1];
-  beforeEach(() => useFactory.setState({ factory: tableForTwo({ members: team }) }));
+  let detail: TaskDetail;
+  beforeEach(() => {
+    useFactory.setState({ factory: tableForTwo({ members: team }) });
+    detail = lateOrders();
+  });
+  const row = (message: Message, over: { answered?: boolean; unread?: boolean } = {}) =>
+    render(<MessageRow message={message} detail={detail} answered={false} unread={false} {...over} />);
+  const state = () => screen.queryByRole("article")?.querySelector("[data-mark]")?.getAttribute("aria-label") ?? null;
 
   it("names whom a message asks in the person's language", async () => {
     await setLocale("zh");
-    render(<TeamMessage message={say("t", "Lead", "10:00", "@You and @Tester please look.")} />);
+    row(say("t", "Lead", "10:00", "@You and @Tester please look."));
     expect(screen.getByRole("article")).toHaveTextContent("@你 and @测试者 please look.");
     cleanup();
     await setLocale("en");
   });
 
   it("everybody speaks under their own name, and a mention keeps it", () => {
-    render(<TeamMessage message={say("t", "Builder-1", "10:00", "@Lead the deposit changes a rule.")} />);
+    row(say("t", "Builder-1", "10:00", "@Lead the deposit changes a rule."));
     const said = screen.getByRole("article", { name: "Builder, 10:00" });
     expect(said).toHaveTextContent("@Lead the deposit changes a rule.");
   });
 
   it.each<[DeliveryState, string]>([
     ["queued", "Queued for Builder. behind #46"],
-    ["pickedUp", "Builder picked up, 09:59. behind #46"],
-    ["answered", "Builder answered, 09:59. behind #46"],
     ["blocked", "Builder is blocked, 09:59. behind #46"],
     ["notDelivered", "Not delivered to Builder. behind #46"],
-  ])("says of a message that is %s who has it", (state, words) => {
+  ])("says in words that a message is %s, and why", (state, words) => {
     const deliveries = [delivery("Builder-1", "Builder-1", state, "09:59", { reason: "behind #46" })];
-    render(<TeamMessage message={say("t", "Lead", "09:58", "@Builder this one is yours.", { deliveries })} />);
+    row(say("t", "Lead", "09:58", "@Builder this one is yours.", { deliveries }));
     expect(screen.getByRole("article")).toHaveTextContent(words);
+  });
+
+  it("has one icon for what became of the person's own words", () => {
+    const own = (state: DeliveryState) =>
+      say("o", "You", "09:58", "Why so late?", { deliveries: [delivery("Lead", "Lead", state, "09:59")] });
+    row(own("pickedUp"));
+    expect(state()).toBe("Read by the Lead");
+    expect(screen.getByRole("article")).not.toHaveTextContent("picked up");
+    cleanup();
+    row(own("answered"));
+    expect(state()).toBe("Answered");
+    cleanup();
+    row(own("queued"));
+    expect(state()).toBeNull();
+  });
+
+  it("marks what is new, and a question that waits for the person", () => {
+    row(say("n", "Builder-1", "10:00", "Done."), { unread: true });
+    expect(state()).toBe("New");
+    expect(screen.getByRole("article")).toHaveAttribute("data-edge", "new");
+    cleanup();
+    const asks = say("q", "Builder-1", "10:00", "@You which one?", { kind: "question" });
+    row(asks, { unread: true });
+    expect(state()).toBe("Waits for you");
+    expect(screen.getByRole("article")).toHaveAttribute("data-edge", "waits");
+    cleanup();
+    row(asks, { answered: true });
+    expect(state()).toBe("Answered");
+  });
+
+  it("says over the person's words which comment they are about", () => {
+    const quote = { label: "Ida Holm in CRT-733", text: "When does it open again?", task: 52 };
+    const about = { label: quote.label, task: 52, ticket: "CRT-733", file: null, quote, place: "comment" as const };
+    row(say("o", "You", "10:00", "Can we say that?", { about: { ...about, of: "jira:90210" } }));
+    expect(screen.getByRole("article")).toHaveTextContent("Ida Holm in CRT-733: When does it open again?");
+  });
+
+  it("brings a message to the box, and never the person's own", () => {
+    attach(detail.card.id, null);
+    row(say("m", "Builder-1", "10:00", "Closing time counts as closed."));
+    fireEvent.click(screen.getByRole("button", { name: "Reply or Ask About It" }));
+    expect(activityOf(detail.card.id).attached).toEqual({
+      place: "comment",
+      of: "m",
+      who: "Builder",
+      text: "Closing time counts as closed.",
+      source: null,
+    });
+    attach(detail.card.id, null);
+    cleanup();
+    row(say("o", "You", "10:00", "Good."));
+    expect(screen.queryByRole("button", { name: "Reply or Ask About It" })).toBeNull();
+    expect(screen.getByRole("button", { name: "More for This Message" })).toBeInTheDocument();
+  });
+
+  it("gives the keyboard back to the menu after an edit", async () => {
+    row(say("o", "You", "10:00", "Good."));
+    const more = screen.getByRole("button", { name: "More for This Message" });
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    const field = await screen.findByRole("textbox", { name: "Edit the message" });
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await waitFor(() => expect(more).toHaveFocus());
+  });
+
+  it("opens the step of the flow that failed, without a table of values", () => {
+    const open = vi.spyOn(views, "openTaskSubView").mockResolvedValue();
+    detail = lateOrdersFailed();
+    const result = detail.messages.findLast((m) => m.kind === "result")!;
+    row(result);
+    const said = screen.getByRole("article");
+    expect(said).toHaveAttribute("data-edge", "bad");
+    expect(said).not.toHaveTextContent("Expected");
+    fireEvent.click(within(said).getByRole("button", { name: /step \d+ failed/ }));
+    expect(open).toHaveBeenCalledWith(detail.card.id, "flows", expect.objectContaining({ step: expect.any(Number) }));
+  });
+
+  it("opens what was left out of the commits in Changes", () => {
+    const open = vi.spyOn(views, "openTaskSubView").mockResolvedValue();
+    row(say("c", "Committer", "10:00", "Left out 5 files, among them `a.log`. None of them is needed here."));
+    fireEvent.click(screen.getByRole("button", { name: "Left out 5 files" }));
+    expect(open).toHaveBeenCalledWith(detail.card.id, "changes");
   });
 
   it("keeps whom the person wrote to, also where the others speak with one voice", () => {
@@ -226,9 +343,26 @@ describe("in a task's activity", () => {
     await setLocale("en");
   });
 
+  it("says in the person's language how recorded evidence ended", async () => {
+    await setLocale("zh");
+    const run = proof("p1", "log", "pnpm test", "failed, 3.2 s, commit 1a2b3c4d");
+    render(
+      <>
+        <ProofChip proof={run} />
+        <ProofTag proof={proof("p2", "log", "Play tests on the merged result", "exit code 1, on the merged result")} />
+      </>,
+    );
+    expect(screen.getByRole("button", { name: /pnpm test/ })).toHaveTextContent("失败 · 3.2 秒");
+    expect(screen.getByRole("button", { name: /对合并结果的试玩测试/ })).toHaveTextContent(
+      "退出代码 1 · 针对合并后的结果",
+    );
+    cleanup();
+    await setLocale("en");
+  });
+
   it("gives the person's words to the person when the Lead passed them on", () => {
     const passed = say("t", "Lead", "10:00", "@Builder cash stays as it is.", { through: { message: "l", task: 52 } });
-    render(<TeamMessage message={passed} />);
+    row(passed);
     expect(screen.getByRole("article", { name: "You, 10:00" })).toHaveTextContent("through the Lead, from #52");
   });
 });

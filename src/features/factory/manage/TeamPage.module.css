@@ -1,0 +1,394 @@
+/* Team and delegation, and Access given. The frame places the parts one under the other. */
+.page {
+  --h-field: 22px;
+  --combo-pad-start: 8px;
+  --combo-pad-end: 4px;
+
+  display: contents;
+}
+
+.part {
+  min-width: 0;
+}
+
+.part > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+
+.part h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.secondary {
+  color: var(--fg-secondary);
+}
+
+.muted {
+  color: var(--fg-muted);
+}
+
+.none {
+  margin: 0;
+  padding: 2px 6px;
+  color: var(--fg-muted);
+}
+
+/* The team */
+
+.team > [role="row"]:not(:first-child) {
+  min-height: 29px;
+}
+
+.team .role {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.role > span {
+  display: flex;
+  flex: none;
+}
+
+.role > b {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+/* A value stands where its field has its text. */
+.shown {
+  display: block;
+  padding-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The ring of a field with the focus is around it. */
+.team [role="cell"]:has(> button) {
+  overflow: visible;
+}
+
+.team [role="cell"] > button {
+  width: 100%;
+}
+
+.lead {
+  display: none;
+}
+
+/* Facts */
+
+.facts {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 2px 0 0;
+  padding: 0 6px;
+}
+
+.fact {
+  display: contents;
+}
+
+.facts dt {
+  padding: 2.5px 0;
+  color: var(--fg-muted);
+  line-height: 17px;
+}
+
+.facts dd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 22px;
+  margin: 0;
+  color: var(--fg);
+  line-height: 17px;
+}
+
+.value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.note.warn {
+  color: var(--warning);
+}
+
+.facts .text {
+  flex: 0 1 460px;
+}
+
+.facts .text.mono {
+  font-size: var(--fs-small);
+}
+
+.facts .pick {
+  flex: none;
+  width: 170px;
+}
+
+.facts .day {
+  flex: 0 1 140px;
+  width: 140px;
+}
+
+.facts .branch {
+  flex: 0 1 282px;
+}
+
+.facts dd.wrong {
+  grid-column: 2;
+  min-height: 0;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+/* What is decided by whom */
+
+.halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) 24px;
+}
+
+.halves ul {
+  margin: 2px 0 0;
+  padding: 0 6px;
+  list-style: none;
+}
+
+.halves li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.halves li > span {
+  min-width: 0;
+}
+
+.halves li > svg,
+.rule > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.halves li[data-icon="check"] > svg {
+  color: var(--success);
+}
+
+.rule {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+
+.rule > svg {
+  margin-top: 1px;
+}
+
+/* What was decided lately */
+
+.lately > [role="row"]:not(:first-child) {
+  min-height: 29px;
+}
+
+.lately [data-end] > button {
+  height: 22px;
+}
+
+.lately [role="cell"]:has(> button) {
+  overflow: visible;
+}
+
+.before {
+  margin-left: 8px;
+  color: var(--fg-muted);
+}
+
+/* Access given */
+
+.grants > [role="row"]:not(:first-child) {
+  min-height: 31px;
+}
+
+.grants [role="cell"].ref {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.grants [role="cell"].state {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1-5);
+  overflow: visible;
+  font-size: var(--fs-small);
+}
+
+.state > span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+}
+
+.state > .active {
+  color: var(--link);
+}
+
+.state > button {
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+}
+
+.foot {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+/* Less room: the columns come closer, then what is needed least goes under the rest of its row. */
+
+@container (max-width: 700px) {
+  .team {
+    --columns: 96px 48px minmax(90px, 1fr) 82px minmax(100px, 1fr) minmax(56px, 0.8fr);
+  }
+
+  .team > [role="row"] {
+    column-gap: var(--space-2);
+  }
+}
+
+@container (max-width: 640px) {
+  .halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .grants {
+    --columns: 72px minmax(0, 1fr) minmax(0, 0.9fr) 104px;
+  }
+
+  .grants [role="columnheader"]:nth-child(4) {
+    display: none;
+  }
+
+  .grants [role="columnheader"]:nth-child(5),
+  .grants [role="cell"]:nth-child(5) {
+    grid-row: 1;
+    grid-column: 4;
+  }
+
+  .grants [role="cell"]:nth-child(4) {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    padding-bottom: 6px;
+  }
+
+  .grants [role="cell"]:nth-child(4):empty {
+    display: none;
+  }
+}
+
+@container (max-width: 560px) {
+  .team {
+    --columns: minmax(96px, 1fr) 48px minmax(96px, 1.2fr) 82px;
+  }
+
+  .team > [role="row"] > :nth-child(6),
+  .team [role="columnheader"]:nth-child(5) {
+    display: none;
+  }
+
+  .team [role="cell"]:nth-child(5) {
+    display: flex;
+    grid-row: 2;
+    grid-column: 2 / -1;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 26px;
+    padding-bottom: 3px;
+  }
+
+  .team [role="cell"]:nth-child(5) > :last-child {
+    flex: 1;
+    min-width: 0;
+    text-align: start;
+  }
+
+  .team .lead {
+    display: block;
+    flex: 0 1 auto;
+    overflow: hidden;
+    color: var(--fg-muted);
+    font-size: var(--fs-small);
+    text-overflow: ellipsis;
+  }
+}
+
+@container (max-width: 480px) {
+  .grants {
+    --columns: 72px minmax(0, 1fr) auto;
+  }
+
+  .grants [role="columnheader"]:nth-child(3) {
+    display: none;
+  }
+
+  .grants [role="columnheader"]:nth-child(5),
+  .grants [role="cell"]:nth-child(5) {
+    grid-column: 3;
+  }
+
+  .grants [role="cell"]:nth-child(3) {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+
+  .grants [role="cell"]:nth-child(3):empty {
+    display: none;
+  }
+
+  .grants [role="cell"]:nth-child(4) {
+    grid-row: 3;
+  }
+}

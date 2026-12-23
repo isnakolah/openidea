@@ -17,6 +17,7 @@ import {
 } from "@/ui";
 import { editorService, notifications, useMergeEditors } from "@/workbench/contributions";
 import { blockAt, parseConflicts, resolutionText, type Resolution } from "./conflicts";
+import { mayChangeFiles } from "./agentGuard";
 import { confirmDialog, openDialog } from "./dialogs";
 import { mergeConflictSession, type MergeConflictSession } from "./mergeCompletion";
 import { mergeInput } from "./mergeKind";
@@ -154,6 +155,7 @@ export async function revertResolved(paths: string[]) {
   const name = baseName(paths[0]!);
   const message = count === 1 ? tx`Revert the resolution of ${name}?` : tx`Revert resolutions for ${count} files?`;
   if (!(await confirmDialog({ title: "Revert Resolved Files", message, okLabel: "Revert", danger: true }))) return;
+  if (!(await mayChangeFiles(paths))) return;
   await saveAll();
   await runOp(tx("Reverting resolved conflicts"), () => call(commands.vcsRevertResolved(paths)), {
     success: tx("Resolved conflicts reopened"),

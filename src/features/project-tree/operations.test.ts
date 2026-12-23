@@ -4,6 +4,7 @@ import {
   canPaste,
   checkEditingName,
   copySelection,
+  deleteSelection,
   importExternal,
   openCopyDialog,
   paste,
@@ -22,6 +23,7 @@ import { provideEditorService, provideNotificationService, type EditorService } 
 import { getAction } from "@/platform/actions";
 import { getContext } from "@/platform/context";
 import { useEditorRegistry } from "@/editor/api";
+import { provideAgentsAtWork } from "@/workbench/agentsAtWork";
 import { registerProjectActions } from "./actions";
 import { MemoryFs, setProjectFsForTests } from "./fs";
 import { initProjectTree, loadDir, setClipboard, setSelection, useProjectTree } from "./store";
@@ -29,10 +31,12 @@ import { setOsClipboardForTests } from "./clipboard";
 
 const askMock = vi.hoisted(() => vi.fn());
 const confirmMock = vi.hoisted(() => vi.fn());
+const confirmCheckedMock = vi.hoisted(() => vi.fn());
 vi.mock("@/workbench/messages", async (original) => ({
   ...(await original<typeof import("@/workbench/messages")>()),
   ask: askMock,
   confirm: confirmMock,
+  confirmChecked: confirmCheckedMock,
 }));
 const clipboardText = vi.hoisted(() => vi.fn(async () => ""));
 vi.mock("@/platform/clipboard", async (original) => ({
@@ -99,6 +103,54 @@ describe("selectionAfterDelete", () => {
 
   it("returns null when nothing visible was deleted", () => {
     expect(selectionAfterDelete(rows, ["/elsewhere"])).toBeNull();
+  });
+});
+
+describe("deleting where an agent works", () => {
+  const tree = "/dev/orders.worktrees/CRT-733";
+  const file = `${tree}/src/hours.ts`;
+  let stop = () => {};
+
+  beforeEach(async () => {
+    fs = new MemoryFs({ [file]: "18" }, tree);
+    setProjectFsForTests(fs, tree);
+    initProjectTree(tree, "orders");
+    await loadDir(`${tree}/src`);
+    stop = provideAgentsAtWork(() => [{ folder: tree, name: "Builder 1", task: "CRT-733" }]);
+    confirmCheckedMock.mockReset().mockResolvedValue({ checked: false });
+    askMock.mockReset().mockResolvedValue({ button: "cancel", checked: false });
+  });
+
+  afterEach(() => {
+    stop();
+    confirmCheckedMock.mockReset();
+    askMock.mockReset();
+    setProjectFsForTests(null);
+    initProjectTree(null);
+  });
+
+  const isThere = () => fs.readDir(`${tree}/src`).then((all) => all.length === 1);
+
+  it("asks after Delete, also for the Trash, and Cancel keeps the file", async () => {
+    await deleteSelection([node(file)]);
+    const { body, focusCancel } = askMock.mock.calls[0]![0];
+    expect(body).toContain("Builder 1 works on CRT-733 in orders.worktrees/CRT-733.");
+    expect(focusCancel).toBe(true);
+    expect(await isThere()).toBe(true);
+  });
+
+  it("deletes once the person says so, and at once where no agent works", async () => {
+    askMock.mockResolvedValue({ button: "go", checked: false });
+    await deleteSelection([node(file)]);
+    expect(await isThere()).toBe(false);
+
+    fs = new MemoryFs({ [file]: "18" }, tree);
+    setProjectFsForTests(fs, tree);
+    stop();
+    askMock.mockClear();
+    await deleteSelection([node(file)]);
+    expect(await isThere()).toBe(false);
+    expect(askMock).not.toHaveBeenCalled();
   });
 });
 

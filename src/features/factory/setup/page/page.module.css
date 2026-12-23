@@ -1,0 +1,520 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  background: var(--bg-island);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.board {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Before anything is read */
+
+.start {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  padding: 0 24px;
+  overflow-y: auto;
+}
+
+.above {
+  flex: 0 1 200px;
+}
+
+.column {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 440px;
+  max-width: 100%;
+  padding-bottom: 24px;
+}
+
+.column h1,
+.head h1 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.column > p {
+  margin: 2px 0 12px;
+  color: var(--fg-secondary);
+  text-wrap: pretty;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.buttons > button {
+  max-width: 100%;
+}
+
+.label {
+  overflow: hidden;
+  line-height: normal;
+  text-overflow: ellipsis;
+}
+
+.buttons + [role="progressbar"] {
+  margin-top: 8px;
+}
+
+/* On the filled button, in its own colour. */
+.keys {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.column > .failed {
+  margin: 8px 0 0;
+}
+
+.failed {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  line-height: 17px;
+  overflow-wrap: anywhere;
+}
+
+.here,
+.looking {
+  margin: 16px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--border-content);
+  list-style: none;
+}
+
+.looking {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: 18px;
+}
+
+.here li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 4px 0;
+}
+
+.here li > :first-child {
+  flex: none;
+  margin-top: 2px;
+}
+
+.here li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.here li[data-wrong] > span {
+  color: var(--fg-strong);
+}
+
+.here small,
+.undo small {
+  display: block;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+
+.link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Over the board */
+
+.head {
+  position: relative;
+  flex: none;
+  border-bottom: 1px solid var(--border-content);
+}
+
+.head > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 8px 0 12px;
+}
+
+.head h1 {
+  flex: 0 1 auto;
+  min-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub,
+.wrongSub {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wrongSub {
+  color: var(--warning);
+}
+
+.grow {
+  flex: 1 1 0;
+}
+
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--info);
+  animation: breathe 1.6s ease-in-out infinite alternate;
+}
+
+.line {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  overflow: hidden;
+}
+
+.line > i {
+  display: block;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform var(--dur-slow) var(--ease);
+}
+
+.problem {
+  margin: 0;
+  padding: 0 12px 8px;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  line-height: 17px;
+  overflow-wrap: anywhere;
+}
+
+/* As a disabled button looks. */
+.head .cant,
+.head .cant:not(:disabled):hover {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border-content);
+  color: var(--fg-faint);
+}
+
+/* What was found */
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(256px, 30%), 1fr));
+  column-gap: var(--space-2);
+  padding: 0 8px 8px 6px;
+}
+
+.facts > div {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.fact {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px 0 6px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+
+.cell:not([aria-disabled]):hover,
+.cell[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+}
+
+.cell:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.name {
+  flex: none;
+  width: 82px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+/* Gives way before the value does. */
+.meta {
+  display: flex;
+  flex: 0 100 auto;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.meta > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta > .dot {
+  margin-right: 2px;
+}
+
+.wrong {
+  color: var(--warning);
+}
+
+.ok {
+  flex: none;
+  color: var(--success);
+}
+
+.more {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  display: flex;
+  padding: 2px;
+  border-radius: 3px;
+  background: var(--bg-island);
+  color: var(--fg-muted);
+  opacity: 0;
+}
+
+.cell:hover > .more,
+.cell:focus-visible > .more,
+.cell[aria-expanded="true"] > .more {
+  opacity: 1;
+}
+
+/* The shape of a value that is still to come. */
+.wait {
+  flex: none;
+  max-width: 100%;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--border-strong);
+  animation: breathe 1.6s ease-in-out infinite alternate;
+}
+
+.short {
+  width: 96px;
+}
+
+.middle {
+  width: 112px;
+}
+
+.long {
+  width: 128px;
+}
+
+.still {
+  animation: none;
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot,
+  .wait {
+    animation: none;
+  }
+}
+
+:root[data-reduce-motion] .dot,
+:root[data-reduce-motion] .wait {
+  animation: none;
+}
+
+/* After the start */
+
+.strip {
+  border-bottom: 1px solid var(--border-content);
+}
+
+.strip > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 34px;
+  padding: 0 8px 0 12px;
+}
+
+.strip .sub {
+  margin-right: 4px;
+}
+
+.strip .off,
+.strip > div > .off:not(:disabled):hover {
+  background: none;
+  color: var(--fg-faint);
+}
+
+/* Dialogs */
+
+.ask,
+.undo {
+  margin: 0;
+  padding: 4px 16px 12px;
+  line-height: 18px;
+}
+
+.undo p,
+.undo dl,
+.undo dd,
+.undo ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.undo dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.undo dt {
+  min-width: 64px;
+  color: var(--fg-muted);
+}
+
+.undo dd > p {
+  margin-top: 8px;
+}
+
+.undo li {
+  overflow-wrap: anywhere;
+}
+
+.undo code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+/* Settings › Software Factory */
+
+.make {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 900px;
+  font-size: var(--fs-ui);
+}
+
+.project {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+}
+
+.project b {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.muted {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 17px;
+  text-wrap: pretty;
+}

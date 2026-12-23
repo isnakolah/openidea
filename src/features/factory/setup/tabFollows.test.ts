@@ -2,12 +2,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Setup } from "@/platform/ipc";
 import { provideEditorService, type EditorService } from "@/workbench/contributions";
 import { useSetup } from "./store";
-import { dropTab, followTab, SETUP_TAB, wantTab } from "./tabFollows";
+import { followTab, SETUP_TAB } from "./tabFollows";
+import { dropTab, wantTab } from "./wanted";
 
-const setup = (id: string) => ({ id, reading: false }) as unknown as Setup;
+const setup = (id: string, idea: string | null = "A booking site") =>
+  ({ id, idea, reading: false }) as unknown as Setup;
+const WORK = { kind: "factory.board", key: "factory.board" };
 
 let open: string[];
 const openInput = vi.fn(async (input: { key: string }) => void open.push(input.key));
+const closeInput = vi.fn(async (key: string) => void (open = open.filter((k) => k !== key)));
 
 beforeEach(() => {
   open = [];
@@ -16,6 +20,7 @@ beforeEach(() => {
   useSetup.setState({ setup: undefined });
   provideEditorService({
     openInput,
+    closeInput,
     openTabs: () => open.map((key) => ({ input: { kind: key, key }, lastActive: 1 })),
   } as unknown as EditorService);
 });
@@ -58,6 +63,24 @@ it("stops following once the person closed the tab", () => {
   const stop = followTab();
   useSetup.setState({ setup: setup("review-1") });
   window.dispatchEvent(new Event("focus"));
+  expect(openInput).not.toHaveBeenCalled();
+  stop();
+});
+
+it("opens Work for an existing project, in place of the tab an older version left", () => {
+  wantTab("review-1");
+  open = [SETUP_TAB.key];
+  const stop = followTab();
+  useSetup.setState({ setup: setup("review-1", null) });
+  expect(open).toEqual([WORK.key]);
+  expect(openInput).toHaveBeenCalledExactlyOnceWith(WORK, { preview: false });
+  stop();
+});
+
+it("opens nothing for a setup the team was started from", () => {
+  wantTab("review-1");
+  const stop = followTab();
+  useSetup.setState({ setup: { ...setup("review-1", null), acceptedMs: 1 } });
   expect(openInput).not.toHaveBeenCalled();
   stop();
 });

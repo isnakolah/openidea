@@ -1,17 +1,8 @@
 /** The words the Usage view, its trace and its actions share. */
 import { tx, useI18n } from "@/platform/i18n";
 import type { TaskState } from "@/platform/ipc";
+import { ROLE_WORDS } from "./standing";
 import { short, type AgentRow, type StatusRow, type Tokens, type ToolRow } from "./usage";
-
-const ROLES = {
-  lead: "Lead",
-  builder: "Builder",
-  tester: "Tester",
-  designer: "Designer",
-  architect: "Architect",
-  reviewer: "Reviewer",
-  specialist: "Specialist",
-} as const;
 
 type Rows = readonly Pick<AgentRow, "member" | "role">[];
 
@@ -19,7 +10,7 @@ type Rows = readonly Pick<AgentRow, "member" | "role">[];
 function soleRole(rows: Rows, member: string): string | null {
   const row = rows.find((r) => r.member === member);
   const sole = row && row.role !== "specialist" && rows.filter((r) => r.role === row.role).length === 1;
-  return sole ? tx(ROLES[row.role]) : null;
+  return sole ? tx(ROLE_WORDS[row.role]) : null;
 }
 
 /** "Builder", or "Builder 2" when more than one of them worked on the task. */

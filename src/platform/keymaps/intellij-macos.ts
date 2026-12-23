@@ -564,6 +564,13 @@ export const intellijMacos: Record<string, string[]> = {
   "factory.design.actualSize": ["Meta+0"],
   "factory.design.zoomIn": ["Meta+="],
   "factory.design.zoomOut": ["Meta+-"],
+  // While a file of a task's changes has the keyboard (`keyWhen` of the actions): each takes the key when it can.
+  "factory.changes.leaveOut": ["Space"],
+  "factory.changes.include": ["Space"],
+  "factory.changes.moveToTask": [],
+  "factory.changes.discard": [],
+  "factory.changes.notASecret": [],
+  "factory.changes.editMessage": ["F2"],
   "agents.focusInput": ["Meta+L"],
   "agents.cycleEffort": ["Alt+T"],
   // Follow mode: pause / Resume Following.

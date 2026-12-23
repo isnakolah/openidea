@@ -58,7 +58,15 @@ const shared = [
   ["navigate.toggleBookmarkWithMnemonic", "vcs.log.toggleBookmarkWithMnemonic"],
   ["find.previous", "find.popup.previousResult"],
   ["find.usages", "project.findUsages"],
-  ["code.quickDocumentation", "db.quickDoc", "debug.setValue", "vcs.changelist.edit", "vcs.shelf.rename"],
+  [
+    "code.quickDocumentation",
+    "db.quickDoc",
+    "debug.setValue",
+    "vcs.changelist.edit",
+    "vcs.shelf.rename",
+    // Only while a file of a task's changes has the keyboard.
+    "factory.changes.editMessage",
+  ],
   ["code.reformat", "project.reformatCode", "db.reformatValue", "vcs.reformatCommitMessage"],
   ["code.optimizeImports", "project.optimizeImports"],
   [

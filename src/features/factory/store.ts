@@ -1,5 +1,6 @@
 /** The window's copy of the project's factory. */
 import { create } from "zustand";
+import { txTemplate } from "@/platform/i18n";
 import {
   onIdeEvent,
   type FactoryAction,
@@ -11,6 +12,8 @@ import { useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 import { notifications } from "@/workbench/contributions";
 import { factoryClient } from "./client";
+import { worded } from "./shared/hostWords";
+import { withNames } from "./shared/names";
 
 interface FactoryState {
   /** `undefined` until it was read; `null` when the project has no factory. */
@@ -123,8 +126,17 @@ export const recreateWorkspace = async (task: number): Promise<boolean> =>
   (await act({ type: "recreateWorkspace", task })) !== null && untilThere(task, Date.now() + RECREATED_MS);
 
 /** Says that something the person asked for did not happen, and why. */
-export const refused = (title: string, e: unknown) =>
-  notifications().notify({ level: "error", title, body: e instanceof Error ? e.message : String(e) });
+export function refused(title: string, e: unknown) {
+  const why = e instanceof Error ? e.message : String(e);
+  const said = worded(why);
+  notifications().notify({
+    level: "error",
+    title,
+    // What the factory does not say itself, Git or Jira for one, may still be in the catalog.
+    // Both know a sentence by its numbers, so the names come last.
+    body: withNames(said === why ? txTemplate(why) : said),
+  });
+}
 
 /** Asks the factory for a change; a refusal is shown and `null` returned. */
 export async function act(action: FactoryAction): Promise<FactoryReceipt | null> {

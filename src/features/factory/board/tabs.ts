@@ -1,4 +1,4 @@
-/** The pages of the whole work, and the one tab they share: there for every project with a factory. */
+/** The pages of the whole work, and the one tab they share: there for every project with a factory, or on its way to one. */
 import {
   AGENTS_WINDOW,
   maybeEditorService,
@@ -8,6 +8,7 @@ import {
 } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { LEAD_ROW } from "../place/rows";
+import { endBegun, staysOpen } from "../setup/page/begun";
 import { useFactory } from "../store";
 
 export const BOARD = "factory.board";
@@ -17,7 +18,7 @@ export const PLAN = "factory.plan";
 export const tabInput = (kind: string): EditorInput => ({ kind, key: kind });
 
 /** Below this the window would leave too little of the board; it opens when asked for. */
-const ROOM_FOR_AGENTS = 1100;
+export const ROOM_FOR_AGENTS = 1100;
 
 export async function openTab(kind: string, focus = true) {
   asked++;
@@ -48,7 +49,10 @@ export function openFor(hasOpened: Set<string>, project: string) {
   })();
 }
 
-/** The board stays open when the factory was turned off: it offers to turn it on again. */
+/**
+ * Work stays open when the factory was turned off: it offers to turn it on again. It stays also while the project is
+ * set up, and when the start was taken back.
+ */
 export async function closeAll() {
   const editor = maybeEditorService();
   const isOpen = editor?.openTabs?.().some((t) => t.input.key === BOARD);
@@ -56,7 +60,8 @@ export async function closeAll() {
   const kept = await factoryClient()
     .kept()
     .catch(() => false);
-  if (!kept && useFactory.getState().factory === null) void editor?.closeInput?.(BOARD);
+  if (kept || (await staysOpen())) return;
+  if (useFactory.getState().factory === null) void editor?.closeInput?.(BOARD);
 }
 
 /** Opens the tab the first time a project turns out to have a factory; takes it away when it has none. */
@@ -64,8 +69,10 @@ export function keepTabs(): () => void {
   const opened = new Set<string>();
   const follow = () => {
     const { factory } = useFactory.getState();
-    if (factory) openFor(opened, factory.projectId);
-    else if (factory === null) {
+    if (factory) {
+      endBegun();
+      openFor(opened, factory.projectId);
+    } else if (factory === null) {
       opened.clear();
       void closeAll();
     }

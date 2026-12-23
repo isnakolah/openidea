@@ -1,5 +1,6 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
+import type { TaskCard } from "@/platform/ipc";
 import * as urls from "@/platform/openUrl";
 import type { MenuItem } from "@/ui";
 import { provideNotificationService, type notifications } from "@/workbench/contributions";
@@ -17,25 +18,73 @@ const labels = (items: MenuItem[]) => items.flatMap((i) => ("label" in i && i.ki
 const row = (items: MenuItem[], label: string) =>
   items.find((i): i is Extract<MenuItem, { kind?: "item" }> => "label" in i && i.label === label)!;
 
-it("hands a ticket to the team by the ticket's own action", () => {
-  const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
-  const ticket = workScenes.Main!().factory!.cards.find((c) => c.mirror?.kind === "assigned")!;
-  row(cardMenu(ticket, context), "Hand to Team").run!();
-  expect(run).toHaveBeenCalledWith("factory.ticket.handOver", { task: ticket.id });
+describe("handing to the team", () => {
+  /** Hands CRT-820 over; `after` is what the factory makes of its card. */
+  async function hand(after: Partial<TaskCard>) {
+    const factory = workScenes.Main!().factory!;
+    const ticket = factory.cards.find((c) => c.mirror?.kind === "assigned")!;
+    const handed = { ...ticket, mirror: null, ticket: "CRT-820", ...after };
+    const cards = factory.cards.map((c) => (c === ticket ? handed : c));
+    useFactory.setState({ factory });
+    const change = vi.spyOn(store, "act").mockImplementation(async () => {
+      useFactory.setState({ factory: { ...factory, cards } });
+      return {} as Awaited<ReturnType<typeof store.act>>;
+    });
+    const notify = vi.fn<ReturnType<typeof notifications>["notify"]>();
+    provideNotificationService({ notify });
+    row(cardMenu(ticket, context), "Hand to Team").run!();
+    expect(change).toHaveBeenCalledWith({ type: "handToTeam", task: ticket.id });
+    await vi.waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "CRT-820 is handed to the team." })),
+    );
+    return { task: ticket.id, change, actions: notify.mock.lastCall![0].actions };
+  }
+
+  it("says so, with a way back while nobody has begun", async () => {
+    const { task, change, actions: ways } = await hand({ state: "planned", people: [] });
+    expect(ways).toEqual([expect.objectContaining({ label: "Undo", undo: true })]);
+    ways![0]!.run();
+    expect(change).toHaveBeenLastCalledWith({ type: "takeFromTeam", task });
+  });
+
+  it.each<[string, Partial<TaskCard>]>([
+    ["somebody has it", { state: "planned", people: ["Builder-1"] }],
+    ["it left Planned", { state: "building", people: [] }],
+  ])("offers no way back once %s", async (_, after) => {
+    expect((await hand(after)).actions).toBeUndefined();
+  });
 });
 
-it("opens a task's ticket on its page, and in Jira on the website", () => {
+it("calls a task by its key, and opens it in Jira or on the ticket's page", () => {
   const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
   const open = vi.spyOn(urls, "openExternalUrl").mockResolvedValue(undefined as never);
   const task = workScenes.Main!().factory!.cards.find((c) => c.ticket === "CRT-733")!;
-  row(cardMenu(task, context), "Open CRT-733").run!();
+  expect(labels(cardMenu(task, context)).slice(0, 4)).toEqual([
+    "Open",
+    "Ask the Lead About CRT-733",
+    "Open Pull Request",
+    "Open CRT-733 in Jira",
+  ]);
+  // Where the site is not known, the ticket's page has the way there.
+  row(cardMenu(task, context), "Open CRT-733 in Jira").run!();
   expect(run).toHaveBeenCalledWith("factory.ticket.open", "CRT-733");
-  // Where the site is not known, only the ticket's page has the way there.
-  expect(labels(cardMenu(task, context))).not.toContain("Open in Jira");
-  const url = "https://jira.example.org/browse/CRT-733";
+  const url = "https://jira.example.test/browse/CRT-733";
   const external = { provider: "Jira", label: "CRT-733", url, state: null, pending: null };
-  row(cardMenu({ ...task, external }, context), "Open in Jira").run!();
+  row(cardMenu({ ...task, external }, context), "Open CRT-733 in Jira").run!();
   expect(open).toHaveBeenCalledWith(url);
+});
+
+it("has the answers right under Open", () => {
+  const { cards, decisions } = workScenes.Main!().factory!;
+  const task = cards.find((c) => c.id === 52)!;
+  const menu = cardMenu(task, { ...context, ask: decisions.find((d) => d.task === 52) });
+  expect(labels(menu).slice(0, 5)).toEqual([
+    "Open",
+    "Add It",
+    "Keep As Is",
+    "Answer on Its Page",
+    "Ask the Lead About CRT-733",
+  ]);
 });
 
 it("sets a card aside, and takes it back from the message about it", async () => {
@@ -55,7 +104,7 @@ it("sets a card aside, and takes it back from the message about it", async () =>
     ),
     "Set Aside",
   ).run!();
-  await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "#49 is set aside" })));
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "#49 is set aside." })));
   expect(names(49)).toBe(false);
   undo();
   await vi.waitFor(() => expect(names(49)).toBe(true));
@@ -68,7 +117,7 @@ it("sets a card aside, and takes it back from the message about it", async () =>
     "Stop Following",
   ).run!();
   await vi.waitFor(() =>
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "You no longer follow CRT-806" })),
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "You no longer follow CRT-806." })),
   );
   expect(names(62)).toBe(false);
   undo();
@@ -80,8 +129,8 @@ it("offers for a colleague's pull request only what can be done with one", () =>
   const open = vi.spyOn(urls, "openExternalUrl").mockResolvedValue(undefined as never);
   const { card } = draftedReview();
   const menu = cardMenu(card, context);
-  expect(labels(menu)).toEqual(["Open", "Open in Azure DevOps", "Copy Name"]);
-  row(menu, "Open in Azure DevOps").run!();
+  expect(labels(menu)).toEqual(["Open", "Open on the Pull Request", "Copy Name"]);
+  row(menu, "Open on the Pull Request").run!();
   expect(open).toHaveBeenCalledWith(card.review!.url);
 });
 

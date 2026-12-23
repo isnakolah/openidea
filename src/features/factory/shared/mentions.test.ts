@@ -52,6 +52,7 @@ describe("the names of the team", () => {
     await setLocale("zh");
     expect(calledIn(builder2.name, [lead, builder1, builder2])).toBe("构建者 2");
     expect(calledIn(builder1.name, [lead, builder1])).toBe("构建者");
+    expect(memberWord("Committer")).toBe("提交员");
     expect(memberWord("Payment Expert")).toBe("Payment Expert");
     expect(memberWord("Builder Bob")).toBe("Builder Bob");
   });

@@ -1,14 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { tableForTwo } from "../sample/table";
+import { useFactory } from "../store";
 import {
   blocksOf,
+  firstWords,
   folded,
   holdsOf,
   oneLine,
   opening,
+  plainOf,
+  refsOf,
   sentencesOf,
   shaped,
   spansOf,
   statusIn,
+  writtenBlocksOf,
+  writtenSpansOf,
   type Block,
   type Span,
 } from "./message-blocks";
@@ -253,5 +260,85 @@ describe("a comment from outside", () => {
     // Files count where they are attached, also in a step.
     const pictures = blocksOf("Look:\n\n1. ![before.png](https://jira.example.com/1)\n2. Then **[^after.png]**");
     expect(holdsOf(pictures)).toMatchObject({ steps: 2, files: 2 });
+  });
+});
+
+describe("what a text says about its parts", () => {
+  it("keeps the level of a heading and the language of code", () => {
+    const text = "# One\n\n### Three\n\n```json {1}\n{}\n```\n\n```\nplain\n```";
+    for (const read of [blocksOf, writtenBlocksOf])
+      expect(read(text)).toEqual([
+        { type: "heading", text: "One", level: 1 },
+        { type: "heading", text: "Three", level: 3 },
+        { type: "code", text: "{}", lang: "json" },
+        { type: "code", text: "plain" },
+      ]);
+  });
+
+  it("has no head for a table that was written without one", () => {
+    const [table] = writtenBlocksOf("|  |  |\n| --- | --: |\n| Bar Lumen | 5 |");
+    expect(table).toMatchObject({ type: "table", header: null, rows: [["Bar Lumen", "5"]], align: [null, "right"] });
+  });
+
+  it("knows who is quoted, after a dash or on a last line of their own", () => {
+    const said = { type: "line", label: "", text: "Nobody should have to call." };
+    expect(writtenBlocksOf("> Nobody should have to call.\n>\n> Support review, March")).toEqual([
+      { type: "quote", blocks: [said], by: "Support review, March" },
+    ]);
+    expect(blocksOf("> Nobody should have to call.\n> — Ida Holm")).toEqual([
+      { type: "quote", blocks: [said], by: "Ida Holm" },
+    ]);
+    expect(blocksOf("> Nobody should have to call.")).toEqual([{ type: "quote", blocks: [said] }]);
+  });
+});
+
+describe("what a person wrote in Jira or on a pull request", () => {
+  it("keeps a paragraph whole, with its line breaks and without labels", () => {
+    const text = "Worth knowing: it is late.\nNext:\nask @noor.bakr.";
+    expect(writtenBlocksOf(text)).toEqual([{ type: "line", label: "", text }]);
+  });
+
+  it("names a table by the short line right above it, not by a sentence", () => {
+    const table = "| Shop | Late |\n| --- | --- |\n| Bar Lumen | 5 |";
+    expect(writtenBlocksOf(`Orders after closing\n\n${table}`)).toMatchObject([
+      { type: "table", caption: "Orders after closing" },
+    ]);
+    expect(writtenBlocksOf(`This is what we saw.\n\n${table}`).map((b) => b.type)).toEqual(["line", "table"]);
+    expect(blocksOf(`Orders after closing\n\n${table}`).map((b) => b.type)).toEqual(["line", "table"]);
+  });
+
+  it("finds only what a sentence refers to", () => {
+    const found = (text: string) =>
+      refsOf(text).flatMap((s) => (s.type !== "text" && "text" in s ? [[s.type, s.text]] : []));
+    expect(found("@noor.bakr: CRT-733 blocks #44, see #42/message-a1.")).toEqual([
+      ["mention", "noor.bakr"],
+      ["ticket", "CRT-733"],
+      ["task", "44"],
+      ["message", "#42/message-a1"],
+    ]);
+    expect(found("noor@example.org, UTF-8, fix/CRT-733-refuse, PR #1044, src/a.ts, Tester-1")).toEqual([]);
+  });
+
+  it("begins with its first paragraph, else with the first words there are", () => {
+    expect(firstWords(writtenBlocksOf("## Why\n\n- one\n\nIt is late."))).toBe("It is late.");
+    expect(firstWords(writtenBlocksOf("## Why\n\n- one\n- two"))).toBe("one");
+    expect(firstWords(writtenBlocksOf("## Why"))).toBe("Why");
+    expect(firstWords([])).toBe("");
+  });
+});
+
+describe("words without marks", () => {
+  const fresh = useFactory.getInitialState();
+  afterEach(() => useFactory.setState(fresh, true));
+
+  it("say a task by its ticket and a person by their name", () => {
+    const factory = tableForTwo();
+    const [card, ...cards] = factory.cards;
+    useFactory.setState({ factory: { ...factory, cards: [{ ...card!, ticket: "CRT-733" }, ...cards] } });
+    const text = `**#${card!.id}** and #99999, says @noor.bakr`;
+    expect(plainOf(writtenSpansOf(text), new Map([["noor.bakr", "Noor Bakr"]]))).toBe(
+      "CRT-733 and #99999, says @Noor Bakr",
+    );
+    expect(oneLine(`- #${card!.id} landed`)).toBe("CRT-733 landed");
   });
 });

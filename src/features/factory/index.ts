@@ -5,11 +5,15 @@
  * with `act` (`client.ts`); the record itself lives on the host (`crates/ide-factory`).
  */
 import { isTauri } from "@/platform/ipc";
+import { provideNoticeWords } from "@/workbench/contributions";
 import { activateBoard } from "./board/activate";
 import { activateBrowserView } from "./board/browserActivate";
 import { activateDesign } from "./design/activate";
 import { activateManage } from "./manage/activate";
+import { startAgentsAtWork } from "./place/atWork";
+import { startWorkPlaces } from "./place/workPlaces";
 import { activateSetup } from "./setup/activate";
+import { worded } from "./shared/hostWords";
 import { startFactoryStore } from "./store";
 import { activateTask } from "./task/activate";
 
@@ -29,6 +33,7 @@ function startSample(): () => void {
 
 export function activate(): () => void {
   const disposers = [
+    provideNoticeWords(worded),
     startFactoryStore(),
     activateBoard(),
     activateBrowserView(),
@@ -36,6 +41,8 @@ export function activate(): () => void {
     activateSetup(),
     activateManage(),
     activateDesign(),
+    startWorkPlaces(),
+    startAgentsAtWork(),
     startSample(),
   ];
   return () => disposers.reverse().forEach((d) => d());

@@ -210,6 +210,25 @@ describe("the tests of a task", () => {
     ]);
   });
 
+  it("draw the sign of a check that turns to passed while the page is open", () => {
+    const at = (state: "running" | "passed"): TaskDetail => {
+      const detail = lateOrders();
+      return { ...detail, checks: detail.checks.map((c, i) => ({ ...c, proof: [], ...(i === 0 ? { state } : {}) })) };
+    };
+    const page = show(at("running"));
+    const { text } = at("running").checks[0]!;
+    const sign = () =>
+      screen
+        .getByText(text, { selector: "[role=treeitem] *" })
+        .closest("[role=treeitem]")!
+        .querySelector<HTMLElement>("[data-mo]")!;
+    const { mo: name, moV: before } = sign().dataset;
+    expect(before).toBe("false");
+    expect(sign().closest("[data-mo-group]")).not.toBeNull();
+    page.rerender(<ChecksPage detail={at("passed")} />);
+    expect(sign().dataset).toMatchObject({ mo: name, moV: "true" });
+  });
+
   it("are counted as the runner counts them when it names only what failed", async () => {
     show(ranAs(orderRun(true).replace(/^ {2}Passed .*\n/gm, "")));
     expect(await screen.findByText("311 passed, 1 failed")).toBeInTheDocument();
@@ -241,8 +260,12 @@ describe("the coverage of a task", () => {
     expect(screen.getByText("not changed by this task")).toBeInTheDocument();
   });
 
-  it("opens the report in the editor with whole paths", async () => {
-    show();
+  it("opens the report in the editor with whole paths, named after the ticket", async () => {
+    const detail = lateOrders();
+    show(detail);
+    const factory = tableForTwo();
+    const cards = factory.cards.map((c) => (c.id === LATE ? detail.card : c));
+    act(() => useFactory.setState({ factory: { ...factory, cards } }));
     open();
     fireEvent.contextMenu(await screen.findByText("OrderService.cs", { selector: "[role=treeitem] *" }));
     const { useContextMenuStore } = await import("@/ui");
@@ -250,8 +273,12 @@ describe("the coverage of a task", () => {
     const item = items.find((i) => "label" in i && i.label === "Show in Editor") as { run: () => void };
     await act(async () => item.run());
     await waitFor(() => expect(world.openFile).toHaveBeenCalled());
-    const [id, given] = world.run.mock.calls[0] as unknown as [string, { data: FactoryCoverage["suite"] }];
+    const [id, given] = world.run.mock.calls[0] as unknown as [
+      string,
+      { name: string; data: FactoryCoverage["suite"] },
+    ];
     expect(id).toBe("coverage.showSuite");
+    expect(given.name).toMatch(/^CRT-733 [A-Z]$/);
     expect(given.data.files.map((f) => f.path)).toContain(`${WORKTREE}/${ORDER_SERVICE}`);
     expect(world.openFile).toHaveBeenCalledWith(`${WORKTREE}/${ORDER_SERVICE}`, {
       selection: { line: 57, col: 0 },

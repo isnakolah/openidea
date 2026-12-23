@@ -1,6 +1,7 @@
 /**
- * What the person does with a comment of a task, and the comment as its card shows it. Words for
- * Jira and for a pull request wait as a draft: only `postDraft` sends them out.
+ * What the person does with a comment of a task, and the comment as it is shown. What the team drafts
+ * for Jira or a pull request waits until `postDraft` sends it out; what the person writes themself goes
+ * out at once with `postNow`.
  */
 import { create } from "zustand";
 import { executeAction } from "@/platform/actions";
@@ -12,6 +13,7 @@ import type {
   Member,
   TaskComment,
   TaskCommentReply,
+  TaskCommentSource,
   TaskCommentState,
   TaskDetail,
   TaskThreadStatus,
@@ -21,6 +23,7 @@ import { notifications } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
 import { askLeadAbout } from "../board/leadAsk";
 import { act, loadTask, setDraft, useFactory } from "../store";
+import { attach, boxPlace, focusBox, rewrite, sourceOf } from "../task/activityState";
 import { TAGS } from "../task/review";
 import { openTaskSubView } from "../task/taskViews";
 import type { CommentAction, CommentCardView, CommentMark } from "./CommentCard";
@@ -103,6 +106,31 @@ export async function postOnPullRequest(task: number, text: string): Promise<boo
 }
 
 /**
+ * Posts the person's words at once and offers to take them back. `replyTo`: the comment they answer.
+ * The receipt's `made` is the new comment.
+ */
+export async function postNow(
+  task: number,
+  source: TaskCommentSource,
+  text: string,
+  replyTo: string | null = null,
+): Promise<FactoryReceipt | null> {
+  const receipt = await change(task, { type: "commentPostNow", task, source, text, replyTo });
+  if (!receipt) return null;
+  const { made } = receipt;
+  const jira = source === "jira";
+  const undo = async () => {
+    if (!made || !(await change(task, { type: "commentDelete", task, comment: made, reply: null }))) return;
+    said(jira ? tx("Deleted in Jira.") : tx("Deleted on the pull request."));
+  };
+  said(
+    jira ? tx("Posted in Jira as you.") : tx("Posted on the pull request as you."),
+    made ? () => void undo() : undefined,
+  );
+  return receipt;
+}
+
+/**
  * Throws the words that wait away, with an Undo. A reply goes back into the box under its comment; a
  * comment of the person's own has none, so `putBack` says where its words go.
  */
@@ -122,9 +150,29 @@ export async function discardDraft(
   return true;
 }
 
-/** Puts the words that wait back into a box. They stay as they are until the new ones are sent. */
+/**
+ * Whether the words that wait can be posted from the page's box instead. The person's own that have not
+ * failed can't be written over there, and a comment that was never posted has nothing to attach.
+ */
+export const goesToBox = ({ text, draft }: TaskComment) =>
+  !!text && draft !== null && (draft.by !== "You" || draft.failed !== null);
+
+/**
+ * Puts the words that wait into the box of the page, with the comment they answer. Where there is no box, as in a
+ * review, they are changed under the comment. They stay as they are until the new ones are sent.
+ */
 export function changeDraft(task: number, comment: TaskComment): void {
-  setDraft(draftPlace(comment.id), comment.draft?.text ?? "");
+  const words = comment.draft?.text ?? "";
+  if (goesToBox(comment) && focusBox(task)) {
+    const { drafts, factory } = useFactory.getState();
+    const to = sourceOf(comment);
+    // Pressed twice, they are there once.
+    if (!drafts[boxPlace(task)]?.includes(words)) rewrite(task, to, words);
+    const about = answeredIn(comment) ?? comment;
+    const who = authorOf(about, factory?.members ?? []);
+    return attach(task, { place: "comment", of: comment.id, who, text: about.text, source: to });
+  }
+  setDraft(draftPlace(comment.id), words);
   setCommentBox(task, { comment: comment.id, mode: "reply" });
 }
 
@@ -213,23 +261,47 @@ export function refOf(detail: TaskDetail, source: TaskComment["source"]): { labe
   return { label: String(pr.id), open: () => void (pr.url && openExternalUrl(pr.url)) };
 }
 
-export function askAboutComment(detail: TaskDetail, comment: TaskComment, members: readonly Member[]): void {
+/** "Ida Holm in CRT-733": what a question about the comment is about. */
+function aboutOf(detail: TaskDetail, comment: TaskComment, members: readonly Member[]): string {
   const who = authorOf(comment, members);
   const ref = refOf(detail, comment.source)?.label ?? "";
-  askLeadAbout({
-    label:
-      comment.source === "jira"
-        ? tx`${who} in ${ref}`
-        : comment.source === "pullRequest"
-          ? tx`${who} on pull request ${ref}`
-          : tx`${who} in the team's review`,
-    text: comment.text,
-    task: detail.card.id,
-    what: "comment",
-  });
+  if (comment.source === "jira") return tx`${who} in ${ref}`;
+  return comment.source === "pullRequest" ? tx`${who} on pull request ${ref}` : tx`${who} in the team's review`;
 }
 
-// ------------------------------------------------------------------------------------- the card
+export function askAboutComment(detail: TaskDetail, comment: TaskComment, members: readonly Member[]): void {
+  const label = aboutOf(detail, comment, members);
+  askLeadAbout({ label, text: comment.text, task: detail.card.id, what: "comment" });
+}
+
+/** The Lead makes a task of its own of the comment and links the two. */
+async function linkedTask(detail: TaskDetail, comment: TaskComment, members: readonly Member[]): Promise<void> {
+  const task = detail.card.id;
+  const label = aboutOf(detail, comment, members);
+  const asked = await change(task, {
+    type: "askInTask",
+    task,
+    text: tx("Please make this a linked task."),
+    about: {
+      label,
+      task,
+      ticket: detail.card.ticket ?? null,
+      file: comment.path,
+      quote: { label, text: comment.text, task },
+      place: "comment",
+      of: comment.id,
+    },
+    proof: [],
+  });
+  if (asked) said(tx("The Lead was asked to make this a linked task."));
+}
+
+async function asCriterion(task: number, comment: TaskComment): Promise<void> {
+  if (await change(task, { type: "addCriterion", task, text: comment.text, message: null }))
+    said(tx("Added to the acceptance criteria."));
+}
+
+// ------------------------------------------------------------------------------------- as it is shown
 
 const STATE: Record<
   TaskCommentState,
@@ -294,7 +366,7 @@ function whereOf(c: TaskComment): string {
   return c.source === "jira" ? tx("in Jira") : c.source === "pullRequest" ? tx("on the pull request") : tx("here");
 }
 
-function moreOf(detail: TaskDetail, c: TaskComment): CommentAction[] {
+function moreOf(detail: TaskDetail, c: TaskComment, members: readonly Member[]): CommentAction[] {
   const task = detail.card.id;
   const out: CommentAction[] = [];
   if (c.thread)
@@ -328,6 +400,15 @@ function moreOf(detail: TaskDetail, c: TaskComment): CommentAction[] {
   // A review has no changes of the team's: the file on its card opens the pull request's diff.
   if (c.path !== null && !detail.review)
     rest.push({ id: "line", label: tx("Open the Line in Changes"), run: () => openLine(detail, c) });
+  if (isChecked(detail, members)) {
+    rest.push({ id: "criterion", label: tx("Add as Criterion"), run: () => void asCriterion(task, c) });
+    rest.push({
+      id: "linkedTask",
+      label: tx("Make This a Linked Task"),
+      run: () => void linkedTask(detail, c, members),
+    });
+  }
+  rest.push({ id: "copyText", label: tx("Copy Text"), run: () => void writeClipboardText(c.text) });
   const { url } = c;
   if (url) {
     const copy = async () => {
@@ -337,10 +418,10 @@ function moreOf(detail: TaskDetail, c: TaskComment): CommentAction[] {
     rest.push({ id: "copyLink", label: tx("Copy Link"), run: () => void copy() });
     rest.push({
       id: "open",
-      label: c.source === "jira" ? tx("Open in Jira") : tx("Open in Azure DevOps"),
+      label: c.source === "jira" ? tx("Open in Jira") : tx("Open on the Pull Request"),
       run: () => void openExternalUrl(url),
     });
-  } else rest.push({ id: "copyText", label: tx("Copy Text"), run: () => void writeClipboardText(c.text) });
+  }
   if (out.length && rest[0]) rest[0].separatorBefore = true;
   return [...out, ...rest];
 }
@@ -374,7 +455,7 @@ function tagOf(detail: TaskDetail, c: TaskComment): CommentCardView["tag"] {
   return { label: tx(TAGS[tag].label), tone: tag === "mustFix" ? "bad" : "info" };
 }
 
-/** `reading`: the factory can't be reached, so the card only shows. */
+/** `reading`: the factory can't be reached, so the comment is only shown. */
 export function viewOf(
   detail: TaskDetail,
   c: TaskComment,
@@ -439,7 +520,7 @@ export function viewOf(
     askLead: answers && c.text ? () => askAboutComment(detail, c, members) : undefined,
     resolve: threaded && !isClosed(c.thread) ? () => void setThread(task, c, "resolved") : undefined,
     reopen: threaded && isClosed(c.thread) ? () => void setThread(task, c, "active") : undefined,
-    more: reading || !c.text ? [] : moreOf(detail, c),
+    more: reading || !c.text ? [] : moreOf(detail, c, members),
     openAttached: c.url === null ? undefined : () => void openExternalUrl(c.url!),
   };
 }

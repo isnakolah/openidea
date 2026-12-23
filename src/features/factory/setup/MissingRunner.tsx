@@ -5,6 +5,8 @@ import { tx, useTx } from "@/platform/i18n";
 import type { CheckState, FactoryHost, TaskCheck, TaskDetail } from "@/platform/ipc";
 import { Button, Dialog, EmptyState, Icon, Input, Spinner, T } from "@/ui";
 import type { EditorInput } from "@/workbench/contributions";
+import { worded } from "../shared/hostWords";
+import { taskName } from "../shared/names";
 import { CodeText, FactoryRow, Note, TaskRef } from "../shared/ui";
 import { act, loadTask, useFactory } from "../store";
 import { Section } from "./parts";
@@ -35,7 +37,7 @@ export function MissingRunner({ input }: { input: EditorInput }) {
   const detail = useFactory((s) => (id === null ? undefined : s.details.get(id)));
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (id !== null) loadTask(id).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    if (id !== null) loadTask(id).catch((e: unknown) => setError(worded(e instanceof Error ? e.message : String(e))));
   }, [id]);
   if (!detail)
     return (
@@ -215,7 +217,7 @@ function Checks({ detail }: { detail: TaskDetail }) {
             {open.length > 0 && (
               <p className={styles.muted}>
                 <span className={styles.warn}>{tx`Proof pending: ${passed} of ${checks.length}.`}</span>{" "}
-                {tx`A check that did not run is never counted as passed. #${card.id} stays in Testing.`}
+                {tx`A check that did not run is never counted as passed. ${taskName(card.id)} stays in Testing.`}
               </p>
             )}
           </Section>

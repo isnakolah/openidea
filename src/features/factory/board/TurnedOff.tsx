@@ -3,6 +3,7 @@ import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { Button, Dialog } from "@/ui";
 import { factoryClient } from "../client";
+import { worded } from "../shared/hostWords";
 import { refreshFactory } from "../store";
 import styles from "./board.module.css";
 
@@ -21,7 +22,7 @@ export function TurnedOff() {
       await refreshFactory();
       if (fresh) await executeAction("factory.setup.enable");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(worded(e instanceof Error ? e.message : String(e)));
     } finally {
       setBusy(false);
     }

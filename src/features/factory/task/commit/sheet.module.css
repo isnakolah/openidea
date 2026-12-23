@@ -1,0 +1,346 @@
+/* The sorted files beside the diff. */
+.wrap {
+  container: sheet / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.inner {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.note {
+  flex: none;
+  margin: 0;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border-content);
+  color: var(--fg-secondary);
+  text-wrap: pretty;
+}
+
+.list {
+  flex: none;
+  width: 300px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 6px 6px 10px;
+  border-right: 1px solid var(--border-content);
+}
+
+.view {
+  container: sheet-diff / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 26px;
+  padding: 0 8px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.head > h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.waiting {
+  margin-bottom: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-content);
+}
+
+.commit + .commit {
+  margin-top: 6px;
+}
+
+.adding {
+  margin-top: 6px;
+}
+
+.left {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-content);
+}
+
+.list > div > .left:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  height: var(--h-row);
+  padding-right: 4px;
+  border-radius: 6px;
+}
+
+.row:hover,
+.message:hover {
+  background: var(--bg-hover);
+}
+
+.row.shown {
+  background: var(--bg-selected);
+}
+
+.row > [data-row] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: var(--h-row);
+  padding: 0 4px 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.row > [data-row]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.icon {
+  --icon-color: currentColor;
+  display: flex;
+  flex: none;
+  width: 14px;
+  color: var(--fg-muted);
+}
+
+.icon[data-tone="secondary"] {
+  color: var(--fg-secondary);
+}
+
+.icon[data-tone="yours"] {
+  color: var(--link);
+}
+
+.icon[data-tone="secret"] {
+  color: var(--danger);
+}
+
+.icon[data-tone="waits"] {
+  color: var(--warning);
+}
+
+.icon[data-tone="now"] {
+  color: var(--info);
+}
+
+.name,
+.why,
+.subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  flex: 0 1 auto;
+  min-width: 40px;
+}
+
+.added {
+  color: var(--vcs-added);
+}
+
+.modified {
+  color: var(--vcs-modified);
+}
+
+.deleted {
+  color: var(--vcs-deleted);
+}
+
+.why {
+  flex: 1 1 0;
+  min-width: 32px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.stat {
+  flex: none;
+  padding: 0 4px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What can be done with a row takes the place of its counts. */
+.row > .act,
+.message > .act {
+  display: none;
+}
+
+.row:hover > .act,
+.row:focus-within > .act,
+.message:hover > .act {
+  display: inline-flex;
+}
+
+.row:hover > .stat:has(+ .act),
+.row:focus-within > .stat:has(+ .act) {
+  display: none;
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-row);
+  padding: 0 4px 0 8px;
+  border-radius: 6px;
+}
+
+.subject {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.list input.field {
+  --h-field: 24px;
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 10px);
+  margin: 0 4px 0 6px;
+  padding: 0 7px;
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--border-content);
+}
+
+.barWaits {
+  border-bottom-color: color-mix(in srgb, var(--warning) 40%, var(--border-content));
+  background: color-mix(in srgb, var(--warning) 7%, var(--bg-elev));
+}
+
+.said {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.said > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.said strong {
+  margin-inline-end: 4px;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.nothing {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  margin: 0;
+  padding: 24px;
+  color: var(--fg-muted);
+  text-align: center;
+}
+
+.patch {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The diff's toolbar beside the list: what is used least goes first. */
+@container sheet-diff (max-width: 860px) {
+  /* Whitespace and highlighting; both stay in the menu of the gear. */
+  .view [role="toolbar"] > [aria-haspopup="listbox"] {
+    display: none;
+  }
+}
+
+@container sheet-diff (max-width: 580px) {
+  /* Synchronized scrolling, which follows the two pickers and the folding of unchanged lines. */
+  .view [role="toolbar"] > [aria-haspopup="listbox"] + [aria-haspopup="listbox"] + button + button,
+  .view [role="toolbar"] > [data-gives-way],
+  /* The new window, before the gear. */
+  .view [role="toolbar"] > div:last-child > button:nth-last-child(2):not([aria-haspopup]) {
+    display: none;
+  }
+}
+
+@container sheet-diff (max-width: 540px) {
+  .view [role="toolbar"] > div:last-child > span {
+    display: none;
+  }
+}
+
+@container sheet (max-width: 720px) {
+  .inner {
+    flex-direction: column;
+  }
+
+  .list {
+    width: auto;
+    max-height: 196px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-content);
+  }
+
+  .bar {
+    flex-wrap: wrap;
+  }
+
+  .said {
+    flex-basis: 100%;
+  }
+
+  .acts {
+    margin-left: 22px;
+  }
+}

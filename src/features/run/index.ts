@@ -44,6 +44,7 @@ import {
   registerMenuGroup,
   registerMenuSlotItem,
   registerOverlay,
+  registerPlaceState,
   registerRunAnythingProvider,
   registerRunConfigType,
   registerRunningProcessesProvider,
@@ -51,6 +52,7 @@ import {
   registerServiceSelectionItems,
   registerTitleItem,
   registerToolWindow,
+  useWorkPlaces,
   onBuildCompleted,
   onRunConfigurationsChanged,
 } from "@/workbench/contributions";
@@ -106,8 +108,25 @@ import { registerRunTabActions } from "./runTabs";
 import { invalidateCargoTargets } from "./cargoTargets";
 import { invalidateGoModules } from "./goModules";
 import { invalidatePythonPackages } from "./pythonPackages";
+import { RunLead } from "./RunLead";
 import { RunWidget } from "./RunWidget";
-import { currentShownConfigId, followRuns } from "./top";
+import { awayRuns, currentShownRun, followPlaces, followRuns, liveRuns } from "./top";
+import {
+  buildsBeforeRuns,
+  followHostRuns,
+  inPlace,
+  inPlaceText,
+  placeFor,
+  placeName,
+  placeOfConfig,
+  runningText,
+  toggleBuildFirst,
+  useHostRuns,
+  withModuleIn,
+  worktreeAt,
+  type Place,
+} from "./places";
+import { doNotStart, isWaiting } from "./processes";
 import { packageBinsRunAnything, watchPackageBinsChanges } from "./packageBins";
 import { runConfigsRunAnything } from "./runAnything";
 import { commandLinesRunAnything } from "./commandLines";
@@ -185,6 +204,11 @@ import {
   runningSessions,
   saveUserConfigs,
   dropStaleContextConfigs,
+  followSessions,
+  placeOfSession,
+  debugRefusedIn,
+  refusedIn,
+  stopWithoutTab,
   selectConfig,
   selectedConfig,
   startRun,
@@ -265,7 +289,7 @@ function triggerFocusedServices(ids: readonly string[], options?: { onlyEnabled?
 
 /** Run and Debug act on what the run control shows: the selection, or what started after it. */
 function shownConfig(): RunConfig | typeof CURRENT_FILE | undefined {
-  const id = currentShownConfigId();
+  const { id } = currentShownRun();
   if (id === CURRENT_FILE) return CURRENT_FILE;
   return useRun.getState().configs.find((c) => c.id === id);
 }
@@ -279,28 +303,42 @@ async function runSelected(arg?: unknown) {
     useRun.setState({ chooserOpen: true, chooserMode: "run" });
     return;
   }
+  const { place } = currentShownRun();
   // As in IDEA, Run starts another instance of a configuration that allows multiple instances;
   // otherwise it restarts the running one.
   const target = config.allowParallel
     ? null
-    : selectedTarget(config.id, useRun.getState().sessions, useDebugRunSessions.getState().sessions, config);
+    : selectedTarget(
+        config.id,
+        useRun.getState().sessions.filter((s) => placeOfSession(s) === place),
+        useDebugRunSessions.getState().sessions.filter((s) => placeOfConfig(s.config) === place),
+        config,
+      );
   if (target) {
     target.rerun?.();
     return;
   }
-  await startRun(config);
+  if (useWorkPlaces.getState().factory) await startRun(config, undefined, undefined, { place });
+  else await startRun(config);
 }
 
-async function debugConfig(config: RunConfig, chain: readonly string[] = [], show?: boolean) {
+/** `asked`: the root it is debugged in, `null` for the project; left out, `placeFor` says. */
+async function debugConfig(config: RunConfig, chain: readonly string[] = [], show?: boolean, asked?: string | null) {
   if (cmakeDebugUnavailable(config)) return;
+  const place: Place = placeFor(config, asked);
+  if (refusedIn(config, place)) return;
   if (config.kind === "compound") {
-    if (!(await prepareLaunch(config, chain, show))) return;
+    if (!(await prepareLaunch(config, chain, show, undefined, place))) return;
     const children = compoundChildren(config, useRun.getState().configs);
-    await Promise.all(children.map((c) => debugConfig(c, [...chain, config.id], show)));
+    await Promise.all(children.map((c) => debugConfig(c, [...chain, config.id], show, place)));
     return;
   }
   if (remoteDebugBlocked(config)) return;
-  config = onFlutterDevice(config);
+  if (place !== null) {
+    if (await debugRefusedIn(config, place)) return;
+    config = await withModuleIn(config, place);
+  }
+  config = inPlace(onFlutterDevice(config), place);
   await debugSingleInstance(config, () => debugLaunch(config, chain, show));
 }
 
@@ -326,7 +364,8 @@ async function debugLaunch(config: RunConfig, chain: readonly string[], show?: b
     });
     return;
   }
-  if (!(await prepareLaunch(config, chain, show))) return;
+  const place = placeOfConfig(config);
+  if (!(await prepareLaunch(config, chain, show, undefined, place))) return;
   const originalConfig = config;
   const typePrepare = typeForConfig(config)?.prepareLaunch;
   let typePrepared = false;
@@ -417,11 +456,12 @@ async function debugLaunch(config: RunConfig, chain: readonly string[], show?: b
   // `zig build run` (and other steps that run an executable) have no adapter of their own: debug
   // through the executable config, which builds the binary first and launches it under CodeLLDB.
   if (isZigBuildStep(config)) {
-    const target = zigDebugTarget(config, useRun.getState().configs);
+    const step = zigDebugTarget(config, useRun.getState().configs);
+    const target = step && inPlace(step, place);
     if (target && getAction("debug.startConfig")) {
       // Run the executable's before-launch build, then keep the clicked step as the session's
       // origin so the Run widget, tab identity, rerun and stop follow what the user asked to debug.
-      if (!(await prepareLaunch(target, [config.id], show))) return;
+      if (!(await prepareLaunch(target, [config.id], show, undefined, place))) return;
       await executeAction(
         "debug.startConfig",
         show === false ? { config: target, origin: config, show: false } : { config: target, origin: config },
@@ -435,7 +475,7 @@ async function debugLaunch(config: RunConfig, chain: readonly string[], show?: b
   }
   notifications().notify({
     group: "run",
-    level: "warning",
+    level: "info",
     title: "Debugger is not available",
     body: tx`Running '${config.name}' without the debugger.`,
     key: "run-no-debugger",
@@ -452,7 +492,7 @@ async function debugSelected(arg?: unknown) {
     useRun.setState({ chooserOpen: true, chooserMode: "debug" });
     return;
   }
-  await debugConfig(config);
+  await debugConfig(config, [], undefined, useWorkPlaces.getState().factory ? currentShownRun().place : undefined);
 }
 
 async function runContext(debug: boolean, arg?: unknown) {
@@ -598,10 +638,16 @@ function stopAction() {
   const debug = useDebugRunSessions.getState().sessions;
   const items = [
     ...withoutAttachedDebug(running, useDebugRunSessions.getState().serviceSessions).map((s): MenuItem => ({
-      label: s.config.name,
+      label: nameInPlace(s.config.name, placeOfSession(s)),
       verbatim: true,
       icon: "run",
-      run: () => void stopSession(s.id),
+      run: () => (isWaiting(s, useHostRuns.getState().runs) ? doNotStart(s) : void stopSession(s.id)),
+    })),
+    ...awayRuns(useHostRuns.getState().runs, useRun.getState().sessions).map((r): MenuItem => ({
+      label: nameInPlace(r.name, worktreeAt(r.root)),
+      verbatim: true,
+      icon: "run",
+      run: () => void stopWithoutTab(r.id),
     })),
     ...menuGroupItems("stopProcess", { paths: [] }),
     // The build running in the Build window (Build Project, a CMake build configuration).
@@ -635,6 +681,30 @@ function stopAction() {
     { kind: "separator" },
     { label: "Stop All", icon: "stop", danger: true, run: () => items.forEach((i) => i.run()) },
   ]);
+}
+
+/** With a factory one name may run in several places. */
+function nameInPlace(name: string, place: Place): string {
+  return useWorkPlaces.getState().factory ? inPlaceText(name, placeName(place)) : name;
+}
+
+/** `{ place }` of an action's argument: a worktree's root, or `null` for the project. */
+function placeArg(arg: unknown): string | null | undefined {
+  if (typeof arg !== "object" || arg === null || !("place" in arg)) return undefined;
+  return typeof arg.place === "string" || arg.place === null ? arg.place : undefined;
+}
+
+/** "1 running" of a folder, for the menu of places. */
+function runningIn(root: string) {
+  const { sessions } = useRun.getState();
+  const hosts = useHostRuns.getState().runs;
+  const place = worktreeAt(root);
+  const count = liveRuns(
+    sessions.filter((s) => !isWaiting(s, hosts)),
+    useDebugRunSessions.getState().sessions,
+    hosts,
+  ).filter((r) => (r.place ?? null) === place).length;
+  return count ? { text: runningText(count), tone: "muted" as const } : null;
 }
 
 /** Under the run control. */
@@ -781,7 +851,28 @@ export function activate(): () => void {
       priority: 0,
       component: RunWidget,
     }),
+    // Before the place Build and Run work in: the device choosers, and what else runs.
+    registerTitleItem({
+      id: "run.lead",
+      align: "right",
+      priority: 0,
+      group: "run.lead",
+      component: RunLead,
+    }),
     followRuns(),
+    followHostRuns(followSessions),
+    registerPlaceState({
+      read: runningIn,
+      subscribe: (changed) => {
+        const offs = [
+          useRun.subscribe(changed),
+          useDebugRunSessions.subscribe(changed),
+          useHostRuns.subscribe(changed),
+        ];
+        return () => offs.forEach((off) => off());
+      },
+      rank: 1,
+    }),
     registerRunAnythingProvider(runConfigsRunAnything),
     registerRunAnythingProvider(packageBinsRunAnything),
     registerRunAnythingProvider(commandLinesRunAnything),
@@ -933,6 +1024,16 @@ export function activate(): () => void {
         icon: "edit",
         when: "projectOpen",
         run: ({ arg }) => modifyContext(arg),
+      },
+      {
+        // The Build menu lists it (features/build).
+        id: "run.buildBeforeRun",
+        title: "Build Before Every Run",
+        category: "Run",
+        hidden: true,
+        when: "projectOpen",
+        toggled: buildsBeforeRuns,
+        run: () => toggleBuildFirst(),
       },
       {
         id: "run.stop",
@@ -1226,7 +1327,7 @@ export function activate(): () => void {
           await ensureConfigs();
           const config = configFromArg(arg);
           const show = arg && typeof arg === "object" && "show" in arg ? (arg as { show?: boolean }).show : undefined;
-          if (config) await debugConfig(config, [], show);
+          if (config) await debugConfig(config, [], show, placeArg(arg));
         },
       },
       {
@@ -1355,12 +1456,18 @@ export function activate(): () => void {
         hidden: true,
         when: "projectOpen",
         run: async ({ arg }) => {
-          const { config, agent } = arg as { config: RunConfig; agent: McpRunAgent | null };
+          const { config, agent, place } = arg as {
+            config: RunConfig;
+            agent: McpRunAgent | null;
+            /** The worktree the agent works in; the host has moved `config` there. */
+            place?: string | null;
+          };
           const before = useRun.getState().activeSession;
           // `rerun_failed_tests`: the failed tests run in the tab of the run they failed in.
           const { config: started, reuse, base } = agentRerunTarget(config);
           const session = await startRun(withAgentStart(started, agent), reuse, base, {
             prepared: true,
+            ...(place === undefined ? {} : { place, placed: true }),
           });
           if (!session || session.status === "failed") throw new Error("The run did not start");
           agentStarted(session.id, before);
@@ -1543,11 +1650,14 @@ export function activate(): () => void {
           if (!config) return;
           // `{ config, onExit }`: told when the process exits, or right away when it didn't start.
           const onExit = (arg as { onExit?: (code: number | null, stopped: boolean) => void } | null)?.onExit;
+          const place = placeArg(arg);
+          const at = place === undefined ? undefined : { place };
           if (typeof onExit !== "function") {
-            await startRun(config);
+            if (at) await startRun(config, undefined, undefined, at);
+            else await startRun(config);
             return;
           }
-          const session = await startRun(config, undefined, undefined, { onExit });
+          const session = await startRun(config, undefined, undefined, { onExit, ...at });
           if (!session || session.status === "failed") onExit(null, false);
           else if (session.runId === null && session.status === "finished") onExit(session.exitCode, !!session.stopped);
         },
@@ -1578,7 +1688,9 @@ export function activate(): () => void {
           const { id, debug, watch } = (arg ?? {}) as { id?: string; debug?: boolean; watch?: boolean };
           if (!id) return;
           if (watch) {
-            const live = useRun.getState().sessions.filter((s) => s.config.id === id && isLive(s));
+            const live = useRun
+              .getState()
+              .sessions.filter((s) => s.config.id === id && isLive(s) && placeOfSession(s) === null);
             await Promise.all(live.map((s) => stopSession(s.id)));
             await waitForExit(
               live.map((s) => s.id),
@@ -1804,6 +1916,8 @@ export function activate(): () => void {
         reloadCMakeProjects(root, s.configs, (config) => startRun(config, undefined, undefined, { show: false }));
       }
     }),
+    // After the handler above, which forgets the place with the runs of the project before.
+    followPlaces(),
     onIdeEvent("runExited", (e) => {
       if (useRun.getState().sessions.some((s) => s.runId === e.run && s.config.kind === "cmake")) scheduleReload();
     }),

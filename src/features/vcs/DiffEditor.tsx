@@ -183,6 +183,7 @@ import {
 import { baseName, effectiveKind, stripSlash } from "./model";
 import { unnamedFilePath } from "./compareData";
 import { errorMessage, logConsole, readWorkingText, runOp, saveAll } from "./ops";
+import { changeLines } from "./agentGuard";
 import { annotateLabel, refreshNow, repoOf, useVcs } from "./store";
 import { hasIndex, useStagingArea } from "./staging";
 import styles from "./DiffEditor.module.css";
@@ -597,6 +598,8 @@ export interface DiffEditorProps {
   toolbarOptions?: ReactNode;
   /** What the host says about the change, before the count of differences. */
   toolbarStatus?: ReactNode;
+  /** Said on the files counter instead of "1/3 files". */
+  counterText?: string;
   /**
    * Called to show another file of the chain instead of `openDiff` (which opens an
    * editor tab): embedded hosts such as the Commit dialog's diff window swap their
@@ -702,6 +705,7 @@ function TwoPaneDiff({
   toolbarActions,
   toolbarOptions,
   toolbarStatus,
+  counterText,
   onNeighbour,
   skipUnchangedFiles = true,
   onJumpToSource,
@@ -1080,6 +1084,20 @@ function TwoPaneDiff({
   const canReplaceA = !indexSide && editableA;
   const canRevert = editableB && (indexSide ? canStageIndex : true);
   const ready = !!attached && !!statics && lang !== null && binary !== null;
+  /** Puts a change into the file of one side; asks first where an agent works on that file. */
+  const changeSide = (side: Side, views: readonly EditorView[], change: () => void) => {
+    const file = sideFile(side === "a" ? left : right, path);
+    if (!file) return change();
+    const docs = views.map((view) => view.state.doc);
+    changeLines(file, () => {
+      // Written while the question was open, the change is no longer the one that was asked about.
+      if (views.every((view, i) => view.state.doc === docs[i])) change();
+    });
+  };
+  const applyToFile = (merge: MergeView, index: number, source: Side) =>
+    changeSide(source === "a" ? "b" : "a", [merge.a, merge.b], () => applyChunk(merge, index, source));
+  const revertInFile = (view: EditorView, chunk: Chunk) =>
+    changeSide("b", [view], () => revertUnifiedChunk(view, chunk));
 
   // Soft wraps follow the editor's (Settings › Editor › General) unless toggled in the viewer settings.
   const editorSoftWrap = useProject((s) => softWrapActive(s.settings?.editor?.softWrap, editorPrefs(s.settings), path));
@@ -1314,7 +1332,7 @@ function TwoPaneDiff({
         const chunk = merge?.chunks[i];
         if (!merge || !chunk) return;
         if (indexSide) applyIndexChange(chunk, source);
-        else applyChunk(merge, i, source);
+        else applyToFile(merge, i, source);
       };
       // Every split diff but a fitted block scrolls its panes themselves: a content-tall
       // pane would render its horizontal scrollbar at the content's end, out of reach
@@ -1367,7 +1385,7 @@ function TwoPaneDiff({
             keepEdits("a"),
             indexControls("a"),
             alignedRevert,
-            canReplaceA ? hoverRevert((_v, i) => merge && applyChunk(merge, i, "b")) : [],
+            canReplaceA ? hoverRevert((_v, i) => merge && applyToFile(merge, i, "b")) : [],
           ],
         },
         b: {
@@ -1435,7 +1453,7 @@ function TwoPaneDiff({
       const revert = canRevert
         ? (chunk: Chunk) => {
             if (indexSide) applyIndexChange(chunk, "a");
-            else revertUnifiedChunk(view, chunk);
+            else revertInFile(view, chunk);
           }
         : undefined;
       gutterControls = (enabled) =>
@@ -1935,8 +1953,8 @@ function TwoPaneDiff({
       views.applyIndexChange(cur.chunk, "a");
       return;
     }
-    if (views.merge) applyChunk(views.merge, cur.index, "a");
-    else revertUnifiedChunk(views.b, cur.chunk);
+    if (views.merge) applyToFile(views.merge, cur.index, "a");
+    else revertInFile(views.b, cur.chunk);
   };
 
   const stageChunk = async () => {
@@ -2116,7 +2134,7 @@ function TwoPaneDiff({
     const view = side === "a" ? views.a : views.b;
     const index = chunkAt(merge.chunks, side, view.state.selection.main.head, view.state.doc.length);
     if (index < 0) return false;
-    applyChunk(merge, index, source);
+    applyToFile(merge, index, source);
     return true;
   };
   const file = (dir: 1 | -1) => {
@@ -2563,7 +2581,8 @@ function TwoPaneDiff({
                   aria-expanded={!!filesAnchor}
                   onClick={(e) => setFilesAnchor(e.currentTarget)}
                 >
-                  {position.count === 1 ? tx("1 file") : filesCounter(position.index + 1, position.count)}
+                  {counterText ??
+                    (position.count === 1 ? tx("1 file") : filesCounter(position.index + 1, position.count))}
                 </button>
               )}
               {position && filesAnchor && input_.chain && (

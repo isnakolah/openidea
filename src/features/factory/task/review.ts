@@ -37,7 +37,7 @@ export function votedAs(vote: ReviewVote | null): { label: string; icon: string;
     case "approveWithSuggestions":
       return { label: "Approved with suggestions", icon: "check", tone: "ok" };
     case "waitForAuthor":
-      return { label: "Waiting for the author", icon: "clock", tone: "warn" };
+      return { label: "Waiting for the author", icon: "hourglass", tone: "warn" };
     case "reject":
       return { label: "Rejected", icon: "close", tone: "bad" };
     default:

@@ -1,5 +1,5 @@
 /**
- * Build › Build Project state: one build at a time, run by the backend
+ * Build › Build Project state: one build at a time in each folder, run by the backend
  * (`build_run`) with its output streamed into the Build tool window, progress
  * as a cancellable background task and a notification when it finishes.
  * Compiler messages reach the Problems view and editors as `build`
@@ -8,6 +8,9 @@
  * Build tool window open/focus follows Settings › Compiler (`build.openToolWindow` /
  * `build.focusToolWindow`). Before-launch builds pass `activate: false` and stay
  * hidden until a failure. A failed build also selects the first error and opens it.
+ *
+ * The window shows one folder (`useBuildRun`): the project's, or the worktree Build works in. What
+ * was built elsewhere waits in `parked` until that place is shown again.
  */
 import { create } from "zustand";
 import { Channel } from "@tauri-apps/api/core";
@@ -22,15 +25,23 @@ import {
   nextRequestId,
   type BuildEvent,
   type BuildKind,
+  type BuildMark,
   type BuildMessage,
   type BuildResult,
   type BuildSystem,
   type DotnetCommand,
   type RequestId,
+  type RunOwner,
 } from "@/platform/ipc";
-import { useProject } from "@/platform/project";
+import { relativeDir, samePath, useProject } from "@/platform/project";
 import { workflowSettings, type BuildToolWindowWhen } from "@/platform/workflowSettings";
-import { maybeEditorService, notifications, notifyBuildCompleted, toolWindowService } from "@/workbench/contributions";
+import {
+  maybeEditorService,
+  notifications,
+  notifyBuildCompleted,
+  toolWindowService,
+  useWorkPlaces,
+} from "@/workbench/contributions";
 import { cancelTask, removeTask, upsertTask, useTasks } from "@/workbench/tasks";
 import {
   appendConsoleLines,
@@ -41,6 +52,7 @@ import {
   type BuildStatus,
   type ConsoleLine,
 } from "./model";
+import { YOU, beginMark, endMark, markOf, problemPath, refOf, shareMark, workPlaceNow } from "./places";
 
 function whenMatches(when: BuildToolWindowWhen, reason: "start" | "error"): boolean {
   return when === "always" || (when === "onError" && reason === "error");
@@ -48,9 +60,11 @@ function whenMatches(when: BuildToolWindowWhen, reason: "start" | "error"): bool
 
 /**
  * Opens/focuses Build according to settings. `requested` is the caller's
- * `activate` flag: false keeps before-launch builds hidden at start.
+ * `activate` flag: false keeps before-launch builds hidden at start. A build of another place
+ * than the one shown stays out of the way.
  */
-function showBuildWindow(reason: "start" | "error", requested: boolean) {
+function showBuildWindow(reason: "start" | "error", requested: boolean, root: string) {
+  if (!isShown(root)) return;
   // A build's output replaces the Sync tab, as in IDEA.
   useBuildTab.setState({ tab: "build" });
   if (reason === "start" && !requested) return;
@@ -80,6 +94,7 @@ export interface BuildBackend {
     clear: string[],
     onEvent: (e: BuildEvent) => void,
     cmake: string | null,
+    place: string | null,
   ): Promise<BuildResult>;
   compileFile(
     file: string,
@@ -123,10 +138,10 @@ export interface BuildBackend {
 }
 
 const tauriBackend: BuildBackend = {
-  run(kind, file, request, clear, onEvent, cmake) {
+  run(kind, file, request, clear, onEvent, cmake, place) {
     const channel = new Channel<BuildEvent>();
     channel.onmessage = onEvent;
-    return call(commands.buildRun(kind, file, cmake, request, clear, channel));
+    return call(commands.buildRun(kind, file, cmake, place, request, clear, channel));
   },
   compileFile(file, request, clear, onEvent) {
     const channel = new Channel<BuildEvent>();
@@ -170,6 +185,10 @@ export function setBuildBackend(b: BuildBackend | null) {
 }
 
 export interface BuildState {
+  /** The folder that is built; `null` while nothing was. */
+  root: string | null;
+  /** That folder when it is a worktree of the project, `null` for the project's own. */
+  place: string | null;
   request: RequestId | null;
   kind: BuildKind | null;
   /** Module file or folder of a Build Module, `null` for the project. */
@@ -189,6 +208,14 @@ export interface BuildState {
   status: BuildStatus | null;
   message: string | null;
   durationMs: number | null;
+  /** How far it is, 0 to 1, when its tool says so. */
+  share: number | null;
+  endedMs: number | null;
+  by: RunOwner | null;
+  /** Shown from the record of builds: somebody else built, or it was before this window opened. */
+  recorded: boolean;
+  /** Errors of a recorded build that are only counted. */
+  more: number;
   messages: BuildMessage[];
   lines: ConsoleLine[];
   /** Lines dropped from the front by `MAX_CONSOLE_LINES`. */
@@ -202,6 +229,8 @@ export interface BuildState {
 }
 
 export const INITIAL: BuildState = {
+  root: null,
+  place: null,
   request: null,
   kind: null,
   file: null,
@@ -215,6 +244,11 @@ export const INITIAL: BuildState = {
   status: null,
   message: null,
   durationMs: null,
+  share: null,
+  endedMs: null,
+  by: null,
+  recorded: false,
+  more: 0,
   messages: [],
   lines: [],
   dropped: 0,
@@ -224,6 +258,131 @@ export const INITIAL: BuildState = {
 };
 
 export const useBuildRun = create<BuildState>(() => INITIAL);
+
+/** The builds of the places that are not shown. */
+const parked = new Map<string, BuildState>();
+/** Finished builds kept there at most; the output of each may be long. */
+const MAX_PARKED = 8;
+
+const projectRoot = () => useProject.getState().project?.root ?? "";
+/** The folder Build works in now. */
+const workRoot = () => workPlaceNow()?.root ?? projectRoot();
+/** `root` when it is a worktree of the project. */
+const placeOf = (root: string) => (samePath(root, projectRoot()) ? null : root);
+
+/** Until something was built, the window is the project's. */
+const shownRoot = () => useBuildRun.getState().root ?? projectRoot();
+const isShown = (root: string) => samePath(shownRoot(), root);
+
+const read = (root: string): BuildState =>
+  isShown(root) ? useBuildRun.getState() : (parked.get(root) ?? { ...INITIAL, root, place: placeOf(root) });
+
+function write(root: string, patch: Partial<BuildState>) {
+  if (isShown(root)) useBuildRun.setState(patch);
+  else parked.set(root, { ...read(root), ...patch });
+}
+
+/** Shows the last build of `root` in the window; the one shown until now is kept. */
+export function showBuildOf(root: string) {
+  if (isShown(root)) return;
+  const shown = useBuildRun.getState();
+  if (shown.status !== null) {
+    parked.set(shownRoot(), shown);
+    const finished = [...parked].filter(([, s]) => s.request === null);
+    for (const [old] of finished.slice(0, Math.max(0, finished.length - MAX_PARKED))) parked.delete(old);
+  }
+  const next = read(root);
+  parked.delete(root);
+  useBuildRun.setState(next);
+}
+
+/** The place the window last went along with. */
+let followed: string | null = null;
+
+/** Whether Build can't start where it works now. */
+const syncRunning = () => setContext(BUILD_RUNNING, isBuilding());
+
+const taskIdOf = (place: string | null) => (place === null ? BUILD_TASK_ID : `${BUILD_TASK_ID}:${place}`);
+
+function statusOf({ running, result }: BuildMark): BuildStatus {
+  if (running) return "running";
+  return result === "passed" ? "success" : result === "failed" ? "failed" : "cancelled";
+}
+
+/** What the record says about a build this window did not make. There is no output, only the errors. */
+function recordedBuild(mark: BuildMark): BuildState {
+  const { root } = mark;
+  const messages = mark.problems.map((p): BuildMessage => {
+    const at = { line: p.line ?? 0, col: p.column ?? 0 };
+    const path = p.file === null ? null : problemPath(root, p.file);
+    return {
+      severity: "error",
+      text: p.message,
+      path,
+      range: path !== null && p.line !== null ? { start: at, end: at } : null,
+      code: null,
+    };
+  });
+  return {
+    ...INITIAL,
+    root,
+    place: placeOf(root),
+    kind: "build",
+    title: tx("Build"),
+    status: statusOf(mark),
+    share: mark.share,
+    endedMs: mark.endedMs,
+    by: mark.by,
+    recorded: true,
+    more: mark.more,
+    messages,
+    lines: mark.running ? [] : [{ kind: "system", text: tx("The output of this build was not kept.") }],
+  };
+}
+
+/** Shows what the record knows of the shown place, unless this window's own build there is newer. */
+function showRecorded(root: string) {
+  if (!isShown(root)) return;
+  const mark = markOf(root);
+  const s = useBuildRun.getState();
+  if (!mark?.known || s.request !== null) return;
+  if (s.status !== null && !s.recorded) {
+    const theirs = mark.by !== null && mark.by.kind !== "you";
+    // A followed build has its output, and lacks only who built and when.
+    if (theirs && s.endedMs === null && s.status === statusOf(mark)) {
+      if (mark.endedMs !== null || s.share !== mark.share)
+        useBuildRun.setState({ by: mark.by, endedMs: mark.endedMs, share: mark.share });
+      return;
+    }
+    if (!theirs || (!mark.running && (mark.endedMs ?? 0) <= (s.endedMs ?? 0))) return;
+  }
+  const next = recordedBuild(mark);
+  if (s.recorded && s.status === next.status && s.endedMs === next.endedMs && s.share === next.share) return;
+  useBuildRun.setState(next);
+}
+
+/**
+ * The window goes along with the place Build works in, and with what others build there. Without a
+ * factory there is one place, and the window keeps the person's own output.
+ */
+export function followPlace() {
+  const root = workRoot();
+  if (!root) return;
+  if (useWorkPlaces.getState().factory) {
+    if (followed !== root) showBuildOf(root);
+    showRecorded(root);
+  } else if (followed !== null && followed !== root) showBuildOf(root);
+  followed = root;
+  syncRunning();
+}
+
+/** Build › Open Build Window: the last build of `root`, whoever made it. */
+export function openBuildWindow(root: string) {
+  showBuildOf(root);
+  if (useBuildRun.getState().status === null) showRecorded(root);
+  useBuildTab.setState({ tab: "build" });
+  toolWindowService().show("build", true);
+}
 
 const TITLES: Record<BuildKind, string> = { build: "Build", rebuild: "Rebuild", artifacts: "Build Artifacts" };
 
@@ -269,7 +428,7 @@ export function applyBuildEvents(
         pendingMessages.push(e.message);
         break;
       case "progress":
-        state = { ...state, message: e.message };
+        state = { ...state, message: e.message, share: e.fraction ?? state.share };
         break;
     }
   }
@@ -294,17 +453,43 @@ export function applyBuildEvent(s: BuildState, e: BuildEvent): Partial<BuildStat
     case "message":
       return { messages: [...s.messages, e.message] };
     case "progress":
-      return { message: e.message };
+      return { message: e.message, share: e.fraction ?? s.share };
   }
 }
 
-export function isBuilding(): boolean {
-  return useBuildRun.getState().status === "running";
+/** Whether this window builds `root`, or the place Build works in. */
+export function isBuilding(root = workRoot()): boolean {
+  const s = read(root);
+  return s.status === "running" && s.request !== null;
+}
+
+/** The state of a build that starts in `root`, and what is said about it elsewhere. */
+function beginBuild(
+  root: string,
+  activate: boolean,
+  state: Partial<BuildState> & { request: RequestId; title: string },
+) {
+  if (activate || root === workRoot()) showBuildOf(root);
+  const place = placeOf(root);
+  const { files } = read(root);
+  write(root, { ...INITIAL, root, place, by: YOU, status: "running", files, ...state });
+  setContext(BUILD_LAST_STATUS, null);
+  syncRunning();
+  showBuildWindow("start", activate, root);
+  upsertTask({
+    id: taskIdOf(place),
+    title: state.title,
+    message: state.message ?? null,
+    fraction: null,
+    done: false,
+    cancel: () => backend.cancel(state.request),
+  });
 }
 
 /**
- * Builds the project (`file` null) or the module containing `file`. Saves all
- * documents first; a second build while one runs is ignored (IDEA disables the actions).
+ * Builds the project (`file` null) or the module containing `file`; `place` is a worktree of the
+ * project to build instead of its own folder. Saves all documents first; a second build of the same
+ * folder while one runs is ignored (IDEA disables the actions).
  */
 export async function startBuild(
   kind: BuildKind,
@@ -312,34 +497,20 @@ export async function startBuild(
   activate = true,
   cmake: string | null = null,
   initialTitle: string | null = null,
+  place: string | null = null,
 ): Promise<BuildResult | null> {
-  if (isBuilding() || !useProject.getState().project) return null;
+  if (!useProject.getState().project) return null;
+  const root = place === null || placeOf(place) === null ? projectRoot() : place;
+  if (isBuilding(root)) return null;
   const request = nextRequestId();
   const taskTitle = initialTitle?.trim() || TITLES[kind];
-  const preparing = tx("Preparing build…");
-  const cancel = () => backend.cancel(request);
-  const previous = useBuildRun.getState().files;
-  useBuildRun.setState({
-    ...INITIAL,
-    request,
-    kind,
-    file,
-    cmake,
-    title: taskTitle,
-    status: "running",
-    message: preparing,
-    files: previous,
-  });
-  setContext(BUILD_LAST_STATUS, null);
-  setContext(BUILD_RUNNING, true);
-  showBuildWindow("start", activate);
-  upsertTask({ id: BUILD_TASK_ID, title: taskTitle, message: preparing, fraction: null, done: false, cancel });
+  beginBuild(root, activate, { request, kind, file, cmake, title: taskTitle, message: tx("Preparing build…") });
+  beginMark(root, true);
   return executeBuild(
     request,
     taskTitle,
-    { kind, file, userInitiated: activate },
-    (files, onEvent) => backend.run(kind, file, request, files, onEvent, cmake),
-    cancel,
+    { root, kind, file, userInitiated: activate, counts: file === null ? "whole" : "part" },
+    (files, onEvent) => backend.run(kind, file, request, files, onEvent, cmake, placeOf(root)),
   );
 }
 
@@ -348,22 +519,16 @@ export async function startBuild(
  * second build while one runs is ignored (IDEA disables the actions).
  */
 export async function startCompileFile(file: string, activate = true): Promise<BuildResult | null> {
-  if (isBuilding() || !useProject.getState().project) return null;
+  const root = projectRoot();
+  if (!useProject.getState().project || isBuilding(root)) return null;
   const request = nextRequestId();
   const taskTitle = "Compile File";
-  const cancel = () => backend.cancel(request);
-  const previous = useBuildRun.getState().files;
-  useBuildRun.setState({ ...INITIAL, request, kind: null, file, title: taskTitle, status: "running", files: previous });
-  setContext(BUILD_LAST_STATUS, null);
-  setContext(BUILD_RUNNING, true);
-  showBuildWindow("start", activate);
-  upsertTask({ id: BUILD_TASK_ID, title: taskTitle, message: null, fraction: null, done: false, cancel });
+  beginBuild(root, activate, { request, kind: null, file, title: taskTitle });
   return executeBuild(
     request,
     taskTitle,
-    { kind: "compileFile", file, userInitiated: activate },
+    { root, kind: "compileFile", file, userInitiated: activate, counts: null },
     (files, onEvent) => backend.compileFile(file, request, files, onEvent),
-    cancel,
   );
 }
 
@@ -375,21 +540,15 @@ async function startDotnetTask(
   state: Pick<Partial<BuildState>, "formatVerify" | "publishOptions" | "dotnetCommand" | "rerunAction">,
   invoke: (request: RequestId, previous: string[], onEvent: (e: BuildEvent) => void) => Promise<BuildResult>,
 ): Promise<BuildResult | null> {
-  if (isBuilding() || !useProject.getState().project) return null;
+  const root = projectRoot();
+  if (!useProject.getState().project || isBuilding(root)) return null;
   const request = nextRequestId();
-  const cancel = () => backend.cancel(request);
-  const previous = useBuildRun.getState().files;
-  useBuildRun.setState({ ...INITIAL, request, file, ...state, title: taskTitle, status: "running", files: previous });
-  setContext(BUILD_LAST_STATUS, null);
-  setContext(BUILD_RUNNING, true);
-  showBuildWindow("start", true);
-  upsertTask({ id: BUILD_TASK_ID, title: taskTitle, message: null, fraction: null, done: false, cancel });
-  return executeBuild(
-    request,
-    taskTitle,
-    { kind, file, userInitiated: true },
-    (files, onEvent) => invoke(request, files, onEvent),
-    cancel,
+  // Of these only a build says how the folder is; one of a project below it says so when it fails.
+  const counts = kind !== "dotnetBuild" ? null : relativeDir(root, file) === "" ? "whole" : "part";
+  beginBuild(root, true, { request, file, ...state, title: taskTitle });
+  if (counts) beginMark(root, true);
+  return executeBuild(request, taskTitle, { root, kind, file, userInitiated: true, counts }, (files, onEvent) =>
+    invoke(request, files, onEvent),
   );
 }
 
@@ -459,24 +618,34 @@ const DOTNET_SUMMARIES = {
 type DotnetTask = keyof typeof DOTNET_SUMMARIES;
 const isDotnetTask = (kind: string): kind is DotnetTask => kind in DOTNET_SUMMARIES;
 
-/** The latest build: its channel may still deliver output after its result (see `executeBuild`). */
-let currentBuild: RequestId | null = null;
+/** The latest build of each folder: its channel may still deliver output after its result (see `executeBuild`). */
+const currentBuilds = new Map<string, RequestId>();
 
 /** Streams one backend build into the Build tool window until it finishes. */
 async function executeBuild(
   request: RequestId,
   taskTitle: string,
-  meta: { kind: "compileFile" | DotnetTask | BuildKind; file: string | null; userInitiated: boolean },
+  meta: {
+    root: string;
+    kind: "compileFile" | DotnetTask | BuildKind;
+    file: string | null;
+    userInitiated: boolean;
+    /** What it says about its folder: how all of it is, only that a part fails, or nothing. */
+    counts: "whole" | "part" | null;
+  },
   invoke: (previous: string[], onEvent: (e: BuildEvent) => void) => Promise<BuildResult>,
-  cancel: () => void,
 ): Promise<BuildResult | null> {
-  const ownsBuild = () => useBuildRun.getState().request === request;
-  currentBuild = request;
+  const { root } = meta;
+  const place = placeOf(root);
+  const taskId = taskIdOf(place);
+  const cancel = () => backend.cancel(request);
+  const ownsBuild = () => read(root).request === request;
+  currentBuilds.set(root, request);
   // Tauri delivers a channel message over 8 KiB through an async fetch and holds the later ones back
   // to keep their order, so output can still arrive after the command's result. It belongs to this
   // build until another build (or a launch build) takes the window; messages and progress are complete
   // in the result by then.
-  const accepts = () => currentBuild === request;
+  const accepts = () => currentBuilds.get(root) === request;
   let finished = false;
   await maybeEditorService()
     ?.saveAll()
@@ -491,14 +660,12 @@ async function executeBuild(
     const events = queue;
     queue = [];
     if (!accepts() || !events.length) return;
-    const s = applyBuildEvents(
-      useBuildRun.getState(),
-      events,
-      (e) => !finished || e.kind === "output" || e.kind === "step",
-    );
-    useBuildRun.setState(s);
-    if (!finished && s.message)
-      upsertTask({ id: BUILD_TASK_ID, title: taskTitle, message: s.message, fraction: null, done: false, cancel });
+    const s = applyBuildEvents(read(root), events, (e) => !finished || e.kind === "output" || e.kind === "step");
+    write(root, s);
+    if (finished) return;
+    if (meta.counts) shareMark(root, s.share);
+    if (s.message)
+      upsertTask({ id: taskId, title: taskTitle, message: s.message, fraction: s.share, done: false, cancel });
   };
   const onEvent = (e: BuildEvent) => {
     if (!accepts()) return;
@@ -506,14 +673,20 @@ async function executeBuild(
     timer ??= setTimeout(flush, 16);
   };
 
+  const end = (status: BuildStatus) => {
+    if (!meta.counts) return;
+    const how = status === "success" ? "passed" : status === "failed" ? "failed" : "stopped";
+    endMark(root, how, read(root).messages, meta.counts === "whole");
+  };
+
   let result: BuildResult | null = null;
   try {
-    result = await invoke(useBuildRun.getState().files, onEvent);
+    result = await invoke(read(root).files, onEvent);
     if (!ownsBuild()) return null;
     flush();
     finished = true;
     const status: BuildStatus = result.success ? "success" : "failed";
-    useBuildRun.setState({
+    write(root, {
       status,
       title: result.title,
       system: result.system,
@@ -521,25 +694,29 @@ async function executeBuild(
       durationMs: result.durationMs,
       files: messageFiles(result.messages),
       message: null,
+      share: null,
+      endedMs: Date.now(),
     });
+    end(status);
     const fixed = isDotnetTask(meta.kind) ? DOTNET_SUMMARIES[meta.kind] : null;
     const summary = fixed ? fixed[result.success ? 0 : 1] : finishSummary(result);
     const offerOutput =
       !result.success || result.warnings > 0 || (meta.userInitiated && !getContext()["toolWindow.build.visible"]);
     notifications().notify({
       group: "run",
-      level: result.success ? (result.warnings ? "warning" : "info") : "error",
+      level: result.success ? "info" : "error",
       title: summary,
-      key: "build-finished",
+      body: elsewhere(place),
+      key: noticeKey(place),
       // A failure stays until it is handled; the status bar shows each error at its place.
       sticky: result.success ? false : undefined,
-      actions: offerOutput ? [{ label: "Show Build", run: () => toolWindowService().show("build", true) }] : undefined,
+      actions: offerOutput ? [{ label: "Show Build", run: () => openBuildWindow(root) }] : undefined,
       problems: result.success ? undefined : buildProblems(result.messages),
     });
     if (result.success) {
-      // The .NET tool window's other commands leave nothing for listeners (HotSwap, deployment,
-      // the Unit Tests window) to pick up; its Build does.
-      if (!isDotnetTask(meta.kind) || meta.kind === "dotnetBuild")
+      // Listeners (HotSwap, deployment, the Unit Tests window) work with the project's own output, not
+      // a worktree's. The .NET tool window's other commands leave nothing for them; its Build does.
+      if (place === null && (!isDotnetTask(meta.kind) || meta.kind === "dotnetBuild"))
         notifyBuildCompleted({
           kind: meta.kind === "dotnetBuild" ? "build" : meta.kind,
           file: meta.file,
@@ -547,48 +724,62 @@ async function executeBuild(
           userInitiated: meta.userInitiated,
         });
     } else {
-      showFailure();
+      showFailure(root);
     }
   } catch (e) {
     if (!ownsBuild()) return null;
     flush();
     finished = true;
     if (isCancelled(e)) {
-      useBuildRun.setState({ status: "cancelled", files: [], message: null });
+      write(root, { status: "cancelled", files: [], message: null, share: null, endedMs: Date.now() });
+      end("cancelled");
     } else {
       const recovery = goSdkRecovery(e);
       const text = recovery?.body ?? (e instanceof Error ? e.message : String(e));
-      useBuildRun.setState((s) => ({
+      const s = read(root);
+      write(root, {
         status: "failed",
         files: [],
         message: null,
+        share: null,
+        endedMs: Date.now(),
         ...withOutput(s, `${text}\n`, "err"),
         messages: [...s.messages, { severity: "error", text, path: null, range: null, code: null }],
-      }));
+      });
+      end("failed");
       notifications().notify({
         group: "run",
         level: "error",
         title: "Build failed",
         body: text,
         actions: recovery?.actions,
-        key: "build-finished",
+        key: noticeKey(place),
       });
-      showFailure();
+      showFailure(root);
     }
   } finally {
     clearTimeout(timer);
     if (ownsBuild()) {
-      useBuildRun.setState({ request: null });
+      write(root, { request: null });
       setContext(
         BUILD_LAST_STATUS,
-        result?.success ? "success" : useBuildRun.getState().status === "cancelled" ? "cancelled" : "failed",
+        result?.success ? "success" : read(root).status === "cancelled" ? "cancelled" : "failed",
       );
-      setContext(BUILD_RUNNING, false);
-      upsertTask({ id: BUILD_TASK_ID, title: taskTitle, message: null, fraction: 1, done: true });
+      syncRunning();
+      upsertTask({ id: taskId, title: taskTitle, message: null, fraction: 1, done: true });
     }
   }
   return result;
 }
+
+/** Where it was built, for a notice about another folder than the project's own. */
+function elsewhere(place: string | null): string | undefined {
+  if (place === null) return undefined;
+  const ref = refOf(place);
+  return tx`In ${ref}`;
+}
+
+const noticeKey = (place: string | null) => (place === null ? "build-finished" : `build-finished:${place}`);
 
 /** A failed build's errors with a place in code, for the status bar's news. */
 function buildProblems(messages: readonly BuildMessage[]) {
@@ -620,9 +811,11 @@ export function followLaunchBuild(
 ): LaunchBuildFollower {
   const taskId = `launch-build:${request}`;
   const cancel = () => backend.cancel(request);
+  // A launch is built in the project's own folder: its classes are resolved there.
+  const root = projectRoot();
   let owned = false;
   let done = false;
-  const ownsBuild = () => owned && useBuildRun.getState().request === request;
+  const ownsBuild = () => owned && read(root).request === request;
   let queue: BuildEvent[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   const flush = () => {
@@ -631,17 +824,21 @@ export function followLaunchBuild(
     const events = queue;
     queue = [];
     if (!ownsBuild() || !events.length) return;
-    useBuildRun.setState(applyBuildEvents(useBuildRun.getState(), events));
+    const s = applyBuildEvents(read(root), events);
+    write(root, s);
+    shareMark(root, s.share);
   };
   const take = () => {
-    if (owned || isBuilding()) return;
+    if (owned || isBuilding(root)) return;
     owned = true;
-    currentBuild = null;
-    const previous = useBuildRun.getState().files;
-    useBuildRun.setState({ ...INITIAL, request, kind: "build", title, status: "running", files: previous });
+    currentBuilds.delete(root);
+    if (root === workRoot()) showBuildOf(root);
+    const { files } = read(root);
+    write(root, { ...INITIAL, root, by: YOU, request, kind: "build", title, status: "running", files });
     setContext(BUILD_LAST_STATUS, null);
-    setContext(BUILD_RUNNING, true);
-    showBuildWindow("start", false);
+    syncRunning();
+    beginMark(root, false);
+    showBuildWindow("start", false, root);
   };
   return {
     onEvent(e) {
@@ -660,11 +857,13 @@ export function followLaunchBuild(
       upsertTask({ id: taskId, title, message: null, fraction: 1, done: true });
       if (!ownsBuild()) return;
       flush();
-      const { messages } = useBuildRun.getState();
-      useBuildRun.setState({ status, request: null, message: null });
+      const { messages } = read(root);
+      write(root, { status, request: null, message: null, share: null, endedMs: Date.now() });
       setContext(BUILD_LAST_STATUS, status);
-      setContext(BUILD_RUNNING, false);
-      if (status === "failed" && messages.length) showFailure();
+      syncRunning();
+      // It builds what the launch needs, which may be one module.
+      endMark(root, status === "success" ? "passed" : status === "failed" ? "failed" : "stopped", messages, false);
+      if (status === "failed" && messages.length) showFailure(root);
     },
   };
 }
@@ -686,25 +885,28 @@ export function selectBuildNode(key: string | null) {
  * A failed build may open/focus the tool window (per settings), then selects
  * the first error and navigates to it, as IDEA does by default.
  */
-function showFailure() {
-  showBuildWindow("error", true);
+function showFailure(root: string) {
+  if (!isShown(root)) return;
+  showBuildWindow("error", true, root);
   const first = firstError(useBuildRun.getState().messages);
   if (!first) return;
   selectBuildNode(first.key);
   navigateToMessage(first.message, true);
 }
 
-export function stopBuild() {
-  const { request } = useBuildRun.getState();
-  if (request == null) return;
+/** Stops the build of `root`, or of the place Build works in. */
+export function stopBuild(root = workRoot()) {
+  const { request, place } = read(root);
+  if (request === null) return;
   // Through the task, so its progress says "Cancelling…" until the build has stopped.
-  if (useTasks.getState().tasks.some((t) => t.id === BUILD_TASK_ID && t.cancel)) cancelTask(BUILD_TASK_ID);
+  const task = taskIdOf(place);
+  if (useTasks.getState().tasks.some((t) => t.id === task && t.cancel)) cancelTask(task);
   else backend.cancel(request);
 }
 
-/** Runs the last build again (the tool window's rerun button). */
+/** Runs the shown build again, in its own folder (the tool window's Build Again). */
 export function rerunBuild() {
-  const { kind, file, cmake, formatVerify, publishOptions, dotnetCommand, rerunAction } = useBuildRun.getState();
+  const { kind, file, cmake, formatVerify, publishOptions, dotnetCommand, rerunAction, place } = useBuildRun.getState();
   if (rerunAction && file) {
     void executeAction(rerunAction, file);
     return Promise.resolve(null);
@@ -712,14 +914,18 @@ export function rerunBuild() {
   if (formatVerify !== null && file) return startDotnetFormat(file, formatVerify);
   if (publishOptions && file) return startDotnetPublish(file, publishOptions);
   if (dotnetCommand && file) return startDotnetCommand(file, dotnetCommand.command, dotnetCommand.options);
-  if (!kind) return file ? startCompileFile(file) : startBuild("build", null);
-  return startBuild(kind, file, true, cmake);
+  if (!kind) return file ? startCompileFile(file) : startBuild("build", null, true, null, null, place);
+  return startBuild(kind, file, true, cmake, null, place);
 }
 
 export function resetBuildRun() {
-  currentBuild = null;
-  stopBuild();
-  removeTask(BUILD_TASK_ID);
+  currentBuilds.clear();
+  for (const { root, place, request } of [useBuildRun.getState(), ...parked.values()]) {
+    if (request !== null) stopBuild(root ?? projectRoot());
+    removeTask(taskIdOf(place));
+  }
+  parked.clear();
+  followed = null;
   setContext(BUILD_RUNNING, false);
   setContext(BUILD_LAST_STATUS, null);
   useBuildRun.setState(INITIAL);

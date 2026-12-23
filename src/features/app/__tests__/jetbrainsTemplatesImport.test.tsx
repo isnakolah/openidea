@@ -180,7 +180,7 @@ it("reports malformed template XML without losing existing templates", async () 
   expect(screen.queryByRole("button", { name: "Import" })).not.toBeInTheDocument();
   expect(notify).toHaveBeenCalledWith(
     expect.objectContaining({
-      level: "warning",
+      level: "info",
       title: "No settings OpenIDEA can import were found",
       body: "templates/Python.xml",
     }),

@@ -87,7 +87,10 @@ import {
   pluginOwnerFromConfig,
   runExecutors,
   useRunExecutors,
+  useWorkPlaces,
 } from "@/workbench/contributions";
+import { endText } from "./owner";
+import { RunOwner } from "./RunOwner";
 import { ContributedToolbar } from "@/workbench/ContributedToolbar";
 import { TomcatSessionPanel } from "./TomcatSessionPanel";
 
@@ -241,6 +244,8 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
   }, [selectedTest, rt, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const agent = useMemo(() => runAgent(session.config), [session.config]);
+  // With a factory `RunOwner` says this for every run, whoever started it.
+  const hasOwner = useWorkPlaces((s) => s.factory);
   const readyLine = useAgentTabs((s) => readyLineOf(session, s.ready));
   const logFiles = useMemo(() => parsePluginLogFiles(session.config), [session.config]);
   const logOwner = useMemo(() => pluginOwnerFromConfig(session.config), [session.config]);
@@ -279,7 +284,9 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
 
   const consoleColumn = (
     <div className={styles.consoleColumn}>
-      {agent && showLifecycle && <AgentRunHeader session={session} agent={agent} ready={readyLine !== null} />}
+      {agent && showLifecycle && !hasOwner && (
+        <AgentRunHeader session={session} agent={agent} ready={readyLine !== null} />
+      )}
       {logOwner && logFiles.length > 0 && (
         <Tabs
           variant="compact"
@@ -774,16 +781,7 @@ export function AgentRunHeader({ session, agent, ready }: { session: RunSession;
       ? tx`Run configuration ${name} · started by ${who} at ${at}`
       : tx`Run configuration ${name} · started by an agent at ${at}`;
   const state = agentTabState(session);
-  const status =
-    state === "running"
-      ? ready
-        ? tx("Running · ready")
-        : tx("Running")
-      : state === "stopped"
-        ? tx("Stopped by you")
-        : session.status === "failed"
-          ? tx("Did not start")
-          : tx`Finished · exit ${session.exitCode ?? "?"}`;
+  const status = state === "running" ? (ready ? tx("Running · ready") : tx("Running")) : endText(session);
   return (
     <div className={styles.agentRunHeader}>
       <span className={styles.agentRunMeta} title={meta}>
@@ -875,6 +873,7 @@ export function RunView() {
   const id = "session" in current ? current.session.id : current.trace.id;
   return (
     <div className={styles.root}>
+      {"session" in current && <RunOwner key={id} session={current.session} />}
       <div
         className={styles.panel}
         role="tabpanel"

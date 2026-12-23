@@ -73,7 +73,7 @@
 
 .tasks td {
   padding: 6px 8px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
   line-height: 17px;
   vertical-align: top;
 }

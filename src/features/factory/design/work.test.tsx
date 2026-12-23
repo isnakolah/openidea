@@ -82,8 +82,8 @@ describe("the list", () => {
     await show("options");
     const rows = within(screen.getByRole("navigation", { name: "Designs" })).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual([
-      "Shop closed message2 options, waits for you#52",
-      "Photo menu3 screens, built#45",
+      "Shop closed message2 options, waits for youCRT-733",
+      "Photo menu3 screens, builtCRT-741",
       "Table plan2 screens, built#43",
       "Deposit at bookingBeing drawn#50",
     ]);
@@ -166,7 +166,15 @@ describe("two options", () => {
     expect(button("Options")).toHaveAttribute("aria-current", "step");
     await press("Brief");
     expect(screen.getByText("The menu stays readable.")).toBeInTheDocument();
-    expect(screen.getByText("From #52 and CRT-733")).toBeInTheDocument();
+    expect(screen.getByText("From CRT-733")).toBeInTheDocument();
+  });
+
+  it("name the ticket once when the task's card is not on the board", async () => {
+    await show("options");
+    const cards = factory.cards.filter((c) => c.id !== 52);
+    act(() => useFactory.setState({ factory: { ...factory, cards } }));
+    await press("Brief");
+    expect(screen.getByText("From CRT-733")).toBeInTheDocument();
   });
 });
 
@@ -305,8 +313,13 @@ describe("what was built", () => {
     ]);
     await waitFor(() => expect(button("Chosen")).toHaveFocus());
     expect(screen.getByText("Sent back, being built again")).toBeInTheDocument();
+    expect(notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: "info", body: "The Builder works on CRT-733 again." }),
+    );
     await press("Built");
-    expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: "It is not built yet." }));
+    expect(notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: "It is not built yet.", body: "CRT-733 is being built now." }),
+    );
   });
 });
 

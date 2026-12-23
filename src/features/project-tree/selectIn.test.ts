@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 describe("Reveal in Finder from a remote window", () => {
-  it("warns instead of asking this desktop's file manager for the server's path", async () => {
+  it("says so instead of asking this desktop's file manager for the server's path", async () => {
     const notify = vi.fn();
     provideNotificationService({ notify });
     disposers.push(registerProjectActions(), () => setContext("projectOpen", false));
@@ -71,13 +71,13 @@ describe("Reveal in Finder from a remote window", () => {
     useRemote.setState({ session: SSH });
     await executeAction("project.revealInFinder", "/p/src/a.ts");
     expect(revealItemInDir).not.toHaveBeenCalled();
-    expect(notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ level: "warning" }));
+    expect(notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ level: "info" }));
 
     notify.mockClear();
     useLspPopup.setState({ popup: null });
     await executeAction("navigate.showFilePath", "/p/src/a.ts");
     expect(useLspPopup.getState().popup).toBeNull();
-    expect(notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ level: "warning" }));
+    expect(notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ level: "info" }));
 
     useRemote.setState({ session: null });
     await executeAction("project.revealInFinder", "/p/src/a.ts");

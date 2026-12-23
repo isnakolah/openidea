@@ -421,7 +421,7 @@ describe("openFileLink", () => {
     ipc.commands.findFiles.mockResolvedValue([]);
     await openFileLink(fileLink("gone.php:1"), "/p");
     expect(workbench.openFile).not.toHaveBeenCalled();
-    expect(workbench.notify).toHaveBeenCalledWith({ level: "warning", title: "File not found", body: "gone.php" });
+    expect(workbench.notify).toHaveBeenCalledWith({ level: "info", title: "File not found", body: "gone.php" });
   });
 });
 

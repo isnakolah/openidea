@@ -6,12 +6,13 @@
  */
 import { useState } from "react";
 import { runRemote } from "@/features/vcs/ops";
-import { discoverRoots } from "@/features/vcs/store";
+import { discoverRoots, readStatusOf } from "@/features/vcs/store";
 import { tx } from "@/platform/i18n";
 import { call, commands, nextRequestId, type Commit_Serialize, type Remote } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { basename, useProject } from "@/platform/project";
 import { Checkbox, Dialog, Input, T } from "@/ui";
+import { FilePickFields, useFilePick, type PickedFiles } from "@/ui/FilePickDialog";
 import { notifications } from "@/workbench/contributions";
 import { errorMessage, rest } from "../api/client";
 import { refreshConnection, useGhRepository } from "../data/repository";
@@ -116,24 +117,16 @@ interface NewFile {
 
 type Push = { kind: "commits"; branch: string; commits: Commit_Serialize[] } | { kind: "files"; files: NewFile[] };
 
-interface Confirmed {
-  /** Absolute paths. */
-  files: string[];
-  message: string;
-}
-
-function ConfirmDialog(props: { target: string; form: ShareForm; push: Push; onDone: (v: Confirmed | null) => void }) {
-  const files = props.push.kind === "files" ? props.push.files : [];
-  const [checked, setChecked] = useState(() => new Set(files.map((f) => f.path)));
-  const [message, setMessage] = useState("Initial commit");
-  const toggle = (f: string, on: boolean) =>
-    setChecked((s) => {
-      const next = new Set(s);
-      if (on) next.add(f);
-      else next.delete(f);
-      return next;
-    });
-  const ok = props.push.kind === "commits" || (checked.size > 0 && !!message.trim());
+/** The files by their absolute paths. */
+function ConfirmDialog(props: {
+  target: string;
+  form: ShareForm;
+  push: Push;
+  onDone: (v: PickedFiles | null) => void;
+}) {
+  const files = props.push.kind === "files" ? props.push.files.map((f) => ({ path: f.path, label: f.rel })) : [];
+  const pick = useFilePick(files);
+  const ok = props.push.kind === "commits" || pick.ready;
   const { target } = props;
   const { remote } = props.form;
   return (
@@ -147,7 +140,7 @@ function ConfirmDialog(props: { target: string; form: ShareForm; push: Push; onD
           label: "Create and Push",
           role: "default",
           disabled: !ok,
-          onClick: () => props.onDone({ files: [...checked], message }),
+          onClick: () => props.onDone({ files: [...pick.checked], message: pick.message }),
         },
         { label: "Cancel", role: "cancel" },
       ]}
@@ -177,28 +170,7 @@ function ConfirmDialog(props: { target: string; form: ShareForm; push: Push; onD
             </ul>
           </>
         ) : (
-          <>
-            <div className={styles.fieldLabel}>
-              <T>Files of the initial commit:</T>
-            </div>
-            <ul className={styles.shareList} aria-label={tx("Files to commit")}>
-              {files.map((f) => (
-                <li key={f.path}>
-                  <Checkbox label={f.rel} checked={checked.has(f.path)} onChange={(on) => toggle(f.path, on)} />
-                </li>
-              ))}
-            </ul>
-            <label className={styles.fieldLabel}>
-              <T>Commit message:</T>
-            </label>
-            <textarea
-              aria-label={tx("Commit message")}
-              className={styles.textarea}
-              rows={2}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-            />
-          </>
+          <FilePickFields files={files} pick={pick} />
         )}
       </div>
     </Dialog>
@@ -207,7 +179,7 @@ function ConfirmDialog(props: { target: string; form: ShareForm; push: Push; onD
 
 /** The repository holding the project folder (the folder itself or one above it), once there is one. */
 async function projectRepository(root: string): Promise<string | null> {
-  const roots = await call(commands.vcsRoots()).catch(() => []);
+  const roots = (await call(commands.vcsRoots()).catch(() => [])).filter((r) => !r.place);
   return containingRoot(
     root,
     roots.map((r) => r.root),
@@ -282,12 +254,12 @@ export async function shareProject(): Promise<void> {
         }
       : {
           kind: "files",
-          files: (await call(commands.vcsStatus()))
+          files: (await readStatusOf(repo!))
             .filter((f) => f.path.startsWith(repo!) && (f.unstaged === "untracked" || f.staged === "added"))
             .map((f) => ({ path: f.path, rel: f.relPath }))
             .sort((a, b) => a.rel.localeCompare(b.rel)),
         };
-    const confirmed = await openDialog<Confirmed>((done) => (
+    const confirmed = await openDialog<PickedFiles>((done) => (
       <ConfirmDialog target={`${user.login}/${name}`} form={form} push={push} onDone={done} />
     ));
     if (!confirmed) return;

@@ -45,8 +45,8 @@ function counterPicture(rev: string): string {
 }
 
 /** Answers what the diff viewer reads of the sample's commits and worktree; everything else goes on as before. */
-function serveFiles() {
-  const worktree = orderWorktree();
+export function serveFiles(commit?: string) {
+  const worktree = orderWorktree(commit);
   putFiles(worktree, LATE_TREE);
   const there = new Map(Object.entries(worktree).map(([path, text]) => [`${LATE_TREE}/${path}`, text.length]));
   setInvokeRoute((command, args) => {

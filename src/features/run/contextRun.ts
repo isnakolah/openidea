@@ -192,7 +192,7 @@ export async function debugBinary(
   if (!getAction("debug.startConfig")) {
     notifications().notify({
       group: "run",
-      level: "warning",
+      level: "info",
       title: "Debugger is not available",
       key: "run-no-debugger",
     });

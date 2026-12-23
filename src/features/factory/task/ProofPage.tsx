@@ -1,6 +1,7 @@
 /** Recorded evidence of no single check, on its own page: what it proves first, the raw record last. */
 import { useTx } from "@/platform/i18n";
 import type { Proof } from "@/platform/ipc";
+import { worded } from "../shared/hostWords";
 import { proofInFull, proofName } from "../shared/proof-name";
 import { useFactory } from "../store";
 import { Card, CheckRow } from "./parts";
@@ -27,7 +28,7 @@ function Proves({ proof, task }: { proof: Proof; task: number }) {
 export function ProofPage({ proof, task }: { proof: Proof; task: number }) {
   return (
     <div className={styles.document}>
-      <h1 title={proofInFull(proof)}>{proofName(proof)}</h1>
+      <h1 title={proofInFull(proof)}>{worded(proofName(proof))}</h1>
       <ProofFacts proof={proof} />
       {proof.kind !== "log" && <Proves proof={proof} task={task} />}
       <ProofContent proof={proof} />

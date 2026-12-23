@@ -1,6 +1,7 @@
 /**
  * The box a comment is written in, under a task and under a review: the words, the files that go
  * with them, where they go, and Improve With Claude. Whom it sends to is its owner's business.
+ * It floats over the end of a page, or stands `docked` in a bar of its owner's.
  */
 import clsx from "clsx";
 import {
@@ -17,6 +18,7 @@ import { open as pickFiles } from "@/platform/dialog";
 import { useTx } from "@/platform/i18n";
 import { basename } from "@/platform/project";
 import { Icon, IconButton, Menu, tooltipAttrs } from "@/ui";
+import { mo } from "@/ui/motion";
 import { notifications } from "@/workbench/contributions";
 import { refused, setDraft } from "../store";
 import { improve, MOST_TO_IMPROVE } from "./improve";
@@ -101,7 +103,9 @@ export function useAddedFiles(after: () => void) {
     name: basename(path),
     drop: () => setFiles((now) => now.filter((f) => f !== path)),
   }));
-  return { files, chips, add, clear: () => setFiles([]) };
+  /** Files that were not sent after all come back, before what was added since. */
+  const putBack = (back: readonly string[]) => setFiles((now) => [...new Set([...back, ...now])]);
+  return { files, chips, add, clear: () => setFiles([]), putBack };
 }
 
 export interface Added {
@@ -162,6 +166,16 @@ export function Where<T extends string>({
   );
 }
 
+/** A command in words among the box's icons. `tip` says what it does. */
+export function WordButton({ label, tip, onClick }: { label: string; tip: string; onClick: () => void }) {
+  const tx = useTx();
+  return (
+    <button type="button" className={styles.undo} onClick={onClick} {...tooltipAttrs(tip)}>
+      {tx(label)}
+    </button>
+  );
+}
+
 interface WriteBoxProps extends Omit<ComponentProps<"form">, "onSubmit" | "children"> {
   fieldRef: RefObject<HTMLTextAreaElement | null>;
   text: string;
@@ -183,6 +197,16 @@ interface WriteBoxProps extends Omit<ComponentProps<"form">, "onSubmit" | "child
   over?: ReactNode;
   /** After Add Files: more to add, and where it goes. */
   tools?: ReactNode;
+  /** The look of a box in a bar: where it goes and the hint come first, then what can be added. */
+  docked?: boolean;
+  /** Docked: where it goes, before the hint. */
+  start?: ReactNode;
+  /** Docked: in the frame, over the words. */
+  top?: ReactNode;
+  /** The whole sentence of a short hint. */
+  hintTip?: string;
+  /** The name its words travel from when they are sent. */
+  moName?: string;
 }
 
 export function WriteBox({
@@ -201,6 +225,11 @@ export function WriteBox({
   onSend,
   over,
   tools,
+  docked,
+  start,
+  top,
+  hintTip,
+  moName,
   className,
   ...form
 }: WriteBoxProps) {
@@ -224,17 +253,31 @@ export function WriteBox({
       onSend();
     }
   };
+  const adding = (
+    <>
+      <IconButton
+        icon="plus"
+        title="Add Files"
+        disabled={!!addOff}
+        onClick={onAdd}
+        {...(addOff ? tooltipAttrs(addOff) : {})}
+      />
+      {tools}
+    </>
+  );
   return (
     <form
       {...form}
-      className={clsx(styles.box, className)}
+      className={clsx(docked ? styles.docked : styles.box, className)}
       onSubmit={(e) => {
         e.preventDefault();
         onSend();
       }}
     >
       {over}
+      {top}
       <textarea
+        {...(moName ? mo(moName) : {})}
         rows={1}
         placeholder={placeholder}
         aria-label={placeholder}
@@ -256,27 +299,14 @@ export function WriteBox({
         </ul>
       )}
       <div className={styles.tools}>
-        <IconButton
-          icon="plus"
-          title="Add Files"
-          disabled={!!addOff}
-          onClick={onAdd}
-          {...(addOff ? tooltipAttrs(addOff) : {})}
-        />
-        {tools}
-        <span className={styles.hint} role="status">
+        {docked ? start : adding}
+        <span className={styles.hint} role="status" {...tooltipAttrs(hintTip, undefined, true)}>
           {hint}
         </span>
         {improving.own !== null && !busy && (
-          <button
-            type="button"
-            className={styles.undo}
-            onClick={improving.putBack}
-            {...tooltipAttrs("Put your own words back")}
-          >
-            {tx("Undo Improve")}
-          </button>
+          <WordButton label="Undo Improve" tip="Put your own words back" onClick={improving.putBack} />
         )}
+        {docked && adding}
         {improves && (
           <IconButton
             icon={busy ? "stop" : "optimize-prompt"}

@@ -7,7 +7,9 @@ import { tx, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, MemoryHit, MemoryKind, Message, TaskDetail } from "@/platform/ipc";
 import { Button, Dialog, EmptyState, Icon, Kbd, SearchField, Select, Spinner, T } from "@/ui";
 import { when } from "../shared/format";
+import { worded, wordedAs } from "../shared/hostWords";
 import { MessageView } from "../shared/Message";
+import { nameOf, taskName, taskTitle, withNames } from "../shared/names";
 import { StateTag, Tag, voiceOf } from "../shared/ui";
 import { loadTask, recreateWorkspace, useFactory } from "../store";
 import { marked, openHit, search, startSearch, useSearch, wordsOf, type Period } from "./search";
@@ -47,7 +49,7 @@ function Hit({
   }, [on]);
   const where = [
     hit.who ? tx(voiceOf(hit.who)) : tx(KINDS[hit.kind].word),
-    ...(hit.task === null ? [] : [`#${hit.task}${hit.taskTitle ? ` ${hit.taskTitle}` : ""}`]),
+    ...(hit.task === null ? [] : [`${taskName(hit.task)}${hit.taskTitle ? ` ${hit.taskTitle}` : ""}`]),
     when(hit.atMs),
   ].join(" · ");
   return (
@@ -70,7 +72,7 @@ function Hit({
         {(hit.why.length > 0 || hit.partial) && (
           <span className={styles.why}>
             {hit.partial && <Tag tone="warning">Partial history</Tag>}
-            {hit.why.join(" · ")}
+            {hit.why.map((why) => withNames(wordedAs("found", why))).join(" · ")}
           </span>
         )}
       </span>
@@ -98,7 +100,7 @@ function Preview({ hit, words }: { hit: MemoryHit; words: readonly string[] }) {
     <div className={styles.preview} aria-label={tx("The place it was found")} role="region">
       {card && (
         <header>
-          <span className={styles.muted}>#{card.id}</span>
+          <span className={styles.muted}>{nameOf(card)}</span>
           <b>{card.title}</b>
           <StateTag state={card.state} />
           <span className={styles.grow} />
@@ -200,7 +202,7 @@ export function exchangeOf(detail: TaskDetail, message: Message | undefined): Ex
   for (const [id, title] of linked)
     out.push({
       icon: "link",
-      title: `#${id}`,
+      title: taskName(id),
       detail: title || tx("Linked task"),
       open: ["factory.task.open", { task: id }],
     });
@@ -277,7 +279,7 @@ export function MemoryPopup({ factory }: { factory: FactorySnapshot }) {
           value={s.task === null ? "" : String(s.task)}
           options={[
             { value: "", label: "Any task" },
-            ...tasks.map((c) => ({ value: String(c.id), label: `#${c.id} ${c.title}`, verbatim: true })),
+            ...tasks.map((c) => ({ value: String(c.id), label: taskTitle(c, factory), verbatim: true })),
           ]}
           onChange={(v) => void search({ task: chosen(v) })}
         />
@@ -317,7 +319,7 @@ export function MemoryPopup({ factory }: { factory: FactorySnapshot }) {
       <div className={clsx(styles.memoryBody, styles.memory)}>
         <div className={styles.hits} role="listbox" aria-label={tx("Results")} tabIndex={0} onKeyDown={onKeyDown}>
           {s.error ? (
-            <EmptyState title="The history could not be searched">{s.error}</EmptyState>
+            <EmptyState title="The history could not be searched">{worded(s.error)}</EmptyState>
           ) : s.hits === null ? (
             <EmptyState title={s.busy ? "Searching…" : "Search everything the factory remembers"}>
               {s.busy ? (

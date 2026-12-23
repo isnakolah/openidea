@@ -3,18 +3,40 @@ import clsx from "clsx";
 import { Fragment, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import type { LeadChange, Member, Role, TaskPriority, TaskSize, TaskState } from "@/platform/ipc";
+import type {
+  FactorySnapshot,
+  LeadChange,
+  Member,
+  Role,
+  TaskCard,
+  TaskPriority,
+  TaskSize,
+  TaskState,
+} from "@/platform/ipc";
 import { Icon, tooltipAttrs } from "@/ui";
 import { AgentsBar } from "@/workbench/AgentsBar";
 import { useFactory } from "../store";
+import { useKnownTicket } from "../task/jira";
 import { worded, wordedRow } from "./hostWords";
 import { memberWord } from "./mentions";
+import { refsOf, type Span } from "./message-blocks";
+import { useTaskName, withNames } from "./names";
 import { codeName } from "./proof-name";
 import { RoleFace } from "./RoleFace";
+import { cardOfTicket, taskOfTicket, ticketOf } from "./ticketSummary";
 import { inOneVoice } from "./voice";
 import styles from "./ui.module.css";
 
-const ROLES: readonly Role[] = ["lead", "builder", "tester", "designer", "architect", "reviewer", "specialist"];
+const ROLES: readonly Role[] = [
+  "lead",
+  "builder",
+  "committer",
+  "tester",
+  "designer",
+  "architect",
+  "reviewer",
+  "specialist",
+];
 
 /** "Builder-1" → builder; anyone else on the team is a specialist. */
 export function roleOf(name: string): Role {
@@ -198,23 +220,139 @@ export function MeterBar({ value, label }: { value: number; label: string }) {
   );
 }
 
-/** `#42`, or `#42 Finish mobile checkout`; opens the task. */
+/** The task of this number, also one that is set aside. */
+const cardIn = (factory: FactorySnapshot | null | undefined, id: number): TaskCard | undefined =>
+  factory?.cards.find((c) => c.id === id) ?? factory?.setAside.find((c) => c.id === id);
+
+/** `CRT-733`, `#42`, or `#42 Finish mobile checkout`; opens the task. */
 export function TaskRef({ id, title }: { id: number; title?: string }) {
-  const known = useFactory((s) => s.factory?.cards.find((c) => c.id === id)?.title);
+  const name = useTaskName(id);
+  const known = useFactory((s) => cardIn(s.factory, id)?.title);
+  return (
+    <button
+      type="button"
+      className={clsx(styles.link, !title && styles.whole)}
+      onClick={(e) => {
+        e.stopPropagation();
+        void executeAction("factory.task.open", { task: id });
+      }}
+      {...tooltipAttrs(title ? undefined : known, undefined, true)}
+      data-tooltip-focus=""
+      aria-description={title ? undefined : known}
+    >
+      {name}
+      {title ? ` ${title}` : ""}
+    </button>
+  );
+}
+
+/** A task's number in a sentence: its name as a link, or as written when the board has no such task. */
+function KnownTask({ id }: { id: number }) {
+  const known = useFactory((s) => !!cardIn(s.factory, id));
+  return known ? <TaskRef id={id} /> : `#${id}`;
+}
+
+/** The board knows this key, or another one of the same Jira project. */
+function knowsProject(factory: FactorySnapshot | null | undefined, key: string): boolean {
+  if (!factory) return false;
+  const project = key.slice(0, key.lastIndexOf("-") + 1);
+  return (
+    [...factory.cards, ...factory.setAside].some((c) => ticketOf(c)?.startsWith(project)) ||
+    !!factory.tickets?.some((t) => t.key.startsWith(project))
+  );
+}
+
+export const useKnowsTicket = (key: string): boolean => useFactory((s) => key !== "" && knowsProject(s.factory, key));
+
+/** The title of ticket `key` from the board or from when it was read last. It is not read for this. */
+function useTicketTitle(key: string): string | undefined {
+  const read = useKnownTicket(key)?.summary;
+  const card = useFactory((s) => s.factory && (taskOfTicket(s.factory, key) ?? cardOfTicket(s.factory, key)));
+  return card?.title ?? read;
+}
+
+/** "CRT-741": opens the team's task for that ticket, else the ticket. `children`: other words for the same link. */
+export function TicketRef({ name, children }: { name: string; children?: ReactNode }) {
+  const known = useKnowsTicket(name);
+  const title = useTicketTitle(name);
+  const tip = children === title ? undefined : title;
+  if (!known) return children ?? name;
+  return (
+    <button
+      type="button"
+      className={clsx(styles.link, !children && styles.whole)}
+      onClick={(e) => {
+        e.stopPropagation();
+        const { factory } = useFactory.getState();
+        const task = factory && taskOfTicket(factory, name);
+        if (task) void executeAction("factory.task.open", { task: task.id });
+        else void executeAction("factory.ticket.open", { key: name });
+      }}
+      {...tooltipAttrs(tip, undefined, true)}
+      data-tooltip-focus=""
+      aria-description={tip}
+    >
+      {children ?? name}
+    </button>
+  );
+}
+
+function MessageLink({ id, message }: { id: number; message: string }) {
+  const tx = useTx();
+  const task = useTaskName(id);
   return (
     <button
       type="button"
       className={styles.link}
       onClick={(e) => {
         e.stopPropagation();
-        void executeAction("factory.task.open", { task: id });
+        void executeAction("factory.task.showMessage", { message, task: id });
       }}
-      {...tooltipAttrs(title ? undefined : known, undefined, true)}
     >
-      #{id}
-      {title ? ` ${title}` : ""}
+      {tx`a message on ${task}`}
     </button>
   );
+}
+
+/** What a sentence refers to, as a link; undefined for any other span. */
+export function refOf(span: Span): ReactNode {
+  switch (span.type) {
+    case "task":
+      return <KnownTask id={Number(span.text)} />;
+    case "ticket":
+      return <TicketRef name={span.text} />;
+    case "message":
+      return <MessageLink id={span.task} message={span.id} />;
+    default:
+      return undefined;
+  }
+}
+
+const STOPS = /^[.,;:!?)]+/;
+
+/** Spans one after the other. A stop or a bracket after a link stays on its line. */
+export function inLine(spans: readonly Span[], view: (span: Span) => ReactNode): ReactNode[] {
+  const out: ReactNode[] = [];
+  for (let i = 0; i < spans.length; i++) {
+    const span = spans[i]!;
+    const next = spans[i + 1];
+    const stop = next?.type === "text" && refOf(span) !== undefined && STOPS.exec(next.text);
+    if (!stop) {
+      out.push(<Fragment key={i}>{view(span)}</Fragment>);
+      continue;
+    }
+    out.push(
+      <Fragment key={i}>
+        <span className={styles.whole}>
+          {view(span)}
+          {stop[0]}
+        </span>
+        {next.text.slice(stop[0].length)}
+      </Fragment>,
+    );
+    i++;
+  }
+  return out;
 }
 
 /** The tooltip of code that is shown by its name. */
@@ -224,7 +362,7 @@ export const codeInFull = (code: string) => (codeName(code) === code ? {} : tool
 export function CodeText({ children: text }: { children: string }) {
   // The factory's own words follow the language.
   useTx();
-  const children = worded(text);
+  const children = useFactory((s) => withNames(worded(text), s.factory));
   if (!children.includes("`")) return children;
   return children.split(/`([^`\n]+)`/).map((part, i) =>
     i % 2 === 0 ? (
@@ -238,7 +376,10 @@ export function CodeText({ children: text }: { children: string }) {
   );
 }
 
-/** Text with its `code` set as code and its #42 turned into links. `names`: it is about the team's members. */
+/**
+ * Text with its `code` set as code, and its tasks and tickets turned into links with their names.
+ * `names`: it is about the team's members.
+ */
 export function LinkedText({ children: text, names }: { children: string; names?: boolean }) {
   // "The team" and the factory's own words follow the language.
   useTx();
@@ -251,25 +392,8 @@ export function LinkedText({ children: text, names }: { children: string; names?
   });
 }
 
-/** A full stop or comma after a number stays on its line. */
 function Links({ children }: { children: string }) {
-  const cards = useFactory((s) => s.factory?.cards);
-  const known = (id: number) => cards?.some((c) => c.id === id);
-  return children.split(/(#\d+[.,;:!?)]*)/).map((part, i) => {
-    const [, number = "", rest] = /^#(\d+)(.*)$/.exec(part) ?? [];
-    if (i % 2 === 0 || !known(Number(number))) return part;
-    const link = <TaskRef id={Number(number)} />;
-    return rest ? (
-      // oxlint-disable-next-line react/no-array-index-key -- a number can come twice in one text
-      <span key={i} className={styles.whole}>
-        {link}
-        {rest}
-      </span>
-    ) : (
-      // oxlint-disable-next-line react/no-array-index-key -- a number can come twice in one text
-      <Fragment key={i}>{link}</Fragment>
-    );
-  });
+  return inLine(refsOf(children), (s) => refOf(s) ?? (s.type === "mention" ? `@${s.text}` : "text" in s ? s.text : ""));
 }
 
 /** A factory page's own row: beside the views of the agents' tab, or over the page where there are none. */

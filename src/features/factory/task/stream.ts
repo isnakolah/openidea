@@ -1,28 +1,50 @@
-/** A task's activity as rows: what was said, what changed its state, what people wrote outside, what waits. */
-import type { Decision, Message, TaskComment, TaskDetail, TaskState } from "@/platform/ipc";
+/** A task's activity as rows: what was said, what people wrote outside, what waits, and what happened. */
+import { tx as txNow } from "@/platform/i18n";
+import type { Decision, LeadChange, Member, Message, TaskComment, TaskDetail } from "@/platform/ipc";
+import type { CommentCardView } from "../shared/CommentCard";
+import { authorOf } from "../shared/comments";
+import { bytes, now } from "../shared/format";
+import { calledIn } from "../shared/mentions";
 import { isEvent } from "../shared/Message";
-import { mentionsOf } from "../shared/mentions";
-import { stateWord } from "../shared/ui";
+import { askedFor } from "../shared/onWord";
+import type { ActivityTab } from "./activityState";
+import type { HistoryKind, HistoryLine } from "./historyLines";
+import type { PageOf } from "./pageOf";
 
-export type StreamRow = { id: string; atMs: number } &
-  /** `note`: what else the line that recorded the move says. */
+/** `who`: the name the row is found under, in the person's language; "" when nobody is known to have done it. */
+export type StreamRow = { id: string; atMs: number; who: string } &
+  /** `undo`: what the line tells can still be taken back. */
   (
-    | { type: "status"; state: TaskState; note?: string }
+    | { type: "history"; line: HistoryLine; undo?: LeadChange }
     | { type: "message"; message: Message }
-    | { type: "event"; message: Message }
     | { type: "question"; decision: Decision }
-    | { type: "cleanup"; freedBytes: number }
     | { type: "comment"; comment: TaskComment }
+    /** A comment on a ticket the team has no task for. */
+    | { type: "note"; view: CommentCardView }
   );
 
-export type StreamFilter = "all" | "you" | "comments" | "team" | "changes";
+/** What the activity is narrowed to. An empty set leaves everything in. */
+export interface ActivityView {
+  tab: ActivityTab;
+  who: ReadonlySet<string>;
+  /** Kinds of event; they count in History alone. */
+  kinds: ReadonlySet<HistoryKind>;
+}
 
-/** Two records of one moment: the line the factory writes when a task moves, and the move itself. */
+/** Words that are not posted yet have no time: they are the newest. */
+const NOT_YET = Number.MAX_SAFE_INTEGER;
+/** Two records of one moment: the line the factory writes, and what it is about. */
 const SAME_MS = 2_000;
+/** What two sources noted of one move, each when it learned of it. */
+const NEAR_MS = 2 * 60_000;
 
-/** What brought the task to a state stands before the line that says so. */
-const rank = (row: StreamRow) =>
-  row.type === "status" ? 1 : row.type === "message" && ["handoff", "result"].includes(row.message.kind) ? 0 : 2;
+/** Of what happened at one moment: what brought the task to a state, then the state, then what followed. */
+function rank(row: StreamRow): number {
+  if (row.type === "message") return ["handoff", "result"].includes(row.message.kind) ? 0 : 3;
+  if (row.type !== "history") return 3;
+  const { kind } = row.line;
+  return kind === "pullRequest" || kind === "decision" ? 1 : kind === "status" ? 2 : 3;
+}
 
 /** The task's questions, each once; the factory's own copy is the newer one. */
 export function questionsOf(detail: TaskDetail, all: readonly Decision[]): Decision[] {
@@ -30,74 +52,178 @@ export function questionsOf(detail: TaskDetail, all: readonly Decision[]): Decis
   return [...mine, ...detail.decisions.filter((d) => !mine.some((o) => o.id === d.id))];
 }
 
-const MOVE = /^\*\*(?:Moved|Back) to ([\w ]+)\*\*(?: · (.+))?$/;
-const STATES: readonly TaskState[] = ["planned", "building", "testing", "review", "done"];
-
-/** "**Moved to Testing**": a line that says nothing but the state the task came to. */
-function moveIn(m: Message): { id: string; atMs: number; state: TaskState; note?: string } | null {
-  const [, word, note] = (isEvent(m) && MOVE.exec(m.text)) || [];
-  const state = STATES.find((s) => stateWord(s).toLowerCase() === word?.toLowerCase());
-  return state ? { id: m.id, atMs: m.atMs, state, ...(note && { note }) } : null;
+/** Whether `m` says nothing but the answer the question's own row and the history show. */
+function repeatsAnswer(m: Message, asked: ReadonlyMap<string, Decision>): boolean {
+  const d = m.decision === null ? undefined : asked.get(m.decision);
+  if (!d) return false;
+  // The question itself, as the team wrote it down.
+  if (m.author !== "You") return true;
+  const chosen = d.options.find((o) => o.id === d.answer);
+  const text = m.text.trim();
+  return text === "" || text === d.answer || text === chosen?.label;
 }
 
-function statusRows({ card, moves, messages }: TaskDetail): StreamRow[] {
-  const recorded = moves?.map((m, i) => ({ ...m, id: `status-${i}` }));
-  // Waiting for the person is said by the question itself.
-  const shown = (recorded?.length ? recorded : messages.flatMap((m) => moveIn(m) ?? [])).filter(
-    (m) => m.state !== "needsYou",
-  );
-  const rows = shown
-    .filter((m, i) => m.state !== shown[i - 1]?.state)
-    .map((m): StreamRow => ({ type: "status", ...m }));
-  if (rows.length || card.state === "needsYou") return rows;
-  // A task older than the record knows only where it is now.
-  return [{ type: "status", id: "status-0", atMs: card.sinceMs, state: card.state }];
+const KINDS: readonly (readonly [RegExp, HistoryKind])[] = [
+  [/^\*\*(?:Moved|Back) to /, "status"],
+  [/^Linked [A-Z][A-Z0-9]*-\d|\b(?:worktree|branch|commit)/i, "code"],
+  [/\bpull request\b/i, "pullRequest"],
+  [/\bJira\b/, "jira"],
+  [/\b(?:answered|approved|declined)\b/i, "decision"],
+];
+const kindOf = (text: string): HistoryKind => KINDS.find(([words]) => words.test(text))?.[1] ?? "status";
+
+const isAbout = (line: HistoryLine, id: string) => line.id === id || line.id.endsWith(`:${id}`);
+const isNear = (line: HistoryLine, { atMs }: { atMs: number }) => Math.abs(line.atMs - atMs) <= NEAR_MS;
+
+/** The line of a change: its own, or the move of the ticket that it made. */
+const isOf = (line: HistoryLine, change: LeadChange) =>
+  isAbout(line, change.id) ||
+  (!!change.ticket && line.id.startsWith("ticket:") && isAbout(line, change.ticket.to) && isNear(line, change));
+
+const SENT_BACK = /^\*\*Back to /;
+
+/** The history, with those lines of the factory's own that it does not tell already. */
+function historyOf(detail: TaskDetail, lines: readonly HistoryLine[], tx: typeof txNow): StreamRow[] {
+  const open = (id: string | null) => detail.changes.find((c) => c.id === id && c.undoable && !c.undone);
+  const undo = new Map<HistoryLine, LeadChange>();
+  for (const change of detail.changes) {
+    const line = lines.find((l) => isOf(l, change));
+    if (line && open(change.id)) undo.set(line, change);
+  }
+  const more: HistoryLine[] = [];
+  const add = (line: HistoryLine, change?: LeadChange) => {
+    more.push(line);
+    if (change) undo.set(line, change);
+  };
+  for (const m of detail.messages.filter(isEvent)) {
+    const kind = kindOf(m.text);
+    const known = lines.find(
+      (l) =>
+        isAbout(l, m.id) ||
+        (m.change !== null && (isAbout(l, m.change) || (l.atMs === m.atMs && l.kind !== "status"))) ||
+        (l.kind === kind && Math.abs(l.atMs - m.atMs) < SAME_MS) ||
+        (SENT_BACK.test(m.text) && l.id.startsWith("back:") && isNear(l, m)),
+    );
+    const change = open(m.change);
+    if (known) {
+      if (change) undo.set(known, change);
+      continue;
+    }
+    const asked = change && askedFor(change);
+    const words = asked ? { detail: tx`You asked: “${asked.words}”` } : {};
+    add({ id: m.id, atMs: m.atMs, kind, who: "", icon: null, text: m.text, ...words }, change);
+  }
+  const { cleanup } = detail;
+  if (cleanup && !lines.some((l) => l.kind === "code" && Math.abs(l.atMs - cleanup.atMs) < SAME_MS))
+    add({
+      id: "cleanup",
+      atMs: cleanup.atMs,
+      kind: "code",
+      who: "",
+      icon: null,
+      text: tx`Worktree removed, ${bytes(cleanup.freedBytes)} freed. The conversation and its proof are kept.`,
+    });
+  return [...lines, ...more].map((line) => told(line, undo.get(line)));
 }
 
-/** Whether `m` is what the Lead said last of work that is done. */
-export function closes({ card, messages, moves }: TaskDetail, m: Message): boolean {
-  if (card.state !== "done" || m.author !== "Lead") return false;
-  const done = moves?.findLast((s) => s.state === "done")?.atMs ?? card.sinceMs ?? 0;
-  return m.atMs >= done && messages.findLast((x) => x.author === "Lead" && !isEvent(x))?.id === m.id;
+const told = (line: HistoryLine, undo?: LeadChange): StreamRow => ({
+  type: "history",
+  id: line.id,
+  atMs: line.atMs,
+  who: line.who,
+  line,
+  ...(undo && { undo }),
+});
+
+export interface StreamSources {
+  /** The questions the project's snapshot holds. */
+  decisions: readonly Decision[];
+  /** What happened, as `historyLines` tells it. */
+  lines: readonly HistoryLine[];
+  members: readonly Member[];
+  /** The comments of a ticket without a task. */
+  notes?: readonly CommentCardView[];
+  /** A component that keeps the rows gives its own, so that they follow the language. */
+  tx?: typeof txNow;
 }
 
-export function rowsOf(detail: TaskDetail, all: readonly Decision[]): StreamRow[] {
-  const questions = questionsOf(detail, all);
+/** Everything about the page's task or ticket, oldest first. */
+export function rowsOf(
+  page: PageOf,
+  { decisions, lines, members, notes = [], tx = txNow }: StreamSources,
+): StreamRow[] {
+  const byTime = (rows: StreamRow[]) => rows.sort((a, b) => a.atMs - b.atMs || rank(a) - rank(b));
+  if (page.kind === "ticket")
+    return byTime([
+      ...lines.toReversed().map((line) => told(line)),
+      ...notes.map((view): StreamRow => ({
+        type: "note",
+        id: view.id,
+        atMs: view.whenMs ?? NOT_YET,
+        who: view.author,
+        view,
+      })),
+    ]);
+  const { detail } = page;
+  const questions = questionsOf(detail, decisions);
   const comments = detail.comments ?? [];
-  const asked = new Set(questions.map((d) => d.id));
+  const asked = new Map(questions.map((d) => [d.id, d]));
   const onCards = new Set(comments.flatMap((c) => c.requests));
-  const status = statusRows(detail);
-  const isMove = (m: Message) =>
-    moveIn(m) !== null || (m.kind === "round" && isEvent(m) && status.some((s) => Math.abs(s.atMs - m.atMs) < SAME_MS));
-  const said = detail.messages
-    .filter((m) => !onCards.has(m.id) && !isMove(m))
-    // A question is a card of its own; the person's answer to it stays a message.
-    .filter((m) => m.author === "You" || m.decision === null || !asked.has(m.decision))
-    .map((message): StreamRow => ({
-      type: isEvent(message) ? "event" : "message",
-      id: message.id,
-      atMs: message.atMs,
-      message,
-    }));
-  const rows: StreamRow[] = [
-    ...status,
-    ...said,
+  const nameOf = (name: string) => tx(calledIn(name, members));
+  return byTime([
+    ...historyOf(detail, lines.toReversed(), tx),
+    ...detail.messages
+      .filter((m) => !isEvent(m) && !onCards.has(m.id) && !repeatsAnswer(m, asked))
+      .map((message): StreamRow => ({
+        type: "message",
+        id: message.id,
+        atMs: message.atMs,
+        who: nameOf(isOwn(message) ? "You" : message.author),
+        message,
+      })),
     ...comments.map((comment): StreamRow => ({
       type: "comment",
       id: comment.id,
-      atMs: comment.atMs ?? comment.draft?.atMs ?? Number.MAX_SAFE_INTEGER,
+      atMs: comment.atMs ?? comment.draft?.atMs ?? NOT_YET,
+      who: comment.own ? tx("You") : authorOf(comment, members),
       comment,
     })),
     ...questions.map((decision): StreamRow => ({
       type: "question",
       id: decision.id,
       atMs: decision.askedMs,
+      who: nameOf(askerOf(decision)),
       decision,
     })),
-  ];
-  const { cleanup } = detail;
-  if (cleanup) rows.push({ type: "cleanup", id: "cleanup", atMs: cleanup.atMs, freedBytes: cleanup.freedBytes });
-  return rows.sort((a, b) => a.atMs - b.atMs || rank(a) - rank(b));
+  ]);
+}
+
+/** Who asks: what the factory asks by itself comes from the Lead. */
+export const askerOf = ({ by }: Decision) => (by === "Factory" ? "Lead" : by);
+
+/** The person's own words, also those the Lead passed on from its conversation. */
+const isOwn = (m: Message) => m.author === "You" || !!m.through;
+
+/** The tab a row is in besides All. */
+export function tabOf(row: StreamRow): Exclude<ActivityTab, "all"> {
+  switch (row.type) {
+    case "history":
+      return "history";
+    case "question":
+      return "team";
+    case "comment":
+      return row.comment.source === "teamReview" ? "team" : "comments";
+    case "message":
+      return isOwn(row.message) ? "comments" : "team";
+    default:
+      return "comments";
+  }
+}
+
+export function matches(row: StreamRow, { tab, who, kinds }: ActivityView): boolean {
+  if (tab !== "all" && tabOf(row) !== tab) return false;
+  if (who.size && !who.has(row.who)) return false;
+  return tab !== "history" || !kinds.size || (row.type === "history" && kinds.has(row.line.kind));
 }
 
 /** The team stands still, or words are not posted, until the person says something. */
@@ -106,35 +232,15 @@ export const isWaiting = (row: StreamRow): boolean =>
     ? row.decision.state === "waiting"
     : row.type === "comment" && (row.comment.state === "waitsForYou" || row.comment.state === "replyWaits");
 
-const NEWS = new Set<TaskComment["state"]>(["new", "waitsForYou", "repliedToYou", "replyWaits"]);
-const LANDS = new Set<Message["kind"]>(["landed", "manualEdit"]);
-
-export function matches(row: StreamRow, filter: StreamFilter): boolean {
-  if (filter === "all") return true;
-  if (row.type === "question") return filter === "you";
-  if (row.type === "comment") {
-    const { source, state } = row.comment;
-    if (filter === "comments") return source !== "teamReview";
-    return filter === "you" ? NEWS.has(state) : filter === "team" && source === "teamReview";
-  }
-  if (row.type === "status" || row.type === "cleanup") return filter === "team" || filter === "changes";
-  const { message: m } = row;
-  if (filter === "team") return true;
-  if (filter === "changes")
-    return LANDS.has(m.kind) || (m.candidate !== null && (m.kind === "handoff" || m.kind === "result"));
-  return filter === "you" && (m.author === "You" || mentionsOf(m.text).includes("You"));
-}
-
-/** Rows that stay in view however long ago the last change of state was. */
-const LEAST = 4;
+/** Rows that are shown however many there are. */
+const LEAST = 20;
 /** Fewer than this are shown rather than hidden behind a button. */
 const WORTH = 3;
 
-/** How many rows of the beginning are folded: up to the last change of state, but nothing that waits. */
+/** How many rows of the beginning are folded when there are many: nothing that waits. */
 export function foldedOf(rows: readonly StreamRow[]): number {
-  const status = rows.findLastIndex((r) => r.type === "status");
   const waits = rows.findIndex(isWaiting);
-  const to = Math.min(rows.length - LEAST, status < 0 ? rows.length : status, waits < 0 ? rows.length : waits);
+  const to = Math.min(rows.length - LEAST, waits < 0 ? rows.length : waits);
   return to < WORTH ? 0 : to;
 }
 
@@ -142,8 +248,15 @@ export function foldedOf(rows: readonly StreamRow[]): number {
 export const isUnread = (row: StreamRow, seenMs: number | null): boolean =>
   seenMs !== null &&
   row.atMs > seenMs &&
-  row.atMs !== Number.MAX_SAFE_INTEGER &&
-  row.type !== "status" &&
-  row.type !== "cleanup" &&
-  !(row.type === "message" && row.message.author === "You") &&
+  row.atMs !== NOT_YET &&
+  row.type !== "history" &&
+  row.type !== "note" &&
+  !(row.type === "message" && isOwn(row.message)) &&
   !(row.type === "comment" && row.comment.own);
+
+/** When the last thing happened that has a time; 0 when nothing did. */
+export const newestOf = (rows: readonly StreamRow[]): number =>
+  rows.reduce((ms, r) => (r.atMs === NOT_YET ? ms : Math.max(ms, r.atMs)), 0);
+
+/** The day of a row as the number of its midnight. What is not posted yet is of today. */
+export const dayOf = (row: StreamRow): number => new Date(row.atMs === NOT_YET ? now() : row.atMs).setHours(0, 0, 0, 0);

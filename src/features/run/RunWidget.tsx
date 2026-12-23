@@ -1,9 +1,11 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import {
   BarButton,
   Icon,
   IconButton,
+  mo,
+  MotionGroup,
   ToolbarGroup,
   ToolbarGroupDivider,
   ToolbarGroupName,
@@ -11,31 +13,44 @@ import {
 } from "@/ui";
 import { executeAction, getAction } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
-import { useTx } from "@/platform/i18n";
+import { tx, useTx } from "@/platform/i18n";
+import type { RunOwner } from "@/platform/ipc";
 import { shortcutLabel } from "@/platform/keymap";
 import { basename, useProject } from "@/platform/project";
-import { useContributions, useDebugRunSessions, useWebRunConfigs } from "@/workbench/contributions";
-import { ErrorBoundary } from "@/workbench/ErrorBoundary";
+import {
+  notifications,
+  placeOfRoot,
+  useDebugRunSessions,
+  useWebRunConfigs,
+  useWorkPlaces,
+} from "@/workbench/contributions";
 import { kindLabel } from "./configs";
 import { startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
 import { cmakeConfigName, cmakeDebugUnavailable } from "./cmake";
-import { AndroidVariantChooser } from "./AndroidVariantChooser";
 import { currentFlutterDevice, useFlutterDevices } from "@/workbench/flutterDevices";
-import { CMakeProfileChooser } from "./CMakeProfileChooser";
-import { FlutterDeviceChooser } from "./FlutterDeviceChooser";
-import { IosSimulatorChooser } from "./IosSimulatorChooser";
-import { DeviceChooser } from "./DeviceChooser";
 import { useRemoteLabel } from "./remote";
-import { CURRENT_FILE, useRun, isLive, type RunSession } from "./store";
+import { ownerOf, starterOf } from "./owner";
+import {
+  agoText,
+  buildAt,
+  inPlaceText,
+  placeName,
+  placeOfConfig,
+  startedText,
+  stopText,
+  useHostRuns,
+  worktreeAt,
+  type Place,
+} from "./places";
+import { CURRENT_FILE, useRun, isLive, placeOfSession, stopWithoutTab, type RunSession } from "./store";
 import { compoundTargets, selectedTarget } from "./sessionTargets";
 import { isDebugOnly } from "./types";
 import { openUrl } from "./navigate";
-import { showRunConsole, startedByText, usePendingLaunches, useRunProcesses } from "./processes";
-import { RunMark, type RunPhase } from "./RunMark";
+import { doNotStart, isWaiting, showRunConsole, startedByText, usePendingLaunches, useRunProcesses } from "./processes";
+import { markOf, PlaceMark, RunMark, type RunPhase } from "./RunMark";
 import { hostOf, portOf, useWebApps } from "./webApp";
-import { RunningItem } from "./RunningItem";
-import { useShownConfigId } from "./top";
+import { awayRuns, useShownRun } from "./top";
 import styles from "./RunControl.module.css";
 
 /** A new tab of the IDE browser on `url`, or the system browser when there is none. */
@@ -43,6 +58,28 @@ function openInNewTab(url: string) {
   if (getAction("browser.openUrl")) {
     void executeAction("browser.openUrl", { url, reuse: false, focus: true, source: "user" });
   } else void openUrl(url, { outside: true });
+}
+
+/** A task's app opens in its Browser view, any other in a tab of the IDE's browser. */
+function openApp(url: string, place: Place) {
+  const task = place === null ? null : (placeOfRoot(place)?.task ?? null);
+  if (task !== null && getAction("factory.browser.open")) void executeAction("factory.browser.open", { task });
+  else openInNewTab(url);
+}
+
+/** Stopping an agent's run is said once: whoever started it learns it was the person. */
+function sayStopped(name: string, where: string, owner: RunOwner, who: string) {
+  if (owner.kind === "you") return;
+  notifications().notify({
+    group: "run",
+    level: "info",
+    title: !who
+      ? tx`${name} in ${where} is stopped. The agent is told.`
+      : owner.role
+        ? tx`${name} in ${where} is stopped. The ${who} is told.`
+        : tx`${name} in ${where} is stopped. ${who} is told.`,
+    key: `run-stopped-${where}-${name}`,
+  });
 }
 
 /** The run `configId` ended with, when it ended badly; stopping it isn't a failure. */
@@ -66,16 +103,21 @@ interface Slot {
 /**
  * Title bar: one control, one width in every state. It shows the configuration on top: the selected
  * one, or whatever started running after it (`top.ts`). The mark before its name says what it is
- * doing; a short slot appears only when there is something to act on, in Build's place; Run, Debug
- * and Stop never move. The count of other processes sits just before it, outside that width.
+ * doing; a short slot appears only when there is something to act on; Run, Debug and Stop never move.
+ * With a factory it is about one place, the open tab's, and the mark says whose run it is.
  */
 export function RunWidget() {
   const tx = useTx();
   const label = useRemoteLabel();
   const configs = useRun((s) => s.configs);
   // What the control shows and acts on: the selection, or what started running after it was picked.
-  const shownId = useShownConfigId();
-  const sessions = useRun((s) => s.sessions);
+  const { id: shownId, place } = useShownRun();
+  const factory = useWorkPlaces((s) => s.factory);
+  useWorkPlaces((s) => s.places); // The name of the place.
+  const where = placeName(place);
+  const allSessions = useRun((s) => s.sessions);
+  const sessions = allSessions.filter((s) => placeOfSession(s) === place);
+  const hosts = useHostRuns((s) => s.runs);
   const chooserOpen = useRun((s) => s.chooserOpen);
   const topTurn = useRun((s) => s.topTurn);
   const selected = configs.find((c) => c.id === shownId);
@@ -84,31 +126,64 @@ export function RunWidget() {
   // Remote JVM Debug and the like: only Debug applies, as in IDEA.
   const debugOnly = !!selected && isDebugOnly(selected);
   const running = sessions.filter((s) => isLive(s));
-  const debug = useDebugRunSessions((s) => s.sessions);
+  const debug = useDebugRunSessions((s) => s.sessions).filter((s) => placeOfConfig(s.config) === place);
+  const debugPort = useDebugRunSessions(
+    (s) =>
+      s.serviceSessions.find(
+        (d) => d.config.id === shownId && d.status !== "terminated" && placeOfConfig(d.config) === place,
+      )?.httpPort,
+  );
   const compoundRunning = compoundTargets(selected, running, debug);
   // A Flutter configuration's target is its instance on the toolbar's device.
   useFlutterDevices((s) => (selected?.kind === "flutter" ? currentFlutterDevice(s)?.id : null));
-  const target = selectedTarget(shownId, running, debug, selected);
-  const { active, debugging, starting, stopping, launch } = useLaunchFeedback(shownId, target, compoundRunning);
-  const building = useContextKeys((s) => !!s["build.running"]);
+  // A run of the host that no tab here shows: another window's, or an agent's from before this one opened.
+  const away = awayRuns(hosts, allSessions).find((r) => r.configId === shownId && worktreeAt(r.root) === place);
+  const target =
+    selectedTarget(shownId, running, debug, selected) ??
+    (away && !compoundRunning.length
+      ? {
+          name: away.name,
+          startedAt: away.startedMs ?? 0,
+          debug: false,
+          paused: false,
+          status: "running" as const,
+          rerun: () => void executeAction("run.run", "widget"),
+          stop: () => void stopWithoutTab(away.id),
+          resume: () => {},
+        }
+      : null);
+  const { active, debugging, starting, stopping, builds, launch } = useLaunchFeedback(
+    shownId,
+    place,
+    target,
+    compoundRunning,
+  );
+  const buildRuns = useContextKeys((s) => !!s["build.running"]);
+  const building = buildRuns || builds;
+  const waiting = running.find((s) => s.config.id === shownId && isWaiting(s, hosts));
+  const session = running
+    .filter((s) => s.config.id === shownId && !s.backgroundCheck)
+    .sort((a, b) => b.startedAt - a.startedAt)[0];
+  const owner = away && !session ? (away.owner ?? ownerOf(undefined)) : ownerOf(session);
+  const now = useClock(factory && !!target);
   const processCount = useRunProcesses().length;
   // The shown configuration's process an agent started (`execute_run_configuration`).
   const agentSession = running
     .filter((s) => s.config.id === shownId && startedByAgent(s.config))
     .sort((a, b) => b.startedAt - a.startedAt)[0];
-  const web = useWebRunConfigs((s) => s.configs.find((c) => c.id === shownId));
+  // The address of a configuration is that of the project's own run.
+  const web = useWebRunConfigs((s) => (place === null ? s.configs.find((c) => c.id === shownId) : undefined));
   const checkout = useProject((s) => (s.project ? basename(s.project.root) : ""));
   // A Run session's app is tracked until it answers; a debug session's is not.
   const apps = useWebApps((s) => s.apps);
-  const ownApps = Object.values(apps).filter((a) => a.configId === shownId);
+  const ownApps = Object.values(apps).filter((a) => a.configId === shownId && a.place === place);
   const answers = ownApps.length === 0 || ownApps.some((a) => a.answered);
   const failed = active || starting ? null : failedRun(sessions, shownId);
-  // Items that sit in this group (Build): first among the buttons, giving their place to the slot.
-  const grouped = useContributions((s) => s.titleItems);
-  const inGroup = [...grouped.values()].filter((i) => i.group === "run").sort((a, b) => a.priority - b.priority);
 
   const phase: RunPhase = starting
-    ? "starting"
+    ? waiting && target?.status === "starting"
+      ? "waiting"
+      : "starting"
     : stopping
       ? "stopping"
       : target?.paused
@@ -123,7 +198,7 @@ export function RunWidget() {
     : tx(currentFile ? "Current File" : "Select Configuration");
   const host = web ? hostOf(web.url) : "";
   // The kind and a passing state are for the tooltip: the mark already says it runs.
-  const tooltip = [
+  const plainTooltip = [
     !selected
       ? tx("Run/Debug Configurations")
       : !web
@@ -140,7 +215,26 @@ export function RunWidget() {
     .filter(Boolean)
     .join(" · ");
 
+  const who = starterOf(owner);
+  const placeTooltip = (() => {
+    if (!selected && !currentFile) return tx("Run/Debug Configurations");
+    if (phase === "starting" && building) return tx`${name} in ${where}, starts when it is built`;
+    if (phase === "waiting") return tx`${name} in ${where}, waits for memory`;
+    if ((phase === "running" || phase === "paused") && target)
+      return startedText(name, where, owner, who, agoText(Math.max(0, now - target.startedAt)));
+    const state = phase === "starting" ? tx("Starting…") : phase === "stopping" ? tx("Stopping…") : null;
+    return [inPlaceText(name, where), state].filter(Boolean).join(" · ");
+  })();
+  const tooltip = factory ? placeTooltip : plainTooltip;
+
   const slot = ((): Slot | null => {
+    if (phase === "waiting")
+      return {
+        text: tx("Waits"),
+        tone: "warning",
+        tooltip: tx("Memory is at its limit. It starts by itself when there is room"),
+        onClick: () => void executeAction("run.chooseConfig", "select"),
+      };
     if (phase === "paused")
       return {
         text: tx("Paused"),
@@ -158,193 +252,254 @@ export function RunWidget() {
         onClick: () => showRunConsole(failed.id),
       };
     }
-    // An app shows its address once it answers; until then there is nothing to open.
-    if (web && phase === "running" && answers) {
-      const port = portOf(web.url);
+    const served =
+      factory && phase === "running" ? (session?.port ?? away?.port ?? session?.httpPort ?? debugPort) : null;
+    if (served) {
+      const address = `localhost:${served}`;
       return {
-        text: port ? `:${port}` : host,
+        text: `:${served}`,
+        port: true,
+        tone: "link",
+        tooltip: tx`Open ${address} in the Browser`,
+        onClick: () => openApp(`http://${address}`, place),
+      };
+    }
+    // An app shows its address once it answers; until then there is nothing to open.
+    const url = place === null ? answers && web?.url : ownApps.find((a) => a.answered)?.url;
+    if (url && phase === "running") {
+      const [port, at] = [portOf(url), hostOf(url)];
+      return {
+        text: port ? `:${port}` : at,
         port: !!port,
         tone: "link",
-        tooltip: tx`Open ${host} in a new tab`,
-        onClick: () => openInNewTab(web.url),
+        tooltip: factory ? tx`Open ${at} in the Browser` : tx`Open ${at} in a new tab`,
+        onClick: () => (place === null ? openInNewTab(url) : openApp(url, place)),
       };
     }
     return null;
   })();
 
-  const locked = phase === "starting" || phase === "stopping";
+  const locked = phase === "starting" || phase === "waiting" || phase === "stopping";
   // As in IDEA, Run starts another instance of a configuration that allows several.
   const rerun = active && !locked && !selected?.allowParallel;
   const stopAll = () => {
+    if (waiting && phase === "waiting") return doNotStart(waiting);
+    if (factory && active && phase !== "stopping") sayStopped(subject, where, owner, who);
     if (compoundRunning.length) compoundRunning.forEach((s) => s.stop());
     else if (target) target.stop();
     // Only the build the launch waits for exists so far.
-    else if (building) void executeAction("build.stop");
+    else if (building) void executeAction("build.stop", factory ? buildAt(place) : undefined);
   };
   const stoppable = active || (starting && building);
   const subject = selected?.name ?? target?.name ?? "";
+  const mark = markOf(phase, owner);
+  // Titles: the action's name, and with a factory where it acts.
+  const runTitle = selected
+    ? debugOnly
+      ? tx`'${selected.name}' can only be debugged`
+      : factory
+        ? tx`Run ${name} in ${where}`
+        : tx`Run '${selectedName}'`
+    : currentFile
+      ? "Run Current File"
+      : "Run";
+  const debugTitle = selected
+    ? factory
+      ? tx`Debug ${name} in ${where}`
+      : tx`Debug '${selectedName}'`
+    : currentFile
+      ? "Debug Current File"
+      : "Debug";
+  const stopTitle = !(stoppable || phase === "waiting")
+    ? "Stop"
+    : !factory
+      ? tx`Stop '${subject}'`
+      : phase === "waiting"
+        ? tx`Do Not Start ${name}`
+        : active
+          ? stopText(name, where, owner, who)
+          : tx("Stop the build");
 
-  return (
-    <>
-      <CMakeProfileChooser />
-      <AndroidVariantChooser />
-      <FlutterDeviceChooser />
-      <IosSimulatorChooser />
-      <DeviceChooser config={selected} />
-      {/* Before the control, so its coming and going never moves Run, Debug or Stop. */}
-      <RunningItem />
-      <ToolbarGroup
-        aria-label="Run"
-        className={styles.control}
-        data-run-control=""
-        data-run-phase={phase}
-        data-slot={slot ? "" : undefined}
-      >
-        <BarButton
-          variant="title"
-          className={styles.chooser}
-          tooltip={tooltip}
-          aria-label={tooltip}
-          shortcut={shortcutLabel("run.chooseConfig")}
-          aria-haspopup="dialog"
-          aria-expanded={chooserOpen}
-          data-run-chooser=""
-          data-toolbar-icon-dropdown=""
-          onClick={() => void executeAction("run.chooseConfig", "select")}
-        >
+  const chooser = (
+    <BarButton
+      variant="title"
+      className={styles.chooser}
+      tooltip={tooltip}
+      aria-label={tooltip}
+      shortcut={shortcutLabel("run.chooseConfig")}
+      aria-haspopup="dialog"
+      aria-expanded={chooserOpen}
+      data-run-chooser=""
+      data-toolbar-icon-dropdown=""
+      onClick={() => void executeAction("run.chooseConfig", "select")}
+    >
+      {factory ? (
+        <>
+          <span className={styles.markBox} {...mo("run-mark", "fade", { value: mark })}>
+            <PlaceMark phase={phase} owner={owner} />
+          </span>
+          <span className={styles.placeName} data-toolbar-label="" {...mo("run-name", "fade", { value: name })}>
+            {name}
+          </span>
+        </>
+      ) : (
+        <>
           <RunMark
             phase={phase}
             color={agentSession && runAgent(agentSession.config)?.color}
             agent={!!agentSession && !debugging}
           />
           <ToolbarGroupName>{name}</ToolbarGroupName>
-          <Icon name="chevron-down" size={12} className={clsx(styles.chevron, toolbarGroupChevron)} />
+        </>
+      )}
+      <Icon name="chevron-down" size={12} className={clsx(styles.chevron, toolbarGroupChevron)} />
+    </BarButton>
+  );
+
+  return (
+    <ToolbarGroup
+      aria-label="Run"
+      className={styles.control}
+      data-run-control=""
+      data-run-phase={phase}
+      data-slot={slot ? "" : undefined}
+      data-place={factory ? "" : undefined}
+    >
+      {factory ? (
+        <MotionGroup when={[name, mark]} className={styles.placed}>
+          {chooser}
+        </MotionGroup>
+      ) : (
+        chooser
+      )}
+      {slot && (
+        <BarButton
+          variant="title"
+          className={styles.slot}
+          tooltip={slot.tooltip}
+          aria-label={slot.tooltip}
+          data-run-slot={phase}
+          data-tone={slot.tone}
+          onClick={slot.onClick}
+        >
+          <span className={clsx(styles.slotText, slot.port && styles.port)}>{slot.text}</span>
         </BarButton>
-        {slot && (
-          <BarButton
-            variant="title"
-            className={styles.slot}
-            tooltip={slot.tooltip}
-            aria-label={slot.tooltip}
-            data-run-slot={phase}
-            data-tone={slot.tone}
-            onClick={slot.onClick}
-          >
-            <span className={clsx(styles.slotText, slot.port && styles.port)}>{slot.text}</span>
-          </BarButton>
-        )}
-        <ToolbarGroupDivider />
-        {!slot &&
-          inGroup.map((item) => (
-            <span key={item.id} className={styles.grouped} data-title-item={item.id}>
-              <ErrorBoundary name={`title item ${item.id}`}>
-                <item.component />
-              </ErrorBoundary>
-            </span>
-          ))}
-        {phase === "paused" ? (
-          <IconButton
-            icon="resume"
-            size="large"
-            className={styles.button}
-            title="Resume Program"
-            shortcut={shortcutLabel("debug.resume")}
-            onClick={() => target?.resume()}
-          />
-        ) : rerun ? (
-          <IconButton
-            icon={debugging ? "restart-debug" : "rerun"}
-            size="large"
-            className={styles.button}
-            title={tx`Rerun '${subject}'`}
-            shortcut={shortcutLabel("run.run")}
-            disabled={!!target && !target.rerun}
-            onClick={() => void launch("run.run")}
-          />
-        ) : (
-          <IconButton
-            icon="run"
-            size="large"
-            className={clsx(styles.button, styles.run)}
-            title={
-              selected
-                ? debugOnly
-                  ? tx`'${selected.name}' can only be debugged`
-                  : tx`Run '${selectedName}'`
-                : currentFile
-                  ? "Run Current File"
-                  : "Run"
-            }
-            shortcut={shortcutLabel("run.run")}
-            disabled={locked || (!selected && !currentFile) || debugOnly}
-            onClick={() => void launch("run.run")}
-          />
-        )}
+      )}
+      {factory && !slot && <span className={styles.noSlot} />}
+      <ToolbarGroupDivider />
+      {phase === "paused" ? (
         <IconButton
-          icon="debug"
+          icon="resume"
           size="large"
           className={styles.button}
-          title={selected ? tx`Debug '${selectedName}'` : currentFile ? "Debug Current File" : "Debug"}
-          shortcut={shortcutLabel("run.debug")}
-          pressed={active && debugging ? true : undefined}
-          disabled={locked || (!selected && !currentFile) || (!!selected && cmakeDebugUnavailable(selected))}
-          onClick={() => void launch("run.debug")}
+          title="Resume Program"
+          shortcut={shortcutLabel("debug.resume")}
+          onClick={() => target?.resume()}
         />
-        {phase === "stopping" ? (
-          // Until the process exits, the button kills it on the next click (IDEA's Stop turns into Kill process).
-          <button
-            type="button"
-            className={clsx(styles.button, styles.kill)}
-            title={tx`Kill process`}
-            aria-label={tx`Kill process`}
-            onClick={stopAll}
-          >
-            <Icon name="stop" size={16} />
-          </button>
-        ) : (
-          <IconButton
-            icon="stop"
-            size="large"
-            className={clsx(styles.button, styles.stop)}
-            title={stoppable ? tx`Stop '${subject}'` : "Stop"}
-            // With others running the shortcut lists them all instead.
-            shortcut={processCount <= 1 ? shortcutLabel("run.stop") : undefined}
-            disabled={!stoppable}
-            onClick={stopAll}
-          />
-        )}
-        {phase === "starting" && <span className={styles.progress} aria-hidden="true" />}
-        {/* Something that started came to the top: a ring, once (remounted for each change). */}
-        {topTurn > 0 && <span key={topTurn} className={styles.flash} aria-hidden="true" />}
-      </ToolbarGroup>
-    </>
+      ) : rerun ? (
+        <IconButton
+          icon={debugging ? "restart-debug" : "rerun"}
+          size="large"
+          className={styles.button}
+          title={factory ? tx`Rerun ${name} in ${where}` : tx`Rerun '${subject}'`}
+          shortcut={shortcutLabel("run.run")}
+          disabled={!!target && !target.rerun}
+          onClick={() => void launch("run.run")}
+        />
+      ) : (
+        <IconButton
+          icon="run"
+          size="large"
+          className={clsx(styles.button, styles.run)}
+          title={runTitle}
+          shortcut={shortcutLabel("run.run")}
+          disabled={locked || (!selected && !currentFile) || debugOnly}
+          onClick={() => void launch("run.run")}
+        />
+      )}
+      <IconButton
+        icon="debug"
+        size="large"
+        className={styles.button}
+        title={debugTitle}
+        shortcut={shortcutLabel("run.debug")}
+        pressed={active && debugging ? true : undefined}
+        disabled={locked || (!selected && !currentFile) || (!!selected && cmakeDebugUnavailable(selected))}
+        onClick={() => void launch("run.debug")}
+      />
+      {phase === "stopping" ? (
+        // Until the process exits, the button kills it on the next click (IDEA's Stop turns into Kill process).
+        <button
+          type="button"
+          className={clsx(styles.button, styles.kill)}
+          title={tx`Kill process`}
+          aria-label={tx`Kill process`}
+          onClick={stopAll}
+        >
+          <Icon name="stop" size={16} />
+        </button>
+      ) : (
+        <IconButton
+          icon="stop"
+          size="large"
+          className={clsx(styles.button, styles.stop)}
+          title={stopTitle}
+          // With others running the shortcut lists them all instead.
+          shortcut={processCount <= 1 ? shortcutLabel("run.stop") : undefined}
+          disabled={!stoppable && phase !== "waiting"}
+          onClick={stopAll}
+        />
+      )}
+      {phase === "starting" && <span className={styles.progress} aria-hidden="true" />}
+      {/* Something that started came to the top: a ring, once (remounted for each change). */}
+      {topTurn > 0 && <span key={topTurn} className={styles.flash} aria-hidden="true" />}
+    </ToolbarGroup>
   );
+}
+
+/** Now, told again each half minute while something says how long it has been running. */
+function useClock(on: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- the clock catches up at once when it starts again
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [on]);
+  return now;
 }
 
 /** Acknowledges widget clicks before a session exists; session state covers other entry points. */
 function useLaunchFeedback(
   selectedId: string | null,
+  place: Place,
   target: ReturnType<typeof selectedTarget>,
   compoundRunning: ReturnType<typeof compoundTargets>,
 ) {
-  const launching = useRef(new Set<string | null>());
-  const pending = usePendingLaunches((s) => s.pending.find((l) => l.configId === selectedId));
+  const launching = useRef(new Set<string>());
+  const own = usePendingLaunches((s) => s.pending).filter(
+    (l) => l.configId === selectedId && (l.place ?? null) === place,
+  );
+  const pending = own[0];
   const debugging = pending ? pending.debug : !!target?.debug;
   const stopping = target?.status === "stopping" || compoundRunning.some((session) => session.status === "stopping");
   const starting =
     !stopping &&
     (!!pending || target?.status === "starting" || compoundRunning.some((session) => session.status === "starting"));
   const launch = async (action: "run.run" | "run.debug") => {
-    if (launching.current.has(selectedId)) return;
-    launching.current.add(selectedId);
-    const entry = { configId: selectedId, debug: action === "run.debug" };
+    const key = JSON.stringify([selectedId, place]);
+    if (launching.current.has(key)) return;
+    launching.current.add(key);
+    const entry = { configId: selectedId, debug: action === "run.debug", ...(place === null ? {} : { place }) };
     usePendingLaunches.setState((s) => ({ pending: [...s.pending, entry] }));
     try {
       await executeAction(action, "widget");
     } finally {
-      launching.current.delete(selectedId);
+      launching.current.delete(key);
       usePendingLaunches.setState((s) => ({ pending: s.pending.filter((l) => l !== entry) }));
     }
   };
-  return { active: !!target || compoundRunning.length > 0, debugging, starting, stopping, launch };
+  const active = !!target || compoundRunning.length > 0;
+  return { active, debugging, starting, stopping, builds: own.some((l) => l.builds), launch };
 }

@@ -125,7 +125,7 @@
 
 .tile {
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-content);
   border-radius: 8px;
 }
 
@@ -180,7 +180,7 @@
 .box {
   min-width: 0;
   padding: 8px 12px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-content);
   border-radius: 8px;
 }
 
@@ -489,7 +489,7 @@ li:hover > .bar > i,
   box-sizing: border-box;
   height: 59px;
   padding-top: 2px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
 }
 
 .turns + .note {
@@ -638,18 +638,18 @@ li:hover > .bar > i,
 }
 
 .table tbody tr {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
 }
 
 /* ---------------------------------------------------------------- the trace */
 
 .trace {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-content);
   border-radius: 8px;
 }
 
 .trace > li + li {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
 }
 
 .traceTurn {

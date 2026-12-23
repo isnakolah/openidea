@@ -696,6 +696,13 @@ describe("Compare Previous / Next File buttons (#2492)", () => {
     expect(fileButtons().map((b) => b.hasAttribute("disabled"))).toEqual(disabled);
   });
 
+  it("says the host's own words on the files counter, which still lists the files", async () => {
+    render(<DiffEditor input={chained(0)} counterText="Kept, 1/2 files" />);
+    expect(screen.queryByRole("button", { name: "1/3 files" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Kept, 1/2 files" }));
+    expect(await screen.findByRole("dialog", { name: "Changed files" })).toBeInTheDocument();
+  });
+
   it("lists the change set's files under the files counter, as IntelliJ's diff window does", async () => {
     useVcs.setState({ root: "/p", roots: ["/p"] });
     render(<DiffEditor input={chained(0)} />);

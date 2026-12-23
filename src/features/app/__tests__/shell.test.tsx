@@ -3,6 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Action } from "@/platform/actions";
 import { keymapReference, KeymapReferenceOverlay, showKeymapReference } from "../KeymapReference";
+import { publishWorkPlaces, type WorkPlace } from "@/workbench/contributions";
 import { installWindowTitle, isLinkedWorktree, windowTitle } from "../title";
 import type { Worktree } from "@/bindings";
 import { useVcs, type RepoHead } from "@/features/vcs/store";
@@ -81,6 +82,47 @@ describe("window title of a linked worktree", () => {
       off();
       worktrees.mockRestore();
       vi.unstubAllGlobals();
+      useVcs.setState({ heads: {} });
+      useProject.setState({ project });
+    }
+  });
+});
+
+describe("window title while a worktree is shown", () => {
+  const root = "/dev/orders";
+  const worktree = "/dev/orders.worktrees/CRT-733";
+  const place = (over: Partial<WorkPlace>): WorkPlace => ({
+    id: "project",
+    root,
+    ref: "orders",
+    title: "orders",
+    branch: "main",
+    task: null,
+    isProject: true,
+    order: 0,
+    ...over,
+  });
+  const places = [
+    place({}),
+    place({ id: "task:52", root: worktree, ref: "CRT-733", branch: "fix/CRT-733", task: 52, isProject: false }),
+  ];
+
+  it("names the branch of the shown place, and none again in the project", () => {
+    const project = useProject.getState().project;
+    useProject.setState({ project: { root, name: "orders" } as never });
+    const off = installWindowTitle();
+    try {
+      publishWorkPlaces({ factory: true, tab: "project", places });
+      expect(document.title).toBe("orders");
+      publishWorkPlaces({ factory: true, tab: "task:52", places });
+      expect(document.title).toBe("orders (fix/CRT-733)");
+      useVcs.setState({ heads: { [worktree]: { head: "fix/late-orders" } as RepoHead } });
+      expect(document.title).toBe("orders (fix/late-orders)");
+      publishWorkPlaces({ factory: true, tab: "project", places });
+      expect(document.title).toBe("orders");
+    } finally {
+      off();
+      publishWorkPlaces({ factory: false, tab: null, places: [] });
       useVcs.setState({ heads: {} });
       useProject.setState({ project });
     }

@@ -2656,7 +2656,7 @@ export class EditorController implements SlotHost {
     )
       return false;
     if (isRemoteWindow()) {
-      notifications().notify({ level: "warning", title: t("app.window.desktopOnly") });
+      notifications().notify({ level: "info", title: t("app.window.desktopOnly") });
       return false;
     }
     const project = useProject.getState().project;

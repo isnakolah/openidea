@@ -1,10 +1,11 @@
 /** Where the person is needed on one task. */
 import { executeAction } from "@/platform/actions";
 import { tx as txNow } from "@/platform/i18n";
-import type { Decision, FactorySnapshot, Member, TaskComment, TaskDetail } from "@/platform/ipc";
+import type { Decision, FactorySnapshot, TaskComment, TaskDetail } from "@/platform/ipc";
 import { isFixed, waitingDecisions } from "../board/model";
 import { showMessage } from "../task/open";
 import { answeredIn, authorOf, openReply } from "./comments";
+import { taskName, withNames } from "./names";
 import { openNeed } from "./NeedsBadge";
 import { inOneVoice } from "./voice";
 
@@ -33,7 +34,8 @@ function heldBy(decision: Decision, task: number, working: boolean): number | nu
 const plain = (text: string) => text.replace(/`/g, "").replace(/\s+/g, " ").trim();
 
 /** The comments of a task that wait for the person: what they are about to post, then who asks. */
-function ofComments(detail: TaskDetail, members: readonly Member[], tx: typeof txNow): Need[] {
+function ofComments(detail: TaskDetail, factory: FactorySnapshot, tx: typeof txNow): Need[] {
+  const { members } = factory;
   const task = detail.card.id;
   const { review, mirror } = detail.card;
   const drafts: Need[] = [];
@@ -58,7 +60,7 @@ function ofComments(detail: TaskDetail, members: readonly Member[], tx: typeof t
             : tx`A reply to ${name} waits for your OK`,
         sub: jira ? tx("Not posted in Jira yet") : tx("Not posted on the pull request yet"),
         blocking: false,
-        tip: tx`Open it in #${task}`,
+        tip: tx`Open it in ${taskName(task, factory)}`,
         popup: false,
         run: () => void showMessage(c.id, task),
       });
@@ -138,8 +140,8 @@ export function needsOf(
       return {
         key: d.id,
         kind: "question",
-        text: inOneVoice(d.question),
-        sub: held === null ? tx("Not blocking") : tx`Blocks #${held} until you answer`,
+        text: withNames(inOneVoice(d.question), factory),
+        sub: held === null ? tx("Not blocking") : tx`Blocks ${taskName(held, factory)} until you answer`,
         blocking: held !== null,
         tip: tx("Answer it here"),
         popup: true,
@@ -148,7 +150,7 @@ export function needsOf(
     });
   const own = detail?.card.id === task ? detail : null;
   const outside = [
-    ...(own ? ofComments(own, factory.members, tx) : []),
+    ...(own ? ofComments(own, factory, tx) : []),
     ...ofTicket(factory, card?.ticket ?? card?.mirror?.key, tx),
   ];
   return [...needs.filter((n) => n.blocking), ...needs.filter((n) => !n.blocking), ...outside];

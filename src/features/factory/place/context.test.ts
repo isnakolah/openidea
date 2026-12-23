@@ -64,6 +64,8 @@ beforeEach(() => {
 describe("the page the person looks at", () => {
   it("is the task, the ticket or the file, and nothing on the board", () => {
     expect(pageOf(taskPage(52), factory)).toMatchObject({ label: "#52 Refuse orders", task: 52, ticket: null });
+    const keyed = { ...factory, cards: [card(52, { title: "Refuse orders", ticket: "CRT-733" })] };
+    expect(pageOf(taskPage(52), keyed)).toMatchObject({ label: "CRT-733 Refuse orders", task: 52, ticket: null });
     expect(pageOf(taskPage(60), factory)).toMatchObject({ label: "CRT-740 Late orders", ticket: "CRT-740" });
     expect(pageOf({ kind: "file", key: "f", path: "/app/src/a.ts" }, factory, [], "/app")).toEqual({
       place: "/app/src/a.ts",
@@ -89,12 +91,24 @@ describe("the page the person looks at", () => {
   it("is the view of a task or of the work, in its own words once it has some", () => {
     const changes: EditorInput = { kind: "factory.task", key: "c", data: { task: 52, view: "changes" } };
     expect(pageOf(changes, factory)).toMatchObject({ label: "Changes of #52", task: 52 });
+    const keyed = { ...factory, cards: [card(52, { ticket: "CRT-733" })] };
+    expect(pageOf(changes, keyed)).toMatchObject({ label: "Changes of CRT-733", task: 52 });
     const words = { "task:52:changes": "Changes, Shop.cs", "work:design": "Design, Photo menu" };
     expect(pageOf(changes, factory, [], "", { words })).toMatchObject({ label: "Changes, Shop.cs", task: 52 });
     const work = { kind: "factory.board", key: "b" };
     expect(pageOf(work, factory, [], "", { view: "standup" })).toMatchObject({ label: "Standup", task: null });
     expect(pageOf(work, factory, [], "", { view: "design", words })).toMatchObject({ label: "Design, Photo menu" });
-    expect(pageOf(work, factory, [], "", { view: "health" })).toBeNull();
+  });
+
+  it("is the section of the Factory view, and only Health goes with the message as such", () => {
+    const work = { kind: "factory.board", key: "b" };
+    const health = pageOf(work, factory, [], "", { view: "health", section: "health" });
+    expect(health).toMatchObject({ label: "Health", task: null });
+    const nothing = { task: null, ticket: null, file: null, quote: null };
+    expect(aboutOf(health, null)).toEqual({ ...nothing, label: "Health", place: "health" });
+    const limits = pageOf(work, factory, [], "", { view: "health", section: "limits" });
+    expect(aboutOf(limits, null)).toEqual({ ...nothing, label: "Limits and use" });
+    expect(limits?.place).not.toBe(health?.place);
   });
 
   it("is a ticket without a card by its key, and by its title once that is read", () => {

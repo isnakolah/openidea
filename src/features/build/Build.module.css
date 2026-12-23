@@ -138,10 +138,89 @@
   color: var(--link-hover);
   text-decoration-color: currentColor;
 }
-.titleButton {
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
+/* The hammer with the sign of the last build, and the arrow to what is known about it. */
+.build {
+  position: relative;
+  display: flex;
+}
+.build > .hammer {
+  width: var(--bar-group-button);
+  color: var(--fg-secondary);
+}
+.build > .hammer[aria-disabled="true"],
+.build > .hammer[aria-disabled="true"]:hover {
+  background: none;
+  color: color-mix(in srgb, var(--fg-secondary) 45%, transparent);
+  cursor: default;
+}
+.build ~ .arrow {
+  width: 16px;
+  min-width: 0;
+  padding: 0;
+  color: var(--fg-muted);
+}
+.sign {
+  position: absolute;
+  right: 1px;
+  bottom: 2px;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+.sign > span {
+  display: block;
+  width: 10px;
+  height: 10px;
+}
+.sign svg {
+  display: block;
+}
+.sign-passed {
+  color: var(--success);
+}
+.sign-failed {
+  color: var(--danger);
+}
+/* Over the group's lower edge, clipped to its corners. */
+.progress {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.progress > span {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+}
+.known {
+  transform-origin: left;
+  transition: transform var(--dur-slow) var(--ease);
+}
+.progress > .unknown {
+  inset-inline-end: auto;
+  width: 32%;
+  animation: build-sweep 1.1s linear infinite;
+}
+@keyframes build-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .known {
+    transition: none;
+  }
+  .progress > .unknown {
+    width: 100%;
+    animation: none;
+  }
 }
 .treeHost {
   display: flex;
@@ -174,6 +253,53 @@
 .detailLocation:hover {
   color: var(--link-hover);
   text-decoration: underline;
+}
+.header {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.header > .tabs {
+  flex: none;
+}
+/* The words give way; where it was built and the buttons stay. */
+.head {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.place {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.ref {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.placeTitle,
+.sentence {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.placeTitle {
+  flex: 0 2 auto;
+  color: var(--fg-strong);
+}
+.sentence {
+  flex: 0 1 auto;
+  color: var(--fg-secondary);
+}
+.headerButton {
+  flex: none;
+  height: var(--h-control-small);
+  padding: 0 var(--space-2);
 }
 .tabs {
   min-width: 0;

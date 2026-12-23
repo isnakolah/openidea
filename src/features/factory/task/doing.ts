@@ -2,6 +2,7 @@
 import { tx } from "@/platform/i18n";
 import type { Role } from "@/platform/ipc";
 import { notifications } from "@/workbench/contributions";
+import { taskName } from "../shared/names";
 import { act, loadTask, useFactory } from "../store";
 import { editThere, leaveTask, openTask } from "./open";
 import { mergeAsked } from "./standing";
@@ -14,11 +15,12 @@ export const giveToAnother = (task: number, role: Role) =>
 
 /** The task leaves the board, with a way back, and the person is on the board again. */
 export async function setAside(task: number): Promise<void> {
+  const name = taskName(task);
   if (!(await act({ type: "setAside", task, reason: tx("Set aside by you") }))) return;
   leaveTask();
   notifications().notify({
     level: "info",
-    title: tx`#${task} is set aside`,
+    title: tx`${name} is set aside.`,
     actions: [
       {
         label: "Undo",

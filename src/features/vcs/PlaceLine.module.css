@@ -1,0 +1,20 @@
+.line {
+  flex: none;
+  min-width: 0;
+  font-size: var(--fs-small);
+}
+.window {
+  padding: var(--space-1) 10px;
+  border-bottom: 1px solid var(--border);
+}
+.folder {
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note {
+  margin-top: var(--space-0-5);
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+}

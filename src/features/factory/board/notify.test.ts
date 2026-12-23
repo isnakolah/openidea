@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import type { WaitingStart } from "@/platform/ipc";
 import { tableForTwo } from "../sample/table";
 
 const notify = vi.fn();
@@ -78,13 +79,13 @@ it("tells what the Lead moved in Jira for the person, with a way back", async ()
   announce(one, null);
   expect(notify).not.toHaveBeenCalled();
   announce(one, none);
-  expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Moved ABC-1 to Done" }));
+  expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Moved ABC-1 to Done." }));
 
   // The next one of the same request replaces it.
   const two = withMoves(move("c1", "ABC-1"), move("c2", "ABC-2"));
   announce(two, one);
   const last = notify.mock.lastCall![0];
-  expect(last).toMatchObject({ title: "Moved 2 tickets to Done", body: "ABC-1, ABC-2", key: "factory.moved.m7" });
+  expect(last).toMatchObject({ title: "Moved 2 tickets to Done: ABC-1, ABC-2.", key: "factory.moved.m7" });
   announce({ ...two, revision: two.revision + 1 }, two);
   expect(notify).toHaveBeenCalledTimes(2);
 
@@ -92,4 +93,112 @@ it("tells what the Lead moved in Jira for the person, with a way back", async ()
   last.actions[0].run();
   await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(2));
   expect(act.mock.calls).toEqual([[{ type: "undoChange", change: "c1" }], [{ type: "undoChange", change: "c2" }]]);
+});
+
+it("asks as something to act on, by the name of the task", async () => {
+  const { announce } = await import("./notify");
+  const cards = factory.cards.map((c) => (c.id === question.task ? { ...c, ticket: "CRT-733" } : c));
+  announce({ ...factory, cards }, null);
+  const told = notify.mock.lastCall![0];
+  expect(told).toMatchObject({ level: "warning", title: `CRT-733 ${question.question}` });
+  expect(told.actions).toMatchObject([{ label: "Answer" }]);
+});
+
+const start = (over: Partial<WaitingStart> = {}): WaitingStart => ({
+  kind: "task",
+  task: 47,
+  member: null,
+  what: null,
+  reason: "memory",
+  text: "Memory is full: 4 of 4 GB is in use.",
+  sinceMs: 1,
+  id: null,
+  yours: false,
+  config: null,
+  place: null,
+  state: "held",
+  ...over,
+});
+const withQueue = (...queue: WaitingStart[]) => ({ ...factory, decisions: [], usage: { ...factory.usage, queue } });
+
+it("tells once that starts wait at a limit, and takes it back when none does", async () => {
+  const { announce } = await import("./notify");
+  const run = vi.spyOn(await import("@/platform/actions"), "executeAction").mockResolvedValue(true);
+  const free = withQueue();
+  const full = withQueue(start(), start({ task: 48 }));
+  announce(full, null);
+  expect(notify).not.toHaveBeenCalled();
+
+  announce(full, free);
+  expect(notify).toHaveBeenCalledTimes(1);
+  const told = notify.mock.lastCall![0];
+  expect(told).toMatchObject({ level: "warning", key: "factory.limit", title: "Memory is at its limit" });
+  expect(told.actions).toMatchObject([{ label: "Open Limits" }]);
+  told.actions[0].run();
+  expect(run).toHaveBeenCalledWith("factory.manage.open", { section: "limits" });
+
+  // Closed by the person: one more in line does not bring it back.
+  const more = withQueue(start(), start({ task: 48 }), start({ task: 49 }));
+  announce(more, full);
+  expect(notify).toHaveBeenCalledTimes(1);
+  expect(expire).not.toHaveBeenCalled();
+
+  announce(free, more);
+  expect(expire).toHaveBeenCalledWith("factory.limit");
+});
+
+it("keeps the number of a limit notice true while it is shown", async () => {
+  const { announce } = await import("./notify");
+  const store = await import("@/workbench/notificationStore");
+  notify.mockImplementation(store.notify);
+  const one = withQueue(start());
+  announce(one, withQueue());
+  announce({ ...one, revision: one.revision + 1 }, one);
+  expect(notify).toHaveBeenCalledTimes(1);
+  announce(withQueue(start(), start({ task: 48 })), one);
+  expect(notify).toHaveBeenCalledTimes(2);
+  expect(store.useNotifications.getState().items.filter((n) => n.key === "factory.limit")).toHaveLength(1);
+  notify.mockReset();
+});
+
+it("says nothing about a start that is only being looked at", async () => {
+  const { announce } = await import("./notify");
+  const looking = withQueue(start({ reason: "capacity", state: "looking" }));
+  announce(looking, withQueue());
+  expect(notify).not.toHaveBeenCalled();
+  // The look is over, and a limit does hold it.
+  announce(withQueue(start()), looking);
+  expect(notify).toHaveBeenCalledTimes(1);
+});
+
+it("does not say a limit is reached where its use could not be measured", async () => {
+  const { announce } = await import("./notify");
+  const text = "The memory use of this project could not be measured, so its limit can't be kept.";
+  announce(withQueue(start({ state: "unmeasured", text })), withQueue());
+  expect(notify.mock.lastCall![0]).toMatchObject({ level: "warning", key: "factory.limit", title: text });
+});
+
+it("has the host's notice of several sentences in the person's language", async () => {
+  const { setLocale } = await import("@/platform/i18n");
+  const { emitLocalIdeEvent } = await import("@/platform/ipc");
+  const { provideNoticeWords } = await import("@/workbench/contributions");
+  const store = await import("@/workbench/notificationStore");
+  const { worded } = await import("../shared/hostWords");
+  await setLocale("zh");
+  const offs = [provideNoticeWords(worded), store.installNotifyEvents()];
+  try {
+    emitLocalIdeEvent({
+      type: "notify",
+      level: "info",
+      title: "Your changes were saved",
+      body: "1 uncommitted file in orders.worktrees/CRT-733 is saved to /data/recovered/CRT-733. 2 uncommitted files in orders.worktrees/check-5 are saved to /data/recovered/check-5.",
+    });
+    expect(store.useNotifications.getState().items[0]).toMatchObject({
+      title: "你的更改已保存",
+      body: "orders.worktrees/CRT-733 中 1 个未提交的文件已保存到 /data/recovered/CRT-733。orders.worktrees/check-5 中 2 个未提交的文件已保存到 /data/recovered/check-5。",
+    });
+  } finally {
+    offs.forEach((off) => off());
+    await setLocale("en");
+  }
 });

@@ -5,8 +5,14 @@ import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, Icon, IconButton, tooltipAttrs } from "@/ui";
+import { Fold } from "@/ui/motion";
+import { notifications } from "@/workbench/contributions";
 import { useActiveInput } from "../place/context";
 import { WorkTalk } from "../place/Conversation";
+import { usePlanning } from "../place/planning";
+import { makeTitle, useProjectName } from "../setup/page/names";
+import { PlanLead } from "../setup/plan/PlanLead";
+import { cancelReading } from "../setup/store";
 import { clock, dollars } from "../shared/format";
 import { Unread } from "../shared/Unread";
 import { useFactory } from "../store";
@@ -22,25 +28,45 @@ import styles from "./lead.module.css";
 export function LeadTitle() {
   const tx = useTx();
   const factory = useFactory((s) => s.factory);
+  const planning = usePlanning();
   const away = !!factory && leadAway(factory);
   const still = away || !!factory?.paused;
   return (
     <span className={styles.who}>
       <i data-tone={still ? "warn" : "good"} aria-hidden="true" />
       <b>{tx("Lead")}</b>
-      <small
-        {...tooltipAttrs(
-          "One conversation for the whole board. It stays as it is when you change tab, task or worktree",
-        )}
-      >
-        {away ? tx("not answering") : factory?.paused ? tx("paused") : tx("the whole board")}
-      </small>
+      {planning ? (
+        <small>{tx("only reads until you start")}</small>
+      ) : (
+        <small
+          {...tooltipAttrs(
+            "One conversation for the whole board. It stays as it is when you change tab, task or worktree",
+          )}
+        >
+          {away ? tx("not answering") : factory?.paused ? tx("paused") : tx("the whole board")}
+        </small>
+      )}
     </span>
   );
 }
 
 export function LeadHeader() {
+  const tx = useTx();
   const factory = useFactory((s) => s.factory);
+  const planning = usePlanning();
+  if (planning) {
+    const { reading } = planning;
+    return (
+      <IconButton
+        icon="pause"
+        title={reading ? "Stop Reading the Project" : "Pause the Factory"}
+        onClick={() => {
+          if (reading) return void cancelReading();
+          notifications().notify({ level: "info", title: tx("Nobody works yet, so there is nothing to pause.") });
+        }}
+      />
+    );
+  }
   if (!factory || isFixed(factory)) return null;
   const { paused } = factory;
   return (
@@ -77,14 +103,16 @@ function PlanLine({ factory }: { factory: FactorySnapshot }) {
         <small>{tx("Plan")}</small>
         <span {...tooltipAttrs(plan.outcome, undefined, true)}>{plan.outcome}</span>
         {total > 0 && stage > 0 && <small>{tx`stage ${stage} of ${total}`}</small>}
-        <Icon name={open ? "chevron-up" : "chevron-down"} size={12} />
+        <Icon name="chevron-down" size={12} />
       </button>
-      {open && <PlanFacts id={facts} factory={factory} />}
+      <Fold open={open} id={facts}>
+        <PlanFacts factory={factory} />
+      </Fold>
     </>
   );
 }
 
-function PlanFacts({ id, factory }: { id: string; factory: FactorySnapshot }) {
+function PlanFacts({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { plan, delegation, usage } = factory;
   const { spendUsd } = usage;
@@ -98,7 +126,7 @@ function PlanFacts({ id, factory }: { id: string; factory: FactorySnapshot }) {
     [tx("Spent"), limit === null ? tx`${spent} so far. No limit is set.` : tx`${spent} so far. The limit is ${limit}.`],
   ];
   return (
-    <dl id={id} className={styles.planFacts}>
+    <dl className={styles.planFacts}>
       {rows
         .filter(([, text]) => text)
         .map(([name, text]) => (
@@ -117,6 +145,9 @@ export function LeadPanel() {
   const unread = useFactory((s) => s.unread !== null);
   const view = useWorkView();
   const onBoard = useActiveInput()?.kind === BOARD && view === "board";
+  const planning = usePlanning();
+  const project = useProjectName();
+  if (planning) return <PlanLead setup={planning} />;
   if (!factory)
     return (
       <div className={styles.none}>
@@ -124,7 +155,9 @@ export function LeadPanel() {
         {factory === null && (
           <>
             <p>{tx("This project has no software factory.")}</p>
-            <Button onClick={() => void executeAction("factory.setup.enable")}>Set Up a Software Factory…</Button>
+            <Button onClick={() => void executeAction("factory.setup.enable")}>
+              {project ? makeTitle(project) : tx("Make This Project a Factory")}
+            </Button>
           </>
         )}
       </div>
@@ -165,7 +198,7 @@ function LeadAway({ factory }: { factory: FactorySnapshot }) {
   return (
     <section className={styles.away} aria-label={tx("The Lead is not answering")}>
       <header>
-        <Icon name="clock" size={14} />
+        <Icon name="hourglass" size={14} />
         <b>{tx("The Lead is not answering")}</b>
       </header>
       <p>

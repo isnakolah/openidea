@@ -1,7 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { registerAction } from "@/platform/actions";
 import { registerBuildToolLaunch } from "@/platform/buildModel";
-import { commands, type BuildTool, type RunConfig } from "@/platform/ipc";
+import { setContext } from "@/platform/context";
+import { commands, type BuildMark, type BuildTool, type ProjectInfo, type RunConfig } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
+import { provideNotificationService, publishWorkPlaces } from "@/workbench/contributions";
 import { runBeforeLaunch } from "./beforeLaunch";
+import { toggleBuildFirst } from "./places";
+import { usePendingLaunches } from "./processes";
 import { prepareLaunch, setBeforeLaunchRunner, startRun } from "./store";
 import { TOMCAT_BUILD_TASK, tomcatType } from "./tomcat";
 
@@ -138,5 +144,129 @@ describe("Tomcat artifact build", () => {
     expect(build).toHaveBeenCalledTimes(ordered ? 1 : 0);
     await tomcatType.prepareLaunch!(tomcat);
     expect(build).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("in a project with a factory", () => {
+  const ROOT = "/w/orders";
+  const LATE = "/w/orders.worktrees/CRT-733";
+  const place = (task: number | null, root: string, ref: string) => ({
+    id: task === null ? "project" : `task:${task}`,
+    root,
+    ref,
+    title: ref,
+    branch: null,
+    task,
+    isProject: task === null,
+    order: task ?? 0,
+  });
+  const compiled: RunConfig = { ...config, kind: "cargo", command: "cargo", args: ["run"], cwd: ROOT };
+  const notify = vi.fn();
+  const builds: { action: string; arg: unknown }[] = [];
+  let result = "success";
+  let marks: Partial<BuildMark>[] = [];
+  let offs: (() => void)[] = [];
+
+  beforeEach(() => {
+    localStorage.clear();
+    builds.length = 0;
+    result = "success";
+    marks = [];
+    notify.mockClear();
+    provideNotificationService({ notify });
+    commands.buildMarks = vi.fn(async () => ({ status: "ok" as const, data: marks as BuildMark[] }));
+    useProject.setState({ project: { root: ROOT, name: "orders", trusted: true } as ProjectInfo });
+    publishWorkPlaces({
+      factory: true,
+      tab: "project",
+      places: [place(null, ROOT, "orders"), place(52, LATE, "CRT-733")],
+    });
+    offs = ["build.buildProject", "build.buildModule"].map((action) =>
+      registerAction({
+        id: action,
+        title: action,
+        run: async ({ arg }) => {
+          builds.push({ action, arg });
+          setContext("build.lastStatus", result);
+        },
+      }),
+    );
+  });
+  afterEach(() => {
+    offs.forEach((off) => off());
+    publishWorkPlaces({ factory: false, tab: null, places: [] });
+    useProject.setState({ project: null });
+    localStorage.clear();
+  });
+
+  it("runs the tasks where the configuration starts", async () => {
+    start.mockResolvedValue({ status: "running" } as never);
+    const withTasks = {
+      ...config,
+      beforeLaunch: [{ kind: "build" }, { kind: "command", target: "echo next" }],
+    } as RunConfig;
+    const done = runBeforeLaunch(withTasks, [config.id], false, undefined, LATE);
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    expect(builds).toEqual([{ action: "build.buildProject", arg: { activate: false, place: LATE } }]);
+    expect(start.mock.calls[0]![3]).toMatchObject({ place: LATE });
+    start.mock.calls[0]![3]!.onExit!(0, false);
+    await expect(done).resolves.toBe(true);
+  });
+
+  it("builds in the project for a run of the project, whatever place is shown", async () => {
+    await runBeforeLaunch({ ...config, beforeLaunch: [{ kind: "build" }] } as RunConfig, [config.id]);
+    expect(builds).toEqual([{ action: "build.buildProject", arg: { activate: false, place: ROOT } }]);
+  });
+
+  it("builds first what is compiled, unless a build passed and nothing changed since", async () => {
+    setBeforeLaunchRunner(runBeforeLaunch);
+    await expect(prepareLaunch(compiled, [], undefined, undefined, LATE)).resolves.toBe(true);
+    expect(builds).toEqual([{ action: "build.buildProject", arg: { activate: false, place: LATE } }]);
+    marks = [{ root: LATE, running: false, result: "passed", changedSince: null, known: true }];
+    await expect(prepareLaunch(compiled, [], undefined, undefined, LATE)).resolves.toBe(true);
+    expect(builds).toHaveLength(1);
+    marks = [{ ...marks[0], changedSince: "Shop.rs" }];
+    await prepareLaunch(compiled, [], undefined, undefined, LATE);
+    expect(builds).toHaveLength(2);
+    // What passed in the worktree says nothing about the project.
+    await prepareLaunch(compiled);
+    expect(builds[2]?.arg).toMatchObject({ place: ROOT });
+  });
+
+  it("builds only the folder of the configuration in a place that was never built", async () => {
+    setBeforeLaunchRunner(runBeforeLaunch);
+    await prepareLaunch({ ...compiled, cwd: `${ROOT}/api` }, [], undefined, undefined, LATE);
+    expect(builds).toEqual([
+      {
+        action: "build.buildModule",
+        arg: { target: `${LATE}/api`, activate: false, wait: true, place: LATE },
+      },
+    ]);
+  });
+
+  it("does not build for a script, with the switch off, or before a commit check", async () => {
+    setBeforeLaunchRunner(runBeforeLaunch);
+    await prepareLaunch(config);
+    await prepareLaunch(compiled, [], undefined, new AbortController().signal);
+    toggleBuildFirst();
+    await prepareLaunch(compiled);
+    expect(builds).toEqual([]);
+    toggleBuildFirst();
+    await prepareLaunch(compiled);
+    expect(builds).toHaveLength(1);
+  });
+
+  it("does not start after a failed build, nor while somebody else builds there", async () => {
+    setBeforeLaunchRunner(runBeforeLaunch);
+    result = "failed";
+    await expect(prepareLaunch(compiled, [], undefined, undefined, LATE)).resolves.toBe(false);
+    expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ level: "error", body: "Build failed" }));
+    marks = [{ root: LATE, running: true, result: null, changedSince: null, known: true }];
+    await expect(prepareLaunch(compiled, [], undefined, undefined, LATE)).resolves.toBe(false);
+    expect(builds).toHaveLength(1);
+    expect(notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ body: "A build runs in CRT-733. Run it when that is done." }),
+    );
+    expect(usePendingLaunches.getState().pending).toEqual([]);
   });
 });

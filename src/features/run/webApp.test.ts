@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RunConfig } from "@/platform/ipc";
+import type { ProjectInfo, RunConfig } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
 import { useWebRunConfigs } from "@/workbench/contributions";
 import { opensInField } from "./opensIn";
 import { resetRuns, useRun, type RunSession } from "./store";
@@ -7,6 +8,7 @@ import {
   appUrlOf,
   declaredAppUrl,
   launchProfileUrl,
+  liveAppOf,
   logEntries,
   opensIn,
   publishWebRunConfigs,
@@ -14,6 +16,7 @@ import {
   requestNotOpened,
   trackWebApps,
   type WebAppHooks,
+  urlAtPort,
   urlFromOutput,
   useWebApps,
   withOpensIn,
@@ -198,6 +201,87 @@ describe("running an app with a URL", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(hooks.open).toHaveBeenCalledWith("http://localhost:8080/", "ide", npmDev);
     expect(appUrlOf(npmDev)).toBe("http://localhost:8080/");
+  });
+});
+
+describe("one configuration in the project and in a worktree", () => {
+  const ROOT = "/w/orders";
+  const LATE = "/w/orders.worktrees/CRT-733";
+  const own = "https://localhost:57293/swagger";
+  const theirs = "https://localhost:57295/swagger";
+  let answering: Set<string>;
+  let open: ReturnType<typeof vi.fn<WebAppHooks["open"]>>;
+  let disposers: (() => void)[];
+  const inTree = (config: RunConfig, patch: Partial<RunSession> = {}) =>
+    session(config, { id: `late-${config.id}`, runId: 2, root: LATE, port: 57295, ...patch });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    resetRuns(false);
+    useProject.setState({ project: { root: ROOT, name: "orders", trusted: true } as ProjectInfo });
+    answering = new Set([own, theirs]);
+    open = vi.fn<WebAppHooks["open"]>();
+    disposers = [
+      trackWebApps({ probe: async (url) => answering.has(url), open, stopped: vi.fn() }),
+      publishWebRunConfigs(),
+    ];
+  });
+  afterEach(() => {
+    disposers.forEach((dispose) => dispose());
+    useProject.setState({ project: null });
+    vi.useRealTimers();
+  });
+
+  it("does not take the project's address for a worktree's run", async () => {
+    const config = dotnet();
+    useRun.setState({ configs: [config], sessions: [inTree(config)] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useWebApps.getState().apps[`late-${config.id}`]).toMatchObject({ place: LATE, url: theirs, answered: true });
+    expect(open).toHaveBeenCalledExactlyOnceWith(theirs, "ide", config, LATE);
+    expect(liveAppOf(config.id)).toBeUndefined();
+    expect(liveAppOf(config.id, LATE)?.url).toBe(theirs);
+    expect(useWebRunConfigs.getState().configs).toMatchObject([{ id: config.id, url: own, running: false }]);
+  });
+
+  it("does not take a worktree's address for the project's run", async () => {
+    const config = dotnet();
+    answering.delete(own);
+    useRun.setState({ configs: [config], sessions: [inTree(config), session(config, { root: ROOT })] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(liveAppOf(config.id)).toBeUndefined();
+    expect(useWebRunConfigs.getState().configs).toMatchObject([{ id: config.id, url: own, running: true }]);
+    answering.add(own);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(liveAppOf(config.id)?.url).toBe(own);
+    expect(liveAppOf(config.id, LATE)?.url).toBe(theirs);
+  });
+
+  it("waits for the port of a worktree's run, and does not remember it for the project", async () => {
+    answering = new Set(["http://localhost:5176/"]);
+    useRun.setState({ configs: [npmDev], sessions: [inTree(npmDev, { port: undefined })] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useWebApps.getState().apps[`late-${npmDev.id}`]).toMatchObject({ url: null, answered: false });
+    useRun.setState({ sessions: [inTree(npmDev, { port: 5176 })] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(liveAppOf(npmDev.id, LATE)?.url).toBe("http://localhost:5176/");
+    expect(appUrlOf(npmDev)).toBeNull();
+    expect(useWebRunConfigs.getState().configs).toEqual([]);
+  });
+
+  it("keeps what was asked of the project's run for that run", async () => {
+    const config = dotnet();
+    requestNotOpened(config.id);
+    useRun.setState({ configs: [config], sessions: [inTree(config)] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(open).toHaveBeenLastCalledWith(theirs, "ide", config, LATE);
+    useRun.setState({ sessions: [inTree(config), session(config, { root: ROOT })] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(open).toHaveBeenLastCalledWith(own, "none", config);
+  });
+
+  it("puts the port of the run into the declared address", () => {
+    expect(urlAtPort(own, 57295)).toBe(theirs);
+    expect(urlAtPort(null, 5176)).toBe("http://localhost:5176/");
   });
 });
 

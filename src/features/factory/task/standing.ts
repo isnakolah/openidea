@@ -12,10 +12,21 @@ import type {
   TaskHold,
   TaskState,
 } from "@/platform/ipc";
+import { worded } from "../shared/hostWords";
 import { proofName } from "../shared/proof-name";
+import { failedStep } from "./flows";
 import { checkState, currentCandidate } from "./places";
 
-const ROLES: readonly Role[] = ["lead", "builder", "tester", "designer", "architect", "reviewer", "specialist"];
+const ROLES: readonly Role[] = [
+  "lead",
+  "builder",
+  "committer",
+  "tester",
+  "designer",
+  "architect",
+  "reviewer",
+  "specialist",
+];
 
 /** The role behind a name of the record; one who left the team is known by the name alone. */
 export function roleOf(name: string, detail: TaskDetail, factory: Pick<FactorySnapshot, "members">): Role | "person" {
@@ -27,6 +38,7 @@ export function roleOf(name: string, detail: TaskDetail, factory: Pick<FactorySn
 export const ROLE_WORDS: Record<Role, string> = {
   lead: "Lead",
   builder: "Builder",
+  committer: "Committer",
   tester: "Tester",
   designer: "Designer",
   architect: "Architect",
@@ -91,8 +103,8 @@ export interface Did {
   role: Role | "person";
   text: string;
   atMs: number | null;
-  /** What it opens: the changes of a try, the check itself, or what was recorded. */
-  opens: { candidate: string } | { check: string } | { proof: Proof } | null;
+  /** What it opens: the changes of a try, the check itself with the flow that proved it, or what was recorded. */
+  opens: { candidate: string } | { check: string; flow?: { path: string; step?: number } } | { proof: Proof } | null;
 }
 
 const status = (answer: string | null) => /^\d{3}\b/.exec(answer ?? "")?.[0];
@@ -102,6 +114,16 @@ function wrong({ note, expected }: TaskCheck): string {
   const [got, wanted] = [status(note), status(expected)];
   if (got && wanted) return tx`Got ${got}, expected ${wanted}. Sent back to the Builder`;
   return note ?? tx("Failed. Sent back to the Builder");
+}
+
+/** What a failed check should have given, when its result does not say so already. */
+export const expectedOf = ({ note, expected }: TaskCheck): string | null =>
+  status(note) && status(expected) ? null : expected;
+
+/** The flow whose recorded run says how `check` went, at the step that failed. */
+function flowOf(check: TaskCheck, { flows = [] }: TaskDetail): { path: string; step?: number } | undefined {
+  const flow = flows.find((f) => f.checks.includes(check.id) && f.run?.candidate === check.candidate);
+  return flow && { path: flow.file, step: failedStep(flow.steps) ?? undefined };
 }
 
 /** Who did something for this check alone; what was built is there for all of them. */
@@ -137,14 +159,15 @@ export function didFor(check: TaskCheck, detail: TaskDetail, factory: Pick<Facto
       opens: null,
     });
   for (const proof of check.proof.filter((p) => p.available))
-    out.push({ key: proof.digest, role: tester, text: proofName(proof), atMs: null, opens: { proof } });
+    out.push({ key: proof.digest, role: tester, text: worded(proofName(proof)), atMs: null, opens: { proof } });
   const how = {
     passed: tx("Tested, it passes"),
     failed: wrong(check),
     running: tx("Trying it now"),
     noRunner: check.note ?? tx("It can't be tried here"),
   }[check.state];
-  out.push({ key: "result", role: tester, text: how, atMs, opens: { check: check.id } });
+  const flow = flowOf(check, detail);
+  out.push({ key: "result", role: tester, text: how, atMs, opens: { check: check.id, ...(flow && { flow }) } });
   return out;
 }
 

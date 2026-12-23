@@ -1,0 +1,31 @@
+.key {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.key > svg {
+  flex: none;
+  color: var(--info);
+}
+.key:enabled {
+  cursor: pointer;
+}
+.key:enabled:hover > span {
+  text-decoration: underline;
+}
+.key:disabled {
+  color: var(--fg-muted);
+}
+.key:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}

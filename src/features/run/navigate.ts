@@ -242,7 +242,7 @@ export async function openTarget(
     if (!site) {
       notifications().notify({
         group: "run",
-        level: "warning",
+        level: "info",
         title: "File not found",
         body: `${target.className ?? ""}#${target.path}`,
         key: "run-link",
@@ -267,7 +267,7 @@ export async function openTarget(
   if (!path) {
     notifications().notify({
       group: "run",
-      level: "warning",
+      level: "info",
       title: "File not found",
       body: target.path,
       key: "run-link",

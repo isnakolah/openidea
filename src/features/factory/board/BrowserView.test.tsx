@@ -97,7 +97,7 @@ it("offers the result of a task and the last recording", () => {
   useWebRunConfigs.setState({ configs: [MAIN] });
   show("BrowserStart");
   expect(button("Start the App")).toBeTruthy();
-  expect(button("Start the Result of #52")).toBeTruthy();
+  expect(button("Start the Result of CRT-733")).toBeTruthy();
   fireEvent.click(button(/^Play the last recording, #46/));
   expect(run).toHaveBeenCalledWith("factory.task.proof", {
     proof: expect.objectContaining({ digest: "browser-paying" }),
@@ -111,11 +111,11 @@ it("keeps several results behind one button", () => {
   const of52 = details.get(52)!;
   const card = currentScene()!.factory!.cards.find((c) => c.id === 45)!;
   act(() => useFactory.setState({ details: new Map(details).set(45, { ...of52, card }) }));
-  expect(screen.queryByRole("button", { name: "Start the Result of #52" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Start the Result of CRT-733" })).toBeNull();
   fireEvent.click(button("Start a Task's Result"));
   expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-    "#45 Photo menu",
-    "#52 Refuse orders after closing",
+    "CRT-741 Photo menu",
+    "CRT-733 Refuse orders after closing",
   ]);
 });
 
@@ -147,7 +147,7 @@ it("keeps the keyboard in the view while a result starts, when it shows and when
 it("changes what is watched from the App row", () => {
   useWebRunConfigs.setState({ configs: [{ ...MAIN, running: true }] });
   show("Browser", DRIVEN);
-  fireEvent.click(button("worktree of #52"));
+  fireEvent.click(button("worktree of CRT-733"));
   fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Main checkout" }));
   expect(button("main checkout")).toBeTruthy();
   expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Address" }).value).toBe("localhost:5174/");

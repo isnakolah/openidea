@@ -12,13 +12,13 @@ import { workflowSettings } from "@/platform/workflowSettings";
 import { ask } from "@/workbench/messages";
 import { addFilesTitle, effectiveKind, relTo, rootOf, stripSlash, vcsNameOf } from "./model";
 import { runOp } from "./ops";
-import { refreshNow, useVcs } from "./store";
+import { knownRoots, knownStatus, refreshNow, useVcs } from "./store";
 import { createUnityMetadataStaging } from "./unityMetadata";
 
 /** Status paths affected by `paths` (a deleted folder covers its content). */
 function matching(paths: readonly string[], kind: "untracked" | "deleted"): string[] {
   const out = new Set<string>();
-  for (const f of useVcs.getState().status) {
+  for (const f of knownStatus()) {
     const p = stripSlash(ipcPath(f.path));
     if (effectiveKind(f) !== kind || f.staged) continue;
     for (const q of paths) {
@@ -45,7 +45,8 @@ async function confirmFiles(
   files: string[],
   system: string,
 ): Promise<{ ok: boolean; remember: boolean }> {
-  const { root, roots } = useVcs.getState();
+  const { root } = useVcs.getState();
+  const roots = knownRoots();
   const add = op === "created";
   const n = files.length;
   const list = files
@@ -93,7 +94,7 @@ async function handle(op: FileOperation, metadata: ReturnType<typeof createUnity
   if (mode === "never") return;
   const paths = op.paths
     .map((p) => stripSlash(ipcPath(p)))
-    .filter((p) => rootOf(p, vcs.roots) || isSameOrInside(p, vcs.root!));
+    .filter((p) => rootOf(p, knownRoots(vcs)) || isSameOrInside(p, vcs.root!));
   if (!paths.length) return;
   const addition = metadata.begin(op.kind === "created" ? paths : []);
   await refreshNow();
@@ -101,8 +102,7 @@ async function handle(op: FileOperation, metadata: ReturnType<typeof createUnity
   const files = matching(paths, op.kind === "created" ? "untracked" : "deleted");
   if (!files.length) return;
   const confirmed = addition.include(files);
-  const { roots, kinds } = useVcs.getState();
-  const system = vcsNameOf(confirmed, roots, kinds);
+  const system = vcsNameOf(confirmed, knownRoots(), useVcs.getState().kinds);
   if (mode === "ask") {
     const { ok, remember } = await confirmFiles(op.kind, confirmed, system);
     if (!addition.current()) return;

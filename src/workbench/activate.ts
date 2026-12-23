@@ -13,8 +13,10 @@ import {
   provideToolWindowService,
   registerOverlay,
   registerStatusItem,
+  registerTitleItem,
   registerToolWindow,
   registerWorkbenchBanner,
+  useWorkPlaces,
 } from "./contributions";
 import { installBrowserGuards } from "./browserGuards";
 import { installDistractionFree } from "./distractionFree";
@@ -28,6 +30,8 @@ import { NOTIFICATIONS_TOOL_WINDOW, NotificationsToolWindow, useUnreadNotificati
 import { loadPlatformInfo } from "@/platform/platformInfo";
 import { registerShellActions } from "./shellActions";
 import { MainToolbarDialogHost } from "./MainToolbarDialog";
+import { PLACE_WIDGET } from "./mainToolbar";
+import { PlaceItem } from "./PlaceItem";
 import { BackgroundTasksHost, StatusInfo, TaskStatus } from "./StatusBar";
 import { newsCommand, StatusNews } from "./StatusNews";
 import { registerActions } from "@/platform/actions";
@@ -39,6 +43,33 @@ import { installToolWindowLayoutSync, setFocusedToolWindow, toolWindowServiceImp
 import { TabColorPicker } from "./TabColorPicker";
 import { WebConnectionBanner } from "./WebConnectionBanner";
 import { installWebSessionGuard } from "./webSessionGuard";
+
+/** The place button before Build and Run, while the project has a factory. */
+function installPlaceItem(): () => void {
+  let dispose: (() => void) | null = null;
+  const sync = (factory: boolean) => {
+    if (factory && !dispose) {
+      dispose = registerTitleItem({
+        id: PLACE_WIDGET,
+        title: "Place Widget",
+        icon: "folder",
+        align: "right",
+        // Just before Build (-1) and Run (0).
+        priority: -2,
+        component: PlaceItem,
+      });
+    } else if (!factory && dispose) {
+      dispose();
+      dispose = null;
+    }
+  };
+  sync(useWorkPlaces.getState().factory);
+  const stop = useWorkPlaces.subscribe((s) => sync(s.factory));
+  return () => {
+    stop();
+    sync(false);
+  };
+}
 
 export function activateWorkbench(): () => void {
   provideToolWindowService(toolWindowServiceImpl);
@@ -95,6 +126,7 @@ export function activateWorkbench(): () => void {
     installBrowserGuards(),
     installWebSessionGuard(),
     installFileDrop(),
+    installPlaceItem(),
     registerWorkbenchBanner({ id: "workbench.webConnection", component: WebConnectionBanner }),
     registerOverlay({ id: "workbench.customizeToolbar", component: MainToolbarDialogHost }),
     registerOverlay({ id: "workbench.backgroundTasks", component: BackgroundTasksHost }),
@@ -108,8 +140,7 @@ export function activateWorkbench(): () => void {
       lightEdit: true,
     }),
     registerStatusItem({ id: "workbench.info", align: "left", priority: 5, component: StatusInfo, lightEdit: true }),
-    // Now: the news, last of the left items, grows to stand just before the project's items on the
-    // right (StatusBar.module.css), and shrinks rather than overflowing. Untitled, so it can't be hidden.
+    // A notice: first at the left, where the path is without it (StatusBar.tsx). Untitled, so it can't be hidden.
     registerStatusItem({ id: "workbench.news", align: "left", priority: -100, component: StatusNews }),
     registerActions([
       {

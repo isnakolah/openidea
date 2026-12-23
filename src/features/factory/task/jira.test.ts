@@ -1,5 +1,9 @@
-import { expect, it } from "vitest";
-import { nextStatus } from "./jira";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { JiraDossier } from "@/platform/ipc";
+import { sampleClient } from "../sample/client";
+import { ticketScenes } from "../sample/ticket";
+import { forgetTickets, nextStatus, readAgain, rememberTicket, useDossier } from "./jira";
 
 const status = (name: string) => ({ name, category: null });
 const issue = (now: string, ...to: string[]) => ({
@@ -23,4 +27,62 @@ it("offers nothing without a pull request, or when the ticket is there already",
 it("uses the names of the project's workflow", () => {
   const configured = { review: "Code Review" };
   expect(nextStatus(issue("In Progress", "Review", "Code review"), { state: "open" }, configured)).toBe("Code Review");
+});
+
+describe("reading a ticket", () => {
+  const dossier = ticketScenes.Ticket!().tickets!["CRT-820"]!;
+  afterEach(() => {
+    cleanup();
+    forgetTickets();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("happens once for everybody who shows it, and again now and then until the last one is gone", async () => {
+    vi.useFakeTimers();
+    const ticket = vi.spyOn(sampleClient, "ticket").mockResolvedValue(dossier);
+    const one = renderHook(() => useDossier("CRT-820"));
+    const two = renderHook(() => useDossier("CRT-820"));
+    expect(one.result.current.reading).toBe(true);
+    await act(async () => {});
+    expect(ticket).toHaveBeenCalledTimes(1);
+    expect(two.result.current).toEqual({ dossier, failed: null, reading: false });
+    one.unmount();
+    await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+    expect(ticket).toHaveBeenCalledTimes(2);
+    two.unmount();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(ticket).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps what was read last when Jira does not answer, and says why", async () => {
+    const ticket = vi.spyOn(sampleClient, "ticket").mockResolvedValue(dossier);
+    const { result } = renderHook(() => useDossier("CRT-820"));
+    await act(async () => {});
+    ticket.mockRejectedValue(new Error("No answer"));
+    act(() => readAgain("CRT-820"));
+    expect(result.current.reading).toBe(true);
+    await act(async () => {});
+    expect(result.current).toEqual({ dossier, failed: "No answer", reading: false });
+  });
+
+  it("is not undone by an older answer that comes later", async () => {
+    const answers: ((d: JiraDossier) => void)[] = [];
+    vi.spyOn(sampleClient, "ticket").mockImplementation(() => new Promise((done) => void answers.push(done)));
+    const { result } = renderHook(() => useDossier("CRT-820"));
+    act(() => readAgain("CRT-820"));
+    const newer = { ...dossier, issue: { ...dossier.issue, summary: "Newer" } };
+    await act(async () => answers[1]!(newer));
+    await act(async () => answers[0]!(dossier));
+    expect(result.current.dossier!.issue.summary).toBe("Newer");
+  });
+
+  it("shows a move at once, before the ticket is read again", async () => {
+    vi.spyOn(sampleClient, "ticket").mockResolvedValue(dossier);
+    const { result } = renderHook(() => useDossier("CRT-820"));
+    await act(async () => {});
+    act(() => rememberTicket({ ...dossier.issue, status: { name: "Testing", category: "indeterminate" } }));
+    expect(result.current.dossier!.issue.status!.name).toBe("Testing");
+    expect(result.current.dossier!.comments).toBe(dossier.comments);
+  });
 });

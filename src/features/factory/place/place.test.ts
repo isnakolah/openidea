@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Decision, Message, TaskCard, TaskDetail } from "@/platform/ipc";
+import type { Decision, Message, Setup, TaskCard, TaskDetail } from "@/platform/ipc";
 import { decision, tableForTwo } from "../sample/table";
 import { task41, task47 } from "../sample/task-others";
 import { delivery, say } from "../sample/task-parts";
 import { task42 } from "../sample/task42";
 import { at, lead } from "../sample/people";
 import { setNow } from "../shared/format";
+import { useSetup } from "../setup/store";
 import { useFactory } from "../store";
 import { registerTaskSubView } from "../task/taskViews";
 import { rowsOf } from "./rows";
@@ -42,6 +43,29 @@ describe("the list", () => {
     const building = f.cards.filter((c) => c.state === "building").map((c) => `task:${c.id}`);
     expect(building).not.toEqual([]);
     expect(rowsOf(shown).filter((r) => r.group === "now" && building.includes(r.key))).toEqual([]);
+  });
+
+  it("calls a task by the key of its ticket", () => {
+    const f = tableForTwo();
+    const cards = f.cards.map((c) => (c.state === "building" ? { ...c, ticket: `CRT-${c.id}` } : c));
+    const building = cards.filter((c) => c.state === "building");
+    const titles = rowsOf({ ...f, cards }).map((r) => r.title);
+    expect(titles).toEqual(expect.arrayContaining(building.map((c) => `CRT-${c.id} ${c.title}`)));
+    useFactory.setState({ factory: { ...f, cards } });
+    expect(factorySource.tabTitle!(`task:${building[0]!.id}`)).toBe(`CRT-${building[0]!.id} ${building[0]!.title}`);
+  });
+
+  it("has only the Lead while a factory is set up, and nothing without that", () => {
+    useFactory.setState({ factory: null });
+    expect([factorySource.rows(), factorySource.home!(), factorySource.owns("lead")]).toEqual([[], null, false]);
+    useSetup.setState({ setup: { id: "setup-1", reading: true } as Setup });
+    expect(factorySource.rows()).toMatchObject([{ key: "lead", mark: "working", note: "only reads until you start" }]);
+    expect([factorySource.home!(), factorySource.owns("lead"), factorySource.owns("task:42")]).toEqual([
+      "lead",
+      true,
+      false,
+    ]);
+    useSetup.setState(useSetup.getInitialState(), true);
   });
 
   it("writes to the Lead and to nobody else", () => {

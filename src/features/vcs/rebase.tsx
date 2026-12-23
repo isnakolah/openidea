@@ -12,6 +12,7 @@ import { setChangelistDraft, useCommit } from "./commitStore";
 import { stripSlash } from "./model";
 import { openCommit } from "./commitUi";
 import { rememberSetting } from "./confirmations";
+import { mayChangeRepos } from "./agentGuard";
 import { confirmDialog, openDialog } from "./dialogs";
 import { loadLogDetails } from "./logDetails";
 import { revealCommit, useGitLog } from "./logStore";
@@ -115,6 +116,8 @@ export async function undoCommit(commit: Commit) {
       });
       if (!ok) return;
     }
+
+    if (!(await mayChangeRepos([repo]))) return;
 
     const staging = stagingAreaOn();
     const files = staging ? [] : await call(commands.vcsCommitFiles(repo, commit.id));
@@ -248,7 +251,8 @@ function undoLink(repo: string | null, before: string | null, after: string | nu
   return [
     {
       label: "Undo",
-      run: () =>
+      run: async () => {
+        if (!(await mayChangeRepos([repo]))) return;
         void runOp(
           tx("Undo"),
           async () => {
@@ -261,7 +265,8 @@ function undoLink(repo: string | null, before: string | null, after: string | nu
         ).then((done) => {
           if (done === undefined) return;
           notifications().notify({ group: "vcs", level: "info", key, title: undone });
-        }),
+        });
+      },
     },
   ];
 }
@@ -347,7 +352,7 @@ export async function editCommitMessage(commit: Commit) {
   const label = author ? tx`Edit message for commit ${hash} by ${author}` : tx`Edit message for commit ${hash}`;
   const message = await promptCommitMessage("Edit Commit Message", label, initial);
   if (message === null || message.trim() === initial.trim()) return;
-  if (!(await canApplyRewrite(range))) return;
+  if (!(await canApplyRewrite(range)) || !(await mayChangeRepos([range.repo]))) return;
   // Written without a rebase: the index and the working tree (local changes) stay as they are.
   const change = await runOp(tx`Edit commit message of ${short(commit.id)}`, () =>
     call(commands.vcsReword(range.repo, commit.id, message)),
@@ -389,7 +394,7 @@ export async function extractSelectedChanges(commit: Commit, changes: LogChange[
   const initial = commit.messageTruncated ? (await loadLogDetails(commit)).message : commit.message;
   const message = await promptCommitMessage(title, tx("Edit Commit Message"), initial, "Extract");
   if (message === null) return;
-  if (!(await canApplyRewrite(range))) return;
+  if (!(await canApplyRewrite(range)) || !(await mayChangeRepos([range.repo]))) return;
   const expectedHead = { branch: range.branch, commit: range.commits.at(-1)!.id };
   const result = await runOp(
     tx("Extracting selected changes"),

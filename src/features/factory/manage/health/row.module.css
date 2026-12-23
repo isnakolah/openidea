@@ -1,0 +1,398 @@
+/* A list with a border. */
+
+.list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--border-content);
+}
+
+.none {
+  padding: 10px 12px;
+  color: var(--fg-muted);
+}
+
+.all {
+  margin-top: 4px;
+}
+
+/* A row: what, how often and which tasks, under it one line, its answers at the right. */
+
+.row {
+  --tone: var(--fg-muted);
+}
+
+.row[data-tone="info"] {
+  --tone: var(--info);
+}
+
+.row[data-tone="warning"] {
+  --tone: var(--warning);
+}
+
+.row[data-tone="danger"] {
+  --tone: var(--danger);
+}
+
+.row[data-tone="success"] {
+  --tone: var(--success);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 46px;
+  padding: 4px 10px;
+  border-radius: 7px;
+}
+
+.head:hover {
+  background: var(--bg-hover);
+}
+
+.head[data-open] {
+  min-height: 36px;
+  padding: 6px 10px 0;
+  background: none;
+}
+
+.head[data-stays] {
+  min-height: 46px;
+  padding: 4px 10px;
+}
+
+/* The ring is around all that the button opens. */
+.head:has(.fold:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.badge {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+  color: var(--tone);
+  --icon-color: currentColor;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fold {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold:focus-visible {
+  outline: none;
+}
+
+.head[data-open] .fold {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.muted .fold {
+  color: var(--fg-secondary);
+  font-weight: 400;
+}
+
+.count {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+/* One line high: a name there is no room for is on the next line, so none is cut in half. */
+.chips {
+  display: flex;
+  flex: 0 1000 auto;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  min-width: 0;
+  height: 18px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+
+.chips button {
+  padding: 0 2px;
+  border-radius: var(--radius-small);
+}
+
+.chips button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.head[data-open] .chips {
+  height: auto;
+}
+
+.line {
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.head[data-open] .line {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.muted .line {
+  color: var(--fg-muted);
+}
+
+.talk {
+  display: flex;
+  flex: none;
+}
+
+.chevron {
+  display: flex;
+  flex: none;
+  color: var(--fg-muted);
+  --icon-color: currentColor;
+  transition: transform var(--dur-slow) var(--ease);
+}
+
+.head[data-open] .chevron {
+  transform: rotate(90deg);
+}
+
+/* What is under a row when it is open. It begins where the title does. */
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: 2px 10px 10px 42px;
+}
+
+.read {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  line-height: 20px;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.words {
+  padding-left: 10px;
+  border-left: 2px solid var(--success);
+}
+
+.quiet {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding-top: 2px;
+}
+
+/* From the record */
+
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.evidence > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+.evidence ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.more {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.more:hover {
+  text-decoration: underline;
+}
+
+.more:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.fine,
+.failed {
+  display: flex;
+  gap: var(--space-2);
+  line-height: 20px;
+}
+
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 20px;
+  color: var(--success);
+  --icon-color: currentColor;
+}
+
+.failed > .mark {
+  color: var(--danger);
+}
+
+.task {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.said {
+  min-width: 0;
+  max-width: 72ch;
+  color: var(--fg-secondary);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.evidence .days {
+  gap: 0;
+  max-width: 400px;
+}
+
+.days li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 18px;
+  font-size: var(--fs-small);
+}
+
+.days li > span:first-child {
+  flex: none;
+  min-width: 36px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.days li > span:last-child {
+  flex: none;
+  min-width: 44px;
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.track {
+  flex: 1;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--bg-progress-track);
+}
+
+.track > i {
+  display: block;
+  height: 6px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--info) 45%, var(--bg-progress-track));
+}
+
+.days li[data-long] .track > i {
+  background: var(--info);
+}
+
+/* What was done by itself: the line above stays, so this only adds to it. */
+
+.repair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 0 10px 8px 42px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+
+.repair > p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--fg);
+}
+
+.repair > code {
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  overflow-wrap: anywhere;
+}
+
+@container factory-page (max-width: 640px) {
+  .head:not([data-open]) .chips {
+    display: none;
+  }
+}

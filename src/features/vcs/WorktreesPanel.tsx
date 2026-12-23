@@ -8,6 +8,7 @@ import { useProject } from "@/platform/project";
 import { HighlightedText, Icon, IconButton, Menu, Tree, type MenuItem } from "@/ui";
 import { useRowHeight } from "@/ui/density";
 import { deleteShortcut, isDeleteStroke } from "./deleteKey";
+import { mayChangeRepos } from "./agentGuard";
 import { confirmDialog } from "./dialogs";
 import { baseName } from "./model";
 import { errorMessage } from "./ops";
@@ -184,8 +185,9 @@ export function WorktreesPanel({ className, listClassName }: { className?: strin
         : tx`Remove these worktrees and delete their folders?\n${paths}`,
       okLabel: "Remove",
       danger: true,
+      namesFolder: true,
     });
-    if (!ok) return;
+    if (!ok || !(await mayChangeRepos(selectedWorktrees.map((tree) => tree.path)))) return;
     await mutate(async () => {
       for (const tree of selectedWorktrees) {
         if (projectRoot !== useProject.getState().project?.root) return;
@@ -200,6 +202,7 @@ export function WorktreesPanel({ className, listClassName }: { className?: strin
             message: tx`${errorMessage(e)}\n\nRemove it anyway, discarding its changes?`,
             okLabel: "Force Remove",
             danger: true,
+            namesFolder: true,
           });
           if (!force) throw e;
           if (projectRoot === useProject.getState().project?.root)
@@ -224,8 +227,9 @@ export function WorktreesPanel({ className, listClassName }: { className?: strin
       title: "Move Worktree",
       message: tx`Move the worktree at ${current.path} to ${to}?`,
       okLabel: "Move",
+      namesFolder: true,
     });
-    if (!ok) return;
+    if (!ok || !(await mayChangeRepos([current.path]))) return;
     await mutate(
       () => call(commands.vcsMoveWorktree(currentGroup.root, current.path, to)),
       oneSelection(worktreeKey(to)),

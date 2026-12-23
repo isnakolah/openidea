@@ -6,6 +6,7 @@ import type { LinkKind, TaskDetail, TaskLink } from "@/platform/ipc";
 import { Button, Icon, Input, Menu, Select, type MenuItem } from "@/ui";
 import { MessageText } from "../shared/Message";
 import { clock } from "../shared/format";
+import { taskName, taskTitle, useTaskName } from "../shared/names";
 import { SizeTag, StateTag, Tag, TaskRef } from "../shared/ui";
 import { act, useFactory } from "../store";
 import styles from "./task.module.css";
@@ -32,6 +33,7 @@ function LinkCard({ link }: { link: TaskLink }) {
   const card = useFactory((s) =>
     [...(s.factory?.cards ?? []), ...(s.factory?.setAside ?? [])].find((c) => c.id === link.task),
   );
+  const name = useFactory((s) => (link.task === null ? "" : taskName(link.task, s.factory)));
   const open = () => {
     if (link.task !== null) void executeAction("factory.task.open", { task: link.task });
     else if (link.message) void executeAction("factory.lead.open", { message: link.message });
@@ -46,7 +48,7 @@ function LinkCard({ link }: { link: TaskLink }) {
           </>
         ) : (
           <>
-            #{link.task} {card && <SizeTag size={card.size} />} {card && <StateTag state={card.state} />}
+            {name} {card && <SizeTag size={card.size} />} {card && <StateTag state={card.state} />}
           </>
         )}
       </span>
@@ -90,11 +92,10 @@ function Side({
 /** What stays on this card: its rounds, and tasks merged into it. */
 function Middle({ detail, merged }: { detail: TaskDetail; merged: TaskLink[] }) {
   const tx = useTx();
+  const factory = useFactory((s) => s.factory);
   return (
     <section className={styles.middle}>
-      <h2>
-        #{detail.card.id} {detail.card.title}
-      </h2>
+      <h2>{taskTitle(detail.card, factory)}</h2>
       <div>
         <h3>{tx("Stays on this card")}</h3>
         {detail.rounds.length === 0 && <p className={styles.quiet}>{tx("Not started, so no round yet.")}</p>}
@@ -122,7 +123,7 @@ function Middle({ detail, merged }: { detail: TaskDetail; merged: TaskLink[] }) 
         {merged.map((l) => (
           <div key={l.id} className={styles.mergedCard}>
             <b>
-              {l.task !== null && `#${l.task} `}
+              {l.task !== null && `${taskName(l.task, factory)} `}
               {l.title}
             </b>
             {l.note && <p>{l.note}</p>}
@@ -180,12 +181,12 @@ function Change({ detail, link }: { detail: TaskDetail; link: TaskLink }) {
 
 function AddLink({ detail }: { detail: TaskDetail }) {
   const tx = useTx();
-  const cards = useFactory((s) => s.factory?.cards);
+  const factory = useFactory((s) => s.factory);
   const [kind, setKind] = useState<LinkKind>("related");
   const [to, setTo] = useState("");
   const [note, setNote] = useState("");
   const known = detail.links.filter((l) => !l.removed).map((l) => l.task);
-  const choices = (cards ?? []).filter((c) => c.id !== detail.card.id && !known.includes(c.id));
+  const choices = (factory?.cards ?? []).filter((c) => c.id !== detail.card.id && !known.includes(c.id));
   const id = Number(to);
   const add = async () => {
     if (!choices.some((c) => c.id === id)) return;
@@ -222,7 +223,7 @@ function AddLink({ detail }: { detail: TaskDetail }) {
         aria-label={tx("Task")}
         placeholder={tx("Choose a task")}
         searchable
-        options={choices.map((c) => ({ value: String(c.id), label: `#${c.id} ${c.title}`, verbatim: true }))}
+        options={choices.map((c) => ({ value: String(c.id), label: taskTitle(c, factory), verbatim: true }))}
         onChange={setTo}
       />
       <Input
@@ -269,13 +270,13 @@ function Log({ detail }: { detail: TaskDetail }): ReactNode {
 export function LinksPage({ detail }: { detail: TaskDetail }) {
   const tx = useTx();
   const links = detail.links.filter((l) => !l.removed);
-  const { id } = detail.card;
+  const name = useTaskName(detail.card.id);
   return (
     <div className={styles.document}>
       <div className={styles.linkMap}>
         <Side
           title={tx("Before")}
-          about={tx`what #${id} builds on`}
+          about={tx`what ${name} builds on`}
           links={links}
           kinds={BEFORE}
           empty={tx("Nothing. It stands on its own.")}
@@ -283,10 +284,10 @@ export function LinksPage({ detail }: { detail: TaskDetail }) {
         <Middle detail={detail} merged={links.filter((l) => l.kind === "duplicate")} />
         <Side
           title={tx("After")}
-          about={tx`what came out of #${id}`}
+          about={tx`what came out of ${name}`}
           links={links}
           kinds={AFTER}
-          empty={tx`Nothing yet. If #${id} breaks later, the new task is linked here.`}
+          empty={tx`Nothing yet. If ${name} breaks later, the new task is linked here.`}
         />
       </div>
       <AddLink detail={detail} />

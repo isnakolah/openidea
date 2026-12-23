@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
@@ -8,8 +8,12 @@ import { backgroundProjectState, unloadBackgroundProject, useBackgroundProjects 
 import { basename, useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 import { BarButton, Icon, IconButton, Popup, ProgressBar, showContextMenu, T, tooltipAttrs } from "@/ui";
+import { calm } from "@/ui/motion";
+import { EASE, TIME } from "@/ui/motion/names";
+import { handBusy } from "@/ui/motion/quiet";
 import { isBusy, useBackgroundWork } from "./backgroundWork";
 import { ProjectBadge } from "./ProjectBadge";
+import { useNewsShown } from "./notificationStore";
 import { switchCheckout } from "./switchCheckout";
 import { ProgressSlot, useContributions, useStatusInfo, type StatusItemContribution } from "./contributions";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -23,15 +27,22 @@ import { cancelTask, canCancel, currentTask, taskProgressSnapshot, useTasks, typ
 import styles from "./StatusBar.module.css";
 import { tx, txPart } from "@/platform/i18n";
 
+const NEWS = "workbench.news";
+/** Items that say where the person is: a notice takes their place while it shows. */
+const PATHS: ReadonlySet<string> = new Set(["editor.breadcrumbs", "factory.crumbs"]);
+
 /**
  * Orders status items: on both sides a higher priority sits closer to the
  * window edge, so left items sort descending and right items ascending.
+ * The notice is the first at the left, where the path is without it.
  */
 export function orderStatusItems(items: Iterable<StatusItemContribution>) {
   const all = [...items];
   const left = all
     .filter((i) => i.align === "left")
-    .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
+    .sort(
+      (a, b) => Number(b.id === NEWS) - Number(a.id === NEWS) || b.priority - a.priority || a.id.localeCompare(b.id),
+    );
   const right = all
     .filter((i) => i.align === "right")
     .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
@@ -70,6 +81,16 @@ export function overflowingStatusItems(
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((x) => b.has(x));
 const StatusItemInPopup = createContext(false);
 
+/** The least a notice needs: its words cut as far as they go, its place and its buttons whole. */
+function leastOfNotice(item: HTMLElement): number {
+  const notice = item.querySelector<HTMLElement>("[data-status-news]");
+  const [words, ...rest] = notice ? ([...notice.children] as HTMLElement[]) : [];
+  if (!notice || !words) return 0;
+  const slack = words.getBoundingClientRect().width - (parseFloat(getComputedStyle(words).minWidth) || 0);
+  const cut = rest.reduce((sum, el) => sum + Math.max(0, el.scrollWidth - el.clientWidth), 0);
+  return Math.ceil(notice.getBoundingClientRect().width - slack + cut);
+}
+
 /** `lightEdit`: a LightEdit window's bar, with the items that apply there only. */
 export function StatusBar({ lightEdit = false }: { lightEdit?: boolean }) {
   const map = useContributions((s) => s.statusItems);
@@ -87,6 +108,12 @@ export function StatusBar({ lightEdit = false }: { lightEdit?: boolean }) {
     () => right.filter((i) => !unavailable.has(i.id) && isStatusItemVisible(i, overrides)),
     [right, unavailable, overrides],
   );
+  const news = useNewsShown();
+  const notice = news && shownLeft.some((i) => i.id === NEWS);
+  // The keyboard is on the path, or in the list one of its folders opened: it stays until that is over.
+  const [inPath, setInPath] = useState(false);
+  const leavingPath = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(leavingPath.current), []);
   const [overflow, setOverflow] = useState<ReadonlySet<string>>(() => new Set());
   const [moreOpen, setMoreOpen] = useState(false);
   const barRef = useRef<HTMLElement>(null);
@@ -121,6 +148,17 @@ export function StatusBar({ lightEdit = false }: { lightEdit?: boolean }) {
   if (moreOpen && !anyHidden) setMoreOpen(false);
   const showMore = moreOpen && anyHidden;
 
+  // The path comes back when the notice has left.
+  const hadNotice = useRef(notice);
+  useLayoutEffect(() => {
+    const left = hadNotice.current && !notice;
+    hadNotice.current = notice;
+    if (!left || handBusy()) return;
+    for (const el of barRef.current?.querySelectorAll<HTMLElement>(":scope > [data-status-item]") ?? [])
+      if (PATHS.has(el.dataset.statusItem!))
+        el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: calm() ? TIME.fast : TIME.base, easing: EASE });
+  }, [notice]);
+
   const measure = useRef(() => {});
   const observer = useRef<ResizeObserver | null>(null);
   useLayoutEffect(() => {
@@ -139,7 +177,9 @@ export function StatusBar({ lightEdit = false }: { lightEdit?: boolean }) {
       const spacer = spacerRef.current;
       const leftWidth = leftHosts.reduce(
         (width, el) =>
-          el.getClientRects().length ? width + (parseFloat(getComputedStyle(el).minWidth) || 0) + gap : width,
+          el.getClientRects().length
+            ? width + (parseFloat(getComputedStyle(el).minWidth) || 0) + leastOfNotice(el) + gap
+            : width,
         0,
       );
       const available =
@@ -167,12 +207,37 @@ export function StatusBar({ lightEdit = false }: { lightEdit?: boolean }) {
     // The spacer changes width whenever an item comes or goes; the bar, when the window resizes.
     for (const el of [spacerRef.current, barRef.current, moreRef.current]) if (el) ro?.observe(el);
     for (const el of leftHosts) ro?.observe(el);
-  }, [shownLeft, shownRight, overflow, showMore, hosts, barSlots, popupSlots, host]);
+    // Another notice can need more room in a bar that is as full as before: then its words get narrower.
+    const words = notice && barRef.current?.querySelector("[data-status-news] > :first-child");
+    if (words) ro?.observe(words);
+  }, [notice, shownLeft, shownRight, overflow, showMore, hosts, barSlots, popupSlots, host]);
 
   const renderLeft = (item: StatusItemContribution) => {
     const C = item.component;
+    const path = PATHS.has(item.id);
+    const away = path ? notice && !inPath : item.id === NEWS && !notice;
     return (
-      <div key={item.id} className={clsx(styles.item, styles.shrink)} data-status-item={item.id}>
+      <div
+        key={item.id}
+        className={clsx(styles.item, styles.shrink, away && styles.away)}
+        data-status-item={item.id}
+        onFocus={
+          path
+            ? () => {
+                clearTimeout(leavingPath.current);
+                setInPath(true);
+              }
+            : undefined
+        }
+        onBlur={
+          path
+            ? () => {
+                clearTimeout(leavingPath.current);
+                leavingPath.current = setTimeout(() => setInPath(false));
+              }
+            : undefined
+        }
+      >
         <ErrorBoundary name={`status item ${item.id}`}>
           <C />
         </ErrorBoundary>

@@ -4,6 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { DEFAULT_DIFF_OPTIONS, loadDiffOptions, saveDiffOptions, type DiffMode } from "@/features/vcs/diffOptions";
 import { registerDiffViewerProvider } from "@/features/vcs/diffViewerProviders";
+import { useVcs } from "@/features/vcs/store";
 import { useProject } from "@/platform/project";
 import { setInvokeRoute } from "@/platform/tauriCore";
 import { ContextMenuHost } from "@/ui";
@@ -18,6 +19,7 @@ import { useFactory } from "../store";
 import { ChangesPage } from "./ChangesPage";
 import { changesDiffProvider } from "./changesDiff";
 import { forgetPlaces, useChangesView } from "./changesView";
+import { useReadWork } from "./workSoFar";
 
 const world = vi.hoisted(() => ({
   at: null as { path?: string; line?: number } | null,
@@ -67,6 +69,7 @@ afterEach(() => {
   setScene(null);
   send.mockRestore();
   useProject.setState(useProject.getInitialState(), true);
+  useVcs.setState(useVcs.getInitialState(), true);
   useFactory.setState(useFactory.getInitialState(), true);
   useChangesView.setState(useChangesView.getInitialState(), true);
   useLineCoverage.setState({ of: null });
@@ -286,5 +289,64 @@ describe("the Changes view", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show Coverage" }));
     // Six lines were measured, four of them are part of the change.
     await waitFor(() => expect(document.querySelectorAll(".cm-factoryCoverageBar")).toHaveLength(4));
+  });
+});
+
+describe("a project that is a folder of its repository", () => {
+  const TOP = "/dev/acme";
+  const TREE = "/dev/acme.worktrees/CRT-733";
+  const read = vi.fn<(path: string, rev: string) => string | null>();
+  const texts = () => [...document.querySelectorAll(".cm-content")].map((c) => c.textContent).join("\n");
+
+  beforeEach(() => {
+    read.mockReset();
+    read.mockImplementation((path, rev) => orderFileAt(path.slice(TOP.length + 1), rev));
+    setInvokeRoute((command, args) => {
+      if (command !== "vcs_file_at") return null;
+      const { path, rev } = args as unknown as { path: string; rev: string };
+      return Promise.resolve(read(path, rev));
+    });
+    useProject.setState({ project: { root: `${TOP}/shop` } as never });
+    useVcs.setState({ roots: [TOP] });
+  });
+
+  /** The task with its worktree, of which the project is a folder too. */
+  const inTree = (over: Partial<ReturnType<typeof task52>> = {}) => {
+    const detail = task52();
+    return { ...detail, workspace: { ...detail.workspace, state: "ready" as const, path: `${TREE}/shop` }, ...over };
+  };
+
+  it("reads a try from the top of the repository, and its coverage from the top of the worktree", async () => {
+    const of = vi.fn<(path: string) => null>(() => null);
+    useLineCoverage.setState({ of });
+    useFactory.setState({ details: new Map([[52, inTree()]]) });
+    show();
+    await waitFor(() => expect(texts()).toContain('return Refuse("Shop is closed");'), { timeout: 5_000 });
+    expect(read).toHaveBeenCalledWith(`${TOP}/${ORDER_SERVICE}`, task52().candidates.at(-1)!.commit);
+    expect(read.mock.calls.filter(([path]) => path.startsWith(`${TOP}/shop/`))).toEqual([]);
+    expect(of).toHaveBeenCalledWith(`${TREE}/${ORDER_SERVICE}`);
+  });
+
+  it("reads unfinished work from the top of the worktree", async () => {
+    const detail = inTree({ candidates: [] });
+    const building = { ...detail, card: { ...detail.card, state: "building" as const, waitsIn: null } };
+    const commit = task52().candidates.at(-1)!.commit;
+    const work = vi
+      .spyOn(sampleClient, "workDiff")
+      .mockResolvedValue({ base: task52().candidates.at(-1)!.base!, diff: orderPatches["52:B"]! });
+    const file = vi
+      .spyOn(sampleClient, "readFile")
+      .mockImplementation(async (path) => orderFileAt(path.slice(TREE.length + 1), commit) ?? "");
+    const Building = () => {
+      useReadWork(building);
+      return <ChangesPage detail={building} />;
+    };
+    useFactory.setState({ details: new Map([[52, building]]) });
+    render(<Building />);
+    await waitFor(() => expect(texts()).toContain('return Refuse("Shop is closed");'), { timeout: 5_000 });
+    expect(file).toHaveBeenCalledWith(`${TREE}/${ORDER_SERVICE}`);
+    expect(file.mock.calls.filter(([path]) => path.startsWith(`${TREE}/shop/`))).toEqual([]);
+    work.mockRestore();
+    file.mockRestore();
   });
 });

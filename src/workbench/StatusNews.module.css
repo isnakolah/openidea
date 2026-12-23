@@ -1,65 +1,49 @@
-/* News in the status bar: a tinted item with a coloured left edge, where the file path is. In a narrow
-   window its text gives way; the buttons and the counter keep their size. */
-.news {
-  --tone: var(--info);
-  --tone-bg: var(--bg-feedback-info);
-  --tone-border: var(--border-feedback-info);
+/* A notice in the status bar: a small island on the frame, in the bar's own ink; only its icon has a colour. In a
+   narrow window its words give way first, then its head. The place, the action, the counter and ✕ keep their size;
+   the place and the action are cut only where the whole bar has no room for them. */
+.holder {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+}
+.news {
+  display: flex;
+  align-items: center;
   min-width: 0;
-  max-width: min(700px, 60vw);
-  height: 24px;
-  padding: 0 var(--space-1) 0 0;
-  border-radius: var(--radius-control);
-  background: var(--tone-bg);
-  box-shadow:
-    inset 3px 0 0 var(--tone),
-    inset 0 0 0 1px var(--tone-border);
-  animation: arrive var(--dur) var(--ease);
-}
-.tone-error {
-  --tone: var(--danger);
-  --tone-bg: var(--bg-feedback-error);
-  --tone-border: var(--border-feedback-error);
-}
-.tone-warning {
-  --tone: var(--warning);
-  --tone-bg: var(--bg-feedback-warning);
-  --tone-border: var(--border-feedback-warning);
-}
-.tone-fixed {
-  --tone: var(--success);
-  --tone-bg: var(--bg-feedback-success);
-  --tone-border: var(--border-feedback-success);
-}
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
+  height: 22px;
+  padding: 0 var(--space-0-5) 0 0;
+  border-radius: var(--radius-tab);
+  background: var(--bg-island);
+  box-shadow: inset 0 0 0 1px var(--border-content);
+  color: var(--fg);
+  font-size: var(--fs-small);
 }
 
-.main {
+.news .main {
+  flex: 0 100000 auto;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-width: 40px;
-  overflow: hidden;
+  gap: var(--space-1-5);
+  /* 7 before the icon of 14, a gap of 6, the words at 24. */
+  min-width: 51px;
   height: 100%;
-  padding: 0 var(--space-1-5) 0 11px;
+  padding: 0 0 0 7px;
+  overflow: hidden;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tab);
   background: none;
-  color: var(--fg-strong);
+  color: var(--fg);
+  font-size: var(--fs-small);
+  text-align: start;
 }
-.main:focus-visible,
-.step:focus-visible,
-.undo:focus-visible,
-.count:focus-visible {
+/* And the head at 40 with its gap. */
+.news .headed {
+  min-width: 97px;
+}
+.news :is(.main, .place, .button, .dismiss):focus-visible {
   outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
+
 .toneIcon {
   flex: none;
 }
@@ -72,110 +56,91 @@
 .icon-info {
   color: var(--info);
 }
+.icon-ok,
 .icon-fixed {
   color: var(--success);
 }
-/* The place, then the heading, take what they need; the message has the rest and gives way first. */
+
 .text {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1-5);
   min-width: 0;
 }
-/* Beside a place, some of the text stays. */
-.text:not(:last-child) {
-  min-width: 72px;
+.head,
+.words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.heading {
+.head {
   flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 40px;
   font-weight: 600;
-  color: var(--tone);
-}
-.message {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--fg-strong);
 }
-.place {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: 18px;
-  padding: 0 var(--space-1-5);
-  border-radius: var(--radius-small);
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
-  color: var(--fg-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
+.words {
+  flex: 0 100000 auto;
+  min-width: 24px;
 }
-.placeName {
-  min-width: 0;
+.head + .words {
+  color: var(--fg-secondary);
+}
+
+.news .place {
+  flex: 0 1 auto;
+  min-width: 24px;
+  height: 18px;
+  margin-inline-start: var(--space-1-5);
+  padding: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.news .place:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
 }
 
-/* Which of how many: the only way through the others, in equal-width figures. */
-.step,
-.undo {
+.news .button {
   flex: none;
-  height: calc(100% - 4px);
+  height: 18px;
   padding: 0 var(--space-1-5);
   border: 0;
   border-radius: var(--radius-small);
   background: none;
-  color: var(--fg);
-  font: inherit;
   font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: default;
 }
-/* The status bar gives its buttons its own grey (`.item button`). */
-.news .undo {
-  color: var(--fg-strong);
-  font-weight: 500;
-}
-.step:hover,
-.undo:hover {
+.news .button:hover {
   background: var(--bg-toolbar-hover);
 }
-.fix,
-.hide {
-  flex: none;
+.news .action {
+  flex: 0 1 auto;
+  min-width: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--link);
 }
-
-/* Hidden with ✕: the count that brings it back. */
-.count {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: 22px;
-  padding: 0 var(--space-1-5);
-  border: 0;
-  border-radius: var(--radius-toolbar-button);
-  background: none;
-  color: var(--fg-secondary);
+.news .step {
+  color: var(--fg-muted);
 }
-.count:hover {
-  background: var(--bg-toolbar-hover);
+.news .dismiss {
+  width: 18px;
+  height: 18px;
+  color: var(--fg-muted);
 }
-.countError {
-  color: var(--danger);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .news {
-    animation: none;
-  }
+/* What can be pressed stands a little apart from what is said. */
+.news :is(.main, .place) + :is(.button, .dismiss) {
+  margin-inline-start: var(--space-2);
 }

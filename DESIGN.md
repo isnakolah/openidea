@@ -145,7 +145,7 @@ Every panel sits on a grey frame as a rounded island (10px corners, 6px gaps). D
 
 The tokens are a theming contract, not one palette. The built-in themes are Islands Light (the default), Islands Dark, High Contrast, Solarized Light and Solarized Dark. Users can also change the accent colour, give tool windows a different background from the editor, set a background image, use contrast scrollbars, or adjust colours for red-green vision deficiency. Imported IntelliJ themes and plugin themes set the same tokens at runtime. A component that looks right only in Islands Light is broken.
 
-Expression is kept to precise details: one blue accent, controls with no frame until they're hovered, hairline frames on fields and secondary buttons, and fast state transitions. Three things are rejected outright. It must not look like a web app: no big rounded cards, airy marketing whitespace, decorative gradients or illustrations. It has no second accent colour. And it has no eye-catching animation.
+Expression is kept to precise details: one blue accent, controls with no frame until they're hovered, hairline frames on fields and secondary buttons, and fast state transitions. Three things are rejected outright. It must not look like a web app: no big rounded cards, airy marketing whitespace, decorative gradients or illustrations. It has no second accent colour. And nothing moves only to be noticed: motion shows where a thing came from or where it went.
 
 ### Named Rules
 
@@ -180,7 +180,7 @@ A near-neutral grey ramp with one cool blue accent. Status, VCS and syntax colou
 - **Island White** (`--bg-island`, `--bg-app`): editor and tool window surfaces. This is where the work lives.
 - **Raised Paper** (`--bg-elev`, `--bg-dialog`): dialog bodies and inline popups, one tonal step off the island.
 - **Ink** (`--fg`, `--fg-strong`): primary text. **Ink Secondary / Muted / Faint** (`--fg-secondary`, `--fg-muted`, `--fg-faint`): metadata, icons and placeholders, then disabled text.
-- **Hairline** (`--border`): dividers between regions inside an island. **Control Edge** (`--border-button`, `--border-strong`): the 1px inset frame of fields and secondary buttons.
+- **Hairline** (`--border`): dividers between regions inside an island. **Content Line** (`--border-content`): the slightly stronger 1px line of cards, tables and panels in the Software Factory. **Control Edge** (`--border-button`, `--border-strong`): the 1px inset frame of fields and secondary buttons.
 - **Selection Wash** (`--bg-tree-selected`, `--bg-selected`, `--bg-toolbar-selected`): the selected row in focused trees and lists, and pressed-on toolbar toggles. When the tree loses focus, the selection drops to the neutral `--bg-tree-selected-inactive`.
 
 ### Functional vocabularies
@@ -257,7 +257,7 @@ Quiet and dependable. Components don't call attention to themselves, they behave
 - **Secondary:** island-coloured with a 1px Control Edge inset frame. Hover darkens the fill by about 6%.
 - **Ghost:** no fill or frame, secondary ink colour, 8px padding. Hover shows the toolbar hover wash and strong ink. Pressed is a stronger wash.
 - **Focus:** a 2px Workbench Blue outline, 1px outside the button. **Disabled:** transparent fill, faint text and a hairline frame.
-- **Motion:** background, colour and frame change over 80ms (`--dur-fast`) with `--ease`. There are no transitions under `prefers-reduced-motion`, and forced-colours mode gets a real border.
+- **Motion:** background, colour and frame change over 80ms (`--dur-fast`) with `--ease`. There are no transitions under `prefers-reduced-motion`; what appears may fade in over at most 80ms, and forced-colours mode gets a real border.
 
 ### Icon Buttons (toolbar actions)
 
@@ -302,6 +302,10 @@ Quiet and dependable. Components don't call attention to themselves, they behave
 
 The edge bars of tool window buttons are 58px wide on Frame Grey, with icons over 11px labels. Hover and selected states are translucent ink washes. The selected button of the active tool window fills with Workbench Blue and white content. This is the one place the accent fills a large shape in the chrome, and it marks the active tool window.
 
+### Motion
+
+The parts are in `src/ui/motion`, and a feature writes no animation of its own. `mo(name, kind)` names a thing and says what kind it is; the name stays with the thing when it is drawn somewhere else. `MotionGroup` compares the named things in it when its `when` changes: what moved moves, what came arrives, what went leaves as a copy. `Fold` opens and closes by height, `CountText` changes a number or a few words where they stand, and `Dots` says that somebody writes. The real element is in its place at once, for the pointer, the keyboard and screen readers; only its picture is late. Nothing moves on the first render, or while the person types, drags, scrolls or resizes.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -312,7 +316,7 @@ The edge bars of tool window buttons are 58px wide on Frame Grey, with icons ove
 - **Do** keep toolbar buttons and chips without a frame at rest, with the toolbar hover wash over the full hit target.
 - **Do** draw frames and focus rings as inset box-shadows (1px at rest, doubled on focus), and keep the 2px Workbench Blue focus outline visible.
 - **Do** check every surface in Islands Light and Islands Dark at least, as the contribution guidelines require. Check High Contrast and compact density whenever a change touches colour or metrics.
-- **Do** keep transitions to state changes: 80ms (`--dur-fast`), 140ms (`--dur`) or at most 220ms (`--dur-slow`) with `--ease`, and none under reduced motion.
+- **Do** use motion to show a change: 80ms for hover and for what leaves, 140ms for menus and values, 220ms for what makes room, 280ms (`--dur-move`) for a thing that travels, at most 440ms (`--dur-read`) for an answer. A new arrival may keep a tint that fades over 600ms (`--dur-trace`). Under reduced motion nothing moves; fades take at most 80ms.
 - **Do** use icons from the `src/ui/icons.tsx` registry, drawn in `currentColor`.
 
 ### Don't:
@@ -320,7 +324,7 @@ The edge bars of tool window buttons are 58px wide on Frame Grey, with icons ove
 - **Don't** make it look like a web app: no large rounded cards, airy marketing whitespace, decorative gradients, hero illustrations or corners above 10px. The project wash is the one gradient in the chrome. Progress shimmer counts as activity, not decoration.
 - **Don't** invent a look or behaviour where IDEA already has one. A custom variant of an IDEA pattern breaks muscle memory.
 - **Don't** add a second accent. Any hue other than Workbench Blue must carry status, VCS, diff, syntax or chart meaning.
-- **Don't** add attention-seeking animation: no bounces, no staggered entrances, and no state transition over 220ms. Looping animation is only for activity that is really happening (spinners, progress, loading shimmer, a running pulse, the caret), never decoration.
+- **Don't** add attention-seeking animation: no bounces, no staggered entrances, and nothing that makes the person wait to click or type. Looping animation is only for activity that is really happening (spinners, progress, loading shimmer, a running pulse, an agent writing, the caret), never decoration.
 - **Don't** put shadows on docked panels, islands, rows or controls.
 - **Don't** use sizes off the 11/12/13/15px scale, or hard-code a font size users can change.
 - **Don't** use hex, `rgb()` or named colours in component CSS or inline styles.

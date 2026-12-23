@@ -12,13 +12,12 @@ import {
   setThread,
 } from "../shared/comments";
 import { useFactory } from "../store";
-import { activityOf, rewrite, setActivity, sourceOf } from "./activityState";
-import type { StreamFilter } from "./stream";
+import { activityOf, rewrite, setActivity, showTab, sourceOf, type ActivityTab } from "./activityState";
 
 type Threaded = Extract<FactoryAction, { type: "commentThread" }>["status"];
 type Named = NonNullable<ReturnType<typeof commentIn>>;
 
-const FILTERS: readonly StreamFilter[] = ["all", "you", "comments", "team", "changes"];
+const TABS: readonly ActivityTab[] = ["all", "comments", "team", "history"];
 
 const base = { category: "Software Factory", hidden: true, when: "projectOpen" } as const;
 
@@ -71,8 +70,20 @@ export const activityActions = (): Action[] => [
     enabled: () => useFactory.getState().openTask !== null,
     run: ({ arg }) => {
       const task = useFactory.getState().openTask;
-      const filter = FILTERS.find((f) => f === arg);
-      if (task !== null && filter) setActivity(task, { filter });
+      const tab = TABS.find((t) => t === arg);
+      if (task !== null && tab) showTab(task, tab);
+    },
+  },
+  {
+    ...base,
+    hidden: false,
+    id: "factory.activity.order",
+    title: "Turn the Activity Around",
+    description: "Shows the newest activity of the open task first, or the oldest.",
+    enabled: () => useFactory.getState().openTask !== null,
+    run: () => {
+      const task = useFactory.getState().openTask;
+      if (task !== null) setActivity(task, { oldestFirst: !activityOf(task).oldestFirst });
     },
   },
   {

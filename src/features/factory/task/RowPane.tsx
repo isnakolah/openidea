@@ -8,6 +8,8 @@ import { basename } from "@/platform/project";
 import { Button, Spinner, tooltipAttrs } from "@/ui";
 import { recordedTests, type RecordedTest } from "@/workbench/contributions";
 import { clock } from "../shared/format";
+import { worded } from "../shared/hostWords";
+import { withNames } from "../shared/names";
 import { proofInFull, proofName } from "../shared/proof-name";
 import { RoleFace } from "../shared/RoleFace";
 import { CodeText, Tag } from "../shared/ui";
@@ -193,7 +195,7 @@ function Head({
   const spent = row.kind === "test" && !row.children.length ? row.test.durationMs : undefined;
   return (
     <header className={styles.head}>
-      <StateIcon state={stateOf(row)} />
+      <StateIcon state={stateOf(row)} of={`head:${row.key}`} />
       <h2 className={row.kind === "test" ? styles.mono : undefined}>
         {row.kind === "check" ? <CodeText>{row.name}</CodeText> : row.name}
       </h2>
@@ -269,7 +271,7 @@ function Said({ row: { check, state }, detail }: { row: CheckRow; detail: TaskDe
     <>
       <div className={styles.facts}>
         {check.test && <span>{tx`Its test: ${check.test}`}</span>}
-        {check.untested && <span>{tx`No test: ${check.untested}`}</span>}
+        {check.untested && <span>{tx`No test: ${withNames(check.untested)}`}</span>}
         {!check.test && !check.untested && <span>{tx("No test is named for it yet")}</span>}
         {by && (
           <span className={styles.who}>
@@ -296,7 +298,7 @@ function Proves({ row, detail }: { row: TestRow; detail: TaskDetail }) {
     <div key={check.id} className={styles.proves}>
       <span>{tx("Proves")}</span>
       <button type="button" className={styles.link} onClick={() => void openTaskSubView(detail.card.id, null)}>
-        {check.text}
+        <CodeText>{check.text}</CodeText>
       </button>
       {check.cause && row.status === "failed" && <Cause cause={check.cause} />}
     </div>
@@ -313,8 +315,8 @@ function Recorded({ proof, listed }: { proof: Proof; listed: boolean }) {
     usePickedProof.setState({ digest: null });
   }, [asked]);
   return (
-    <section ref={section} className={styles.proof} tabIndex={-1} aria-label={proofName(proof)}>
-      <h3 title={proofInFull(proof)}>{proofName(proof)}</h3>
+    <section ref={section} className={styles.proof} tabIndex={-1} aria-label={worded(proofName(proof))}>
+      <h3 title={proofInFull(proof)}>{worded(proofName(proof))}</h3>
       <ProofFacts proof={proof} />
       <ProofContent proof={proof} listed={listed} />
     </section>
