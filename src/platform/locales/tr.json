@@ -1,4 +1,6 @@
 {
+  "factory.comments": "Yorumlar",
+  "factory.next": "Sonraki",
   "app.about.build": "Derleme",
   "app.about.configDir": "Yapılandırma",
   "app.about.copyInfo": "Bilgileri Kopyala",
