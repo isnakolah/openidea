@@ -19,6 +19,8 @@ test("two options stand side by side and one is chosen with a note, from the key
   const done = await open(page, "Design");
   await expect(step(page, "Options")).toHaveAttribute("aria-current", "step");
   await expect(page.getByText("Which one do we build?")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Designs" })).toContainText("CRT-733");
+  await expect(page.locator("body")).not.toContainText("#CRT");
   expect(await width(page, "Option A, A banner over the menu")).toBeCloseTo(
     await width(page, "Option B, A page of its own"),
     0,
@@ -39,6 +41,8 @@ test("a later step waits for the choice", async ({ page }) => {
   await step(page, "Built").click({ force: true });
   await expect(page.getByText("Choose A or B first.").first()).toBeVisible();
   await expect(step(page, "Options")).toHaveAttribute("aria-current", "step");
+  await step(page, "Brief").click();
+  await expect(page.getByText("From CRT-733", { exact: true })).toBeVisible();
   done();
 });
 

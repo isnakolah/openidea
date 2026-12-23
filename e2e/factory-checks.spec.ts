@@ -50,7 +50,7 @@ test("the list is walked with the keyboard", async ({ page }) => {
 test("Rerun asks the Tester, and the results wait for the new run", async ({ page }) => {
   const { view, done } = await open(page, "Checks");
   await view.getByRole("button", { name: "Rerun", exact: true }).click();
-  await expect(page.getByText("The Tester runs them again in the task’s worktree").first()).toBeVisible();
+  await expect(page.getByText("The Tester runs them again in the task’s worktree.").first()).toBeVisible();
   await expect(view.getByText("311 passed, 1 failed")).toHaveCount(0);
   await expect(view.getByText("It has not run on the newest candidate yet")).toBeVisible();
   done();

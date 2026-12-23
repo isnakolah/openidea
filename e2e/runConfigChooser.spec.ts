@@ -91,3 +91,127 @@ test.describe("phone configuration actions", () => {
     await expect(row).toBeVisible();
   });
 });
+
+test.describe("in a project with a factory", () => {
+  async function open(page: Page, scene: string, width = 1440, height = 900) {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(`${scene}: ${e.stack ?? e.message}`));
+    await page.setViewportSize({ width, height });
+    await page.goto(`/?factory=${scene}`);
+    await expect(page.locator("html[data-factory-scene=open]")).toBeAttached({ timeout: 20_000 });
+    return () => expect(errors, "uncaught page errors").toEqual([]);
+  }
+
+  /** The host's side of a run that changes hands. */
+  async function answerOwners(page: Page) {
+    await page.evaluate(async () => {
+      const bindings = "/src/bindings.ts";
+      const { commands } = await import(/* @vite-ignore */ bindings);
+      const store = "/src/features/run/store.ts";
+      const { useRun } = await import(/* @vite-ignore */ store);
+      const tester = { kind: "member", name: "Tester", role: "tester", task: 52, startedBy: null, taken: false };
+      const answer = (owner: object) => async (id: number) => {
+        const session = useRun.getState().sessions.find((s: { runId: number | null }) => s.runId === id);
+        return { status: "ok", data: { ...session, id, owner } };
+      };
+      commands.runTakeOver = answer({ ...tester, kind: "you", name: "", startedBy: "Tester", taken: true });
+      commands.runHandBack = answer(tester);
+    });
+  }
+
+  const chooserOf = (page: Page) => page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const searchOf = (page: Page) =>
+    chooserOf(page).getByRole("textbox", { name: "Search configurations and runs", exact: true });
+  const runsOf = (page: Page) => chooserOf(page).getByRole("listbox", { name: /^Running/ });
+
+  for (const [scene, width] of [
+    ["RunOpen", 1440],
+    ["RunOpen", 1100],
+    ["RunOpen", 900],
+    ["RunOpenLight", 1440],
+    ["RunOpenLight", 900],
+  ] as const) {
+    test(`${scene} at ${width} lists what runs, where and by whom, and what can start here`, async ({ page }) => {
+      const done = await open(page, scene, width);
+      const chooser = chooserOf(page);
+      await expect(searchOf(page)).toBeFocused();
+      const box = (await chooser.boundingBox())!;
+      expect(box.width).toBeCloseTo(456, 0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      const rows = runsOf(page).getByRole("option");
+      await expect(rows.first()).toContainText("CRT-733");
+      expect((await rows.first().boundingBox())!.height).toBeCloseTo(28, 0);
+      await expect(chooser.getByText(/^Start in /)).toBeVisible();
+      // Text gives way before the buttons: every row keeps both inside the dialog.
+      for (const row of await rows.all()) {
+        const more = (await row.getByRole("button", { name: "More Actions" }).boundingBox())!;
+        expect(more.x + more.width).toBeLessThanOrEqual(box.x + box.width);
+        await expect(row.getByRole("button", { name: /^Stop / })).toBeVisible();
+      }
+      await searchOf(page).fill("no such name");
+      await expect(chooser.getByText("Nothing has this name", { exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(chooser).toBeHidden();
+      done();
+    });
+  }
+
+  test("a run is taken over from the chooser and handed back from its console, by keyboard", async ({ page }) => {
+    const done = await open(page, "RunOpen");
+    await answerOwners(page);
+    await expect(searchOf(page)).toBeFocused();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowRight");
+    const menu = page.getByRole("menu", { name: /^Actions for Orders API/ });
+    await expect(menu.getByRole("menuitem", { name: "Go to CRT-733", exact: true })).toBeVisible();
+    await menu.getByRole("menuitem", { name: "Take Over", exact: true }).press("Enter");
+    await expect(page.getByText("It is yours now. The Tester leaves it alone.").first()).toBeVisible();
+    await expect(runsOf(page).getByRole("option").first().getByRole("img", { name: "You" })).toBeVisible();
+
+    await searchOf(page).press("Home");
+    await page.keyboard.press("Enter");
+    await expect(chooserOf(page)).toBeHidden();
+    const header = page.getByRole("group", { name: "Whose run it is" });
+    await expect(header).toContainText("Yours. The Tester started it");
+    await header.getByRole("button", { name: "Hand Back", exact: true }).press("Enter");
+    const take = header.getByRole("button", { name: "Take Over", exact: true });
+    await expect(take).toBeFocused();
+    await expect(header).toContainText("Started by the Tester");
+    done();
+  });
+
+  for (const width of [1440, 1100, 900])
+    test(`RunTaken at ${width} says above the console whose run it is`, async ({ page }) => {
+      const done = await open(page, "RunTaken", width);
+      const header = page.getByRole("group", { name: "Whose run it is" });
+      await expect(header).toContainText("CRT-733");
+      await expect(header).toContainText("Orders API");
+      await expect(header).toContainText("Yours. The Tester started it");
+      const button = header.getByRole("button", { name: "Hand Back", exact: true });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      expect(await header.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      done();
+    });
+
+  test("RunWaits says why a start waits, and lets it start now by keyboard", async ({ page }) => {
+    const done = await open(page, "RunWaits");
+    const chooser = chooserOf(page);
+    await expect(chooser.getByText("Running and waiting", { exact: true })).toBeVisible();
+    await expect(chooser.getByText("Memory is at its limit, 4 of 4 GB", { exact: true })).toBeVisible();
+    await expect(chooser.getByRole("button", { name: "Limits", exact: true })).toBeVisible();
+    const rows = runsOf(page).getByRole("option");
+    const waiting = rows.filter({ hasText: "waits" }).first();
+    await expect(waiting.getByRole("button", { name: "Start Now", exact: true })).toBeVisible();
+    // Down to the first row that waits.
+    await searchOf(page).press("Home");
+    const all = await rows.allTextContents();
+    for (let i = all.findIndex((text) => text.includes("waits")); i > 0; i--) await page.keyboard.press("ArrowDown");
+    await expect(waiting).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowRight");
+    const menu = page.getByRole("menu", { name: /^Actions for / });
+    await expect(menu.getByRole("menuitem", { name: "Show Limits", exact: true })).toBeVisible();
+    await menu.getByRole("menuitem", { name: "Start Now", exact: true }).press("Enter");
+    await expect(page.getByText(/started past the memory limit\.$/).first()).toBeVisible();
+    done();
+  });
+});

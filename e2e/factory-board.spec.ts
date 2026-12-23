@@ -175,16 +175,125 @@ test("the same views are over every page of the Work tab, and Board is the board
   done();
 });
 
-test("views that find no room are under More Pages", async ({ page }) => {
+test("views that find no room are under More Pages, and the Factory never is", async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 700 });
   const done = await open(page, "Main");
-  const health = views(page).getByRole("button", { name: /^Health/ });
-  await expect(health).toBeHidden();
+  await expect(views(page).getByRole("button", { name: "Browser" })).toBeHidden();
+  await expect(views(page).getByRole("button", { name: /^Factory/ })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("button", { name: "Filter Cards" })).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "More Pages" }).click();
-  await page.getByRole("menuitem", { name: /^Health/ }).click();
-  await expect(views(page).locator("[aria-current=page]")).toHaveText("Health");
+  await page.getByRole("menuitem", { name: "Browser" }).click();
+  await expect(views(page).locator("[aria-current=page]")).toHaveText("Browser");
   await expect(views(page).locator("[aria-current=page]")).toBeInViewport({ ratio: 1 });
+  done();
+});
+
+for (const screen of ["Main", "FactoryBoard", "CommitAsk"])
+  test(`beside the Lead at 900 the counters of ${screen} are numbers on one line`, async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    const done = await open(page, screen);
+    await expect(page.locator("[data-toolwindow=agents]")).toBeVisible();
+    const tools = page.locator("[data-work-tools]").filter({ visible: true });
+    const needs = tools.getByRole("button", { name: /^\d+ needs? you$/ });
+    // The words are its name; what is drawn is how many.
+    expect(await needs.innerText()).toMatch(/^\s*\d+\s*$/);
+    const sync = tools.locator("button[aria-haspopup=menu]").first();
+    await expect(sync.locator("svg").first()).toBeVisible();
+    expect((await sync.innerText()).trim()).toBe("");
+    const tops = await tools.locator("button").evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top));
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+    await expect(tools.getByRole("button", { name: "Filter Cards" })).toBeInViewport({ ratio: 1 });
+    const nav = (await views(page).boundingBox())!;
+    expect(Math.abs(nav.y + nav.height / 2 - (tops[0]! + 14))).toBeLessThanOrEqual(2);
+    await expect(page.locator("body")).not.toContainText("#CRT");
+    done();
+  });
+
+test("a card is called by its ticket, and found by it", async ({ page }) => {
+  const done = await open(page, "Main");
+  await expect(card(page, 52)).toContainText("CRT-733");
+  await expect(card(page, 52)).not.toContainText("#52");
+  await expect(card(page, 49)).toContainText("#49");
+  await named(page, 53).focus();
+  await page.keyboard.type("crt-7");
+  await expect(page.locator("[data-card] > button:focus")).toHaveCount(1);
+  await expect(page.locator("[data-card]").filter({ has: page.locator("> button:focus") })).toContainText("CRT-7");
+  await page.keyboard.press("Meta+f");
+  await page.getByRole("textbox", { name: "Search cards" }).fill("CRT-733");
+  await expect(page.locator("[data-card]")).toHaveCount(1);
+  await expect(card(page, 52)).toBeVisible();
+  await card(page, 52).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Ask the Lead About CRT-733" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Open CRT-733 in Jira" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("#CRT");
+  done();
+});
+
+const withKey = (page: Page, key: string) => page.locator("[data-card]", { hasText: key });
+const laneOf = (page: Page, key: string) =>
+  withKey(page, key).evaluate((el) => el.closest<HTMLElement>("[data-lane]")!.dataset.lane);
+
+test("a file that could go either way blocks nothing, and has its three answers", async ({ page }) => {
+  const done = await open(page, "CommitAsk");
+  await expect(page.getByRole("button", { name: "3 need you" })).toBeVisible();
+  const badge = withKey(page, "CRT-733").getByRole("button", { name: "Needs your decision" });
+  await badge.click();
+  const question = page.getByRole("dialog").filter({ hasText: "CRT-733" });
+  await expect(question.getByText("Not blocking")).toBeVisible();
+  for (const name of ["Leave It Out", "Include It", "Move to Its Own Task"])
+    await expect(question.getByRole("button", { name })).toBeVisible();
+  await question.getByRole("button", { name: "Leave It Out" }).click();
+  await expect(question).toBeHidden();
+  await expect(badge).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "2 need you" })).toBeVisible();
+  done();
+});
+
+for (const screen of ["Board", "BoardDark"])
+  test(`a question of ${screen} says what its answer changes, and leads to the change`, async ({ page }) => {
+    const done = await open(page, screen);
+    await card(page, 50).getByRole("button", { name: "Needs your permission" }).click();
+    const question = page.getByRole("dialog").filter({ hasText: "Allow the change to the payment rule?" });
+    await expect(question.getByRole("listitem")).toHaveText([
+      "Changes hold.ts: 8 lines added, 7 removed. Proposed, not applied.",
+    ]);
+    const size = await question.evaluate((el) => ({
+      width: (el as HTMLElement).offsetWidth,
+      room: el.clientWidth,
+      needs: el.scrollWidth,
+    }));
+    expect(size.width).toBe(300);
+    expect(size.needs).toBe(size.room);
+    await question.getByRole("button", { name: "Show What It Changes" }).click();
+    await expect(question).toHaveCount(0);
+    done();
+  });
+
+test("an answered card goes on through the columns under the same name", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const done = await open(page, "MotionBoard");
+  const first = await laneOf(page, "CRT-733");
+  await page.getByRole("button", { name: "Add It", exact: true }).first().click();
+  await expect.poll(() => laneOf(page, "CRT-733"), { timeout: 15_000 }).not.toBe(first);
+  await expect(withKey(page, "CRT-733")).toHaveCount(1);
+  done();
+});
+
+test("a ticket handed to the team becomes its card where it stands, and Undo takes it back", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const done = await open(page, "MotionHand");
+  const ticket = withKey(page, "CRT-820");
+  await expect(ticket).toHaveAttribute("data-mirror", "assigned");
+  const lane = await laneOf(page, "CRT-820");
+  await ticket.getByRole("button", { name: "Hand to Team" }).click();
+  await expect(ticket).not.toHaveAttribute("data-mirror");
+  expect(await laneOf(page, "CRT-820")).toBe(lane);
+  const said = page.getByRole("status").filter({ hasText: "CRT-820 is handed to the team." });
+  await expect(said).toBeVisible();
+  await expect(said.getByRole("button", { name: "Undo" })).toHaveCount(1);
+  await said.getByRole("button", { name: "Undo" }).click();
+  await expect(ticket).toHaveAttribute("data-mirror", "assigned");
+  await expect(ticket.locator("> button")).toBeFocused();
   done();
 });
 
@@ -195,7 +304,7 @@ test("a card set aside gives the keyboard to the next one, and Undo brings it ba
   await page.getByRole("menuitem", { name: "Set Aside" }).click();
   await expect(card(page, 49)).toHaveCount(0);
   await expect(named(page, 62)).toBeFocused();
-  await page.getByRole("status").filter({ hasText: "#49 is set aside" }).getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("status").filter({ hasText: "#49 is set aside." }).getByRole("button", { name: "Undo" }).click();
   await expect(card(page, 49)).toBeVisible();
   done();
 });

@@ -2,7 +2,9 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-async function open(page: Page, screen: string) {
+async function open(page: Page, screen: string, reducedMotion: "reduce" | "no-preference" = "reduce") {
+  // What leaves is still drawn for a moment; only the tests of the motion itself look at that.
+  await page.emulateMedia({ reducedMotion });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`${screen}: ${e.stack ?? e.message}`));
   await page.goto(`/?factory=${screen}`);
@@ -35,7 +37,7 @@ for (const screen of ["Lead", "LeadLight", "LeadTask", "LeadWorktree", "LeadHand
 test("the board's window says who it is, where the plan stands and what waits in Health", async ({ page }) => {
   const done = await open(page, "Lead");
   await expect(side(page).getByRole("button", { name: /^Lead/ })).toContainText("the whole board");
-  await expect(side(page).getByRole("log")).toContainText("3 suggestions wait in Health. Open Health");
+  await expect(side(page).getByRole("button", { name: "3 suggestions wait in Health", exact: true })).toHaveCount(1);
   await expect(context(page)).toHaveCount(0);
   const plan = side(page).getByRole("button", { name: /^Plan.*stage 5 of 9/ });
   const goal = side(page).getByText("Guests order and pay on a phone without help.");
@@ -92,8 +94,8 @@ test("what does not block can wait, and is brought back from where it says so", 
 
 test("a message from a task says where it was written, and may be about another one", async ({ page }) => {
   const done = await open(page, "LeadTask");
-  await expect(context(page)).toContainText("#52 Refuse orders after closing");
-  await expect(side(page)).toContainText("Ask the Lead about #52, or any task");
+  await expect(context(page)).toContainText("CRT-733 Refuse orders after closing");
+  await expect(side(page)).toContainText("Ask the Lead about CRT-733, or any task");
   await box(page).fill("how is #50 going?");
   await box(page).press("Enter");
   await expect(side(page).getByRole("log")).toContainText("how is #50 going?");
@@ -122,7 +124,7 @@ test("a page left out is named again after another one was looked at", async ({ 
   await show(50);
   await expect(context(page)).toContainText("#50 Card deposits");
   await show(52);
-  await expect(context(page)).toContainText("#52 Refuse orders after closing");
+  await expect(context(page)).toContainText("CRT-733 Refuse orders after closing");
   done();
 });
 
@@ -162,7 +164,7 @@ test("what was handed to another task is said here, and opens there", async ({ p
     const { executeAction } = await import(path);
     await executeAction("factory.task.open", { task: 52 });
   });
-  await expect(context(page)).toContainText("#52 Refuse orders after closing");
+  await expect(context(page)).toContainText("CRT-733 Refuse orders after closing");
   await side(page).getByRole("button", { name: "Your note is on #50, for the Builder" }).click();
   await expect(page.getByRole("heading", { name: /Card deposits/ })).toBeVisible();
   await expect(side(page).getByRole("log")).toContainText("tell its Builder that cash stays as it is");
@@ -174,8 +176,8 @@ test("a file in a task's worktree is named with the worktree", async ({ page }) 
   await expect(context(page)).toContainText("OrderService.cs, in worktree CRT-733");
   await expect(side(page)).toContainText("Message the Lead");
   const bar = page.getByRole("note").filter({ hasText: "fix/CRT-733-refuse-late-orders" });
-  await expect(bar).toContainText("the worktree of #52, read only until you choose Edit There");
-  await bar.getByRole("button", { name: "Back to #52" }).click();
+  await expect(bar).toContainText("the worktree of CRT-733, read only until you choose Edit There");
+  await bar.getByRole("button", { name: "Back to CRT-733" }).click();
   await expect(page.getByRole("complementary", { name: "Properties" })).toBeVisible();
   done();
 });
@@ -254,3 +256,65 @@ test("a silent Lead is said on the board and in its window, and started again", 
   await expect(side(page).getByRole("button", { name: /^Lead/ })).toContainText("the whole board");
   done();
 });
+
+test("the window is hidden and comes back, and its button is lit only while it is there", async ({ page }) => {
+  const done = await open(page, "MotionLead", "no-preference");
+  const button = page.locator("[data-stripe-button=agents]");
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await side(page).hover();
+  await side(page).getByRole("button", { name: "Hide", exact: true }).click();
+  await expect(side(page)).toHaveCount(0);
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await button.press("Enter");
+  await expect(side(page)).toBeVisible();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  done();
+});
+
+test("what is sent joins the conversation, and is read and answered there", async ({ page }) => {
+  const done = await open(page, "MotionAsk", "no-preference");
+  const talk = side(page).getByRole("log");
+  await box(page).fill("Which task is closest to done?");
+  await box(page).press("Enter");
+  await expect(talk.getByText("Which task is closest to done?")).toHaveCount(1);
+  await expect(box(page)).toHaveText("");
+  await expect(box(page)).toBeFocused();
+  done();
+});
+
+test("beside Health the window names it, and what is asked goes with it", async ({ page }) => {
+  const done = await open(page, "FactoryAsk");
+  if (!(await side(page).isVisible())) await page.locator("[data-stripe-button=agents]").click();
+  await expect(context(page)).toContainText("Health");
+  await box(page).fill("Why does the first one matter?");
+  await box(page).press("Enter");
+  await expect(side(page).getByRole("log")).toContainText("Why does the first one matter?");
+  expect(await asked(page)).toMatchObject({ about: { label: "Health", place: "health" } });
+  done();
+});
+
+test("a file that could go either way waits without holding anything up", async ({ page }) => {
+  const done = await open(page, "CommitAsk");
+  if (!(await side(page).isVisible())) await page.locator("[data-stripe-button=agents]").click();
+  const row = dock(page).getByRole("button", { name: /Keep the fixed clock in the settings for everyone\?/ });
+  if (await row.count()) await row.press("Enter");
+  const question = dock(page).getByRole("group", { name: "Keep the fixed clock in the settings for everyone?" });
+  await expect(question).toContainText("Not blocking");
+  await expect(question).toContainText("CRT-733");
+  for (const name of ["Leave It Out", "Include It", "Move to Its Own Task"])
+    await expect(question.getByRole("button", { name, exact: true })).toBeVisible();
+  await expect(question.getByRole("button", { name: "Later" })).toHaveCount(0);
+  await expect(dock(page)).toContainText("2 blocking");
+  await expect(dock(page)).toContainText("2 not blocking");
+  done();
+});
+
+for (const width of [1440, 1100, 900])
+  test(`nothing in the window is wider than it at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const done = await open(page, "Lead");
+    if (!(await side(page).isVisible())) await page.locator("[data-stripe-button=agents]").click();
+    await expect(dock(page)).toBeVisible();
+    expect(await side(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    done();
+  });

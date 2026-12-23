@@ -30,7 +30,9 @@ test("every task stands in its section with where it is", async ({ page }) => {
   await expect(item(page, 46)).toContainText("Released today, Version 7");
   await expect(item(page, 46)).toContainText("6 files, +212 −148");
   await expect(item(page, 45)).toContainText("Ask Noor Bakr");
-  await expect(item(page, 47)).toContainText("After #52");
+  await expect(item(page, 47)).toContainText("After CRT-733");
+  await expect(item(page, 52).getByRole("button", { name: "CRT-733", exact: true })).toHaveCount(1);
+  await expect(page.locator("body")).not.toContainText("#CRT");
   done();
 });
 
@@ -100,11 +102,15 @@ test("it is copied as text and as Markdown", async ({ page, context: browser }) 
   await expect
     .poll(copied)
     .toContain("- #46 Phone checkout takes three steps instead of five (Released today, Version 7)");
+  expect(await copied()).toContain("- CRT-733 Orders placed after closing are refused");
   await page.keyboard.press("Meta+Shift+A");
   await page.keyboard.type("Copy the Standup as Markdown");
   await expect(page.getByRole("option", { name: /Copy the Standup as Markdown/ }).first()).toBeVisible();
   await page.keyboard.press("Enter");
   await expect.poll(copied).toContain("- #46 **Phone checkout takes three steps instead of five**");
+  expect(await copied()).toContain(
+    "- [CRT-733](https://jira.example.org/browse/CRT-733) **Orders placed after closing",
+  );
   done();
 });
 

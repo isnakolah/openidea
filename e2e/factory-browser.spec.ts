@@ -130,17 +130,22 @@ test("a task's result is started, and another chosen beside the page", async ({ 
   const done = await open(page, "BrowserStart");
   const address = bar(page).getByRole("textbox", { name: "Address" });
   const beside = page.getByRole("complementary", { name: "What was tried" });
-  await page.getByRole("button", { name: "Start the Result of #52" }).click();
+  await page.getByRole("button", { name: "Start the Result of CRT-733" }).click();
   await expect(product(page)).toBeVisible();
   await expect(address).toHaveValue("localhost:5173/checkout");
   await expect(address).toBeFocused();
 
-  await beside.getByRole("button", { name: "worktree of #52" }).click();
+  await beside.getByRole("button", { name: "worktree of CRT-733" }).click();
   await page.getByRole("menuitem", { name: "Start the App" }).click();
   await expect(address).toHaveValue("localhost:5174/");
   await beside.getByRole("button", { name: "main checkout" }).click();
-  await page.getByRole("menu").getByText(/^#52/).click();
+  await page
+    .getByRole("menu")
+    .getByText(/^CRT-733/)
+    .click();
   await expect(address).toHaveValue("localhost:5173/checkout");
+  await expect(beside.getByRole("button", { name: "CRT-733", exact: true })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("#CRT");
   done();
 });
 

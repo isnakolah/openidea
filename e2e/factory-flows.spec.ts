@@ -83,7 +83,7 @@ test("a step is run again, debugged and followed into the database", async ({ pa
     // Its debugger is the one of the task's own checkout, which is shown first.
     ["file.openProjectPath", { path: TREE, newWindow: false }],
   ]);
-  await expect(page.getByText("The files of #52 could not be opened here")).toBeVisible();
+  await expect(page.getByText("The files of CRT-733 could not be opened here")).toBeVisible();
   done();
 });
 

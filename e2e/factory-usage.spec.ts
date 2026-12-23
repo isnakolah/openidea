@@ -109,7 +109,7 @@ test("the trace is copied, and opens on a timeline", async ({ page, context }) =
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const done = await open(page, "TaskUsage");
   await page.getByRole("button", { name: "Copy Trace as OpenTelemetry" }).click();
-  await expect(page.getByText("The trace is copied in OpenTelemetry format").first()).toBeVisible();
+  await expect(page.getByText("The trace is copied in OpenTelemetry format.").first()).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("resourceSpans");
 
   await page.getByRole("button", { name: "Open Trace" }).focus();
@@ -143,7 +143,7 @@ test("servers nobody called are turned off for this task and can come back", asy
   await page.keyboard.press("Enter");
   await expect(loaded).toContainText("2 of 2");
   await expect(loaded.getByRole("button", { name: "Turn On Again" })).toBeFocused();
-  await runFromNews(page, /^Off for #52/, "Undo");
+  await runFromNews(page, /^Off for CRT-733/, "Undo");
   await expect(loaded.getByRole("button", { name: "Turn Them Off for This Task" })).toBeVisible();
   await expect(loaded).toContainText("2 of 4");
   done();

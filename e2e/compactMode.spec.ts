@@ -1,9 +1,12 @@
 import { expect, test } from "./fixtures";
 
-/** Heights IDEA's Islands theme uses in compact mode (`*.compact` keys), against the defaults. */
+/**
+ * Heights IDEA's Islands theme uses in compact mode (`*.compact` keys), against the defaults. A
+ * button fills its toolbar group, which is 2px lower than a toolbar widget (30, compact 26).
+ */
 const SIZES = {
-  normal: { titleBar: 40, treeRow: 24, stripeIcon: 20, statusBar: 32, runButton: 24 },
-  compact: { titleBar: 32, treeRow: 22, stripeIcon: 16, statusBar: 24, runButton: 20 },
+  normal: { titleBar: 40, treeRow: 24, stripeIcon: 20, statusBar: 32, runButton: 28 },
+  compact: { titleBar: 32, treeRow: 22, stripeIcon: 16, statusBar: 24, runButton: 24 },
 };
 
 async function measure(page: import("@playwright/test").Page) {
