@@ -1426,10 +1426,7 @@ export const commands = {
 	 *  (and the project's `remoteEnv` on a remote host); running ones keep theirs.
 	 */
 	envReload: () => typedError<EnvReloaded, IdeError>(__TAURI_INVOKE("env_reload")),
-	/**
-	 *  One change asked by the person at this window. A ticket it links is looked up in Jira first, and
-	 *  what they do with a comment in Jira or on a pull request is done there before the record says so.
-	 */
+	/**  One change asked by the person at this window. What they do with a comment or a move of a ticket outside is done there before the record says so. */
 	factoryAct: (request: FactoryRequest) => typedError<FactoryReceipt, IdeError>(__TAURI_INVOKE("factory_act", { request })),
 	/**  Accepts the review as read at `revision`: writes the agreement and starts the factory. */
 	factoryActivate: (revision: number) => typedError<null, IdeError>(__TAURI_INVOKE("factory_activate", { revision })),
@@ -1556,15 +1553,15 @@ export const commands = {
 	/**  Hand edits that belong to no task yet. */
 	unassigned: ManualEdit[],
 	/**  What the team remembers, newest first. */
-	lessons?: Lesson[],
+	lessons: Lesson[],
 	/**  Set when the project's Jira tickets stand on the board. */
-	outside?: OutsideReading | null,
+	outside: OutsideReading | null,
 	/**  What the Lead wrote down about Jira tickets. */
-	tickets?: TicketNotes[],
+	tickets: TicketNotes_Serialize[],
 	/**  Suggestions that wait in Health. */
-	healthWaiting?: number,
+	healthWaiting: number,
 	/**  Designs with options that wait for the person. */
-	designsWaiting?: number,
+	designsWaiting: number,
 } | null, IdeError>(__TAURI_INVOKE("factory_snapshot")),
 	/**  The standup of today, or of an earlier day (`2026-12-22`) as it last was. */
 	factoryStandup: (range: StandupRange, day: string | null) => typedError<Standup, IdeError>(__TAURI_INVOKE("factory_standup", { range, day })),
@@ -8623,6 +8620,12 @@ export type ArtifactKey = {
 /**  Packaging type of a Project Structure artifact. */
 export type ArtifactKind = "jar" | "war" | "warExploded";
 
+/**  The person's message something was done on, and its words. */
+export type AskedFor = {
+	message: string,
+	words: string,
+};
+
 /**  What an askpass prompt asks for. */
 export type AskpassKind = 
 /**  Password or passphrase: hidden input. */
@@ -10053,6 +10056,16 @@ export type CloseContext = {
 	hasDocumentWindows: boolean,
 	/**  Whether this close runs alongside other windows or on a background tab (prompts serialize and raise). */
 	batch: boolean,
+};
+
+export type ClosedOnWord = {
+	atMs: number,
+	/**  What they wrote, when the Lead closed it for them. */
+	asked: AskedFor | null,
+	/**  The Lead's record of it ([`LeadChange::id`]), whose Undo opens the task again. */
+	change: string | null,
+	/**  Nobody said so: this pull request of it was merged outside the factory. */
+	merged?: string | null,
 };
 
 export type CodeAction = {
@@ -14209,6 +14222,13 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 { type: "commentCheck"; task: number; comment: string; fine: boolean; note: string } | 
 /**  What the team does about a comment, for the person. */
 { type: "commentReport"; task: number; comment: string; doing: string; done: boolean; decision: string | null } | { type: "addTask"; task: NewTask } | { type: "editTask"; task: number; revision: number; change: TaskChange } | { type: "orderPlanned"; tasks: number[] } | { type: "setAside"; task: number; reason: string } | { type: "takeBack"; task: number } | 
+/**
+ *  Closes tasks because the person said they are done. Nothing is merged and no check passes by
+ *  it. The Lead names the person's `message` that asks for it; the person needs none.
+ */
+{ type: "markDone"; tasks: number[]; message: string | null } | 
+/**  Opens tasks that were closed with [`FactoryAction::MarkDone`] again, where they were. */
+{ type: "reopen"; tasks: number[]; message: string | null } | 
 /**  Whoever has the task doesn't answer: its turn ends and it starts again from the last saved step. */
 { type: "restart"; task: number } | 
 /**  The person brings the task together with what landed, in place of the Builder. */
@@ -14224,7 +14244,11 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 /**  The Lead's comment for the person to post. */
 { type: "draftComment"; ticket: string; text: string } | 
 /**  The draft was posted, or is not wanted. */
-{ type: "dropDraft"; ticket: string } | { type: "noteTouches"; ticket: string; endpoints: TouchedEndpoint[]; files: string[] } | 
+{ type: "dropDraft"; ticket: string } | 
+/**  The Lead found the ticket a task is for. The host checks that Jira has it. */
+{ type: "linkTicket"; task: number; ticket: string; why: string } | 
+/**  The Lead found that no ticket is about the task: it goes out without one. */
+{ type: "noTicket"; task: number; why: string } | { type: "noteTouches"; ticket: string; endpoints: TouchedEndpoint[]; files: string[] } | 
 /**  Puts a pull request on the board as a review; the Reviewer reads it first. */
 { type: "startReview"; pullRequest: number } | 
 /**  Has the Reviewer read it again. What the person kept, changed or wrote stays. */
@@ -14412,7 +14436,10 @@ export type FactorySettings = {
 };
 
 /**  The whole factory as the window shows it; read again after `IdeEvent::FactoryChanged`. */
-export type FactorySnapshot = {
+export type FactorySnapshot = FactorySnapshot_Serialize | FactorySnapshot_Deserialize;
+
+/**  The whole factory as the window shows it; read again after `IdeEvent::FactoryChanged`. */
+export type FactorySnapshot_Deserialize = {
 	projectId: string,
 	title: string,
 	revision: number,
@@ -14453,11 +14480,60 @@ export type FactorySnapshot = {
 	/**  Set when the project's Jira tickets stand on the board. */
 	outside?: OutsideReading | null,
 	/**  What the Lead wrote down about Jira tickets. */
-	tickets?: TicketNotes[],
+	tickets?: TicketNotes_Deserialize[],
 	/**  Suggestions that wait in Health. */
 	healthWaiting?: number,
 	/**  Designs with options that wait for the person. */
 	designsWaiting?: number,
+};
+
+/**  The whole factory as the window shows it; read again after `IdeEvent::FactoryChanged`. */
+export type FactorySnapshot_Serialize = {
+	projectId: string,
+	title: string,
+	revision: number,
+	kind: FactoryKind,
+	host: FactoryHost,
+	/**  Another tool (Quipu) stays in charge: the board only reads. */
+	external: ExternalMode,
+	paused: boolean,
+	pausedReason: string | null,
+	stages: Stage[],
+	flow: Flow,
+	columns: ColumnState[],
+	cards: TaskCard[],
+	setAside: TaskCard[],
+	members: Member[],
+	decisions: Decision[],
+	briefing: Briefing,
+	/**  Updates before the current one, newest first. */
+	earlierBriefings: Briefing[],
+	/**  Set on the first look after a longer time away. */
+	recap: Recap | null,
+	delegation: Delegation,
+	team: RoleSetup[],
+	limits: Limits,
+	usage: Usage,
+	versions: Version[],
+	plan: Plan,
+	/**  Set after a restart until the person dismisses it. */
+	resumed: ResumeReport | null,
+	/**  The talk with the Lead and what it told about tasks, newest last. */
+	leadTalk: Message[],
+	sources: Source[],
+	grants: Grant[],
+	/**  Hand edits that belong to no task yet. */
+	unassigned: ManualEdit[],
+	/**  What the team remembers, newest first. */
+	lessons: Lesson[],
+	/**  Set when the project's Jira tickets stand on the board. */
+	outside: OutsideReading | null,
+	/**  What the Lead wrote down about Jira tickets. */
+	tickets: TicketNotes_Serialize[],
+	/**  Suggestions that wait in Health. */
+	healthWaiting: number,
+	/**  Designs with options that wait for the person. */
+	designsWaiting: number,
 };
 
 /**  The work in a task's worktree before it is handed over. */
@@ -18313,7 +18389,7 @@ export type LandingMode =
 /**  The factory merges it into [`Delegation::branch`] here. */
 { type: "merge" } | 
 /**
- *  Each task is for an existing ticket. Its branch is pushed and a pull request opened once
+ *  Each task is for an existing ticket, which the Lead finds. Its branch is pushed and a pull request opened once
  *  the person agrees; it lands when the pull request is merged. `target`: the repository's
  *  default branch when `None`.
  */
@@ -18759,6 +18835,10 @@ export type LeadChange = {
 	atMs: number,
 	undoable: boolean,
 	undone: boolean,
+	/**  The person asked for exactly this: it was their decision, not the Lead's. */
+	asked?: AskedFor | null,
+	/**  It moved this ticket in Jira. */
+	ticket?: TicketStep | null,
 };
 
 export type LegacyPasswordAction = "check" | "retry" | "removePlaintext";
@@ -27303,6 +27383,11 @@ export type TaskCard = {
 	waitsIn?: TaskState | null,
 	/**  Somebody else's pull request the person was asked to review. */
 	review?: ReviewCard | null,
+	/**
+	 *  Done because the person said so, or merged by somebody else. Its checks stand as they are:
+	 *  nothing proves it.
+	 */
+	closed?: ClosedOnWord | null,
 };
 
 export type TaskChange = {
@@ -27942,7 +28027,10 @@ export type TicketDraft = {
 };
 
 /**  What the Lead wrote down about a Jira ticket for the person. None of it is in Jira. */
-export type TicketNotes = {
+export type TicketNotes = TicketNotes_Serialize | TicketNotes_Deserialize;
+
+/**  What the Lead wrote down about a Jira ticket for the person. None of it is in Jira. */
+export type TicketNotes_Deserialize = {
 	key: string,
 	/**  A comment for the person to change and post. */
 	draft: TicketDraft | null,
@@ -27951,6 +28039,34 @@ export type TicketNotes = {
 	touches: TicketTouches | null,
 	/**  The person asked where the ticket is in the code and does not know yet. */
 	lookingMs: number | null,
+	/**
+	 *  The work on it that was found outside the team, linked by itself: conversations first, then
+	 *  branches, commits and pull requests, each the newest first.
+	 */
+	work?: TicketWork_Deserialize[],
+};
+
+/**  What the Lead wrote down about a Jira ticket for the person. None of it is in Jira. */
+export type TicketNotes_Serialize = {
+	key: string,
+	/**  A comment for the person to change and post. */
+	draft: TicketDraft | null,
+	/**  The person asked for a draft that is not there yet. */
+	draftingMs: number | null,
+	touches: TicketTouches | null,
+	/**  The person asked where the ticket is in the code and does not know yet. */
+	lookingMs: number | null,
+	/**
+	 *  The work on it that was found outside the team, linked by itself: conversations first, then
+	 *  branches, commits and pull requests, each the newest first.
+	 */
+	work: TicketWork_Serialize[],
+};
+
+export type TicketStep = {
+	key: string,
+	from: string,
+	to: string,
 };
 
 /**  Where a ticket is in the code, as the Lead found it. */
@@ -27959,6 +28075,72 @@ export type TicketTouches = {
 	/**  Paths from the project's root. */
 	files: string[],
 	atMs: number,
+};
+
+/**  Work on a Jira ticket that nobody on the team did. */
+export type TicketWork = TicketWork_Serialize | TicketWork_Deserialize;
+
+export type TicketWorkKind = "conversation" | "branch" | "commits" | "pullRequest";
+
+/**  A conversation is at work, waits for an answer or rests; a pull request is one of the others. */
+export type TicketWorkState = "working" | "waiting" | "resting" | "open" | "draft" | "merged" | "abandoned";
+
+/**  Work on a Jira ticket that nobody on the team did. */
+export type TicketWork_Deserialize = {
+	kind: TicketWorkKind,
+	id: string,
+	/**  What opens it: the conversation's id, the branch, the newest commit, the number of the pull request. */
+	target: string,
+	/**  The conversation's or the pull request's title, the branch, the newest commit's subject. */
+	title: string,
+	/**  The agent of a conversation; the author of a pull request or of the newest commit. */
+	who: string | null,
+	/**  The agent's id, for its icon. */
+	provider: string | null,
+	/**  A conversation held in another app: it is imported before it opens. */
+	outside: boolean,
+	branch: string | null,
+	/**  The folder of its worktree. */
+	worktree: string | null,
+	url: string | null,
+	state: TicketWorkState | null,
+	/**  How many commits. */
+	count: number,
+	/**  When it was last worked on. */
+	atMs: number,
+	/**  Why it belongs to the ticket: "its branch names it". */
+	why: string,
+	/**  The change on the record that linked it, whose Undo takes it off the ticket. */
+	change: string | null,
+};
+
+/**  Work on a Jira ticket that nobody on the team did. */
+export type TicketWork_Serialize = {
+	kind: TicketWorkKind,
+	id: string,
+	/**  What opens it: the conversation's id, the branch, the newest commit, the number of the pull request. */
+	target: string,
+	/**  The conversation's or the pull request's title, the branch, the newest commit's subject. */
+	title: string,
+	/**  The agent of a conversation; the author of a pull request or of the newest commit. */
+	who: string | null,
+	/**  The agent's id, for its icon. */
+	provider: string | null,
+	/**  A conversation held in another app: it is imported before it opens. */
+	outside: boolean,
+	branch: string | null,
+	/**  The folder of its worktree. */
+	worktree: string | null,
+	url: string | null,
+	state: TicketWorkState | null,
+	/**  How many commits. */
+	count: number,
+	/**  When it was last worked on. */
+	atMs: number,
+	/**  Why it belongs to the ticket: "its branch names it". */
+	why: string,
+	/**  The change on the record that linked it, whose Undo takes it off the ticket. */
+	change: string | null,
 };
 
 /**  What moving a session into a ticket's worktree did ([`crate::AgentManager::move_to_ticket_worktree`]). */
