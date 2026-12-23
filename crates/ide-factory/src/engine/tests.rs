@@ -1673,7 +1673,7 @@ pub(crate) fn anything(state: &State, dice: &mut Dice) -> (Actor, FactoryAction)
         .filter_map(|d| Some((d.member.clone()?, d.id.clone())))
         .collect();
     let (person, lead, someone) = (Actor::Person, lead(), member(state, &name));
-    match dice.roll(25) {
+    match dice.roll(31) {
         0..=3 => {
             let after = if dice.roll(3) == 0 { vec![task] } else { vec![] };
             let checks = if dice.roll(6) == 0 { vec![] } else { vec!["It opens".into(), "It saves".into()] };
@@ -1747,6 +1747,25 @@ pub(crate) fn anything(state: &State, dice: &mut Dice) -> (Actor, FactoryAction)
             (lead, A::EditTask { task, revision, change })
         }
         23 => (person, A::HoldMember { member: name, hold: dice.roll(2) == 0 }),
+        24 => (person, A::Restart { task }),
+        25 => (person, A::TakeMerge { task }),
+        26 => (person, A::AskLead { text: "What now?".into(), about: None, proof: vec![] }),
+        27 => {
+            let source = *dice.pick(&[TaskCommentSource::Jira, TaskCommentSource::PullRequest]).unwrap();
+            (person, A::CommentWrite { task, source, text: "Thanks".into() })
+        }
+        28 => {
+            let written: Vec<String> =
+                state.tasks.get(&task).map(|t| t.comments.iter().map(|c| c.id.clone()).collect()).unwrap_or_default();
+            match dice.pick(&written) {
+                Some(comment) if dice.roll(2) == 0 => (person, A::CommentDiscard { task, comment: comment.clone() }),
+                Some(comment) => {
+                    (person, A::CommentThread { task, comment: comment.clone(), status: TaskThreadStatus::Resolved })
+                }
+                None => (person, A::MarkSeen { tasks: vec![task] }),
+            }
+        }
+        29 => (person, A::SetTaskServers { task, off: vec!["jira".into()] }),
         _ => (
             someone,
             A::Post {
