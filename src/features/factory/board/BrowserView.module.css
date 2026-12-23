@@ -44,6 +44,7 @@
   background: color-mix(in srgb, var(--bg-button) 94%, var(--fg-strong));
 }
 .choice:focus-visible,
+.app:focus-visible,
 .link:focus-visible,
 .proof:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -125,13 +126,20 @@
 .stage {
   background: var(--bg-frame);
 }
+/* The page as a device: a hairline, then the rim. */
+.device {
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 0 0 6px var(--bg-elev);
+}
 
 .beside {
   display: flex;
   flex: none;
   flex-direction: column;
   gap: 10px;
-  width: 288px;
+  width: 317px;
   padding: 10px 14px 14px;
   overflow-y: auto;
   border-left: 1px solid var(--border);
@@ -196,6 +204,7 @@
   color: var(--fg-muted);
   font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
+  line-height: 18px;
 }
 .none {
   margin: 0;
@@ -207,12 +216,27 @@
   gap: var(--space-1) var(--space-2);
   margin: 0;
   font-size: var(--fs-small);
+  line-height: 18px;
 }
 .facts dt {
   color: var(--fg-muted);
 }
 .facts dd {
+  min-width: 0;
   margin: 0;
+}
+.app {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+.app:hover {
+  text-decoration: underline;
 }
 
 .link {
@@ -262,7 +286,13 @@
   margin-top: 4px;
 }
 
-@container (max-width: 860px) {
+@container (max-width: 760px) {
+  .beside {
+    width: 220px;
+  }
+}
+/* Too narrow for two: what was tried goes under the page. */
+@container (max-width: 640px) {
   .driverText {
     position: absolute;
     width: 1px;
@@ -270,12 +300,32 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+  .body {
+    flex-direction: column;
+  }
   .beside {
-    width: 220px;
+    width: auto;
+    max-height: 40%;
+    border-top: 1px solid var(--border);
+    border-left: 0;
   }
 }
-@container (max-width: 560px) {
-  .beside {
-    display: none;
+@container (max-width: 500px) {
+  .address {
+    min-width: 60px;
+  }
+  .size {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* Beside a wide Lead window: a second row, so that Take Over is never cut off. */
+@container (max-width: 400px) {
+  .bar {
+    flex-wrap: wrap;
+    padding-block: 4px;
   }
 }

@@ -2,11 +2,11 @@
  * The Browser view of Work: the running result of a task or of everything merged, in the IDE's own
  * browser, with what the Tester tried beside it. The person can take the page and hand it back.
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { setContext } from "@/platform/context";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { FactoryKind, FactorySnapshot, Member, Role } from "@/platform/ipc";
 import { Button, Icon, IconButton, Menu, Spinner, Toolbar, tooltipAttrs, type MenuItem } from "@/ui";
 import {
@@ -16,6 +16,7 @@ import {
   type BrowserPagesService,
   type EmbeddedPageState,
 } from "@/workbench/contributions";
+import { useSaySeen } from "../place/seen";
 import { clock } from "../shared/format";
 import { RoleFace } from "../shared/RoleFace";
 import { loadTask, useFactory } from "../store";
@@ -52,10 +53,15 @@ const ROLES: Record<Role, string> = {
 const roleWord = (member: Member, kind: FactoryKind, tx: Tx) =>
   tx(member.role === "tester" ? kind.testerWord : ROLES[member.role]);
 
-const nameOf = (shown: Shown, tx: Tx) => (shown === "merged" ? tx("Merged result") : `#${shown}`);
+/** "Main checkout", or "#52 Refuse orders after closing". */
+function titleOf(shown: Shown, factory: FactorySnapshot, tx: Tx) {
+  if (shown === "merged") return tx("Main checkout");
+  const title = factory.cards.find((c) => c.id === shown)?.title;
+  return title ? `#${shown} ${title}` : `#${shown}`;
+}
 
 const startLabel = (shown: Shown, tx: Tx) => {
-  if (shown === "merged") return tx("Start the Merged Result");
+  if (shown === "merged") return tx("Start the App");
   const id = `#${shown}`;
   return tx`Start the Result of ${id}`;
 };
@@ -103,6 +109,7 @@ function useDetails(factory: FactorySnapshot) {
 }
 
 function Watching({ factory }: { factory: FactorySnapshot }) {
+  const tx = useTx();
   const details = useDetails(factory);
   const web = useWebRunConfigs((s) => s.configs);
   const pages = usePages();
@@ -110,6 +117,9 @@ function Watching({ factory }: { factory: FactorySnapshot }) {
   const shown = usePaneShown();
   const now = lookAt({ factory, details, web, pages, view });
   const page = now.page ? (pages?.get(now.page) ?? null) : null;
+  // With nothing running it is where the app will serve.
+  const address = page?.address ?? (now.shown === null ? now.home : now.url)?.replace(/^https?:\/\//, "") ?? "";
+  useSaySeen("work:browser", address ? tx`Browser, ${address}` : null);
 
   // A result nobody drives gets a page of its own in the browser.
   const { url } = now;
@@ -142,37 +152,53 @@ function Watching({ factory }: { factory: FactorySnapshot }) {
     return () => setContext("factoryBrowserFocus", false);
   }, [focused]);
 
+  // What had the keyboard went away with the start: it goes on in the view, not at the page's top.
+  const root = useRef<HTMLDivElement>(null);
+  const lost = useRef(false);
+  const onLeave = useCallback((hadKeyboard: boolean) => void (lost.current = hadKeyboard), []);
+  useLayoutEffect(() => {
+    if (!lost.current || view.starting !== null) return;
+    lost.current = false;
+    const at = (what: string) => root.current?.querySelector<HTMLElement>(what);
+    (at("[data-start]") ?? at("[data-address]"))?.focus();
+  });
+
   const [width, setWidth] = useState<number | null>(null);
+  const size = sizeOf(view.size);
   const detail = typeof now.shown === "number" ? details.get(now.shown) : undefined;
   const Page = pages?.Page;
   return (
     <div
+      ref={root}
       className={styles.view}
       onFocus={() => setInside(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setInside(false);
       }}
     >
-      <Bar factory={factory} look={now} page={page} pages={pages} />
+      <Bar kind={factory.kind} look={now} page={page} address={address} pages={pages} />
       {now.shown === null || view.starting === now.shown || !now.running.includes(now.shown) ? (
         <Nothing
           look={now}
+          factory={factory}
           starting={view.starting}
+          onLeave={onLeave}
           last={lastRecording(details.values())}
           canStart={!!ofProject(web).length}
         />
       ) : (
         <div className={styles.body}>
           {now.page && Page ? (
-            <Page page={now.page} size={sizeOf(view.size)} onWidth={setWidth} />
+            <Page page={now.page} size={size} className={styles.device} onWidth={setWidth} />
           ) : (
             <NoPage url={now.url} here={!!pages} />
           )}
           <Beside
             look={now}
+            factory={factory}
             tried={triedIn(detail, now.driver)}
             page={page}
-            width={width !== null && width < sizeOf(view.size).width ? width : null}
+            width={width !== null && width < size.width ? width : null}
           />
         </div>
       )}
@@ -200,81 +226,51 @@ function NoPage({ url, here }: { url: string | null; here: boolean }) {
 }
 
 function Bar({
-  factory,
+  kind,
   look,
   page,
+  address,
   pages,
 }: {
-  factory: FactorySnapshot;
+  kind: FactoryKind;
   look: Look;
   page: EmbeddedPageState | null;
+  address: string;
   pages: BrowserPagesService | null;
 }) {
   const tx = useTx();
-  const [open, setOpen] = useState<"result" | "size" | null>(null);
-  const result = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
   const device = useRef<HTMLButtonElement>(null);
   const size = useBrowserView((s) => sizeOf(s.size));
-  const titleOf = (shown: Shown) => {
-    const title = factory.cards.find((c) => c.id === shown)?.title;
-    return title ? `${nameOf(shown, tx)} ${title}` : nameOf(shown, tx);
-  };
-  const results: MenuItem[] = [
-    ...look.running.map((shown): MenuItem => ({
-      label: titleOf(shown),
-      verbatim: true,
-      checked: shown === look.shown,
-      run: () => choose(shown),
-    })),
-    ...(look.running.length && look.startable.length ? [{ kind: "separator" } as const] : []),
-    ...look.startable.map((shown): MenuItem => ({
-      label: startLabel(shown, tx),
-      verbatim: true,
-      icon: "run",
-      run: () => void start(shown),
-    })),
-  ];
   const sizes = SIZES.map((s): MenuItem => ({
-    label: `${tx(s.name)}, ${s.width}`,
+    label: tx(s.name) + t("factory.comma") + s.width,
     verbatim: true,
     checked: s.id === size.id,
     run: () => useBrowserView.setState({ size: s.id }),
   }));
   const { driver, held } = look;
-  const word = driver ? roleWord(driver, factory.kind, tx) : "";
+  const word = driver ? roleWord(driver, kind, tx) : "";
   const driving = held ? tx("You are driving") : tx`The ${word} is driving`;
   return (
     <Toolbar aria-label="Browser" className={styles.bar}>
-      {results.length > 0 && (
-        <button
-          ref={result}
-          type="button"
-          className={styles.choice}
-          aria-haspopup="menu"
-          aria-expanded={open === "result"}
-          onClick={() => setOpen(open === "result" ? null : "result")}
-          {...tooltipAttrs(look.shown === null ? tx("Choose a Result") : titleOf(look.shown), undefined, true)}
-        >
-          <span>{look.shown === null ? tx("Result") : nameOf(look.shown, tx)}</span>
-          <Icon name="chevron-down" size={12} />
-        </button>
-      )}
       <IconButton icon="arrow-left" action="factory.browser.back" disabled={!page?.canGoBack} />
       <IconButton icon="arrow-right" action="factory.browser.forward" disabled={!page?.canGoForward} />
       <IconButton icon="refresh" action="factory.browser.reload" disabled={!page} />
-      <Address key={look.page ?? "none"} page={look.page} state={page} url={look.url} pages={pages} />
+      <Address page={look.page} address={address} pages={pages} />
       <button
         ref={device}
         type="button"
         className={styles.choice}
         aria-haspopup="menu"
-        aria-expanded={open === "size"}
-        onClick={() => setOpen(open === "size" ? null : "size")}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
         {...tooltipAttrs(tx("Device"), undefined, true)}
       >
         <Icon name="mobile" size={14} />
-        <span>
-          {tx(size.name)}, {size.width}
+        <span className={styles.size}>
+          {tx(size.name)}
+          {t("factory.comma")}
+          {size.width}
         </span>
         <Icon name="chevron-down" size={12} />
       </button>
@@ -294,33 +290,30 @@ function Bar({
       <span className={styles.separator} aria-hidden="true" />
       <IconButton icon="open-in-tool-window" action="factory.browser.openInBrowser" disabled={!page} />
       <IconButton icon="web-inspector" action="factory.browser.inspect" disabled={!page} />
-      <Menu
-        open={open === "result"}
-        onClose={() => setOpen(null)}
-        anchor={result}
-        items={results}
-        aria-label={tx("Result")}
-      />
-      <Menu open={open === "size"} onClose={() => setOpen(null)} anchor={device} items={sizes} title="Device" />
+      <Menu open={open} onClose={() => setOpen(false)} anchor={device} items={sizes} title="Device" />
     </Toolbar>
   );
 }
 
 function Address({
   page,
-  state,
-  url,
+  address,
   pages,
 }: {
   page: string | null;
-  state: EmbeddedPageState | null;
-  url: string | null;
+  address: string;
   pages: BrowserPagesService | null;
 }) {
   const tx = useTx();
   /** What is being typed; the page's own address otherwise. */
   const [draft, setDraft] = useState<string | null>(null);
   const [wrong, setWrong] = useState(false);
+  const [of, setOf] = useState(page);
+  if (of !== page) {
+    setOf(page);
+    setDraft(null);
+    setWrong(false);
+  }
   const go = (e: FormEvent) => {
     e.preventDefault();
     if (!page || draft === null) return;
@@ -335,8 +328,9 @@ function Address({
         aria-invalid={wrong || undefined}
         spellCheck={false}
         autoComplete="off"
-        disabled={!page}
-        value={draft ?? state?.address ?? url?.replace(/^https?:\/\//, "") ?? ""}
+        data-address
+        readOnly={!page}
+        value={draft ?? address}
         onChange={(e) => {
           setDraft(e.target.value);
           setWrong(false);
@@ -357,52 +351,87 @@ function Address({
   );
 }
 
+/** The button that was pressed goes away; the keyboard waits on this line and says so when it leaves. */
+function Starting({ shown, onLeave }: { shown: Shown; onLeave: (hadKeyboard: boolean) => void }) {
+  const tx = useTx();
+  const line = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const el = line.current;
+    el?.focus();
+    onLeave(false);
+    return () => onLeave(document.activeElement === el);
+  }, [onLeave]);
+  const what = `#${shown}`;
+  return (
+    <div className={styles.empty}>
+      <Spinner size={24} />
+      <p ref={line} tabIndex={-1} role="status" className={styles.emptyTitle}>
+        {shown === "merged" ? tx("Starting the app") : tx`Starting the result of ${what}`}
+      </p>
+    </div>
+  );
+}
+
 function Nothing({
   look,
+  factory,
   starting,
+  onLeave,
   last,
   canStart,
 }: {
   look: Look;
+  factory: FactorySnapshot;
   starting: Shown | null;
+  onLeave: (hadKeyboard: boolean) => void;
   last: Recording | null;
   canStart: boolean;
 }) {
   const tx = useTx();
-  // The button that was pressed goes away; the keyboard stays in the view.
-  const line = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (starting !== null) line.current?.focus();
-  }, [starting]);
-  if (starting !== null) {
-    const what = nameOf(starting, tx);
-    return (
-      <div className={styles.empty}>
-        <Spinner size={24} />
-        <p ref={line} tabIndex={-1} role="status" className={styles.emptyTitle}>
-          {starting === "merged" ? tx("Starting the merged result") : tx`Starting the result of ${what}`}
-        </p>
-      </div>
-    );
-  }
-  const task = look.startable.find((s) => s !== "merged");
-  const merged: Shown | undefined = look.startable.includes("merged") ? "merged" : undefined;
-  const offers = [task, merged].filter((s) => s !== undefined);
+  const [open, setOpen] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
+  if (starting !== null) return <Starting key={starting} shown={starting} onLeave={onLeave} />;
+  const tasks = look.startable.filter((s) => s !== "merged");
+  const [task] = tasks;
   return (
     <div className={styles.empty}>
       <Icon name="web" size={24} className={styles.emptyIcon} />
       <p className={styles.emptyTitle}>{tx("Nothing is running")}</p>
       <p className={styles.emptyText}>
         {canStart
-          ? tx("The Tester starts a task's result when it tries it. You can also start one yourself.")
+          ? tx("The app starts by itself when a task reaches Testing. You can also start the one on main.")
           : tx("No run configuration of this project serves a web page. With one you can start a result here.")}
       </p>
       <div className={styles.offers}>
-        {offers.map((shown) => (
-          <Button key={shown} icon="run" onClick={() => void start(shown)}>
-            {startLabel(shown, tx)}
+        {look.startable.includes("merged") && (
+          <Button data-start icon="run" onClick={() => void start("merged")}>
+            {startLabel("merged", tx)}
           </Button>
-        ))}
+        )}
+        {task !== undefined && tasks.length === 1 && (
+          <Button data-start icon="run" onClick={() => void start(task)}>
+            {startLabel(task, tx)}
+          </Button>
+        )}
+        {tasks.length > 1 && (
+          <>
+            <Button ref={more} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {tx("Start a Task's Result")}
+              <Icon name="chevron-down" size={12} />
+            </Button>
+            <Menu
+              open={open}
+              onClose={() => setOpen(false)}
+              anchor={more}
+              aria-label={tx("Start a Task's Result")}
+              items={tasks.map((shown) => ({
+                label: titleOf(shown, factory, tx),
+                verbatim: true,
+                run: () => void start(shown),
+              }))}
+            />
+          </>
+        )}
         {!canStart && (
           <Button onClick={() => void executeAction("run.editConfigs")}>{tx("Edit Configurations…")}</Button>
         )}
@@ -426,13 +455,64 @@ function Recorded({ last }: { last: Recording }) {
   return tx`Play the last recording, ${task} at ${time}`;
 }
 
+/** Whose app runs here. With more than one to look at, it is the button that changes it. */
+function App({ look, factory }: { look: Look; factory: FactorySnapshot }) {
+  const tx = useTx();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const { shown, running, startable } = look;
+  const id = `#${shown}`;
+  const name = shown === "merged" ? tx("main checkout") : tx`worktree of ${id}`;
+  if (running.length + startable.length < 2) return name;
+  const items: MenuItem[] = [
+    ...running.map((one): MenuItem => ({
+      label: titleOf(one, factory, tx),
+      verbatim: true,
+      checked: one === shown,
+      run: () => choose(one),
+    })),
+    ...(startable.length ? [{ kind: "separator" } as const] : []),
+    ...startable.map((one): MenuItem => ({
+      label: startLabel(one, tx),
+      verbatim: true,
+      icon: "run",
+      run: () => void start(one),
+    })),
+  ];
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className={styles.app}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        {...tooltipAttrs(tx("Choose What to Watch"), undefined, true)}
+      >
+        {name}
+        <Icon name="chevron-down" size={12} />
+      </button>
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={button}
+        items={items}
+        aria-label={tx("Choose What to Watch")}
+      />
+    </>
+  );
+}
+
 function Beside({
   look,
+  factory,
   tried,
   page,
   width,
 }: {
   look: Look;
+  factory: FactorySnapshot;
   tried: readonly Tried[];
   page: EmbeddedPageState | null;
   /** The width the page got, when there was no room for the device's. */
@@ -440,8 +520,7 @@ function Beside({
 }) {
   const tx = useTx();
   const { shown, driver, held } = look;
-  const kind = useFactory((s) => s.factory?.kind);
-  const word = driver && kind ? roleWord(driver, kind, tx) : "";
+  const word = driver ? roleWord(driver, factory.kind, tx) : "";
   const task = typeof shown === "number" ? shown : null;
   const [errors, requests, refused] = [page?.errors ?? 0, page?.requests ?? 0, page?.refused ?? []];
   const id = `#${task}`;
@@ -476,7 +555,7 @@ function Beside({
                   )}
                   <StepText step={step} waiting={step.state === "now" && held ? word : null} />
                   <span className={styles.time}>
-                    {step.state === "now" ? tx("now") : step.atMs !== null && clock(step.atMs)}
+                    {step.state === "now" ? t("factory.now") : step.atMs !== null && clock(step.atMs)}
                   </span>
                 </li>
               ))}
@@ -488,7 +567,9 @@ function Beside({
       )}
       <dl className={styles.facts}>
         <dt>{tx("App")}</dt>
-        <dd>{task === null ? tx("Merged result") : tx`worktree of ${id}`}</dd>
+        <dd>
+          <App look={look} factory={factory} />
+        </dd>
         {width !== null && (
           <>
             <dt>{tx("Width")}</dt>
@@ -497,6 +578,12 @@ function Beside({
         )}
         {page && (
           <>
+            {page.testClock !== null && (
+              <>
+                <dt>{tx("Test clock")}</dt>
+                <dd>{page.testClock}</dd>
+              </>
+            )}
             <dt>{tx("Console")}</dt>
             <dd className={clsx(errors > 0 && styles.failed)}>
               {errors === 0 ? tx("No errors") : errors === 1 ? tx("1 error") : tx`${errors} errors`}

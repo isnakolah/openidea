@@ -1,11 +1,10 @@
 import { createElement } from "react";
 import { registerActions } from "@/platform/actions";
-import { tx } from "@/platform/i18n";
 import { openInDefaultBrowser } from "@/platform/openUrl";
 import { lazyComponent } from "@/ui";
 import { useBrowserPages } from "@/workbench/contributions";
 import { useFactory } from "../store";
-import { atWork, driverOf, isHeld, SIZES, useBrowserView, type Shown } from "./browserModel";
+import { SIZES, useBrowserView, type Shown } from "./browserModel";
 import { history, hold, look, openInBrowser, start, watch } from "./browserRun";
 import { registerWorkView } from "./workViews";
 
@@ -25,14 +24,6 @@ export function activateBrowserView(): () => void {
   const disposers = [
     registerWorkView({
       id: "browser",
-      dot: (factory) => {
-        const { service } = useBrowserPages.getState();
-        const drives = atWork(factory).some((c) => {
-          const member = driverOf(factory, c.id, service);
-          return member !== null && !isHeld(factory, member);
-        });
-        return drives ? tx("The product is being tried now") : null;
-      },
       render: () => createElement(BrowserView),
     }),
     registerActions([
