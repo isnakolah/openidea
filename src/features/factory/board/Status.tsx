@@ -1,6 +1,7 @@
 /** The factory in the status bar: a mark and two words; the rest is in the tooltip and one click away. */
 import clsx from "clsx";
 import { useSyncExternalStore, type MouseEvent } from "react";
+import type { FactorySnapshot } from "@/platform/ipc";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
@@ -104,6 +105,12 @@ export function FactoryAttention() {
   return null;
 }
 
+/** The tasks somebody of the team is on right now. A column is no answer: a ticket the team only follows sits in one too. */
+const tasksInHand = (factory: Pick<FactorySnapshot, "members">) =>
+  new Set(
+    factory.members.filter((m) => m.state === "working" && m.role !== "lead" && m.task !== null).map((m) => m.task),
+  ).size;
+
 /** Who is on what, in a number. */
 export function FactoryActivity() {
   const tx = useTx();
@@ -111,8 +118,9 @@ export function FactoryActivity() {
   if (!factory) return null;
   // Another tool runs the project: nobody of this factory is at work.
   if (factory.external === "inspect") return null;
-  const count = (state: string) => factory.cards.filter((c) => c.state === state).length;
-  const running = count("building") + count("testing");
+  // The team's own tasks: a Jira ticket it only follows is nobody's work here.
+  const count = (state: string) => factory.cards.filter((c) => !c.mirror && c.state === state).length;
+  const running = tasksInHand(factory);
   const busy = atWork(factory);
   const known = factory.host.connected;
   const text = factory.paused
