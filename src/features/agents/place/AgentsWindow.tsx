@@ -468,7 +468,7 @@ export function AgentsWindow() {
   useEffect(() => {
     if (wasWriting.current && !writing && document.activeElement === document.body) focusConversation(ref.current);
     wasWriting.current = writing;
-  }, [writing]);
+  }, [writing, ref]);
   const open = (key: string) => {
     if (isExternalRow(key)) {
       const row = externalNow().find((r) => r.id === key);
