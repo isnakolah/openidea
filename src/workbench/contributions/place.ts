@@ -16,10 +16,6 @@ export interface EditorPlace {
   title(input: EditorInput): string;
   icon(input: EditorInput): string;
   trailing?(input: EditorInput): ReactNode;
-  /** Width of its tab in px, the same whatever it shows. */
-  width?: number;
-  /** At the right end of the tab row while its tab is in front, in place of Split and Tab Actions. */
-  actions?: ComponentType<{ input: EditorInput }>;
 }
 
 export const useEditorPlaces = create<{ places: readonly EditorPlace[] }>(() => ({ places: [] }));

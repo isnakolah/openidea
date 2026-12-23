@@ -49,15 +49,18 @@ function nestedRows(rows: readonly AgentRow[]): Map<string, AgentRow[]> {
 export interface AgentListProps {
   rows: readonly AgentRow[];
   picked: string | null;
-  onPick: (key: string) => void;
+  /** Without it, moving through the list only marks a row. */
+  onPick?: (key: string) => void;
   /** Enter or a double-click. */
   onOpen?: (key: string) => void;
+  /** One click opens. */
+  clickOpens?: boolean;
   /** For a field above the list that moves through it. */
   handleRef?: RefObject<TreeHandle | null>;
   autoFocus?: boolean;
 }
 
-export function AgentList({ rows, picked, onPick, onOpen, handleRef, autoFocus }: AgentListProps) {
+export function AgentList({ rows, picked, onPick, onOpen, clickOpens, handleRef, autoFocus }: AgentListProps) {
   const tx = useTx();
   const own = useRef<TreeHandle>(null);
   const handle = handleRef ?? own;
@@ -115,6 +118,11 @@ export function AgentList({ rows, picked, onPick, onOpen, handleRef, autoFocus }
         if (!(e.relatedTarget instanceof Element && e.currentTarget.contains(e.relatedTarget)))
           setFocusedTaskList(null);
       }}
+      onClick={(e) => {
+        if (!clickOpens || e.shiftKey || e.metaKey || e.ctrlKey || !(e.target instanceof Element)) return;
+        const key = e.target.closest('[role="treeitem"]')?.getAttribute("data-tree-key");
+        if (key) onOpen?.(key);
+      }}
       // The context-menu key / Shift+F10 opens the menu of the row the list is on.
       onKeyDown={(e) => {
         if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
@@ -145,7 +153,7 @@ export function AgentList({ rows, picked, onPick, onOpen, handleRef, autoFocus }
         getTooltip={(row) => (row.note ? `${row.title} · ${row.note}` : row.title)}
         onSelectionChange={(keys, lead, reason) => {
           setSelected(keys);
-          if (!following.current && reason !== "contextMenu" && keys.size === 1 && lead) onPick(lead.key);
+          if (!following.current && reason !== "contextMenu" && keys.size === 1 && lead) onPick?.(lead.key);
         }}
         onActivate={(row) => onOpen?.(row.key)}
         onContextMenu={(row, keys, e) => {

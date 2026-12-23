@@ -445,6 +445,21 @@ describe("a source with one conversation for all it has", () => {
     expect(shownChat()).toBe("lead");
   });
 
+  it("opens a row with a click, and the arrows only move over them", async () => {
+    await start();
+    fireEvent.click(title());
+    const tree = screen.getByRole("tree");
+    const picked = useAgentPlace.getState().picked;
+    act(() => tree.focus());
+    fireEvent.keyDown(tree, { key: "ArrowDown" });
+    fireEvent.keyDown(tree, { key: "ArrowDown" });
+    expect(useAgentPlace.getState().picked).toBe(picked);
+    expect(screen.getByRole("tree")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("treeitem", { name: /Menu page/ }));
+    await waitFor(() => expect(useAgentPlace.getState().picked).toBe("task:7"));
+    expect(screen.queryByRole("tree")).toBeNull();
+  });
+
   it("leaves the other conversations, a new one and the search a click away", async () => {
     await start();
     fireEvent.click(title());

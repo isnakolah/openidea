@@ -105,6 +105,27 @@ describe("the way back in the agents' tab", () => {
     expect(screen.getByRole("toolbar", { name: "Views" })).toBeTruthy();
   });
 
+  it("gives way to the source's own row over every page it names, whatever is picked", () => {
+    const Bar = ({ input, slot }: { input: EditorInput; slot: (el: HTMLElement | null) => void }) => (
+      <nav aria-label="Work">
+        {input.kind}
+        <div ref={slot} />
+      </nav>
+    );
+    const barOf = (input: EditorInput) => (input.kind === "overview" ? undefined : Bar);
+    disposers.push(registerAgentSource({ ...source, id: "own", barOf }));
+    useAgentPlace.setState((s) => ({ sources: s.sources.filter((x) => x.id === "own") }));
+    const shown = show("manage");
+    expect(screen.queryByRole("toolbar", { name: "Views" })).toBeNull();
+    const bar = screen.getByRole("navigation", { name: "Work" });
+    expect(bar).toHaveTextContent("manage");
+    // What the page itself can do stands in that row.
+    expect(bar).toContainElement(screen.getByText("Filter"));
+    shown.unmount();
+    show("overview");
+    expect(screen.getByRole("toolbar", { name: "Views" })).toBeTruthy();
+  });
+
   it("stands before the views, then the page's own row, then what the source adds", () => {
     show("overview");
     const order = [

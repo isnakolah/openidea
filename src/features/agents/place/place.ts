@@ -12,11 +12,8 @@ import {
   type AgentView,
   type EditorInput,
 } from "@/workbench/contributions";
-import { AgentsFrame, AgentsTabTools } from "./AgentsFrame";
+import { AgentsFrame } from "./AgentsFrame";
 import { WorkingDot } from "./WorkingDot";
-
-/** The same width whatever it shows, so that nothing beside it moves. */
-const TAB_WIDTH = 228;
 
 /** The row that stands for all the work. */
 export function homeAgent(): string | null {
@@ -42,7 +39,12 @@ export const ownTitle = (input: EditorInput): string =>
 
 export function activateAgentsTab(): () => void {
   const takes = (input: EditorInput) => useAgentPlace.getState().sources.some((s) => s.takes(input));
+  const worksOf = (input: EditorInput) =>
+    useAgentPlace.getState().sources.find((s) => s.takes(input) && (s.barOf?.(input) || s.drawsViews?.(input)));
   const about = (input: EditorInput) => {
+    // Every page under one row of views is that work, whatever is picked.
+    const home = worksOf(input)?.home?.();
+    if (home) return home;
     const picked = pickedAgent();
     return picked !== null && agentViewOf(picked, input) ? picked : null;
   };
@@ -67,9 +69,7 @@ export function activateAgentsTab(): () => void {
         const row = about(input);
         return row ? agentSourceOf(row)!.tabIcon(row) : "toolwindow-agents";
       },
-      trailing: () => createElement(WorkingDot),
-      width: TAB_WIDTH,
-      actions: AgentsTabTools,
+      trailing: (input) => (worksOf(input) ? null : createElement(WorkingDot)),
     }),
     useAgentPlace.subscribe((s, before) => {
       if (s.sources !== before.sources) follow();
