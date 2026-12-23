@@ -204,3 +204,28 @@ it("shows what was read last while Jira can't be read, and reads again when aske
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   expect(box()).toBeVisible();
 });
+
+it("lists the work others did on it with its reason, and each opens", async () => {
+  await show("TicketFollow", "CRT-806");
+  const details = within(screen.getByRole("complementary", { name: "Details" }));
+  expect(details.getByText("Conversation · Claude Code · its worktree is named after it")).toBeVisible();
+  expect(details.getByText("3 commits · Ida Holm · the message names it")).toBeVisible();
+  const opens = (name: string) => {
+    fireEvent.click(details.getByRole("button", { name }));
+    return vi.mocked(actions.executeAction).mock.calls.at(-1);
+  };
+  expect(opens("Fill the reason of older refunds")).toEqual(["agents.openTask", "refund-report"]);
+  expect(opens("feature/CRT-806-refund-report")).toEqual(["vcs.showLog", { branch: "feature/CRT-806-refund-report" }]);
+  expect(opens("[CRT-806] List the refunds of a month")).toEqual(["vcs.showCommit", "7d20c4e"]);
+  // Its pull request has its own place on the page.
+  expect(details.queryByRole("button", { name: /^8812/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "8812 [CRT-806] Refund report for shops" })).toBeVisible();
+});
+
+it("offers no way to link or unlink by hand", async () => {
+  await show("TicketLinked", "CRT-733");
+  fireEvent.click(screen.getByRole("button", { name: "More About This Ticket" }));
+  expect(await screen.findByRole("menuitem", { name: "Copy Key" })).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: /link/i })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^(Un)?link/i })).toBeNull();
+});

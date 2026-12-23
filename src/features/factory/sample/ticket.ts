@@ -7,9 +7,11 @@ import type {
   JiraUser,
   Message,
   Mirror,
+  MirrorPullRequest,
   TaskCard,
   TaskDetail,
   TicketNotes,
+  TicketWork,
 } from "@/platform/ipc";
 import { now, setNow } from "../shared/format";
 import { fromIda, fromNoor, lateOrders } from "./activity";
@@ -135,6 +137,11 @@ const CANCEL_CRITERIA = [
   "An order being cooked cannot be cancelled",
 ];
 const REPORT = "Refund report for shops";
+const REPORT_CRITERIA = [
+  "One row per refund",
+  "It can be downloaded as CSV",
+  "`GET /shops/{id}/refunds` leaves out what a guest cancelled under CRT-820 before it was paid",
+];
 const LATE = "Late orders are accepted after closing";
 const LATE_CRITERIA = ["An order after closing is refused", "The guest is told the shop is closed"];
 
@@ -170,7 +177,7 @@ const tickets = (): Record<string, JiraDossier> => ({
       assignee: IDA,
       reporter: DANA,
       description: "Shops ask for one list of the refunds of a month, with the reason for each.",
-      acceptance: ["One row per refund", "It can be downloaded as CSV"],
+      acceptance: REPORT_CRITERIA,
       updated: iso("15:40", -1),
     }),
     {
@@ -206,6 +213,18 @@ const tickets = (): Record<string, JiraDossier> => ({
   ),
 });
 
+const REPORT_BRANCH = "feature/CRT-806-refund-report";
+const REPORT_PR: MirrorPullRequest = {
+  id: 8812,
+  title: "[CRT-806] Refund report for shops",
+  url: "https://dev.azure.com/example/project/_git/repo/pullrequest/8812",
+  status: "active",
+  draft: true,
+  source: REPORT_BRANCH,
+  target: "main",
+  approvals: 0,
+};
+
 const notes = (key: string, endpoints: [string, string, number][], files: string[]): TicketNotes => ({
   key,
   draft: null,
@@ -213,6 +232,41 @@ const notes = (key: string, endpoints: [string, string, number][], files: string
   touches: { endpoints: endpoints.map(([method, path, flows]) => ({ method, path, flows })), files, atMs: at("13:10") },
   lookingMs: null,
 });
+
+/** What Ida Holm and an agent did on CRT-806, linked by the Lead. */
+function reportWork(): TicketWork[] {
+  const work = (kind: TicketWork["kind"], target: string, title: string, over: Partial<TicketWork>): TicketWork => ({
+    kind,
+    id: `${kind}:${target}`,
+    target,
+    title,
+    who: "Ida Holm",
+    provider: null,
+    outside: false,
+    branch: REPORT_BRANCH,
+    worktree: null,
+    url: null,
+    state: null,
+    count: 1,
+    atMs: at("14:20"),
+    why: "its branch names it",
+    change: `found-${kind}`,
+    ...over,
+  });
+  return [
+    work("conversation", "refund-report", "Fill the reason of older refunds", {
+      who: "Claude Code",
+      provider: "claude",
+      worktree: "/work/orders-CRT-806",
+      state: "working",
+      atMs: at("15:03"),
+      why: "its worktree is named after it",
+    }),
+    work("branch", REPORT_BRANCH, REPORT_BRANCH, { why: "its name has the key" }),
+    work("commits", "7d20c4e", "[CRT-806] List the refunds of a month", { count: 3, why: "the message names it" }),
+    work("pullRequest", "8812", REPORT_PR.title, { url: REPORT_PR.url, state: "draft" }),
+  ];
+}
 
 function ticketCard(id: number, key: string, title: string, over: Partial<Mirror> = {}): TaskCard {
   const mirror: Mirror = {
@@ -245,6 +299,7 @@ const reportCard = () =>
     category: "indeterminate",
     issueType: "Task",
     assignee: "Ida Holm",
+    pullRequests: [REPORT_PR],
   });
 /** The team's task for CRT-733, which waits for one answer. Its last check is the ticket's second criterion. */
 function late(): TaskDetail {
@@ -301,7 +356,10 @@ function ticketScene(key: string, over: Partial<Scene> = {}): Scene {
           ],
           ["src/Orders/OrderService.cs", "src/Orders/OrdersController.cs", "src/Payments/RefundService.cs"],
         ),
-        notes("CRT-806", [["GET", "/shops/{id}/refunds", 1]], ["src/Payments/RefundReport.cs"]),
+        {
+          ...notes("CRT-806", [["GET", "/shops/{id}/refunds", 1]], ["src/Payments/RefundReport.cs"]),
+          work: reportWork(),
+        },
         notes("CRT-733", [["POST", "/orders", 1]], ["src/Orders/OrderService.cs"]),
       ],
     },

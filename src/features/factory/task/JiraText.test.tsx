@@ -37,3 +37,13 @@ it("says what changed in Jira since the person looked, and how long ago", () => 
   rerender(<JiraText ticket={ticket} issue={issue} update={null} />);
   expect(screen.getByRole("region", { name: "Jira ticket" })).not.toHaveTextContent("Changed");
 });
+
+it("keeps a description with code in it one text", () => {
+  const description = "Refuse an order after `closesAt` of the restaurant.";
+  render(<JiraText ticket={ticket} issue={{ ...issue, description, acceptance: [] }} open />);
+  // Its parent is a column: each child of it stands on a line of its own.
+  expect(screen.getByText("closesAt").parentElement!.textContent).toBe(
+    "Refuse an order after closesAt of the restaurant.",
+  );
+  expect(screen.getByText("closesAt").parentElement!.id).toBe("");
+});

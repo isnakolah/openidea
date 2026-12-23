@@ -29,6 +29,7 @@ import type {
   TaskDetail,
   TaskState,
   TicketNotes,
+  TicketWork,
 } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Icon, IconButton, Menu, Spinner, tooltipAttrs, type IconName, type MenuItem } from "@/ui";
@@ -41,6 +42,7 @@ import { CommentCard } from "../shared/CommentCard";
 import { CommentThread } from "../shared/CommentThread";
 import { answerDecision, inOrder, wantsWords } from "../shared/decide";
 import { clock, day, duration, useNow, when } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { MessageText } from "../shared/MessageText";
 import { needsOf } from "../shared/needs";
 import { openNeed } from "../shared/NeedsBadge";
@@ -48,6 +50,7 @@ import { NeedsYou } from "../shared/NeedsYou";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
 import { StatusGlyph } from "../shared/StatusChip";
 import { cardOfTicket, taskOfTicket } from "../shared/ticketSummary";
+import { aboutWork, nameOfWork, openWork, workOn } from "../shared/ticketWork";
 import { LinkedText, stateWord, Tag } from "../shared/ui";
 import { act, loadTask, useFactory } from "../store";
 import { rememberTicket, useKnownTicket } from "./jira";
@@ -325,7 +328,13 @@ function Ticket({ ticket, card }: { ticket: string; card: TaskCard | null }) {
             mirror={mirror}
             movable={answerable}
           />
-          {dossier && <Around dossier={dossier} />}
+          {dossier && (
+            <Around
+              dossier={dossier}
+              // The page lists the pull requests of a ticket nobody on the team has.
+              work={workOn(factory, ticket).filter((w) => linked || w.kind !== "pullRequest")}
+            />
+          )}
         </aside>
       </div>
     </article>
@@ -545,7 +554,7 @@ function Banner({
         <div>
           <h2>{tx`The team works on it as #${id}`}</h2>
           {ask ? (
-            <p>{tx`It waits for you: ${ask.question}`}</p>
+            <p>{tx`It waits for you: ${worded(ask.question)}`}</p>
           ) : (
             <p>
               {tx(stateWord(linked.state))}
@@ -896,7 +905,7 @@ function Status({
 }
 
 /** Other tickets, its Confluence and other pages, its attachments. */
-function Around({ dossier }: { dossier: JiraDossier }) {
+function Around({ dossier, work }: { dossier: JiraDossier; work: readonly TicketWork[] }) {
   const tx = useTx();
   const { issue, links, webLinks } = dossier;
   const attachments = looseFiles(dossier);
@@ -905,7 +914,7 @@ function Around({ dossier }: { dossier: JiraDossier }) {
   const tickets = [...(above ? [above] : []), ...links];
   return (
     <>
-      {tickets.length > 0 && (
+      {tickets.length + work.length > 0 && (
         <section>
           <Heading title={tx("Linked")} />
           <ul className={styles.links}>
@@ -919,6 +928,19 @@ function Around({ dossier }: { dossier: JiraDossier }) {
                   {...tooltipAttrs(l.status?.name, undefined, true)}
                 >
                   {l.summary ? `${l.key} ${l.summary}` : l.key}
+                </button>
+              </li>
+            ))}
+            {work.map((w) => (
+              <li key={w.id} data-work={w.kind}>
+                <small>{aboutWork(w)}</small>
+                <button
+                  type="button"
+                  className={styles.link}
+                  onClick={() => openWork(w)}
+                  {...tooltipAttrs(when(w.atMs), undefined, true)}
+                >
+                  {nameOfWork(w)}
                 </button>
               </li>
             ))}
