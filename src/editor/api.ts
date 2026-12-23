@@ -1089,11 +1089,43 @@ export function packageLibraryRoots(): string[] {
   return [...libraryRoots.values()].flatMap((entry) => entry.packages);
 }
 
+const isBelow = (path: string, root: string) =>
+  path === root || (path.startsWith(root) && (root.endsWith("/") || path.charCodeAt(root.length) === 47));
+
 export function isLibraryPath(path: string): boolean {
   if (navigatedLibraryFiles.has(path)) return true;
-  for (const { roots } of libraryRoots.values())
-    for (const r of roots)
-      if (path === r || (path.startsWith(r) && (r.endsWith("/") || path.charCodeAt(r.length) === 47))) return true;
+  for (const { roots } of libraryRoots.values()) for (const r of roots) if (isBelow(path, r)) return true;
+  return false;
+}
+
+// --- folders held by somebody else -----------------------------------------------------
+
+const heldFolders = new Map<string, readonly string[]>();
+const heldFolderListeners = new Set<() => void>();
+
+export function onHeldFoldersChanged(listener: () => void): () => void {
+  heldFolderListeners.add(listener);
+  return () => heldFolderListeners.delete(listener);
+}
+
+/**
+ * Folders somebody else works in, as `owner` knows them: their files are read-only here, open ones
+ * too, until the folder is left out again. Unlike library sources they are code like the person's
+ * own, with its problems, and nothing but `owner` makes them writable. Replaces the owner's previous
+ * folders; returns a disposer.
+ */
+export function holdFolders(owner: string, folders: readonly string[]): () => void {
+  heldFolders.set(owner, folders);
+  notifyEach(heldFolderListeners, (l) => l(), "held folders");
+  return () => {
+    if (heldFolders.get(owner) !== folders) return;
+    heldFolders.delete(owner);
+    notifyEach(heldFolderListeners, (l) => l(), "held folders");
+  };
+}
+
+export function isHeldPath(path: string): boolean {
+  for (const folders of heldFolders.values()) if (folders.some((f) => isBelow(path, f))) return true;
   return false;
 }
 
@@ -1131,14 +1163,15 @@ export function markLibraryFile(path: string): void {
  * Opens a code location a language server or the index answered (a declaration, an
  * implementation, a documentation link) and selects `selection`. A file outside the project is a
  * library source wherever the server keeps it (an SDK, its own cache or bundled stubs, a temporary
- * copy), so it opens read-only like the External Libraries' files.
+ * copy), so it opens read-only like the External Libraries' files; one in a folder somebody holds
+ * is no library, and is theirs only for as long as they hold it.
  */
 export async function openCodeLocation(
   path: string,
   selection?: { line: number; col: number; endLine?: number; endCol?: number },
   options: { focus?: boolean; scroll?: "center" | "visible" } = {},
 ): Promise<void> {
-  if (!isVirtualUri(path) && outsideProject(path)) {
+  if (!isVirtualUri(path) && outsideProject(path) && !isHeldPath(path)) {
     if (originsRoot !== currentRoot()) {
       libraryNavigationOrigins.clear();
       originsRoot = currentRoot();

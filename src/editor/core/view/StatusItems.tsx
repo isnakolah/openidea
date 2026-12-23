@@ -39,6 +39,7 @@ import { editorController, useEditorStatus, useGotoLine, useTabs } from "../cont
 import { useBreadcrumbOverrides } from "../breadcrumbs";
 import { setLineSeparators } from "../fileAttributes";
 import { languageInfo } from "../cm/languages";
+import { isHeldPath } from "@/editor/api";
 import { useDocMeta, useOutline, type DocMeta } from "../model/document";
 import { symbolChain } from "./outline";
 import { siblingSegment } from "./navBar";
@@ -814,10 +815,14 @@ export function IndentStatus() {
   );
 }
 
+/** Whether the lock can change anything: not what the IDE can't edit, nor files somebody else works in. */
+const canToggleReadOnly = ({ banner, path }: DocMeta) =>
+  banner !== "binary" && banner !== "tooLarge" && !isHeldPath(path);
+
 /** IDEA's read-only attribute widget: the lock toggles the file's writable bit (asking first). */
 export function ReadOnlyStatus() {
   const meta = useActiveMeta();
-  if (!meta || isVirtualUri(meta.path) || meta.banner === "binary" || meta.banner === "tooLarge") return null;
+  if (!meta || isVirtualUri(meta.path) || !canToggleReadOnly(meta)) return null;
   // Writable is the normal case and says nothing; the corner's menu can make a file read-only.
   if (!meta.readOnly) return null;
   const label = "Make file writable";
@@ -848,7 +853,6 @@ export function FileStatus() {
   const name = basename(meta.path);
   const language = languageInfo(meta.language)?.name ?? tx("Text");
   const indent = indentMenu(meta);
-  const writable = meta.banner !== "binary" && meta.banner !== "tooLarge";
   const items: MenuItem[] = [
     { kind: "header", label: name, verbatim: true },
     ...(getAction("code-insight.showServers")
@@ -862,7 +866,7 @@ export function FileStatus() {
     },
     { id: "encoding", label: "Encoding", shortcut: encodingLabel(meta), run: () => setEncoding(true) },
     { id: "indent", label: "Indent", shortcut: indent.label, submenu: indent.items },
-    ...(writable
+    ...(canToggleReadOnly(meta)
       ? [
           { kind: "separator" as const },
           {

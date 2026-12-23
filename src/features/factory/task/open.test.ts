@@ -17,6 +17,7 @@ const world = vi.hoisted(() => ({
   run: vi.fn(async (_id: string, _arg?: unknown) => true),
   notify: vi.fn(),
   switchTo: vi.fn(),
+  openFile: vi.fn(),
 }));
 
 vi.mock("@/platform/actions", async (load) => ({ ...(await load<object>()), executeAction: world.run }));
@@ -32,6 +33,7 @@ vi.mock("@/workbench/contributions/shellServices", async (load) => {
     },
     closeInput: async (key: string) => void (world.tabs = world.tabs.filter((t) => t.input.key !== key)),
     openTabs: () => world.tabs,
+    openFile: world.openFile,
     activeInput: () => world.active,
   };
   return {
@@ -148,19 +150,34 @@ describe("opening and coming back", () => {
     expect(usePlace.getState().from).toBeNull();
   });
 
+  it("goes on there in the file it was asked from", async () => {
+    world.switchTo.mockImplementation(async (path: string, _name?: string, whenOpen?: () => Promise<void>) => {
+      world.root = path;
+      await whenOpen?.();
+      return "here";
+    });
+    const place = { path: "/work/42/src/a.ts", line: 6, col: 2 };
+    await editThere(42, { file: place });
+    expect(world.switchTo.mock.lastCall?.[3]).toEqual({
+      action: "factory.task.arrive",
+      arg: { task: 42, from: "/main", file: place },
+    });
+    expect(world.openFile).toHaveBeenCalledWith(place.path, { selection: { line: 6, col: 2 } });
+  });
+
   it("starts the merge in the task's own files, once they are here", async () => {
     world.switchTo.mockImplementation(async (path: string, _name?: string, whenOpen?: () => Promise<void>) => {
       world.root = path;
       await whenOpen?.();
       return "here";
     });
-    await editThere(42, "main");
+    await editThere(42, { merge: "main" });
     expect(world.run).toHaveBeenCalledWith("vcs.mergeBranch", { branch: "main", repo: "/work/42" });
     world.switchTo.mockClear();
     const factory = tableForTwo();
     const landing = { type: "pullRequest" as const, target: null };
     useFactory.setState({ factory: { ...factory, delegation: { ...factory.delegation, landing } } });
-    await editThere(42, "main");
+    await editThere(42, { merge: "main" });
     expect(world.switchTo).not.toHaveBeenCalled();
     expect(world.run).toHaveBeenLastCalledWith("vcs.mergeBranch", {
       branch: "main",

@@ -79,14 +79,15 @@ const WORK: Partial<Record<WorkView, string>> = { standup: "Standup", design: "D
 const cardOf = ({ cards, setAside }: Known, id: number | null) =>
   id === null ? undefined : [...cards, ...setAside].find((c) => c.id === id);
 
+/** The worktrees of the tasks, and whose each is. */
+export const worktreesOf = ({ members }: Pick<Known, "members">, details: Iterable<TaskDetail>) => [
+  ...[...details].map((d) => ({ root: d.workspace.path, branch: d.workspace.branch, task: d.card.id })),
+  ...members.map((m) => ({ root: m.worktree, branch: m.branch, task: m.task })),
+];
+
 /** The worktree `path` is in, and whose it is. */
-export function worktreeOf(path: string, { members }: Known, details: Iterable<TaskDetail>) {
-  const all = [
-    ...members.map((m) => ({ root: m.worktree, branch: m.branch, task: m.task })),
-    ...[...details].map((d) => ({ root: d.workspace.path, branch: d.workspace.branch, task: d.card.id })),
-  ];
-  return all.find((w) => w.root && relativePath(w.root, path) !== path);
-}
+export const worktreeOf = (path: string, factory: Pick<Known, "members">, details: Iterable<TaskDetail>) =>
+  worktreesOf(factory, details).find((w) => w.root && relativePath(w.root, path) !== path);
 
 interface Shown {
   /** The view of the Work tab. */

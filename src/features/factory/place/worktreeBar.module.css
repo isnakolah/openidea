@@ -22,7 +22,9 @@
   white-space: nowrap;
 }
 
+/* What it says of the file is needed more than the end of a long branch. */
 .bar > code {
+  flex-shrink: 20;
   color: var(--fg-strong);
   font-family: var(--font-mono);
 }

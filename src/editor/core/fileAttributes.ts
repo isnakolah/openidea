@@ -6,6 +6,7 @@
  * File › File Properties › Line Separators (also the status bar widget) converts
  * the document's line separators.
  */
+import { isHeldPath } from "@/editor/api";
 import { getContext } from "@/platform/context";
 import { call, commands, isTauri, type LineEnding } from "@/platform/ipc";
 import { basename } from "@/platform/project";
@@ -44,7 +45,7 @@ export async function setFileWritable(model: DocModel, writable: boolean): Promi
 }
 
 export function toggleReadOnly(model: DocModel) {
-  if (model.virtual) return;
+  if (model.virtual || isHeldPath(model.path)) return;
   const meta = model.getMeta();
   if (meta.banner === "binary" || meta.banner === "tooLarge") return;
   const q = readOnlyQuestion(basename(model.path), meta.readOnly);
@@ -57,13 +58,14 @@ let asking: DocModel | null = null;
 
 /**
  * An edit was attempted in `model`. When only the file's read-only attribute is in the
- * way (not a binary, too large or library file), offers to make it writable, once at a
- * time. Returns whether the edit was refused: the caller drops it either way.
+ * way (not a binary, too large or library file, nor one in a folder somebody holds), offers
+ * to make it writable, once at a time. Returns whether the edit was refused: the caller
+ * drops it either way.
  */
 export function offerMakeWritable(model: DocModel): boolean {
   const meta = model.getMeta();
   if (!meta.readOnly) return false;
-  if (model.virtual || meta.banner !== "readOnly" || asking) return true;
+  if (model.virtual || meta.banner !== "readOnly" || isHeldPath(model.path) || asking) return true;
   asking = model;
   const q = readOnlyQuestion(basename(model.path), true);
   void confirm({ title: q.title, message: q.message, ok: q.confirm })

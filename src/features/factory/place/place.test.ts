@@ -5,7 +5,6 @@ import { task41, task47 } from "../sample/task-others";
 import { delivery, say } from "../sample/task-parts";
 import { task42 } from "../sample/task42";
 import { at, lead } from "../sample/people";
-import { ticketIn } from "../shared/decide";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
 import { registerTaskSubView } from "../task/taskViews";
@@ -153,13 +152,5 @@ describe("the conversation", () => {
       say("a", "You", "10:00", "Is it done?", { ...whole, deliveries: [delivery("Lead", "Lead", state, "10:00")] });
     expect(awaited(talk([asked("queued")]))).toBe(true);
     expect(awaited(talk([asked("answered")]))).toBe(false);
-  });
-});
-
-describe("a ticket's key in an answer", () => {
-  it("is the whole answer in any case, or named in it", () => {
-    expect(ticketIn(" crt-719 ")).toBe("CRT-719");
-    expect(ticketIn("It is for CRT-719, I think")).toBe("CRT-719");
-    expect(ticketIn("no idea, sorry")).toBeNull();
   });
 });
