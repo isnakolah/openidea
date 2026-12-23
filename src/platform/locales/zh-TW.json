@@ -1,6 +1,8 @@
 {
   "factory.board": "看板",
   "factory.comments": "評論",
+  "agents.next": "下一個",
+  "agents.usage": "用量",
   "factory.next": "下一個",
   "factory.sent": "已傳送",
   "factory.thread.active": "作用中",

@@ -7245,6 +7245,7 @@
   "Repository: {repo}": "Depo: {repo}",
   "Git branch: {head}": "Git dalı: {head}",
   "Tracking {upstream}": "{upstream} izleniyor",
+  "{current} of {count} difference": "{count} farktan {current}. fark",
   "{current} of {count} differences": "{count} farktan {current}. fark",
   "{count} difference": "{count} fark",
   "{count} differences": "{count} fark",

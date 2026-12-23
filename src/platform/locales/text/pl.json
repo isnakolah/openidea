@@ -4626,6 +4626,7 @@
   "Repository: {repo}": "Repozytorium: {repo}",
   "Git branch: {head}": "Gałąź Git: {head}",
   "Tracking {upstream}": "Śledzenie {upstream}",
+  "{current} of {count} difference": "Różnica {current} z {count}",
   "{current} of {count} differences": "Różnica {current} z {count}",
   "{count} difference": "{count} różnica",
   "{count} differences": "Liczba różnic: {count}",

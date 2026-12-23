@@ -6196,6 +6196,7 @@
   "Repository: {repo}": "Репозиторий: {repo}",
   "Git branch: {head}": "Ветка Git: {head}",
   "Tracking {upstream}": "Отслеживается {upstream}",
+  "{current} of {count} difference": "{current} из {count} различия",
   "{current} of {count} differences": "{current} из {count} различий",
   "{count} difference": "{count} различие",
   "{count} differences": "Различий: {count}",

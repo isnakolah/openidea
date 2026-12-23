@@ -5798,6 +5798,7 @@
   "Repository: {repo}": "存放庫：{repo}",
   "Git branch: {head}": "Git 分支：{head}",
   "Tracking {upstream}": "跟蹤 {upstream}",
+  "{current} of {count} difference": "第 {current} 處差異，共 {count} 處",
   "{current} of {count} differences": "第 {current} 處差異，共 {count} 處",
   "{count} difference": "{count} 處差異",
   "{count} differences": "{count} 處差異",

@@ -4741,6 +4741,7 @@
   "Repository: {repo}": "저장소: {repo}",
   "Git branch: {head}": "Git 브랜치: {head}",
   "Tracking {upstream}": "{upstream} 추적 중",
+  "{current} of {count} difference": "차이점 {count}개 중 {current}번째",
   "{current} of {count} differences": "차이점 {count}개 중 {current}번째",
   "{count} difference": "차이점 {count}개",
   "{count} differences": "차이점 {count}개",
