@@ -3,48 +3,67 @@
  * changed here and sent with a vote; then the threads on the pull request and what its merge
  * waits for. Nothing is on the pull request before Send.
  */
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { PullRequestReview, TaskDetail } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Icon, IconButton, Menu, Spinner, tooltipAttrs } from "@/ui";
-import { MessageText } from "../shared/MessageText";
-import { RoleFace } from "../shared/RoleFace";
-import { act } from "../store";
+import { People, WrittenText } from "../shared/MessageText";
+import { act, useFactory } from "../store";
 import { editThere } from "./open";
-import { isDraft, standing } from "./review";
+import { isDraft, openTicket, standing } from "./review";
 import { ReviewAside } from "./ReviewAside";
-import { ReviewCompose, ReviewTalk } from "./ReviewTalk";
+import { ReviewBox } from "./ReviewBox";
 import { ReviewFindings } from "./ReviewFindings";
+import { ReviewTalk } from "./ReviewTalk";
 import { ReviewThreads } from "./ReviewThreads";
 import styles from "./ReviewPage.module.css";
+
+/** What a person reads one by one on the page: threads and messages. */
+const ITEMS = "[data-thread], [data-said]";
+const nameOf = (el: HTMLElement) => el.dataset.thread ?? el.dataset.said;
+
+/** Brings what the person just sent into view, where it appears. */
+function useBring(page: RefObject<HTMLElement | null>) {
+  const items = () => [...(page.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])];
+  return () => {
+    const before = new Set(items().map(nameOf));
+    return () =>
+      void requestAnimationFrame(() => {
+        const made = items().findLast((el) => el.dataset.own !== undefined && !before.has(nameOf(el)));
+        made?.scrollIntoView({ block: "nearest" });
+      });
+  };
+}
 
 export function ReviewPage({ detail }: { detail: TaskDetail }) {
   const tx = useTx();
   const review = detail.review!;
   const task = detail.card.id;
+  const page = useRef<HTMLElement>(null);
+  const bring = useBring(page);
+  const members = useFactory((s) => s.factory?.members);
   return (
-    <article className={styles.page} data-review={review.id} data-stage={review.stage}>
+    <article ref={page} className={styles.page} data-review={review.id} data-stage={review.stage}>
       <Head detail={detail} review={review} />
       <div className={styles.body}>
         <div className={styles.left}>
-          <div className={styles.scroll}>
+          <div className={styles.scroll} data-task-scroll="" tabIndex={-1}>
             <div className={styles.inner}>
               {review.description.trim() && (
                 <div className={styles.goal}>
-                  <MessageText text={review.description} />
+                  <WrittenText text={review.description} />
                 </div>
               )}
               {review.ticket && (
                 <button
                   type="button"
                   className={styles.ticket}
-                  disabled={!review.ticket.url}
-                  onClick={() => void openExternalUrl(review.ticket!.url!)}
-                  {...tooltipAttrs(tx("Open in Jira"))}
+                  onClick={() => openTicket(review.ticket!)}
+                  {...tooltipAttrs("Opens the ticket")}
                 >
-                  <Icon name="document" size={14} />
+                  <Icon name="ticket" size={14} />
                   <code>{review.ticket.key}</code>
                   <span>{review.ticket.title}</span>
                   <small>{[review.ticket.kind, review.ticketStatus].filter(Boolean).join(", ")}</small>
@@ -57,20 +76,14 @@ export function ReviewPage({ detail }: { detail: TaskDetail }) {
                   {tx("The Reviewer reads it and drafts comments. Nothing is posted.")}
                 </p>
               )}
-              {review.summary && (
-                <div className={styles.summary}>
-                  <RoleFace role="reviewer" size={18} />
-                  <div>
-                    <MessageText text={review.summary} />
-                  </div>
-                </div>
-              )}
               <ReviewFindings task={task} review={review} />
               <ReviewThreads detail={detail} />
-              <ReviewTalk messages={detail.messages} />
+              <People.Provider value={members?.length ? members : detail.people}>
+                <ReviewTalk messages={detail.messages} />
+              </People.Provider>
             </div>
           </div>
-          <ReviewCompose task={task} review={review} />
+          <ReviewBox task={task} pr={review.id} beforeSend={bring} />
         </div>
         <ReviewAside detail={detail} review={review} />
       </div>
@@ -106,7 +119,7 @@ function Head({ detail, review }: { detail: TaskDetail; review: PullRequestRevie
   const [open, setOpen] = useState(false);
   return (
     <header className={styles.head}>
-      <IconButton action="factory.task.back" icon="arrow-left" />
+      <IconButton action="factory.task.back" icon="chevron-left" />
       <span
         className={styles.chip}
         data-sent={review.stage === "sent" || undefined}

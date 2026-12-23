@@ -1,16 +1,26 @@
 /** The comments before they are sent: kept or not, their tag and words, the person's own, and the vote they go with. */
 import clsx from "clsx";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { PullRequestReview, ReviewFinding, ReviewTag } from "@/platform/ipc";
 import { hasPrimaryModifier } from "@/platform/keymap";
 import { Button, Checkbox, Icon, Input, Menu, Spinner, tooltipAttrs } from "@/ui";
 import { FileLabel } from "../shared/FileLabel";
 import { clock } from "../shared/format";
-import { MessageText } from "../shared/MessageText";
-import { act } from "../store";
-import { isDraft, placeIn, TAGS, voteLabel, VOTES } from "./review";
+import { MessageText, WrittenText } from "../shared/MessageText";
+import { act, setDraft, useFactory } from "../store";
+import { isDraft, lostFocus, placeIn, TAGS, voteLabel, VOTES } from "./review";
 import styles from "./ReviewPage.module.css";
 
 /** Opens the pull request's own diff in the IDE; `line` counts from 1. */
@@ -19,12 +29,24 @@ export const openInDiff = (pr: number, path: string, line: number | null) =>
 
 const ORDER: readonly ReviewTag[] = ["mustFix", "suggestion", "question"];
 
+/** Saves words that are still being written; whether that worked. */
+type Save = () => Promise<boolean>;
+/** The boxes that are open in the list: Send takes along what is written in them. */
+const Unsaved = createContext(new Set<{ save: Save }>());
+
+/** Where the person's own comment is kept until it is saved: it is still there after a look at the board. */
+const ownPlace = (task: number) => `review:${task}:own`;
+
 export function ReviewFindings({ task, review }: { task: number; review: PullRequestReview }) {
   const tx = useTx();
-  const [writing, setWriting] = useState(false);
+  const own = useFactory((s) => s.drafts[ownPlace(task)] ?? "");
+  const [writing, setWriting] = useState<"no" | "kept" | "opened">(own ? "kept" : "no");
+  const [unsaved] = useState(() => new Set<{ save: Save }>());
+  const asked = useRef(false);
   const title = useId();
-  const add = useFocusBack<HTMLButtonElement>(writing);
   const draft = isDraft(review);
+  const open = draft && writing !== "no";
+  const add = useFocusBack<HTMLButtonElement>(open);
   const sent = review.findings.filter((f) => f.thread !== null).length;
   const waiting = review.findings.filter((f) => f.thread === null);
   const kept = waiting.filter((f) => f.keep).length;
@@ -38,46 +60,64 @@ export function ReviewFindings({ task, review }: { task: number; review: PullReq
       : review.findings.length
         ? tx`${waiting.length} drafted, ${kept} to send`
         : null;
-  const stopWriting = () => setWriting(false);
+  const send = async () => {
+    if (asked.current) return;
+    asked.current = true;
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- the first that can't be saved stops it, its words stay on the page
+      for (const { save } of [...unsaved]) if (!(await save())) return;
+      await act({ type: "sendReview", task });
+    } finally {
+      asked.current = false;
+    }
+  };
   if (!draft && review.stage !== "sending" && review.stage !== "sent" && !shown.length) return null;
   return (
-    <section className={styles.section} aria-labelledby={title}>
-      <header>
-        <h2 id={title}>{tx("Comments from the pre-review")}</h2>
-        {count && <small>{count}</small>}
-        <span className={styles.grow} />
-        {draft && !writing && (
-          <Button ref={add} size="small" variant="ghost" icon="comment-add" onClick={() => setWriting(true)}>
-            {tx("Write a Comment")}
-          </Button>
-        )}
-      </header>
-      <div className={styles.box}>
-        {shown.length > 0 && (
-          <ul>
-            {shown.map((f) => (
-              <Finding key={f.id} task={task} pr={review.id} finding={f} draft={draft} />
-            ))}
-          </ul>
-        )}
-        {!shown.length && !writing && review.stage !== "sent" && (
-          <p className={styles.none}>
-            {review.stage === "reading" ? tx("Nothing is drafted yet.") : tx("No comments. You can still vote.")}
-          </p>
-        )}
-        {writing && <OwnComment task={task} onDone={stopWriting} />}
-        <Foot task={task} review={review} kept={kept} />
-      </div>
-    </section>
+    <Unsaved.Provider value={unsaved}>
+      <section className={styles.section} aria-labelledby={title}>
+        <header>
+          <h2 id={title}>{tx("Comments from the pre-review")}</h2>
+          {count && <small>{count}</small>}
+          <span className={styles.grow} />
+          {draft && !open && (
+            <Button ref={add} size="small" variant="ghost" icon="comment-add" onClick={() => setWriting("opened")}>
+              {tx("Write a Comment")}
+            </Button>
+          )}
+        </header>
+        <div className={styles.box}>
+          {shown.length > 0 && (
+            <ul>
+              {shown.map((f) => (
+                <Finding key={f.id} task={task} pr={review.id} finding={f} draft={draft} />
+              ))}
+            </ul>
+          )}
+          {!shown.length && !open && review.stage !== "sent" && (
+            <p className={styles.none}>
+              {review.stage === "reading" ? tx("Nothing is drafted yet.") : tx("No comments. You can still vote.")}
+            </p>
+          )}
+          {open && <OwnComment task={task} land={writing === "opened"} onDone={() => setWriting("no")} />}
+          <Foot
+            task={task}
+            review={review}
+            kept={kept}
+            writing={open && own.trim() !== ""}
+            onSend={() => void send()}
+          />
+        </div>
+      </section>
+    </Unsaved.Provider>
   );
 }
 
-/** The button that opened a box has the focus again once the box is closed and the button is back. */
+/** The button that opened a box has the focus again once the box is closed, unless something else took it. */
 function useFocusBack<T extends HTMLElement>(open: boolean) {
   const opener = useRef<T>(null);
   const was = useRef(open);
   useEffect(() => {
-    if (was.current && !open) opener.current?.focus();
+    if (was.current && !open && lostFocus(opener.current)) opener.current?.focus();
     was.current = open;
   }, [open]);
   return opener;
@@ -110,7 +150,7 @@ function Finding({ task, pr, finding: f, draft }: FindingProps) {
         <span
           className={styles.pick}
           role="img"
-          aria-label={f.thread === null ? tx("Not sent") : tx("Sent")}
+          aria-label={f.thread === null ? tx("Not sent") : t("factory.sent")}
           data-sent={f.thread !== null || undefined}
         >
           <Icon name={f.thread === null ? "minus" : "check"} size={14} />
@@ -137,22 +177,14 @@ function Finding({ task, pr, finding: f, draft }: FindingProps) {
           )}
         </div>
         {editing && editable ? (
-          <Words
-            label={tx("Comment")}
-            text={f.text}
+          <ChangeWords
+            finding={f}
             onCancel={stop}
-            onSave={async (text) => {
-              if (text === f.text || (await edit({ text })) !== null) stop();
-            }}
+            onSave={async (text) => text === f.text || !!(await edit({ text }))}
           />
         ) : (
           <div className={styles.text}>
-            <MessageText text={f.text} />
-          </div>
-        )}
-        {f.why && (
-          <div className={styles.why}>
-            <b>{tx("Why it matters")}</b> <MessageText text={f.why} />
+            <WrittenText text={f.text} />
           </div>
         )}
       </div>
@@ -167,7 +199,7 @@ function TagOf({ tag, onPick }: { tag: ReviewTag; onPick?: (tag: ReviewTag) => v
   const { label, tone } = TAGS[tag];
   if (!onPick)
     return (
-      <span className={styles.tag} data-tone={tone}>
+      <span className={clsx(styles.toned, styles.tag)} data-tone={tone}>
         {tx(label)}
       </span>
     );
@@ -176,7 +208,7 @@ function TagOf({ tag, onPick }: { tag: ReviewTag; onPick?: (tag: ReviewTag) => v
       <button
         ref={anchor}
         type="button"
-        className={styles.tag}
+        className={clsx(styles.toned, styles.tag)}
         data-tone={tone}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -196,103 +228,200 @@ function TagOf({ tag, onPick }: { tag: ReviewTag; onPick?: (tag: ReviewTag) => v
   );
 }
 
-/** The words of a comment: ⌘Enter saves, Escape leaves them as they were. */
-function Words({
-  label,
-  text: before,
-  onSave,
-  onCancel,
-}: {
+interface WordsProps {
   label: string;
   text: string;
-  onSave: (text: string) => Promise<void>;
-  onCancel: () => void;
-}) {
+  /** Its field takes the keyboard. */
+  land: boolean;
+  onChange: (text: string) => void;
+  /** Whether it was taken; the box closes then. */
+  onSave: (text: string) => Promise<boolean>;
+  onDone: () => void;
+  /** Whether nothing written is something to save; else the box asks for words. */
+  mayBeEmpty?: boolean;
+  before?: ReactNode;
+  after?: ReactNode;
+}
+
+/** The box of a comment: ⌘Enter saves and Escape leaves it, from each of its fields. */
+function Words({ label, text, land, onChange, onSave, onDone, mayBeEmpty, before, after }: WordsProps) {
   const tx = useTx();
   const field = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(before);
   const [saving, setSaving] = useState(false);
+  const unsaved = useContext(Unsaved);
   useEffect(() => {
     const el = field.current;
-    el?.focus();
-    el?.setSelectionRange(el.value.length, el.value.length);
-  }, []);
-  const save = () => {
-    if (saving || !text.trim()) return;
+    if (!land || !el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [land]);
+  const save = async () => {
+    const said = text.trim();
+    if (saving) return false;
+    if (!said) {
+      if (mayBeEmpty) onDone();
+      else field.current?.focus();
+      return !!mayBeEmpty;
+    }
     setSaving(true);
-    void onSave(text.trim()).finally(() => setSaving(false));
+    const taken = await onSave(said);
+    setSaving(false);
+    if (taken) onDone();
+    return taken;
+  };
+  useEffect(() => {
+    const entry = { save };
+    unsaved.add(entry);
+    return () => void unsaved.delete(entry);
+  });
+  const onKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
+    // The keys of a menu opened from here come by as well.
+    if (e.nativeEvent.isComposing || e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return;
+    if (e.key === "Enter" && hasPrimaryModifier(e)) {
+      e.preventDefault();
+      if (text.trim()) void save();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      onDone();
+    }
   };
   return (
-    <div className={styles.words}>
-      <textarea
-        ref={field}
-        rows={3}
-        value={text}
-        aria-label={label}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
-          if (e.key === "Enter" && hasPrimaryModifier(e)) {
-            e.preventDefault();
-            save();
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            onCancel();
-          }
-        }}
-      />
+    <form
+      className={styles.words}
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        if (text.trim()) void save();
+        else field.current?.focus();
+      }}
+    >
+      {before}
+      <textarea ref={field} rows={3} value={text} aria-label={label} onChange={(e) => onChange(e.target.value)} />
+      {after}
       <div>
-        <Button size="small" variant="primary" disabled={saving || !text.trim()} onClick={save}>
+        <Button size="small" variant="primary" type="submit" disabled={saving || !text.trim()}>
           {tx("Save")}
         </Button>
-        <Button size="small" onClick={onCancel}>
+        <Button size="small" onClick={onDone}>
           {tx("Cancel")}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }
 
-function OwnComment({ task, onDone }: { task: number; onDone: () => void }) {
+function ChangeWords({
+  finding,
+  onSave,
+  onCancel,
+}: {
+  finding: ReviewFinding;
+  onSave: (text: string) => Promise<boolean>;
+  onCancel: () => void;
+}) {
   const tx = useTx();
+  const [text, setText] = useState(finding.text);
+  return (
+    <Words
+      label={tx("Comment")}
+      text={text}
+      land
+      onChange={setText}
+      onSave={onSave}
+      onDone={onCancel}
+      after={
+        finding.why && (
+          <div className={styles.why}>
+            <b>{tx("Why it matters")}</b> <MessageText text={finding.why} />
+          </div>
+        )
+      }
+    />
+  );
+}
+
+function OwnComment({ task, land, onDone }: { task: number; land: boolean; onDone: () => void }) {
+  const tx = useTx();
+  const at = ownPlace(task);
+  const text = useFactory((s) => s.drafts[at] ?? "");
+  const place = useFactory((s) => s.drafts[`${at}:place`] ?? "");
   const [tag, setTag] = useState<ReviewTag>("suggestion");
-  const [place, setPlace] = useState("");
+  const done = () => {
+    setDraft(at, "");
+    setDraft(`${at}:place`, "");
+    onDone();
+  };
   return (
     <div className={styles.own}>
-      <div className={styles.row}>
-        <TagOf tag={tag} onPick={setTag} />
-        <Input
-          mono
-          value={place}
-          aria-label={tx("File and line")}
-          placeholder={tx("File and line, such as src/Menu.cs:41. Empty for the whole pull request")}
-          onChange={(e) => setPlace(e.target.value)}
-        />
-      </div>
       <Words
         label={tx("Your comment")}
-        text=""
-        onCancel={onDone}
-        onSave={async (text) => {
-          const receipt = await act({ type: "addFinding", task, finding: { ...placeIn(place), text, tag, why: null } });
-          if (receipt) onDone();
+        text={text}
+        land={land}
+        mayBeEmpty
+        onChange={(next) => setDraft(at, next)}
+        onDone={done}
+        onSave={async (said) => {
+          const finding = { ...placeIn(place), text: said, tag, why: null };
+          return !!(await act({ type: "addFinding", task, finding }));
         }}
+        before={
+          <div className={styles.row}>
+            <TagOf tag={tag} onPick={setTag} />
+            <Input
+              mono
+              value={place}
+              aria-label={tx("File and line")}
+              placeholder={tx("File and line, such as src/Menu.cs:41. Empty for the whole pull request")}
+              onChange={(e) => setDraft(`${at}:place`, e.target.value)}
+            />
+          </div>
+        }
       />
     </div>
   );
 }
 
+/** After Send the keyboard is with the line that says so, or with Send again when it did not work. */
+function useLanding(stage: PullRequestReview["stage"]) {
+  const line = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const was = useRef(stage);
+  useEffect(() => {
+    const before = was.current;
+    was.current = stage;
+    if (before === stage) return;
+    const next = stage === "sent" ? line.current : before === "sending" ? button.current : null;
+    if (lostFocus(next)) next?.focus();
+  }, [stage]);
+  return { line, button };
+}
+
 /** What Send does, or when it was done. */
-function Foot({ task, review, kept }: { task: number; review: PullRequestReview; kept: number }) {
+function Foot({
+  task,
+  review,
+  kept,
+  writing,
+  onSend,
+}: {
+  task: number;
+  review: PullRequestReview;
+  kept: number;
+  /** A comment of the person's own is being written: it is sent as well. */
+  writing: boolean;
+  onSend: () => void;
+}) {
   const tx = useTx();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const { line, button } = useLanding(review.stage);
   if (review.stage === "sent") {
     const at = review.sentMs === null ? "" : clock(review.sentMs);
     const vote = tx(voteLabel(review.sentVote ?? review.vote));
     return (
-      <div className={styles.done} role="status">
+      <div ref={line} className={styles.done} role="status" tabIndex={-1}>
         <Icon name="check" size={14} />
         {tx`Sent to Azure DevOps at ${at}. You voted ${vote}.`}
       </div>
@@ -303,12 +432,15 @@ function Foot({ task, review, kept }: { task: number; review: PullRequestReview;
   // The two contradict each other; the person may still mean it.
   const doubt =
     review.vote === "approve" && review.findings.some((f) => f.keep && f.thread === null && f.tag === "mustFix");
+  const count = kept + (writing ? 1 : 0);
   return (
     <footer className={styles.send}>
       <p data-doubt={doubt || undefined}>
         {doubt
           ? tx("A must fix is among them. Approve anyway?")
-          : tx`Posts to pull request ${review.id} in Azure DevOps, as you`}
+          : writing
+            ? tx("Sends the comment you are writing too")
+            : tx`Posts to pull request ${review.id} in Azure DevOps, as you`}
       </p>
       <Button
         ref={anchor}
@@ -335,14 +467,9 @@ function Foot({ task, review, kept }: { task: number; review: PullRequestReview;
           run: () => void act({ type: "setReviewVote", task, vote }),
         }))}
       />
-      <Button
-        size="small"
-        variant="primary"
-        disabled={sending || review.commit === null}
-        onClick={() => void act({ type: "sendReview", task })}
-      >
+      <Button ref={button} size="small" variant="primary" disabled={sending || review.commit === null} onClick={onSend}>
         {sending && <Spinner size={12} />}
-        {kept === 0 ? tx("Send Vote") : kept === 1 ? tx("Send 1 Comment") : tx`Send ${kept} Comments`}
+        {count === 0 ? tx("Send Vote") : count === 1 ? tx("Send 1 Comment") : tx`Send ${count} Comments`}
       </Button>
     </footer>
   );

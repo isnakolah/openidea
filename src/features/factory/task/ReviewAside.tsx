@@ -1,13 +1,13 @@
 /** Beside the review: where it stands, who else reviews, and what the merge still waits for. */
 import type { ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { PullRequestReview, PullRequestReviewer, TaskDetail } from "@/platform/ipc";
-import { openExternalUrl } from "@/platform/openUrl";
 import { Icon, tooltipAttrs } from "@/ui";
+import { useStamp } from "../shared/format";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
 import { editThere } from "./open";
-import { mergeOf, standing, votedAs } from "./review";
+import { mergeOf, openTicket, standing, votedAs } from "./review";
 import styles from "./ReviewPage.module.css";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -21,21 +21,21 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 export function ReviewAside({ detail, review }: { detail: TaskDetail; review: PullRequestReview }) {
   const tx = useTx();
-  const merge = mergeOf(review, tx);
+  const merge = mergeOf(review, tx, useStamp());
   const { given, needed } = merge.approvals;
   const { ticket, files, added, removed } = review;
   const over = review.state !== "open";
   const count = files === 1 ? tx("1 file") : tx`${files} files`;
   return (
-    <aside className={styles.aside} aria-label={tx("About the pull request")}>
+    <aside className={styles.aside} aria-label={tx("Properties")}>
       <dl>
         <Row label={tx("Status")}>
-          <Icon name="toolwindow-pull-requests" size={14} />
+          <Icon name="toolwindow-pull-requests" size={14} className={styles.request} />
           <span>{tx(standing(review))}</span>
         </Row>
         {review.author && (
           <Row label={tx("Author")}>
-            <PersonFace name={review.author} size={16} />
+            <PersonFace name={review.author} size={16} source="pullRequest" />
             <span>{review.author}</span>
           </Row>
         )}
@@ -51,7 +51,7 @@ export function ReviewAside({ detail, review }: { detail: TaskDetail; review: Pu
                   <i key={i} data-given={i < given || undefined} />
                 ))}
               </span>
-              <small>{tx`${given} of ${needed}`}</small>
+              <span className={styles.quiet}>{tx`${given} of ${needed}`}</span>
             </>
           )}
         </h3>
@@ -60,20 +60,21 @@ export function ReviewAside({ detail, review }: { detail: TaskDetail; review: Pu
             <Reviewer key={r.name} reviewer={r} />
           ))}
         </ul>
-        {!review.reviewers.length && <p>{tx("Nobody yet")}</p>}
+        {!review.reviewers.length && <p className={styles.quiet}>{tx("Nobody yet")}</p>}
       </section>
       {!over && (
         <section aria-label={tx("To merge")} data-merge={merge.ready ? "ready" : "waits"}>
           <h3>
             {tx("To merge")}
             <span className={styles.grow} />
-            <small data-tone={merge.ready ? "ok" : "warn"} role="status">
+            <strong className={styles.toned} data-tone={merge.ready ? "ok" : "warn"} role="status">
+              <Icon name={merge.ready ? "check" : "warning"} size={12} />
               {merge.headline}
-            </small>
+            </strong>
           </h3>
-          <dl>
+          <ul>
             {merge.rows.map((r) => (
-              <Row key={r.id} label={r.label}>
+              <li key={r.id} className={styles.policy}>
                 <span
                   className={r.ok ? styles.met : styles.unmet}
                   role="img"
@@ -81,21 +82,20 @@ export function ReviewAside({ detail, review }: { detail: TaskDetail; review: Pu
                 >
                   {r.ok && <Icon name="check" size={14} />}
                 </span>
-                <span {...tooltipAttrs(r.value, undefined, true)}>{r.value}</span>
-              </Row>
+                <span>{r.label}</span>
+                <span className={styles.note} {...tooltipAttrs(r.value, undefined, true)}>
+                  {r.value}
+                </span>
+              </li>
             ))}
-          </dl>
+          </ul>
         </section>
       )}
       <dl>
         {ticket && (
           <Row label={tx("Jira")}>
-            <button
-              type="button"
-              className={styles.link}
-              disabled={!ticket.url}
-              onClick={() => void openExternalUrl(ticket.url!)}
-            >
+            <Icon name="ticket" size={14} className={styles.info} />
+            <button type="button" className={styles.link} onClick={() => openTicket(ticket)}>
               <code>{ticket.key}</code>
             </button>
             {review.ticketStatus && <small>{review.ticketStatus}</small>}
@@ -103,23 +103,24 @@ export function ReviewAside({ detail, review }: { detail: TaskDetail; review: Pu
         )}
         {review.source && (
           <Row label={tx("Branch")}>
-            <Icon name="branch" size={14} />
+            <Icon name="branch" size={14} className={styles.muted} />
             <code {...tooltipAttrs(review.source, undefined, true)}>{review.source}</code>
           </Row>
         )}
         {review.target && (
           <Row label={tx("Into")}>
-            <Icon name="git-merge" size={14} />
+            <Icon name="git-merge" size={14} className={styles.muted} />
             <code>{review.target}</code>
           </Row>
         )}
         {detail.workspace.state === "ready" && (
           <Row label={tx("Worktree")}>
+            <Icon name="folder" size={14} className={styles.muted} />
             <button
               type="button"
-              className={styles.link}
+              className={styles.place}
               onClick={() => void editThere(detail.card.id)}
-              {...tooltipAttrs(detail.workspace.note ?? tx("Edit There"))}
+              {...tooltipAttrs(detail.workspace.note ?? tx("Edit There"), undefined, true)}
             >
               <code>{`pr-${review.id}`}</code>
             </button>
@@ -133,9 +134,9 @@ export function ReviewAside({ detail, review }: { detail: TaskDetail; review: Pu
               type="button"
               className={styles.link}
               onClick={() => void executeAction("azureDevOps.pullRequest.open", { id: review.id })}
-              {...tooltipAttrs(tx("Open Its Changes"))}
+              {...tooltipAttrs(tx("Open Its Changes"), undefined, true)}
             >
-              {`${count}, +${added} −${removed}`}
+              {`${count}${t("factory.comma")}+${added} −${removed}`}
             </button>
           </Row>
         </dl>
@@ -149,12 +150,14 @@ function Reviewer({ reviewer: r }: { reviewer: PullRequestReviewer }) {
   const { label, icon, tone } = votedAs(r.vote);
   return (
     <li className={styles.reviewer}>
-      {r.me ? <RoleFace role="person" size={18} /> : <PersonFace name={r.name} size={18} />}
+      {r.me ? <RoleFace role="person" size={18} /> : <PersonFace name={r.name} size={18} source="pullRequest" />}
       <div>
         <span>{r.me ? tx("You") : r.name}</span>
-        <small data-tone={tone}>
-          <Icon name={icon} size={12} />
-          {tx(label)}
+        <small>
+          <i className={styles.toned} data-tone={tone}>
+            <Icon name={icon} size={12} />
+          </i>
+          <span>{tx(label)}</span>
         </small>
       </div>
       {r.required && <small>{tx("Required")}</small>}

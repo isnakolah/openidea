@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FactoryAction, TaskDetail } from "@/platform/ipc";
@@ -9,7 +9,7 @@ import type { CommentCardView } from "../shared/CommentCard";
 import { useFactory } from "../store";
 import { ReviewPage } from "./ReviewPage";
 
-const world = vi.hoisted(() => ({ run: vi.fn(async () => true), act: vi.fn(), notify: vi.fn() }));
+const world = vi.hoisted(() => ({ run: vi.fn(async () => true), act: vi.fn(), notify: vi.fn(), improve: vi.fn() }));
 vi.mock("@/platform/actions", async (load) => ({ ...(await load<object>()), executeAction: world.run }));
 vi.mock("@/workbench/contributions", async (load) => ({
   ...(await load<object>()),
@@ -22,6 +22,7 @@ vi.mock("../client", () => ({
     task: async (id: number) => useFactory.getState().details.get(id),
   }),
 }));
+vi.mock("../shared/improve", async (load) => ({ ...(await load<object>()), improve: world.improve }));
 // The card has its own tests; here it is what the page gives it.
 vi.mock("../shared/CommentCard", () => ({
   CommentCard: ({ view, children }: { view: CommentCardView; children?: ReactNode }) => (
@@ -73,6 +74,12 @@ describe("before it is sent", () => {
     expect(screen.getByText("Posts to pull request 8790 in Azure DevOps, as you")).toBeInTheDocument();
   });
 
+  it("opens its ticket on the ticket's own page", () => {
+    show(draftedReview());
+    fireEvent.click(screen.getAllByRole("button", { name: /^CRT-752/ })[0]!);
+    expect(world.run).toHaveBeenCalledWith("factory.ticket.open", "CRT-752");
+  });
+
   it("sends only what is kept, and nothing before", async () => {
     show(draftedReview());
     fireEvent.click(boxes()[1]!);
@@ -116,6 +123,86 @@ describe("before it is sent", () => {
     expect(asked()[0]).toMatchObject({ finding: { path: "src/Menu.cs", line: 8, text: "Why twice?" } });
   });
 
+  const write = (text: string) => {
+    fireEvent.click(screen.getByRole("button", { name: "Write a Comment" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Your comment" }), { target: { value: text } });
+  };
+
+  it("sends the comment that is being written and a change that is not saved", async () => {
+    show(draftedReview());
+    write("Why twice?");
+    fireEvent.click(screen.getAllByRole("button", { name: "Change" })[0]!);
+    fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), { target: { value: "Return an empty list." } });
+    // The button and the line beside it say so before it is pressed.
+    expect(screen.getByText("Sends the comment you are writing too")).toBeInTheDocument();
+    const send = screen.getByRole("button", { name: "Send 4 Comments" });
+    send.focus();
+    fireEvent.click(send);
+    fireEvent.click(send);
+    const line = await screen.findByText(/^Sent to Azure DevOps at/);
+    expect(asked().map((a) => a.type)).toEqual(["addFinding", "editFinding", "sendReview"]);
+    expect(screen.getByRole("article", { name: "Why twice?" })).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Return an empty list." })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Your comment" })).toBeNull();
+    await waitFor(() => expect(line).toHaveFocus());
+  });
+
+  it("sends nothing when what is being written can't be saved", async () => {
+    show(draftedReview());
+    write("Why twice?");
+    world.act.mockRejectedValueOnce(new Error("No network"));
+    fireEvent.click(screen.getByRole("button", { name: "Send 4 Comments" }));
+    await waitFor(() => expect(world.notify).toHaveBeenCalled());
+    expect(asked().map((a) => a.type)).toEqual(["addFinding"]);
+    expect(screen.getByRole("textbox", { name: "Your comment" })).toHaveValue("Why twice?");
+  });
+
+  it("keeps the comment being written while the page is away", () => {
+    const page = show(draftedReview());
+    write("Why twice?");
+    page.unmount();
+    render(<Shown />);
+    expect(screen.getByRole("textbox", { name: "Your comment" })).toHaveValue("Why twice?");
+  });
+
+  it("leaves the own comment with Escape from each of its fields", async () => {
+    show(draftedReview());
+    for (const name of ["File and line", "Your comment"]) {
+      write("");
+      fireEvent.keyDown(screen.getByRole("textbox", { name }), { key: "Escape" });
+      expect(screen.queryByRole("textbox", { name })).toBeNull();
+      expect(screen.getByRole("button", { name: "Write a Comment" })).toHaveFocus();
+    }
+  });
+
+  it("takes the keyboard back from the page once a change is saved", async () => {
+    show(draftedReview());
+    const change = () => screen.getAllByRole("button", { name: "Change" })[0]!;
+    fireEvent.click(change());
+    const field = screen.getByRole("textbox", { name: "Comment" });
+    fireEvent.change(field, { target: { value: "Return an empty list." } });
+    // The task's tab gives it to the page when what had it goes away.
+    document.querySelector<HTMLElement>("[data-task-scroll]")!.focus();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(field).not.toBeInTheDocument());
+    expect(change()).toHaveFocus();
+  });
+
+  it("says why a comment matters while it is changed", () => {
+    show(draftedReview());
+    expect(screen.queryByText("Why it matters")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Change" })[0]!);
+    expect(screen.getByText("Why it matters")).toBeInTheDocument();
+  });
+
+  it("has a part the task's tab gives the keyboard", () => {
+    show(draftedReview());
+    const page = document.querySelector<HTMLElement>("[data-task-scroll]")!;
+    page.focus();
+    expect(page).toHaveFocus();
+    expect(page).toHaveTextContent("Comments from the pre-review");
+  });
+
   it("asks again before a must fix goes out with an approval", async () => {
     const detail = draftedReview();
     show({ ...detail, review: { ...detail.review!, vote: "approve" } });
@@ -148,11 +235,13 @@ describe("after it was sent", () => {
     show(sentReview());
     const merge = () => screen.getByRole("region", { name: "To merge" });
     expect(within(merge()).getByRole("status")).toHaveTextContent("3 comments open");
-    for (const left of ["2 comments open", "1 comment open", "Ready"]) {
+    // Three of the person's own, then the other reviewer's.
+    for (const left of ["2 comments open", "1 comment open", "1 comment open", "Ready"]) {
       fireEvent.click(screen.getAllByRole("button", { name: "Resolve" })[0]!);
       // oxlint-disable-next-line no-await-in-loop -- one after the other
       await waitFor(() => expect(within(merge()).getByRole("status")).toHaveTextContent(left));
     }
+    expect(asked()).toHaveLength(4);
   });
 
   const answer = (text: string) => {
@@ -192,6 +281,18 @@ describe("after it was sent", () => {
   });
 });
 
+describe("a comment that is deleted", () => {
+  it("hands the keyboard to the one that takes its place", async () => {
+    show(sentReview());
+    const thread = (id: number) => document.querySelector<HTMLElement>(`[data-thread="pr:8790:${id}:1"]`)!;
+    within(thread(312)).getByRole("button", { name: "Resolve" }).focus();
+    const detail = useFactory.getState().details.get(REVIEW)!;
+    act(() => put(followed({ ...detail, comments: detail.comments!.filter((c) => c.id !== "pr:8790:312:1") })));
+    expect(thread(312)).toBeNull();
+    expect(thread(313)).toHaveFocus();
+  });
+});
+
 describe("the box", () => {
   const box = () => screen.getByRole("textbox", { name: /Ask the Reviewer|Comment on pull request/ });
 
@@ -200,6 +301,7 @@ describe("the box", () => {
     fireEvent.change(box(), { target: { value: "Is the enum worth it?" } });
     fireEvent.keyDown(box(), { key: "Enter" });
     await waitFor(() => expect(box()).toHaveValue(""));
+    expect(box()).toHaveFocus();
     expect(asked()).toEqual([
       { type: "post", task: REVIEW, text: "@Reviewer Is the enum worth it?", replyTo: null, proof: [], pin: null },
     ]);
@@ -221,6 +323,54 @@ describe("the box", () => {
     ]);
     expect(await screen.findByText("5 comments, 4 of yours open")).toBeInTheDocument();
     expect(screen.getByRole("article", { name: "Looks good" })).toHaveTextContent("Waits for the author");
+  });
+
+  it("brings what was sent into view", async () => {
+    const shown: (string | undefined)[] = [];
+    const scroll = vi.fn(function (this: HTMLElement) {
+      shown.push(this.dataset.thread ?? this.dataset.said);
+    });
+    Object.assign(HTMLElement.prototype, { scrollIntoView: scroll });
+    try {
+      show(sentReview());
+      const say = (text: string) => {
+        fireEvent.change(box(), { target: { value: text } });
+        fireEvent.keyDown(box(), { key: "Enter" });
+      };
+      // What a person writes to the Reviewer is a message of the task.
+      const take = world.act.getMockImplementation()!;
+      world.act.mockImplementationOnce(async (action: FactoryAction) => {
+        const detail = useFactory.getState().details.get(REVIEW)!;
+        const text = action.type === "post" ? action.text : "";
+        put({ ...detail, messages: [...detail.messages, { ...detail.messages[2]!, id: "mine", author: "You", text }] });
+        return take({ type: "readReviewAgain", task: REVIEW });
+      });
+      say("Is the enum worth it?");
+      await waitFor(() => expect(shown).toEqual(["mine"]));
+      expect(document.querySelector("[data-said=mine]")).toHaveTextContent("Is the enum worth it?");
+      expect(document.querySelector("[data-said=mine]")).not.toHaveTextContent("@Reviewer");
+      fireEvent.click(screen.getByRole("button", { name: "Where this comment goes" }));
+      fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: /Pull Request 8790/ }));
+      // Files go only to the Reviewer.
+      expect(screen.getByRole("button", { name: "Add Files" })).toBeDisabled();
+      say("Looks good");
+      await waitFor(() => expect(shown).toEqual(["mine", expect.stringMatching(/^pr:8790:/)]));
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
+  });
+
+  it("improves the words, and gives the person's own back", async () => {
+    world.improve.mockResolvedValueOnce("Is the enum worth it?");
+    show(draftedReview());
+    const improve = () => screen.getByRole("button", { name: "Improve With Claude" });
+    expect(improve()).toBeDisabled();
+    fireEvent.change(box(), { target: { value: "enum worth it??" } });
+    fireEvent.click(improve());
+    await waitFor(() => expect(box()).toHaveValue("Is the enum worth it?"));
+    expect(world.act).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Undo Improve" }));
+    expect(box()).toHaveValue("enum worth it??");
   });
 
   it("keeps what could not be posted as a draft that says why", async () => {

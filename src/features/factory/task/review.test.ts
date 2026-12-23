@@ -5,6 +5,7 @@ import { onComment } from "../sample/comments";
 import { draftedReview, followed, reviewed, sentReview } from "../sample/review";
 import { tableForTwo } from "../sample/table";
 import { viewOf } from "../shared/comments";
+import { clock } from "../shared/format";
 import { mergeOf, placeIn, pullRequestIn, standing } from "./review";
 
 const drafted = draftedReview().review!;
@@ -16,35 +17,43 @@ const resolved = (r: PullRequestReview): PullRequestReview => ({
 
 describe("what the merge waits for", () => {
   it("counts the person's own missing approval before they vote", () => {
-    const merge = mergeOf(drafted, tx);
+    const merge = mergeOf(drafted, tx, clock);
     expect(merge).toMatchObject({ ready: false, headline: "1 approval missing", approvals: { given: 1, needed: 2 } });
     expect(merge.rows.map((r) => [r.id, r.value, r.ok])).toEqual([
-      ["build", "Validation has passed", true],
+      ["build", "Validation passed, 14:52", true],
       ["workItem", "CRT-752 linked", true],
       ["approvals", "1 of 2", false],
-      ["comments", "None open", true],
+      ["comments", "None of yours open", true],
     ]);
   });
 
   it("waits for the open comments next, and is ready once they are resolved", () => {
-    expect(mergeOf(sent, tx)).toMatchObject({ ready: false, headline: "3 comments open" });
+    expect(mergeOf(sent, tx, clock)).toMatchObject({ ready: false, headline: "3 comments open" });
     const own = sent.threads.filter((t) => t.comments[0]!.me);
     const one = { ...sent, threads: sent.threads.map((t) => (t === own[0] ? t : { ...t, state: "closed" as const })) };
-    expect(mergeOf(one, tx).headline).toBe("1 comment open");
-    expect(mergeOf(resolved(sent), tx)).toMatchObject({ ready: true, headline: "Ready" });
+    expect(mergeOf(one, tx, clock).headline).toBe("1 comment open");
+    // Somebody else's open comment holds the merge as well, with nothing left for the person to do.
+    const theirs = mergeOf({ ...sent, threads: sent.threads.filter((t) => !own.includes(t)) }, tx, clock);
+    expect(theirs).toMatchObject({ ready: false, headline: "1 comment open" });
+    expect(theirs.rows.at(-1)).toMatchObject({ value: "None of yours open", ok: true });
+    expect(mergeOf(resolved(sent), tx, clock)).toMatchObject({ ready: true, headline: "Ready" });
   });
 
   it("is not ready while a build fails, no ticket is linked or somebody rejects it", () => {
     const done = resolved(sent);
-    expect(mergeOf({ ...done, build: { name: "Validation", state: "failed" } }, tx).headline).toBe("Build failed");
-    expect(mergeOf({ ...done, workItem: { name: "", state: "failed" } }, tx).headline).toBe("No work item linked");
+    expect(mergeOf({ ...done, build: { name: "Validation", state: "failed", atMs: null } }, tx, clock).headline).toBe(
+      "Build failed",
+    );
+    expect(mergeOf({ ...done, workItem: { name: "", state: "failed", atMs: null } }, tx, clock).headline).toBe(
+      "No work item linked",
+    );
     const reviewers = done.reviewers.map((r) => ({ ...r, vote: "reject" as const }));
-    expect(mergeOf({ ...done, reviewers }, tx)).toMatchObject({ ready: false, headline: "Rejected" });
+    expect(mergeOf({ ...done, reviewers }, tx, clock)).toMatchObject({ ready: false, headline: "Rejected" });
   });
 
   it("asks for nothing a repository without policies does not ask for", () => {
-    const free = { ...drafted, approvalsNeeded: 0, reviewers: [], build: null, workItem: null };
-    const merge = mergeOf(free, tx);
+    const free = { ...drafted, approvalsNeeded: 0, reviewers: [], threads: [], build: null, workItem: null };
+    const merge = mergeOf(free, tx, clock);
     expect(merge.ready).toBe(true);
     expect(merge.rows.map((r) => r.value)).toEqual(["None needed", "None open"]);
   });
@@ -76,7 +85,9 @@ describe("a thread as a card", () => {
     const waits = card(second);
     expect(waits.state).toMatchObject({ label: "Waits for the author", tone: "muted" });
     expect([waits.reply, waits.askLead]).toEqual([undefined, undefined]);
-    expect(card({ ...ida, thread: "active", state: "new" }).state.label).toBe("From another reviewer");
+    // Neither is something the person did or has to do: no mark stands before the words.
+    expect(card(ida).state).toMatchObject({ label: "From another reviewer", mark: null });
+    expect(waits.state.mark).toBeNull();
   });
 
   it("is the person's alone: nobody of the team reads the reply first, and nothing is sent to the team", () => {
@@ -152,4 +163,9 @@ it("names where the review stands", () => {
 it("the sample sends only what is kept", () => {
   const all = reviewed(draftedReview(), { type: "sendReview", task: 61 })!.review!;
   expect(all.findings.map((f) => f.thread !== null)).toEqual([true, true, true, false]);
+});
+
+it("the sample takes nothing more once it is sent, as the engine", () => {
+  const sent = reviewed(draftedReview(), { type: "sendReview", task: 61 })!;
+  expect(() => reviewed(sent, { type: "sendReview", task: 61 })).toThrow("This review was sent");
 });
