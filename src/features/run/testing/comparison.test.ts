@@ -36,6 +36,25 @@ describe("parseComparison", () => {
     ).toEqual({ expected: "3", actual: "4" });
   });
 
+  it("xUnit, NUnit and MSTest", () => {
+    expect(
+      parseComparison([
+        "   Assert.Equal() Failure: Values differ",
+        'Expected: "Shop is closed"',
+        "Actual:   null",
+        "     at Acme.Orders.Tests.OrderServiceShould.Refuses() in /p/OrderServiceShould.cs:line 103",
+      ]),
+    ).toEqual({ expected: '"Shop is closed"', actual: "null" });
+    expect(parseComparison(["  Assert.That(sum, Is.EqualTo(3))", "  Expected: 3", "  But was:  4"])).toEqual({
+      expected: "3",
+      actual: "4",
+    });
+    expect(parseComparison(["   Assert.AreEqual failed. Expected:<3>. Actual:<4>. The sum"])).toEqual({
+      expected: "3",
+      actual: "4",
+    });
+  });
+
   it("vitest, a value of its own under each heading", () => {
     expect(
       parseComparison([
