@@ -103,7 +103,8 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         onClick?.(e);
         if (!e.defaultPrevented && action) void executeAction(action, actionArg);
       }}
-      {...tooltipAttrs(label, keys, true)}
+      // A tooltip of the caller's own says for itself whether it is translated already.
+      {...tooltipAttrs(label, keys, !("data-tooltip" in rest))}
       {...rest}
     >
       {busy ? (

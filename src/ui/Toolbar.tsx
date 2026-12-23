@@ -9,11 +9,18 @@ export interface ToolbarProps extends HTMLAttributes<HTMLDivElement> {
 const ITEMS = "button, input, select, textarea, a[href], [tabindex]";
 /** Controls whose tabindex a toolbar wrote, as opposed to an owner's own `-1` (kept across remounts). */
 const managed = new WeakSet<Element>();
+const PRESSED = ["button", "checkbox", "color", "file", "image", "radio", "reset", "submit"];
+/** A field that uses the arrow keys, Home and End itself: text, a number, a date, a slider. */
+const isField = (el: Element) =>
+  el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !PRESSED.includes(el.type));
 
 /**
  * A toolbar that is one Tab stop (WAI-ARIA toolbar): the arrow keys, Home and End move
  * between its controls, and Tab enters at the control used last. IDEA's toolbar buttons
  * aren't Tab stops at all; this keeps them reachable from the keyboard.
+ *
+ * A text field needs those keys for its caret, so it is a Tab stop of its own and the arrows
+ * pass over it: what stands behind the field is reached from the controls before it.
  *
  * Roving works on the DOM, so the controls need nothing: a control that sets its own
  * `tabIndex={-1}` stays out, and controls added, removed, enabled or disabled later are
@@ -32,7 +39,7 @@ export const Toolbar = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar
     let current: Element | null = null;
     const candidates = () =>
       [...el.querySelectorAll<HTMLElement>(ITEMS)].filter(
-        (item) => managed.has(item) || item.getAttribute("tabindex") !== "-1",
+        (item) => !isField(item) && (managed.has(item) || item.getAttribute("tabindex") !== "-1"),
       );
     const items = () => candidates().filter((item) => !(item as HTMLButtonElement).disabled);
     const sync = () => {
@@ -57,13 +64,11 @@ export const Toolbar = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar
       const index = all.indexOf(target);
       if (index < 0) return;
       const vertical = orientation === "vertical";
-      // Text fields keep their caret keys.
-      const text = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
       let next: number;
-      if (e.key === (vertical ? "ArrowDown" : "ArrowRight") && !text) next = index + 1;
-      else if (e.key === (vertical ? "ArrowUp" : "ArrowLeft") && !text) next = index - 1;
-      else if (e.key === "Home" && !text) next = 0;
-      else if (e.key === "End" && !text) next = all.length - 1;
+      if (e.key === (vertical ? "ArrowDown" : "ArrowRight")) next = index + 1;
+      else if (e.key === (vertical ? "ArrowUp" : "ArrowLeft")) next = index - 1;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = all.length - 1;
       else return;
       e.preventDefault();
       all[(next + all.length) % all.length]!.focus();

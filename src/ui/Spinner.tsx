@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import clsx from "clsx";
+import { useGivenTx } from "@/platform/i18n";
 import styles from "./Spinner.module.css";
 import { spinSpokes } from "./spokesTicker";
 
@@ -14,6 +15,7 @@ export function Spinner({
   label?: string;
   variant?: "ring" | "spokes";
 }) {
+  const tx = useGivenTx();
   const ref = useRef<SVGSVGElement>(null);
   useEffect(() => {
     if (variant !== "spokes" || !ref.current) return;
@@ -27,7 +29,7 @@ export function Spinner({
       height={size}
       viewBox={variant === "spokes" ? "0 0 16 16" : "0 0 24 24"}
       role="status"
-      aria-label={label}
+      aria-label={tx(label)}
     >
       {variant === "spokes" ? (
         Array.from({ length: 8 }, (_, index) => (
