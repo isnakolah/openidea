@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import type { CallUse, SessionUse } from "@/platform/ipc";
-import { Icon, IconButton, tooltipAttrs } from "@/ui";
+import { Icon, IconButton, isPopupOpen, tooltipAttrs } from "@/ui";
 import { clock, duration } from "../shared/format";
 import { RoleFace } from "../shared/RoleFace";
 import { share, short, tokensOf, traceOf, type TraceTurn } from "./usage";
@@ -41,7 +41,7 @@ function Call({ call, within }: { call: CallUse; within: TraceTurn }) {
     <li {...tooltipAttrs(text, undefined, true)}>
       <span className={styles.name}>
         {call.failed && <Icon name="error" size={12} label={tx("Failed")} />}
-        {name}
+        <span>{name}</span>
       </span>
       <span className={styles.lane} aria-hidden="true">
         <i
@@ -66,8 +66,10 @@ function Turn({ of, name, from, to }: { of: TraceTurn; name: string; from: numbe
         <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />
         <span className={styles.who}>
           <RoleFace role={session.role} size={16} />
-          <span>{name}</span>
-          <small>{tx`turn ${number}, ${start}`}</small>
+          <span className={styles.named}>
+            {name}
+            <small>{tx`turn ${number}, ${start}`}</small>
+          </span>
         </span>
         <span className={styles.lane} aria-hidden="true">
           <i data-of="new" style={placeOn(of.fromMs, of.toMs - of.fromMs, from, to)} />
@@ -99,10 +101,25 @@ function Turn({ of, name, from, to }: { of: TraceTurn; name: string; from: numbe
 export function UsageTrace({ task, sessions, nameOf, now, onBack }: UsageTraceProps) {
   const tx = useTx();
   const { turns, fromMs, toMs } = traceOf(sessions, now);
+  const page = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus({ preventScroll: true }), []);
+  // One step out is Usage. The task's page would leave for its overview, so this hears the key first,
+  // wherever in that page the keyboard is.
+  useEffect(() => {
+    const around = page.current?.closest<HTMLElement>("[data-factory-task]") ?? page.current;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || isPopupOpen()) return;
+      if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onBack();
+    };
+    around?.addEventListener("keydown", onKeyDown);
+    return () => around?.removeEventListener("keydown", onKeyDown);
+  }, [onBack]);
   return (
-    <div className={styles.page} data-factory-usage={task}>
+    <div ref={page} className={styles.page} data-factory-usage={task}>
       <div className={styles.inner}>
         <div className={styles.toolbar} role="toolbar" aria-label={tx("Trace of the task")}>
           <IconButton ref={back} icon="arrow-left" size="small" title="Back to Usage" onClick={onBack} />

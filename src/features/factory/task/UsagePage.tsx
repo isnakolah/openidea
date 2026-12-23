@@ -2,8 +2,8 @@
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
-import type { ContextPart, LoadedKind, SessionUse, TaskDetail, TaskUse, TurnUse } from "@/platform/ipc";
+import { t, useTx } from "@/platform/i18n";
+import type { ContextPart, ContextShare, LoadedKind, SessionUse, TaskDetail, TaskUse, TurnUse } from "@/platform/ipc";
 import { Button, EmptyState, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import { bytes, clock, duration, money, useNow } from "../shared/format";
 import { RoleFace } from "../shared/RoleFace";
@@ -24,16 +24,31 @@ import {
   tokensOf,
   topTurn,
   turnsOf,
+  waitsOf,
   type AgentRow,
   type StatusRow,
+  type Tokens,
 } from "./usage";
 import { UsageTrace } from "./UsageTrace";
 import { setUsageView, useUsageView } from "./usageView";
-import { calls, listed, nameIn, statusWord, toolName, turnCount } from "./usageWords";
+import {
+  aloneIn,
+  calls,
+  listed,
+  nameIn,
+  notesRead,
+  serverName,
+  sessionOf,
+  statusWord,
+  tokenCount,
+  toolName,
+  turnCount,
+  untold,
+} from "./usageWords";
 import styles from "./UsagePage.module.css";
 
 /** Tools listed one by one; the table has them all. */
-const TOOLS = 8;
+const TOOLS = 5;
 const count = (n: number) => n.toLocaleString();
 const percent = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 100) : 0);
 /** Hover details built from data: shown as they are. */
@@ -68,7 +83,7 @@ function Tile({ name, value, note }: { name: string; value: string; note?: strin
       <dt>{tx(name)}</dt>
       <dd>
         <b>{value}</b>
-        {note && <span>{note}</span>}
+        <span>{note}</span>
       </dd>
     </div>
   );
@@ -114,11 +129,7 @@ function Numbers({ label, head, rows }: NumbersProps) {
 }
 
 const TOKEN_HEAD = ["New tokens", "From cache", "Total"] as const;
-const tokenCells = ({ fresh, cached, all }: { fresh: number; cached: number; all: number }) => [
-  count(fresh),
-  count(cached),
-  count(all),
-];
+const tokenCells = ({ fresh, cached, all, known }: Tokens) => [fresh, cached, all].map((n) => (known ? count(n) : "–"));
 
 function Agents({ rows, member, table }: { rows: readonly AgentRow[]; member: string | null; table: boolean }) {
   const tx = useTx();
@@ -158,18 +169,24 @@ function Agents({ rows, member, table }: { rows: readonly AgentRow[]; member: st
             <li
               key={r.member}
               aria-current={r.member === member || undefined}
-              {...details(tx`${name}: ${fresh} new and ${cached} cached tokens in ${turns}`)}
+              {...details(
+                r.tokens.known
+                  ? tx`${name}: ${fresh} new and ${cached} cached tokens in ${turns}`
+                  : untold(name, r.running),
+              )}
             >
               <span className={styles.who}>
                 <RoleFace role={r.role} size={18} />
-                <span>{name}</span>
-                {r.model && <small>{r.model}</small>}
+                <span className={styles.named}>
+                  {name}
+                  {r.model && <small>{r.model}</small>}
+                </span>
               </span>
               <span className={styles.bar} aria-hidden="true">
                 <i data-of="new" style={{ width: share(r.tokens.fresh, most) }} />
                 <i data-of="cached" style={{ width: share(r.tokens.cached, most) }} />
               </span>
-              <span className={styles.number}>{short(r.tokens.all)}</span>
+              <span className={styles.number}>{tokenCount(r.tokens)}</span>
               <span className={styles.cost}>{money(r.costUsd) || "–"}</span>
             </li>
           );
@@ -179,7 +196,7 @@ function Agents({ rows, member, table }: { rows: readonly AgentRow[]; member: st
   );
 }
 
-function Statuses({ rows, table }: { rows: readonly StatusRow[]; table: boolean }) {
+function Statuses({ rows, whole, table }: { rows: readonly StatusRow[]; whole: boolean; table: boolean }) {
   const tx = useTx();
   const most = Math.max(...rows.map((r) => r.tokens.all));
   const all = rows.reduce((n, r) => n + r.tokens.all, 0);
@@ -198,15 +215,19 @@ function Statuses({ rows, table }: { rows: readonly StatusRow[]; table: boolean 
           {rows.map((r) => {
             const [name, tokens, turns] = [statusWord(r), count(r.tokens.all), turnCount(r.turns)];
             return (
-              <li key={name} data-again={r.again || undefined} {...details(tx`${name}: ${tokens} tokens in ${turns}`)}>
+              <li
+                key={name}
+                data-again={r.again || undefined}
+                {...details(r.tokens.known ? tx`${name}: ${tokens} tokens in ${turns}` : untold(name, r.running))}
+              >
                 <span className={styles.name}>
                   {r.again && <Icon name="undo" size={12} />}
-                  {name}
+                  <span>{name}</span>
                 </span>
                 <span className={styles.bar} aria-hidden="true">
                   <i data-of={r.again ? "again" : "new"} style={{ width: share(r.tokens.all, most) }} />
                 </span>
-                <span className={styles.number}>{short(r.tokens.all)}</span>
+                <span className={styles.number}>{tokenCount(r.tokens)}</span>
               </li>
             );
           })}
@@ -215,7 +236,9 @@ function Statuses({ rows, table }: { rows: readonly StatusRow[]; table: boolean 
       {again > 0 && (
         <p className={styles.again}>
           <Icon name="undo" size={12} />
-          {tx`Being sent back cost ${cost} tokens, ${part}% of the task.`}
+          {whole
+            ? tx`Being sent back cost ${cost} tokens, ${part}% of the task.`
+            : tx`Being sent back cost ${cost} tokens here, ${part}% of all.`}
         </p>
       )}
     </Box>
@@ -234,14 +257,7 @@ function Tools({ turns, table }: { turns: readonly TurnUse[]; table: boolean }) 
     short(rest.reduce((n, r) => n + r.tokens, 0)),
   ];
   return (
-    <Box
-      title="By tool"
-      beside={
-        <span className={styles.muted} {...tooltipAttrs("Estimated from the size of what the calls returned")}>
-          {tx("about")}
-        </span>
-      }
-    >
+    <Box title="By tool">
       {table ? (
         <Numbers
           label="By tool"
@@ -254,7 +270,9 @@ function Tools({ turns, table }: { turns: readonly TurnUse[]; table: boolean }) 
             const [name, times, tokens, took] = [toolName(r), calls(r.calls), count(r.tokens), duration(r.ms)];
             return (
               <li key={name} {...details(tx`${name}: about ${tokens} tokens in ${times}, ${took}`)}>
-                <span className={styles.name}>{name}</span>
+                <span className={styles.name}>
+                  <span>{name}</span>
+                </span>
                 <span className={styles.calls}>{times}</span>
                 <span className={styles.bar} aria-hidden="true">
                   <i data-of="new" style={{ width: share(r.tokens, most) }} />
@@ -338,30 +356,37 @@ const PARTS: Record<ContextPart, string> = {
   conversation: "Conversation",
 };
 
-function Context({ session, name }: { session: SessionUse; name: string }) {
+function Context({ session, whose }: { session: SessionUse; whose: string }) {
   const tx = useTx();
   const context = session.context!;
   const { used, size, parts, compactAt } = context;
   const [full, of] = [short(used), short(size)];
+  const partText = (p: ContextShare) => {
+    const [part, tokens] = [tx(PARTS[p.part]), count(p.tokens)];
+    return tx`${part}: ${tokens} tokens`;
+  };
   return (
     <Box
       title="Context"
       beside={
         <>
           <RoleFace role={session.role} size={16} />
-          <span className={styles.muted}>{tx`${name}'s session`}</span>
+          <span className={styles.muted}>{whose}</span>
         </>
       }
       end={
         <>
-          <b>{percent(used, size)}%</b> <span className={styles.muted}>{tx`${full} of ${of}`}</span>
+          <b>{percent(used, size)}%</b>
+          <span className={styles.muted}>{tx`${full} of ${of}`}</span>
         </>
       }
     >
       <div className={styles.context} data-compacts={compactAt !== null || undefined}>
         <span className={styles.stack} aria-hidden="true">
           {parts.length > 0 ? (
-            parts.map((p) => <i key={p.part} data-of={p.part} style={{ width: share(p.tokens, size) }} />)
+            parts.map((p) => (
+              <i key={p.part} data-of={p.part} style={{ width: share(p.tokens, size) }} {...details(partText(p))} />
+            ))
           ) : (
             <i data-of="conversation" style={{ width: share(used, size) }} />
           )}
@@ -417,7 +442,7 @@ function Time({ detail, use, turns, member, at }: TurnsProps) {
     <Box title="Time" beside={<span className={styles.muted}>{tx`${open} open`}</span>}>
       <span className={styles.stack} data-whole="" aria-hidden="true">
         {rows.map((r) => (
-          <i key={r.of} data-of={r.of} style={{ flexGrow: r.ms }} />
+          <i key={r.of} data-of={r.of} style={{ flexGrow: r.ms }} {...details(`${tx(r.name)}: ${duration(r.ms)}`)} />
         ))}
       </span>
       <dl className={styles.legend}>
@@ -437,7 +462,7 @@ function Time({ detail, use, turns, member, at }: TurnsProps) {
 
 const amount = (n: number) => String(Math.round(n * 10) / 10);
 
-function Machine({ detail, use }: { detail: TaskDetail; use: TaskUse }) {
+function Machine({ detail, use, at }: { detail: TaskDetail; use: TaskUse; at: number }) {
   const tx = useTx();
   const factory = useFactory((s) => s.factory);
   const { machine } = use;
@@ -445,7 +470,8 @@ function Machine({ detail, use }: { detail: TaskDetail; use: TaskUse }) {
   const { limits, usage } = factory;
   const { workspace, cleanup } = detail;
   const path = workspace.state === "ready" ? workspace.path : null;
-  const waits = usage.record.filter((r) => r.kind === "wait" && r.task === detail.card.id).length;
+  const waits = waitsOf(usage.record, detail.card.id, turnsOf(use.sessions), use.doneMs ?? at);
+  const [times, waited] = [waits.times, duration(waits.ms)];
   const freed = cleanup && cleanup.freedBytes > 0 ? bytes(cleanup.freedBytes) : null;
   const rows = [
     { name: "Processor", unit: tx("cores"), now: machine.cores, peak: machine.coresPeak, of: limits.cpuCores },
@@ -472,19 +498,25 @@ function Machine({ detail, use }: { detail: TaskDetail; use: TaskUse }) {
         {rows.map((r) => {
           // Without a limit the bar is measured against the most it took.
           const scale = r.of ?? r.peak;
-          const [peak, limit] = [amount(r.peak), r.of === null ? null : amount(r.of)];
+          const [now, peak, limit] = [amount(r.now), amount(r.peak), r.of === null ? null : amount(r.of)];
+          const [name, unit] = [tx(r.name), r.unit];
           return (
-            <li key={r.name}>
-              <span>{tx(r.name)}</span>
+            <li
+              key={r.name}
+              {...details(
+                limit === null
+                  ? tx`${name}: ${now} ${unit} now, ${peak} ${unit} at most so far, no limit`
+                  : tx`${name}: ${now} ${unit} now, ${peak} ${unit} at most so far, limit ${limit} ${unit}`,
+              )}
+            >
+              <span>{name}</span>
               <span className={styles.meter} aria-hidden="true">
                 <i style={{ width: share(r.now, scale) }} />
                 {r.peak > 0 && <b style={{ left: share(r.peak, scale) }} />}
               </span>
               <span>
-                {amount(r.now)} {r.unit}
-                <span className={styles.muted}>
-                  {limit === null ? tx`, peak ${peak}` : tx`, peak ${peak} of ${limit}`}
-                </span>
+                {now} {unit}
+                <span>{limit === null ? tx`, peak ${peak}` : tx`, peak ${peak} of ${limit}`}</span>
               </span>
             </li>
           );
@@ -496,7 +528,8 @@ function Machine({ detail, use }: { detail: TaskDetail; use: TaskUse }) {
           : freed
             ? tx`The worktree is gone, and ${freed} of disk came back.`
             : tx("The task has no worktree now.")}
-        {waits > 0 && ` ${waits === 1 ? tx("Waited in line once.") : tx`Waited in line ${waits} times.`}`}
+        {times > 0 &&
+          ` ${times === 1 ? tx`Waited ${waited} in line once.` : tx`Waited in line ${times} times, ${waited} in all.`}`}
       </p>
     </Box>
   );
@@ -505,6 +538,7 @@ function Machine({ detail, use }: { detail: TaskDetail; use: TaskUse }) {
 const LOADED: Record<LoadedKind, string> = {
   server: "MCP servers",
   skill: "Skills",
+  // Not "Memory": that is the computer's, and in other languages another word.
   memory: "Memories",
   plugin: "Plugins",
 };
@@ -544,7 +578,7 @@ function Loaded({ detail, use, member }: { detail: TaskDetail; use: TaskUse; mem
       <ul className={styles.loaded}>
         {groups.map((g) => {
           const [name, used, all, tokens] = [tx(LOADED[g.kind]), g.used, g.items.length, short(g.tokens)];
-          const names = g.items.map((l) => l.name).join(", ");
+          const names = g.items.map((l) => (g.kind === "server" ? serverName(l.name) : l.name)).join(", ");
           return (
             <li
               key={g.kind}
@@ -555,7 +589,7 @@ function Loaded({ detail, use, member }: { detail: TaskDetail; use: TaskUse; mem
               )}
             >
               <span>{name}</span>
-              <span className={styles.muted}>{names}</span>
+              <span className={styles.muted}>{g.kind === "memory" ? notesRead(g.used) : names}</span>
               <span data-idle={(g.kind === "server" && idle.length > 0) || undefined}>{tx`${used} of ${all}`}</span>
               <span>{g.tokens > 0 ? short(g.tokens) : "–"}</span>
             </li>
@@ -592,7 +626,7 @@ function Loaded({ detail, use, member }: { detail: TaskDetail; use: TaskUse; mem
   );
 }
 
-function Tiles({ detail, use, turns, member, name, at }: TurnsProps & { name: string }) {
+function Tiles({ detail, use, turns, member, alone, at }: TurnsProps & { alone: string }) {
   const tx = useTx();
   const tokens = tokensOf(turns);
   const split = timeSplit(use, turns, detail.decisions, at);
@@ -601,7 +635,8 @@ function Tiles({ detail, use, turns, member, name, at }: TurnsProps & { name: st
   const cost = member === null ? use.costUsd : costOf(turns);
   const partly = member === null ? use.atLeast : turns.some((t) => t.endedMs !== null && t.costUsd === null);
   const again = tokensOf(turns.filter((t) => t.again)).all;
-  const returns = Math.max(0, detail.rounds.length - 1);
+  // By a Tester or the merge, and by the person as a new round.
+  const returns = detail.card.returns + Math.max(0, detail.rounds.length - 1);
   const [cached, open, dollars] = [short(tokens.cached), duration(split.openMs), money(cost)];
   const [mostly, times] = [tools[0]?.name, tools[0]?.calls ?? 0];
   const [backTokens, part] = [short(again), percent(again, tokens.all)];
@@ -615,9 +650,9 @@ function Tiles({ detail, use, turns, member, name, at }: TurnsProps & { name: st
       <Tile
         name="Cost"
         value={cost === null ? tx("Unknown") : partly ? tx`At least ${dollars}` : dollars}
-        note={member === null ? tx("as the agents report it") : tx`${name} alone`}
+        note={member === null ? tx("as the agents report it") : alone}
       />
-      <Tile name="Working" value={duration(split.workingMs)} note={tx`of ${open} open`} />
+      <Tile name={t("factory.usage.working")} value={duration(split.workingMs)} note={tx`of ${open} open`} />
       <Tile name="Tool calls" value={count(all)} note={mostly ? tx`${times} of them ${mostly}` : null} />
       <Tile
         name="Sent back"
@@ -633,7 +668,7 @@ function Scope({ task, member, rows }: { task: number; member: string | null; ro
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const items: MenuItem[] = [
-    { label: "Whole task", checked: member === null, run: () => setUsageView(task, { member: null }) },
+    { label: "Whole Task", checked: member === null, run: () => setUsageView(task, { member: null }) },
     ...rows.map((r) => ({
       label: nameIn(rows, r.member),
       verbatim: true,
@@ -641,7 +676,7 @@ function Scope({ task, member, rows }: { task: number; member: string | null; ro
       run: () => setUsageView(task, { member: r.member }),
     })),
   ];
-  const shown = member === null ? tx("Whole task") : nameIn(rows, member);
+  const shown = member === null ? tx("Whole Task") : nameIn(rows, member);
   return (
     <>
       <button
@@ -654,7 +689,7 @@ function Scope({ task, member, rows }: { task: number; member: string | null; ro
         onClick={() => setOpen(!open)}
       >
         {shown}
-        <Icon name="chevron-down" size={14} />
+        <Icon name="chevron-down" size={12} />
       </button>
       <Menu
         open={open}
@@ -695,7 +730,6 @@ export function UsagePage({ detail }: { detail: TaskDetail }) {
   const member = rows.some((r) => r.member === view.member) ? view.member : null;
   const sessions = inScope(use, member);
   const turns = turnsOf(sessions);
-  const name = member === null ? "" : nameIn(rows, member);
   const { table } = view;
   if (view.trace)
     return (
@@ -734,16 +768,23 @@ export function UsagePage({ detail }: { detail: TaskDetail }) {
           />
           <IconButton icon="copy" size="small" action="factory.usage.copyTrace" actionArg={{ task }} />
         </div>
-        <Tiles detail={detail} use={use} turns={turns} member={member} name={name} at={at} />
+        <Tiles
+          detail={detail}
+          use={use}
+          turns={turns}
+          member={member}
+          alone={member === null ? "" : aloneIn(rows, member)}
+          at={at}
+        />
         <div className={clsx(styles.columnsOf, table && styles.wide)}>
           <div>
             <Agents rows={rows} member={member} table={table} />
-            <Statuses rows={byStatus(turns)} table={table} />
+            <Statuses rows={byStatus(turns)} whole={member === null} table={table} />
             <Time detail={detail} use={use} turns={turns} member={member} at={at} />
-            <Machine detail={detail} use={use} />
+            <Machine detail={detail} use={use} at={at} />
           </div>
           <div>
-            {context && <Context session={context} name={nameIn(rows, context.member)} />}
+            {context && <Context session={context} whose={sessionOf(rows, context.member)} />}
             <PerTurn turns={turns} table={table} />
             <Tools turns={turns} table={table} />
             <Loaded detail={detail} use={use} member={member} />
