@@ -72,6 +72,8 @@ export interface Look {
   /** Results that could be started, the first one before the others. */
   startable: readonly Shown[];
   url: string | null;
+  /** Where the app of the main checkout serves, or will. */
+  home: string | null;
   page: string | null;
   driver: Member | null;
   held: boolean;
@@ -118,6 +120,7 @@ export function lookAt({ factory, details, web: all, pages, view }: Seen): Look 
     running,
     startable,
     url,
+    home: (merged ?? web[0])?.url ?? null,
     page: own ?? opened,
     driver,
     held: !!driver && isHeld(factory, driver),

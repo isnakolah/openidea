@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
 import { provideBrowserPages, useWebRunConfigs } from "@/workbench/contributions";
@@ -10,6 +10,8 @@ import { useBrowserView } from "./browserModel";
 import { BrowserView } from "./BrowserView";
 
 const DRIVEN = { session: "sample-browser-tester", url: "http://localhost:5173/checkout" };
+
+const MAIN = { id: "npm:dev", name: "dev", url: "http://localhost:5174/", running: false };
 
 function show(name: string, driven?: typeof DRIVEN) {
   const scene: Scene = browserScenes[name]!();
@@ -23,7 +25,7 @@ function show(name: string, driven?: typeof DRIVEN) {
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
-const tester = () => currentScene()!.factory!.members.find((m) => m.name === "Tester-1")!;
+const tester = () => currentScene()!.factory!.members.find((m) => m.name === "Tester-2")!;
 
 beforeEach(() => {
   Element.prototype.scrollIntoView ??= () => {};
@@ -45,6 +47,7 @@ it("shows who drives, where, and what was tried", () => {
   const beside = within(screen.getByRole("complementary", { name: "What was tried" }));
   expect(beside.getAllByRole("listitem")).toHaveLength(4);
   expect(beside.getByText(/14 requests/).textContent).toBe("14 requests, 1 refused (409)");
+  expect(beside.getByText("Test clock").nextElementSibling?.textContent).toBe("22:30");
   fireEvent.click(beside.getByRole("button", { name: "Opened the menu at 22:30" }));
   expect(run).toHaveBeenCalledWith("factory.task.proof", {
     proof: expect.objectContaining({ digest: "browser-menu" }),
@@ -78,19 +81,76 @@ it("says when an address is none, and goes to one that is", () => {
   expect(field.value).toBe("localhost:5173/menu");
 });
 
-it("offers to start a result and plays the last recording when nothing runs", () => {
-  const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
-  useWebRunConfigs.setState({
-    configs: [{ id: "npm:dev", name: "dev", url: "http://localhost:5174/", running: false }],
-  });
+it("offers to start the app and nothing else when no task has a result", () => {
+  useWebRunConfigs.setState({ configs: [MAIN] });
   show("BrowserEmpty");
   expect(screen.getByText("Nothing is running")).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: /^(Start|Play)/ })).toEqual([button("Start the App")]);
+  // Where it will serve can be read and copied; there is no page to send anywhere.
+  const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Address" });
+  expect(field.value).toBe("localhost:5174/");
+  expect(field.readOnly).toBe(true);
+});
+
+it("offers the result of a task and the last recording", () => {
+  const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
+  useWebRunConfigs.setState({ configs: [MAIN] });
+  show("BrowserStart");
+  expect(button("Start the App")).toBeTruthy();
   expect(button("Start the Result of #52")).toBeTruthy();
-  expect(button("Start the Merged Result")).toBeTruthy();
-  fireEvent.click(button(/^Play the last recording, #41/));
+  fireEvent.click(button(/^Play the last recording, #46/));
   expect(run).toHaveBeenCalledWith("factory.task.proof", {
-    proof: expect.objectContaining({ digest: "browser-booking" }),
+    proof: expect.objectContaining({ digest: "browser-paying" }),
   });
+});
+
+it("keeps several results behind one button", () => {
+  useWebRunConfigs.setState({ configs: [MAIN] });
+  show("BrowserStart");
+  const { details } = useFactory.getState();
+  const of52 = details.get(52)!;
+  const card = currentScene()!.factory!.cards.find((c) => c.id === 45)!;
+  act(() => useFactory.setState({ details: new Map(details).set(45, { ...of52, card }) }));
+  expect(screen.queryByRole("button", { name: "Start the Result of #52" })).toBeNull();
+  fireEvent.click(button("Start a Task's Result"));
+  expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+    "#45 Photo menu",
+    "#52 Refuse orders after closing",
+  ]);
+});
+
+it("keeps the keyboard in the view while a result starts, when it shows and when it fails", () => {
+  useWebRunConfigs.setState({ configs: [MAIN] });
+  show("BrowserStart");
+  const starting = (shown: "merged" | null) => act(() => useBrowserView.setState({ starting: shown }));
+  button("Start the App").focus();
+  starting("merged");
+  expect(document.activeElement).toBe(screen.getByText("Starting the app"));
+  starting(null);
+  expect(document.activeElement).toBe(button("Start the App"));
+
+  starting("merged");
+  act(() => useWebRunConfigs.setState({ configs: [{ ...MAIN, running: true }] }));
+  expect(screen.getByTitle("Trattoria Nove")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Address" }));
+
+  // Somebody who went on elsewhere meanwhile is left there.
+  act(() => useWebRunConfigs.setState({ configs: [MAIN] }));
+  starting("merged");
+  const elsewhere = document.body.appendChild(document.createElement("button"));
+  elsewhere.focus();
+  act(() => useWebRunConfigs.setState({ configs: [{ ...MAIN, running: true }] }));
+  expect(document.activeElement).toBe(elsewhere);
+  elsewhere.remove();
+});
+
+it("changes what is watched from the App row", () => {
+  useWebRunConfigs.setState({ configs: [{ ...MAIN, running: true }] });
+  show("Browser", DRIVEN);
+  fireEvent.click(button("worktree of #52"));
+  fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Main checkout" }));
+  expect(button("main checkout")).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Address" }).value).toBe("localhost:5174/");
 });
 
 it("leads to the run configurations when none serves a page", () => {
