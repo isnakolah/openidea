@@ -1,0 +1,344 @@
+/** What Health says about each kind of pattern, repair and rule: the host sends what they are and their values. */
+import { tx, useI18n } from "@/platform/i18n";
+import type {
+  HealthAbout,
+  HealthFixKind,
+  HealthRepair,
+  HealthRepairKind,
+  HealthRule,
+  HealthSuggestion,
+  Role,
+} from "@/platform/ipc";
+import { day, duration, now, when } from "../shared/format";
+import { dayStart, often, waited, weekday, type HealthTone } from "./healthNumbers";
+import { MANY, ROLES } from "./team";
+
+export const LOOKS: Record<HealthAbout["type"], { icon: string; tone: HealthTone }> = {
+  sameFailure: { icon: "undo", tone: "bad" },
+  sentBack: { icon: "undo", tone: "bad" },
+  stopped: { icon: "restart", tone: "bad" },
+  tool: { icon: "restart", tone: "bad" },
+  waiting: { icon: "clock", tone: "info" },
+  asked: { icon: "lock", tone: "warn" },
+  refused: { icon: "lock", tone: "warn" },
+};
+
+export const YES: Record<HealthFixKind, string> = {
+  check: "Add the Check",
+  rule: "Add the Rule",
+  member: "Add One",
+  access: "Allow It",
+  skill: "Turn It Off",
+};
+
+/** What is said once a suggestion was agreed to. */
+export const AGREED: Record<HealthFixKind, string> = {
+  check: "New tasks get this check from now on",
+  rule: "Whoever starts a task is told from now on",
+  member: "One more joins the team",
+  access: "This is allowed without asking from now on",
+  skill: "The skill is turned off",
+};
+
+/** What removing a rule means for the work that comes. */
+export function removedOf({ about }: HealthRule): string {
+  if (about?.type === "asked") return tx("You are asked again from now on.");
+  if (about?.type === "waiting") return tx("The team is as it was before.");
+  if (about?.type === "sentBack" && about.skill !== null) return tx("The skill is turned on again.");
+  return tx("It no longer applies to new tasks.");
+}
+
+const FEW = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+/** A small number in a sentence: a word in English, a figure elsewhere. */
+const few = (n: number) => (useI18n.getState().locale === "en" ? FEW[n] : undefined) ?? String(n);
+
+/** Paths in a sentence, each as code. */
+const places = (paths: readonly string[]) => paths.map((p) => `\`${p}\``).join(", ");
+const sentence = (text: string) => (/[.!?…。！？]$/.test(text) ? text : `${text}.`);
+/** Two sentences; a full stop of Chinese or Japanese holds its own space. */
+const both = (first: string, second: string) => `${first}${first.endsWith("。") ? "" : " "}${second}`;
+const isEdit = (action: string) => action.toLowerCase() === "edit";
+/** Without the capital it began a sentence with; a name keeps its own. */
+const doing = (text: string) => (/^[A-Z][a-z]*(\s|$)/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text);
+
+export function titleOf(about: HealthAbout): string {
+  switch (about.type) {
+    case "sameFailure":
+      return tx("Sent back for the same reason");
+    case "sentBack":
+      return tx("Tasks come back more than once");
+    case "stopped":
+      return tx("Agents stop in the middle of their work");
+    case "waiting": {
+      if (about.role === "architect") return tx("Work waits for an Architect");
+      const role = tx(ROLES[about.role]);
+      return about.role === "tester" ? tx`Finished work waits for a ${role}` : tx`Work waits for a ${role}`;
+    }
+    case "asked":
+      return tx("Asks you for the same permission");
+    case "refused":
+      return tx("Asks again for what was declined");
+    case "tool":
+      return tx("The same tool keeps failing");
+  }
+}
+
+/** "To edit files under `flows/`." */
+function wanted(action: string, target: string): string {
+  if (isEdit(action) && target.endsWith("/**")) return tx`To edit files under \`${target.slice(0, -2)}\`.`;
+  return isEdit(action) ? tx`To edit \`${target}\`.` : tx`To ${doing(action)} \`${target}\`.`;
+}
+
+function whyWaiting({ role, count, days, most }: Extract<HealthAbout, { type: "waiting" }>, tasks: number): string {
+  const [one, many] = [tx(ROLES[role]), tx(MANY[role])];
+  if (role !== "tester" || most < 2)
+    return count === 1
+      ? tx`There is one ${one}, and ${few(tasks)} tasks waited until it was free.`
+      : tx`There are ${few(count)} ${many}, and ${few(tasks)} tasks waited until one was free.`;
+  if (count === 1)
+    return days === 1
+      ? tx`There is one ${one}, and on one day ${few(most)} tasks reached testing at once.`
+      : tx`There is one ${one}, and on ${few(days)} days ${few(most)} tasks reached testing at once.`;
+  return days === 1
+    ? tx`There are ${few(count)} ${many}, and on one day ${few(most)} tasks reached testing at once.`
+    : tx`There are ${few(count)} ${many}, and on ${few(days)} days ${few(most)} tasks reached testing at once.`;
+}
+
+export function causeOf({ about, tasks }: Pick<HealthSuggestion, "about" | "tasks">): string {
+  switch (about.type) {
+    case "sameFailure":
+      return sentence(about.said);
+    case "sentBack":
+      return tx("Each of them came back at least twice. Repairing one thing left another.");
+    case "stopped": {
+      const [silent, stuck] = [often(about.silent), often(about.stuck)];
+      if (!about.stuck) return tx`An agent fell silent and was started again ${silent}.`;
+      if (!about.silent) return tx`An agent got stuck ${stuck}.`;
+      return tx`An agent fell silent and was started again ${silent}, and got stuck ${stuck}.`;
+    }
+    case "waiting":
+      return whyWaiting(about, tasks.length);
+    case "asked":
+      return both(wanted(about.action, about.target), tx("You allowed it every time."));
+    case "refused":
+      return both(wanted(about.action, about.target), tx("It was declined every time, and each new agent asks again."));
+    case "tool":
+      return both(tx("Checks could not be run, although nothing was wrong with the work."), sentence(about.what));
+  }
+}
+
+function oneMore(count: number, role: string): string {
+  if (count === 1) return tx`Add a second ${role}.`;
+  if (count === 2) return tx`Add a third ${role}.`;
+  if (count === 3) return tx`Add a fourth ${role}.`;
+  return count === 4 ? tx`Add a fifth ${role}.` : tx`Add a sixth ${role}.`;
+}
+
+/** The one change a yes makes. */
+export function proposalOf(about: HealthAbout): string {
+  switch (about.type) {
+    case "sameFailure": {
+      const { check, paths, known } = about;
+      const at = places(paths);
+      if (!known)
+        return paths.length
+          ? tx`Add a check to every new task in ${at}: “${check}”.`
+          : tx`Add a check to every new task: “${check}”.`;
+      return paths.length
+        ? tx`Tell whoever starts a task in ${at} to make sure of this before handing over: “${check}”.`
+        : tx`Tell whoever starts a task to make sure of this before handing over: “${check}”.`;
+    }
+    case "sentBack":
+      return about.skill === null
+        ? tx("Tell whoever builds to run every check before handing over, also after a repair.")
+        : tx`Turn off the skill \`${about.skill}\`: all of them worked with it, and none of the ${about.passed} that passed at once did.`;
+    case "stopped":
+      return about.last === null
+        ? tx("Tell every agent to run long builds and tests in parts.")
+        : tx`Tell whoever starts a task what the others got stuck on, and that #${about.last} shows a way.`;
+    case "waiting":
+      return oneMore(about.count, tx(ROLES[about.role]));
+    case "asked": {
+      const [who, { action, target }] = [tx(MANY[about.role]), about];
+      return isEdit(action)
+        ? tx`Let ${who} edit \`${target}\` without asking.`
+        : tx`Let ${who} ${doing(action)} \`${target}\` without asking.`;
+    }
+    case "refused":
+      return tx("Tell every agent when it starts, so that it takes another way at once.");
+    case "tool":
+      return tx("Tell whoever starts a task to look at this first.");
+  }
+}
+
+/** What the evidence is a part of: "4 of 9 tasks". */
+export function noteOf({ about, counted: { hits, of }, evidence }: HealthSuggestion): string {
+  if (about.type === "waiting")
+    return inMinutes(evidence) ? tx("minutes waited, by day") : tx("how long they waited, by day");
+  if (about.type === "asked") return tx`${of} asked, ${hits} allowed`;
+  if (about.type === "refused") return tx`${of} asked, none allowed`;
+  return tx`${hits} of ${of} tasks`;
+}
+
+const inMinutes = (evidence: HealthSuggestion["evidence"]) =>
+  waited(Math.max(...evidence.map((e) => e.ms ?? 0), 0)).minutes;
+
+const ID: Record<Role, string> = {
+  lead: "leads",
+  builder: "builders",
+  tester: "testers",
+  designer: "designers",
+  architect: "architects",
+  reviewer: "reviewers",
+  specialist: "specialists",
+};
+
+/** The change as a line added to the settings, and which of them. The line itself reads the same in every language. */
+export function changeOf({ about, told }: HealthSuggestion): [line: string, place: string] {
+  if (told !== null) return [told, about.type === "sameFailure" ? inTasks(about.paths) : tx("every task")];
+  switch (about.type) {
+    case "waiting":
+      return [`${ID[about.role]} ${about.count + 1}`, tx`team, was ${about.count}`];
+    case "asked":
+      return [`allow ${ROLES[about.role]} ${about.action} ${about.target}`, tx("permissions")];
+    case "sentBack":
+      return [`${about.skill ?? ""}: off`, tx("skills")];
+    case "sameFailure":
+      return [`check: ${doing(about.check)}`, inTasks(about.paths)];
+    default:
+      return ["", ""];
+  }
+}
+
+const inTasks = (paths: readonly string[]) => (paths.length ? paths.join(", ") : tx("new tasks"));
+
+/** What a rule is called: the change it made, or the words of whoever wrote it. */
+export const ruleTitle = ({ about, title }: HealthRule) => (about ? proposalOf(about).replaceAll("`", "") : title);
+
+/** What is counted before a rule and since. */
+export function metricOf({ about }: HealthRule): string {
+  switch (about?.type) {
+    case undefined:
+      return tx("Tasks sent back");
+    case "sameFailure":
+      return tx("Sent back for this reason");
+    case "sentBack":
+      return tx("Tasks sent back more than once");
+    case "stopped":
+      return tx("Tasks an agent stopped in");
+    case "waiting":
+      return about.role === "architect"
+        ? tx("How long a task waits for an Architect")
+        : tx`How long a task waits for a ${tx(ROLES[about.role])}`;
+    case "asked":
+    case "refused": {
+      const target = about.target.replace(/\*\*$/, "");
+      if (about.type === "refused") return tx`Tasks that asked to ${doing(about.action)} ${target}`;
+      return isEdit(about.action) ? tx`Asked you to edit ${target}` : tx`Asked you to ${doing(about.action)} ${target}`;
+    }
+    case "tool":
+      return tx("Tasks it failed in");
+  }
+}
+
+export function decidedBy({ atMs, by }: Pick<HealthRule, "atMs" | "by">): string {
+  const today = dayStart(atMs) === dayStart(now());
+  const date = day(atMs);
+  if (by === "You") return today ? tx("since today, decided by you") : tx`since ${date}, decided by you`;
+  if (by === "Lead") return today ? tx("since today, decided by the Lead") : tx`since ${date}, decided by the Lead`;
+  return today ? tx("since today, written down by the team") : tx`since ${date}, written down by the team`;
+}
+
+const inWeek = (ms: number) => ms >= dayStart(now(), -6);
+
+function thisWeek(times: number): string {
+  if (times < 3) return times === 1 ? tx("once this week") : tx("twice this week");
+  return tx`${times} times this week`;
+}
+
+function inTwoWeeks(times: number): string {
+  if (times < 3) return times === 1 ? tx("once in two weeks") : tx("twice in two weeks");
+  return tx`${times} times in two weeks`;
+}
+
+function onDay(times: number, ms: number): string {
+  if (dayStart(ms) === dayStart(now())) {
+    if (times < 3) return times === 1 ? tx("once today") : tx("twice today");
+    return tx`${times} times today`;
+  }
+  const date = inWeek(ms) ? weekday(ms, "long") : day(ms);
+  if (times < 3) return times === 1 ? tx`once on ${date}` : tx`twice on ${date}`;
+  return tx`${times} times on ${date}`;
+}
+
+/** "4 times this week", "38 min on average". Patterns are looked for in two weeks, whatever the numbers are for. */
+export function frequency({
+  about,
+  averageMs,
+  sinceMs,
+  times,
+}: Pick<HealthSuggestion, "about" | "averageMs" | "sinceMs" | "times">): string {
+  const average = averageMs === null ? null : duration(averageMs);
+  if (about.type === "waiting" && average !== null) return tx`${average} on average`;
+  return inWeek(sinceMs) ? thisWeek(times) : inTwoWeeks(times);
+}
+
+/** "3 times on Monday", "twice this week", and how often alone when it was longer ago. */
+export function repeated(atMs: readonly number[]): string {
+  const [first, last] = [atMs[0] ?? 0, atMs.at(-1) ?? 0];
+  if (dayStart(first) === dayStart(last)) return onDay(atMs.length, last);
+  return inWeek(first) ? thisWeek(atMs.length) : often(atMs.length);
+}
+
+/** The last times it happened: "yesterday 12:38 and today 10:02". */
+const moments = (atMs: readonly number[]) =>
+  new Intl.ListFormat(useI18n.getState().locale, { type: "conjunction" }).format(atMs.slice(-3).map(when));
+
+const REPAIRS: Record<Exclude<HealthRepairKind, "learned">, { title: string; text: string }> = {
+  silent: { title: "An agent stopped answering", text: "It was restarted from its last saved step." },
+  crashed: {
+    title: "The factory went down",
+    text: "It stopped without warning. Everyone at work was restarted from the last saved step.",
+  },
+  environment: {
+    title: "A check could not be run",
+    text: "Something outside the product stopped it. A Tester tried again and nothing went back to the Builder.",
+  },
+  notStarted: { title: "An agent could not be started", text: "The factory tried again until it did." },
+  notMerged: { title: "A merge did not go through", text: "The factory tried again until it did." },
+  recreated: { title: "A workspace was gone", text: "The factory made it anew from the task's branch." },
+};
+
+/** What happened, what was done about it, the record's own words for it and what they are. */
+export function repairWords(r: HealthRepair): { title: string; text: string; tech: string; note: string } {
+  const { kind, detail, lesson, role, atMs } = r;
+  if (kind === "learned" || lesson) {
+    const [, first = "", rest = ""] = /^(.*?[.!?])\s+(.*)$/s.exec(lesson?.text ?? "") ?? [];
+    const { given = 0, cameBack = 0, text = "" } = lesson ?? {};
+    const told = given === 1 ? tx("told in one task") : tx`told in ${given} tasks`;
+    return {
+      title: (first || text).replace(/\.$/, ""),
+      text: rest,
+      tech: detail || tx("every task"),
+      note:
+        given === 0
+          ? tx("not told to anybody yet")
+          : cameBack === 0
+            ? tx`${told}, none came back`
+            : tx`${told}, ${cameBack} came back all the same`,
+    };
+  }
+  const { title, text } = REPAIRS[kind];
+  const times = moments(atMs);
+  const notes = {
+    silent: tx`no sign of life for half an hour, ${times}`,
+    crashed: tx`the step that was cut off, ${times}`,
+    recreated: tx("the task's branch"),
+  };
+  return {
+    title: kind === "silent" && role && role !== "architect" ? tx`A ${tx(ROLES[role])} stopped answering` : tx(title),
+    text: tx(text),
+    tech: detail,
+    note: kind === "silent" || kind === "crashed" || kind === "recreated" ? notes[kind] : tx("what it said"),
+  };
+}

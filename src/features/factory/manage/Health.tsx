@@ -3,10 +3,11 @@
  * right by itself, and what earlier changes did. Everything is counted from the record.
  */
 import clsx from "clsx";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type {
+  FactoryAction,
   FactorySnapshot,
   Health,
   HealthEvidence,
@@ -16,33 +17,48 @@ import type {
   SuggestionAnswer,
 } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { Button, EmptyState, Icon, Menu, Spinner, tooltipAttrs } from "@/ui";
+import { Button, EmptyState, Icon, IconButton, Menu, Spinner, tooltipAttrs } from "@/ui";
 import { maybeEditorService, notifications } from "@/workbench/contributions";
+import { NO_FILTER } from "../board/model";
+import { setView } from "../board/view";
+import { openWorkView } from "../board/workViews";
 import { factoryClient } from "../client";
-import { duration, useNow, when } from "../shared/format";
-import { LinkedText, StateTag, TaskRef } from "../shared/ui";
+import { useNow, when } from "../shared/format";
+import { LinkedText, TaskRef } from "../shared/ui";
 import { act, useFactory } from "../store";
 import {
-  AGREED,
   compared,
   dayStart,
-  decidedBy,
   edgesOf,
-  frequency,
-  LOOKS,
   measured,
   RANGE_NAMES,
   RANGES,
   rangeText,
   readOnly,
-  repeated,
   tilesOf,
   useHealthRange,
+  waited,
   weekday,
-  YES,
   type HealthTone,
   type Range,
 } from "./healthNumbers";
+import {
+  AGREED,
+  causeOf,
+  changeOf,
+  decidedBy,
+  frequency,
+  LOOKS,
+  metricOf,
+  noteOf,
+  proposalOf,
+  removedOf,
+  repairWords,
+  repeated,
+  ruleTitle,
+  titleOf,
+  YES,
+} from "./healthWords";
 import { change } from "./state";
 import styles from "./Health.module.css";
 
@@ -143,11 +159,13 @@ const evidenceKey = (e: HealthEvidence) => `${e.atMs}:${e.task}:${e.text}`;
 function Evidence({ suggestion: s }: { suggestion: HealthSuggestion }) {
   const tx = useTx();
   const longest = Math.max(...s.evidence.map((e) => e.ms ?? 0), 1);
+  const { say } = waited(longest);
+  const [line, place] = changeOf(s);
   return (
     <div className={styles.evidence} role="group" aria-label={tx("From the record")}>
       <header>
         <span>{tx("From the record")}</span>
-        <span>{s.note}</span>
+        <span>{noteOf(s)}</span>
       </header>
       <ul>
         {s.evidence.map((e) =>
@@ -163,35 +181,25 @@ function Evidence({ suggestion: s }: { suggestion: HealthSuggestion }) {
               <i aria-hidden="true">
                 <i style={{ width: `${Math.round((e.ms / longest) * 100)}%` }} />
               </i>
-              <span>{duration(e.ms)}</span>
+              <span>{say(e.ms)}</span>
             </li>
           ),
         )}
       </ul>
-      <p {...tooltipAttrs(tx("What saying yes changes"), undefined, true)}>
+      <p {...tooltipAttrs(tx`What saying yes changes: ${line}`, undefined, true)}>
         <span aria-hidden="true">+</span>
-        <ins>{s.change}</ins>
-        <span>{s.place}</span>
+        <ins>{line}</ins>
+        <span>{place}</span>
       </p>
     </div>
   );
 }
 
-function TaskList({ id, tasks }: { id: string; tasks: readonly number[] }) {
-  const cards = useFactory((s) => s.factory?.cards);
-  return (
-    <ul id={id} className={styles.tasks}>
-      {tasks.map((task) => {
-        const card = cards?.find((c) => c.id === task);
-        return (
-          <li key={task}>
-            <TaskRef id={task} title={card?.title} />
-            {card && <StateTag state={card.state} />}
-          </li>
-        );
-      })}
-    </ul>
-  );
+/** The board with only these cards on it. */
+async function showTasks(tasks: readonly number[]) {
+  const project = useFactory.getState().factory?.projectId;
+  if (project) setView(project, { filter: { ...NO_FILTER, tasks }, searching: false });
+  await openWorkView("board");
 }
 
 function Suggestion({
@@ -204,20 +212,18 @@ function Suggestion({
   onAnswer: Answer;
 }) {
   const tx = useTx();
-  const [open, setOpen] = useState(false);
-  const list = useId();
-  // For a permission "no" is an answer of its own; everything else is first put off.
-  const [no, other] = s.fix === "access" ? (["refuse", "putOff"] as const) : (["putOff", "refuse"] as const);
-  const words = { putOff: "Not Now", refuse: s.fix === "access" ? "Keep Asking" : "Don't Suggest It" };
+  const [more, setMore] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const title = titleOf(s.about);
   return (
-    <article className={styles.suggestion} aria-label={tx(s.title)}>
+    <article className={styles.suggestion} aria-label={title}>
       <div className={styles.told}>
-        <Head {...LOOKS[s.kind]} title={tx(s.title)} count={frequency(s)} tasks={s.tasks} />
+        <Head {...LOOKS[s.about.type]} title={title} count={frequency(s)} tasks={s.tasks} />
         <p>
-          <LinkedText names>{s.cause}</LinkedText>
+          <LinkedText names>{causeOf(s)}</LinkedText>
         </p>
         <p className={styles.proposal}>
-          <LinkedText names>{s.proposal}</LinkedText>
+          <LinkedText names>{proposalOf(s.about)}</LinkedText>
         </p>
         <div className={styles.answers}>
           {!fixed && (
@@ -225,27 +231,41 @@ function Suggestion({
               <Button size="small" variant="primary" onClick={() => onAnswer(s, "accept")}>
                 {YES[s.fix]}
               </Button>
-              <Button size="small" onClick={() => onAnswer(s, no)}>
-                {words[no]}
+              <Button size="small" onClick={() => onAnswer(s, "putOff")}>
+                {s.fix === "access" ? "Keep Asking" : "Not Now"}
               </Button>
             </>
           )}
-          <Button
-            size="small"
-            variant="ghost"
-            aria-expanded={open}
-            aria-controls={open ? list : undefined}
-            onClick={() => setOpen(!open)}
-          >
+          <Button size="small" variant="ghost" onClick={() => void showTasks(s.tasks)}>
             Show the Tasks
           </Button>
           {!fixed && (
-            <Button size="small" variant="ghost" onClick={() => onAnswer(s, other)}>
-              {words[other]}
-            </Button>
+            <>
+              <IconButton
+                ref={moreButton}
+                icon="more"
+                title="More Answers"
+                size="small"
+                aria-haspopup="menu"
+                aria-expanded={more}
+                onClick={() => setMore(!more)}
+              />
+              <Menu
+                open={more}
+                onClose={() => setMore(false)}
+                anchor={moreButton}
+                aria-label={tx("More Answers")}
+                items={[
+                  {
+                    label: "Don't Suggest It",
+                    hint: "Not again for a month",
+                    run: () => onAnswer(s, "refuse"),
+                  },
+                ]}
+              />
+            </>
           )}
         </div>
-        {open && <TaskList id={list} tasks={s.tasks} />}
       </div>
       <Evidence suggestion={s} />
     </article>
@@ -253,23 +273,32 @@ function Suggestion({
 }
 
 function Repair({ repair: r, onStop }: { repair: HealthRepair; onStop: ((lesson: string) => void) | null }) {
-  const tx = useTx();
   const { lesson } = r;
-  const last = when(r.lastMs);
+  const { title, text, tech, note } = repairWords(r);
+  const last = r.atMs.at(-1);
   return (
-    <article className={styles.row} aria-label={tx(r.title)}>
+    <article className={styles.row} aria-label={title}>
       <div className={styles.told}>
-        <Head icon="check" tone="ok" title={tx(r.title)} count={repeated(r.times)} tip={last} tasks={r.tasks} />
-        <p>
-          <LinkedText names>{tx(r.text)}</LinkedText>
-        </p>
+        <Head
+          icon="check"
+          tone="ok"
+          title={title}
+          count={repeated(r.atMs)}
+          tip={last === undefined ? undefined : when(last)}
+          tasks={r.tasks}
+        />
+        {text && (
+          <p>
+            <LinkedText names>{text}</LinkedText>
+          </p>
+        )}
         <p className={styles.tech}>
-          {r.detail && <code>{r.detail}</code>}
-          <span>{tx(r.note)}</span>
+          {tech && <code>{tech}</code>}
+          <span>{note}</span>
         </p>
       </div>
       {onStop && lesson !== null && (
-        <Button size="small" variant="ghost" onClick={() => onStop(lesson)}>
+        <Button size="small" variant="ghost" onClick={() => onStop(lesson.id)}>
           Stop Doing That
         </Button>
       )}
@@ -280,11 +309,12 @@ function Repair({ repair: r, onStop }: { repair: HealthRepair; onStop: ((lesson:
 function Rule({ rule: r, onRemove }: { rule: HealthRule; onRemove: ((rule: HealthRule) => void) | null }) {
   const tx = useTx();
   const [before, since] = compared(r.before, r.since);
+  const title = ruleTitle(r);
   return (
-    <article className={clsx(styles.row, styles.rule)} aria-label={r.title}>
+    <article className={clsx(styles.row, styles.rule)} aria-label={title}>
       <div className={styles.told}>
-        <Head icon="shield-check" tone="ok" title={r.title} count={decidedBy(r)} tasks={r.tasks} />
-        <p className={styles.metric}>{tx(r.metric)}</p>
+        <Head icon="shield-check" tone="ok" title={title} count={decidedBy(r)} tasks={r.tasks} />
+        <p className={styles.metric}>{metricOf(r)}</p>
       </div>
       <dl className={styles.compare}>
         <dt>{tx("Before")}</dt>
@@ -292,7 +322,7 @@ function Rule({ rule: r, onRemove }: { rule: HealthRule; onRemove: ((rule: Healt
           <i style={{ width: `${before}%` }} />
         </dd>
         <dd>{measured(r.before)}</dd>
-        <dt>{tx("Since")}</dt>
+        <dt>{t("factory.health.since")}</dt>
         <dd aria-hidden="true" className={styles.since}>
           <i style={{ width: `${since}%` }} />
         </dd>
@@ -308,13 +338,13 @@ function Rule({ rule: r, onRemove }: { rule: HealthRule; onRemove: ((rule: Healt
 }
 
 function PutOff({ suggestion: s, onBack }: { suggestion: HealthSuggestion; onBack: (() => void) | null }) {
-  const tx = useTx();
+  const title = titleOf(s.about);
   return (
-    <article className={styles.row} aria-label={tx(s.title)}>
+    <article className={clsx(styles.row, styles.rule)} aria-label={title}>
       <div className={styles.told}>
-        <Head icon={LOOKS[s.kind].icon} tone="muted" title={tx(s.title)} count={frequency(s)} tasks={s.tasks} />
+        <Head icon={LOOKS[s.about.type].icon} tone="muted" title={title} count={frequency(s)} tasks={s.tasks} />
         <p>
-          <LinkedText names>{s.proposal}</LinkedText>
+          <LinkedText names>{proposalOf(s.about)}</LinkedText>
         </p>
       </div>
       {onBack && (
@@ -410,6 +440,7 @@ function KeptIn({ health }: { health: Health }) {
 const SUGGESTIONS = "factory-health-suggestions";
 const IN_EFFECT = "factory-health-in-effect";
 const REPAIRED = "factory-health-repaired";
+const PAGE = "factory-health";
 
 /** Reads Health for `edges`, and again whenever the factory's record changes. */
 function useHealth(edges: number[], revision: number) {
@@ -450,7 +481,8 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
     const lost = document.activeElement === null || document.activeElement === document.body;
     const heading = next.current;
     next.current = null;
-    if (heading && lost) document.getElementById(heading)?.focus();
+    // The last row takes its list with it.
+    if (heading && lost) (document.getElementById(heading) ?? document.getElementById(PAGE))?.focus();
   }, [read]);
 
   /** One answer at a time: a second press while the first is on its way does nothing. */
@@ -465,34 +497,43 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
     }
   }, []);
 
+  const say = (key: string, title: string, undo: FactoryAction, body?: string) =>
+    notifications().notify({
+      level: "info",
+      title,
+      body,
+      key: `factory-health-${key}`,
+      system: false,
+      actions: [{ label: "Undo", run: () => void change(undo) }],
+    });
   const answer: Answer = (s, given) =>
     void once(SUGGESTIONS, async () => {
       const receipt = await act({ type: "answerSuggestion", suggestion: s.id, answer: given });
       if (!receipt || given === "putOff" || given === "bringBack") return;
-      const { made } = receipt;
-      const undo = () =>
-        given === "accept" && made
-          ? change({ type: "undoChange", change: made })
-          : change({ type: "answerSuggestion", suggestion: s.id, answer: "bringBack" });
-      notifications().notify({
-        level: "info",
-        title: given === "accept" ? AGREED[s.fix] : "This is not suggested again for a month",
-        key: `factory-health-${s.id}`,
-        system: false,
-        actions: [{ label: "Undo", run: () => void undo() }],
-      });
+      if (given === "accept" && receipt.made) say(s.id, AGREED[s.fix], { type: "undoChange", change: receipt.made });
+      else if (given === "refuse")
+        say(s.id, "This is not suggested again for a month", {
+          type: "answerSuggestion",
+          suggestion: s.id,
+          answer: "bringBack",
+        });
     });
   const remove = (r: HealthRule) =>
-    void once(IN_EFFECT, () =>
-      change(
+    void once(IN_EFFECT, async () => {
+      const done = await change(
         r.source === "change"
           ? { type: "undoChange", change: r.id }
           : r.source === "proposal"
             ? { type: "answerProposal", proposal: r.id, approve: false }
             : { type: "forgetLesson", lesson: r.id },
-      ),
-    );
-  const stop = (lesson: string) => void once(REPAIRED, () => change({ type: "forgetLesson", lesson }));
+      );
+      if (done) say(r.id, "Removed", { type: "putBack", rule: r.id }, removedOf(r));
+    });
+  const stop = (lesson: string) =>
+    void once(REPAIRED, async () => {
+      if (await change({ type: "forgetLesson", lesson }))
+        say(lesson, "Stopped", { type: "putBack", rule: lesson }, tx("Nobody is told this any more."));
+    });
 
   if (!read) return <EmptyState title={error ?? "Reading the record…"}>{!error && <Spinner size={14} />}</EmptyState>;
   const { health } = read;
@@ -502,7 +543,9 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
     <div className={styles.scroll}>
       <div className={styles.page}>
         <header className={styles.top}>
-          <h1>{tx("Health")}</h1>
+          <h1 id={PAGE} tabIndex={-1}>
+            {tx("Health")}
+          </h1>
           <RangeMenu range={range} edges={edges} />
           <KeptIn health={health} />
         </header>

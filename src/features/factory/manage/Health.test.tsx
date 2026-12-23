@@ -1,12 +1,27 @@
 import { act as reactAct, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "@/platform/i18n";
 import type { FactoryAction, FactorySnapshot, Health } from "@/platform/ipc";
-import { applyHealth, health, healthFactory, noHealth } from "../sample/health";
+import { NO_FILTER } from "../board/model";
+import { setView, viewOf } from "../board/view";
+import { orders, workScenes } from "../sample/board";
+import { applyHealth, health, healthOf, healthScenes, noHealth } from "../sample/health";
 import { at } from "../sample/people";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
 import { HealthView } from "./Health";
-import { compared, edgesOf, frequency, healthDot, measured, RANGES, tilesOf, useHealthRange } from "./healthNumbers";
+import { compared, edgesOf, healthDot, measured, RANGES, tilesOf, useHealthRange } from "./healthNumbers";
+import {
+  causeOf,
+  frequency,
+  noteOf,
+  proposalOf,
+  removedOf,
+  repairWords,
+  repeated,
+  ruleTitle,
+  titleOf,
+} from "./healthWords";
 
 const client = vi.hoisted(() => ({ snapshot: vi.fn(), act: vi.fn(), health: vi.fn() }));
 vi.mock("../client", () => ({ factoryClient: () => client }));
@@ -36,7 +51,7 @@ const part = (name: string) => screen.getByRole("region", { name });
 beforeEach(() => {
   setNow(NOW);
   for (const f of [...Object.values(client), notify]) f.mockReset();
-  factory = healthFactory(3);
+  factory = orders();
   shown = health();
   client.snapshot.mockImplementation(async () => factory);
   client.health.mockImplementation(async () => shown);
@@ -67,8 +82,9 @@ describe("the numbers", () => {
     const [done, back, restarts, wait, asked] = tilesOf(health(), edgesOf("thisWeek", NOW));
     expect([done!.value, done!.note]).toEqual(["14 tasks", "8 went through first time"]);
     expect([back!.value, back!.note]).toEqual(["6 of 14", "4 for the same reason"]);
-    expect([restarts!.value, restarts!.note]).toEqual(["2", "in one task"]);
-    expect([wait!.value, wait!.note]).toEqual(["38 min", "on average, 1 h 1 min at worst"]);
+    expect([restarts!.value, restarts!.note]).toEqual(["2", "both in one task"]);
+    expect([wait!.value, wait!.note]).toEqual(["38 min", "on average, 61 at worst"]);
+    expect(wait!.bars.slice(4, 6).map((b) => b.tip)).toEqual(["Sun 20 Dec: 56 min", "Mon 21 Dec: no waiting"]);
     expect([asked!.value, asked!.note]).toEqual(["11 times", "5 for the same permission"]);
     expect(done!.bars.map((b) => b.state)).toEqual(["some", "peak", "some", "some", "some", "none", "some"]);
     expect(wait!.bars[2]).toMatchObject({ height: 18, state: "peak" });
@@ -91,13 +107,28 @@ describe("the numbers", () => {
     expect(compared({ hits: 4, of: 9, ms: null }, { hits: 0, of: 3, ms: null })).toEqual([44, 0]);
     expect(compared({ hits: 9, of: 9, ms: 38 * 60_000 }, { hits: 3, of: 3, ms: 19 * 60_000 })).toEqual([100, 50]);
     expect(measured({ hits: 0, of: 0, ms: null })).toBe("–");
-    expect(frequency({ averageMs: null, times: 4 })).toBe("4 times in two weeks");
+  });
+
+  it("says long waits in hours, rounded so that the line fits", () => {
+    const h = health();
+    const [, , , wait] = tilesOf(
+      { ...h, total: { ...h.total, waitMs: 130 * 60_000, longestWaitMs: 312 * 60_000 } },
+      edgesOf("thisWeek", NOW),
+    );
+    expect([wait!.value, wait!.note]).toEqual(["2 h 10 min", "on average, 5 h at worst"]);
   });
 
   it("has a dot while suggestions wait", () => {
-    expect(healthDot(healthFactory(1))).toBe("The Lead has suggestions");
-    expect(healthDot(healthFactory(0))).toBeNull();
+    expect(healthDot(orders({ healthWaiting: 1 }))).toBe("The Lead has suggestions");
+    expect(healthDot(orders({ healthWaiting: 0 }))).toBeNull();
   });
+});
+
+it("counts the same suggestions in every sample scene as its page lists", () => {
+  for (const [name, make] of Object.entries({ ...workScenes, ...healthScenes })) {
+    const scene = make();
+    expect(healthOf(scene)?.suggestions.length ?? 0, name).toBe(scene.factory?.healthWaiting ?? 0);
+  }
 });
 
 describe("Health", () => {
@@ -105,7 +136,7 @@ describe("Health", () => {
     await open();
     const row = screen.getByRole("article", { name: "Sent back for the same reason" });
     expect(within(row).getByText("OrderServiceShould.Refuses_at_closing_time")).toBeTruthy();
-    expect(within(row).getByText("check: tested at each edge of a range")).toBeTruthy();
+    expect(within(row).getByText("check: tested at each edge of a range it changes")).toBeTruthy();
     await press("Add the Check", row);
     expect(acted()).toEqual([{ type: "answerSuggestion", suggestion: "edge", answer: "accept" }]);
     expect(screen.queryByRole("article", { name: "Sent back for the same reason" })).toBeNull();
@@ -135,22 +166,66 @@ describe("Health", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("keeps asking for a permission, which can be undone as well", async () => {
+  it("keeps asking for a permission", async () => {
     await open();
     await press("Keep Asking");
+    expect(acted()).toEqual([{ type: "answerSuggestion", suggestion: "permission", answer: "putOff" }]);
+    expect(part("Put off").textContent).toContain("Asks you for the same permission");
+  });
+
+  it("stops suggesting something for a month, which can be undone", async () => {
+    await open();
+    await press("More Answers", screen.getByRole("article", { name: "Asks you for the same permission" }));
+    await reactAct(async () => fireEvent.click(screen.getByRole("menuitem", { name: /^Don't Suggest It/ })));
     expect(acted()).toEqual([{ type: "answerSuggestion", suggestion: "permission", answer: "refuse" }]);
     await reactAct(async () => notify.mock.calls[0]![0].actions[0].run());
     expect(acted()[1]).toMatchObject({ suggestion: "permission", answer: "bringBack" });
   });
 
-  it("shows the tasks a suggestion comes from", async () => {
+  it("shows the tasks a suggestion comes from on the board", async () => {
     await open();
-    const row = screen.getByRole("article", { name: "Asks you for the same permission" });
-    const show = within(row).getByRole("button", { name: "Show the Tasks" });
-    expect(show.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(show);
-    expect(show.getAttribute("aria-expanded")).toBe("true");
-    expect(within(row).getByRole("button", { name: "#49 Waiting list for full evenings" })).toBeTruthy();
+    setView(factory.projectId, { view: "health", filter: { ...NO_FILTER, needsYou: true } });
+    await press("Show the Tasks", screen.getByRole("article", { name: "Asks you for the same permission" }));
+    expect(viewOf(factory.projectId)).toMatchObject({
+      view: "board",
+      filter: { ...NO_FILTER, tasks: [43, 45, 49] },
+    });
+  });
+
+  it("puts back what was removed, and the focus stays in the view", async () => {
+    await open();
+    const lint = () => screen.queryByRole("article", { name: "Run the linter before handing over" });
+    const remove = within(lint()!).getByRole("button", { name: "Remove" });
+    remove.focus();
+    await reactAct(async () => fireEvent.click(remove));
+    expect(lint()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "In effect, and what it changed" }));
+    const said = notify.mock.calls[0]![0];
+    expect(said).toMatchObject({ title: "Removed", body: "It no longer applies to new tasks." });
+    expect(said.actions).toMatchObject([{ label: "Undo" }]);
+    await reactAct(async () => said.actions[0].run());
+    expect(acted()[1]).toEqual({ type: "putBack", rule: "lint" });
+    expect(lint()).toBeTruthy();
+  });
+
+  it("puts back what it was told to stop doing; the last row leaves the focus on the page", async () => {
+    shown = { ...shown, repairs: shown.repairs.filter((r) => r.lesson) };
+    await open();
+    const stop = screen.getByRole("button", { name: "Stop Doing That" });
+    stop.focus();
+    await reactAct(async () => fireEvent.click(stop));
+    expect(screen.queryByRole("region", { name: "Fixed by itself" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Health", level: 1 }));
+    await reactAct(async () => notify.mock.calls[0]![0].actions[0].run());
+    expect(acted()[1]).toEqual({ type: "putBack", rule: "lesson-db" });
+    expect(screen.getByRole("button", { name: "Stop Doing That" })).toBeTruthy();
+  });
+
+  it("says nothing was removed when it was not", async () => {
+    await open();
+    client.act.mockRejectedValue(new Error("busy"));
+    await press("Remove", screen.getByRole("article", { name: "Run the linter before handing over" }));
+    expect(notify.mock.calls.map(([n]) => n.title)).not.toContain("Removed");
   });
 
   it("takes each thing in effect back the way it was made", async () => {
@@ -197,5 +272,53 @@ describe("Health", () => {
     client.health.mockRejectedValue(new Error("The record can't be read"));
     await reactAct(async () => useFactory.setState({ factory: { ...factory, revision: 999 } }));
     expect(screen.getByRole("alert").textContent).toBe("The record can't be read");
+  });
+});
+
+describe("its words", () => {
+  const [edge, permission, waiting] = health().suggestions;
+  const HAN = /\p{Script=Han}/u;
+
+  it("words a waiting role by how many there are", () => {
+    const about = { type: "waiting", role: "tester", count: 1, days: 1, most: 3 } as const;
+    expect(causeOf({ about, tasks: [1, 2, 3] })).toBe(
+      "There is one Tester, and on one day three tasks reached testing at once.",
+    );
+    expect(proposalOf(about)).toBe("Add a second Tester.");
+    expect(causeOf(waiting!)).toBe("There are two Testers, and on three days four tasks reached testing at once.");
+    expect(titleOf({ ...about, role: "architect" })).toBe("Work waits for an Architect");
+  });
+
+  it("says when something repeated", () => {
+    expect(repeated([at("09:00", -1), at("10:00", -1), at("11:00", -1)])).toBe("3 times on Monday");
+    expect(repeated([at("09:00", -1), at("10:00")])).toBe("twice this week");
+    expect(repeated([at("09:00", -20), at("10:00")])).toBe("twice");
+    expect(frequency(edge!)).toBe("4 times this week");
+    expect(frequency(permission!)).toBe("5 times in two weeks");
+    expect(frequency(waiting!)).toBe("38 min on average");
+  });
+
+  it("is whole in Chinese", async () => {
+    await setLocale("zh");
+    try {
+      const own = /Tested at each edge of a range it changes|flows\/(\*\*)?|`/g;
+      const { suggestions, repairs, rules } = health();
+      const words = [
+        ...suggestions.flatMap((s) => [titleOf(s.about), proposalOf(s.about), frequency(s), noteOf(s)]),
+        ...suggestions.slice(1).map(causeOf),
+        ...repairs
+          .filter((r) => !r.lesson)
+          .flatMap((r) => [repairWords(r).title, repairWords(r).text, repairWords(r).note]),
+        ...repairs.map((r) => repeated(r.atMs)),
+        ...rules.map(removedOf),
+        ruleTitle({ ...rules[0]!, about: edge!.about }),
+      ];
+      for (const w of words) {
+        expect(w).toMatch(HAN);
+        expect(w.replace(own, "")).not.toMatch(/[A-Za-z]{2,}/);
+      }
+    } finally {
+      await setLocale("en");
+    }
   });
 });
