@@ -1,4 +1,5 @@
 /** What a task's Flows view says about its API flows: from the record, and from runs made here since. Pure. */
+import { tx } from "@/platform/i18n";
 import type {
   CheckState,
   HttpExchange,
@@ -10,6 +11,7 @@ import type {
   TaskFlowStep,
 } from "@/platform/ipc";
 import { formatSql, queriesFrom, withValues, type SqlQuery } from "@/platform/serverLog";
+import { statusLine } from "@/platform/statusCodes";
 
 /** One run with everything its steps did, recorded by the factory or followed as it happens. */
 export interface FlowRunData {
@@ -35,10 +37,20 @@ export const flowsOf = (detail: TaskDetail): readonly TaskFlow[] => detail.flows
 
 const all = (detail: TaskDetail) => flowsOf(detail).flatMap((f) => f.steps);
 
-/** "3/6": the steps that passed on the current candidate, over all flows. */
+/** "6/6": the steps that passed on the current candidate, over all flows; "failed" when one did not. */
 export function flowCount(detail: TaskDetail): string | null {
   const steps = all(detail);
-  return steps.length ? `${steps.filter((s) => s.state === "passed").length}/${steps.length}` : null;
+  if (!steps.length) return null;
+  return flowsFailed(detail) ? tx("failed") : `${steps.filter((s) => s.state === "passed").length}/${steps.length}`;
+}
+
+/** The same in words, beside the task: "6 of 6 steps pass", "Step 4 failed". */
+export function flowsLine(detail: TaskDetail): string | null {
+  const steps = all(detail);
+  if (!steps.length) return null;
+  const failed = flowsOf(detail).flatMap((f) => failedStep(f.steps) ?? [])[0];
+  if (failed !== undefined) return tx`Step ${failed + 1} failed`;
+  return tx`${steps.filter((s) => s.state === "passed").length} of ${steps.length} steps pass`;
 }
 
 export const flowsFailed = (detail: TaskDetail) => all(detail).some((s) => s.state === "failed");
@@ -142,7 +154,7 @@ export interface CoveredRoute {
   steps: number;
 }
 
-/** The endpoints the flow asks, the ones it asks most first. */
+/** The endpoints the flow asks: the ones it asks most first, then by their path. */
 export function coveredBy(steps: readonly Pick<TaskFlowStep, "method" | "url">[]): CoveredRoute[] {
   const out: CoveredRoute[] = [];
   for (const { method, url } of steps) {
@@ -151,7 +163,7 @@ export function coveredBy(steps: readonly Pick<TaskFlowStep, "method" | "url">[]
     if (known) known.steps++;
     else out.push({ method, path, steps: 1 });
   }
-  return out.toSorted((a, b) => b.steps - a.steps);
+  return out.toSorted((a, b) => b.steps - a.steps || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
 /** The request as its file has it, without the checks and scripts after it. */
@@ -198,11 +210,18 @@ export interface Mismatch {
 export function mismatchOf(result: HttpStepResult, exchange: HttpExchange | null): Mismatch | null {
   const failed = result.checks.find((c) => !c.passed);
   if (!failed) return null;
-  const status = result.status === null ? "" : `${result.status} ${result.statusText}`.trim();
+  const status = statusLine(result.status, result.statusText);
   const said = /\bexpected:?\s+(.+?),?\s+(?:but\s+)?(?:got|was|received|actual):?\s+(.+)$/i.exec(failed.message ?? "");
-  if (said) return { expected: said[1]!, actual: said[2]! === String(result.status) ? status : said[2]! };
+  if (said) {
+    const [, expected, actual] = said as unknown as [string, string, string];
+    const isStatus = actual === String(result.status);
+    return {
+      expected: isStatus && /^\d{3}$/.test(expected) ? statusLine(Number(expected)) : expected,
+      actual: isStatus ? status : actual,
+    };
+  }
   const code = /\bstatus (?:is|=+) (\d{3})\b/i.exec(failed.name);
-  if (code) return { expected: code[1]!, actual: status };
+  if (code) return { expected: statusLine(Number(code[1])), actual: status };
   const field = /^(?:response\.)?(?:body\.)?([\w$.[\]]+) is (.+)$/.exec(failed.name);
   const body = jsonOf(exchange?.response?.body);
   // A message that says something else is the check's own account.
@@ -219,8 +238,10 @@ export const queriesIn = (trace: HttpTrace | null): readonly SqlQuery[] =>
     e.kind === "sql" && e.text ? queriesFrom(e.text, e.ms, e.at ?? 0, { error: e.error, values: e.values }) : [],
   );
 
-export const sqlText = (queries: readonly SqlQuery[]): string =>
-  queries.map((q) => `${formatSql(withValues(q)).replace(/;\s*$/, "")};`).join("\n");
+const ended = (sql: string) => `${sql.trim().replace(/;$/, "")};`;
+
+/** The statements as they were sent, with the places of their values. */
+export const sqlText = (queries: readonly SqlQuery[]): string => queries.map((q) => ended(q.sql)).join("\n");
 
 const NAME = String.raw`(?:"[^"]+"|\[[^\]]+\]|` + "`[^`]+`" + String.raw`|[\w$]+)`;
 const TARGET = new RegExp(String.raw`\b(?:INTO|UPDATE|FROM)\s+(?:ONLY\s+)?(${NAME}(?:\s*\.\s*${NAME}){0,2})`, "i");
@@ -260,14 +281,19 @@ function keysOf(sql: string): string | null {
   return keys.length ? keys.join("\n  and ") : null;
 }
 
-/** The query for the rows a step touched: of its last write, else its last read. Null when it asked nothing. */
-export function rowsQuery(queries: readonly SqlQuery[]): string | null {
+/**
+ * What a console is opened with: the rows the step's last write touched, so that running it writes
+ * nothing again; of a step that only read, its own queries with their values. Null when there is
+ * nothing to read.
+ */
+export function consoleText(queries: readonly SqlQuery[]): string | null {
   const write = queries.findLast((q) => /^(?:INSERT|UPDATE|DELETE|MERGE)$/.test(q.verb));
-  const read = queries.findLast((q) => q.verb === "SELECT");
-  if (!write) return read ? `${formatSql(withValues(read)).replace(/;\s*$/, "")};` : null;
-  const sql = withValues(write).replace(/;\s*$/, "");
-  const table = TARGET.exec(sql)?.[1];
-  if (!table) return null;
+  const sql = write && withValues(write).replace(/;\s*$/, "");
+  const table = sql && TARGET.exec(sql)?.[1];
+  if (!table) {
+    const reads = queries.filter((q) => !/\b(?:INSERT|UPDATE|DELETE|MERGE)\b/i.test(q.sql));
+    return reads.map((q) => ended(formatSql(withValues(q)))).join("\n") || null;
+  }
   const where = /^(?:UPDATE|DELETE)$/.test(write.verb)
     ? (/\bWHERE\b\s*([\s\S]*?)\s*(?:\bRETURNING\b[\s\S]*)?$/i.exec(sql)?.[1] ?? null)
     : keysOf(sql);
@@ -287,6 +313,7 @@ export interface TimeBar {
 export function timeline(
   result: HttpStepResult,
   trace: HttpTrace | null,
+  /** What the bars are called; `api` is what the API was asked. */
   words: { signIn: string; api: string },
 ): TimeBar[] {
   const entries = trace?.entries ?? [];
@@ -302,7 +329,7 @@ export function timeline(
   // The API's clock is another one: its time is put at the end of the step's.
   const began = server === null ? signIn : total - server;
   const out = signIn > 0 ? [bar(words.signIn, "signIn", 0, signIn)] : [];
-  out.push(bar(whole?.text || words.api, "code", began, server ?? Math.max(total - signIn, 0)));
+  out.push(bar(words.api, "code", began, server ?? Math.max(total - signIn, 0)));
   for (const e of entries) {
     if (e.kind !== "sql" || !e.text || e.ms === null) continue;
     const from = whole ? began + (e.at ?? 0) - e.ms - ((whole.at ?? 0) - (whole.ms ?? 0)) : began;

@@ -1,6 +1,6 @@
 /**
  * What can be done with a step of a task's API flow. Each is the IDE's own: the flow runs and is
- * debugged by API testing (`http.*`), its file opens in the editor, its rows in a database console.
+ * debugged by API testing (`http.*`), its file opens in the editor, its SQL in a database console.
  */
 import { create } from "zustand";
 import { executeActionOrThrow, registerActions } from "@/platform/actions";
@@ -174,6 +174,7 @@ async function askTeam({ step, ...ref }: StepRef): Promise<void> {
     task: ref.task,
     label: tx`${flow.title}, step ${step + 1}`,
     text: `${flow.file}:${at.line + 1}\n${step + 1}. ${at.title}: ${at.method} ${routeOf(at.url)}${answer}`,
+    what: "step",
   });
 }
 
@@ -224,8 +225,8 @@ export const registerFlowActions = () =>
     onFlow<StepRef>("factory.flows.ask", "Ask the Team", askTeam),
     {
       // `{ sql }`: the console is filled in, not run.
-      id: "factory.flows.rows",
-      title: "Show Rows",
+      id: "factory.flows.console",
+      title: "Open in a Console",
       category: "Software Factory",
       hidden: true,
       when: "projectOpen",

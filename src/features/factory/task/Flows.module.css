@@ -39,6 +39,12 @@
   white-space: nowrap;
 }
 
+.file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .notice {
   display: flex;
   flex: none;
@@ -65,7 +71,8 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 40%;
+  /* What the design gives it, less what the four buttons beside it need for one row. */
+  width: 38%;
   min-width: 300px;
   overflow-y: auto;
   border-right: 1px solid var(--border);
@@ -170,11 +177,12 @@
 
 .time {
   flex: none;
-  width: 48px;
+  min-width: 44px;
   color: var(--fg-muted);
   font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
 }
 
 .get {
@@ -296,13 +304,15 @@
 
 .status {
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .meta {
   display: inline-flex;
-  gap: var(--space-4);
+  gap: var(--space-2);
   color: var(--fg-muted);
   font-size: var(--fs-small);
+  white-space: nowrap;
 }
 
 .buttons {
@@ -358,13 +368,13 @@
 }
 
 .mismatch .expected {
-  border-color: color-mix(in srgb, var(--success) 40%, var(--bg-island));
-  background: color-mix(in srgb, var(--success) 10%, var(--bg-island));
+  border-color: var(--border-feedback-success);
+  background: var(--bg-feedback-success);
 }
 
 .mismatch .actual {
-  border-color: color-mix(in srgb, var(--danger) 40%, var(--bg-island));
-  background: color-mix(in srgb, var(--danger) 10%, var(--bg-island));
+  border-color: var(--border-feedback-error);
+  background: var(--bg-feedback-error);
 }
 
 .code {
@@ -396,11 +406,6 @@
   user-select: none;
 }
 
-.change {
-  margin: 0 0 4px;
-  color: var(--fg);
-}
-
 .bars li {
   display: flex;
   align-items: center;
@@ -419,10 +424,11 @@
 
 .bars li > span:last-child {
   flex: none;
-  width: 48px;
+  min-width: 44px;
   color: var(--fg-muted);
   font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
 }
 
 .bars li > i {
@@ -469,7 +475,7 @@
 
 .log span:nth-child(2) {
   flex: none;
-  width: 38px;
+  width: 34px;
 }
 
 .log span:last-child {
