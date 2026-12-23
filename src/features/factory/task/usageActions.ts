@@ -51,7 +51,7 @@ async function turnServers(task: number, names: readonly string[]): Promise<void
     key: `factory-servers-${task}`,
     system: false,
     userInitiated: true,
-    actions: [{ label: "Undo", run: () => void setServers(task, before) }],
+    actions: [{ label: "Undo", undo: true, run: () => void setServers(task, before) }],
   });
 }
 

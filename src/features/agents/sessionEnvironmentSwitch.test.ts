@@ -159,6 +159,7 @@ describe("switching to a session attached to a PR branch", () => {
     expect(notice.title).toBe("Switched to feature/CRT-719-round (worktree) · pulled 2 commits");
     expect(openTask).toHaveBeenCalledWith("t1");
 
+    expect(notice.actions).toEqual([expect.objectContaining({ label: "Undo", undo: true })]);
     notice.actions.find((a) => a.label === "Undo")!.run();
     await vi.waitFor(() => expect(undoWorktreeMove).toHaveBeenCalledWith("t1", null));
   });

@@ -216,12 +216,12 @@ function showNotice(task: string, o: Outcome, repo: string | null) {
   const behind = o.pull ? behindText(o.pull) : null;
   const switched = o.previousRoot !== null || o.movedSession;
   if (!switched && o.pulled === 0 && !behind) return;
-  const actions: Array<{ label: string; run: () => void }> = [];
+  const actions: Array<{ label: string; run: () => void; undo?: boolean }> = [];
   if (behind && repo) {
     actions.push({ label: tx("Pull"), run: () => void executeAction("vcs.pull", repo) });
     actions.push({ label: tx("Show changes"), run: () => toolWindowService().show("commit", true) });
   }
-  if (switched) actions.push({ label: tx("Undo"), run: () => void undo(task, o) });
+  if (switched) actions.push({ label: tx("Undo"), undo: true, run: () => void undo(task, o) });
   notifications().notify({
     level: "info",
     group: "vcs",
