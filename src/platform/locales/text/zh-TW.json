@@ -8849,7 +8849,7 @@
   "Missing blank line between subject and body": "主題和正文之間缺少空行",
   "Body line {0} is longer than {1} characters": "正文第 {0} 行超過 {1} 個字元",
   "Add blank line": "新增空行",
-  "Worktree": "worktree",
+  "Worktree": "工作樹",
   "Add Context": "新增上下文",
   "MCP Servers…": "MCP 伺服器…",
   "Describe a task. @ for files, / for commands": "描述一個任務。@ 引用檔案，/ 執行命令",

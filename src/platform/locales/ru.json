@@ -1,4 +1,7 @@
 {
+  "factory.comments": "Комментарии",
+  "factory.next": "Следующий",
+  "factory.usage": "Использование",
   "app.about.build": "Сборка",
   "app.about.configDir": "Конфигурация",
   "app.about.copyInfo": "Копировать сведения",
