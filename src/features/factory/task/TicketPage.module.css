@@ -5,6 +5,7 @@
   min-height: 0;
   container: ticket / inline-size;
   background: var(--bg-island);
+  outline: none;
   color: var(--fg);
   font-size: var(--fs-ui);
   line-height: 18px;
@@ -31,11 +32,6 @@
   flex: 1;
   min-width: 200px;
 }
-.trouble small {
-  display: block;
-  color: var(--fg-secondary);
-  font-size: var(--fs-small);
-}
 
 .head {
   display: flex;
@@ -57,6 +53,7 @@
   border-radius: 6px;
   background: var(--bg-elev);
   font-size: var(--fs-small);
+  white-space: nowrap;
 }
 .status > svg {
   color: var(--info);
@@ -133,6 +130,9 @@
 .aside > * {
   flex: none;
 }
+.aside > [data-needs] {
+  margin-bottom: 8px;
+}
 
 @container ticket (max-width: 720px) {
   .columns {
@@ -154,6 +154,19 @@
 @container ticket (max-width: 520px) {
   .read,
   .page .inJira {
+    display: none;
+  }
+}
+/* Beside the Lead in a small window: which ticket it is matters more than its status, which the details repeat. */
+@container ticket (max-width: 340px) {
+  .status > span {
+    display: none;
+  }
+  .page .title {
+    flex: 1;
+  }
+  .key,
+  .grow {
     display: none;
   }
 }
@@ -189,12 +202,15 @@
 .banner[data-waits] {
   border-color: var(--border-feedback-warning);
 }
+.page .banner > button {
+  padding-inline: 12px;
+}
 .banner > div {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: var(--space-0-5);
-  min-width: 240px;
+  min-width: min(240px, 100%);
 }
 .banner p {
   color: var(--fg-secondary);
@@ -275,7 +291,7 @@
 .rows > li {
   border-top: 1px solid var(--border);
 }
-.comments > li + li {
+.comments > li {
   margin-top: 8px;
 }
 
@@ -283,7 +299,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 28px;
+  min-height: 29px;
 }
 .criterion > svg {
   flex: none;
@@ -343,6 +359,7 @@
   outline-offset: -1px;
 }
 .method {
+  --icon-color: currentColor;
   display: flex;
   flex: none;
   width: 52px;
@@ -403,8 +420,10 @@
   white-space: nowrap;
 }
 .mark {
+  --icon-color: currentColor;
   display: flex;
   flex: none;
+  color: var(--fg-muted);
 }
 .mark[data-look="bad"] {
   color: var(--danger);
@@ -435,6 +454,14 @@
   background: none;
   color: inherit;
   font: inherit;
+}
+/* What it does shows when it is pointed at. */
+.move > svg {
+  flex: none;
+  opacity: 0;
+}
+.move:is(:hover, :focus-visible, [aria-expanded="true"]) > svg {
+  opacity: 1;
 }
 .move:hover,
 .move[aria-expanded="true"] {

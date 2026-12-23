@@ -2,39 +2,59 @@
  * The page of a Jira ticket: how it stands with the team, the ticket as Jira has it, its comments
  * and where it is in the code. Nothing is written in Jira but what the person sends from here.
  */
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useMarkupHtml } from "@/editor/lsp/markdown";
 import { writeClipboardText } from "@/platform/clipboard";
-import { useTx } from "@/platform/i18n";
+import { t, tx, useTx } from "@/platform/i18n";
 import type {
+  Decision,
+  DecisionOption,
   FactorySnapshot,
   JiraDossier,
   JiraIssue,
+  JiraStatus,
   JiraUser,
   Mirror,
   TaskCard,
+  TaskComment,
   TaskDetail,
+  TaskState,
   TicketNotes,
 } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Icon, IconButton, Menu, Spinner, tooltipAttrs, type IconName, type MenuItem } from "@/ui";
-import { notifications, type EditorInput } from "@/workbench/contributions";
+import { notifications, notifyTabTitlesChanged, type EditorInput } from "@/workbench/contributions";
 import { askLeadAbout } from "../board/leadAsk";
 import { isFixed } from "../board/model";
 import { factoryClient } from "../client";
+import { useSaySeen } from "../place/seen";
 import { CommentCard } from "../shared/CommentCard";
+import { CommentThread } from "../shared/CommentThread";
+import { answerDecision, inOrder, wantsWords } from "../shared/decide";
 import { clock, day, duration, useNow, when } from "../shared/format";
 import { MessageText } from "../shared/MessageText";
 import { needsOf } from "../shared/needs";
+import { openNeed } from "../shared/NeedsBadge";
 import { NeedsYou } from "../shared/NeedsYou";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
 import { StatusGlyph } from "../shared/StatusChip";
 import { cardOfTicket, taskOfTicket } from "../shared/ticketSummary";
 import { LinkedText, stateWord, Tag } from "../shared/ui";
-import { act, loadTask, refused, useFactory } from "../store";
+import { act, loadTask, useFactory } from "../store";
+import { rememberTicket, useKnownTicket } from "./jira";
 import { openTask } from "./open";
 import {
   handOver,
+  moveTicketTo,
   openEndpoint,
   openProjectFile,
   openTicket,
@@ -43,7 +63,20 @@ import {
   type TicketTab,
 } from "./ticket";
 import { TicketBox, useTicketBox } from "./TicketBox";
-import { ago, columnOf, commentCards, criteriaOf, descriptionOf, forTheTeam, jiraTime, mentionOf } from "./ticketModel";
+import {
+  ago,
+  columnOf,
+  commentCards,
+  criteriaOf,
+  descriptionOf,
+  forTheTeam,
+  jiraTime,
+  looseFiles,
+  mentionOf,
+  recordOf,
+  relationOf,
+  waitingComments,
+} from "./ticketModel";
 import { TicketPullRequests } from "./TicketPullRequests";
 import styles from "./TicketPage.module.css";
 
@@ -69,7 +102,11 @@ function useDossier(key: string): Read & { readAgain: () => void } {
     let live = true;
     factoryClient()
       .ticket(key)
-      .then((dossier) => live && setRead({ dossier, failed: dossier.offline, reading: false }))
+      .then((dossier) => {
+        if (!live) return;
+        rememberTicket(dossier.issue);
+        setRead({ dossier, failed: dossier.offline, reading: false });
+      })
       .catch((e: unknown) => {
         const failed = e instanceof Error ? e.message : String(e);
         if (live) setRead((r) => ({ dossier: r.dossier, failed, reading: false }));
@@ -84,7 +121,11 @@ function useDossier(key: string): Read & { readAgain: () => void } {
     setRead((r) => ({ ...r, reading: true }));
     setRound((n) => n + 1);
   }, []);
-  return { ...read, readAgain };
+  // A move in Jira, here or from the ticket's task, reads the ticket again by itself.
+  const known = useKnownTicket(key);
+  const { dossier } = read;
+  const latest = useMemo(() => dossier && known && { ...dossier, issue: known }, [dossier, known]);
+  return { ...read, dossier: latest, readAgain };
 }
 
 const openUrl = (url: string) => void openExternalUrl(url);
@@ -121,9 +162,28 @@ function Ticket({ ticket, card }: { ticket: string; card: TaskCard | null }) {
   const mirror = card?.mirror ?? null;
   const issue = dossier?.issue ?? null;
   const title = issue?.summary ?? card?.title ?? ticket;
+  useSaySeen(`ticket:${ticket}`, title === ticket ? null : `${ticket} ${title}`);
+  // The tab is named after the ticket, which may only be known now.
+  useEffect(notifyTabTitlesChanged, [title]);
+  const page = useRef<HTMLElement>(null);
+  const readButton = useRef<HTMLButtonElement>(null);
+  const triedAgain = useRef(false);
+  useEffect(() => {
+    if (failed || !triedAgain.current) return;
+    triedAgain.current = false;
+    // Try Again went away with its strip, and the keyboard with it.
+    if (!document.activeElement?.contains(page.current)) return;
+    page.current?.focus({ preventScroll: true });
+    readButton.current?.focus();
+  }, [failed]);
+  const tryAgain = () => {
+    triedAgain.current = true;
+    readAgain();
+  };
+  const status = issue?.status ?? (mirror && { name: mirror.status, category: mirror.category });
   const url = issue?.url ?? card?.external?.url ?? null;
   const fixed = !factory || isFixed(factory);
-  const needs = factory && linked ? needsOf(factory, linked.id, task) : [];
+  const needs = factory && linked ? needsOf(factory, linked.id, task, tx) : [];
   const answerable = !!dossier && !failed;
 
   const cards =
@@ -136,7 +196,8 @@ function Ticket({ ticket, card }: { ticket: string; card: TaskCard | null }) {
       copy: (text) => void writeClipboardText(text),
       reply: answerable
         ? (c) => {
-            box.write(`${mentionOf(c)}${box.value}`);
+            const mention = mentionOf(c);
+            if (!box.value.includes(mention)) box.write(`${mention}${box.value}`);
             field.current?.focus();
           }
         : undefined,
@@ -156,24 +217,31 @@ function Ticket({ ticket, card }: { ticket: string; card: TaskCard | null }) {
         ? undefined
         : (c) => {
             const author = c.author?.displayName ?? tx("Someone");
-            askLeadAbout({ label: tx`Comment by ${author} on ${ticket}`, text: c.markdown, task: linked?.id ?? null });
+            askLeadAbout({
+              label: tx`Comment by ${author} on ${ticket}`,
+              text: c.markdown,
+              task: linked?.id ?? null,
+              what: "comment",
+            });
           },
     });
 
+  const records = new Map(dossier?.comments.flatMap((c) => (recordOf(task, c) ? [[c.id, recordOf(task, c)!]] : [])));
+
   return (
-    <article className={styles.page} data-ticket={ticket}>
-      {failed && !reading && <Trouble why={failed} readMs={dossier?.readMs ?? null} onAgain={readAgain} />}
+    <article ref={page} className={styles.page} data-ticket={ticket} tabIndex={-1}>
+      {failed && <Trouble why={failed} readMs={dossier?.readMs ?? null} reading={reading} onAgain={tryAgain} />}
       <header className={styles.head}>
         <IconButton icon="chevron-left" size="large" action={card ? "factory.task.back" : "factory.board.open"} />
         <span className={styles.status}>
           <Icon name="ticket" size={14} />
-          {issue?.status?.name ?? mirror?.status ?? "Jira"}
+          <span>{status?.name ?? "Jira"}</span>
         </span>
         <h1 className={styles.title}>{title}</h1>
         <span className={styles.key}>{ticket}</span>
         {mirror?.gone && <Tag tone="warning">{tx("No longer yours in Jira")}</Tag>}
         <span className={styles.grow} />
-        <WhenRead dossier={dossier} offline={!!failed} reading={reading} onAgain={readAgain} />
+        <WhenRead ref={readButton} dossier={dossier} offline={!!failed} reading={reading} onAgain={readAgain} />
         {url && (
           <Button
             className={styles.inJira}
@@ -198,6 +266,7 @@ function Ticket({ ticket, card }: { ticket: string; card: TaskCard | null }) {
               ticket={ticket}
               factory={factory}
               card={card}
+              stands={status ? columnOf(status) : "planned"}
               linked={linked}
               criteria={issue?.acceptance.length ?? 0}
               owner={issue?.assignee?.displayName ?? mirror?.assignee ?? null}
@@ -215,18 +284,27 @@ function Ticket({ ticket, card }: { ticket: string; card: TaskCard | null }) {
           )}
           {!linked && mirror && <TicketPullRequests prs={mirror.pullRequests} />}
           {cards && (
-            <section aria-label={tx("Comments")}>
-              <Heading title={tx("Comments")}>
+            <section aria-label={t("factory.comments")}>
+              <Heading title={t("factory.comments")}>
                 {cards.length > 0 &&
                   (linked ? tx`from Jira. Pull request comments are in #${linked.id}` : tx("from Jira"))}
               </Heading>
               {cards.length === 0 && <p className={styles.nothing}>{tx("Nobody has commented in Jira yet.")}</p>}
               <ul className={styles.comments}>
-                {cards.map((view) => (
-                  <li key={view.id}>
-                    <CommentCard view={view} />
-                  </li>
-                ))}
+                {cards.map((view) => {
+                  const record = records.get(view.id);
+                  return (
+                    <li key={view.id}>
+                      {task && record ? <OfTask task={task} comment={record} /> : <CommentCard view={view} />}
+                    </li>
+                  );
+                })}
+                {task &&
+                  waitingComments(task).map((c) => (
+                    <li key={c.id}>
+                      <OfTask task={task} comment={c} />
+                    </li>
+                  ))}
               </ul>
               {answerable && <TicketBox ticket={ticket} box={box} field={field} lead={!fixed} onPosted={readAgain} />}
             </section>
@@ -234,20 +312,71 @@ function Ticket({ ticket, card }: { ticket: string; card: TaskCard | null }) {
           {factory && <Touches ticket={ticket} notes={notes} fixed={fixed} />}
         </div>
         <aside className={styles.aside} aria-label={tx("Details")}>
-          {needs.length > 0 && <NeedsYou needs={needs} />}
+          {needs.length > 0 && (
+            <div data-needs>
+              <NeedsYou needs={needs} />
+            </div>
+          )}
           <Facts
             ticket={ticket}
             issue={issue}
+            status={status}
             me={dossier?.me ?? null}
             mirror={mirror}
             movable={answerable}
-            onMoved={readAgain}
           />
           {dossier && <Around dossier={dossier} />}
         </aside>
       </div>
     </article>
   );
+}
+
+/** A comment the task has too: what the team does about it, what waits for the person, and their answer. */
+function OfTask({ task, comment }: { task: TaskDetail; comment: TaskComment }) {
+  const ask = useFactory((s) =>
+    s.factory && !isFixed(s.factory)
+      ? s.factory.decisions.find((d) => d.id === comment.decision && d.state === "waiting")
+      : undefined,
+  );
+  return (
+    <CommentThread
+      detail={task}
+      comment={comment}
+      draw={(view, under) => (
+        <CommentCard view={view} answers={ask && <Answers decision={ask} />}>
+          {under}
+        </CommentCard>
+      )}
+    />
+  );
+}
+
+/** The team's question about a comment is answered at the comment. */
+function Answers({ decision: d }: { decision: Decision }) {
+  const [busy, setBusy] = useState(false);
+  const answer = async (option: DecisionOption, button: HTMLElement) => {
+    // Some answers need words first: the popover has the place for them.
+    if (wantsWords(option)) return openNeed(d, button);
+    const card = button.closest("article");
+    setBusy(true);
+    const outcome = await answerDecision(d, option.id);
+    setBusy(false);
+    if (outcome === "stale")
+      notifications().notify({ level: "info", title: tx("The question changed in the meantime. Read it again.") });
+    if (outcome === "done") card?.querySelector<HTMLElement>("footer button")?.focus({ preventScroll: true });
+  };
+  return inOrder(d.options).map((o, i) => (
+    <Button
+      key={o.id}
+      size="small"
+      variant={i === 0 ? "primary" : "secondary"}
+      disabled={busy}
+      onClick={(e) => void answer(o, e.currentTarget)}
+    >
+      {o.label}
+    </Button>
+  ));
 }
 
 function Heading({ title, children }: { title: string; children?: ReactNode }) {
@@ -263,11 +392,13 @@ function Heading({ title, children }: { title: string; children?: ReactNode }) {
 const readAt = (ms: number, now: number) => (day(ms) === day(now) ? clock(ms) : when(ms));
 
 function WhenRead({
+  ref,
   dossier,
   offline,
   reading,
   onAgain,
 }: {
+  ref: RefObject<HTMLButtonElement | null>;
   dossier: JiraDossier | null;
   offline: boolean;
   reading: boolean;
@@ -282,6 +413,7 @@ function WhenRead({
   const text = offline ? tx`as read at ${at}` : now - readMs < MINUTE ? tx("read just now") : tx`read ${age} ago`;
   return (
     <button
+      ref={ref}
       type="button"
       className={styles.read}
       aria-busy={reading || undefined}
@@ -341,22 +473,37 @@ function More({
   );
 }
 
+/** What Jira says when it wants the person to sign in; anything else passes, or is not for them to mend. */
+const SIGNED_OUT = /sign(?:ed)? in|settings ›/i;
+
 /** Jira is out of reach: what is shown is what was read last. */
-function Trouble({ why, readMs, onAgain }: { why: string; readMs: number | null; onAgain: () => void }) {
+function Trouble({
+  why,
+  readMs,
+  reading,
+  onAgain,
+}: {
+  why: string;
+  readMs: number | null;
+  reading: boolean;
+  onAgain: () => void;
+}) {
   const tx = useTx();
   const now = useNow();
   const at = readMs === null ? null : readAt(readMs, now);
+  const signedOut = SIGNED_OUT.test(why);
   return (
     <div className={styles.trouble} role="alert">
       <Icon name="warning" size={16} />
-      <p>
-        <b>{tx("Jira can't be read right now.")}</b> {at && tx`This page shows what was read at ${at}.`}
-        <small>{why}</small>
+      <p {...tooltipAttrs(why, undefined, true)}>
+        <b>{tx("Jira can't be read right now.")}</b> {signedOut || !at ? why : tx`Cards show what was read at ${at}.`}
       </p>
-      <Button size="small" onClick={() => void signInToJira()}>
-        {tx("Sign In to Jira")}
-      </Button>
-      <Button size="small" onClick={onAgain}>
+      {signedOut && (
+        <Button size="small" onClick={() => void signInToJira()}>
+          {tx("Sign In to Jira")}
+        </Button>
+      )}
+      <Button size="small" aria-busy={reading || undefined} onClick={onAgain}>
         {tx("Try Again")}
       </Button>
     </div>
@@ -368,6 +515,7 @@ function Banner({
   ticket,
   factory,
   card,
+  stands,
   linked,
   criteria,
   owner,
@@ -376,6 +524,8 @@ function Banner({
   ticket: string;
   factory: FactorySnapshot;
   card: TaskCard | null;
+  /** The column its status in Jira is like. */
+  stands: TaskState;
   linked: TaskCard | null;
   criteria: number;
   owner: string | null;
@@ -424,7 +574,13 @@ function Banner({
   return (
     <section className={styles.banner}>
       <div>
-        <h2>{card.state === "planned" ? tx("Yours in Jira, not started") : tx("Yours in Jira")}</h2>
+        <h2>
+          {stands === "planned"
+            ? tx("Yours in Jira, not started")
+            : stands === "done"
+              ? tx("Yours in Jira, and done there")
+              : tx("Yours in Jira, in progress")}
+        </h2>
         <p>
           {tx("The team leaves it alone until you hand it over.")}{" "}
           {criteria === 0
@@ -560,7 +716,7 @@ function Touches({ ticket, notes, fixed }: { ticket: string; notes: TicketNotes 
                 {...tooltipAttrs(path, undefined, true)}
               >
                 <span className={styles.method}>
-                  <Icon name="document" size={14} />
+                  <Icon name="file-outline" size={14} />
                 </span>
                 <span className={styles.path}>{path.split("/").pop()}</span>
               </button>
@@ -575,8 +731,8 @@ function Touches({ ticket, notes, fixed }: { ticket: string; notes: TicketNotes 
 type Look = "bad" | "ok" | "info" | "warn" | "muted";
 
 function typeMark(type: string): [IconName, Look] {
-  if (/bug|defect|incident/i.test(type)) return ["debug", "bad"];
-  if (/story|epic|feature/i.test(type)) return ["bookmark", "ok"];
+  if (/bug|defect|incident/i.test(type)) return ["toolwindow-debug", "bad"];
+  if (/story|epic|feature/i.test(type)) return ["ticket-story", "ok"];
   return ["check", "info"];
 }
 
@@ -590,17 +746,17 @@ function priorityMark(priority: string): [IconName, Look] {
 function Facts({
   ticket,
   issue,
+  status,
   me,
   mirror,
   movable,
-  onMoved,
 }: {
   ticket: string;
   issue: JiraIssue | null;
+  status: JiraStatus | null;
   me: string | null;
   mirror: Mirror | null;
   movable: boolean;
-  onMoved: () => void;
 }) {
   const tx = useTx();
   const now = useNow();
@@ -620,7 +776,6 @@ function Facts({
       </>
     );
   };
-  const status = issue?.status ?? (mirror && { name: mirror.status, category: mirror.category });
   const type = issue ? issue.type : mirror?.issueType;
   const updated = jiraTime(issue?.updated ?? mirror?.updated);
   if (!status && !issue) return null;
@@ -635,7 +790,6 @@ function Facts({
               name={status.name}
               glyph={<StatusGlyph state={columnOf(status)} size={14} />}
               moves={movable ? (issue?.transitions ?? []) : []}
-              onMoved={onMoved}
             />
           </Fact>
         )}
@@ -655,7 +809,7 @@ function Facts({
         {issue?.reporter && <Fact name={tx("Reporter")}>{person(issue.reporter)}</Fact>}
         {issue?.sprint && (
           <Fact name={tx("Sprint")}>
-            {mark(["rerun", "muted"])}
+            {mark(["ticket-sprint", "muted"])}
             <span>{issue.sprint}</span>
           </Fact>
         )}
@@ -682,13 +836,11 @@ function Status({
   name,
   glyph,
   moves,
-  onMoved,
 }: {
   ticket: string;
   name: string;
   glyph: ReactNode;
   moves: JiraIssue["transitions"];
-  onMoved: () => void;
 }) {
   const tx = useTx();
   const [open, setOpen] = useState(false);
@@ -701,22 +853,11 @@ function Status({
         <span>{name}</span>
       </>
     );
-  const move = async (id: string) => {
+  const move = async (to: string) => {
+    if (moving) return;
     setMoving(true);
-    try {
-      const { status } = await factoryClient().ticketMove(ticket, id);
-      notifications().notify({
-        level: "info",
-        title: tx`${ticket} is in ${status} now.`,
-        userInitiated: true,
-        system: false,
-      });
-      onMoved();
-    } catch (e) {
-      refused(tx`${ticket} did not move in Jira`, e);
-    } finally {
-      setMoving(false);
-    }
+    await moveTicketTo(ticket, to);
+    setMoving(false);
   };
   return (
     <>
@@ -727,7 +868,8 @@ function Status({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={tx`Status: ${name}`}
-        disabled={moving}
+        // Not disabled while it moves: the keyboard comes back to it from the menu.
+        aria-busy={moving || undefined}
         onClick={() => setOpen(true)}
         {...tooltipAttrs("Move It in Jira")}
       >
@@ -754,9 +896,10 @@ function Status({
 /** Other tickets, its Confluence and other pages, its attachments. */
 function Around({ dossier }: { dossier: JiraDossier }) {
   const tx = useTx();
-  const { issue, links, webLinks, attachments } = dossier;
+  const { issue, links, webLinks } = dossier;
+  const attachments = looseFiles(dossier);
   const parent = issue.parent ?? issue.epic;
-  const above = parent && { relation: issue.parent ? tx("parent") : tx("epic"), status: null, ...parent };
+  const above = parent && { relation: issue.parent ? t("factory.parent") : tx("Epic"), status: null, ...parent };
   const tickets = [...(above ? [above] : []), ...links];
   return (
     <>
@@ -766,8 +909,13 @@ function Around({ dossier }: { dossier: JiraDossier }) {
           <ul className={styles.links}>
             {tickets.map((l) => (
               <li key={`${l.relation}-${l.key}`}>
-                <small>{l.status ? `${l.relation} · ${l.status.name}` : l.relation}</small>
-                <button type="button" className={styles.link} onClick={() => void openTicket(l.key)}>
+                <small>{relationOf(l.relation)}</small>
+                <button
+                  type="button"
+                  className={styles.link}
+                  onClick={() => void openTicket(l.key)}
+                  {...tooltipAttrs(l.status?.name, undefined, true)}
+                >
                   {l.summary ? `${l.key} ${l.summary}` : l.key}
                 </button>
               </li>

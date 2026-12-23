@@ -13,9 +13,8 @@
 .box textarea {
   box-sizing: border-box;
   height: 52px;
-  min-height: 52px;
   padding: 8px 10px 0;
-  resize: vertical;
+  resize: none;
   border: 0;
   border-radius: 8px;
   outline: none;
@@ -44,8 +43,11 @@
 .hint {
   flex: 1;
   min-width: 120px;
+  overflow: hidden;
   color: var(--fg-muted);
   font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .error {
