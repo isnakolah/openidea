@@ -6,9 +6,12 @@ description: "Set how much the factory may spend and use, and what happens when 
 You can limit spending, processor cores, memory, disk, the number of Builders and Testers, and a review date after which
 work stops until you renew it.
 
-The ring in the status bar fills with the limit that is used the most. Click it to see all of them: what is in use and
-what is reserved, which worktree uses what, what is left of your agents' plan, and what was spent. Click a number to
-change its limit in place.
+The ring in the status bar fills with the limit that is used the most. It turns amber when a limit is reached, also when
+every Builder or Tester that may work is at work, and its tooltip names what is reached. Click it to see what is in use
+and what is reserved, which worktree uses what, what is left of your agents' plan, and what was spent. Click a number to
+change its limit in place. **Change…** has all limits together, with the number of Builders and Testers.
+
+A limit for cores, memory or disk can't be more than the machine that runs the factory has.
 
 At a limit new starts wait in one line, and the popup shows the line and why it waits. They go on by themselves, in
 their order, when there is room again. Nothing that already runs is stopped. If only a higher limit can help, the
