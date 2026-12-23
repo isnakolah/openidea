@@ -1,10 +1,13 @@
 /** The box a design comment is written in. What is typed stays in the store until it is sent. */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import { IconButton, Kbd } from "@/ui";
 import { setDraft, useFactory } from "../store";
 import styles from "./Comments.module.css";
+
+/** The style sheet lets the box grow with its text; an older WebKit can't. */
+const GROWS = typeof CSS !== "undefined" && CSS.supports?.("field-sizing", "content");
 
 export interface ComposerProps {
   /** Where the draft is kept. */
@@ -44,6 +47,13 @@ export function Composer({
     el.focus({ preventScroll: true });
     el.setSelectionRange(el.value.length, el.value.length);
   }, [autoFocus, place]);
+
+  useLayoutEffect(() => {
+    if (GROWS) return;
+    const { style } = box.current!;
+    style.height = "auto";
+    style.height = `${box.current!.scrollHeight}px`;
+  }, [text]);
 
   const send = async () => {
     const words = text.trim();

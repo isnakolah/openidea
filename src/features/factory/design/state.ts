@@ -241,6 +241,8 @@ export async function sendComment(text: string): Promise<boolean> {
 export const sendReply = async (comment: string, text: string) =>
   (await change({ type: "designReply", comment, text })) !== null;
 
-export async function resolveComment(comment: string): Promise<void> {
-  if ((await change({ type: "designResolve", comment })) && get().comment === comment) set({ comment: null });
+export async function resolveComment(comment: string): Promise<boolean> {
+  if (!(await change({ type: "designResolve", comment }))) return false;
+  if (get().comment === comment) set({ comment: null });
+  return true;
 }

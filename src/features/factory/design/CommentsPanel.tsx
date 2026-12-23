@@ -1,9 +1,10 @@
 /** The comments on designs: threads of the page on the canvas, or of every page. */
 import { useEffect, useRef } from "react";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { DesignComment } from "@/platform/ipc";
 import { EmptyState, IconButton, Menu, SegmentedControl, type MenuItem } from "@/ui";
-import { voiceOf } from "../shared/ui";
+import { calledIn } from "../shared/mentions";
+import { useMembers } from "../shared/MessageText";
 import { Composer } from "./Composer";
 import { byState, commentsOn, isOpen, stepComment, WHOLE_BOOK } from "./model";
 import { Thread, usePlace } from "./Thread";
@@ -29,11 +30,12 @@ export function CommentsActions() {
   const filter = useRef<HTMLButtonElement>(null);
   const book = useDesign((s) => s.book);
   const author = useDesign((s) => s.author);
-  const authors = [...new Set(book?.comments.flatMap((c) => c.messages.map((m) => voiceOf(m.author))))].sort();
+  const members = useMembers();
+  const authors = [...new Set(book?.comments.flatMap((c) => c.messages.map((m) => m.author)))].sort();
   const items: MenuItem[] = [
     { label: "Everyone", checked: author === null, run: () => useDesign.setState({ author: null }) },
     ...authors.map((a): MenuItem => ({
-      label: tx(a),
+      label: tx(calledIn(a, members)),
       verbatim: true,
       checked: author === a,
       run: () => useDesign.setState({ author: a }),
@@ -85,7 +87,7 @@ export function CommentsPanel() {
   const resolved = here.filter((c) => !isOpen(c));
   // A resolved comment closes the list of open ones: what was just settled stays in reach.
   const shown = (filter === "all" ? book.comments : filter === "resolved" ? resolved : [...open, ...resolved.slice(-1)])
-    .filter((c) => author === null || c.messages.some((m) => voiceOf(m.author) === author))
+    .filter((c) => author === null || c.messages.some((m) => m.author === author))
     .sort(byState);
   const titles = new Map(book.pages.map((p) => [p.id, p.title]));
   return (
@@ -142,7 +144,7 @@ function Foot({ page }: { page: string }) {
         }
         to={
           <div className={styles.to}>
-            {tx("On")} <b>{place}</b>
+            {t("factory.onPlace")} <b>{place}</b>
           </div>
         }
         onSend={(text) => {

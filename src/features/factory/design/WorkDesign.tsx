@@ -2,10 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { DesignBook, DesignPage, TaskCard } from "@/platform/ipc";
-import { Button, EmptyState, Icon, IconButton, Select, Spinner } from "@/ui";
+import { Button, EmptyState, Icon, IconButton, Select, Spinner, tooltipAttrs } from "@/ui";
 import { notifications } from "@/workbench/contributions";
+import { useSaySeen } from "../place/seen";
 import { TaskRef } from "../shared/ui";
 import { loadTask, useFactory } from "../store";
 import { lettersOf } from "./model";
@@ -21,12 +22,13 @@ import {
   optionsOf,
   showStep,
   showWorkPage,
-  stageScale,
+  stageFit,
   stepNow,
   stepsOf,
   useWorkDesign,
   waits,
   workPages,
+  type Around,
   type WorkStep,
 } from "./work";
 import { BriefStage, BuiltStage, ChosenStage, OptionsStage } from "./WorkStage";
@@ -47,6 +49,7 @@ export function WorkDesign() {
   const pages = book ? workPages(book) : [];
   const page = pages.find((p) => p.id === wanted) ?? pages[0];
   const shown = page?.id ?? null;
+  useSaySeen("work:design", page ? tx`Design, ${page.title}` : null);
   // It stays on this one when another starts to wait.
   useEffect(() => {
     if (shown !== null && shown !== wanted) showWorkPage(shown);
@@ -84,42 +87,44 @@ export function WorkDesign() {
     );
   return (
     <div className={styles.work}>
-      <nav className={styles.list} aria-label={tx("Designs")}>
-        <ul>
-          {pages.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className={styles.row}
-                aria-current={p === page ? "page" : undefined}
-                onClick={() => showWorkPage(p.id)}
-              >
-                <span className={styles.name}>
-                  <span>{p.title}</span>
-                  <span className={clsx(styles.standing, waits(p) && styles.waiting)}>
-                    <Standing book={book} page={p} card={cardOf(factory, p)} />
+      <div className={styles.columns}>
+        <nav className={styles.list} aria-label={tx("Designs")}>
+          <ul>
+            {pages.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className={styles.row}
+                  aria-current={p === page ? "page" : undefined}
+                  onClick={() => showWorkPage(p.id)}
+                >
+                  <span className={styles.name}>
+                    <span>{p.title}</span>
+                    <span className={clsx(styles.standing, waits(p) && styles.waiting)}>
+                      <Standing book={book} page={p} card={cardOf(factory, p)} />
+                    </span>
                   </span>
-                </span>
-                {p.task !== null && <span className={styles.ref}>#{p.task}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <div className={styles.more}>
-          <Button size="small" variant="ghost" icon="toolwindow-documentation" onClick={() => void openBook()}>
-            Open the Design Book
-          </Button>
-          <Button
-            size="small"
-            variant="ghost"
-            icon="layers"
-            onClick={() => void executeAction("factory.design.open", { page: page.id })}
-          >
-            Open the Canvas
-          </Button>
-        </div>
-      </nav>
-      <Viewer key={page.id} book={book} page={page} card={cardOf(factory, page)} />
+                  {p.task !== null && <span className={styles.ref}>#{p.task}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className={styles.more}>
+            <Button size="small" variant="ghost" icon="toolwindow-documentation" onClick={() => void openBook()}>
+              Open the Design Book
+            </Button>
+            <Button
+              size="small"
+              variant="ghost"
+              icon="layers"
+              onClick={() => void executeAction("factory.design.open", { page: page.id })}
+            >
+              Open the Canvas
+            </Button>
+          </div>
+        </nav>
+        <Viewer key={page.id} book={book} page={page} card={cardOf(factory, page)} />
+      </div>
     </div>
   );
 }
@@ -168,15 +173,12 @@ function useRoom() {
   return [measured, room] as const;
 }
 
-/** What stands beside the designs of a step, and under them, in pixels. */
-const AROUND: Record<WorkStep, { beside: number; below: number }> = {
-  brief: { beside: 300, below: 80 },
-  options: { beside: 0, below: 130 },
-  chosen: { beside: 280, below: 0 },
-  built: { beside: 200, below: 60 },
+const AROUND: Record<WorkStep, Around> = {
+  brief: { gap: 48, words: 300, below: 70 },
+  options: { gap: 48, words: 0, below: 112 },
+  chosen: { gap: 48, words: 280, below: 0 },
+  built: { gap: 32, words: 190, below: 70 },
 };
-/** Under this width the words go below the designs. */
-const NARROW = 620;
 
 function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card: TaskCard | undefined }) {
   const tx = useTx();
@@ -189,8 +191,7 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
   const [moved, setMoved] = useState(0);
 
   useEffect(() => {
-    if (page.task !== null && !useFactory.getState().details.has(page.task))
-      loadTask(page.task).catch(() => undefined);
+    if (page.task !== null && !useFactory.getState().details.has(page.task)) loadTask(page.task).catch(() => undefined);
   }, [page.task]);
   // The button that was pressed is gone with the step it was on.
   useEffect(() => {
@@ -210,8 +211,9 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
           ? [frame, frame]
           : [frame]
         : [];
-  const { beside, below } = AROUND[step];
-  const scale = wantedZoom ?? stageScale(room, parts, room.width < NARROW ? 0 : beside, below);
+  const fit = stageFit(room, parts, AROUND[step]);
+  const scale = wantedZoom ?? fit.scale;
+  const stage = { measured, scale, fit, page };
   const zoom = (by: 1 | -1) => useWorkDesign.setState({ zoom: zoomStep(scale, by) });
 
   /** Another step is shown because of what was just done; the keyboard goes on from there. */
@@ -248,22 +250,23 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
   return (
     <section className={styles.viewer} aria-label={page.title}>
       <header className={styles.head}>
-        <h2>{page.title}</h2>
-        {page.task !== null && (
-          <span className={styles.task}>
-            <TaskRef id={page.task} />
-          </span>
-        )}
-        {(step === "chosen" || step === "built") && frame && frames.length > 1 && (
-          <Select
-            aria-label="Screen shown"
-            variant="chip"
-            value={frame.id}
-            options={frames.map((f) => ({ value: f.id, label: f.title }))}
-            onChange={(id) => useWorkDesign.setState({ frame: id, note: null })}
-          />
-        )}
-        <span className={styles.grow} />
+        <div className={styles.about}>
+          <h2>{page.title}</h2>
+          {page.task !== null && (
+            <span className={styles.task}>
+              <TaskRef id={page.task} />
+            </span>
+          )}
+          {(step === "chosen" || step === "built") && frame && frames.length > 1 && (
+            <Select
+              aria-label="Screen shown"
+              variant="chip"
+              value={frame.id}
+              options={frames.map((f) => ({ value: f.id, label: f.title }))}
+              onChange={(id) => useWorkDesign.setState({ frame: id, note: null })}
+            />
+          )}
+        </div>
         <ol className={styles.steps} aria-label={tx("Steps of the design")}>
           {stepsOf(page).map((s) => (
             <li key={s}>
@@ -284,18 +287,23 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
             </li>
           ))}
         </ol>
-        <span className={styles.rule} />
-        <IconButton icon="minus" title="Zoom Out" onClick={() => zoom(-1)} />
-        <span className={styles.zoom}>{Math.round(scale * 100)}%</span>
-        <IconButton icon="plus" title="Zoom In" onClick={() => zoom(1)} />
+        <div className={styles.zoom}>
+          <IconButton icon="minus" title="Zoom Out" onClick={() => zoom(-1)} />
+          <button
+            type="button"
+            onClick={() => useWorkDesign.setState({ zoom: null })}
+            {...tooltipAttrs("Fit to Window")}
+          >
+            {Math.round(scale * 100)}%
+          </button>
+          <IconButton icon="plus" title="Zoom In" onClick={() => zoom(1)} />
+        </div>
       </header>
       {step === "brief" ? (
-        <BriefStage measured={measured} scale={scale} book={book} page={page} detail={detail} />
+        <BriefStage {...stage} book={book} detail={detail} />
       ) : step === "options" ? (
         <OptionsStage
-          measured={measured}
-          scale={scale}
-          page={page}
+          {...stage}
           options={options}
           onChosen={(letter) => {
             goOn("chosen");
@@ -303,20 +311,10 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
           }}
         />
       ) : step === "chosen" ? (
-        <ChosenStage
-          key={frame?.id}
-          measured={measured}
-          scale={scale}
-          book={book}
-          page={page}
-          frame={frame}
-          onOptions={() => goOn("options")}
-        />
+        <ChosenStage key={frame?.id} {...stage} book={book} frame={frame} />
       ) : (
         <BuiltStage
-          measured={measured}
-          scale={scale}
-          page={page}
+          {...stage}
           frame={frame}
           card={card!}
           detail={detail}
@@ -336,7 +334,7 @@ function isDone(page: DesignPage, card: TaskCard | undefined, step: WorkStep, no
     const compared = comparedNow(page, card);
     return !!compared && (compared.accepted || !compared.differences.length);
   }
-  return isReached(page, step, now) && (step !== now || (step === "chosen" && page.choice?.state === "chosen"));
+  return isReached(page, step, now) && step !== now;
 }
 
 function StepName({ page, step }: { page: DesignPage; step: WorkStep }) {
@@ -345,7 +343,7 @@ function StepName({ page, step }: { page: DesignPage; step: WorkStep }) {
     case "brief":
       return tx("Brief");
     case "options":
-      return tx("Options");
+      return t("factory.design.options");
     case "chosen":
       return page.choice ? tx("Chosen") : tx("Design");
     case "built":

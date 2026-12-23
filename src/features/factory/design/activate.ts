@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { registerActions } from "@/platform/actions";
-import { tx } from "@/platform/i18n";
+import { t, tx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { lazyComponent } from "@/ui";
@@ -69,7 +69,9 @@ export function activateDesign(): () => void {
     registerWorkView({ id: "design", dot: waiting, render: () => createElement(WorkDesign) }),
     registerAgentSide({
       id: COMMENTS_SIDE,
-      title: "Comments",
+      get title() {
+        return t("factory.comments");
+      },
       covers: (input) => input.kind === DESIGN_KIND,
       component: CommentsPanel,
       Tools: CommentsActions,

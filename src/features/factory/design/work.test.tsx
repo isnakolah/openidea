@@ -3,22 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesignBook, FactoryAction, FactoryReceipt, FactorySnapshot, TaskDetail } from "@/platform/ipc";
 import { provideNotificationService } from "@/workbench/contributions";
 import { applyDesign } from "../sample/design";
-import { shopCards, shopDesign, shopTasks, shopTexts, type ShopStage } from "../sample/designShop";
-import { tableForTwo } from "../sample/table";
+import { shopDesign, shopFactory, shopTasks, shopTexts, type ShopStage } from "../sample/designShop";
 import { proof } from "../sample/task-parts";
 import { useFactory } from "../store";
 import { loadBook, useDesign } from "./state";
-import { builtPicture, showWorkPage, stageScale, stepNow, useWorkDesign, waits, workPages } from "./work";
+import { builtPicture, showWorkPage, stageFit, stepNow, useWorkDesign, waits, workPages } from "./work";
 import { WorkDesign } from "./WorkDesign";
 
 const host = vi.hoisted(() => ({ act: vi.fn(), design: vi.fn(), snapshot: vi.fn(), proof: vi.fn(), task: vi.fn() }));
-const board = vi.hoisted(() => ({ openWorkView: vi.fn(), registerWorkView: vi.fn(), askLeadAbout: vi.fn() }));
+const board = vi.hoisted(() => ({ registerWorkView: vi.fn(), askLeadAbout: vi.fn() }));
 const run = vi.hoisted(() => vi.fn(async (_id: string, _arg?: unknown) => true));
 vi.mock("../client", () => ({ factoryClient: () => host }));
-vi.mock("../board/workViews", () => ({
-  openWorkView: board.openWorkView,
-  registerWorkView: board.registerWorkView,
-}));
+vi.mock("../board/workViews", () => ({ openWorkView: vi.fn(), registerWorkView: board.registerWorkView }));
 vi.mock("../board/leadAsk", () => ({ askLeadAbout: board.askLeadAbout }));
 vi.mock("@/platform/actions", async (load) => ({ ...(await load<object>()), executeAction: run }));
 
@@ -33,7 +29,7 @@ const page = () => book.pages.find((p) => p.id === "p-closed")!;
 const stage = (at: ShopStage) => {
   book = shopDesign(at);
   tasks = shopTasks(at);
-  factory = tableForTwo({ decisions: [], cards: shopCards(at) });
+  factory = shopFactory(at);
   const details = new Map(Object.entries(tasks).map(([id, t]) => [Number(id), t]));
   useFactory.setState({ factory, drafts: {}, details });
 };
@@ -116,15 +112,20 @@ describe("two options", () => {
     const [a, b] = ["Option A, A banner over the menu", "Option B, A page of its own"].map((name) =>
       screen.getByRole("region", { name }),
     );
-    expect(within(a!).getByText("Recommended")).toBeInTheDocument();
-    expect(within(b!).queryByText("Recommended")).toBeNull();
+    expect(within(a!).getByRole("button")).toHaveAccessibleDescription("Recommended");
+    expect(within(b!).getByRole("button")).not.toHaveAccessibleDescription();
     const frames = [a!, b!].map((el) => el.querySelector("iframe")!);
     expect(frames[0]!.style.transform).toBe(frames[1]!.style.transform);
-    for (const f of frames) expect(f.getAttribute("sandbox")).toBe("");
+    for (const f of frames) {
+      expect(f.getAttribute("sandbox")).toBe("");
+      // A Tab stop there would show nothing.
+      expect(f.tabIndex).toBe(-1);
+    }
   });
 
   it("are chosen with what to change, and the keyboard goes on from the next step", async () => {
     await show("options");
+    await press("Add a Note");
     type("What to change", " Keep the button. ");
     await press("Choose A");
     expect(sent()).toEqual([{ type: "designChoose", page: "p-closed", option: "A", note: "Keep the button." }]);
@@ -140,10 +141,22 @@ describe("two options", () => {
   it("keep what was written when the factory refuses", async () => {
     await show("options");
     host.act.mockRejectedValueOnce(new Error("No"));
+    await press("Add a Note");
     type("What to change", "Bigger");
     await press("Choose B");
     expect(screen.getByRole("textbox", { name: "What to change" })).toHaveValue("Bigger");
     expect(button("Options")).toHaveAttribute("aria-current", "step");
+  });
+
+  it("give the keyboard back when no note is written after all", async () => {
+    await show("options");
+    expect(screen.queryByRole("textbox", { name: "What to change" })).toBeNull();
+    await press("Add a Note");
+    const field = screen.getByRole("textbox", { name: "What to change" });
+    await waitFor(() => expect(field).toHaveFocus());
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(button("Add a Note")).toHaveFocus();
+    expect(screen.queryByRole("textbox", { name: "What to change" })).toBeNull();
   });
 
   it("have to be answered before a later step is shown", async () => {
@@ -158,16 +171,59 @@ describe("two options", () => {
 });
 
 describe("the chosen one", () => {
-  it("shows what was asked and what the Designer did, with the other kept small", async () => {
+  const notes = () => within(screen.getByRole("list", { name: "Notes on the design" })).getAllByRole("listitem");
+  const inNote = (at: number, name: string) => within(notes()[at]!).getByRole("button", { name });
+  const pressIn = (at: number, name: string) => act(async () => fireEvent.click(inNote(at, name)));
+
+  it("shows who wrote each note, and leaves the other option to its step", async () => {
     await show("chosen");
-    const notes = within(screen.getByRole("list", { name: "Notes on the design" })).getAllByRole("listitem");
-    expect(notes).toHaveLength(2);
-    expect(notes[0]).toHaveTextContent("Changed");
+    expect(notes().map((n) => n.querySelector("b")!.textContent)).toEqual(["Designer", "You"]);
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
     await press("Note 2");
-    expect(within(notes[1]!).getByRole("button", { name: "Reply" })).toBeInTheDocument();
-    await press(/Not chosen/);
+    expect(inNote(1, "Reply")).toBeInTheDocument();
+    await press("Options");
     await press("Choose B Instead");
     expect(page().choice!.chosen).toBe("B");
+  });
+
+  it("marks a note with its pin, from either of them", async () => {
+    await show("chosen");
+    fireEvent.mouseEnter(notes()[1]!);
+    expect(button("Note 2").className).toMatch(/pinOn/);
+    expect(button("Note 1").className).not.toMatch(/pinOn/);
+    fireEvent.mouseLeave(notes()[1]!);
+    expect(button("Note 2").className).not.toMatch(/pinOn/);
+    act(() => button("Note 1").focus());
+    expect(notes()[0]).toHaveAttribute("data-marked");
+    act(() => inNote(1, "Answer note 2").focus());
+    expect(notes()[0]).not.toHaveAttribute("data-marked");
+    expect(button("Note 2").className).toMatch(/pinOn/);
+  });
+
+  it("keeps the keyboard on a note that was answered or settled", async () => {
+    await show("chosen");
+    await press("Answer note 1");
+    await pressIn(0, "Reply");
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Reply to comment 1" }), { key: "Escape" });
+    expect(inNote(0, "Reply")).toHaveFocus();
+    await pressIn(0, "Reply");
+    type("Reply to comment 1", "Good");
+    await send("Reply to comment 1");
+    expect(sent().at(-1)).toEqual({ type: "designReply", comment: "n1", text: "Good" });
+    expect(inNote(0, "Reply")).toHaveFocus();
+    await pressIn(0, "Resolve");
+    expect(within(notes()[0]!).getByText("Resolved")).toBeInTheDocument();
+    expect(inNote(0, "Answer note 1")).toHaveFocus();
+  });
+
+  it("asks whether a change looks right without opening its note", async () => {
+    stage("chosen");
+    book = { ...book, comments: book.comments.map((c) => (c.id === "n1" ? { ...c, state: "changed" } : c)) };
+    render(<WorkDesign />);
+    await act(loadBook);
+    await pressIn(0, "Looks Right");
+    expect(sent()).toEqual([{ type: "designResolve", comment: "n1" }]);
+    expect(inNote(0, "Answer note 1")).toHaveFocus();
   });
 
   it("takes a note from the keyboard, in the middle, and gives the focus back", async () => {
@@ -199,6 +255,7 @@ describe("the chosen one", () => {
     expect(board.askLeadAbout).toHaveBeenCalledWith({
       label: "Shop closed message",
       text: "The design of Shop closed message, option A",
+      what: "design",
       task: 52,
     });
   });
@@ -210,12 +267,26 @@ describe("what was built", () => {
     expect(screen.getByText("Matches the design")).toBeInTheDocument();
     const shot = await screen.findByRole("img", { name: "Shop closed message, as it was built" });
     expect(shot.getAttribute("src")).toContain("data:image/svg+xml");
-    await press("Open in Browser");
-    expect(board.openWorkView).toHaveBeenCalledWith("browser");
-    await press("Looks Right");
-    expect(sent()).toEqual([{ type: "designAccept", page: "p-closed", candidate: "A" }]);
-    expect(screen.getByText("You said it looks right")).toBeInTheDocument();
+    await press("Open in the Browser");
+    expect(run).toHaveBeenCalledWith("factory.browser.open", { task: 52 });
+    // The Tester said so already.
     expect(screen.queryByRole("button", { name: "Looks Right" })).toBeNull();
+  });
+
+  it("is right when the person says so, whatever the Tester found", async () => {
+    await show("differs");
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Looks Right" })));
+    expect(sent()).toEqual([{ type: "designAccept", page: "p-closed", candidate: "A" }]);
+    expect(screen.getByText("You said it looks right")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Looks Right" })).toBeNull();
+  });
+
+  it("can't be said to look right before there is a picture of it", async () => {
+    await show("built");
+    await press(/^Photo menu/);
+    expect(screen.getByText("There is no picture of it yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Looks Right" })).toBeNull();
+    expect(button("Send Back With a Note")).toBeInTheDocument();
   });
 
   it("goes back with a note on the picture that was looked at", async () => {
@@ -240,7 +311,7 @@ describe("what was built", () => {
 });
 
 describe("how far a design is", () => {
-  const cardOf52 = (at: ShopStage) => shopCards(at)[0]!;
+  const cardOf52 = (at: ShopStage) => shopFactory(at).cards.find((c) => c.id === 52)!;
 
   it("follows the choice and the candidate", () => {
     for (const [at, step] of [
@@ -283,19 +354,32 @@ describe("how far a design is", () => {
   });
 });
 
-it("fits designs into the stage without making them larger", () => {
+it("fits designs into the stage, but not so small that they can't be read", () => {
   const phone = { width: 280, height: 500 };
-  expect(stageScale({ width: 2000, height: 2000 }, [phone, phone])).toBe(1);
-  expect(stageScale({ width: 328, height: 2000 }, [phone, phone])).toBeCloseTo(0.5);
-  expect(stageScale({ width: 2000, height: 380 }, [phone], 280, 130)).toBeCloseTo(0.5);
-  expect(stageScale({ width: 0, height: 0 }, [phone])).toBe(1);
+  const wide = { width: 1280, height: 800 };
+  const around = { gap: 48, words: 0, below: 0 };
+  const noted = { ...around, words: 280 };
+  const row = { under: false, stacked: false };
+  expect(stageFit({ width: 2000, height: 2000 }, [phone, phone], around)).toEqual({ scale: 1, ...row });
+  expect(stageFit({ width: 2000, height: 540 }, [phone], { ...noted, below: 130 })).toEqual({ scale: 0.82, ...row });
+  // A short stage is scrolled.
+  expect(stageFit({ width: 2000, height: 200 }, [phone, phone], around)).toEqual({ scale: 0.75, ...row });
+  // A narrow one has the words under the designs, then the designs under each other.
+  expect(stageFit({ width: 400, height: 2000 }, [phone], noted)).toEqual({ scale: 1, under: true, stacked: false });
+  expect(stageFit({ width: 400, height: 2000 }, [phone, phone], around)).toMatchObject({ scale: 1, stacked: true });
+  // A page for a desktop is read when it is smaller.
+  expect(stageFit({ width: 1328, height: 900 }, [wide, wide], around)).toEqual({ scale: 0.5, ...row });
+  expect(stageFit({ width: 0, height: 0 }, [phone], noted)).toEqual({ scale: 1, ...row });
 });
 
 it("keeps the zoom the person set until another step is shown", async () => {
   await show("chosen");
   await press("Zoom Out");
   expect(useWorkDesign.getState().zoom).toBe(0.75);
-  expect(screen.getByText("75%")).toBeInTheDocument();
+  await press("75%");
+  expect(useWorkDesign.getState().zoom).toBeNull();
+  expect(button("100%")).toBeInTheDocument();
+  await press("Zoom Out");
   await press("Options");
   expect(useWorkDesign.getState().zoom).toBeNull();
 });

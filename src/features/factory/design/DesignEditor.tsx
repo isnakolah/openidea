@@ -197,7 +197,7 @@ function CanvasFacts({ book }: { book: DesignBook }) {
       )}
       {page === WHOLE_BOOK ? (
         <Button size="small" variant="ghost" icon="plus" onClick={() => void addFiles()}>
-          Add designs
+          Add Designs
         </Button>
       ) : (
         <>

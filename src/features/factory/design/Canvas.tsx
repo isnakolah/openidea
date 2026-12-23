@@ -25,7 +25,8 @@ import { tx as translate, useTx } from "@/platform/i18n";
 import type { DesignComment, DesignPresence } from "@/platform/ipc";
 import { showStatusInfo } from "@/workbench/contributions";
 import { Icon, Spinner, tooltipAttrs } from "@/ui";
-import { voiceOf } from "../shared/ui";
+import { calledIn } from "../shared/mentions";
+import { useMembers } from "../shared/MessageText";
 import { anchorAt, pinOnScreen, type Anchor } from "./anchor";
 import { Composer } from "./Composer";
 import { stepComment } from "./model";
@@ -504,7 +505,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
           label={tx`Comment ${thread.number}`}
         >
           <ThreadMessages comment={thread} />
-          <ThreadActions comment={thread} />
+          <ThreadActions comment={thread} onResolved={() => root.current?.focus({ preventScroll: true })} />
         </Card>
       )}
       {writing && (
@@ -596,7 +597,7 @@ function Pin({ comment, at, open }: { comment: DesignComment; at: Point; open: b
   const tx = useTx();
   const place = usePlace(comment);
   const first = comment.messages[0];
-  const by = tx(voiceOf(first?.author ?? ""));
+  const by = tx(calledIn(first?.author ?? "", useMembers()));
   return (
     <button
       type="button"
