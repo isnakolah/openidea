@@ -15,6 +15,8 @@ pub struct MirroredTicket {
     pub url: String,
     pub state: TaskState,
     pub mirror: Mirror,
+    /// Who wrote its newest comment, and what.
+    pub last_comment: Option<(String, String)>,
 }
 
 /// A ticket the team already works on keeps its own card.
@@ -68,7 +70,7 @@ pub fn sync(c: &mut Change<'_>, tickets: Vec<MirroredTicket>) -> IdeResult<()> {
         if (task.card.title.clone(), task.card.state, task.card.mirror.clone(), task.card.external.clone()) != before {
             // A ticket that is new on the board has nothing to compare with.
             if let Some(mirror) = &before.2 {
-                outside::mirrored(task, &before.0, mirror, now);
+                outside::mirrored(task, &before.0, mirror, ticket.last_comment.as_ref(), now);
             }
             task.card.revision += 1;
             c.touch(id);
@@ -87,6 +89,43 @@ pub fn sync(c: &mut Change<'_>, tickets: Vec<MirroredTicket>) -> IdeResult<()> {
             m.gone = true;
         }
         task.card.revision += 1;
+        c.touch(id);
+    }
+    Ok(())
+}
+
+/// Where a ticket stands once the person moved it from here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MovedTicket {
+    pub key: String,
+    pub status: String,
+    pub category: Option<String>,
+    /// The column `status` maps to.
+    pub state: TaskState,
+}
+
+/// The person moved a ticket in Jira from here: its card shows it before Jira is read again. It is
+/// their own doing, so neither this nor that read marks the card as changed.
+pub fn moved(c: &mut Change<'_>, moved: &MovedTicket) -> IdeResult<()> {
+    let now = c.now_ms;
+    let of = |t: &TaskRecord| t.card.mirror.as_ref().is_some_and(|m| m.key == moved.key) || owned(t, &moved.key);
+    let found: Vec<u32> = c.state.tasks.values().filter(|t| of(t)).map(|t| t.card.id).collect();
+    for id in found {
+        let task = work::get_mut(c.state, id)?;
+        if let Some(read) = task.ticket_read.as_mut().filter(|r| r.key == moved.key) {
+            read.status.clone_from(&moved.status);
+            read.updated = None;
+        }
+        if let Some(mirror) = task.card.mirror.as_mut() {
+            mirror.status.clone_from(&moved.status);
+            mirror.category.clone_from(&moved.category);
+            mirror.updated = None;
+            enter(task, moved.state, now);
+            task.card.revision += 1;
+        }
+        if let Some(external) = task.card.external.as_mut().filter(|e| e.label == moved.key) {
+            external.state = Some(moved.status.clone());
+        }
         c.touch(id);
     }
     Ok(())

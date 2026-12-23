@@ -4,7 +4,7 @@
 //! Everything here is counted from the record and only reads it. The engine keeps the few things
 //! the rest of the record does not ([`Incident`]) and carries out what the person agrees to.
 
-use crate::engine::view::{digits, listed};
+use crate::engine::view::listed;
 use crate::engine::{ASKED, faultless};
 use crate::files::digest;
 use crate::limits::day;
@@ -13,7 +13,7 @@ use crate::policy::{self, word};
 use crate::retro::{self, Span, duration, given, short, times};
 use crate::state::{State, TaskRecord};
 use ide_core::{IdeError, IdeResult};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 const MINUTE: f64 = 60_000.0;
@@ -63,6 +63,8 @@ const PATHS: usize = 6;
 pub const FILE: &str = "learned.md";
 /// What the Lead's message about new suggestions carries as its change: the window links to Health.
 pub const MESSAGE: &str = "health";
+/// What the record says about an access that was given because the person agreed to it here.
+pub(crate) const AGREED: &str = "You agreed to it in Health.";
 
 // ---------------------------------------------------------------------------------------------
 // What is kept
@@ -77,14 +79,35 @@ pub struct Kept {
     pub noted: u32,
     /// What the person agreed to, oldest first.
     pub rules: Vec<Rule>,
+    /// What they agreed to and removed again: it can be put back as it was.
+    pub removed: Vec<Rule>,
     /// What they put off or did not want.
+    #[serde(deserialize_with = "readable")]
     pub answers: Vec<Answer>,
-    /// Suggestions that wait, by their ids.
-    pub waiting: Vec<String>,
     /// Patterns the Lead has told about.
     pub told: Vec<Pattern>,
     /// How much of the record was looked at last: without anything new there is no new pattern.
     pub seen: u64,
+}
+
+/// What an earlier version wrote differently is left out: a suggestion that was put off is made
+/// again, which is better than a record that does not open.
+fn readable<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Answer>, D::Error> {
+    let all = Vec::<serde_json::Value>::deserialize(from)?;
+    Ok(all.into_iter().filter_map(|a| serde_json::from_value(a).ok()).collect())
+}
+
+/// What keeps going wrong, by the pattern that shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HealthKind {
+    SameFailure,
+    SentBack,
+    Stopped,
+    Waiting,
+    Asked,
+    Refused,
+    Tool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -165,6 +188,8 @@ pub struct Rule {
     pub id: String,
     pub pattern: Pattern,
     pub fix: Fix,
+    #[serde(default)]
+    pub about: Option<HealthAbout>,
     /// The lesson that carries a [`Fix::Rule`].
     pub lesson: Option<String>,
     pub title: String,
@@ -180,6 +205,8 @@ pub struct Answer {
     /// Not wanted, rather than put off.
     pub refused: bool,
     pub at_ms: f64,
+    /// What was suggested, in the words of the record.
+    pub proposal: String,
     pub suggestion: HealthSuggestion,
 }
 
@@ -383,26 +410,35 @@ fn covering(targets: &BTreeSet<String>) -> Option<String> {
     (!common.is_empty()).then(|| format!("{}/**", common.join("/")))
 }
 
-/// Whether the person may give this once and for all. What is protected keeps coming to them.
+/// Whether the person may give this once and for all. What is protected keeps coming to them,
+/// also a command that is asked for under another name than running it.
 fn may_stand(state: &State, action: &str, target: &str) -> bool {
     policy::protected(state, action, target).is_none()
-        && (!policy::is_edit(action)
-            || policy::plain_path(target).is_some() && !policy::overlap(policy::AGREEMENT, target))
+        && if policy::is_edit(action) {
+            policy::plain_path(target).is_some() && !policy::overlap(policy::AGREEMENT, target)
+        } else {
+            policy::protected(state, "run", target).is_none()
+        }
+}
+
+impl Fix {
+    /// Whether this gives a member of `asks` exactly this: the same action on a part of the place
+    /// that was named, or the very same command.
+    pub(crate) fn gives(&self, asks: Role, action: &str, target: &str) -> bool {
+        let Fix::Access { role, action: may, target: at } = self else { return false };
+        *role == asks
+            && may.eq_ignore_ascii_case(action)
+            && if policy::is_edit(action) { policy::within(target, at) } else { target == at }
+    }
 }
 
 /// Whether the person agreed that members of this role do this without asking.
 pub(crate) fn allowed(state: &State, member: &str, task: u32, action: &str, target: &str) -> bool {
-    let Some(asks) = role_of(state, member) else { return false };
+    // Who is on the team counts, not what somebody is called.
+    let Some(asks) = state.member(member).map(|m| m.role) else { return false };
     let Some(record) = state.tasks.get(&task) else { return false };
     let edits = policy::is_edit(action);
-    let given = state.book.health.rules.iter().any(|r| match &r.fix {
-        Fix::Access { role, action: may, target: at } => {
-            *role == asks
-                && may.eq_ignore_ascii_case(action)
-                && if edits { policy::within(target, at) } else { target == at }
-        }
-        _ => false,
-    });
+    let given = state.book.health.rules.iter().any(|r| r.fix.gives(asks, action, target));
     // The place was opened, not the secret in it nor what this task agreed to leave alone.
     let kept_out = edits && record.must_not_touch.iter().any(|p| policy::overlap(p, target));
     given && !kept_out && may_stand(state, action, target)
@@ -424,8 +460,8 @@ fn refs(tasks: &BTreeSet<u32>) -> String {
     listed(&tasks.iter().map(|t| format!("#{t}")).collect::<Vec<_>>())
 }
 
-fn part_of(n: usize, of: usize) -> String {
-    format!("{n} of {}", digits(of, "task", "tasks"))
+fn part(hits: usize, of: usize) -> HealthMeasure {
+    HealthMeasure { hits: hits as u32, of: of as u32, ms: None }
 }
 
 fn average(spans: &[(u32, Span)]) -> f64 {
@@ -441,55 +477,53 @@ pub(crate) struct Found {
     pub pattern: Pattern,
     pub fix: Fix,
     pub suggestion: HealthSuggestion,
+    /// The same in the words of the record, which agents read: why, what is suggested, and the
+    /// change itself.
+    pub cause: String,
+    pub proposal: String,
+    pub change: String,
 }
 
 struct Told {
-    title: String,
+    about: HealthAbout,
     times: usize,
+    since_ms: f64,
     average_ms: Option<f64>,
     tasks: BTreeSet<u32>,
+    evidence: Vec<HealthEvidence>,
+    counted: HealthMeasure,
     cause: String,
     proposal: String,
-    evidence: Vec<HealthEvidence>,
-    note: String,
 }
 
-fn found(state: &State, pattern: Pattern, fix: Fix, since_ms: f64, told: Told) -> Found {
-    let everywhere = |paths: &[String], all: &str| if paths.is_empty() { all.to_owned() } else { listed(paths) };
-    let (kind, change, place) = match &fix {
-        Fix::Check { text, paths } => (
-            HealthFixKind::Check,
-            format!("check: {text}"),
-            if paths.is_empty() { "new tasks".into() } else { format!("new tasks in {}", listed(paths)) },
-        ),
-        Fix::Rule { text, paths } => (HealthFixKind::Rule, text.clone(), everywhere(paths, "every task")),
-        Fix::Member { role, count } => {
-            let was = state.team.iter().find(|s| s.role == *role).map_or(0, |s| s.count);
-            (HealthFixKind::Member, format!("{}s: {count}", word(*role)), format!("team, was {was}"))
-        }
+fn found(pattern: Pattern, fix: Fix, told: Told) -> Found {
+    let (kind, change) = match &fix {
+        Fix::Check { text, .. } => (HealthFixKind::Check, format!("check: {text}")),
+        Fix::Rule { text, .. } => (HealthFixKind::Rule, text.clone()),
+        Fix::Member { role, count } => (HealthFixKind::Member, format!("{}s: {count}", word(*role))),
         Fix::Access { role, action, target } => {
-            (HealthFixKind::Access, format!("allow {} {action} {target}", word(*role)), "permissions".into())
+            (HealthFixKind::Access, format!("allow {} {action} {target}", word(*role)))
         }
-        Fix::Skill { name, .. } => (HealthFixKind::Skill, format!("{name}: off"), "skills".into()),
+        Fix::Skill { name, .. } => (HealthFixKind::Skill, format!("{name}: off")),
     };
     let suggestion = HealthSuggestion {
         id: pattern.id(),
-        kind: pattern.kind,
+        about: told.about,
         fix: kind,
-        title: told.title,
         times: told.times as u32,
-        since_ms,
+        since_ms: told.since_ms,
         average_ms: told.average_ms,
         tasks: told.tasks.into_iter().collect(),
-        cause: told.cause,
-        proposal: told.proposal,
         evidence: told.evidence,
-        note: told.note,
-        change,
-        place,
+        counted: told.counted,
+        told: matches!(fix, Fix::Rule { .. }).then(|| change.clone()),
         put_off_ms: None,
     };
-    Found { pattern, fix, suggestion }
+    Found { pattern, fix, suggestion, cause: told.cause, proposal: told.proposal, change }
+}
+
+fn first(times: impl Iterator<Item = f64>) -> f64 {
+    times.fold(f64::INFINITY, f64::min)
 }
 
 fn failed_lines(failures: &[&Failure<'_>]) -> Vec<HealthEvidence> {
@@ -533,6 +567,8 @@ fn same_failure(state: &State, from: f64, now: f64) -> Vec<Found> {
     let mut out = Vec::new();
     for mut group in groups(&texts) {
         let named = short(failures[group[0]].what);
+        // The fullest account of it says the most about why.
+        let said = short(group.iter().map(|i| failures[*i].what).max_by_key(|w| w.len()).unwrap_or_default());
         group.sort_unstable();
         let those: Vec<&Failure> = group.iter().map(|i| &failures[*i]).collect();
         let tasks: BTreeSet<u32> = those.iter().map(|f| f.task).collect();
@@ -546,24 +582,23 @@ fn same_failure(state: &State, from: f64, now: f64) -> Vec<Found> {
         let (fix, proposal) = if known {
             let text = format!("Before you hand over, make sure of this. It sent {} back: {named}", refs(&tasks));
             let proposal = format!("Tell whoever starts a task{at} to make sure of it before handing over.");
-            (Fix::Rule { text, paths }, proposal)
+            (Fix::Rule { text, paths: paths.clone() }, proposal)
         } else {
             let proposal = format!("Add a check to every new task{at}: “{named}”.");
-            (Fix::Check { text: named.clone(), paths }, proposal)
+            (Fix::Check { text: named.clone(), paths: paths.clone() }, proposal)
         };
         out.push(found(
-            state,
             Pattern::new(HealthKind::SameFailure, named.clone()),
             fix,
-            from,
             Told {
-                title: "Sent back for the same reason".into(),
                 times: those.len(),
+                since_ms: first(those.iter().map(|f| f.at_ms)),
                 average_ms: None,
                 cause: format!("{} were handed over and came back for it: {named}.", refs(&tasks)),
                 proposal,
                 evidence: failed_lines(&those),
-                note: part_of(tasks.len(), of),
+                counted: part(tasks.len(), of),
+                about: HealthAbout::SameFailure { check: named, said, paths, known },
                 tasks,
             },
         ));
@@ -614,18 +649,17 @@ fn sent_back(state: &State, from: f64, now: f64) -> Option<Found> {
         ),
     };
     Some(found(
-        state,
         Pattern::new(HealthKind::SentBack, subject),
         fix,
-        from,
         Told {
-            title: "Tasks come back more than once".into(),
+            about: HealthAbout::SentBack { skill: skill.map(|s| s.name.clone()), passed: passed.len() as u32 },
             times: those.len(),
+            since_ms: first(those.iter().map(|f| f.at_ms)),
             average_ms: None,
             cause: format!("{} each came back at least twice. Repairing one thing left another.", refs(&tasks)),
             proposal,
             evidence: failed_lines(&those),
-            note: part_of(tasks.len(), judged.len()),
+            counted: part(tasks.len(), judged.len()),
             tasks,
         },
     ))
@@ -641,6 +675,11 @@ fn stopped(state: &State, from: f64, now: f64) -> Option<Found> {
         return None;
     }
     let mostly_stuck = stuck.last().filter(|_| stuck.len() > silent.len());
+    let about = HealthAbout::Stopped {
+        silent: silent.len() as u32,
+        stuck: stuck.len() as u32,
+        last: mostly_stuck.map(|i| i.task),
+    };
     let (text, proposal) = match mostly_stuck {
         None => (
             "Keep every command under 20 minutes: run a long build or test run in parts, and say what you do before \
@@ -666,18 +705,17 @@ fn stopped(state: &State, from: f64, now: f64) -> Option<Found> {
     }
     let evidence: Vec<&Incident> = all.iter().collect();
     Some(found(
-        state,
         Pattern::new(HealthKind::Stopped, if mostly_stuck.is_some() { "stuck" } else { "silent" }),
         Fix::Rule { text, paths: Vec::new() },
-        from,
         Told {
-            title: "Agents stop in the middle of their work".into(),
+            about,
             times: all.len(),
+            since_ms: first(all.iter().map(|i| i.at_ms)),
             average_ms: None,
             cause: format!("An agent {}.", listed(&parts)),
             proposal,
             evidence: incident_lines(&evidence),
-            note: part_of(tasks.len(), worked(state, from, now).len()),
+            counted: part(tasks.len(), worked(state, from, now).len()),
             tasks,
         },
     ))
@@ -712,27 +750,38 @@ fn waiting(state: &State, from: f64, now: f64) -> Vec<Found> {
             })
             .collect();
         let name = word(role);
-        let what = if role == Role::Tester { "Finished work" } else { "Work" };
+        let (most, on) = at_once(&waits);
         let are = if count == 1 { format!("There is one {name}") } else { format!("There are {count} {name}s") };
         let cause = format!("{are}, and {} waited until one was free, {} on average.", refs(&tasks), duration(took));
         out.push(found(
-            state,
             Pattern::new(HealthKind::Waiting, name),
             Fix::Member { role, count: count + 1 },
-            from,
             Told {
-                title: format!("{what} waits for a {name}"),
+                about: HealthAbout::Waiting { role, count, days: on, most },
                 times: waits.len(),
+                since_ms: first(waits.iter().map(|(_, s)| s.0)),
                 average_ms: Some(took),
                 cause,
                 proposal: format!("Have {} {name}s instead of {count}.", count + 1),
                 evidence,
-                note: "how long, by day".into(),
+                counted: HealthMeasure { hits: tasks.len() as u32, of: waits.len() as u32, ms: Some(took) },
                 tasks,
             },
         ));
     }
     out
+}
+
+/// The most tasks that waited at the same moment, and on how many days it came to that.
+fn at_once(waits: &[(u32, Span)]) -> (u32, u32) {
+    let mut by_day: BTreeMap<String, u32> = BTreeMap::new();
+    for (_, (began, _)) in waits {
+        let with = waits.iter().filter(|(_, (from, to))| from <= began && began < to).count() as u32;
+        let most = by_day.entry(day(*began)).or_default();
+        *most = with.max(*most);
+    }
+    let most = by_day.values().copied().max().unwrap_or_default();
+    (most, by_day.values().filter(|n| **n == most).count() as u32)
 }
 
 /// The person is asked for the same thing and always says yes.
@@ -751,19 +800,18 @@ fn asked(state: &State, from: f64, now: f64) -> Vec<Found> {
         let name = word(role);
         let (tasks, n) = (grants.iter().map(|g| g.task).collect(), grants.len());
         out.push(found(
-            state,
             Pattern::new(HealthKind::Asked, format!("{name}|{action}|{target}")),
             Fix::Access { role, action: grants[0].action.clone(), target: target.clone() },
-            from,
             Told {
-                title: "Asks you for the same permission".into(),
+                about: HealthAbout::Asked { role, action: grants[0].action.clone(), target: target.clone() },
                 times: n,
+                since_ms: first(grants.iter().map(|g| g.asked_ms)),
                 average_ms: None,
                 tasks,
                 cause: format!("To {action} `{target}`. You allowed it every time."),
                 proposal: format!("Let every {name} {action} `{target}` without asking."),
                 evidence: grant_lines(&grants),
-                note: format!("{n} asked, {n} allowed"),
+                counted: part(n, n),
             },
         ));
     }
@@ -789,21 +837,20 @@ fn refused(state: &State, from: f64, now: f64) -> Vec<Found> {
         let instead = last.note.as_deref().map(|n| format!(" {}", n.trim())).unwrap_or_default();
         let tasks: BTreeSet<u32> = declined.iter().map(|g| g.task).collect();
         out.push(found(
-            state,
             Pattern::new(HealthKind::Refused, format!("|{action}|{target}")),
             Fix::Rule {
                 text: format!("Do not ask to {action} {target}: it was declined {}.{instead}", times(declined.len())),
                 paths: Vec::new(),
             },
-            from,
             Told {
-                title: "Asks again for what was declined".into(),
+                about: HealthAbout::Refused { action: last.action.clone(), target: target.clone() },
                 times: declined.len(),
+                since_ms: first(declined.iter().map(|g| g.asked_ms)),
                 average_ms: None,
                 cause: format!("To {action} `{target}`. It was declined every time, and each new agent asks again."),
                 proposal: "Tell every agent when it starts, so that it takes another way at once.".into(),
                 evidence: grant_lines(&declined),
-                note: format!("{} asked, none allowed", grants.len()),
+                counted: part(0, grants.len()),
                 tasks,
             },
         ));
@@ -825,7 +872,6 @@ fn tool(state: &State, from: f64, now: f64) -> Vec<Found> {
         let those: Vec<&Incident> = group.iter().map(|i| &all[*i]).collect();
         let tasks: BTreeSet<u32> = those.iter().map(|i| i.task).collect();
         out.push(found(
-            state,
             Pattern::new(HealthKind::Tool, named.clone()),
             Fix::Rule {
                 text: format!(
@@ -834,15 +880,15 @@ fn tool(state: &State, from: f64, now: f64) -> Vec<Found> {
                 ),
                 paths: common_paths(state, &tasks),
             },
-            from,
             Told {
-                title: "The same tool keeps failing".into(),
+                about: HealthAbout::Tool { what: named.clone() },
                 times: those.len(),
+                since_ms: first(those.iter().map(|i| i.at_ms)),
                 average_ms: None,
                 cause: format!("Checks could not be run, although nothing was wrong with the work: {named}."),
                 proposal: "Tell whoever starts a task to look at this first.".into(),
                 evidence: incident_lines(&those),
-                note: part_of(tasks.len(), worked(state, from, now).len()),
+                counted: part(tasks.len(), worked(state, from, now).len()),
                 tasks,
             },
         ));
@@ -865,7 +911,7 @@ pub(crate) fn patterns(state: &State, now: f64) -> Vec<Found> {
     out
 }
 
-/// The patterns nobody has answered.
+/// The patterns nobody has answered: what waits in Health, for its page and for whoever counts it.
 pub(crate) fn open(state: &State, now: f64) -> Vec<Found> {
     let kept = &state.book.health;
     let mut out = patterns(state, now);
@@ -970,22 +1016,6 @@ pub(crate) fn measure(state: &State, pattern: &Pattern, from: f64, to: f64, new:
     }
 }
 
-fn metric(pattern: &Pattern) -> String {
-    let what = |subject: &str| {
-        let mut parts = subject.splitn(3, '|').skip(1);
-        format!("{} {}", parts.next().unwrap_or_default(), parts.next().unwrap_or_default())
-    };
-    match pattern.kind {
-        HealthKind::SameFailure => "Tasks sent back for it".into(),
-        HealthKind::SentBack => "Tasks sent back more than once".into(),
-        HealthKind::Stopped => "Tasks an agent stopped in".into(),
-        HealthKind::Tool => "Tasks it failed in".into(),
-        HealthKind::Waiting => format!("How long a task waits for a {}", pattern.subject),
-        HealthKind::Asked => format!("Asked you to {}", what(&pattern.subject)),
-        HealthKind::Refused => format!("Tasks that asked to {}", what(&pattern.subject)),
-    }
-}
-
 /// How a pattern stood before it is answered.
 pub(crate) fn before(state: &State, pattern: &Pattern, now: f64) -> HealthMeasure {
     measure(state, pattern, now - WINDOW, now + 1.0, false)
@@ -1011,11 +1041,11 @@ fn rules(state: &State, now: f64) -> Vec<HealthRule> {
         out.push(HealthRule {
             id: r.id.clone(),
             source: HealthSource::Change,
+            about: r.about.clone(),
             title: r.title.clone(),
             by: "You".into(),
             at_ms: r.at_ms,
             tasks: r.tasks.clone(),
-            metric: metric(&r.pattern),
             before: r.before.clone(),
             since: measure(state, &r.pattern, r.at_ms, now + 1.0, new),
         });
@@ -1025,11 +1055,11 @@ fn rules(state: &State, now: f64) -> Vec<HealthRule> {
             out.push(HealthRule {
                 id: p.id.clone(),
                 source: HealthSource::Proposal,
+                about: None,
                 title: p.title.clone(),
                 by: if state.changes.iter().any(|c| c.id == p.id) { "Lead" } else { "You" }.into(),
                 at_ms: retro.to_ms,
                 tasks: p.from.clone(),
-                metric: "Tasks sent back".into(),
                 before: finished(state, retro.to_ms - WINDOW, retro.to_ms, &[]),
                 since: finished(state, retro.to_ms, now + 1.0, &[]),
             });
@@ -1040,11 +1070,11 @@ fn rules(state: &State, now: f64) -> Vec<HealthRule> {
         out.push(HealthRule {
             id: l.id.clone(),
             source: HealthSource::Lesson,
+            about: None,
             title: l.text.clone(),
             by: l.by.clone(),
             at_ms: l.at_ms,
             tasks: l.task.into_iter().collect(),
-            metric: "Tasks sent back".into(),
             before: finished(state, l.at_ms - WINDOW, l.at_ms, &l.paths),
             since: HealthMeasure { hits: l.came_back.len() as u32, of: l.given.len() as u32, ms: None },
         });
@@ -1082,30 +1112,16 @@ fn recovered(state: &State, i: &Incident) -> bool {
 }
 
 fn repairs(state: &State, from: f64, to: f64) -> Vec<HealthRepair> {
+    use HealthRepairKind as R;
     use IncidentKind as K;
     let mut out = Vec::new();
-    for (kind, title, text, note) in [
-        (
-            K::Silent,
-            "An agent stopped answering",
-            "It gave no sign of life for half an hour. The factory started it again from its last saved step.",
-            "the step it was in",
-        ),
-        (
-            K::Crashed,
-            "The factory went down",
-            "It stopped without warning. Everyone at work was started again from the last saved step.",
-            "the step that was cut off",
-        ),
-        (
-            K::Environment,
-            "A check could not be run",
-            "Something outside the product stopped it. A Tester tried again and nothing went back to the Builder.",
-            "what it said",
-        ),
-        (K::NotStarted, "An agent could not be started", "The factory tried again until it did.", "what it said"),
-        (K::NotMerged, "A merge did not go through", "The factory tried again until it did.", "what it said"),
-        (K::Recreated, "A workspace was gone", "The factory made it anew from the task's branch.", "the task's branch"),
+    for (kind, shown) in [
+        (K::Silent, R::Silent),
+        (K::Crashed, R::Crashed),
+        (K::Environment, R::Environment),
+        (K::NotStarted, R::NotStarted),
+        (K::NotMerged, R::NotMerged),
+        (K::Recreated, R::Recreated),
     ] {
         let mut all = incidents(state, &[kind], from, to);
         all.retain(|i| recovered(state, i));
@@ -1117,40 +1133,40 @@ fn repairs(state: &State, from: f64, to: f64) -> Vec<HealthRepair> {
         };
         for mut group in groups.into_iter().filter(|g| !g.is_empty()) {
             group.sort_unstable();
-            let last = &all[group[group.len() - 1]];
-            let tasks: BTreeSet<u32> = group.iter().map(|i| all[*i].task).collect();
+            let those: Vec<&Incident> = group.iter().map(|i| &all[*i]).collect();
+            let last = those[those.len() - 1];
+            let role = |i: &Incident| i.member.as_deref().and_then(|m| role_of(state, m));
+            let tasks: BTreeSet<u32> = those.iter().map(|i| i.task).collect();
             out.push(HealthRepair {
                 id: format!("{kind:?}-{}", &digest(&last.what)[..12]).to_lowercase(),
-                title: title.into(),
-                times: group.len() as u32,
-                last_ms: last.at_ms,
+                kind: shown,
+                role: role(last).filter(|r| those.iter().all(|i| role(i) == Some(*r))),
+                at_ms: those.iter().map(|i| i.at_ms).collect(),
                 tasks: tasks.into_iter().collect(),
-                text: text.into(),
                 detail: last.what.clone(),
-                note: note.into(),
                 lesson: None,
             });
         }
     }
     // What it drew itself is told until it is forgotten, whenever that was.
     for l in state.book.lessons.iter().filter(|l| l.by == "Factory" && !l.retired) {
-        let told = match (l.given.len(), l.came_back.len()) {
-            (0, _) => "not told to anybody yet".to_owned(),
-            (n, back) => format!("told in {}, {back} came back all the same", digits(n, "task", "tasks")),
-        };
         out.push(HealthRepair {
             id: l.id.clone(),
-            title: "Learned from work that came back".into(),
-            times: 1,
-            last_ms: l.at_ms,
+            kind: R::Learned,
+            role: None,
+            at_ms: vec![l.at_ms],
             tasks: l.task.into_iter().collect(),
-            text: l.text.clone(),
-            detail: if l.paths.is_empty() { "every task".into() } else { l.paths.join(", ") },
-            note: told,
-            lesson: Some(l.id.clone()),
+            detail: l.paths.join(", "),
+            lesson: Some(HealthLesson {
+                id: l.id.clone(),
+                text: l.text.clone(),
+                given: l.given.len() as u32,
+                came_back: l.came_back.len() as u32,
+            }),
         });
     }
-    out.sort_by(|a, b| b.last_ms.total_cmp(&a.last_ms));
+    let last = |r: &HealthRepair| r.at_ms.last().copied().unwrap_or_default();
+    out.sort_by(|a, b| last(b).total_cmp(&last(a)));
     out
 }
 
@@ -1233,8 +1249,7 @@ pub(crate) fn learned(state: &State) -> Option<String> {
         let wanted = |l: &&Lesson| !l.retired && (l.by == "Factory") == drawn && !rules.contains(&l.id);
         state.book.lessons.iter().filter(wanted).map(line).collect()
     };
-    let not_wanted: Vec<String> =
-        kept.answers.iter().filter(|a| a.refused).map(|a| a.suggestion.proposal.clone()).collect();
+    let not_wanted: Vec<String> = kept.answers.iter().filter(|a| a.refused).map(|a| a.proposal.clone()).collect();
     let parts = [
         ("Agreed", agreed),
         ("Written down by the team", lessons(false)),
@@ -1263,16 +1278,17 @@ pub(crate) fn learned(state: &State) -> Option<String> {
 pub(crate) fn one_more(state: &State, role: Role, now: f64) -> Found {
     let count = state.team.iter().find(|s| s.role == role).map_or(0, |s| s.count);
     let told = Told {
-        title: String::new(),
+        about: HealthAbout::Waiting { role, count, days: 1, most: 1 },
         times: 0,
+        since_ms: now,
         average_ms: None,
         tasks: BTreeSet::new(),
+        evidence: Vec::new(),
+        counted: part(0, 0),
         cause: String::new(),
         proposal: "One more".into(),
-        evidence: Vec::new(),
-        note: String::new(),
     };
-    found(state, Pattern::new(HealthKind::Waiting, word(role)), Fix::Member { role, count: count + 1 }, now, told)
+    found(Pattern::new(HealthKind::Waiting, word(role)), Fix::Member { role, count: count + 1 }, told)
 }
 
 #[cfg(test)]

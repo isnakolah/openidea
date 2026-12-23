@@ -252,6 +252,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::Decide { .. }
         | A::UndoChange { .. }
         | A::AnswerSuggestion { .. }
+        | A::PutBack { .. }
         | A::SetLimits { .. }
         | A::SetDelegation { .. }
         | A::SetTeam { .. }
@@ -569,18 +570,22 @@ pub fn may_write(state: &State, member: &str, task: u32, path: &str) -> Access {
     if let Some(folder) = STEERING.iter().find(|folder| path.split('/').any(|part| part == **folder)) {
         return Access::Refused(format!("{folder} steers the agents themselves and is not part of any task"));
     }
+    let person = |g: &Grant| g.answered_by.as_deref() == Some("You");
+    let shut = protected(state, "edit", &path);
     let grant = state.grants.iter().find(|g| {
         g.task == task
             && g.state == GrantState::Active
             && is_edit(&g.action)
             && covers(&g.target, &path)
+            // A folder may hold what only the person can open.
+            && (shut.is_none() || person(g))
             // What the person allowed or was given for the task belongs to it; the rest to one member.
-            && (g.by == member || g.answered_by.as_deref() == Some("You") || g.until == crate::engine::THIS_TASK)
+            && (g.by == member || person(g) || g.until == crate::engine::THIS_TASK)
     });
     if let Some(grant) = grant {
         return Access::Grant(grant.id.clone());
     }
-    if let Some(why) = protected(state, "edit", &path) {
+    if let Some(why) = shut {
         return Access::Refused(format!("{path}: {why}"));
     }
     if let Some(rule) = record.must_not_touch.iter().find(|p| covers(p, &path)) {

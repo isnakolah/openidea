@@ -28,6 +28,7 @@ fn host() -> FactoryHost {
         enforces_limits: false,
         note: None,
         uncontained: None,
+        machine: None,
     }
 }
 
@@ -231,7 +232,7 @@ fn an_uncertain_commit_must_be_answered_when_it_touches_open_work() {
     assert_eq!((c.kind, c.required), (CorrectionKind::Attach, true));
     assert!(c.evidence.iter().any(|l| l.contains("src/layout/Image.tsx")));
     assert!(r.acceptable(r.setup.revision).is_err());
-    // "Not sure" is an answer: the commit stays unlinked and the factory may start.
+    // "Not Sure" is an answer: the commit stays unlinked and the factory may start.
     edit(&mut r, SetupEdit::Unsure { correction: c.id.clone() });
     assert!(r.acceptable(r.setup.revision).is_ok());
     assert!(r.setup.corrections[0].unsure && r.setup.corrections[0].answer.is_none());

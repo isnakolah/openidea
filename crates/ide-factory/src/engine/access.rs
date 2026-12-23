@@ -92,7 +92,7 @@ pub(super) fn ask(c: &mut Change<'_>, task: u32, action: &str, target: &str, why
             answered_ms: Some(c.now_ms),
             ended_ms: None,
             answered_by: Some("Factory".into()),
-            note: agreed.then(|| "You agreed to it in Health.".into()),
+            note: agreed.then(|| crate::health::AGREED.into()),
             used: None,
             revision: 1,
         });

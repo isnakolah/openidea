@@ -93,8 +93,10 @@ fn the_same_failure_in_three_tasks_asks_for_a_check() {
     let all = open(&s, NOW);
     let [found] = all.as_slice() else { panic!("{all:?}") };
     let shown = &found.suggestion;
-    assert_eq!((shown.kind, shown.fix, shown.times), (HealthKind::SameFailure, HealthFixKind::Check, 3));
-    assert_eq!((shown.tasks.as_slice(), shown.note.as_str()), ([1, 2, 5].as_slice(), "3 of 5 tasks"));
+    let HealthAbout::SameFailure { check, said, .. } = &shown.about else { panic!("{:?}", shown.about) };
+    assert_eq!((check.as_str(), said.as_str()), (EDGE, "It opens and Tested at each edge of the range"));
+    assert_eq!((shown.fix, shown.times, shown.since_ms), (HealthFixKind::Check, 3, T0));
+    assert_eq!((shown.tasks.as_slice(), &shown.counted), ([1, 2, 5].as_slice(), &part(3, 5)));
     assert_eq!(shown.evidence.len(), 3);
     assert!(shown.evidence[0].at_ms > shown.evidence[2].at_ms, "the newest first");
     let Fix::Check { text, paths } = &found.fix else { panic!("{:?}", found.fix) };
@@ -167,7 +169,9 @@ fn agents_that_stop_are_told_how_not_to() {
     note(&mut s, T0 + HOUR, IncidentKind::Stuck, 2, Some("Builder-1"), "The mail server is missing");
     let found = open(&s, NOW).remove(0);
     assert_eq!((found.pattern.kind, found.suggestion.times), (HealthKind::Stopped, 4));
-    assert_eq!(found.suggestion.cause, "An agent fell silent and was started again 3 times and got stuck once.");
+    assert_eq!(found.suggestion.about, HealthAbout::Stopped { silent: 3, stuck: 1, last: None });
+    assert!(found.suggestion.told.is_some(), "the words agents are told are shown");
+    assert_eq!(found.cause, "An agent fell silent and was started again 3 times and got stuck once.");
 }
 
 #[test]
@@ -182,6 +186,10 @@ fn long_waits_ask_for_one_more_of_the_role() {
     assert_eq!(found.suggestion.average_ms, Some(40.0 * MINUTE));
     let bars: Vec<f64> = found.suggestion.evidence.iter().filter_map(|e| e.ms).collect();
     assert_eq!(bars.last(), Some(&(30.0 * MINUTE)));
+    let about = |s: &State| open(s, NOW).remove(0).suggestion.about;
+    assert_eq!(about(&s), HealthAbout::Waiting { role: Role::Tester, count: 1, days: 2, most: 1 });
+    waited(&mut s, 4, T0 + 10.0 * MINUTE, 50.0);
+    assert_eq!(about(&s), HealthAbout::Waiting { role: Role::Tester, count: 1, days: 1, most: 2 });
 
     let mut short = state();
     for id in 1..=4 {
@@ -202,7 +210,7 @@ fn what_the_person_always_allows_need_not_be_asked() {
     grant(&mut s, 3, "flows/waiting.http", "You", GrantState::Ended);
     let found = open(&s, NOW).remove(0);
     assert_eq!(found.fix, Fix::Access { role: Role::Builder, action: "Edit".into(), target: "flows/**".into() });
-    assert_eq!(found.suggestion.note, "3 asked, 3 allowed");
+    assert_eq!(found.suggestion.counted, part(3, 3));
     let before = before(&s, &found.pattern, NOW);
     assert_eq!((before.hits, before.of), (3, 3));
 
@@ -217,16 +225,18 @@ fn what_the_person_always_allows_need_not_be_asked() {
 #[test]
 fn a_standing_access_opens_its_place_and_nothing_else() {
     let mut s = state();
+    s.members = crate::engine::members_of(&s.team, &s.limits);
     built(&mut s, 1, T0, &[]);
     let rule = |target: &str| Rule {
         id: "r".into(),
         pattern: Pattern::new(HealthKind::Asked, format!("Builder|edit|{target}")),
         fix: Fix::Access { role: Role::Builder, action: "Edit".into(), target: target.into() },
+        about: None,
         lesson: None,
         title: String::new(),
         at_ms: T0,
         tasks: vec![],
-        before: HealthMeasure { hits: 3, of: 3, ms: None },
+        before: part(3, 3),
     };
     s.book.health.rules.push(rule("flows/**"));
     assert!(allowed(&s, "Builder-1", 1, "edit", "flows/menu.http"));
@@ -238,6 +248,49 @@ fn a_standing_access_opens_its_place_and_nothing_else() {
     assert!(!allowed(&s, "Builder-1", 1, "edit", "flows/pay/card.http"));
     s.delegation.protected = vec!["flows/rules/**".into()];
     assert!(!allowed(&s, "Builder-1", 1, "edit", "flows/rules/a.http"));
+    // Neither the factory's agreement, a secret, nor somebody who is only called like a Builder.
+    s.book.health.rules = vec![rule("**")];
+    assert!(allowed(&s, "Builder-1", 1, "edit", "src/menu.ts"));
+    for target in [".openidea/factory/learned.md", "flows/.env", "/etc/hosts", "**"] {
+        assert!(!allowed(&s, "Builder-1", 1, "edit", target), "{target}");
+    }
+    assert!(!allowed(&s, "Builder-99", 1, "edit", "src/menu.ts"));
+    // It is this project's: another one has a record of its own.
+    let mut other = state();
+    built(&mut other, 1, T0, &[]);
+    assert!(!allowed(&other, "Builder-1", 1, "edit", "src/menu.ts"));
+}
+
+#[test]
+fn a_standing_access_to_a_command_is_to_that_command() {
+    let mut s = state();
+    s.members = crate::engine::members_of(&s.team, &s.limits);
+    built(&mut s, 1, T0, &[]);
+    let fix =
+        |action: &str, target: &str| Fix::Access { role: Role::Builder, action: action.into(), target: target.into() };
+    let stands = |s: &mut State, fix: Fix, action: &str, target: &str| {
+        s.book.health.rules = vec![Rule {
+            id: "r".into(),
+            pattern: Pattern::new(HealthKind::Asked, ""),
+            fix,
+            about: None,
+            lesson: None,
+            title: String::new(),
+            at_ms: T0,
+            tasks: vec![],
+            before: part(3, 3),
+        }];
+        allowed(s, "Builder-1", 1, action, target)
+    };
+    let seed = "npm run seed";
+    assert!(stands(&mut s, fix("Run", seed), "run", seed));
+    for (action, target) in [("run", "npm run seed -- --all"), ("run", "npm run"), ("read", seed), ("edit", seed)] {
+        assert!(!stands(&mut s, fix("Run", seed), action, target), "{action} {target}");
+    }
+    // What leaves this computer keeps coming to the person, whatever it is called.
+    let copy = "scp build.zip files:";
+    assert!(!stands(&mut s, fix("Run", copy), "run", copy));
+    assert!(!stands(&mut s, fix("Start", copy), "start", copy));
 }
 
 #[test]
@@ -268,7 +321,8 @@ fn a_tool_that_keeps_failing_is_looked_at_first() {
     assert_eq!((found.pattern.kind, found.suggestion.times), (HealthKind::Tool, 3));
     // It is over: the factory dealt with both by itself.
     let health = look(&s, &[T0 - DAY, T0 + DAY], NOW).unwrap();
-    assert_eq!(health.repairs.iter().map(|r| r.times).sum::<u32>(), 4);
+    assert_eq!(health.repairs.iter().map(|r| r.at_ms.len()).sum::<usize>(), 4);
+    assert!(health.repairs.iter().all(|r| r.kind == HealthRepairKind::Environment && r.role == Some(Role::Tester)));
     assert_eq!(health.repairs.len(), 2);
 }
 
@@ -326,4 +380,26 @@ fn the_incidents_that_are_kept_are_bounded() {
         note(&mut s, T0, IncidentKind::Silent, 1, None, "The start");
     }
     assert_eq!((s.book.health.incidents.len(), s.book.health.noted as usize), (INCIDENTS, INCIDENTS + 5));
+}
+
+#[test]
+fn answers_an_earlier_version_wrote_do_not_keep_the_record_shut() {
+    let mut old = serde_json::to_value(state()).unwrap();
+    old["book"]["health"] = serde_json::json!({
+        "incidents": [], "noted": 3, "waiting": ["x"], "told": [], "seen": 4,
+        "rules": [{
+            "id": "r", "pattern": { "kind": "asked", "subject": "Builder|edit|flows/**" },
+            "fix": { "type": "access", "role": "builder", "action": "Edit", "target": "flows/**" },
+            "lesson": null, "title": "Let every Builder edit flows/** without asking", "atMs": 1.0, "tasks": [],
+            "before": { "hits": 3, "of": 3, "ms": null },
+        }],
+        "answers": [{
+            "pattern": { "kind": "waiting", "subject": "Tester" }, "refused": false, "atMs": 1.0,
+            "suggestion": { "id": "waiting-1", "kind": "waiting", "title": "Finished work waits for a Tester" },
+        }],
+    });
+    let back: State = serde_json::from_value(old).unwrap();
+    assert!(back.book.health.answers.is_empty());
+    let shown = look(&back, &[T0, T0 + DAY], NOW).unwrap();
+    assert_eq!((shown.rules[0].about.as_ref(), shown.rules[0].title.contains("flows/**")), (None, true));
 }

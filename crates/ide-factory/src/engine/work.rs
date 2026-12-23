@@ -1719,6 +1719,10 @@ pub(super) fn go_back_to_work(c: &mut Change<'_>, id: u32) {
     if t.is_review() {
         return super::reviewing::taken_back(c, id);
     }
+    // Jira says where its ticket stands, whatever the team did or didn't do with it.
+    if t.is_mirror() {
+        return c.touch(id);
+    }
     let in_review =
         t.card.pull_request.as_ref().is_some_and(|p| {
             p.state == PullRequestState::Open && t.candidate().is_some_and(|k| k.letter == p.candidate)
@@ -2794,20 +2798,30 @@ pub(super) fn take_merge(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     let Some(conflict) = &task.conflict else {
         return Err(IdeError::invalid(format!("#{id} has nothing to merge by hand.")));
     };
-    if conflict.with_person {
-        return Ok(());
+    if !conflict.with_person {
+        if task.is_aside() || task.card.state != TaskState::Building {
+            return Err(IdeError::invalid(format!("#{id} is not being built now.")));
+        }
+        ask_to_merge(c, id);
     }
-    if task.is_aside() || task.card.state != TaskState::Building {
-        return Err(IdeError::invalid(format!("#{id} is not being built now.")));
-    }
-    ask_to_merge(c, id);
+    decide::merge_opened(c, id);
     Ok(())
+}
+
+/// Who brings a task together with its branch, and which of the lines both changed stay.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Merge {
+    ByPerson,
+    ByBuilder,
+    KeepBranch,
+    KeepTask,
 }
 
 /// The person answered who merges. Either way the Builder has it next: what comes out of a merge is
 /// checked again like any other work.
-pub(super) fn merge_answered(c: &mut Change<'_>, id: u32, merged: bool, note: Option<&str>) -> IdeResult<()> {
+pub(super) fn merge_answered(c: &mut Change<'_>, id: u32, how: Merge, note: Option<&str>) -> IdeResult<()> {
     let now = c.now_ms;
+    let merged = how == Merge::ByPerson;
     c.state.book.no_fault.remove(&id);
     let task = get_mut(c.state, id)?;
     let Some(conflict) = task.conflict.as_mut() else {
@@ -2831,6 +2845,11 @@ pub(super) fn merge_answered(c: &mut Change<'_>, id: u32, merged: bool, note: Op
              it over again.{place}"
         )
     };
+    match how {
+        Merge::KeepBranch => text.push_str(&format!(" Where both changed the same lines, keep what {branch} has.")),
+        Merge::KeepTask => text.push_str(&format!(" Where both changed the same lines, keep what #{id} has.")),
+        Merge::ByPerson | Merge::ByBuilder => {}
+    }
     if let Some(note) = note {
         text.push_str(&format!("\nThe person says: {note}"));
     }
@@ -2942,7 +2961,7 @@ pub(super) fn send_pins(c: &mut Change<'_>, id: u32, pins: Vec<PinDraft>) -> Ide
     Ok(())
 }
 
-/// "Ask for changes" on a result: the words start the next round.
+/// "Ask for Changes" on a result: the words start the next round.
 pub(super) fn ask_changes(c: &mut Change<'_>, id: u32, words: &str) -> IdeResult<()> {
     let words = words.trim();
     if words.is_empty() {

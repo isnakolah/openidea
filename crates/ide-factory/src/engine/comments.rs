@@ -294,6 +294,15 @@ pub(super) fn cut_off(c: &mut Change<'_>) {
 
 /// Works out what every comment is to the person now.
 pub(super) fn settle(c: &mut Change<'_>) {
+    let now = c.now_ms;
+    let settled = |d: &&Decision| d.state != DecisionState::Waiting && d.answered_ms == Some(now);
+    let over: Vec<String> = c.state.decisions.iter().filter(settled).map(|d| d.id.clone()).collect();
+    for k in c.state.tasks.values_mut().flat_map(|t| &mut t.comments) {
+        // "The Lead asks you" is over with the question it was said about.
+        if k.decision.as_ref().is_some_and(|d| over.contains(d)) {
+            k.doing = None;
+        }
+    }
     let mut moved: Vec<(u32, usize, TaskCommentState)> = Vec::new();
     for (id, task) in &c.state.tasks {
         for (at, k) in task.comments.iter().enumerate() {

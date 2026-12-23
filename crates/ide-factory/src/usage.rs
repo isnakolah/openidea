@@ -132,8 +132,7 @@ fn upsert(session: &mut SessionUse, turn: &TurnUse, task: &TaskRecord) {
     let calls = |t: &TurnUse| t.tools.iter().map(|u| u.calls).sum::<u32>();
     let Some(known) = session.turns.iter_mut().find(|t| t.started_ms == turn.started_ms) else {
         let state = phase(session.role, task.card.state);
-        let asked = task.rounds.iter().filter(|r| r.asked_ms <= turn.started_ms).count();
-        let again = asked > 1 && matches!(state, TaskState::Building | TaskState::Testing);
+        let again = came_back(task, turn.started_ms) && matches!(state, TaskState::Building | TaskState::Testing);
         session.turns.push(TurnUse { state, again, cost_usd: None, ..turn.clone() });
         return;
     };
@@ -143,6 +142,14 @@ fn upsert(session: &mut SessionUse, turn: &TurnUse, task: &TaskRecord) {
     if !settled && !same {
         *known = TurnUse { state: known.state, again: known.again, cost_usd: known.cost_usd, ..turn.clone() };
     }
+}
+
+/// Whether it had been sent back by then: by a Tester or the merge, or by the person as a new round.
+fn came_back(task: &TaskRecord, by_ms: f64) -> bool {
+    let asked = task.rounds.iter().filter(|r| r.asked_ms <= by_ms).count();
+    let moves = task.moves.iter().filter(|m| m.at_ms <= by_ms).map(|m| m.state);
+    let mut seen = moves.skip_while(|s| !matches!(s, TaskState::Testing | TaskState::Review));
+    asked > 1 || seen.any(|s| s == TaskState::Building)
 }
 
 /// Where the task is while somebody with this role works. Not the card's own state for those who
@@ -487,6 +494,20 @@ mod tests {
         take(&mut s, &session(Role::Designer, Some(1), turns(T0 + 2.0 * MIN)), None);
         let again = |i: usize| s.tasks[&1].uses[i].turns.iter().map(|t| t.again).collect::<Vec<_>>();
         assert_eq!((again(0), again(1)), (vec![false, true], vec![false, false]));
+    }
+
+    #[test]
+    fn work_after_the_tester_sent_it_back_is_marked() {
+        let mut s = with_task();
+        let to = |state, min: f64| TaskMove { state, at_ms: T0 + min * MIN };
+        use TaskState::{Building, NeedsYou, Testing};
+        // A question in between is no return.
+        s.tasks.get_mut(&1).unwrap().moves =
+            vec![to(Building, 0.0), to(NeedsYou, 2.0), to(Building, 3.0), to(Testing, 5.0), to(Building, 7.0)];
+        let turns = [1.0, 4.0, 8.0].map(|min| turn(min as u32, T0 + min * MIN, None, None)).to_vec();
+        take(&mut s, &session(Role::Builder, Some(1), turns), None);
+        let again: Vec<_> = s.tasks[&1].uses[0].turns.iter().map(|t| t.again).collect();
+        assert_eq!(again, [false, false, true]);
     }
 
     #[test]

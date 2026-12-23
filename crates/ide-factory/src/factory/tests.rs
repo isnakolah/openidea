@@ -80,6 +80,7 @@ fn host() -> FactoryHost {
         enforces_limits: false,
         note: None,
         uncontained: None,
+        machine: None,
     }
 }
 

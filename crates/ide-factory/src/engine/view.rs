@@ -181,7 +181,7 @@ pub(crate) fn talk_line(goal: &str) -> String {
 }
 
 /// The column of a card that needs the person: they answer, and it goes on from there.
-fn waits_in(task: &TaskRecord) -> Option<TaskState> {
+pub(crate) fn waits_in(task: &TaskRecord) -> Option<TaskState> {
     if task.card.state != TaskState::NeedsYou {
         return None;
     }
@@ -377,7 +377,7 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
         // The host knows this one.
         outside: None,
         tickets: state.book.tickets.clone(),
-        health_waiting: state.book.health.waiting.len() as u32,
+        health_waiting: crate::health::open(state, now).len() as u32,
         designs_waiting: state.design.pages.iter().filter(|p| design::waits(p)).count() as u32,
     }
 }

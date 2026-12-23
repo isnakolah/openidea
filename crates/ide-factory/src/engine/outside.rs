@@ -23,7 +23,13 @@ pub(super) fn mark(
 }
 
 /// What is different in a ticket the board only shows, once it was read again.
-pub(super) fn mirrored(task: &mut TaskRecord, title: &str, before: &Mirror, now: f64) {
+pub(super) fn mirrored(
+    task: &mut TaskRecord,
+    title: &str,
+    before: &Mirror,
+    last_comment: Option<&(String, String)>,
+    now: f64,
+) {
     let Some(after) = task.card.mirror.clone() else { return };
     let was = |id: u32| before.pull_requests.iter().find(|p| p.id == id).map(|p| p.status.as_str());
     let merged = after
@@ -37,6 +43,11 @@ pub(super) fn mirrored(task: &mut TaskRecord, title: &str, before: &Mirror, now:
     if before.status != after.status {
         let text = format!("Moved from {} to {}", before.status, after.status);
         return mark(task, JIRA, CardUpdateKind::Moved, None, text, now);
+    }
+    if let (Some((who, said)), Some(was)) = (last_comment, before.comments)
+        && after.comments.is_some_and(|n| n > was)
+    {
+        return mark(task, JIRA, CardUpdateKind::Comment, Some(who), super::talk::first_line(said), now);
     }
     let text = if task.card.title != title {
         "The title was changed".to_owned()
@@ -88,7 +99,7 @@ pub(super) fn ticket(task: &mut TaskRecord, ticket: &MirroredTicket, now: f64) -
             let text = format!("Moved from {} to {}", before.status, ticket.mirror.status);
             mark(task, JIRA, CardUpdateKind::Moved, None, text, now);
         }
-    } else {
+    } else if before.updated.is_some() {
         mark(task, JIRA, CardUpdateKind::Edited, None, "The ticket was changed".into(), now);
     }
     true
