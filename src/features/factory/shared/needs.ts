@@ -1,10 +1,10 @@
 /** Where the person is needed on one task. */
 import { executeAction } from "@/platform/actions";
-import { tx } from "@/platform/i18n";
+import { tx as txNow } from "@/platform/i18n";
 import type { Decision, FactorySnapshot, Member, TaskComment, TaskDetail } from "@/platform/ipc";
 import { isFixed, waitingDecisions } from "../board/model";
 import { showMessage } from "../task/open";
-import { authorOf, openReply } from "./comments";
+import { answeredIn, authorOf, openReply } from "./comments";
 import { openNeed } from "./NeedsBadge";
 import { inOneVoice } from "./voice";
 
@@ -33,7 +33,7 @@ function heldBy(decision: Decision, task: number, working: boolean): number | nu
 const plain = (text: string) => text.replace(/`/g, "").replace(/\s+/g, " ").trim();
 
 /** The comments of a task that wait for the person: what they are about to post, then who asks. */
-function ofComments(detail: TaskDetail, members: readonly Member[]): Need[] {
+function ofComments(detail: TaskDetail, members: readonly Member[], tx: typeof txNow): Need[] {
   const task = detail.card.id;
   const { review, mirror } = detail.card;
   const drafts: Need[] = [];
@@ -45,16 +45,17 @@ function ofComments(detail: TaskDetail, members: readonly Member[]): Need[] {
   for (const c of detail.comments ?? []) {
     if (c.source === "teamReview") continue;
     const jira = c.source === "jira";
-    const who = authorOf(c, members);
     if (c.state === "replyWaits" && c.draft && c.draft.postingMs === null) {
+      const to = c.text ? answeredIn(c) : undefined;
+      const name = to && authorOf(to, members);
       drafts.push({
         key: `draft:${c.draft.id}`,
         kind: "draft",
-        text: !c.text
+        text: !name
           ? tx("Your comment waits for your OK")
           : c.draft.by === "You"
-            ? tx`Your reply to ${who} waits for your OK`
-            : tx`A reply to ${who} waits for your OK`,
+            ? tx`Your reply to ${name} waits for your OK`
+            : tx`A reply to ${name} waits for your OK`,
         sub: jira ? tx("Not posted in Jira yet") : tx("Not posted on the pull request yet"),
         blocking: false,
         tip: tx`Open it in #${task}`,
@@ -78,6 +79,7 @@ function ofComments(detail: TaskDetail, members: readonly Member[]): Need[] {
       });
     } else if (c.state === "new" && !c.own && c.decision === null && (c.namesYou || !(review || mirror))) {
       // On work that is not the team's, others write to each other: only who names the person asks them.
+      const who = authorOf(c, members);
       asks.push({
         key: `asks:${c.id}`,
         kind: "asks",
@@ -95,7 +97,7 @@ function ofComments(detail: TaskDetail, members: readonly Member[]): Need[] {
 }
 
 /** The comment the Lead drafted for the task's Jira ticket, which only the person posts. */
-function ofTicket(factory: FactorySnapshot, key: string | null | undefined): Need[] {
+function ofTicket(factory: FactorySnapshot, key: string | null | undefined, tx: typeof txNow): Need[] {
   const draft = key ? factory.tickets?.find((t) => t.key === key)?.draft : null;
   if (!key || !draft) return [];
   return [
@@ -115,9 +117,15 @@ function ofTicket(factory: FactorySnapshot, key: string | null | undefined): Nee
 /**
  * Most urgent first: what holds work up, then the rest, each oldest first: the team's questions,
  * what the person is about to post in Jira or on a pull request, and who asks them there. The
- * comments are known once the task was read (`detail`).
+ * comments are known once the task was read (`detail`). A component that keeps the list gives its own
+ * `tx`, so that the list follows the language.
  */
-export function needsOf(factory: FactorySnapshot, task: number, detail?: TaskDetail | null): Need[] {
+export function needsOf(
+  factory: FactorySnapshot,
+  task: number,
+  detail?: TaskDetail | null,
+  tx: typeof txNow = txNow,
+): Need[] {
   if (isFixed(factory)) return [];
   const { decisions } = factory;
   const more = detail?.card.id === task ? detail.decisions.filter((d) => !decisions.some((o) => o.id === d.id)) : [];
@@ -140,8 +148,8 @@ export function needsOf(factory: FactorySnapshot, task: number, detail?: TaskDet
     });
   const own = detail?.card.id === task ? detail : null;
   const outside = [
-    ...(own ? ofComments(own, factory.members) : []),
-    ...ofTicket(factory, card?.ticket ?? card?.mirror?.key),
+    ...(own ? ofComments(own, factory.members, tx) : []),
+    ...ofTicket(factory, card?.ticket ?? card?.mirror?.key, tx),
   ];
   return [...needs.filter((n) => n.blocking), ...needs.filter((n) => !n.blocking), ...outside];
 }

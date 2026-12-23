@@ -246,5 +246,8 @@ describe("a comment from outside", () => {
     const { start, rest } = opening(blocksOf(`## Refunds\n\nThis is what we agreed.\n\n${steps}\n\n> Ask first`))!;
     expect(start.map((b) => b.type)).toEqual(["heading", "line"]);
     expect(holdsOf(rest)).toEqual({ tables: 0, steps: 12, points: 0, quotes: 1, code: 0, files: 0 });
+    // Files count where they are attached, also in a step.
+    const pictures = blocksOf("Look:\n\n1. ![before.png](https://jira.example.com/1)\n2. Then **[^after.png]**");
+    expect(holdsOf(pictures)).toMatchObject({ steps: 2, files: 2 });
   });
 });

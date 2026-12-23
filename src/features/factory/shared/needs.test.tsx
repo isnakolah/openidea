@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useMemo } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Decision, TaskState } from "@/platform/ipc";
+import { setLocale, useTx } from "@/platform/i18n";
+import type { Decision, FactorySnapshot, TaskDetail, TaskState } from "@/platform/ipc";
 import { comment, draftOf } from "../sample/comments";
 import { at } from "../sample/people";
 import { sentReview } from "../sample/review";
@@ -172,6 +174,43 @@ describe("what waits in Jira and on the pull request", () => {
     expect(needsOf(board, review.card.id, open)).toEqual([]);
     const named = { ...open, comments: [{ ...open.comments[0]!, namesYou: true }] };
     expect(needsOf(board, review.card.id, named).map((n) => n.text)).toEqual(["Ida Holm asks on the pull request"]);
+  });
+
+  it("names whom the reply is to under the person's own comment, not its author", () => {
+    const answer = { id: "r1", author: "Noor Bakr", role: null, atMs: at("09:35"), text: "Which one?", own: false };
+    const asked = comment("pr:8790:1:1", "pullRequest", "You", at("09:30"), "Guard it.", {
+      own: true,
+      state: "replyWaits",
+      replies: [answer],
+      draft: draftOf("The first.", { id: "d5" }),
+    });
+    const alone = { ...asked, id: "pr:8790:2:1", replies: [], draft: draftOf("And here.", { id: "d6" }) };
+    expect(needsOf(table("building", []), 52, built([asked, alone])).map((n) => n.text)).toEqual([
+      "Your reply to Noor Bakr waits for your OK",
+      "Your comment waits for your OK",
+    ]);
+  });
+
+  it("follows the language while it is shown", async () => {
+    function Kept({ factory, detail }: { factory: FactorySnapshot; detail: TaskDetail }) {
+      const tx = useTx();
+      const needs = useMemo(() => needsOf(factory, 52, detail, tx), [factory, detail, tx]);
+      return <NeedsYou needs={needs} />;
+    }
+    render(<Kept factory={factory()} detail={built([mine, anna])} />);
+    const rows = () => screen.getAllByRole("button").map((r) => r.textContent);
+    const english = rows();
+    try {
+      await act(async () => void (await setLocale("zh")));
+      expect(rows()).toEqual([
+        "first?在你回答之前，#52 无法继续",
+        "你给 Noor Bakr 的回复等待你确认尚未发布到拉取请求",
+        "Anna Lind 在 Jira 中提问不阻塞工作",
+      ]);
+    } finally {
+      await act(async () => void (await setLocale("en")));
+    }
+    expect(rows()).toEqual(english);
   });
 
   it("marks what waits for the person's OK as theirs to do", () => {

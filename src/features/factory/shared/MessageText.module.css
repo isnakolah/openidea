@@ -5,7 +5,7 @@
   gap: var(--space-2);
   min-width: 0;
   max-width: 640px;
-  line-height: 1.5;
+  line-height: 18px;
 }
 
 .blocks p {
@@ -74,7 +74,7 @@
 }
 
 /* What the writer marked as code; a name found in the text only changes its letters. */
-.code {
+.washed {
   margin-inline: 2px;
   --code-wash: color-mix(in srgb, var(--fg) 7%, transparent);
   border-radius: var(--radius-small);

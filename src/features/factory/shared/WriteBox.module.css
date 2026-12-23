@@ -1,0 +1,180 @@
+.box {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  border: 1px solid var(--border-popup);
+  border-radius: 10px;
+  background: var(--bg-app);
+  /* Under the page, which scrolls behind nothing */
+  width: calc(100% - 48px);
+  max-width: 712px;
+  box-sizing: border-box;
+  margin: 0 auto 8px;
+}
+
+.box:focus-within {
+  border-color: var(--focus-ring);
+}
+
+.box > textarea {
+  height: 34px;
+  max-height: 160px;
+  box-sizing: border-box;
+  padding: 8px 10px 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  line-height: 18px;
+  outline: none;
+  resize: none;
+}
+
+.box > textarea::placeholder {
+  color: var(--fg-muted);
+}
+
+.box > textarea:read-only {
+  color: var(--fg-secondary);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  height: 32px;
+  padding: 0 4px;
+  --icon-color: var(--fg-secondary);
+}
+
+.where {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 24px;
+  margin-left: 2px;
+  padding: 0 4px 0 6px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+
+.where > svg:first-child {
+  --icon-color: var(--fg-secondary);
+}
+
+.where[data-to="jira"] > svg:first-child {
+  --icon-color: var(--info);
+}
+
+.where[data-to="pullRequest"] > svg:first-child {
+  --icon-color: var(--syn-property);
+}
+
+.where > svg:last-child {
+  --icon-color: var(--fg-muted);
+}
+
+.where:hover,
+.where[aria-expanded="true"] {
+  background: var(--bg-hover);
+}
+
+.where:focus-visible,
+.undo:focus-visible,
+.send:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.hint {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undo {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+
+.undo:hover {
+  text-decoration: underline;
+}
+
+.send {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  --icon-color: currentColor;
+}
+
+.send:disabled {
+  background: var(--border-strong);
+  color: var(--fg-secondary);
+}
+
+/* Files that go with the words */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 4px 0 0;
+  padding: 0 8px;
+  list-style: none;
+}
+
+.chips > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 220px;
+  height: 22px;
+  padding-left: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  font-size: var(--fs-small);
+}
+
+.chips span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* In a narrow tab the page scrolls as one, and the box stays in reach over its end. */
+@container task-tab (max-width: 640px) {
+  .box {
+    position: sticky;
+    bottom: 8px;
+    z-index: 2;
+    width: calc(100% - 28px);
+    box-shadow: 0 8px 0 var(--bg-app);
+  }
+}

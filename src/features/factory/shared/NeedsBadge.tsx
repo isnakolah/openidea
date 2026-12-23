@@ -109,12 +109,14 @@ const inRecord = ({ factory, details }: ReturnType<typeof useFactory.getState>, 
   factory?.decisions.find((d) => d.id === id) ??
   (task === null ? undefined : details.get(task)?.decisions.find((d) => d.id === id));
 
-/** A card whose question was just answered has no bell any more: focus goes to the card. */
-function focusCard(card: HTMLElement | null, anchor: HTMLElement) {
+/** A card whose question was just answered has no bell any more: focus goes to the card's name, which opens it. */
+function focusCard(card: string | undefined, anchor: HTMLElement) {
   requestAnimationFrame(() => {
     const { activeElement, body } = anchor.ownerDocument;
     if (anchor.isConnected || (activeElement && activeElement !== body)) return;
-    card?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    // The answer may have moved the card to another column.
+    if (card)
+      anchor.ownerDocument.querySelector<HTMLElement>(`[data-card="${card}"] > button`)?.focus({ preventScroll: true });
   });
 }
 
@@ -147,7 +149,7 @@ function Question({ decision: asked, anchor }: Asked) {
   const choose = async (option: DecisionOption, note: string | null) => {
     if (busy) return;
     setBusy(true);
-    const card = anchor.closest<HTMLElement>("[data-card]");
+    const card = anchor.closest<HTMLElement>("[data-card]")?.dataset.card;
     const outcome = await answerDecision(decision, option.id, note);
     setBusy(false);
     if (outcome === "failed") return;

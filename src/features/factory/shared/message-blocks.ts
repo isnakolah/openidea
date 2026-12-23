@@ -8,8 +8,8 @@ export type Span =
   | { type: "message"; text: string; task: number; id: string }
   /** A file, a tool, an option, a commit: named without marks. `full` is what was written, when `text` is shorter. */
   | { type: "name"; text: string; full?: string }
-  /** Looks like a member's name. */
-  | { type: "person"; text: string }
+  /** Looks like a member's name, or like a Jira ticket's key. */
+  | { type: "person" | "ticket"; text: string }
   | { type: "link"; href: string; text: string }
   /** Attached where it was written; `href` when the text has its address. */
   | { type: "file"; text: string; href?: string }
@@ -68,7 +68,8 @@ const NAMES = new RegExp(
   "g",
 );
 
-const PERSON = /\b[A-Z][a-z]+-\d+\b/g;
+/** A standard is written like a ticket's key: "UTF-8", "SHA-256". */
+const PERSON = /\b(?:[A-Z][a-z]+|((?!(?:UTF|ISO|SHA|MD|RFC|CVE|AES|RSA|HTTP|GPT)-)[A-Z][A-Z0-9]+))-\d+\b/g;
 const isCommit = (word: string) => /^[0-9a-f]+$/.test(word);
 const LONG_PATH = 36;
 
@@ -108,7 +109,7 @@ const people = (text: string) =>
   split(
     text,
     PERSON,
-    (m) => [0, { type: "person", text: m[0] }, m[0].length],
+    (m) => [0, { type: m[1] ? "ticket" : "person", text: m[0] }, m[0].length],
     (t) => [{ type: "text", text: t }],
   );
 
@@ -479,7 +480,18 @@ export interface Holds {
   files: number;
 }
 
-const filesIn = (text: string): number => spansOf(text).filter((s) => s.type === "file").length;
+const filesIn = (spans: readonly Span[]): number =>
+  spans.reduce((n, s) => n + ("spans" in s ? filesIn(s.spans) : s.type === "file" ? 1 : 0), 0);
+
+/** The files attached anywhere in a part, also in a step or a quote. */
+function filesOf(b: Block): number {
+  const all = (blocks: readonly Block[]) => blocks.reduce((n, o) => n + filesOf(o), 0);
+  if (b.type === "line") return filesIn(spansOf(`${b.label} ${b.text}`));
+  if (b.type === "quote") return all(b.blocks);
+  if (b.type === "list") return b.items.reduce((n, item) => n + all(item.blocks), 0);
+  if (b.type === "table") return [b.header, ...b.rows].flat().reduce((n, cell) => n + filesIn(spansOf(cell)), 0);
+  return 0;
+}
 
 export function holdsOf(blocks: readonly Block[]): Holds {
   const out: Holds = { tables: 0, steps: 0, points: 0, quotes: 0, code: 0, files: 0 };
@@ -488,7 +500,7 @@ export function holdsOf(blocks: readonly Block[]): Holds {
     else if (b.type === "code") out.code++;
     else if (b.type === "quote") out.quotes++;
     else if (b.type === "list") out[b.ordered ? "steps" : "points"] += b.items.length;
-    else if (b.type === "line") out.files += filesIn(`${b.label} ${b.text}`);
+    out.files += filesOf(b);
   }
   return out;
 }

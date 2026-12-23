@@ -1,7 +1,7 @@
 /** Times, money and sizes as the factory writes them. */
 import { useEffect, useState } from "react";
 import type { FactoryHost } from "@/bindings";
-import { tx, useI18n } from "@/platform/i18n";
+import { tx, useI18n, useTx } from "@/platform/i18n";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -68,9 +68,11 @@ export function when(ms: number): string {
 
 /** Today's time alone; an older one with its day. */
 export function useStamp(): (ms: number) => string {
-  const now = useNow();
+  // "yesterday" follows the language.
+  useTx();
+  useNow();
   return (ms) => {
-    if (new Date(ms).toDateString() === new Date(now).toDateString()) return clock(ms);
+    if (daysAgo(ms) === 0) return clock(ms);
     const text = when(ms);
     return text.charAt(0).toUpperCase() + text.slice(1);
   };
@@ -81,6 +83,19 @@ export function whenShort(ms: number): string {
   const ago = daysAgo(ms);
   if (ago === 0) return tx`today ${clock(ms)}`;
   return ago === 1 ? tx("yesterday") : day(ms);
+}
+
+/** `whenShort` where today goes without saying: "08:52", "yesterday", "20 Dec". */
+export const clockOrDay = (ms: number): string => (daysAgo(ms) === 0 ? clock(ms) : whenShort(ms));
+
+/** How long ago in one unit, for where there is little room: "2 min", "5 h", "3 d". */
+export function age(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / MINUTE));
+  if (minutes < 60) return tx`${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return tx`${hours} h`;
+  const days = Math.floor(hours / 24);
+  return tx`${days} d`;
 }
 
 /** "$3.20"; "" when it is not known. */

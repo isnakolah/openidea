@@ -1,5 +1,6 @@
 /** Answering one waiting decision, by the revision that was read. */
-import { tx } from "@/platform/i18n";
+import { executeAction } from "@/platform/actions";
+import { t, tx } from "@/platform/i18n";
 import type { Decision, DecisionOption } from "@/platform/ipc";
 import { factoryClient } from "../client";
 import { loadTask, refreshFactory, useFactory } from "../store";
@@ -18,6 +19,11 @@ export async function answerDecision(
   option: string,
   note: string | null = null,
 ): Promise<AnswerOutcome> {
+  // Opening the merge decides nothing: the question waits until the person says that it is done.
+  if (option === "open" && decision.id.startsWith("merge-") && decision.task !== null) {
+    await executeAction("factory.task.merge", { task: decision.task });
+    return "done";
+  }
   try {
     await factoryClient().act({ type: "decide", decision: decision.id, revision: decision.revision, option, note });
     await readAgain(decision.task);
@@ -35,10 +41,10 @@ export async function answerDecision(
   }
 }
 
-/** The option that asks for words first ("Ask for changes", or the key of the ticket to link). */
+/** The option that asks for words first ("Ask for Changes", or the key of the ticket to link). */
 export const wantsWords = (option: DecisionOption) => option.id === "changes" || wantsTicket(option);
 
-/** "Link the ticket": its words are a ticket's key. */
+/** "Link the Ticket": its words are a ticket's key. */
 export const wantsTicket = (option: DecisionOption) => option.id === "link";
 
 const TICKET_KEY = /^[A-Z][A-Z0-9_]*-[1-9][0-9]*$/;
@@ -62,11 +68,30 @@ const DECLINES = new Set(["decline", "stop", "no", "keepAsItIs"]);
 /** What Escape answers; nothing when the question has no way to say no. */
 export const declining = (options: readonly DecisionOption[]) => options.find((o) => DECLINES.has(o.id));
 
-/** The recommendation first, declining last, the others as they were asked. */
+/** An answer as the person reads it. The factory's own are in English; an agent's stay as it wrote them. */
+export function answerWord(label: string): string {
+  if (label === "Open Pull Request") return t("factory.answer.openPullRequest");
+  const only = /^Allow for #(\d+) Only$/.exec(label);
+  if (only) return tx`Allow for #${only[1]} Only`;
+  const more = /^Raise to (.+)$/.exec(label);
+  if (more) return tx`Raise to ${more[1]}`;
+  const said = tx(label);
+  const side = said === label && /^Take (\S+)$/.exec(label);
+  return side ? tx`Take ${side[1]}` : said;
+}
+
+function answerDetail(detail: string): string {
+  const branch = /^The Builder keeps what (\S+) has, wherever both changed the same lines\.$/.exec(detail);
+  return branch ? tx`The Builder keeps what ${branch[1]} has, wherever both changed the same lines.` : tx(detail);
+}
+
+/** The recommendation first, declining last, the others as they were asked; in the person's language. */
 export function inOrder(options: readonly DecisionOption[]): DecisionOption[] {
   const no = declining(options);
   const rank = (o: DecisionOption) => (o.recommended ? 0 : o === no ? 2 : 1);
-  return [...options].sort((a, b) => rank(a) - rank(b));
+  return [...options]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((o) => ({ ...o, label: answerWord(o.label), detail: o.detail && answerDetail(o.detail) }));
 }
 
 export type DockKey = { type: "choose"; option: DecisionOption } | null;

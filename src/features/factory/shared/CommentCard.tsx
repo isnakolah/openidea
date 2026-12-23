@@ -4,7 +4,7 @@
  */
 import clsx from "clsx";
 import { useRef, useState, type ReactNode } from "react";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { Role } from "@/platform/ipc";
 import { Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import styles from "./CommentCard.module.css";
@@ -12,6 +12,7 @@ import { FileLabel } from "./FileLabel";
 import { useStamp } from "./format";
 import { WrittenText } from "./MessageText";
 import { PersonFace, RoleFace } from "./RoleFace";
+import { CodeText } from "./ui";
 
 export interface CommentReply {
   id: string;
@@ -70,7 +71,7 @@ const SOURCE = {
   teamReview: { icon: "eye", name: "Team review" },
 } as const;
 
-const REPLY = {
+export const REPLY = {
   jira: "Reply in Jira",
   pullRequest: "Reply on the Pull Request",
   teamReview: "Reply to the Reviewer",
@@ -87,7 +88,7 @@ function Mark({ mark }: { mark: CommentMark | null }) {
 }
 
 /** Who wrote it: a member of the team, the person, or somebody outside by their initials. */
-function AuthorFace({
+export function AuthorFace({
   author,
   role,
   source,
@@ -107,7 +108,7 @@ function Header({ view }: { view: CommentCardView }) {
   const where = (
     <>
       <Icon name={icon} size={14} />
-      {tx(name)}
+      <span>{tx(name)}</span>
       {from && <code>{from.label}</code>}
     </>
   );
@@ -119,35 +120,36 @@ function Header({ view }: { view: CommentCardView }) {
       {tag && (
         <span className={styles.tag} data-tone={tag.tone}>
           <i aria-hidden="true" />
-          {tag.label}
+          <span>{tag.label}</span>
         </span>
       )}
-      <span className={styles.grow} />
-      {from ? (
-        <button
-          type="button"
-          className={styles.source}
-          onClick={from.open}
-          {...tooltipAttrs(from.tip, undefined, true)}
-        >
-          {where}
-        </button>
-      ) : (
-        <span className={styles.source}>{where}</span>
-      )}
-      {file && (
-        <span className={styles.file}>
-          <FileLabel path={file.path} line={file.line} onOpen={file.open} title={tx("Open the line in Changes")} />
-        </span>
-      )}
-      {thread && (
-        <span
-          className={clsx(styles.thread, thread.closed && styles.threadClosed)}
-          {...tooltipAttrs(thread.tip, undefined, true)}
-        >
-          {thread.status}
-        </span>
-      )}
+      <span className={styles.where}>
+        {from ? (
+          <button
+            type="button"
+            className={styles.source}
+            onClick={from.open}
+            {...tooltipAttrs(from.tip, undefined, true)}
+          >
+            {where}
+          </button>
+        ) : (
+          <span className={styles.source}>{where}</span>
+        )}
+        {file && (
+          <span className={styles.file}>
+            <FileLabel path={file.path} line={file.line} onOpen={file.open} title={tx("Open the line in Changes")} />
+          </span>
+        )}
+        {thread && (
+          <span
+            className={clsx(styles.thread, thread.closed && styles.threadClosed)}
+            {...tooltipAttrs(thread.tip, undefined, true)}
+          >
+            {thread.status}
+          </span>
+        )}
+      </span>
     </header>
   );
 }
@@ -160,7 +162,9 @@ function Replies({ view }: { view: CommentCardView }) {
       <div>
         <p>
           <strong>{r.author}</strong>{" "}
-          <small>{[r.where, r.whenMs === null ? null : stamp(r.whenMs)].filter(Boolean).join(", ")}</small>
+          <small>
+            {[r.where, r.whenMs === null ? null : stamp(r.whenMs)].filter(Boolean).join(t("factory.comma"))}
+          </small>
         </p>
         <WrittenText text={r.body} onFile={view.openAttached} />
       </div>
@@ -202,7 +206,7 @@ function More({ actions }: { actions: readonly CommentAction[] }) {
   );
 }
 
-function Footer({ view }: { view: CommentCardView }) {
+function Footer({ view, answers }: { view: CommentCardView; answers?: ReactNode }) {
   const { state, source, more } = view;
   const mark = state.mark === undefined ? markOf(state.tone) : state.mark;
   const team = source === "teamReview";
@@ -212,7 +216,12 @@ function Footer({ view }: { view: CommentCardView }) {
         <Mark mark={mark} />
         {state.label}
       </span>
-      {state.note && <span className={styles.note}>{state.note}</span>}
+      {state.note && (
+        <span className={styles.note}>
+          <CodeText>{state.note}</CodeText>
+        </span>
+      )}
+      {answers}
       <span className={styles.grow} />
       <span className={styles.actions}>
         {view.reply && (
@@ -274,8 +283,16 @@ function Footer({ view }: { view: CommentCardView }) {
   );
 }
 
-/** `children`: a reply box, a draft that waits, answer buttons. */
-export function CommentCard({ view, children }: { view: CommentCardView; children?: ReactNode }) {
+/** `children`: a reply box, a draft that waits. `answers`: what the person can answer the team with, in the footer. */
+export function CommentCard({
+  view,
+  answers,
+  children,
+}: {
+  view: CommentCardView;
+  answers?: ReactNode;
+  children?: ReactNode;
+}) {
   const tx = useTx();
   return (
     <article
@@ -291,7 +308,7 @@ export function CommentCard({ view, children }: { view: CommentCardView; childre
           <Replies view={view} />
         </div>
       )}
-      <Footer view={view} />
+      <Footer view={view} answers={answers} />
       {children}
     </article>
   );
