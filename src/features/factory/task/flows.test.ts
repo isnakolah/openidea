@@ -7,6 +7,7 @@ import {
   coveredBy,
   flowCount,
   flowsFailed,
+  flowsLine,
   logOf,
   mismatchOf,
   queriesIn,
@@ -49,6 +50,11 @@ describe("the flows of a task", () => {
     // A task recorded before flows were kept has none.
     const { flows: _, ...old } = failing.detail;
     expect(flowCount(old as TaskDetail)).toBeNull();
+  });
+
+  it("say beside the task which step failed", () => {
+    expect(flowsLine(failing.detail)).toBe("Step 4 failed");
+    expect(flowsLine(passing.detail)).toBe("6 of 6 steps pass");
   });
 
   it("show the one that failed first, unless a link names another", () => {

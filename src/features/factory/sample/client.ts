@@ -246,6 +246,7 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
       return {
         next: {
           ...(linked ? withCard(factory, linked.card.id, { ticket: null }) : factory),
+          tickets: factory.tickets?.map((n) => ({ ...n, work: n.work?.filter((w) => w.change !== action.change) })),
           plan: {
             ...factory.plan,
             changes: factory.plan.changes.map((c) => (c.id === action.change ? { ...c, undone: true } : c)),

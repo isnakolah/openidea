@@ -13,8 +13,7 @@ import { tokenSpans, type SourceToken } from "@/ui/tokenSpans";
 import { factoryClient } from "../client";
 import { useSaySeen } from "../place/seen";
 import { clock } from "../shared/format";
-import { personLabel } from "../shared/ui";
-import { useFactory } from "../store";
+import { whoIn } from "./checksModel";
 import { askKey, useFlowAsks } from "./flowActions";
 import { useFlowRuns, type LiveRun } from "./flowRuns";
 import {
@@ -519,11 +518,10 @@ function Flows({ detail, flows }: { detail: TaskDetail; flows: readonly TaskFlow
   const selected = Math.min(chosen ?? failedStep(steps) ?? 0, Math.max(steps.length - 1, 0));
   useSaySeen(`task:${task}:flows`, steps.length ? tx`Flow, step ${selected + 1}` : null);
   const mine = live.find((r) => r.agent === null);
-  const tester = useFactory((s) => s.factory?.members.find((m) => m.name === flow.run?.by));
   const by = mine
     ? tx`You, ${clock(mine.startedMs)}`
     : flow.run && !flow.run.stale
-      ? tx`${personLabel(flow.run.by, tester)}, ${clock(flow.run.atMs)}`
+      ? tx`${whoIn(detail, flow.run.by)}, ${clock(flow.run.atMs)}`
       : "";
   const run = () => void executeAction("factory.flows.run", { task, file: flow.file, env });
   const onKeyDown = (e: KeyboardEvent) => {

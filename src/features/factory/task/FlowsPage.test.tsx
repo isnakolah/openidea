@@ -58,7 +58,7 @@ describe("a flow that failed", () => {
     expect(steps()[3]).toHaveTextContent("201");
     expect(within(steps()[3]!).getByRole("img", { name: "failed" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Failed at step 4");
-    expect(screen.getByText("Tester 1, 14:36")).toBeInTheDocument();
+    expect(screen.getByText("Tester, 14:36")).toBeInTheDocument();
   });
 
   it("shows what was expected, what came, and what it did in the database", async () => {
