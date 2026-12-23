@@ -112,7 +112,10 @@ fn awaited(s: &State) -> bool {
 impl Listed {
     fn of(root: &Path, s: &State) -> Self {
         let open = s.tasks.values().filter(|t| !t.is_aside());
-        let moving = |t: TaskState| matches!(t, TaskState::Planned | TaskState::Building | TaskState::Testing);
+        // Somebody has to read the pull request of a task in review: its comments and its merge move the task on.
+        let moving = |t: TaskState| {
+            matches!(t, TaskState::Planned | TaskState::Building | TaskState::Testing | TaskState::Review)
+        };
         let running = s.members.iter().filter(|m| m.task.is_some()).count() as u32;
         Self {
             root: root.to_path_buf(),
@@ -761,5 +764,25 @@ pub fn is_design(action: &FactoryAction) -> bool {
 pub async fn design_changed(factory: &Factory, paths: &FactoryPaths) {
     if let Err(e) = design::sync(factory, paths).await {
         tracing::warn!("factory: writing the design book: {}", e.message);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_factory_goes_on_while_a_pull_request_is_in_review() {
+        let mut s = State::new("p", "Shop", "web");
+        let active = |s: &State| Listed::of(Path::new("/shop"), s).active;
+        assert!(!active(&s), "there is nothing to do yet");
+        s.tasks.insert(1, ide_factory::state::TaskRecord::new(1, "Pay", 0.0));
+        for (state, goes_on) in [(TaskState::Review, true), (TaskState::NeedsYou, false), (TaskState::Done, false)] {
+            s.tasks.get_mut(&1).unwrap().card.state = state;
+            assert_eq!(active(&s), goes_on, "{state:?}");
+        }
+        s.tasks.get_mut(&1).unwrap().card.state = TaskState::Review;
+        s.paused = true;
+        assert!(!active(&s), "a paused factory stays off");
     }
 }
