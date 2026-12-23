@@ -5,7 +5,7 @@ import { AGENTS_WINDOW, toolWindowService } from "@/workbench/contributions";
 import { setNow } from "../../shared/format";
 import { useFactory } from "../../store";
 import { at, busy, member, team } from "../people";
-import type { Scene, Scenes } from "../scene";
+import type { Scene, Scenes } from "../current";
 import {
   card,
   coinCard,
@@ -196,8 +196,8 @@ function Morning(): Scene {
     why: "Every check passed on Version 9. Guests would see the new checkout and get a confirmation email. Publishing is always yours. The team keeps working either way.",
     options: [
       { id: "publish", label: "Publish Version 9", detail: null, recommended: true },
-      { id: "try", label: "Try it first", detail: null, recommended: false },
-      { id: "decline", label: "Not now", detail: null, recommended: false },
+      { id: "try", label: "Try It First", detail: null, recommended: false },
+      { id: "decline", label: "Not Now", detail: null, recommended: false },
     ],
   });
   return scene("08:30", {
@@ -521,7 +521,7 @@ function Decisions3(): Scene {
     why: "All 4 checks passed. No check can say if dragging feels right, so this one is yours.",
     options: [
       { id: "keep", label: "Keep", detail: "It lands as the next version.", recommended: true },
-      { id: "changes", label: "Ask for changes", detail: "Your words start a new round.", recommended: false },
+      { id: "changes", label: "Ask for Changes", detail: "Your words start a new round.", recommended: false },
       { id: "stop", label: "Stop", detail: "Work ends. What was built is kept aside.", recommended: false },
     ],
   });
@@ -530,7 +530,7 @@ function Decisions3(): Scene {
     task: 54,
     options: [
       { id: "publish", label: "Publish", detail: null, recommended: true },
-      { id: "decline", label: "Not now", detail: null, recommended: false },
+      { id: "decline", label: "Not Now", detail: null, recommended: false },
     ],
   });
   return scene(
@@ -668,8 +668,8 @@ function PullRequests(): Scene {
     why: "Finished work lands through a pull request, and its branch is named after the ticket. Write the key of an existing ticket. The factory never makes one.",
     recommendation: "Link CRT-731",
     options: [
-      { id: "link", label: "Link the ticket", detail: "Write its key, such as CRT-719.", recommended: true },
-      { id: "stop", label: "Set it aside", detail: "It does not start.", recommended: false },
+      { id: "link", label: "Link the Ticket", detail: "Write its key, such as CRT-719.", recommended: true },
+      { id: "stop", label: "Set It Aside", detail: "It does not start.", recommended: false },
     ],
   });
   const open = decision("d43", "Table plan drag is ready. Open its pull request?", HM("11:06"), {
@@ -686,11 +686,11 @@ function PullRequests(): Scene {
     options: [
       {
         id: "open",
-        label: "Open the pull request",
+        label: "Open Pull Request",
         detail: "The branch is pushed and the pull request opened.",
         recommended: true,
       },
-      { id: "changes", label: "Ask for changes", detail: "Your words start a new round.", recommended: false },
+      { id: "changes", label: "Ask for Changes", detail: "Your words start a new round.", recommended: false },
       { id: "stop", label: "Stop", detail: "Work ends. What was built is kept aside.", recommended: false },
     ],
   });

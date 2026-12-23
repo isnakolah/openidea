@@ -19,9 +19,10 @@ import {
   usage,
   withOwnEdit,
 } from "../manage";
-import { withLimits } from "../limits";
+import { orders } from "../board";
+import { inUse, ordersCleanup } from "../limits";
 import { at } from "../people";
-import type { Scene, Scenes } from "../scene";
+import type { Scene, Scenes } from "../current";
 import { card, paymentRule, tableForTwo } from "../table";
 import { task42 } from "../task42";
 
@@ -61,8 +62,12 @@ const limited = () =>
 
 export const manageScenes: Scenes = {
   Resources: () => over(at("10:10"), limited(), () => executeAction("factory.limits.open"), { cleanup: cleaning() }),
-  Limits: () => over(at("10:10"), withLimits(), () => executeAction("factory.limits.open"), { dark: true }),
-  LimitsFull: () => over(at("10:10"), withLimits(true), () => executeAction("factory.limits.open")),
+  Limits: () =>
+    over(at("15:06"), orders(), () => executeAction("factory.limits.open"), { cleanup: ordersCleanup(), dark: true }),
+  LimitsFull: () =>
+    over(at("15:06"), orders(inUse(tableForTwo(), true)), () => executeAction("factory.limits.open"), {
+      cleanup: ordersCleanup(),
+    }),
   Usage: () => over(at("10:10"), limited(), () => executeAction("factory.manage.usage"), { cleanup: cleaning() }),
   Delegation: () =>
     over(at("10:30"), tableForTwo({ usage: usage(), ...delegated() }), () =>

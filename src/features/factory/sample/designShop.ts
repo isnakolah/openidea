@@ -5,13 +5,14 @@ import type {
   DesignComment,
   DesignFrame,
   DesignPage,
+  FactorySnapshot,
   TaskCard,
   TaskDetail,
 } from "@/platform/ipc";
+import { orders } from "./board";
 import { comment, frame, page } from "./design";
 import * as pages from "./designPages";
 import { at } from "./people";
-import { card } from "./table";
 import { detailOf } from "./task-parts";
 
 /** How far the message of the closed shop is. */
@@ -20,14 +21,14 @@ export type ShopStage = "options" | "chosen" | "built" | "differs";
 /** The Tester's screenshots, by digest. */
 export const shopTexts: Record<string, string> = {
   "shop-built": pages.closedShot(),
-  "shop-differs": pages.closedShot(150),
+  "shop-differs": pages.closedShot(140),
 };
 
 const NOTES: readonly DesignComment[] = [
-  comment("n1", "p-closed", "f-closed-a", 1, [1, 0.14], "changed", [
+  comment("n1", "p-closed", "f-closed-a", 1, [1, 0.148], "open", [
     ["Designer", "15:10", "The banner uses the warning colour the app already has for sold-out dishes."],
   ]),
-  comment("n2", "p-closed", "f-closed-a", 2, [0, 0.92], "open", [
+  comment("n2", "p-closed", "f-closed-a", 2, [0, 0.912], "open", [
     ["You", "15:12", "Keep the button. Ordering for tomorrow is the point."],
   ]),
 ];
@@ -72,10 +73,24 @@ const closed = (stage: ShopStage): DesignPage => {
   });
 };
 
-const drawn = (id: string, on: string, title: string, column: number, html: string, over: Partial<DesignFrame> = {}) =>
-  frame(id, on, title, [column * 340, 0, 280, 500], html, over);
+/** Each screen of the design draws its phones as large as they fit there. */
+const PHONES: Record<ShopStage, readonly [number, number]> = {
+  options: [248, 440],
+  chosen: [280, 500],
+  built: [224, 400],
+  differs: [224, 400],
+};
 
 export function shopDesign(stage: ShopStage): DesignBook {
+  const [width, height] = PHONES[stage];
+  const drawn = (
+    id: string,
+    on: string,
+    title: string,
+    column: number,
+    html: string,
+    over: Partial<DesignFrame> = {},
+  ) => frame(id, on, title, [column * 340, 0, width, height], html, over);
   return {
     revision: 12,
     entries: [],
@@ -104,23 +119,26 @@ export function shopDesign(stage: ShopStage): DesignBook {
   };
 }
 
-export function shopCards(stage: ShopStage): TaskCard[] {
-  const now: Partial<TaskCard> =
-    stage === "options"
-      ? { state: "needsYou", line: "The Designer drew two. One of them is built.", people: ["Designer"] }
-      : stage === "chosen"
-        ? { state: "building", line: "Building the banner over the menu.", people: ["Builder-1"] }
-        : { state: "testing", line: "Candidate A is held beside its design.", people: ["Tester-1"], candidate: "A" };
-  return [
-    card(52, { title: "Shop closed message", size: "medium", ticket: "CRT-733", ...now }),
-    card(45, { title: "Photo menu", state: "done", candidate: "A", version: 7, people: ["Builder-2"] }),
-    card(43, { title: "Table plan", state: "testing", candidate: "B", people: ["Tester-2"] }),
-    card(50, { title: "Card deposits", state: "needsYou", people: ["Lead"] }),
-  ];
+const now52: Record<ShopStage, Partial<TaskCard>> = {
+  options: { waitsIn: "building", candidate: null, pullRequest: null, checksPassed: 0 },
+  chosen: { waitsIn: "building", candidate: null, pullRequest: null, checksPassed: 0 },
+  built: { state: "testing", candidate: "A", people: ["Tester-1"], line: "Candidate A is held beside its design" },
+  differs: { state: "testing", candidate: "A", people: ["Tester-1"], line: "Candidate A is held beside its design" },
+};
+
+/** The board of the orders app, with #52 as far as its design. */
+export function shopFactory(stage: ShopStage): FactorySnapshot {
+  const board = orders({ designsWaiting: stage === "options" ? 1 : 0, healthWaiting: 3 });
+  const asks = stage === "options" || stage === "chosen";
+  return {
+    ...board,
+    cards: board.cards.map((c) => (c.id === 52 ? { ...c, ...now52[stage] } : c)),
+    decisions: board.decisions.filter((d) => asks || d.task !== 52),
+  };
 }
 
 export function shopTasks(stage: ShopStage): Record<number, TaskDetail> {
-  const cards = shopCards(stage);
+  const cards = shopFactory(stage).cards.filter((c) => [52, 50, 45, 43].includes(c.id));
   const says: Record<number, readonly string[]> = {
     52: [
       "The guest sees at once that the shop is closed.",

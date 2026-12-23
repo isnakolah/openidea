@@ -1,0 +1,77 @@
+/** What the person and the Lead said to each other, at the times the pages of the design show. */
+import type { Message } from "@/platform/ipc";
+import { delivery, say } from "./task-parts";
+
+const said = (id: string, author: string, time: string, text: string, over: Partial<Message> = {}) =>
+  say(id, author, time, text, { task: null, ...over });
+
+function asked(how: "answered" | "queued"): Message {
+  const answer = how === "answered" ? { answer: "talk:3" } : {};
+  return said("talk:2", "You", "15:05", "what is holding up the staff view?", {
+    deliveries: [delivery("Lead", "Lead", how, "15:05", answer)],
+  });
+}
+
+const opening = () =>
+  said(
+    "talk:1",
+    "Lead",
+    "15:04",
+    "What waits for you stays on top of the message box until you answer it. Everything else keeps moving.",
+    { kind: "told" },
+  );
+
+/** Until 15:05. */
+export const firstTalk = (): Message[] => [
+  opening(),
+  asked("answered"),
+  said("talk:3", "Lead", "15:05", "#53 waits for a free Builder. #49 is closest to done, about 20 minutes.", {
+    kind: "told",
+    replyTo: "talk:2",
+  }),
+];
+
+/** While the Lead doesn't answer. */
+export const heldTalk = (): Message[] => [opening(), asked("queued")];
+
+export const leadTalk = (): Message[] => [
+  ...firstTalk(),
+  said(
+    "talk:4",
+    "Lead",
+    "15:06",
+    "Two things changed in Jira. CRT-741 was raised to High, so #45 goes ahead of #44. Ida Holm commented on CRT-733; it is on #52.",
+    { kind: "told" },
+  ),
+  said("talk:5", "Lead", "15:06", "3 suggestions wait in Health.", { kind: "told", change: "health" }),
+];
+
+/** The person wrote from #52 for the team of #50; `message` is what became of it there. */
+export const handoverTalk = (message: string): Message[] => [
+  ...firstTalk(),
+  said("talk-1", "You", "15:07", "how is the deposits task going? tell its Builder that cash stays as it is", {
+    about: { label: "#52 Refuse orders after closing", task: 52, ticket: null, file: null, quote: null },
+    passed: [{ task: 50, to: "builder", message }],
+    deliveries: [delivery("Lead", "Lead", "answered", "15:07", { answer: "talk-2" })],
+  }),
+  said(
+    "talk-2",
+    "Lead",
+    "15:07",
+    "#50 is in Building, as of 15:04. The card rule is written and its 4 tests pass. It waits for you: the Builder wants to change a payment rule.",
+    { kind: "told", replyTo: "talk-1" },
+  ),
+];
+
+/** Before anything is planned, and while the first tickets are read. */
+export const startTalk = (reading: boolean): Message[] => [
+  said(
+    "talk:0",
+    "Lead",
+    "09:00",
+    reading
+      ? "I am reading your Jira tickets. Cards appear as I go, and I will say here when one needs you."
+      : "Nothing is planned yet. Tell me what you want built, or hand me one of your Jira tickets.",
+    { kind: "told" },
+  ),
+];

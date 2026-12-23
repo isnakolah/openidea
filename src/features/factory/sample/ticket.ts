@@ -1,11 +1,24 @@
 /** The page of a Jira ticket, as the design's Ticket screens show it. */
 import { executeAction } from "@/platform/actions";
-import type { JiraComment, JiraDossier, JiraIssue, JiraUser, Mirror, TaskCard, TicketNotes } from "@/platform/ipc";
-import { setNow } from "../shared/format";
+import type {
+  JiraComment,
+  JiraDossier,
+  JiraIssue,
+  JiraUser,
+  Message,
+  Mirror,
+  TaskCard,
+  TaskDetail,
+  TicketNotes,
+} from "@/platform/ipc";
+import { now, setNow } from "../shared/format";
+import { fromIda, fromNoor, lateOrders } from "./activity";
+import { orders } from "./board";
+import { comment as taskComment } from "./comments";
 import { at } from "./people";
-import type { Scene, Scenes } from "./scene";
-import { card, decision, tableForTwo } from "./table";
-import { candidate, checksOf, detailOf } from "./task-parts";
+import type { Scene, Scenes } from "./current";
+import { card, message, tableForTwo } from "./table";
+import { checksOf, detailOf } from "./task-parts";
 
 const SITE = "https://jira.example.org";
 const NOW = "15:05";
@@ -67,7 +80,7 @@ const dossier = (of: JiraIssue, over: Partial<JiraDossier> = {}): JiraDossier =>
   webLinks: [],
   attachments: [],
   me: "dana",
-  readMs: at(NOW),
+  readMs: at("15:04"),
   offline: null,
   ...over,
 });
@@ -100,6 +113,8 @@ const LONG_COMMENT = `Partly started orders are the hard case. If the starter is
 3. For a partly cooked order, refund the dishes that were not started.
 
 > A guest who cancels in the first two minutes should never have to call.
+>
+> Support review, March
 
 Today the app answers a late cancel like this, which tells the guest nothing:
 
@@ -184,8 +199,9 @@ const tickets = (): Record<string, JiraDossier> => ({
     }),
     {
       comments: [
-        comment("7330", "CRT-733", IDA, iso("15:02"), "Can the message tell guests when the shop opens again?"),
+        comment("90210", "CRT-733", IDA, iso("15:02"), "Can the message tell guests when the shop opens again?"),
       ],
+      readMs: at(NOW),
     },
   ),
 });
@@ -230,38 +246,52 @@ const reportCard = () =>
     issueType: "Task",
     assignee: "Ida Holm",
   });
-/** The team's task for CRT-733: built, and waiting for one answer. */
-const lateCard = () =>
-  card(52, {
-    title: "Refuse orders after closing",
-    line: "Its checks pass.",
-    state: "needsYou",
-    size: "small",
-    ticket: "CRT-733",
-    checksTotal: 2,
-    checksPassed: 2,
-    candidate: "A",
-  });
+/** The team's task for CRT-733, which waits for one answer. Its last check is the ticket's second criterion. */
+function late(): TaskDetail {
+  const asked = {
+    ...fromIda,
+    doing: "The Lead picked it up. It changes the API, so it asks you: add opensAt to the refusal?",
+    decision: "d52",
+  };
+  const of = lateOrders([fromNoor, asked]);
+  const checks = of.checks.map((c, i) => (i === 2 ? { ...c, text: LATE_CRITERIA[1]! } : c));
+  return { ...of, checks, decisions: orders().decisions.filter((d) => d.task === 52) };
+}
+
+/** The task the team made of CRT-820, and what Ida Holm and Noor Bakr wrote in the ticket. */
+const cancelHanded = (): Partial<TaskDetail> => {
+  const moment = now();
+  const line = (id: string, author: string, text: string, over: Partial<Message> = {}) =>
+    message(id, author, moment, text, { task: 57, ...over });
+  return {
+    goal: "A guest can cancel an order until the kitchen starts on it.",
+    moves: [{ state: "planned", atMs: moment }],
+    messages: [
+      line("c1", "You", "Take this one."),
+      line(
+        "c2",
+        "Lead",
+        "I made its four acceptance criteria into checks. Before it is built I will ask you about partly started orders.",
+      ),
+      line("c3", "Factory", "Linked CRT-820. Jira shows it as yours, in progress.", { kind: "notice" }),
+    ],
+    comments: tickets()["CRT-820"]!.comments.map((c) =>
+      taskComment(`jira:${c.id}`, "jira", c.author!.displayName, Date.parse(c.created!), c.markdown, { url: c.url }),
+    ),
+  };
+};
 
 function ticketScene(key: string, over: Partial<Scene> = {}): Scene {
+  setNow(at(NOW));
   const base = tableForTwo();
-  const late = lateCard();
+  const task52 = late();
   const own = [cancelCard(), reportCard()];
   return {
     factory: {
       ...base,
-      cards: [...base.cards.filter((c) => c.id !== late.id), late, ...own],
-      decisions: [
-        ...base.decisions,
-        decision("d52", "Add opensAt to the refusal?", at("15:03"), {
-          task: 52,
-          why: "Ida Holm asked in Jira for the next opening time. That adds a field to the response of POST /orders, and changes to the API are yours to decide.",
-          options: [
-            { id: "add", label: "Add It", detail: null, recommended: true },
-            { id: "keep", label: "Keep As Is", detail: null, recommended: false },
-          ],
-        }),
-      ],
+      host: { ...base.host, asOfMs: at(NOW) },
+      cards: [...base.cards.filter((c) => c.id !== 52), task52.card, ...own],
+      decisions: [...base.decisions, ...task52.decisions],
       tickets: [
         notes(
           "CRT-820",
@@ -278,20 +308,16 @@ function ticketScene(key: string, over: Partial<Scene> = {}): Scene {
     tasks: {
       57: detailOf(own[0]!, { checks: checksOf(CANCEL_CRITERIA) }),
       58: detailOf(own[1]!),
-      52: detailOf(late, {
-        goal: "An order placed when the shop is closed is refused, and the guest is told so.",
-        checks: checksOf(LATE_CRITERIA, ["passed", "passed"], "A"),
-        candidates: [candidate("A", 1, "4f1c2ab0", "Builder-1", "14:40", 3, 41, 6)],
-      }),
+      52: task52,
     },
     tickets: tickets(),
+    handed: { 57: cancelHanded },
     leadDrafts: {
       "CRT-820":
         "Summary so far: a guest can cancel until the kitchen starts on any dish, and partly started orders stay with the shop. I am handing this to the team with those four criteria.",
     },
     dark: true,
     open: async () => {
-      setNow(at(NOW));
       await executeAction("factory.board.open");
       await executeAction("factory.ticket.open", { key });
     },

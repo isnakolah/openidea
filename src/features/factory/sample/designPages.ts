@@ -171,7 +171,7 @@ const SHOP = `*{box-sizing:border-box}html,body{height:100%}body{margin:0;displa
 .dish u{flex:none;width:26px;height:26px;border:1px solid #d9d2c5;border-radius:13px;color:#6b6f76;line-height:24px;text-align:center;text-decoration:none}
 .end{padding:10px 12px 14px}.act{height:40px;border-radius:10px;background:#c2410c;color:#fff;font-weight:600;line-height:40px;text-align:center}
 .line{border:1px solid #d9d2c5;background:none;color:inherit;line-height:38px}
-.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 24px;text-align:center}.mid b{font-size:16px}
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 24px;text-align:center}.mid b{font-size:16px}.mid .gr{font-size:13px}
 .mid i{width:56px;height:56px;border-radius:28px;background:#fff1e6;border:1px solid #f3c9a5}.mid .go{color:#c2410c;font-size:13px;font-weight:600}
 .ghost{border:1px dashed #b9b2a6;background:none;color:#6b6f76;font-weight:400}.bar{flex:1;height:10px;border-radius:3px;background:#ece5d8}`;
 
@@ -202,12 +202,12 @@ export const tablePlan = shop(
   `${shopTop}<div class="mid"><b>Tables tonight</b><span class="gr">Drag a booking onto a table.</span></div>${end("Save the plan")}`,
 );
 
-/** What the Tester's phone showed: the banner over the menu, with a button as wide as `button`. */
-export const closedShot = (button = 256) => {
+/** What the Tester's phone showed: the banner over the menu, with a button as wide as `button`, 224 x 400. */
+export const closedShot = (button = 200) => {
   const words = (x: number, y: number, text: string, over: string) => `<text x="${x}" y="${y}" ${over}>${text}</text>`;
   const list = DISHES.map(([name, price], i) => {
-    const y = 126 + i * 65;
-    return `<g opacity=".45"><path d="M16 ${y}h248" stroke="#efe9df"/><rect x="16" y="${y + 10}" width="44" height="44" rx="8" fill="#f0e6d6"/>${words(70, y + 29, name, 'font-size="13" font-weight="600"')}${words(70, y + 46, price, 'font-size="12" fill="#6b6f76"')}<circle cx="251" cy="${y + 32}" r="13" fill="none" stroke="#d9d2c5"/>${words(251, y + 36, "+", 'font-size="13" text-anchor="middle" fill="#6b6f76"')}</g>`;
+    const y = 107 + i * 65;
+    return `<g opacity=".45"><path d="M16 ${y}h192" stroke="#efe9df"/><rect x="16" y="${y + 10}" width="44" height="44" rx="8" fill="#f0e6d6"/>${words(70, y + 29, name, 'font-size="13" font-weight="600"')}${words(70, y + 46, price, 'font-size="12" fill="#6b6f76"')}<circle cx="195" cy="${y + 32}" r="13" fill="none" stroke="#d9d2c5"/>${words(195, y + 36, "+", 'font-size="13" text-anchor="middle" fill="#6b6f76"')}</g>`;
   }).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="500" viewBox="0 0 280 500" font-family="Inter, system-ui, sans-serif" fill="#1f2328"><path d="M0 0h280v500H0z" fill="#fffdf9"/>${words(16, 29, "Trattoria Nove", 'font-size="16" font-weight="600"')}${words(264, 28, "Pickup", 'font-size="12" text-anchor="end" fill="#6b6f76"')}<rect x="12.5" y="42.5" width="255" height="57" rx="10" fill="#fff1e6" stroke="#f3c9a5"/>${words(25, 66, "Closed now", 'font-size="13" font-weight="600" fill="#9a3412"')}${words(25, 85, "Opens tomorrow at 11:00", 'font-size="12" fill="#7a4a2b"')}${list}<path d="M0 436h280v64H0z" fill="#fffdf9"/><rect x="${(280 - button) / 2}" y="446" width="${button}" height="40" rx="10" fill="#c2410c"/>${words(140, 471, "Order for tomorrow", 'font-size="13" font-weight="600" text-anchor="middle" fill="#fff"')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="224" height="400" viewBox="0 0 224 400" font-family="Inter, system-ui, sans-serif" fill="#1f2328"><path d="M0 0h224v400H0z" fill="#fffdf9"/>${words(16, 29, "Trattoria Nove", 'font-size="16" font-weight="600"')}${words(208, 28, "Pickup", 'font-size="12" text-anchor="end" fill="#6b6f76"')}<rect x="12.5" y="42.5" width="199" height="57" rx="10" fill="#fff1e6" stroke="#f3c9a5"/>${words(25, 66, "Closed now", 'font-size="13" font-weight="600" fill="#9a3412"')}${words(25, 85, "Opens tomorrow at 11:00", 'font-size="12" fill="#7a4a2b"')}${list}<path d="M0 336h224v64H0z" fill="#fffdf9"/><rect x="${(224 - button) / 2}" y="346" width="${button}" height="40" rx="10" fill="#c2410c"/>${words(112, 371, "Order for tomorrow", 'font-size="13" font-weight="600" text-anchor="middle" fill="#fff"')}</svg>`;
 };

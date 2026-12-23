@@ -9,15 +9,21 @@ import type {
   PullRequest,
   Source,
   TaskCard,
+  TaskDetail,
   TaskState,
 } from "@/platform/ipc";
 import { AGENTS_WINDOW, toolWindowService } from "@/workbench/contributions";
 import { NO_FILTER } from "../board/model";
 import { setView, type BoardView } from "../board/view";
 import { setNow } from "../shared/format";
+import { fromIda, fromNoor, lateOrders, noteOnNow, pullRequest as latePullRequest } from "./activity";
+import { inUse } from "./limits";
 import { at, busy, lead, member } from "./people";
-import type { Scene, Scenes } from "./scene";
-import { card, columns, decision, landed, message, tableForTwo } from "./table";
+import { draftedReview, REVIEW } from "./review";
+import type { Scene, Scenes } from "./current";
+import { card, columns, decision, landed, tableForTwo } from "./table";
+import { firstTalk, leadTalk, startTalk } from "./talk";
+import { treeOf } from "./task-files";
 
 const PROJECT = "orders";
 const NOW = "15:06";
@@ -66,6 +72,7 @@ function ticket(
     assignee: "Dana",
     updated: "2026-12-22T13:06:00.000+0000",
     pullRequests: [],
+    comments: 0,
     gone: false,
     ...mirror,
   };
@@ -110,7 +117,7 @@ const questions = [
     ],
     blocks: [50],
   }),
-  decision("d52", "Add opensAt to the refusal?", at("15:02"), {
+  decision("d52", "Add opensAt to the refusal?", at("15:03"), {
     task: 52,
     kind: "choice",
     why: "Ida Holm asked in Jira for the next opening time. That adds a field to the response of POST /orders, and changes to the API are yours to decide.",
@@ -132,17 +139,19 @@ const questions = [
   }),
 ];
 
+/** The tasks at work that have a ticket: their worktrees are called after it. */
+const TICKETS: Record<number, string> = { 45: "CRT-741" };
+const inTree = (task: number): Partial<Member> => ({
+  worktree: treeOf(TICKETS[task] ?? `task-${task}`),
+  branch: `task/${TICKETS[task] ?? `task-${task}`}`,
+});
 const atWork = (role: "builder" | "tester" | "reviewer", number: number, task: number, doing: string, since: string) =>
-  member(role, number, {
-    ...busy(task, doing, since),
-    worktree: `/dev/orders.worktrees/${task}`,
-    branch: `factory/${task}`,
-  });
+  member(role, number, { ...busy(task, doing, since), ...inTree(task) });
 
 const members: Member[] = [
   lead,
   atWork("builder", 1, 49, "Writing the queue rules", "14:48"),
-  member("builder", 2, { task: 50, state: "waiting" }),
+  member("builder", 2, { task: 50, state: "waiting", ...inTree(50) }),
   atWork("builder", 3, 44, "Letting the floor plan zoom", "15:02"),
   atWork("builder", 4, 48, "Fixing 2 review comments", "14:54"),
   atWork("tester", 1, 45, "Loading it on a slow connection", "14:35"),
@@ -233,9 +242,9 @@ const cards: TaskCard[] = [
     checksTotal: 3,
     checksPassed: 3,
     ticket: "CRT-733",
-    candidate: "A",
+    candidate: "B",
     sinceMs: at("15:02"),
-    pullRequest: pullRequest(8768, "Refuse orders after closing", "fix/CRT-733-refuse-after-closing", { threads: 2 }),
+    pullRequest: { ...latePullRequest, threads: 2 },
     update: update(
       "Jira",
       "comment",
@@ -265,13 +274,16 @@ const cards: TaskCard[] = [
     checksPassed: 3,
     order: 2,
     sinceMs: at("14:54"),
-    pullRequest: pullRequest(8761, "Narrow-screen fixes", "feature/narrow-screen-fixes", { rejections: 1 }),
+    pullRequest: pullRequest(8761, "Narrow-screen fixes", "feature/narrow-screen-fixes", {
+      rejections: 1,
+      threads: 2,
+    }),
   }),
   ticket(
     60,
     "Guests can cancel an order",
     "planned",
-    { key: "CRT-820" },
+    { key: "CRT-820", comments: 2 },
     {
       priority: "high",
       update: update(
@@ -284,7 +296,7 @@ const cards: TaskCard[] = [
     },
   ),
   ticket(
-    61,
+    62,
     "Refund report for shops",
     "building",
     {
@@ -294,9 +306,11 @@ const cards: TaskCard[] = [
       category: "indeterminate",
       issueType: "Task",
       assignee: "Ida Holm",
+      comments: 1,
     },
     { update: update("Jira", "edited", "Ida Holm", "edited the description", at("15:00", -1)) },
   ),
+  { ...draftedReview().card, order: 3 },
   done(46, "Mobile checkout", 7, 8755, at("10:12"), {
     size: "medium",
     fresh: true,
@@ -312,12 +326,13 @@ const cards: TaskCard[] = [
 
 const read: OutsideReading = { reading: false, lastMs: at("15:05"), problem: null };
 
-function orders(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
+export function orders(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
   const f = tableForTwo();
   return {
     ...f,
     projectId: PROJECT,
     title: "orders",
+    ...inUse(f),
     delegation: { ...f.delegation, autoLand: false, landing: { type: "pullRequest", target: null } },
     columns: columns({ building: 4, testing: 2, needsYou: 4 }),
     flow: { ...f.flow, doneToday: 1, sentBack: 1, stuck: [] },
@@ -328,22 +343,21 @@ function orders(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
         line: "Set aside by you on 20 Dec.",
         hold: { reason: "setAside", text: "Not needed for the first release", sinceMs: at("12:00", -2) },
       }),
+      card(39, {
+        title: "Gift cards",
+        line: "Set aside by you on 20 Dec.",
+        hold: { reason: "setAside", text: "Waits for the card provider", sinceMs: at("12:10", -2) },
+      }),
     ],
     members,
     decisions: questions,
     sources: [source("jira", "Jira"), source("azure", "Azure DevOps")],
     outside: read,
     earlierBriefings: [],
-    leadTalk: [
-      message("b1", "Lead", at("15:04"), "What waits for you stays on top of the message box until you answer it.", {
-        kind: "told",
-      }),
-      message("b2", "You", at("15:05"), "what is holding up the staff view?"),
-      message("b3", "Lead", at("15:05"), "#53 waits for a free Builder. #49 is closest to done, about 20 minutes.", {
-        kind: "told",
-        replyTo: "b2",
-      }),
-    ],
+    plan: { ...f.plan, outcome: "Usable checkout and menu" },
+    leadTalk: leadTalk(),
+    designsWaiting: 1,
+    healthWaiting: 3,
     ...over,
   };
 }
@@ -355,6 +369,7 @@ function scene(factory: FactorySnapshot, view: Partial<BoardView> = {}, over: Pa
     factory,
     ...over,
     open: async () => {
+      setNow(at(NOW));
       setView(PROJECT, { view: "board", filter: NO_FILTER, searching: false, doneOpen: false, adding: false, ...view });
       await executeAction("factory.board.open");
       toolWindowService().show(AGENTS_WINDOW, false);
@@ -364,35 +379,60 @@ function scene(factory: FactorySnapshot, view: Partial<BoardView> = {}, over: Pa
 
 const dark = { dark: true };
 
+/** #52 as its page has it, with what Noor Bakr and Ida Holm wrote. */
+const late = (): TaskDetail => {
+  const card = cards.find((c) => c.id === 52)!;
+  const decision = questions.find((d) => d.task === 52)!;
+  const comments = [noteOnNow, fromNoor, { ...fromIda, decision: decision.id }];
+  return { ...lateOrders(comments), card, decisions: [decision] };
+};
+/** Where work goes on: what the pages of its cards hold is read. */
+const atWorkScene = (over: Partial<FactorySnapshot> = {}, view: Partial<BoardView> = {}, more: Partial<Scene> = {}) =>
+  scene(orders(over), view, { tasks: { 52: late(), [REVIEW]: draftedReview() }, ...more });
+
 const nothing = (): Partial<FactorySnapshot> => ({
   cards: [],
   setAside: [],
+  plan: { ...tableForTwo().plan, outcome: "" },
   decisions: [],
+  leadTalk: startTalk(false),
+  designsWaiting: 0,
+  healthWaiting: 0,
   versions: [],
   members: members.map((m) => (m.role === "lead" ? m : { ...m, state: "idle", task: null, activity: null })),
   flow: { state: "idle", doneToday: 0, sentBack: 0, typicalMs: null, stuck: [] },
 });
 
-const own = [49, 45, 53];
+const own = [49, 45, 53, 46, 41, 40, 38, 36, 35, 33];
 
 export const workScenes: Scenes = {
-  Main: () => scene(orders(), {}, dark),
-  LightBoard: () => scene(orders()),
-  BoardDone: () => scene(orders(), { doneOpen: true }, dark),
-  BoardUpdates: () => scene(orders(), { filter: { ...NO_FILTER, updates: true } }, dark),
+  Main: () => atWorkScene({}, {}, dark),
+  LightBoard: () => atWorkScene(),
+  BoardDone: () => atWorkScene({}, { doneOpen: true }, dark),
+  BoardUpdates: () => atWorkScene({}, { filter: { ...NO_FILTER, updates: true } }, dark),
   Empty: () => scene(orders(nothing()), {}, dark),
   Loading: () =>
     scene(
       orders({
-        cards: cards.filter((c) => own.includes(c.id)),
+        cards: cards.filter((c) => own.includes(c.id)).map((c) => ({ ...c, update: null, fresh: false })),
         decisions: [],
         setAside: [],
+        leadTalk: startTalk(true),
+        designsWaiting: 0,
+        healthWaiting: 0,
         sources: [source("jira", "Jira", { state: "reading", read: 14, lastMs: null })],
         outside: { reading: true, lastMs: null, problem: null },
       }),
       {},
       dark,
     ),
-  NoMatch: () => scene(orders(), { searching: true, filter: { ...NO_FILTER, text: "loyalty" } }, dark),
-  Paused: () => scene(orders({ paused: true, pausedReason: null })),
+  NoMatch: () => {
+    const missed = atWorkScene({}, { searching: true, filter: { ...NO_FILTER, text: "invoice" } }, dark);
+    const open = async () => {
+      await missed.open?.();
+      document.querySelector<HTMLElement>("[data-work-tools] input")?.focus();
+    };
+    return { ...missed, open };
+  },
+  Paused: () => atWorkScene({ paused: true, pausedReason: null, leadTalk: firstTalk() }),
 };

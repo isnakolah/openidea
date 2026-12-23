@@ -2,7 +2,7 @@ import { executeAction } from "@/platform/actions";
 import { useProject } from "@/platform/project";
 import { setNow } from "../../shared/format";
 import { at, member } from "../people";
-import type { Scenes } from "../scene";
+import type { Scenes } from "../current";
 import { atlas, fromIdea, historyRead, historyReading, IDEA, thisMac } from "../setup";
 import { card, columns, landed, leadChange, message, tableForTwo } from "../table";
 import { holdDecision, task50 } from "../task-others";

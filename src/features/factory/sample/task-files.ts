@@ -5,6 +5,10 @@ import { docBackend } from "@/editor/core/backend";
 export const ROOT = "/dev/acme-api";
 export const inRoot = (path: string) => `${ROOT}/${path}`;
 
+/** Where the worktree of a task is: beside the project, by its ticket or its number. */
+export const treeOf = (name: string) => `/dev/orders.worktrees/${name}`;
+export const LATE_TREE = treeOf("CRT-733");
+
 export const CHECKOUT = "src/checkout/CheckoutPage.tsx";
 export const PAY_FOOTER = "src/checkout/PayFooter.tsx";
 export const INSET = "src/layout/keyboardInset.ts";
@@ -210,8 +214,8 @@ diff --git a/src/layout/keyboardInset.ts b/src/layout/keyboardInset.ts
  }
 `;
 
-/** Puts sample files where the editor of a plain browser reads them. */
-export function putFiles(files: Record<string, string>): void {
+/** Puts sample files where the editor of a plain browser reads them; `root`: a worktree of its own. */
+export function putFiles(files: Record<string, string>, root = ROOT): void {
   const backend = docBackend() as { files?: Map<string, string> };
-  for (const [path, text] of Object.entries(files)) backend.files?.set(inRoot(path), text);
+  for (const [path, text] of Object.entries(files)) backend.files?.set(`${root}/${path}`, text);
 }

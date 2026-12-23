@@ -55,6 +55,7 @@ const item = (task: number, title: string, over: Partial<StandupItem>): StandupI
   checksTotal: 0,
   checksPassed: 0,
   checksFailed: 0,
+  flows: 0,
   pullRequest: null,
   diff: null,
   worktree: null,
@@ -64,7 +65,7 @@ const item = (task: number, title: string, over: Partial<StandupItem>): StandupI
   ...over,
 });
 
-const ticket = (key: string) => ({ ticket: key, ticketUrl: `https://example.atlassian.net/browse/${key}` });
+const ticket = (key: string) => ({ ticket: key, ticketUrl: `https://jira.example.org/browse/${key}` });
 const checks = (passed: number, total: number, failed = 0) => ({
   checksPassed: passed,
   checksTotal: total,
@@ -91,6 +92,7 @@ const done = [
     version: 6,
     detail: "A new booking page and endpoint. The guest sees the booking confirmed straight away.",
     ...checks(4, 4),
+    flows: 4,
     pullRequest: request(8749, { state: "merged" }),
     diff: { files: 9, added: 340, removed: 12 },
     people: [builder(2), tester],
@@ -146,7 +148,7 @@ const moving = [
 
 const held = [
   item(50, "Shops can take a deposit when a table is booked", {
-    state: "needsYou",
+    state: "building",
     place: "question",
     detail: "So that no-shows cost less. It needs a change to a payment rule, and only you allow those.",
     ...checks(2, 4),
@@ -155,7 +157,7 @@ const held = [
     decision: "d50",
   }),
   item(43, "Staff arrange the tables of each floor by dragging them", {
-    state: "needsYou",
+    state: "review",
     place: "question",
     detail: "It is ready. Its pull request goes to the booking team and is not open yet.",
     ...checks(4, 4),
@@ -165,7 +167,7 @@ const held = [
     ask: { who: "Booking team", text: "Who reviews the Table plan pull request? It changes the floor model." },
   }),
   item(44, "Guests can zoom the floor plan on a phone", {
-    state: "building",
+    state: "testing",
     place: "sentBack",
     returns: 1,
     detail: "One check failed: the Pay button leaves the screen when zoomed in to 200%. It is back with the Builder.",
@@ -266,6 +268,9 @@ export function applyStandup(standups: Standup[], action: FactoryAction): Standu
   switch (action.type) {
     case "standupAsk": {
       const { task, section, text } = action;
+      // How it should read from now on is kept, and needs no answer.
+      if (task === null && /^from now on/i.test(text))
+        return change({ form: { ...today.form, wishes: [...today.form.wishes, text] } });
       const note: StandupNote = {
         ...openOn48,
         id: `asked-${++asked}`,

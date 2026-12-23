@@ -85,13 +85,12 @@ const drafted: PullRequestReview = {
     key: "CRT-752",
     title: "Guests cannot see allergens",
     kind: "Story",
-    url: "https://example.atlassian.net/browse/CRT-752",
+    url: "https://jira.example.org/browse/CRT-752",
   },
   ticketStatus: "Review",
   files: 6,
   added: 142,
   removed: 18,
-  summary: "Each dish gets an `allergens` list and the menu shows it. It holds, except for a dish that has none.",
   findings: [
     finding(
       "f1",
@@ -132,11 +131,10 @@ const drafted: PullRequestReview = {
     { name: "Omar Reyes", me: false, required: false, vote: "waitForAuthor" },
   ],
   approvalsNeeded: 2,
-  build: { name: "Validation", state: "passed" },
-  workItem: { name: "CRT-752", state: "passed" },
+  build: { name: "Validation", state: "passed", atMs: at("14:52") },
+  workItem: { name: "CRT-752", state: "passed", atMs: null },
   threads: [
     thread(301, {
-      state: "closed",
       comments: [
         {
           id: 1,
@@ -231,13 +229,19 @@ export function draftedReview(): TaskDetail {
     title: drafted.title,
     state: "review",
     line: "Noor Bakr asks for your review. 4 comments are drafted",
-    sinceMs: at("15:01"),
+    sinceMs: at("14:54"),
   });
   const detail = detailOf(made, {
     workspace: { state: "ready", path: `/work/shop-worktrees/pr-${PR}`, branch, note: null, running: null },
     messages: [
       event("r1", "15:01", `Noor Bakr asked for your review of pull request \`${PR}\`.`),
-      event("r2", "15:02", `Worktree \`pr-${PR}\` made on \`${branch}\`.`),
+      say(
+        "r5",
+        "Reviewer",
+        "15:03",
+        `In short: each dish gets an \`allergens\` list and the menu shows it. 6 files, all in the menu module. It belongs to \`${drafted.ticket!.key}\`.`,
+      ),
+      event("r2", "15:04", `Worktree \`pr-${PR}\` made on \`${branch}\`.`),
       say(
         "r3",
         "Reviewer",
@@ -255,7 +259,11 @@ const mine = (id: number, text: string, atMs: number) => ({ id, author: "Sam Jan
 export function reviewed(detail: TaskDetail, action: FactoryAction): TaskDetail | null {
   const r = detail.review;
   if (!r) return null;
-  const change = (to: Partial<PullRequestReview>) => withReview(detail, { ...r, ...to });
+  const change = (to: Partial<PullRequestReview>) => {
+    // As the engine has it: what is on the pull request is no draft any more.
+    if (r.stage === "sent") throw new Error("This review was sent. Write on the pull request instead.");
+    return withReview(detail, { ...r, ...to });
+  };
   switch (action.type) {
     case "editFinding": {
       const { keep, text, tag } = action.change;
@@ -331,6 +339,10 @@ export function sentReview(): TaskDetail {
     ...sent.messages,
     {
       ...event("r4", "15:14", "Sent 3 comments and voted Approve with Suggestions."),
+      task: REVIEW,
+    },
+    {
+      ...event("r6", "15:14", `Worktree \`pr-${PR}\` is kept until the pull request is merged.`),
       task: REVIEW,
     },
   ];

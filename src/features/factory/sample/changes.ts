@@ -1,19 +1,17 @@
 /** The change of #52, "Refuse orders after closing": its files, its patch and what was said about it. */
-import type { FileCoverage, Member, Role, TaskComment, TaskCommentReply, TaskDetail } from "@/platform/ipc";
+import type { FileCoverage, Role, TaskComment, TaskCommentReply, TaskDetail, TaskFlow } from "@/platform/ipc";
+import { BASE, fromNoor, lateOrders, SERVICE } from "./activity";
 import { comment } from "./comments";
-import { at, builder1, lead, reviewer } from "./people";
-import { card } from "./table";
-import { inRoot, ROOT } from "./task-files";
-import { candidate, checksOf, detailOf, event } from "./task-parts";
+import { at } from "./people";
+import { LATE_TREE, ROOT } from "./task-files";
 
-export const ORDER_SERVICE = "src/Orders/OrderService.cs";
+export const ORDER_SERVICE = SERVICE;
 export const ORDER_TESTS = "tests/Orders/OrderServiceShould.cs";
 export const ORDER_FLOW = "flows/place-an-order.http";
 
-/** Where the work began and what was handed over. */
-const BASE = "9e04c1d7";
-const HANDED = "4f1c2ab8";
-export const ORDER_BRANCH = "fix/CRT-733-refuse-late-orders";
+/** The first try, and the second one, which is in review. */
+const FIRST = "2b90f3c";
+const HANDED = "7c1e04d";
 
 // Every line of a file as a patch marks it: " " in both, "-" before only, "+" after only.
 const orderService = ` using Acme.Results;
@@ -133,14 +131,14 @@ const orderTests = ` using Acme.Shops;
      };
 
      [Fact]
-     public void Accept_an_order_while_the_shop_is_open()
+     public void Accepts_an_order_when_open()
      {
          var result = service.Place(AnOrder());
          Assert.Equal(OrderState.Accepted, result.Value.State);
      }
 
      [Fact]
-     public void Refuse_an_order_while_the_shop_is_away()
+     public void Refuses_an_order_when_away()
      {
          shops.Away(new ShopId(1));
          var result = service.Place(AnOrder());
@@ -259,14 +257,21 @@ const marked: Record<string, string[]> = Object.fromEntries(
 
 const without = (mark: string, lines: readonly string[]) => lines.filter((l) => !l.startsWith(mark));
 
-/** A file's text at one of the two commits; `null` when it is not of this change. */
+/** The first try let an order at exactly closing time through. */
+const asFirst = (text: string) => text.replace("now >= shop.ClosesAt", "now > shop.ClosesAt");
+
+/** A file's text at one of the commits; `null` when it is not of this change. */
 export function orderFileAt(path: string, commit: string): string | null {
   const lines = marked[path.startsWith(`${ROOT}/`) ? path.slice(ROOT.length + 1) : path];
-  if (!lines || (commit !== BASE && commit !== HANDED)) return null;
-  return `${without(commit === BASE ? "+" : "-", lines)
+  if (!lines || ![BASE, FIRST, HANDED].includes(commit)) return null;
+  const text = `${without(commit === BASE ? "+" : "-", lines)
     .map((l) => l.slice(1))
     .join("\n")}\n`;
+  return commit === FIRST ? asFirst(text) : text;
 }
+
+/** The code of `ORDER_SERVICE` in the second try. */
+export const orderFile = orderFileAt(ORDER_SERVICE, HANDED)!;
 
 export const orderPatch = Object.entries(marked)
   .map(([path, lines]) =>
@@ -280,9 +285,28 @@ export const orderPatch = Object.entries(marked)
   )
   .join("\n");
 
+/** What each try of #52 changed, and what the second did about the first. */
+export const orderPatches: Record<string, string> = {
+  "52:A": asFirst(orderPatch),
+  "52:B": orderPatch,
+  "52:B:A": `diff --git a/${ORDER_SERVICE} b/${ORDER_SERVICE}
+--- a/${ORDER_SERVICE}
++++ b/${ORDER_SERVICE}
+@@ -57,3 +57,3 @@
+         var now = clock.Now;
+-        if (now > shop.ClosesAt)
++        if (now >= shop.ClosesAt)
+             return Refuse("Shop is closed");
+`,
+};
+
+/** What the worktree holds, by its path in it. */
+export const orderWorktree = (): Record<string, string> =>
+  Object.fromEntries(Object.keys(marked).map((path) => [path, orderFileAt(path, HANDED)!]));
+
 /** A run of the tests in the worktree: closing time itself was tried, the minute before was not. */
 export function orderCoverage(path: string): FileCoverage | null {
-  if (path !== inRoot(ORDER_SERVICE)) return null;
+  if (path !== `${LATE_TREE}/${ORDER_SERVICE}`) return null;
   const line = (number: number, hits: number, branchesCovered = 0, branchesTotal = 0) => ({
     line: number - 1,
     hits,
@@ -299,14 +323,11 @@ export function orderCoverage(path: string): FileCoverage | null {
   };
 }
 
-const placed = (who: Member): Member => ({ ...who, task: 52, branch: ORDER_BRANCH });
-
-const PULL = "https://dev.azure.com/example/project/_git/orders/pullrequest/8768";
-
-const answer = (id: string, author: string, role: Role, time: string, text: string): TaskCommentReply => ({
-  id,
-  author,
-  role,
+let said = 0;
+const by = (who: "Builder" | "Reviewer", time: string, text: string): TaskCommentReply => ({
+  id: `note:now:${++said}`,
+  author: who === "Builder" ? "Builder-1" : who,
+  role: who.toLowerCase() as Role,
   atMs: at(time),
   text,
   own: false,
@@ -317,7 +338,7 @@ const noteOnNow = (): TaskComment =>
     "note:now",
     "teamReview",
     "Reviewer",
-    at("14:55"),
+    at("14:58"),
     "Short, and nothing here the task does not need. Is the `now` variable needed?",
     {
       role: "reviewer",
@@ -326,96 +347,52 @@ const noteOnNow = (): TaskComment =>
       blocking: false,
       state: "answered",
       replies: [
-        answer(
-          "note:now:1",
-          "Builder-1",
-          "builder",
-          "14:56",
-          "Yes. The line that accepts the order uses the same reading of the clock. Two readings could differ across 22:00:00.",
-        ),
-        answer(
-          "note:now:2",
+        by("Builder", "15:00", "Yes. The line that accepts the order uses the same reading of the clock."),
+        by(
           "Reviewer",
-          "reviewer",
-          "14:57",
-          "Agreed, keep it. `Refuses_an_order_at_closing_time` covers it.",
+          "15:00",
+          "`OrderService.cs:57` `var now = clock.Now` could be inlined at `:58` unless it is read again.",
         ),
+        by(
+          "Builder",
+          "15:01",
+          "`:63` `Accept(order, now)` reads it again. Two calls to `clock.Now` could differ across 22:00:00.",
+        ),
+        by("Reviewer", "15:01", "Agreed, keep it. No change asked. Covered by `Refuses_an_order_at_closing_time`."),
       ],
     },
   );
 
-const fromNoor = (): TaskComment =>
-  comment(
-    "pr:8768:12:1",
-    "pullRequest",
-    "Noor Bakr",
-    at("15:00"),
-    "Please add the minute before closing too, 21:59 should pass.",
-    { path: ORDER_TESTS, line: 100, url: `${PULL}?discussionId=12`, state: "atWork", sentMs: at("15:04") },
-  );
+const STEPS = [
+  "Sign in as a guest",
+  "While the shop is open",
+  "After closing",
+  "At closing time",
+  "The guest sees it",
+  "Clean up",
+];
+
+/** The flow the Tester ran on what was handed over. */
+const placingAnOrder: TaskFlow = {
+  file: ORDER_FLOW,
+  path: null,
+  title: "Place an order",
+  checks: ["check-1", "check-2"],
+  steps: STEPS.map((title, request) => ({
+    request,
+    line: request * 6 + 3,
+    title,
+    method: "POST",
+    url: "{{host}}/orders",
+    state: "passed",
+    status: 201,
+    ms: 40,
+  })),
+  run: null,
+};
 
 /** #52 in review: a note of the Reviewer and a comment on its pull request, each on its line. */
 export function task52(): TaskDetail {
-  const texts = [
-    "An order after closing is refused",
-    "An order at closing time is refused",
-    "The guest reads why it was refused",
-  ];
-  return detailOf(
-    card(52, {
-      title: "Refuse orders after closing",
-      state: "review",
-      candidate: "A",
-      checksTotal: 3,
-      checksPassed: 3,
-      people: ["Builder-1", "Reviewer"],
-      sinceMs: at("14:52"),
-      ticket: "CRT-733",
-      pullRequest: {
-        provider: "azureDevOps",
-        id: 8768,
-        url: PULL,
-        title: "[CRT-733] Refuse orders after closing",
-        source: ORDER_BRANCH,
-        target: "main",
-        state: "open",
-        approvals: 0,
-        rejections: 0,
-        checks: "build passed",
-        threads: 1,
-        candidate: "A",
-        pushed: HANDED,
-        mergeCommit: null,
-        openedMs: at("14:54"),
-        checkedMs: at("15:06"),
-      },
-    }),
-    {
-      goal: "A shop takes no orders from the minute it closes, and the guest is told why.",
-      checks: checksOf(texts, ["passed", "passed", "passed"], "A"),
-      people: [lead, placed(builder1), placed(reviewer)],
-      candidates: [
-        candidate("A", 1, HANDED, "Builder-1", "14:50", 3, 27, 2, {
-          base: BASE,
-          branch: ORDER_BRANCH,
-          state: "passed",
-        }),
-      ],
-      rounds: [
-        {
-          number: 1,
-          askedMs: at("14:10"),
-          readyMs: at("14:50"),
-          asked: ["Refuse orders after closing"],
-          changed: [],
-          rechecked: [],
-          costUsd: null,
-          quick: false,
-        },
-      ],
-      messages: [event("o1", "14:50", "**Moved to Testing**")],
-      comments: [noteOnNow(), fromNoor()],
-      workspace: { state: "ready", path: ROOT, branch: ORDER_BRANCH, note: null, running: null },
-    },
-  );
+  const of = lateOrders([noteOnNow(), fromNoor]);
+  return { ...of, card: { ...of.card, waitsIn: "review" }, flows: [placingAnOrder] };
 }

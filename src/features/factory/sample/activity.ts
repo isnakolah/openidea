@@ -1,5 +1,6 @@
 /** Two tasks as the person follows them: #52 "Refuse orders after closing" and #50 "Card deposits". */
 import type {
+  Candidate,
   Decision,
   FactorySnapshot,
   LeadChange,
@@ -8,12 +9,13 @@ import type {
   TaskCard,
   TaskComment,
   TaskDetail,
+  TaskFlow,
   TaskMove,
 } from "@/platform/ipc";
 import { comment, draftOf } from "./comments";
-import { at, builder1, lead, member, tester1 } from "./people";
+import { at, builder1, builder2, lead, member, tester1 } from "./people";
 import { card, decision, tableForTwo } from "./table";
-import { inRoot } from "./task-files";
+import { LATE_TREE } from "./task-files";
 import { candidate, checksOf, delivery, detailOf, event, proof, say } from "./task-parts";
 
 export const LATE = "fix/CRT-733-refuse-late-orders";
@@ -21,53 +23,8 @@ export const SERVICE = "src/Orders/OrderService.cs";
 const SHOULD = "tests/Orders/OrderServiceShould.cs";
 const PULL = "https://dev.azure.com/example/orders/_git/orders/pullrequest/8768";
 
-/** The code of `SERVICE`, so that a comment on one of its lines has something to open. */
-export const orderService = `${Array.from({ length: 51 }, (_, i) => `// Line ${i + 1}`).join("\n")}
-public class OrderService(IShops shops, IClock clock)
-{
-    public OrderResult Place(Order order)
-    {
-        var shop = shops.Get(order.ShopId);
-        var now = clock.Now;
-        if (now >= shop.ClosesAt)
-            return Refuse("Shop is closed");
-        if (shop.IsAway)
-            return Refuse("Shop is away");
-        return Accept(order);
-    }
-}
-`;
-
-const newFile = (path: string, lines: readonly string[]) => `diff --git a/${path} b/${path}
-new file mode 100644
---- /dev/null
-+++ b/${path}
-@@ -0,0 +1,${lines.length} @@
-${lines.map((l) => `+${l}`).join("\n")}
-`;
-
-/** What each candidate of #52 changed since the one before it. */
-export const patches: Record<string, string> = {
-  "52:A": `diff --git a/${SERVICE} b/${SERVICE}
---- a/${SERVICE}
-+++ b/${SERVICE}
-@@ -56,2 +56,5 @@
-         var shop = shops.Get(order.ShopId);
-+        var now = clock.Now;
-+        if (now > shop.ClosesAt)
-+            return Refuse("Shop is closed");
-         if (shop.IsAway)
-${newFile("tests/Orders/LateOrders.cs", ["public class LateOrders", "{", "}"])}`,
-  "52:B": `diff --git a/${SERVICE} b/${SERVICE}
---- a/${SERVICE}
-+++ b/${SERVICE}
-@@ -57,3 +57,3 @@
-         var now = clock.Now;
--        if (now > shop.ClosesAt)
-+        if (now >= shop.ClosesAt)
-             return Refuse("Shop is closed");
-`,
-};
+/** The commit the work on #52 began from. */
+export const BASE = "9e04c1d7";
 
 const planned: Message[] = [
   say("a1", "You", "14:02", "Orders placed after a shop closes should be refused."),
@@ -181,7 +138,7 @@ export const opensAt: Decision = decision("opens-at", "Add `opensAt` to the refu
   why: "Ida asks for the next opening time. It adds a field to `POST /orders`, and changes to the API are yours to decide.",
   options: [
     { id: "add", label: "Add It", detail: null, recommended: true },
-    { id: "keep", label: "Keep As Is", detail: null, recommended: false },
+    { id: "keepAsItIs", label: "Keep As Is", detail: null, recommended: false },
   ],
   blocks: [52],
 });
@@ -227,7 +184,7 @@ export const fromIda = comment(
   at("15:02"),
   "Can the message tell guests when the shop opens again?",
   {
-    url: "https://jira.example.com/browse/CRT-733?focusedCommentId=90210",
+    url: "https://jira.example.org/browse/CRT-733?focusedCommentId=90210#comment-90210",
     state: "waitsForYou",
     doing: "The Lead picked it up and asks you.",
     decision: opensAt.id,
@@ -263,17 +220,17 @@ export const OWN_WORDS =
 export const CLEARER =
   "Thanks, Ida. I am deciding today whether the refusal also says when the shop opens again, and I will answer here.\n\nThe order placed exactly at closing time is fixed in pull request 8768.";
 
-const pullRequest: PullRequest = {
+export const pullRequest: PullRequest = {
   provider: "azureDevOps",
   id: 8768,
   url: PULL,
-  title: "[CRT-733] Refuse orders after closing",
+  title: "Refuse orders after closing",
   source: LATE,
   target: "main",
   state: "open",
   approvals: 0,
   rejections: 0,
-  checks: "checks passed",
+  checks: "Validation passed",
   threads: 1,
   candidate: "B",
   pushed: "7c1e04d",
@@ -285,6 +242,7 @@ const pullRequest: PullRequest = {
 const card52 = (over: Partial<TaskCard>) =>
   card(52, {
     title: "Refuse orders after closing",
+    size: "small",
     priority: "high",
     ticket: "CRT-733",
     checksTotal: 3,
@@ -299,12 +257,15 @@ const detail52 = (over: Partial<TaskDetail>, on: Partial<TaskCard>) =>
       key: "CRT-733",
       title: "Late orders are accepted after closing",
       kind: "Bug",
-      url: "https://jira.example.com/browse/CRT-733",
+      url: "https://jira.example.org/browse/CRT-733",
     },
     changes: [linked],
-    workspace: { state: "ready", path: inRoot(".worktrees/CRT-733"), branch: LATE, note: null, running: null },
+    workspace: { state: "ready", path: LATE_TREE, branch: LATE, note: null, running: null },
     ...over,
   });
+
+const tried = (letter: string, commit: string, time: string, state: Candidate["state"]) =>
+  candidate(letter, 1, commit, "Builder-1", time, 3, 27, 2, { base: BASE, branch: LATE, state });
 
 /** #52 at 15:07: in review, with a note of the Reviewer, two comments from outside and one question. */
 export const lateOrders = (comments: TaskComment[] = [noteOnNow, fromNoor, fromIda]): TaskDetail =>
@@ -315,13 +276,48 @@ export const lateOrders = (comments: TaskComment[] = [noteOnNow, fromNoor, fromI
       comments,
       decisions: [opensAt],
       checks: checksOf(CHECKS, ["passed", "passed", "passed"], "B"),
-      candidates: [
-        candidate("A", 1, "2b90f3c", "Builder-1", "14:31", 2, 6, 0, { state: "replaced" }),
-        candidate("B", 1, "7c1e04d", "Builder-1", "14:44", 1, 1, 1, { state: "passed" }),
-      ],
+      candidates: [tried("A", "2b90f3c", "14:31", "replaced"), tried("B", "7c1e04d", "14:44", "passed")],
     },
     { state: "needsYou", candidate: "B", checksPassed: 3, sinceMs: at("15:03"), pullRequest },
   );
+
+const STEPS = [
+  "Sign in as a guest",
+  "While the shop is open",
+  "After closing",
+  "At closing time",
+  "The guest sees it",
+  "Clean up",
+];
+
+/** The Tester's flow, which stopped where an order at closing time went through. */
+const placingAnOrder: TaskFlow = {
+  file: "http/flows/place-an-order.http",
+  path: null,
+  title: "Place an order",
+  checks: ["check-2"],
+  steps: STEPS.map((title, i) => ({
+    request: i,
+    line: i * 6 + 3,
+    title,
+    method: "POST",
+    url: "{{host}}/orders",
+    state: i < 3 ? "passed" : i === 3 ? "failed" : "notRun",
+    status: i < 4 ? 201 : null,
+    ms: i < 4 ? 40 : null,
+  })),
+  run: {
+    digest: "flow-a",
+    candidate: "A",
+    by: "Tester-1",
+    atMs: at("14:36"),
+    env: null,
+    passed: false,
+    totalMs: 160,
+    stale: false,
+    stop: null,
+  },
+};
 
 /** #52 at 14:37: the Tester sent it back, and the Builder has something else in hand. */
 export const lateOrdersFailed = (): TaskDetail =>
@@ -330,7 +326,8 @@ export const lateOrdersFailed = (): TaskDetail =>
       messages: [...planned, handedOver(true), sentBack(true)],
       moves: moves.slice(0, 3),
       checks: checksOf(CHECKS, ["passed", "failed"], "A", { 1: { expected: "409 Conflict", note: "201 Created" } }),
-      candidates: [candidate("A", 1, "2b90f3c", "Builder-1", "14:31", 2, 6, 0, { state: "returned" })],
+      candidates: [tried("A", "2b90f3c", "14:31", "returned")],
+      flows: [placingAnOrder],
     },
     { state: "testing", candidate: "A", checksPassed: 1, checksFailed: 1, sinceMs: at("14:32"), people: ["Tester-1"] },
   );
@@ -348,7 +345,7 @@ export const deposit: Decision = decision("deposit", "Allow a change to a paymen
 /** What the person said to the Lead while #52 was open, as the team of #50 reads it. */
 const handed = Object.assign(
   say("b9", "Lead", "15:07", "@Builder cash stays as it is.", {
-    deliveries: [delivery("Builder-1", "Builder-1", "pickedUp", "15:07")],
+    deliveries: [delivery("Builder-2", "Builder-2", "pickedUp", "15:07")],
   }),
   { through: { message: "talk-1", task: 52 } },
 );
@@ -359,10 +356,10 @@ export const deposits = (passedOn = false): TaskDetail =>
     card(50, {
       title: "Card deposits",
       state: "needsYou",
-      priority: "high",
+      priority: "normal",
       checksTotal: 4,
       checksPassed: 2,
-      people: ["Builder-1"],
+      people: ["Builder-2"],
       sinceMs: at("12:44"),
     }),
     {
@@ -386,11 +383,11 @@ export const deposits = (passedOn = false): TaskDetail =>
       messages: [
         say("b1", "Lead", "09:40", "Planned as #50. Shops can ask for a deposit so that no-shows cost less."),
         say("b2", "Lead", "11:20", "@Builder this one is yours.", {
-          deliveries: [delivery("Builder-1", "Builder-1", "pickedUp", "11:20")],
+          deliveries: [delivery("Builder-2", "Builder-2", "pickedUp", "11:20")],
         }),
         say(
           "b3",
-          "Builder-1",
+          "Builder-2",
           "12:42",
           "@Lead the deposit has to be held at booking. That changes a payment rule, so I stopped before touching it.",
           { deliveries: [delivery("Lead", "Lead", "pickedUp", "12:43")] },
@@ -403,15 +400,16 @@ export const deposits = (passedOn = false): TaskDetail =>
 /** The project both belong to, with one member of each role. */
 export function orders(tasks: readonly TaskDetail[], over: Partial<FactorySnapshot> = {}): FactorySnapshot {
   const base = tableForTwo();
+  const builder = tasks.some((t) => t.card.people.includes("Builder-2")) ? builder2 : builder1;
   return {
     ...base,
     projectId: "orders",
-    title: "Orders",
+    title: "orders",
     cards: tasks.map((t) => t.card),
     setAside: [],
     members: [
       { ...lead, state: "idle", activity: null },
-      { ...builder1, state: "idle", task: null, activity: null },
+      { ...builder, state: "idle", task: null, activity: null },
       { ...tester1, state: "idle", task: null, activity: null },
       member("reviewer", null),
     ],

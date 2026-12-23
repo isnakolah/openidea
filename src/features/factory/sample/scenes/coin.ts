@@ -17,7 +17,7 @@ import {
   TESTER_SESSION,
 } from "../coin";
 import { at } from "../people";
-import type { Scene, Scenes } from "../scene";
+import type { Scene, Scenes } from "../current";
 import { coinTester, putSessions } from "../task-sessions";
 import { inRoot, putFiles, ROOT } from "../task-files";
 

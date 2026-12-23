@@ -79,7 +79,7 @@ export const diskQuestion = decision("limit-disk-1", "Raise disk from 40 to 60 G
   why: "#52 Staff view of the day needs about 16 GB. With the 26 GB reserved, that passes 40 GB. Only #52 waits for this.",
   options: [
     { id: "raise", label: "Raise to 60 GB", detail: null, recommended: false },
-    { id: "no", label: "Not now", detail: "#52 keeps waiting.", recommended: false },
+    { id: "no", label: "Not Now", detail: "#52 keeps waiting.", recommended: false },
   ],
   blocks: [52],
 });

@@ -357,7 +357,7 @@ export const keepTwenty: Decision = decision("d7", "Keep 20 per coin as Version 
   why: "Stop ends round 2 and leaves Version 3 as it is.",
   options: [
     { id: "keep", label: "Keep", detail: null, recommended: true },
-    { id: "changes", label: "Ask for changes", detail: null, recommended: false },
+    { id: "changes", label: "Ask for Changes", detail: null, recommended: false },
     { id: "stop", label: "Stop", detail: null, recommended: false },
   ],
   proof: [clipC],
