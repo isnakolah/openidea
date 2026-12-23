@@ -66,10 +66,11 @@ export const sectionOf = (data: unknown): SectionId => {
 };
 
 /** One tab for all sections; asking for another section turns the open tab to it. */
-export const useSection = create<{ section: SectionId }>(() => ({ section: "usage" }));
+export const useSection = create<{ section: SectionId; part: "days" | null }>(() => ({ section: "usage", part: null }));
 
-export async function openSection(section: SectionId): Promise<void> {
-  useSection.setState({ section });
+/** `part`: what of the section to bring into view. */
+export async function openSection(section: SectionId, part: "days" | null = null): Promise<void> {
+  useSection.setState({ section, part });
   await maybeEditorService()?.openInput({ kind: MANAGE_TAB, key: MANAGE_TAB, data: { section } }, { preview: false });
 }
 

@@ -28,7 +28,9 @@ export function ManageOverlays() {
       {factory && popup === "access" && <AccessDialog factory={factory} />}
       {factory && popup === "memory" && <MemoryPopup factory={factory} />}
       {factory && restore !== null && <RestoreDialog key={restore} version={restore} factory={factory} />}
-      {factory && cleaning && <CleanupDialog factory={factory} />}
+      {factory && cleaning && (
+        <CleanupDialog factory={factory} onClose={() => useManage.setState({ cleaning: false })} />
+      )}
       <EditDialog />
     </>
   );

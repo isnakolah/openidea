@@ -16,9 +16,8 @@ export function SpendStatus() {
   const open = useManage((s) => s.popup === "limits");
   const now = useNow();
   if (!factory || factory.external !== "none") return null;
-  const { usage } = factory;
-  const top = tightest(usage, now);
-  const text = ringText(usage, now);
+  const top = tightest(factory, now);
+  const text = ringText(factory, now);
   return (
     <BarButton
       ref={(el) => {
@@ -38,7 +37,7 @@ export function SpendStatus() {
       }}
     >
       <span aria-hidden="true" style={{ "--fill": `${Math.min(100, top?.percent ?? 0)}%` } as CSSProperties} />
-      {(usage.queue?.length ?? 0) > 0 && <i aria-hidden="true" />}
+      {(factory.usage.queue?.length ?? 0) > 0 && <i aria-hidden="true" />}
     </BarButton>
   );
 }
