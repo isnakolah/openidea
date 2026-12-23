@@ -1,6 +1,6 @@
 /** The Usage view of a task: scope, tables, the trace and the servers nobody called. */
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, runFromNews, test } from "./fixtures";
 
 async function open(page: Page, screen: string) {
   const errors: string[] = [];
@@ -87,7 +87,7 @@ test("servers nobody called are turned off for this task and can come back", asy
   await page.keyboard.press("Enter");
   await expect(loaded).toContainText("2 of 2");
   await expect(loaded.getByRole("button", { name: "Turn On Again" })).toBeFocused();
-  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await runFromNews(page, /^Off for #52/, "Undo");
   await expect(loaded.getByRole("button", { name: "Turn Them Off for This Task" })).toBeVisible();
   await expect(loaded).toContainText("2 of 4");
   done();

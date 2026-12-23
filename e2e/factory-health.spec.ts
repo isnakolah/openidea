@@ -1,6 +1,6 @@
 /** Health of the software factory: what is suggested, agreed to, put off and counted. */
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, runFromNews, test } from "./fixtures";
 
 async function open(page: Page, screen: string) {
   const errors: string[] = [];
@@ -22,7 +22,7 @@ test("a suggestion is agreed to and stands in effect, and Undo brings it back", 
   const rule = part(page, "In effect, and what it changed").getByRole("article").first();
   await expect(rule).toContainText("Tested at each edge of a range it changes");
   await expect(rule).toContainText("4 of 9");
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await runFromNews(page, /./, "Undo");
   await expect(row(page, "Sent back for the same reason")).toBeVisible();
   done();
 });

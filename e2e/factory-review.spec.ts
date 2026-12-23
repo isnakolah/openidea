@@ -49,7 +49,7 @@ test("drafts are kept, dropped and changed, then sent with a vote", async ({ pag
 
 test("the threads are resolved until it can be merged", async ({ page }) => {
   const done = await open(page, "ReviewSent");
-  await expect(page.getByText("Replied to you")).toBeVisible();
+  await expect(page.getByText("Replied to you", { exact: true })).toBeVisible();
   const active = page.locator("[data-thread][data-state=active]");
   for (const left of [2, 1, 0]) {
     await active.first().getByRole("button", { name: "Resolve", exact: true }).click();
