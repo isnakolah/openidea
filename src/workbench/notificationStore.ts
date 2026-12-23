@@ -7,6 +7,7 @@ import { tx, txTemplate } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import { playTone } from "@/platform/sound";
 import type { NewsProblem, NotificationService } from "./contributions";
+import { frontNews } from "./newsModel";
 
 export type NotificationLevel = "info" | "warning" | "error";
 
@@ -17,7 +18,7 @@ export interface IdeNotification {
   icon?: string;
   title: string;
   body?: ReactNode;
-  actions?: Array<{ label: string; run: () => void }>;
+  actions?: Array<{ label: string; run: () => void; undo?: boolean }>;
   time: number;
   read: boolean;
   /** Text shown as written (see `NotificationService.notify`). */
@@ -298,6 +299,8 @@ export function notify(n: Parameters<NotificationService["notify"]>[0]): number 
     const rest = n.key ? s.items.filter((x) => x.key !== n.key) : s.items;
     return { items: [item, ...rest].slice(0, MAX_HISTORY) };
   });
+  // The way back from what was just done is at hand at once, whatever else waits to be read.
+  if (balloon && n.actions?.some((a) => a.undo)) frontNews(String(id));
   // OS toast owns the chime when system notifications are on and the app is backgrounded.
   const systemOn = useProject.getState().settings?.notifications?.systemNotifications !== false;
   const backgrounded = typeof document !== "undefined" && !document.hasFocus();

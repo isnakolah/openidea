@@ -51,7 +51,10 @@ const DONT_SHOW_AGAIN_IN_PROJECT = "Don't Show Again for This Project";
  * The notification's own actions, then Don't Show Again and Don't Show Again for
  * This Project, muting this notification only (IDEA).
  */
-export function notificationActions(n: IdeNotification, wrap: (run: () => void) => () => void = (r) => r) {
+export function notificationActions(
+  n: IdeNotification,
+  wrap: (run: () => void) => () => void = (r) => r,
+): NonNullable<IdeNotification["actions"]> {
   const own = n.actions ?? [];
   if (!canSuppress(n)) return own;
   const everywhere = { label: DONT_SHOW_AGAIN, run: wrap(() => void suppressKey(n).catch(() => {})) };
