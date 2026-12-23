@@ -45,6 +45,8 @@ export interface Frame {
   y: number;
   width: number;
   height: number;
+  /** Of its corners. */
+  radius?: number;
   zoom: number;
 }
 
@@ -70,7 +72,7 @@ const hasArea = (f: Frame) => {
   return f.width * zoom >= 1 && f.height * zoom >= 1;
 };
 const stateKey = (f: Frame, visible: boolean) =>
-  visible ? `${f.x},${f.y},${f.width},${f.height},${f.zoom}` : "hidden";
+  visible ? `${f.x},${f.y},${f.width},${f.height},${f.radius ?? 0},${f.zoom}` : "hidden";
 
 function settle(view: number) {
   settledWaiters

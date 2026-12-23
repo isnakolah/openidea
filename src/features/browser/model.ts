@@ -240,6 +240,13 @@ export const sameOrigin = (a: string, b: string) => {
   }
 };
 
+/**
+ * The time the app was told it is. A test server that takes its clock from a header gets it with
+ * the page's requests; the last one that names it counts.
+ */
+export const testClock = (network: readonly NetworkEntry[]): string | null =>
+  network.flatMap((n) => n.requestHeaders).findLast(([name]) => /(?:^|-)clock$/i.test(name))?.[1] ?? null;
+
 /** Sites that refuse to sign anyone in inside an app's own browser. */
 const NO_EMBEDDED_SIGN_IN = new Set(["accounts.google.com"]);
 
