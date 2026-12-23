@@ -2501,6 +2501,11 @@ impl AgentManager {
         self.shared.base_id(id)
     }
 
+    /// The name agent `id` shows, or else `id` itself.
+    pub fn provider_name(&self, id: &str) -> String {
+        self.shared.providers.read().iter().find(|p| p.id == id).map_or(id, |p| &p.name).to_owned()
+    }
+
     /// Resolves the interactive sign-in command for agent `id`.
     pub fn login_launch(&self, id: &str) -> IdeResult<LoginLaunch> {
         let specs = self.shared.paths.provider_specs();
@@ -2844,10 +2849,17 @@ impl AgentManager {
     /// disk: call it off the UI and command threads. [`SessionScope::Project`] keeps the ones that
     /// ran in the open project; [`SessionScope::All`] lists every project on the machine.
     pub fn external_sessions(&self, scope: SessionScope) -> Vec<ExternalSession> {
+        let project = [self.shared.paths.project_root.clone()];
+        self.scan_sessions((scope == SessionScope::Project).then_some(&project[..]))
+    }
+
+    /// [`Self::external_sessions`] that ran in one of `roots`, such as the project's worktrees.
+    pub fn external_sessions_in(&self, roots: &[PathBuf]) -> Vec<ExternalSession> {
+        self.scan_sessions(Some(roots))
+    }
+
+    fn scan_sessions(&self, roots: Option<&[PathBuf]>) -> Vec<ExternalSession> {
         let mut out = Vec::new();
-        let roots: Option<Vec<PathBuf>> =
-            (scope == SessionScope::Project).then(|| vec![self.shared.paths.project_root.clone()]);
-        let roots = roots.as_deref();
         if let Some(spec) = self.shared.spec("claude")
             && let Some(dir) = native::claude::cli::config_dir(&spec.env)
         {
