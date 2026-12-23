@@ -1,17 +1,8 @@
-/** What the Health view counts and says: its days, its numbers and the words of each kind of suggestion. */
+/** What the Health view counts: its days and its numbers. */
 import { create } from "zustand";
 import { tx, useI18n } from "@/platform/i18n";
-import type {
-  FactorySnapshot,
-  Health,
-  HealthFixKind,
-  HealthKind,
-  HealthMeasure,
-  HealthNumbers,
-  HealthRule,
-  HealthSuggestion,
-} from "@/platform/ipc";
-import { day, duration, whenShort } from "../shared/format";
+import type { FactorySnapshot, Health, HealthMeasure, HealthNumbers } from "@/platform/ipc";
+import { day, duration } from "../shared/format";
 
 export const RANGES = ["thisWeek", "lastWeek", "twoWeeks", "fourWeeks"] as const;
 export type Range = (typeof RANGES)[number];
@@ -54,15 +45,24 @@ const format = (options: Intl.DateTimeFormatOptions) => {
 /** The last day that ends at `edge`; 25 hours when the clock goes back. */
 const before = (edge: number) => dayStart(edge, -1);
 
+/** "16 to 22 December". */
+function datesOf(from: number, to: number): string {
+  const month = format({ day: "numeric", month: "long" });
+  const sameMonth = new Date(from).getMonth() === new Date(to).getMonth();
+  // Elsewhere the month may come first or join the day: the language knows how.
+  if (useI18n.getState().locale !== "en") return month.formatRange(from, to);
+  return `${sameMonth ? new Date(from).getDate() : month.format(from)} to ${month.format(to)}`;
+}
+
 export function rangeText(range: Range, edges: readonly number[]): string {
-  const dates = format({ day: "numeric", month: "long" }).formatRange(edges[0]!, before(edges[edges.length - 1]!));
+  const dates = datesOf(edges[0]!, before(edges[edges.length - 1]!));
   if (range === "thisWeek") return tx`This week, ${dates}`;
   if (range === "lastWeek") return tx`Last week, ${dates}`;
   if (range === "twoWeeks") return tx`Last two weeks, ${dates}`;
   return tx`Last four weeks, ${dates}`;
 }
 
-export const weekday = (ms: number) => format({ weekday: "short" }).format(ms);
+export const weekday = (ms: number, length: "short" | "long" = "short") => format({ weekday: length }).format(ms);
 
 /** "Mon", or "9 Dec – 12 Dec" when a part has more days. */
 function partName(edges: readonly number[], i: number): string {
@@ -103,13 +103,25 @@ function barsOf(values: readonly number[], edges: readonly number[], say: (n: nu
   }));
 }
 
-const often = (count: number) => (count === 1 ? tx("once") : tx`${count} times`);
+export const often = (count: number) => (count === 1 ? tx("once") : count === 2 ? tx("twice") : tx`${count} times`);
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+/** Waits are compared in minutes until the longest has more of them than anybody reads. */
+export function waited(longestMs: number): { minutes: boolean; say: (ms: number) => string } {
+  const minutes = longestMs < 100 * MINUTE;
+  const inMinutes = (ms: number) => (ms < MINUTE ? duration(ms) : tx`${Math.round(ms / MINUTE)} min`);
+  return { minutes, say: minutes ? inMinutes : duration };
+}
 
 export function tilesOf({ total: t, parts }: Pick<Health, "total" | "parts">, edges: readonly number[]): Tile[] {
   const bars = (value: (n: HealthNumbers) => number, say: (n: number) => string = String) =>
     barsOf(parts.map(value), edges, say);
   const { done, firstTime, judged, sentBack, sameReason, restarts, restarted, asked, sameAccess } = t;
-  const longest = duration(t.longestWaitMs);
+  const { minutes, say } = waited(t.longestWaitMs);
+  // The average before it names the unit; hours are rounded, so that the line fits its tile.
+  const longest = minutes ? Math.round(t.longestWaitMs / MINUTE) : duration(Math.round(t.longestWaitMs / HOUR) * HOUR);
   return [
     {
       id: "done",
@@ -144,7 +156,9 @@ export function tilesOf({ total: t, parts }: Pick<Health, "total" | "parts">, ed
         restarts === 0
           ? tx("Nobody had to start again")
           : restarted === 1
-            ? tx("in one task")
+            ? restarts === 2
+              ? tx("both in one task")
+              : tx("in one task")
             : tx`in ${restarted} tasks`,
       bars: bars((n) => n.restarts),
     },
@@ -153,9 +167,12 @@ export function tilesOf({ total: t, parts }: Pick<Health, "total" | "parts">, ed
       icon: "clock",
       tone: "info",
       name: tx("Wait for a Tester"),
-      value: t.waits === 0 ? tx("None") : duration(t.waitMs),
+      value: t.waits === 0 ? tx("None") : say(t.waitMs),
       note: t.waits === 0 ? tx("Nothing had to wait") : tx`on average, ${longest} at worst`,
-      bars: bars((n) => n.waitMs, duration),
+      bars: bars(
+        (n) => n.waitMs,
+        (ms) => (ms > 0 ? say(ms) : tx("no waiting")),
+      ),
     },
     {
       id: "asked",
@@ -172,49 +189,6 @@ export function tilesOf({ total: t, parts }: Pick<Health, "total" | "parts">, ed
       bars: bars((n) => n.asked),
     },
   ];
-}
-
-export const LOOKS: Record<HealthKind, { icon: string; tone: HealthTone }> = {
-  sameFailure: { icon: "undo", tone: "bad" },
-  sentBack: { icon: "undo", tone: "bad" },
-  stopped: { icon: "restart", tone: "bad" },
-  tool: { icon: "restart", tone: "bad" },
-  waiting: { icon: "clock", tone: "info" },
-  asked: { icon: "lock", tone: "warn" },
-  refused: { icon: "lock", tone: "warn" },
-};
-
-export const YES: Record<HealthFixKind, string> = {
-  check: "Add the Check",
-  rule: "Add the Rule",
-  member: "Add One",
-  access: "Allow It",
-  skill: "Turn It Off",
-};
-
-/** What is said once a suggestion was agreed to. */
-export const AGREED: Record<HealthFixKind, string> = {
-  check: "New tasks get this check from now on",
-  rule: "Whoever starts a task is told from now on",
-  member: "One more joins the team",
-  access: "This is allowed without asking from now on",
-  skill: "The skill is turned off",
-};
-
-/** "4 times in two weeks", "38 min on average". Patterns are looked for in two weeks, whatever the numbers are for. */
-export function frequency({ averageMs, times }: Pick<HealthSuggestion, "averageMs" | "times">): string {
-  if (averageMs === null) return times === 1 ? tx("once in two weeks") : tx`${times} times in two weeks`;
-  const average = duration(averageMs);
-  return tx`${average} on average`;
-}
-
-export const repeated = (times: number) => often(times);
-
-export function decidedBy({ atMs, by }: Pick<HealthRule, "atMs" | "by">): string {
-  const date = whenShort(atMs);
-  if (by === "You") return tx`since ${date}, decided by you`;
-  if (by === "Lead") return tx`since ${date}, decided by the Lead`;
-  return tx`since ${date}, written down by the team`;
 }
 
 export function measured({ hits, of, ms }: HealthMeasure): string {
