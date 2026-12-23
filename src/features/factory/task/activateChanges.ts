@@ -5,9 +5,10 @@ import { registerActions } from "@/platform/actions";
 import { lazyComponent } from "@/ui";
 import { askTeamAboutLine, type AskedLine } from "./askLine";
 import { askAboutLineAtCaret, canAskAboutLine, changesDiffProvider } from "./changesDiff";
-import { toggleComments, toggleCoverage } from "./changesView";
+import { toggleComments, toggleCoverage, toggleResolved } from "./changesView";
 import { currentCandidate } from "./places";
 import { registerTaskSubView } from "./taskViews";
+import { workOf } from "./workSoFar";
 
 const Changes = lazyComponent(() => import("./ChangesPage").then((m) => m.ChangesPage));
 
@@ -21,10 +22,10 @@ export function activateChanges(): () => void {
     registerTaskSubView({
       id: "changes",
       count: (detail) => {
-        const candidate = currentCandidate(detail);
-        return candidate ? String(candidate.files) : null;
+        const files = currentCandidate(detail)?.files ?? workOf(detail)?.files.length;
+        return files === undefined ? null : String(files);
       },
-      render: ({ detail }) => createElement(Changes, { detail, against: null }),
+      render: ({ detail }) => createElement(Changes, { key: detail.card.id, detail }),
     }),
     registerDiffViewerProvider(changesDiffProvider),
     registerActions([
@@ -48,6 +49,16 @@ export function activateChanges(): () => void {
         when: "projectOpen",
         enabled: canAskAboutLine,
         run: toggleComments,
+      },
+      {
+        id: "factory.changes.toggleResolved",
+        title: "Show or Hide Resolved Comments in the Changes",
+        description: "Shows the threads that are resolved or closed again, folded to one line.",
+        category: "Software Factory",
+        icon: "check",
+        when: "projectOpen",
+        enabled: canAskAboutLine,
+        run: toggleResolved,
       },
       {
         id: "factory.changes.toggleCoverage",

@@ -1,35 +1,40 @@
 /** What was changed, against where it started or against an earlier try. */
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
-import { diffInput, withChain, type DiffData, type DiffSide } from "@/features/vcs/diffInput";
+import clsx from "clsx";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { diffInput, diffInputAtCaret, withChain, type DiffData, type DiffSide } from "@/features/vcs/diffInput";
+import { loadDiffOptions } from "@/features/vcs/diffOptions";
 import { useTx } from "@/platform/i18n";
 import { isTauri, type Candidate, type Grant, type Round, type TaskDetail } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
-import { useProject } from "@/platform/project";
+import { basename, useProject } from "@/platform/project";
 import { hasInvokeRoute } from "@/platform/tauriCore";
 import { Button, Icon, IconButton, Select, Spinner, tooltipAttrs } from "@/ui";
 import { editorService, useLineCoverage } from "@/workbench/contributions";
 import { factoryClient } from "../client";
+import { useSaySeen } from "../place/seen";
 import { clock } from "../shared/format";
 import { CodeText } from "../shared/ui";
 import { useFactory } from "../store";
 import { CHANGES_CONTEXT, type ChangesContext } from "./changesDiff";
 import { changesThreads, fileNamed } from "./changesThreads";
-import { toggleComments, toggleCoverage, useChangesView } from "./changesView";
+import { toggleComments, toggleCoverage, useChangesPlace, useChangesView, type ChangesPlace } from "./changesView";
 import { currentCandidate, inFolder, waitingDecision } from "./places";
 import { parsePatch, type PatchFile } from "./patch";
 import { PatchView } from "./PatchView";
 import { useRead } from "./proof";
-import { useTaskSubViewAt } from "./taskViews";
+import { useWork, type Work } from "./workSoFar";
 import styles from "./changes.module.css";
 import page from "./task.module.css";
 
 const DiffEditor = lazy(() => import("@/features/vcs/DiffEditor").then((m) => ({ default: m.DiffEditor })));
 
-/** One side of a comparison: a candidate, or the commit the work started from. */
+/** One side of a comparison: a candidate, the commit the work started from, or the files as they are now. */
 interface Side {
   commit: string;
   label: string;
   badge?: string;
+  /** What the files hold that are in no commit yet, by path. */
+  now?: ReadonlyMap<string, string>;
 }
 
 /** The whole file on both sides, for the IDE's diff viewer. */
@@ -50,7 +55,9 @@ function diffOf(file: PatchFile, from: Side, to: Side, root: string): DiffData {
     right:
       file.state === "deleted"
         ? absent(to.label)
-        : { type: "rev", rev: to.commit, label: to.label, ...(to.badge ? { badge: to.badge } : {}) },
+        : to.now?.has(file.path)
+          ? { type: "text", text: to.now.get(file.path)!, label: to.label, labelDetail: to.badge }
+          : { type: "rev", rev: to.commit, label: to.label, ...(to.badge ? { badge: to.badge } : {}) },
     title: `${file.path.split("/").pop()} (${from.label} ↔ ${to.label})`,
     stat: { added: file.added, removed: file.removed },
   };
@@ -64,11 +71,33 @@ function openDiff(file: PatchFile, from: Side, to: Side, root: string) {
   );
 }
 
-function FileChange({ file, from, to, open: first }: { file: PatchFile; from: Side | null; to: Side; open: boolean }) {
+interface FileChangeProps {
+  file: PatchFile;
+  from: Side | null;
+  to: Side;
+  open: boolean;
+  /** A link asked for this file: it opens and comes into view, at `line` if it names one. */
+  asked?: { line?: number; turn: number };
+}
+
+function FileChange({ file, from, to, open: first, asked }: FileChangeProps) {
   const [open, setOpen] = useState(first);
   const root = useProject((s) => s.project?.root);
+  const section = useRef<HTMLElement>(null);
+  const { line, turn } = asked ?? {};
+  const [followed, setFollowed] = useState<number>();
+  if (turn !== followed) {
+    setFollowed(turn);
+    if (turn !== undefined) setOpen(true);
+  }
+  useEffect(() => {
+    if (turn === undefined) return;
+    const at = line && section.current?.querySelector(`[data-line="${line}"]`);
+    if (at) at.scrollIntoView({ block: "center" });
+    else section.current?.scrollIntoView({ block: "start" });
+  }, [turn, line]);
   return (
-    <section className={page.fileChange}>
+    <section ref={section} className={page.fileChange}>
       <header>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
@@ -84,7 +113,7 @@ function FileChange({ file, from, to, open: first }: { file: PatchFile; from: Si
       </header>
       {open && (
         <div className={page.fileBody}>
-          <PatchView file={file} />
+          <PatchView file={file} asked={line} />
         </div>
       )}
     </section>
@@ -112,9 +141,11 @@ interface PatchFilesProps {
   folded?: boolean;
   /** Only the file or folder this names. */
   only?: string;
+  /** The file a link asked for. */
+  place?: Pick<ChangesPlace, "path" | "line" | "turn">;
 }
 
-export function PatchFiles({ detail, letter, against, folded, only }: PatchFilesProps) {
+export function PatchFiles({ detail, letter, against, folded, only, place }: PatchFilesProps) {
   const tx = useTx();
   const to = detail.candidates.find((c) => c.letter === letter);
   const other = detail.candidates.find((c) => c.letter === against);
@@ -134,6 +165,8 @@ export function PatchFiles({ detail, letter, against, folded, only }: PatchFiles
   // Without another candidate the patch is against the commit the work started from.
   const start = to.base ? { commit: to.base, label: tx("Where it started") } : null;
   const from = other ? { commit: other.commit, label: other.letter } : against === null ? start : null;
+  const names = files.map((f) => f.path);
+  const asked = place?.path && fileNamed(place.path, names);
   return files.map((f, i) => (
     <FileChange
       key={f.path}
@@ -141,11 +174,12 @@ export function PatchFiles({ detail, letter, against, folded, only }: PatchFiles
       from={from}
       to={{ commit: to.commit, label: letter }}
       open={!folded && i < OPEN_FILES}
+      asked={place && f.path === asked ? place : undefined}
     />
   ));
 }
 
-/** Before anything was handed over: the change a question proposes, if one waits. */
+/** Nothing was handed over or worked on yet: the change a question proposes, if one waits. */
 function SoFar({ detail }: { detail: TaskDetail }) {
   const tx = useTx();
   const all = useFactory((s) => s.factory?.decisions);
@@ -163,81 +197,87 @@ function SoFar({ detail }: { detail: TaskDetail }) {
   );
 }
 
-interface ChangesPageProps {
-  detail: TaskDetail;
-  letter?: string;
-  against: string | null;
-  /** The access whose changes alone are shown. */
-  grant?: string;
-}
+/** Narrower than this, two panes leave no line readable: the difference reads in one. */
+const TWO_PANES = 640;
 
-/** The file in the viewer, and where in it. */
-interface Shown {
-  index: number;
-  reveal?: DiffData["reveal"];
-  /** 1-based. */
-  line?: number;
-  /** Counts what a link asked for: asking twice for a line goes there twice. */
-  turn: number;
+function useNarrow() {
+  const [narrow, setNarrow] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setNarrow(el.clientWidth > 0 && el.clientWidth < TWO_PANES);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, narrow] as const;
 }
 
 interface FilesDiffProps {
   detail: TaskDetail;
-  candidate: Candidate;
+  /** The try it shows; empty for work that is not handed over. */
+  letter: string;
   files: readonly PatchFile[];
   from: Side;
   to: Side;
   root: string;
+  /** The folder that holds the shown files, when they are the newest. */
+  checkout: string | null;
+  place: ChangesPlace;
+  go: (to: Partial<ChangesPlace>) => void;
+  narrow: boolean;
   options?: ReactNode;
 }
 
 /** The changed files in the IDE's diff viewer, with what was said about their lines. */
-function FilesDiff({ detail, candidate, files, from, to, root, options }: FilesDiffProps) {
+function FilesDiff({ detail, letter, files, from, to, root, checkout, place, go, narrow, options }: FilesDiffProps) {
+  const tx = useTx();
   const task = detail.card.id;
-  const { letter } = candidate;
   const names = useMemo(() => files.map((f) => f.path), [files]);
-  const checkout = to.badge ? detail.workspace.path : null;
   const items = useMemo(
     () =>
-      files.map((file) => {
+      files.map((file): DiffData => {
         const { path } = file;
         const context: ChangesContext = { kind: CHANGES_CONTEXT, task, letter, path, files: names, checkout };
         return {
           ...diffOf(
             file,
             { commit: from.commit, label: from.label },
-            { commit: to.commit, label: to.label, badge: to.badge },
+            { commit: to.commit, label: to.label, badge: to.badge, now: to.now },
             root,
           ),
+          ...(checkout ? { source: `${checkout}/${path}` } : {}),
           context,
           embedded: true,
         };
       }),
-    [files, names, task, letter, checkout, root, from.commit, from.label, to.commit, to.label, to.badge],
+    [files, names, task, letter, checkout, root, from.commit, from.label, to.commit, to.label, to.badge, to.now],
   );
 
-  const at = useTaskSubViewAt(task);
-  const [asked, setAsked] = useState<typeof at>(null);
-  const [shown, setShown] = useState<Shown>({ index: 0, turn: 0 });
-  if (at !== asked) {
-    setAsked(at);
-    const path = at?.path ? fileNamed(at.path, names) : null;
-    if (path !== null) setShown({ index: names.indexOf(path), line: at?.line, turn: shown.turn + 1 });
-  }
-  const { index, reveal, line, turn } = shown;
+  const { line, reveal, turn, back } = place;
+  const named = place.path ? fileNamed(place.path, names) : null;
+  const index = named === null ? 0 : names.indexOf(named);
+  const file = names[index];
+  useSaySeen(`task:${task}:changes`, file ? tx`Changes, ${basename(file)}` : null);
   const input = useMemo(() => {
-    const data = withChain(items, Math.min(index, items.length - 1));
+    const data = {
+      ...withChain(items, index),
+      // The choice of two panes is kept for when they fit.
+      mode: narrow ? "unified" : loadDiffOptions().mode,
+    } satisfies DiffData;
+    if (back) return diffInputAtCaret(diffInput(data));
     // `reveal` beside a line also puts the keyboard there.
-    return diffInput(line ? { ...data, line: line - 1, reveal: "first" } : { ...data, reveal });
-  }, [items, index, reveal, line]);
+    return diffInput(line && named ? { ...data, line: line - 1, reveal: "first" } : { ...data, reveal });
+  }, [items, index, named, reveal, line, back, narrow]);
 
   return (
     <DiffEditor
       key={turn}
       input={input}
-      onNeighbour={(next) =>
-        setShown((s) => ({ index: items.findIndex((d) => d.path === next.path), reveal: next.reveal, turn: s.turn }))
-      }
+      onNeighbour={(next) => go({ path: names[items.findIndex((d) => d.path === next.path)], reveal: next.reveal })}
       toolbarOptions={<LineToggles detail={detail} letter={letter} files={names} checkout={checkout} />}
       toolbarStatus={<PullRequestChip detail={detail} />}
       toolbarActions={options}
@@ -320,18 +360,36 @@ function PullRequestChip({ detail }: { detail: TaskDetail }) {
   );
 }
 
-/** Which grant the shown edits were made under. */
-function GrantLine({ grant, letter }: { grant: Grant; letter?: string }) {
+/** Which grant the shown edits were made under, and the way to the rest. */
+function GrantLine({ grant, letter, onAll }: { grant: Grant; letter?: string; onAll?: () => void }) {
   const tx = useTx();
   const who = grant.answeredBy === "You" ? tx("you") : tx("the Lead");
   const { endedMs, state } = grant;
   const end =
     endedMs === null ? grant.until : state === "revoked" ? tx`revoked ${clock(endedMs)}` : tx`ended ${clock(endedMs)}`;
   return (
-    <div className={styles.about}>
+    <div className={clsx(styles.about, styles.only)}>
       <code>{grant.target}</code>
       <span>{tx`Edited under a grant from ${who} · ${end}`}</span>
       {letter && <span>{tx`Try ${letter}`}</span>}
+      {onAll && (
+        <Button size="small" variant="ghost" onClick={onAll}>
+          Show All Changes
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** An earlier try is shown: it says so, and leads to the one that counts. */
+function EarlierLine({ candidate, onLatest }: { candidate: Candidate; onLatest: () => void }) {
+  const tx = useTx();
+  return (
+    <div className={clsx(styles.about, styles.only)}>
+      <span>{tx`Try ${candidate.letter}, handed over ${clock(candidate.atMs)}. A later one replaced it.`}</span>
+      <Button size="small" variant="ghost" onClick={onLatest}>
+        Show the Latest Try
+      </Button>
     </div>
   );
 }
@@ -355,22 +413,21 @@ function RoundLines({ round }: { round: Round }) {
   );
 }
 
-function CandidateChanges({
-  detail,
-  candidate,
-  against: asked,
-  grant,
-}: {
+interface CandidateChangesProps {
   detail: TaskDetail;
   candidate: Candidate;
-  against: string | null;
   grant?: Grant;
-}) {
+  place: ChangesPlace;
+  go: (to: Partial<ChangesPlace>) => void;
+}
+
+function CandidateChanges({ detail, candidate, grant, place, go }: CandidateChangesProps) {
   const tx = useTx();
   const root = useProject((s) => s.project?.root);
-  const [against, setAgainst] = useState(asked);
+  const [view, narrow] = useNarrow();
   const { card, candidates, workspace } = detail;
   const { letter } = candidate;
+  const { against } = place;
   const read = useRead(`${card.id}:${letter}:${against ?? ""}`, () =>
     factoryClient().candidateDiff(card.id, letter, against),
   );
@@ -379,8 +436,11 @@ function CandidateChanges({
     () => (read.state === "ready" ? parsePatch(read.data).filter((f) => !only || isWithin(f, only)) : []),
     [read, only],
   );
+  const current = currentCandidate(detail);
   const other = candidates.find((c) => c.letter === against);
   const earlier = candidates.filter((c) => c.round < candidate.round);
+  // What it is compared with now is always among the choices.
+  const choices = !other || earlier.includes(other) ? earlier : [...earlier, other];
   const start = candidate.base
     ? { commit: candidate.base, label: card.pullRequest?.target ?? tx("Where it started") }
     : null;
@@ -388,67 +448,148 @@ function CandidateChanges({
   const named = candidate.branch || tx`Try ${letter}`;
   const to: Side = {
     commit: candidate.commit,
-    label: candidate.branch && candidates.length > 1 ? `${letter} · ${named}` : named,
+    label: candidate.branch && candidate !== current ? `${tx`Try ${letter}`} · ${named}` : named,
     // The task's own checkout stands on its newest candidate.
-    badge: workspace.state === "ready" && candidate === currentCandidate(detail) ? tx("worktree") : undefined,
+    badge: workspace.state === "ready" && candidate === current ? tx("worktree") : undefined,
   };
-  const compare = !grant && earlier.length > 0 && (
+  const compare = !grant && choices.length > 0 && (
     <Select
       aria-label={tx("Compare with")}
       value={against ?? ""}
       options={[
         { value: "", label: tx("Where it started") },
-        ...earlier.map((c) => ({ value: c.letter, label: tx`Try ${c.letter}` })),
+        ...choices.map((c) => ({ value: c.letter, label: tx`Try ${c.letter}` })),
       ]}
-      onChange={(v) => setAgainst(v || null)}
+      // The diff is read again under the list, so the keyboard goes on in it.
+      onChange={(v) => go({ against: v || null, reveal: "first" })}
     />
   );
   const round = against ? detail.rounds.find((r) => r.number === candidate.round) : undefined;
   const whole = files.length > 0 && from && root && (isTauri() || hasInvokeRoute());
   return (
-    <div className={styles.view}>
-      {grant && <GrantLine grant={grant} letter={letter} />}
+    <div ref={view} className={styles.view}>
+      {grant && (
+        <GrantLine
+          grant={grant}
+          letter={letter}
+          onAll={() => go({ letter: undefined, against: null, grant: undefined, reveal: "first" })}
+        />
+      )}
+      {!grant && candidate !== current && (
+        <EarlierLine candidate={candidate} onLatest={() => go({ letter: undefined, against: null, reveal: "first" })} />
+      )}
       {round && round.changed.length > 0 && <RoundLines round={round} />}
       {read.state === "loading" ? (
         <Reading />
       ) : whole ? (
         <Suspense fallback={<Reading />}>
           <FilesDiff
-            key={`${letter}:${against ?? ""}`}
             detail={detail}
-            candidate={candidate}
+            letter={letter}
             files={files}
             from={from}
             to={to}
             root={root}
+            checkout={to.badge ? workspace.path : null}
+            place={place}
+            go={go}
+            narrow={narrow}
             options={compare}
           />
         </Suspense>
       ) : (
         <div className={page.document}>
           {compare && <div>{compare}</div>}
-          <PatchFiles detail={detail} letter={letter} against={against} only={only} />
+          <PatchFiles detail={detail} letter={letter} against={against} only={only} place={place} />
         </div>
       )}
     </div>
   );
 }
 
-export function ChangesPage({ detail, letter, against, grant: id }: ChangesPageProps) {
+/** What the changed files hold now. */
+async function readNow(files: readonly PatchFile[], checkout: string): Promise<ReadonlyMap<string, string>> {
+  const there = files.filter((f) => f.state !== "deleted");
+  const texts = await Promise.all(there.map((f) => factoryClient().readFile(`${checkout}/${f.path}`)));
+  return new Map(there.map((f, i) => [f.path, texts[i]!]));
+}
+
+interface WorkChangesProps {
+  detail: TaskDetail;
+  work: Work;
+  place: ChangesPlace;
+  go: (to: Partial<ChangesPlace>) => void;
+}
+
+/**
+ * What is built so far, to read. It stays as it was when it was opened, so that no line moves under
+ * the reader; what was written since is one press away.
+ */
+function WorkChanges({ detail, work: newest, place, go }: WorkChangesProps) {
   const tx = useTx();
-  const grant = detail.grants.find((g) => g.id === id);
-  const candidate =
-    detail.candidates.find((c) => c.letter === letter) ?? (grant ? undefined : currentCandidate(detail));
-  if (candidate)
-    return (
-      <CandidateChanges
-        key={`${candidate.letter}:${against ?? ""}:${id ?? ""}`}
-        detail={detail}
-        candidate={candidate}
-        against={against}
-        grant={grant}
-      />
-    );
+  const root = useProject((s) => s.project?.root);
+  const [work, setWork] = useState(newest);
+  const [view, narrow] = useNarrow();
+  const { card, workspace } = detail;
+  const checkout = workspace.path!;
+  const { files } = work;
+  // Without the text of every file the patch alone is shown.
+  const whole = root && (isTauri() || hasInvokeRoute()) && !files.some((f) => f.binary);
+  const now = useRead(whole ? `${card.id}\n${work.diff}` : null, () => readNow(files, checkout));
+  const target = card.pullRequest?.target;
+  return (
+    <div ref={view} className={styles.view}>
+      <div className={clsx(styles.about, styles.only)}>
+        <span>{tx("Not finished. This is what the worktree holds so far, and nothing of it was handed over.")}</span>
+        {newest.diff !== work.diff && (
+          <Button size="small" variant="ghost" onClick={() => setWork(newest)}>
+            Show What Was Written Since
+          </Button>
+        )}
+      </div>
+      {whole && now.state === "loading" ? (
+        <Reading />
+      ) : whole && now.state === "ready" ? (
+        <Suspense fallback={<Reading />}>
+          <FilesDiff
+            detail={detail}
+            letter=""
+            files={files}
+            from={{ commit: work.base, label: target ?? tx("Where it started") }}
+            to={{ commit: "", label: workspace.branch ?? tx("worktree"), badge: tx("not finished"), now: now.data }}
+            root={root}
+            checkout={checkout}
+            place={place}
+            go={go}
+            narrow={narrow}
+          />
+        </Suspense>
+      ) : (
+        <div className={page.document}>
+          {files.map((f, i) => (
+            <FileChange
+              key={f.path}
+              file={f}
+              from={null}
+              to={{ commit: "", label: tx("not finished") }}
+              open={i < OPEN_FILES}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ChangesPage({ detail }: { detail: TaskDetail }) {
+  const tx = useTx();
+  const work = useWork(detail);
+  const current = currentCandidate(detail);
+  const [place, go] = useChangesPlace(detail.card.id, current?.letter);
+  const grant = detail.grants.find((g) => g.id === place.grant);
+  const candidate = detail.candidates.find((c) => c.letter === place.letter) ?? (grant ? undefined : current);
+  if (candidate) return <CandidateChanges detail={detail} candidate={candidate} grant={grant} place={place} go={go} />;
+  if (!grant && work) return <WorkChanges detail={detail} work={work} place={place} go={go} />;
   if (!grant) return <SoFar detail={detail} />;
   return (
     <div className={styles.view}>

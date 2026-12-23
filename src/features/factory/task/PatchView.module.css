@@ -50,6 +50,10 @@
   background: var(--diff-deleted);
 }
 
+.asked {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
 .skipped {
   padding: 0 12px 0 56px;
   background: var(--bg-elev);

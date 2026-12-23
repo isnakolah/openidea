@@ -16,6 +16,17 @@
   color: var(--fg-secondary);
 }
 
+/* Only a part of the changes is shown: what, and the way to the rest. */
+.only {
+  flex-flow: row wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.only > button {
+  margin-left: auto;
+}
+
 .about > code {
   color: var(--fg);
 }
@@ -87,11 +98,225 @@
   color: var(--syn-property);
 }
 
+/* A thread under its line: beside the gutters, as wide as the pane leaves it, in view while the code scrolls. */
 .thread {
-  max-width: min(640px, calc(100cqw - 84px));
-  margin: 4px 12px 6px 24px;
+  position: sticky;
+  left: calc(var(--factory-gutters, 60px) + 2px);
+  box-sizing: border-box;
+  width: min(640px, calc(100cqw - var(--factory-gutters, 60px) - 22px));
+  margin: 4px 0 6px 2px;
   font-family: var(--font-ui);
   font-size: var(--fs-ui);
   line-height: 18px;
   white-space: normal;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-popup);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+
+.card[data-source="pullRequest"] {
+  border-color: color-mix(in srgb, var(--syn-property) 34%, var(--border));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 26px;
+  padding: 0 4px 0 10px;
+  font-size: var(--fs-small);
+}
+
+.head:not(:last-child) {
+  border-bottom: 1px solid var(--border);
+}
+
+.head > button:first-child {
+  margin-left: -6px;
+}
+
+.state {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  --icon-color: currentColor;
+  color: var(--fg-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.state[data-tone="info"] {
+  color: var(--info);
+}
+
+.state[data-tone="warn"] {
+  color: var(--warning);
+}
+
+.state[data-tone="bad"] {
+  color: var(--danger);
+}
+
+.state[data-tone="ok"] {
+  color: var(--success);
+}
+
+.from {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-muted);
+}
+
+.from > svg {
+  --icon-color: currentColor;
+  flex: none;
+  color: var(--syn-property);
+}
+
+.from > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+}
+
+.talk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: 7px 10px 8px;
+}
+
+.answering {
+  padding-bottom: 0;
+}
+
+.said {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.said > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.who {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  margin: 0;
+  line-height: 16px;
+}
+
+.who > strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who > strong[data-role] {
+  color: color-mix(in srgb, var(--said, var(--fg-secondary)) 76%, var(--fg-strong));
+}
+
+.who > strong[data-role="lead"] {
+  --said: var(--role-lead);
+}
+
+.who > strong[data-role="builder"] {
+  --said: var(--role-builder);
+}
+
+.who > strong[data-role="tester"] {
+  --said: var(--role-tester);
+}
+
+.who > strong[data-role="reviewer"] {
+  --said: var(--role-reviewer);
+}
+
+.who > time {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.doing {
+  margin: 0;
+  padding-left: 26px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  text-wrap: pretty;
+}
+
+.told {
+  padding-left: 22px;
+}
+
+.told > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: 20px;
+  padding: 0 6px 0 2px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: start;
+}
+
+.told > button > svg {
+  flex: none;
+}
+
+.told > button:hover {
+  background: var(--bg-hover);
+}
+
+.told > button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+.told > ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 2px 0 0 7px;
+  padding: 0 0 0 10px;
+  border-left: 1px solid var(--border-strong);
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 17px;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.told li > span:first-child {
+  color: var(--fg-muted);
 }

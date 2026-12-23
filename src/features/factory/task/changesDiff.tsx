@@ -4,7 +4,7 @@
  */
 import { getChunks } from "@codemirror/merge";
 import { RangeSet, StateEffect, StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
-import { EditorView, GutterMarker, gutter } from "@codemirror/view";
+import { EditorView, GutterMarker, ViewPlugin, gutter, type ViewUpdate } from "@codemirror/view";
 import type { DiffData } from "@/features/vcs/diffInput";
 import type {
   DiffPaneInfo,
@@ -15,15 +15,16 @@ import type {
 } from "@/features/vcs/diffViewerProviders";
 import { tx } from "@/platform/i18n";
 import type { FileCoverage, LineCoverage } from "@/platform/ipc";
-import { iconMarkup } from "@/ui";
+import { iconMarkup, type MenuItem } from "@/ui";
 import { useLineCoverage } from "@/workbench/contributions";
 import { defineLineInlays, type LineInlay } from "@/workbench/review/lineInlays";
 import { CommentThread } from "../shared/CommentThread";
 import { Named, People } from "../shared/MessageText";
 import { useFactory } from "../store";
 import { askTeamAboutLine } from "./askLine";
-import { changesThreads, type ChangesThread } from "./changesThreads";
-import { useChangesView } from "./changesView";
+import { ChangesThreadCard } from "./ChangesThread";
+import { changesThreads, isClosed, type ChangesThread } from "./changesThreads";
+import { toggleResolved, useChangesView } from "./changesView";
 import styles from "./changes.module.css";
 
 export const CHANGES_CONTEXT = "factory.changes";
@@ -40,8 +41,11 @@ export type ChangesContext = {
   checkout: string | null;
 };
 
-/** Reads the comment itself, so that it follows what happens to it while it stands in the editor. */
-function Thread({ task, id }: { task: number; id: string }) {
+/**
+ * Reads the comment itself, so that it follows what happens to it while it stands in the editor.
+ * `left`: it was closed while it stood here.
+ */
+function Thread({ task, id, left }: { task: number; id: string; left: boolean }) {
   const detail = useFactory((s) => s.details.get(task));
   const comment = detail?.comments?.find((c) => c.id === id);
   if (!detail || !comment) return null;
@@ -49,12 +53,41 @@ function Thread({ task, id }: { task: number; id: string }) {
     <div className={styles.thread} data-thread={id}>
       <People.Provider value={detail.people}>
         <Named.Provider value>
-          <CommentThread detail={detail} comment={comment} />
+          <CommentThread
+            detail={detail}
+            comment={comment}
+            draw={(view, under) => (
+              <ChangesThreadCard view={view} undo={left}>
+                {under}
+              </ChangesThreadCard>
+            )}
+          />
         </Named.Provider>
       </People.Provider>
     </div>
   );
 }
+
+/** Tells the threads how much of the pane the gutters take: they stand beside them and stay in view. */
+const gutterWidth = ViewPlugin.fromClass(
+  class {
+    private readonly measure = {
+      key: this,
+      read: (view: EditorView) =>
+        [...view.scrollDOM.querySelectorAll<HTMLElement>(":scope > .cm-gutters")].reduce(
+          (w, g) => w + g.offsetWidth,
+          0,
+        ),
+      write: (width: number, view: EditorView) => view.dom.style.setProperty("--factory-gutters", `${width}px`),
+    };
+    constructor(view: EditorView) {
+      view.requestMeasure(this.measure);
+    }
+    update(u: ViewUpdate) {
+      if (u.geometryChanged) u.view.requestMeasure(this.measure);
+    }
+  },
+);
 
 // Coverage
 
@@ -111,7 +144,8 @@ const ASK = new (class extends GutterMarker {
   override toDOM() {
     const mark = document.createElement("span");
     mark.className = "cm-factoryAsk";
-    mark.title = tx("Ask the Team About This Line");
+    // Read when the pointer comes: the mark outlives a change of language.
+    mark.addEventListener("mouseenter", () => (mark.title = tx("Ask the Team About This Line")));
     mark.innerHTML = iconMarkup("comment-add", 14) ?? "";
     return mark;
   }
@@ -140,14 +174,16 @@ const askGutter = (ask: (line: number) => void): Extension =>
     },
   });
 
-/** The diff built last, for the action without a line of its own. */
-/** The diff that is on the screen. */
+/** The diff that is on the screen, for the actions without a line of their own. */
 const shown: { diff: ChangesDiff | null } = { diff: null };
 
 class ChangesDiff implements DiffViewerContribution {
   private host: DiffViewerHost | null = null;
   private readonly inlays = defineLineInlays();
   private readonly off: (() => void)[];
+  /** Threads that stood open here, and those of them that were closed since: they leave a line to take it back. */
+  private readonly open = new Set<string>();
+  private readonly left = new Set<string>();
 
   constructor(private readonly context: ChangesContext) {
     this.off = [
@@ -163,6 +199,7 @@ class ChangesDiff implements DiffViewerContribution {
     return [
       gutterTheme,
       this.inlays.extension,
+      gutterWidth,
       side === "right"
         ? [coverageField, gutter({ class: "cm-factoryCoverage", markers: (view) => view.state.field(coverageField) })]
         : [],
@@ -185,6 +222,11 @@ class ChangesDiff implements DiffViewerContribution {
     return [{ label: "Ask the Team About This Line", icon: "comment-add", run: () => this.ask(side, line) }];
   }
 
+  settingsItems(): MenuItem[] {
+    const { comments, resolved } = useChangesView.getState();
+    return [{ id: "resolved", label: "Show Resolved Comments", checked: comments && resolved, run: toggleResolved }];
+  }
+
   dispose() {
     this.off.forEach((f) => f());
     this.host = null;
@@ -204,7 +246,23 @@ class ChangesDiff implements DiffViewerContribution {
     const { task, letter, files, path } = this.context;
     const detail = useFactory.getState().details.get(task);
     if (!detail || !useChangesView.getState().comments) return [];
-    return changesThreads(detail, letter, files).filter((t) => t.path === path);
+    const { resolved } = useChangesView.getState();
+    return changesThreads(detail, letter, files, ({ id }) => resolved || this.left.has(id)).filter(
+      (t) => t.path === path,
+    );
+  }
+
+  private follow() {
+    const { task, letter, files } = this.context;
+    const detail = useFactory.getState().details.get(task);
+    if (!detail) return;
+    for (const { comment } of changesThreads(detail, letter, files, () => true)) {
+      const { id, thread } = comment;
+      if (!isClosed(thread)) {
+        this.open.add(id);
+        this.left.delete(id);
+      } else if (this.open.delete(id)) this.left.add(id);
+    }
   }
 
   private coverage(): FileCoverage | null {
@@ -216,6 +274,7 @@ class ChangesDiff implements DiffViewerContribution {
   private push() {
     const { host } = this;
     if (!host) return;
+    this.follow();
     const last = host.doc("right").lines - 1;
     const threads = this.threads().flatMap((thread) => {
       const at = host.locate("right", Math.max(0, Math.min(thread.line - 1, last)));
@@ -225,7 +284,7 @@ class ChangesDiff implements DiffViewerContribution {
       const inlays = threads
         .filter((t) => t.pane.view === view)
         .map(({ thread: { comment }, line }): LineInlay => {
-          const content = <Thread task={this.context.task} id={comment.id} />;
+          const content = <Thread task={this.context.task} id={comment.id} left={this.left.has(comment.id)} />;
           return { key: comment.id, line, content };
         });
       view.dispatch({
