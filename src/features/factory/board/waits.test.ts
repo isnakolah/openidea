@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Decision, FactorySnapshot, TaskDetail } from "@/platform/ipc";
+import type { Decision, FactorySnapshot, TaskComment, TaskDetail } from "@/platform/ipc";
+import { comment, draftOf } from "../sample/comments";
 import { at } from "../sample/people";
 import { card, decision, tableForTwo } from "../sample/table";
 import { detailOf } from "../sample/task-parts";
@@ -58,6 +59,30 @@ describe("what waits for the person", () => {
       { task: 47, question: "Ready for you.", blocking: true, decision: null, need: null },
     ]);
     expect(keys(factory([asks("q", 47, "15:00")], { cards }))).toEqual(["q"]);
+  });
+
+  it("has what waits in Jira and on the pull request of a task that was read: every draft, and the first who asks", () => {
+    const f = factory([asks("q", 53, "15:03")]);
+    const said = (id: string, who: string, text: string, over: Partial<TaskComment> = {}) =>
+      comment(id, "jira", who, at("15:00"), text, over);
+    const draft = draftOf("On Friday.", { id: "d1" });
+    const read = detailOf(f.cards[0]!, {
+      comments: [
+        said("jira:1", "Anna Lind", "Does it hold at 23:00 too?"),
+        said("jira:2", "Omar Reyes", "And at noon?"),
+        said("jira:3", "Ida Holm", "When?", { state: "replyWaits", draft }),
+      ],
+    });
+    const waits = waitsOf(f, new Map([[50, read]]), new Set());
+    expect(waits.map((w) => [w.key, w.task, w.question, w.blocking, w.need?.kind ?? null])).toEqual([
+      ["q", 53, "Question q", true, null],
+      ["draft:d1", 50, "Your reply to Ida Holm waits for your OK", false, "draft"],
+      ["asks:jira:1", 50, "Anna Lind asks in Jira: Does it hold at 23:00 too?", false, "asks"],
+    ]);
+    expect(waitsOf(f, new Map([[50, read]]), new Set(["asks:jira:1"])).map((w) => w.key)).toEqual(["q", "draft:d1"]);
+    // Nobody works on a planned task yet: who asks there is answered when it is begun.
+    const planned = { ...f, cards: [card(50, { state: "planned", title: "Deposits" }), ...f.cards.slice(1)] };
+    expect(waitsOf(planned, new Map([[50, read]]), new Set()).map((w) => w.key)).toEqual(["q", "draft:d1"]);
   });
 
   it("goes by the board when a task's own copy still has the question", () => {

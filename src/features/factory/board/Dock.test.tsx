@@ -1,14 +1,20 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Decision } from "@/platform/ipc";
 import { at } from "../sample/people";
 import { sampleClient } from "../sample/client";
+import { comment, draftOf } from "../sample/comments";
 import { setScene } from "../sample/scene";
 import { card, decision, tableForTwo } from "../sample/table";
+import { detailOf } from "../sample/task-parts";
+import { useCommentBox } from "../shared/comments";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
 import { Dock } from "./Dock";
 import { useWaits } from "./waits";
+
+const world = vi.hoisted(() => ({ show: vi.fn(async () => undefined) }));
+vi.mock("../task/open", async (load) => ({ ...(await load<object>()), showMessage: world.show }));
 
 const options = [
   { id: "add", label: "Add It", detail: null, recommended: true },
@@ -74,6 +80,29 @@ describe("the dock", () => {
   it("is not there when nothing waits", () => {
     show();
     expect(screen.queryByRole("region", { name: "Waits for you" })).toBeNull();
+  });
+
+  it("has who asks in Jira with Reply and Later, and a draft that waits with Open", () => {
+    show();
+    const asked = comment("jira:1", "jira", "Anna Lind", at("15:00"), "Does it hold at 23:00 too?");
+    const waits = comment("jira:2", "jira", "Ida Holm", at("15:01"), "When?", {
+      state: "replyWaits",
+      draft: draftOf("On Friday.", { id: "d1" }),
+    });
+    const read = detailOf(card(50, { state: "building", title: "Deposits" }), { comments: [asked, waits] });
+    act(() => useFactory.setState({ details: new Map([[50, read]]) }));
+    expect(within(dock()).getByText("2 not blocking")).toBeInTheDocument();
+    const draft = open("Your reply to Ida Holm waits for your OK");
+    expect(within(draft).getByRole("button", { name: "Open" })).toHaveAttribute("title", "Open it in #50");
+    expect(within(draft).getByRole("button", { name: "Later" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Anna Lind asks in Jira/ }));
+    const question = open("Anna Lind asks in Jira: Does it hold at 23:00 too?");
+    fireEvent.click(within(question).getByRole("button", { name: "Reply" }));
+    expect(useCommentBox.getState().boxes[50]).toEqual({ comment: "jira:1", mode: "reply" });
+    expect(world.show).toHaveBeenLastCalledWith("jira:1", 50);
+    fireEvent.click(within(question).getByRole("button", { name: "Later" }));
+    expect(shut()).toEqual([]);
+    expect(within(dock()).getByText("1 not blocking")).toBeInTheDocument();
   });
 
   it("opens another in place, and the keyboard goes to its question", () => {
