@@ -6,6 +6,7 @@ import { provideNotificationService, type notifications } from "@/workbench/cont
 import { workScenes } from "../sample/board";
 import { draftedReview } from "../sample/review";
 import { currentScene, setScene } from "../sample/scene";
+import * as store from "../store";
 import { useFactory } from "../store";
 import { cardMenu } from "./menu";
 
@@ -82,4 +83,16 @@ it("offers for a colleague's pull request only what can be done with one", () =>
   expect(labels(menu)).toEqual(["Open", "Open in Azure DevOps", "Copy Name"]);
   row(menu, "Open in Azure DevOps").run!();
   expect(open).toHaveBeenCalledWith(card.review!.url);
+});
+
+it("opens a task again that was done on the person's word", () => {
+  const done = workScenes.Main!().factory!.cards.find((c) => c.state === "done")!;
+  expect(labels(cardMenu(done, context))).not.toContain("Reopen");
+  const act = vi.spyOn(store, "act").mockResolvedValue(null);
+  const closed = { ...done, version: null, closed: { atMs: 1, asked: { message: "m7", words: "Done" }, change: "c7" } };
+  row(cardMenu(closed, context), "Reopen").run!();
+  expect(act).toHaveBeenCalledWith({ type: "undoChange", change: "c7" });
+  // Merged outside the factory: the Lead has no record of it.
+  row(cardMenu({ ...closed, closed: { atMs: 1, asked: null, change: null } }, context), "Reopen").run!();
+  expect(act).toHaveBeenLastCalledWith({ type: "reopen", tasks: [done.id], message: null });
 });

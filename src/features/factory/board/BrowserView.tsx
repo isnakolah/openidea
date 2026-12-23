@@ -18,6 +18,7 @@ import {
 } from "@/workbench/contributions";
 import { useSaySeen } from "../place/seen";
 import { clock } from "../shared/format";
+import { closedOnWord } from "../shared/onWord";
 import { RoleFace } from "../shared/RoleFace";
 import { loadTask, useFactory } from "../store";
 import {
@@ -99,7 +100,9 @@ function usePages(): BrowserPagesService | null {
 /** Reads the tasks whose result may run, and the last one that landed for its recording. */
 function useDetails(factory: FactorySnapshot) {
   const details = useFactory((s) => s.details);
-  const landed = factory.cards.filter((c) => c.state === "done").sort((a, b) => b.sinceMs - a.sinceMs)[0];
+  const landed = factory.cards
+    .filter((c) => c.state === "done" && !closedOnWord(c))
+    .sort((a, b) => b.sinceMs - a.sinceMs)[0];
   const wanted = [...atWork(factory), ...(landed ? [landed] : [])].map((c) => c.id);
   const missing = wanted.filter((id) => !details.has(id)).join(",");
   useEffect(() => {

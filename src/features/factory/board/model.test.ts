@@ -22,6 +22,7 @@ import {
   typeAhead,
   updatesOf,
   whoHas,
+  isEarlier,
 } from "./model";
 
 const OPEN = { done: true, earlier: false };
@@ -164,8 +165,10 @@ describe("filter", () => {
   it("shows only what waits for the person, a question on a card that goes on included", () => {
     expect(shown({ needsYou: true })).toEqual([43, 50, 52]);
     const { factory: landing } = boardScenes.PullRequests!();
-    // Its ticket is asked for while the card still stands in Planned.
-    expect([...askingCards(landing!)].sort()).toEqual([43, 47]);
+    // One is asked about while its card still stands in Planned.
+    const planned = { ...landing!.decisions[0]!, id: "d47", kind: "plan" as const, task: 47 };
+    const asked = { ...landing!, decisions: [...landing!.decisions, planned] };
+    expect([...askingCards(asked)].sort()).toEqual([43, 47]);
   });
 
   it("shows only what changed outside", () => {
@@ -265,4 +268,11 @@ it("every sample screen can be built", () => {
     const { factory: shown, off } = make();
     expect(shown ?? off).toBeTruthy();
   }
+});
+
+it("does not take a task done on the person's word for one delivered before the factory", () => {
+  const card = { state: "done" as const, version: null };
+  expect(isEarlier(card)).toBe(true);
+  const closed = { ...card, closed: { atMs: 1, asked: null, change: null } };
+  expect(isEarlier(closed)).toBe(false);
 });

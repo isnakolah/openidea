@@ -23,10 +23,12 @@ import { readComments } from "../commentsReading";
 import { CommentThread } from "../shared/CommentThread";
 import { answerDecision, inOrder, wantsWords } from "../shared/decide";
 import { bytes, useStamp } from "../shared/format";
+import { wordedAll } from "../shared/hostWords";
 import { calledIn } from "../shared/mentions";
 import { MessageText, ProofTag, Say, TeamLine, TeamMessage } from "../shared/Message";
 import { Named, People } from "../shared/MessageText";
 import { openNeed } from "../shared/NeedsBadge";
+import { askedFor } from "../shared/onWord";
 import { reveal } from "../shared/reveal";
 import { RoleFace } from "../shared/RoleFace";
 import { StatusGlyph } from "../shared/StatusChip";
@@ -66,6 +68,7 @@ function EventRow({ message: m, detail }: { message: Message; detail: TaskDetail
   const [busy, setBusy] = useState(false);
   const row = useRef<HTMLParagraphElement>(null);
   const change = m.change === null ? undefined : detail.changes.find((c) => c.id === m.change);
+  const asked = change && askedFor(change);
   const undo = async (id: string) => {
     setBusy(true);
     const undone = await act({ type: "undoChange", change: id });
@@ -78,6 +81,7 @@ function EventRow({ message: m, detail }: { message: Message; detail: TaskDetail
       <Icon name="code-link" size={14} />
       <span {...tooltipAttrs(stamp(m.atMs), undefined, true)}>
         <MessageText text={m.text} />
+        {asked && ` · ${tx`You asked: “${asked.words}”`}`}
       </span>
       {change?.undoable && !change.undone && (
         <button type="button" className={styles.link} disabled={busy} onClick={() => void undo(change.id)}>
@@ -128,7 +132,7 @@ function Question({ decision: d, reading }: { decision: Decision; reading: boole
     <div ref={root} tabIndex={-1} className={styles.question} data-question={d.id} data-state={d.state}>
       <Say author={d.by === "Factory" ? "Lead" : d.by} atMs={d.askedMs} tone={waiting ? "waiting" : undefined}>
         <p>
-          <MessageText text={`@You ${[afterName(d.question), d.why].filter(Boolean).join(" ")}`} />
+          <MessageText text={`@You ${afterName(wordedAll(d.question, d.why))}`} />
         </p>
         {waiting && d.impact.length > 0 && (
           <ul className={styles.impact}>
