@@ -1,7 +1,7 @@
 /** Retrospectives: where the time went, what came back, and at most a few proposals to approve. */
 import { useCallback, useEffect, useState } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { BriefLine, FactorySnapshot, Retro, RetroProposal } from "@/platform/ipc";
 import { Button, EmptyState, Select, Spinner, T } from "@/ui";
 import { factoryClient } from "../client";
@@ -44,7 +44,7 @@ interface ProposalProps {
 }
 
 function Proposal({ proposal: p, number, onAnswer }: ProposalProps) {
-  const tx = useTx();
+  useTx();
   const [busy, setBusy] = useState(false);
   const answer = (approve: boolean) => {
     setBusy(true);
@@ -79,7 +79,7 @@ function Proposal({ proposal: p, number, onAnswer }: ProposalProps) {
         <span className={styles.grow} />
         {p.from.length > 0 && (
           <span className={styles.muted}>
-            {tx("From")} <Tasks ids={p.from} />
+            {t("factory.from")} <Tasks ids={p.from} />
           </span>
         )}
       </div>

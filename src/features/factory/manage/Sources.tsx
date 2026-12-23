@@ -1,7 +1,7 @@
 /** The trackers and histories the factory reads: when each was read last, and what changed there. */
 import { useState } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { BriefLine, FactorySnapshot, Message, Source, SourceState } from "@/platform/ipc";
 import { Button, Icon, IconButton, Select, Spinner, T } from "@/ui";
 import { factoryClient } from "../client";
@@ -35,7 +35,9 @@ const ICONS: Record<string, string> = {
 const WORDS: Record<SourceState, string> = {
   waiting: "Waiting",
   reading: "Reading",
-  done: "Read",
+  get done() {
+    return t("factory.source.read");
+  },
   skipped: "Skipped",
   notSignedIn: "Not signed in",
   failed: "Could not be read",
@@ -72,7 +74,11 @@ function Row({ source, brought, busy, onRefresh }: RowProps) {
       {source.state === "reading" && <Spinner size={12} />}
       <span className={styles.readAt}>
         <span className={source.state === "failed" ? styles.error : styles.muted}>
-          {read ? tx`Read ${when(source.lastMs!)}` : tx(WORDS[source.state])}
+          {read
+            ? tx`Read ${when(source.lastMs!)}`
+            : source.state === "reading"
+              ? t("factory.reading")
+              : tx(WORDS[source.state])}
         </span>
         {read && brought !== undefined && (
           <span className={styles.muted}>

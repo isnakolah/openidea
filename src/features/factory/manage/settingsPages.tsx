@@ -1,5 +1,6 @@
 /** Settings › Software Factory: the owner's settings of this project's factory. */
 import { useEffect, type ReactNode } from "react";
+import { t } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, EmptyState, Spinner, T } from "@/ui";
 import { registerSettingsPages } from "@/workbench/contributions";
@@ -113,7 +114,9 @@ export function activateSettingsPages(): () => void {
     },
     {
       id: "factory.sources",
-      title: "Sources",
+      get title() {
+        return t("factory.sources");
+      },
       order: 483,
       keywords: ["github", "jira", "azure devops", "issues"],
       component: SourcesPage,

@@ -12,7 +12,7 @@ export const ROLES: Record<Role, string> = {
   specialist: "Specialist",
 };
 
-const MANY: Record<Role, string> = {
+export const MANY: Record<Role, string> = {
   lead: "Leads",
   builder: "Builders",
   tester: "Testers",

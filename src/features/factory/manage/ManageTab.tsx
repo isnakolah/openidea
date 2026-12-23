@@ -1,6 +1,6 @@
 /** The "Factory" tab: everything about running this factory that is not the work itself. */
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, EmptyState, Icon, Spinner, T } from "@/ui";
 import { FactoryRow, Note } from "../shared/ui";
@@ -23,7 +23,12 @@ export const SECTION_TITLES: Record<SectionId, { title: string; icon: string }> 
   retro: { title: "Retrospective", icon: "history" },
   access: { title: "Access given", icon: "lock" },
   skills: { title: "Skills", icon: "skills" },
-  sources: { title: "Sources", icon: "list" },
+  sources: {
+    get title() {
+      return t("factory.sources");
+    },
+    icon: "list",
+  },
 };
 
 function Body({ section, factory }: { section: SectionId; factory: FactorySnapshot }) {

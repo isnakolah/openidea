@@ -87,6 +87,10 @@
   min-width: 0;
 }
 
+.landing:focus {
+  outline: none;
+}
+
 .halves {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -398,8 +402,9 @@
   background: var(--accent);
 }
 
+/* At a limit work waits; nothing is broken. */
 .full {
-  background: var(--danger);
+  background: var(--warning);
 }
 
 .reserved {
