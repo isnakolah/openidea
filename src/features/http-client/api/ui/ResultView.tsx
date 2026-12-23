@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { tx } from "@/platform/i18n";
 import { writeClipboardText } from "@/platform/clipboard";
 import { groupQueries, readableLog } from "@/platform/serverLog";
+import { statusLine } from "@/platform/statusCodes";
 import { editorService, maybeDatabaseService, type EndpointEntry } from "@/workbench/contributions";
 import { Button, Icon, IconButton, T } from "@/ui";
 import { bodyKind, formatMs, formatSize, prettyBody } from "../../format";
@@ -23,7 +24,6 @@ import {
   matchesSaved,
   savedText,
   schemaResult,
-  statusLine,
   failedInBrief,
 } from "../results";
 import { isSecretColumn, shortAfter, useRowChanges, type RowChange } from "../rows";

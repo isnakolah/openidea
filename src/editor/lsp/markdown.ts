@@ -104,8 +104,9 @@ function findLanguage(name: string): LanguageDescription | null {
   const key = name.toLowerCase();
   if (!langCache.has(key)) {
     const found = LanguageDescription.matchLanguageName(languages, key, true);
-    // The editor's own C# tells a parameter named `group` from the keyword.
-    langCache.set(key, found?.name === "C#" ? findLanguageDescription(found.name, "") : found);
+    // The editor's own C# tells a parameter named `group` from the keyword, its HTTP reads `{{variables}}` and JSON.
+    const own = found?.name === "C#" || found?.name === "HTTP";
+    langCache.set(key, own ? findLanguageDescription(found.name, "") : found);
   }
   return langCache.get(key) ?? null;
 }

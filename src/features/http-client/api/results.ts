@@ -1,17 +1,14 @@
 /** What a result view says about an answer: checks with their values, the saved rows, where a query is from. Pure but for the last part. */
 import { tx } from "@/platform/i18n";
-import { STATUS_CODES } from "./statusCodes";
 import type { HttpExchange, HttpStepResult } from "@/platform/ipc";
 import type { SqlQuery, TableChange } from "@/platform/serverLog";
+import { statusLine } from "@/platform/statusCodes";
 import type { EndpointEntry } from "@/workbench/contributions";
 import { checkLabel, pathParts, shownCheck, type Check, type FlowStep } from "./flowFile";
 import { readText } from "./files";
 import { checkAnswer, operationOf, type OpenApi } from "./openapi";
 import type { RowChanges } from "./rows";
 import type { Trace } from "./trace";
-
-export const statusLine = (status: number | null, text?: string | null) =>
-  status === null ? "" : `${status} ${text || STATUS_CODES[status] || ""}`.trim();
 
 export const jsonOf = (text: string | null | undefined): unknown => {
   try {

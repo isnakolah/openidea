@@ -4,9 +4,10 @@
  */
 import { tx } from "@/platform/i18n";
 import type { HttpRunResult } from "@/platform/ipc";
-import { editorService, maybeDatabaseService } from "@/workbench/contributions";
+import { editorService, maybeDatabaseService, notifications } from "@/workbench/contributions";
 import { debugFlowStep, handlerOf } from "./debug";
 import { readText } from "./files";
+import { shortUrl } from "./form";
 import { openSetup } from "./open";
 import { loadApi, useApi, webConfig } from "./project";
 import { apiSource } from "./rows";
@@ -67,17 +68,28 @@ export interface AskedHandler {
 
 export async function openAskedHandler({ method, url, root }: AskedHandler): Promise<void> {
   const handler = await handlerOf(method, url);
-  if (!handler) throw new Error(tx`Nothing in the code answers ${method} ${url}`);
+  if (!handler) {
+    const route = shortUrl(url).replace(/\{\{\s*([\w.-]+)\s*\}\}/g, "{$1}");
+    throw new Error(tx`Nothing in the code answers ${method} ${route}`);
+  }
   const own = useApi.getState().root;
   const path = root && own && handler.path.startsWith(`${own}/`) ? root + handler.path.slice(own.length) : handler.path;
   await editorService().openFile(path, { selection: { line: handler.line, col: 0 }, focus: true });
 }
 
-/** `sql` in a console of the API's database, not run; API Setup when it names no database here. */
+/** `sql` in a console of the API's database, not run; API Setup, saying why, when it names no database here. */
 export async function openAskedConsole({ sql }: { sql: string }): Promise<void> {
   if (!useApi.getState().loaded) await loadApi();
   const source = await apiSource(useApi.getState().setup?.database);
   const database = maybeDatabaseService();
-  if (!source?.id || !database) return openSetup();
+  if (!source?.id || !database) {
+    notifications().notify({
+      level: "info",
+      title: tx("Choose the API's database first"),
+      body: tx("The console opens on the database that API Setup names."),
+      key: "api-console",
+    });
+    return openSetup();
+  }
   await database.openConsoleWith(source.id, sql);
 }
