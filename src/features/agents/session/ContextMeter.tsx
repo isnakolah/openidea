@@ -12,7 +12,7 @@ import type {
 } from "@/bindings";
 import { hostSupports } from "@/platform/hostCommands";
 import { call, commands } from "@/platform/ipc";
-import { useTx } from "@/platform/i18n";
+import { useT, useTx } from "@/platform/i18n";
 import { reducedMotion } from "@/platform/motion";
 import { Button, Popup, T, tooltipAttrs } from "@/ui";
 import { costLabel, groupContextCategories, limitParts, turnTokensLabel, usageLabel } from "../composerModel";
@@ -169,6 +169,7 @@ export function ContextMeter({
   onOpenUsageFacet?: (facet: "mcp" | "skills" | "memory" | "plugins") => void;
 }) {
   const tx = useTx();
+  const t = useT();
   const label = usage ? usageLabel(usage) : null;
   const windowLimits = shownLimits(limits.map((limit) => ({ window: limit.window, ...limitParts(limit, now) })));
   const windowDetails = windowLimits.map((item) => item.detail).join(" · ");
@@ -262,7 +263,7 @@ export function ContextMeter({
         {...tooltipAttrs(open ? undefined : hint, undefined, true)}
         onClick={() => (open ? close() : setPhase("open"))}
       >
-        {!label && !worst ? <T>Usage</T> : limitFirst ? [limitPart, contextPart] : [contextPart, limitPart]}
+        {!label && !worst ? t("agents.usage") : limitFirst ? [limitPart, contextPart] : [contextPart, limitPart]}
       </button>
       <Popup
         open={phase !== "closed"}
