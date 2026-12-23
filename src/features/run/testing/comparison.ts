@@ -59,6 +59,15 @@ export function parseComparison(output: readonly string[]): Comparison | null {
       expected: lines[exp]!.replace(/^\s*Expected:\s*/, ""),
       actual: lines[rec]!.replace(/^\s*Received:\s*/, ""),
     };
+  // xUnit `Expected: x` then `Actual:   y`; NUnit `Expected: x` then `But was:  y`.
+  const act = exp >= 0 ? lines.findIndex((l, i) => i > exp && /^\s*(?:Actual|But was):\s/.test(l)) : -1;
+  if (exp >= 0 && act >= 0)
+    return {
+      expected: lines[exp]!.replace(/^\s*Expected:\s*/, ""),
+      actual: lines[act]!.replace(/^\s*(?:Actual|But was):\s*/, ""),
+    };
+  // MSTest: `Expected:<x>. Actual:<y>.`
+  if ((m = /Expected:<([\s\S]*?)>\. Actual:<([\s\S]*?)>\./.exec(text))) return { expected: m[1]!, actual: m[2]! };
   // Vitest, a single value: the lines under `- Expected:`, then those under `+ Received:`.
   const minus = lines.findIndex((l) => /^\s*- Expected:\s*$/.test(l));
   const plus = minus >= 0 ? lines.findIndex((l, i) => i > minus && /^\s*\+ Received:\s*$/.test(l)) : -1;

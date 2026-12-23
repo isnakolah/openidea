@@ -1,5 +1,5 @@
 import type { RunConfig } from "@/platform/ipc";
-import type { TestEvent } from "./types";
+import { parseDuration, type TestEvent, type TestOutputParser } from "./types";
 
 /** Only this invocation's reports are read, including each target framework's report. */
 export class DotnetReports {
@@ -97,4 +97,61 @@ export function dotnetFilter(paths: string[][]): string | null {
   const names = [...new Set(paths.map((path) => `${path[1]}.${path[2]}`))];
   if (!names.length) return null;
   return names.map((name) => `FullyQualifiedName=${name.replace(/[\\()&|=!~]/g, "\\$&")}`).join("|");
+}
+
+const RESULT = /^ {2}(Passed|Failed|Skipped) (\S.*?)(?: \[(?:< )?([\d.]+ [^\]]+)\])?\s*$/;
+const FRAME = /^\s*at (.+?)\(.*\) in (.+\.(?:cs|fs|vb)):line (\d+)\s*$/;
+const STATUS = { Passed: "passed", Failed: "failed", Skipped: "skipped" } as const;
+
+/**
+ * What `dotnet test` prints: a line for each failed test, for the others too with
+ * `--logger "console;verbosity=normal"`. The Run tool window reads the TRX report instead.
+ */
+export function dotnetConsoleParser(): TestOutputParser {
+  /** The failed test whose message and stack trace are being printed. */
+  let failed: { path: string[]; method: string; frame: TestEvent | null; own: boolean } | null = null;
+  const done = (): TestEvent[] => {
+    const frame = failed?.frame;
+    failed = null;
+    return frame ? [frame] : [];
+  };
+  return {
+    feed(line) {
+      const result = RESULT.exec(line);
+      if (result && (result[3] || result[1] === "Skipped")) {
+        const before = done();
+        const [, word, name] = result;
+        // `Ns.Class.Method(text: "a.b")`; a display name of its own has no class.
+        const full = /^([\w$.+`]+)\.([\w$`]+)(\(.*\))?$/.exec(name!);
+        const path = full ? [full[1]!, full[2]!, ...(full[3] ? [`${full[2]}${full[3]}`] : [])] : [name!];
+        const status = STATUS[word as keyof typeof STATUS];
+        if (status === "failed") failed = { path, method: full?.[2] ?? "", frame: null, own: false };
+        return [...before, { type: "result", path, status, durationMs: parseDuration(result[3]) }];
+      }
+      const count = /^\s*(Passed|Failed|Skipped): (\d+)\s*$/.exec(line);
+      if (count) return [...done(), { type: "summary", [STATUS[count[1] as keyof typeof STATUS]]: Number(count[2]) }];
+      const time = /^\s*Total time: ([\d.,]+) (\w)/.exec(line);
+      if (time)
+        return [
+          ...done(),
+          { type: "summary", durationMs: parseDuration(`${time[1]!.replace(",", ".")} ${time[2]!.toLowerCase()}`) },
+        ];
+      if (/^(?:Total tests|Test Run )/.test(line)) return done();
+      if (!failed || /^ {2}(?:Error Message|Stack Trace):\s*$/.test(line)) return [];
+      const frame = FRAME.exec(line);
+      // The line of the test itself tells more than a helper's or the product's.
+      const own =
+        !!frame && !!failed.method && new RegExp(`[.<]${failed.method.replace(/[`$]/g, "\\$&")}\\b`).test(frame[1]!);
+      if (frame && (!failed.frame || (own && !failed.own))) {
+        failed.own = own;
+        failed.frame = {
+          type: "location",
+          path: failed.path,
+          location: { path: frame[2]!, line: Number(frame[3]), resolve: "path" },
+        };
+      }
+      return [{ type: "output", path: failed.path, line, failure: true }];
+    },
+    end: done,
+  };
 }
