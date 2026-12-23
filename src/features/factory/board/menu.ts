@@ -9,6 +9,8 @@ import type { MenuItem } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
 import { answerDecision, inOrder, wantsWords } from "../shared/decide";
+import { worded } from "../shared/hostWords";
+import { closedOnWord, reopening } from "../shared/onWord";
 import { act } from "../store";
 import { reorder } from "./model";
 
@@ -63,7 +65,7 @@ export interface CardMenuContext {
 /** The question's answers. The ones that want words are given on the task's page, which asks for them. */
 function answers(ask: Decision, open: ItemRow): MenuItem[] {
   return [
-    { kind: "header", label: ask.question, verbatim: true },
+    { kind: "header", label: worded(ask.question), verbatim: true },
     ...inOrder(ask.options)
       .filter((option) => !wantsWords(option))
       .map((option): MenuItem => ({
@@ -118,7 +120,11 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
   ];
   // Another tool runs the project: what it alone may change is not offered at all.
   if (fixed && !offline) return [open, { kind: "separator" }, copy];
-  if (card.state === "done") return [open, talk, ...elsewhere, { kind: "separator" }, copy];
+  const closed = closedOnWord(card);
+  const reopen: MenuItem[] = closed
+    ? [{ label: "Reopen", disabled: fixed, run: () => void act(reopening(card.id, closed)) }]
+    : [];
+  if (card.state === "done") return [open, talk, ...elsewhere, { kind: "separator" }, copy, ...reopen];
   const at = planned.indexOf(card.id);
   const move = (index: number) => () => void orderPlanned(reorder(planned, card.id, index));
   const order: MenuItem[] =

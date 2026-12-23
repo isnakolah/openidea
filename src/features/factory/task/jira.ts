@@ -62,4 +62,4 @@ export const useNextStatus = (issue: JiraIssue | null, pr: PullRequest | null): 
 
 /** The change with which the team linked the ticket by itself, while it can be taken back. */
 export const linkedByTeam = ({ changes }: TaskDetail): LeadChange | undefined =>
-  changes.find((c) => c.undoable && !c.undone && /^Linked [A-Z][A-Z0-9]*-\d/.test(c.what));
+  changes.find((c) => c.undoable && !c.undone && /^Linked [A-Z][A-Z0-9]*-\d+\b(?! to )/.test(c.what));

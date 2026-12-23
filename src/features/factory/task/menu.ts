@@ -12,9 +12,9 @@ import { ofProject } from "../board/browserModel";
 import { editCard, orderPlanned } from "../board/menu";
 import { isFixed, reorder } from "../board/model";
 import { liveOf } from "../place/views";
+import { closedOnWord, reopening } from "../shared/onWord";
 import { act, recreateWorkspace, useFactory } from "../store";
 import { setAside } from "./doing";
-import { linkedByTeam } from "./jira";
 import { showTab, usePlace } from "./open";
 import { currentCandidate, proofOf } from "./places";
 import { playsCandidates } from "./surface";
@@ -107,11 +107,11 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
   const { connected } = factory.host;
   const fixed = isFixed(factory);
   const done = card.state === "done";
+  const closed = closedOnWord(card);
   const letter = detail.landing?.candidate ?? currentCandidate(detail)?.letter;
   const recording = letter && proofOf(detail, letter).find((p) => p.kind === "recording" && p.available);
   const it = tryIt(detail, useWebRunConfigs.getState().configs);
   const pr = card.pullRequest?.url;
-  const linked = linkedByTeam(detail);
   const aside = card.hold?.reason === "setAside";
   return inGroups([
     [
@@ -155,15 +155,6 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
             },
           ]
         : []),
-      ...(ticket && linked && !fixed
-        ? [
-            {
-              label: tx`Unlink ${ticket.key}`,
-              verbatim: true,
-              run: () => void act({ type: "undoChange", change: linked.id }),
-            },
-          ]
-        : []),
       ...(pr ? [{ label: "Open Pull Request", icon: "github-pr-open", run: () => void openExternalUrl(pr) }] : []),
     ],
     fixed ? [] : order(task, factory),
@@ -189,6 +180,7 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
         ],
     [
       { label: "Copy Name", icon: "copy", run: () => void writeClipboardText(`#${task} ${card.title}`) },
+      ...(closed && !fixed ? [{ label: "Reopen", icon: "undo", run: () => void act(reopening(task, closed)) }] : []),
       ...(done || fixed
         ? []
         : [

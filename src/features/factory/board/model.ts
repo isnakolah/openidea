@@ -9,6 +9,7 @@ import type {
   TaskSize,
   TaskState,
 } from "@/platform/ipc";
+import { closedOnWord } from "../shared/onWord";
 
 /** A column of the board. A card that needs the person stays in the one its work has come to. */
 export type Column = Exclude<TaskState, "needsYou">;
@@ -289,7 +290,8 @@ export const isFixed = (factory: Pick<FactorySnapshot, "host" | "external">) =>
   !factory.host.connected || factory.external === "inspect";
 
 /** Delivered before the factory started: taken over from the project's history, so it has no version. */
-export const isEarlier = (card: Pick<TaskCard, "state" | "version">) => card.state === "done" && card.version === null;
+export const isEarlier = (card: Pick<TaskCard, "state" | "version" | "closed">) =>
+  card.state === "done" && card.version === null && !closedOnWord(card);
 
 /** Decisions that wait for the person, oldest first. */
 export const waitingDecisions = (factory: Pick<FactorySnapshot, "decisions">) =>
@@ -308,6 +310,8 @@ export interface Holder {
   role: Role;
   /** Who of the team; `null` when only the kind of work is known. */
   member: Member | null;
+  /** Everybody the member is told apart from. */
+  team?: readonly Member[];
 }
 
 /** Whose hands a card is in; one that waits for the person goes on with whoever does its column's work. */
@@ -315,7 +319,7 @@ export function whoHas(factory: Pick<FactorySnapshot, "members">, card: TaskCard
   if (card.mirror || card.state === "planned" || card.state === "done") return null;
   const here = factory.members.filter((m) => m.role !== "lead" && m.state !== "gone");
   const member = here.find((m) => m.task === card.id) ?? here.find((m) => card.people.includes(m.name));
-  if (member) return { role: member.role, member };
+  if (member) return { role: member.role, member, team: factory.members };
   const role = card.state === "needsYou" ? NEXT_IN[columnOf(card)] : undefined;
   return role ? { role, member: null } : null;
 }

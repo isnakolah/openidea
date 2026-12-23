@@ -9,7 +9,7 @@ import { delivery, grant, say } from "../sample/task-parts";
 import { useFactory } from "../store";
 import { declining, dockKey, inOrder } from "./decide";
 import { setNow } from "./format";
-import { AccessRecord, DeliveryLine, MessageView, TeamMessage } from "./Message";
+import { AccessRecord, DeliveryLine, LeadRecord, MessageView, TeamMessage } from "./Message";
 
 const fresh = useFactory.getInitialState();
 beforeEach(() => {
@@ -212,9 +212,44 @@ describe("in a task's activity", () => {
     expect(screen.getByRole("article")).not.toHaveTextContent("@Builder");
   });
 
+  it("says in the person's language what the factory wrote, never what the person typed", async () => {
+    await setLocale("zh");
+    const shown = (kind: "text" | "change" | "decision", text: string, decision: string | null = null) => {
+      cleanup();
+      render(<MessageView message={say("z", "You", "10:00", text, { kind, decision })} members={team} />);
+      return screen.getByRole("article");
+    };
+    expect(shown("change", "Undone: Set #3 aside")).toHaveTextContent("已撤销：搁置了 #3");
+    expect(shown("decision", "Allow for #50 Only.", "grant-1")).toHaveTextContent("仅允许 #50");
+    expect(shown("decision", "Ask for Changes: Make it blue", "result-1")).toHaveTextContent("要求修改：Make it blue");
+    expect(shown("text", "Nothing is being built.")).toHaveTextContent("Nothing is being built.");
+    await setLocale("en");
+  });
+
   it("gives the person's words to the person when the Lead passed them on", () => {
     const passed = say("t", "Lead", "10:00", "@Builder cash stays as it is.", { through: { message: "l", task: 52 } });
     render(<TeamMessage message={passed} />);
     expect(screen.getByRole("article", { name: "You, 10:00" })).toHaveTextContent("through the Lead, from #52");
   });
+});
+
+it("says of what the person ordered that they did, in their words", () => {
+  const change = {
+    id: "c7",
+    what: "#3 marked done by you, through the Lead",
+    why: "",
+    task: 3,
+    atMs: at("10:00"),
+    undoable: true,
+    undone: false,
+    wouldAsk: null,
+    before: null,
+    after: null,
+    asked: { message: "m7", words: "move those tasks to done" },
+    ticket: null,
+  };
+  render(<LeadRecord change={change} />);
+  expect(screen.getByRole("region", { name: "Done because you asked" })).toHaveTextContent("move those tasks to done");
+  expect(screen.queryByText(/Decided by the Lead/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
 });

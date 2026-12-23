@@ -26,11 +26,13 @@ import { Button, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/u
 import { act, useFactory } from "../store";
 import { answerWord } from "./decide";
 import { clock, duration, useStamp } from "./format";
+import { worded } from "./hostWords";
 import { proofFailed, proofInFull, proofName, proofResult } from "./proof-name";
 import { calledIn, linkTo } from "./mentions";
 import styles from "./Message.module.css";
 import { oneLine } from "./message-blocks";
 import { MessageBody, MessageText, Named, People, useMembers, useVoice, WrittenAt } from "./MessageText";
+import { askedFor } from "./onWord";
 import { RoleFace } from "./RoleFace";
 import { useSendKey } from "./sendKey";
 import { ChangeRows, roleOf, SizeTag, stateWord, Tag, TaskRef, voiceOf, type Tone } from "./ui";
@@ -232,17 +234,17 @@ function useAccessSteps(grant: Grant): AccessStep[] {
       word: "Declined",
       tone: "bad",
       atMs: grant.answeredMs,
-      text: grant.note ? tx`By ${by}: ${grant.note}` : tx`By ${by}.`,
+      text: grant.note ? tx`By ${by}: ${worded(grant.note)}` : tx`By ${by}.`,
     });
   else if (grant.answeredMs !== null)
     steps.push({
       word: grant.note ? "Narrowed" : "Granted",
       tone: "good",
       atMs: grant.answeredMs,
-      text: grant.note ? tx`By ${by}: ${grant.note}` : tx`By ${by}, ${grant.until}.`,
+      text: grant.note ? tx`By ${by}: ${worded(grant.note)}` : tx`By ${by}, ${worded(grant.until)}.`,
     });
   if (grant.state === "active" || grant.state === "used")
-    steps.push({ word: "Ends", tone: "later", atMs: null, text: grant.until });
+    steps.push({ word: "Ends", tone: "later", atMs: null, text: worded(grant.until) });
   else if (grant.state === "ended")
     steps.push({
       word: "Ended",
@@ -251,7 +253,7 @@ function useAccessSteps(grant: Grant): AccessStep[] {
       text:
         grant.endedMs !== null && grant.answeredMs !== null
           ? tx`After ${duration(grant.endedMs - grant.answeredMs)}.`
-          : grant.until,
+          : worded(grant.until),
     });
   else if (grant.state === "revoked")
     steps.push({ word: "Revoked", tone: "bad", atMs: grant.endedMs, text: tx("Before its time.") });
@@ -295,7 +297,7 @@ export function AccessRecord({ grant, compact }: { grant: Grant; compact?: boole
       </ol>
       {(grant.used || grant.state === "denied") && (
         <footer>
-          <span>{grant.used ?? tx("Nothing was given.")}</span>
+          <span>{grant.used ? worded(grant.used) : tx("Nothing was given.")}</span>
           {grant.used && (
             <button
               type="button"
@@ -336,6 +338,7 @@ export function LeadRecord({ change, about }: { change: LeadChange; about?: numb
       ? undefined
       : [...(s.factory?.cards ?? []), ...(s.factory?.setAside ?? [])].find((c) => c.id === about),
   );
+  const asked = askedFor(change);
   const [busy, setBusy] = useState(false);
   const undo = async () => {
     setBusy(true);
@@ -343,21 +346,30 @@ export function LeadRecord({ change, about }: { change: LeadChange; about?: numb
     setBusy(false);
   };
   return (
-    <section className={clsx(styles.record, change.undone && styles.undone)} aria-label={tx("Decided by the Lead")}>
+    <section
+      className={clsx(styles.record, change.undone && styles.undone)}
+      aria-label={asked ? tx("Done because you asked") : tx("Decided by the Lead")}
+    >
       <header>
         {card && <Icon name="code-link" size={14} />}
-        <b>{card ? `#${card.id} ${card.title}` : change.what}</b>
+        <b>{card ? `#${card.id} ${card.title}` : worded(change.what)}</b>
       </header>
       <ChangeRows change={change} />
       <dl>
         {card && (
           <>
             <dt>{tx("Where")}</dt>
-            <dd>{card.line ? `${tx(stateWord(card.state))}, ${card.line}` : tx(stateWord(card.state))}</dd>
+            <dd>{card.line ? `${tx(stateWord(card.state))}, ${worded(card.line)}` : tx(stateWord(card.state))}</dd>
             <dt>{tx("Size")}</dt>
             <dd>
               <SizeTag size={card.size} />
             </dd>
+          </>
+        )}
+        {asked && (
+          <>
+            <dt>{tx("You asked")}</dt>
+            <dd>{asked.words}</dd>
           </>
         )}
         {change.why && (
@@ -371,7 +383,7 @@ export function LeadRecord({ change, about }: { change: LeadChange; about?: numb
         {change.wouldAsk && (
           <>
             <dt>{tx("Reaches you")}</dt>
-            <dd>{change.wouldAsk}</dd>
+            <dd>{worded(change.wouldAsk)}</dd>
           </>
         )}
       </dl>
@@ -390,7 +402,7 @@ export function LeadRecord({ change, about }: { change: LeadChange; about?: numb
             </Button>
           )
         )}
-        <small>{tx("Decided by the Lead. Say so here if you want it otherwise.")}</small>
+        {!asked && <small>{tx("Decided by the Lead. Say so here if you want it otherwise.")}</small>}
       </footer>
     </section>
   );
@@ -411,7 +423,7 @@ function DecisionRecord({ decision }: { decision: Decision }) {
       </header>
       <dl>
         <dt>{tx("Asked for")}</dt>
-        <dd>{decision.question}</dd>
+        <dd>{worded(decision.question)}</dd>
         {waiting ? (
           <>
             <dt>{t("factory.sent")}</dt>
@@ -718,19 +730,33 @@ function Answered({ message }: { message: Message }) {
       className={styles.answers}
       onClick={() => void executeAction("factory.task.showMessage", { message: message.id })}
     >
-      {oneLine(message.author === "You" ? message.text : voice(message.text))}
+      {oneLine(message.author === "You" ? saidIn(message) : voice(message.text))}
     </button>
   );
 }
 
+/** What the factory wrote for the person: an answer they chose, or something they did. */
+const DONE_BY_PERSON = new Set<Message["kind"]>(["change", "notice", "grant", "manualEdit"]);
+
+/** The message in the reader's language where the factory wrote it; the person's own words stay as typed. */
+function saidIn({ author, kind, decision, text }: Message): string {
+  if (author !== "You") return text;
+  if (decision === null) return DONE_BY_PERSON.has(kind) ? worded(text) : text;
+  const [, chosen = "", end = "", note = ""] = /^([^:.]+)([:.])\s*([\s\S]*)$/.exec(text) ?? [];
+  const answer = answerWord(chosen);
+  if (answer === chosen) return text;
+  return end === ":" ? t("factory.answer.withNote", { answer, note }) : answer;
+}
+
 /** The words themselves, or the box that changes them. */
 function Words({ message, editing, onDone }: { message: Message; editing: boolean; onDone: () => void }) {
+  useTx();
   if (editing) return <EditMessage message={message} onDone={onDone} />;
   if (!message.text) return null;
   return (
     <div className={styles.text}>
       <WrittenAt.Provider value={message.atMs}>
-        <MessageBody text={message.text} own={message.author === "You"} />
+        <MessageBody text={saidIn(message)} own={message.author === "You"} />
       </WrittenAt.Provider>
     </div>
   );

@@ -1,11 +1,13 @@
 /** Tells the person what waits for them, once each, also across restarts of the window. */
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
-import type { Decision, FactorySnapshot } from "@/platform/ipc";
+import type { Decision, FactorySnapshot, LeadChange } from "@/platform/ipc";
 import { notifications } from "@/workbench/contributions";
-import { useFactory } from "../store";
+import { act, useFactory } from "../store";
 import { lead, leadAway, waitingDecisions } from "./model";
 import { agentsShown } from "./panels";
+import { worded } from "../shared/hostWords";
+import { askedFor, ticketStep } from "../shared/onWord";
 
 const STORE = "factory.told";
 const KEPT = 200;
@@ -42,9 +44,48 @@ const first = (key: string) => {
 
 const balloon = (d: Decision) => `factory.decision.${d.id}`;
 
+async function takeBack(changes: readonly LeadChange[]) {
+  // oxlint-disable-next-line no-await-in-loop -- one after the other: each writes the record and Jira
+  for (const c of changes) await act({ type: "undoChange", change: c.id });
+}
+
+/** What the Lead moved in Jira for one message of the person: one notice, as after a move of their own. */
+function moved(factory: FactorySnapshot, before: FactorySnapshot) {
+  const old = new Set(before.plan.changes.map((c) => c.id));
+  const stands = (c: LeadChange) => ticketStep(c) !== null && c.undoable && !c.undone;
+  const fresh = factory.plan.changes.filter((c) => stands(c) && !old.has(c.id));
+  for (const message of new Set(fresh.map((c) => askedFor(c)?.message ?? c.id))) {
+    const all = factory.plan.changes.filter((c) => stands(c) && (askedFor(c)?.message ?? c.id) === message);
+    const steps = all.map((c) => ticketStep(c)!);
+    const { key, to } = steps[0]!;
+    const same = steps.every((s) => s.to === to);
+    notifications().notify({
+      level: "info",
+      key: `factory.moved.${message}`,
+      title:
+        steps.length === 1
+          ? tx`Moved ${key} to ${to}`
+          : same
+            ? tx`Moved ${steps.length} tickets to ${to}`
+            : tx`Moved ${steps.length} tickets in Jira`,
+      body: steps.length === 1 ? undefined : steps.map((s) => s.key).join(", "),
+      verbatim: true,
+      system: false,
+      actions: [
+        {
+          label: tx("Undo"),
+          undo: true,
+          run: () => void takeBack(all),
+        },
+      ],
+    });
+  }
+}
+
 export function announce(factory: FactorySnapshot, before: FactorySnapshot | null | undefined) {
   if (!factory.host.connected) return;
   const { projectId } = factory;
+  if (before?.projectId === projectId) moved(factory, before);
   const waiting = waitingDecisions(factory);
   for (const d of waiting) {
     // A new revision is a new question.
@@ -53,8 +94,8 @@ export function announce(factory: FactorySnapshot, before: FactorySnapshot | nul
       level: "info",
       icon: "warning",
       key: balloon(d),
-      title: d.task === null ? d.question : `#${d.task} ${d.question}`,
-      body: d.why ?? d.recommendation ?? undefined,
+      title: d.task === null ? worded(d.question) : `#${d.task} ${worded(d.question)}`,
+      body: worded(d.why ?? d.recommendation ?? "") || undefined,
       verbatim: true,
       sticky: true,
       balloon: !agentsShown(),

@@ -5,6 +5,7 @@ import { useTx } from "@/platform/i18n";
 import type { CheckState, FactorySnapshot, TaskCheck, TaskDetail } from "@/platform/ipc";
 import { Icon, Spinner, tooltipAttrs } from "@/ui";
 import { clock } from "../shared/format";
+import { closedOnWord } from "../shared/onWord";
 import { RoleFace } from "../shared/RoleFace";
 import { CodeText } from "../shared/ui";
 import { didFor, facesOf, worksOf, type Did } from "./standing";
@@ -148,7 +149,13 @@ export function CheckList({ detail, factory }: { detail: TaskDetail; factory: Fa
   return (
     <section className={styles.checks} aria-label={tx("Checks")}>
       <header>
-        <h2>{detail.card.state === "done" ? tx("What works now") : tx("When this is done")}</h2>
+        <h2>
+          {closedOnWord(detail.card)
+            ? tx("Checks")
+            : detail.card.state === "done"
+              ? tx("What works now")
+              : tx("When this is done")}
+        </h2>
         <small className={failed ? styles.failed : undefined}>
           {failed ? tx`${passed} of ${works.length}, ${failed} failed` : tx`${passed} of ${works.length}`}
         </small>
