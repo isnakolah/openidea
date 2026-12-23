@@ -170,7 +170,7 @@ pub async fn undo(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use ide_factory::engine::mirror::{MirroredTicket, sync};
     use ide_factory::{Actor, FactoryPaths, FactoryRequest, Mirror, MirrorKind, TaskState};
@@ -283,31 +283,35 @@ mod tests {
         }
     }
 
+    /// A small project with a Lead, a Builder and a Tester, and no task.
+    pub fn setup() -> ide_factory::Setup {
+        let role = |role: &str| {
+            json!({ "role": role, "count": 1, "provider": "test", "fallback": [], "when": "", "responsibility": "",
+                    "tools": [] })
+        };
+        serde_json::from_value(json!({
+            "id": "shop", "revision": 1, "reading": false, "sources": [], "found": [], "corrections": [],
+            "questions": [], "kind": ide_factory::kinds::built_in()[0],
+            "host": { "kind": "thisComputer", "name": "here", "connected": true, "asOfMs": 0.0, "enforcesLimits": false },
+            "plan": { "revision": 1, "outcome": "A shop", "summary": "", "firstWorking": "", "riskiest": "",
+                      "inScope": [], "later": [], "outOfScope": [], "text": "", "changes": [] },
+            "delegation": { "goal": "A shop", "mayChange": ["src/**"], "byRequest": [], "protected": [],
+                            "alwaysAsk": [], "autoLand": true, "branch": "main", "leadMayAddTasks": true,
+                            "leadMayAddSpecialists": true },
+            "team": [role("lead"), role("builder"), role("tester")],
+            "limits": { "builders": 1, "testers": 1 },
+            "files": [], "skills": [], "untouched": [], "external": "none"
+        }))
+        .unwrap()
+    }
+
     impl Place {
         /// A project whose board shows these tickets of the person.
         async fn new(tickets: &[(&str, &str)]) -> Self {
             let dir = tempfile::tempdir().unwrap();
             let (root, data) = (dir.path().join("root"), dir.path().join("data"));
             std::fs::create_dir_all(&root).unwrap();
-            let role = |role: &str| {
-                json!({ "role": role, "count": 1, "provider": "test", "fallback": [], "when": "", "responsibility": "",
-                        "tools": [] })
-            };
-            let setup = serde_json::from_value(json!({
-                "id": "shop", "revision": 1, "reading": false, "sources": [], "found": [], "corrections": [],
-                "questions": [], "kind": ide_factory::kinds::built_in()[0],
-                "host": { "kind": "thisComputer", "name": "here", "connected": true, "asOfMs": 0.0, "enforcesLimits": false },
-                "plan": { "revision": 1, "outcome": "A shop", "summary": "", "firstWorking": "", "riskiest": "",
-                          "inScope": [], "later": [], "outOfScope": [], "text": "", "changes": [] },
-                "delegation": { "goal": "A shop", "mayChange": ["src/**"], "byRequest": [], "protected": [],
-                                "alwaysAsk": [], "autoLand": true, "branch": "main", "leadMayAddTasks": true,
-                                "leadMayAddSpecialists": true },
-                "team": [role("lead"), role("builder"), role("tester")],
-                "limits": { "builders": 1, "testers": 1 },
-                "files": [], "skills": [], "untouched": [], "external": "none"
-            }))
-            .unwrap();
-            let factory = Factory::activate(FactoryPaths { root, data }, setup).await.unwrap();
+            let factory = Factory::activate(FactoryPaths { root, data }, setup()).await.unwrap();
             let shown = tickets.iter().map(|(key, status)| ticket(key, status)).collect();
             factory.record(|c| sync(c, shown)).await.unwrap();
             let tickets = tickets.iter().map(|(k, s)| ((*k).to_owned(), (*s).to_owned())).collect();

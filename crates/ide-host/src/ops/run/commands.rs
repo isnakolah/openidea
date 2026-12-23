@@ -783,6 +783,7 @@ mod tests {
                 &host,
                 window,
                 config(window, waiting, terminal, false),
+                None,
                 crate::ops::Channel::new(|_| {}),
                 None,
             )
@@ -800,6 +801,7 @@ mod tests {
                 false,
                 true,
             ),
+            None,
             crate::ops::Channel::new(|_| {}),
             None,
         )

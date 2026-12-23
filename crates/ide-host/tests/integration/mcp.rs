@@ -1424,7 +1424,8 @@ fn config_run_window(h: &Harness) -> Arc<std::sync::Mutex<Vec<ide_run::RunConfig
             let config: ide_run::RunConfig = serde_json::from_value(config).unwrap();
             out.lock().unwrap().push(config.clone());
             let result =
-                ide_host::ops::run::run_start(&host, "main", config, ide_host::ops::Channel::new(|_| {}), None).await;
+                ide_host::ops::run::run_start(&host, "main", config, None, ide_host::ops::Channel::new(|_| {}), None)
+                    .await;
             let error = result.err().map(|e| e.message);
             let _ = host.mcp_requests.answer("main", id, error.is_none(), error);
         }
@@ -1742,7 +1743,8 @@ fn run_tool_window(h: &Harness) -> Arc<std::sync::Mutex<Vec<ide_run::RunConfig>>
             config.extras.target = Some(String::new());
             out.lock().unwrap().push(config.clone());
             let result =
-                ide_host::ops::run::run_start(&host, "main", config, ide_host::ops::Channel::new(|_| {}), None).await;
+                ide_host::ops::run::run_start(&host, "main", config, None, ide_host::ops::Channel::new(|_| {}), None)
+                    .await;
             let error = result.err().map(|e| e.message);
             let _ = host.mcp_requests.answer("main", id, error.is_none(), error);
         }
@@ -1839,7 +1841,9 @@ async fn agent_commands_run_in_named_tabs_and_report_what_the_user_did() {
     assert_eq!(ended["state"], "stoppedByUser", "{ended}");
 
     let config = started.lock().unwrap().last().cloned().unwrap();
-    ide_host::ops::run::run_start(&h.host, "main", config, ide_host::ops::Channel::new(|_| {}), None).await.unwrap();
+    ide_host::ops::run::run_start(&h.host, "main", config, None, ide_host::ops::Channel::new(|_| {}), None)
+        .await
+        .unwrap();
     let status = h.json("get_run_status", json!({"name": "server"})).await;
     assert_eq!(status["startedBy"], "user", "{status}");
     assert!(status["interventions"][0]["message"].as_str().unwrap().starts_with("The user reran this command at"));

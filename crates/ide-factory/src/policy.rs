@@ -127,6 +127,8 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         let id = task.card.id;
         return Err(denied(if task.is_review() {
             format!("#{id} is the person's review of somebody else's pull request, not work for the team.")
+        } else if task.card.own.is_some() {
+            format!("#{id} is work of the person's own. Only they hand it to the team.")
         } else {
             format!("#{id} is a Jira ticket the person keeps. Only they hand it to the team.")
         }));
@@ -159,11 +161,11 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
             _ => only(lead, "Only the Lead decides what waits for what."),
         },
         A::Take { .. } => only(
-            !matches!(role, Role::Lead | Role::Reviewer),
+            !matches!(role, Role::Lead | Role::Reviewer | Role::Committer),
             "The Lead and Reviewers don't take tasks. Hand it to someone with a mention.",
         ),
         A::Handover { .. } => only(
-            !matches!(role, Role::Lead | Role::Tester | Role::Reviewer),
+            !matches!(role, Role::Lead | Role::Tester | Role::Reviewer | Role::Committer),
             "Only the member who built it hands a task over for testing.",
         ),
         A::Report { .. } => {
@@ -199,12 +201,14 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::RecordChange { .. }
         | A::ReplaceMember { .. }
         | A::SetModel { .. }
-        | A::CleanUp
+        | A::CleanUp { .. }
         | A::SendPins { .. }
         | A::ResolvePin { .. }
         | A::FinishGoal { .. }
         | A::Remember { .. }
         | A::StandupWrite { .. }
+        | A::OverviewWrite { .. }
+        | A::ProposeRule { .. }
         | A::ForgetLesson { .. }
         | A::DraftComment { .. }
         | A::LinkTicket { .. }
@@ -254,10 +258,19 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         A::Pause { .. }
         | A::Resume
         | A::AskLead { .. }
+        | A::AskInTask { .. }
+        | A::OverviewAsk { .. }
+        | A::OverviewUndo { .. }
+        | A::OverviewFirst { .. }
         | A::Decide { .. }
         | A::UndoChange { .. }
         | A::AnswerSuggestion { .. }
         | A::PutBack { .. }
+        | A::AnswerRule { .. }
+        | A::ReopenRule { .. }
+        | A::RewordRule { .. }
+        | A::UndoWording { .. }
+        | A::GiveBackAccess { .. }
         | A::SetLimits { .. }
         | A::SetDelegation { .. }
         | A::SetTeam { .. }
@@ -279,6 +292,8 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::DesignAccept { .. }
         | A::TakeMerge { .. }
         | A::HandToTeam { .. }
+        | A::TakeFromTeam { .. }
+        | A::PutBackWork { .. }
         | A::AskAboutTicket { .. }
         | A::DropDraft { .. }
         | A::HoldMember { .. }
@@ -286,11 +301,22 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::CommentWrite { .. }
         | A::CommentSend { .. }
         | A::CommentPost { .. }
+        | A::CommentPostNow { .. }
         | A::CommentDiscard { .. }
         | A::CommentLike { .. }
         | A::CommentEdit { .. }
         | A::CommentDelete { .. } => {
             Err(denied("Only the person decides this. The Lead can ask them with a decision."))
+        }
+        // What goes into the project's history against the Committer's judgement, a secret above all.
+        A::CommitInclude { .. }
+        | A::CommitLeaveOut { .. }
+        | A::CommitDiscard { .. }
+        | A::CommitMoveToTask { .. }
+        | A::CommitMessage { .. }
+        | A::CommitNotSecret { .. }
+        | A::CommitUndo { .. } => {
+            Err(denied("Only the person decides what goes into a commit and what stays out. Tell them what it needs."))
         }
         // What stands on somebody else's pull request is the person's own word.
         A::StartReview { .. }
@@ -346,6 +372,8 @@ fn check_person(action: &FactoryAction) -> IdeResult<()> {
         | A::Tell { .. }
         | A::PassToTeam { .. }
         | A::StandupWrite { .. }
+        | A::OverviewWrite { .. }
+        | A::ProposeRule { .. }
         | A::DraftComment { .. }
         | A::LinkTicket { .. }
         | A::NoTicket { .. }
@@ -366,7 +394,7 @@ fn check_host(action: &FactoryAction) -> IdeResult<()> {
         A::Pause { .. }
         | A::Resume
         | A::Land { .. }
-        | A::CleanUp
+        | A::CleanUp { .. }
         | A::AskPerson { .. }
         | A::Post { .. }
         | A::RevokeAccess { .. }
@@ -385,6 +413,7 @@ pub(crate) fn word(role: Role) -> &'static str {
     match role {
         Role::Lead => "Lead",
         Role::Builder => "Builder",
+        Role::Committer => "Committer",
         Role::Tester => "Tester",
         Role::Designer => "Designer",
         Role::Architect => "Architect",
@@ -714,6 +743,86 @@ mod tests {
                 assert_eq!(check(&state, actor, action).is_ok(), allowed, "{actor:?} {action:?}");
             }
         }
+    }
+
+    #[test]
+    fn what_only_the_person_or_only_the_lead_may_do() {
+        let state = state();
+        let (lead, builder) = (lead(), member(&state, "Builder-1"));
+        let (task, paths) = (1, vec!["appsettings.Development.json".to_owned()]);
+        let person = [
+            FactoryAction::CommitInclude { task, paths: paths.clone() },
+            FactoryAction::CommitLeaveOut { task, paths: paths.clone() },
+            FactoryAction::CommitDiscard { task, paths: paths.clone() },
+            FactoryAction::CommitMoveToTask { task, paths },
+            FactoryAction::CommitMessage { task, commit: "c".into(), message: "Refuse late orders".into() },
+            FactoryAction::CommitNotSecret { task, path: ".env.test".into(), prints: vec!["p".into()] },
+            FactoryAction::CommitUndo { task, undo: "m".into() },
+            FactoryAction::OverviewAsk { task, text: String::new(), tone: Some(OverviewTone::Plainer) },
+            FactoryAction::OverviewUndo { task },
+            FactoryAction::OverviewFirst { task },
+            FactoryAction::AskInTask { task, text: "Why?".into(), about: None, proof: vec![] },
+            FactoryAction::CommentPostNow {
+                task,
+                source: TaskCommentSource::Jira,
+                text: "Done".into(),
+                reply_to: None,
+            },
+            FactoryAction::PutBackWork { task, work: "w".into() },
+            FactoryAction::AnswerRule { proposal: "r".into(), accept: true },
+            FactoryAction::ReopenRule { proposal: "r".into() },
+            FactoryAction::RewordRule { rule: "r".into(), text: "Say it in two sentences.".into() },
+            FactoryAction::UndoWording { rule: "r".into() },
+            FactoryAction::GiveBackAccess { grant: "g".into() },
+        ];
+        let line = OverviewLine { mark: OverviewMark::None, text: "Late orders are refused.".into() };
+        let leads = [
+            FactoryAction::OverviewWrite { task, lines: vec![line] },
+            FactoryAction::ProposeRule {
+                rule: None,
+                name: "Short answers".into(),
+                group: RuleGroup::Report,
+                text: "Answer in two sentences.".into(),
+                message: None,
+            },
+        ];
+        let rows = person.iter().map(|a| (a, [true, false])).chain(leads.iter().map(|a| (a, [false, true])));
+        for (action, [by_person, by_lead]) in rows {
+            assert_eq!(check(&state, &Actor::Person, action).is_ok(), by_person, "the person: {action:?}");
+            assert_eq!(check(&state, &lead, action).is_ok(), by_lead, "the Lead: {action:?}");
+            assert!(check(&state, &builder, action).is_err(), "a Builder: {action:?}");
+            assert!(check(&state, &Actor::Host, action).is_err(), "the factory: {action:?}");
+        }
+    }
+
+    #[test]
+    fn the_team_leaves_the_persons_own_work_alone() {
+        let mut state = state();
+        let mut task = crate::state::TaskRecord::new(1, "Card deposits", 0.0);
+        task.card.own = Some(OwnWork {
+            kind: OwnWorkKind::Branch,
+            label: "card-deposits".into(),
+            branch: Some("card-deposits".into()),
+            commit: Some("c".into()),
+            commits: 6,
+            uncommitted: 0,
+            last_ms: None,
+            session: None,
+            agent: None,
+            pull_request: None,
+            url: None,
+            threads: 0,
+            author: None,
+            asks_review: false,
+        });
+        state.tasks.insert(1, task);
+        let assign = FactoryAction::Assign { task: 1, member: "Builder-1".into() };
+        assert_eq!(
+            check(&state, &lead(), &assign).unwrap_err().message,
+            "#1 is work of the person's own. Only they hand it to the team."
+        );
+        let hand = FactoryAction::HandToTeam { task: 1 };
+        assert!(check(&state, &lead(), &hand).is_err() && check(&state, &Actor::Person, &hand).is_ok());
     }
 
     #[test]

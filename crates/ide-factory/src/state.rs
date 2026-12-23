@@ -111,6 +111,13 @@ pub enum EffectKind {
     },
     CleanUp {
         task: Option<u32>,
+        /// Also the person's old saved uncommitted files ([`FactoryAction::CleanUp`]).
+        #[serde(default)]
+        old_saved: bool,
+    },
+    /// Carry out what the person decided about the task's commits ([`SheetMove::id`]).
+    Recommit {
+        move_id: String,
     },
     /// Tell the person something waits, wherever they are.
     Notify {
@@ -215,6 +222,14 @@ pub struct ReviewUpdate {
     /// The commit of the task that can't be merged into the target as it is.
     #[serde(default)]
     pub conflict: Option<String>,
+    /// How many people have to approve; `None` when that is not known.
+    #[serde(default)]
+    pub required: Option<u32>,
+    /// The build the merge waits for, and its page.
+    #[serde(default)]
+    pub build: Option<BuildState>,
+    #[serde(default)]
+    pub build_url: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -365,6 +380,61 @@ pub struct TaskRecord {
     /// What held it when it was set aside. It is held by that again when it is taken back.
     #[serde(default)]
     pub held: Option<TaskHold>,
+    /// The Lead's words for it ([`crate::engine::overview`]).
+    #[serde(default)]
+    pub overview: Option<KeptOverview>,
+    /// What the Committer made of the last hand-over ([`crate::engine::commits`]).
+    #[serde(default)]
+    pub sheet: Option<CommitSheet>,
+    /// What the person decided about it, until it can't be taken back any more, oldest first.
+    #[serde(default)]
+    pub moves_wanted: Vec<SheetMove>,
+    /// Finds the person said are no secrets ([`SecretFound::print`]).
+    #[serde(default)]
+    pub not_secret: BTreeSet<String>,
+    /// What the person decided about a file, by its path: it holds for later hand-overs too.
+    #[serde(default)]
+    pub sheet_decided: BTreeMap<String, LeftDecision>,
+    /// When its workspace was made first.
+    #[serde(default)]
+    pub workspace_ms: Option<f64>,
+    /// Where its ticket was moved in Jira, oldest first.
+    #[serde(default)]
+    pub ticket_moves: Vec<TicketMove>,
+    /// The commit its branch begins at, when it goes on from work of the person.
+    #[serde(default)]
+    pub start_commit: Option<String>,
+    /// The patch it begins with, a file in the factory's data folder: what another task left out.
+    #[serde(default)]
+    pub left_patch: Option<String>,
+}
+
+/// What the Lead wrote about where a task stands.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptOverview {
+    pub lines: Vec<OverviewLine>,
+    /// The first words anybody wrote, and those before the present ones.
+    pub first: Option<Vec<OverviewLine>>,
+    pub before: Option<Vec<OverviewLine>>,
+    pub tone: Option<OverviewTone>,
+    /// What the task looked like then. The words fit for as long as it still does.
+    pub stand: String,
+    pub at_ms: f64,
+    /// The person's messages about it.
+    pub asked: Vec<String>,
+}
+
+/// One decision of the person about a file of the sheet.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SheetMove {
+    pub id: String,
+    pub path: String,
+    pub decision: LeftDecision,
+    pub at_ms: f64,
+    /// The sheet it is taken back to.
+    pub before: Option<CommitSheet>,
 }
 
 /// What opening a task again puts back.
@@ -461,6 +531,12 @@ pub struct State {
     /// The person last looked.
     pub seen_ms: f64,
     pub alive_ms: f64,
+    /// When the factory was started; `None` in a record that is older than this field.
+    #[serde(default)]
+    pub started_ms: Option<f64>,
+    /// The first thing that left the project, in words. The start can't be undone after it.
+    #[serde(default)]
+    pub outward: Option<String>,
 }
 
 impl State {
@@ -503,6 +579,8 @@ impl State {
                 lead_may_add_tasks: true,
                 lead_may_add_specialists: true,
                 landing: LandingMode::Merge,
+                commit: CommitRules::default(),
+                own_files: OwnFiles::default(),
             },
             team: Vec::new(),
             limits: Limits {
@@ -554,6 +632,8 @@ impl State {
             resumed: None,
             seen_ms: 0.0,
             alive_ms: 0.0,
+            started_ms: None,
+            outward: None,
         }
     }
 
@@ -625,6 +705,7 @@ impl TaskRecord {
                 waits_in: None,
                 review: None,
                 closed: None,
+                own: None,
             },
             goal: String::new(),
             includes: Vec::new(),
@@ -673,6 +754,15 @@ impl TaskRecord {
             closed_from: None,
             merged_seen: None,
             held: None,
+            overview: None,
+            sheet: None,
+            moves_wanted: Vec::new(),
+            not_secret: BTreeSet::new(),
+            sheet_decided: BTreeMap::new(),
+            workspace_ms: None,
+            ticket_moves: Vec::new(),
+            start_commit: None,
+            left_patch: None,
         }
     }
 
@@ -686,9 +776,9 @@ impl TaskRecord {
     }
 
     /// A card outside the team's flow, which nobody on the team takes: a Jira ticket the board only
-    /// shows, or the person's review of somebody else's pull request.
+    /// shows, other work of the person's own, or their review of somebody else's pull request.
     pub fn is_mirror(&self) -> bool {
-        self.card.mirror.is_some() || self.is_review()
+        self.card.mirror.is_some() || self.card.own.is_some() || self.is_review()
     }
 
     pub fn is_review(&self) -> bool {

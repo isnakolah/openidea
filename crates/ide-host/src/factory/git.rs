@@ -3,8 +3,15 @@
 
 use ide_core::{IdeError, IdeResult};
 use ide_factory::change::{CandidateFacts, FileChange};
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+
+/// The mode of an entry that is not there, in a raw diff.
+pub const NOTHING: &str = "000000";
+/// A repository inside the repository.
+pub const MODULE: &str = "160000";
+pub const LINK: &str = "120000";
 
 pub struct Output {
     pub ok: bool,
@@ -12,8 +19,21 @@ pub struct Output {
     pub stderr: String,
 }
 
+/// Output as Git wrote it: file contents and names need not be UTF-8.
+pub struct Raw {
+    pub ok: bool,
+    pub stdout: Vec<u8>,
+    pub stderr: String,
+}
+
 /// Runs `git` in `dir`; a non-zero exit is not an error.
 pub fn run(dir: &Path, args: &[&str]) -> IdeResult<Output> {
+    let out = raw(dir, args, None, None)?;
+    Ok(Output { ok: out.ok, stdout: String::from_utf8_lossy(&out.stdout).into_owned(), stderr: out.stderr })
+}
+
+/// [`run`] with `input` on its standard input, and with `index` in place of the checkout's own.
+pub fn raw(dir: &Path, args: &[&str], index: Option<&Path>, input: Option<&[u8]>) -> IdeResult<Raw> {
     let program = ide_vcs::detected_git_executable().unwrap_or_else(|| PathBuf::from("git"));
     let mut cmd = Command::new(program);
     cmd.current_dir(dir)
@@ -24,14 +44,122 @@ pub fn run(dir: &Path, args: &[&str]) -> IdeResult<Output> {
         .env("GIT_EDITOR", "true")
         .env("GIT_MERGE_AUTOEDIT", "no")
         .env("LC_ALL", "C")
-        .stdin(Stdio::null());
+        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(index) = index {
+        cmd.env("GIT_INDEX_FILE", index);
+    }
     ide_core::process::prepare(&mut cmd);
-    let out = cmd.output()?;
-    Ok(Output {
+    let mut child = cmd.spawn()?;
+    let pipe = child.stdin.take();
+    // Beside the reading: Git may answer before it has read everything.
+    let out = std::thread::scope(|scope| {
+        if let (Some(mut pipe), Some(input)) = (pipe, input) {
+            // One that ends early closes the pipe, and says why itself.
+            scope.spawn(move || pipe.write_all(input));
+        }
+        child.wait_with_output()
+    })?;
+    Ok(Raw {
         ok: out.status.success(),
-        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        stdout: out.stdout,
         stderr: String::from_utf8_lossy(&out.stderr).trim().to_owned(),
     })
+}
+
+/// [`raw`] that must succeed; its output.
+pub fn bytes(dir: &Path, args: &[&str], index: Option<&Path>, input: Option<&[u8]>) -> IdeResult<Vec<u8>> {
+    let out = raw(dir, args, index, input)?;
+    if out.ok {
+        return Ok(out.stdout);
+    }
+    let why = if out.stderr.is_empty() { String::from_utf8_lossy(&out.stdout).trim().to_owned() } else { out.stderr };
+    Err(IdeError::unavailable(format!("git {}: {why}", args.first().copied().unwrap_or_default())))
+}
+
+/// The parts of a `-z` listing.
+pub fn parts(out: &[u8]) -> Vec<String> {
+    out.split(|b| *b == 0).filter(|p| !p.is_empty()).map(|p| String::from_utf8_lossy(p).into_owned()).collect()
+}
+
+/// `paths` as `-z` input.
+pub fn listed<'a>(paths: impl IntoIterator<Item = &'a str>) -> Vec<u8> {
+    paths.into_iter().flat_map(|p| p.bytes().chain([0])).collect()
+}
+
+/// What each object holds, in the order asked for; `None` for one that is not there.
+pub fn contents(dir: &Path, objects: &[&str]) -> IdeResult<Vec<Option<Vec<u8>>>> {
+    if objects.is_empty() {
+        return Ok(Vec::new());
+    }
+    let input: String = objects.iter().map(|o| format!("{o}\n")).collect();
+    let out = bytes(dir, &["cat-file", "--batch"], None, Some(input.as_bytes()))?;
+    let broken = || IdeError::unavailable("git cat-file: the answer is not complete");
+    let (mut found, mut at) = (Vec::with_capacity(objects.len()), 0);
+    for _ in objects {
+        let end = out[at..].iter().position(|b| *b == b'\n').ok_or_else(broken)? + at;
+        let head = String::from_utf8_lossy(&out[at..end]).into_owned();
+        at = end + 1;
+        if head.ends_with(" missing") {
+            found.push(None);
+            continue;
+        }
+        let size: usize = head.rsplit(' ').next().and_then(|n| n.parse().ok()).ok_or_else(broken)?;
+        found.push(Some(out.get(at..at + size).ok_or_else(broken)?.to_vec()));
+        at += size + 1;
+    }
+    Ok(found)
+}
+
+/// A file as a tree has it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub mode: String,
+    pub object: String,
+}
+
+impl Entry {
+    pub fn is_there(&self) -> bool {
+        self.mode != NOTHING
+    }
+}
+
+/// One line of a raw diff.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Difference {
+    pub path: String,
+    /// Its earlier name, when it was renamed.
+    pub from: Option<String>,
+    pub old: Entry,
+    /// Of a file of the checkout only the mode is known.
+    pub new: Entry,
+}
+
+/// `git diff --raw` with `args`, paths from the top of the repository.
+pub fn differences(dir: &Path, args: &[&str], index: Option<&Path>) -> IdeResult<Vec<Difference>> {
+    let mut all = vec!["diff", "--raw", "-z", "--no-abbrev", "--no-ext-diff"];
+    all.extend(args);
+    let mut found = Vec::new();
+    let out = bytes(dir, &all, index, None)?;
+    let mut parts = parts(&out).into_iter();
+    while let (Some(what), Some(path)) = (parts.next(), parts.next()) {
+        let fields: Vec<&str> = what.trim_start_matches(':').split(' ').collect();
+        let &[old_mode, new_mode, old, new, state] = fields.as_slice() else {
+            return Err(IdeError::unavailable("git diff: the answer can't be read"));
+        };
+        let entry = |mode: &str, object: &str| Entry { mode: mode.to_owned(), object: object.to_owned() };
+        let (old, new) = (entry(old_mode, old), entry(new_mode, new));
+        let (path, from) =
+            if state.starts_with(['R', 'C']) { (parts.next().unwrap_or_default(), Some(path)) } else { (path, None) };
+        found.push(Difference { path, from, old, new });
+    }
+    Ok(found)
+}
+
+/// The top folder of the checkout `dir` is in.
+pub fn top(dir: &Path) -> IdeResult<PathBuf> {
+    Ok(PathBuf::from(text(dir, &["rev-parse", "--show-toplevel"])?))
 }
 
 /// [`run`] that must succeed; its trimmed output.
@@ -84,8 +212,9 @@ pub fn says_nothing(path: &str) -> bool {
     end(".openidea/.gitignore") || end(".openidea/changelists.json")
 }
 
-/// Commits everything in `dir` that is in no commit; `false` when there was nothing. New files of
-/// the IDE stay out: see [`made_by_ide`].
+/// Commits everything in `dir` that is in no commit; `false` when there was nothing. Only the tests
+/// commit like this: what a member hands over goes through [`super::committer`].
+#[cfg(test)]
 pub fn commit_all(dir: &Path, message: &str) -> IdeResult<bool> {
     let ours = format!(":(exclude,top,glob)**/{}/**", ide_core::project_dir::DIR);
     text(dir, &["add", "-A", "--", ":(top)", &ours])?;
@@ -98,6 +227,31 @@ pub fn commit_all(dir: &Path, message: &str) -> IdeResult<bool> {
     args.extend(["commit", "--quiet", "--no-verify", "-m", message]);
     text(dir, &args)?;
     Ok(true)
+}
+
+/// The folder the project's hooks are in, as it is set up: from the top of the checkout, or absolute.
+pub fn hooks(dir: &Path) -> IdeResult<PathBuf> {
+    // [`run`] turns hooks off with the last value of this setting. The one before it is the project's.
+    let set = text(dir, &["config", "--type=path", "--get-all", "core.hooksPath"])?;
+    match set.lines().rev().nth(1) {
+        Some(path) => Ok(PathBuf::from(path)),
+        None => Ok(dir.join(text(dir, &["rev-parse", "--git-common-dir"])?).join("hooks")),
+    }
+}
+
+/// The version of the installed Git; `(0, 0)` when it says nothing that can be read.
+pub fn version(dir: &Path) -> IdeResult<(u32, u32)> {
+    Ok(version_of(&text(dir, &["version"])?))
+}
+
+/// "git version 2.39.5 (Apple Git-154)", "git version 2.44.0.windows.1".
+fn version_of(said: &str) -> (u32, u32) {
+    let number = said.split_whitespace().nth(2).unwrap_or_default();
+    let mut parts = number.split('.').map(|part| part.parse::<u32>().ok());
+    match (parts.next().flatten(), parts.next().flatten()) {
+        (Some(major), Some(minor)) => (major, minor),
+        _ => (0, 0),
+    }
 }
 
 /// The Git tree of a commit: equal for two commits with the same files.
@@ -113,7 +267,7 @@ pub fn facts(worktree: &Path, base: &str, project: &str) -> IdeResult<CandidateF
     let branch = text(worktree, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     let from = text(worktree, &["merge-base", base, "HEAD"])?;
     let out = text(worktree, &["diff", "--numstat", "-z", "-M", "--no-ext-diff", &from, "HEAD"])?;
-    leads_nowhere(worktree, &from)?;
+    leads_nowhere(worktree, &from, "HEAD")?;
     let files = numstat(&out)
         .into_iter()
         .map(|f| FileChange {
@@ -128,8 +282,8 @@ pub fn facts(worktree: &Path, base: &str, project: &str) -> IdeResult<CandidateF
 
 /// Refuses what a list of changed files doesn't show: a link that leads out of the repository, and
 /// a repository inside it.
-fn leads_nowhere(worktree: &Path, from: &str) -> IdeResult<()> {
-    let raw = text(worktree, &["diff", "--raw", "-z", "--no-renames", "--no-abbrev", from, "HEAD"])?;
+pub fn leads_nowhere(worktree: &Path, from: &str, to: &str) -> IdeResult<()> {
+    let raw = text(worktree, &["diff", "--raw", "-z", "--no-renames", "--no-abbrev", from, to])?;
     let mut parts = raw.split('\0');
     while let (Some(what), Some(path)) = (parts.next(), parts.next()) {
         let mut fields = what.trim_start_matches(':').split(' ');
@@ -138,12 +292,12 @@ fn leads_nowhere(worktree: &Path, from: &str) -> IdeResult<()> {
             continue;
         };
         match mode {
-            "160000" => {
+            MODULE => {
                 return Err(IdeError::invalid(format!(
                     "{path} is a repository of its own. Add its files, or ask the Lead for the submodule."
                 )));
             }
-            "120000" => {
+            LINK => {
                 let to = text(worktree, &["cat-file", "-p", object])?;
                 let mut depth = path.split('/').count() as i64 - 1;
                 let out = Path::new(&to).is_absolute()
@@ -190,7 +344,8 @@ pub fn changed(worktree: &Path, project: &str, skip: fn(&str) -> bool) -> IdeRes
     Ok(uncommitted)
 }
 
-fn in_project(path: &str, project: &str) -> String {
+/// A path of the repository as one of the project in its folder `project`.
+pub fn in_project(path: &str, project: &str) -> String {
     if project.is_empty() {
         return path.to_owned();
     }
@@ -200,8 +355,22 @@ fn in_project(path: &str, project: &str) -> String {
     }
 }
 
+/// The way back from [`in_project`].
+pub fn in_repository(path: &str, project: &str) -> String {
+    match path.strip_prefix("../") {
+        Some(outside) if !project.is_empty() => outside.to_owned(),
+        _ if project.is_empty() => path.to_owned(),
+        _ => format!("{project}/{path}"),
+    }
+}
+
 /// `added TAB removed TAB path NUL`, or for a rename `added TAB removed TAB NUL old NUL new NUL`.
 fn numstat(out: &str) -> Vec<FileChange> {
+    counted(out).into_iter().map(|(file, _)| file).collect()
+}
+
+/// The files of `--numstat -z`, each with whether it is binary.
+pub fn counted(out: &str) -> Vec<(FileChange, bool)> {
     let mut files = Vec::new();
     let mut parts = out.split('\0');
     while let Some(line) = parts.next() {
@@ -209,7 +378,7 @@ fn numstat(out: &str) -> Vec<FileChange> {
         let (Some(added), Some(removed), Some(path)) = (columns.next(), columns.next(), columns.next()) else {
             continue;
         };
-        // `-` for a binary file.
+        let binary = added == "-";
         let (added, removed) = (added.parse().unwrap_or(0), removed.parse().unwrap_or(0));
         let (old_path, path) = if path.is_empty() {
             let old = parts.next().unwrap_or_default().to_owned();
@@ -217,7 +386,7 @@ fn numstat(out: &str) -> Vec<FileChange> {
         } else {
             (None, path.to_owned())
         };
-        files.push(FileChange { path, old_path, added, removed });
+        files.push((FileChange { path, old_path, added, removed }, binary));
     }
     files
 }
@@ -286,6 +455,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_version_is_read_from_what_git_says() {
+        assert_eq!(version_of("git version 2.39.5 (Apple Git-154)"), (2, 39));
+        assert_eq!(version_of("git version 2.44.0.windows.1"), (2, 44));
+        assert_eq!(version_of("git version three"), (0, 0));
+        assert_eq!(version_of("something else"), (0, 0));
+        assert!(version_of("git version 2.9.0") < (2, 38) && version_of("git version 3.1.0") > (2, 38));
+        assert!(version(&std::env::temp_dir()).unwrap() > (1, 0));
+    }
+
+    #[test]
     fn changes_are_counted_with_renames_and_binaries() {
         let out = "3\t1\tsrc/a.ts\0-\t-\tlogo.png\x000\t0\t\0old name.ts\0new\tname.ts\0";
         let files = numstat(out);
@@ -323,6 +502,35 @@ mod tests {
         assert_eq!(text(at, &["show", "--name-only", "--format=", "HEAD"]).unwrap(), ".openidea/kept.json\nb.txt");
     }
 
+    #[test]
+    fn objects_are_read_as_they_are() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        text(at, &["init", "-q", "-b", "main"]).unwrap();
+        let all: [&[u8]; 3] = [b"one\n\ntwo", b"", &[0, 255, 10, 0]];
+        let made: Vec<String> = all
+            .iter()
+            .map(|b| bytes(at, &["hash-object", "-w", "--stdin"], None, Some(b)).unwrap())
+            .map(|o| String::from_utf8(o).unwrap().trim().to_owned())
+            .collect();
+        let none = "1".repeat(made[0].len());
+        let asked = [made[0].as_str(), &none, &made[1], &made[2]];
+        let read = contents(at, &asked).unwrap();
+        assert_eq!(read, [Some(all[0].to_vec()), None, Some(vec![]), Some(all[2].to_vec())]);
+    }
+
+    #[test]
+    fn the_projects_own_hooks_are_found() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        text(at, &["init", "-q", "-b", "main"]).unwrap();
+        let usual = hooks(at).unwrap();
+        // A computer may have hooks of its own set up for every project.
+        assert!(usual.is_absolute() && usual != Path::new("/dev/null"), "{}", usual.display());
+        text(at, &["config", "core.hooksPath", ".husky/_"]).unwrap();
+        assert_eq!(hooks(at).unwrap(), Path::new(".husky/_"));
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_candidate_brings_no_way_out() {
@@ -349,5 +557,8 @@ mod tests {
         assert_eq!(in_project("web/src/a.ts", "web"), "src/a.ts");
         assert_eq!(in_project("website/a.ts", "web"), "../website/a.ts");
         assert_eq!(in_project("a.ts", ""), "a.ts");
+        for (path, project) in [("web/src/a.ts", "web"), ("website/a.ts", "web"), ("a.ts", "")] {
+            assert_eq!(in_repository(&in_project(path, project), project), path);
+        }
     }
 }

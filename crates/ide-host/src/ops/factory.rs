@@ -2,18 +2,21 @@
 
 use crate::Host;
 use crate::factory::flow_runs::{self, FactoryFlowRun};
-use crate::factory::{coverage, discovery, reviewing, versions};
+use crate::factory::push_check::{self, FactoryPushHold, FactoryPushTags};
+use crate::factory::{committer, coverage, discovery, gate, reviewing, undo_start, versions};
 use base64::Engine as _;
 use ide_command::command;
 use ide_core::{IdeError, IdeResult, IpcPath, RequestId};
 use ide_coverage::CoverageSuite;
 use ide_factory::{
     Actor, CleanupReceipt, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind, FactoryReceipt,
-    FactoryRequest, FactorySnapshot, Health, HostKind, MemoryHit, MemoryQuery, Proof, Retro, Setup, SetupEdit,
-    SetupStart, Skill, Standup, StandupRange, State, TaskCommentsRead, TaskDetail,
+    FactoryRequest, FactorySnapshot, FirstCommitFile, Health, HostKind, MemoryHit, MemoryQuery, OwnCommitDone,
+    OwnCommitPlan, Proof, Retro, Setup, SetupCommand, SetupEdit, SetupLook, SetupStart, Skill, Standup, StandupRange,
+    StartUndo, State, TaskCommentsRead, TaskDetail, secrets,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// A recorded file, for showing it.
@@ -95,6 +98,11 @@ async fn from_git<T: Send + 'static>(
     let root = host.factory.paths(host, window)?.root;
     let state = host.factory.required(host, window).await?.read(State::clone).await?;
     host.blocking(move || f(&root, &state)).await
+}
+
+/// It stopped between two looks at it.
+fn not_running() -> IdeError {
+    IdeError::unavailable("The factory of this project is not running here. Try again in a moment.")
 }
 
 /// Files are shown only up to this size; larger ones are opened by their path.
@@ -186,7 +194,17 @@ pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest
         let root = host.factory.paths(host, window)?.root;
         reviewing::reviewable(host, &root, *pull_request).await?;
     }
+    let own_files = match &request.action {
+        FactoryAction::SetDelegation { delegation } => Some(delegation.own_files),
+        _ => None,
+    };
     let receipt = factory.act(Actor::Person, request).await?;
+    // The choice is stored by now, whatever becomes of this.
+    if let Some(own) = own_files
+        && let Ok(paths) = host.factory.paths(host, window)
+    {
+        crate::factory::own_files_changed(&paths, own).await;
+    }
     if drawn {
         crate::factory::design_changed(&factory, &host.factory.paths(host, window)?).await;
     }
@@ -203,13 +221,16 @@ pub async fn factory_setup_start(host: &Arc<Host>, window: &str, start: SetupSta
     host.factory.discovery().start(host, window, &paths, start).await
 }
 
-/// The open review, continued after a restart; `None` when none is open.
+/// The review, continued after a restart; `None` when there is none. After the start it is still
+/// answered, to look at, with when it was accepted.
 #[command(trust = always)]
 pub async fn factory_setup(host: &Arc<Host>, window: &str) -> IdeResult<Option<Setup>> {
     let (at, paths) = (host.clone(), host.factory.paths(host, window)?);
     host.blocking(move || at.factory.discovery().current(&paths)).await
 }
 
+/// One change of the person. An edit that names its card, file or command counts at any
+/// `revision` while that is still there.
 #[command(trust = trusted)]
 pub async fn factory_setup_edit(host: &Arc<Host>, window: &str, revision: u32, edit: SetupEdit) -> IdeResult<Setup> {
     let (at, paths) = (host.clone(), host.factory.paths(host, window)?);
@@ -223,10 +244,73 @@ pub async fn factory_setup_cancel(host: &Arc<Host>, window: &str) -> IdeResult<(
     host.blocking(move || at.factory.discovery().cancel(&paths)).await
 }
 
+/// What is in the project, before anything is read for a setup.
+#[command(trust = always)]
+pub async fn factory_setup_look(host: &Arc<Host>, window: &str) -> IdeResult<SetupLook> {
+    discovery::look::look(host, window).await
+}
+
+/// Forgets what was read for a setup that has not started a factory.
+#[command(trust = trusted)]
+pub async fn factory_setup_forget(host: &Arc<Host>, window: &str) -> IdeResult<()> {
+    discovery::look::forget(host, window).await
+}
+
+/// Runs the project's build or tests again in the setup's own copy. Answers at once; the results
+/// arrive with the review.
+#[command(trust = trusted)]
+pub async fn factory_setup_try(host: &Arc<Host>, window: &str, which: Vec<SetupCommand>) -> IdeResult<()> {
+    discovery::trying::again(host, window, which).await
+}
+
+/// Says something to the Lead about the plan. Answers at once; what the Lead says arrives with the
+/// review.
+#[command(trust = trusted)]
+pub async fn factory_setup_ask(host: &Arc<Host>, window: &str, text: String) -> IdeResult<()> {
+    discovery::talk::ask(host, window, text).await
+}
+
+/// The files a first commit would have, in a folder without a repository.
+#[command(trust = always)]
+pub async fn factory_setup_first_commit(host: &Arc<Host>, window: &str) -> IdeResult<Vec<FirstCommitFile>> {
+    discovery::repository::first_commit(host, window).await
+}
+
+/// Makes the folder a repository, with `files` as its first commit.
+#[command(trust = trusted)]
+pub async fn factory_setup_repository(
+    host: &Arc<Host>,
+    window: &str,
+    files: Vec<String>,
+    message: String,
+) -> IdeResult<()> {
+    discovery::repository::create(host, window, files, message).await
+}
+
 /// Accepts the review as read at `revision`: writes the agreement and starts the factory.
 #[command(trust = trusted)]
 pub async fn factory_activate(host: &Arc<Host>, window: &str, revision: u32) -> IdeResult<()> {
     host.factory.activate(host, window, revision).await
+}
+
+/// What undoing the start would remove and what stays. Changes nothing.
+#[command(trust = always)]
+pub async fn factory_undo_start_preview(host: &Arc<Host>, window: &str) -> IdeResult<StartUndo> {
+    undo_start::preview(host, window).await
+}
+
+/// Takes the start back, as long as nothing is finished and nothing has left the project.
+#[command(trust = trusted)]
+pub async fn factory_undo_start(host: &Arc<Host>, window: &str) -> IdeResult<()> {
+    undo_start::undo(host, window).await
+}
+
+/// Lets a start that waits at a limit go past it, this once.
+#[command(trust = trusted)]
+pub async fn factory_start_now(host: &Arc<Host>, window: &str, id: String) -> IdeResult<()> {
+    host.factory.required(host, window).await?;
+    let running = host.factory.running(&host.factory.paths(host, window)?.root).ok_or_else(not_running)?;
+    gate::start_now(&running, &id).await
 }
 
 #[command(trust = always)]
@@ -349,14 +433,83 @@ pub async fn factory_candidate_diff(
     letter: String,
     against: Option<String>,
 ) -> IdeResult<String> {
-    from_git(host, window, move |root, state| versions::candidate_diff(root, state, task, &letter, against.as_deref()))
-        .await
+    from_git(host, window, move |root, state| {
+        versions::candidate_diff(root, state, task, &letter, against.as_deref()).map(|diff| secrets::mask_diff(&diff))
+    })
+    .await
+}
+
+/// The unified diff of one commit of a task's sheet, or of everything that is not in one.
+#[command(trust = always)]
+pub async fn factory_sheet_diff(
+    host: &Arc<Host>,
+    window: &str,
+    task: u32,
+    commit: Option<String>,
+) -> IdeResult<String> {
+    host.factory.required(host, window).await?;
+    let running = host.factory.running(&host.factory.paths(host, window)?.root).ok_or_else(not_running)?;
+    let diff = committer::sheet_diff(&running, task, commit).await?;
+    host.blocking(move || Ok(secrets::mask_diff(&diff))).await
+}
+
+/// Sorts the person's own changes at `paths` into commits. Nothing is committed yet.
+#[command(trust = trusted)]
+pub async fn factory_commit_plan(
+    host: &Arc<Host>,
+    window: &str,
+    paths: Vec<String>,
+    request: RequestId,
+) -> IdeResult<OwnCommitPlan> {
+    let cancel = host.begin_request(request);
+    let plan = committer::own::plan(host, window, paths, &cancel).await;
+    host.end_request(request);
+    plan
+}
+
+/// Makes the commits of `plan`, as the person left it.
+#[command(trust = trusted)]
+pub async fn factory_commit_create(
+    host: &Arc<Host>,
+    window: &str,
+    plan: OwnCommitPlan,
+    request: RequestId,
+) -> IdeResult<OwnCommitDone> {
+    let cancel = host.begin_request(request);
+    let done = committer::own::create(host, window, plan, &cancel).await;
+    host.end_request(request);
+    done
+}
+
+/// Takes back commits [`factory_commit_create`] made. The files stay as they are.
+#[command(trust = trusted)]
+pub async fn factory_commit_undo(host: &Arc<Host>, window: &str, commits: Vec<String>) -> IdeResult<()> {
+    committer::own::undo(host, window, commits).await
+}
+
+/// Whether a push of the person would take along a secret from the branch of a task: `branch` is the
+/// one that is checked out in `repo` when `None`, `commit` its newest. `tags` go along, or are all that
+/// goes. Nothing is pushed.
+#[command(trust = trusted)]
+pub async fn factory_push_check(
+    host: &Arc<Host>,
+    window: &str,
+    repo: Option<PathBuf>,
+    branch: Option<String>,
+    commit: Option<String>,
+    tags: Option<FactoryPushTags>,
+) -> IdeResult<Option<FactoryPushHold>> {
+    push_check::check(host, window, push_check::Push { repo, branch, commit, tags }).await
 }
 
 /// What the worktree of a task changes so far, committed or not.
 #[command(trust = always)]
 pub async fn factory_work_diff(host: &Arc<Host>, window: &str, task: u32) -> IdeResult<FactoryWorkDiff> {
-    from_git(host, window, move |root, state| versions::work_diff(root, state, task)).await
+    from_git(host, window, move |root, state| {
+        let work = versions::work_diff(root, state, task)?;
+        Ok(FactoryWorkDiff { diff: secrets::mask_diff(&work.diff), ..work })
+    })
+    .await
 }
 
 /// What the runs of candidate `letter` covered; `None` when none of them left a report.
@@ -415,6 +568,14 @@ pub async fn factory_turn_off(host: &Arc<Host>, window: &str) -> IdeResult<()> {
 pub async fn factory_kept(host: &Arc<Host>, window: &str) -> IdeResult<bool> {
     let paths = host.factory.paths(host, window)?;
     Ok(Factory::kept(&paths).await?.is_some())
+}
+
+/// Where the record of a factory from an earlier OpenIDEA is kept as it was, after this one brought
+/// it up to date. Answered once.
+#[command(trust = always)]
+pub async fn factory_upgraded(host: &Arc<Host>, window: &str) -> IdeResult<Option<IpcPath>> {
+    let Some(factory) = host.factory.of(host, window).await? else { return Ok(None) };
+    Ok(factory.take_upgrade().await?.map(IpcPath))
 }
 
 /// Turns the factory on again with its record; `fresh` sets that aside for a new setup.
@@ -479,7 +640,10 @@ pub async fn factory_design_version(host: &Arc<Host>, window: &str, digest: Stri
 /// The unified diff of an edit made by hand.
 #[command(trust = always)]
 pub async fn factory_edit_diff(host: &Arc<Host>, window: &str, edit: String) -> IdeResult<String> {
-    from_git(host, window, move |root, state| versions::edit_diff(root, state, &edit)).await
+    from_git(host, window, move |root, state| {
+        versions::edit_diff(root, state, &edit).map(|diff| secrets::mask_diff(&diff))
+    })
+    .await
 }
 
 ide_command::domain!(
@@ -493,7 +657,16 @@ ide_command::domain!(
     factory_setup,
     factory_setup_edit,
     factory_setup_cancel,
+    factory_setup_look,
+    factory_setup_forget,
+    factory_setup_try,
+    factory_setup_ask,
+    factory_setup_first_commit,
+    factory_setup_repository,
     factory_activate,
+    factory_undo_start_preview,
+    factory_undo_start,
+    factory_start_now,
     factory_kinds,
     factory_hosts,
     factory_projects,
@@ -506,6 +679,11 @@ ide_command::domain!(
     factory_proof,
     factory_flow_run,
     factory_candidate_diff,
+    factory_sheet_diff,
+    factory_commit_plan,
+    factory_commit_create,
+    factory_commit_undo,
+    factory_push_check,
     factory_work_diff,
     factory_coverage,
     factory_restore_preview,
@@ -513,6 +691,7 @@ ide_command::domain!(
     factory_keep_running,
     factory_turn_off,
     factory_kept,
+    factory_upgraded,
     factory_turn_on,
     factory_attach,
     factory_cleanup_preview,

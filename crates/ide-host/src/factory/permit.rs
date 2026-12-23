@@ -4,13 +4,16 @@
 //! outside the task is refused here, and what a program does behind it is caught by the diff the
 //! host reads at the handover and at the landing.
 
+use super::runner::Running;
+use super::{committer, git, review};
 use ide_agent::{AgentTaskFactory, FactoryCall};
+use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::policy::{self, Access};
-use ide_factory::{GrantState, MemberState, Role, State, engine};
+use ide_factory::{GrantState, MemberState, Role, State, engine, secrets};
 use ide_mcp::descriptors::{Surface, ToolKind, descriptor};
 use serde_json::Value;
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 
 /// Where the member works, and what is nobody's workplace.
@@ -395,7 +398,7 @@ impl Judge<'_> {
     }
 
     fn builds(&self) -> bool {
-        !matches!(self.role, Role::Lead | Role::Tester | Role::Reviewer)
+        !matches!(self.role, Role::Lead | Role::Committer | Role::Tester | Role::Reviewer)
     }
 
     // -------------------------------------------------------------------------------------------
@@ -466,7 +469,7 @@ impl Judge<'_> {
             self.read(path, cwd)?;
         }
         let words = unwrap_runner(&simple.words);
-        let Some(program) = words.first() else {
+        let Some((program, args)) = called(words) else {
             let named = simple.words.iter().any(|w| names_secret(w));
             return if named {
                 Err(self.ask("Run", &squeeze(&simple.words.join(" ")), "It reads a secret"))
@@ -474,8 +477,6 @@ impl Judge<'_> {
                 Ok(())
             };
         };
-        let program = program.rsplit('/').next().unwrap_or(program).to_owned();
-        let args: Vec<&str> = words[1..].iter().map(String::as_str).collect();
         let shown = squeeze(&words.join(" "));
         let refuse = |why: &str| Err(self.ask("Run", &shown, why));
 
@@ -517,8 +518,9 @@ impl Judge<'_> {
             "git" => self.git(&args, cwd, &shown),
             "gh" | "glab" => {
                 let reads = args.iter().any(|a| matches!(*a, "view" | "list" | "status" | "diff" | "checks"));
-                if reads { Ok(()) } else { refuse("It acts on the repository's website") }
+                if reads && !opens_request(&args) { Ok(()) } else { refuse("It acts on the repository's website") }
             }
+            "hub" | "tea" | "jj" | "gt" if opens_request(&args) => refuse("It sends commits to another computer"),
             "npm" | "pnpm" | "yarn" | "bun" | "cargo" | "gem" | "poetry" | "uv" | "deno" | "docker" | "podman"
             | "make" | "just" | "task" | "mise" | "nx" | "turbo" | "dotnet" | "gradle" | "gradlew" | "mvn"
             | "xcrun" => {
@@ -694,6 +696,547 @@ impl Judge<'_> {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// What leaves
+
+/// Git's commands that send commits.
+const SENDERS: &[&str] = &["push", "send-pack", "http-push", "send-email", "svn", "p4", "lfs", "subtree"];
+/// Git's commands that make commits.
+const COMMITS: &[&str] = &["commit", "merge", "cherry-pick", "revert", "am", "rebase", "pull"];
+/// Every ref of the repository, as `git log` takes it.
+const EVERYTHING: &str = "--all";
+const UNSEEN: &str = "The factory can't see which commits this would send, so it can't look for secrets in them. Nothing \
+was sent. Commit first, then send in a call of its own, from your workspace and with the folder and the branch \
+written out.";
+/// Said before an access that is given once would be used up by a push that can't work.
+const NOT_HERE: &str = "You have access for this push, and nothing it sends holds a secret. A shell can't push here: call \
+board_push with the same command, and the factory carries it out.";
+
+/// A command that may send commits, as far as its words tell.
+#[derive(Debug, PartialEq)]
+struct Sending {
+    /// `None`: it can't be told where it runs.
+    dir: Option<PathBuf>,
+    /// Of Git; empty for another program.
+    verb: String,
+    args: Vec<String>,
+    /// It may send any branch.
+    everything: bool,
+}
+
+impl Sending {
+    /// Also without a look at Git's settings.
+    fn sends(&self) -> bool {
+        self.verb.is_empty() || self.everything || SENDERS.contains(&self.verb.as_str())
+    }
+
+    fn pushes(&self) -> bool {
+        matches!(self.verb.as_str(), "push" | "send-pack" | "http-push" | "lfs" | "subtree")
+    }
+}
+
+/// Asked before a call of a member runs, and before the access it needs counts as used. A step
+/// commit may hold a secret until the next hand-over, so also with the person's word no command
+/// that sends commits runs until then. Git is read outside the factory's lock.
+pub async fn may_leave(running: &Running, session: &str, seat: &AgentTaskFactory, call: &FactoryCall) -> IdeResult<()> {
+    let shell = matches!(call.tool.as_deref(), Some("Bash" | "PowerShell" | "Monitor"));
+    if !shell && (call.tool.is_some() || call.kind.as_deref() != Some("execute")) {
+        return Ok(());
+    }
+    let Some(line) = line_of(call) else { return Ok(()) };
+    let ground = running.ground(session)?;
+    let sending = sendings(&line, &call.cwd, ground.home.as_deref());
+    if sending.is_empty() {
+        return Ok(());
+    }
+    let project = running
+        .factory
+        .read(|state| {
+            // What is refused anyway is told why by `permit`.
+            permit(state, None, session, seat, &ground, call).ok()?;
+            Some(facts(state, seat))
+        })
+        .await?;
+    let Some((branch, pull_request, not_secret)) = project else { return Ok(()) };
+    let pushes = sending.iter().any(Sending::pushes);
+    super::blocking(move || holds_nothing(&ground, &sending, &branch, pull_request, &not_secret)).await?;
+    if pushes { Err(IdeError::invalid(NOT_HERE)) } else { Ok(()) }
+}
+
+/// The project's branch, whether its work goes out by pull request, and what the person said is no secret.
+fn facts(state: &State, seat: &AgentTaskFactory) -> (String, bool, BTreeSet<String>) {
+    let task = seat.task.and_then(|id| state.tasks.get(&id));
+    let not_secret = task.map(|t| t.not_secret.clone()).unwrap_or_default();
+    (state.delegation.branch.clone(), review::by_pull_request(state), not_secret)
+}
+
+fn holds_nothing(
+    ground: &Ground,
+    sending: &[Sending],
+    branch: &str,
+    pull_request: bool,
+    not_secret: &BTreeSet<String>,
+) -> IdeResult<()> {
+    // From the project's folder: the member could change what its own says the base is.
+    let look = |commit: &str| committer::may_leave(&ground.root, branch, pull_request, commit, not_secret);
+    let mut seen = BTreeSet::new();
+    for one in sending {
+        for (name, commit) in sent(ground, one)? {
+            if !seen.insert(commit.clone()) {
+                continue;
+            }
+            let Err(e) = look(&commit) else { continue };
+            return Err(match name {
+                Some(_) if commit == EVERYTHING => {
+                    let refs = git::text(&ground.root, &["for-each-ref", "--format=%(refname)"])?;
+                    let holds = |name: &str| look(name).err().and_then(|e| elsewhere(&e, name));
+                    refs.lines().filter(|name| !name.starts_with("refs/remotes/")).find_map(holds).unwrap_or(e)
+                }
+                Some(name) => {
+                    let asked = ["rev-parse", "--symbolic-full-name", &name];
+                    let full = git::text(&ground.root, &asked).unwrap_or_default();
+                    elsewhere(&e, if full.is_empty() { &name } else { &full }).unwrap_or(e)
+                }
+                None => e,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// The refusal for a secret that is not on the member's own branch: it says where. `None` for an
+/// error that found no secret.
+fn elsewhere(e: &IdeError, name: &str) -> Option<IdeError> {
+    let (_, place) = e.message.split_once(" holds a secret in ")?;
+    let (place, _) = place.split_once(". Nothing was ")?;
+    let name = match (name.strip_prefix("refs/heads/"), name.strip_prefix("refs/tags/")) {
+        (Some(branch), _) => format!("the branch {branch}"),
+        (_, Some(tag)) => format!("the tag {tag}"),
+        _ => name.to_owned(),
+    };
+    Some(IdeError::invalid(secrets::mask(&format!(
+        "An earlier commit on {name} holds a secret in {place}. Nothing was pushed. Send only your own branch, or wait \
+         until the work on {name} is handed over again without the secret."
+    ))))
+}
+
+/// The commits a command would send with what each is called, and first always the member's own,
+/// which has no name here; none when it sends nothing.
+fn sent(ground: &Ground, one: &Sending) -> IdeResult<Vec<(Option<String>, String)>> {
+    let unseen = || IdeError::invalid(UNSEEN);
+    let known = one.sends();
+    if !known {
+        // Git takes an alias only for a name it doesn't have itself. The line may only make the folder.
+        let at = one.dir.as_deref().filter(|dir| dir.is_dir()).unwrap_or(&ground.worktree);
+        if !git::run(at, &["config", "--get", &format!("alias.{}", one.verb)])?.ok {
+            return Ok(Vec::new());
+        }
+    }
+    let dir = one.dir.as_deref().ok_or_else(unseen)?;
+    let repository = |dir: &Path| {
+        let found = git::text(dir, &["rev-parse", "--git-common-dir"]).map_err(|_| unseen())?;
+        Ok::<_, IdeError>(real(&dir.join(found)))
+    };
+    // Another repository may know the commits of this one as sent already.
+    if repository(dir)? != repository(&ground.root)? {
+        return Err(unseen());
+    }
+    let everything = || (Some(EVERYTHING.to_owned()), EVERYTHING.to_owned());
+    let mut out = vec![(None, git::head(&ground.worktree)?)];
+    let there = git::text(dir, &["rev-parse", "--symbolic-full-name", "HEAD"])?;
+    out.push((Some(there), git::head(dir)?));
+    if one.everything || !known {
+        out.push(everything());
+        return Ok(out);
+    }
+    let exact = matches!(one.verb.as_str(), "push" | "send-pack");
+    if !exact {
+        for word in &one.args {
+            // `--head=branch`, `owner:branch`
+            let after = |mark| word.split_once(mark).map(|(_, name)| name);
+            for name in [Some(word.as_str()), after('='), after(':')].into_iter().flatten().filter(|n| !n.is_empty()) {
+                out.extend(git::commit_of(dir, name)?.map(|commit| (Some(name.to_owned()), commit)));
+            }
+        }
+        if one.args.iter().any(|a| a == "--all") {
+            out.push(everything());
+        }
+        return Ok(out);
+    }
+
+    let mut plain = Vec::new();
+    let mut deletes = false;
+    let mut args = one.args.iter().map(String::as_str);
+    while let Some(arg) = args.next() {
+        // Git takes the beginning of a long option for the whole.
+        let is = |name: &str| arg.len() > 2 && name.starts_with(arg);
+        match arg {
+            "-o" | "--push-option" | "--receive-pack" | "--exec" | "--repo" => {
+                args.next();
+            }
+            "-d" | "--delete" => deletes = true,
+            _ if ["--mirror", "--all", "--branches", "--tags", "--follow-tags", "--stdin"].into_iter().any(is) => {
+                out.push(everything());
+            }
+            _ if arg.starts_with('-') => {}
+            _ => plain.push(arg),
+        }
+    }
+    if deletes {
+        return Ok(Vec::new());
+    }
+    if plain.iter().any(|word| word.contains(['$', '`', '*'])) || pushes_more(dir)? {
+        out.push(everything());
+    }
+    // The first names where it goes.
+    let told = |s: &&str| *s != "tag" && !s.starts_with('^') && !s.contains(['$', '`', '*']);
+    for spec in plain.into_iter().skip(1).filter(told) {
+        let spec = spec.strip_prefix('+').unwrap_or(spec);
+        match spec.split(':').next().unwrap_or_default() {
+            // `:` sends every branch the other side has too, `:name` takes one away.
+            "" if spec == ":" => out.push(everything()),
+            "" => {}
+            from => out.push((Some(from.to_owned()), git::commit_of(dir, from)?.ok_or_else(unseen)?)),
+        }
+    }
+    Ok(out)
+}
+
+/// Whether Git is set up to push more than the current branch.
+fn pushes_more(dir: &Path) -> IdeResult<bool> {
+    let keys = r"^(push\.default|push\.followtags|remote\..*\.(push|mirror))$";
+    let set = git::run(dir, &["config", "--get-regexp", keys])?;
+    // Of a key that is set twice the last counts: the project's own comes after the person's.
+    let set: BTreeMap<&str, &str> = set.stdout.lines().map(|l| l.split_once(' ').unwrap_or((l, "true"))).collect();
+    Ok(set.iter().any(|(key, value)| if *key == "push.default" { *value == "matching" } else { *value != "false" }))
+}
+
+/// The commands of a line that may send commits. A line that can't be read is refused elsewhere,
+/// unless it was granted as a whole: then it can't be told what it sends.
+fn sendings(line: &str, cwd: &Path, home: Option<&Path>) -> Vec<Sending> {
+    let Ok(all) = split(line, 0) else {
+        let names_one = line.split(|c: char| !c.is_alphanumeric()).any(|word| SENDERS.contains(&word) || word == "pr");
+        let unread = Sending { dir: None, verb: String::new(), args: Vec::new(), everything: true };
+        return names_one.then_some(unread).into_iter().collect();
+    };
+    let under = |at: &Path, path: &str| match (path.strip_prefix("~/"), home) {
+        (Some(rest), Some(home)) => lexical(&home.join(rest)),
+        _ => lexical(&at.join(path)),
+    };
+    let mut cwd = Some(cwd.to_path_buf());
+    let mut names = Names::default();
+    let mut out = Vec::new();
+    let mut commits = false;
+    for simple in all {
+        let simple = names.follow(simple);
+        let words = unwrap_runner(&simple.words);
+        let Some((program, args)) = called(words) else { continue };
+        if matches!(program.as_str(), "cd" | "pushd") {
+            let to = args.iter().copied().find(|a| !a.starts_with('-')).unwrap_or("~/");
+            cwd = cwd.filter(|_| !to.contains(['$', '`'])).map(|at| under(&at, to));
+            continue;
+        }
+        if READERS.contains(&program.as_str()) && !matches!(program.as_str(), "find" | "fd") {
+            continue;
+        }
+        // Behind a program that isn't known to run another one: `watch git push`.
+        let last = if program == "git" { 1 } else { words.len() };
+        // What the line commits before it sends isn't there yet.
+        let verb = args.iter().find(|a| COMMITS.contains(a) || SENDERS.contains(a));
+        commits |= program == "git" && verb.is_some_and(|verb| COMMITS.contains(verb));
+        let Some(mut one) = (0..last).find_map(|at| sending(&words[at..], cwd.as_deref(), under)) else { continue };
+        // What `xargs` adds isn't in the line.
+        one.everything |= simple.words.iter().any(|w| w == "xargs");
+        if simple.words.iter().any(|w| w.starts_with("GIT_DIR=") || w.starts_with("GIT_WORK_TREE=")) {
+            one.dir = None;
+        }
+        if commits && one.sends() {
+            one.dir = None;
+        }
+        out.push(one);
+    }
+    out
+}
+
+fn sending(words: &[String], cwd: Option<&Path>, under: impl Fn(&Path, &str) -> PathBuf) -> Option<Sending> {
+    let (program, args) = called(words)?;
+    let owned = |args: &[&str]| args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
+    let mut dir = cwd.map(Path::to_path_buf);
+    if program != "git" {
+        let known = matches!(program.as_str(), "gh" | "glab" | "hub" | "tea" | "az" | "jj" | "gt");
+        // These keep a stack of branches and send all of it.
+        let everything = matches!(program.as_str(), "jj" | "gt") || args.contains(&"stack");
+        let sends = known && opens_request(&args);
+        return sends.then(|| Sending { dir, verb: String::new(), args: owned(&args), everything });
+    }
+    let sets_push = |set: &str| ["alias.", "push", "remote."].iter().any(|key| set.to_lowercase().contains(key));
+    let mut everything = false;
+    let mut at = 0;
+    let verb = loop {
+        let word = *args.get(at)?;
+        at += 1;
+        match word {
+            "-C" => {
+                let to = args.get(at).copied().unwrap_or(".");
+                dir = dir.filter(|_| !to.contains(['$', '`'])).map(|dir| under(&dir, to));
+                at += 1;
+            }
+            "-c" | "--config-env" => {
+                // `-c alias.x=push`, `-c push.default=matching`
+                everything |= args.get(at).is_some_and(|set| sets_push(set));
+                at += 1;
+            }
+            "--git-dir" | "--work-tree" | "--namespace" => {
+                dir = None;
+                at += 1;
+            }
+            _ if word.starts_with("--git-dir=") || word.starts_with("--work-tree=") => dir = None,
+            _ if word.starts_with("--config-env=") => everything |= sets_push(word),
+            _ if word.starts_with('-') => {}
+            verb => break verb,
+        }
+    };
+    let rest = &args[at..];
+    if GIT_READS.contains(&verb) || GIT_WRITES.contains(&verb) {
+        return None;
+    }
+    let says = |wanted: &[&str]| {
+        rest.iter().any(|word| word.split(|c: char| !c.is_alphanumeric()).any(|part| wanted.contains(&part)))
+    };
+    match verb {
+        "lfs" | "subtree" if !says(&["push"]) => return None,
+        "svn" | "p4" if !says(&["dcommit", "submit"]) => return None,
+        // They run other commands.
+        "submodule" | "rebase" | "bisect" if says(&["push"]) => everything = true,
+        "svn" | "p4" => everything = true,
+        _ => {}
+    }
+    Some(Sending { dir, verb: verb.to_owned(), args: owned(rest), everything })
+}
+
+/// Whether a program for the repository's website opens a pull request or sends a branch.
+fn opens_request(args: &[&str]) -> bool {
+    let has = |wanted: &[&str]| args.iter().any(|a| wanted.contains(&a.split('=').next().unwrap_or(a)));
+    has(&["push", "--push", "submit", "pull-request"])
+        || has(&["pr", "prs", "mr", "pulls", "stack"]) && has(&["create", "new", "for"])
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pushing is closed, and the factory pushes
+
+/// No program answers for this kind of address, so Git fails before it reaches anybody.
+const CLOSED: &str = "openidea-factory-no-push://";
+
+/// The variables that close pushing to the remotes of the repository of `dir`, for everything a
+/// member, a check or a hook runs there: Git reads settings from them too. Fetching stays as it is.
+/// `env`: what is set for that program already; these come after it. Runs Git once.
+pub fn without_push(dir: &Path, env: &[(String, String)]) -> Vec<(String, String)> {
+    const COUNT: &str = "GIT_CONFIG_COUNT";
+    let settings = closed(dir);
+    if settings.is_empty() {
+        return Vec::new();
+    }
+    let given = env.iter().rev().find(|(name, _)| name == COUNT).map(|(_, count)| count.clone());
+    let given = given.or_else(|| ide_core::process::host_var_os_in(dir, COUNT)?.into_string().ok());
+    let from: usize = given.and_then(|count| count.trim().parse().ok()).unwrap_or(0);
+    let mut out = vec![(COUNT.to_owned(), (from + settings.len()).to_string())];
+    for (n, (key, value)) in (from..).zip(settings) {
+        out.push((format!("GIT_CONFIG_KEY_{n}"), key));
+        out.push((format!("GIT_CONFIG_VALUE_{n}"), value));
+    }
+    out
+}
+
+/// Git's settings that send a push to the remotes of `dir` nowhere. They go by the address, so that
+/// a repository a test makes can still push to its own.
+fn closed(dir: &Path) -> Vec<(String, String)> {
+    let keys = r"^(remote\..*\.(url|pushurl)|url\..*\.(pushinsteadof|insteadof))$";
+    let set = match git::run(dir, &["config", "--null", "--get-regexp", keys]) {
+        Ok(set) => set.stdout,
+        Err(e) => {
+            tracing::warn!("factory: the remotes can't be read, so pushing is not closed: {}", e.message);
+            return Vec::new();
+        }
+    };
+    let set: Vec<(&str, &str, &str)> = set
+        .split('\0')
+        .filter_map(|entry| entry.split_once('\n'))
+        .filter_map(|(key, value)| key.rsplit_once('.').map(|(of, what)| (of, what, value)))
+        .filter(|(_, _, value)| !value.is_empty())
+        .collect();
+    let of = |wanted: &'static str| set.iter().filter(move |(_, what, _)| *what == wanted).map(|(of, _, v)| (*of, *v));
+    // Of two rules that fit, Git takes the longer one, and of two as long the first.
+    let loses = |rules: &'static str, address: &str, to: &str| {
+        of(rules).any(|(_, rule)| address.starts_with(rule) && rule.len() >= to.len())
+    };
+    let own: BTreeSet<&str> = of("pushurl").map(|(remote, _)| remote).collect();
+    let mut out = BTreeSet::new();
+    let mut by_name = BTreeSet::new();
+    for (remote, address) in of("url").chain(of("pushurl")) {
+        let start = opening(address);
+        if !own.contains(remote) && loses("pushinsteadof", address, &start) {
+            by_name.insert(remote);
+        }
+        out.insert((format!("url.{CLOSED}.pushInsteadOf"), start));
+    }
+    // Git doesn't look at `pushInsteadOf` for a remote with an address of its own for pushing.
+    for (remote, address) in of("pushurl") {
+        let fetched = of("url").any(|(_, from)| from.starts_with(address));
+        if fetched || signs_in(address) || loses("insteadof", address, address) {
+            by_name.insert(remote);
+        } else {
+            out.insert((format!("url.{CLOSED}.insteadOf"), address.to_owned()));
+        }
+    }
+    let mut out: Vec<_> = out.into_iter().collect();
+    for remote in by_name {
+        // The empty one takes back those before it, from Git 2.46 on.
+        out.extend([String::new(), CLOSED.to_owned()].map(|address| (format!("{remote}.pushurl"), address)));
+    }
+    out
+}
+
+/// Whether an address may have a password or a token in it.
+fn signs_in(address: &str) -> bool {
+    let web = address.strip_prefix("https://").or_else(|| address.strip_prefix("http://"));
+    web.is_some_and(|rest| rest.split('/').next().is_some_and(|host| host.contains('@')))
+}
+
+/// What every spelling of an address begins with. One that signs in is not repeated: a program's
+/// variables can be read by others.
+fn opening(address: &str) -> String {
+    if signs_in(address) {
+        return address.split_inclusive("://").next().unwrap_or(address).to_owned();
+    }
+    let short = address.trim_end_matches('/');
+    let short = short.strip_suffix(".git").unwrap_or(short);
+    if short.is_empty() { address.to_owned() } else { short.to_owned() }
+}
+
+/// A push the factory can carry out: one branch to one remote, and nothing is overwritten there.
+#[derive(Debug, PartialEq)]
+struct Push {
+    remote: String,
+    from: String,
+    to: Option<String>,
+}
+
+impl Push {
+    fn read(line: &str) -> IdeResult<Self> {
+        let only = || {
+            IdeError::invalid(
+                "The factory carries out only `git push <remote> <branch>` or `git push <remote> <branch>:<name there>`, \
+                 without force and with nothing else in the line. Ask for access to exactly that command.",
+            )
+        };
+        let all = split(line, 0).map_err(|_| only())?;
+        let [Simple { words, writes, reads }] = all.as_slice() else { return Err(only()) };
+        if !writes.is_empty() || !reads.is_empty() || words.first().map(String::as_str) != Some("git") {
+            return Err(only());
+        }
+        let plain = |word: &&str| !matches!(*word, "-u" | "--set-upstream");
+        let words: Vec<&str> = words[1..].iter().map(String::as_str).filter(plain).collect();
+        let ["push", remote, spec] = words[..] else { return Err(only()) };
+        let (from, to) = spec.split_once(':').map_or((spec, None), |(from, to)| (from, Some(to)));
+        let named =
+            |word: &str| !word.is_empty() && !word.starts_with(['-', '+', '^']) && !word.contains(['$', '`', '*', ':']);
+        if ![Some(remote), Some(from), to].into_iter().flatten().all(named) {
+            return Err(only());
+        }
+        Ok(Self { remote: remote.to_owned(), from: from.to_owned(), to: to.map(str::to_owned) })
+    }
+
+    /// The local branch, the commit it is at now, and its name on the other side.
+    fn resolve(&self, ground: &Ground) -> IdeResult<(String, String, String)> {
+        let remotes = git::text(&ground.root, &["remote"])?;
+        if !remotes.lines().any(|name| name == self.remote) {
+            return Err(IdeError::invalid(format!("The project has no remote {}.", self.remote)));
+        }
+        let no_branch = || IdeError::invalid(format!("{} is not a branch here.", self.from));
+        let asked = ["rev-parse", "--symbolic-full-name", &self.from];
+        let full = git::text(&ground.worktree, &asked).map_err(|_| no_branch())?;
+        let branch = full.strip_prefix("refs/heads/").ok_or_else(no_branch)?;
+        let commit = git::commit_of(&ground.worktree, &full)?.ok_or_else(no_branch)?;
+        let to = self.to.as_deref().unwrap_or(branch);
+        let to = to.strip_prefix("refs/heads/").unwrap_or(to);
+        if to.starts_with("refs/") {
+            return Err(IdeError::invalid("The factory pushes branches only."));
+        }
+        Ok((branch.to_owned(), commit, to.to_owned()))
+    }
+
+    /// Outside the sandbox and with the person's sign-in, as the factory's own pushes.
+    fn send(&self, root: &Path, branch: &str, commit: &str, to: &str, cancel: &CancellationToken) -> IdeResult<()> {
+        let repo = ide_vcs::Repo::discover(root)?
+            .ok_or_else(|| IdeError::unavailable("The project is not in a Git repository"))?;
+        repo.set_execution_allowed(true);
+        let options = ide_vcs::PushBranchOptions {
+            revision: Some(commit),
+            target: Some(to),
+            remote: Some(&self.remote),
+            ..Default::default()
+        };
+        repo.push_branch_to(branch, options, cancel, &|line| tracing::debug!("factory: push: {line}")).map(drop)
+    }
+}
+
+/// Carries out a push the member has access for: the look and the push are about the same commit,
+/// whatever the branch does meanwhile.
+pub async fn push(
+    running: &Running,
+    session: &str,
+    seat: &AgentTaskFactory,
+    line: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<String> {
+    let push = Push::read(line)?;
+    let ground = running.ground(session)?;
+    let call = FactoryCall {
+        tool: Some("Bash".into()),
+        input: serde_json::json!({ "command": line }),
+        cwd: ground.worktree.clone(),
+        ..Default::default()
+    };
+    let (project, pull_request, not_secret) = running
+        .factory
+        .read(|state| permit(state, None, session, seat, &ground, &call).map(|_| facts(state, seat)))
+        .await?
+        .map_err(IdeError::invalid)?;
+    let (push, branch, commit, to) = super::blocking({
+        let ground = ground.clone();
+        move || {
+            let (branch, commit, to) = push.resolve(&ground)?;
+            committer::may_leave(&ground.root, &project, pull_request, &commit, &not_secret)
+                .map_err(|e| elsewhere(&e, &format!("refs/heads/{branch}")).unwrap_or(e))?;
+            Ok((push, branch, commit, to))
+        }
+    })
+    .await?;
+    // Counts the access as used.
+    running.permit(session, seat, &call).await?;
+    let said = format!("Pushed {branch} at {} to {} as {to}.", &commit[..commit.len().min(10)], push.remote);
+    let cancel = cancel.clone();
+    super::blocking(move || push.send(&ground.root, &branch, &commit, &to, &cancel)).await?;
+    Ok(said)
+}
+
+/// The program of a command by its plain name, and its arguments. `git-push` and `$(which git) push`
+/// are Git's.
+fn called(words: &[String]) -> Option<(String, Vec<&str>)> {
+    let (first, rest) = words.split_first()?;
+    let name = first.rsplit(['/', '\\']).next().unwrap_or(first).to_lowercase();
+    let name = name.strip_suffix(".exe").unwrap_or(&name);
+    let mut args: Vec<&str> = rest.iter().map(String::as_str).collect();
+    if let Some(verb) = name.strip_prefix("git-").and_then(|verb| SENDERS.iter().find(|s| **s == verb)) {
+        args.insert(0, verb);
+        return Some(("git".to_owned(), args));
+    }
+    if name.contains('$') && args.first() == Some(&"push") {
+        return Some(("git".to_owned(), args));
+    }
+    Some((name.to_owned(), args))
+}
+
 /// Where a plain copy of a repository goes, when that is a temporary folder.
 fn copy_in_temp(args: &[&str], cwd: &Path, home: impl Fn(&str) -> PathBuf) -> Option<PathBuf> {
     let mut plain = Vec::new();
@@ -725,6 +1268,7 @@ fn role_word(role: Role) -> &'static str {
     match role {
         Role::Lead => "Lead",
         Role::Builder => "Builder",
+        Role::Committer => "Committer",
         Role::Tester => "Tester",
         Role::Designer => "Designer",
         Role::Architect => "Architect",
@@ -1218,6 +1762,7 @@ fn script_of(simple: &Simple) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::factory::versions::tests::{commit, git_in, project};
     use ide_factory::state::TaskRecord;
     use ide_factory::{Grant, Member};
     use serde_json::json;
@@ -1502,6 +2047,378 @@ mod tests {
         assert!(s.run("Builder-1", "git push origin main").is_err());
         assert!(s.run("Builder-1", "git push origin preview --force").is_err());
         assert!(s.run("Tester-1", "git push origin preview").is_err());
+    }
+
+    /// A project with the member's worktree on `factory/1`, and what the guard says to a line there.
+    struct Leaving {
+        _project: crate::factory::versions::tests::Project,
+        ground: Ground,
+    }
+
+    impl Leaving {
+        fn new() -> Self {
+            let mut project = project();
+            let worktree = project.worktree(1);
+            let ground = Ground {
+                worktree,
+                root: project.root.clone(),
+                worktrees: project.worktrees.clone(),
+                data: project.dir.path().join("data"),
+                home: None,
+            };
+            Self { _project: project, ground }
+        }
+        fn step(&self, text: &str) -> String {
+            std::fs::write(self.ground.worktree.join("order.ts"), text).unwrap();
+            commit(&self.ground.worktree, "Read the token")
+        }
+        /// A secret in one commit, taken out again in the next.
+        fn secret_step(&self) -> String {
+            let held = self.step(&format!("const token: string = \"{}\";\n", ["f2Lm9Pz4", "Rt8Wn3Vb"].concat()));
+            self.step("export const token = () => process.env.TOKEN;\n");
+            held
+        }
+        fn run(&self, line: &str, not_secret: &BTreeSet<String>) -> Result<(), String> {
+            let sending = sendings(line, &self.ground.worktree, None);
+            holds_nothing(&self.ground, &sending, "main", false, not_secret).map_err(|e| e.message)
+        }
+    }
+
+    const SENDING: &[&str] = &[
+        "git push",
+        "git push origin",
+        "git push -u origin HEAD",
+        "git push --force-with-lease https://git.example.com/orders.git factory/1:preview",
+        "git push origin +HEAD:refs/heads/preview",
+        "git push -o ci.skip origin HEAD~1",
+        "git push origin --all",
+        "git push --mirr origin",
+        "git push origin 'refs/heads/*:refs/heads/*'",
+        "git push origin :",
+        "git push origin $BRANCH",
+        "git --no-pager -C . push",
+        "git -c push.default=matching push",
+        "git -c alias.x=push x",
+        "git send-pack origin factory/1",
+        "git subtree push --prefix=src origin preview",
+        "git submodule foreach 'git push'",
+        "/usr/libexec/git-core/git-push origin HEAD",
+        "git.exe push",
+        "$(which git) push",
+        "npm test && git push",
+        "bash -lc 'cd . && git push'",
+        "FOO=1 timeout -s KILL 30 git push",
+        "echo factory/1 | xargs git push origin",
+        "gh pr create --fill",
+        "gh pr new --title status",
+        "gh repo create orders --source=. --push",
+        "glab mr create --push",
+        "hub pull-request",
+        "az repos pr create --source-branch factory/1",
+        "jj git push",
+    ];
+
+    #[test]
+    fn nothing_that_sends_commits_runs_while_a_step_holds_a_secret() {
+        let l = Leaving::new();
+        let none = BTreeSet::new();
+        l.step("export const token = 1;\n");
+        for line in SENDING {
+            assert_eq!(l.run(line, &none), Ok(()), "{line}");
+        }
+        l.secret_step();
+        for line in SENDING {
+            let refused = l.run(line, &none).unwrap_err();
+            assert_eq!(
+                refused,
+                "An earlier commit on this branch holds a secret in order.ts, line 1. Nothing was pushed or merged. \
+                 Hand over again, so that the commits are made without it.",
+                "{line}"
+            );
+        }
+        for line in [
+            "git status",
+            "git log origin/main..HEAD",
+            "git commit -m 'git push'",
+            "git stash push",
+            "git fetch origin",
+            "cd /tmp && git clone -q https://example.org/a.git",
+            "mkdir -p new && cd new && git init",
+            "git push origin --delete preview",
+            "echo git push",
+            "gh pr view 4",
+            "gh issue create --title Soup",
+            "npm test",
+        ] {
+            assert_eq!(l.run(line, &none), Ok(()), "{line}");
+        }
+        // The person said that this value is no secret.
+        let text = format!("const token: string = \"{}\";\n", ["f2Lm9Pz4", "Rt8Wn3Vb"].concat());
+        let print = ide_factory::secrets::scan("order.ts", &text).remove(0).print;
+        assert_eq!(l.run("git push", &[print].into()), Ok(()));
+    }
+
+    #[test]
+    fn a_push_of_another_branch_is_looked_at_too() {
+        let l = Leaving::new();
+        let (at, none) = (&l.ground.worktree, BTreeSet::new());
+        let held = l.secret_step();
+        git_in(at, &["branch", "try", &held]);
+        git_in(at, &["reset", "-q", "--hard", "main"]);
+        // Whatever the computer's own settings say.
+        git_in(at, &["config", "push.default", "simple"]);
+        git_in(at, &["config", "push.followTags", "false"]);
+        assert_eq!(l.run("git push", &none), Ok(()));
+        assert_eq!(l.run("git push origin HEAD:preview", &none), Ok(()));
+        for line in [
+            "git push origin try",
+            "git push origin HEAD +try:preview",
+            &format!("git push origin {held}:refs/heads/preview"),
+            "git push --all",
+            "gh pr create --head=try",
+            "gh pr create --head ida:try",
+        ] {
+            assert!(l.run(line, &none).unwrap_err().contains("holds a secret in order.ts"), "{line}");
+        }
+        // Git is set up to send more, or has a name of its own for it.
+        git_in(at, &["config", "alias.out", "push origin try"]);
+        assert!(l.run("git out", &none).unwrap_err().contains("holds a secret"));
+        git_in(at, &["config", "push.default", "matching"]);
+        assert!(l.run("git push", &none).unwrap_err().contains("holds a secret"));
+    }
+
+    #[test]
+    fn a_refused_push_names_the_branch_that_holds_the_secret() {
+        let l = Leaving::new();
+        let (at, none) = (&l.ground.worktree, BTreeSet::new());
+        let held = l.secret_step();
+        assert!(l.run("git push --all", &none).unwrap_err().starts_with("An earlier commit on this branch holds"));
+        git_in(at, &["branch", "factory/2"]);
+        git_in(at, &["reset", "-q", "--hard", "main"]);
+        let says = |name: &str| {
+            format!(
+                "An earlier commit on {name} holds a secret in order.ts, line 1. Nothing was pushed. Send only your own \
+                 branch, or wait until the work on {name} is handed over again without the secret."
+            )
+        };
+        for line in
+            ["git push --all", "git push --mirror", "git push origin factory/2", "gh pr create --head factory/2"]
+        {
+            assert_eq!(l.run(line, &none), Err(says("the branch factory/2")), "{line}");
+        }
+        assert_eq!(l.run(&format!("git push origin {held}:refs/heads/x"), &none), Err(says(&held)));
+        git_in(at, &["branch", "-D", "factory/2"]);
+        git_in(at, &["tag", "try-1", &held]);
+        assert_eq!(l.run("git push --tags", &none), Err(says("the tag try-1")));
+    }
+
+    /// The project of `Leaving` with a remote that is a folder, and a script in the workspace.
+    #[cfg(unix)]
+    struct Remote {
+        l: Leaving,
+        origin: PathBuf,
+    }
+
+    #[cfg(unix)]
+    impl Remote {
+        fn new() -> Self {
+            let l = Leaving::new();
+            let root = l.ground.root.clone();
+            let origin = bare(&root, "origin.git");
+            git_in(&root, &["remote", "add", "origin", origin.to_str().unwrap()]);
+            git_in(&root, &["push", "-q", "origin", "main"]);
+            l.step("export const token = 1;\n");
+            Self { l, origin }
+        }
+        /// Runs `text` as a script of the project, with pushing closed or not.
+        fn script(&self, text: &str, closed: bool) -> (bool, String) {
+            let at = &self.l.ground.worktree;
+            std::fs::write(at.join("release.sh"), text).unwrap();
+            let env = if closed { without_push(at, &[]) } else { Vec::new() };
+            let mut sh = std::process::Command::new("sh");
+            let out = sh.arg("release.sh").current_dir(at).envs(env).output().unwrap();
+            (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
+        }
+    }
+
+    #[cfg(unix)]
+    fn bare(root: &Path, name: &str) -> PathBuf {
+        let at = root.parent().unwrap().join(name);
+        git_in(root, &["init", "-q", "--bare", "-b", "main", at.to_str().unwrap()]);
+        at
+    }
+
+    #[cfg(unix)]
+    fn branches(repository: &Path) -> String {
+        git_in(repository, &["for-each-ref", "--format=%(refname:short)", "refs/heads"])
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_script_cannot_push_and_can_fetch() {
+        let r = Remote::new();
+        let address = r.origin.to_str().unwrap();
+        for line in [
+            "git push origin HEAD".to_owned(),
+            "git push --all origin".to_owned(),
+            format!("git push '{address}' HEAD:refs/heads/preview"),
+            format!("git push '{}' HEAD:refs/heads/preview", address.trim_end_matches(".git")),
+        ] {
+            let (went, said) = r.script(&line, true);
+            assert!(!went && said.contains("openidea-factory-no-push"), "{line}: {said}");
+        }
+        assert_eq!(branches(&r.origin), "main");
+        for line in [
+            "git fetch origin",
+            "git ls-remote --exit-code origin main",
+            "git clone -q \"$(git remote get-url origin)\" tmp/copy",
+        ] {
+            let (went, said) = r.script(line, true);
+            assert!(went, "{line}: {said}");
+        }
+        // A repository a test makes pushes to its own remote.
+        let own = "git init -q --bare tmp/its.git && git push -q ./tmp/its.git HEAD:refs/heads/x";
+        let (went, said) = r.script(own, true);
+        assert!(went, "{said}");
+        // The same script goes through without the settings, so it is they that stop it.
+        assert!(r.script("git push -q origin HEAD", false).0);
+        assert_eq!(branches(&r.origin), "factory/1\nmain");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_remote_with_an_address_of_its_own_for_pushing_is_closed_too() {
+        let r = Remote::new();
+        let root = &r.l.ground.root;
+        let other = bare(root, "inbox.git");
+        git_in(root, &["remote", "set-url", "--push", "origin", other.to_str().unwrap()]);
+        let (went, said) = r.script("git push origin HEAD", true);
+        assert!(!went && said.contains("openidea-factory-no-push"), "{said}");
+        assert_eq!(branches(&other), "");
+        assert!(r.script("git fetch origin", true).0);
+
+        // The same address twice: only its name tells a push from a fetch, and only a newer Git takes that.
+        git_in(root, &["remote", "set-url", "--push", "origin", r.origin.to_str().unwrap()]);
+        assert!(r.script("git fetch origin", true).0);
+        if git::version(root).unwrap() >= (2, 46) {
+            assert!(!r.script("git push origin HEAD", true).0);
+            assert_eq!(branches(&r.origin), "main");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_rule_of_the_person_for_pushing_does_not_open_it() {
+        let r = Remote::new();
+        let root = &r.l.ground.root;
+        let other = bare(root, "inbox.git");
+        let rule = format!("url.{}.pushInsteadOf", other.display());
+        git_in(root, &["config", &rule, r.origin.to_str().unwrap()]);
+        assert!(!r.script("git push origin HEAD", true).0);
+        assert_eq!(branches(&other), "");
+        assert!(r.script("git push -q origin HEAD", false).0, "the rule itself works");
+        assert_eq!(branches(&other), "factory/1");
+    }
+
+    #[test]
+    fn the_settings_join_those_that_are_there_and_repeat_no_sign_in() {
+        let l = Leaving::new();
+        let (root, at) = (&l.ground.root, &l.ground.worktree);
+        let given =
+            [("GIT_CONFIG_COUNT", "1"), ("GIT_CONFIG_KEY_0", "maintenance.auto"), ("GIT_CONFIG_VALUE_0", "false")];
+        let given = given.map(|(name, value)| (name.to_owned(), value.to_owned()));
+        assert!(without_push(at, &given).is_empty(), "no remote, nothing to close");
+
+        let word = ["f2Lm9Pz4", "Rt8Wn3Vb"].concat();
+        git_in(root, &["remote", "add", "origin", &format!("https://ida:{word}@git.example.com/orders.git")]);
+        git_in(root, &["remote", "add", "spare", "git@git.example.com:spare/orders.git"]);
+        let env = without_push(at, &given);
+        let has = |name: &str, value: &str| env.contains(&(name.to_owned(), value.to_owned()));
+        assert!(has("GIT_CONFIG_COUNT", "3") && !env.iter().any(|(name, _)| name == "GIT_CONFIG_KEY_0"), "{env:?}");
+        assert!(has("GIT_CONFIG_KEY_1", "url.openidea-factory-no-push://.pushInsteadOf"));
+        assert!(has("GIT_CONFIG_VALUE_1", "git@git.example.com:spare/orders") && has("GIT_CONFIG_VALUE_2", "https://"));
+        assert!(!env.iter().any(|(_, value)| value.contains(&word)));
+    }
+
+    #[test]
+    fn the_factory_carries_out_a_plain_push_only() {
+        let read = |line: &str| Push::read(line).ok().map(|p| (p.remote, p.from, p.to));
+        let push = |from: &str, to: Option<&str>| Some(("origin".to_owned(), from.to_owned(), to.map(str::to_owned)));
+        assert_eq!(read("git push origin preview"), push("preview", None));
+        assert_eq!(read("git push -u  origin HEAD:preview"), push("HEAD", Some("preview")));
+        for line in [
+            "git push",
+            "git push origin",
+            "git push --force origin preview",
+            "git push origin +preview",
+            "git push origin :preview",
+            "git push origin a b",
+            "git push origin $BRANCH",
+            "git -C .. push origin preview",
+            "npm test && git push origin preview",
+            "git push origin preview > out.txt",
+        ] {
+            assert_eq!(read(line), None, "{line}");
+        }
+        let sending = |line: &str| sendings(line, Path::new("/"), None).iter().any(Sending::pushes);
+        assert!(sending("git push origin preview") && sending("npm test && git push"));
+        assert!(!sending("gh pr create --fill") && !sending("git stash"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_checked_push_goes_out_from_the_factory() {
+        let r = Remote::new();
+        let ground = &r.l.ground;
+        let push = Push::read("git push origin HEAD:preview").unwrap();
+        let (branch, commit, to) = push.resolve(ground).unwrap();
+        assert_eq!((branch.as_str(), to.as_str()), ("factory/1", "preview"));
+        committer::may_leave(&ground.root, "main", false, &commit, &BTreeSet::new()).unwrap();
+        // What is committed after the look stays here.
+        r.l.secret_step();
+        push.send(&ground.root, &branch, &commit, &to, &CancellationToken::new()).unwrap();
+        assert_eq!(branches(&r.origin), "main\npreview");
+        assert_eq!(git_in(&r.origin, &["rev-parse", "preview"]), commit);
+
+        let (_, now, _) = push.resolve(ground).unwrap();
+        let refused = committer::may_leave(&ground.root, "main", false, &now, &BTreeSet::new()).unwrap_err();
+        assert!(refused.message.contains("holds a secret in order.ts"), "{}", refused.message);
+        assert!(Push::read("git push elsewhere HEAD").unwrap().resolve(ground).is_err());
+        assert!(Push::read(&format!("git push origin {commit}")).unwrap().resolve(ground).is_err());
+    }
+
+    #[test]
+    fn a_push_that_cannot_be_looked_at_is_refused() {
+        let l = Leaving::new();
+        let other = l.ground.worktrees.join("copy");
+        git_in(&l.ground.root, &["clone", "-q", ".", other.to_str().unwrap()]);
+        for line in [
+            "git push origin no-such-branch",
+            "cd $WHERE && git push",
+            "cd ../copy && git push",
+            "git -C ../copy push",
+            "git --git-dir=../copy/.git push",
+            "GIT_DIR=../copy/.git git push",
+            "git push origin 'main",
+            "git commit -qam Soup && git push",
+        ] {
+            assert_eq!(l.run(line, &BTreeSet::new()), Err(UNSEEN.to_owned()), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_program_that_sends_commits_needs_the_persons_word() {
+        let mut s = scene();
+        for line in
+            ["/usr/libexec/git-core/git-push origin", "git.exe push", "$(which git) push", "hub push", "jj git push"]
+        {
+            assert!(s.run("Builder-1", line).is_err(), "{line}");
+        }
+        let line = "gh pr create --title status";
+        assert!(s.run("Builder-1", line).is_err());
+        s.grant("Run", line);
+        assert_eq!(s.run("Builder-1", line), Ok(()));
+        assert_eq!(s.run("Builder-1", "gh pr view 4"), Ok(()));
     }
 
     #[test]

@@ -127,7 +127,7 @@ impl Project {
             allow_parallel: false,
             extras: Default::default(),
         };
-        ops::run::run_start(&self.host, WINDOW, config, ops::Channel::new(|_| {}), None).await.unwrap();
+        ops::run::run_start(&self.host, WINDOW, config, None, ops::Channel::new(|_| {}), None).await.unwrap();
         for _ in 0..200 {
             if *self.exits.lock().unwrap() > before {
                 return;
@@ -140,7 +140,7 @@ impl Project {
     /// Build › Build Artifacts (`assemble`).
     async fn build(&self) -> ide_build::compile::BuildResult {
         let (request, channel) = (RequestId(2), ops::Channel::new(|_| {}));
-        ops::build::build_run(&self.host, WINDOW, BuildKind::Artifacts, None, None, request, vec![], channel)
+        ops::build::build_run(&self.host, WINDOW, BuildKind::Artifacts, None, None, None, request, vec![], channel)
             .await
             .unwrap()
     }
@@ -235,7 +235,8 @@ async fn building_another_workspace_member_keeps_the_android_problems() {
     let (request, channel) = (RequestId(3), ops::Channel::new(|_| {}));
     let plain = p.root.with_file_name("plain");
     let built =
-        ops::build::build_run(&p.host, WINDOW, BuildKind::Artifacts, Some(plain), None, request, vec![], channel).await;
+        ops::build::build_run(&p.host, WINDOW, BuildKind::Artifacts, Some(plain), None, None, request, vec![], channel)
+            .await;
     assert!(built.unwrap().success);
     assert_eq!(p.problems(), manifest_problems());
     p.host.shutdown().await;

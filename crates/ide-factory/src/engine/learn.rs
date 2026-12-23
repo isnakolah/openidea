@@ -1,7 +1,7 @@
 //! What the team learned: drawn from work that came back and then passed, or written down by the
 //! Lead, and told to whoever starts similar work. A lesson that does not help is retired.
 
-use super::{talk, work};
+use super::{rules, talk, work};
 use crate::change::Change;
 use crate::model::*;
 use crate::policy;
@@ -11,15 +11,19 @@ use std::cmp::Ordering;
 
 /// Lessons a Builder is told at once: more would be read by nobody.
 pub const TOLD: usize = 3;
-/// Lessons that are kept; the oldest the factory drew itself go first.
+/// Lessons that are kept besides the rules of the person; the oldest the factory drew itself go first.
 const KEPT: usize = 60;
 /// Tasks that show whether a lesson helps.
 const ENOUGH: usize = 5;
 const LONGEST: usize = 400;
 
 fn short(text: &str) -> String {
+    cut(text, LONGEST)
+}
+
+fn cut(text: &str, longest: usize) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    match line.char_indices().nth(LONGEST) {
+    match line.char_indices().nth(longest) {
         Some((at, _)) => format!("{}…", line[..at].trim_end()),
         None => line,
     }
@@ -43,8 +47,14 @@ fn first(task: &TaskRecord, a: &Lesson, b: &Lesson) -> Ordering {
 
 /// The lessons for work on `task`, the most useful first.
 fn relevant<'a>(state: &'a State, task: &TaskRecord) -> Vec<&'a Lesson> {
-    let mut out: Vec<&Lesson> =
-        state.book.lessons.iter().filter(|l| !l.retired && l.task != Some(task.card.id) && applies(l, task)).collect();
+    // Every agent reads the rules with a name when it starts: they take no place here.
+    let named = |l: &Lesson| state.book.health.words.iter().any(|w| w.rule == l.id && w.name.is_some());
+    let mut out: Vec<&Lesson> = state
+        .book
+        .lessons
+        .iter()
+        .filter(|l| !l.retired && l.task != Some(task.card.id) && applies(l, task) && !named(l))
+        .collect();
     out.sort_by(|a, b| first(task, a, b));
     // What the person agreed to is told whatever else there is.
     let rules = &state.book.health.rules;
@@ -112,7 +122,8 @@ pub(super) fn keep(
     task: Option<u32>,
     by: &str,
 ) -> String {
-    let text = short(text);
+    // What the person decided is kept as they said it.
+    let text = if by == "You" { cut(text, rules::LONGEST) } else { short(text) };
     if let Some(same) = c.state.book.lessons.iter_mut().find(|l| l.text == text) {
         // Learned again: it counts from now.
         same.at_ms = c.now_ms;
@@ -137,16 +148,23 @@ pub(super) fn keep(
         came_back: Vec::new(),
         retired: false,
     });
-    while c.state.book.lessons.len() > KEPT {
-        let lessons = &c.state.book.lessons;
+    trim(c.state);
+    id
+}
+
+/// Lets the oldest lessons go. What the person decided stays for as long as it is in effect.
+pub(super) fn trim(state: &mut State) {
+    let lessons = &mut state.book.lessons;
+    let decided = |l: &Lesson| l.by == "You" && !l.retired;
+    while lessons.iter().filter(|l| !decided(l)).count() > KEPT {
         let oldest = lessons
             .iter()
             .position(|l| l.retired)
             .or_else(|| lessons.iter().position(|l| l.by == "Factory"))
-            .unwrap_or_default();
-        c.state.book.lessons.remove(oldest);
+            .or_else(|| lessons.iter().position(|l| !decided(l)));
+        let Some(oldest) = oldest else { return };
+        lessons.remove(oldest);
     }
-    id
 }
 
 pub(super) fn remember(

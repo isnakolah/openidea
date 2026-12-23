@@ -13,8 +13,9 @@ use ide_core::{CancellationToken, IdeError, IdeResult, RequestId};
 use ide_jira::auth::{self, DEFAULT_KEYCHAIN_ITEM};
 use ide_jira::ticket::{self, TicketDirs};
 use ide_jira::{
-    Auth, JiraActivity, JiraAuthStatus, JiraClient, JiraConversion, JiraFieldsUpdate, JiraIssue, JiraSearchResult,
-    JiraSite, JiraTicketFile, JiraTransition, JiraTransitionOutcome, JiraUser, JiraWikiTarget, api, wiki,
+    Auth, JiraActivity, JiraAuthStatus, JiraClient, JiraComment, JiraConversion, JiraFieldsUpdate, JiraIssue,
+    JiraSearchResult, JiraSite, JiraTicketFile, JiraTransition, JiraTransitionOutcome, JiraUser, JiraWikiTarget, api,
+    wiki,
 };
 use ide_workspace::workflow::Workflow;
 use std::sync::Arc;
@@ -81,8 +82,9 @@ pub async fn jira_issue(host: &Host, window: &str, base_url: Option<String>, key
     api::issue(&client, &key, &CancellationToken::new()).await
 }
 
-/// The issue's latest events (status moves, assignee, fix version, sprint, description and
-/// criteria edits, comments), newest first, at most `limit` (5 when left out). Read-only.
+/// The issue's latest events (when it was created, status moves, priority, assignee, fix version,
+/// sprint, description and criteria edits, attachments, links, comments), newest first, at most
+/// `limit` (5 when left out, never more than 200). Read-only.
 #[command(trust = outside_restricted)]
 pub async fn jira_activity(
     host: &Host,
@@ -161,8 +163,8 @@ pub async fn jira_watch(
     api::watch(&client, &key, watch, &CancellationToken::new()).await
 }
 
-/// Adds a comment written in Markdown, converted to wiki markup. Writes to Jira: only from a
-/// button the user clicked.
+/// Adds a comment written in Markdown, converted to wiki markup, and answers it as Jira keeps it.
+/// Writes to Jira: only from a button the user clicked.
 #[command(trust = outside_restricted)]
 pub async fn jira_add_comment(
     host: &Host,
@@ -170,10 +172,23 @@ pub async fn jira_add_comment(
     base_url: Option<String>,
     key: String,
     markdown: String,
+) -> IdeResult<JiraComment> {
+    let client = client_for(host, Some(window), base_url).await?;
+    let wiki = wiki::markdown_to_wiki(&markdown).text;
+    ide_jira::comment::post(&client, &key, &wiki, &CancellationToken::new()).await
+}
+
+/// Deletes a comment of the user's own. Writes to Jira: only from a button the user clicked.
+#[command(trust = outside_restricted)]
+pub async fn jira_delete_comment(
+    host: &Host,
+    window: &str,
+    base_url: Option<String>,
+    key: String,
+    id: String,
 ) -> IdeResult<()> {
     let client = client_for(host, Some(window), base_url).await?;
-    let wiki = ide_jira::wiki::markdown_to_wiki(&markdown).text;
-    api::add_comment(&client, &key, &wiki, &CancellationToken::new()).await
+    ide_jira::comment::delete(&client, &key, &id, &CancellationToken::new()).await
 }
 
 #[command(trust = outside_restricted)]
@@ -331,6 +346,7 @@ ide_command::domain!(
     jira_auth_status,
     jira_clear_pat,
     jira_convert,
+    jira_delete_comment,
     jira_dossier,
     jira_import_keychain_pat,
     jira_issue,
@@ -356,6 +372,7 @@ mod tests {
             "jira_activity",
             "jira_add_comment",
             "jira_auth_status",
+            "jira_delete_comment",
             "jira_dossier",
             "jira_clear_pat",
             "jira_import_keychain_pat",

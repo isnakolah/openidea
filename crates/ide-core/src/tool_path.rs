@@ -162,6 +162,8 @@ const USER_DIRS: &[&str] = &[
     ".cargo/bin",
     ".local/bin",
     "go/bin",
+    // Microsoft's install script puts `dotnet` itself here.
+    ".dotnet",
     // `dotnet tool install --global` puts fsautocomplete, csharp-ls and friends here.
     ".dotnet/tools",
     ".bun/bin",
@@ -268,6 +270,8 @@ mod tests {
         assert!(at("/home/me/.npm-global/bin") < at("/home/me/.pyenv/shims"));
         // Global .NET tools (fsautocomplete, csharp-ls) install here, off PATH.
         assert!(at("/home/me/.dotnet/tools") < at("/usr/local/bin"));
+        // The .NET of Microsoft's install script, off PATH as well.
+        assert!(at("/home/me/.dotnet") < at("/usr/local/bin"));
         // Homebrew rustup's proxies, after rustup-init's.
         assert!(at("/home/me/.cargo/bin") < at("/opt/homebrew/opt/rustup/bin"));
         assert!(at("/opt/homebrew/opt/rustup/bin") < at("/opt/homebrew/bin"));

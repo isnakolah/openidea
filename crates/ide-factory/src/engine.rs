@@ -7,19 +7,23 @@
 
 mod access;
 pub mod comments;
+pub mod commits;
 mod decide;
 pub mod goal;
+mod handed;
 mod heal;
 pub mod learn;
 pub mod mirror;
 pub mod on_word;
 mod orders;
 mod outside;
+pub mod overview;
 mod plan;
 mod review;
 pub mod reviewing;
+pub mod rules;
 #[cfg(test)]
-mod scenarios;
+pub(crate) mod scenarios;
 mod standup;
 mod start;
 mod talk;
@@ -58,6 +62,8 @@ pub const LEASE_MS: f64 = 30.0 * MINUTE;
 pub const PICKUP_MS: f64 = 5.0 * MINUTE;
 /// Tries of one step before the task is held.
 pub const MAX_TRIES: u32 = 3;
+/// A member that is told to stop has this long to end its turn by itself.
+pub const TO_END_SECONDS: u64 = 20;
 /// An idle member's session is let go after this.
 const IDLE_MS: f64 = 10.0 * MINUTE;
 /// Nothing new starts while the Lead has not read what the person wrote, for this long at most.
@@ -126,6 +132,8 @@ pub struct Book {
     pub standups: crate::standup::Standups,
     /// Members the person has taken the running product from, with the task they had then.
     pub held: BTreeMap<String, u32>,
+    /// What the person handed to the team, as it was before ([`handed`]).
+    pub handed: BTreeMap<u32, handed::HandedOver>,
 }
 
 /// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
@@ -279,6 +287,11 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
 
         A::Post { task, text, reply_to, proof, pin } => talk::post(c, task, &text, reply_to, proof, pin),
         A::AskLead { text, about, proof } => talk::ask_lead(c, &text, about, proof),
+        A::AskInTask { task, text, about, proof } => talk::ask_in_task(c, task, &text, about, proof),
+        A::OverviewAsk { task, text, tone } => overview::ask(c, task, &text, tone),
+        A::OverviewWrite { task, lines } => overview::write(c, task, lines),
+        A::OverviewUndo { task } => overview::undo(c, task),
+        A::OverviewFirst { task } => overview::first(c, task),
         A::PassToTeam { task, text, message } => talk::pass_to_team(c, task, &text, &message),
         A::EditMessage { message, text } => talk::edit(c, &message, &text),
         A::SendPins { task, pins } => work::send_pins(c, task, pins),
@@ -293,6 +306,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::CommentWrite { task, source, text } => comments::write(c, task, source, &text),
         A::CommentSend { task, comment, note } => comments::send(c, task, &comment, note),
         A::CommentPost { task, comment, .. } => comments::begin_post(c, task, &comment),
+        A::CommentPostNow { task, source, text, reply_to } => comments::post_now(c, task, source, &text, reply_to),
         A::CommentDiscard { task, comment } => comments::discard(c, task, &comment),
         A::CommentThread { task, comment, status } => comments::set_thread(c, task, &comment, status),
         A::CommentLike { task, comment, liked } => comments::like(c, task, &comment, liked),
@@ -307,6 +321,14 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
             comments::report(c, task, &comment, &doing, done, decision)
         }
 
+        A::CommitInclude { task, paths } => commits::include(c, task, paths),
+        A::CommitLeaveOut { task, paths } => commits::leave_out(c, task, paths),
+        A::CommitDiscard { task, paths } => commits::discard(c, task, paths),
+        A::CommitMoveToTask { task, paths } => commits::move_to_task(c, task, paths),
+        A::CommitMessage { task, commit, message } => commits::message(c, task, commit, message),
+        A::CommitNotSecret { task, path, prints } => commits::not_secret(c, task, path, prints),
+        A::CommitUndo { task, undo } => commits::undo(c, task, undo),
+
         A::AddTask { task } => work::add(c, task),
         A::EditTask { task, revision, change } => work::edit(c, task, revision, change),
         A::OrderPlanned { tasks } => work::order(c, &tasks),
@@ -317,7 +339,9 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::Restart { task } => work::restart(c, task),
         A::TakeMerge { task } => work::take_merge(c, task),
         A::RunChecks { task, checks } => work::run_checks(c, task, &checks),
-        A::HandToTeam { task } => mirror::hand_to_team(c, task),
+        A::HandToTeam { task } => handed::hand_over(c, task),
+        A::TakeFromTeam { task } => handed::take_from_team(c, task),
+        A::PutBackWork { task, work } => worked::put_back(c, task, &work),
         A::MarkSeen { tasks } => outside::seen(c, &tasks),
         A::AskAboutTicket { ticket, ask, note } => ticket::ask(c, &ticket, ask, &note),
         A::DraftComment { ticket, text } => ticket::draft(c, &ticket, &text),
@@ -352,6 +376,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::AskAccess { task, action, target, why } => access::ask(c, task, &action, &target, &why),
         A::AnswerAccess { grant, revision, answer, note } => access::answer(c, &grant, revision, answer, note),
         A::RevokeAccess { grant } => access::revoke(c, &grant),
+        A::GiveBackAccess { grant } => access::give_back(c, &grant),
 
         A::AskPerson { decision } => decide::ask(c, decision),
         A::RecordChange { task, what, why, would_ask } => decide::record(c, task, &what, &why, would_ask),
@@ -364,10 +389,15 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::ForgetLesson { lesson } => learn::forget(c, &lesson),
         A::StandupWrite { text } => standup::write(c, text),
 
-        A::SetLimits { .. } | A::CleanUp => limits::apply(c, action),
+        A::SetLimits { .. } | A::CleanUp { .. } => limits::apply(c, action),
         A::AnswerProposal { .. } => retro::apply(c, action),
         A::AnswerSuggestion { suggestion, answer } => heal::answer(c, &suggestion, answer),
         A::PutBack { rule } => heal::put_back(c, &rule),
+        A::ProposeRule { rule, name, group, text, message } => rules::propose(c, rule, &name, group, &text, message),
+        A::AnswerRule { proposal, accept } => rules::answer(c, &proposal, accept),
+        A::ReopenRule { proposal } => rules::reopen(c, &proposal),
+        A::RewordRule { rule, text } => rules::reword(c, &rule, &text),
+        A::UndoWording { rule } => rules::undo_wording(c, &rule),
         A::SetSkill { .. } | A::UpdateSkill { .. } | A::RollBackSkill { .. } | A::ChooseSkill { .. } => {
             skills::apply(c, action)
         }
@@ -407,7 +437,10 @@ fn pause(c: &mut Change<'_>, reason: Option<String>, by_limit: bool) -> IdeResul
     c.state.book.limit_pause = by_limit;
     c.drop_pending(None, |k| *k == EffectKind::ResumeAll);
     c.effect(None, EffectKind::PauseAll);
-    c.next = Some("Members stop at the end of their step. What they have done is saved.".into());
+    c.next = Some(format!(
+        "Members at work have up to {TO_END_SECONDS} seconds to end their turn, then they are stopped. The files they \
+         changed stay in their workspaces, and work goes on from the last step on record."
+    ));
     Ok(())
 }
 
@@ -655,17 +688,21 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
     let gave_up = gave_up && concerns(c.state, effect);
     match (&effect.kind, outcome) {
         (K::StartWork { member }, O::Started { session, worktree, branch, .. }) => {
+            let had = has_workspace(c.state, effect.task);
             work::started(c, effect.task, member, Some(session), worktree, branch);
+            if !had
+                && has_workspace(c.state, effect.task)
+                && let Some(t) = effect.task.and_then(|id| c.state.tasks.get_mut(&id))
+            {
+                t.workspace_ms.get_or_insert(c.now_ms);
+            }
         }
         (K::StartWork { member }, O::Done) => work::started(c, effect.task, member, None, None, None),
         (K::StartWork { member }, O::Failed { reason }) => {
             if gave_up && let Some(task) = effect.task {
                 tracing::warn!(member, reason, "a member could not be started");
-                work::hold_and_ask(
-                    c,
-                    task,
-                    &format!("The work could not be started, {} times in a row: {reason}", effect.attempts),
-                );
+                let often = tried(effect, |n| format!(", {n} times in a row"));
+                work::hold_and_ask(c, task, &format!("The work could not be started{often}: {reason}"));
             }
         }
         (K::Wake { member, deliveries }, O::Done | O::Started { .. }) => {
@@ -707,11 +744,8 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
         }
         (K::Integrate { .. }, O::Failed { reason }) => {
             if gave_up {
-                work::hold_and_ask(
-                    c,
-                    required(effect)?,
-                    &format!("Merging it failed {} times: {reason}", effect.attempts),
-                );
+                let often = tried(effect, |n| format!(" {n} times"));
+                work::hold_and_ask(c, required(effect)?, &format!("Merging it failed{often}: {reason}"));
             }
         }
         (K::DescribePullRequest { candidate }, O::Described { diff }) => {
@@ -740,7 +774,8 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
                     K::OpenPullRequest { .. } => "Opening the pull request",
                     _ => "Pushing to the pull request",
                 };
-                work::hold_and_ask(c, required(effect)?, &format!("{what} failed {} times: {reason}", effect.attempts));
+                let often = tried(effect, |n| format!(" {n} times"));
+                work::hold_and_ask(c, required(effect)?, &format!("{what} failed{often}: {reason}"));
             }
         }
         (K::PrepareReview { ask }, O::ReviewPrepared { reading, checkout }) => {
@@ -775,7 +810,12 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
                 record.workspace.note = Some(reason);
             }
         }
-        (K::CleanUp { task }, O::Cleaned { receipt }) => limits::cleaned(c, *task, receipt),
+        (K::Recommit { move_id }, O::Failed { reason }) => {
+            if gave_up {
+                commits::refused(c, required(effect)?, move_id, &reason)?;
+            }
+        }
+        (K::CleanUp { task, .. }, O::Cleaned { receipt }) => limits::cleaned(c, *task, receipt),
         (kind, O::Unclear { reason }) => {
             let what = match kind {
                 K::Integrate { candidate } => format!("merging candidate {candidate}"),
@@ -783,6 +823,7 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
                 K::OpenPullRequest { .. } => "opening the pull request".into(),
                 K::PushUpdate { .. } => "adding to the pull request".into(),
                 K::StartWork { .. } => "the last step".into(),
+                K::Recommit { .. } => "changing the commits".into(),
                 _ => "a step".into(),
             };
             let text =
@@ -802,6 +843,11 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
     Ok(())
 }
 
+/// An older record has the workspace of a task but not when it was made: that stays unknown.
+fn has_workspace(state: &State, task: Option<u32>) -> bool {
+    task.and_then(|id| state.tasks.get(&id)).is_some_and(|t| t.workspace.path.is_some())
+}
+
 /// Whether the task is still where this step of it was meant for.
 fn concerns(state: &crate::state::State, effect: &Effect) -> bool {
     let Some(t) = effect.task.and_then(|t| state.tasks.get(&t)) else { return true };
@@ -818,6 +864,12 @@ fn concerns(state: &crate::state::State, effect: &Effect) -> bool {
 
 fn required(effect: &Effect) -> IdeResult<u32> {
     effect.task.ok_or_else(|| IdeError::internal("the effect names no task"))
+}
+
+/// How often it was tried, for a sentence. Nothing after one try: what is refused for good is not
+/// tried again.
+fn tried(effect: &Effect, words: impl Fn(u32) -> String) -> String {
+    if effect.attempts > 1 { words(effect.attempts) } else { String::new() }
 }
 
 /// A member could not be woken. Its requests are marked, and whoever can help is told.

@@ -6,7 +6,7 @@ use crate::Host;
 use ide_command::command;
 
 use super::Channel;
-use super::build::{load, with_profiles, workspace};
+use super::build::{load, with_profiles, workspace, worktree_scope};
 use cache::LaunchEvents;
 use ide_build::BuildModel;
 use ide_build::compile::{self, BuildEvent};
@@ -93,6 +93,40 @@ pub async fn java_resolve_launch(
     result
 }
 
+/// The module of a launch, what builds it, and whether that is a worktree of the project, which no
+/// language server of the window has imported.
+async fn launch_scope(
+    host: &Host,
+    project: &std::sync::Arc<crate::Project>,
+    module: PathBuf,
+) -> IdeResult<(PathBuf, workspace::Scope, bool)> {
+    let (own, path) = (project.clone(), module.clone());
+    let (scope, worktree) = super::blocking(move || {
+        let scope = workspace::scope_for(&own, &path)?;
+        // A member of the workspace may be a worktree as well; the window has imported that one.
+        let worktree = if scope.root == own.root { super::run::worktree_of(&own.root, &path) } else { None };
+        let Some(root) = worktree else { return Ok((scope, None)) };
+        if !path.is_dir() {
+            let missing = path.strip_prefix(&root).unwrap_or(&path).display();
+            return Err(not_in_worktree(&root, &format!("{missing} does not exist there")));
+        }
+        Ok((scope, Some((ide_core::canonicalize(&path).unwrap_or(path), root))))
+    })
+    .await?;
+    Ok(match worktree {
+        Some((module, root)) => (module, worktree_scope(host, project, root), true),
+        None => (module, scope, false),
+    })
+}
+
+/// Why a module does not run in the worktree at `root`, and what to do instead.
+fn not_in_worktree(root: &Path, why: &str) -> IdeError {
+    IdeError::unavailable(format!(
+        "This module can not run in {}: {why}. Run it in the project, or open that folder as a project.",
+        super::run::place_name(root)
+    ))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn resolve_launch(
     host: &Host,
@@ -114,13 +148,9 @@ pub(crate) async fn resolve_launch(
     progress("Resolving the module");
     let project = host.project(window)?;
     let module = ide_core::project_roots::resolve(&project.root, &module);
-    let scope = std::sync::Arc::new({
-        let (project, module) = (project.clone(), module.clone());
-        tokio::task::spawn_blocking(move || workspace::scope_for(&project, &module))
-            .await
-            .map_err(|e| IdeError::internal(e.to_string()))??
-    });
-    if !project.lsp.java_served_by_jdtls(&module) {
+    let (module, scope, worktree) = launch_scope(host, &project, module).await?;
+    let scope = std::sync::Arc::new(scope);
+    if worktree || !project.lsp.java_served_by_jdtls(&module) {
         return resolve_launch_without_jdtls(
             host,
             &project,
@@ -131,6 +161,7 @@ pub(crate) async fn resolve_launch(
             include_provided,
             cancel,
             events,
+            worktree,
         )
         .await;
     }
@@ -172,6 +203,7 @@ pub(crate) async fn resolve_launch(
             include_provided,
             cancel,
             events,
+            false,
         )
         .await;
     }
@@ -545,6 +577,7 @@ fn gradle_served(settings: &Settings) -> bool {
 /// A launch of a module jdtls doesn't serve (another Java language server, or none): the
 /// build tool compiles it, and the classpath comes from that server, else from Maven.
 /// Dependency-only Maven POMs also use this path, without querying a Java language server.
+/// So does every module `in_worktree`: the servers know only the project's classes.
 #[allow(clippy::too_many_arguments)]
 async fn resolve_launch_without_jdtls(
     host: &Host,
@@ -556,6 +589,7 @@ async fn resolve_launch_without_jdtls(
     include_provided: bool,
     cancel: &CancellationToken,
     events: Option<LaunchEvents>,
+    in_worktree: bool,
 ) -> IdeResult<JavaLaunchInfo> {
     let started = std::time::Instant::now();
     let kind = if policy == BuildPolicy::Rebuild { compile::BuildKind::Rebuild } else { compile::BuildKind::Build };
@@ -571,7 +605,7 @@ async fn resolve_launch_without_jdtls(
                     events(event);
                 }
             };
-            if policy == BuildPolicy::NoBuild && !aggregator {
+            if policy == BuildPolicy::NoBuild && !aggregator && !in_worktree {
                 return (model, None, false);
             }
             if served_by_service(&scope.root, &model, &scope.settings, &module)
@@ -601,7 +635,9 @@ async fn resolve_launch_without_jdtls(
                     Err(e) => return (model, Some(Err(e)), false),
                 }
             }
-            if policy == BuildPolicy::NoBuild {
+            // Without a language server only Maven tells the classpath of what the IDE does not build.
+            let unresolvable = in_worktree && !is_maven_module(&scope.root, &model, &module);
+            if policy == BuildPolicy::NoBuild || unresolvable {
                 return (model, None, false);
             }
             let (root, cache_dir) = (&scope.root, &scope.cache);
@@ -656,8 +692,17 @@ async fn resolve_launch_without_jdtls(
         JavaLaunchInfo { path_list_separator: if cfg!(windows) { ";" } else { ":" }.into(), ..Default::default() };
     let mut class_paths = Vec::new();
     match built {
+        None if in_worktree && !is_maven_module(&scope.root, &model, &module) => {
+            return Err(not_in_worktree(
+                &scope.root,
+                "only Maven modules, and Gradle modules that OpenIDEA builds itself, run in a worktree",
+            ));
+        }
         None => {}
         Some(Err(e)) if e.kind == ErrorKind::Cancelled => return Err(e),
+        Some(Err(e)) if in_worktree => {
+            return Err(not_in_worktree(&scope.root, &format!("it could not be built there ({})", e.message)));
+        }
         Some(Err(e)) => {
             return Err(IdeError::unavailable(format!(
                 "Cannot build the module without jdtls: {}. Running needs a Maven or Gradle build, or jdtls",
@@ -686,7 +731,8 @@ async fn resolve_launch_without_jdtls(
         events(BuildEvent::Progress { message: "Resolving the classpath".into(), fraction: None });
     }
     let aggregator = is_maven_aggregator(&scope.root, &model, &module);
-    let from_server = if aggregator { None } else { project.lsp.java_server_classpath(&module, test, cancel).await? };
+    let from_server =
+        if aggregator || in_worktree { None } else { project.lsp.java_server_classpath(&module, test, cancel).await? };
     let data_dir = host.local_data_dir.clone();
     let cancel = cancel.clone();
     tokio::task::spawn_blocking(move || {
@@ -716,7 +762,13 @@ async fn resolve_launch_without_jdtls(
                     compile::module_classpath(root, &model, &module, test, include_provided, local_repo, cache, &cancel)
                 }
             },
-        )?;
+        )
+        .map_err(|e| {
+            if !in_worktree || e.kind == ErrorKind::Cancelled {
+                return e;
+            }
+            not_in_worktree(root, &format!("Maven did not tell its class path ({})", e.message))
+        })?;
         info.class_paths = class_paths;
         if !by_service {
             apply_maven_system_classpath(&mut info, root, &model, &module);
@@ -1181,8 +1233,8 @@ pub async fn java_junit_runner(
     let module = ide_core::project_roots::resolve(&project.root, &module);
     let data_dir = host.local_data_dir.clone();
     let registries_only = host.configured_registries_only();
+    let (module, scope, _) = launch_scope(host, &project, module).await?;
     tokio::task::spawn_blocking(move || {
-        let scope = workspace::scope_for(&project, &module)?;
         let model = load_launch_model(&scope);
         let surefire = model
             .maven

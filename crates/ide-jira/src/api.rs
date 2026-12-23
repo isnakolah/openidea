@@ -1,5 +1,5 @@
-//! One async function per Jira endpoint the IDE uses. `transition`, `update_fields`,
-//! `add_comment` and `watch` write:
+//! One async function per Jira endpoint the IDE uses, but for comments ([`crate::comment`]).
+//! `transition`, `update_fields` and `watch` write:
 //! callers run them only from a user's click. `transition` also runs on the user's own order to the
 //! factory's Lead.
 
@@ -45,8 +45,8 @@ pub async fn issue(client: &JiraClient, key: &str, cancel: &CancellationToken) -
     JiraIssue::from_json(client.site(), &v)
 }
 
-/// The issue's latest events (status, assignee, fix version, sprint, description and criteria
-/// edits, comments), newest first. Read-only.
+/// The issue's latest events (when it was created, status, priority, assignee, fix version, sprint,
+/// description and criteria edits, attachments, links, comments), newest first. Read-only.
 pub async fn activity(
     client: &JiraClient,
     key: &str,
@@ -54,7 +54,7 @@ pub async fn activity(
     cancel: &CancellationToken,
 ) -> IdeResult<Vec<crate::activity::JiraActivity>> {
     let key = normalize_issue_key(key)?;
-    let query = [("expand", "changelog".to_owned()), ("fields", "comment".to_owned())];
+    let query = [("expand", "changelog".to_owned()), ("fields", "comment,created,creator,reporter".to_owned())];
     let v: Value = client.get(&["issue", &key], &query, cancel).await?;
     Ok(crate::activity::activity_from_json(client.site(), &key, &v, limit))
 }
@@ -178,15 +178,6 @@ pub async fn watch(client: &JiraClient, key: &str, watch: bool, cancel: &Cancell
     } else {
         client.delete(&watchers, &[("username", me)], cancel).await
     }
-}
-
-/// Adds a comment in Jira wiki markup. Writes to Jira: only from a user's click.
-pub async fn add_comment(client: &JiraClient, key: &str, wiki: &str, cancel: &CancellationToken) -> IdeResult<()> {
-    let key = normalize_issue_key(key)?;
-    if wiki.trim().is_empty() {
-        return Err(IdeError::invalid("Write the comment first"));
-    }
-    client.write(Method::POST, &["issue", &key, "comment"], &json!({ "body": wiki }), cancel).await
 }
 
 /// The moves the issue's workflow allows from its current status.

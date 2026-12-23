@@ -111,6 +111,8 @@ pub struct Project {
     pub svn: Option<Arc<ide_svn::SvnContext>>,
     /// Explicitly opened external logs remain read-only and outside project indexing.
     pub(crate) external_log_repos: RwLock<Vec<Arc<Repo>>>,
+    /// The worktrees its windows show ([`crate::places`]).
+    pub(crate) places: crate::places::ShownPlaces,
     /// Incrementally maintained syntax trees of the open documents.
     pub syntax: Arc<SyntaxCache>,
     /// Tree-sitter structure queries (LSP fallback) over `syntax`.
@@ -1062,6 +1064,9 @@ impl Host {
                         documents.redetect_languages();
                     }
                     record_external_changes(&history, &changed, &batch.removed);
+                    if let Some(host) = host.upgrade() {
+                        crate::ops::build::files_changed(&host, &root, &changed, &batch.removed);
+                    }
                     // The project's settings file, edited outside the Settings UI (it may be ignored).
                     if let Some(file) = &settings_file
                         && changed.iter().chain(&batch.removed).chain(&batch.ignored).any(|p| p == file)
@@ -1475,6 +1480,7 @@ impl Host {
             unresolved_markers,
             svn,
             external_log_repos: RwLock::default(),
+            places: Default::default(),
             structure: Arc::new(StructureService::new(syntax.clone())),
             syntax,
             detected_roots,
@@ -2055,6 +2061,7 @@ impl Host {
             unresolved_markers: Arc::default(),
             svn: None,
             external_log_repos: RwLock::default(),
+            places: Default::default(),
             structure: Arc::new(StructureService::new(syntax.clone())),
             syntax,
             detected_roots: Arc::default(),
@@ -2174,7 +2181,7 @@ impl Project {
         }
     }
 
-    fn is_covered_by_watchers(&self, path: &Path) -> bool {
+    pub(crate) fn is_covered_by_watchers(&self, path: &Path) -> bool {
         self.watcher.covers_file(path)
             || self.content_watchers.lock().iter().any(|(_, w)| w.covers_file(path))
             || self._scratch_watcher.as_ref().is_some_and(|w| w.covers_file(path))
@@ -2682,7 +2689,7 @@ impl Project {
     /// repository at or below that working copy's root holds the path (a Git checkout inside
     /// a Perforce workspace stays Git's).
     pub fn backend_of(&self, path: &Path) -> Option<Arc<dyn Backend>> {
-        backend_for(&self.backends(), &self.repos.read(), path).cloned()
+        backend_for(&self.backends(), &self.known_repos(), path).cloned()
     }
 
     /// The non-Git working copy rooted at `at`; without `at`, the first one of a project that
@@ -2721,17 +2728,20 @@ impl Project {
         repos
     }
 
-    /// Runs `f` with the repository whose root is `at`, the project's primary repository
-    /// when `None`; fails when there is none (a repository-scoped command never falls back
-    /// to another repository).
+    /// Runs `f` with the repository whose root is `at` (one of the project or a worktree of one),
+    /// the project's primary repository when `None`; fails when there is none (a repository-scoped
+    /// command never falls back to another repository).
     pub fn with_repo_at<T>(&self, at: Option<&Path>, f: impl FnOnce(&Repo) -> IdeResult<T>) -> IdeResult<T> {
         let repos = self.repos();
         match at {
             Some(root) => match repos.at_root(root) {
                 Some(repo) => self.run_in(repo, f),
-                None => {
-                    Err(IdeError::unavailable(format!("{} is not a git repository of the project", root.display())))
-                }
+                None => match self.worktree_at(root)? {
+                    Some(repo) => self.run_in(&repo, f),
+                    None => {
+                        Err(IdeError::unavailable(format!("{} is not a git repository of the project", root.display())))
+                    }
+                },
             },
             None => match repos.primary() {
                 Some(repo) => self.run_in(repo, f),
@@ -2756,22 +2766,22 @@ impl Project {
     /// Mutations continue to use `with_repo_at` and cannot reach these repositories.
     pub fn with_log_repo_at<T>(&self, at: Option<&Path>, f: impl FnOnce(&Repo) -> IdeResult<T>) -> IdeResult<T> {
         if let Some(path) = at
-            && self.repos().at_root(path).is_none()
+            && self.known_repos().at_root(path).is_none()
         {
-            let repo = self
-                .external_log_repos
-                .read()
-                .iter()
-                .find(|r| r.root() == path)
-                .cloned()
-                .ok_or_else(|| IdeError::unavailable("external Git log is not open"))?;
-            return f(&repo);
+            let external = self.external_log_repos.read().iter().find(|r| r.root() == path).cloned();
+            if let Some(repo) = external {
+                return f(&repo);
+            }
+            let Some(repo) = self.worktree_at(path)? else {
+                return Err(IdeError::unavailable("external Git log is not open"));
+            };
+            return self.run_in(&repo, f);
         }
         self.with_repo_at(at, f)
     }
 
     pub fn with_log_repo_of<T>(&self, path: &Path, f: impl FnOnce(&Repo) -> IdeResult<T>) -> IdeResult<T> {
-        if self.repos().for_path(path).is_some() {
+        if self.known_repos().for_path(path).is_some() {
             return self.with_repo_of(path, f);
         }
         let repo = self
@@ -2787,7 +2797,7 @@ impl Project {
 
     /// Runs `f` with the repository `path` (a file or folder) belongs to.
     pub fn with_repo_of<T>(&self, path: &Path, f: impl FnOnce(&Repo) -> IdeResult<T>) -> IdeResult<T> {
-        match self.repos().for_path(path) {
+        match self.known_repos().for_path(path) {
             Some(repo) => self.run_in(repo, f),
             None => Err(IdeError::unavailable(format!("{} is not in a git repository", path.display()))),
         }
@@ -3389,7 +3399,7 @@ fn ignored_changes(batch: &ide_vfs::FsBatch) -> (Vec<PathBuf>, Vec<PathBuf>) {
     batch.ignored.iter().cloned().partition(|p| p.symlink_metadata().is_ok())
 }
 
-fn record_external_changes(history: &LocalHistory, changed: &[PathBuf], removed: &[PathBuf]) {
+pub(crate) fn record_external_changes(history: &LocalHistory, changed: &[PathBuf], removed: &[PathBuf]) {
     for path in changed.iter().take(HISTORY_BATCH_LIMIT) {
         if let Err(e) = history.record_external(path) {
             tracing::debug!("local history: {e}");
@@ -5073,7 +5083,7 @@ fn affected_repo_roots(repos: &[Arc<Repo>], paths: &[PathBuf]) -> Option<Vec<Pat
 
 /// Drops the kept revision blames (Annotate, inline blame) that `changed` makes stale; the IDE's
 /// own index refreshes are left out, as for `VcsChanged`.
-fn forget_blames(repos: &[Arc<Repo>], changed: &[PathBuf]) {
+pub(crate) fn forget_blames(repos: &[Arc<Repo>], changed: &[PathBuf]) {
     if changed.is_empty() {
         return;
     }
@@ -5107,7 +5117,7 @@ fn emit_mailmap_changed(
 /// Whether a VCS metadata path changed for a reason other than our own status run
 /// refreshing an index: the main repository's `.git/index` or a linked worktree's
 /// `.git/worktrees/<id>/index`.
-fn vcs_path_changed(path: &Path) -> bool {
+pub(crate) fn vcs_path_changed(path: &Path) -> bool {
     path.file_name().is_none_or(|n| n != "index") || !ide_vcs::is_own_index_write(path)
 }
 

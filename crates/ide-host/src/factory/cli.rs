@@ -641,7 +641,7 @@ fn decision_text(d: &Decision) -> String {
         }
     }
     if let Some(diff) = &d.diff {
-        let _ = writeln!(out, "\nNot applied yet:\n{}", plain(diff));
+        let _ = writeln!(out, "\nNot applied yet:\n{}", plain(&ide_factory::secrets::mask_diff(diff)));
     }
     match (d.state, &d.answer) {
         (DecisionState::Waiting, _) => {
@@ -864,6 +864,9 @@ mod tests {
             tickets: Vec::new(),
             health_waiting: 0,
             designs_waiting: 0,
+            rules_in_effect: 0,
+            started_ms: None,
+            start_can_be_undone: false,
             project_id: "p".into(),
             title: "Table for Two".into(),
             revision: 9,

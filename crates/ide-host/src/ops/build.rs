@@ -1,5 +1,9 @@
 //! Maven / Gradle tool windows (the build model and its background sync) and
 //! Build › Build Project (compiling with the project's build system).
+mod record;
+pub(crate) use record::Building;
+use record::place_of;
+pub use record::{BuildMark, BuildProblem, BuildResultKind};
 mod source_encoding;
 mod starters;
 pub use starters::SpringStarters;
@@ -30,6 +34,7 @@ use ide_core::settings::Settings;
 use ide_core::{
     CancellationToken, DocId, FileEdit, IdeError, IdeEvent, IdeResult, Location, Pos, Range, RequestId, WorkspaceEdit,
 };
+use ide_run::RunOwner;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -2144,9 +2149,36 @@ fn cmake_plan(
     Ok(compile::BuildPlan { system: compile::BuildSystem::CMake, title, steps })
 }
 
+/// What the last build of the project's folder and of its worktrees came to, whoever made it.
+/// Looks for files that changed since.
+#[command(trust = always)]
+pub async fn build_marks(host: &Host, window: &str) -> IdeResult<Vec<BuildMark>> {
+    let project = host.project(window)?;
+    record::marks(host, &project).await
+}
+
+/// The watcher of the open project at `root` saw these files change (ignored ones left out): its
+/// last build may be out of date.
+pub fn files_changed(host: &Host, root: &Path, changed: &[PathBuf], removed: &[PathBuf]) {
+    record::files_changed(host, root, changed, removed);
+}
+
+/// A build to make: what, where and for whom.
+pub(crate) struct BuildOrder {
+    pub kind: BuildKind,
+    /// Only the module of this file or folder.
+    pub file: Option<PathBuf>,
+    pub cmake: Option<String>,
+    /// A worktree of the project; its own folder when absent.
+    pub place: Option<PathBuf>,
+    pub by: RunOwner,
+    pub clear: Vec<PathBuf>,
+}
+
 /// Build › Build Project / Rebuild Project / Build Module (`file`: a file or folder of the
 /// module) / Build Artifacts, streaming the console and messages on `on_event`; cancellable
-/// with `cancel_request(request)`. Diagnostics of `clear` (the files of the previous build)
+/// with `cancel_request(request)`. `place` is the root of a worktree of the project to build
+/// instead of its own folder. Diagnostics of `clear` (the files of the previous build)
 /// are cleared first; the new messages are published as `build` diagnostics.
 #[allow(clippy::too_many_arguments)]
 #[command(trust = trusted)]
@@ -2156,21 +2188,56 @@ pub async fn build_run(
     kind: BuildKind,
     file: Option<std::path::PathBuf>,
     cmake: Option<String>,
+    place: Option<std::path::PathBuf>,
     request: RequestId,
     clear: Vec<std::path::PathBuf>,
     on_event: Channel<BuildEvent>,
 ) -> IdeResult<BuildResult> {
+    let order = BuildOrder { kind, file, cmake, place, by: RunOwner::person(), clear };
+    build_order(host, window, order, request, on_event).await
+}
+
+/// [`build_run`] for anyone.
+pub(crate) async fn build_order(
+    host: &Host,
+    window: &str,
+    order: BuildOrder,
+    request: RequestId,
+    on_event: Channel<BuildEvent>,
+) -> IdeResult<BuildResult> {
     host.require_trust(window)?;
     let project = host.project(window)?;
-    let (root, cache, sink) = (project.root.clone(), project.build_cache_dir(), project.sink.clone());
+    let BuildOrder { kind, file, cmake, place, by, clear } = order;
+    let root = match place {
+        Some(place) => place_of(&project.root, &place)?,
+        None => project.root.clone(),
+    };
+    let own = root == project.root;
+    let workspace::Scope { root, cache, settings } = if own {
+        workspace::Scope { cache: project.build_cache_dir(), settings: project.settings.effective(), root }
+    } else {
+        worktree_scope(host, &project, root)
+    };
+    // The window doesn't show the files an agent works on in its worktree.
+    let sink: ide_core::SharedSink =
+        if own || by.kind == ide_run::RunOwnerKind::You { project.sink.clone() } else { Arc::new(ide_core::NullSink) };
     let file = file.map(|f| ide_core::project_roots::resolve(&root, &f));
-    let settings = project.settings.effective();
-    let detected = project.detected_roots.read().clone();
+    let known_roots = own.then(|| project.detected_roots.read().clone());
     let config_dir = host.config_dir.clone();
     let token = host.begin_project_request(window, request);
+    let building = match Building::begin(host, &root, &by, file.is_none(), &token, waiting(&on_event)).await {
+        Ok(building) => building,
+        Err(e) => {
+            host.end_request(request);
+            return Err(e);
+        }
+    };
+    let on_event = with_share(&building, on_event);
+    let cancel = token.clone();
     let launch_project = project.clone();
     let (service, data_dir) = (host.java_build.clone(), host.local_data_dir.clone());
     let result = blocking(move || {
+        let detected = known_roots.unwrap_or_else(|| ide_workspace::roots::detect(&root));
         let single = cmake.is_none() && ide_workspace::workspace::Workspace::load(&root)?.is_none();
         if single && launch_project.build_problems.started(GRADLE_PROBLEMS) {
             let builds = ide_build::reported_gradle_builds(&root, &cache, &settings.languages.java.gradle);
@@ -2307,6 +2374,9 @@ pub async fn build_run(
                 // No build tool: a Java project builds from its Project Structure.
                 Err(e) if e.kind == ide_core::error::ErrorKind::NotFound => {
                     let (ps, roots, jdk) = structure_inputs(&root, &settings, &detected);
+                    if !own {
+                        check_outputs(&root, &ps)?;
+                    }
                     let javac = || {
                         compile::structure_plan(
                             &root,
@@ -2387,7 +2457,8 @@ pub async fn build_run(
         };
         let problems = &launch_project.build_problems;
         // Replaces what a Gradle run of these modules reported, too.
-        let android = plan.is_android().then(|| problems.begin(GRADLE_PROBLEMS, compile::DIAGNOSTICS_SOURCE, &sink));
+        let android =
+            (own && plan.is_android()).then(|| problems.begin(GRADLE_PROBLEMS, compile::DIAGNOSTICS_SOURCE, &sink));
         let result = compile::run(&root, &plan, &token, &|e| {
             let _ = on_event.send(e);
         });
@@ -2425,15 +2496,84 @@ pub async fn build_run(
     })
     .await;
     host.end_request(request);
+    building.finish(host, &result, cancel.is_cancelled());
     let outcome = result?;
     // Maven generated sources (protobuf, gRPC) stay invisible to jdtls until the
     // folders the build wrote are attached. An up-to-date build skips Maven and
     // still needs this: the classes can already be on disk. The IDE's Java build
     // generates them with Maven too.
-    if matches!(outcome.system, ide_build::compile::BuildSystem::Maven | ide_build::compile::BuildSystem::Javac) {
+    if own && matches!(outcome.system, compile::BuildSystem::Maven | compile::BuildSystem::Javac) {
         project.lsp.sync_maven_generated_sources(&project.root).await;
     }
     Ok(outcome)
+}
+
+/// What builds in the worktree `root` of `project`: the project's settings, with a build cache and
+/// output folders of its own.
+pub(super) fn worktree_scope(host: &Host, project: &Project, root: PathBuf) -> workspace::Scope {
+    let mut settings = project.settings.effective();
+    let structure = &mut settings.project_structure;
+    let modules = structure.modules.values_mut().flat_map(|m| [&mut m.compiler_output, &mut m.test_compiler_output]);
+    let artifacts = structure.artifacts.iter_mut().map(|a| &mut a.output_directory);
+    for folder in std::iter::once(&mut structure.compiler_output).chain(modules).chain(artifacts) {
+        *folder = worktree_output(&project.root, &root, folder);
+    }
+    workspace::Scope { cache: record::cache_of(host, &root), settings, root }
+}
+
+/// The output folder `configured` for the project as the worktree `root` uses it: the same folder of
+/// the worktree, or its default one (empty) when the configured one is outside the project.
+fn worktree_output(project_root: &Path, root: &Path, configured: &str) -> String {
+    use ide_core::real_path::resolve_real;
+    if configured.trim().is_empty() {
+        return String::new();
+    }
+    let folder = resolve_real(&ide_core::project_roots::resolve(root, Path::new(configured.trim())));
+    if folder.starts_with(resolve_real(root)) {
+        return configured.to_owned();
+    }
+    match folder.strip_prefix(resolve_real(project_root)) {
+        Ok(rel) if !rel.as_os_str().is_empty() => root.join(rel).to_string_lossy().into_owned(),
+        _ => String::new(),
+    }
+}
+
+/// Refuses a build of the worktree `root` that would write outside it, through a link.
+fn check_outputs(root: &Path, ps: &ide_core::settings::ProjectStructureSettings) -> IdeResult<()> {
+    let own = ide_core::real_path::resolve_real(root);
+    let (main, tests) = compile::structure_outputs(root, ps);
+    let artifacts = ps.artifacts.iter().map(|artifact| compile::artifact_output(root, artifact));
+    match [main, tests]
+        .into_iter()
+        .chain(artifacts)
+        .find(|out| !ide_core::real_path::resolve_real(&ide_core::project_roots::resolve(root, out)).starts_with(&own))
+    {
+        Some(out) => Err(IdeError::invalid(format!(
+            "The output folder {} leads out of the worktree. Nothing was built.",
+            ide_core::ipc_path::to_ipc(&out)
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// Says on the stream of a build that another one of its folder has to end first.
+fn waiting(on_event: &Channel<BuildEvent>) -> impl FnOnce() + Send + 'static + use<> {
+    let on_event = on_event.clone();
+    move || {
+        let message = "Waiting for the running build of this project".into();
+        let _ = on_event.send(BuildEvent::Progress { message, fraction: None });
+    }
+}
+
+/// `on_event`, with what the tool says about its progress kept in the mark of the folder.
+fn with_share(building: &Building, on_event: Channel<BuildEvent>) -> Channel<BuildEvent> {
+    let progress = building.progress();
+    Channel::new(move |event| {
+        if let BuildEvent::Progress { fraction: Some(share), .. } = &event {
+            progress(*share);
+        }
+        let _ = on_event.send(event);
+    })
 }
 
 /// A menu build by the IDE's Java build, as the Build window shows it; `None` when Maven builds.
@@ -2609,7 +2749,7 @@ pub async fn build_dotnet_format(
     on_event: Channel<BuildEvent>,
 ) -> IdeResult<BuildResult> {
     let plan = move |file: &Path| compile::dotnet_format_plan(file, verify);
-    run_dotnet_plan(host, window, file, plan, request, clear, on_event).await
+    run_dotnet_plan(host, window, file, plan, false, request, clear, on_event).await
 }
 
 /// Publish a .NET project: `dotnet publish <file> <options>`, streaming like a build;
@@ -2625,7 +2765,7 @@ pub async fn build_dotnet_publish(
     on_event: Channel<BuildEvent>,
 ) -> IdeResult<BuildResult> {
     let plan = move |file: &Path| compile::dotnet_publish_plan(file, &options);
-    run_dotnet_plan(host, window, file, plan, request, clear, on_event).await
+    run_dotnet_plan(host, window, file, plan, false, request, clear, on_event).await
 }
 
 /// EF Core migrations: builds `startup`, then `dotnet ef <args>` on `file`, streaming like a build;
@@ -2645,7 +2785,7 @@ pub async fn build_dotnet_ef(
 ) -> IdeResult<BuildResult> {
     let startup = ide_core::project_roots::resolve(&host.project(window)?.root, &startup);
     let plan = move |file: &Path| compile::dotnet_ef_plan(file, &startup, &framework, &args);
-    run_dotnet_plan(host, window, file, plan, request, clear, on_event).await
+    run_dotnet_plan(host, window, file, plan, false, request, clear, on_event).await
 }
 
 /// Render a T4 template with `t4` (dotnet-t4), streaming like a build; cancellable with
@@ -2669,7 +2809,7 @@ pub async fn build_dotnet_t4(
     })
     .await?;
     let plan = move |file: &Path| compile::t4_plan(&program, file);
-    run_dotnet_plan(host, window, file, plan, request, clear, on_event).await
+    run_dotnet_plan(host, window, file, plan, false, request, clear, on_event).await
 }
 
 /// `dotnet build` / `clean` / `restore` of a solution or project from the .NET tool window,
@@ -2686,15 +2826,19 @@ pub async fn build_dotnet_command(
     clear: Vec<std::path::PathBuf>,
     on_event: Channel<BuildEvent>,
 ) -> IdeResult<BuildResult> {
+    let builds = matches!(command, compile::DotnetCommand::Build);
     let plan = move |file: &Path| compile::dotnet_command_plan(file, command, &options);
-    run_dotnet_plan(host, window, file, plan, request, clear, on_event).await
+    run_dotnet_plan(host, window, file, plan, builds, request, clear, on_event).await
 }
 
+/// Runs `plan` on `file`. Only one that `builds` counts as a build of the project.
+#[allow(clippy::too_many_arguments)]
 async fn run_dotnet_plan(
     host: &Host,
     window: &str,
     file: std::path::PathBuf,
     plan: impl FnOnce(&Path) -> IdeResult<compile::BuildPlan> + Send + 'static,
+    builds: bool,
     request: RequestId,
     clear: Vec<std::path::PathBuf>,
     on_event: Channel<BuildEvent>,
@@ -2704,6 +2848,24 @@ async fn run_dotnet_plan(
     let (root, sink) = (project.root.clone(), project.sink.clone());
     let file = ide_core::project_roots::resolve(&root, &file);
     let token = host.begin_project_request(window, request);
+    let (mut building, mut on_event) = (None, on_event);
+    if builds {
+        // A solution, or the only project there is, stands for the whole folder.
+        let solution = file.extension().is_some_and(|e| e == "sln" || e == "slnx");
+        let whole = solution || file.parent() == Some(root.as_path());
+        let person = RunOwner::person();
+        match Building::begin(host, &root, &person, whole, &token, waiting(&on_event)).await {
+            Ok(begun) => {
+                on_event = with_share(&begun, on_event);
+                building = Some(begun);
+            }
+            Err(e) => {
+                host.end_request(request);
+                return Err(e);
+            }
+        }
+    }
+    let cancel = token.clone();
     let result = blocking(move || {
         for path in clear {
             sink.emit(IdeEvent::Diagnostics {
@@ -2723,6 +2885,9 @@ async fn run_dotnet_plan(
     })
     .await;
     host.end_request(request);
+    if let Some(building) = building {
+        building.finish(host, &result, cancel.is_cancelled());
+    }
     result
 }
 
@@ -3088,7 +3253,8 @@ mod build_tool_settings_tests {
                 sink.lock().unwrap().push(PathBuf::from(cwd));
             }
         });
-        let built = build_run(&host, "main", BuildKind::Build, None, None, RequestId::next(), vec![], events).await;
+        let request = RequestId::next();
+        let built = build_run(&host, "main", BuildKind::Build, None, None, None, request, vec![], events).await;
         host.shutdown().await;
         let built = built.unwrap();
         assert_eq!(built.system, compile::BuildSystem::Go);
@@ -3698,6 +3864,7 @@ ide_command::domain!(
     build_dotnet_format,
     build_dotnet_publish,
     build_dotnet_t4,
+    build_marks,
     build_model,
     build_run,
     build_sync,
@@ -3723,6 +3890,125 @@ ide_command::domain!(
     toolchain_check,
     toolchains_detect,
 );
+
+#[cfg(test)]
+mod worktree_output_tests {
+    use super::*;
+    use crate::HostConfig;
+    use ide_workspace::SettingsScope;
+    use serde_json::json;
+
+    fn write(path: &Path, text: &str) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    fn git(dir: &Path, args: &[&str]) {
+        let out = std::process::Command::new("git")
+            .current_dir(dir)
+            .args(["-c", "user.name=Sam Okoro", "-c", "user.email=sam@example.com", "-c", "commit.gpgSign=false"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    }
+
+    /// Every file below `dir` with its content and when it was written.
+    fn files(dir: &Path) -> Vec<(PathBuf, Vec<u8>, std::time::SystemTime)> {
+        let mut found = Vec::new();
+        let Ok(entries) = std::fs::read_dir(dir) else { return found };
+        for path in entries.map(|e| e.unwrap().path()) {
+            if path.is_dir() {
+                found.extend(files(&path));
+            } else {
+                let written = std::fs::metadata(&path).unwrap().modified().unwrap();
+                found.push((path.clone(), std::fs::read(&path).unwrap(), written));
+            }
+        }
+        found.sort();
+        found
+    }
+
+    #[test]
+    fn a_worktree_never_gets_an_output_folder_outside_itself() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = ide_core::canonicalize(temp.path()).unwrap();
+        let project = base.join("orders");
+        // Beside the project, and inside it.
+        for root in [base.join("orders.worktrees/49"), project.join(".worktrees/49")] {
+            std::fs::create_dir_all(&root).unwrap();
+            let output = |configured: &str| worktree_output(&project, &root, configured);
+            let text = |path: PathBuf| path.to_string_lossy().into_owned();
+            assert_eq!(output(""), "");
+            assert_eq!(output("build/classes"), "build/classes");
+            assert_eq!(output(&text(root.join("build"))), text(root.join("build")));
+            assert_eq!(output(&text(project.join("build"))), text(root.join("build")));
+            assert_eq!(output(&text(project.clone())), "");
+            assert_eq!(output(&text(base.join("shared"))), "");
+            assert_eq!(output(&text(root.join("../../../shared"))), "");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_output_folder_that_links_out_of_the_worktree_is_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = ide_core::canonicalize(temp.path()).unwrap();
+        let (project, root) = (base.join("orders"), base.join("orders.worktrees/49"));
+        std::fs::create_dir_all(project.join("out")).unwrap();
+        std::fs::create_dir_all(&root).unwrap();
+        let structure = ide_core::settings::ProjectStructureSettings::default();
+        check_outputs(&root, &structure).unwrap();
+        std::os::unix::fs::symlink(project.join("out"), root.join("out")).unwrap();
+        assert!(check_outputs(&root, &structure).unwrap_err().message.contains("leads out of the worktree"));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_plain_java_build_of_a_worktree_leaves_the_projects_output_untouched() {
+        if ide_sdk::java::installed_jdks().is_empty() {
+            eprintln!("skipped: no JDK installed");
+            return;
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let base = ide_core::canonicalize(temp.path()).unwrap();
+        let (root, worktree) = (base.join("orders"), base.join("orders.worktrees").join("49"));
+        let source = "package shop;\npublic class Table { public int seats() { return 4; } }\n";
+        write(&root.join("src/shop/Table.java"), source);
+        git(&root, &["init", "-q"]);
+        git(&root, &["add", "."]);
+        git(&root, &["commit", "-q", "-m", "Orders"]);
+        git(&root, &["worktree", "add", "-q", "-b", "task-49", &worktree.to_string_lossy()]);
+        let host = Host::new(HostConfig::for_test(&base));
+        host.trust.decide(&root, true, false).unwrap();
+        let project = host.open_project("main", &root).unwrap();
+        // An absolute folder in the project, which the worktree must not take over.
+        let output = root.join("build");
+        let set = |key: &str, value| project.settings.set(SettingsScope::Project, key, value).unwrap();
+        set("projectStructure.sourceRoots", json!(["src"]));
+        set("projectStructure.compilerOutput", json!(output.to_string_lossy()));
+
+        let build = async |kind, place| {
+            let events = Channel::new(|_| {});
+            let built = build_run(&host, "main", kind, None, None, place, RequestId::next(), vec![], events).await;
+            let built = built.unwrap();
+            assert!(built.success, "{:?}", built.messages);
+        };
+        build(BuildKind::Build, None).await;
+        assert!(output.join("production/orders/shop/Table.class").is_file());
+        let state = project.build_cache_dir();
+        let before = (files(&output), files(&state.join("structure-build")), files(&state.join("javac")));
+
+        write(&worktree.join("src/shop/Table.java"), &source.replace('4', "6"));
+        write(&worktree.join("src/shop/Bar.java"), "package shop;\npublic class Bar { }\n");
+        for kind in [BuildKind::Build, BuildKind::Rebuild] {
+            build(kind, Some(worktree.clone())).await;
+            assert!(worktree.join("build/production/49/shop/Bar.class").is_file());
+            let after = (files(&output), files(&state.join("structure-build")), files(&state.join("javac")));
+            assert!(before == after, "the build of the worktree changed what the project's build made");
+        }
+        host.shutdown().await;
+    }
+}
 
 #[cfg(test)]
 mod maven_installation_root_tests {

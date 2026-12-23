@@ -66,7 +66,13 @@ async function mayWrite(s, id, file) {
 async function build(s, id, text) {
   const [, task, , file, content] = text.match(/#(\d+) (write) (\S+) (\S+)/) || [];
   if (!task) return;
-  if (process.env.HOLD && fs.existsSync(process.env.HOLD)) return new Promise((resolve) => { s.release = resolve; });
+  if (process.env.HOLD && fs.existsSync(process.env.HOLD)) {
+    const ends = fs.readFileSync(process.env.HOLD, "utf8") === "ends by itself";
+    fs.appendFileSync(process.env.TURNS, `Builder held #${task}\n`);
+    if (!ends) return new Promise((resolve) => { s.release = resolve; });
+    while (fs.existsSync(process.env.HOLD)) await new Promise((r) => setTimeout(r, 50));
+    return;
+  }
   for (let i = 0; !(await mayWrite(s, id, file)); i++) {
     fs.appendFileSync(process.env.TURNS, `Builder refused ${file}\n`);
     if (i === 0) await board(s, "board_access", { task: Number(task), action: "Edit", target: file, why: "The task is about it" });
@@ -253,12 +259,30 @@ impl Shop {
     }
 
     async fn activate(&self, host: &Arc<Host>) {
+        let paths = host.factory.paths(host, "main").unwrap();
+        drop(Factory::activate(paths, Self::setup(json!([]))).await.unwrap());
+    }
+
+    /// The review the person has open, with these cards.
+    fn review(&self, host: &Arc<Host>, found: serde_json::Value) {
+        use ide_factory::setup::Review;
+        let paths = host.factory.paths(host, "main").unwrap();
+        let mut setup = Self::setup(found);
+        setup.delegation.own_files = ide_factory::OwnFiles::KeptOut;
+        let start = serde_json::from_value(json!({ "idea": null, "kind": null, "sources": null })).unwrap();
+        let kinds = ide_factory::kinds::built_in();
+        let mut review = Review::new(&start, setup.host.clone(), Default::default(), &kinds).unwrap();
+        review.setup = setup;
+        review.save(&paths.data.join("setup.json")).unwrap();
+    }
+
+    fn setup(found: serde_json::Value) -> Setup {
         let role = |role: &str, count: u32| {
             json!({ "role": role, "count": count, "provider": "factory-test", "fallback": [], "when": "", "responsibility": "",
                     "tools": [] })
         };
-        let setup: Setup = serde_json::from_value(json!({
-            "id": "shop", "revision": 1, "reading": false, "sources": [], "found": [], "corrections": [], "questions": [],
+        serde_json::from_value(json!({
+            "id": "shop", "revision": 1, "reading": false, "sources": [], "found": found, "corrections": [], "questions": [],
             "kind": ide_factory::kinds::built_in()[0],
             "host": { "kind": "thisComputer", "name": "here", "connected": true, "asOfMs": 0.0, "enforcesLimits": false },
             "plan": { "revision": 1, "outcome": "A shop", "summary": "", "firstWorking": "", "riskiest": "", "inScope": [], "later": [],
@@ -270,9 +294,7 @@ impl Shop {
             "limits": { "builders": 2, "testers": 1 },
             "files": [], "skills": [], "untouched": [], "external": "none"
         }))
-        .unwrap();
-        let paths = host.factory.paths(host, "main").unwrap();
-        drop(Factory::activate(paths, setup).await.unwrap());
+        .unwrap()
     }
 }
 
@@ -543,6 +565,46 @@ async fn a_restart_at_any_point_repeats_nothing() {
     }
 }
 
+/// No copy of a record from the version before can be made. The factory says so, and the project is
+/// one like any other meanwhile.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_project_opens_although_its_factory_can_not_be_updated() {
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    let host = shop.host().await;
+    shop.activate(&host).await;
+    let data = host.factory.paths(&host, "main").unwrap().data;
+    end(host).await;
+    let (record, journal) = (data.join("factory.sqlite3"), data.join("factory.sqlite3-wal"));
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+    while journal.exists() {
+        assert!(tokio::time::Instant::now() < deadline, "the record is still open");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    // The header of the file has the number of the format.
+    let mut bytes = std::fs::read(&record).unwrap();
+    assert_eq!(bytes[60..64], [0, 0, 0, 2]);
+    bytes[63] = 1;
+    std::fs::write(&record, &bytes).unwrap();
+    let obstacle = data.join("factory.format1.sqlite3.part");
+    std::fs::create_dir(&obstacle).unwrap();
+
+    let host = shop.host().await;
+    host.automations.start(&host);
+    for _ in 0..2 {
+        let error = host.factory.of(&host, "main").await.err().unwrap();
+        assert!(error.message.contains(&data.display().to_string()), "{}", error.message);
+        let project = host.project("main").unwrap();
+        assert_eq!(project.documents.open(&shop.root.join("src/shared.txt")).unwrap().text, "one\n");
+    }
+    assert_eq!(std::fs::read(&record).unwrap()[60..64], [0, 0, 0, 1]);
+
+    std::fs::remove_dir(&obstacle).unwrap();
+    assert!(host.factory.of(&host, "main").await.unwrap().is_some(), "the next try works");
+    assert!(data.join("factory.format1.sqlite3").is_file());
+    end(host).await;
+}
+
 /// The app quits and a scheduler without windows goes on; the next app takes the factory back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_background_host_goes_on_and_gives_the_factory_back() {
@@ -606,7 +668,10 @@ async fn turned_off_it_keeps_its_record_and_goes_on_when_turned_on() {
     app.automations.start(&app);
     let factory = app.factory.required(&app, "main").await.unwrap();
     let task = add(&factory, "write src/a.txt good").await;
-    let state = until(&shop, &factory, "the workspace", |s| s.tasks[&task].workspace.path.is_some()).await;
+    let state = until(&shop, &factory, "the workspace", |s| {
+        s.tasks[&task].workspace.path.is_some() && shop.turns().contains("Builder held")
+    })
+    .await;
 
     // A window on the task's worktree shows the project's factory.
     let worktree = &state.tasks[&task].workspace.path.as_ref().unwrap().0;
@@ -623,6 +688,7 @@ async fn turned_off_it_keeps_its_record_and_goes_on_when_turned_on() {
 
     drop(factory);
     assert!(!ops::factory_kept(&app, "main").await.unwrap());
+    assert!(ops::factory_upgraded(&app, "main").await.unwrap().is_none(), "it began in this version");
     ops::factory_turn_off(&app, "main").await.unwrap();
     assert!(app.factory.of(&app, "main").await.unwrap().is_none());
     assert!(ops::factory_kept(&app, "main").await.unwrap());
@@ -632,7 +698,65 @@ async fn turned_off_it_keeps_its_record_and_goes_on_when_turned_on() {
     let factory = app.factory.required(&app, "main").await.unwrap();
     let state = until(&shop, &factory, "the version", done(task)).await;
     assert_eq!((state.paused, state.versions.len(), landings(&shop)), (false, 1, 1));
+    assert_eq!(cut_off(&state, task), 1, "turning off stopped its Builder, and the task says so once");
     end(app).await;
+}
+
+/// How often the task says that a pause stopped its member.
+fn cut_off(state: &State, task: u32) -> usize {
+    let of_task = state.messages.iter().filter(|m| m.task == Some(task) && m.author == "Factory");
+    of_task.filter(|m| m.text.contains("did not end its turn in time after the pause")).count()
+}
+
+/// Pauses while the Builder is in a turn that `hold` describes; `meanwhile` runs after the answer.
+async fn pause_at_work(hold: &str, meanwhile: impl FnOnce(&Shop)) -> usize {
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    std::fs::write(shop.hold(), hold).unwrap();
+    let host = shop.host().await;
+    shop.activate(&host).await;
+    host.automations.start(&host);
+    let factory = host.factory.required(&host, "main").await.unwrap();
+    let task = add(&factory, "write src/a.txt good").await;
+    let state = until(&shop, &factory, "a turn at work", |s| {
+        s.tasks[&task].workspace.path.is_some() && shop.turns().contains("Builder held")
+    })
+    .await;
+    let half = state.tasks[&task].workspace.path.as_ref().unwrap().0.join("src/half.txt");
+    std::fs::write(&half, "half\n").unwrap();
+
+    let request = FactoryRequest { id: "pause".into(), action: FactoryAction::Pause { reason: None } };
+    let said = factory.act(Actor::Person, request).await.unwrap().next.unwrap();
+    assert!(said.contains("up to 20 seconds") && !said.contains("saved"), "{said}");
+    meanwhile(&shop);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+    while factory.unfinished().await.unwrap().iter().any(|e| e.kind == ide_factory::state::EffectKind::PauseAll) {
+        assert!(tokio::time::Instant::now() < deadline, "the pause never ended\n{}", shop.sessions());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    let agents = host.project("main").unwrap().agents.clone();
+    let on_it = |t: &ide_agent::AgentTask| t.factory.as_ref().is_some_and(|f| f.task == Some(task));
+    let builders: Vec<_> = agents.factory_members().into_iter().filter(on_it).map(|t| t.status).collect();
+    assert_eq!(builders, [ide_agent::AgentStatus::Ready], "its turn is over");
+    assert_eq!(std::fs::read_to_string(&half).unwrap(), "half\n", "its files stay");
+    let state = factory.read(State::clone).await.unwrap();
+    assert!(state.paused && state.tasks[&task].holder().is_some(), "it goes on with the task later");
+    let said = cut_off(&state, task);
+    drop(factory);
+    end(host).await;
+    said
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_member_that_ends_its_turn_at_a_pause_is_not_stopped() {
+    let let_go = |shop: &Shop| std::fs::remove_file(shop.hold()).unwrap();
+    assert_eq!(pause_at_work("ends by itself", let_go).await, 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_member_that_goes_on_after_a_pause_is_stopped_and_its_task_says_so() {
+    assert_eq!(pause_at_work("", |_| ()).await, 1);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -677,6 +801,107 @@ async fn starting_over_counts_from_one_and_loses_nothing() {
     let state = until(&shop, &factory, "a first version again", done(again)).await;
     assert_eq!((state.versions.len(), landings(&shop)), (1, 2));
     assert_eq!(std::fs::read_to_string(shop.root.join("src/a.txt")).unwrap(), "good\n");
+    end(app).await;
+}
+
+/// A card of the review, given to `whose`.
+fn card(title: &str, whose: &str) -> serde_json::Value {
+    json!({
+        "id": title, "title": title, "size": "small", "priority": "normal", "state": "toDo", "origin": "A note in the project",
+        "who": "", "sources": [], "commits": [], "checks": ["The file has the word"], "partial": false, "accepted": true,
+        "whose": whose, "column": "planned", "number": 1
+    })
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_team_without_a_card_is_not_started() {
+    use ide_host::ops::factory as ops;
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    let app = shop.host().await;
+    shop.review(&app, json!([card("write src/a.txt good", "you")]));
+    app.automations.start(&app);
+    let refused = ops::factory_activate(&app, "main", 1).await.unwrap_err();
+    assert_eq!(refused.message, "Hand a card to the team first.");
+    assert!(app.factory.of(&app, "main").await.unwrap().is_none());
+    assert!(!shop.root.join(".openidea/factory").exists());
+    assert_eq!(git(&shop.root, &["for-each-ref", "--format=%(refname)"]), "refs/heads/main");
+    end(app).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn undoing_the_start_leaves_the_project_as_it_was() {
+    use ide_host::ops::factory as ops;
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    std::fs::write(shop.hold(), "").unwrap();
+    // What the person had before.
+    git(&shop.root, &["branch", "factory/x"]);
+    let mine = shop.base.join("shop.worktrees/factory-mine");
+    git(&shop.root, &["worktree", "add", "-q", "-b", "csv-export", mine.to_str().unwrap()]);
+    std::fs::write(mine.join("README.md"), "# Mine\n").unwrap();
+    let before = git(&shop.root, &["for-each-ref"]);
+
+    let app = shop.host().await;
+    shop.review(&app, json!([card("write src/a.txt good", "team")]));
+    app.automations.start(&app);
+    ops::factory_activate(&app, "main", 1).await.unwrap();
+    let factory = app.factory.required(&app, "main").await.unwrap();
+    let state = until(&shop, &factory, "the workspace", |s| s.tasks[&1].workspace.path.is_some()).await;
+    drop(factory);
+    let at = state.tasks[&1].workspace.path.clone().unwrap().0;
+    let changes = git(&shop.root, &["status", "--porcelain", "--untracked-files=all"]);
+    assert!(!changes.contains(".openidea/factory") && !changes.contains(".openidea/design"), "{changes}");
+    let plan = shop.root.join(".openidea/factory/plan.md");
+    std::fs::write(&plan, "# My plan\n").unwrap();
+
+    // The design book is written while the team begins.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        let shown = ops::factory_undo_start_preview(&app, "main").await.unwrap();
+        assert_eq!((shown.possible, shown.why_not), (true, None));
+        let written = shop.root.join(".openidea/design/book.json").exists();
+        if written && shown.kept_files == [".openidea/factory/plan.md"] {
+            break;
+        }
+        assert!(tokio::time::Instant::now() < deadline, "{:?}", shown.kept_files);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    ops::factory_undo_start(&app, "main").await.unwrap();
+
+    assert!(app.factory.of(&app, "main").await.unwrap().is_none());
+    assert!(!at.exists());
+    assert_eq!(git(&shop.root, &["for-each-ref"]), before);
+    assert_eq!(std::fs::read_to_string(mine.join("README.md")).unwrap(), "# Mine\n");
+    assert_eq!(std::fs::read_to_string(&plan).unwrap(), "# My plan\n");
+    let left: Vec<_> = std::fs::read_dir(plan.parent().unwrap()).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(left, ["plan.md"]);
+    let sessions = app.project("main").unwrap().agents.factory_members();
+    assert!(sessions.iter().all(|t| t.status == ide_agent::AgentStatus::Archived));
+    let setup = ops::factory_setup(&app, "main").await.unwrap().expect("what was found is kept");
+    assert_eq!(setup.accepted_ms, None);
+    let again = ops::factory_undo_start(&app, "main").await.unwrap_err();
+    assert_eq!(again.message, "This project has no factory");
+    end(app).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_start_that_led_to_a_version_is_not_undone() {
+    use ide_host::ops::factory as ops;
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    let app = shop.host().await;
+    shop.activate(&app).await;
+    app.automations.start(&app);
+    let factory = app.factory.required(&app, "main").await.unwrap();
+    let task = add(&factory, "write src/a.txt good").await;
+    until(&shop, &factory, "the version", done(task)).await;
+    let shown = ops::factory_undo_start_preview(&app, "main").await.unwrap();
+    assert!(!shown.possible && shown.why_not.unwrap().contains("is finished"));
+    let refused = ops::factory_undo_start(&app, "main").await.unwrap_err();
+    assert!(refused.message.contains("can't be undone any more"), "{}", refused.message);
+    assert!(factory.is_writer().await, "it goes on as before");
+    drop(factory);
     end(app).await;
 }
 

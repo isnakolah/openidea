@@ -61,6 +61,19 @@ facts! {
     }
 }
 facts! {
+    /// A branch with commits the main one does not have.
+    struct BranchFact {
+        name: String,
+        /// Its newest commit.
+        commit: String,
+        /// Commits the main branch does not have.
+        ahead: u32,
+        last_ms: f64,
+        /// The person made at least one of them.
+        mine: bool,
+    }
+}
+facts! {
     /// A past conversation with an agent.
     struct SessionFact {
         id: String,
@@ -104,6 +117,22 @@ facts! {
         branch: Option<String>,
         /// Tickets a pull request belongs to.
         refs: Vec<String>,
+        /// Who it is assigned to; who opened it, for a pull request. `None`: nobody, or not known.
+        assignee: Option<String>,
+        /// Assigned to the person, or opened by them.
+        mine: bool,
+        /// The board's column for its state.
+        column: Option<TaskState>,
+        comments: Option<u32>,
+        /// Who wrote the newest comment, and what.
+        comment_by: Option<String>,
+        comment: Option<String>,
+        /// A pull request that waits for the person's review.
+        asks_review: bool,
+        /// Comments on the person's own pull request that nobody answered yet.
+        threads: u32,
+        /// The newest commit of a pull request.
+        commit: Option<String>,
     }
 }
 facts! {
@@ -133,6 +162,8 @@ facts! {
         /// Its first paragraph.
         text: String,
         open: Vec<String>,
+        /// The line of each open item, from 1, in the order of `open`; empty when not known.
+        lines: Vec<u32>,
         done: Vec<String>,
         /// The added source it came from; empty for the project's own.
         from: String,
@@ -142,6 +173,7 @@ facts! {
     struct Evidence {
         project: ProjectFacts,
         commits: Vec<CommitFact>,
+        branches: Vec<BranchFact>,
         sessions: Vec<SessionFact>,
         tickets: Vec<TicketFact>,
         worktrees: Vec<WorktreeFact>,
@@ -154,7 +186,10 @@ impl Evidence {
     /// Forgets what came from `source`, because the person left it out.
     pub fn forget(&mut self, source: &str) {
         match source {
-            source::COMMITS => self.commits.clear(),
+            source::COMMITS => {
+                self.commits.clear();
+                self.branches.clear();
+            }
             source::WORKTREES => self.worktrees.clear(),
             source::SESSIONS => self.sessions.clear(),
             source::DOCS => self.docs.retain(|d| !d.from.is_empty()),
@@ -307,14 +342,14 @@ fn scrub_word(word: &str, named: &mut bool) -> String {
     word.to_owned()
 }
 
-fn is_secret_name(name: &str) -> bool {
+pub(crate) fn is_secret_name(name: &str) -> bool {
     let name = name.to_ascii_lowercase().replace(['-', '_', '.'], "");
     ["password", "passwd", "secret", "token", "apikey", "accesskey", "privatekey", "clientsecret", "credential"]
         .iter()
         .any(|s| name.ends_with(s))
 }
 
-fn looks_secret(word: &str) -> bool {
+pub(crate) fn looks_secret(word: &str) -> bool {
     const PREFIXES: &[&str] = &[
         "sk-",
         "sk_live_",

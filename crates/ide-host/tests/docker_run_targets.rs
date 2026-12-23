@@ -41,6 +41,7 @@ async fn output_of(host: &Host, config: RunConfig) -> String {
         host,
         "main",
         config,
+        None,
         ide_host::ops::Channel::new(move |chunk| match chunk {
             OutputChunk::Stdout { text } | OutputChunk::Stderr { text } | OutputChunk::System { text } => {
                 sink.lock().push_str(&text)
@@ -90,7 +91,8 @@ async fn docker_targets_run_through_the_docker_cli() {
     let mut restricted = config("stack", &root);
     restricted.extras.compose_override =
         Some(ide_run::ComposeOverride { ports: vec!["8100:80".into()], run_options: "--no-deps".into() });
-    let denied = ops::run::run_start(&host, "main", restricted, ops::Channel::new(|_| {}), None).await.unwrap_err();
+    let denied =
+        ops::run::run_start(&host, "main", restricted, None, ops::Channel::new(|_| {}), None).await.unwrap_err();
     assert!(denied.message.contains("Restricted Mode"), "{denied:?}");
     host.set_project_trust(&root, true, false).await.unwrap();
     let targets = serde_json::json!([
@@ -167,10 +169,11 @@ async fn docker_targets_run_through_the_docker_cli() {
     );
 
     debug.debug_adapter = Some("codelldb".into());
-    let err = ops::run::run_start(&host, "main", debug, ops::Channel::new(|_| {}), None).await.unwrap_err();
+    let err = ops::run::run_start(&host, "main", debug, None, ops::Channel::new(|_| {}), None).await.unwrap_err();
     assert!(err.message.contains("only Python"), "{}", err.message);
 
-    let err =
-        ops::run::run_start(&host, "main", config("far", &root), ops::Channel::new(|_| {}), None).await.unwrap_err();
+    let err = ops::run::run_start(&host, "main", config("far", &root), None, ops::Channel::new(|_| {}), None)
+        .await
+        .unwrap_err();
     assert!(err.message.contains("another machine"), "{}", err.message);
 }

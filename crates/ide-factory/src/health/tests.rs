@@ -403,3 +403,130 @@ fn answers_an_earlier_version_wrote_do_not_keep_the_record_shut() {
     let shown = look(&back, &[T0, T0 + DAY], NOW).unwrap();
     assert_eq!((shown.rules[0].about.as_ref(), shown.rules[0].title.contains("flows/**")), (None, true));
 }
+
+#[test]
+fn a_record_from_before_the_names_opens_and_a_broken_rule_costs_only_itself() {
+    let mut s = state();
+    let rule = |id: &str| Rule {
+        id: id.into(),
+        pattern: Pattern::new(HealthKind::Asked, "Builder|edit|flows/**"),
+        fix: Fix::Access { role: Role::Builder, action: "Edit".into(), target: "flows/**".into() },
+        about: None,
+        lesson: None,
+        title: "Let every Builder edit flows/** without asking".into(),
+        at_ms: T0,
+        tasks: vec![1],
+        before: part(3, 3),
+    };
+    s.book.health.rules = vec![rule("a"), rule("b")];
+    s.book.health.removed = vec![rule("c"), rule("d")];
+    let mut old = serde_json::to_value(&s).unwrap();
+    let health = old["book"]["health"].as_object_mut().unwrap();
+    for field in ["proposals", "settled", "words", "ignore", "left"] {
+        assert!(health.remove(field).is_some(), "{field}");
+    }
+    let back: State = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(back.book.health, s.book.health);
+    let shown = rules(&back, NOW).remove(0);
+    assert_eq!((shown.group, shown.reworded_ms), (Some(RuleGroup::Hands), None));
+    assert_eq!(
+        shown.text.as_deref(),
+        Some("Builders may edit `flows/**` without asking. Everything else outside the task still needs an answer.")
+    );
+
+    old["book"]["health"]["rules"][0]["fix"] = serde_json::json!({ "type": "somethingNew" });
+    old["book"]["health"]["removed"][1] = serde_json::json!("nothing");
+    old["book"]["health"]["proposals"] = serde_json::json!([{ "id": "p" }]);
+    let back: State = serde_json::from_value(old).unwrap();
+    let ids = |all: &[Rule]| all.iter().map(|r| r.id.clone()).collect::<Vec<_>>();
+    assert_eq!((ids(&back.book.health.rules), ids(&back.book.health.removed)), (vec!["b".into()], vec!["c".into()]));
+    assert!(back.book.health.proposals.is_empty());
+}
+
+/// One more hand-over of a task, with the files the Committer left out of it as made by a trial.
+fn left(s: &mut State, id: u32, letter: &str, at_ms: f64, files: &[&str]) {
+    s.tasks.entry(id).or_insert_with(|| task(id, TaskSize::Small));
+    crate::engine::scenarios::with_sheet(s, id);
+    let sheet = s.tasks.get_mut(&id).unwrap().sheet.as_mut().unwrap();
+    (sheet.candidate, sheet.at_ms) = (Some(letter.into()), at_ms);
+    let mut one = sheet.left.iter().find(|f| f.reason == LeftReason::Made).unwrap().clone();
+    sheet.left.retain(|f| f.reason != LeftReason::Made);
+    for file in files {
+        one.file.path = (*file).into();
+        sheet.left.push(one.clone());
+    }
+    note_left(s, at_ms);
+    let once = s.book.health.clone();
+    note_left(s, at_ms);
+    assert_eq!(s.book.health, once, "one hand-over counts once");
+}
+
+#[test]
+fn what_is_left_out_each_time_can_be_ignored() {
+    let mut s = state();
+    left(&mut s, 1, "A", T0, &["test-results/late/refused-order.png", "test-results/trace.zip"]);
+    left(&mut s, 2, "A", T0 + HOUR, &["test-results/menu.png"]);
+    left(&mut s, 2, "B", T0 + 2.0 * HOUR, &["test-results/menu.png"]);
+    assert!(kinds(&s).is_empty(), "two tasks, three hand-overs");
+
+    left(&mut s, 3, "A", T0 + 3.0 * HOUR, &["test-results/plan.png"]);
+    let found = open(&s, NOW).remove(0);
+    let shown = &found.suggestion;
+    assert_eq!(shown.about, HealthAbout::LeftOut { pattern: "test-results/".into(), times: 4 });
+    assert_eq!(
+        (found.fix.clone(), shown.fix),
+        (Fix::Ignore { pattern: "test-results/".into() }, HealthFixKind::Ignore)
+    );
+    assert_eq!((shown.tasks.as_slice(), &shown.counted), ([1, 2, 3].as_slice(), &part(3, 4)));
+    let lines: Vec<&str> = shown.evidence.iter().map(|e| e.text.as_str()).collect();
+    assert_eq!(lines, ["Left out `plan.png`", "Left out `menu.png`", "Left out `refused-order.png` and 1 more"]);
+
+    // Agreed, it is not offered again; taken back, it is.
+    s.book.health.ignore.push("test-results/".into());
+    s.book.health.rules.push(Rule {
+        id: "r".into(),
+        pattern: found.pattern.clone(),
+        fix: found.fix.clone(),
+        about: None,
+        lesson: None,
+        title: String::new(),
+        at_ms: NOW,
+        tasks: vec![],
+        before: part(3, 4),
+    });
+    assert!(kinds(&s).is_empty());
+    assert_eq!(crate::engine::rules::to_ignore(&s), ["test-results/"]);
+    let sheet = s.tasks.get_mut(&3).unwrap().sheet.as_mut().unwrap();
+    sheet.commits[0].subject = "Ignore test-results/".into();
+    assert_eq!(crate::engine::rules::to_ignore(&s), ["test-results/"], "it has not landed");
+    s.tasks.get_mut(&3).unwrap().card.state = TaskState::Done;
+    assert!(crate::engine::rules::to_ignore(&s).is_empty());
+    s.book.health.ignore.clear();
+    assert_eq!(kinds(&s), [HealthKind::LeftOut]);
+    assert!(open(&s, NOW + LEFT_WINDOW).is_empty(), "what happened long ago is over");
+}
+
+#[test]
+fn one_task_that_leaves_the_same_files_out_five_times_is_enough() {
+    let mut s = state();
+    for (n, letter) in ["A", "B", "C", "D"].into_iter().enumerate() {
+        left(&mut s, 1, letter, T0 + n as f64 * HOUR, &["web/debug.log"]);
+    }
+    assert!(kinds(&s).is_empty());
+    left(&mut s, 1, "E", T0 + 5.0 * HOUR, &["web/debug.log"]);
+    assert_eq!(open(&s, NOW)[0].fix, Fix::Ignore { pattern: "*.log".into() });
+}
+
+#[test]
+fn nothing_the_team_commits_is_ignored() {
+    let s = state();
+    let committed = BTreeSet::from(["src/build/plan.cs", "logs/keep.log"]);
+    let left = BTreeSet::from(["shots/a.png", "shots/b.png", "shots/c.png", "web/debug.log"]);
+    let line = |path: &str| ignorable(&s, &committed, &left, path);
+    assert_eq!(line("src/build/out.txt").as_deref(), Some("/src/build/out.txt"));
+    assert_eq!(line("web/dist/app.js").as_deref(), Some("web/dist/"));
+    assert_eq!(line("web/debug.log").as_deref(), Some("/web/debug.log"), "one file says nothing about its folder");
+    assert_eq!(line("shots/d.png").as_deref(), Some("shots/"));
+    assert_eq!(line("shot.png").as_deref(), Some("/shot.png"));
+    assert_eq!(line("odd[1].png"), None);
+}

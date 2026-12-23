@@ -5,7 +5,7 @@
 
 use super::comments::{self, Found};
 use super::work::{self, enter};
-use super::{Change, talk};
+use super::{Change, outside, talk};
 use crate::model::*;
 use crate::policy;
 use crate::state::{EffectKind, PullRequestReading, ReviewCheckout, State, TaskRecord};
@@ -505,6 +505,8 @@ pub fn posted(c: &mut Change<'_>, id: u32, finding: &str, thread: u32) -> IdeRes
     if let Some(f) = review.findings.iter_mut().find(|f| f.id == finding) {
         f.thread = Some(thread);
     }
+    let number = review.id;
+    outside::went_out(c.state, || format!("A comment was posted on pull request {number}"));
     show_card(c, id);
     Ok(())
 }
@@ -528,6 +530,7 @@ pub(super) fn sent(c: &mut Change<'_>, id: u32, reading: PullRequestReading) -> 
         ReviewVote::Reject => "Reject",
     };
     let open = review.state == PullRequestState::Open;
+    outside::went_out(c.state, || format!("A review was sent to pull request {number}"));
     show_card(c, id);
     follow(c, id)?;
     let text = match count {
@@ -991,6 +994,7 @@ mod tests {
         assert_eq!((draft.text.as_str(), draft.request), ("Thanks", None), "nobody of the team reads it first");
         assert_eq!(w.card(id).replied, 1, "nothing is on the pull request before the person posts it");
 
+        w.you(FactoryAction::CommentPost { task: id, comment: mine.into(), resolve: true }).unwrap();
         // The host posted it and resolved the thread, and read the pull request again.
         let mut settled = after.clone();
         settled.threads[0].state = TaskThreadStatus::Resolved;

@@ -1,7 +1,7 @@
 //! Commits and worktrees, read with a Git that runs nothing the repository's settings name.
 
 use ide_core::{CancellationToken, IdeError, IdeResult};
-use ide_factory::setup::{CommitFact, WorktreeFact, closes, refs, short};
+use ide_factory::setup::{BranchFact, CommitFact, WorktreeFact, closes, refs, short};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -10,6 +10,7 @@ use std::time::Duration;
 const MOST_COMMITS: usize = 3000;
 const MOST_OUTPUT: u64 = 64 << 20;
 const MOST_FILES: usize = 200;
+const MOST_BRANCHES: usize = 200;
 
 /// Agents by the names their commit trailers use.
 const HELPERS: &[(&str, &str)] = &[
@@ -97,6 +98,58 @@ pub(super) fn main_branch(
     })
 }
 
+/// Name, newest commit and its time of every local branch with commits `main` does not have, the
+/// newest first.
+fn unmerged(
+    root: &Path,
+    program: Option<&Path>,
+    main: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<(String, String, f64)>> {
+    let not = format!("--no-merged=refs/heads/{main}");
+    const FORMAT: &str = "--format=%(refname)%1f%(objectname)%1f%(committerdate:unix)";
+    let list = git(root, program, &["for-each-ref", "--sort=-committerdate", &not, FORMAT, "refs/heads/"], cancel)?;
+    let read = list.lines().filter_map(|line| {
+        let mut f = line.split('\u{1f}');
+        let name = f.next()?.strip_prefix("refs/heads/")?.to_owned();
+        Some((name, f.next()?.to_owned(), f.next()?.trim().parse::<f64>().ok()? * 1000.0))
+    });
+    Ok(read.collect())
+}
+
+/// How many local branches have commits `main` does not have.
+pub(super) fn count_unmerged(
+    root: &Path,
+    program: Option<&Path>,
+    main: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<u32> {
+    Ok(unmerged(root, program, main, cancel)?.len() as u32)
+}
+
+/// The local branches with commits `main` does not have: how many, and whether the person made one.
+pub(super) fn branches(
+    root: &Path,
+    program: Option<&Path>,
+    main: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<BranchFact>> {
+    let me = me(root, program, cancel);
+    let mut out = Vec::new();
+    for (name, commit, last_ms) in unmerged(root, program, main, cancel)?.into_iter().take(MOST_BRANCHES) {
+        let range = format!("refs/heads/{main}..refs/heads/{name}");
+        let authors = git(root, program, &["log", "--format=%ae", &range, "--"], cancel)?;
+        let mine = !me.is_empty() && authors.lines().any(|a| a.trim().to_lowercase() == me);
+        out.push(BranchFact { name, commit, ahead: authors.lines().count() as u32, last_ms, mine });
+    }
+    Ok(out)
+}
+
+/// The address the person commits with; empty when Git is set up with none.
+fn me(root: &Path, program: Option<&Path>, cancel: &CancellationToken) -> String {
+    git(root, program, &["config", "--get", "user.email"], cancel).unwrap_or_default().trim().to_lowercase()
+}
+
 /// Commits of the main branch and of the local branches that are not in it yet, newest first,
 /// and how many were left out.
 pub(super) fn commits(
@@ -105,7 +158,7 @@ pub(super) fn commits(
     main: &str,
     cancel: &CancellationToken,
 ) -> IdeResult<(Vec<CommitFact>, usize)> {
-    let me = git(root, program, &["config", "--get", "user.email"], cancel).unwrap_or_default().trim().to_lowercase();
+    let me = me(root, program, cancel);
     const FORMAT: &str = "--format=%x1e%H%x1f%an%x1f%ae%x1f%at%x1f%P%x1f%S%x1f%s%x1f%b%x1d";
     let most = format!("--max-count={MOST_COMMITS}");
     let branch = format!("refs/heads/{main}");

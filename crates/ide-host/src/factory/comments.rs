@@ -204,7 +204,37 @@ fn outside(action: &FactoryAction) -> Option<(u32, String, Option<String>)> {
 }
 
 pub fn goes_outside(action: &FactoryAction) -> bool {
-    outside(action).is_some()
+    matches!(action, FactoryAction::CommentPostNow { .. }) || outside(action).is_some()
+}
+
+/// Posts what the person wrote at once. The receipt names what is there now. When it did not work,
+/// the words stay as a draft with the reason.
+async fn post_now(
+    services: &mut Services<'_>,
+    factory: &Factory,
+    task: u32,
+    request: FactoryRequest,
+) -> IdeResult<FactoryReceipt> {
+    let mut receipt = factory.act(Actor::Person, request).await?;
+    if receipt.repeated {
+        return Ok(receipt);
+    }
+    let comment = receipt.made.clone().ok_or_else(|| IdeError::internal("a comment without an id"))?;
+    let (place, text) = {
+        let comment = comment.clone();
+        let read = move |s: &ide_factory::State| {
+            Ok::<_, IdeError>((comments::place(s, task, &comment, None)?, comments::draft_of(s, task, &comment)?))
+        };
+        factory.read(read).await??
+    };
+    let sent = erase(post(services, &place, &text)).await;
+    let result = match &sent {
+        Ok(sent) => Ok(sent.clone()),
+        Err(e) => Err(e.message.clone()),
+    };
+    factory.record(move |c| comments::posted(c, task, &comment, result)).await?;
+    receipt.made = Some(sent?.id);
+    Ok(receipt)
 }
 
 /// Does what the person asked in Jira or on the pull request, then records it. A post is recorded
@@ -216,6 +246,10 @@ pub async fn carry_out(
     request: FactoryRequest,
 ) -> IdeResult<FactoryReceipt> {
     let action = request.action.clone();
+    if let FactoryAction::CommentPostNow { task, .. } = action {
+        let cancel = CancellationToken::new();
+        return post_now(&mut Services::new(host, root, &cancel), factory, task, request).await;
+    }
     let Some((task, comment, reply)) = outside(&action) else { return factory.act(Actor::Person, request).await };
     let place = {
         let (action, comment) = (action.clone(), comment.clone());
@@ -402,6 +436,12 @@ mod tests {
     fn only_what_changes_something_outside_goes_there() {
         let comment = || "jira:10".to_owned();
         assert!(goes_outside(&FactoryAction::CommentPost { task: 1, comment: comment(), resolve: false }));
+        assert!(goes_outside(&FactoryAction::CommentPostNow {
+            task: 1,
+            source: TaskCommentSource::Jira,
+            text: "Hi".into(),
+            reply_to: None,
+        }));
         assert!(!goes_outside(&FactoryAction::CommentReply { task: 1, comment: comment(), text: "Hi".into() }));
         assert!(!goes_outside(&FactoryAction::CommentDiscard { task: 1, comment: comment() }));
     }

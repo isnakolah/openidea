@@ -51,6 +51,31 @@ pub enum ErrorData {
     /// An item could not be moved to the Trash (or the system has none) and is still in place;
     /// the message gives the reason. Deleting it permanently is the user's decision.
     TrashUnavailable,
+    /// The commits the person planned were not made, and nothing changed. What Git or a hook
+    /// refused has no such detail.
+    CommitRefused {
+        why: CommitRefusal,
+        /// The file it is about, as the plan names it.
+        file: Option<String>,
+    },
+}
+
+/// Why planned commits were not made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum CommitRefusal {
+    /// The file holds a secret that nobody said is none.
+    SecretUnanswered,
+    /// The file got a secret while it was committed.
+    SecretAdded,
+    SecretInMessage,
+    /// In the author or the date.
+    SecretInAuthor,
+    /// The files, the branch or its commit are not as they were planned.
+    ChangedSincePlan,
+    NothingToCommit,
+    /// Two repositories of the project are at the same commit, so nobody can tell which is meant.
+    TwoRepositories,
 }
 
 /// Git's reported result for each destination ref. A remote with several push URLs can
@@ -189,6 +214,14 @@ mod tests {
             serde_json::to_value(error).unwrap(),
             serde_json::json!({"kind":"unavailable","message":"no server","data":null})
         );
+    }
+
+    #[test]
+    fn a_refused_commit_says_why_and_which_file() {
+        let data = ErrorData::CommitRefused { why: CommitRefusal::SecretUnanswered, file: Some("src/a.ts".into()) };
+        let wire = serde_json::json!({"type":"commitRefused","why":"secretUnanswered","file":"src/a.ts"});
+        assert_eq!(serde_json::to_value(&data).unwrap(), wire);
+        assert_eq!(serde_json::from_value::<ErrorData>(wire).unwrap(), data);
     }
 
     #[test]

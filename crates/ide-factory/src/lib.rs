@@ -12,6 +12,7 @@
 
 mod briefing;
 pub mod change;
+pub mod commits;
 pub mod design;
 pub mod engine;
 mod factory;
@@ -24,6 +25,7 @@ pub mod memory;
 pub mod model;
 pub mod policy;
 pub mod retro;
+pub mod secrets;
 pub mod setup;
 pub mod skills;
 pub mod standup;
@@ -34,4 +36,4 @@ pub mod usage;
 pub use change::{CandidateFacts, Change, FileChange, KeptProof};
 pub use factory::{Factory, FactoryPaths, KeptRecord};
 pub use model::*;
-pub use state::{Actor, Effect, EffectKind, EffectOutcome, State, TaskRecord};
+pub use state::{Actor, Effect, EffectKind, EffectOutcome, KeptOverview, SheetMove, State, TaskRecord};

@@ -4,7 +4,7 @@
 use super::mirror::MirroredTicket;
 use super::{Change, work};
 use crate::model::*;
-use crate::state::{TaskRecord, TicketRead};
+use crate::state::{State, TaskRecord, TicketRead};
 use ide_core::IdeResult;
 
 pub(super) const JIRA: &str = "Jira";
@@ -62,6 +62,17 @@ pub(super) fn mirrored(
         return;
     };
     mark(task, JIRA, CardUpdateKind::Edited, None, text, now);
+}
+
+/// The first thing the factory did that others can see: after it the start can't be undone.
+pub(super) fn went_out(state: &mut State, what: impl FnOnce() -> String) {
+    state.outward.get_or_insert_with(what);
+}
+
+/// What a task is called to somebody outside: its ticket, else its number.
+pub(super) fn called(task: &TaskRecord) -> String {
+    let ticket = task.ticket.as_ref().map(|t| &t.key).or(task.card.ticket.as_ref());
+    ticket.cloned().unwrap_or_else(|| format!("#{}", task.card.id))
 }
 
 fn reading(ticket: &MirroredTicket) -> TicketRead {

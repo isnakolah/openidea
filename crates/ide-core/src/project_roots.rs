@@ -76,7 +76,7 @@ pub fn is_linked_worktree(dir: &Path) -> bool {
 
 /// The common `.git` directory of the repository a linked worktree in `dir` belongs to.
 /// `None` when the gitdir target is unavailable, so the owning repository cannot be told.
-fn worktree_common_dir(dir: &Path) -> Option<PathBuf> {
+pub fn worktree_common_dir(dir: &Path) -> Option<PathBuf> {
     let text = std::fs::read_to_string(dir.join(".git")).ok()?;
     let raw = text.lines().find_map(|line| line.strip_prefix("gitdir:"))?.trim();
     if raw.is_empty() {

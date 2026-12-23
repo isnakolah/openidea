@@ -873,15 +873,21 @@ export const commands = {
 	 *  `cancel_request(request)`. Fails with a missing-tool error when `t4` is not installed.
 	 */
 	buildDotnetT4: (file: string, request: RequestId, clear: string[], onEvent: Channel<BuildEvent>) => typedError<BuildResult, IdeError>(__TAURI_INVOKE("build_dotnet_t4", { file, request, clear, onEvent })),
+	/**
+	 *  What the last build of the project's folder and of its worktrees came to, whoever made it.
+	 *  Looks for files that changed since.
+	 */
+	buildMarks: () => typedError<BuildMark[], IdeError>(__TAURI_INVOKE("build_marks")),
 	/**  Maven and Gradle projects of the window's project, from the build files plus the last sync. */
 	buildModel: () => typedError<BuildModel, IdeError>(__TAURI_INVOKE("build_model")),
 	/**
 	 *  Build › Build Project / Rebuild Project / Build Module (`file`: a file or folder of the
 	 *  module) / Build Artifacts, streaming the console and messages on `on_event`; cancellable
-	 *  with `cancel_request(request)`. Diagnostics of `clear` (the files of the previous build)
+	 *  with `cancel_request(request)`. `place` is the root of a worktree of the project to build
+	 *  instead of its own folder. Diagnostics of `clear` (the files of the previous build)
 	 *  are cleared first; the new messages are published as `build` diagnostics.
 	 */
-	buildRun: (kind: BuildKind, file: string | null, cmake: string | null, request: RequestId, clear: string[], onEvent: Channel<BuildEvent>) => typedError<BuildResult, IdeError>(__TAURI_INVOKE("build_run", { kind, file, cmake, request, clear, onEvent })),
+	buildRun: (kind: BuildKind, file: string | null, cmake: string | null, place: string | null, request: RequestId, clear: string[], onEvent: Channel<BuildEvent>) => typedError<BuildResult, IdeError>(__TAURI_INVOKE("build_run", { kind, file, cmake, place, request, clear, onEvent })),
 	/**
 	 *  Runs Maven (`help:effective-pom dependency:tree`) or Gradle (`tasks --all`) in the
 	 *  background, reporting progress on `on_progress`; cancellable with `cancel_request(request)`.
@@ -1436,6 +1442,12 @@ export const commands = {
 	factoryCandidateDiff: (task: number, letter: string, against: string | null) => typedError<string, IdeError>(__TAURI_INVOKE("factory_candidate_diff", { task, letter, against })),
 	/**  What cleaning up would remove and leave. Changes nothing. */
 	factoryCleanupPreview: () => typedError<CleanupReceipt, IdeError>(__TAURI_INVOKE("factory_cleanup_preview")),
+	/**  Makes the commits of `plan`, as the person left it. */
+	factoryCommitCreate: (plan: OwnCommitPlan, request: RequestId) => typedError<OwnCommitDone, IdeError>(__TAURI_INVOKE("factory_commit_create", { plan, request })),
+	/**  Sorts the person's own changes at `paths` into commits. Nothing is committed yet. */
+	factoryCommitPlan: (paths: string[], request: RequestId) => typedError<OwnCommitPlan, IdeError>(__TAURI_INVOKE("factory_commit_plan", { paths, request })),
+	/**  Takes back commits [`factory_commit_create`] made. The files stay as they are. */
+	factoryCommitUndo: (commits: string[]) => typedError<null, IdeError>(__TAURI_INVOKE("factory_commit_undo", { commits })),
 	/**  What the runs of candidate `letter` covered; `None` when none of them left a report. */
 	factoryCoverage: (task: number, letter: string) => typedError<{
 	/**  Its paths are relative to the top of the repository. */
@@ -1472,6 +1484,22 @@ export const commands = {
 	factoryProjects: () => typedError<FactoryProject[], IdeError>(__TAURI_INVOKE("factory_projects")),
 	factoryProof: (digest: string) => typedError<FactoryProofData, IdeError>(__TAURI_INVOKE("factory_proof", { digest })),
 	/**
+	 *  Whether a push of the person would take along a secret from the branch of a task: `branch` is the
+	 *  one that is checked out in `repo` when `None`, `commit` its newest. `tags` go along, or are all that
+	 *  goes. Nothing is pushed.
+	 */
+	factoryPushCheck: (repo: string | null, branch: string | null, commit: string | null, tags: 
+/**  This one, and no branch. */
+{ kind: "one"; name: string } | 
+/**  All of the repository, along with a branch. */
+{ kind: "all" } | null) => typedError<
+/**  A commit on the way holds a secret in `place`: a file, or a file with its line. */
+{ kind: "secret"; task: number; place: string } | 
+/**  The message of a commit on the way holds one. */
+{ kind: "message"; task: number } | 
+/**  It could not be found out. */
+{ kind: "unknown"; task: number; why: string } | null, IdeError>(__TAURI_INVOKE("factory_push_check", { repo, branch, commit, tags })),
+	/**
 	 *  Reads the comments of a task in Jira and on its pull request again, for the person who opened
 	 *  it. What can't be read is told; the comments known so far stay.
 	 */
@@ -1483,7 +1511,10 @@ export const commands = {
 	factoryRetroMake: (fromMs: number | null) => typedError<Retro, IdeError>(__TAURI_INVOKE("factory_retro_make", { fromMs })),
 	factoryRetros: () => typedError<Retro[], IdeError>(__TAURI_INVOKE("factory_retros")),
 	factorySearch: (query: MemoryQuery) => typedError<MemoryHit[], IdeError>(__TAURI_INVOKE("factory_search", { query })),
-	/**  The open review, continued after a restart; `None` when none is open. */
+	/**
+	 *  The review, continued after a restart; `None` when there is none. After the start it is still
+	 *  answered, to look at, with when it was accepted.
+	 */
 	factorySetup: () => typedError<{
 	id: string,
 	/**  Changes with every correction; accepting an older one is refused. */
@@ -1508,12 +1539,46 @@ export const commands = {
 	/**  Another tool already runs this project. */
 	external: ExternalMode,
 	error: string | null,
+	facts?: SetupFacts | null,
+	talk?: SetupLine[],
+	/**  The person stopped the reading. */
+	stopped?: boolean,
+	/**  Set once the factory was started from it: from then on it is only read. */
+	acceptedMs?: number | null,
+	/**  "Jira tickets, 14 of 31". */
+	progress?: string | null,
+	/**  0–1 of the reading. */
+	share?: number | null,
 } | null, IdeError>(__TAURI_INVOKE("factory_setup")),
+	/**
+	 *  Says something to the Lead about the plan. Answers at once; what the Lead says arrives with the
+	 *  review.
+	 */
+	factorySetupAsk: (text: string) => typedError<null, IdeError>(__TAURI_INVOKE("factory_setup_ask", { text })),
 	/**  Stops reading. What was read stays for the next time. */
 	factorySetupCancel: () => typedError<null, IdeError>(__TAURI_INVOKE("factory_setup_cancel")),
+	/**
+	 *  One change of the person. An edit that names its card, file or command counts at any
+	 *  `revision` while that is still there.
+	 */
 	factorySetupEdit: (revision: number, edit: SetupEdit) => typedError<Setup, IdeError>(__TAURI_INVOKE("factory_setup_edit", { revision, edit })),
+	/**  The files a first commit would have, in a folder without a repository. */
+	factorySetupFirstCommit: () => typedError<FirstCommitFile[], IdeError>(__TAURI_INVOKE("factory_setup_first_commit")),
+	/**  Forgets what was read for a setup that has not started a factory. */
+	factorySetupForget: () => typedError<null, IdeError>(__TAURI_INVOKE("factory_setup_forget")),
+	/**  What is in the project, before anything is read for a setup. */
+	factorySetupLook: () => typedError<SetupLook, IdeError>(__TAURI_INVOKE("factory_setup_look")),
+	/**  Makes the folder a repository, with `files` as its first commit. */
+	factorySetupRepository: (files: string[], message: string) => typedError<null, IdeError>(__TAURI_INVOKE("factory_setup_repository", { files, message })),
 	/**  Starts reading the project's history (or thinking through an idea) for the one review. */
 	factorySetupStart: (start: SetupStart) => typedError<Setup, IdeError>(__TAURI_INVOKE("factory_setup_start", { start })),
+	/**
+	 *  Runs the project's build or tests again in the setup's own copy. Answers at once; the results
+	 *  arrive with the review.
+	 */
+	factorySetupTry: (which: SetupCommand[]) => typedError<null, IdeError>(__TAURI_INVOKE("factory_setup_try", { which })),
+	/**  The unified diff of one commit of a task's sheet, or of everything that is not in one. */
+	factorySheetDiff: (task: number, commit: string | null) => typedError<string, IdeError>(__TAURI_INVOKE("factory_sheet_diff", { task, commit })),
 	factorySkills: () => typedError<Skill[], IdeError>(__TAURI_INVOKE("factory_skills")),
 	/**  The factory as the window shows it; `None` when the project has none. */
 	factorySnapshot: () => typedError<{
@@ -1558,20 +1623,36 @@ export const commands = {
 	outside: OutsideReading | null,
 	/**  What the Lead wrote down about Jira tickets. */
 	tickets: TicketNotes_Serialize[],
-	/**  Suggestions that wait in Health. */
+	/**  Suggestions and proposed rules that wait in Health. */
 	healthWaiting: number,
 	/**  Designs with options that wait for the person. */
 	designsWaiting: number,
+	rulesInEffect: number,
+	/**  When the factory was started; `None` for one that is older than this record. */
+	startedMs: number | null,
+	/**  Nothing is finished and nothing left the project yet. */
+	startCanBeUndone: boolean,
 } | null, IdeError>(__TAURI_INVOKE("factory_snapshot")),
 	/**  The standup of today, or of an earlier day (`2026-12-22`) as it last was. */
 	factoryStandup: (range: StandupRange, day: string | null) => typedError<Standup, IdeError>(__TAURI_INVOKE("factory_standup", { range, day })),
-	factoryTask: (task: number) => typedError<TaskDetail, IdeError>(__TAURI_INVOKE("factory_task", { task })),
+	/**  Lets a start that waits at a limit go past it, this once. */
+	factoryStartNow: (id: string) => typedError<null, IdeError>(__TAURI_INVOKE("factory_start_now", { id })),
+	factoryTask: (task: number) => typedError<TaskDetail_Serialize, IdeError>(__TAURI_INVOKE("factory_task", { task })),
 	/**  The sessions of a task as an OpenTelemetry trace (the JSON of OTLP). */
 	factoryTaskTrace: (task: number) => typedError<string, IdeError>(__TAURI_INVOKE("factory_task_trace", { task })),
 	/**  Stops the members at a saved step and turns the factory off. Its files and record stay. */
 	factoryTurnOff: () => typedError<null, IdeError>(__TAURI_INVOKE("factory_turn_off")),
 	/**  Turns the factory on again with its record; `fresh` sets that aside for a new setup. */
 	factoryTurnOn: (fresh: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("factory_turn_on", { fresh })),
+	/**  Takes the start back, as long as nothing is finished and nothing has left the project. */
+	factoryUndoStart: () => typedError<null, IdeError>(__TAURI_INVOKE("factory_undo_start")),
+	/**  What undoing the start would remove and what stays. Changes nothing. */
+	factoryUndoStartPreview: () => typedError<StartUndo, IdeError>(__TAURI_INVOKE("factory_undo_start_preview")),
+	/**
+	 *  Where the record of a factory from an earlier OpenIDEA is kept as it was, after this one brought
+	 *  it up to date. Answered once.
+	 */
+	factoryUpgraded: () => typedError<string | null, IdeError>(__TAURI_INVOKE("factory_upgraded")),
 	/**  What the worktree of a task changes so far, committed or not. */
 	factoryWorkDiff: (task: number) => typedError<FactoryWorkDiff, IdeError>(__TAURI_INVOKE("factory_work_diff", { task })),
 	/**
@@ -2003,20 +2084,23 @@ export const commands = {
 	/**  The Java version the window's jdtls needs; `None` while it isn't installed or doesn't tell. */
 	jdtlsRequiredJava: () => typedError<number | null, IdeError>(__TAURI_INVOKE("jdtls_required_java")),
 	/**
-	 *  The issue's latest events (status moves, assignee, fix version, sprint, description and
-	 *  criteria edits, comments), newest first, at most `limit` (5 when left out). Read-only.
+	 *  The issue's latest events (when it was created, status moves, priority, assignee, fix version,
+	 *  sprint, description and criteria edits, attachments, links, comments), newest first, at most
+	 *  `limit` (5 when left out, never more than 200). Read-only.
 	 */
 	jiraActivity: (baseUrl: string | null, key: string, limit: number | null) => typedError<JiraActivity[], IdeError>(__TAURI_INVOKE("jira_activity", { baseUrl, key, limit })),
 	/**
-	 *  Adds a comment written in Markdown, converted to wiki markup. Writes to Jira: only from a
-	 *  button the user clicked.
+	 *  Adds a comment written in Markdown, converted to wiki markup, and answers it as Jira keeps it.
+	 *  Writes to Jira: only from a button the user clicked.
 	 */
-	jiraAddComment: (baseUrl: string | null, key: string, markdown: string) => typedError<null, IdeError>(__TAURI_INVOKE("jira_add_comment", { baseUrl, key, markdown })),
+	jiraAddComment: (baseUrl: string | null, key: string, markdown: string) => typedError<JiraComment, IdeError>(__TAURI_INVOKE("jira_add_comment", { baseUrl, key, markdown })),
 	/**  Which site the window's Jira commands use and whether a token is saved for it. */
 	jiraAuthStatus: (baseUrl: string | null) => typedError<JiraAuthStatus, IdeError>(__TAURI_INVOKE("jira_auth_status", { baseUrl })),
 	jiraClearPat: (baseUrl: string) => typedError<null, IdeError>(__TAURI_INVOKE("jira_clear_pat", { baseUrl })),
 	/**  Converts between Jira wiki markup and Markdown; `lossy` names what did not convert cleanly. */
 	jiraConvert: (text: string, to: JiraWikiTarget) => typedError<JiraConversion, IdeError>(__TAURI_INVOKE("jira_convert", { text, to })),
+	/**  Deletes a comment of the user's own. Writes to Jira: only from a button the user clicked. */
+	jiraDeleteComment: (baseUrl: string | null, key: string, id: string) => typedError<null, IdeError>(__TAURI_INVOKE("jira_delete_comment", { baseUrl, key, id })),
 	/**
 	 *  An issue with its whole conversation, linked issues, sub-tasks, attachments and web pages
 	 *  (Confluence and others). Changes nothing in Jira. When Jira can't be read, what was read last
@@ -3335,6 +3419,8 @@ export const commands = {
 	runGradleInitScript: (name: string, text: string) => typedError<string, IdeError>(__TAURI_INVOKE("run_gradle_init_script", { name, text })),
 	/**  Writes the Gradle init script adding `jvm_args` to the JVMs the build forks; returns its path. */
 	runGradleJvmArgsScript: (jvmArgs: string[]) => typedError<string, IdeError>(__TAURI_INVOKE("run_gradle_jvm_args_script", { jvmArgs })),
+	/**  Gives a run back to the agent that started it, while that one still works on the task. */
+	runHandBack: (id: RunId) => typedError<RunInfo, IdeError>(__TAURI_INVOKE("run_hand_back", { id })),
 	/**  Configurations read from `source`, not saved; names already in `existing` are skipped. */
 	runImportConfigs: (source: RunImportSource, existing: RunConfig_Deserialize[]) => typedError<RunImport_Serialize, IdeError>(__TAURI_INVOKE("run_import_configs", { source, existing })),
 	/**  Project files run configurations can be imported from (`.vscode/launch.json`). */
@@ -3345,6 +3431,11 @@ export const commands = {
 	 */
 	runJvmThreadDump: (id: RunId, token: string | null) => typedError<JvmThreadsResult, IdeError>(__TAURI_INVOKE("run_jvm_thread_dump", { id, token })),
 	runList: () => __TAURI_INVOKE<RunInfo[]>("run_list"),
+	/**
+	 *  The runs of this window's project and of its worktrees that have not ended, whoever started
+	 *  them, and the starts that wait for room (`running` is false, and there is no process).
+	 */
+	runPlaceList: () => typedError<RunInfo[], IdeError>(__TAURI_INVOKE("run_place_list")),
 	/**
 	 *  Whether the app a run started answers at `url` yet: a TCP connection to its port. TLS isn't
 	 *  negotiated, so a self-signed development certificate makes no difference. Only loopback
@@ -3360,11 +3451,13 @@ export const commands = {
 	runRunning: () => typedError<RunInfo[], IdeError>(__TAURI_INVOKE("run_running")),
 	runSaveConfigs: (configs: RunConfig_Deserialize[], removedDetectedIds: string[] | null) => typedError<null, IdeError>(__TAURI_INVOKE("run_save_configs", { configs, removedDetectedIds })),
 	runSaveTemplates: (templates: RunConfig_Deserialize[]) => typedError<null, IdeError>(__TAURI_INVOKE("run_save_templates", { templates })),
-	runStart: (config: RunConfig_Deserialize, onOutput: Channel<OutputChunk>, request: number | null) => typedError<RunInfo, IdeError>(__TAURI_INVOKE("run_start", { config, onOutput, request })),
+	runStart: (config: RunConfig_Deserialize, place: string | null, onOutput: Channel<OutputChunk>, request: number | null) => typedError<RunInfo, IdeError>(__TAURI_INVOKE("run_start", { config, place, onOutput, request })),
 	runStdin: (id: RunId, data: string) => typedError<null, IdeError>(__TAURI_INVOKE("run_stdin", { id, data })),
 	runStop: (id: RunId) => typedError<null, IdeError>(__TAURI_INVOKE("run_stop", { id })),
 	/**  The environment runs inherit when "Include system environment variables" is on. */
 	runSystemEnv: () => __TAURI_INVOKE<{ [key in string]: string }>("run_system_env"),
+	/**  Makes a run an agent started the person's: no agent stops, restarts or replaces it. */
+	runTakeOver: (id: RunId) => typedError<RunInfo, IdeError>(__TAURI_INVOKE("run_take_over", { id })),
 	/**  Configuration templates: per-type defaults applied to new configurations. */
 	runTemplates: () => typedError<RunConfig_Serialize[], IdeError>(__TAURI_INVOKE("run_templates")),
 	/**
@@ -4299,7 +4392,7 @@ export const commands = {
 	 */
 	vcsReword: (repo: string | null, commit: string, message: string) => typedError<HeadChange, IdeError>(__TAURI_INVOKE("vcs_reword", { repo, commit, message })),
 	vcsRollbackSubmodules: (paths: string[], source: SubmoduleRollbackSource, restoreCheckout: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("vcs_rollback_submodules", { paths, source, restoreCheckout })),
-	/**  The project's repositories, the primary one first. */
+	/**  The project's repositories, the primary one first, and the worktrees its windows show. */
 	vcsRoots: () => typedError<VcsRoot[], IdeError>(__TAURI_INVOKE("vcs_roots")),
 	/**
 	 *  Whether `path` is a checkout of the window's project repository (its main working tree or a
@@ -4321,6 +4414,13 @@ export const commands = {
 	/**  Shelve Changes: saves the changes of `paths` as a patch on the shelf and reverts them. */
 	vcsShelve: (name: string, paths: string[]) => typedError<ShelvedChangeList, IdeError>(__TAURI_INVOKE("vcs_shelve", { name, paths })),
 	vcsShelves: () => typedError<ShelvedChangeList[], IdeError>(__TAURI_INVOKE("vcs_shelves")),
+	/**
+	 *  The window shows the worktree at `root` instead of the project's own folder, or the project again
+	 *  when `None`: the worktree's repository, changes and history follow, and end with it. `root` is a
+	 *  worktree of a repository of the project, or the folder in one that stands for the project.
+	 *  Answers with the root of the worktree's repository.
+	 */
+	vcsShowPlace: (root: string | null) => typedError<string | null, IdeError>(__TAURI_INVOKE("vcs_show_place", { root })),
 	/**  The effective signing settings for one registered Git repository. */
 	vcsSigningConfig: (repo: string) => typedError<GitSigningConfig, IdeError>(__TAURI_INVOKE("vcs_signing_config", { repo })),
 	/**  Lists SSH public keys from ssh-agent and `~/.ssh` for SSH commit signing. */
@@ -9280,6 +9380,25 @@ export type BuildKind =
 /**  Package the outputs (`package`, `assemble`, `cargo build --release`, `npm run build`). */
 "artifacts";
 
+/**  What is known about the last build of one folder: the project's or a worktree's. */
+export type BuildMark = {
+	root: string,
+	running: boolean,
+	/**  How far the running build is, 0 to 1, when its tool says so. */
+	share: number | null,
+	result: BuildResultKind | null,
+	endedMs: number | null,
+	by: RunOwner | null,
+	/**  The errors of a failed build, at most 20. Empty for a command an agent ran. */
+	problems: BuildProblem[],
+	/**  Errors left out of `problems`. */
+	more: number,
+	/**  The name of a file that changed after the build ended. */
+	changedSince: string | null,
+	/**  `false`: there is no record of a build. */
+	known: boolean,
+};
+
 /**  A compiler message in IDE coordinates (0-based line, UTF-16 column). */
 export type BuildMessage = {
 	severity: Severity,
@@ -9314,6 +9433,15 @@ export type BuildPolicy =
  */
 "makeAndContinueOnErrors";
 
+/**  An error of a build, in IDE coordinates (0-based line, UTF-16 column). */
+export type BuildProblem = {
+	/**  Relative to the folder that was built; absolute for a file outside it. */
+	file: string | null,
+	line: number | null,
+	column: number | null,
+	message: string,
+};
+
 export type BuildResult = {
 	system: BuildSystem,
 	title: string,
@@ -9323,6 +9451,8 @@ export type BuildResult = {
 	durationMs: number | null,
 	messages: BuildMessage[],
 };
+
+export type BuildResultKind = "passed" | "failed" | "stopped";
 
 /**  Build, Execution, Deployment › Compiler. */
 export type BuildSettings = {
@@ -9343,6 +9473,8 @@ export type BuildSettings = {
 	 */
 	javacOptions?: string,
 };
+
+export type BuildState = "running" | "passed" | "failed";
 
 /**
  *  The sync of one Gradle build, as the Build tool window's Sync tab shows it: when it started,
@@ -10024,6 +10156,8 @@ export type CleanupReceipt = {
 	reclaimed: CleanupLine[],
 	kept: CleanupLine[],
 	leftAlone: CleanupLine[],
+	/**  In a preview: what the choice to remove old saved files would free; `None` when there are none. */
+	oldSavedBytes?: number | null,
 };
 
 export type ClearCachesResult = {
@@ -10256,6 +10390,19 @@ export type CommitApplySource = {
 	authorDate: string | null,
 };
 
+/**  Why nobody sorted the person's own changes, so that they are one commit. */
+export type CommitFallback = "notInstalled" | "notSignedIn" | "noAnswer";
+
+export type CommitFileState = "added" | "modified" | "deleted" | "renamed";
+
+/**  One commit for each concern, or one for each hand-over. */
+export type CommitGroup = "concern" | "handOver";
+
+export type CommitLastLine = "nothing" | "signedOff" | "coAuthored";
+
+/**  `History`: as the last commits of the project are written. */
+export type CommitMessageStyle = "history" | "conventional" | "subjectAndReason";
+
 export type CommitMessages = {
 	template: string | null,
 	prepared: string | null,
@@ -10321,6 +10468,19 @@ export type CommitProblem = {
 	range: Range | null,
 };
 
+/**  Why planned commits were not made. */
+export type CommitRefusal = 
+/**  The file holds a secret that nobody said is none. */
+"secretUnanswered" | 
+/**  The file got a secret while it was committed. */
+"secretAdded" | "secretInMessage" | 
+/**  In the author or the date. */
+"secretInAuthor" | 
+/**  The files, the branch or its commit are not as they were planned. */
+"changedSincePlan" | "nothingToCommit" | 
+/**  Two repositories of the project are at the same commit, so nobody can tell which is meant. */
+"twoRepositories";
+
 /**  What a plugin asks of a window's Commit view. */
 export type CommitRequest = 
 /**
@@ -10330,6 +10490,16 @@ export type CommitRequest =
 { kind: "selection" } | 
 /**  Replace the message if the draft is still at `revision`. */
 { kind: "setMessage"; revision: number; message: string };
+
+/**  What the Committer keeps to. */
+export type CommitRules = {
+	/**  Patterns that are never in a commit. */
+	never: string[],
+	largerThanKb: number,
+	group: CommitGroup,
+	message: CommitMessageStyle,
+	lastLine: CommitLastLine,
+};
 
 /**
  *  What a window's Commit view would commit: per repository, the options
@@ -10420,6 +10590,32 @@ export type CommitSettings = {
 	/**  Show the Generate Commit Message with Agent button above the commit message. */
 	agentButton?: boolean,
 };
+
+export type CommitSheet = {
+	state: CommitState,
+	/**  The candidate it belongs to. */
+	candidate: string | null,
+	commits: SheetCommit[],
+	left: LeftFile[],
+	/**  Files that are not sorted yet. */
+	sorting: SheetFile[],
+	/**  Paths the Committer adds now. */
+	adding: string[],
+	/**  The open question that belongs to it ([`Decision::id`]). */
+	decision: string | null,
+	note: string | null,
+	/**  The last move that can be taken back. */
+	undo: string | null,
+	/**  Pushed: its commits stay as they are. */
+	pushed: boolean,
+	atMs: number,
+};
+
+/**
+ *  `Asks`: a file waits for the person and stays out meanwhile. `HeldBack`: nothing goes on
+ *  before they answer.
+ */
+export type CommitState = "sorting" | "ready" | "asks" | "heldBack";
 
 export type Commit_Deserialize = {
 	id: string,
@@ -12357,6 +12553,8 @@ export type Delegation = {
 	leadMayAddTasks: boolean,
 	leadMayAddSpecialists: boolean,
 	landing?: LandingMode,
+	commit?: CommitRules,
+	ownFiles?: OwnFiles,
 };
 
 /**  A deleted local branch, enough to restore it (IDEA's "Restore" notification action). */
@@ -13884,7 +14082,14 @@ report?: PushReport | null } |
  *  An item could not be moved to the Trash (or the system has none) and is still in place;
  *  the message gives the reason. Deleting it permanently is the user's decision.
  */
-{ type: "trashUnavailable" };
+{ type: "trashUnavailable" } | 
+/**
+ *  The commits the person planned were not made, and nothing changed. What Git or a hook
+ *  refused has no such detail.
+ */
+{ type: "commitRefused"; why: CommitRefusal; 
+/**  The file it is about, as the plan names it. */
+file: string | null };
 
 export type ErrorKind = "notFound" | "alreadyExists" | "permissionDenied" | "invalidInput" | 
 /**  The requested state is stale; the UI must use the current snapshot. */
@@ -13935,6 +14140,8 @@ export type EventKind = "document-changed" | "websocket-ready" | "file-closed" |
 "http-environment-changed" | "scheduled" | 
 /**  A timer the plugin set with `events.schedule` fired (API 1.21); delivered without subscribing. */
 "timer";
+
+export type EvidenceKind = "ticket" | "branch" | "commit" | "pullRequest" | "conversation" | "document" | "file" | "comment";
 
 export type ExceptionClassBreakpoint = {
 	id: string,
@@ -14181,7 +14388,15 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 /**  Answers a suggestion of Health ([`HealthSuggestion::id`]). */
 { type: "answerSuggestion"; suggestion: string; answer: SuggestionAnswer } | 
 /**  Puts back what was removed in Health ([`HealthRule::id`]). */
-{ type: "putBack"; rule: string } | { type: "dismissRecap" } | { type: "dismissResumed" } | 
+{ type: "putBack"; rule: string } | 
+/**  Answers a proposed rule ([`RuleProposal::id`]). */
+{ type: "answerRule"; proposal: string; accept: boolean } | 
+/**  Takes the answer back: the rule and the proposal are as they were. */
+{ type: "reopenRule"; proposal: string } | 
+/**  New words of the person for a rule in effect ([`HealthRule::id`]). They hold at once. */
+{ type: "rewordRule"; rule: string; text: string } | 
+/**  The words a rule had before. */
+{ type: "undoWording"; rule: string } | { type: "dismissRecap" } | { type: "dismissResumed" } | 
 /**
  *  A question about the standup or a wish how it should read, for the Lead. `task` or `section`
  *  is what it is about; the whole standup without either.
@@ -14190,12 +14405,24 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 /**  The Lead writes the standup again. */
 { type: "standupRefresh"; range: StandupRange } | 
 /**  Remembered for the next standups; every section without `section`. */
-{ type: "standupForm"; section: StandupSectionId | null; short: boolean | null; people: boolean | null } | { type: "standupForget"; wish: string } | { type: "standupRemoveNote"; note: string } | { type: "cleanUp" } | { type: "post"; task: number | null; text: string; replyTo: string | null; proof: Proof[]; pin: Pin | null } | 
+{ type: "standupForm"; section: StandupSectionId | null; short: boolean | null; people: boolean | null } | { type: "standupForget"; wish: string } | { type: "standupRemoveNote"; note: string } | { type: "cleanUp"; 
+/**  Also the person's saved uncommitted files older than 30 days. Only the person may ask. */
+oldSaved?: boolean } | { type: "post"; task: number | null; text: string; replyTo: string | null; proof: Proof[]; pin: Pin | null } | 
 /**
  *  The person writes to the Lead, from wherever they are. It stays in the one conversation
  *  with the Lead, whichever task it is about.
  */
 { type: "askLead"; text: string; about: TalkAbout | null; proof: Proof[] } | 
+/**  The person asks in the conversation of a task: the Lead, unless the text names a member. */
+{ type: "askInTask"; task: number; text: string; about: TalkAbout | null; proof: Proof[] } | 
+/**  The person wants the overview of a task in other words: `text`, `tone` or both. */
+{ type: "overviewAsk"; task: number; text: string; tone: OverviewTone | null } | 
+/**  The Lead's words for it. */
+{ type: "overviewWrite"; task: number; lines: OverviewLine[] } | 
+/**  The words before the last ones. */
+{ type: "overviewUndo"; task: number } | 
+/**  The Lead's first words. */
+{ type: "overviewFirst"; task: number } | 
 /**  The Lead passes on what the person wrote in `message` to the team of `task`. */
 { type: "passToTeam"; task: number; text: string; message: string } | { type: "editMessage"; message: string; text: string } | 
 /**  Sends the drafted pins of a task as one request: the next round. */
@@ -14211,7 +14438,9 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 /**  The team does what the comment asks and drafts the reply. */
 { type: "commentSend"; task: number; comment: string; note: string | null } | 
 /**  Posts the draft that waits, as the person. */
-{ type: "commentPost"; task: number; comment: string; resolve: boolean } | { type: "commentDiscard"; task: number; comment: string } | { type: "commentThread"; task: number; comment: string; status: TaskThreadStatus } | { type: "commentLike"; task: number; comment: string; liked: boolean } | 
+{ type: "commentPost"; task: number; comment: string; resolve: boolean } | 
+/**  Posts new words of the person in Jira or on the pull request at once; the Lead is not asked. */
+{ type: "commentPostNow"; task: number; source: TaskCommentSource; text: string; replyTo: string | null } | { type: "commentDiscard"; task: number; comment: string } | { type: "commentThread"; task: number; comment: string; status: TaskThreadStatus } | { type: "commentLike"; task: number; comment: string; liked: boolean } | 
 /**  Changes a comment of the person's, or their `reply` under one. */
 { type: "commentEdit"; task: number; comment: string; reply: string | null; text: string } | { type: "commentDelete"; task: number; comment: string; reply: string | null } | 
 /**  A member's note on a line of the task's change; `line` is 0-based. */
@@ -14221,7 +14450,11 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 /**  The Lead read the person's draft. */
 { type: "commentCheck"; task: number; comment: string; fine: boolean; note: string } | 
 /**  What the team does about a comment, for the person. */
-{ type: "commentReport"; task: number; comment: string; doing: string; done: boolean; decision: string | null } | { type: "addTask"; task: NewTask } | { type: "editTask"; task: number; revision: number; change: TaskChange } | { type: "orderPlanned"; tasks: number[] } | { type: "setAside"; task: number; reason: string } | { type: "takeBack"; task: number } | 
+{ type: "commentReport"; task: number; comment: string; doing: string; done: boolean; decision: string | null } | { type: "commitInclude"; task: number; paths: string[] } | { type: "commitLeaveOut"; task: number; paths: string[] } | { type: "commitDiscard"; task: number; paths: string[] } | { type: "commitMoveToTask"; task: number; paths: string[] } | { type: "commitMessage"; task: number; commit: string; message: string } | 
+/**  What was found in the file is no secret. `prints`: which finds ([`SecretFound::print`]). */
+{ type: "commitNotSecret"; task: number; path: string; prints: string[] } | 
+/**  Takes back the move [`CommitSheet::undo`] names. */
+{ type: "commitUndo"; task: number; undo: string } | { type: "addTask"; task: NewTask } | { type: "editTask"; task: number; revision: number; change: TaskChange } | { type: "orderPlanned"; tasks: number[] } | { type: "setAside"; task: number; reason: string } | { type: "takeBack"; task: number } | 
 /**
  *  Closes tasks because the person said they are done. Nothing is merged and no check passes by
  *  it. The Lead names the person's `message` that asks for it; the person needs none.
@@ -14235,8 +14468,15 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 { type: "takeMerge"; task: number } | 
 /**  A Tester runs these checks of the newest candidate again; all of them when none is named. */
 { type: "runChecks"; task: number; checks: string[] } | 
-/**  A Jira ticket on the board becomes the team's work. */
+/**  A Jira ticket on the board, or other work of the person, becomes the team's. */
 { type: "handToTeam"; task: number } | 
+/**
+ *  Takes back what [`FactoryAction::HandToTeam`] gave: the card is the person's again, as it was.
+ *  Refused once the team has begun.
+ */
+{ type: "takeFromTeam"; task: number } | 
+/**  Work that was taken off its ticket belongs to it again ([`TicketWork::id`]). */
+{ type: "putBackWork"; task: number; work: string } | 
 /**  The person saw what changed outside on these cards; on every card when none is named. */
 { type: "markSeen"; tasks: number[] } | 
 /**  The person asks the Lead for a comment to post on a Jira ticket, or where it is in the code. */
@@ -14275,11 +14515,15 @@ defects?: NewDefect[] } |
 /**  A Lead or the scheduler asks the host to integrate a proven candidate. */
 { type: "land"; task: number } | { type: "assignEdit"; edit: string; task: number | null } | { type: "recreateWorkspace"; task: number } | 
 /**  The MCP servers the agents of this task work without, from their next turn on. */
-{ type: "setTaskServers"; task: number; off: string[] } | { type: "askAccess"; task: number; action: string; target: string; why: string } | { type: "answerAccess"; grant: string; revision: number; answer: GrantAnswer; note: string | null } | { type: "revokeAccess"; grant: string } | { type: "askPerson"; decision: NewDecision } | { type: "recordChange"; task: number | null; what: string; why: string; wouldAsk: string | null } | { type: "addSpecialist"; name: string; responsibility: string; tools: string[] } | { type: "replaceMember"; member: string; reason: string } | { type: "setModel"; member: string; model: string; effort: string | null; reason: string } | 
+{ type: "setTaskServers"; task: number; off: string[] } | { type: "askAccess"; task: number; action: string; target: string; why: string } | { type: "answerAccess"; grant: string; revision: number; answer: GrantAnswer; note: string | null } | { type: "revokeAccess"; grant: string } | 
+/**  Undoes [`FactoryAction::RevokeAccess`] while the access would still last. */
+{ type: "giveBackAccess"; grant: string } | { type: "askPerson"; decision: NewDecision } | { type: "recordChange"; task: number | null; what: string; why: string; wouldAsk: string | null } | { type: "addSpecialist"; name: string; responsibility: string; tools: string[] } | { type: "replaceMember"; member: string; reason: string } | { type: "setModel"; member: string; model: string; effort: string | null; reason: string } | 
 /**  Everything the plan puts in scope is delivered: each line with the tasks that prove it. */
 { type: "finishGoal"; items: GoalItem[]; note: string } | 
 /**  Keeps something for whoever does similar work. */
 { type: "remember"; text: string; why: string; paths: string[]; task: number | null } | { type: "forgetLesson"; lesson: string } | 
+/**  The Lead proposes what the person wants from now on; new words for `rule` when it is set. */
+{ type: "proposeRule"; rule: string | null; name: string; group: RuleGroup; text: string; message: string | null } | 
 /**  The Lead's sentences for the standup. A task or place the record does not have is refused. */
 { type: "standupWrite"; text: StandupText } | { type: "setSkill"; skill: string; enabled: boolean; byNameOnly: boolean; roles: Role[] } | { type: "updateSkill"; skill: string } | { type: "rollBackSkill"; skill: string; digest: string } | { type: "chooseSkill"; name: string; skill: string } | { type: "designFrameSave"; frame: DesignFrame } | { type: "designFrameMove"; frame: string; x: number; y: number } | { type: "designFrameRemove"; frame: string } | { type: "designHold"; frame: string; hold: boolean } | { type: "designPageAdd"; title: string; task: number | null } | { type: "designComment"; page: string; frame: string | null; x: number; y: number; text: string } | { type: "designReply"; comment: string; text: string } | { type: "designResolve"; comment: string } | { type: "designChoose"; page: string; option: string; 
 /**  What to change in it, for the Designer and the task. */
@@ -14394,6 +14638,22 @@ export type FactoryProofData = {
 	path: IpcPath,
 };
 
+/**  Why the branch of a task should not leave this computer yet. */
+export type FactoryPushHold = 
+/**  A commit on the way holds a secret in `place`: a file, or a file with its line. */
+{ kind: "secret"; task: number; place: string } | 
+/**  The message of a commit on the way holds one. */
+{ kind: "message"; task: number } | 
+/**  It could not be found out. */
+{ kind: "unknown"; task: number; why: string };
+
+/**  The tags of a push. Those that only follow its branch need no look: their commits go with the branch. */
+export type FactoryPushTags = 
+/**  This one, and no branch. */
+{ kind: "one"; name: string } | 
+/**  All of the repository, along with a branch. */
+{ kind: "all" };
+
 /**  What happens to a factory that works on this computer when the app quits. */
 export type FactoryQuitPolicy = "ask" | 
 /**  The background service goes on with the work. */
@@ -14481,10 +14741,15 @@ export type FactorySnapshot_Deserialize = {
 	outside?: OutsideReading | null,
 	/**  What the Lead wrote down about Jira tickets. */
 	tickets?: TicketNotes_Deserialize[],
-	/**  Suggestions that wait in Health. */
+	/**  Suggestions and proposed rules that wait in Health. */
 	healthWaiting?: number,
 	/**  Designs with options that wait for the person. */
 	designsWaiting?: number,
+	rulesInEffect?: number,
+	/**  When the factory was started; `None` for one that is older than this record. */
+	startedMs?: number | null,
+	/**  Nothing is finished and nothing left the project yet. */
+	startCanBeUndone?: boolean,
 };
 
 /**  The whole factory as the window shows it; read again after `IdeEvent::FactoryChanged`. */
@@ -14530,10 +14795,15 @@ export type FactorySnapshot_Serialize = {
 	outside: OutsideReading | null,
 	/**  What the Lead wrote down about Jira tickets. */
 	tickets: TicketNotes_Serialize[],
-	/**  Suggestions that wait in Health. */
+	/**  Suggestions and proposed rules that wait in Health. */
 	healthWaiting: number,
 	/**  Designs with options that wait for the person. */
 	designsWaiting: number,
+	rulesInEffect: number,
+	/**  When the factory was started; `None` for one that is older than this record. */
+	startedMs: number | null,
+	/**  Nothing is finished and nothing left the project yet. */
+	startCanBeUndone: boolean,
 };
 
 /**  The work in a task's worktree before it is handed over. */
@@ -14542,6 +14812,11 @@ export type FactoryWorkDiff = {
 	base: string,
 	/**  The unified diff from there to the files as they are now. */
 	diff: string,
+};
+
+export type FailingTest = {
+	name: string,
+	why: string | null,
 };
 
 /**
@@ -14860,6 +15135,14 @@ export type FindingChange = {
 	tag: ReviewTag | null,
 };
 
+export type FirstCommitFile = {
+	path: string,
+	folder: boolean,
+	wanted: boolean,
+	/**  Why it is not. */
+	why: string | null,
+};
+
 /**  How the board is doing, in one line. */
 export type Flow = {
 	/**  `flowing`, `held`, `paused`, `idle` or `overnight`. */
@@ -14968,6 +15251,15 @@ export type FoldingSettings = {
 	goShortBlocks?: boolean,
 };
 
+/**  A file the team keeps to: instructions, a list of plans, a skill. */
+export type FollowedFile = {
+	path: string,
+	lines: number | null,
+	/**  Open points in it. */
+	items: number | null,
+	skill: boolean,
+};
+
 /**
  *  One installed family. `monospaced` is the font system's own flag (fixed
  *  pitch; on Linux also fontconfig's dual-width CJK monospace).
@@ -15035,6 +15327,15 @@ export type ForwardedPort = {
 	host: string | null,
 };
 
+export type FoundEvidence = {
+	id: string,
+	kind: EvidenceKind,
+	text: string,
+	/**  "6 commits", "same files". */
+	meta: string | null,
+	url: string | null,
+};
+
 export type FoundState = "toDo" | "started" | "delivered" | "verified";
 
 /**  A card worked out from the project's history. */
@@ -15053,7 +15354,29 @@ export type FoundTask = {
 	/**  The history is incomplete. */
 	partial: boolean,
 	accepted: boolean,
+	/**  Whose it is after the start. */
+	whose?: FoundWhose,
+	column?: TaskState,
+	/**  Why the Lead would start with it, or leaves it, in one sentence. */
+	reason?: string | null,
+	/**  Its place in the Lead's plan. */
+	order?: number | null,
+	/**  What the person did for it so far. */
+	work?: OwnWork | null,
+	/**  Its ticket. */
+	key?: string | null,
+	/**  The ticket's status in the tracker's own word. */
+	status?: string | null,
+	assignee?: string | null,
+	/**  Checks the Lead drafted. */
+	drafted?: string[],
+	/**  Where it came from, one by one. */
+	evidence?: FoundEvidence[],
+	/**  The number its card gets at the start. */
+	number?: number | null,
 };
+
+export type FoundWhose = "team" | "you" | "other";
 
 /**  One occurrence of a duplicated code fragment. */
 export type Fragment = {
@@ -15504,6 +15827,8 @@ export type GitSigningEdit = {
 	format: string | null,
 };
 
+export type GitState = "ready" | "noRepository" | "noCommit";
+
 /**  Settings › Version Control › GitHub (`vcs.github`). */
 export type GithubSettings = {
 	/**
@@ -15782,6 +16107,8 @@ export type Health = {
 	keptIn: string,
 	/**  Whether that file has anything to say yet. */
 	kept: boolean,
+	/**  Rules and wordings of the Lead that wait for the person. */
+	proposals?: RuleProposal[],
 };
 
 /**
@@ -15806,7 +16133,9 @@ export type HealthAbout =
 /**  The person always allows it. */
 { type: "asked"; role: Role; action: string; target: string } | 
 /**  It is always declined. */
-{ type: "refused"; action: string; target: string } | { type: "tool"; what: string };
+{ type: "refused"; action: string; target: string } | { type: "tool"; what: string } | 
+/**  The Committer left files like this out `times` times. */
+{ type: "leftOut"; pattern: string; times: number };
 
 /**  One line of what the record says. `ms`: how long, where the lines are compared. */
 export type HealthEvidence = {
@@ -15818,7 +16147,7 @@ export type HealthEvidence = {
 };
 
 /**  Which one setting a suggestion changes. */
-export type HealthFixKind = "check" | "rule" | "member" | "access" | "skill";
+export type HealthFixKind = "check" | "rule" | "member" | "access" | "skill" | "ignore";
 
 /**  A lesson the factory drew by itself: it can be forgotten. */
 export type HealthLesson = {
@@ -15889,6 +16218,18 @@ export type HealthRule = {
 	tasks: number[],
 	before: HealthMeasure,
 	since: HealthMeasure,
+	/**  At most 60 characters; `None` for a rule of an earlier version. */
+	name?: string | null,
+	/**  `None` counts as [`RuleGroup::Work`]. */
+	group?: RuleGroup | null,
+	/**  Exactly what agents read. */
+	text?: string | null,
+	suggestedBy?: string | null,
+	/**  Tasks that began since it has these words. */
+	ranUnder?: number | null,
+	rewordedMs?: number | null,
+	/**  Earlier wordings, the newest last. */
+	earlier?: RuleWording[],
 };
 
 /**  How something in effect is taken back: as a recorded change, a proposal or a lesson. */
@@ -16861,6 +17202,13 @@ label?: string | null; status: ServerStatus; message: string | null }) & { actio
 /**  Another window of the project opened a terminal: this one shows it too. */
 ({ type: "terminalOpened"; terminal: TerminalId; title: string }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | ({ type: "terminalExited"; terminal: TerminalId; code: number | null }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | ({ type: "runExited"; run: RunId; code: number | null }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**
+ *  A run of the project or one of its worktrees started, stopped, waits or changed hands
+ *  (`run_place_list`), whoever started it; `root` is the folder the run belongs to.
+ */
+({ type: "runsChanged"; root: string }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+/**  What is known about the last build of the folder `root` changed. */
+({ type: "buildsChanged"; root: string }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+/**
  *  Something happened in a checkout of the window's project that the window doesn't show
  *  (the checkout keeps running in the background): the window tells the user and offers to
  *  switch there.
@@ -17070,6 +17418,13 @@ label?: string | null; status: ServerStatus; message: string | null }) & { actio
 ({ type: "lspMessageRequestDone"; id: number }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  Another window of the project opened a terminal: this one shows it too. */
 ({ type: "terminalOpened"; terminal: TerminalId; title: string }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | ({ type: "terminalExited"; terminal: TerminalId; code: number | null }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | ({ type: "runExited"; run: RunId; code: number | null }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+/**
+ *  A run of the project or one of its worktrees started, stopped, waits or changed hands
+ *  (`run_place_list`), whoever started it; `root` is the folder the run belongs to.
+ */
+({ type: "runsChanged"; root: string }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+/**  What is known about the last build of the folder `root` changed. */
+({ type: "buildsChanged"; root: string }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**
  *  Something happened in a checkout of the window's project that the window doesn't show
  *  (the checkout keeps running in the background): the window tells the user and offers to
@@ -17896,13 +18251,17 @@ export type JiraActivity = {
 	from: string | null,
 	/**  The value after, when the event has one. */
 	to: string | null,
-	/**  A comment's first line. */
+	/**  A comment's first line; what a link says in Jira's words. */
 	text: string | null,
 	/**  The event on Jira: the comment, else the issue's history tab. */
 	url: string,
 };
 
-export type JiraActivityKind = "status" | "assignee" | "fixVersion" | "sprint" | "description" | "criteria" | "comment";
+export type JiraActivityKind = "status" | "assignee" | "fixVersion" | "sprint" | "description" | "criteria" | "comment" | "priority" | "created" | 
+/**  `to` is the file that was added, `from` the one that was removed. */
+"attachment" | 
+/**  `to` is the ticket that was linked, `from` the one that no longer is; `text` says how. */
+"link";
 
 export type JiraAttachment = {
 	id: string,
@@ -18840,6 +19199,37 @@ export type LeadChange = {
 	/**  It moved this ticket in Jira. */
 	ticket?: TicketStep | null,
 };
+
+export type LeftDecision = "included" | "leftOut" | "discarded" | "moved";
+
+export type LeftFile = {
+	file: SheetFile,
+	reason: LeftReason,
+	/**  The reason in one short sentence. */
+	why: string,
+	/**  Whose change it is, where that is known. */
+	by: string | null,
+	secrets: SecretFound[],
+	/**  What the person decided about it; `None` while they have not. */
+	decision: LeftDecision | null,
+	canDiscard: boolean,
+	/**  The task it became. */
+	movedTo: number | null,
+};
+
+/**  A folder with work that is not committed. */
+export type LeftFolder = {
+	path: string,
+	uncommitted: number,
+	/**  The project's own folder. */
+	here: boolean,
+};
+
+/**
+ *  Why a file is in no commit. `Made`: the team made it while it worked. `Yours`: the person
+ *  changed it by hand. `EitherWay`: it may belong to the task or not.
+ */
+export type LeftReason = "made" | "generated" | "notPartOfTask" | "yours" | "secret" | "eitherWay" | "tooLarge" | "onlySpaces";
 
 export type LegacyPasswordAction = "check" | "retry" | "removePlaintext";
 
@@ -20068,7 +20458,7 @@ export type McpUiRequest_Deserialize = ({ type: "confirm"; client: string; tool:
  *  The project is served without a window: the request shows in another project's window,
  *  which names it and keeps the keyboard focus where it is.
  */
-background?: boolean }) & { agent?: never; args?: never; branch?: never; breakpoint?: never; choices?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; remote?: never; repo?: never; run?: never; runs?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | ({ type: "openFile"; path: IpcPath; line: number | null; column: number | null; 
+background?: boolean }) & { agent?: never; args?: never; branch?: never; breakpoint?: never; choices?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; remote?: never; repo?: never; run?: never; runs?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | ({ type: "openFile"; path: IpcPath; line: number | null; column: number | null; 
 /**
  *  1-based end of the range to select, exclusive; the window and the host may be of
  *  different builds in remote development, so the newer fields default.
@@ -20077,45 +20467,47 @@ endLine?: number | null; endColumn?: number | null;
 /**  `None` preserves agent focus and otherwise focuses the editor. */
 focus?: boolean | null; 
 /**  `None` opens a regular tab. */
-preview?: boolean | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "agentRun"; name: string; command: string; cwd: IpcPath; env: { [key in string]: string }; target: McpAgentRunTarget; 
+preview?: boolean | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; place?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "agentRun"; name: string; command: string; cwd: IpcPath; env: { [key in string]: string }; target: McpAgentRunTarget; 
 /**  The agent session that started it, when an OpenIDEA agent task did. */
-agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; config?: never; criterion?: never; detail?: never; endColumn?: never; endLine?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "runConfiguration"; config: unknown; agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; config?: never; criterion?: never; detail?: never; endColumn?: never; endLine?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "runConfiguration"; config: unknown; agent?: McpRunAgent | null; 
+/**  The worktree the run belongs to (`run_start`'s `place`); absent for the project's own folder. */
+place?: string | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**  Start a run configuration in Debug mode as the IDE's Debug action would. */
-({ type: "debugConfiguration"; config: unknown }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "debugConfiguration"; config: unknown }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Sets one line breakpoint in the window's own list, by absolute editor path. The window
  *  applies the edit to its current list, so a user's pending edit is not overwritten.
  */
-({ type: "setBreakpoint"; path: string; breakpoint: McpBreakpoint }) & { agent?: never; args?: never; background?: never; branch?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "setBreakpoint"; path: string; breakpoint: McpBreakpoint }) & { agent?: never; args?: never; background?: never; branch?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Removes breakpoints from the window's own list. With no path, removes every line
  *  breakpoint; with a path but no line, removes all of that file's breakpoints.
  */
-({ type: "removeBreakpoints"; path: string | null; line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; message?: never; name?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "removeBreakpoints"; path: string | null; line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; message?: never; name?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**  Flushes the editor's pending breakpoint syncs before an agent reads the backend list. */
-({ type: "flushBreakpoints" }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "flushBreakpoints" }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Shows an HTML file an agent made for the user (a page, diagram, report, prototype) in the
  *  editor's built-in preview beside its text, without taking the focus. Answered once shown.
  */
-({ type: "showPreview"; path: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "showPreview"; path: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  One of Claude's built-in browser tools (`browser_navigate`, `browser_click`…), run in the
  *  window's browser tab: `args` are the tool's arguments. Answered with the tool's JSON result.
  */
 ({ type: "browser"; tool: string; args: unknown; 
 /**  The agent session calling, when an OpenIDEA agent task is (its site approvals show in its panel). */
-agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
+agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  One of the live game view's tools (`game_run`, `game_press`…), run in the window's Game tab:
  *  `args` are the tool's arguments. Answered with the tool's text or JSON result.
  */
-({ type: "game"; tool: string; args: unknown }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "game"; tool: string; args: unknown }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  One of the API testing tools (`send_request`, `run_flow`, `propose_flow`…), run by the
  *  Endpoints window: `args` are the tool's arguments. Answered with the tool's text result.
  */
-({ type: "api"; tool: string; args: unknown; agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "api"; tool: string; args: unknown; agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Prepares a commit for the agent session `agent` and leaves it to the user: the files
  *  collected into the session's changelist and ticked, the message set (a draft the user
@@ -20126,31 +20518,31 @@ agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint
  */
 ({ type: "prepareCommit"; message: string; 
 /**  Absolute paths; empty: every file the session changed. */
-files: IpcPath[]; agent: McpRunAgent }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; focus?: never; kind?: never; line?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+files: IpcPath[]; agent: McpRunAgent }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; focus?: never; kind?: never; line?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  The results of test runs in the Run tool window's test tree, once each run's results are
  *  complete (the window waits up to `wait_ms` for a run still reading its reports). `runs`:
  *  the runs' ids; empty: the latest run with tests. Answered with a JSON value.
  */
-({ type: "testResults"; runs: RunId[]; waitMs: number }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never } | 
+({ type: "testResults"; runs: RunId[]; waitMs: number }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never } | 
 /**
  *  "Rerun Failed Tests" of run `run` (none: the latest run with failed tests), prepared and
  *  not started: answered with a JSON value naming the run's tab (`session`) and the
  *  configurations that run only its failed tests (`configs`). The tool starts them itself.
  */
-({ type: "rerunFailedTests"; run: RunId | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "rerunFailedTests"; run: RunId | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Shows the backend terminal `terminal` an agent session runs commands in as a tab of the
  *  Terminal tool window named `title`, without taking the focus. Answered once shown.
  */
-({ type: "showTerminal"; terminal: TerminalId; title: string; cwd: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; text?: never; threadId?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "showTerminal"; terminal: TerminalId; title: string; cwd: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; text?: never; threadId?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Opens the IDE's Push dialog for the agent session `agent`, filled in with `remote` and
  *  `branch` (none: the dialog's defaults), and leaves the push to the user. Answered with a
  *  JSON outcome once there is one (`pushed`, `failed`, `declined`); the window reports one that
  *  comes after the request closed to the agent as its next message.
  */
-({ type: "preparePush"; repo: IpcPath | null; remote: string | null; branch: string | null; agent: McpRunAgent }) & { args?: never; background?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "preparePush"; repo: IpcPath | null; remote: string | null; branch: string | null; agent: McpRunAgent }) & { args?: never; background?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  An agent session's edit is about to land (stage before execute): a window that follows
  *  the session reveals where it lands first, without taking the focus, and answers once
@@ -20164,7 +20556,7 @@ kind: string;
 /**  The IDE window the call shows its work in (`editor`, `run`, `build`…). */
 surface: string; title: string; path: IpcPath | null; 
 /**  1-based, like every other MCP request. */
-line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; message?: never; name?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; target?: never; terminal?: never; text?: never; threadId?: never; waitMs?: never } | 
+line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; message?: never; name?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; target?: never; terminal?: never; text?: never; threadId?: never; waitMs?: never } | 
 /**
  *  An agent's reply in a comment thread the user started (`comment_reply`): shown in the
  *  thread, with numbered `choices` when the agent asks the user to pick one. Answered once
@@ -20177,7 +20569,7 @@ taskId: string | null;
  *  On a ticket tab's thread: an acceptance criterion the agent suggests, which the user
  *  adds to the ticket's local copy with a click (Add as criterion).
  */
-criterion?: string | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never };
+criterion?: string | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never };
 
 /**
  *  What a built-in MCP tool asks the project window for. `AgentRun` runs `command` (a shell
@@ -20193,7 +20585,7 @@ export type McpUiRequest_Serialize = ({ type: "confirm"; client: string; tool: s
  *  The project is served without a window: the request shows in another project's window,
  *  which names it and keeps the keyboard focus where it is.
  */
-background: boolean }) & { agent?: never; args?: never; branch?: never; breakpoint?: never; choices?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; remote?: never; repo?: never; run?: never; runs?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | ({ type: "openFile"; path: IpcPath; line: number | null; column: number | null; 
+background: boolean }) & { agent?: never; args?: never; branch?: never; breakpoint?: never; choices?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; remote?: never; repo?: never; run?: never; runs?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | ({ type: "openFile"; path: IpcPath; line: number | null; column: number | null; 
 /**
  *  1-based end of the range to select, exclusive; the window and the host may be of
  *  different builds in remote development, so the newer fields default.
@@ -20202,45 +20594,47 @@ endLine: number | null; endColumn: number | null;
 /**  `None` preserves agent focus and otherwise focuses the editor. */
 focus: boolean | null; 
 /**  `None` opens a regular tab. */
-preview: boolean | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "agentRun"; name: string; command: string; cwd: IpcPath; env: { [key in string]: string }; target: McpAgentRunTarget; 
+preview: boolean | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; place?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "agentRun"; name: string; command: string; cwd: IpcPath; env: { [key in string]: string }; target: McpAgentRunTarget; 
 /**  The agent session that started it, when an OpenIDEA agent task did. */
-agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; config?: never; criterion?: never; detail?: never; endColumn?: never; endLine?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "runConfiguration"; config: unknown; agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; config?: never; criterion?: never; detail?: never; endColumn?: never; endLine?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "runConfiguration"; config: unknown; agent?: McpRunAgent | null; 
+/**  The worktree the run belongs to (`run_start`'s `place`); absent for the project's own folder. */
+place?: string | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**  Start a run configuration in Debug mode as the IDE's Debug action would. */
-({ type: "debugConfiguration"; config: unknown }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "debugConfiguration"; config: unknown }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Sets one line breakpoint in the window's own list, by absolute editor path. The window
  *  applies the edit to its current list, so a user's pending edit is not overwritten.
  */
-({ type: "setBreakpoint"; path: string; breakpoint: McpBreakpoint }) & { agent?: never; args?: never; background?: never; branch?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "setBreakpoint"; path: string; breakpoint: McpBreakpoint }) & { agent?: never; args?: never; background?: never; branch?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Removes breakpoints from the window's own list. With no path, removes every line
  *  breakpoint; with a path but no line, removes all of that file's breakpoints.
  */
-({ type: "removeBreakpoints"; path: string | null; line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; message?: never; name?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "removeBreakpoints"; path: string | null; line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; message?: never; name?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**  Flushes the editor's pending breakpoint syncs before an agent reads the backend list. */
-({ type: "flushBreakpoints" }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "flushBreakpoints" }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Shows an HTML file an agent made for the user (a page, diagram, report, prototype) in the
  *  editor's built-in preview beside its text, without taking the focus. Answered once shown.
  */
-({ type: "showPreview"; path: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "showPreview"; path: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  One of Claude's built-in browser tools (`browser_navigate`, `browser_click`…), run in the
  *  window's browser tab: `args` are the tool's arguments. Answered with the tool's JSON result.
  */
 ({ type: "browser"; tool: string; args: unknown; 
 /**  The agent session calling, when an OpenIDEA agent task is (its site approvals show in its panel). */
-agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
+agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  One of the live game view's tools (`game_run`, `game_press`…), run in the window's Game tab:
  *  `args` are the tool's arguments. Answered with the tool's text or JSON result.
  */
-({ type: "game"; tool: string; args: unknown }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "game"; tool: string; args: unknown }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  One of the API testing tools (`send_request`, `run_flow`, `propose_flow`…), run by the
  *  Endpoints window: `args` are the tool's arguments. Answered with the tool's text result.
  */
-({ type: "api"; tool: string; args: unknown; agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "api"; tool: string; args: unknown; agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Prepares a commit for the agent session `agent` and leaves it to the user: the files
  *  collected into the session's changelist and ticked, the message set (a draft the user
@@ -20251,31 +20645,31 @@ agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint
  */
 ({ type: "prepareCommit"; message: string; 
 /**  Absolute paths; empty: every file the session changed. */
-files: IpcPath[]; agent: McpRunAgent }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; focus?: never; kind?: never; line?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+files: IpcPath[]; agent: McpRunAgent }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; focus?: never; kind?: never; line?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  The results of test runs in the Run tool window's test tree, once each run's results are
  *  complete (the window waits up to `wait_ms` for a run still reading its reports). `runs`:
  *  the runs' ids; empty: the latest run with tests. Answered with a JSON value.
  */
-({ type: "testResults"; runs: RunId[]; waitMs: number }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never } | 
+({ type: "testResults"; runs: RunId[]; waitMs: number }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never } | 
 /**
  *  "Rerun Failed Tests" of run `run` (none: the latest run with failed tests), prepared and
  *  not started: answered with a JSON value naming the run's tab (`session`) and the
  *  configurations that run only its failed tests (`configs`). The tool starts them itself.
  */
-({ type: "rerunFailedTests"; run: RunId | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "rerunFailedTests"; run: RunId | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Shows the backend terminal `terminal` an agent session runs commands in as a tab of the
  *  Terminal tool window named `title`, without taking the focus. Answered once shown.
  */
-({ type: "showTerminal"; terminal: TerminalId; title: string; cwd: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; text?: never; threadId?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "showTerminal"; terminal: TerminalId; title: string; cwd: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; text?: never; threadId?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Opens the IDE's Push dialog for the agent session `agent`, filled in with `remote` and
  *  `branch` (none: the dialog's defaults), and leaves the push to the user. Answered with a
  *  JSON outcome once there is one (`pushed`, `failed`, `declined`); the window reports one that
  *  comes after the request closed to the agent as its next message.
  */
-({ type: "preparePush"; repo: IpcPath | null; remote: string | null; branch: string | null; agent: McpRunAgent }) & { args?: never; background?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "preparePush"; repo: IpcPath | null; remote: string | null; branch: string | null; agent: McpRunAgent }) & { args?: never; background?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  An agent session's edit is about to land (stage before execute): a window that follows
  *  the session reveals where it lands first, without taking the focus, and answers once
@@ -20289,7 +20683,7 @@ kind: string;
 /**  The IDE window the call shows its work in (`editor`, `run`, `build`…). */
 surface: string; title: string; path: IpcPath | null; 
 /**  1-based, like every other MCP request. */
-line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; message?: never; name?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; target?: never; terminal?: never; text?: never; threadId?: never; waitMs?: never } | 
+line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; message?: never; name?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; target?: never; terminal?: never; text?: never; threadId?: never; waitMs?: never } | 
 /**
  *  An agent's reply in a comment thread the user started (`comment_reply`): shown in the
  *  thread, with numbered `choices` when the agent asks the user to pick one. Answered once
@@ -20302,7 +20696,7 @@ taskId: string | null;
  *  On a ticket tab's thread: an acceptance criterion the agent suggests, which the user
  *  adds to the ticket's local copy with a click (Add as criterion).
  */
-criterion: string | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never };
+criterion: string | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never };
 
 export type MdxExecutionPolicy = "ask" | "trusted" | "off";
 
@@ -20695,6 +21089,15 @@ export type MirrorPullRequest = {
 	source: string,
 	target: string,
 	approvals: number,
+};
+
+export type MissingTool = {
+	/**  ".NET 9". */
+	name: string,
+	/**  What the command said. */
+	said: string,
+	/**  The command that installs it. */
+	install: string | null,
 };
 
 export type MobileConversation = {
@@ -21347,6 +21750,73 @@ export type OutsideReading = {
 	problem: string | null,
 };
 
+export type OverviewLine = {
+	mark: OverviewMark,
+	text: string,
+};
+
+/**  The sign before a line of an overview. `You`: it waits for the person. `Waits`: for something else. */
+export type OverviewMark = "none" | "passed" | "failed" | "you" | "waits";
+
+export type OverviewTone = "shorter" | "plainer" | "detailed";
+
+export type OwnCommitDone = {
+	branch: string,
+	commits: string[],
+	note: string | null,
+};
+
+/**  How the person's own changes would be committed. */
+export type OwnCommitPlan = {
+	id: string,
+	branch: string,
+	/**  The commit it was made on; on any other one it is refused. */
+	head: string,
+	commits: PlannedCommit[],
+	left: LeftFile[],
+	note: string | null,
+	fallback?: CommitFallback | null,
+	/**  Set by the person for every commit, like the two below: `Name <mail>`. Else the configured user. */
+	author?: string | null,
+	/**  A date as Git reads it, with its time zone. */
+	authorDate?: string | null,
+	/**  Only `false` leaves out the hooks that can refuse a commit. */
+	runHooks?: boolean | null,
+};
+
+/**
+ *  Where the factory's own files are. A record that does not say it had them in the history; a
+ *  new setup keeps them out.
+ */
+export type OwnFiles = "inHistory" | "keptOut";
+
+/**  Work of the person that was there before the factory: a branch, a conversation or a pull request. */
+export type OwnWork = {
+	kind: OwnWorkKind,
+	/**  The branch, the conversation's title or the pull request's. */
+	label: string,
+	branch: string | null,
+	/**  The newest commit, where the team would go on from. */
+	commit: string | null,
+	/**  Commits the project's branch does not have. */
+	commits: number,
+	/**  Files that are in no commit. */
+	uncommitted: number,
+	lastMs: number | null,
+	/**  The conversation, and the agent it was held with. */
+	session: string | null,
+	agent: string | null,
+	pullRequest: number | null,
+	url: string | null,
+	/**  Comments that wait for an answer. */
+	threads: number,
+	/**  Who opened the pull request, when it is somebody else's. */
+	author: string | null,
+	asksReview: boolean,
+};
+
+export type OwnWorkKind = "branch" | "conversation" | "pullRequest";
+
 /**  What `p4_integrate` does: `source` into `target` (depot or local file arguments). */
 export type P4Integration = {
 	kind: IntegrateKind,
@@ -21748,6 +22218,13 @@ export type PlanWindow = {
 	window: string,
 	usedPercent: number,
 	resetsMs: number | null,
+};
+
+export type PlannedCommit = {
+	id: string,
+	subject: string,
+	body: string | null,
+	files: SheetFile[],
 };
 
 /**  Per-command argv prefix and optional replacement working-directory arguments. */
@@ -23115,6 +23592,10 @@ export type PullRequest = {
 	mergeCommit: string | null,
 	openedMs: number,
 	checkedMs: number | null,
+	/**  Approvals the target branch asks for; `None` when it is not known. */
+	required?: number | null,
+	build?: BuildState | null,
+	buildUrl?: string | null,
 };
 
 export type PullRequestComment = {
@@ -24241,6 +24722,16 @@ export type Retro = {
 	costs: TaskCost[],
 	limitsHit: BriefLine[],
 	access: BriefLine[],
+	late?: RetroFound[],
+	/**  How many tasks it looked at. */
+	lookedAt?: number | null,
+};
+
+/**  Something that came out after the work was done, and the task that repaired it. */
+export type RetroFound = {
+	text: string,
+	task: number | null,
+	fixedBy: number | null,
 };
 
 export type RetroModel = {
@@ -24250,6 +24741,9 @@ export type RetroModel = {
 	sentBack: number,
 	/**  `None` when a part of it was never reported. */
 	costUsd: number | null,
+	size?: TaskSize | null,
+	/**  What was reported, when a part of it was not. */
+	atLeastUsd?: number | null,
 };
 
 export type RetroProposal = {
@@ -24261,9 +24755,13 @@ export type RetroProposal = {
 	effect: string | null,
 };
 
+export type RetroSpan = "building" | "testing" | "waitingForTester" | "waitingForYou" | "buildingAgain";
+
 export type RetroTime = {
 	what: string,
 	ms: number,
+	/**  What `what` says, as a value. */
+	span?: RetroSpan | null,
 };
 
 /**  A review as its card on the board shows it. */
@@ -24408,7 +24906,8 @@ export type Risk =
 /**  Separate dialog: "equivalent to running arbitrary code on this machine". */
 "high";
 
-export type Role = "lead" | "builder" | "tester" | "designer" | "architect" | "reviewer" | "specialist";
+/**  The Committer sorts what a hand-over changed and writes the commits. It never holds a task. */
+export type Role = "lead" | "builder" | "committer" | "tester" | "designer" | "architect" | "reviewer" | "specialist";
 
 export type RoleSetup = {
 	role: Role,
@@ -24448,6 +24947,34 @@ export type RouteSource = {
 export type RubySettings = {
 	/**  Project interpreter executable; empty = auto-detect (`.ruby-version`, mise / asdf, else `ruby` on PATH). */
 	interpreter?: string,
+};
+
+/**  What a rule is about: the work, how the team reports, or what it may do by itself. */
+export type RuleGroup = "work" | "report" | "hands";
+
+/**  A rule the Lead wrote down from what the person said. It holds once they accept it. */
+export type RuleProposal = {
+	id: string,
+	kind: RuleProposalKind,
+	/**  The rule that gets new words ([`HealthRule::id`]). */
+	rule: string | null,
+	name: string,
+	group: RuleGroup,
+	text: string,
+	/**  The words the rule has now. */
+	before: string | null,
+	/**  The person's message it comes from, and its words. */
+	message: string | null,
+	said: string | null,
+	atMs: number,
+};
+
+export type RuleProposalKind = "newRule" | "newWording";
+
+export type RuleWording = {
+	text: string,
+	atMs: number,
+	by: string,
 };
 
 /**  A Run Anything entry from a plugin's `run-anything-provider` export (API 1.18). */
@@ -24705,6 +25232,15 @@ export type RunInfo = {
 	running: boolean,
 	/**  Runs on a pseudo-terminal: output is raw terminal data, input goes in keystroke by keystroke. */
 	pty: boolean,
+	/**
+	 *  The folder it belongs to: the project's root or a worktree of it. With `config_id` it is
+	 *  the run's identity.
+	 */
+	root?: string | null,
+	startedMs?: number | null,
+	owner?: RunOwner | null,
+	/**  The port it serves on, declared by its configuration or read from its process. */
+	port?: number | null,
 };
 
 /**  Stdout/stderr output chunk delivered to `run-output` event subscribers (API 1.21). */
@@ -24714,6 +25250,30 @@ export type RunOutputEvent = {
 	stream: string,
 	text: string,
 };
+
+/**  Whose run it is, as it was when the run started: a member may be replaced later. */
+export type RunOwner = {
+	kind: RunOwnerKind,
+	/**  The shown name of the member or agent that started it; empty for the person. */
+	name: string,
+	/**  The member's role id (`tester`). */
+	role?: string | null,
+	/**  The task the member worked on. */
+	task?: number | null,
+	/**  The agent that started a run the person took over. */
+	startedBy?: string | null,
+	/**  The person took it over: no agent stops, restarts or replaces it. */
+	taken?: boolean,
+};
+
+/**  Who a run belongs to. */
+export type RunOwnerKind = 
+/**  The person at the IDE. */
+"you" | 
+/**  A member of the project's factory. */
+"member" | 
+/**  An agent session outside a factory. */
+"agent";
 
 /**  Run/Debug configuration behaviour. */
 export type RunSettings = {
@@ -25094,6 +25654,19 @@ export type SearchSummary = {
 	cancelled: boolean,
 	elapsedMs: number,
 };
+
+/**  A secret in a file. The value itself is kept nowhere. */
+export type SecretFound = {
+	/**  0-based. */
+	line: number,
+	/**  At most its first four characters, then dots. */
+	masked: string,
+	kind: SecretKind,
+	/**  The digest of the value, by which "Not a Secret" knows it again. */
+	print: string,
+};
+
+export type SecretKind = "fileName" | "privateKey" | "token" | "password" | "looksRandom";
 
 /**  Decoded semantic tokens (absolute positions) with the server legend applied. */
 export type SemanticTokens = {
@@ -25672,7 +26245,19 @@ export type Setup = {
 	/**  Another tool already runs this project. */
 	external: ExternalMode,
 	error: string | null,
+	facts?: SetupFacts | null,
+	talk?: SetupLine[],
+	/**  The person stopped the reading. */
+	stopped?: boolean,
+	/**  Set once the factory was started from it: from then on it is only read. */
+	acceptedMs?: number | null,
+	/**  "Jira tickets, 14 of 31". */
+	progress?: string | null,
+	/**  0–1 of the reading. */
+	share?: number | null,
 };
+
+export type SetupCommand = "build" | "tests";
 
 /**  A correction to the review before it is accepted. */
 export type SetupEdit = { type: "correct"; correction: string; apply: boolean | null } | { type: "answer"; question: string; option: number } | { type: "accept"; task: string; accepted: boolean } | { type: "editTask"; task: string; title: string; size: TaskSize; priority: TaskPriority } | { type: "setLimits"; limits: Limits } | { type: "setTeam"; team: RoleSetup[] } | { type: "setDelegation"; delegation: Delegation } | { type: "setPlan"; plan: Plan } | { type: "setKind"; kind: string } | { type: "skip"; source: string } | 
@@ -25681,12 +26266,82 @@ export type SetupEdit = { type: "correct"; correction: string; apply: boolean | 
 /**  A correction the person makes on their own. */
 { type: "propose"; kind: CorrectionKind; tasks: string[]; note: string } | 
 /**  A folder or file to read as well. */
-{ type: "addSource"; path: string };
+{ type: "addSource"; path: string } | { type: "whose"; task: string; whose: FoundWhose } | 
+/**  The team starts with it. */
+{ type: "first"; task: string } | 
+/**
+ *  The team's cards in this order; those not named come after them as they were. It puts no card
+ *  first in the person's name.
+ */
+{ type: "order"; tasks: string[]; 
+/**  The card whose last [`SetupEdit::First`] this takes back. */
+undoFirst?: string | null; 
+/**  A card that becomes the team's again and takes its place in `tasks`. */
+toTeam?: string | null } | 
+/**  Both cards are the same work. */
+{ type: "same"; task: string; other: string } | 
+/**  This evidence is about something else ([`FoundEvidence::id`]). */
+{ type: "notPart"; task: string; evidence: string } | 
+/**  Work in the person's own words. */
+{ type: "add"; title: string } | { type: "command"; which: SetupCommand; line: string } | { type: "follow"; path: string; on: boolean } | 
+/**  Answers a line of the talk ([`SetupLine::id`]). */
+{ type: "answerQuestion"; line: string; text: string };
+
+/**  What was found out about the project itself. */
+export type SetupFacts = {
+	build: TriedCommand,
+	tests: TriedCommand,
+	/**  Run configurations. */
+	runs: string[],
+	follows: FollowedFile[],
+	tickets: TicketCounts[],
+	left: LeftFolder[],
+	oldBranches: number,
+	git: GitState,
+	commitsRead: number,
+};
 
 export type SetupFile = {
 	path: string,
 	text: string,
 	exists: boolean,
+};
+
+/**  A line of the talk with the Lead before the start. */
+export type SetupLine = {
+	id: string,
+	who: string,
+	text: string,
+	atMs: number,
+	/**  Answers to choose from. */
+	options: string[],
+	/**  The [`SetupQuestion`] it asks. */
+	question: string | null,
+	answered: boolean,
+	/**  Its answer is being written. */
+	pending: boolean,
+};
+
+/**  A quick look at a project before anything is read. */
+export type SetupLook = {
+	stacks: string[],
+	/**  Branches with commits the project's branch does not have. */
+	branches: number,
+	trackers: string[],
+	trackersSignedIn: boolean,
+	agent: string | null,
+	agentInstalled: boolean,
+	/**  The command that installs it. */
+	agentInstall: string | null,
+	git: GitState,
+	firstCommitFiles: number,
+	/**  What a first commit would leave out. */
+	leftOut: string[],
+	/**  The machine the project is on, when it is not this one. */
+	host: string | null,
+	canOpenPullRequests: boolean,
+	/**  An earlier setup or factory is kept. */
+	kept: boolean,
 };
 
 export type SetupQuestion = {
@@ -25708,6 +26363,24 @@ export type SetupStart = {
 };
 
 export type Severity = "error" | "warning" | "info" | "hint";
+
+export type SheetCommit = {
+	commit: string,
+	subject: string,
+	body: string | null,
+	files: SheetFile[],
+	pushed: boolean,
+};
+
+export type SheetFile = {
+	/**  From the top of the repository. */
+	path: string,
+	/**  Its earlier name, when it was renamed. */
+	from: string | null,
+	state: CommitFileState,
+	added: number,
+	removed: number,
+};
 
 export type ShelfDiffFile = {
 	path: string,
@@ -26426,6 +27099,24 @@ export type StandupText = {
 
 /**  What the factory starts. `Task`: a planned task that a limit holds. */
 export type StartKind = "task" | "session" | "check" | "build" | "server" | "landing";
+
+/**  What Undo the Start would remove and leave. */
+export type StartUndo = {
+	possible: boolean,
+	whyNot: string | null,
+	removes: StartUndoLine[],
+	stays: StartUndoLine[],
+	/**  Files the person changed, which stay. */
+	keptFiles: string[],
+};
+
+export type StartUndoKind = "folder" | "copies" | "messages" | "record";
+
+export type StartUndoLine = {
+	kind: StartUndoKind,
+	text: string,
+	meta: string | null,
+};
 
 export type StartupMetrics = {
 	/**
@@ -27327,7 +28018,13 @@ export type TalkAbout = {
 	/**  A file, relative to its worktree. */
 	file: string | null,
 	quote: TalkQuote | null,
+	/**  The part of the page it is about. */
+	place?: TalkPlace | null,
+	/**  The id of the comment, message, history row, suggestion, rule or proposal it is about. */
+	of?: string | null,
 };
+
+export type TalkPlace = "health" | "overview" | "comment" | "history";
 
 /**  What the person asks the Lead about: a comment, a finding, lines of a file. */
 export type TalkQuote = {
@@ -27388,6 +28085,8 @@ export type TaskCard = {
 	 *  nothing proves it.
 	 */
 	closed?: ClosedOnWord | null,
+	/**  The person's own work that is not a Jira ticket: the team leaves it until they hand it over. */
+	own?: OwnWork | null,
 };
 
 export type TaskChange = {
@@ -27434,44 +28133,7 @@ export type TaskCheck = {
  *  One comment about a task, wherever it was written: in Jira, on its pull request, or on a
  *  line by the team's Reviewer.
  */
-export type TaskComment = {
-	id: string,
-	source: TaskCommentSource,
-	/**  "You", a member's name, or somebody outside the team. */
-	author: string,
-	role: Role | null,
-	atMs: number | null,
-	/**  Markdown. Empty for a comment of the person's that is only a draft yet. */
-	text: string,
-	/**  The comment in Jira or Azure DevOps. */
-	url: string | null,
-	/**  The file it is about, relative to the repository. */
-	path: string | null,
-	/**  0-based. */
-	line: number | null,
-	/**  A note of the team's Reviewer: whether the task waits for it. */
-	blocking: boolean | null,
-	thread: TaskThreadStatus | null,
-	replies: TaskCommentReply[],
-	/**  The person wrote it there, so they can change and delete it. */
-	own: boolean,
-	liked: boolean,
-	/**  It mentions the person. */
-	namesYou: boolean,
-	state: TaskCommentState,
-	/**  When the person gave it to the team, and what they said with it. */
-	sentMs: number | null,
-	note: string | null,
-	/**  What the team does about it, in its own words. */
-	doing: string | null,
-	/**  The team says that what it asks is done. */
-	done: boolean,
-	/**  The question to the person it led to. */
-	decision: string | null,
-	/**  Messages to the team about it. They show here, not in the conversation. */
-	requests: string[],
-	draft: TaskCommentDraft | null,
-};
+export type TaskComment = TaskComment_Serialize | TaskComment_Deserialize;
 
 /**  Words that go to Jira or the pull request only when the person posts them. */
 export type TaskCommentDraft = {
@@ -27511,6 +28173,92 @@ export type TaskCommentSource = "jira" | "pullRequest" | "teamReview";
  */
 export type TaskCommentState = "new" | "waitsForYou" | "atWork" | "answered" | "earlier" | "posted" | "repliedToYou" | "replyWaits" | "done" | "closed";
 
+/**
+ *  One comment about a task, wherever it was written: in Jira, on its pull request, or on a
+ *  line by the team's Reviewer.
+ */
+export type TaskComment_Deserialize = {
+	id: string,
+	source: TaskCommentSource,
+	/**  "You", a member's name, or somebody outside the team. */
+	author: string,
+	role: Role | null,
+	atMs: number | null,
+	/**  Markdown. Empty for a comment of the person's that is only a draft yet. */
+	text: string,
+	/**  The comment in Jira or Azure DevOps. */
+	url: string | null,
+	/**  The file it is about, relative to the repository. */
+	path: string | null,
+	/**  0-based. */
+	line: number | null,
+	/**  A note of the team's Reviewer: whether the task waits for it. */
+	blocking: boolean | null,
+	thread: TaskThreadStatus | null,
+	replies: TaskCommentReply[],
+	/**  The person wrote it there, so they can change and delete it. */
+	own: boolean,
+	liked: boolean,
+	/**  It mentions the person. */
+	namesYou: boolean,
+	state: TaskCommentState,
+	/**  When the person gave it to the team, and what they said with it. */
+	sentMs: number | null,
+	note: string | null,
+	/**  What the team does about it, in its own words. */
+	doing: string | null,
+	/**  The team says that what it asks is done. */
+	done: boolean,
+	/**  The question to the person it led to. */
+	decision: string | null,
+	/**  Messages to the team about it. They show here, not in the conversation. */
+	requests: string[],
+	draft: TaskCommentDraft | null,
+};
+
+/**
+ *  One comment about a task, wherever it was written: in Jira, on its pull request, or on a
+ *  line by the team's Reviewer.
+ */
+export type TaskComment_Serialize = {
+	id: string,
+	source: TaskCommentSource,
+	/**  "You", a member's name, or somebody outside the team. */
+	author: string,
+	role: Role | null,
+	atMs: number | null,
+	/**  Markdown. Empty for a comment of the person's that is only a draft yet. */
+	text: string,
+	/**  The comment in Jira or Azure DevOps. */
+	url: string | null,
+	/**  The file it is about, relative to the repository. */
+	path: string | null,
+	/**  0-based. */
+	line: number | null,
+	/**  A note of the team's Reviewer: whether the task waits for it. */
+	blocking: boolean | null,
+	thread: TaskThreadStatus | null,
+	replies: TaskCommentReply[],
+	/**  The person wrote it there, so they can change and delete it. */
+	own: boolean,
+	liked: boolean,
+	/**  It mentions the person. */
+	namesYou: boolean,
+	state: TaskCommentState,
+	/**  When the person gave it to the team, and what they said with it. */
+	sentMs: number | null,
+	note: string | null,
+	/**  What the team does about it, in its own words. */
+	doing: string | null,
+	/**  The team says that what it asks is done. */
+	done: boolean,
+	/**  The question to the person it led to. */
+	decision: string | null,
+	/**  Messages to the team about it. They show here, not in the conversation. */
+	requests: string[],
+	draft: TaskCommentDraft | null,
+};
+
 /**  What could not be read when a task's comments were read again. */
 export type TaskCommentsRead = {
 	jira: string | null,
@@ -27526,7 +28274,10 @@ export type TaskCost = {
 };
 
 /**  Everything the opened task shows. */
-export type TaskDetail = {
+export type TaskDetail = TaskDetail_Serialize | TaskDetail_Deserialize;
+
+/**  Everything the opened task shows. */
+export type TaskDetail_Deserialize = {
 	card: TaskCard,
 	goal: string,
 	includes: string[],
@@ -27569,9 +28320,80 @@ export type TaskDetail = {
 	/**  The last steps of whoever has it, or had it last, oldest first. */
 	steps?: TaskStep[],
 	/**  What people and the team's Reviewer wrote about it, oldest first. */
-	comments?: TaskComment[],
+	comments?: TaskComment_Deserialize[],
 	/**  The states it came through, oldest first; empty for a task older than this record. */
 	moves?: TaskMove[],
+	/**
+	 *  What it is for and where it stands, in words. `None` when nobody wrote it, or when it no
+	 *  longer fits.
+	 */
+	overview?: TaskOverview | null,
+	/**  What the Committer made of the last hand-over. */
+	sheet?: CommitSheet | null,
+	/**  Where its ticket was moved in Jira, oldest first. */
+	ticketMoves?: TicketMove[],
+	/**  When its workspace was made. */
+	workspaceMs?: number | null,
+};
+
+/**  Everything the opened task shows. */
+export type TaskDetail_Serialize = {
+	card: TaskCard,
+	goal: string,
+	includes: string[],
+	excludes: string[],
+	/**  What only the person can judge. */
+	personJudges: string[],
+	mayTouch: string[],
+	mustNotTouch: string[],
+	checks: TaskCheck[],
+	checksLocked: boolean,
+	people: Member[],
+	messages: Message[],
+	candidates: Candidate[],
+	rounds: Round[],
+	links: TaskLink[],
+	grants: Grant[],
+	decisions: Decision[],
+	changes: LeadChange[],
+	workspace: TaskWorkspace,
+	/**  What the person changed by hand for it. */
+	edits: ManualEdit[],
+	landing: Landing | null,
+	cleanup: CleanupReceipt | null,
+	/**  The full ticket; the card names only its key. */
+	ticket: Ticket | null,
+	/**  The proven checks of the integrated result. */
+	timeMs: number | null,
+	/**  What a task that changes nothing found out. */
+	findings: string | null,
+	/**  It can't be merged by itself. */
+	conflict: MergeConflict | null,
+	/**  Whoever has it does not answer. */
+	silence: Silence | null,
+	/**  The API flows that prove its checks. */
+	flows: TaskFlow[],
+	/**  What the work on it used; `None` before anything of it was recorded. */
+	usage: TaskUse | null,
+	/**  The person's review of somebody else's pull request; such a card is no work of the team. */
+	review: PullRequestReview | null,
+	/**  The last steps of whoever has it, or had it last, oldest first. */
+	steps: TaskStep[],
+	/**  What people and the team's Reviewer wrote about it, oldest first. */
+	comments: TaskComment_Serialize[],
+	/**  The states it came through, oldest first; empty for a task older than this record. */
+	moves: TaskMove[],
+	/**
+	 *  What it is for and where it stands, in words. `None` when nobody wrote it, or when it no
+	 *  longer fits.
+	 */
+	overview: TaskOverview | null,
+	/**  What the Committer made of the last hand-over. */
+	sheet: CommitSheet | null,
+	/**  Where its ticket was moved in Jira, oldest first. */
+	ticketMoves: TicketMove[],
+	/**  When its workspace was made. */
+	workspaceMs: number | null,
 };
 
 /**  What the team found when it read the person's words before they are posted. */
@@ -27661,6 +28483,20 @@ export type TaskMachine = {
 export type TaskMove = {
 	state: TaskState,
 	atMs: number,
+};
+
+export type TaskOverview = {
+	lines: OverviewLine[],
+	/**  How the person asked for it to read. */
+	tone: OverviewTone | null,
+	/**  These are not the Lead's first words any more. */
+	reworded: boolean,
+	atMs: number,
+	/**  The person's messages about it, which are in the task's conversation. */
+	asked: string[],
+	/**  One of them is not answered yet. */
+	pending: boolean,
+	canUndo: boolean,
 };
 
 export type TaskPriority = "low" | "normal" | "high";
@@ -28021,10 +28857,31 @@ export type Ticket = {
 
 export type TicketAsk = "draft" | "touches";
 
+export type TicketCounts = {
+	tracker: string,
+	mine: number,
+	others: number,
+	pullRequests: number,
+	read: number,
+	total: number | null,
+};
+
 export type TicketDraft = {
 	text: string,
 	atMs: number,
 };
+
+export type TicketMove = {
+	/**  The status in Jira's own word; `None` when it was not known. */
+	from: string | null,
+	to: string,
+	by: TicketMover,
+	/**  Who it was, for a move outside. */
+	who: string | null,
+	atMs: number,
+};
+
+export type TicketMover = "you" | "lead" | "outside";
 
 /**  What the Lead wrote down about a Jira ticket for the person. None of it is in Jira. */
 export type TicketNotes = TicketNotes_Serialize | TicketNotes_Deserialize;
@@ -28604,6 +29461,20 @@ export type TransferReport = {
 	errors: TransferError[],
 };
 
+/**  The project's build or test command, and how it went in a copy of the project. */
+export type TriedCommand = {
+	command: string | null,
+	/**  Where it was found. */
+	from: string | null,
+	state: TryState,
+	ms: number | null,
+	passed: number | null,
+	total: number | null,
+	failing: FailingTest[],
+	missing: MissingTool | null,
+	note: string | null,
+};
+
 export type TrustDecisions = {
 	projects: string[],
 	locations: string[],
@@ -28620,6 +29491,8 @@ export type TrustStatus = {
 	trusted: boolean,
 	decided: boolean,
 };
+
+export type TryState = "notTried" | "trying" | "passed" | "failed" | "canNotRun";
 
 /**  tsserver's log verbosity, as vtsls' `typescript.tsserver.log` spells it. */
 export type TsServerLog = "off" | "terse" | "normal" | "requestTime" | "verbose";
@@ -29120,6 +29993,12 @@ export type UsagePart = {
 	memoryGb: number,
 	/**  Unknown until its folder was measured. */
 	diskGb: number | null,
+	/**
+	 *  The share of `cpu_cores` and `memory_gb` the agents themselves take, with the helpers they
+	 *  started; the rest is the project's.
+	 */
+	agentsCpu?: number | null,
+	agentsMemoryGb?: number | null,
 };
 
 export type UsagePlace = "ide" | "main" | "worktree";
@@ -29231,6 +30110,8 @@ export type VcsRoot = {
 	refsVersion?: number | null,
 	/**  Whether this Git repository has at least one tag, so tag lists can load lazily on expand. */
 	hasTags?: boolean | null,
+	/**  Not a repository of the project: a worktree that a window of it shows ([`vcs_show_place`]). */
+	place?: boolean,
 };
 
 /**  Version Control (main page) and its sub-pages. */
@@ -29410,7 +30291,26 @@ export type WaitingStart = {
 	reason: HoldReason,
 	text: string,
 	sinceMs: number,
+	/**  Names it for "Start Now". */
+	id?: string | null,
+	/**  The person started it. */
+	yours?: boolean,
+	/**  The run configuration. */
+	config?: string | null,
+	/**  Where it starts: the project's name, or the task as `#52`. */
+	place?: string | null,
+	/**  Tells what `text` says in words. */
+	state?: WaitingStartState,
 };
+
+/**  What is known about why a start waits. */
+export type WaitingStartState = 
+/**  A limit, or a decision about one, holds it. */
+"held" | 
+/**  What is in use is being measured; no limit holds it yet. */
+"looking" | 
+/**  What is in use could not be measured, so a limit can't be kept. */
+"unmeasured";
 
 export type WebArtifact = {
 	id: string,

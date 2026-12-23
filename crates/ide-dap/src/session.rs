@@ -136,6 +136,8 @@ pub(crate) struct Session {
     pub(crate) exception_classes: Option<Arc<dyn ide_jvm_inspect::ExceptionClassBreakpoints>>,
     /// A notebook kernel's session: the prefix of its notebook's cell URIs (`…/a.ipynb#`).
     pub(crate) notebook_cells: Option<String>,
+    /// The copy of the files it works with, where the debugger can't tell copies apart.
+    pub(crate) place: Option<crate::place::SourcePlace>,
     /// Held from `setExceptionBreakpoints`, which drops the class breakpoints, until they are
     /// armed again, so that the last list armed is the manager's.
     pub(crate) exception_turn: tokio::sync::Mutex<()>,
@@ -396,6 +398,7 @@ impl Session {
             stream_tracer: parking_lot::Mutex::new(None),
             exception_classes: None,
             notebook_cells: None,
+            place: None,
             exception_turn: tokio::sync::Mutex::default(),
             stream_trace: parking_lot::Mutex::new(None),
             stream_trace_done: parking_lot::Mutex::new(None),
@@ -467,8 +470,15 @@ impl Session {
         }
     }
 
-    /// A path from the adapter as the IDE knows it (undoes [`Session::adapter_path`]).
+    /// A path from the adapter as the IDE knows it (undoes [`Session::adapter_path`]), in the
+    /// worktree of a session that has one.
     pub fn client_path(&self, path: &str) -> Option<PathBuf> {
+        let known = self.known_path(path);
+        let own = self.place.as_ref().and_then(|place| place.own(known.as_deref().unwrap_or(Path::new(path))));
+        own.or(known)
+    }
+
+    fn known_path(&self, path: &str) -> Option<PathBuf> {
         if self.adapter == kotlin_lsp::ADAPTER
             && let Some(path) = kotlin_lsp::source_path(path)
         {
@@ -488,6 +498,14 @@ impl Session {
         })
     }
 
+    /// Whether HotSwap works here. java-debug reloads what the language server built, which is the
+    /// project's code and not that of a worktree.
+    pub(crate) fn reloads_classes(&self) -> bool {
+        crate::HOT_CODE_REPLACE_ADAPTERS.contains(&self.adapter.as_str())
+            && (self.adapter == crate::adapter::JAVA_ANALYZER
+                || !self.place.as_ref().is_some_and(|place| place.is_worktree()))
+    }
+
     pub fn supports(&self, cap: &str) -> bool {
         self.caps.lock().get(cap).and_then(Value::as_bool).unwrap_or(false)
     }
@@ -495,8 +513,12 @@ impl Session {
     /// Sends the breakpoints of one file (disabled ones omitted, plus an optional
     /// temporary line) and returns verification states aligned with `breakpoints`.
     /// Whether this session gets the breakpoints of `path`: a notebook cell's go only to the
-    /// session of that notebook's kernel, which knows the cell's code.
+    /// session of that notebook's kernel, which knows the cell's code, and a breakpoint in one
+    /// copy of a file does not go to a session of another (see [`crate::place`]).
     pub(crate) fn takes(&self, path: &Path) -> bool {
+        if self.place.as_ref().is_some_and(|place| !place.takes(path)) {
+            return false;
+        }
         let path = path.to_string_lossy();
         !path.starts_with(crate::NOTEBOOK_CELL_SCHEME)
             || self.notebook_cells.as_deref().is_some_and(|cells| path.starts_with(cells))
@@ -1063,6 +1085,7 @@ async fn on_event(mgr: &Arc<DebugManager>, s: &Arc<Session>, event: &str, mut bo
                 cancellable: false,
             });
         }
+        "hotcodereplace" if !s.reloads_classes() => {}
         "hotcodereplace" => s.emit(DebugEvent::HotCodeReplace {
             change_type: crate::hot_code_replace_type(body.get("changeType")),
             message: str_("message").unwrap_or_default(),

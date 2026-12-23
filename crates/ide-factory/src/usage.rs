@@ -156,7 +156,8 @@ fn came_back(task: &TaskRecord, by_ms: f64) -> bool {
 /// move it: a handover moves the card before the turn that made it has ended.
 fn phase(role: Role, card: TaskState) -> TaskState {
     match role {
-        Role::Builder => TaskState::Building,
+        // The Committer works inside the Builder's hand-over.
+        Role::Builder | Role::Committer => TaskState::Building,
         Role::Tester => TaskState::Testing,
         Role::Reviewer => TaskState::Review,
         _ => card,
@@ -554,6 +555,17 @@ mod tests {
         assert_eq!(kept(&s), [(100, 100, 200), (200, 0, 200)]);
         assert!(!take(&mut s, &both, None));
         assert_eq!(kept(&s), [(100, 100, 200), (200, 0, 200)]);
+    }
+
+    #[test]
+    fn what_the_committer_uses_counts_for_the_task_while_it_is_built() {
+        let mut s = with_task();
+        s.tasks.get_mut(&1).unwrap().card.state = TaskState::Testing;
+        let n = session(Role::Committer, Some(1), vec![turn(1, T0, Some(T0 + MIN), Some(50))]);
+        assert!(take(&mut s, &n, None));
+        let used = &s.tasks[&1].uses[0];
+        assert_eq!((used.role, used.turns[0].state), (Role::Committer, TaskState::Building));
+        assert_eq!(used.turns[0].tokens.as_ref().unwrap().fresh, 50);
     }
 
     #[test]

@@ -4,11 +4,13 @@
 
 use super::permit;
 use super::runner::Running;
+use crate::Host;
 use ide_agent::{AgentTaskFactory, FactoryCall};
 use ide_core::{CancellationToken, IdeError, IdeResult};
-use ide_factory::line::{Line, Start};
+use ide_factory::line::{Line, Start, StartNow, Yours};
 use ide_factory::{StartKind, State, limits};
 use parking_lot::Mutex;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Notify;
@@ -20,7 +22,7 @@ const HOOK_WAITS: Duration = Duration::from_secs(10);
 /// A command shown in the line.
 const SHOWN: usize = 80;
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Gate {
     line: Mutex<Line>,
     moved: Notify,
@@ -50,6 +52,7 @@ impl Gate {
 }
 
 /// The room one start has. It is given back when this is dropped.
+#[derive(Debug)]
 pub struct Room {
     gate: Arc<Gate>,
     id: u64,
@@ -68,10 +71,87 @@ pub async fn room(
     wanted: impl Fn(&State) -> bool + Send + Sync,
     cancel: &CancellationToken,
 ) -> IdeResult<Option<Room>> {
-    let gate = running.gate.clone();
-    let id = gate.with(|line| (line.join(start, super::now_ms()), false));
-    let room = Room { gate: gate.clone(), id };
+    let id = running.gate.with(|line| (line.join(start, super::now_ms()), false));
+    wait(running, Room { gate: running.gate.clone(), id }, wanted, cancel).await
+}
+
+/// A start the person asks for.
+#[derive(Clone, Debug)]
+pub struct PersonStart {
+    /// The name of the run configuration.
+    pub config: String,
+    /// The task in whose place it runs; none for the project's own folder.
+    pub task: Option<u32>,
+}
+
+/// Waits until the limits have room for a start of the person, before all that wait for agents.
+/// `None`: no factory keeps limits for the project at `root` now, so it starts as always. The room
+/// is kept for as long as the process runs.
+pub async fn person_start(
+    host: &Host,
+    root: &Path,
+    wanted: PersonStart,
+    cancel: &CancellationToken,
+) -> IdeResult<Option<Room>> {
+    let home = ide_vcs::ref_state::linked_worktree_main(root).unwrap_or_else(|| root.to_path_buf());
+    let home = ide_core::canonicalize(&home).unwrap_or(home);
+    let Some(running) = host.factory.running(&home) else { return Ok(None) };
+    // A paused factory holds nothing back, also when it is paused while the start waits.
+    let on = |state: &State| !state.paused;
+    if !running.factory.read(on).await.unwrap_or(false) {
+        return Ok(None);
+    }
+    let place = match wanted.task {
+        Some(task) => format!("#{task}"),
+        None => home.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+    };
+    let start = Start { kind: StartKind::Server, task: wanted.task, member: None, what: None };
+    let yours = Yours { config: wanted.config, place };
+    let id = running.gate.with(|line| (line.join_yours(start, yours, super::now_ms()), false));
+    let waited = super::erase(wait(&running, Room { gate: running.gate.clone(), id }, on, cancel)).await;
+    match waited {
+        Err(e) => {
+            show(&running).await;
+            if cancel.is_cancelled() {
+                return Err(e);
+            }
+            // The factory is closing: it must not keep the person from their work.
+            tracing::debug!("factory: a start of the person goes on without the limits: {}", e.message);
+            Ok(None)
+        }
+        there => there,
+    }
+}
+
+/// Lets one start in line go past the limits of the machine, this once.
+pub async fn start_now(running: &Running, id: &str) -> IdeResult<()> {
+    let gate = &running.gate;
+    let answer = match id.parse() {
+        Ok(id) => gate.with(|line| (line.start_now(id), false)),
+        Err(_) => StartNow::Unknown,
+    };
+    match answer {
+        StartNow::Goes => {}
+        StartNow::Held(why) => return Err(IdeError::unavailable(format!("It can't start now. {why}"))),
+        StartNow::Unknown => return Err(IdeError::not_found("This start does not wait any more.")),
+    }
+    running.factory.read(|state| gate.with(|line| ((), line.let_in(state, super::now_ms())))).await?;
+    show(running).await;
+    Ok(())
+}
+
+/// Waits in the place that `room` has in the line.
+async fn wait(
+    running: &Running,
+    room: Room,
+    wanted: impl Fn(&State) -> bool + Send + Sync,
+    cancel: &CancellationToken,
+) -> IdeResult<Option<Room>> {
+    let (gate, id) = (running.gate.clone(), room.id);
     loop {
+        if cancel.is_cancelled() {
+            return Err(IdeError::cancelled());
+        }
         let moved = gate.moved.notified();
         let still = running
             .factory
@@ -229,6 +309,16 @@ const LOOKUPS: &[&str] = &[
     "version", "search",
 ];
 
+/// Whether a process may be a build, a test run or a server, by its program and the script or
+/// package it `runs`. For one whose command line is not known in full, so it errs on that side.
+pub(super) fn may_build(program: &str, runs: Option<&str>) -> bool {
+    let any = |name: &str| {
+        let name = [".js", ".mjs", ".cjs", ".py"].iter().find_map(|end| name.strip_suffix(end)).unwrap_or(name);
+        starts(&[name.to_owned(), "build".to_owned()]).is_some()
+    };
+    any(program) || runs.is_some_and(any)
+}
+
 /// Whether these words start a build, a test run or a server: what takes the machine for a while.
 fn starts(words: &[String]) -> Option<StartKind> {
     let program = words.first()?.rsplit(['/', '\\']).next()?.to_ascii_lowercase();
@@ -328,6 +418,38 @@ mod tests {
         ] {
             assert_eq!(kind(line), None, "{line}");
         }
+    }
+
+    #[test]
+    fn a_process_that_may_build_is_told_by_its_program_or_script() {
+        for (program, runs) in [
+            ("cargo", None),
+            ("dotnet", Some("exec")),
+            ("node", Some("vitest.mjs")),
+            ("npm exec", Some("playwright")),
+            ("make", None),
+        ] {
+            assert!(may_build(program, runs), "{program} {runs:?}");
+        }
+        for (program, runs) in [("claude", None), ("node", Some("notes-mcp.js")), ("npm exec", Some("@acme/notes-mcp"))]
+        {
+            assert!(!may_build(program, runs), "{program} {runs:?}");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn without_a_factory_the_person_waits_for_nothing() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = ide_core::canonicalize(temp.path()).unwrap();
+        let root = base.join("orders");
+        std::fs::create_dir(&root).unwrap();
+        let config = crate::HostConfig { local_data_dir: base.join("local"), ..crate::HostConfig::for_test(&base) };
+        let host = Host::new(config);
+        let wanted = PersonStart { config: "Orders API".into(), task: None };
+        let cancel = CancellationToken::new();
+        let asked = person_start(&host, &root, wanted, &cancel);
+        let room = tokio::time::timeout(Duration::from_secs(5), asked).await.expect("it waits").unwrap();
+        assert!(room.is_none());
     }
 
     #[test]

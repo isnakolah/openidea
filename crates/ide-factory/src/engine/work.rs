@@ -2,8 +2,10 @@
 
 use super::talk::{self, Mention, Target};
 use super::view::{count, digits, listed, number_word};
-use super::{Agreement, LEASE_MS, MAX_TRIES, Seat, Undo, access, decide, goal, learn, review, seat, starts_held};
-use crate::change::Change;
+use super::{
+    Agreement, LEASE_MS, MAX_TRIES, Seat, Undo, access, commits, decide, goal, learn, review, seat, starts_held,
+};
+use crate::change::{CandidateFacts, Change};
 use crate::health::{self, IncidentKind};
 use crate::limits;
 use crate::model::*;
@@ -35,6 +37,9 @@ const MOST_ANSWERS: usize = 7;
 const NO_FAULT: u32 = 2;
 /// Begins the note of a candidate whose product is right and whose test is not.
 pub(super) const TEST_ONLY: &str = "Its test, not the product: ";
+/// Begins the host's word that a commit on the way to a candidate holds a secret. Nothing has failed:
+/// it was not merged at all.
+const HOLDS_SECRET: &str = "An earlier commit on this branch holds a secret in ";
 /// Begins the note of a candidate that has to be joined with what landed meanwhile.
 pub(super) const REJOIN: &str = "Something else landed first: ";
 
@@ -44,6 +49,9 @@ pub(super) fn stale(message: impl Into<String>) -> IdeError {
 
 /// Held until somebody does something about it; the other holds are worked out every time.
 pub(super) fn is_held(task: &TaskRecord) -> bool {
+    if commits::held_back(task) {
+        return true;
+    }
     let Some(hold) = &task.card.hold else { return false };
     match hold.reason {
         HoldReason::SetAside => true,
@@ -70,7 +78,7 @@ pub(super) fn enter(task: &mut TaskRecord, state: TaskState, now: f64) {
 }
 
 /// A, B … Z, AA.
-fn letter(n: usize) -> String {
+pub(super) fn letter(n: usize) -> String {
     let mut n = n + 1;
     let mut out = Vec::new();
     while n > 0 {
@@ -125,6 +133,7 @@ fn begin(c: &mut Change<'_>, task: u32, member: &str) {
     if !c.state.paused {
         c.effect(Some(task), EffectKind::StartWork { member: member.into() });
     }
+    commits::stopped(c, task);
     c.touch(task);
 }
 
@@ -172,6 +181,7 @@ pub(super) fn start_again(c: &mut Change<'_>, task: u32, member: &str, after: Op
         health::note(c.state, now, kind, task, Some(member), &step);
     }
     c.effect(Some(task), EffectKind::StartWork { member: member.into() });
+    commits::stopped(c, task);
     c.touch(task);
 }
 
@@ -263,6 +273,7 @@ pub(super) fn forgotten(c: &mut Change<'_>) {
         is_held(t)
             && !t.is_aside()
             && !t.is_mirror()
+            && !commits::held_back(t)
             && matches!(t.card.state, TaskState::Building | TaskState::Testing)
     };
     let tasks = &c.state.tasks;
@@ -902,7 +913,7 @@ fn leads_to(state: &State, from: u32, kind: LinkKind, to: u32) -> bool {
 }
 
 /// Links two tasks in both directions under one id.
-fn connect(
+pub(super) fn connect(
     c: &mut Change<'_>,
     task: u32,
     kind: LinkKind,
@@ -1038,6 +1049,9 @@ pub(super) fn waits(state: &State, task: &TaskRecord) -> Option<(HoldReason, Str
     if let Some(d) = state.waiting().find(|d| d.blocks.contains(&task.card.id) || d.task == Some(task.card.id)) {
         return Some((HoldReason::Decision, format!("Waits for your answer: {}", d.question)));
     }
+    if commits::change_comes(state, task) {
+        return Some((HoldReason::Dependency, "Its change is being moved here.".into()));
+    }
     if task.checks.is_empty() {
         return Some((HoldReason::Blocked, "Its checks are not written yet.".into()));
     }
@@ -1098,6 +1112,8 @@ fn places_free(state: &State) -> usize {
         .tasks
         .values()
         .filter(|t| t.card.state == TaskState::Building && !is_held(t) && !t.is_aside() && !t.is_mirror())
+        // The Committer has it, and it goes back to a Tester.
+        .filter(|t| !commits::rebuilding(t))
         .count();
     (state.limits.builders as usize).saturating_sub(building)
 }
@@ -1185,6 +1201,7 @@ pub(super) fn continue_returned(c: &mut Change<'_>) {
         .tasks
         .values()
         .filter(|t| t.card.state == TaskState::Building && !is_held(t) && !t.is_mirror())
+        .filter(|t| !(commits::rebuilding(t) && commits::at_it(c, t)))
         .filter(|t| t.holder().is_none_or(|h| c.state.member(h).is_none_or(|m| m.task != Some(t.card.id))))
         .map(|t| (t.card.priority != TaskPriority::High, t.card.since_ms, t.card.id))
         .collect();
@@ -1250,6 +1267,11 @@ fn tester_request(state: &State, task: u32) -> Option<(usize, usize, Option<Stri
 
 /// Gives every waiting candidate to a free Tester who did not build it.
 pub(super) fn seat_testers(c: &mut Change<'_>) {
+    // Checks may have passed just as the Committer was done.
+    let moved = c.state.tasks.values().filter(|t| !t.moves_wanted.is_empty() && !t.is_aside() && !commits::at_it(c, t));
+    for id in moved.map(|t| t.card.id).collect::<Vec<_>>() {
+        conclude_now(c, id);
+    }
     let mut waiting: Vec<(bool, f64, u32)> = c
         .state
         .tasks
@@ -1319,7 +1341,9 @@ pub(super) fn show_holds(c: &mut Change<'_>) {
     let next =
         next.or_else(|| holds.iter().find(|(id, _)| waits(c.state, &c.state.tasks[id]).is_none()).map(|(id, _)| *id));
     for t in c.state.tasks.values() {
-        if t.card.state != TaskState::Planned && !is_held(t) {
+        if commits::held_back(t) {
+            holds.push((t.card.id, commits::waits_for(c.state, t)));
+        } else if t.card.state != TaskState::Planned && !is_held(t) {
             let hold =
                 wants_tester(t).then(|| (HoldReason::Capacity, "Built. Waits its turn to be tried out.".to_owned()));
             let hold = hold.or_else(|| limits::waits_in_line(c.state, t.card.id));
@@ -1352,6 +1376,7 @@ pub(super) fn show_numbers(c: &mut Change<'_>) {
         c.state.members.iter().map(|m| (m.name.clone(), m.model_reason.as_ref().and(m.model.clone()))).collect();
     for t in c.state.tasks.values_mut() {
         let before = t.card.clone();
+        let changed = commits::show_pushed(t);
         let sum = |state: CheckState| t.checks.iter().filter(|k| k.state == state).count() as u32;
         let (total, passed, failed) = (t.checks.len() as u32, sum(CheckState::Passed), sum(CheckState::Failed));
         t.card.checks_total = total;
@@ -1366,11 +1391,15 @@ pub(super) fn show_numbers(c: &mut Change<'_>) {
             t.card.people = Vec::new();
             t.card.model = None;
         }
+        if commits::with_committer(t) {
+            t.card.people = vec![commits::NAME.into()];
+            t.card.model = None;
+        }
         if t.card.state != TaskState::Planned {
             t.card.next = false;
         }
         t.card.fresh = t.card.state == TaskState::Done && t.done_ms.is_some_and(|d| d > seen);
-        if t.card != before {
+        if changed || t.card != before {
             c.tasks.insert(t.card.id);
         }
     }
@@ -1476,9 +1505,15 @@ pub(super) fn assign(c: &mut Change<'_>, id: u32, member: &str) -> IdeResult<()>
     if task.is_aside() {
         return Err(IdeError::invalid(format!("#{id} is set aside. Take it back first.")));
     }
+    if commits::held_back(task) {
+        return Err(IdeError::unavailable(format!("#{id} waits for the person's decision.")));
+    }
+    if commits::rebuilding(task) && commits::at_it(c, task) {
+        return Err(IdeError::unavailable(format!("The Committer has #{id}. Then a Tester takes it.")));
+    }
     match task.card.state {
         TaskState::Planned => {
-            if matches!(role, Role::Lead | Role::Tester | Role::Reviewer) {
+            if matches!(role, Role::Lead | Role::Committer | Role::Tester | Role::Reviewer) {
                 return Err(IdeError::invalid(format!("{label} does not build. Name a Builder.")));
             }
             let task = get_mut(c.state, id)?;
@@ -1488,7 +1523,7 @@ pub(super) fn assign(c: &mut Change<'_>, id: u32, member: &str) -> IdeResult<()>
             Ok(())
         }
         TaskState::Building => {
-            if matches!(role, Role::Lead | Role::Tester | Role::Reviewer) {
+            if matches!(role, Role::Lead | Role::Committer | Role::Tester | Role::Reviewer) {
                 return Err(IdeError::invalid(format!("{label} does not build. Name a Builder.")));
             }
             hand_to(c, id, &name)
@@ -1567,7 +1602,7 @@ pub(super) fn stuck(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<()> 
     if task.is_aside() {
         return Err(IdeError::invalid(format!("#{id} is set aside. Take it back first.")));
     }
-    if task.card.state == TaskState::NeedsYou {
+    if task.card.state == TaskState::NeedsYou || commits::held_back(task) {
         return Err(IdeError::unavailable(format!("#{id} waits for the person's decision.")));
     }
     let author = c.author();
@@ -1680,6 +1715,9 @@ pub(super) fn take_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     }
     if !task.is_aside() && !is_held(task) {
         return Ok(());
+    }
+    if commits::held_back(task) {
+        return Err(IdeError::unavailable(format!("#{id} waits for the person's decision.")));
     }
     let reason = task.card.hold.as_ref().map(|h| h.text.clone()).unwrap_or_default();
     let (aside, review) = (task.is_aside(), task.is_review());
@@ -1901,6 +1939,9 @@ pub(super) fn handover(
     if task.card.state != TaskState::Building {
         return Err(IdeError::invalid(format!("#{id} is not being built now.")));
     }
+    if commits::held_back(task) {
+        return Err(IdeError::unavailable(format!("#{id} waits for the person's decision.")));
+    }
     let facts = c.facts.take().ok_or_else(|| {
         IdeError::unavailable("The factory could not read this task's workspace, so there is no candidate to test.")
     })?;
@@ -1932,7 +1973,9 @@ pub(super) fn handover(
     if let Some(last) = task.candidate().filter(|k| !finds && k.commit == facts.commit) {
         return Err(IdeError::invalid(format!("This is still candidate {}. Commit a change first.", last.letter)));
     }
-    let refused = outside(c.state, id, &author, &facts.files);
+    // What the person took in themselves is part of it.
+    let files: Vec<_> = facts.files.iter().filter(|f| !commits::taken_in(task, &f.path)).cloned().collect();
+    let refused = outside(c.state, id, &author, &files);
     if !refused.is_empty() {
         return Err(denied(format!(
             "The candidate changes files it may not: {}. Undo those changes, or ask for access first.",
@@ -1952,6 +1995,52 @@ pub(super) fn handover(
     task.checks = checks;
     // A name would mean nothing to the person.
     task.news = person.map(|p| p.trim().replace('@', "")).filter(|p| !p.is_empty()).or(task.news.take());
+    let (name, same_tree) = put_candidate(task, &author, &facts, note, now);
+    if let Some(round) = task.rounds.last_mut()
+        && !note.trim().is_empty()
+    {
+        round.changed.push(ChangeLine { what: talk::first_line(note), before: None, after: None });
+    }
+    if finds {
+        task.findings = Some(note.trim().into());
+    }
+    task.conflict = None;
+    c.state.book.stuck.remove(&id);
+
+    // The request goes to the Tester it names, else to one of them.
+    let names = talk::mentions(note);
+    let is_tester = |n: &Mention| match talk::resolve(c.state, &n.name) {
+        Some(Target::Role(role)) => role == Role::Tester,
+        Some(Target::Member(m)) => c.state.member(&m).is_some_and(|m| m.role == Role::Tester),
+        None => false,
+    };
+    let (testers, others): (Vec<Mention>, Vec<Mention>) = names.into_iter().partition(is_tester);
+    let to = testers.first().map_or_else(|| "Tester".to_owned(), |t| t.name.clone());
+    let text = match (testers.is_empty(), note.trim().is_empty()) {
+        (true, true) => format!("@Tester Candidate {name} is ready."),
+        (true, false) => format!("@Tester {}", note.trim()),
+        (false, _) => note.trim().to_owned(),
+    };
+    let message = talk::say(c, Some(id), MessageKind::Handoff, &author, &text);
+    talk::deliver(c, &message, &to, None, DeliveryState::Queued, None);
+    talk::dispatch(c, &message, Some(id), &others);
+    // It answers whatever had asked for this work.
+    settle_requests(c, id, &author, &message);
+    c.message = Some(message.clone());
+    c.made = Some(name.clone());
+    c.next = Some(format!("Candidate {name} goes to a Tester. If a check fails, it comes back to you here."));
+    let task = get(c.state, id)?;
+    if same_tree && !task.checks.is_empty() && task.checks.iter().all(|k| k.state == CheckState::Passed) {
+        // Nobody has to look at the same files again.
+        close_message(c, &message);
+        passed(c, id)?;
+    }
+    Ok(())
+}
+
+/// Puts what Git says about the work on the task as its newest candidate, for a Tester. Answers its
+/// letter and whether its files are those of the last one.
+fn put_candidate(task: &mut TaskRecord, by: &str, facts: &CandidateFacts, note: &str, now: f64) -> (String, bool) {
     let name = letter(task.candidates.len());
     // The same files are the same product: what was shown about them still holds.
     let last = task.candidate().map(|k| k.letter.clone());
@@ -1992,7 +2081,7 @@ pub(super) fn handover(
         commit: facts.commit.clone(),
         base: facts.base.clone(),
         branch: facts.branch.clone(),
-        by: author.clone(),
+        by: by.into(),
         at_ms: now,
         files: facts.files.len() as u32,
         added: facts.files.iter().map(|f| f.added).sum(),
@@ -2000,49 +2089,174 @@ pub(super) fn handover(
         state: CandidateState::Testing,
         note: (!note.trim().is_empty()).then(|| talk::first_line(note)),
     });
-    if let Some(round) = task.rounds.last_mut()
-        && !note.trim().is_empty()
-    {
-        round.changed.push(ChangeLine { what: talk::first_line(note), before: None, after: None });
-    }
     task.card.candidate = Some(name.clone());
-    task.card.line = String::new();
-    if finds {
-        task.findings = Some(note.trim().into());
+    if let Some(sheet) = &mut task.sheet {
+        sheet.candidate = Some(name.clone());
     }
-    task.conflict = None;
+    task.card.line = commits::checks_run(task);
     enter(task, TaskState::Testing, now);
-    c.state.book.stuck.remove(&id);
+    (name, same_tree)
+}
 
-    // The request goes to the Tester it names, else to one of them.
-    let names = talk::mentions(note);
-    let is_tester = |n: &Mention| match talk::resolve(c.state, &n.name) {
-        Some(Target::Role(role)) => role == Role::Tester,
-        Some(Target::Member(m)) => c.state.member(&m).is_some_and(|m| m.role == Role::Tester),
-        None => false,
-    };
-    let (testers, others): (Vec<Mention>, Vec<Mention>) = names.into_iter().partition(is_tester);
-    let to = testers.first().map_or_else(|| "Tester".to_owned(), |t| t.name.clone());
-    let text = match (testers.is_empty(), note.trim().is_empty()) {
-        (true, true) => format!("@Tester Candidate {name} is ready."),
-        (true, false) => format!("@Tester {}", note.trim()),
-        (false, _) => note.trim().to_owned(),
-    };
-    let message = talk::say(c, Some(id), MessageKind::Handoff, &author, &text);
-    talk::deliver(c, &message, &to, None, DeliveryState::Queued, None);
-    talk::dispatch(c, &message, Some(id), &others);
-    // It answers whatever had asked for this work.
-    settle_requests(c, id, &author, &message);
-    c.message = Some(message.clone());
-    c.made = Some(name.clone());
-    c.next = Some(format!("Candidate {name} goes to a Tester. If a check fails, it comes back to you here."));
-    let task = get(c.state, id)?;
-    if same_tree && !task.checks.is_empty() && task.checks.iter().all(|k| k.state == CheckState::Passed) {
-        // Nobody has to look at the same files again.
-        close_message(c, &message);
-        passed(c, id)?;
+/// The newest candidate changes once more before anybody goes on with it: whoever tests it stops, and
+/// what was asked about it is not asked any more. The Committer has the task meanwhile.
+pub(super) fn take_apart(c: &mut Change<'_>, id: u32, line: String) -> IdeResult<()> {
+    stop_merge(c, id)?;
+    not_going_out(c, id)?;
+    decide::withdraw(c, id, |d| matches!(d.kind, DecisionKind::Result | DecisionKind::PullRequest));
+    if decide::holds(c.state, id) {
+        return Err(IdeError::unavailable(format!("#{id} waits for your answer first.")));
+    }
+    release(c, id);
+    stop_testing(c, id);
+    let now = c.now_ms;
+    let task = get_mut(c.state, id)?;
+    if let Some(k) = task.candidates.last_mut() {
+        k.state = CandidateState::Replaced;
+    }
+    if let Some(step) = &mut task.step {
+        step.ended_ms.get_or_insert(now);
+    }
+    if !task.is_aside() {
+        task.card.hold = None;
+    }
+    task.card.line = line;
+    enter(task, TaskState::Building, now);
+    c.touch(id);
+    Ok(())
+}
+
+/// Takes back a pull request that has not begun to open and a push to it, or says that it is too late.
+pub(super) fn not_going_out(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    keep_in(c, id);
+    if c.pending(Some(id), |k| matches!(k, EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. })) {
+        return Err(IdeError::unavailable(format!("#{id} is being pushed right now. Try again when it is done.")));
     }
     Ok(())
+}
+
+/// Requests to test a candidate that is not tested any more.
+fn stop_testing(c: &mut Change<'_>, id: u32) {
+    let now = c.now_ms;
+    let tester = |d: &Delivery| match &d.member {
+        Some(name) => c.state.member(name).is_some_and(|m| m.role == Role::Tester),
+        None => matches!(talk::resolve(c.state, &d.to), Some(Target::Role(Role::Tester))),
+    };
+    let asked: BTreeSet<String> = c
+        .state
+        .messages
+        .iter()
+        .filter(|m| m.task == Some(id) && m.kind == MessageKind::Handoff)
+        .flat_map(|m| &m.deliveries)
+        .filter(|d| talk::is_open(d.state) && tester(d))
+        .map(|d| d.id.clone())
+        .collect();
+    for d in c.state.messages.iter_mut().flat_map(|m| &mut m.deliveries).filter(|d| asked.contains(&d.id)) {
+        d.state = DeliveryState::ForInformation;
+        d.reason = None;
+        d.at_ms = now;
+    }
+}
+
+/// The Committer made other commits of the task: they are its next candidate. `more`: it is not done
+/// with the task yet.
+pub(super) fn recommitted(c: &mut Change<'_>, id: u32, facts: &CandidateFacts, more: bool) -> IdeResult<()> {
+    let now = c.now_ms;
+    let task = get_mut(c.state, id)?;
+    let Some(by) = task.candidate().map(|k| k.by.clone()) else { return Ok(()) };
+    let line = task.card.line.clone();
+    let (name, _) = put_candidate(task, &by, facts, "", now);
+    if more {
+        if let Some(k) = task.candidates.last_mut() {
+            k.state = CandidateState::Replaced;
+        }
+        task.card.line = line;
+        enter(task, TaskState::Building, now);
+        c.touch(id);
+        return Ok(());
+    }
+    ask_tester(c, id, &format!("@Tester Candidate {name} is ready."));
+    Ok(())
+}
+
+/// Nothing changes the candidate any more: it goes on where it was taken apart.
+pub(super) fn put_together(c: &mut Change<'_>, id: u32) {
+    let now = c.now_ms;
+    let Some(task) = c.state.tasks.get_mut(&id).filter(|t| commits::rebuilding(t)) else { return };
+    let passed = !task.checks.is_empty() && task.checks.iter().all(|k| k.state == CheckState::Passed);
+    let line = commits::checks_run(task);
+    let Some(k) = task.candidates.last_mut() else { return };
+    k.state = if passed { CandidateState::Passed } else { CandidateState::Testing };
+    let name = k.letter.clone();
+    let open = |p: &PullRequest| p.state == PullRequestState::Open && p.candidate == name;
+    if passed && task.card.pull_request.as_ref().is_some_and(open) {
+        task.card.line = String::new();
+        enter(task, TaskState::Review, now);
+        return c.touch(id);
+    }
+    task.card.line = line;
+    enter(task, TaskState::Testing, now);
+    c.touch(id);
+    if passed {
+        conclude_now(c, id);
+    } else {
+        ask_tester(c, id, &format!("@Tester Candidate {name} is ready."));
+    }
+}
+
+fn ask_tester(c: &mut Change<'_>, id: u32, text: &str) {
+    let message = talk::say(c, Some(id), MessageKind::Handoff, commits::NAME, text);
+    talk::deliver(c, &message, "Tester", None, DeliveryState::Queued, None);
+}
+
+/// Every check had passed while the Committer was still at it: now it goes on.
+pub(super) fn conclude_now(c: &mut Change<'_>, id: u32) {
+    let out = |k: &EffectKind| {
+        matches!(k, EffectKind::Integrate { .. } | EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. })
+    };
+    let waits = c.state.tasks.get(&id).is_some_and(|t| {
+        t.card.state == TaskState::Testing
+            && !t.is_aside()
+            && t.candidate().is_some_and(|k| k.state == CandidateState::Passed)
+    });
+    if waits && !decide::holds(c.state, id) && !c.pending(Some(id), out) {
+        conclude(c, id);
+    }
+}
+
+/// The person let the result go on while the Committer is still at it: it goes on once that is done
+/// ([`conclude_now`]).
+pub(super) fn waits_for_commits(c: &mut Change<'_>, id: u32) -> bool {
+    let now = c.now_ms;
+    if !c.state.tasks.get(&id).is_some_and(|t| commits::at_it(c, t)) {
+        return false;
+    }
+    if let Some(t) = c.state.tasks.get_mut(&id) {
+        t.card.hold = None;
+        enter(t, TaskState::Testing, now);
+    }
+    c.touch(id);
+    true
+}
+
+/// Whoever builds the task goes on with what `message` says, or a free Builder does.
+pub(super) fn go_on_with(c: &mut Change<'_>, id: u32, message: &str, reason: &str) {
+    let now = c.now_ms;
+    let Some(task) = c.state.tasks.get_mut(&id) else { return };
+    task.card.hold = None;
+    if let Some(step) = &mut task.step {
+        step.ended_ms.get_or_insert(now);
+    }
+    if let Some(lease) = &mut task.lease {
+        lease.until_ms = now + LEASE_MS;
+    }
+    match task.holder().map(str::to_owned) {
+        Some(holder) => {
+            talk::send(c, message, &holder, Some(&holder), DeliveryState::Queued, None);
+        }
+        None => return_to_builder(c, id, message, reason.into()),
+    }
+    c.touch(id);
 }
 
 /// Nobody has to act on this message any more.
@@ -2578,6 +2792,10 @@ fn return_to_builder(c: &mut Change<'_>, id: u32, message: &str, text: String) {
 /// Every check passed: the person judges what no check can, everything else lands.
 fn conclude(c: &mut Change<'_>, id: u32) {
     let Some(t) = c.state.tasks.get(&id) else { return };
+    if commits::at_it(c, t) {
+        // It goes on with the commits as they are then ([`conclude_now`]).
+        return;
+    }
     let Some(candidate) = t.candidate().cloned() else { return };
     if review::goes_out(c.state, t) {
         review::conclude(c, id, &candidate.letter);
@@ -2634,7 +2852,11 @@ pub(super) fn land(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     if task.is_aside() {
         return Err(IdeError::invalid(format!("#{id} is set aside.")));
     }
-    let waits = c.state.waiting().any(|d| d.task == Some(id));
+    if commits::at_it(c, task) {
+        return Err(IdeError::unavailable(format!("The Committer has #{id} right now. Try again when it is done.")));
+    }
+    // A file that could go either way stays out until they answer, and holds nothing up.
+    let waits = c.state.waiting().any(|d| d.task == Some(id) && !(commits::is_question(d) && d.blocks.is_empty()));
     let judged = decide::kept(c.state, id, &candidate);
     if waits || goal::asks_first(c.state, task) && !judged {
         return Err(denied(format!("#{id} waits for the person's answer. Nobody else can keep it.")));
@@ -2653,7 +2875,7 @@ pub(super) fn keep(c: &mut Change<'_>, id: u32, candidate: &str) -> IdeResult<()
         return Err(stale(format!("Candidate {candidate} of #{id} is not the newest one any more.")));
     }
     // Something else it asked still waits; it lands after that.
-    if !decide::holds(c.state, id) {
+    if !decide::holds(c.state, id) && !waits_for_commits(c, id) {
         integrate(c, id, candidate);
     }
     Ok(())
@@ -2797,6 +3019,7 @@ fn finished(c: &mut Change<'_>, id: u32, people: Vec<String>) {
     task.card.people = people;
     task.card.line = String::new();
     task.conflict = None;
+    commits::over(task);
     let before: f64 = task.rounds.iter().rev().skip(1).filter_map(|r| r.cost_usd).sum();
     let spent = task.card.cost_usd;
     if let Some(round) = task.rounds.last_mut() {
@@ -2839,6 +3062,8 @@ pub(super) fn rejected(
     }
     let text = if conflict.is_some() {
         format!("It works, and something that landed meanwhile has to be joined with it: {reason}")
+    } else if reason.starts_with(HOLDS_SECRET) {
+        reason.to_owned()
     } else {
         format!("It worked alone and failed together with the rest of the product: {reason}")
     };
@@ -2988,6 +3213,8 @@ pub(super) fn next_round(c: &mut Change<'_>, id: u32, asked: Vec<String>, text: 
     decide::withdraw(c, id, |d| {
         matches!(d.kind, DecisionKind::Result | DecisionKind::Stuck | DecisionKind::PullRequest)
     });
+    // The next hand-over is sorted anew, and what is still open is asked again then.
+    commits::withdraw(c, id);
     let task = get(c.state, id)?;
     let building = task.card.state == TaskState::Building;
     let holder = task.holder().map(str::to_owned);

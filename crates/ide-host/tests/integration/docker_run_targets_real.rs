@@ -44,6 +44,7 @@ async fn start(host: &Host, config: RunConfig) -> (ide_core::RunId, Output) {
         host,
         "main",
         config,
+        None,
         ide_host::ops::Channel::new(move |chunk| match chunk {
             OutputChunk::Stdout { text } | OutputChunk::Stderr { text } | OutputChunk::System { text } => {
                 sink.lock().push_str(&text)

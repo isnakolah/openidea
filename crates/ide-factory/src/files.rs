@@ -11,9 +11,9 @@ use crate::policy::AGREEMENT;
 use crate::state::{State, TaskRecord};
 use ide_core::{IdeError, IdeResult};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Grows when the files change their meaning.
 const FORMAT: u32 = 1;
@@ -21,11 +21,13 @@ const CONFIG: &str = "factory.toml";
 const PLAN: &str = "plan.md";
 const LOCK: &str = "checks.lock";
 const VERSIONS: &str = "versions.jsonl";
+/// In the data folder: where the files of an earlier agreement were put, by their path here.
+pub(crate) const SET_BY: &str = "set-by.json";
 
 /// Files by their path below `.openidea/factory/`.
 pub(crate) type Files = BTreeMap<String, String>;
 
-pub(crate) fn digest(text: &str) -> String {
+pub fn digest(text: &str) -> String {
     blake3::hash(text.as_bytes()).to_hex().to_string()
 }
 
@@ -301,6 +303,11 @@ struct Config {
     project: String,
     title: String,
     kind: String,
+    /// How the project is built, and how all of its tests run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    build: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tests: Option<String>,
     delegation: DelegationPart,
     limits: LimitsPart,
     #[serde(default)]
@@ -323,6 +330,69 @@ struct DelegationPart {
     landing: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pull_request_target: Option<String>,
+    /// Whether the factory's own files enter the history. An agreement that doesn't say has them there.
+    #[serde(default)]
+    own_files: OwnFiles,
+    #[serde(default)]
+    commit: CommitPart,
+}
+
+/// What the Committer keeps to.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(default)]
+struct CommitPart {
+    never: Vec<String>,
+    larger_than_kb: u32,
+    group: CommitGroup,
+    message: CommitMessageStyle,
+    last_line: CommitLastLine,
+}
+
+impl CommitPart {
+    fn of(rules: &CommitRules) -> Self {
+        Self {
+            never: rules.never.clone(),
+            larger_than_kb: rules.larger_than_kb,
+            group: rules.group,
+            message: rules.message,
+            last_line: rules.last_line,
+        }
+    }
+}
+
+impl Default for CommitPart {
+    fn default() -> Self {
+        Self::of(&CommitRules::default())
+    }
+}
+
+/// The project's own commands, as the plan had them when the team was started.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Commands {
+    pub build: Option<String>,
+    pub tests: Option<String>,
+}
+
+impl Commands {
+    pub(crate) fn of(setup: &Setup) -> Self {
+        let line = |c: &TriedCommand| c.command.as_deref().and_then(one_line);
+        let facts = setup.facts.as_ref();
+        Self { build: facts.and_then(|f| line(&f.build)), tests: facts.and_then(|f| line(&f.tests)) }
+    }
+}
+
+fn one_line(text: &str) -> Option<String> {
+    let text = text.trim();
+    (!text.is_empty() && !text.contains(['\n', '\r'])).then(|| text.to_owned())
+}
+
+/// How the project at `root` is built and tested, as its agreement says. Without one, or in one of
+/// an earlier version, both are unknown and the caller finds out by itself. Reads a file.
+pub fn commands(root: &Path) -> Commands {
+    let read = std::fs::read_to_string(root.join(AGREEMENT).join(CONFIG));
+    let known: Commands = read.ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default();
+    Commands { build: known.build.as_deref().and_then(one_line), tests: known.tests.as_deref().and_then(one_line) }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -349,13 +419,15 @@ struct TeamPart {
     tools: Vec<String>,
 }
 
-fn config(state: &State) -> String {
+fn config(state: &State, commands: &Commands) -> String {
     let (d, l) = (&state.delegation, &state.limits);
     let config = Config {
         format: FORMAT,
         project: state.project_id.clone(),
         title: state.title.clone(),
         kind: state.kind.clone(),
+        build: commands.build.clone(),
+        tests: commands.tests.clone(),
         delegation: DelegationPart {
             goal: d.goal.clone(),
             branch: d.branch.clone(),
@@ -375,6 +447,8 @@ fn config(state: &State) -> String {
                 LandingMode::PullRequest { target } => target.clone(),
                 LandingMode::Merge => None,
             },
+            own_files: d.own_files,
+            commit: CommitPart::of(&d.commit),
         },
         limits: LimitsPart {
             builders: l.builders,
@@ -590,13 +664,20 @@ fn card_path(task: &TaskRecord, written: &HashMap<String, Vec<String>>) -> Strin
     path_of("cards", format!("{:03}", task.card.id), &task.card.title, written.keys())
 }
 
-/// The agreement as the record has it now.
+/// The agreement as the record has it now, with the project's own commands.
+pub(crate) fn agreement(state: &State, written: &HashMap<String, Vec<String>>, commands: &Commands) -> Files {
+    let mut out = render(state, written);
+    out.insert(CONFIG.into(), config(state, commands));
+    out
+}
+
+/// [`agreement`] for a project whose commands nobody knows.
 pub(crate) fn render(state: &State, written: &HashMap<String, Vec<String>>) -> Files {
     let mut out = Files::new();
-    out.insert(CONFIG.into(), config(state));
+    out.insert(CONFIG.into(), config(state, &Commands::default()));
     out.insert(PLAN.into(), plan(state));
     out.insert(LOCK.into(), lock(state));
-    // A Jira ticket the person keeps is Jira's to record.
+    // What the person keeps, a ticket or work of their own, is no part of what was agreed.
     for task in state.tasks.values().filter(|t| !t.is_mirror()) {
         out.insert(card_path(task, written), card(state, task));
     }
@@ -622,7 +703,7 @@ pub(crate) fn render(state: &State, written: &HashMap<String, Vec<String>>) -> F
 /// The files that accepting this review would write, exactly.
 pub fn preview(root: &Path, setup: &Setup) -> Vec<SetupFile> {
     let state = crate::engine::begin(&title_of(root), setup, crate::factory::now_ms());
-    render(&state, &HashMap::new())
+    agreement(&state, &HashMap::new(), &Commands::of(setup))
         .into_iter()
         .map(|(path, text)| {
             let path = format!("{AGREEMENT}/{path}");
@@ -690,9 +771,11 @@ pub(crate) fn write(root: &Path, path: &str, text: &str) -> IdeResult<()> {
 }
 
 /// Moves the files of an earlier agreement to `to`, so that nobody takes them for this one. The
-/// project's own kinds stay. Moves files.
-pub(crate) fn set_by(root: &Path, to: &Path) -> IdeResult<()> {
-    let folder = root.join(AGREEMENT);
+/// project's own kinds stay. Each is noted in `data` first, so that undoing the start brings it back.
+/// Moves files.
+pub(crate) fn set_by(root: &Path, data: &Path) -> IdeResult<()> {
+    let (folder, to) = (root.join(AGREEMENT), data.join("replaced"));
+    let mut noted = kept_before(data)?;
     for name in [CONFIG, PLAN, LOCK, VERSIONS, crate::health::FILE, "cards", "decisions"] {
         let from = folder.join(name);
         if !from.exists() {
@@ -718,10 +801,132 @@ pub(crate) fn set_by(root: &Path, to: &Path) -> IdeResult<()> {
             }
             // Copied before it is removed: the data folder may be on another disk.
             ide_vfs::write_atomic(&kept, &text)?;
+            noted.insert(rel.to_string_lossy().replace('\\', "/"), kept);
+            let note = serde_json::to_vec(&noted).map_err(|e| IdeError::internal(e.to_string()))?;
+            ide_vfs::write_atomic(&data.join(SET_BY), &note)?;
             std::fs::remove_file(&file)?;
         }
     }
     Ok(())
+}
+
+/// The files of an earlier agreement this factory put aside: where each is now, by its path here.
+fn kept_before(data: &Path) -> IdeResult<BTreeMap<String, PathBuf>> {
+    match std::fs::read(data.join(SET_BY)) {
+        Ok(text) => {
+            serde_json::from_slice(&text).map_err(|e| IdeError::internal(format!("{SET_BY} can't be read: {e}")))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// A new factory begins: what an earlier one put aside is not this one's to bring back.
+pub(crate) fn forget_before(data: &Path) -> IdeResult<()> {
+    match std::fs::remove_file(data.join(SET_BY)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
+}
+
+/// Whose the files under `.openidea/factory/` are, by their paths in it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sorted {
+    /// The factory wrote them, and nobody changed them since.
+    pub ours: Vec<String>,
+    /// Everything else: edited by hand, added by somebody, committed or not readable.
+    pub theirs: Vec<String>,
+}
+
+/// Tells the factory's files from everybody else's. `written`: every digest it wrote, by path
+/// ([`crate::Factory::written`]). `committed`: files the history has exactly as they are. Reads files.
+pub fn sort(
+    root: &Path,
+    data: &Path,
+    written: &HashMap<String, Vec<String>>,
+    committed: &BTreeSet<String>,
+) -> IdeResult<Sorted> {
+    let mut out = Sorted::default();
+    let mut at = root.to_path_buf();
+    for part in AGREEMENT.split('/') {
+        at.push(part);
+        match std::fs::symlink_metadata(&at) {
+            // Whatever a link leads to is not the factory's.
+            Ok(m) if !m.is_dir() => {
+                out.theirs.push(String::new());
+                return Ok(out);
+            }
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    let before = kept_before(data)?;
+    let mut open = vec![at.clone()];
+    while let Some(dir) = open.pop() {
+        for entry in std::fs::read_dir(&dir)? {
+            let entry = entry?;
+            let (path, kind) = (entry.path(), entry.file_type()?);
+            if kind.is_dir() {
+                open.push(path);
+                continue;
+            }
+            let Ok(rel) = path.strip_prefix(&at) else { continue };
+            let rel = rel.to_string_lossy().replace('\\', "/");
+            let text = if kind.is_file() { std::fs::read(&path).ok() } else { None };
+            let wrote = |text: &Vec<u8>| {
+                let text = String::from_utf8_lossy(text);
+                let known = written.get(&rel);
+                known.is_some_and(|w| w.contains(&digest(&text)) || w.contains(&digest(&text.replace("\r\n", "\n"))))
+            };
+            // It is back where it was before the start.
+            let back = |text: &Vec<u8>| before.get(&rel).is_some_and(|b| std::fs::read(b).is_ok_and(|b| b == *text));
+            match text {
+                Some(text) if back(&text) => {}
+                Some(text) if wrote(&text) && !committed.contains(&rel) => out.ours.push(rel),
+                _ => out.theirs.push(rel),
+            }
+        }
+    }
+    out.ours.sort();
+    out.theirs.sort();
+    Ok(out)
+}
+
+/// Takes the factory's files out of the project, and puts back those of an earlier agreement that
+/// were there before it. It can run again after it was cut off. Returns what stays, by its path in
+/// the project. Removes files.
+pub fn take_out(
+    root: &Path,
+    data: &Path,
+    written: &HashMap<String, Vec<String>>,
+    committed: &BTreeSet<String>,
+) -> IdeResult<Vec<String>> {
+    let folder = root.join(AGREEMENT);
+    let sorted = sort(root, data, written, committed)?;
+    let named = |rel: &String| if rel.is_empty() { AGREEMENT.to_owned() } else { format!("{AGREEMENT}/{rel}") };
+    if sorted.theirs.iter().any(String::is_empty) {
+        return Ok(sorted.theirs.iter().map(named).collect());
+    }
+    for rel in &sorted.ours {
+        std::fs::remove_file(folder.join(rel))?;
+    }
+    for (rel, kept) in kept_before(data)? {
+        let to = folder.join(&rel);
+        if std::fs::symlink_metadata(&to).is_ok() {
+            continue;
+        }
+        let text = std::fs::read(&kept)?;
+        if let Some(parent) = to.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        ide_vfs::write_atomic(&to, &text)?;
+    }
+    // Only empty folders can be removed like this.
+    for name in ["cards", "decisions", ""] {
+        let _ = std::fs::remove_dir(if name.is_empty() { folder.clone() } else { folder.join(name) });
+    }
+    Ok(sorted.theirs.iter().map(named).collect())
 }
 
 /// The agreement as a checkout holds it, for a machine without the record.
@@ -872,6 +1077,117 @@ mod tests {
         let (path, text) = files.iter().find(|(p, _)| p.starts_with("cards/")).unwrap();
         write(dir.path(), path, &text.replace("Reach the door", "Reach any door")).unwrap();
         assert_eq!(read(dir.path()).unwrap().unwrap().tampered, [14]);
+    }
+
+    #[test]
+    fn the_commands_and_the_committers_rules_are_part_of_the_agreement() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(commands(dir.path()), Commands::default(), "nothing is agreed yet");
+        let mut state = state();
+        state.delegation.own_files = OwnFiles::KeptOut;
+        state.delegation.commit.larger_than_kb = 500;
+        state.delegation.commit.message = CommitMessageStyle::Conventional;
+        let known =
+            Commands { build: Some("dotnet build".into()), tests: Some("dotnet test --filter \"Fast\"".into()) };
+        put(dir.path(), &agreement(&state, &HashMap::new(), &known));
+        assert_eq!(commands(dir.path()), known);
+        assert!(read(dir.path()).unwrap().is_some());
+
+        let text = std::fs::read_to_string(dir.path().join(AGREEMENT).join(CONFIG)).unwrap();
+        let config: Config = toml::from_str(&text).unwrap();
+        let rules = &config.delegation.commit;
+        assert_eq!(config.delegation.own_files, OwnFiles::KeptOut);
+        assert_eq!((rules.larger_than_kb, rules.message), (500, CommitMessageStyle::Conventional));
+        assert_eq!(rules.never, CommitRules::default().never);
+    }
+
+    #[test]
+    fn an_agreement_from_before_the_committer_still_reads() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = r#"
+format = 1
+project = "p"
+title = "Bookings"
+kind = "web"
+
+[delegation]
+goal = "People can book"
+branch = "main"
+auto_land = true
+lead_may_add_tasks = true
+lead_may_add_specialists = true
+may_change = ["**"]
+by_request = []
+protected = []
+always_ask = []
+
+[limits]
+builders = 1
+testers = 1
+"#;
+        write(dir.path(), CONFIG, old).unwrap();
+        assert_eq!(commands(dir.path()), Commands::default());
+        assert_eq!(read(dir.path()).unwrap().unwrap().title, "Bookings");
+        let config: Config = toml::from_str(old).unwrap();
+        assert_eq!(config.delegation.own_files, OwnFiles::InHistory);
+        assert_eq!(config.delegation.commit.larger_than_kb, CommitRules::default().larger_than_kb);
+    }
+
+    #[test]
+    fn taking_the_files_out_leaves_everything_somebody_else_wrote() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, data) = (dir.path().join("orders"), dir.path().join("data"));
+        std::fs::create_dir_all(&data).unwrap();
+        // An agreement a colleague had there before.
+        write(&root, PLAN, "the plan of before").unwrap();
+        set_by(&root, &data).unwrap();
+        let files = render(&state(), &HashMap::new());
+        let written = put(&root, &files);
+        let card = files.keys().find(|p| p.starts_with("cards/")).unwrap().clone();
+        write(&root, &card, "my own words").unwrap();
+        write(&root, "notes.md", "mine").unwrap();
+        write(&root, "kinds/orders.toml", "id = \"orders\"").unwrap();
+        let committed = BTreeSet::from([LOCK.to_owned()]);
+
+        let sorted = sort(&root, &data, &written, &committed).unwrap();
+        assert_eq!(sorted.ours, [CONFIG, PLAN]);
+        let theirs = [card.as_str(), LOCK, "kinds/orders.toml", "notes.md"];
+        assert_eq!(sorted.theirs, theirs);
+        let named: Vec<String> = theirs.iter().map(|p| format!("{AGREEMENT}/{p}")).collect();
+        for _ in 0..2 {
+            assert_eq!(take_out(&root, &data, &written, &committed).unwrap(), named, "it can run again");
+        }
+        let text = |path: &str| std::fs::read_to_string(root.join(AGREEMENT).join(path)).unwrap();
+        assert_eq!(text(PLAN), "the plan of before");
+        assert_eq!((text(&card).as_str(), text("notes.md").as_str()), ("my own words", "mine"));
+        assert!(!root.join(AGREEMENT).join(CONFIG).exists());
+    }
+
+    #[test]
+    fn nothing_is_left_of_an_agreement_nobody_touched() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, data) = (dir.path().join("orders"), dir.path().join("data"));
+        let files = render(&state(), &HashMap::new());
+        let written = put(&root, &files);
+        // Git may have changed the line ends.
+        let plan = root.join(AGREEMENT).join(PLAN);
+        std::fs::write(&plan, files[PLAN].replace('\n', "\r\n")).unwrap();
+        assert_eq!(take_out(&root, &data, &written, &BTreeSet::new()).unwrap(), Vec::<String>::new());
+        assert!(!root.join(AGREEMENT).exists());
+        assert!(root.join(".openidea").is_dir(), "the folder is not the factory's alone");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn nothing_is_removed_through_a_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, elsewhere) = (dir.path().join("orders"), dir.path().join("elsewhere"));
+        let files = render(&state(), &HashMap::new());
+        let written = put(&elsewhere, &files);
+        std::fs::create_dir_all(root.join(".openidea")).unwrap();
+        std::os::unix::fs::symlink(elsewhere.join(AGREEMENT), root.join(AGREEMENT)).unwrap();
+        assert_eq!(take_out(&root, dir.path(), &written, &BTreeSet::new()).unwrap(), [AGREEMENT]);
+        assert!(elsewhere.join(AGREEMENT).join(PLAN).exists());
     }
 
     #[test]

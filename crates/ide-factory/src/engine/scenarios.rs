@@ -547,6 +547,9 @@ fn pull_request(id: u32, candidate: &str) -> PullRequest {
         merge_commit: None,
         opened_ms: 0.0,
         checked_ms: None,
+        required: None,
+        build: None,
+        build_url: None,
     }
 }
 
@@ -567,6 +570,9 @@ fn update(state: PullRequestState, comments: &[u32]) -> ReviewUpdate {
         merge_commit: None,
         note: None,
         conflict: None,
+        required: None,
+        build: None,
+        build_url: None,
     }
 }
 
@@ -609,6 +615,74 @@ fn mirrored(key: &str, status: &str, state: TaskState) -> mirror::MirroredTicket
         },
         last_comment: None,
     }
+}
+
+/// Gives the task a sorted hand-over: one commit with two files, and three files that were left out
+/// for different reasons, none of which waits for the person.
+pub(crate) fn with_sheet(state: &mut State, task: u32) {
+    let file = |path: &str, state: CommitFileState, added: u32, removed: u32| SheetFile {
+        path: path.into(),
+        from: None,
+        state,
+        added,
+        removed,
+    };
+    let left = |file: SheetFile, reason: LeftReason, why: &str, by: Option<&str>, can_discard: bool| LeftFile {
+        file,
+        reason,
+        why: why.into(),
+        by: by.map(Into::into),
+        secrets: vec![],
+        decision: None,
+        can_discard,
+        moved_to: None,
+    };
+    let record = state.tasks.get_mut(&task).unwrap();
+    let candidate = record.candidate();
+    record.sheet = Some(CommitSheet {
+        state: CommitState::Ready,
+        candidate: candidate.map(|k| k.letter.clone()),
+        commits: vec![SheetCommit {
+            commit: candidate.map_or_else(|| "commit".into(), |k| k.commit.clone()),
+            subject: "Refuse orders once the shop has closed".into(),
+            body: None,
+            files: vec![
+                file("src/Orders/OrderService.cs", CommitFileState::Modified, 12, 3),
+                file("tests/Orders.Tests/OrderServiceShould.cs", CommitFileState::Added, 40, 0),
+            ],
+            pushed: false,
+        }],
+        left: vec![
+            left(
+                file("tmp/refused-order.png", CommitFileState::Added, 0, 0),
+                LeftReason::Made,
+                "A picture of a trial",
+                Some("Builder-1"),
+                true,
+            ),
+            left(
+                file("src/Orders/OrderMapper.cs", CommitFileState::Modified, 8, 8),
+                LeftReason::NotPartOfTask,
+                "Only reformatted",
+                Some("Builder-1"),
+                true,
+            ),
+            left(
+                file("src/Orders/Shop.cs", CommitFileState::Modified, 1, 1),
+                LeftReason::Yours,
+                "You changed it yourself",
+                None,
+                false,
+            ),
+        ],
+        sorting: vec![],
+        adding: vec![],
+        decision: None,
+        note: None,
+        undo: None,
+        pushed: false,
+        at_ms: record.card.since_ms,
+    });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1833,8 +1907,17 @@ fn what_the_lead_does_about_one_task_stays_in_that_one() {
     let mut g = Game::new(2, 1);
     let (a, b) = (g.add("Sign in"), g.add("Search"));
     g.start_all();
-    let about =
-        |id: u32| Some(TalkAbout { label: format!("#{id}"), task: Some(id), ticket: None, file: None, quote: None });
+    let about = |id: u32| {
+        Some(TalkAbout {
+            label: format!("#{id}"),
+            task: Some(id),
+            ticket: None,
+            file: None,
+            quote: None,
+            place: None,
+            of: None,
+        })
+    };
     let mut asked = vec![];
     for (id, text) in [(a, "Can it be blue?"), (b, "Can it be faster?")] {
         g.you(FactoryAction::AskLead { text: text.into(), about: about(id), proof: vec![] }).unwrap();
@@ -2680,15 +2763,22 @@ fn twice(action: &FactoryAction) -> Twice {
         // What is said, asked, noted or made is there twice.
         A::StandupAsk { .. }
         | A::StandupWrite { .. }
-        | A::CleanUp
+        | A::OverviewAsk { .. }
+        // It swaps the words with those before.
+        | A::OverviewUndo { .. }
+        | A::OverviewWrite { .. }
+        | A::ProposeRule { .. }
+        | A::CleanUp { .. }
         | A::Post { .. }
         | A::AskLead { .. }
+        | A::AskInTask { .. }
         | A::PassToTeam { .. }
         | A::SendPins { .. }
         | A::AddCriterion { .. }
         | A::Tell { .. }
         | A::CommentReply { .. }
         | A::CommentWrite { .. }
+        | A::CommentPostNow { .. }
         | A::CommentSend { .. }
         | A::CommentOnLine { .. }
         | A::CommentAnswer { .. }
@@ -2734,6 +2824,20 @@ fn twice(action: &FactoryAction) -> Twice {
         | A::AnswerProposal { .. }
         | A::AnswerSuggestion { .. }
         | A::PutBack { .. }
+        | A::AnswerRule { .. }
+        | A::ReopenRule { .. }
+        | A::RewordRule { .. }
+        | A::UndoWording { .. }
+        | A::OverviewFirst { .. }
+        | A::CommitInclude { .. }
+        | A::CommitLeaveOut { .. }
+        | A::CommitDiscard { .. }
+        | A::CommitMoveToTask { .. }
+        | A::CommitMessage { .. }
+        | A::CommitNotSecret { .. }
+        | A::CommitUndo { .. }
+        | A::PutBackWork { .. }
+        | A::GiveBackAccess { .. }
         | A::DismissRecap
         | A::DismissResumed
         | A::StandupRefresh { .. }
@@ -2760,6 +2864,7 @@ fn twice(action: &FactoryAction) -> Twice {
         | A::Reopen { .. }
         | A::TakeMerge { .. }
         | A::HandToTeam { .. }
+        | A::TakeFromTeam { .. }
         | A::MarkSeen { .. }
         | A::DropDraft { .. }
         | A::LinkTicket { .. }

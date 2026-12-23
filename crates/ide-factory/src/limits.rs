@@ -196,8 +196,11 @@ pub fn level(used: f64, limit: Option<f64>) -> Level {
 pub fn apply(change: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
     match action {
         FactoryAction::SetLimits { limits } => set_limits(change, limits),
-        FactoryAction::CleanUp => {
-            change.effect(None, EffectKind::CleanUp { task: None });
+        FactoryAction::CleanUp { old_saved } => {
+            if old_saved && *change.actor != Actor::Person {
+                return Err(crate::policy::denied("Only the person removes saved uncommitted files."));
+            }
+            change.effect(None, EffectKind::CleanUp { task: None, old_saved });
             change.next = Some("The result appears in the usage record and in the Limits view.".into());
             Ok(())
         }
@@ -543,6 +546,12 @@ pub fn room(state: &State, worker: bool, coming: Coming) -> Option<(HoldReason, 
             return Some((HoldReason::Capacity, text));
         }
     }
+    unmeasured(state)
+}
+
+/// A limit that can't be kept because its use is not known.
+fn unmeasured(state: &State) -> Option<(HoldReason, String)> {
+    let limits = &state.limits;
     state.ledger.unmeasured.iter().find_map(|what| {
         let (limited, reason, name) = match what {
             Resource::Memory => (limits.memory_gb.is_some(), HoldReason::Memory, "memory"),
@@ -554,6 +563,12 @@ pub fn room(state: &State, worker: bool, coming: Coming) -> Option<(HoldReason, 
             (reason, format!("The {name} use of this project could not be measured, so its limit can't be kept."))
         })
     })
+}
+
+/// What kind of wait `why` is, which [`room`] or [`fits`] just gave for this `state`.
+pub(crate) fn kind_of_wait(state: &State, why: &(HoldReason, String)) -> WaitingStartState {
+    let blind = unmeasured(state).is_some_and(|unknown| unknown == *why);
+    if blind { WaitingStartState::Unmeasured } else { WaitingStartState::Held }
 }
 
 /// Why running work has to stop too: the money is spent, or the review date has come. The
@@ -693,7 +708,8 @@ pub fn in_line(change: &mut Change<'_>, starts: Vec<WaitingStart>) {
     let (planned, before): (Vec<_>, Vec<_>) =
         std::mem::take(&mut change.state.usage.queue).into_iter().partition(is_planned);
     let same = |a: &WaitingStart, b: &WaitingStart| {
-        (a.kind, a.task, &a.member, &a.what, a.since_ms) == (b.kind, b.task, &b.member, &b.what, b.since_ms)
+        (a.kind, a.task, &a.member, &a.what, &a.config, a.since_ms)
+            == (b.kind, b.task, &b.member, &b.what, &b.config, b.since_ms)
     };
     for start in starts.iter().filter(|s| !before.iter().any(|b| same(b, s))) {
         let text = format!("{} waits in line. {}", name_of(start), start.text);
@@ -713,7 +729,8 @@ pub(crate) fn line_up(state: &mut State, planned: &[u32], places: usize) {
         .filter_map(|id| {
             let hold = state.tasks.get(id)?.card.hold.clone()?;
             let why = fits(state, *id)?;
-            (why == (hold.reason, hold.text.clone())).then_some(WaitingStart {
+            (why == (hold.reason, hold.text.clone())).then(|| WaitingStart {
+                state: kind_of_wait(state, &why),
                 kind: StartKind::Task,
                 task: Some(*id),
                 member: None,
@@ -721,6 +738,10 @@ pub(crate) fn line_up(state: &mut State, planned: &[u32], places: usize) {
                 reason: hold.reason,
                 text: hold.text,
                 since_ms: hold.since_ms,
+                id: None,
+                yours: false,
+                config: None,
+                place: None,
             })
         })
         .take(places)
@@ -729,26 +750,33 @@ pub(crate) fn line_up(state: &mut State, planned: &[u32], places: usize) {
     state.usage.queue.extend(held);
 }
 
-/// What a card says while something of its task waits in line.
+/// What a card says while something of its task waits in line. A start of the person there is not
+/// the task's: its work goes on.
 pub(crate) fn waits_in_line(state: &State, task: u32) -> Option<(HoldReason, String)> {
-    let start = state.usage.queue.iter().find(|s| s.task == Some(task) && !is_planned(s))?;
+    let start = state.usage.queue.iter().find(|s| s.task == Some(task) && !is_planned(s) && !s.yours)?;
     Some((start.reason, format!("{} waits in line. {}", name_of(start), start.text)))
 }
 
-fn name_of(start: &WaitingStart) -> &'static str {
-    match start.kind {
+fn name_of(start: &WaitingStart) -> String {
+    if let Some(config) = start.config.as_ref().filter(|_| start.yours) {
+        return format!("Your start of {config}");
+    }
+    let name = match start.kind {
         StartKind::Task => "The task",
         StartKind::Session => "Its next session",
         StartKind::Check => "A check run",
         StartKind::Build => "A build",
         StartKind::Server => "A dev server",
         StartKind::Landing => "Its landing",
-    }
+    };
+    name.into()
 }
 
-/// Whether the first in line waits for memory and the person was not asked about it since.
+/// Whether the first of the factory's own starts in line waits for memory and the person was not
+/// asked about it since. The person's own start asks nothing: they can start it now.
 pub fn is_stuck(state: &State) -> bool {
-    let Some(first) = state.usage.queue.first().filter(|s| s.reason == HoldReason::Memory) else { return false };
+    let first = state.usage.queue.iter().find(|s| !s.yours).filter(|s| s.reason == HoldReason::Memory);
+    let Some(first) = first else { return false };
     !state.decisions.iter().any(|d| {
         d.id.starts_with("limit-memory-") && (d.state == DecisionState::Waiting || d.asked_ms >= first.since_ms)
     })
@@ -953,7 +981,7 @@ fn clean_again(change: &mut Change<'_>) {
     let last = cleaned.fold(0.0, f64::max);
     let since = state.tasks.values().any(|t| t.done_ms.is_some_and(|d| d > last));
     if since && !change.pending(None, |k| matches!(k, EffectKind::CleanUp { .. })) {
-        change.effect(None, EffectKind::CleanUp { task: None });
+        change.effect(None, EffectKind::CleanUp { task: None, old_saved: false });
     }
 }
 
@@ -981,7 +1009,7 @@ fn crossed(change: &mut Change<'_>, resource: Resource, was: Level) {
     };
     record(change.state, change.now_ms, kind, text, None, None);
     match resource {
-        Resource::Disk => change.effect(None, EffectKind::CleanUp { task: None }),
+        Resource::Disk => change.effect(None, EffectKind::CleanUp { task: None, old_saved: false }),
         Resource::Spend if now == Level::Full => ask_to_raise(change, Resource::Spend),
         _ => {}
     }
@@ -1796,6 +1824,9 @@ mod tests {
             cpu_cores: 0.5,
             memory_gb,
             disk_gb: None,
+            // Whose it is within a part changes no total and nothing that is reserved.
+            agents_cpu: member.map(|_| 0.1),
+            agents_memory_gb: member.map(|_| 0.8),
         };
         let mut s = state();
         let builder = serde_json::json!({
@@ -1842,7 +1873,28 @@ mod tests {
             reason: HoldReason::Memory,
             text: "Memory is full.".into(),
             since_ms: T0,
+            id: Some(task.to_string()),
+            yours: false,
+            config: None,
+            place: None,
+            state: WaitingStartState::Held,
         }
+    }
+
+    #[test]
+    fn the_persons_start_is_named_and_holds_no_card() {
+        let mut s = state();
+        let place = Some("#9".into());
+        let yours =
+            WaitingStart { yours: true, config: Some("Orders API".into()), place, ..waiting(StartKind::Server, 9) };
+        in_line(&mut Change::new(&mut s, &HOST, T0), vec![yours.clone()]);
+        assert_eq!(waits_in_line(&s, 9), None);
+        assert!(!is_stuck(&s), "the person can start it now");
+        let said = s.usage.record.iter().find(|r| r.kind == UsageKind::Wait).unwrap();
+        assert_eq!(said.text, "Your start of Orders API waits in line. Memory is full.");
+        in_line(&mut Change::new(&mut s, &HOST, T0), vec![yours, waiting(StartKind::Check, 9)]);
+        assert_eq!(waits_in_line(&s, 9).unwrap().1, "A check run waits in line. Memory is full.");
+        assert!(is_stuck(&s));
     }
 
     #[test]
@@ -1919,6 +1971,41 @@ mod tests {
     }
 
     #[test]
+    fn a_waiting_start_says_what_kind_of_wait_it_is() {
+        for (state, wire) in [
+            (WaitingStartState::Held, "held"),
+            (WaitingStartState::Looking, "looking"),
+            (WaitingStartState::Unmeasured, "unmeasured"),
+        ] {
+            let start = WaitingStart { state, ..waiting(StartKind::Check, 1) };
+            let json = serde_json::to_value(&start).unwrap();
+            assert_eq!(json["state"], wire);
+            assert_eq!(serde_json::from_value::<WaitingStart>(json).unwrap(), start);
+        }
+        // Written before this was kept.
+        let mut old = serde_json::to_value(waiting(StartKind::Check, 1)).unwrap();
+        assert!(old.as_object_mut().unwrap().remove("state").is_some());
+        assert_eq!(serde_json::from_value::<WaitingStart>(old).unwrap().state, WaitingStartState::Held);
+    }
+
+    #[test]
+    fn a_planned_task_says_when_the_use_could_not_be_measured() {
+        let mut s = state();
+        s.tasks.insert(1, task(1, TaskSize::Small));
+        let line = |s: &mut State| {
+            let (reason, text) = held(s).unwrap();
+            s.tasks.get_mut(&1).unwrap().card.hold = Some(TaskHold { reason, text, since_ms: T0 });
+            line_up(s, &[1], 1);
+            s.usage.queue[0].state
+        };
+        s.ledger.unmeasured = vec![Resource::Memory];
+        assert_eq!(line(&mut s), WaitingStartState::Unmeasured);
+        // A limit that is known to be reached comes first.
+        s.usage.disk_gb.used = 40.0;
+        assert_eq!(line(&mut s), WaitingStartState::Held);
+    }
+
+    #[test]
     fn what_can_not_be_measured_holds_only_where_a_limit_is_set() {
         let mut s = state();
         let blind = Sample { cpu_cores: Some(1.0), disk_bytes: Some(None), memory_bytes: None, ..Sample::default() };
@@ -1931,11 +2018,29 @@ mod tests {
     }
 
     #[test]
+    fn only_the_person_chooses_to_remove_old_saved_files() {
+        let mut s = state();
+        let clean_up = |old_saved| FactoryAction::CleanUp { old_saved };
+        let mut c = Change::new(&mut s, &HOST, T0);
+        assert!(apply(&mut c, clean_up(true)).is_err());
+        assert!(c.effects.is_empty());
+        apply(&mut c, clean_up(false)).unwrap();
+        assert_eq!(c.effects, [(None, EffectKind::CleanUp { task: None, old_saved: false })]);
+        let person = person();
+        let mut c = Change::new(&mut s, &person, T0);
+        apply(&mut c, clean_up(true)).unwrap();
+        assert_eq!(c.effects, [(None, EffectKind::CleanUp { task: None, old_saved: true })]);
+        // Data and callers from before the choice existed mean "no".
+        let before: FactoryAction = serde_json::from_value(serde_json::json!({ "type": "cleanUp" })).unwrap();
+        assert_eq!(before, clean_up(false));
+    }
+
+    #[test]
     fn a_filling_disk_cleans_once_and_asks_only_when_that_did_not_help() {
         let mut s = state();
         let mut c = Change::new(&mut s, &HOST, T0);
         measured(&mut c, sample(1.0, 33.0));
-        assert_eq!(c.effects, [(None, EffectKind::CleanUp { task: None })]);
+        assert_eq!(c.effects, [(None, EffectKind::CleanUp { task: None, old_saved: false })]);
         c.effects.clear();
         measured(&mut c, sample(1.0, 34.0));
         assert!(c.effects.is_empty());
@@ -1947,6 +2052,7 @@ mod tests {
             reclaimed: Vec::new(),
             kept: Vec::new(),
             left_alone: Vec::new(),
+            old_saved_bytes: None,
         };
         cleaned(&mut c, None, receipt.clone());
         cleaned(&mut c, None, receipt);

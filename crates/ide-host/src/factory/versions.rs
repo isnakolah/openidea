@@ -666,6 +666,12 @@ pub fn find_edits(state: &State, checkouts: &[Checkout]) -> IdeResult<Vec<Manual
     Ok(found)
 }
 
+/// The files of the task's workspace the person edited by hand, as paths in the project. It is what
+/// the last look found ([`find_edits`]), so an edit of the last minutes may be missing.
+pub(crate) fn by_hand(running: &super::runner::Running, task: u32) -> BTreeSet<String> {
+    running.edited_in(task)
+}
+
 /// The unified diff of one group of hand edits, as the files are now.
 pub fn edit_diff(root: &Path, state: &State, edit: &str) -> IdeResult<String> {
     let edit = state.edits.iter().find(|e| e.id == edit).ok_or_else(|| IdeError::not_found("There is no such edit"))?;

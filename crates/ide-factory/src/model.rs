@@ -42,7 +42,10 @@ ipc! {
     /// Why a card does not move.
     enum HoldReason { Dependency, Capacity, Memory, Disk, Spend, Decision, Blocked, SetAside, Paused, MissingRunner, FailedRestarts }
 }
-ipc! { enum Role { Lead, Builder, Tester, Designer, Architect, Reviewer, Specialist } }
+ipc! {
+    /// The Committer sorts what a hand-over changed and writes the commits. It never holds a task.
+    enum Role { Lead, Builder, Committer, Tester, Designer, Architect, Reviewer, Specialist }
+}
 ipc! { enum CheckState { NotRun, Running, Passed, Failed, NoRunner } }
 
 ipc! {
@@ -155,6 +158,37 @@ ipc! {
         /// nothing proves it.
         #[serde(default)]
         closed: Option<ClosedOnWord>,
+        /// The person's own work that is not a Jira ticket: the team leaves it until they hand it over.
+        #[serde(default)]
+        own: Option<OwnWork>,
+    }
+}
+ipc! { enum OwnWorkKind { Branch, Conversation, PullRequest } }
+ipc! {
+    /// Work of the person that was there before the factory: a branch, a conversation or a pull request.
+    struct OwnWork {
+        kind: OwnWorkKind,
+        /// The branch, the conversation's title or the pull request's.
+        label: String,
+        branch: Option<String>,
+        /// The newest commit, where the team would go on from.
+        commit: Option<String>,
+        /// Commits the project's branch does not have.
+        commits: u32,
+        /// Files that are in no commit.
+        uncommitted: u32,
+        #[specta(type = Option<Num>)]
+        last_ms: Option<f64>,
+        /// The conversation, and the agent it was held with.
+        session: Option<String>,
+        agent: Option<String>,
+        pull_request: Option<u32>,
+        url: Option<String>,
+        /// Comments that wait for an answer.
+        threads: u32,
+        /// Who opened the pull request, when it is somebody else's.
+        author: Option<String>,
+        asks_review: bool,
     }
 }
 ipc! {
@@ -365,8 +399,16 @@ ipc! {
         opened_ms: f64,
         #[specta(type = Option<Num>)]
         checked_ms: Option<f64>,
+        /// Approvals the target branch asks for; `None` when it is not known.
+        #[serde(default)]
+        required: Option<u32>,
+        #[serde(default)]
+        build: Option<BuildState>,
+        #[serde(default)]
+        build_url: Option<String>,
     }
 }
+ipc! { enum BuildState { Running, Passed, Failed } }
 
 // ---------------------------------------------------------------------------------------------
 // Reviewing somebody else's pull request ([`crate::engine::reviewing`])
@@ -668,8 +710,15 @@ ipc! {
         /// A file, relative to its worktree.
         file: Option<String>,
         quote: Option<TalkQuote>,
+        /// The part of the page it is about.
+        #[serde(default)]
+        place: Option<TalkPlace>,
+        /// The id of the comment, message, history row, suggestion, rule or proposal it is about.
+        #[serde(default)]
+        of: Option<String>,
     }
 }
+ipc! { enum TalkPlace { Health, Overview, Comment, History } }
 ipc! {
     /// What the person asks the Lead about: a comment, a finding, lines of a file.
     struct TalkQuote { label: String, text: String, task: Option<u32> }
@@ -860,6 +909,11 @@ ipc! {
         /// Messages to the team about it. They show here, not in the conversation.
         requests: Vec<String>,
         draft: Option<TaskCommentDraft>,
+        /// The team's draft while words of the person's are posted at once in its place. Clients
+        /// don't show it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(skip)]
+        kept: Option<TaskCommentDraft>,
     }
 }
 ipc! {
@@ -924,8 +978,213 @@ ipc! {
         /// The states it came through, oldest first; empty for a task older than this record.
         #[serde(default)]
         moves: Vec<TaskMove>,
+        /// What it is for and where it stands, in words. `None` when nobody wrote it, or when it no
+        /// longer fits.
+        #[serde(default)]
+        overview: Option<TaskOverview>,
+        /// What the Committer made of the last hand-over.
+        #[serde(default)]
+        sheet: Option<CommitSheet>,
+        /// Where its ticket was moved in Jira, oldest first.
+        #[serde(default)]
+        ticket_moves: Vec<TicketMove>,
+        /// When its workspace was made.
+        #[serde(default)]
+        #[specta(type = Option<Num>)]
+        workspace_ms: Option<f64>,
     }
 }
+ipc! { enum TicketMover { You, Lead, Outside } }
+ipc! {
+    struct TicketMove {
+        /// The status in Jira's own word; `None` when it was not known.
+        from: Option<String>,
+        to: String,
+        by: TicketMover,
+        /// Who it was, for a move outside.
+        who: Option<String>,
+        #[specta(type = Num)]
+        at_ms: f64,
+    }
+}
+ipc! {
+    /// The sign before a line of an overview. `You`: it waits for the person. `Waits`: for something else.
+    enum OverviewMark { None, Passed, Failed, You, Waits }
+}
+ipc! { enum OverviewTone { Shorter, Plainer, Detailed } }
+ipc! { struct OverviewLine { mark: OverviewMark, text: String } }
+ipc! {
+    struct TaskOverview {
+        lines: Vec<OverviewLine>,
+        /// How the person asked for it to read.
+        tone: Option<OverviewTone>,
+        /// These are not the Lead's first words any more.
+        reworded: bool,
+        #[specta(type = Num)]
+        at_ms: f64,
+        /// The person's messages about it, which are in the task's conversation.
+        asked: Vec<String>,
+        /// One of them is not answered yet.
+        pending: bool,
+        can_undo: bool,
+    }
+}
+
+// The Committer: what a hand-over changed, sorted into commits and what was left out
+ipc! {
+    /// `Asks`: a file waits for the person and stays out meanwhile. `HeldBack`: nothing goes on
+    /// before they answer.
+    enum CommitState { Sorting, Ready, Asks, HeldBack }
+}
+ipc! { enum CommitFileState { Added, Modified, Deleted, Renamed } }
+ipc! {
+    /// Why a file is in no commit. `Made`: the team made it while it worked. `Yours`: the person
+    /// changed it by hand. `EitherWay`: it may belong to the task or not.
+    enum LeftReason { Made, Generated, NotPartOfTask, Yours, Secret, EitherWay, TooLarge, OnlySpaces }
+}
+ipc! { enum LeftDecision { Included, LeftOut, Discarded, Moved } }
+ipc! { enum SecretKind { FileName, PrivateKey, Token, Password, LooksRandom } }
+ipc! {
+    /// A secret in a file. The value itself is kept nowhere.
+    struct SecretFound {
+        /// 0-based.
+        line: u32,
+        /// At most its first four characters, then dots.
+        masked: String,
+        kind: SecretKind,
+        /// The digest of the value, by which "Not a Secret" knows it again.
+        print: String,
+    }
+}
+ipc! {
+    struct SheetFile {
+        /// From the top of the repository.
+        path: String,
+        /// Its earlier name, when it was renamed.
+        from: Option<String>,
+        state: CommitFileState,
+        added: u32,
+        removed: u32,
+    }
+}
+ipc! {
+    struct LeftFile {
+        file: SheetFile,
+        reason: LeftReason,
+        /// The reason in one short sentence.
+        why: String,
+        /// Whose change it is, where that is known.
+        by: Option<String>,
+        secrets: Vec<SecretFound>,
+        /// What the person decided about it; `None` while they have not.
+        decision: Option<LeftDecision>,
+        can_discard: bool,
+        /// The task it became.
+        moved_to: Option<u32>,
+    }
+}
+ipc! {
+    struct SheetCommit {
+        commit: String,
+        subject: String,
+        body: Option<String>,
+        files: Vec<SheetFile>,
+        pushed: bool,
+    }
+}
+ipc! {
+    struct CommitSheet {
+        state: CommitState,
+        /// The candidate it belongs to.
+        candidate: Option<String>,
+        commits: Vec<SheetCommit>,
+        left: Vec<LeftFile>,
+        /// Files that are not sorted yet.
+        sorting: Vec<SheetFile>,
+        /// Paths the Committer adds now.
+        adding: Vec<String>,
+        /// The open question that belongs to it ([`Decision::id`]).
+        decision: Option<String>,
+        note: Option<String>,
+        /// The last move that can be taken back.
+        undo: Option<String>,
+        /// Pushed: its commits stay as they are.
+        pushed: bool,
+        #[specta(type = Num)]
+        at_ms: f64,
+    }
+}
+ipc! {
+    /// One commit for each concern, or one for each hand-over.
+    #[derive(Default)]
+    enum CommitGroup { #[default] Concern, HandOver }
+}
+ipc! {
+    /// `History`: as the last commits of the project are written.
+    #[derive(Default)]
+    enum CommitMessageStyle { #[default] History, Conventional, SubjectAndReason }
+}
+ipc! {
+    #[derive(Default)]
+    enum CommitLastLine { #[default] Nothing, SignedOff, CoAuthored }
+}
+ipc! {
+    /// What the Committer keeps to.
+    struct CommitRules {
+        /// Patterns that are never in a commit.
+        never: Vec<String>,
+        larger_than_kb: u32,
+        group: CommitGroup,
+        message: CommitMessageStyle,
+        last_line: CommitLastLine,
+    }
+}
+impl Default for CommitRules {
+    fn default() -> Self {
+        Self {
+            never: [".openidea/**", ".env*", "*.pem", "*.key", "test-results/**", "tmp/**"].map(String::from).to_vec(),
+            larger_than_kb: 1024,
+            group: CommitGroup::default(),
+            message: CommitMessageStyle::default(),
+            last_line: CommitLastLine::default(),
+        }
+    }
+}
+ipc! {
+    /// Where the factory's own files are. A record that does not say it had them in the history; a
+    /// new setup keeps them out.
+    #[derive(Default)]
+    enum OwnFiles { #[default] InHistory, KeptOut }
+}
+ipc! { struct PlannedCommit { id: String, subject: String, body: Option<String>, files: Vec<SheetFile> } }
+ipc! {
+    /// Why nobody sorted the person's own changes, so that they are one commit.
+    enum CommitFallback { NotInstalled, NotSignedIn, NoAnswer }
+}
+ipc! {
+    /// How the person's own changes would be committed.
+    struct OwnCommitPlan {
+        id: String,
+        branch: String,
+        /// The commit it was made on; on any other one it is refused.
+        head: String,
+        commits: Vec<PlannedCommit>,
+        left: Vec<LeftFile>,
+        note: Option<String>,
+        #[serde(default)]
+        fallback: Option<CommitFallback>,
+        /// Set by the person for every commit, like the two below: `Name <mail>`. Else the configured user.
+        #[serde(default)]
+        author: Option<String>,
+        /// A date as Git reads it, with its time zone.
+        #[serde(default)]
+        author_date: Option<String>,
+        /// Only `false` leaves out the hooks that can refuse a commit.
+        #[serde(default)]
+        run_hooks: Option<bool>,
+    }
+}
+ipc! { struct OwnCommitDone { branch: String, commits: Vec<String>, note: Option<String> } }
 ipc! {
     /// One thing a member did for a task, and what the host recorded meanwhile.
     struct TaskStep {
@@ -1397,6 +1656,19 @@ ipc! {
     enum StartKind { Task, Session, Check, Build, Server, Landing }
 }
 ipc! {
+    /// What is known about why a start waits.
+    #[derive(Default)]
+    enum WaitingStartState {
+        /// A limit, or a decision about one, holds it.
+        #[default]
+        Held,
+        /// What is in use is being measured; no limit holds it yet.
+        Looking,
+        /// What is in use could not be measured, so a limit can't be kept.
+        Unmeasured,
+    }
+}
+ipc! {
     /// A start that waits in line until the limits have room for it.
     struct WaitingStart {
         kind: StartKind,
@@ -1408,6 +1680,21 @@ ipc! {
         text: String,
         #[specta(type = Num)]
         since_ms: f64,
+        /// Names it for "Start Now".
+        #[serde(default)]
+        id: Option<String>,
+        /// The person started it.
+        #[serde(default)]
+        yours: bool,
+        /// The run configuration.
+        #[serde(default)]
+        config: Option<String>,
+        /// Where it starts: the project's name, or the task as `#52`.
+        #[serde(default)]
+        place: Option<String>,
+        /// Tells what `text` says in words.
+        #[serde(default)]
+        state: WaitingStartState,
     }
 }
 ipc! { enum UsagePlace { Ide, Main, Worktree } }
@@ -1428,6 +1715,14 @@ ipc! {
         /// Unknown until its folder was measured.
         #[specta(type = Option<Num>)]
         disk_gb: Option<f64>,
+        /// The share of `cpu_cores` and `memory_gb` the agents themselves take, with the helpers they
+        /// started; the rest is the project's.
+        #[serde(default)]
+        #[specta(type = Option<Num>)]
+        agents_cpu: Option<f64>,
+        #[serde(default)]
+        #[specta(type = Option<Num>)]
+        agents_memory_gb: Option<f64>,
     }
 }
 ipc! {
@@ -1455,6 +1750,10 @@ ipc! {
         reclaimed: Vec<CleanupLine>,
         kept: Vec<CleanupLine>,
         left_alone: Vec<CleanupLine>,
+        /// In a preview: what the choice to remove old saved files would free; `None` when there are none.
+        #[serde(default)]
+        #[specta(type = Option<Num>)]
+        old_saved_bytes: Option<f64>,
     }
 }
 ipc! { struct CleanupLine { what: String, why: String, #[specta(type = Option<Num>)] bytes: Option<f64> } }
@@ -1646,6 +1945,10 @@ ipc! {
         lead_may_add_specialists: bool,
         #[serde(default)]
         landing: LandingMode,
+        #[serde(default)]
+        commit: CommitRules,
+        #[serde(default)]
+        own_files: OwnFiles,
     }
 }
 
@@ -1770,12 +2073,21 @@ ipc! {
         /// What the Lead wrote down about Jira tickets.
         #[serde(default)]
         tickets: Vec<TicketNotes>,
-        /// Suggestions that wait in Health.
+        /// Suggestions and proposed rules that wait in Health.
         #[serde(default)]
         health_waiting: u32,
         /// Designs with options that wait for the person.
         #[serde(default)]
         designs_waiting: u32,
+        #[serde(default)]
+        rules_in_effect: u32,
+        /// When the factory was started; `None` for one that is older than this record.
+        #[serde(default)]
+        #[specta(type = Option<Num>)]
+        started_ms: Option<f64>,
+        /// Nothing is finished and nothing left the project yet.
+        #[serde(default)]
+        start_can_be_undone: bool,
     }
 }
 ipc! {
@@ -1940,6 +2252,190 @@ ipc! {
         /// The history is incomplete.
         partial: bool,
         accepted: bool,
+        /// Whose it is after the start.
+        #[serde(default)]
+        whose: FoundWhose,
+        #[serde(default = "planned")]
+        column: TaskState,
+        /// Why the Lead would start with it, or leaves it, in one sentence.
+        #[serde(default)]
+        reason: Option<String>,
+        /// Its place in the Lead's plan.
+        #[serde(default)]
+        order: Option<u32>,
+        /// What the person did for it so far.
+        #[serde(default)]
+        work: Option<OwnWork>,
+        /// Its ticket.
+        #[serde(default)]
+        key: Option<String>,
+        /// The ticket's status in the tracker's own word.
+        #[serde(default)]
+        status: Option<String>,
+        #[serde(default)]
+        assignee: Option<String>,
+        /// Checks the Lead drafted.
+        #[serde(default)]
+        drafted: Vec<String>,
+        /// Where it came from, one by one.
+        #[serde(default)]
+        evidence: Vec<FoundEvidence>,
+        /// The number its card gets at the start.
+        #[serde(default)]
+        number: Option<u32>,
+    }
+}
+fn planned() -> TaskState {
+    TaskState::Planned
+}
+ipc! {
+    #[derive(Default)]
+    enum FoundWhose { Team, #[default] You, Other }
+}
+ipc! { enum EvidenceKind { Ticket, Branch, Commit, PullRequest, Conversation, Document, File, Comment } }
+ipc! {
+    struct FoundEvidence {
+        id: String,
+        kind: EvidenceKind,
+        text: String,
+        /// "6 commits", "same files".
+        meta: Option<String>,
+        url: Option<String>,
+    }
+}
+ipc! { enum TryState { NotTried, Trying, Passed, Failed, CanNotRun } }
+ipc! { struct FailingTest { name: String, why: Option<String> } }
+ipc! {
+    struct MissingTool {
+        /// ".NET 9".
+        name: String,
+        /// What the command said.
+        said: String,
+        /// The command that installs it.
+        install: Option<String>,
+    }
+}
+ipc! {
+    /// The project's build or test command, and how it went in a copy of the project.
+    struct TriedCommand {
+        command: Option<String>,
+        /// Where it was found.
+        from: Option<String>,
+        state: TryState,
+        #[specta(type = Option<Num>)]
+        ms: Option<f64>,
+        passed: Option<u32>,
+        total: Option<u32>,
+        failing: Vec<FailingTest>,
+        missing: Option<MissingTool>,
+        note: Option<String>,
+    }
+}
+ipc! {
+    /// A file the team keeps to: instructions, a list of plans, a skill.
+    struct FollowedFile {
+        path: String,
+        lines: Option<u32>,
+        /// Open points in it.
+        items: Option<u32>,
+        skill: bool,
+    }
+}
+ipc! {
+    /// A folder with work that is not committed.
+    struct LeftFolder {
+        path: String,
+        uncommitted: u32,
+        /// The project's own folder.
+        here: bool,
+    }
+}
+ipc! {
+    struct TicketCounts {
+        tracker: String,
+        mine: u32,
+        others: u32,
+        pull_requests: u32,
+        read: u32,
+        total: Option<u32>,
+    }
+}
+ipc! { enum GitState { Ready, NoRepository, NoCommit } }
+ipc! {
+    /// What was found out about the project itself.
+    struct SetupFacts {
+        build: TriedCommand,
+        tests: TriedCommand,
+        /// Run configurations.
+        runs: Vec<String>,
+        follows: Vec<FollowedFile>,
+        tickets: Vec<TicketCounts>,
+        left: Vec<LeftFolder>,
+        old_branches: u32,
+        git: GitState,
+        commits_read: u32,
+    }
+}
+ipc! {
+    /// A line of the talk with the Lead before the start.
+    struct SetupLine {
+        id: String,
+        who: String,
+        text: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        /// Answers to choose from.
+        options: Vec<String>,
+        /// The [`SetupQuestion`] it asks.
+        question: Option<String>,
+        answered: bool,
+        /// Its answer is being written.
+        pending: bool,
+    }
+}
+ipc! {
+    /// A quick look at a project before anything is read.
+    struct SetupLook {
+        stacks: Vec<String>,
+        /// Branches with commits the project's branch does not have.
+        branches: u32,
+        trackers: Vec<String>,
+        trackers_signed_in: bool,
+        agent: Option<String>,
+        agent_installed: bool,
+        /// The command that installs it.
+        agent_install: Option<String>,
+        git: GitState,
+        first_commit_files: u32,
+        /// What a first commit would leave out.
+        left_out: Vec<String>,
+        /// The machine the project is on, when it is not this one.
+        host: Option<String>,
+        can_open_pull_requests: bool,
+        /// An earlier setup or factory is kept.
+        kept: bool,
+    }
+}
+ipc! {
+    struct FirstCommitFile {
+        path: String,
+        folder: bool,
+        wanted: bool,
+        /// Why it is not.
+        why: Option<String>,
+    }
+}
+ipc! { enum StartUndoKind { Folder, Copies, Messages, Record } }
+ipc! { struct StartUndoLine { kind: StartUndoKind, text: String, meta: Option<String> } }
+ipc! {
+    /// What Undo the Start would remove and leave.
+    struct StartUndo {
+        possible: bool,
+        why_not: Option<String>,
+        removes: Vec<StartUndoLine>,
+        stays: Vec<StartUndoLine>,
+        /// Files the person changed, which stay.
+        kept_files: Vec<String>,
     }
 }
 ipc! {
@@ -1986,6 +2482,24 @@ ipc! {
         /// Another tool already runs this project.
         external: ExternalMode,
         error: Option<String>,
+        #[serde(default)]
+        facts: Option<SetupFacts>,
+        #[serde(default)]
+        talk: Vec<SetupLine>,
+        /// The person stopped the reading.
+        #[serde(default)]
+        stopped: bool,
+        /// Set once the factory was started from it: from then on it is only read.
+        #[serde(default)]
+        #[specta(type = Option<Num>)]
+        accepted_ms: Option<f64>,
+        /// "Jira tickets, 14 of 31".
+        #[serde(default)]
+        progress: Option<String>,
+        /// 0–1 of the reading.
+        #[serde(default)]
+        #[specta(type = Option<Num>)]
+        share: Option<f64>,
     }
 }
 
@@ -2023,7 +2537,21 @@ ipc! {
         why: Vec<String>,
     }
 }
-ipc! { struct RetroTime { what: String, #[specta(type = Num)] ms: f64 } }
+ipc! { enum RetroSpan { Building, Testing, WaitingForTester, WaitingForYou, BuildingAgain } }
+ipc! {
+    struct RetroTime {
+        what: String,
+        #[specta(type = Num)]
+        ms: f64,
+        /// What `what` says, as a value.
+        #[serde(default)]
+        span: Option<RetroSpan>,
+    }
+}
+ipc! {
+    /// Something that came out after the work was done, and the task that repaired it.
+    struct RetroFound { text: String, task: Option<u32>, fixed_by: Option<u32> }
+}
 ipc! {
     struct RetroModel {
         work: String,
@@ -2033,6 +2561,12 @@ ipc! {
         /// `None` when a part of it was never reported.
         #[specta(type = Option<Num>)]
         cost_usd: Option<f64>,
+        #[serde(default)]
+        size: Option<TaskSize>,
+        /// What was reported, when a part of it was not.
+        #[serde(default)]
+        #[specta(type = Option<Num>)]
+        at_least_usd: Option<f64>,
     }
 }
 ipc! { struct RetroProposal { id: String, title: String, why: String, from: Vec<u32>, approved: Option<bool>, effect: Option<String> } }
@@ -2055,11 +2589,16 @@ ipc! {
         costs: Vec<TaskCost>,
         limits_hit: Vec<BriefLine>,
         access: Vec<BriefLine>,
+        #[serde(default)]
+        late: Vec<RetroFound>,
+        /// How many tasks it looked at.
+        #[serde(default)]
+        looked_at: Option<u32>,
     }
 }
 ipc! {
     /// Which one setting a suggestion changes.
-    enum HealthFixKind { Check, Rule, Member, Access, Skill }
+    enum HealthFixKind { Check, Rule, Member, Access, Skill, Ignore }
 }
 ipc! {
     /// `Refuse`: not again for a month. `PutOff`: again in a week, or when it is brought back.
@@ -2123,6 +2662,11 @@ pub enum HealthAbout {
     Tool {
         what: String,
     },
+    /// The Committer left files like this out `times` times.
+    LeftOut {
+        pattern: String,
+        times: u32,
+    },
 }
 ipc! {
     /// Something that keeps happening, and the one change that could end it.
@@ -2176,6 +2720,51 @@ ipc! {
         tasks: Vec<u32>,
         before: HealthMeasure,
         since: HealthMeasure,
+        /// At most 60 characters; `None` for a rule of an earlier version.
+        #[serde(default)]
+        name: Option<String>,
+        /// `None` counts as [`RuleGroup::Work`].
+        #[serde(default)]
+        group: Option<RuleGroup>,
+        /// Exactly what agents read.
+        #[serde(default)]
+        text: Option<String>,
+        #[serde(default)]
+        suggested_by: Option<String>,
+        /// Tasks that began since it has these words.
+        #[serde(default)]
+        ran_under: Option<u32>,
+        #[serde(default)]
+        #[specta(type = Option<Num>)]
+        reworded_ms: Option<f64>,
+        /// Earlier wordings, the newest last.
+        #[serde(default)]
+        earlier: Vec<RuleWording>,
+    }
+}
+ipc! {
+    /// What a rule is about: the work, how the team reports, or what it may do by itself.
+    enum RuleGroup { Work, Report, Hands }
+}
+ipc! { struct RuleWording { text: String, #[specta(type = Num)] at_ms: f64, by: String } }
+ipc! { enum RuleProposalKind { NewRule, NewWording } }
+ipc! {
+    /// A rule the Lead wrote down from what the person said. It holds once they accept it.
+    struct RuleProposal {
+        id: String,
+        kind: RuleProposalKind,
+        /// The rule that gets new words ([`HealthRule::id`]).
+        rule: Option<String>,
+        name: String,
+        group: RuleGroup,
+        text: String,
+        /// The words the rule has now.
+        before: Option<String>,
+        /// The person's message it comes from, and its words.
+        message: Option<String>,
+        said: Option<String>,
+        #[specta(type = Num)]
+        at_ms: f64,
     }
 }
 ipc! {
@@ -2247,6 +2836,9 @@ ipc! {
         kept_in: String,
         /// Whether that file has anything to say yet.
         kept: bool,
+        /// Rules and wordings of the Lead that wait for the person.
+        #[serde(default)]
+        proposals: Vec<RuleProposal>,
     }
 }
 ipc! { enum SkillSource { Personal, Project } }
@@ -2465,6 +3057,24 @@ pub enum FactoryAction {
     PutBack {
         rule: String,
     },
+    /// Answers a proposed rule ([`RuleProposal::id`]).
+    AnswerRule {
+        proposal: String,
+        accept: bool,
+    },
+    /// Takes the answer back: the rule and the proposal are as they were.
+    ReopenRule {
+        proposal: String,
+    },
+    /// New words of the person for a rule in effect ([`HealthRule::id`]). They hold at once.
+    RewordRule {
+        rule: String,
+        text: String,
+    },
+    /// The words a rule had before.
+    UndoWording {
+        rule: String,
+    },
     DismissRecap,
     DismissResumed,
     /// A question about the standup or a wish how it should read, for the Lead. `task` or `section`
@@ -2491,7 +3101,11 @@ pub enum FactoryAction {
     StandupRemoveNote {
         note: String,
     },
-    CleanUp,
+    CleanUp {
+        /// Also the person's saved uncommitted files older than 30 days. Only the person may ask.
+        #[serde(default)]
+        old_saved: bool,
+    },
     // The conversation: `task` is `None` for the talk with the Lead
     Post {
         task: Option<u32>,
@@ -2506,6 +3120,32 @@ pub enum FactoryAction {
         text: String,
         about: Option<TalkAbout>,
         proof: Vec<Proof>,
+    },
+    /// The person asks in the conversation of a task: the Lead, unless the text names a member.
+    AskInTask {
+        task: u32,
+        text: String,
+        about: Option<TalkAbout>,
+        proof: Vec<Proof>,
+    },
+    /// The person wants the overview of a task in other words: `text`, `tone` or both.
+    OverviewAsk {
+        task: u32,
+        text: String,
+        tone: Option<OverviewTone>,
+    },
+    /// The Lead's words for it.
+    OverviewWrite {
+        task: u32,
+        lines: Vec<OverviewLine>,
+    },
+    /// The words before the last ones.
+    OverviewUndo {
+        task: u32,
+    },
+    /// The Lead's first words.
+    OverviewFirst {
+        task: u32,
     },
     /// The Lead passes on what the person wrote in `message` to the team of `task`.
     PassToTeam {
@@ -2578,6 +3218,13 @@ pub enum FactoryAction {
         comment: String,
         resolve: bool,
     },
+    /// Posts new words of the person in Jira or on the pull request at once; the Lead is not asked.
+    CommentPostNow {
+        task: u32,
+        source: TaskCommentSource,
+        text: String,
+        reply_to: Option<String>,
+    },
     CommentDiscard {
         task: u32,
         comment: String,
@@ -2633,6 +3280,39 @@ pub enum FactoryAction {
         done: bool,
         decision: Option<String>,
     },
+    // What the Committer left out or committed. Only the person decides about it.
+    CommitInclude {
+        task: u32,
+        paths: Vec<String>,
+    },
+    CommitLeaveOut {
+        task: u32,
+        paths: Vec<String>,
+    },
+    CommitDiscard {
+        task: u32,
+        paths: Vec<String>,
+    },
+    CommitMoveToTask {
+        task: u32,
+        paths: Vec<String>,
+    },
+    CommitMessage {
+        task: u32,
+        commit: String,
+        message: String,
+    },
+    /// What was found in the file is no secret. `prints`: which finds ([`SecretFound::print`]).
+    CommitNotSecret {
+        task: u32,
+        path: String,
+        prints: Vec<String>,
+    },
+    /// Takes back the move [`CommitSheet::undo`] names.
+    CommitUndo {
+        task: u32,
+        undo: String,
+    },
     // Tasks
     AddTask {
         task: NewTask,
@@ -2676,9 +3356,19 @@ pub enum FactoryAction {
         task: u32,
         checks: Vec<String>,
     },
-    /// A Jira ticket on the board becomes the team's work.
+    /// A Jira ticket on the board, or other work of the person, becomes the team's.
     HandToTeam {
         task: u32,
+    },
+    /// Takes back what [`FactoryAction::HandToTeam`] gave: the card is the person's again, as it was.
+    /// Refused once the team has begun.
+    TakeFromTeam {
+        task: u32,
+    },
+    /// Work that was taken off its ticket belongs to it again ([`TicketWork::id`]).
+    PutBackWork {
+        task: u32,
+        work: String,
     },
     /// The person saw what changed outside on these cards; on every card when none is named.
     MarkSeen {
@@ -2833,6 +3523,10 @@ pub enum FactoryAction {
     RevokeAccess {
         grant: String,
     },
+    /// Undoes [`FactoryAction::RevokeAccess`] while the access would still last.
+    GiveBackAccess {
+        grant: String,
+    },
     // The Lead
     AskPerson {
         decision: NewDecision,
@@ -2872,6 +3566,14 @@ pub enum FactoryAction {
     },
     ForgetLesson {
         lesson: String,
+    },
+    /// The Lead proposes what the person wants from now on; new words for `rule` when it is set.
+    ProposeRule {
+        rule: Option<String>,
+        name: String,
+        group: RuleGroup,
+        text: String,
+        message: Option<String>,
     },
     /// The Lead's sentences for the standup. A task or place the record does not have is refused.
     StandupWrite {
@@ -3188,4 +3890,51 @@ pub enum SetupEdit {
     AddSource {
         path: String,
     },
+    Whose {
+        task: String,
+        whose: FoundWhose,
+    },
+    /// The team starts with it.
+    First {
+        task: String,
+    },
+    /// The team's cards in this order; those not named come after them as they were. It puts no card
+    /// first in the person's name.
+    Order {
+        tasks: Vec<String>,
+        /// The card whose last [`SetupEdit::First`] this takes back.
+        #[serde(default)]
+        undo_first: Option<String>,
+        /// A card that becomes the team's again and takes its place in `tasks`.
+        #[serde(default)]
+        to_team: Option<String>,
+    },
+    /// Both cards are the same work.
+    Same {
+        task: String,
+        other: String,
+    },
+    /// This evidence is about something else ([`FoundEvidence::id`]).
+    NotPart {
+        task: String,
+        evidence: String,
+    },
+    /// Work in the person's own words.
+    Add {
+        title: String,
+    },
+    Command {
+        which: SetupCommand,
+        line: String,
+    },
+    Follow {
+        path: String,
+        on: bool,
+    },
+    /// Answers a line of the talk ([`SetupLine::id`]).
+    AnswerQuestion {
+        line: String,
+        text: String,
+    },
 }
+ipc! { enum SetupCommand { Build, Tests } }

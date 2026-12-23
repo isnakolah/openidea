@@ -18,13 +18,9 @@ fn root(host: &Host, window: &str, repo: Option<PathBuf>) -> IdeResult<PathBuf> 
     if !project.git_enabled() {
         return Err(IdeError::unavailable("Git integration is disabled in Settings › Version Control › Git"));
     }
-    let repos = project.repos();
     match repo {
-        Some(at) => match repos.at_root(&at) {
-            Some(r) => Ok(r.root().to_path_buf()),
-            None => Err(IdeError::unavailable(format!("{} is not a git repository of the project", at.display()))),
-        },
-        None => Ok(repos.primary().map_or_else(|| project.root.clone(), |r| r.root().to_path_buf())),
+        Some(at) => project.with_repo_at(Some(&at), |r| Ok(r.root().to_path_buf())),
+        None => Ok(project.repos().primary().map_or_else(|| project.root.clone(), |r| r.root().to_path_buf())),
     }
 }
 

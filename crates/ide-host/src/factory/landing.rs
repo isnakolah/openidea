@@ -1,15 +1,16 @@
-//! Merges a proven candidate. It is merged in a copy, the project's own tests (and a game's play
-//! tests) run there on the merged result, and only then the branch moves forward, in one step and only from
+//! Merges a proven candidate. It is merged in a copy, the build the person agreed to and the project's
+//! own tests (and a game's play tests) run there on the merged result, and only then the branch moves forward, in one step and only from
 //! where the copy began. What the person has open and not committed is never touched.
 
 use super::checks;
 use super::resources::Places;
 use super::runner::Running;
-use super::{confine, gate, git};
+use super::{committer, confine, gate, git};
+use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::line::Start;
 use ide_factory::state::EffectOutcome;
-use ide_factory::{Candidate, Landing, Proof, ProofKind, StartKind, State};
+use ide_factory::{Candidate, Landing, OwnFiles, Proof, ProofKind, StartKind, State, secrets};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -20,6 +21,8 @@ const TRAILER: &str = "Factory-Landing";
 const SUITES: &str = "suites.json";
 /// What the factory itself writes into the project.
 const OWN: [&str; 2] = [ide_factory::policy::AGREEMENT, super::design::FOLDER];
+/// Stands before our lines in `info/exclude`: only what follows it is ours to take away.
+const EXCLUDED: &str = "# OpenIDEA: the factory's own files stay out of the history";
 
 /// What is known of a landing besides its commit, kept until the record has it.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -35,11 +38,11 @@ struct Found {
 /// How the project's own tests ended on a commit of the branch.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Suite {
-    commit: String,
-    command: String,
-    passed: bool,
-    counts: Option<(u32, u32)>,
+pub(crate) struct Suite {
+    pub(crate) commit: String,
+    pub(crate) command: String,
+    pub(crate) passed: bool,
+    pub(crate) counts: Option<(u32, u32)>,
 }
 
 enum Merge {
@@ -55,7 +58,7 @@ pub async fn integrate(
     letter: &str,
     cancel: &CancellationToken,
 ) -> IdeResult<EffectOutcome> {
-    let (title, candidate, branch, kind, tests, made_in) = running
+    let (title, candidate, branch, kind, tests, made_in, own_files, not_secret) = running
         .factory
         .read(|s| {
             let record = s.tasks.get(&task)?;
@@ -63,7 +66,9 @@ pub async fn integrate(
             // Checks with a test in the project are run again with it.
             let tests = record.checks.iter().filter(|k| k.test.is_some()).count() as u32;
             let made_in = record.workspace.path.as_ref().map(|p| p.0.clone());
-            Some((record.card.title.clone(), candidate, s.delegation.branch.clone(), s.kind.clone(), tests, made_in))
+            let (branch, own_files) = (s.delegation.branch.clone(), s.delegation.own_files);
+            let not_secret = record.not_secret.clone();
+            Some((record.card.title.clone(), candidate, branch, s.kind.clone(), tests, made_in, own_files, not_secret))
         })
         .await?
         .ok_or_else(|| IdeError::not_found(format!("#{task} has no candidate {letter}")))?;
@@ -98,10 +103,25 @@ pub async fn integrate(
         return Ok(landed(found));
     }
 
+    let (root, target, commit) = (places.root.clone(), branch.clone(), candidate.commit.clone());
+    if let Some(reason) = super::blocking(move || holds_secret(&root, &target, &commit, &not_secret)).await? {
+        return Ok(EffectOutcome::Rejected { reason, proof: vec![], conflict: false, files: vec![] });
+    }
+
     let stage = stage(&places.worktrees, task);
-    let (root, copy, from, with) = (places.root.clone(), stage.clone(), head.clone(), candidate.clone());
+    let (there, copy, from, with) = (places.clone(), stage.clone(), head.clone(), candidate.clone());
     let message = format!("{title} (#{task})\n\n{mark}\n");
-    let merged = super::blocking(move || merge(&root, &copy, &from, &with, &message)).await?;
+    let (build, merged) = super::blocking(move || {
+        let root = &there.root;
+        rescue(&there, &copy)?;
+        let build = ide_factory::files::commands(root).build;
+        if build.is_some() {
+            // What an earlier try built there must not stand in for this one.
+            git::drop_checkout(root, &copy)?;
+        }
+        Ok((build, merge(root, &copy, &from, &with, &message)?))
+    })
+    .await?;
     let commit = match merged {
         Merge::Made(commit) => commit,
         Merge::Conflict { files, diff } => {
@@ -130,9 +150,11 @@ pub async fn integrate(
     let mut unsteady = Vec::new();
     let mut again = false;
     let plays = kind == super::game::kind().id;
-    let line = checks::suite(&project);
-    let _room = if plays || line.is_some() {
-        let start = Start { kind: StartKind::Landing, task: Some(task), member: None, what: line.clone() };
+    let (root, merged) = (places.root.clone(), project.clone());
+    let line = super::blocking(move || Ok(suite_line(&root, &merged))).await?;
+    let _room = if plays || build.is_some() || line.is_some() {
+        let what = line.clone().or_else(|| build.clone());
+        let start = Start { kind: StartKind::Landing, task: Some(task), member: None, what };
         let there = |s: &State| s.tasks.contains_key(&task);
         let room = super::erase(gate::room(running, start, there, cancel)).await?;
         Some(room.ok_or_else(|| IdeError::not_found(format!("There is no task #{task}")))?)
@@ -151,61 +173,46 @@ pub async fn integrate(
 
     let mut suite = None;
     let mut tested = None;
-    if let Some(line) = line {
-        packages(&places, made_in, &stage, &project, cancel).await?;
-        let ran = run_twice(&places, &project, &line, cancel, &mut unsteady).await?;
-        // One that never ends may be the candidate's doing: what was there before tells.
-        if checks::could_not_run(&ran) && !ran.timed_out {
-            // This computer's fault: tried again later, and nobody's work goes back for it.
-            return Ok(EffectOutcome::Failed {
-                reason: format!("the project's tests (`{line}`) could not be run here: {}", ran.how()),
-            });
+    let merged = Merged {
+        places: &places,
+        made_in: made_in.as_deref(),
+        stage: &stage,
+        project: &project,
+        branch: &branch,
+        head: &head,
+        commit: &commit,
+    };
+    match merged.check(build.as_deref(), line.as_deref(), cancel, &mut unsteady).await? {
+        Checked::Held(None) => {}
+        Checked::Held(Some(now)) => {
+            again = true;
+            suite = now.counts;
+            tested = Some(now);
         }
-        again = true;
-        let now = Suite {
-            commit: commit.clone(),
-            command: line.clone(),
-            passed: ran.passed(),
-            counts: checks::counts(&ran.output),
-        };
-        if !now.passed {
-            // Only what this candidate broke is its fault.
-            let (root, copy, base) = (places.root.clone(), stage.clone(), head.clone());
-            let before = match known_suite(&places.data, &head, &line) {
-                Some(before) => before,
-                None => {
-                    super::blocking(move || git::detached(&root, &copy, &base)).await?;
-                    let ran = run_in(&places, &project, &line, cancel).await?;
-                    let before = Suite {
-                        commit: head.clone(),
-                        command: line.clone(),
-                        passed: ran.passed(),
-                        counts: checks::counts(&ran.output),
-                    };
-                    remember_suite(&places.data, &before);
-                    before
-                }
-            };
-            if worse(&before, &now) {
-                let proof = log(running, &line, &commit, &ran).await?;
-                let count = now.counts.map(|(p, all)| format!(", {} of {all} failed", all - p)).unwrap_or_default();
-                let reason = format!("the project's tests (`{line}`) fail with it{count}");
-                return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false, files: vec![] });
-            }
+        Checked::NotNow(reason) => return Ok(EffectOutcome::Failed { reason }),
+        Checked::Broke { reason, line, ran } => {
+            let proof = log(running, &line, &commit, &ran).await?;
+            return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false, files: vec![] });
         }
-        suite = now.counts;
-        tested = Some(now);
     }
     if cancel.is_cancelled() {
         return Err(IdeError::cancelled());
     }
 
     // The factory's own files join only now: a check like “only these files changed” is about the work.
-    let (root, copy) = (places.root.clone(), stage.clone());
+    let (there, copy) = (places.clone(), stage.clone());
     let commit = super::blocking(move || {
-        git::detached(&root, &copy, &commit)?;
-        let folder = git::project_folder(&root)?;
-        with_own_files(&root, &copy.join(folder))
+        let root = &there.root;
+        renew(&there, &copy, &commit)?;
+        if let Err(e) = keep_own_files(root, own_files) {
+            // It only shows them as changes.
+            tracing::warn!("the factory's own files in {}: {}", root.display(), e.message);
+        }
+        if own_files == OwnFiles::KeptOut {
+            return Ok(commit);
+        }
+        let folder = git::project_folder(root)?;
+        with_own_files(root, &copy.join(folder))
     })
     .await?;
     if let Some(now) = tested {
@@ -213,12 +220,12 @@ pub async fn integrate(
     }
 
     let found = Found { commit: commit.clone(), rechecked: if again { tests } else { 0 }, suite, unsteady };
-    let (root, copy, target, saved) = (places.root.clone(), stage, branch.clone(), found.clone());
+    let (copy, target, saved) = (stage, branch.clone(), found.clone());
     super::blocking(move || {
         let text = serde_json::to_vec(&saved).map_err(|e| IdeError::internal(e.to_string()))?;
         ide_vfs::write_atomic_private(&note, &text)?;
-        advance(&root, &target, &head, &commit)?;
-        if let Err(e) = git::drop_checkout(&root, &copy) {
+        advance(&places.root, &target, &head, &commit)?;
+        if let Err(e) = drop_copy(&places, &copy) {
             tracing::warn!("removing the landing copy {}: {}", copy.display(), e.message);
         }
         Ok(())
@@ -233,10 +240,183 @@ fn stage(worktrees: &Path, task: u32) -> PathBuf {
 
 /// The copy of a merge that was turned down: its task may be set aside and never come back.
 pub async fn forget(running: &Arc<Running>, task: u32) {
-    let (root, copy) = (running.places.root.clone(), stage(&running.places.worktrees, task));
-    if let Err(e) = super::blocking(move || git::drop_checkout(&root, &copy)).await {
+    let (places, copy) = (running.places.clone(), stage(&running.places.worktrees, task));
+    if let Err(e) = super::blocking(move || drop_copy(&places, &copy)).await {
         tracing::warn!("removing the copy of a merge: {}", e.message);
     }
+}
+
+/// Saves what is in no commit in the copy, which is about to go: somebody may have written it there.
+/// After an error the copy has to stay as it is.
+fn rescue(places: &Places, copy: &Path) -> IdeResult<()> {
+    let mut known = BTreeSet::new();
+    // Git would answer for another repository where the copy is none of its own.
+    if copy.is_dir() && git::top(copy).is_ok_and(|top| super::versions::same(&top, copy)) {
+        if !git::text(copy, &["ls-files", "--unmerged"])?.is_empty() {
+            // Cut off in the middle of a merge: what it left becomes an ordinary change.
+            git::text(copy, &["add", "-u", "--", ":(top)"])?;
+        }
+        // The merge itself is on no branch, and is made again when it is needed.
+        if git::text(copy, &["log", "-n", "1", "--format=%B"])?.lines().any(|l| l.starts_with(TRAILER)) {
+            known.insert(git::head(copy)?);
+        }
+    }
+    if let Some(kept) = super::saved::keep(&places.data, copy, &known, super::saved::Kind::Land)? {
+        tracing::info!("factory: {}", kept.said());
+    }
+    Ok(())
+}
+
+/// Makes the copy exactly `commit`.
+fn renew(places: &Places, copy: &Path, commit: &str) -> IdeResult<()> {
+    rescue(places, copy)?;
+    git::detached(&places.root, copy, commit)
+}
+
+fn drop_copy(places: &Places, copy: &Path) -> IdeResult<()> {
+    rescue(places, copy)?;
+    git::drop_checkout(&places.root, copy)
+}
+
+enum Checked {
+    /// Nothing speaks against the candidate. How the tests ended, when there are any.
+    Held(Option<Suite>),
+    /// Nothing can be said about it now, and that is not its fault: tried again later.
+    NotNow(String),
+    Broke {
+        reason: String,
+        line: String,
+        ran: checks::Ran,
+    },
+}
+
+/// A candidate merged in the copy, and the commit of the branch it was merged into.
+struct Merged<'a> {
+    places: &'a Places,
+    made_in: Option<&'a Path>,
+    stage: &'a Path,
+    project: &'a Path,
+    branch: &'a str,
+    head: &'a str,
+    commit: &'a str,
+}
+
+impl Merged<'_> {
+    /// Builds and tests it. What fails is compared with the branch as it was: only what this
+    /// candidate broke is its fault.
+    async fn check(
+        &self,
+        build: Option<&str>,
+        line: Option<&str>,
+        cancel: &CancellationToken,
+        unsteady: &mut Vec<String>,
+    ) -> IdeResult<Checked> {
+        if build.is_some() || line.is_some() {
+            self.packages(cancel).await?;
+        }
+        if let Some(build) = build {
+            // The Lead is told about tests that come and go, not about builds.
+            let mut twice = Vec::new();
+            let ran = run_twice(self.places, self.project, build, cancel, &mut twice).await?;
+            if !twice.is_empty() {
+                tracing::warn!("`{build}` for a landing failed and then passed on the same result");
+            }
+            if not_here(&ran) {
+                return Ok(Checked::NotNow(no_build_here(build, &ran)));
+            }
+            if !ran.passed() {
+                // Built again even when it is known to have worked: that may have changed since.
+                let before = self.build_before(build, cancel).await?;
+                return Ok(if not_here(&before) {
+                    Checked::NotNow(no_build_here(build, &before))
+                } else if before.passed() {
+                    let reason = format!("the project's build (`{build}`) fails with it: {}", ran.how());
+                    Checked::Broke { reason, line: build.to_owned(), ran }
+                } else {
+                    Checked::NotNow(format!(
+                        "{} does not build by itself (`{build}`: {}), so nothing can be merged into it. The task is not the \
+                         cause",
+                        self.branch,
+                        before.how()
+                    ))
+                });
+            }
+        }
+        let Some(line) = line else { return Ok(Checked::Held(None)) };
+        let ran = run_twice(self.places, self.project, line, cancel, unsteady).await?;
+        // One that never ends may be the candidate's doing: what was there before tells.
+        if not_here(&ran) {
+            // This computer's fault: tried again later, and nobody's work goes back for it.
+            return Ok(Checked::NotNow(format!("the project's tests (`{line}`) could not be run here: {}", ran.how())));
+        }
+        let now = suite_of(self.commit, line, &ran);
+        if !now.passed
+            && let Some(before) = self.tests_before(build, line, cancel).await?
+            && worse(&before, &now)
+        {
+            let count = now.counts.map(|(p, all)| format!(", {} of {all} failed", all - p)).unwrap_or_default();
+            let reason = format!("the project's tests (`{line}`) fail with it{count}");
+            return Ok(Checked::Broke { reason, line: line.to_owned(), ran });
+        }
+        Ok(Checked::Held(Some(now)))
+    }
+
+    /// How the tests ended on the branch before. `None`: it does not build, so they say nothing.
+    async fn tests_before(
+        &self,
+        build: Option<&str>,
+        line: &str,
+        cancel: &CancellationToken,
+    ) -> IdeResult<Option<Suite>> {
+        if let Some(before) = known_suite(&self.places.data, self.head, line) {
+            return Ok(Some(before));
+        }
+        match build {
+            Some(build) if !self.build_before(build, cancel).await?.passed() => return Ok(None),
+            Some(_) => {}
+            None => self.go_back().await?,
+        }
+        let ran = run_in(self.places, self.project, line, cancel).await?;
+        let before = suite_of(self.head, line, &ran);
+        remember_suite(&self.places.data, &before);
+        Ok(Some(before))
+    }
+
+    async fn build_before(&self, build: &str, cancel: &CancellationToken) -> IdeResult<checks::Ran> {
+        self.go_back().await?;
+        // The copy is a new one: without its packages the branch would seem not to build.
+        self.packages(cancel).await?;
+        run_in(self.places, self.project, build, cancel).await
+    }
+
+    /// Makes the copy what the branch was before.
+    async fn go_back(&self) -> IdeResult<()> {
+        let (places, copy, head) = (self.places.clone(), self.stage.to_path_buf(), self.head.to_owned());
+        super::blocking(move || renew(&places, &copy, &head)).await
+    }
+
+    async fn packages(&self, cancel: &CancellationToken) -> IdeResult<()> {
+        packages(self.places, self.made_in.map(Path::to_path_buf), self.stage, self.project, cancel).await
+    }
+}
+
+fn suite_of(commit: &str, line: &str, ran: &checks::Ran) -> Suite {
+    Suite { commit: commit.into(), command: line.into(), passed: ran.passed(), counts: checks::counts(&ran.output) }
+}
+
+/// This computer can't run it. One that took its whole time did run.
+fn not_here(ran: &checks::Ran) -> bool {
+    checks::could_not_run(ran) && !ran.timed_out
+}
+
+fn no_build_here(build: &str, ran: &checks::Ran) -> String {
+    format!("the project's build (`{build}`) could not be run here: {}", ran.how())
+}
+
+/// How the merged result is tested: as the person agreed at the start, else as its own files say. The
+/// agreement is read in the project itself: a copy may have none, or another one.
+fn suite_line(root: &Path, merged: &Path) -> Option<String> {
+    ide_factory::files::commands(root).tests.or_else(|| checks::suite(merged))
 }
 
 async fn git_folder(root: &Path) -> IdeResult<String> {
@@ -246,7 +426,7 @@ async fn git_folder(root: &Path) -> IdeResult<String> {
 
 /// The packages the merged result needs: those of the workspace it was made in, then whatever else
 /// landed meanwhile asks for. Without them the tests say what is missing.
-async fn packages(
+pub(crate) async fn packages(
     places: &Places,
     made_in: Option<PathBuf>,
     stage: &Path,
@@ -354,8 +534,8 @@ async fn play(
         return Ok(Plays::Held);
     }
     let at = |commit: &str| {
-        let (root, copy, commit) = (places.root.clone(), stage.to_path_buf(), commit.to_owned());
-        super::blocking(move || git::detached(&root, &copy, &commit))
+        let (places, copy, commit) = (places.clone(), stage.to_path_buf(), commit.to_owned());
+        super::blocking(move || renew(&places, &copy, &commit))
     };
     at(before).await?;
     let old = super::game::play_suite(project, Some(&names(&wrong)), cancel).await;
@@ -384,7 +564,7 @@ async fn play(
 
 /// Whether tests that passed before fail now. Without counts only a red suite over a green one
 /// says so.
-fn worse(before: &Suite, now: &Suite) -> bool {
+pub(crate) fn worse(before: &Suite, now: &Suite) -> bool {
     match (before.passed, before.counts, now.counts) {
         (true, _, _) => true,
         (false, Some((old, old_all)), Some((new, new_all))) => new < old || new_all - new > old_all - old,
@@ -398,11 +578,11 @@ fn suites(data: &Path) -> Vec<Suite> {
     std::fs::read(data.join(SUITES)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
-fn known_suite(data: &Path, commit: &str, command: &str) -> Option<Suite> {
+pub(crate) fn known_suite(data: &Path, commit: &str, command: &str) -> Option<Suite> {
     suites(data).into_iter().find(|s| s.commit == commit && s.command == command)
 }
 
-fn remember_suite(data: &Path, suite: &Suite) {
+pub(crate) fn remember_suite(data: &Path, suite: &Suite) {
     let mut all = suites(data);
     all.retain(|s| s.commit != suite.commit || s.command != suite.command);
     all.push(suite.clone());
@@ -424,6 +604,58 @@ fn landed_before(root: &Path, head: &str, mark: &str, note: &Path) -> IdeResult<
     Ok(Some(saved.filter(|s| s.commit == commit).unwrap_or(Found { commit, ..Default::default() })))
 }
 
+/// Why `commit` must not be merged: a commit on the way to it holds a secret, also one that a later
+/// commit took out again. An error says that nobody could look, which is not the candidate's fault.
+fn holds_secret(root: &Path, branch: &str, commit: &str, not_secret: &BTreeSet<String>) -> IdeResult<Option<String>> {
+    match committer::may_leave(root, branch, false, commit, not_secret) {
+        Ok(()) => Ok(None),
+        Err(e) if e.kind == ErrorKind::InvalidInput => Ok(Some(e.message)),
+        Err(e) => Err(e),
+    }
+}
+
+/// What could not be merged in the copy, with no secret of either side in it. Such a diff has a sign
+/// for each side before every line, and may show only the middle of a key: what the secrets are is
+/// read from the whole files.
+fn conflict_diff(stage: &Path) -> IdeResult<String> {
+    let unmerged = git::text(stage, &["ls-files", "--unmerged", "-z"])?;
+    let objects: Vec<&str> = unmerged.split('\0').filter_map(|entry| entry.split(' ').nth(1)).collect();
+    let mut text = String::new();
+    for bytes in git::contents(stage, &objects)?.into_iter().flatten().filter(|b| !b.contains(&0)) {
+        text.push_str(&String::from_utf8_lossy(&bytes));
+        text.push('\n');
+    }
+    let above = text.matches('\n').count();
+
+    let diff = git::text(stage, &["diff", "--no-ext-diff"])?;
+    let mut signs: Vec<&str> = Vec::new();
+    let (mut columns, mut named) = (0, false);
+    for mut line in diff.split('\n') {
+        if line.starts_with("diff ") {
+            let path = line.strip_prefix("diff --cc ").unwrap_or(line);
+            (columns, named) = (0, secrets::by_name(path.trim_end_matches('"')));
+        } else if line.starts_with("@@") {
+            // One sign for a plain diff, one more for each further side. After the numbers stands a line
+            // of the file, cut short: a value could not be known by the part of it.
+            let marks = line.bytes().take_while(|b| *b == b'@').count();
+            columns = marks - 1;
+            line = line[marks..].find(&line[..marks]).map_or(&line[..marks], |at| &line[..at + 2 * marks]);
+        } else if named && columns > 0 {
+            // A file that is a secret by its name: only that it is in the way is told.
+            continue;
+        }
+        let sign = line.get(..columns).filter(|s| s.bytes().all(|b| matches!(b, b' ' | b'+' | b'-'))).unwrap_or("");
+        if !signs.is_empty() {
+            text.push('\n');
+        }
+        signs.push(sign);
+        text.push_str(&line[sign.len()..]);
+    }
+    let clean = secrets::mask(&text);
+    let lines = signs.iter().zip(clean.split('\n').skip(above)).map(|(sign, line)| format!("{sign}{line}"));
+    Ok(lines.collect::<Vec<_>>().join("\n"))
+}
+
 /// Merges the candidate in a copy of the branch.
 fn merge(root: &Path, stage: &Path, head: &str, candidate: &Candidate, message: &str) -> IdeResult<Merge> {
     if git::commit_of(root, &candidate.commit)?.is_none() {
@@ -443,12 +675,78 @@ fn merge(root: &Path, stage: &Path, head: &str, candidate: &Candidate, message: 
     }
     let conflicts = git::text(stage, &["diff", "--name-only", "--diff-filter=U", "-z"])?;
     let files: Vec<String> = conflicts.split('\0').filter(|f| !f.is_empty()).map(str::to_owned).collect();
-    let diff = git::text(stage, &["diff", "--no-ext-diff"])?;
+    let diff = conflict_diff(stage)?;
     git::run(stage, &["merge", "--abort"])?;
     if files.is_empty() {
         return Err(IdeError::unavailable(format!("Git could not merge it: {} {}", out.stderr, out.stdout.trim())));
     }
     Ok(Merge::Conflict { files, diff })
+}
+
+/// Keeps the factory's own files out of what Git shows as changes, or lets it show them again, as
+/// the project chose. It changes nothing when that is so already.
+pub(crate) fn keep_own_files(root: &Path, own: OwnFiles) -> IdeResult<()> {
+    let file = root.join(git::text(root, &["rev-parse", "--git-path", "info/exclude"])?.trim_end_matches(['\r', '\n']));
+    let before = match std::fs::read_to_string(&file) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e.into()),
+    };
+    let after = excluded(&before, &git::project_folder(root)?, own);
+    if after == before {
+        return Ok(());
+    }
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    ide_vfs::write_atomic(&file, after.as_bytes()).map(drop)
+}
+
+/// The lines of `info/exclude` with ours for the project in `folder` added or taken away.
+fn excluded(text: &str, folder: &str, own: OwnFiles) -> String {
+    let mut top = String::from("/");
+    for letter in folder.chars() {
+        if matches!(letter, '\\' | '*' | '?' | '[') {
+            top.push('\\');
+        }
+        top.push(letter);
+    }
+    if !folder.is_empty() {
+        top.push('/');
+    }
+    let ours = OWN.map(|own| format!("{top}{own}/"));
+    let mut out: Vec<&str> = Vec::new();
+    let mut after_mark = false;
+    for line in text.lines() {
+        if after_mark && ours.iter().any(|o| o == line) {
+            // Another project of the repository may have lines under the same mark.
+            continue;
+        }
+        after_mark = line == EXCLUDED || after_mark && line.starts_with('/');
+        out.push(line);
+    }
+    let mark = out.iter().position(|l| *l == EXCLUDED);
+    match (own, mark) {
+        (OwnFiles::KeptOut, Some(at)) => {
+            out.splice(at + 1..at + 1, ours.iter().map(String::as_str));
+        }
+        (OwnFiles::KeptOut, None) => {
+            out.push(EXCLUDED);
+            out.extend(ours.iter().map(String::as_str));
+        }
+        (OwnFiles::InHistory, Some(at)) if !out.get(at + 1).is_some_and(|l| l.starts_with('/')) => {
+            out.remove(at);
+        }
+        (OwnFiles::InHistory, _) => {}
+    }
+    if own == OwnFiles::InHistory && mark.is_none() {
+        return text.to_owned();
+    }
+    let mut lines = out.join("\n");
+    if !lines.is_empty() {
+        lines.push('\n');
+    }
+    lines
 }
 
 /// Adds the factory's own files, as they are now, to the merge in the copy: they enter the history
@@ -746,5 +1044,377 @@ mod tests {
         let status = shop.git(&["status", "--porcelain", "--untracked-files=all"]);
         assert_eq!(status, " M .openidea/factory/plan.md\n M b.txt\n?? .openidea/other.txt");
         assert_eq!(shop.git(&["log", "-1", "--format=%P"]), format!("{head} {commit}"));
+    }
+
+    /// A candidate merged in the copy, with files of the factory in the person's folder.
+    fn with_plan(shop: &Shop) -> (String, String) {
+        let candidate = shop.candidate("a.txt", "two\n");
+        std::fs::create_dir_all(shop.root.join(".openidea/factory")).unwrap();
+        shop.write(".openidea/factory/plan.md", "plan 1\n");
+        shop.merged(&candidate)
+    }
+
+    fn status(shop: &Shop) -> String {
+        shop.git(&["status", "--porcelain", "--untracked-files=all"])
+    }
+
+    #[test]
+    fn a_new_project_lands_without_the_factorys_own_files_and_shows_no_changes() {
+        let shop = shop();
+        let (head, commit) = with_plan(&shop);
+        assert!(status(&shop).contains("plan.md"));
+        keep_own_files(&shop.root, OwnFiles::KeptOut).unwrap();
+        advance(&shop.root, "main", &head, &commit).unwrap();
+        assert_eq!(shop.read("a.txt"), "two\n");
+        assert_eq!(shop.git(&["ls-tree", "-r", "--name-only", "HEAD"]), "a.txt\nb.txt");
+        assert_eq!((status(&shop).as_str(), shop.read(".openidea/factory/plan.md").as_str()), ("", "plan 1\n"));
+    }
+
+    #[test]
+    fn own_files_that_enter_the_history_are_shown_again() {
+        let shop = shop();
+        let exclude = shop.root.join(".git/info/exclude");
+        std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+        std::fs::write(&exclude, "# mine\nnotes.txt").unwrap();
+        let (head, _) = with_plan(&shop);
+        keep_own_files(&shop.root, OwnFiles::KeptOut).unwrap();
+        let once = std::fs::read_to_string(&exclude).unwrap();
+        assert!(once.starts_with("# mine\nnotes.txt\n"), "{once}");
+        keep_own_files(&shop.root, OwnFiles::KeptOut).unwrap();
+        assert_eq!(std::fs::read_to_string(&exclude).unwrap(), once, "the lines are added once");
+
+        keep_own_files(&shop.root, OwnFiles::InHistory).unwrap();
+        assert_eq!(std::fs::read_to_string(&exclude).unwrap(), "# mine\nnotes.txt\n");
+        let to = with_own_files(&shop.root, &shop.stage).unwrap();
+        advance(&shop.root, "main", &head, &to).unwrap();
+        assert_eq!(shop.git(&["show", "HEAD:.openidea/factory/plan.md"]), "plan 1");
+    }
+
+    #[test]
+    fn the_merged_result_is_tested_with_the_agreed_command() {
+        let shop = shop();
+        let agree = |at: &Path, text: &str| {
+            let folder = at.join(ide_factory::policy::AGREEMENT);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join("factory.toml"), text).unwrap();
+        };
+        std::fs::create_dir_all(&shop.stage).unwrap();
+        assert_eq!(suite_line(&shop.root, &shop.stage), None);
+        // What a candidate brings along is not what the person agreed to.
+        agree(&shop.stage, "tests = \"true\"\n");
+        assert_eq!(suite_line(&shop.root, &shop.stage), None);
+        std::fs::write(shop.stage.join("go.mod"), "module orders\n").unwrap();
+        assert_eq!(suite_line(&shop.root, &shop.stage).as_deref(), Some("go test ./..."));
+
+        for unknown in ["", "build = \"make\"\n", "tests = \" \"\n"] {
+            agree(&shop.root, unknown);
+            assert_eq!(suite_line(&shop.root, &shop.stage).as_deref(), Some("go test ./..."), "{unknown:?}");
+        }
+        agree(&shop.root, "build = \"make\"\ntests = \"make check\"\n");
+        assert_eq!(suite_line(&shop.root, &shop.stage).as_deref(), Some("make check"));
+    }
+
+    impl Shop {
+        fn places(&self) -> Places {
+            let base = self.root.parent().unwrap();
+            let places =
+                Places { root: self.root.clone(), data: base.join("data"), worktrees: base.join("shop.worktrees") };
+            std::fs::create_dir_all(&places.data).unwrap();
+            places
+        }
+
+        /// The folders that keep what was in a copy, by name.
+        fn recovered(&self) -> Vec<PathBuf> {
+            let all = std::fs::read_dir(self.places().data.join(super::super::saved::FOLDER));
+            let mut all: Vec<PathBuf> = all.into_iter().flatten().map(|e| e.unwrap().path()).collect();
+            all.sort();
+            all
+        }
+    }
+
+    #[cfg(unix)]
+    impl Shop {
+        /// Merges a candidate that makes `a.txt` say "two", then builds and tests it. Answers what
+        /// came of it and the commit it was merged into.
+        async fn checks(&self, build: Option<&str>, line: Option<&str>) -> (Checked, String) {
+            let (head, commit) = self.merged(&self.candidate("a.txt", "two\n"));
+            let checked = self.check(&head, &commit, build, line, &CancellationToken::new()).await.unwrap();
+            (checked, head)
+        }
+
+        async fn check(
+            &self,
+            head: &str,
+            commit: &str,
+            build: Option<&str>,
+            line: Option<&str>,
+            cancel: &CancellationToken,
+        ) -> IdeResult<Checked> {
+            let places = self.places();
+            let (stage, project) = (self.stage.as_path(), self.stage.as_path());
+            let merged = Merged { places: &places, made_in: None, stage, project, branch: "main", head, commit };
+            merged.check(build, line, cancel, &mut Vec::new()).await
+        }
+    }
+
+    #[cfg(unix)]
+    fn suite_at(commit: &str, command: &str, passed: bool) -> Suite {
+        Suite { commit: commit.into(), command: command.into(), passed, counts: None }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_agreed_build_runs_before_the_tests_in_the_same_copy() {
+        let shop = shop();
+        let (checked, _) = shop.checks(Some("cp a.txt built.txt"), Some("grep -q two built.txt")).await;
+        let Checked::Held(Some(suite)) = checked else { panic!("the tests did not find what was built") };
+        assert!(suite.passed);
+        assert_eq!(suite.command, "grep -q two built.txt");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_build_the_candidate_broke_is_not_called_failed_tests() {
+        let shop = shop();
+        let (build, tests) = ("grep -q one a.txt", "exit 1");
+        let (checked, head) = shop.checks(Some(build), Some(tests)).await;
+        let Checked::Broke { reason, line, ran } = checked else { panic!("it does not build") };
+        assert_eq!(reason, "the project's build (`grep -q one a.txt`) fails with it: exit code 1");
+        assert_eq!((line.as_str(), ran.passed()), (build, false));
+        assert_eq!(known_suite(&shop.places().data, &head, tests), None, "no test was run");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_branch_that_does_not_build_is_not_the_candidates_fault() {
+        let shop = shop();
+        let (build, tests) = ("grep -q never a.txt", "grep -q one a.txt");
+        // Setup tried both on this commit, and they worked then.
+        let head = git::head(&shop.root).unwrap();
+        for line in [build, tests] {
+            remember_suite(&shop.places().data, &suite_at(&head, line, true));
+        }
+        let (checked, tried) = shop.checks(Some(build), Some(tests)).await;
+        assert_eq!(tried, head, "the branch has not moved");
+        let Checked::NotNow(reason) = checked else { panic!("the candidate got the blame") };
+        assert_eq!(
+            reason,
+            "main does not build by itself (`grep -q never a.txt`: exit code 1), so nothing can be merged into it. The task \
+             is not the cause"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn tests_that_could_not_run_before_are_not_held_against_who_repairs_the_build() {
+        let shop = shop();
+        let (checked, head) = shop.checks(Some("grep -q two a.txt"), Some("exit 1")).await;
+        assert!(matches!(checked, Checked::Held(Some(Suite { passed: false, .. }))));
+        assert_eq!(known_suite(&shop.places().data, &head, "exit 1"), None);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_build_this_computer_can_not_run_is_tried_again() {
+        let shop = shop();
+        let (checked, _) = shop.checks(Some("exit 127"), None).await;
+        let Checked::NotNow(reason) = checked else { panic!("nobody's work is at fault") };
+        assert_eq!(reason, "the project's build (`exit 127`) could not be run here: exit code 127");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn without_an_agreed_build_only_the_tests_run() {
+        let nothing = shop().checks(None, None).await.0;
+        assert!(matches!(nothing, Checked::Held(None)));
+
+        let shop = shop();
+        let tests = "grep -q one a.txt";
+        let (checked, head) = shop.checks(None, Some(tests)).await;
+        let Checked::Broke { reason, line, .. } = checked else { panic!("its tests fail") };
+        assert_eq!(reason, "the project's tests (`grep -q one a.txt`) fail with it");
+        assert_eq!(line, tests);
+        assert_eq!(known_suite(&shop.places().data, &head, tests), Some(suite_at(&head, tests, true)));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_build_can_be_cancelled() {
+        let shop = shop();
+        let (head, commit) = shop.merged(&shop.candidate("a.txt", "two\n"));
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
+        let stopped = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            stop.cancel();
+        });
+        let from = std::time::Instant::now();
+        let ended = shop.check(&head, &commit, Some("sleep 60"), Some("exit 0"), &cancel).await;
+        assert!(matches!(ended, Err(e) if e.kind == ide_core::error::ErrorKind::Cancelled));
+        assert!(from.elapsed() < std::time::Duration::from_secs(30));
+        stopped.join().unwrap();
+    }
+
+    #[test]
+    fn what_somebody_wrote_in_the_copy_is_saved_before_it_goes() {
+        let shop = shop();
+        let places = shop.places();
+        let (head, commit) = shop.merged(&shop.candidate("b.txt", "two\n"));
+        drop_copy(&places, &shop.root.join("not there")).unwrap();
+        renew(&places, &shop.stage, &commit).unwrap();
+        assert!(shop.recovered().is_empty(), "nothing was written there");
+
+        std::fs::write(shop.stage.join("notes.txt"), "mine\n").unwrap();
+        std::fs::write(shop.stage.join("a.txt"), "changed by hand\n").unwrap();
+        renew(&places, &shop.stage, &head).unwrap();
+        assert_eq!(std::fs::read_to_string(shop.stage.join("a.txt")).unwrap(), "one\n");
+        let kept = shop.recovered();
+        assert_eq!(kept.len(), 1);
+        let read = |path: &str| std::fs::read_to_string(kept[0].join("files").join(path)).unwrap();
+        assert_eq!((read("notes.txt").as_str(), read("a.txt").as_str()), ("mine\n", "changed by hand\n"));
+
+        // Written into the commit the copy is at already, which is only reset.
+        std::fs::write(shop.stage.join("a.txt"), "again\n").unwrap();
+        renew(&places, &shop.stage, &head).unwrap();
+        assert_eq!(shop.recovered().len(), 2);
+        std::fs::write(shop.stage.join("a.txt"), "again\n").unwrap();
+        drop_copy(&places, &shop.stage).unwrap();
+        assert_eq!((shop.recovered().len(), shop.stage.exists()), (2, false), "the same is kept once");
+    }
+
+    #[test]
+    fn a_copy_with_a_commit_made_by_hand_stays() {
+        let shop = shop();
+        shop.merged(&shop.candidate("b.txt", "two\n"));
+        std::fs::write(shop.stage.join("a.txt"), "mine\n").unwrap();
+        git::text(&shop.stage, &["commit", "-q", "-a", "-m", "Mine"]).unwrap();
+        let error = drop_copy(&shop.places(), &shop.stage).unwrap_err();
+        assert!(error.message.contains("it has a commit that is on no branch"), "{}", error.message);
+        assert_eq!(std::fs::read_to_string(shop.stage.join("a.txt")).unwrap(), "mine\n");
+    }
+
+    #[test]
+    fn a_copy_that_was_cut_off_in_a_merge_does_not_stop_the_next_one() {
+        let shop = shop();
+        let candidate = shop.candidate("a.txt", "two\n");
+        shop.write("a.txt", "three\n");
+        git::commit_all(&shop.root, "ours").unwrap();
+        let head = git::head(&shop.root).unwrap();
+        git::detached(&shop.root, &shop.stage, &head).unwrap();
+        assert!(!git::run(&shop.stage, &["merge", "--no-edit", &candidate.commit]).unwrap().ok);
+        rescue(&shop.places(), &shop.stage).unwrap();
+        let kept = std::fs::read_to_string(shop.recovered()[0].join("files/a.txt")).unwrap();
+        assert!(kept.contains("two") && kept.contains("three"), "{kept}");
+        let again = merge(&shop.root, &shop.stage, &head, &candidate, "Work").unwrap();
+        assert!(matches!(again, Merge::Conflict { .. }));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn going_back_to_the_branch_saves_what_is_in_the_copy() {
+        let shop = shop();
+        shop.checks(None, Some("echo left > left.txt; exit 1")).await;
+        let kept = shop.recovered();
+        assert_eq!(std::fs::read_to_string(kept[0].join("files/left.txt")).unwrap(), "left\n");
+    }
+
+    /// Looks like a secret and is none.
+    fn fake(n: u32) -> String {
+        format!("{}{n}{}", "f2Lm9Pz4", "Rt8Wn3Vb")
+    }
+
+    fn with_token(value: &str) -> String {
+        format!("export const token = \"{value}\";\n")
+    }
+
+    #[test]
+    fn a_landing_is_refused_while_a_commit_on_the_way_holds_a_secret() {
+        let shop = shop();
+        let mut candidate = shop.candidate("a.txt", "two\n");
+        let look =
+            |commit: &str, known: &[String]| holds_secret(&shop.root, "main", commit, &known.iter().cloned().collect());
+        assert_eq!(look(&candidate.commit, &[]).unwrap(), None);
+
+        shop.git(&["checkout", "-q", "work"]);
+        for text in [with_token(&fake(1)), "export const token = read();\n".to_owned()] {
+            shop.write("step.ts", &text);
+            git::commit_all(&shop.root, "A step").unwrap();
+        }
+        candidate.commit = git::head(&shop.root).unwrap();
+        shop.git(&["checkout", "-q", "main"]);
+        let reason = look(&candidate.commit, &[]).unwrap().expect("the first step has it still");
+        assert_eq!(
+            reason,
+            "An earlier commit on this branch holds a secret in step.ts, line 1. Nothing was pushed or merged. Hand over \
+             again, so that the commits are made without it."
+        );
+        let prints: Vec<String> =
+            secrets::scan("step.ts", &with_token(&fake(1))).into_iter().map(|found| found.print).collect();
+        assert_eq!(look(&candidate.commit, &prints).unwrap(), None, "the person said that it is none");
+
+        let error = look(&"0".repeat(40), &[]).unwrap_err();
+        assert_ne!(error.kind, ErrorKind::InvalidInput, "who can't look blames nobody");
+    }
+
+    /// The conflict of a file that both sides changed after `base`.
+    fn conflict(path: &str, base: &str, theirs: &str, ours: &str) -> String {
+        let shop = shop();
+        // Whoever runs this may ignore such files everywhere.
+        shop.git(&["config", "core.excludesFile", ".git/none"]);
+        shop.write(path, base);
+        git::commit_all(&shop.root, "base").unwrap();
+        let candidate = shop.candidate(path, theirs);
+        shop.write(path, ours);
+        git::commit_all(&shop.root, "ours").unwrap();
+        let head = git::head(&shop.root).unwrap();
+        match merge(&shop.root, &shop.stage, &head, &candidate, "Work").unwrap() {
+            Merge::Conflict { files, diff } => {
+                assert_eq!(files, [path]);
+                diff
+            }
+            Merge::Made(_) => panic!("both changed it"),
+        }
+    }
+
+    #[test]
+    fn the_diff_of_a_conflict_never_carries_a_secret() {
+        let diff = conflict("step.ts", "one\ntwo\n", &with_token(&fake(1)), &with_token(&fake(2)));
+        assert!(diff.starts_with("diff --cc step.ts\n"), "{diff}");
+        assert!(diff.contains("\n++<<<<<<< ") && diff.contains("\n++>>>>>>> "), "{diff}");
+        assert_eq!(diff.matches("export const token = \"f2Lm••••••••\";").count(), 2, "{diff}");
+        assert!(!diff.contains(&fake(1)) && !diff.contains(&fake(2)), "{diff}");
+
+        let plain = conflict("b.txt", "one\n", "two\n", "three\n");
+        assert!(plain.contains("\n+ two") && plain.contains("\n +three"), "{plain}");
+    }
+
+    #[test]
+    fn a_conflict_in_the_middle_of_a_key_shows_none_of_it() {
+        let key = |changed: &str| {
+            let line = |n: u32| format!("{}{n:02}{}", "MIIEfakefake", "KeyTextKeyText");
+            let mut lines: Vec<String> = (0..20).map(line).collect();
+            lines[10] = format!("{changed}{}", "KeyTextKeyText99");
+            let mark = |word: &str| format!("-----{word} {}-----", "PRIVATE KEY");
+            format!("{}\n{}\n{}\n", mark("BEGIN"), lines.join("\n"), mark("END"))
+        };
+        let diff = conflict("server.txt", &key("base"), &key("theirs"), &key("ours"));
+        assert!(!diff.contains("BEGIN"), "only the middle is shown: {diff}");
+        assert!(diff.contains("<<<<<<<") && !diff.contains("KeyText"), "{diff}");
+    }
+
+    #[test]
+    fn a_conflict_in_a_file_of_secrets_shows_only_its_name() {
+        let diff = conflict(".env", "PLACE=one\n", "PLACE=two\n", "PLACE=three\n");
+        assert!(diff.starts_with("diff --cc .env\n") && !diff.contains("PLACE"), "{diff}");
+    }
+
+    #[test]
+    fn two_projects_of_a_repository_keep_their_own_lines() {
+        let one = excluded("", "web [1]", OwnFiles::KeptOut);
+        assert!(one.contains("/web \\[1]/.openidea/factory/\n"), "{one}");
+        let both = excluded(&one, "api", OwnFiles::KeptOut);
+        assert_eq!(excluded(&both, "api", OwnFiles::InHistory), one);
+        assert_eq!(excluded(&one, "web [1]", OwnFiles::InHistory), "");
+        assert_eq!(excluded("*.log", "", OwnFiles::InHistory), "*.log", "nothing of ours was in it");
     }
 }

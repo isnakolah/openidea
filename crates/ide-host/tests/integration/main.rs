@@ -132,6 +132,7 @@ mod vcs_encoding;
 mod vcs_flow;
 mod vcs_mailmap_watch;
 mod vcs_move;
+mod vcs_places;
 mod vcs_revision_documents;
 mod vcs_roots;
 mod vcs_shelf_roots;

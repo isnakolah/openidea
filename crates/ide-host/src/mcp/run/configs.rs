@@ -15,8 +15,8 @@ use ide_core::{IdeError, IdeResult, RunId, Severity};
 use ide_run::{OutputChunk, RunConfig};
 use parking_lot::Mutex;
 use serde_json::{Map, Value, json};
-use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
@@ -289,7 +289,14 @@ workingDirectory, envs).",
 /// Polls how run `id` ended: `None` while running, else its exit code (if known).
 /// The runs `execute_run_configuration` started: `stop_run` takes their `runId`, and only theirs,
 /// not the user's own runs.
-static STARTED: LazyLock<Mutex<HashSet<RunId>>> = LazyLock::new(Default::default);
+static STARTED: LazyLock<Mutex<HashMap<RunId, Stops>>> = LazyLock::new(Default::default);
+
+/// Who asked to stop a run.
+#[derive(Default)]
+struct Stops {
+    agent: bool,
+    user: bool,
+}
 
 /// Run configuration parameter naming the `execute_run_configuration` call a start belongs to.
 pub const CONFIG_RUN_PARAM: &str = "mcp.configRun";
@@ -297,6 +304,10 @@ pub const CONFIG_RUN_PARAM: &str = "mcp.configRun";
 /// The `execute_run_configuration` calls waiting for the Run tool window to start their run.
 struct ConfigLaunch {
     output: Arc<Mutex<OutputCollector>>,
+    /// The run it replaces, if any, has this configuration and folder.
+    config_id: String,
+    root: String,
+    starter: crate::ops::run::Starter,
     started: Option<Result<ide_run::RunInfo, String>>,
 }
 static LAUNCHES: LazyLock<Mutex<HashMap<u64, ConfigLaunch>>> = LazyLock::new(Default::default);
@@ -307,6 +318,7 @@ static NEXT_LAUNCH: AtomicU64 = AtomicU64::new(1);
 pub(crate) struct ConfigRunLaunch {
     token: u64,
     output: Arc<Mutex<OutputCollector>>,
+    starter: crate::ops::run::Starter,
 }
 
 /// The call `config` was started for (its first start only; a rerun from the tab is the user's).
@@ -314,10 +326,15 @@ pub(crate) fn config_run_launch(config: &RunConfig) -> Option<ConfigRunLaunch> {
     let token = config.extras.params.get(CONFIG_RUN_PARAM)?.parse().ok()?;
     let launches = LAUNCHES.lock();
     let launch = launches.get(&token).filter(|l| l.started.is_none())?;
-    Some(ConfigRunLaunch { token, output: launch.output.clone() })
+    Some(ConfigRunLaunch { token, output: launch.output.clone(), starter: launch.starter.clone() })
 }
 
 impl ConfigRunLaunch {
+    /// The agent the call came from.
+    pub(crate) fn starter(&self) -> crate::ops::run::Starter {
+        self.starter.clone()
+    }
+
     pub(crate) fn wrap_output(&self, on_output: crate::ops::Emit<OutputChunk>) -> crate::ops::Emit<OutputChunk> {
         let output = self.output.clone();
         Arc::new(move |chunk: OutputChunk| {
@@ -392,8 +409,19 @@ impl ProcessCaptureLaunch {
 /// Stop. Its before launch tasks already ran.
 pub(crate) async fn start_in_run_window(
     call: &Call,
+    config: RunConfig,
+    output: Arc<Mutex<OutputCollector>>,
+) -> IdeResult<ide_run::RunInfo> {
+    start_in_place(call, config, output, super::exec::caller_worktree(call)).await
+}
+
+/// [`start_in_run_window`] for a configuration that runs in `place`, a worktree it was already
+/// moved into, or in the project's own folder.
+pub(super) async fn start_in_place(
+    call: &Call,
     mut config: RunConfig,
     output: Arc<Mutex<OutputCollector>>,
+    place: Option<PathBuf>,
 ) -> IdeResult<ide_run::RunInfo> {
     struct Forget(u64);
     impl Drop for Forget {
@@ -401,13 +429,18 @@ pub(crate) async fn start_in_run_window(
             LAUNCHES.lock().remove(&self.0);
         }
     }
+    let root = ide_core::ipc_path::to_ipc(place.as_deref().unwrap_or(call.root()));
+    // Before the window is asked: it stops the run that this one would replace.
+    crate::ops::run::refuse_replacing(&call.host(), &config.id, &root)?;
+    let shown = place.as_deref().map(ide_core::ipc_path::to_ipc);
+    let starter = crate::ops::run::starter_of(call, place).await;
     let token = NEXT_LAUNCH.fetch_add(1, Ordering::Relaxed);
-    LAUNCHES.lock().insert(token, ConfigLaunch { output, started: None });
+    LAUNCHES.lock().insert(token, ConfigLaunch { output, config_id: config.id.clone(), root, starter, started: None });
     let _forget = Forget(token);
     config.extras.params.insert(CONFIG_RUN_PARAM.into(), token.to_string());
     let config = serde_json::to_value(&config).map_err(|e| IdeError::invalid(e.to_string()))?;
     let agent = super::exec::run_agent(call);
-    let asked = call.ask(ide_core::event::McpUiRequest::RunConfiguration { config, agent }).await;
+    let asked = call.ask(ide_core::event::McpUiRequest::RunConfiguration { config, agent, place: shown }).await;
     let started = LAUNCHES.lock().get_mut(&token).and_then(|l| l.started.take());
     match (asked, started) {
         (_, Some(Ok(info))) => Ok(info),
@@ -418,7 +451,7 @@ pub(crate) async fn start_in_run_window(
 }
 
 pub(super) fn started_by_mcp(id: RunId) -> bool {
-    STARTED.lock().contains(&id)
+    STARTED.lock().contains_key(&id)
 }
 
 pub(super) fn forget_started(id: RunId) {
@@ -427,7 +460,36 @@ pub(super) fn forget_started(id: RunId) {
 
 /// Run `id` was started by an MCP tool (`run_tests` too): `stop_run` may stop it.
 pub(super) fn mark_started(id: RunId) {
-    STARTED.lock().insert(id);
+    STARTED.lock().entry(id).or_default();
+}
+
+/// The next Stop of run `id` is the agent's.
+pub(crate) fn agent_stopping(id: RunId) {
+    if let Some(stops) = STARTED.lock().get_mut(&id) {
+        stops.agent = true;
+    }
+}
+
+/// A Stop of run `id`: the user's unless the agent asked for it.
+pub(crate) fn stopping(id: RunId) {
+    if let Some(stops) = STARTED.lock().get_mut(&id)
+        && !stops.agent
+    {
+        stops.user = true;
+    }
+}
+
+/// Whether the user stopped run `id`, which an MCP tool started.
+pub(crate) fn stopped_by_user(id: RunId) -> bool {
+    STARTED.lock().get(&id).is_some_and(|stops| stops.user)
+}
+
+/// Whether an agent is starting the configuration of `run` again in the same folder: the window
+/// stops the old run for it.
+pub(crate) fn restarts(run: &ide_run::RunInfo) -> bool {
+    LAUNCHES.lock().values().any(|launch| {
+        launch.started.is_none() && launch.config_id == run.config_id && Some(&launch.root) == run.root.as_ref()
+    })
 }
 
 pub(crate) fn run_exit(host: &crate::Host, id: RunId) -> Option<Option<i32>> {
@@ -455,7 +517,8 @@ pub(super) async fn wait_exit(call: &Call, id: RunId, deadline: Option<Instant>)
         tokio::select! {
             _ = tokio::time::sleep(Duration::from_millis(50)) => {}
             _ = call.cancel.cancelled() => {
-                let _ = crate::ops::run::run_stop(&host, call.window(), id);
+                // The person may have taken it over: then it goes on.
+                let _ = crate::ops::run::agent_stop(&host, call.window(), id);
                 return Err(IdeError::cancelled());
             }
         }
@@ -482,6 +545,17 @@ impl BuildErrors {
     }
 }
 
+/// Starts `config` for the call's agent without the Run tool window.
+async fn headless(
+    call: &Call,
+    config: RunConfig,
+    on_output: crate::ops::Channel<OutputChunk>,
+    place: Option<PathBuf>,
+) -> IdeResult<ide_run::RunInfo> {
+    let starter = crate::ops::run::starter_of(call, place).await;
+    crate::ops::run::start_for_agent(&call.host(), call.window(), config, on_output, starter).await
+}
+
 /// Runs `config` to its end; `Ok(false)` (with its output recorded) when it failed.
 async fn run_to_end(call: &Call, config: RunConfig, errors: &mut BuildErrors) -> IdeResult<bool> {
     let tail = Arc::new(Mutex::new(String::new()));
@@ -505,7 +579,7 @@ async fn run_to_end(call: &Call, config: RunConfig, errors: &mut BuildErrors) ->
         }
     });
     let emit = crate::ops::Channel::new(|_| {});
-    let info = crate::ops::run::run_start(&call.host(), call.window(), config, emit, None).await?;
+    let info = headless(call, config, emit, None).await?;
     let exit = wait_exit(call, info.id, None).await?.flatten();
     if exit == Some(0) {
         return Ok(true);
@@ -625,7 +699,8 @@ async fn find_java_module(call: &Call, main: &str) -> IdeResult<Option<String>> 
 
 /// A JVM application configuration ready to start, as the Run tool window launches it:
 /// built per its before-launch build policy, with `${classpath}` / `${testClasspath}`, the
-/// module path and the module's `java` resolved through jdtls. `Err` says why it cannot start
+/// module path and the module's `java` resolved through jdtls, or in the agent's worktree by the
+/// build of that worktree. `Err` says why it cannot start
 /// (compile errors are added to `errors`). Other configurations are returned as they are.
 pub(crate) async fn resolve_jvm_application(
     call: &Call,
@@ -635,6 +710,13 @@ pub(crate) async fn resolve_jvm_application(
     if !JVM_APPLICATION_KINDS.contains(&config.kind.as_str()) {
         return Ok(Ok(config));
     }
+    let worktree = match super::exec::caller_worktree(call) {
+        Some(dir) => match crate::ops::run::worktree_of(call.root(), &dir) {
+            Some(root) => Some(root),
+            None => return Ok(Err(crate::ops::run::built_for_the_project(&config.name, &dir))),
+        },
+        None => None,
+    };
     let (main, test) = java_main_class(&config.args);
     let Some(main) = main.map(str::to_owned) else {
         return Ok(Err(format!("No main class in '{}'", config.name)));
@@ -645,6 +727,12 @@ pub(crate) async fn resolve_jvm_application(
             Some(module) => module,
             None => return Ok(Err(format!("Cannot determine the module for main class '{main}'"))),
         },
+    };
+    // The class is looked up in the project; an agent's worktree is built where it is.
+    let module = match worktree {
+        Some(root) if module.is_empty() => ide_core::ipc_path::to_ipc(&root),
+        Some(root) => ide_core::ipc_path::to_ipc(&root.join(&module)),
+        None => module,
     };
     let policy = config.extras.build_policy.unwrap_or_default();
     let cancel = ide_core::CancellationToken::new();
@@ -896,7 +984,7 @@ In OpenIDEA the user is asked first, except by OpenIDEA's own agent sessions, wh
 working in a worktree runs the configuration there; `programArguments` replace the configuration's \
 arguments (appended to a command that is one shell line, such as `npm run dev`); the run appears in the Run tool \
 window like a run the user started, with its console and Stop; while it is still running, the result carries `runId`, \
-which `stop_run` stops; output files are private and deleted after a day.",
+which `stop_run` stops; `stoppedByUser` says that the user stopped it; output files are private and deleted after a day.",
         |call| async move {
             let target = execution_target(
                 call.opt_str("configurationName")?,
@@ -974,7 +1062,7 @@ one by one",
                 let sink = collector.clone();
                 let _capture = attach_process_capture(&mut config, move |text| sink.lock().append(text));
                 let emit = crate::ops::Channel::new(|_| {});
-                crate::ops::run::run_start(&call.host(), call.window(), config, emit, None).await
+                headless(&call, config, emit, super::exec::caller_worktree(&call)).await
             };
             let info = match started {
                 Ok(info) => info,
@@ -984,7 +1072,7 @@ one by one",
                 }
             };
 
-            STARTED.lock().insert(info.id);
+            mark_started(info.id);
             if let Some(watching) = watching {
                 let (host, id) = (call.host(), info.id);
                 watching.running(move || host.processes.list().iter().any(|r| r.id == id && r.running));
@@ -993,8 +1081,9 @@ one by one",
                 Some(limit) if !limit.is_zero() => wait_exit(&call, info.id, Some(Instant::now() + limit)).await?,
                 _ => None,
             };
+            let by_user = exit.is_some() && stopped_by_user(info.id);
             if exit.is_some() {
-                STARTED.lock().remove(&info.id);
+                forget_started(info.id);
             }
             let c = collector.lock();
             let mut result = Map::new();
@@ -1006,6 +1095,9 @@ one by one",
                 None => {
                     result.insert("runId".into(), info.id.0.into());
                 }
+            }
+            if by_user {
+                result.insert("stoppedByUser".into(), true.into());
             }
             result.insert("output".into(), c.preview().into());
             // An exited run whose whole output is in `output` needs no file.

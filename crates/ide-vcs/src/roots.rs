@@ -401,6 +401,20 @@ impl Repos {
         Self { repos, primary }
     }
 
+    /// These and `more`, whose roots are not among them. The primary one stays.
+    pub fn with(&self, more: Vec<Arc<Repo>>) -> Self {
+        let primary = self.primary().cloned();
+        let mut repos = self.repos.clone();
+        for repo in more {
+            if !repos.iter().any(|r| r.root() == repo.root()) {
+                repos.push(repo);
+            }
+        }
+        repos.sort_by(|a, b| a.root().cmp(b.root()));
+        let primary = primary.and_then(|own| repos.iter().position(|r| Arc::ptr_eq(r, &own)));
+        Self { repos, primary }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.repos.is_empty()
     }

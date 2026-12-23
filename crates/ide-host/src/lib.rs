@@ -32,6 +32,7 @@ pub mod ops;
 #[cfg(unix)]
 pub mod phones;
 mod phpstan;
+mod places;
 pub mod plugins;
 pub mod port_holder;
 mod project;
@@ -677,6 +678,7 @@ impl Host {
         // After the cancels: a capture or open still running then discards what it registers.
         ops::heap::close_window_snapshots(self, window);
         let project = project?;
+        project.places.leave(window);
         if project.views.detach(window) {
             self.leave_project(window, &project);
             return None;

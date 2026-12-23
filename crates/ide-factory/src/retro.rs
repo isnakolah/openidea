@@ -5,6 +5,7 @@
 //! can be taken back ([`crate::limits::undo`]).
 
 use crate::change::Change;
+use crate::health;
 use crate::limits::{self, Resource, Undo, difference, list, money, number};
 use crate::model::*;
 use crate::state::{Actor, State, TaskRecord};
@@ -103,6 +104,12 @@ fn answer(change: &mut Change<'_>, id: &str, approve: bool) -> IdeResult<()> {
     let (before, after) = limits::before_after(&undo);
     let after = after.or_else(|| change.state.ledger.checks.iter().find(|c| c.id == id).map(|c| c.text.clone()));
     change.state.ledger.undo.insert(id.to_owned(), undo);
+    let words = health::words_mut(change.state, id);
+    words.decided_ms = Some(change.now_ms);
+    // It is back with the words the person gave it.
+    if let Some(text) = words.text.clone() {
+        reword(change.state, id, &text);
+    }
     if let Some(p) = find(change.state, id) {
         p.approved = Some(true);
         p.effect = Some(effect.clone());
@@ -134,6 +141,40 @@ pub(crate) fn taken_back(state: &mut State, id: &str) {
     if let Some(p) = find(state, id) {
         p.approved = Some(false);
         p.effect = Some("Taken back".into());
+    }
+}
+
+/// What agents read because the proposal `id` was approved; `None` where it changed a setting.
+pub(crate) fn told(state: &State, id: &str) -> Option<String> {
+    let check = state.ledger.checks.iter().find(|c| c.id == id).map(|c| c.text.clone());
+    check.or_else(|| match state.ledger.undo.get(id)? {
+        Undo::Instruction { line, .. } => Some(line.clone()),
+        _ => None,
+    })
+}
+
+/// Whether the proposal `id` lets the team do something without asking.
+pub(crate) fn permits(id: &str) -> bool {
+    matches!(Setting::parse(id), Some(Setting::MayChange { .. }))
+}
+
+/// Puts new words where agents read what was agreed under `id`: its check, also in tasks whose
+/// checks are still open, or its line in what a role is told.
+pub(crate) fn reword(state: &mut State, id: &str, text: &str) {
+    for check in state.ledger.checks.iter_mut().filter(|c| c.id == id) {
+        check.text = text.to_owned();
+    }
+    let open = |t: &&mut TaskRecord| t.card.state == TaskState::Planned && !t.checks_locked;
+    for check in state.tasks.values_mut().filter(open).flat_map(|t| &mut t.checks).filter(|c| c.id == id) {
+        check.text = text.to_owned();
+    }
+    if let Some(Undo::Instruction { role, line }) = state.ledger.undo.get_mut(id) {
+        let was = std::mem::replace(line, text.to_owned());
+        if let Some(setup) = state.team.iter_mut().find(|s| s.role == *role) {
+            let lines: Vec<&str> =
+                setup.responsibility.lines().map(|l| if l.trim() == was.trim() { text } else { l }).collect();
+            setup.responsibility = lines.join("\n");
+        }
     }
 }
 
@@ -396,15 +437,15 @@ pub fn make(state: &State, from_ms: f64, now_ms: f64) -> IdeResult<Retro> {
     let id = uuid::Uuid::new_v4().to_string();
     let sum = |f: fn(&Spent) -> f64| worked.iter().map(|(_, s)| f(s)).sum::<f64>();
     let time = [
-        ("Building", sum(|s| s.building)),
-        ("Testing", sum(|s| s.testing)),
-        ("Waiting to be tried out", sum(|s| s.for_tester)),
-        ("Fixing returns", sum(|s| s.fixing)),
-        ("Waiting for you", sum(|s| s.for_person)),
+        ("Building", RetroSpan::Building, sum(|s| s.building)),
+        ("Testing", RetroSpan::Testing, sum(|s| s.testing)),
+        ("Waiting to be tried out", RetroSpan::WaitingForTester, sum(|s| s.for_tester)),
+        ("Fixing returns", RetroSpan::BuildingAgain, sum(|s| s.fixing)),
+        ("Waiting for you", RetroSpan::WaitingForYou, sum(|s| s.for_person)),
     ]
     .into_iter()
-    .filter(|(_, ms)| *ms > 0.0)
-    .map(|(what, ms)| RetroTime { what: what.into(), ms })
+    .filter(|(_, _, ms)| *ms > 0.0)
+    .map(|(what, span, ms)| RetroTime { what: what.into(), ms, span: Some(span) })
     .collect();
 
     let sent_back: Vec<(&TaskRecord, &Round)> = state
@@ -427,6 +468,7 @@ pub fn make(state: &State, from_ms: f64, now_ms: f64) -> IdeResult<Retro> {
         p.id = format!("{id}/{}", p.id);
     }
 
+    let late = found_late(state, from_ms, now_ms);
     Ok(Retro {
         title: span(from_ms, now_ms),
         from_ms,
@@ -440,7 +482,16 @@ pub fn make(state: &State, from_ms: f64, now_ms: f64) -> IdeResult<Retro> {
             all.sort_by(|a, b| a.at_ms.unwrap_or_default().total_cmp(&b.at_ms.unwrap_or_default()));
             all
         },
-        found_late: found_late(state, from_ms, now_ms).into_iter().map(|(_, _, line)| line).collect(),
+        late: late
+            .iter()
+            .map(|(accepted, repair, _)| RetroFound {
+                text: state.tasks[repair].card.title.clone(),
+                task: Some(*accepted),
+                fixed_by: Some(*repair),
+            })
+            .collect(),
+        found_late: late.into_iter().map(|(_, _, line)| line).collect(),
+        looked_at: Some(done.len() as u32),
         models: models(state, &done),
         proposals,
         earlier: earlier(state, now_ms),
@@ -717,19 +768,25 @@ fn models(state: &State, done: &[&TaskRecord]) -> Vec<RetroModel> {
         .into_iter()
         .rev()
         .map(|((size, model), tasks)| {
-            let known: Option<Vec<f64>> = tasks
+            let costs: Vec<(Option<f64>, bool)> = tasks
                 .iter()
                 .map(|t| {
                     let cost = limits::cost_of(state, t.card.id);
-                    if cost.at_least { None } else { cost.usd.or(t.card.cost_usd) }
+                    let usd = cost.usd.or(t.card.cost_usd);
+                    (usd, usd.is_some() && !cost.at_least)
                 })
                 .collect();
+            let whole = costs.iter().all(|(_, whole)| *whole);
+            let reported: Vec<f64> = costs.iter().filter_map(|(usd, _)| *usd).collect();
+            let sum: Option<f64> = (!reported.is_empty()).then(|| reported.iter().sum());
             RetroModel {
                 work: format!("{} tasks", size_word(size)),
                 model,
                 tasks: tasks.iter().map(|t| t.card.id).collect(),
                 sent_back: tasks.iter().filter(|t| came_back(t)).count() as u32,
-                cost_usd: known.map(|costs| costs.iter().sum()),
+                cost_usd: sum.filter(|_| whole),
+                size: Some(size),
+                at_least_usd: sum.filter(|_| !whole),
             }
         })
         .collect()
@@ -1064,6 +1121,8 @@ mod tests {
         let r = make(&s, T0 - M, T0 + 100.0 * M).unwrap();
         let of = |what: &str| r.time.iter().find(|t| t.what == what).map(|t| t.ms / M);
         assert_eq!((of("Building"), of("Testing"), of("Fixing returns")), (Some(30.0), Some(15.0), Some(20.0)));
+        let spans: Vec<_> = r.time.iter().filter_map(|t| t.span).collect();
+        assert_eq!(spans, [RetroSpan::Building, RetroSpan::Testing, RetroSpan::BuildingAgain]);
         assert_eq!(r.done, 1);
         assert!(r.returns[0].text.contains("The footer covers Pay at 375 px"), "{}", r.returns[0].text);
         // Only what lies in the asked time.
@@ -1090,6 +1149,34 @@ mod tests {
         assert_eq!(make(&s, T0 - M, T0 + 100.0 * M).unwrap().models[0].cost_usd, Some(4.0));
         s.tasks.get_mut(&42).unwrap().card.cost_usd = None;
         assert_eq!(make(&s, T0 - M, T0 + 100.0 * M).unwrap().models[0].cost_usd, None);
+
+        // With another one that is known, it is at least that much.
+        let mut other = s.tasks[&42].clone();
+        (other.card.id, other.card.cost_usd) = (43, Some(2.5));
+        s.tasks.insert(43, other);
+        let r = make(&s, T0 - M, T0 + 100.0 * M).unwrap();
+        let m = &r.models[0];
+        assert_eq!((m.size, m.cost_usd, m.at_least_usd), (Some(TaskSize::Medium), None, Some(2.5)));
+        assert_eq!(r.looked_at, Some(2));
+        s.tasks.get_mut(&42).unwrap().card.cost_usd = Some(1.0);
+        let m = make(&s, T0 - M, T0 + 100.0 * M).unwrap().models.remove(0);
+        assert_eq!((m.cost_usd, m.at_least_usd), (Some(3.5), None));
+    }
+
+    #[test]
+    fn a_look_back_from_before_the_values_opens() {
+        let mut old = serde_json::to_value(make(&sent_back(), T0 - M, T0 + 100.0 * M).unwrap()).unwrap();
+        let fields = old.as_object_mut().unwrap();
+        assert!(fields.remove("late").is_some() && fields.remove("lookedAt").is_some());
+        for m in old["models"].as_array_mut().unwrap() {
+            m.as_object_mut().unwrap().retain(|k, _| k != "size" && k != "atLeastUsd");
+        }
+        for t in old["time"].as_array_mut().unwrap() {
+            assert!(t.as_object_mut().unwrap().remove("span").is_some());
+        }
+        let back: Retro = serde_json::from_value(old).unwrap();
+        assert_eq!((back.late.len(), back.looked_at, back.time[0].span), (0, None, None));
+        assert_eq!((back.models[0].size, back.time[0].what.as_str()), (None, "Building"));
     }
 
     #[test]
@@ -1177,6 +1264,7 @@ mod tests {
         s.tasks.insert(50, task(50, TaskSize::Small));
         let r = make(&s, T0 - M, T0 + 100.0 * M).unwrap();
         assert_eq!(r.found_late.len(), 1);
+        assert_eq!(r.late, [RetroFound { text: "Task 45".into(), task: Some(42), fixed_by: Some(45) }]);
         let id = r.proposals.iter().find(|p| p.title.contains("Pay stays visible")).unwrap().id.clone();
         s.retros.push(r);
         act(&mut s, &person(), &id, true).unwrap();

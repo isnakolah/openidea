@@ -1,7 +1,7 @@
 //! Questions for the person, their answers, and the record of what the Lead decided itself.
 
 use super::view::listed;
-use super::{Undo, access, heal, learn, on_word, review, talk, team, work, worked};
+use super::{Undo, access, commits, heal, learn, on_word, review, talk, team, work, worked};
 use crate::change::Change;
 use crate::limits;
 use crate::model::*;
@@ -31,7 +31,7 @@ const NEXT_STAGE: &str = "next-stage";
 /// How long after a change the Lead's own words still belong to it.
 const EXPLAIN_MS: f64 = 5.0 * 60_000.0;
 
-fn option(id: &str, label: &str, detail: &str, recommended: bool) -> DecisionOption {
+pub(super) fn option(id: &str, label: &str, detail: &str, recommended: bool) -> DecisionOption {
     DecisionOption {
         id: id.into(),
         label: label.into(),
@@ -63,7 +63,7 @@ pub(super) fn blank(kind: DecisionKind, task: Option<u32>, question: String) -> 
 }
 
 /// Puts a question to the person: once in its conversation, once as a notification.
-fn put(c: &mut Change<'_>, mut decision: Decision) -> String {
+pub(super) fn put(c: &mut Change<'_>, mut decision: Decision) -> String {
     decision.asked_ms = c.now_ms;
     let task = decision.task.and_then(|t| c.state.tasks.get(&t));
     if let Some(since) = task.filter(|t| t.is_aside()).and_then(|t| t.card.hold.as_ref()).map(|h| h.since_ms) {
@@ -292,7 +292,7 @@ pub(super) fn result(c: &mut Change<'_>, task: u32, candidate: &str) {
 }
 
 /// Asks again a question that was asked before and withdrawn; whether there was one.
-fn ask_again(c: &mut Change<'_>, id: &str) -> bool {
+pub(super) fn ask_again(c: &mut Change<'_>, id: &str) -> bool {
     let now = c.now_ms;
     let Some(d) = c.state.decisions.iter_mut().find(|d| d.id == id) else { return false };
     if d.state != DecisionState::Waiting {
@@ -424,7 +424,7 @@ pub(super) fn abandoned(c: &mut Change<'_>, task: u32, pull_request: u32) {
     d.why = Some(format!("Pull request {pull_request} was closed without merging. The branch and its work are kept."));
     d.options = vec![
         option(OPEN, "Open It Again", "A new pull request from the same branch.", false),
-        option(STOP, "Set It Aside", "The rest goes on. Nothing is lost.", false),
+        option(STOP, "Set Aside", "The rest goes on. Nothing is lost.", false),
     ];
     d.id = id;
     put(c, d);
@@ -440,7 +440,7 @@ pub(super) fn stuck(c: &mut Change<'_>, task: Option<u32>, why: &str) {
     d.why = Some(why.into());
     d.options = vec![
         option(RETRY, "Try Again", "From the last saved step.", false),
-        option(STOP, "Set It Aside", "The rest goes on. Nothing is lost.", false),
+        option(STOP, "Set Aside", "The rest goes on. Nothing is lost.", false),
     ];
     if let Some(task) = task {
         d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
@@ -581,7 +581,7 @@ pub(super) fn ask(c: &mut Change<'_>, new: NewDecision) -> IdeResult<()> {
     d.options = if !new.options.is_empty() {
         new.options
     } else if new.kind == DecisionKind::Stuck {
-        vec![option(RETRY, "Try Again", "", false), option(STOP, "Set It Aside", "", false)]
+        vec![option(RETRY, "Try Again", "", false), option(STOP, "Set Aside", "", false)]
     } else {
         vec![
             option(ALLOW, "Allow", "", false),
@@ -673,6 +673,9 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
     }
     c.message = Some(message.clone());
 
+    if commits::answered(c, &d, chosen)? {
+        return Ok(());
+    }
     if limits::answered(c, &d, chosen)? {
         return Ok(());
     }
@@ -704,6 +707,8 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
         (DecisionKind::PullRequest, Some(task)) => {
             let candidate = d.id.rsplit('-').next().unwrap_or_default().to_owned();
             match chosen {
+                // It goes out with the commits as they are then.
+                OPEN if work::waits_for_commits(c, task) => {}
                 OPEN if d.id.starts_with("abandoned-") => review::open_again(c, task)?,
                 OPEN => review::open(c, task, &candidate)?,
                 CHANGES => work::ask_changes(c, task, note.as_deref().unwrap_or_default())?,
@@ -995,6 +1000,35 @@ fn take_back(c: &mut Change<'_>, change: &LeadChange, undo: Undo) -> IdeResult<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::tests::{lead, project};
+    use crate::state::TaskRecord;
+
+    /// The board and the task's menu say it like this too.
+    #[test]
+    fn the_answer_that_sets_a_task_aside_has_the_name_of_the_action() {
+        let mut state = project(1, 1);
+        for id in 1..=3 {
+            state.tasks.insert(id, TaskRecord::new(id, "Refuse orders after closing", 0.0));
+        }
+        let actor = lead();
+        let mut c = Change::new(&mut state, &actor, 1e12);
+        abandoned(&mut c, 1, 8768);
+        stuck(&mut c, Some(2), "It failed twice.");
+        let asked = NewDecision {
+            kind: DecisionKind::Stuck,
+            task: Some(3),
+            question: "What now?".into(),
+            recommendation: None,
+            why: None,
+            impact: vec![],
+            options: vec![],
+            diff: None,
+            blocks: vec![],
+        };
+        ask(&mut c, asked).unwrap();
+        let stops = c.state.decisions.iter().flat_map(|d| &d.options).filter(|o| o.id == STOP);
+        assert_eq!(stops.map(|o| o.label.as_str()).collect::<Vec<_>>(), ["Set Aside"; 3]);
+    }
 
     #[test]
     fn a_proposed_diff_names_its_files() {

@@ -104,6 +104,10 @@ pub enum McpUiRequest {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[specta(optional)]
         agent: Option<McpRunAgent>,
+        /// The worktree the run belongs to (`run_start`'s `place`); absent for the project's own folder.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional)]
+        place: Option<String>,
     },
     /// Start a run configuration in Debug mode as the IDE's Debug action would.
     DebugConfiguration {
@@ -580,6 +584,15 @@ pub enum IdeEvent {
     RunExited {
         run: RunId,
         code: Option<i32>,
+    },
+    /// A run of the project or one of its worktrees started, stopped, waits or changed hands
+    /// (`run_place_list`), whoever started it; `root` is the folder the run belongs to.
+    RunsChanged {
+        root: String,
+    },
+    /// What is known about the last build of the folder `root` changed.
+    BuildsChanged {
+        root: String,
     },
     /// Something happened in a checkout of the window's project that the window doesn't show
     /// (the checkout keeps running in the background): the window tells the user and offers to

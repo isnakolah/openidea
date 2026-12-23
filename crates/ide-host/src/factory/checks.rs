@@ -3,7 +3,7 @@
 
 use ide_core::sandbox::Sandbox;
 use ide_core::{CancellationToken, IdeError, IdeResult};
-use ide_factory::ProofKind;
+use ide_factory::{FailingTest, ProofKind};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -116,6 +116,8 @@ pub fn run(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // The factory pushes, never a check.
+    cmd.envs(super::permit::without_push(dir, &[]));
     ide_core::process::prepare(&mut cmd);
     ide_core::process::own_group(&mut cmd);
     let started = Instant::now();
@@ -304,29 +306,119 @@ fn any_file(dir: &Path, folders: &[&str], like: impl Fn(&str) -> bool) -> bool {
     folders.iter().any(|f| names(dir.join(f)).any(|e| like(&e.file_name().to_string_lossy())))
 }
 
+/// A command the project's own files name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Named {
+    pub command: String,
+    /// The file or folder that says so, such as `orders.sln`.
+    pub from: String,
+}
+
+impl Named {
+    fn new(command: impl Into<String>, from: impl Into<String>) -> Self {
+        Self { command: command.into(), from: from.into() }
+    }
+}
+
+const MAKEFILES: [&str; 3] = ["Makefile", "makefile", "GNUmakefile"];
+
+/// The makefile in `dir` that has `target`.
+fn make_target(dir: &Path, target: &str) -> Option<&'static str> {
+    let has = |file: &str| {
+        let text = std::fs::read_to_string(dir.join(file)).unwrap_or_default();
+        // `build := x` sets a variable.
+        text.lines().any(|l| {
+            let rest = l.strip_prefix(target).map(str::trim_start).and_then(|rest| rest.strip_prefix(':'));
+            rest.is_some_and(|rest| !rest.starts_with('=') && !rest.starts_with(":="))
+        })
+    };
+    MAKEFILES.into_iter().find(|file| has(file))
+}
+
+/// The script `name` of `package.json`, and the package manager that runs it.
+fn script(dir: &Path, name: &str) -> Option<(String, &'static str)> {
+    let has = |name: &str| dir.join(name).is_file();
+    let text = std::fs::read_to_string(dir.join("package.json")).ok()?;
+    let package: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let line = package.get("scripts")?.get(name)?.as_str()?.to_owned();
+    let manager = match () {
+        () if has("pnpm-lock.yaml") => "pnpm",
+        () if has("yarn.lock") => "yarn",
+        () if has("bun.lock") || has("bun.lockb") => "bun run",
+        () => "npm",
+    };
+    Some((line, manager))
+}
+
+/// The .NET solution or project commands are about.
+struct Dotnet {
+    /// Relative to the project, with `/`.
+    file: String,
+    /// `dotnet` finds it by itself.
+    alone: bool,
+}
+
+/// The solution at the top, else the one project there, else a solution one folder down.
+fn dotnet(dir: &Path) -> Option<Dotnet> {
+    let named = |at: &Path, ends: &[&str]| -> Vec<String> {
+        let mut all: Vec<String> = std::fs::read_dir(at)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| ends.iter().any(|end| n.ends_with(end)))
+            .collect();
+        all.sort();
+        all
+    };
+    for ends in [&[".sln", ".slnx"][..], &[".csproj", ".fsproj", ".vbproj"][..]] {
+        let mut found = named(dir, ends);
+        if !found.is_empty() {
+            let alone = found.len() == 1;
+            return Some(Dotnet { file: found.swap_remove(0), alone });
+        }
+    }
+    let mut folders: Vec<String> = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| !n.starts_with('.') && !matches!(n.as_str(), "node_modules" | "bin" | "obj"))
+        .collect();
+    // The usual place first.
+    folders.sort_by_key(|n| (n != "src", n.clone()));
+    folders.into_iter().find_map(|folder| {
+        let file = named(&dir.join(&folder), &[".sln", ".slnx"]).into_iter().next()?;
+        Some(Dotnet { file: format!("{folder}/{file}"), alone: false })
+    })
+}
+
+/// A path as one word of a command line.
+fn word(path: &str) -> String {
+    let plain = path.chars().all(|c| c.is_alphanumeric() || "/._-+".contains(c)) && !path.starts_with('-');
+    match () {
+        () if plain => path.to_owned(),
+        () if cfg!(windows) => format!("\"{path}\""),
+        () => format!("'{}'", path.replace('\'', "'\\''")),
+    }
+}
+
 /// How the project tests itself as a whole, from the files that say so.
 pub fn suite(dir: &Path) -> Option<String> {
+    test_command(dir).map(|named| named.command)
+}
+
+/// [`suite`] with the file that says so.
+pub fn test_command(dir: &Path) -> Option<Named> {
     let has = |name: &str| dir.join(name).is_file();
     let text = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap_or_default();
-    if let Ok(text) = std::fs::read_to_string(dir.join("package.json"))
-        && let Ok(package) = serde_json::from_str::<serde_json::Value>(&text)
-        && let Some(test) = package.pointer("/scripts/test").and_then(|t| t.as_str())
-        // What `npm init` writes.
-        && !test.contains("no test specified")
-    {
-        let manager = match () {
-            () if has("pnpm-lock.yaml") => "pnpm",
-            () if has("yarn.lock") => "yarn",
-            () if has("bun.lock") || has("bun.lockb") => "bun run",
-            () => "npm",
-        };
-        return Some(format!("{manager} test"));
+    // Not what `npm init` writes.
+    if let Some((_, manager)) = script(dir, "test").filter(|(line, _)| !line.contains("no test specified")) {
+        return Some(Named::new(format!("{manager} test"), "package.json"));
     }
     // What the project itself calls testing comes before what its language usually does.
-    if let Some(make) = ["Makefile", "makefile", "GNUmakefile"].into_iter().find(|m| has(m))
-        && text(make).lines().any(|l| l.strip_prefix("test").is_some_and(|rest| rest.trim_start().starts_with(':')))
-    {
-        return Some("make test".to_owned());
+    if let Some(file) = make_target(dir, "test") {
+        return Some(Named::new("make test", file));
     }
     let by_file = [
         ("Cargo.toml", "cargo test --workspace"),
@@ -339,35 +431,241 @@ pub fn suite(dir: &Path) -> Option<String> {
         ("tests/conftest.py", "python3 -m pytest"),
         ("mix.exs", "mix test"),
     ];
-    if let Some((_, command)) = by_file.iter().find(|(file, _)| has(file)) {
-        return Some((*command).to_owned());
+    if let Some((file, command)) = by_file.into_iter().find(|(file, _)| has(file)) {
+        return Some(Named::new(command, file));
     }
     let settings = ["pyproject.toml", "setup.cfg", "tox.ini", "requirements.txt", "requirements-dev.txt"];
     let places = ["tests", "test", "."];
     let python = |n: &str| n.ends_with(".py") && (n.starts_with("test_") || n.ends_with("_test.py"));
     if any_file(dir, &places, python) {
-        if settings.iter().any(|s| text(s).contains("pytest")) {
-            return Some("python3 -m pytest".to_owned());
+        if let Some(file) = settings.into_iter().find(|s| text(s).contains("pytest")) {
+            return Some(Named::new("python3 -m pytest", file));
         }
         // Python's own runner takes a top folder only when the tests are a package in it.
         let at = places.into_iter().find(|p| any_file(dir, &[p], python)).unwrap_or(".");
         return Some(match at {
-            "." => "python3 -m unittest discover".to_owned(),
-            at if has(&format!("{at}/__init__.py")) => format!("python3 -m unittest discover -s {at} -t ."),
-            at => format!("python3 -m unittest discover -s {at}"),
+            "." => Named::new("python3 -m unittest discover", "test_*.py"),
+            at if has(&format!("{at}/__init__.py")) => {
+                Named::new(format!("python3 -m unittest discover -s {at} -t ."), at)
+            }
+            at => Named::new(format!("python3 -m unittest discover -s {at}"), at),
         });
     }
     let node = |n: &str| [".test.js", ".test.mjs", ".test.cjs"].iter().any(|end| n.ends_with(end));
-    if any_file(dir, &places, node) {
-        return Some("node --test".to_owned());
+    if let Some(at) = places.into_iter().find(|p| any_file(dir, &[p], node)) {
+        return Some(Named::new("node --test", if at == "." { "*.test.js" } else { at }));
     }
     if let Some(script) = ["test.sh", "tests/run.sh", "tests/test.sh", "scripts/test.sh"].into_iter().find(|s| has(s)) {
-        return Some(format!("sh {script}"));
+        return Some(Named::new(format!("sh {script}"), script));
     }
-    // .NET names the tests that passed only when asked; its newer test platform has no such option.
-    let plain = text("global.json").contains("Microsoft.Testing.Platform");
-    let dotnet = if plain { "dotnet test" } else { "dotnet test --logger \"console;verbosity=normal\"" };
-    any_file(dir, &["."], |n| n.ends_with(".sln") || n.ends_with(".slnx")).then(|| dotnet.to_owned())
+    let found = dotnet(dir)?;
+    // .NET names the tests that passed only when asked; its newer test platform has no such option,
+    // and takes the file behind a name.
+    let platform = text("global.json").contains("Microsoft.Testing.Platform");
+    let mut command = "dotnet test".to_owned();
+    if !found.alone {
+        let option = match () {
+            () if !platform => "",
+            () if found.file.ends_with("proj") => "--project ",
+            () => "--solution ",
+        };
+        command.push_str(&format!(" {option}{}", word(&found.file)));
+    }
+    if !platform {
+        command.push_str(" --logger \"console;verbosity=normal\"");
+    }
+    Some(Named::new(command, found.file))
+}
+
+/// How the project is built as a whole; `None` when nothing says so, as for a language without a build.
+pub fn build_command(dir: &Path) -> Option<Named> {
+    if let Some((_, manager)) = script(dir, "build") {
+        // `npm build` is another command.
+        let run = if manager == "npm" { "npm run" } else { manager };
+        return Some(Named::new(format!("{run} build"), "package.json"));
+    }
+    if let Some(file) = make_target(dir, "build") {
+        return Some(Named::new("make build", file));
+    }
+    let by_file = [
+        ("Cargo.toml", "cargo build --workspace"),
+        ("go.mod", "go build ./..."),
+        ("gradlew", "./gradlew assemble"),
+        ("pom.xml", "mvn -q compile"),
+        ("Package.swift", "swift build"),
+        ("mix.exs", "mix compile"),
+    ];
+    if let Some((file, command)) = by_file.into_iter().find(|(file, _)| dir.join(file).is_file()) {
+        return Some(Named::new(command, file));
+    }
+    let found = dotnet(dir)?;
+    let command = if found.alone { "dotnet build".to_owned() } else { format!("dotnet build {}", word(&found.file)) };
+    Some(Named::new(command, found.file))
+}
+
+/// `text` without the codes that colour a terminal.
+pub fn plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' && chars.peek() == Some(&'[') {
+            chars.next();
+            // Ends with its letter.
+            while chars.next().is_some_and(|c| !('@'..='~').contains(&c)) {}
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The tests that fail, with why, from the output of .NET, Jest, Vitest or Cargo; empty for any other.
+pub fn failing(output: &str) -> Vec<FailingTest> {
+    let output = plain(output);
+    let lines: Vec<&str> = output.lines().collect();
+    let mut found: Vec<(String, Option<String>)> = Vec::new();
+    for read in [cargo_failing, dotnet_failing, vitest_failing, jest_failing] {
+        found = read(&lines);
+        if !found.is_empty() {
+            break;
+        }
+    }
+    let mut out: Vec<(String, Option<String>)> = Vec::new();
+    for (name, why) in found {
+        match out.iter_mut().find(|(known, _)| *known == name) {
+            // Named once where it failed and once more in the summary.
+            Some((_, known)) => *known = known.take().or(why),
+            None => out.push((name, why)),
+        }
+    }
+    let brief: Vec<String> = out.iter().map(|(name, _)| last_part(name).to_owned()).collect();
+    out.into_iter()
+        .zip(&brief)
+        .map(|((name, why), short)| {
+            let alone = brief.iter().filter(|b| *b == short).count() == 1;
+            FailingTest { name: if alone { short.clone() } else { name }, why }
+        })
+        .collect()
+}
+
+/// The test itself of `Orders.Tests.Refunds.Rounds(amount: 1.5)`, `totals > rounds` or `totals::rounds`.
+fn last_part(name: &str) -> &str {
+    for between in [" > ", " \u{203a} ", "::"] {
+        if let Some((_, last)) = name.rsplit_once(between) {
+            return last;
+        }
+    }
+    let end = name.find('(').unwrap_or(name.len());
+    match name[..end].rfind('.') {
+        Some(at) if !name[..end].contains([' ', '/']) => &name[at + 1..],
+        _ => name,
+    }
+}
+
+/// What came instead of what was expected.
+fn instead(got: Option<&str>, expected: Option<&str>) -> Option<String> {
+    let (got, expected) = (got?.trim(), expected?.trim());
+    (!got.is_empty() && !expected.is_empty()).then(|| format!("{got}, not {expected}"))
+}
+
+/// The value after `name` at the start of one of the lines.
+fn value<'a>(lines: &[&'a str], name: &str) -> Option<&'a str> {
+    lines.iter().find_map(|l| l.trim().strip_prefix(name)).map(str::trim)
+}
+
+fn first_text(lines: &[&str]) -> Option<String> {
+    lines.iter().map(|l| l.trim()).find(|l| !l.is_empty()).map(str::to_owned)
+}
+
+/// "  Failed Orders.Refunds.Rounds [12 ms]", then "Error Message:" and the message.
+fn dotnet_failing(lines: &[&str]) -> Vec<(String, Option<String>)> {
+    let head = |i: usize| -> Option<&str> {
+        let rest = lines[i].trim().strip_prefix("Failed ")?;
+        if let Some((name, _)) = rest.rsplit_once(" [").filter(|_| rest.ends_with(']')) {
+            return Some(name);
+        }
+        lines.get(i + 1).filter(|next| next.trim() == "Error Message:").map(|_| rest)
+    };
+    let mut out = Vec::new();
+    for i in 0..lines.len() {
+        let Some(name) = head(i) else { continue };
+        let block: Vec<&str> = lines[i + 1..]
+            .iter()
+            .take(40)
+            .copied()
+            .take_while(|l| !l.trim().starts_with("Stack Trace:") && !l.trim().starts_with("Failed "))
+            .filter(|l| l.trim() != "Error Message:")
+            .collect();
+        let why = instead(value(&block, "Actual:"), value(&block, "Expected:")).or_else(|| first_text(&block));
+        out.push((name.trim().to_owned(), why));
+    }
+    out
+}
+
+/// " FAIL  src/total.test.ts > totals > rounds", then "AssertionError: expected 1 to be 2".
+fn vitest_failing(lines: &[&str]) -> Vec<(String, Option<String>)> {
+    let head = |line: &str| -> Option<String> {
+        let rest = line.trim().strip_prefix("FAIL ")?.trim();
+        // A file that could not be read at all is named twice.
+        let file = rest.split_once(" [ ").map(|(file, _)| file.to_owned());
+        file.or_else(|| rest.contains(" > ").then(|| rest.to_owned()))
+    };
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let Some(name) = head(line) else { continue };
+        let block: Vec<&str> = lines[i + 1..].iter().take(20).copied().skip_while(|l| head(l).is_some()).collect();
+        let why = first_text(&block).map(|w| {
+            let w = w.split(" // ").next().unwrap_or(&w);
+            w.strip_prefix("AssertionError: ").unwrap_or(w).to_owned()
+        });
+        out.push((name, why));
+    }
+    out
+}
+
+/// "  ● Totals › rounds", an empty line, then the message with "Expected:" and "Received:".
+fn jest_failing(lines: &[&str]) -> Vec<(String, Option<String>)> {
+    let head = |line: &str| -> Option<String> {
+        let name = line.trim().strip_prefix("\u{25cf} ")?.trim();
+        (!name.is_empty() && !matches!(name, "Console" | "Cannot log after tests are done.")).then(|| name.to_owned())
+    };
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let Some(name) = head(line) else { continue };
+        let block: Vec<&str> = lines[i + 1..].iter().take(30).copied().take_while(|l| head(l).is_none()).collect();
+        let why = instead(value(&block, "Received:"), value(&block, "Expected:")).or_else(|| first_text(&block));
+        out.push((name, why));
+    }
+    out
+}
+
+/// "test totals::rounds ... FAILED", and further down what it said when it stopped.
+fn cargo_failing(lines: &[&str]) -> Vec<(String, Option<String>)> {
+    let names = lines.iter().filter_map(|l| {
+        let name = l.trim().strip_prefix("test ")?.strip_suffix(" ... FAILED")?;
+        // `test x - should panic ... FAILED`
+        Some(name.strip_suffix(" - should panic").unwrap_or(name))
+    });
+    names
+        .map(|name| {
+            let head = format!("---- {name} stdout ----");
+            let from = lines.iter().position(|l| l.trim() == head).map_or(lines.len(), |i| i + 1);
+            let block: Vec<&str> =
+                lines[from..].iter().take(60).copied().take_while(|l| !l.starts_with("---- ")).collect();
+            let why = block.iter().position(|l| l.contains(" panicked at ")).and_then(|i| {
+                // Before Rust 1.73 the message stood in quotes on the same line.
+                let quoted = block[i].split_once(" panicked at '").and_then(|(_, m)| m.rsplit_once("', "));
+                let said = quoted.map(|(m, _)| m.to_owned()).or_else(|| first_text(&block[i + 1..]))?;
+                match (value(&block[i..], "left:"), value(&block[i..], "right:")) {
+                    (Some(left), Some(right)) if said.starts_with("assertion `left == right` failed") => {
+                        Some(format!("{left} is not {right}"))
+                    }
+                    _ => Some(said),
+                }
+            });
+            (name.to_owned(), why)
+        })
+        .collect()
 }
 
 /// Passed and all tests, when the output says so in a form that is known; never guessed.
@@ -507,6 +805,41 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_check_can_fetch_and_not_push() {
+        use super::super::git;
+        let dir = tempfile::tempdir().unwrap();
+        let (origin, own, other) = (dir.path().join("origin.git"), dir.path().join("orders"), dir.path().join("other"));
+        let git = |at: &Path, args: &[&str]| git::text(at, args).unwrap().trim().to_owned();
+        let commit = |at: &Path, message: &str| {
+            let me = ["-c", "user.name=Ida Holm", "-c", "user.email=ida@example.org", "-c", "commit.gpgsign=false"];
+            git(at, &[&me[..], &["commit", "-q", "--allow-empty", "-m", message]].concat());
+        };
+        git(dir.path(), &["init", "-q", "--bare", "-b", "main", "origin.git"]);
+        git(dir.path(), &["clone", "-q", "origin.git", "orders"]);
+        commit(&own, "Orders");
+        git(&own, &["push", "-q", "origin", "HEAD:main"]);
+        git(dir.path(), &["clone", "-q", "origin.git", "other"]);
+        let before = git(&origin, &["rev-parse", "main"]);
+        let check = |line: &str| run(&own, line, None, TIMEOUT, &CancellationToken::new()).unwrap();
+
+        commit(&own, "Refuse late orders");
+        std::fs::write(own.join("release.sh"), "git push origin HEAD:main\n").unwrap();
+        let address = format!("git push '{}' HEAD:main", git(&own, &["remote", "get-url", "origin"]));
+        for line in ["git push origin HEAD:main", "sh release.sh", address.as_str()] {
+            let ran = check(line);
+            assert!(!ran.passed() && ran.output.contains("openidea-factory-no-push"), "{line}: {}", ran.output);
+            assert_eq!(git(&origin, &["rev-parse", "main"]), before, "{line}");
+        }
+
+        commit(&other, "Show the queue");
+        git(&other, &["push", "-q", "origin", "HEAD:main"]);
+        let ran = check("git fetch origin");
+        assert!(ran.passed(), "{}", ran.output);
+        assert_eq!(git(&own, &["rev-parse", "origin/main"]), git(&other, &["rev-parse", "HEAD"]));
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn a_run_is_kept_with_its_end_and_its_exit_code() {
         let dir = tempfile::tempdir().unwrap();
         let none = CancellationToken::new();
@@ -573,6 +906,176 @@ mod tests {
         assert_eq!(suite(dir.path()).as_deref(), Some("make test"));
         write("package.json", r#"{"scripts":{"test":"vitest"}}"#);
         assert_eq!(suite(dir.path()).as_deref(), Some("npm test"));
+    }
+
+    #[test]
+    fn a_solution_is_found_one_folder_down() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let at = dir.path().join(path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        };
+        assert_eq!((build_command(dir.path()), test_command(dir.path())), (None, None));
+        write("src/orders.sln", "");
+        write("web/shop.sln", "");
+        let named = |command: &str| Some(Named::new(command, "src/orders.sln"));
+        assert_eq!(build_command(dir.path()), named("dotnet build src/orders.sln"));
+        assert_eq!(test_command(dir.path()), named("dotnet test src/orders.sln --logger \"console;verbosity=normal\""));
+        write("global.json", r#"{"test":{"runner":"Microsoft.Testing.Platform"}}"#);
+        assert_eq!(test_command(dir.path()), named("dotnet test --solution src/orders.sln"));
+        // One at the top is found by `dotnet` itself.
+        write("orders.csproj", "");
+        assert_eq!(build_command(dir.path()), Some(Named::new("dotnet build", "orders.csproj")));
+        write("orders.sln", "");
+        assert_eq!(build_command(dir.path()), Some(Named::new("dotnet build", "orders.sln")));
+        write("orders all.sln", "");
+        assert!(build_command(dir.path()).unwrap().command.contains("orders all.sln"));
+    }
+
+    #[test]
+    fn a_project_says_how_it_is_built() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| std::fs::write(dir.path().join(path), text).unwrap();
+        let command = || build_command(dir.path()).map(|n| n.command);
+        write("package.json", r#"{"scripts":{"test":"vitest"}}"#);
+        assert_eq!(command(), None);
+        write("Cargo.toml", "");
+        assert_eq!(command().as_deref(), Some("cargo build --workspace"));
+        write("Makefile", "build := out\n");
+        assert_eq!(command().as_deref(), Some("cargo build --workspace"));
+        write("Makefile", "build: a.c\n\ttrue\n");
+        assert_eq!(command().as_deref(), Some("make build"));
+        write("package.json", r#"{"scripts":{"build":"vite build"}}"#);
+        assert_eq!(command().as_deref(), Some("npm run build"));
+        write("pnpm-lock.yaml", "");
+        assert_eq!(command().as_deref(), Some("pnpm build"));
+    }
+
+    fn failed(output: &str) -> Vec<(String, Option<String>)> {
+        failing(output).into_iter().map(|f| (f.name, f.why)).collect()
+    }
+
+    fn one(name: &str, why: &str) -> (String, Option<String>) {
+        (name.to_owned(), Some(why.to_owned()))
+    }
+
+    #[test]
+    fn failing_tests_of_dotnet_are_named() {
+        let output = "  Passed Orders.Tests.Menu.Lists_dishes [3 ms]
+  Failed Orders.Tests.Refunds.Refund_rounds_half_a_cent [12 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 12.35
+Actual:   12.34
+  Stack Trace:
+     at Orders.Tests.Refunds.Refund_rounds_half_a_cent() in Refunds.cs:line 20
+  Failed Orders.Tests.Hours.Closes_early(day: \"Dec. 24\") [30 s]
+  Error Message:
+   The test took longer than 30 seconds
+  Stack Trace:
+
+Test Run Failed.
+Total tests: 3
+     Passed: 1
+     Failed: 2
+";
+        assert_eq!(
+            failed(output),
+            [
+                one("Refund_rounds_half_a_cent", "12.34, not 12.35"),
+                one("Closes_early(day: \"Dec. 24\")", "The test took longer than 30 seconds"),
+            ]
+        );
+    }
+
+    #[test]
+    fn failing_tests_of_vitest_and_jest_are_named() {
+        let vitest = " \u{1b}[31mFAIL\u{1b}[39m  src/total.test.ts > totals > rounds half a cent
+AssertionError: expected 12.34 to be 12.35 // Object.is equality
+ ❯ src/total.test.ts:8:20
+
+ FAIL  src/menu.test.ts [ src/menu.test.ts ]
+Error: Failed to resolve import \"./dish\"
+
+ Tests  1 failed | 41 passed (42)
+";
+        assert_eq!(
+            failed(vitest),
+            [
+                one("rounds half a cent", "expected 12.34 to be 12.35"),
+                one("src/menu.test.ts", "Error: Failed to resolve import \"./dish\""),
+            ]
+        );
+        let jest = "FAIL src/total.test.js
+  ● totals › rounds half a cent
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 12.35
+    Received: 12.34
+
+Summary of all failing tests
+FAIL src/total.test.js
+  ● totals › rounds half a cent
+
+Tests:       1 failed, 41 passed, 42 total
+";
+        assert_eq!(failed(jest), [one("rounds half a cent", "12.34, not 12.35")]);
+    }
+
+    #[test]
+    fn failing_tests_of_cargo_are_named() {
+        let output = "running 4 tests
+test menu::lists_dishes ... ok
+test refunds::rounds ... FAILED
+test totals::rounds ... FAILED
+test hours::closes_early ... FAILED
+
+failures:
+
+---- refunds::rounds stdout ----
+thread 'refunds::rounds' panicked at src/lib.rs:8:9:
+assertion `left == right` failed
+  left: 12.34
+ right: 12.35
+
+---- totals::rounds stdout ----
+thread 'totals::rounds' panicked at 'no total', src/lib.rs:20:5
+
+---- hours::closes_early stdout ----
+thread 'hours::closes_early' (7) panicked at src/lib.rs:30:5:
+still open
+
+failures:
+    refunds::rounds
+
+test result: FAILED. 1 passed; 3 failed; 0 ignored
+";
+        assert_eq!(
+            failed(output),
+            [
+                // Two of the same name keep their whole one.
+                one("refunds::rounds", "12.34 is not 12.35"),
+                one("totals::rounds", "no total"),
+                one("closes_early", "still open"),
+            ]
+        );
+    }
+
+    #[test]
+    fn output_that_is_not_known_names_nothing() {
+        for output in [
+            "",
+            "Failed to compile",
+            "Failed!  - Failed:     1, Passed:    11, Skipped:     0, Total:    12",
+            "FAIL src/total.test.js",
+            "\u{1b}[",
+            "\u{0}\u{fffd} ● \n---- stdout ----\ntest  ... ok",
+            "error: test failed, to rerun pass `--lib`",
+        ] {
+            assert!(failed(output).is_empty(), "{output:?}");
+        }
     }
 
     #[test]

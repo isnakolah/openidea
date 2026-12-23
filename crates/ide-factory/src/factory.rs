@@ -11,12 +11,12 @@ mod tests;
 
 use crate::change::{CandidateFacts, Change, KeptProof};
 use crate::engine::{self, view};
-use crate::files::{self, Files};
+use crate::files::{self, Commands, Files};
 use crate::kinds::{self, Kinds};
 use crate::model::*;
 use crate::policy;
 use crate::state::{Actor, Effect, EffectKind, EffectOutcome, State, TaskRecord};
-use crate::store::{Commit, EffectEnd, Event, PastEvent, ProofStore, Receipt, Store, WriterLock};
+use crate::store::{Commit, EffectEnd, Event, Loaded, PastEvent, ProofStore, Receipt, Store, WriterLock};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
 use std::collections::{BTreeSet, HashMap};
@@ -43,6 +43,8 @@ const DETAIL: usize = 16 * 1024;
 
 /// Marks a factory that was turned off, beside its record.
 const OFF: &str = "off";
+/// The project's own commands ([`Commands`]), beside the record.
+const COMMANDS: &str = "commands.json";
 
 pub(crate) fn now_ms() -> f64 {
     jiff::Timestamp::now().as_millisecond() as f64
@@ -99,6 +101,8 @@ struct Core {
     /// The agreement's files as they were last brought in line.
     files: Files,
     written: HashMap<String, Vec<String>>,
+    /// How the project is built and tested, for its agreement.
+    commands: Commands,
     looked_ms: f64,
 }
 
@@ -277,9 +281,29 @@ impl Core {
         Ok((result, receipt, Some(tasks)))
     }
 
+    /// Works out the first change on a record of an earlier format and stores nothing. If it can't
+    /// be made or kept, the record stays as the OpenIDEA that wrote it can read it.
+    async fn rehearse(&mut self, now: f64) -> IdeResult<()> {
+        let Loaded { state: before, mut effects, proof, closed } = self.store.load().await?;
+        for effect in effects.iter_mut().filter(|e| e.started_ms.is_some()) {
+            effect.started_ms = None;
+            effect.interrupted = true;
+        }
+        let mut after = before.clone();
+        let mut c = Change::new(&mut after, &Actor::Host, now);
+        c.proof = Arc::new(proof);
+        c.open = effects;
+        engine::resume(&mut c, closed);
+        engine::settle(&mut c);
+        crate::store::storable(&before, &mut after)
+    }
+
     /// The first change of a process that writes: it takes up what the last one left.
     async fn take_over(&mut self, lock: WriterLock, now: f64) -> IdeResult<Option<Vec<u32>>> {
-        self.store.migrate().await?;
+        if self.store.is_older().await? {
+            self.rehearse(now).await?;
+            self.store.migrate().await?;
+        }
         self.store.cut_off().await?;
         let closed = self.load().await?;
         self.lock = Some(lock);
@@ -322,6 +346,7 @@ impl Factory {
             kinds: load_kinds(&paths.root).await?,
             files: Files::new(),
             written: HashMap::new(),
+            commands: load_commands(&paths.data).await?,
             looked_ms: 0.0,
         };
         match lock {
@@ -448,7 +473,8 @@ impl Factory {
             for entry in std::fs::read_dir(&data)?.flatten() {
                 let name = entry.file_name();
                 let text = name.to_string_lossy();
-                if text == "runs.jsonl" || text == "suites.json" || text.starts_with("landing-") {
+                let of_it = ["landing-", "factory.format1"].iter().any(|start| text.starts_with(start));
+                if text == "runs.jsonl" || text == "suites.json" || of_it {
                     std::fs::rename(entry.path(), to.join(&name))?;
                 }
             }
@@ -480,8 +506,14 @@ impl Factory {
         if Store::open(&paths.data).await?.is_some() {
             return Err(exists());
         }
-        let data = paths.data.clone();
-        blocking(move || clear_off(&data)).await??;
+        let commands = Commands::of(&setup);
+        let (data, text) = (paths.data.clone(), json(&commands)?);
+        blocking(move || {
+            clear_off(&data)?;
+            files::forget_before(&data)?;
+            ide_vfs::write_atomic(&data.join(COMMANDS), text.as_bytes()).map(drop)
+        })
+        .await??;
         let now = clock();
         let mut state = engine::begin(&files::title_of(&paths.root), &setup, now);
         let mut c = Change::new(&mut state, &Actor::Person, now);
@@ -523,6 +555,7 @@ impl Factory {
             kinds: load_kinds(&paths.root).await?,
             files: Files::new(),
             written: HashMap::new(),
+            commands,
             looked_ms: 0.0,
         };
         let factory = Self::of(paths, core, clock);
@@ -569,6 +602,16 @@ impl Factory {
     /// Whether this process changes the factory; otherwise another one does and this one follows.
     pub async fn is_writer(&self) -> bool {
         self.inner.core.lock().await.lock.is_some()
+    }
+
+    /// The copy of the record from before this OpenIDEA brought it up to its own format. Only the
+    /// first one that asks after that gets it; a factory that began in this format has none.
+    pub async fn take_upgrade(&self) -> IdeResult<Option<PathBuf>> {
+        let mut core = self.writer().await?;
+        if core.lock.is_none() {
+            return Ok(None);
+        }
+        core.store.take_upgrade().await
     }
 
     pub async fn snapshot(&self, host: FactoryHost) -> IdeResult<FactorySnapshot> {
@@ -682,11 +725,21 @@ impl Factory {
     /// Records how an effect ended. A failure is handed out again later, see [`tries`]. An effect
     /// that has already ended changes nothing.
     pub async fn finish_effect(&self, id: &str, outcome: EffectOutcome) -> IdeResult<()> {
+        self.end_effect(id, outcome, false).await
+    }
+
+    /// Records that an effect failed for a reason that trying again can't change. It is given up at
+    /// once, so whoever can do something about it hears of it now.
+    pub async fn refuse_effect(&self, id: &str, reason: String) -> IdeResult<()> {
+        self.end_effect(id, EffectOutcome::Failed { reason }, true).await
+    }
+
+    async fn end_effect(&self, id: &str, outcome: EffectOutcome, for_good: bool) -> IdeResult<()> {
         let mut core = self.core().await?;
         let Some(effect) = core.effects.iter().find(|e| e.id == id).cloned() else { return Ok(()) };
         let now = self.now();
         let failed = matches!(outcome, EffectOutcome::Failed { .. });
-        let again = failed && effect.attempts < tries(&effect.kind);
+        let again = failed && !for_good && effect.attempts < tries(&effect.kind);
         let end = |outcome: &EffectOutcome| {
             let (id, outcome) = (effect.id.clone(), outcome.clone());
             if again {
@@ -801,6 +854,45 @@ impl Factory {
         Ok(self.core().await?.proof.get(digest).cloned())
     }
 
+    /// Every digest the factory wrote of each file of its agreement: anything else is somebody's edit.
+    pub async fn written(&self) -> IdeResult<HashMap<String, Vec<String>>> {
+        self.core().await?.store.written().await
+    }
+
+    /// What the host was asked to do and has not told the end of. One with
+    /// [`Effect::attempts`] may have happened.
+    pub async fn unfinished(&self) -> IdeResult<Vec<Effect>> {
+        Ok(self.core().await?.effects.clone())
+    }
+
+    /// Deletes the record of a factory whose start is undone, with its proof. Every open [`Factory`] of
+    /// the project has to be dropped before. What a factory before it left under `replaced/` stays, and
+    /// then so does the proof, which both share. `_lock` says that nobody else writes it. It can run
+    /// again after it was cut off. Deletes files.
+    pub async fn erase(paths: &FactoryPaths, _lock: &WriterLock) -> IdeResult<()> {
+        let data = paths.data.clone();
+        blocking(move || {
+            let earlier = std::fs::read_dir(data.join("replaced")).into_iter().flatten().flatten();
+            let shared = earlier.map(|e| e.path().join(crate::store::DATABASE)).any(|p| p.exists());
+            if !shared
+                && let Err(e) = std::fs::remove_dir_all(data.join("proof"))
+                && e.kind() != std::io::ErrorKind::NotFound
+            {
+                return Err(e.into());
+            }
+            // The database goes before its journal: the journal alone is no record.
+            let database = ["", "-wal", "-shm"].map(|end| format!("{}{end}", crate::store::DATABASE));
+            for name in database.iter().map(String::as_str).chain([OFF, COMMANDS, files::SET_BY]) {
+                match std::fs::remove_file(data.join(name)) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                    _ => {}
+                }
+            }
+            Ok(())
+        })
+        .await?
+    }
+
     /// Cards of every change, with its revision.
     pub fn changed(&self) -> broadcast::Receiver<(u32, Vec<u32>)> {
         self.inner.changed.subscribe()
@@ -874,11 +966,11 @@ impl Factory {
         if core.written.is_empty() {
             // An agreement of an earlier factory: kept, but no part of this one.
             let paths = self.inner.paths.clone();
-            blocking(move || files::set_by(&paths.root, &paths.data.join("replaced"))).await??;
+            blocking(move || files::set_by(&paths.root, &paths.data)).await??;
         }
         // Taking over a hand edit changes the record, so there may be a second round.
         for _ in 0..2 {
-            let wanted = files::render(&core.state, &core.written);
+            let wanted = files::agreement(&core.state, &core.written, &core.commands);
             let subject: Files = wanted
                 .iter()
                 .filter(|(path, text)| all || core.files.get(*path) != Some(*text))
@@ -947,6 +1039,13 @@ fn clear_off(data: &Path) -> IdeResult<()> {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
         _ => Ok(()),
     }
+}
+
+/// `None` of them is known in a factory that is older than the file.
+async fn load_commands(data: &Path) -> IdeResult<Commands> {
+    let file = data.join(COMMANDS);
+    let read = blocking(move || std::fs::read(file)).await?;
+    Ok(read.ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default())
 }
 
 async fn load_kinds(root: &Path) -> IdeResult<Kinds> {

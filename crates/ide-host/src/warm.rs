@@ -208,6 +208,8 @@ impl Host {
             }
         };
         let Some(project) = project else { return false };
+        // The window says again which worktree it shows when it is back.
+        project.places.leave(window);
         if project.views.park(window) {
             self.leave_project(window, &project);
             return true;

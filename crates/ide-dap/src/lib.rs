@@ -28,6 +28,7 @@ pub mod kotlin_lsp;
 mod lldb_server;
 mod memory;
 pub mod native;
+mod place;
 mod portable_pdb;
 mod session;
 mod stream_trace;
@@ -867,7 +868,7 @@ pub(crate) fn capabilities_from(caps: &Value) -> DebugCapabilities {
 
 pub(crate) fn session_capabilities(session: &Session) -> DebugCapabilities {
     let mut caps = capabilities_from(&session.caps.lock());
-    caps.hot_code_replace = HOT_CODE_REPLACE_ADAPTERS.contains(&session.adapter.as_str());
+    caps.hot_code_replace = session.reloads_classes();
     caps.jvm_memory = JVM_MEMORY_ADAPTERS.contains(&session.adapter.as_str());
     caps.jvm_instances = session.jvm_inspector.lock().is_some();
     caps.jvm_heap = JVM_MEMORY_ADAPTERS.contains(&session.adapter.as_str());
@@ -1057,6 +1058,11 @@ impl DebugManager {
 
     pub(crate) fn stored_breakpoints(&self, owner: &str, path: &Path) -> Vec<Breakpoint> {
         self.breakpoints.lock().get(owner).and_then(|b| b.lines.get(path).cloned()).unwrap_or_default()
+    }
+
+    /// The stored breakpoints of `path` that `session` holds: none of a file it doesn't take.
+    fn breakpoints_of(&self, session: &Session, path: &Path) -> Vec<Breakpoint> {
+        if session.takes(path) { self.stored_breakpoints(&session.owner.key(), path) } else { Vec::new() }
     }
 
     fn function_breakpoints(&self, owner: &str) -> Vec<FunctionBreakpoint> {
@@ -1471,6 +1477,7 @@ impl DebugManager {
         session.exception_classes = exception_classes;
         session.notebook_cells = notebook_cells;
         session.run = take_run_link(&mut arguments);
+        session.place = place::SourcePlace::take(&mut arguments);
         let session = Arc::new(session);
         if let Some(launch_type) = arguments.get("type").and_then(Value::as_str) {
             let _ = session.launch_type.set(launch_type.to_owned());
@@ -2516,7 +2523,7 @@ impl DebugManager {
         if force {
             self.suspend_breakpoints(&session, Some(&path)).await?;
         }
-        let stored = self.stored_breakpoints(&session.owner.key(), &path);
+        let stored = self.breakpoints_of(&session, &path);
         let sent: Vec<Breakpoint> =
             if force { stored.iter().map(|b| Breakpoint { enabled: false, ..b.clone() }).collect() } else { stored };
         session.send_breakpoints(&path, &sent, Some(line)).await?;
@@ -2535,7 +2542,9 @@ impl DebugManager {
             .map(|b| {
                 b.lines
                     .iter()
-                    .filter(|(path, bps)| Some(path.as_path()) != except && bps.iter().any(|b| b.enabled))
+                    .filter(|(path, bps)| {
+                        Some(path.as_path()) != except && session.takes(path) && bps.iter().any(|b| b.enabled)
+                    })
                     .map(|(path, _)| path.clone())
                     .collect()
             })
@@ -2569,11 +2578,8 @@ impl DebugManager {
     /// Re-sends what [`suspend_breakpoints`](Self::suspend_breakpoints) / run to cursor replaced.
     pub(crate) async fn restore_breakpoints(&self, session: &Arc<Session>) {
         let pending = std::mem::take(&mut *session.pending_restore.lock());
-        let files: Vec<(PathBuf, Vec<Breakpoint>)> = pending
-            .files
-            .into_iter()
-            .map(|path| (path.clone(), self.stored_breakpoints(&session.owner.key(), &path)))
-            .collect();
+        let files: Vec<(PathBuf, Vec<Breakpoint>)> =
+            pending.files.into_iter().map(|path| (path.clone(), self.breakpoints_of(session, &path))).collect();
         let sent = join_all(files.iter().map(|(path, bps)| session.send_breakpoints(path, bps, None))).await;
         for ((path, _), result) in files.iter().zip(sent) {
             if let Err(e) = result {
@@ -2869,7 +2875,7 @@ impl DebugManager {
         class_files: Option<Vec<String>>,
     ) -> IdeResult<HotSwapResult> {
         let session = self.session(s)?;
-        if !HOT_CODE_REPLACE_ADAPTERS.contains(&session.adapter.as_str()) {
+        if !session.reloads_classes() {
             return Err(IdeError::unavailable(format!(
                 "debug adapter `{}` cannot reload changed classes",
                 session.adapter

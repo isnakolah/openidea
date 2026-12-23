@@ -5,7 +5,7 @@ use super::{decide, talk, work};
 use crate::change::{Change, FileChange};
 use crate::model::*;
 use crate::policy::{self, Access, denied};
-use crate::state::State;
+use crate::state::{State, TaskRecord};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
 
@@ -36,14 +36,7 @@ pub(super) fn ask(c: &mut Change<'_>, task: u32, action: &str, target: &str, why
         return Err(denied(format!("Nobody works on #{task} now, so it can't give you access.")));
     }
     let author = c.author();
-    let on_it = record.holder() == Some(&author)
-        || c.state
-            .messages
-            .iter()
-            .filter(|m| m.task == Some(task))
-            .flat_map(|m| &m.deliveries)
-            .any(|d| d.member.as_deref() == Some(&author) && talk::is_open(d.state));
-    if !on_it && !c.is_lead() {
+    if !works_on(c.state, record, &author) && !c.is_lead() {
         return Err(denied(format!("You don't work on #{task}, so it can't give you access.")));
     }
     if policy::is_edit(action) {
@@ -149,6 +142,12 @@ pub(super) fn ask(c: &mut Change<'_>, task: u32, action: &str, target: &str, why
     }
     c.made = Some(id);
     Ok(())
+}
+
+/// Whether the member holds the task or still has a request of it open.
+fn works_on(state: &State, record: &TaskRecord, member: &str) -> bool {
+    let mut asked = state.messages.iter().filter(|m| m.task == Some(record.card.id)).flat_map(|m| &m.deliveries);
+    record.holder() == Some(member) || asked.any(|d| d.member.as_deref() == Some(member) && talk::is_open(d.state))
 }
 
 /// Whether an edit needs nobody's judgement: the person opened the place to the team, nothing keeps
@@ -402,6 +401,54 @@ pub(super) fn revoke(c: &mut Change<'_>, grant: &str) -> IdeResult<()> {
     Ok(())
 }
 
+/// The person gives back what they took: the access goes on to the end it had, and no further.
+pub(super) fn give_back(c: &mut Change<'_>, grant: &str) -> IdeResult<()> {
+    if !c.is_person() {
+        return Err(denied("Only the person gives an access back."));
+    }
+    let g = find(c, grant)?.clone();
+    match g.state {
+        GrantState::Revoked => {}
+        GrantState::Active => return Err(IdeError::invalid("This access is open already.")),
+        _ => return Err(IdeError::invalid("This access was not taken back.")),
+    }
+    // Taking it back was the last that was said about it.
+    let last = c.state.messages.iter().rev().find(|m| m.grant.as_deref() == Some(&g.id));
+    if last.is_none_or(|m| m.author != "You") {
+        return Err(denied("You did not take this access back. The member can ask for it again."));
+    }
+    if is_past(c.state, &g) {
+        return Err(IdeError::invalid("This access would have ended by now. The member can ask for it again."));
+    }
+    let record = find(c, grant)?;
+    record.state = GrantState::Active;
+    record.ended_ms = None;
+    record.revision += 1;
+    c.task = Some(g.task);
+    let text = format!("Access to {} given back.", g.target);
+    let message = talk::say(c, Some(g.task), MessageKind::Grant, "You", &text);
+    if let Some(m) = c.state.message_mut(&message) {
+        m.grant = Some(g.id.clone());
+    }
+    if c.state.member(&g.by).is_some_and(|m| m.state != MemberState::Gone) {
+        talk::send(c, &message, &g.by, Some(&g.by), DeliveryState::ForInformation, None);
+    }
+    c.made = Some(g.id);
+    c.message = Some(message);
+    Ok(())
+}
+
+/// Whether an access that was taken back would be over by now ([`end_for`], [`end_task`]).
+fn is_past(state: &State, g: &Grant) -> bool {
+    let Some(record) = state.tasks.get(&g.task) else { return true };
+    let mut since = record.moves.iter().filter(|m| g.ended_ms.is_none_or(|ended| m.at_ms > ended));
+    if record.card.state == TaskState::Done || since.clone().any(|m| m.state == TaskState::Done) {
+        return true;
+    }
+    let for_the_task = g.until == THIS_TASK || g.answered_by.as_deref() == Some("You");
+    !for_the_task && (!works_on(state, record, &g.by) || since.next().is_some())
+}
+
 /// The host used an access for `member`. One given for one attempt at something other than
 /// editing is over with that; the change refuses a second use.
 pub fn use_access(c: &mut Change<'_>, grant: &str, used: &str) -> IdeResult<()> {
@@ -478,5 +525,118 @@ pub(super) fn end_task(c: &mut Change<'_>, task: u32) {
         g.state = GrantState::Ended;
         g.ended_ms = Some(now);
         g.revision += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::limits::fixture::{T0, state, task};
+    use crate::state::{Actor, Lease};
+
+    const PERSON: Actor = Actor::Person;
+
+    fn lead() -> Actor {
+        Actor::Member { name: "Lead".into(), role: Role::Lead }
+    }
+
+    /// Builder-1 builds task 1 and was given an edit by the Lead.
+    fn given(until: &str) -> State {
+        let mut s = state();
+        let builder = serde_json::json!({
+            "name": "Builder-1", "label": "Builder 1", "short": "B1", "role": "builder", "state": "working",
+            "session": "s1", "task": 1, "queued": 0, "responsibility": "", "tools": [], "addedByLead": false,
+        });
+        s.members = vec![serde_json::from_value(builder).unwrap()];
+        let mut t = task(1, TaskSize::Small);
+        work::enter(&mut t, TaskState::Building, T0);
+        t.lease = Some(Lease { member: "Builder-1".into(), generation: 1, until_ms: T0 + 1e9 });
+        s.tasks.insert(1, t);
+        let mut c = Change::new(&mut s, &PERSON, T0);
+        give(&mut c, 1, "Builder-1", vec!["src/shared/Clock.cs".into()], "The opening hours need it");
+        let g = &mut s.grants[0];
+        (g.id, g.until, g.answered_by) = ("g1".into(), until.into(), Some("Lead".into()));
+        s
+    }
+
+    fn take(s: &mut State, actor: &Actor, at_ms: f64) {
+        revoke(&mut Change::new(s, actor, at_ms), "g1").unwrap();
+    }
+
+    fn back(s: &mut State, at_ms: f64) -> IdeResult<()> {
+        give_back(&mut Change::new(s, &PERSON, at_ms), "g1")
+    }
+
+    fn hand_on(s: &mut State, at_ms: f64) {
+        end_for(&mut Change::new(s, &PERSON, at_ms), 1, "Builder-1");
+        let t = s.tasks.get_mut(&1).unwrap();
+        t.lease = None;
+        work::enter(t, TaskState::Testing, at_ms);
+    }
+
+    #[test]
+    fn what_the_person_took_back_goes_on_to_its_old_end() {
+        for until in [ONCE, HANDOFF, THIS_TASK] {
+            let mut s = given(until);
+            assert!(back(&mut s, T0).is_err(), "it was not taken back");
+            take(&mut s, &PERSON, T0 + 1.0);
+            let may = |s: &State| policy::may_write(s, "Builder-1", 1, "src/shared/Clock.cs");
+            assert!(!matches!(may(&s), Access::Grant(_)));
+            back(&mut s, T0 + 2.0).unwrap();
+            let g = &s.grants[0];
+            assert_eq!((g.state, g.ended_ms, g.until.as_str()), (GrantState::Active, None, until));
+            assert!(matches!(may(&s), Access::Grant(_)));
+            let told = s.messages.last().unwrap();
+            assert_eq!(
+                (told.author.as_str(), told.text.as_str()),
+                ("You", "Access to src/shared/Clock.cs given back.")
+            );
+            assert_eq!(told.deliveries[0].member.as_deref(), Some("Builder-1"));
+            // Once is enough.
+            assert!(back(&mut s, T0 + 3.0).is_err());
+            assert_eq!(s.messages.iter().filter(|m| m.text.ends_with("given back.")).count(), 1);
+            // The old end is still its end.
+            hand_on(&mut s, T0 + 4.0);
+            let open = s.grants[0].state == GrantState::Active;
+            assert_eq!(open, until == THIS_TASK, "{until}");
+        }
+    }
+
+    #[test]
+    fn nothing_is_given_back_after_its_end() {
+        let mut s = given(HANDOFF);
+        take(&mut s, &PERSON, T0 + 1.0);
+        hand_on(&mut s, T0 + 2.0);
+        assert!(back(&mut s, T0 + 3.0).is_err());
+        // The Builder has it again, which is another piece of work.
+        let t = s.tasks.get_mut(&1).unwrap();
+        t.lease = Some(Lease { member: "Builder-1".into(), generation: 2, until_ms: T0 + 1e9 });
+        work::enter(t, TaskState::Building, T0 + 4.0);
+        assert!(back(&mut s, T0 + 5.0).is_err());
+        assert_eq!(s.grants[0].state, GrantState::Revoked);
+
+        let mut s = given(THIS_TASK);
+        take(&mut s, &PERSON, T0 + 1.0);
+        hand_on(&mut s, T0 + 2.0);
+        let mut later = s.clone();
+        back(&mut s, T0 + 3.0).unwrap();
+        // Done and opened again: what was given for the task ended with it.
+        for state in [TaskState::Done, TaskState::Building] {
+            work::enter(later.tasks.get_mut(&1).unwrap(), state, T0 + 3.0);
+            assert!(back(&mut later, T0 + 4.0).is_err(), "{state:?}");
+        }
+    }
+
+    #[test]
+    fn only_the_person_gives_back_and_only_what_they_took() {
+        let mut s = given(THIS_TASK);
+        take(&mut s, &lead(), T0 + 1.0);
+        assert_eq!(back(&mut s, T0 + 2.0).unwrap_err().kind, ErrorKind::PermissionDenied);
+
+        let mut s = given(THIS_TASK);
+        take(&mut s, &PERSON, T0 + 1.0);
+        let asked = give_back(&mut Change::new(&mut s, &lead(), T0 + 2.0), "g1");
+        assert_eq!(asked.unwrap_err().kind, ErrorKind::PermissionDenied);
+        assert_eq!(s.grants[0].state, GrantState::Revoked);
     }
 }

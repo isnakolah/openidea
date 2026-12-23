@@ -5,7 +5,7 @@
 //! ([`posted`]). Nothing goes out by itself: words for Jira or the pull request, the person's or
 //! the team's, wait as a [`TaskCommentDraft`] until the person posts them.
 
-use super::{talk, work};
+use super::{outside, talk, work};
 use crate::change::Change;
 use crate::model::*;
 use crate::policy::{self, denied};
@@ -114,6 +114,7 @@ fn blank(id: String, source: TaskCommentSource, author: String) -> TaskComment {
         decision: None,
         requests: Vec::new(),
         draft: None,
+        kept: None,
     }
 }
 
@@ -143,15 +144,31 @@ pub fn pull_request_of(task: &TaskRecord) -> Option<u32> {
     task.card.pull_request.as_ref().map(|p| p.id).or_else(named)
 }
 
+/// The comment an id names, and the reply under it: a reply may be named alone.
+fn named_by<'a>(
+    state: &'a State,
+    task: u32,
+    comment: &str,
+    reply: Option<&str>,
+) -> IdeResult<(&'a TaskComment, Option<&'a str>)> {
+    let all = &work::get(state, task)?.comments;
+    let under = |k: &'a TaskComment, id: &str| k.replies.iter().find(|r| r.id == id).map(|r| r.id.as_str());
+    if let Some(k) = all.iter().find(|k| k.id == comment) {
+        return match reply {
+            None => Ok((k, None)),
+            Some(id) => under(k, id).map(|r| (k, Some(r))).ok_or_else(gone),
+        };
+    }
+    if reply.is_some() {
+        return Err(gone());
+    }
+    all.iter().find_map(|k| Some((k, Some(under(k, comment)?)))).ok_or_else(gone)
+}
+
 /// Where a comment, or `reply` under it, is.
 pub fn place(state: &State, task: u32, comment: &str, reply: Option<&str>) -> IdeResult<Place> {
     let record = work::get(state, task)?;
-    let k = find(state, task, comment)?;
-    if let Some(reply) = reply
-        && !k.replies.iter().any(|r| r.id == reply)
-    {
-        return Err(gone());
-    }
+    let (k, reply) = named_by(state, task, comment, reply)?;
     let id = reply.unwrap_or(&k.id);
     match k.source {
         TaskCommentSource::TeamReview => Ok(Place::Here),
@@ -223,22 +240,38 @@ pub fn sync(c: &mut Change<'_>, id: u32, source: TaskCommentSource, found: Vec<F
     Ok(())
 }
 
-/// The post of a draft ended. A failure keeps the words and says why.
+/// The post of a draft ended. A failure keeps the words and says why, or brings back the draft of
+/// the team that [`post_now`] set aside.
 pub fn posted(c: &mut Change<'_>, id: u32, comment: &str, result: Result<Sent, String>) -> IdeResult<()> {
     let now = c.now_ms;
+    if result.is_ok() {
+        let (key, number) = (ticket_of(work::get(c.state, id)?), pull_request_of(work::get(c.state, id)?));
+        let in_jira = find(c.state, id, comment)?.source == TaskCommentSource::Jira;
+        outside::went_out(c.state, || match in_jira {
+            true => format!("A comment was posted in {}", key.unwrap_or_default()),
+            false => format!("A comment was posted on pull request {}", number.unwrap_or_default()),
+        });
+    }
     let task = work::get_mut(c.state, id)?;
     let k = task.comments.iter_mut().find(|k| k.id == comment).ok_or_else(gone)?;
-    let Some(draft) = &mut k.draft else { return Ok(()) };
+    // Whoever took the words back meanwhile has another draft there, or none.
+    let Some(draft) = k.draft.as_mut().filter(|d| d.posting_ms.is_some()) else { return Ok(()) };
+    let at_once = draft.posting_ms == Some(draft.at_ms);
     draft.posting_ms = None;
     let sent = match result {
         Ok(sent) => sent,
         Err(why) => {
             draft.failed = Some(why);
+            // Words posted at once are still where they were written, and the refused request says
+            // why. The team's draft is back as it was.
+            if at_once && let Some(kept) = k.kept.take() {
+                k.draft = Some(kept);
+            }
             return Ok(());
         }
     };
     let text = std::mem::take(&mut draft.text);
-    k.draft = None;
+    (k.draft, k.kept) = (None, None);
     if k.text.is_empty() && k.own {
         // The new comment is there now under its real id; it may have been read already.
         let twice = task.comments.iter().any(|o| o.id == sent.id);
@@ -473,8 +506,8 @@ pub(super) fn reply(c: &mut Change<'_>, task: u32, comment: &str, text: &str) ->
     Ok(())
 }
 
-pub(super) fn write(c: &mut Change<'_>, task: u32, source: TaskCommentSource, text: &str) -> IdeResult<()> {
-    let text = filled(text)?;
+/// A new comment of the person's, still without words.
+fn begin(c: &mut Change<'_>, task: u32, source: TaskCommentSource) -> IdeResult<String> {
     let record = work::get_mut(c.state, task)?;
     let there = match source {
         TaskCommentSource::Jira => ticket_of(record).is_some(),
@@ -490,9 +523,75 @@ pub(super) fn write(c: &mut Change<'_>, task: u32, source: TaskCommentSource, te
     }
     let id = format!("new:{}", talk::new_id());
     record.comments.push(TaskComment { own: true, ..blank(id.clone(), source, "You".into()) });
+    Ok(id)
+}
+
+pub(super) fn write(c: &mut Change<'_>, task: u32, source: TaskCommentSource, text: &str) -> IdeResult<()> {
+    let text = filled(text)?;
+    let id = begin(c, task, source)?;
     c.task = Some(task);
     c.made = Some(id.clone());
     draft(c, task, &id, text)
+}
+
+/// The person posts at once, a new comment or an answer to `reply_to`. The Lead does not read it
+/// first. The host posts it next and tells how it ended ([`posted`]): until then, and when it did
+/// not work, the words are a draft. A draft of the team's is set aside for that time.
+pub(super) fn post_now(
+    c: &mut Change<'_>,
+    task: u32,
+    source: TaskCommentSource,
+    text: &str,
+    reply_to: Option<String>,
+) -> IdeResult<()> {
+    let text = filled(text)?;
+    let now = c.now_ms;
+    let id = match reply_to {
+        Some(id) => {
+            let k = named_by(c.state, task, &id, None)?.0;
+            if k.source != source || source == TaskCommentSource::TeamReview || k.text.is_empty() {
+                return Err(IdeError::invalid("This comment can't be answered there."));
+            }
+            not_on_its_way(k, now)?;
+            // Their own words that did not go out are tried again. Others of theirs are not written over.
+            let other = |d: &TaskCommentDraft| d.by == "You" && d.failed.is_none() && d.text != text;
+            if k.draft.as_ref().is_some_and(other) {
+                return Err(IdeError::invalid("A reply waits here. Post it or discard it first."));
+            }
+            k.id.clone()
+        }
+        None => {
+            // The same words that did not go out before are not there twice.
+            let failed = |k: &&TaskComment| {
+                let draft = k.draft.as_ref().filter(|d| d.failed.is_some());
+                k.source == source && k.own && k.text.is_empty() && draft.is_some_and(|d| d.text == text)
+            };
+            let before = work::get(c.state, task)?.comments.iter().find(failed).map(|k| k.id.clone());
+            match before {
+                Some(id) => id,
+                None => begin(c, task, source)?,
+            }
+        }
+    };
+    let k = find_mut(c.state, task, &id)?;
+    if let Some(theirs) = k.draft.take_if(|d| d.by != "You") {
+        k.kept = Some(theirs);
+    }
+    k.draft = Some(TaskCommentDraft {
+        id: talk::new_id(),
+        by: "You".into(),
+        role: None,
+        text,
+        at_ms: now,
+        request: None,
+        checked: None,
+        posting_ms: Some(now),
+        failed: None,
+    });
+    c.task = Some(task);
+    c.made = Some(id);
+    c.touch(task);
+    Ok(())
 }
 
 pub(super) fn send(c: &mut Change<'_>, task: u32, comment: &str, note: Option<String>) -> IdeResult<()> {
@@ -547,6 +646,8 @@ pub(super) fn discard(c: &mut Change<'_>, task: u32, comment: &str) -> IdeResult
     if draft.by != "You" {
         k.sent_ms = None;
     }
+    // Words whose post never ended took the place of this one.
+    k.draft = k.kept.take();
     if k.text.is_empty() {
         work::get_mut(c.state, task)?.comments.retain(|k| k.id != comment);
     }
@@ -584,23 +685,29 @@ pub(super) fn like(c: &mut Change<'_>, task: u32, comment: &str, liked: bool) ->
 
 /// Refuses what is not the person's own to change. The host asks before it changes anything outside.
 pub fn may_change(state: &State, task: u32, comment: &str, reply: Option<&str>) -> IdeResult<()> {
-    let k = find(state, task, comment)?;
+    let (k, reply) = named_by(state, task, comment, reply)?;
     let own = match reply {
-        Some(id) => k.replies.iter().find(|r| r.id == id).ok_or_else(gone)?.own,
+        Some(id) => k.replies.iter().any(|r| r.id == id && r.own),
         None => k.own,
     };
     if own { Ok(()) } else { Err(denied("Only its author can change a comment.")) }
 }
 
+fn ids(state: &State, task: u32, comment: &str, reply: Option<&str>) -> IdeResult<(String, Option<String>)> {
+    let (k, reply) = named_by(state, task, comment, reply)?;
+    Ok((k.id.clone(), reply.map(str::to_owned)))
+}
+
 pub(super) fn edit(c: &mut Change<'_>, task: u32, comment: &str, reply: Option<&str>, text: &str) -> IdeResult<()> {
     let text = filled(text)?;
     may_change(c.state, task, comment, reply)?;
-    let k = find_mut(c.state, task, comment)?;
+    let (comment, reply) = ids(c.state, task, comment, reply)?;
+    let k = find_mut(c.state, task, &comment)?;
     match reply {
         Some(id) => k.replies.iter_mut().filter(|r| r.id == id).for_each(|r| r.text.clone_from(&text)),
         None => k.text = text,
     }
-    in_review(work::get_mut(c.state, task)?, comment);
+    in_review(work::get_mut(c.state, task)?, &comment);
     c.task = Some(task);
     c.touch(task);
     Ok(())
@@ -608,11 +715,12 @@ pub(super) fn edit(c: &mut Change<'_>, task: u32, comment: &str, reply: Option<&
 
 pub(super) fn delete(c: &mut Change<'_>, task: u32, comment: &str, reply: Option<&str>) -> IdeResult<()> {
     may_change(c.state, task, comment, reply)?;
+    let (comment, reply) = ids(c.state, task, comment, reply)?;
     match reply {
-        Some(id) => find_mut(c.state, task, comment)?.replies.retain(|r| r.id != id),
+        Some(id) => find_mut(c.state, task, &comment)?.replies.retain(|r| r.id != id),
         None => work::get_mut(c.state, task)?.comments.retain(|k| k.id != comment),
     }
-    in_review(work::get_mut(c.state, task)?, comment);
+    in_review(work::get_mut(c.state, task)?, &comment);
     c.task = Some(task);
     c.touch(task);
     Ok(())
