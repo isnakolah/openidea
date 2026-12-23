@@ -5,6 +5,7 @@ import { flowScenes } from "../sample/flows";
 import { askKey, useFlowAsks } from "./flowActions";
 import { applyRun, useFlowRuns } from "./flowRuns";
 import { FlowsPage } from "./FlowsPage";
+import { forgetFlowsPlaces, placeAfter } from "./flowsPlace";
 
 const world = vi.hoisted(() => ({
   run: vi.fn(async (_id: string, _arg?: unknown) => true),
@@ -14,24 +15,25 @@ const world = vi.hoisted(() => ({
 vi.mock("@/platform/actions", async (load) => ({ ...(await load<object>()), executeAction: world.run }));
 vi.mock("../client", () => ({ factoryClient: () => ({ flowRun: world.flowRun }) }));
 vi.mock("../board/leadAsk", () => ({ askLeadAbout: vi.fn() }));
-vi.mock("../shared/FileLabel", () => ({
-  FileLabel: ({ path, onOpen }: { path: string; onOpen?: () => void }) => (
-    <button type="button" onClick={onOpen}>
-      {path}
-    </button>
-  ),
-}));
 vi.mock("./taskViews", () => ({ openTaskSubView: vi.fn(), useTaskSubViewAt: () => world.at }));
 
 const FILE = "http/flows/place-an-order.http";
 const ref = { task: 52, file: FILE };
+
+let view: ReturnType<typeof render>;
+/** Another view of the task, then this one again. */
+async function comeBack(detail: TaskDetail, at: typeof world.at = null) {
+  view.unmount();
+  world.at = at;
+  await act(async () => void (view = render(<FlowsPage detail={detail} />)));
+}
 
 async function show(name: "Flow" | "FlowLight" = "Flow", change: (d: TaskDetail) => TaskDetail = (d) => d) {
   const scene = flowScenes[name]!();
   world.flowRun.mockImplementation(async (digest: string) => scene.flowRuns![digest]);
   const detail = change(scene.tasks![52]!);
   // What was recorded is read after the first paint.
-  await act(async () => void render(<FlowsPage detail={detail} />));
+  await act(async () => void (view = render(<FlowsPage detail={detail} />)));
   return detail;
 }
 const steps = () => within(screen.getByRole("list", { name: "Steps" })).getAllByRole("button");
@@ -41,6 +43,7 @@ const press = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 beforeEach(() => {
   vi.clearAllMocks();
   world.at = null;
+  forgetFlowsPlaces();
   useFlowRuns.setState({ byPath: {} });
   useFlowAsks.setState({ byFlow: {} });
 });
@@ -61,12 +64,11 @@ describe("a flow that failed", () => {
   it("shows what was expected, what came, and what it did in the database", async () => {
     await show();
     expect(screen.getByRole("heading", { name: "4. At closing time" })).toBeInTheDocument();
-    expect(screen.getByText("Expected").nextSibling).toHaveTextContent("409");
+    expect(screen.getByText("Expected").nextSibling).toHaveTextContent("409 Conflict");
     expect(screen.getByText("Actual").nextSibling).toHaveTextContent("201 Created");
     expect(screen.getByRole("group", { name: "Request" })).toHaveTextContent("POST {{host}}/orders");
     expect(screen.getByRole("group", { name: "Response" })).toHaveTextContent('"id": 4183');
     expect(screen.getByRole("group", { name: "SQL" })).toHaveTextContent("insert into orders");
-    expect(screen.getByText("1 row added to orders")).toBeInTheDocument();
     expect(screen.getByText("Order 4183 placed at closing time")).toBeInTheDocument();
   });
 
@@ -74,6 +76,9 @@ describe("a flow that failed", () => {
     await show();
     fireEvent.click(steps()[5]!);
     expect(screen.getByText("Not run. The flow stopped at step 4.")).toBeInTheDocument();
+    expect(screen.getByText("Not run")).toBeInTheDocument();
+    press("Run from Step 6");
+    expect(world.run).toHaveBeenCalledWith("factory.flows.run", { ...ref, step: 5, from: 5, env: "test" });
   });
 
   it("gives each action the flow and the step", async () => {
@@ -82,8 +87,8 @@ describe("a flow that failed", () => {
     press("Debug This Step");
     press("Open Handler");
     press("Ask the Team");
-    press(FILE);
-    press("Show Rows");
+    press("place-an-order.http");
+    press("Open in a Console");
     press("Endpoints");
     const step = { ...ref, step: 3 };
     expect(world.run.mock.calls).toEqual([
@@ -92,7 +97,7 @@ describe("a flow that failed", () => {
       ["factory.flows.handler", step],
       ["factory.flows.ask", step],
       ["factory.flows.openFile", step],
-      ["factory.flows.rows", { sql: "select *\nfrom orders\nwhere shop_id = '7';" }],
+      ["factory.flows.console", { sql: "select *\nfrom orders\nwhere shop_id = '7';" }],
       ["http.status"],
     ]);
   });
@@ -173,4 +178,57 @@ it("follows a run made here over the recorded one", async () => {
   });
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("6 passed, 181 ms"));
   expect(screen.getByText("You, 14:37")).toBeInTheDocument();
+});
+
+describe("when the person comes back from another view", () => {
+  it("shows the step they picked", async () => {
+    const detail = await show();
+    fireEvent.click(steps()[1]!);
+    await comeBack(detail);
+    expect(current()).toBe(2);
+  });
+
+  it("shows the step a link had opened, until another link asks for one", async () => {
+    world.at = { path: FILE, step: 2 };
+    const detail = await show("FlowLight");
+    await comeBack(detail);
+    expect(current()).toBe(3);
+    await comeBack(detail, { path: FILE, step: 4 });
+    expect(current()).toBe(5);
+  });
+
+  it("keeps the flow and the environment they chose", async () => {
+    const other = "http/flows/book-a-table.http";
+    const detail = await show("Flow", (d) => ({
+      ...d,
+      flows: [
+        ...d.flows!,
+        { ...d.flows![0]!, file: other, title: "Book a table", run: { ...d.flows![0]!.run!, env: "local" } },
+      ],
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Flow" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Book a table" }));
+    expect(screen.getByRole("button", { name: "Environment" })).toHaveTextContent("local");
+    fireEvent.click(steps()[2]!);
+    await comeBack(detail);
+    expect(screen.getByRole("button", { name: "Flow" })).toHaveTextContent("Book a table");
+    expect(screen.getByRole("button", { name: "Environment" })).toHaveTextContent("local");
+    expect(current()).toBe(3);
+  });
+
+  it("keeps the environment over a link to a step", () => {
+    const { flows } = flowScenes.Flow!().tasks![52]!;
+    const link = { path: FILE, step: 4 };
+    const place = placeAfter({ env: "staging", flow: "other.http", step: 1 }, link, flows!);
+    expect(place).toEqual({ env: "staging", flow: FILE, step: 4, link });
+    expect(placeAfter({ ...place, step: 2 }, link, flows!).step).toBe(2);
+  });
+});
+
+it("says long times shortly", async () => {
+  await show("Flow", (d) => ({
+    ...d,
+    flows: d.flows!.map((f) => ({ ...f, steps: f.steps.map((s, i) => (i ? s : { ...s, ms: 8000 })) })),
+  }));
+  expect(steps()[0]).toHaveTextContent("8.0 s");
 });

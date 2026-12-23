@@ -3,7 +3,7 @@ import { executeAction, registerAction } from "@/platform/actions";
 import { setContext } from "@/platform/context";
 import type { HttpRunResult, TaskDetail } from "@/platform/ipc";
 import { flowScenes } from "../sample/flows";
-import { ROOT } from "../sample/task-files";
+import { inRoot } from "../sample/task-files";
 import { useFactory } from "../store";
 import { askKey, registerFlowActions, useFlowAsks } from "./flowActions";
 
@@ -34,7 +34,8 @@ vi.mock("@/platform/project", async (load) => ({
 }));
 
 const FILE = "http/flows/place-an-order.http";
-const PATH = `${ROOT}/${FILE}`;
+const TREE = inRoot(".worktrees/CRT-733");
+const PATH = `${TREE}/${FILE}`;
 const ref = { task: 52, file: FILE };
 /** What the API answered a run with. */
 let result = { results: [] } as unknown as HttpRunResult;
@@ -91,7 +92,7 @@ describe("running", () => {
     expect(world.sent).toEqual([]);
     expect(useFlowAsks.getState().byFlow[askKey(ref)]).toEqual({ state: "noApi" });
     await run({ start: true });
-    expect(world.shown.mock.calls[0]![0]).toBe(ROOT);
+    expect(world.shown.mock.calls[0]![0]).toBe(TREE);
     expect(world.shown.mock.calls[0]![3]).toEqual({
       action: "factory.flows.arrive",
       arg: { task: 52, from: "/dev/main", action: "http.runFlow", arg: { path: PATH, from: null, env: null } },
@@ -120,7 +121,7 @@ describe("a step", () => {
     expect(world.sent).toEqual([
       {
         id: "http.debugFlowStep",
-        arg: { path: PATH, step: 3, stop: { path: `${ROOT}/src/Orders/OrderService.cs`, line: 57 } },
+        arg: { path: PATH, step: 3, stop: { path: `${TREE}/src/Orders/OrderService.cs`, line: 57 } },
       },
     ]);
   });
@@ -153,7 +154,7 @@ describe("a step", () => {
   it("opens its handler in the task's files", async () => {
     await on("handler");
     expect(world.sent).toEqual([
-      { id: "http.openHandler", arg: { method: "POST", url: "{{host}}/orders", root: ROOT } },
+      { id: "http.openHandler", arg: { method: "POST", url: "{{host}}/orders", root: TREE } },
     ]);
   });
 
@@ -163,11 +164,12 @@ describe("a step", () => {
       task: 52,
       label: "Place an order, step 4",
       text: expect.stringContaining("4. At closing time: POST /orders 201"),
+      what: "step",
     });
   });
 
-  it("shows its rows in a console", async () => {
-    await executeAction("factory.flows.rows", { sql: "select 1;" });
+  it("opens its SQL in a console", async () => {
+    await executeAction("factory.flows.console", { sql: "select 1;" });
     expect(world.sent).toEqual([{ id: "http.openConsole", arg: { sql: "select 1;" } }]);
   });
 });

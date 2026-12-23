@@ -6,17 +6,20 @@ import { executeAction } from "@/platform/actions";
 import { tx, useTx } from "@/platform/i18n";
 import { call, commands, isTauri, type CheckState, type TaskDetail, type TaskFlow } from "@/platform/ipc";
 import { formatBinding, isMacHost } from "@/platform/keymap";
-import { changesOf, type TableChange } from "@/platform/serverLog";
+import { basename } from "@/platform/project";
+import { statusLine } from "@/platform/statusCodes";
 import { Button, EmptyState, Icon, listNavigate, Select, Spinner, SqlText, tooltipAttrs } from "@/ui";
 import { tokenSpans, type SourceToken } from "@/ui/tokenSpans";
 import { factoryClient } from "../client";
+import { useSaySeen } from "../place/seen";
 import { clock } from "../shared/format";
-import { FileLabel } from "../shared/FileLabel";
 import { personLabel } from "../shared/ui";
+import { useFactory } from "../store";
 import { askKey, useFlowAsks } from "./flowActions";
 import { useFlowRuns, type LiveRun } from "./flowRuns";
 import {
   chosenFlow,
+  consoleText,
   coveredBy,
   failedStep,
   flowsOf,
@@ -26,7 +29,6 @@ import {
   requestText,
   responseText,
   routeOf,
-  rowsQuery,
   sentText,
   sqlText,
   stepViews,
@@ -38,13 +40,15 @@ import {
   type FlowSummary,
   type TimeBar,
 } from "./flows";
+import { placeAfter, setFlowsPlace, useFlowsPlace } from "./flowsPlace";
 import { useRead } from "./proof";
 import { useTaskSubViewAt } from "./taskViews";
+import { took } from "./took";
 import styles from "./Flows.module.css";
 
 const ICONS: Record<CheckState, { icon: string; look?: string; word: string }> = {
   passed: { icon: "check", look: styles.ok, word: "passed" },
-  failed: { icon: "test-failed", look: styles.bad, word: "failed" },
+  failed: { icon: "problems", look: styles.bad, word: "failed" },
   running: { icon: "", word: "running" },
   notRun: { icon: "step-pending", look: styles.faint, word: "not run" },
   noRunner: { icon: "warning", word: "cannot run here" },
@@ -54,8 +58,8 @@ function StateIcon({ state }: { state: CheckState }) {
   const { icon, look, word } = ICONS[state];
   const text = useTx()(word);
   return (
-    <span className={clsx(styles.state, look)} role="img" aria-label={text}>
-      {state === "running" ? <Spinner size={14} /> : <Icon name={icon} size={16} />}
+    <span className={styles.state} role="img" aria-label={text}>
+      {state === "running" ? <Spinner size={14} /> : <Icon name={icon} size={16} className={look} />}
     </span>
   );
 }
@@ -68,8 +72,6 @@ const METHODS: Record<string, string | undefined> = {
   DELETE: styles.delete,
 };
 const Method = ({ name }: { name: string }) => <span className={METHODS[name]}>{name}</span>;
-
-const milliseconds = (ms: number) => `${Math.round(ms)} ms`;
 
 const NO_RUNS: readonly LiveRun[] = [];
 
@@ -128,20 +130,6 @@ const Link = ({ children, onClick }: { children: string; onClick: () => void }) 
   </button>
 );
 
-function changeText({ table, kind, rows }: TableChange): string {
-  if (rows === 1)
-    return kind === "added"
-      ? tx`1 row added to ${table}`
-      : kind === "updated"
-        ? tx`1 row changed in ${table}`
-        : tx`1 row removed from ${table}`;
-  return kind === "added"
-    ? tx`${rows} rows added to ${table}`
-    : kind === "updated"
-      ? tx`${rows} rows changed in ${table}`
-      : tx`${rows} rows removed from ${table}`;
-}
-
 const BARS: Record<TimeBar["kind"], string | undefined> = {
   signIn: styles.barSignIn,
   code: styles.barCode,
@@ -150,8 +138,9 @@ const BARS: Record<TimeBar["kind"], string | undefined> = {
 const LEVELS: Record<string, string | undefined> = { INFO: styles.info, WARN: styles.warn, ERROR: styles.bad };
 
 /** What a step that was sent did. */
-function StepRecord({ run, at, line }: { run: FlowRunData; at: number; line: number }) {
+function StepRecord({ run, step }: { run: FlowRunData; step: FlowStepView }) {
   const tx = useTx();
+  const { at, line } = step;
   const result = run.results[at];
   const exchange = run.exchanges[at] ?? null;
   const trace = run.traces[at] ?? null;
@@ -159,12 +148,14 @@ function StepRecord({ run, at, line }: { run: FlowRunData; at: number; line: num
   if (!result) return null;
   const mismatch = result.state === "failed" ? mismatchOf(result, exchange) : null;
   // What a step needs may be in another file, and there the line is another one.
-  const own = run.steps[at]?.neededBy === null;
+  const sent = run.steps[at];
+  const own = sent?.neededBy === null;
   const request = run.text !== null && own ? requestText(run.text, line) : exchange ? sentText(exchange.request) : null;
   const response = exchange?.response ? responseText(exchange.response.body) : null;
-  const rows = rowsQuery(queries);
   const sql = sqlText(queries);
-  const bars = timeline(result, trace, { signIn: tx("Sign-in"), api: tx("The API") });
+  const inConsole = consoleText(queries);
+  const { method, url } = own || !sent ? step : sent;
+  const bars = timeline(result, trace, { signIn: tx("Sign-in"), api: `${method} ${routeOf(url)}` });
   const log = logOf(trace);
   return (
     <>
@@ -224,25 +215,18 @@ function StepRecord({ run, at, line }: { run: FlowRunData; at: number; line: num
         <Section
           title="SQL"
           side={
-            <>
-              <Link onClick={() => void executeAction("factory.flows.rows", { sql })}>Open in a Console</Link>
-              {rows && <Link onClick={() => void executeAction("factory.flows.rows", { sql: rows })}>Show Rows</Link>}
-            </>
+            inConsole && (
+              <Link onClick={() => void executeAction("factory.flows.console", { sql: inConsole })}>
+                Open in a Console
+              </Link>
+            )
           }
         >
-          {changesOf(queries).map((c) => (
-            <p key={`${c.kind}:${c.table}`} className={styles.change}>
-              {changeText(c)}
-            </p>
-          ))}
           <CodeBox text={sql} language="sql" label={tx("SQL")} />
         </Section>
       )}
       {bars.length > 0 && (
-        <Section
-          title="Where the time went"
-          side={<span className={styles.muted}>{milliseconds(result.totalMs ?? 0)}</span>}
-        >
+        <Section title="Where the time went" side={<span className={styles.muted}>{took(result.totalMs ?? 0)}</span>}>
           <ul className={styles.bars}>
             {bars.map((b, i) => (
               // oxlint-disable-next-line react/no-array-index-key -- the same statement may run twice
@@ -254,7 +238,7 @@ function StepRecord({ run, at, line }: { run: FlowRunData; at: number; line: num
                     style={{ left: `${b.from * 100}%`, width: `${Math.max(2, b.size * 100)}%` }}
                   />
                 </i>
-                <span>{milliseconds(b.ms)}</span>
+                <span>{took(b.ms)}</span>
               </li>
             ))}
           </ul>
@@ -304,6 +288,7 @@ function StepPane({
   const failed = failedStep(steps);
   const ref = { task: detail.card.id, file: flow.file, step: selected };
   const { run, at } = step;
+  const ran = step.state !== "notRun";
   const result = run?.results[at] ?? null;
   const time = testClock(run?.exchanges[at] ?? null);
   const n = selected + 1;
@@ -312,15 +297,16 @@ function StepPane({
     <div className={styles.pane}>
       <div className={styles.stepHead}>
         <h2>{`${n}. ${step.title}`}</h2>
+        {!ran && <code className={clsx(styles.status, styles.muted)}>{tx("Not run")}</code>}
         {result && (
           <>
             {result.status !== null && (
               <code className={clsx(styles.status, step.state === "failed" ? styles.bad : styles.ok)}>
-                {`${result.status} ${result.statusText}`.trim()}
+                {statusLine(result.status, result.statusText)}
               </code>
             )}
             <code className={styles.meta}>
-              {milliseconds(result.totalMs ?? 0)}
+              {took(result.totalMs ?? 0)}
               {time && <span>{tx`clock ${time}`}</span>}
             </code>
           </>
@@ -329,11 +315,11 @@ function StepPane({
       <div className={styles.buttons}>
         <Button
           size="small"
-          icon="rerun"
+          icon={ran ? "rerun" : "run"}
           disabled={!flow.path}
           onClick={() => act("run", { from: selected ? step.request : null, env })}
         >
-          {tx`Rerun from Step ${n}`}
+          {ran ? tx`Rerun from Step ${n}` : tx`Run from Step ${n}`}
         </Button>
         <Button size="small" icon="debug" disabled={!flow.path} onClick={() => act("debug")}>
           Debug This Step
@@ -341,24 +327,24 @@ function StepPane({
         <Button size="small" disabled={!flow.path} onClick={() => act("handler")}>
           Open Handler
         </Button>
-        <Button size="small" icon="comment-add" onClick={() => act("ask")}>
+        <Button size="small" icon="toolwindow-comments" onClick={() => act("ask")}>
           Ask the Team
         </Button>
       </div>
       {step.state === "running" ? (
         <p className={styles.quiet}>{tx("Waiting for the answer.")}</p>
-      ) : !run && loading && step.state !== "notRun" ? (
+      ) : !run && loading && ran ? (
         <Spinner />
       ) : !run ? (
         <p className={styles.quiet}>
           {failed !== null && failed < selected
             ? tx`Not run. The flow stopped at step ${failed + 1}.`
-            : step.state === "notRun"
-              ? tx("Not run yet")
-              : tx("What this step sent and got is not on this computer.")}
+            : ran
+              ? tx("What this step sent and got is not on this computer.")
+              : tx("Not run yet")}
         </p>
       ) : (
-        <StepRecord run={run} at={at} line={step.line} />
+        <StepRecord run={run} step={step} />
       )}
     </div>
   );
@@ -371,7 +357,7 @@ function summaryText(s: FlowSummary, steps: number): string {
     case "failed":
       return tx`Failed at step ${s.failedAt}`;
     case "passed":
-      return tx`${s.passed} passed, ${milliseconds(s.ms)}`;
+      return tx`${s.passed} passed, ${took(s.ms)}`;
     case "partly":
       return tx`${s.passed} of ${steps} passed`;
     case "notRun":
@@ -418,7 +404,7 @@ function Steps({
               </code>
             </span>
             {s.status !== null && <code className={clsx(s.state === "failed" && styles.bad)}>{s.status}</code>}
-            <span className={styles.time}>{s.ms === null ? "" : milliseconds(s.ms)}</span>
+            <span className={styles.time}>{s.ms === null ? "" : took(s.ms)}</span>
           </button>
         </li>
       ))}
@@ -507,15 +493,14 @@ export function FlowsPage({ detail }: { detail: TaskDetail }) {
 
 function Flows({ detail, flows }: { detail: TaskDetail; flows: readonly TaskFlow[] }) {
   const tx = useTx();
-  const asked = useTaskSubViewAt(detail.card.id);
-  const [seen, setSeen] = useState(asked);
-  const [picked, setPicked] = useState<{ flow?: string; step?: number; env?: string }>({});
-  // A link into the view wins over what was picked before it.
-  if (seen !== asked) {
-    setSeen(asked);
-    setPicked({});
-  }
-  const flow = flows.find((f) => f.file === picked.flow) ?? chosenFlow(flows, asked)!;
+  const task = detail.card.id;
+  const kept = useFlowsPlace(task);
+  const place = placeAfter(kept, useTaskSubViewAt(task), flows);
+  useEffect(() => {
+    if (place !== kept) setFlowsPlace(task, place);
+  }, [task, place, kept]);
+  const go = (to: Partial<typeof place>) => setFlowsPlace(task, { ...place, ...to });
+  const flow = flows.find((f) => f.file === place.flow) ?? chosenFlow(flows, null)!;
   const live = useLiveRuns(detail, flow);
   const digest = flow.run && !flow.run.stale ? flow.run.digest : null;
   const read = useRead(digest, () => factoryClient().flowRun(digest!));
@@ -527,18 +512,20 @@ function Flows({ detail, flows }: { detail: TaskDetail; flows: readonly TaskFlow
   const steps = useMemo(() => stepViews(flow, recorded, live), [flow, recorded, live]);
   const { path } = flow;
   const names = useRead(path && isTauri() ? path : null, () => call(commands.httpEnvironments(path, null)));
-  const env = picked.env ?? flow.run?.env ?? null;
+  const env = place.env ?? flow.run?.env ?? null;
   const environments = [...new Set([...(env ? [env] : []), ...(names.state === "ready" ? names.data : [])])];
   const summary = summaryOf(steps);
-  const own = picked.flow === undefined && asked?.step !== undefined ? asked.step : undefined;
-  const selected = Math.min(picked.step ?? own ?? failedStep(steps) ?? 0, Math.max(steps.length - 1, 0));
+  const chosen = place.flow === flow.file ? place.step : undefined;
+  const selected = Math.min(chosen ?? failedStep(steps) ?? 0, Math.max(steps.length - 1, 0));
+  useSaySeen(`task:${task}:flows`, steps.length ? tx`Flow, step ${selected + 1}` : null);
   const mine = live.find((r) => r.agent === null);
+  const tester = useFactory((s) => s.factory?.members.find((m) => m.name === flow.run?.by));
   const by = mine
     ? tx`You, ${clock(mine.startedMs)}`
     : flow.run && !flow.run.stale
-      ? tx`${personLabel(flow.run.by)}, ${clock(flow.run.atMs)}`
+      ? tx`${personLabel(flow.run.by, tester)}, ${clock(flow.run.atMs)}`
       : "";
-  const run = () => void executeAction("factory.flows.run", { task: detail.card.id, file: flow.file, env });
+  const run = () => void executeAction("factory.flows.run", { task, file: flow.file, env });
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey) || !path) return;
     e.preventDefault();
@@ -555,7 +542,7 @@ function Flows({ detail, flows }: { detail: TaskDetail; flows: readonly TaskFlow
           aria-label="Flow"
           value={flow.file}
           options={flows.map((f) => ({ value: f.file, label: f.title, verbatim: true }))}
-          onChange={(file) => setPicked((p) => ({ env: p.env, flow: file }))}
+          onChange={(file) => go({ flow: file, step: undefined })}
         />
         {environments.length > 0 && (
           <Select
@@ -563,7 +550,7 @@ function Flows({ detail, flows }: { detail: TaskDetail; flows: readonly TaskFlow
             aria-label="Environment"
             value={env}
             options={environments.map((name) => ({ value: name, label: name, verbatim: true }))}
-            onChange={(name) => setPicked((p) => ({ ...p, env: name }))}
+            onChange={(name) => go({ env: name })}
           />
         )}
         <Button
@@ -579,13 +566,15 @@ function Flows({ detail, flows }: { detail: TaskDetail; flows: readonly TaskFlow
           {summaryText(summary, steps.length)}
         </span>
         <span className={styles.by}>{by}</span>
-        <FileLabel
-          path={flow.file}
-          title={tx("Open the flow's file")}
-          onOpen={() =>
-            void executeAction("factory.flows.openFile", { task: detail.card.id, file: flow.file, step: selected })
-          }
-        />
+        <Button
+          size="small"
+          variant="ghost"
+          icon="document"
+          onClick={() => void executeAction("factory.flows.openFile", { task, file: flow.file, step: selected })}
+          {...tooltipAttrs(tx("Open the flow's file"), undefined, true)}
+        >
+          <span className={styles.file}>{basename(flow.file)}</span>
+        </Button>
       </div>
       <Notice
         detail={detail}
@@ -596,11 +585,7 @@ function Flows({ detail, flows }: { detail: TaskDetail; flows: readonly TaskFlow
       {steps.length > 0 && (
         <div className={styles.body}>
           <div className={styles.side}>
-            <Steps
-              steps={steps}
-              selected={selected}
-              onSelect={(step) => setPicked((p) => ({ ...p, flow: flow.file, step }))}
-            />
+            <Steps steps={steps} selected={selected} onSelect={(step) => go({ flow: flow.file, step })} />
             <Covered steps={steps} />
           </div>
           <StepPane
