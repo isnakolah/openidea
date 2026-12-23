@@ -1,315 +1,231 @@
-/** A task whose checks were run: `/?factory=Checks` has the test that failed, `/?factory=Coverage` what they ran. */
-import { executeAction } from "@/platform/actions";
-import type { FactoryCoverage, LineCoverage, TaskDetail } from "@/platform/ipc";
-import { setNow } from "../shared/format";
+/** The checks of #52 as its Tester ran them: `/?factory=Checks` has the test that failed, `/?factory=Coverage` what they ran. */
+import type { FactoryCoverage, FileCoverage, LineCoverage, TaskCheck, TaskDetail } from "@/platform/ipc";
 import { useChecksView } from "../task/checksActions";
+import { parsePatch, type PatchFile } from "../task/patch";
 import { openTaskSubView } from "../task/taskViews";
-import { at, builder1, busy, lead, team, tester1 } from "./people";
-import type { Scene, Scenes } from "./scene";
-import { card, tableForTwo } from "./table";
-import { placed } from "./task42";
-import { putFiles, ROOT } from "./task-files";
-import { candidate, checksOf, detailOf, event, proof, say } from "./task-parts";
+import { ORDER_SERVICE, ORDER_TESTS, orderPatch, orderPatches } from "./changes";
+import { at } from "./people";
+import type { Scene, Scenes } from "./current";
+import { taskPageScenes } from "./scenes/taskPage";
+import { LATE_TREE, putFiles } from "./task-files";
+import { proof } from "./task-parts";
 
-export const CLOSED = 56;
-const BRANCH = "factory/56-closed-shop";
-const RULE = "src/orders/placeOrder.ts";
-export const RULE_TEST = "src/orders/placeOrder.test.ts";
-const NOTICE = "src/checkout/ClosedNotice.tsx";
-const NOTICE_TEST = "src/checkout/ClosedNotice.test.tsx";
+export const LATE = 52;
+export const WORKTREE = LATE_TREE;
+const COMMAND = 'dotnet test --logger "console;verbosity=normal" --collect "XPlat Code Coverage"';
+const CLASS = "Acme.Orders.Tests.OrderServiceShould";
 
-const files = {
-  [RULE]: `import { accept, refuse, type Result } from "./result";
-import type { NewOrder, Shop } from "./types";
+const textOf = (file: PatchFile) =>
+  `${file.hunks
+    .flatMap((h) => h.lines)
+    .filter((l) => l.kind !== "removed")
+    .map((l) => l.text)
+    .join("\n")}\n`;
+export const filesOfPatch = (patch: string): Record<string, string> =>
+  Object.fromEntries(parsePatch(patch).map((f) => [f.path, textOf(f)]));
 
-/** Takes an order while the shop is open; \`now\` is in minutes of its day. */
-export function placeOrder(order: NewOrder, shop: Shop, now: number): Result {
-  if (now > shop.closesAt) {
-    return refuse("Shop is closed");
-  }
-  if (now < shop.opensAt) {
-    return refuse("Not open yet", shop.opensAt);
-  }
-  if (shop.away) {
-    return refuse("Shop is away");
-  }
-  return accept(order, now);
-}
-`,
-  [RULE_TEST]: `import { expect, it } from "vitest";
-import { placeOrder } from "./placeOrder";
+const ORDER_TEST_TIMES: [name: string, ms: number][] = [
+  ["Accepts_an_order_when_open", 12],
+  ["Refuses_an_order_after_closing", 3],
+  ["Refuses_an_order_at_closing_time", 4],
+  ["Refuses_an_order_when_away", 2],
+  ["Keep_the_time_an_order_was_accepted", 2],
+  ["Take_back_an_order_before_it_is_made", 3],
+  ["Leave_an_order_that_is_ready", 2],
+  ["List_the_oldest_order_first", 5],
+  ["Say_why_an_order_cannot_be_taken_back", 2],
+  ["Add_up_the_lines_of_an_order", 1],
+  ["Take_off_the_discount_of_the_shop", 1],
+  ["Give_each_order_its_own_number", 2],
+  ["Keep_the_note_of_a_guest", 1],
+  ["Mark_an_order_as_ready", 2],
+];
 
-const shop = { opensAt: 11 * 60, closesAt: 22 * 60, away: false };
-const order = { dish: "Margherita", count: 1 };
-const at = (hours: number, minutes = 0) => hours * 60 + minutes;
+/** The other classes of the project, with how many tests each has. */
+const OTHERS: [name: string, tests: number][] = [
+  ["ShopShould", 9],
+  ["MenuServiceShould", 22],
+  ["BookingServiceShould", 31],
+  ["CheckoutShould", 18],
+  ...([
+    ["AddressShould", 6],
+    ["AllergenListShould", 9],
+    ["BasketShould", 14],
+    ["CardPaymentShould", 16],
+    ["ClockShould", 3],
+    ["CourseShould", 5],
+    ["CurrencyShould", 7],
+    ["DepositRulesShould", 11],
+    ["DiscountShould", 8],
+    ["DishPhotoShould", 6],
+    ["DishShould", 10],
+    ["FloorPlanShould", 12],
+    ["GuestShould", 5],
+    ["HolidayShould", 4],
+    ["InvoiceShould", 9],
+    ["KitchenQueueShould", 13],
+    ["MoneyShould", 11],
+    ["NoShowShould", 5],
+    ["OpeningHoursShould", 12],
+    ["PhoneNumberShould", 6],
+    ["PrinterShould", 4],
+    ["ReceiptShould", 8],
+    ["RefundShould", 7],
+    ["ReminderShould", 5],
+    ["StaffShould", 6],
+    ["TableShould", 9],
+    ["TipShould", 4],
+    ["WaitingListShould", 3],
+  ] as [string, number][]),
+];
+const DOES = ["Keep", "Refuse", "Show", "Find", "Count", "Change", "Remove", "Copy"];
+const WHAT = ["an_empty_name", "the_last_one", "a_second_one", "one_that_is_gone"];
 
-it("accepts an order when the shop is open", () => {
-  const result = placeOrder(order, shop, at(12, 30));
+const passedLine = (name: string, ms: number) => `  Passed ${name} [${ms} ms]`;
 
-  expect(result.accepted).toBe(true);
-});
+const failure = [
+  `  Failed ${CLASS}.Refuses_an_order_at_closing_time [4 ms]`,
+  "  Error Message:",
+  "   Assert.Equal() Failure: values differ",
+  'Expected: "Shop is closed"',
+  "Actual:   null",
+  "  Stack Trace:",
+  `     at ${CLASS}.Refuses_an_order_at_closing_time() in ${WORKTREE}/${ORDER_TESTS}:line 103`,
+  "   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)",
+];
 
-it("refuses an order at closing time", () => {
-  const result = placeOrder(order, shop, at(22));
-
-  expect(result.reason).toBe("Shop is closed");
-});
-
-it("refuses an order after closing", () => {
-  const result = placeOrder(order, shop, at(22, 30));
-
-  expect(result.reason).toBe("Shop is closed");
-});
-
-it("refuses an order when the shop is away", () => {
-  const result = placeOrder(order, { ...shop, away: true }, at(12, 30));
-
-  expect(result.reason).toBe("Shop is away");
-});
-`,
-  [NOTICE]: `import { clock } from "../time/clock";
-
-/** Said instead of the Pay button while the shop takes no orders. */
-export function ClosedNotice({ opensAt }: { opensAt: number | null }) {
-  if (opensAt === null) return null;
-
-  return (
-    <p role="status" className="closed">
-      The kitchen is closed. You can order again at {clock(opensAt)}.
-    </p>
+/** What `dotnet test` printed: 312 tests, one of them failed in the first try. */
+export function orderRun(failed: boolean): string {
+  const orders = ORDER_TEST_TIMES.flatMap(([name, ms]) =>
+    failed && name === "Refuses_an_order_at_closing_time" ? failure : [passedLine(`${CLASS}.${name}`, ms)],
   );
-}
-`,
-  [NOTICE_TEST]: `import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
-import { ClosedNotice } from "./ClosedNotice";
-
-it("says when the shop opens again", () => {
-  render(<ClosedNotice opensAt={11 * 60} />);
-
-  expect(screen.getByRole("status")).toHaveTextContent("11:00");
-});
-
-it("shows nothing while the shop is open", () => {
-  render(<ClosedNotice opensAt={null} />);
-
-  expect(screen.queryByRole("status")).toBeNull();
-});
-`,
-};
-
-export const failedRun = `Command: pnpm vitest run --coverage
-Commit: 8d31f0c2
-Result: exit code 1
+  const others = OTHERS.flatMap(([name, tests]) =>
+    Array.from({ length: tests }, (_, i) =>
+      passedLine(`Acme.Tests.${name}.${DOES[i % DOES.length]}_${WHAT[Math.floor(i / DOES.length)]}`, 1 + (i % 5)),
+    ),
+  );
+  return `Command: ${COMMAND}
+Commit: ${failed ? "2b90f3c" : "7c1e04d"}
+Result: exit code ${failed ? 1 : 0}
 Time: 4.2 s
 
- RUN  v5.0.5 ${ROOT}
+Test run for ${WORKTREE}/tests/bin/Debug/net10.0/Acme.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+${[...orders, ...others].join("\n")}
 
- ❯ ${RULE_TEST} (4 tests | 1 failed) 21ms
-   ✓ accepts an order when the shop is open 12ms
-   × refuses an order at closing time 4ms
-   ✓ refuses an order after closing 3ms
-   ✓ refuses an order when the shop is away 2ms
- ✓ ${NOTICE_TEST} (2 tests) 9ms
-   ✓ says when the shop opens again 6ms
-   ✓ shows nothing while the shop is open 3ms
- ✓ src/menu/menu.test.ts (3 tests) 8ms
-   ✓ lists the dishes by course 4ms
-   ✓ leaves out a dish that is sold out 2ms
-   ✓ shows a price with its currency 2ms
-
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
-
- FAIL  ${RULE_TEST} > refuses an order at closing time
-AssertionError: expected undefined to be 'Shop is closed' // Object.is equality
-
-- Expected:
-"Shop is closed"
-
-+ Received:
-undefined
-
- ❯ ${RULE_TEST}:17:25
- ❯ ${RULE}:15:10
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
-
- Test Files  1 failed | 2 passed (3)
-      Tests  1 failed | 8 passed (9)
-   Duration  4.20s (transform 157ms)
+Test Run ${failed ? "Failed" : "Successful"}.
+Total tests: 312
+     Passed: ${failed ? 311 : 312}
+${failed ? "     Failed: 1\n" : ""} Total time: 4.2000 Seconds
 `;
+}
 
-const patch = `diff --git a/${RULE} b/${RULE}
---- a/${RULE}
-+++ b/${RULE}
-@@ -3,6 +3,12 @@
- 
- /** Takes an order while the shop is open; \`now\` is in minutes of its day. */
- export function placeOrder(order: NewOrder, shop: Shop, now: number): Result {
-+  if (now > shop.closesAt) {
-+    return refuse("Shop is closed");
-+  }
-+  if (now < shop.opensAt) {
-+    return refuse("Not open yet", shop.opensAt);
-+  }
-   if (shop.away) {
-     return refuse("Shop is away");
-   }
-diff --git a/${NOTICE} b/${NOTICE}
-new file mode 100644
---- /dev/null
-+++ b/${NOTICE}
-@@ -0,0 +1,12 @@
-${files[NOTICE].trimEnd().replace(/^/gm, "+")}
-`;
-
-const picture = `<svg xmlns="http://www.w3.org/2000/svg" width="375" height="120" viewBox="0 0 375 120" font-family="sans-serif">
-  <rect width="375" height="120" fill="white"/>
-  <rect x="16" y="24" width="343" height="72" rx="8" fill="whitesmoke"/>
-  <text x="32" y="56" font-size="15" fill="black">The kitchen is closed.</text>
-  <text x="32" y="78" font-size="13" fill="dimgray">You can order again at 11:00.</text>
-</svg>`;
-
-/** `[line, hits, branches, taken]`, the line 0-based. */
+/** `[line, hits, branches, taken]`, the line as the editor numbers it. */
 const lines = (of: readonly (readonly [number, number, number?, number?])[]): LineCoverage[] =>
-  of.map(([line, hits, branchesTotal = 0, branchesCovered = 0]) => ({ line, hits, branchesTotal, branchesCovered }));
+  of.map(([line, hits, branchesTotal = 0, branchesCovered = 0]) => ({
+    line: line - 1,
+    hits,
+    branchesTotal,
+    branchesCovered,
+  }));
 
-export const covered = (): FactoryCoverage => ({
+const measured = (
+  path: string,
+  [linesCovered, linesTotal]: [number, number],
+  [branchesCovered, branchesTotal]: [number, number],
+  at: LineCoverage[] = [],
+): FileCoverage => ({ path, lines: at, linesTotal, linesCovered, branchesTotal, branchesCovered });
+
+/** What the run covered of the project and of the change. */
+export const orderCoverageOf = (failed: boolean): FactoryCoverage => ({
   suite: {
-    runner: "vitest",
+    runner: "dotnet",
     hasBranches: true,
     files: [
-      {
-        path: NOTICE,
-        lines: lines([
-          [3, 2],
-          [4, 2, 2, 2],
-          [6, 1],
-          [7, 1],
+      measured(
+        ORDER_SERVICE,
+        [failed ? 41 : 42, 43],
+        [failed ? 9 : 10, 10],
+        lines([
+          [56, 9],
+          [57, 9],
+          [58, 9, 2, failed ? 1 : 2],
+          [59, 2],
+          [60, 7, 2, 2],
+          [61, 1],
+          [63, 6],
         ]),
-        linesTotal: 4,
-        linesCovered: 4,
-        branchesTotal: 2,
-        branchesCovered: 2,
-      },
-      {
-        path: "src/menu/menu.ts",
-        lines: lines([
-          [4, 3],
-          [5, 3],
-          [9, 0],
-        ]),
-        linesTotal: 3,
-        linesCovered: 2,
-        branchesTotal: 0,
-        branchesCovered: 0,
-      },
-      {
-        path: RULE,
-        lines: lines([
-          [5, 4, 2, 2],
-          [6, 1],
-          [8, 3, 2, 1],
-          [9, 0],
-          [11, 3, 2, 2],
-          [12, 1],
-          [14, 2],
-        ]),
-        linesTotal: 7,
-        linesCovered: 6,
-        branchesTotal: 6,
-        branchesCovered: 5,
-      },
+      ),
+      measured("src/Orders/OrdersController.cs", [62, 68], [10, 12]),
+      measured("src/Orders/Kitchen/KitchenQueue.cs", [108, 116], [31, 36]),
+      measured("src/Shops/Shop.cs", [24, 25], [2, 2]),
+      measured("src/Shops/Hours/OpeningHours.cs", [94, 106], [20, 25]),
+      measured("src/Menu/MenuService.cs", [180, 214], [52, 70]),
+      measured("src/Menu/DishPhotos.cs", [130, 155], [36, 52]),
+      measured("src/Bookings/BookingService.cs", [255, 297], [70, 88]),
+      measured("src/Bookings/TablePlan.cs", [200, 232], [50, 66]),
+      measured("src/Payments/CardPayments.cs", [819, 943], [121, 148]),
     ],
   },
-  changed: [
-    { path: RULE, lines: [5, 6, 7, 8, 9, 10] },
-    { path: RULE_TEST, lines: [13, 14, 15, 16, 17] },
-    { path: NOTICE, lines: Array.from({ length: 12 }, (_, i) => i) },
-  ],
+  changed: parsePatch(orderPatch).map((f) => ({
+    path: f.path,
+    lines: f.hunks.flatMap((h) => h.lines.filter((l) => l.kind === "added").map((l) => l.after! - 1)),
+  })),
   folder: "",
   by: "Tester-1",
-  atMs: at("14:36"),
+  atMs: at(failed ? "14:36" : "14:51"),
 });
 
-const run = proof("closed-run", "log", "pnpm vitest run --coverage", "exit code 1, 4.2 s, commit 8d31f0c");
-const seen = proof("closed-notice", "screenshot", "The notice at 375 px");
-const ran = { by: "Tester-1", atMs: at("14:36"), proof: [run] };
+const TESTED = ["Refuses_an_order_after_closing", "Refuses_an_order_at_closing_time", "Accepts_an_order_when_open"];
 
-export const closedShop = (): TaskDetail =>
-  detailOf(
-    card(CLOSED, {
-      title: "Take no orders while the shop is closed",
-      state: "testing",
-      candidate: "A",
-      people: ["Tester-1"],
-      checksTotal: 4,
-      checksPassed: 3,
-      checksFailed: 1,
-      sinceMs: at("14:31"),
-    }),
-    {
-      goal: "A guest cannot order while the kitchen is closed, and sees when it opens again.",
-      checks: checksOf(
-        [
-          "An order during opening hours is accepted",
-          "An order at closing time is refused",
-          "A shop that is away takes no orders",
-          "The guest sees when the shop opens again",
-        ],
-        ["passed", "failed", "passed", "passed"],
-        "A",
-        {
-          0: { ...ran, test: `${RULE_TEST} › accepts an order when the shop is open` },
-          1: {
-            ...ran,
-            test: `${RULE_TEST} › refuses an order at closing time`,
-            note: "At exactly 22:00 the order is accepted. A minute later it is refused.",
-            expected: "At 22:00 the guest is told that the shop is closed.",
-            cause: "product",
-          },
-          2: { ...ran, test: `${RULE_TEST} › refuses an order when the shop is away` },
-          3: { ...ran, test: NOTICE_TEST, proof: [run, seen] },
-        },
-      ),
-      people: [
-        lead,
-        placed(builder1, BRANCH, { state: "idle", task: CLOSED, activity: "handed off" }),
-        placed(tester1, BRANCH, busy(CLOSED, "Take no orders while the shop is closed", "14:31")),
-      ],
-      messages: [
-        say("c1", "Builder-1", "14:30", "@Tester Candidate A is ready.", { kind: "handoff", candidate: "A", round: 1 }),
-        event("c2", "14:31", "**Moved to Testing**"),
-      ],
-      candidates: [candidate("A", 1, "8d31f0c2", "Builder-1", "14:30", 4, 52, 0)],
-      workspace: { state: "ready", path: ROOT, branch: BRANCH, note: null, running: null },
-    },
-  );
+/** The checks of the task with the tests that prove them, as they stood after its first or its second try. */
+function tested(detail: TaskDetail, failed: boolean): TaskDetail {
+  const run = proof("orders-run", "log", COMMAND, `exit code ${failed ? 1 : 0}, 4.2 s`);
+  const checks = detail.checks.map((check, i): TaskCheck => {
+    const test = `OrderServiceShould.${TESTED[i]}`;
+    if (check.state === "notRun") return { ...check, test };
+    return {
+      ...check,
+      test,
+      note: null,
+      expected: null,
+      by: "Tester-1",
+      atMs: at(failed ? "14:36" : "14:51"),
+      proof: [run],
+    };
+  });
+  // The Tester is still at the third check when the first try has one that failed.
+  const candidates = detail.candidates.map((c) => (failed ? { ...c, state: "testing" as const } : c));
+  return { ...detail, checks, candidates };
+}
 
-const scene = (mode: "tests" | "coverage", dark = false): Scene => {
-  const base = tableForTwo();
-  const detail = closedShop();
-  const members = team.map((m) => detail.people.find((p) => p.name === m.name) ?? m);
+const task = (name: string): Scene => taskPageScenes[name]!();
+/** #52 after its first try (`failed`), or in review after the second. */
+export const lateOrders = (failed = true): TaskDetail =>
+  tested(task(failed ? "TaskFailed" : "Task").tasks![LATE]!, failed);
+
+function scene(mode: "tests" | "coverage", dark: boolean): Scene {
+  const failed = mode === "tests";
+  const base = task(failed ? "TaskFailed" : "Task");
+  const letter = failed ? "A" : "B";
   return {
-    factory: { ...base, cards: [...base.cards, detail.card], members, host: { ...base.host, asOfMs: at("14:38") } },
-    tasks: { [CLOSED]: detail },
-    texts: { "closed-run": failedRun, "closed-notice": picture, [`${CLOSED}:A`]: patch },
-    coverage: { [`${CLOSED}:A`]: covered() },
+    ...base,
+    tasks: { ...base.tasks, [LATE]: tested(base.tasks![LATE]!, failed) },
+    texts: { ...base.texts, "orders-run": orderRun(failed) },
+    coverage: { [`${LATE}:${letter}`]: orderCoverageOf(failed) },
     dark,
     open: async () => {
-      setNow(at("14:38"));
-      putFiles(files);
-      await executeAction("factory.board.open");
-      await executeAction("factory.task.open", { task: CLOSED });
-      await openTaskSubView(CLOSED, "checks");
+      putFiles(filesOfPatch(orderPatches[`${LATE}:${letter}`]!), WORKTREE);
+      await base.open?.();
       useChecksView.setState({ mode, passed: true });
+      await openTaskSubView(LATE, "checks");
     },
   };
-};
+}
 
 export const checksScenes: Scenes = {
-  Checks: () => scene("tests"),
+  Checks: () => scene("tests", false),
   ChecksDark: () => scene("tests", true),
-  Coverage: () => scene("coverage"),
+  Coverage: () => scene("coverage", false),
   CoverageDark: () => scene("coverage", true),
 };

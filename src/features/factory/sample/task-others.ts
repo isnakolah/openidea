@@ -411,19 +411,19 @@ export const holdDecision = {
   options: [
     {
       id: "allow",
-      label: "Yes, check it earlier",
+      label: "Yes, Check It Earlier",
       detail: "One file changes. Their bank shows $20 as held until they confirm.",
       recommended: true,
     },
     {
       id: "changes",
-      label: "Ask for changes",
+      label: "Ask for Changes",
       detail: "Say what you want instead. You get a new proposal.",
       recommended: false,
     },
     {
       id: "decline",
-      label: "No, keep it as it is",
+      label: "No, Keep It As It Is",
       detail: "Nothing changes, and I drop this task.",
       recommended: false,
     },

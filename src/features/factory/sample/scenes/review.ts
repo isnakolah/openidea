@@ -4,7 +4,7 @@ import type { TaskDetail } from "@/platform/ipc";
 import { setNow } from "../../shared/format";
 import { at } from "../people";
 import { draftedReview, REVIEW, sentReview } from "../review";
-import type { Scene, Scenes } from "../scene";
+import type { Scene, Scenes } from "../current";
 import { tableForTwo } from "../table";
 
 function review(detail: TaskDetail, time: string, dark = false): Scene {

@@ -72,13 +72,13 @@ const replyOf = (text: string, over: Partial<TaskCommentReply> = {}): TaskCommen
 const isClosed = (c: TaskComment) => c.thread === "resolved" || c.thread === "wontFix" || c.thread === "closed";
 
 /** As the factory settles it: what the comment is to the person now. */
-function settled(c: TaskComment): TaskComment {
+function settled(c: TaskComment, answered = false): TaskComment {
   const state = (): TaskComment["state"] => {
     if (c.draft) return "replyWaits";
     if (isClosed(c)) return "closed";
+    if (c.decision && !answered) return "waitsForYou";
     if (c.own) return "posted";
     if (c.replies.length) return "answered";
-    if (c.decision) return "waitsForYou";
     return c.sentMs === null ? "new" : "atWork";
   };
   return { ...c, state: state() };
@@ -168,9 +168,10 @@ export function keepAnswer(
   const said = message(`answer-${asked.id}`, "You", now(), answer, { task, kind: "decision", decision: asked.id });
   tasks[task] = {
     ...detail,
+    comments: detail.comments?.map((c) => (c.decision === asked.id ? settled({ ...c, doing: null }, true) : c)),
     decisions: [
       ...detail.decisions.filter((d) => d.id !== asked.id),
-      { ...asked, state: "answered", answer, answeredMs: now() },
+      { ...asked, state: "answered", answer: action.note ?? action.option, answeredMs: now() },
     ],
     messages: [...detail.messages, said],
   };

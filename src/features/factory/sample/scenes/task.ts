@@ -7,7 +7,7 @@ import { setNow } from "../../shared/format";
 import { writeToLead } from "../../place/Conversation";
 import { LEAD_ROW, taskRow } from "../../place/rows";
 import { at, team } from "../people";
-import type { Scene, Scenes } from "../scene";
+import type { Scene, Scenes } from "../current";
 import { card, tableForTwo } from "../table";
 import {
   CHECKOUT,
@@ -38,6 +38,7 @@ const texts: Record<string, string> = {
   "measured-b": "Layout shift with the keyboard opening: 0.02\nAllowed: 0.10",
   "42:A": patchAToB,
   "42:B": patchAToB,
+  "42:B:A": patchAToB,
 };
 
 const sessions = {

@@ -2,7 +2,6 @@
 import { executeAction } from "@/platform/actions";
 import type {
   FactoryAction,
-  FactorySnapshot,
   Health,
   HealthEvidence,
   HealthNumbers,
@@ -10,13 +9,12 @@ import type {
   HealthSuggestion,
 } from "@/platform/ipc";
 import { now, setNow } from "../shared/format";
+import { orders } from "./board";
 import { at } from "./people";
-import type { Scene, Scenes } from "./scene";
-import { card, message, tableForTwo } from "./table";
+import type { Scene, Scenes } from "./current";
 
 const MINUTE = 60_000;
 const NOW = at("15:06");
-const TWO_WEEKS_AGO = at("15:06", -14);
 
 const numbers = (over: Partial<HealthNumbers> = {}): HealthNumbers => ({
   done: 0,
@@ -51,93 +49,75 @@ const wait = (days: number, minutes: number): HealthEvidence => ({
   ms: minutes * MINUTE,
 });
 
-const suggestion = (id: string, over: Partial<HealthSuggestion>): HealthSuggestion => ({
+const suggestion = (
+  id: string,
+  over: Pick<HealthSuggestion, "about" | "fix" | "times" | "tasks" | "evidence" | "counted"> &
+    Partial<HealthSuggestion>,
+): HealthSuggestion => ({
   id,
-  kind: "sameFailure",
-  fix: "check",
-  title: "",
-  times: 0,
-  sinceMs: TWO_WEEKS_AGO,
+  sinceMs: Math.min(...over.evidence.map((e) => e.atMs)),
   averageMs: null,
-  tasks: [],
-  cause: "",
-  proposal: "",
-  evidence: [],
-  note: "",
-  change: "",
-  place: "",
+  told: null,
   putOffMs: null,
   ...over,
 });
 
 const missedEdge = suggestion("edge", {
-  title: "Sent back for the same reason",
+  about: {
+    type: "sameFailure",
+    check: "Tested at each edge of a range it changes",
+    said: "The Builder tests the middle of a range and misses its edge: closing time, the last table, an empty basket.",
+    paths: [],
+    known: false,
+  },
+  fix: "check",
   times: 4,
   tasks: [44, 49, 52, 45],
-  cause: "The Builder tests the middle of a range and misses its edge: closing time, the last table, an empty basket.",
-  proposal: "Add a check to every new task: “Tested at each edge of a range it changes”.",
   evidence: [
-    line(52, "OrderServiceShould.Refuses_at_closing_time", at("09:12"), true),
+    line(52, "OrderServiceShould.Refuses_at_closing_time", at("14:36"), true),
     line(44, "FloorPlanShould.Keeps_pay_button_at_200", at("16:40", -1), true),
     line(49, "WaitingListShould.Holds_the_last_table", at("11:05", -1), true),
     line(45, "MenuShould.Shows_an_empty_basket", at("14:20", -4), true),
   ],
-  note: "4 of 9 tasks",
-  change: "check: tested at each edge of a range",
-  place: "new tasks",
+  counted: { hits: 4, of: 9, ms: null },
 });
 
 const samePermission = suggestion("permission", {
-  kind: "asked",
+  about: { type: "asked", role: "builder", action: "Edit", target: "flows/**" },
   fix: "access",
-  title: "Asks you for the same permission",
   times: 5,
   tasks: [43, 45, 49],
-  cause: "To edit files under `flows/`. You allowed it every time.",
-  proposal: "Let Builders edit `flows/**` without asking.",
+  sinceMs: at("09:44", -9),
   evidence: [
     line(43, "Edit flows/table-plan.http", at("10:20"), false),
     line(45, "Edit flows/menu.http", at("15:31", -1), false),
     line(45, "Edit flows/menu-photos.http", at("15:02", -1), false),
     line(49, "Edit flows/waiting-list.http", at("09:44", -5), false),
   ],
-  note: "5 asked, 5 allowed",
-  change: "allow Builder Edit flows/**",
-  place: "permissions",
+  counted: { hits: 5, of: 5, ms: null },
 });
 
 const waitsForTester = suggestion("waiting", {
-  kind: "waiting",
+  about: { type: "waiting", role: "tester", count: 2, days: 3, most: 4 },
   fix: "member",
-  title: "Finished work waits for a Tester",
   times: 9,
   averageMs: 38 * MINUTE,
   tasks: [45, 44, 50],
-  cause: "There are two Testers, and on three days four tasks reached testing at once.",
-  proposal: "Add a third Tester.",
   evidence: [wait(-8, 12), wait(-7, 52), wait(-6, 61), wait(-5, 9), wait(-4, 56)],
-  note: "how long, by day",
-  change: "Testers: 3",
-  place: "team, was 2",
+  counted: { hits: 3, of: 9, ms: 38 * MINUTE },
 });
-
-/** What each of them counts once it is agreed. */
-const MEASURES: Record<string, Pick<HealthRule, "metric" | "before">> = {
-  edge: { metric: "Tasks sent back for it", before: { hits: 4, of: 9, ms: null } },
-  permission: { metric: "Asked you to edit flows/**", before: { hits: 5, of: 5, ms: null } },
-  waiting: { metric: "How long a task waits for a Tester", before: { hits: 9, of: 9, ms: 38 * MINUTE } },
-};
 
 const ALL = [missedEdge, samePermission, waitsForTester];
 
 const agreed = (s: HealthSuggestion, atMs: number, since: HealthRule["since"]): HealthRule => ({
   id: `agreed-${s.id}`,
   source: "change",
-  title: s.proposal.replaceAll("`", "").replace(/\.$/, ""),
+  about: s.about,
+  title: "",
   by: "You",
   atMs,
   tasks: s.tasks,
-  ...MEASURES[s.id]!,
+  before: s.counted,
   since,
 });
 
@@ -177,24 +157,25 @@ const story = (over: Partial<Health> = {}): Health => ({
   repairs: [
     {
       id: "db",
-      title: "The Tester could not run the flows",
-      times: 3,
-      lastMs: at("11:20", -1),
+      kind: "learned",
+      role: null,
+      atMs: [at("09:12", -1), at("10:03", -1), at("11:20", -1)],
       tasks: [45, 50],
-      text: "The test database was not running. It is started before every run now, and has not failed since.",
       detail: "start orders-test-db",
-      note: "before every flow run. Connection refused on :5433 three times, 0 in 11 runs since",
-      lesson: "lesson-db",
+      lesson: {
+        id: "lesson-db",
+        text: "The Tester could not run the flows. The test database was not running. I start it before every run now. It has not failed since.",
+        given: 11,
+        cameBack: 0,
+      },
     },
     {
       id: "silent",
-      title: "An agent stopped answering",
-      times: 2,
-      lastMs: at("10:02"),
+      kind: "silent",
+      role: "builder",
+      atMs: [at("12:38", -1), at("10:02")],
       tasks: [49],
-      text: "Both times during a long test run. It was started again from its last saved step. Nothing was lost.",
       detail: "Step 4 of 6: Run the tests",
-      note: "the step it was in",
       lesson: null,
     },
   ],
@@ -202,22 +183,22 @@ const story = (over: Partial<Health> = {}): Health => ({
     {
       id: "lint",
       source: "proposal",
+      about: null,
       title: "Run the linter before handing over",
       by: "You",
       atMs: at("09:00", -10),
       tasks: [],
-      metric: "Tasks sent back",
       before: { hits: 4, of: 11, ms: null },
       since: { hits: 0, of: 9, ms: null },
     },
     {
       id: "split",
       source: "proposal",
+      about: null,
       title: "Split a task that touches more than 8 files",
       by: "You",
       atMs: at("09:00", -14),
       tasks: [],
-      metric: "Tasks sent back",
       before: { hits: 5, of: 9, ms: null },
       since: { hits: 1, of: 7, ms: null },
     },
@@ -280,38 +261,36 @@ export function applyHealth(health: Health, action: FactoryAction): { health: He
     case "answerProposal":
       if (action.approve) return null;
       return { health: { ...health, rules: health.rules.filter((r) => r.id !== action.proposal) }, made: null };
+    case "putBack": {
+      // As the engine does: what was removed stands again where it was.
+      const whole = [...ALL.map((s) => agreed(s, now(), { hits: 0, of: 0, ms: null })), ...story().rules];
+      const rule = whole.find((r) => r.id === action.rule);
+      const repair = story().repairs.find((r) => r.lesson?.id === action.rule);
+      const suggestions = health.suggestions.filter((s) => `agreed-${s.id}` !== action.rule);
+      const rules = rule ? [...health.rules, rule].sort((a, b) => b.atMs - a.atMs) : health.rules;
+      const repairs = repair ? [repair, ...health.repairs] : health.repairs;
+      return { health: { ...health, suggestions, rules, repairs }, made: action.rule };
+    }
     case "forgetLesson":
-      return { health: { ...health, repairs: health.repairs.filter((r) => r.lesson !== action.lesson) }, made: null };
+      return {
+        health: { ...health, repairs: health.repairs.filter((r) => r.lesson?.id !== action.lesson) },
+        made: null,
+      };
     default:
       return null;
   }
 }
 
-export function healthFactory(waiting: number): FactorySnapshot {
-  const base = tableForTwo();
-  const text = waiting === 1 ? "One suggestion waits in Health." : `${waiting} suggestions wait in Health.`;
-  return {
-    ...base,
-    cards: [
-      ...base.cards,
-      card(49, {
-        title: "Waiting list for full evenings",
-        state: "building",
-        order: 3,
-        people: ["Builder-1"],
-        sinceMs: at("13:10"),
-      }),
-    ],
-    setAside: [],
-    leadTalk: [...base.leadTalk, message("health", "Lead", NOW, text, { kind: "told", change: "health" })],
-    healthWaiting: waiting,
-  };
+/** Health of a scene, the same that its Lead's window and the dot on the tab count. */
+export function healthOf(scene: Pick<Scene, "factory" | "health">): Health | undefined {
+  if (scene.factory?.healthWaiting) scene.health ??= health();
+  return scene.health;
 }
 
 const scene = (dark: boolean, shown: Health): Scene => {
   setNow(NOW);
   return {
-    factory: healthFactory(shown.suggestions.length),
+    factory: orders({ healthWaiting: shown.suggestions.length }),
     health: shown,
     dark,
     open: async () => {
