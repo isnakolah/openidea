@@ -42,6 +42,7 @@ import {
 } from "./stagedDocument";
 import { stripSlash } from "./model";
 import { diffDocument } from "./diffControls";
+import { differencesText } from "./differencesText";
 import {
   compareThreeTexts,
   ThreePaneDiff,
@@ -538,13 +539,7 @@ export function StagingDiff({
           {!full && !error && tx("Loading…")}
           {snapshot &&
             !snapshot.model.binary &&
-            (changes.length === 0
-              ? tx("No differences")
-              : selected >= 0
-                ? tx`${selected + 1} of ${changes.length} differences`
-                : changes.length === 1
-                  ? tx`${changes.length} difference`
-                  : tx`${changes.length} differences`)}
+            (changes.length === 0 ? tx("No differences") : differencesText(selected, changes.length))}
         </span>
         {toolbarActions}
         {!aux && !data.stagingRange && getAction("vcs.showDiffInNewWindow") && (

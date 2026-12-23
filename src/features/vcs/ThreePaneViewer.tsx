@@ -6,6 +6,7 @@ import { shortcutLabel } from "@/platform/keymap";
 import { IconButton, isPopupOpen } from "@/ui";
 import { usePaneShown } from "@/workbench/contributions";
 import { focusedDiffNavigator, setFocusedDiffNavigator, type DiffNavigator } from "./diffNavigator";
+import { differencesText } from "./differencesText";
 import { compareThreeTexts, ThreePaneDiff, type ThreePanes } from "./ThreePaneDiff";
 import styles from "./DiffEditor.module.css";
 
@@ -172,11 +173,7 @@ export function ThreePaneViewer({
               ? null
               : changes.length === 0
                 ? tx("No differences")
-                : selected >= 0
-                  ? tx`${selected + 1} of ${changes.length} differences`
-                  : changes.length === 1
-                    ? tx`${changes.length} difference`
-                    : tx`${changes.length} differences`}
+                : differencesText(selected, changes.length)}
         </span>
       </div>
       <ThreePaneDiff path={path} labels={labels} model={model} onEditors={onEditors} />
