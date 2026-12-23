@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { diffInput, diffInputAtCaret, withChain, type DiffData, type DiffSide } from "@/features/vcs/diffInput";
 import { loadDiffOptions } from "@/features/vcs/diffOptions";
-import { useTx } from "@/platform/i18n";
+import { tx, useTx } from "@/platform/i18n";
 import { isTauri, type Candidate, type Grant, type Round, type TaskDetail } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { basename, useProject } from "@/platform/project";
@@ -13,6 +13,7 @@ import { editorService, useLineCoverage } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { useSaySeen } from "../place/seen";
 import { clock } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { CodeText } from "../shared/ui";
 import { useFactory } from "../store";
 import { CHANGES_CONTEXT, type ChangesContext } from "./changesDiff";
@@ -54,7 +55,7 @@ function diffOf(file: PatchFile, from: Side, to: Side, root: string): DiffData {
           },
     right:
       file.state === "deleted"
-        ? absent(to.label)
+        ? absent(tx`${to.label} (deleted)`)
         : to.now?.has(file.path)
           ? { type: "text", text: to.now.get(file.path)!, label: to.label, labelDetail: to.badge }
           : { type: "rev", rev: to.commit, label: to.label, ...(to.badge ? { badge: to.badge } : {}) },
@@ -252,6 +253,8 @@ function FilesDiff({ detail, letter, files, from, to, root, checkout, place, go,
           ...(checkout ? { source: `${checkout}/${path}` } : {}),
           context,
           embedded: true,
+          namesFile: true,
+          pictures: true,
         };
       }),
     [files, names, task, letter, checkout, root, from.commit, from.label, to.commit, to.label, to.badge, to.now],
@@ -277,8 +280,10 @@ function FilesDiff({ detail, letter, files, from, to, root, checkout, place, go,
     <DiffEditor
       key={turn}
       input={input}
+      // A file that was only renamed, or that is no text, is a part of the change too.
+      skipUnchangedFiles={false}
       onNeighbour={(next) => go({ path: names[items.findIndex((d) => d.path === next.path)], reveal: next.reveal })}
-      toolbarOptions={<LineToggles detail={detail} letter={letter} files={names} checkout={checkout} />}
+      toolbarOptions={<LineToggles detail={detail} letter={letter} files={names} file={file} checkout={checkout} />}
       toolbarStatus={<PullRequestChip detail={detail} />}
       toolbarActions={options}
     />
@@ -290,23 +295,33 @@ function LineToggles({
   detail,
   letter,
   files,
+  file,
   checkout,
 }: {
   detail: TaskDetail;
   letter: string;
   files: readonly string[];
+  /** The file that is shown. */
+  file: string | undefined;
   checkout: string | null;
 }) {
   const tx = useTx();
   const { comments, coverage } = useChangesView();
   const count = useMemo(() => changesThreads(detail, letter, files).length, [detail, letter, files]);
   const coverageOf = useLineCoverage((s) => s.of);
-  const measured = !!coverageOf && !!checkout && files.some((f) => coverageOf(`${checkout}/${f}`));
+  const has = (f: string) => !!coverageOf && !!checkout && !!coverageOf(`${checkout}/${f}`);
+  // The choice is for all the files, so it can be made beside one that has none.
+  const measured = files.some(has);
+  const coverageTitle = !measured
+    ? tx("Show Coverage: run the tests with coverage in the worktree first")
+    : file && has(file)
+      ? tx("Show Coverage")
+      : tx("Show Coverage: this file has none");
   return (
     <>
       <IconButton
         icon="toolwindow-coverage"
-        title={measured ? tx("Show Coverage") : tx("Show Coverage: run the tests with coverage in the worktree first")}
+        title={coverageTitle}
         size="small"
         pressed={coverage && measured}
         disabled={!measured}
@@ -366,7 +381,11 @@ function GrantLine({ grant, letter, onAll }: { grant: Grant; letter?: string; on
   const who = grant.answeredBy === "You" ? tx("you") : tx("the Lead");
   const { endedMs, state } = grant;
   const end =
-    endedMs === null ? grant.until : state === "revoked" ? tx`revoked ${clock(endedMs)}` : tx`ended ${clock(endedMs)}`;
+    endedMs === null
+      ? worded(grant.until)
+      : state === "revoked"
+        ? tx`revoked ${clock(endedMs)}`
+        : tx`ended ${clock(endedMs)}`;
   return (
     <div className={clsx(styles.about, styles.only)}>
       <code>{grant.target}</code>

@@ -111,6 +111,17 @@
   white-space: normal;
 }
 
+/* Under a block of a rendered document: there are no gutters to stand beside. */
+.inDocument {
+  container-type: inline-size;
+  --factory-gutters: 0px;
+}
+
+.inDocument > .thread {
+  width: min(640px, 100cqw);
+  margin-inline: 0;
+}
+
 .card {
   display: flex;
   flex-direction: column;

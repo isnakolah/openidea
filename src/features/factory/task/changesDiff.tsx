@@ -7,6 +7,7 @@ import { RangeSet, StateEffect, StateField, type EditorState, type Extension, ty
 import { EditorView, GutterMarker, ViewPlugin, gutter, type ViewUpdate } from "@codemirror/view";
 import type { DiffData } from "@/features/vcs/diffInput";
 import type {
+  DiffBodyInlay,
   DiffPaneInfo,
   DiffPaneSide,
   DiffViewerContribution,
@@ -89,6 +90,26 @@ const gutterWidth = ViewPlugin.fromClass(
   },
 );
 
+// The changed lines
+
+/** The first and last line, 0-based, of every block that the change added or rewrote. */
+function changedBlocks(state: EditorState): (readonly [from: number, to: number])[] {
+  const { doc } = state;
+  const lineAt = (pos: number) => doc.lineAt(Math.min(pos, doc.length)).number - 1;
+  return (getChunks(state)?.chunks ?? [])
+    .filter((c) => c.fromB !== c.toB)
+    .map((c) => [lineAt(c.fromB), lineAt(c.endB)] as const);
+}
+
+/** Farther than this from its line, a thread no longer reads as being about it: a new file is one block. */
+const NEAR = 12;
+
+/** Where a thread about `line` stands: after the block it is in, so that the block reads in one piece. */
+function threadLine(state: EditorState, line: number): number {
+  const end = changedBlocks(state).find(([from, to]) => from <= line && line <= to)?.[1] ?? line;
+  return end - line > NEAR ? line : end;
+}
+
 // Coverage
 
 class CoverageMarker extends GutterMarker {
@@ -121,10 +142,7 @@ function coverageMarker(line: LineCoverage): CoverageMarker {
 function coverageMarkers(file: FileCoverage | null, state: EditorState): RangeSet<GutterMarker> {
   if (!file) return RangeSet.empty;
   const { doc } = state;
-  const lineAt = (pos: number) => doc.lineAt(Math.min(pos, doc.length)).number - 1;
-  const changed = (getChunks(state)?.chunks ?? [])
-    .filter((c) => c.fromB !== c.toB)
-    .map((c) => [lineAt(c.fromB), lineAt(c.endB)] as const);
+  const changed = changedBlocks(state);
   const ranges: Range<GutterMarker>[] = [];
   for (const line of file.lines)
     if (line.line < doc.lines && changed.some(([from, to]) => from <= line.line && line.line <= to))
@@ -184,6 +202,16 @@ class ChangesDiff implements DiffViewerContribution {
   /** Threads that stood open here, and those of them that were closed since: they leave a line to take it back. */
   private readonly open = new Set<string>();
   private readonly left = new Set<string>();
+  /** The threads again, for a rendered document in place of the panes. */
+  private inDocument: readonly DiffBodyInlay[] = [];
+  private readonly listeners = new Set<() => void>();
+  readonly bodyInlays = {
+    get: () => this.inDocument,
+    subscribe: (listener: () => void) => {
+      this.listeners.add(listener);
+      return () => void this.listeners.delete(listener);
+    },
+  };
 
   constructor(private readonly context: ChangesContext) {
     this.off = [
@@ -280,13 +308,25 @@ class ChangesDiff implements DiffViewerContribution {
       const at = host.locate("right", Math.max(0, Math.min(thread.line - 1, last)));
       return at ? [{ thread, ...at }] : [];
     });
+    const content = ({ comment: { id } }: ChangesThread) => (
+      <Thread task={this.context.task} id={id} left={this.left.has(id)} />
+    );
+    this.inDocument = threads.map(({ thread }) => ({
+      key: thread.comment.id,
+      line: Math.max(0, Math.min(thread.line - 1, last)),
+      content: <div className={styles.inDocument}>{content(thread)}</div>,
+    }));
+    this.listeners.forEach((l) => l());
+    // A comment on a line that did not change is not folded away with it.
+    for (const { pane, line } of threads) host.unfold(pane.side, line);
     for (const { side, view } of host.panes()) {
       const inlays = threads
         .filter((t) => t.pane.view === view)
-        .map(({ thread: { comment }, line }): LineInlay => {
-          const content = <Thread task={this.context.task} id={comment.id} left={this.left.has(comment.id)} />;
-          return { key: comment.id, line, content };
-        });
+        .map(({ thread, line }): LineInlay => ({
+          key: thread.comment.id,
+          line: threadLine(view.state, line),
+          content: content(thread),
+        }));
       view.dispatch({
         effects: [
           this.inlays.set(inlays),
