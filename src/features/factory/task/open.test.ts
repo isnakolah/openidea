@@ -73,7 +73,7 @@ beforeEach(() => {
   world.tabs = [{ input: file }];
   world.active = file;
   world.windows = new Set();
-  usePlace.setState({ from: null, show: null, land: null, front: null });
+  usePlace.setState({ from: null, show: null, land: null });
   useAgentPlace.setState({ picked: null, views: {}, side: null });
   useFactory.setState({ ...useFactory.getInitialState(), factory: tableForTwo() }, true);
   for (const id of Object.keys(tasks)) delete tasks[+id];

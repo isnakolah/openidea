@@ -10,7 +10,6 @@ import {
   maybeEditorService,
   registerEditorBanner,
   registerEditorKind,
-  registerStatusItem,
   type EditorInput,
 } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
@@ -28,7 +27,6 @@ import { activateFlows } from "./flowsView";
 import { activateUsage } from "./usageActions";
 import { arrive, canGoBack, editThere, goBack, openTask, showMessage, showTab } from "./open";
 import { beforeIt, candidateOf, TASK_KIND, type TaskTab } from "./places";
-import { PlaceStatus } from "./PlaceStatus";
 import { usePickedProof } from "./proof";
 import { openTaskSubView, registerTaskSubView } from "./taskViews";
 import { handOver, openTicket, TICKET_KIND, type TicketTab } from "./ticket";
@@ -99,7 +97,6 @@ export function activateTask(): () => void {
     activatePlace(),
     activateChanges(),
     // Where the file path stands for a file.
-    registerStatusItem({ id: "factory.taskPlace", align: "left", priority: 10, component: PlaceStatus }),
     activateFlows(),
     activateUsage(),
     registerEditorBanner({ id: "factory.task", order: 5, useBanner: usePlaceBanner, component: PlaceBanner }),

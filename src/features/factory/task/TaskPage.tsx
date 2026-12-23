@@ -182,15 +182,13 @@ function OfTask({ tab }: { tab: TaskTab }) {
   );
 }
 
-/** The conversation, the status bar and the keys go with the task whose tab is in front. */
+/** The conversation and the keys go with the task whose tab is in front. */
 function useInFront(task: number) {
   const shown = usePaneShown();
   const known = useFactory((s) => !!s.factory);
   useEffect(() => {
     if (!task || !shown || !known) return;
     if (pickedAgent() !== taskRow(task)) pickAgent(taskRow(task), { quiet: true });
-    usePlace.setState({ front: task });
-    return () => usePlace.setState((s) => (s.front === task ? { front: null } : s));
   }, [task, shown, known]);
 }
 

@@ -22,11 +22,9 @@ interface PlaceState {
   show: { message: string; turn: number } | null;
   /** The page the keyboard goes to once it is on screen. */
   land: string | null;
-  /** The task whose tab is in front. */
-  front: number | null;
 }
 
-export const usePlace = create<PlaceState>(() => ({ from: null, show: null, land: null, front: null }));
+export const usePlace = create<PlaceState>(() => ({ from: null, show: null, land: null }));
 
 const TEXT = "input, textarea, [contenteditable='true']";
 
