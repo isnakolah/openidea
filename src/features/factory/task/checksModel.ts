@@ -1,9 +1,12 @@
-/** The checks of a task as a tree: each check with the tests that prove it, then the other tests of the same runs. */
+/** The tests of a task as the Run tool window shows a run, each with the check it proves, and the checks no test proves. */
 import type { CandidateState, CheckState, FactorySnapshot, Proof, TaskCheck, TaskDetail } from "@/platform/ipc";
 import type { RecordedLocation, RecordedRun, RecordedTest, RecordedTestReader } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { runOf, type RunLog } from "./log";
+import type { PatchFile } from "./patch";
 import { checkState, currentCandidate } from "./places";
+import { roleOf } from "../shared/ui";
+import { nameIn } from "./usageWords";
 
 /** A test run a check has as proof. */
 export interface ReadRun {
@@ -14,24 +17,41 @@ export interface ReadRun {
   recorded: RecordedRun;
 }
 
-interface TestRow {
+type TestStatus = RecordedTest["status"];
+
+export interface TestRow {
   kind: "test";
   key: string;
+  name: string;
   test: RecordedTest;
   run: ReadRun;
-  /** The check it proves. */
-  check: TaskCheck | null;
-  children: TestRow[];
+  /** A group's is what the tests shown in it say. */
+  status: TestStatus;
+  /** The checks it proves. */
+  checks: TaskCheck[];
+  /** The task's change adds this test. */
+  added: boolean;
+  children: (TestRow | MoreRow)[];
 }
+/** A check with no test in the runs, or one that ended otherwise than its test did. */
 export interface CheckRow {
   kind: "check";
   key: string;
+  name: string;
   check: TaskCheck;
   state: CheckState;
-  run: ReadRun | null;
+  children: [];
+}
+/** The rest of a long list. */
+export interface MoreRow {
+  kind: "more";
+  key: string;
+  count: number;
+  of: "tests" | "classes" | "files" | null;
+  status: TestStatus;
   children: TestRow[];
 }
-export type Row = CheckRow | TestRow;
+export type Row = CheckRow | TestRow | MoreRow;
 
 const CD = /^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))\s*(?:&&|;)/;
 
@@ -66,10 +86,10 @@ export function testsNamed(tests: readonly RecordedTest[], named: string): Recor
   });
 }
 
-export const leavesOf = (tests: readonly RecordedTest[]): RecordedTest[] =>
+const leavesOf = (tests: readonly RecordedTest[]): RecordedTest[] =>
   tests.flatMap((t) => (t.children.length ? leavesOf(t.children) : [t]));
 
-export const firstFailed = (tests: readonly RecordedTest[]): RecordedTest | undefined =>
+const firstFailed = (tests: readonly RecordedTest[]): RecordedTest | undefined =>
   leavesOf(tests).find((t) => t.status === "failed") ?? tests.find((t) => t.status === "failed");
 
 const logsOf = (check: TaskCheck) => check.proof.filter((p) => p.kind === "log" && p.available).reverse();
@@ -88,95 +108,225 @@ export const runsOf = (detail: TaskDetail): string[] => [
 ];
 
 /** The run that shows how a check went, and which of its tests did. */
-function provenBy(check: TaskCheck, state: CheckState, runs: ReadonlyMap<string, ReadRun>, shared: Set<string>) {
-  const mine = logsOf(check).flatMap((p) => runs.get(p.digest) ?? []);
-  const found = mine.map((run) => {
-    const named = check.test ? testsNamed(run.recorded.tests, check.test) : [];
-    return { run, tests: named.length || shared.has(run.proof.digest) ? named : run.recorded.tests };
-  });
-  return (
-    (state === "failed" && found.find((f) => firstFailed(f.tests))) || found.find((f) => f.tests.length) || found[0]
-  );
+function provenBy(check: TaskCheck, state: CheckState, runs: ReadonlyMap<string, ReadRun>) {
+  const found = logsOf(check)
+    .flatMap((p) => runs.get(p.digest) ?? [])
+    .map((run) => {
+      const { tests } = run.recorded;
+      // A check that names no test is proven by a run of a single one.
+      return { run, tests: check.test ? testsNamed(tests, check.test) : leavesOf(tests).length === 1 ? tests : [] };
+    })
+    .filter((f) => f.tests.length > 0);
+  return (state === "failed" && found.find((f) => firstFailed(f.tests))) || found[0];
 }
 
 const ORDER: Record<CheckState, number> = { failed: 0, running: 1, noRunner: 2, notRun: 3, passed: 4 };
 
-const testRows = (tests: readonly RecordedTest[], run: ReadRun, check: TaskCheck | null): TestRow[] =>
-  tests.map((test) => ({
-    kind: "test",
-    key: `${check?.id ?? "other"}:${run.proof.digest}:${test.id}`,
-    test,
-    run,
-    check,
-    children: testRows(test.children, run, check),
-  }));
+/** The runs of the newest candidate, the newest first. */
+function runsNow(detail: TaskDetail, runs: ReadonlyMap<string, ReadRun>): ReadRun[] {
+  const checks = checksNow(detail)
+    .filter((c) => c.state !== "notRun")
+    .map((c) => c.check)
+    .sort((a, b) => (b.atMs ?? 0) - (a.atMs ?? 0));
+  return [...new Set(checks.flatMap((c) => logsOf(c).flatMap((p) => runs.get(p.digest) ?? [])))];
+}
 
-/** `tests` without those in `taken`, and without the groups that leaves empty. */
-const without = (tests: readonly RecordedTest[], taken: ReadonlySet<string>): RecordedTest[] =>
-  tests.flatMap((t) => {
-    if (taken.has(t.id)) return [];
-    if (!t.children.length) return [t];
-    const children = without(t.children, taken);
-    return children.length ? [{ ...t, children }] : [];
-  });
+interface Merged {
+  test: RecordedTest;
+  run: ReadRun;
+  /** It failed without a failed test in it: its setup did. */
+  hurt: boolean;
+  inside: Map<string, Merged>;
+}
 
-const failing = (rows: readonly TestRow[]): TestRow[] =>
-  rows.flatMap((r) => {
-    if (r.test.status === "passed") return [];
-    const children = failing(r.children);
-    // A file whose failed test stands under its check has nothing left to show.
-    return r.children.length && !children.length ? [] : [{ ...r, children }];
-  });
-
-/** What failed first, then in the order of the task; `passed`: whether what passed is shown too. */
-export function rowsOf(detail: TaskDetail, runs: ReadonlyMap<string, ReadRun>, passed = true): Row[] {
-  const now = checksNow(detail);
-  const count = new Map<string, number>();
-  for (const { check, state } of now)
-    if (state !== "notRun") for (const p of logsOf(check)) count.set(p.digest, (count.get(p.digest) ?? 0) + 1);
-  const shared = new Set([...count].filter(([, n]) => n > 1).map(([digest]) => digest));
-  // A test that a later run repeated is shown once, as it went there.
-  const taken = new Set<string>();
-  const checks = now
-    .map(({ check, state }): CheckRow => {
-      const proven = state === "notRun" ? undefined : provenBy(check, state, runs, shared);
-      for (const t of leavesOf(proven?.tests ?? [])) taken.add(t.id);
-      return {
-        kind: "check",
-        key: `check:${check.id}`,
-        check,
-        state,
-        run: proven?.run ?? null,
-        children: proven ? testRows(proven.tests, proven.run, check) : [],
-      };
-    })
-    .sort((a, b) => ORDER[a.state] - ORDER[b.state]);
-  const others: TestRow[] = [];
-  for (const run of [...runs.values()].filter((r) => count.has(r.proof.digest)).reverse()) {
-    const rest = without(run.recorded.tests, taken);
-    others.push(...testRows(rest, run, null));
-    for (const t of leavesOf(rest)) taken.add(t.id);
+/** Puts `tests` into `into`, those that `from` takes from this run. */
+function merge(
+  into: Map<string, Merged>,
+  tests: readonly RecordedTest[],
+  run: ReadRun,
+  from: ReadonlyMap<string, ReadRun>,
+) {
+  for (const test of tests) {
+    const group = test.children.length > 0;
+    if (!group && from.get(test.id) !== run) continue;
+    let node = into.get(test.id);
+    if (!node) {
+      const hurt = group && test.status === "failed" && !leavesOf(test.children).some((t) => t.status === "failed");
+      node = { test, run, hurt, inside: new Map() };
+      into.set(test.id, node);
+    }
+    merge(node.inside, test.children, run, from);
+    if (group && !node.inside.size && !node.hurt) into.delete(test.id);
   }
-  others.sort((a, b) => Number(b.test.status === "failed") - Number(a.test.status === "failed"));
-  if (passed) return [...checks, ...others];
+}
+
+/** What a group says is what the tests shown in it say. */
+function statusOf(rows: readonly { status: TestStatus }[]): TestStatus {
+  const has = (status: TestStatus) => rows.some((r) => r.status === status);
+  return has("failed") ? "failed" : has(null) ? null : has("passed") ? "passed" : "skipped";
+}
+
+/** `Acme.Orders.Tests.OrderServiceShould` by the name of the class. */
+const shortName = (name: string) => /^(?:[\w$]+\.)+([A-Z][\w$+]*)$/.exec(name)?.[1] ?? name;
+
+function testRows(
+  nodes: ReadonlyMap<string, Merged>,
+  proves: ReadonlyMap<string, TaskCheck[]>,
+  added: (test: RecordedTest) => boolean,
+  above: TaskCheck[] = [],
+): TestRow[] {
+  return [...nodes.values()].map(({ test, run, hurt, inside }) => {
+    const checks = [...new Set([...above, ...(proves.get(test.id) ?? [])])];
+    const children = testRows(inside, proves, added, checks);
+    return {
+      kind: "test",
+      key: `test:${test.id}`,
+      name: test.children.length ? shortName(test.name) : test.name,
+      test,
+      run,
+      status: hurt ? "failed" : children.length ? statusOf(children) : test.status,
+      checks,
+      added: !test.children.length && added(test),
+      children,
+    };
+  });
+}
+
+/** Whether a row is about this task: it failed, the task added it or it proves one of its checks. */
+export const matters = (row: Row): boolean =>
+  row.kind === "test" &&
+  (row.status === "failed" || row.added || row.checks.length > 0 || row.children.some((c) => matters(c)));
+
+/** A list longer than this shows what is about the task and a few more, the rest in one row. */
+const LONG = 8;
+const SHOWN = { tests: 4, groups: 5 };
+
+function kindOf(rows: readonly TestRow[]): MoreRow["of"] {
+  if (rows.every((r) => !r.children.length)) return "tests";
+  if (rows.every((r) => /[^.]\.\w{1,5}$/.test(r.name) && !/\.[A-Z]\w*$/.test(r.name))) return "files";
+  return rows.every((r) => /^[A-Z][\w$+]*$/.test(r.name)) ? "classes" : null;
+}
+
+function folded(rows: readonly TestRow[], within: string): (TestRow | MoreRow)[] {
+  const inside = rows.map((r) => ({ ...r, children: folded(r.children as TestRow[], r.key) }));
+  if (inside.length <= LONG) return inside;
+  const keep = new Set(inside.filter(matters));
+  const most = inside.some((r) => r.children.length) ? SHOWN.groups : SHOWN.tests;
+  for (const row of inside) if (keep.size < most) keep.add(row);
+  const rest = inside.filter((r) => !keep.has(r));
+  if (rest.length < 2) return inside;
   return [
-    ...checks.filter((r) => r.state !== "passed").map((r) => ({ ...r, children: failing(r.children) })),
-    ...failing(others),
+    ...inside.filter((r) => keep.has(r)),
+    {
+      kind: "more",
+      key: `more:${within}`,
+      count: rest.length,
+      of: kindOf(rest),
+      status: statusOf(rest),
+      children: rest,
+    },
   ];
 }
 
-/** Every test of `rows` once. */
-export function countOf(rows: readonly Row[]): { passed: number; failed: number; total: number } {
-  const seen = new Map<string, RecordedTest>();
+const withoutPassed = (rows: readonly TestRow[]): TestRow[] =>
+  rows.flatMap((r) => (r.status === "passed" ? [] : [{ ...r, children: withoutPassed(r.children as TestRow[]) }]));
+
+/** Whether a check stands as its tests ended; one that has not run says nothing yet. */
+const agrees = (state: CheckState, tests: readonly RecordedTest[]) =>
+  state === "notRun" || state === (firstFailed(tests) ? "failed" : "passed");
+
+/**
+ * The checks that no test speaks for, then the tests of the runs, what failed first. A test that several
+ * runs had is shown once, as the newest shows it. `passed`: whether what passed is shown too.
+ */
+export function rowsOf(
+  detail: TaskDetail,
+  runs: ReadonlyMap<string, ReadRun>,
+  { added = () => false, passed = true }: { added?: (test: RecordedTest) => boolean; passed?: boolean } = {},
+): Row[] {
+  const newest = runsNow(detail, runs);
+  const from = new Map<string, ReadRun>();
+  const proves = new Map<string, TaskCheck[]>();
+  const alone: CheckRow[] = [];
+  for (const { check, state } of checksNow(detail).sort((a, b) => ORDER[a.state] - ORDER[b.state])) {
+    const proven =
+      state === "notRun"
+        ? newest
+            .map((run) => ({ run, tests: check.test ? testsNamed(run.recorded.tests, check.test) : [] }))
+            .find((f) => f.tests.length > 0)
+        : provenBy(check, state, runs);
+    if (proven && state !== "notRun")
+      for (const t of leavesOf(proven.tests)) if (!from.has(t.id)) from.set(t.id, proven.run);
+    if (proven && agrees(state, proven.tests))
+      for (const t of proven.tests) proves.set(t.id, [...(proves.get(t.id) ?? []), check]);
+    else alone.push({ kind: "check", key: `check:${check.id}`, name: check.text, check, state, children: [] });
+  }
+  const merged = new Map<string, Merged>();
+  for (const run of newest) for (const t of leavesOf(run.recorded.tests)) if (!from.has(t.id)) from.set(t.id, run);
+  for (const run of newest) merge(merged, run.recorded.tests, run, from);
+  const every = testRows(merged, proves, added);
+  const rank = (r: TestRow) => (r.status === "failed" ? 0 : matters(r) ? 1 : 2);
+  const tests = (passed ? every : withoutPassed(every)).sort((a, b) => rank(a) - rank(b));
+  return [...(passed ? alone : alone.filter((r) => r.state !== "passed")), ...folded(tests, "")];
+}
+
+/** The tests of a row, itself when it is one. */
+export const leafRows = (row: Row): TestRow[] =>
+  row.kind === "test" && !row.children.length ? [row] : row.children.flatMap((c) => leafRows(c));
+
+export const failedRow = (rows: readonly Row[]): TestRow | undefined =>
+  rows.flatMap(leafRows).find((r) => r.status === "failed");
+
+/** The row that shows how a check stands: the test that failed, else the test or the file it names, else its own. */
+export function rowForCheck(rows: readonly Row[], check: string): Row | undefined {
+  const own = rows.find((r) => r.kind === "check" && r.check.id === check);
+  if (own) return own;
+  const about: TestRow[] = [];
   const visit = (row: Row) => {
-    if (row.kind === "test" && !row.children.length) seen.set(row.test.id, row.test);
+    if (row.kind === "test" && row.checks.some((c) => c.id === check)) about.push(row);
     row.children.forEach(visit);
   };
   rows.forEach(visit);
-  const all = [...seen.values()];
+  return about.find((r) => !r.children.length && r.status === "failed") ?? about[0];
+}
+
+/** What the view shows until something is picked: what failed, else what is about the task. */
+export const firstRow = (rows: readonly Row[]): Row | undefined =>
+  failedRow(rows) ??
+  rows.find((r) => r.kind === "check" && r.state === "failed") ??
+  rows.flatMap(leafRows).find(matters) ??
+  rows[0];
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Tells the tests a change adds: their name is declared on a line it adds and on none it takes away. */
+export function addedTests(change: readonly PatchFile[]): (test: RecordedTest) => boolean {
+  const files = change.map((f) => {
+    const text = (kind: "added" | "removed") =>
+      f.hunks.flatMap((h) => h.lines.filter((l) => l.kind === kind).map((l) => l.text)).join("\n");
+    return { path: f.path, added: text("added"), removed: text("removed") };
+  });
+  return (test) => {
+    // One case of a parameterized test is as new as the test.
+    const name = test.name.replace(/(\S)[([].*$/s, "$1");
+    if (!name) return false;
+    const [first = ""] = test.path;
+    // The outermost group is a file for some runners, a class or a package for others.
+    const file = /[/\\]|\.(?:[cm]?[jt]sx?|py|rb|php)$/.test(first) ? first.replace(/\\/g, "/") : null;
+    const declared = new RegExp(`(["'\`])${escaped(name)}\\1|(?:^|\\W)${escaped(name)}\\s*[(<]`, "m");
+    const has = (text: string) => text.includes(name) && declared.test(text);
+    const mine = files.filter(
+      (f) => !file || f.path === file || f.path.endsWith(`/${file}`) || file.endsWith(`/${f.path}`),
+    );
+    return mine.some((f) => has(f.added)) && !mine.some((f) => has(f.removed));
+  };
+}
+
+export function countOf(rows: readonly Row[]): { passed: number; failed: number; total: number } {
+  const all = rows.flatMap(leafRows);
   return {
-    passed: all.filter((t) => t.status === "passed").length,
-    failed: all.filter((t) => t.status === "failed").length,
+    passed: all.filter((r) => r.status === "passed").length,
+    failed: all.filter((r) => r.status === "failed").length,
     total: all.length,
   };
 }
@@ -287,14 +437,69 @@ export async function findFile(files: Files, place: RecordedLocation, dir: strin
   return null;
 }
 
-/** The lines of a test around `line`: from where its name stands, when that is near. */
+const FRAME = /^\s*(?:at |❯ |→ )/;
+const VALUE = /^\s*(?:[-+]\s*)?(?:Expected|Actual|Received|But was)\s*:/i;
+
+/**
+ * What a test printed without what is shown beside it: both values of a comparison, and of its stack the
+ * line it failed at and what is in no file.
+ */
+export function messageOf(test: RecordedTest, links: RecordedTestReader["links"]): string[] {
+  const { comparison, location } = test;
+  const values = new Set(
+    comparison ? [comparison.expected, comparison.actual].flatMap((v) => v.split("\n").map((l) => l.trim())) : [],
+  );
+  const kept = test.output.filter((line) => {
+    if (comparison && (VALUE.test(line) || values.has(line.trim()))) return !line.trim();
+    if (!FRAME.test(line)) return true;
+    const files = links(line);
+    return files.some((f) => f.location.path !== location?.path || f.location.line !== location.line);
+  });
+  const text = kept.filter((line, i) => line.trim() || kept[i - 1]?.trim());
+  while (text.length && !text.at(-1)!.trim()) text.pop();
+  const indent = Math.min(...text.filter((l) => l.trim()).map(indentOf));
+  return text.map((l) => l.slice(indent));
+}
+
+const indentOf = (line: string) => /^\s*/.exec(line)![0].length;
+/** An attribute, annotation or decorator above a test. */
+const MARK = /^\s*(?:\[|@|#\[)/;
+/** A longer test shows only what is around the line. */
+const WHOLE = 30;
+
+/** The lines of the test called `name` with its attributes; around `line` when it is long or stands elsewhere. */
 export function windowOf(text: string, line: number, name: string): { from: number; to: number } {
   const lines = text.split("\n");
-  let from = Math.max(0, line - 5);
-  for (let i = line; i >= Math.max(0, line - 30); i--)
-    if (lines[i]?.includes(name)) {
-      from = i;
+  const last = lines.length - 1;
+  const plain = name.replace(/(\S)[([].*$/s, "$1");
+  let begins = -1;
+  for (let i = Math.min(line, last); i >= Math.max(0, line - 200) && begins < 0; i--)
+    if (lines[i]!.includes(plain)) begins = i;
+  if (begins < 0) return { from: Math.max(0, line - 5), to: Math.min(last, line + 4) };
+  const indent = indentOf(lines[begins]!);
+  let ends = begins;
+  for (let i = begins + 1; i <= last; i++) {
+    const at = lines[i]!;
+    if (!at.trim() || /^\s*\{\s*$/.test(at)) continue;
+    if (indentOf(at) <= indent) {
+      // A closing bracket is the test's own last line.
+      if (/^\s*[)}\]]/.test(at) || /^\s*end\b/.test(at)) ends = i;
       break;
     }
-  return { from, to: Math.min(lines.length - 1, Math.max(line + 3, from + 6)) };
+    ends = i;
+  }
+  let from = begins;
+  while (from > 0 && MARK.test(lines[from - 1]!)) from--;
+  if (ends < line) ends = Math.min(last, line + 3);
+  if (ends - from < WHOLE) return { from, to: ends };
+  return { from: Math.max(from, line - 12), to: Math.min(ends, line + 6) };
+}
+
+/** "Tester", or "Tester 2" when more than one of them tried the checks. */
+export function whoIn({ people, checks }: TaskDetail, name: string): string {
+  const names = new Set([name, ...people.map((p) => p.name), ...checks.flatMap((c) => c.by ?? [])]);
+  return nameIn(
+    [...names].map((member) => ({ member, role: roleOf(member) })),
+    name,
+  );
 }
