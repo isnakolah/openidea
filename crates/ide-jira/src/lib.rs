@@ -22,8 +22,8 @@ pub use auth::{Auth, PatLookup};
 pub use client::JiraClient;
 pub use dossier::{JiraAttachment, JiraComment, JiraDossier, JiraIssueLink, JiraWebLink};
 pub use model::{
-    JiraAuthStatus, JiraConversion, JiraFieldsUpdate, JiraIssue, JiraIssueRef, JiraIssueSummary, JiraSearchResult,
-    JiraSection, JiraStatus, JiraTransition, JiraTransitionOutcome, JiraUser, JiraWikiTarget,
+    JiraAuthStatus, JiraConversion, JiraFieldsUpdate, JiraIssue, JiraIssueRef, JiraIssueSummary, JiraLastComment,
+    JiraSearchResult, JiraSection, JiraStatus, JiraTransition, JiraTransitionOutcome, JiraUser, JiraWikiTarget,
 };
 pub use remote::{JiraSite, is_issue_key, normalize_issue_key};
 pub use ticket::JiraTicketFile;

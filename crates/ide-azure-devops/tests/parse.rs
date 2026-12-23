@@ -123,6 +123,7 @@ fn parses_policies_and_keeps_the_latest_status_of_each_name() {
     let comments = checks.policies.iter().find(|p| p.kind == "Comment requirements").unwrap();
     assert_eq!(comments.state, AdoCheckState::Failed);
     assert!(comments.blocking);
+    assert!(comments.completed_at.is_some());
     let build = checks.policies.iter().find(|p| p.kind == "Build").unwrap();
     assert_eq!(build.state, AdoCheckState::Pending);
     assert!(build.name.ends_with("Pull Request Validation"), "{}", build.name);
