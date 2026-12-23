@@ -4,7 +4,7 @@
  * one shown. The conversation keeps a line for each where it was asked.
  */
 import type { AgentEntry, AgentTask } from "@/bindings";
-import { useTx } from "@/platform/i18n";
+import { useT, useTx } from "@/platform/i18n";
 import { reducedMotion } from "@/platform/motion";
 import { Icon, IconButton } from "@/ui";
 import { RequestKeysContext, type RequestKeys } from "@/workbench/ChatCard";
@@ -45,6 +45,7 @@ export function RequestDock({
   className?: string;
 }) {
   const tx = useTx();
+  const t = useT();
   const id = task.id;
   const agent = providerName(task.provider);
   const allAsks = useAgentSideAsks((s) => s.asks);
@@ -338,7 +339,9 @@ export function RequestDock({
                 <li key={r.id}>
                   <WaitingRow
                     request={r}
-                    side={i === WAITING_SHOWN - 1 && more > 0 ? tx`+${more} more` : i === 0 ? tx("Next") : undefined}
+                    side={
+                      i === WAITING_SHOWN - 1 && more > 0 ? tx`+${more} more` : i === 0 ? t("agents.next") : undefined
+                    }
                     onShow={() => show(r.id)}
                   />
                 </li>

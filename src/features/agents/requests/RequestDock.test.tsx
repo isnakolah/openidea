@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentEntry, AgentTask, WorkflowCard } from "@/bindings";
+import { setLocale } from "@/platform/i18n";
 import { registerChatCardRenderer } from "@/workbench/contributions";
 
 const ipc = vi.hoisted(() => ({
@@ -145,12 +146,16 @@ describe("the requests above the message box", () => {
     expect(within(dock()).getByText("claude is paused until you answer")).toBeInTheDocument();
   });
 
-  it("keeps the request shown in place when the agent pauses, and lists the new one next", () => {
+  it("keeps the request shown in place when the agent pauses, and lists the new one next", async () => {
     const update = show([ask("a")]);
     update([ask("a"), permission(1)]);
     expect(within(dock()).getByRole("button", { name: "Yes to a" })).toBeInTheDocument();
     expect(within(dock()).queryByRole("button", { name: "Allow Once" })).toBeNull();
     expect(within(dock()).getByRole("button", { name: /Run ls 1.*Next/ })).toBeInTheDocument();
+    // Not 下一题, the next question of a form.
+    await act(() => setLocale("zh"));
+    expect(screen.getByRole("button", { name: /Run ls 1.*下一个/ })).toBeInTheDocument();
+    await act(() => setLocale("en"));
   });
 });
 

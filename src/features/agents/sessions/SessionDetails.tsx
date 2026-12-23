@@ -8,7 +8,7 @@ import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AgentConfigOption, AgentEntry, AgentProvider, AgentTask, AgentWorkStatus, PrRef } from "@/bindings";
 import { executeAction } from "@/platform/actions";
-import { useTx, type tx as Tx } from "@/platform/i18n";
+import { useT, useTx, type tx as Tx } from "@/platform/i18n";
 import { formatBinding, hostBinding } from "@/platform/keymap";
 import { openExternalUrl } from "@/platform/openUrl";
 import { reviewerVoteText } from "@/platform/prVotes";
@@ -593,6 +593,7 @@ function Running({
   onOpen: () => void;
 }) {
   const tx = useTx();
+  const t = useT();
   const limits = useAgents((s) => s.limits.get(task.provider));
   const reply = useAgents((s) => s.composers.get(task.id))?.text ?? emptyDraft().text;
   const [busy, setBusy] = useState(false);
@@ -652,7 +653,7 @@ function Running({
         </span>
         {usage && (
           <>
-            <span className={styles.factKey}>{tx("Usage")}</span>
+            <span className={styles.factKey}>{t("agents.usage")}</span>
             <span className={clsx(styles.factValue, styles.factMuted)}>{usage}</span>
           </>
         )}
