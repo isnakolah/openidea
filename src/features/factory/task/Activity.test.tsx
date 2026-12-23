@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { registerActions } from "@/platform/actions";
 import type { TaskDetail } from "@/platform/ipc";
+import { useWebRunConfigs } from "@/workbench/contributions";
 import {
   CLEARER,
   deposits,
@@ -360,6 +361,15 @@ describe("the box", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("has the caret after the name before the next key comes", async () => {
+    await open(lateOrders());
+    act(() => void fireEvent.change(box(), { target: { value: "please @t now", selectionStart: 9 } }));
+    vi.spyOn(window, "requestAnimationFrame").mockReturnValue(0);
+    await key("Enter");
+    expect(box()).toHaveValue("please @Tester-1 now");
+    expect((box() as HTMLTextAreaElement).selectionStart).toBe("please @Tester-1 ".length);
+  });
+
   it("has words for Jira wait until the person confirms them", async () => {
     await open(lateOrders());
     await click(button("Where this comment goes: Team"));
@@ -400,11 +410,17 @@ describe("the box", () => {
   });
 });
 
-it("ends finished work with the way to what changed, under the Lead's last words", async () => {
+/** #52 once it is done, with its pull request in this state. */
+function finished(state: "merged" | "abandoned" = "merged"): TaskDetail {
   const of = lateOrders([]);
-  const done: TaskDetail = {
+  return {
     ...of,
-    card: { ...of.card, state: "done", sinceMs: at("15:30") },
+    card: {
+      ...of.card,
+      state: "done",
+      sinceMs: at("15:30"),
+      pullRequest: { ...of.card.pullRequest!, state },
+    },
     decisions: [],
     moves: [...of.moves!, { state: "done", atMs: at("15:30") }],
     messages: [
@@ -412,20 +428,73 @@ it("ends finished work with the way to what changed, under the Lead's last words
       say("end", "Lead", "15:30", "Merged as Version 8."),
       event("gone", "15:31", "Worktree `CRT-733` removed."),
     ],
+    landing: null,
+    workspace: { state: "reclaimed", path: null, branch: of.workspace.branch, note: null, running: null },
   };
+}
+
+it("ends finished work with the way to what changed, under the Lead's last words", async () => {
   const changes = vi.fn();
   const off = registerActions([{ id: "factory.task.changes", title: "Changes", run: ({ arg }) => changes(arg) }]);
-  const { unmount } = await open(of);
+  const { unmount } = await open(lateOrders([]));
   expect(screen.queryByRole("button", { name: "See What Changed" })).toBeNull();
   unmount();
-  await open(done);
+  await open(finished());
   const last = screen.getByRole("article", { name: "Lead, 15:30" });
   await click(within(last).getByRole("button", { name: "See What Changed" }));
   expect(changes).toHaveBeenCalledWith({ task: 52 });
   expect(screen.getAllByRole("button", { name: "See What Changed" })).toHaveLength(1);
-  // Nothing of it runs any more, so there is nothing to try.
+  // Nothing of it runs any more and the project says no way to run it, so there is nothing to try.
   expect(screen.queryByRole("button", { name: "Try It Yourself" })).toBeNull();
   off();
+});
+
+describe("trying finished work", () => {
+  const tryIt = () => screen.queryByRole("button", { name: "Try It Yourself" });
+  const dev = { id: "npm:dev", name: "dev", url: "http://localhost:5174/", running: false };
+  const browser = vi.fn();
+  const address = vi.fn();
+  let off: () => void;
+  beforeEach(() => {
+    off = registerActions([
+      { id: "factory.browser.open", title: "Browser", run: ({ arg }) => browser(arg) },
+      { id: "browser.openUrl", title: "Open", run: ({ arg }) => address(arg) },
+    ]);
+  });
+  afterEach(() => {
+    off();
+    useWebRunConfigs.setState(useWebRunConfigs.getInitialState(), true);
+  });
+
+  it("leads to the Browser view when it is merged, where the project's app can be started", async () => {
+    useWebRunConfigs.setState({ configs: [dev] });
+    await open(finished());
+    await click(tryIt()!);
+    expect(browser).toHaveBeenCalledWith({ task: null });
+    expect(address).not.toHaveBeenCalled();
+  });
+
+  it("is not offered when the work never reached the main checkout", async () => {
+    useWebRunConfigs.setState({ configs: [dev] });
+    await open(finished("abandoned"));
+    expect(screen.getByRole("button", { name: "See What Changed" })).toBeInTheDocument();
+    expect(tryIt()).toBeNull();
+  });
+
+  it("does not take the app of another task's worktree for the project's", async () => {
+    useWebRunConfigs.setState({ configs: [{ ...dev, id: "factory:50:npm:dev", running: true }] });
+    await open(finished());
+    expect(tryIt()).toBeNull();
+  });
+
+  it("opens the app of the task's own worktree while that runs", async () => {
+    useWebRunConfigs.setState({ configs: [dev] });
+    const of = finished();
+    await open({ ...of, workspace: { ...of.workspace, state: "ready", running: "http://localhost:5190/" } });
+    await click(tryIt()!);
+    expect(address).toHaveBeenCalledWith({ url: "http://localhost:5190/", focus: true });
+    expect(browser).not.toHaveBeenCalled();
+  });
 });
 
 it("knows a name being typed from an address", () => {

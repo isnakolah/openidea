@@ -6,12 +6,14 @@ import type { FactorySnapshot, JiraIssue, TaskDetail } from "@/platform/ipc";
 import type { EditorInput } from "@/workbench/contributions";
 import { keepSeen, useLooked } from "../board/updates";
 import { at } from "../sample/people";
+import { lateOrdersFailed } from "../sample/activity";
 import { decision, tableForTwo } from "../sample/table";
 import { patchAToB, INSET, PAY_FOOTER, ROOT } from "../sample/task-files";
 import { holdDecision, task41, task47, task50 } from "../sample/task-others";
 import { task42 } from "../sample/task42";
 import { usageDetail } from "../sample/usage";
 import { useFactory } from "../store";
+import { activateChanges } from "./activateChanges";
 import { ChangesPage } from "./ChangesPage";
 import { forgetPlaces } from "./changesView";
 import { rememberTicket } from "./jira";
@@ -25,6 +27,8 @@ const world = vi.hoisted(() => ({
   opened: vi.fn(),
   shown: vi.fn(),
   diff: vi.fn(),
+  work: vi.fn(),
+  file: vi.fn(async (path: string) => `now ${path}`),
   run: vi.fn(async () => true),
   place: false,
 }));
@@ -55,6 +59,8 @@ vi.mock("@/features/vcs/DiffEditor", () => ({
 vi.mock("../client", () => ({
   factoryClient: () => ({
     candidateDiff: world.diff,
+    workDiff: world.work,
+    readFile: world.file,
     ticket: async () => Promise.reject(new Error("No Jira here")),
     proof: async () => ({ mime: "text/plain", text: "", base64: null }),
   }),
@@ -68,6 +74,7 @@ beforeEach(() => {
   world.place = false;
   forgetPlaces();
   world.diff.mockResolvedValue(patchAToB);
+  world.work.mockResolvedValue({ base: "", diff: "" });
   useFactory.setState(useFactory.getInitialState(), true);
   usePlace.setState({ from: null, show: null, land: null });
 });
@@ -376,6 +383,73 @@ describe("the views of a task", () => {
   it("are not there before anything is made", () => {
     open(task47());
     expect(screen.queryByRole("navigation", { name: "Views of the task" })).toBeNull();
+  });
+});
+
+describe("work that is not handed over", () => {
+  const SERVICE = "src/Orders/OrderService.cs";
+  const patch = (path: string, ...added: string[]) =>
+    [`diff --git a/${path} b/${path}`, `--- a/${path}`, `+++ b/${path}`, `@@ -1,1 +1,${added.length + 1} @@`, " {"]
+      .concat(added.map((l) => `+${l}`))
+      .join("\n");
+  const first = patch(SERVICE, "var now = clock.Now;", "if (now > shop.ClosesAt)", "    return Refuse();");
+  const more = `${first}\n${patch("src/Shops/Shop.cs", "public TimeOnly ClosesAt;")}`;
+  const building = (over: Partial<TaskDetail> = {}): TaskDetail => {
+    const of = lateOrdersFailed();
+    return { ...of, card: { ...of.card, state: "building", candidate: null }, candidates: [], ...over };
+  };
+  const tab = () => screen.queryByRole("button", { name: /^Changes/ });
+  const last = () => world.shown.mock.lastCall![0] as DiffData;
+  let off: () => void;
+  beforeEach(() => {
+    world.work.mockResolvedValue({ base: "9e04c1d7", diff: first });
+    off = activateChanges();
+  });
+  afterEach(() => off());
+
+  it("is counted in the header and beside the task", async () => {
+    open(building());
+    expect(await within(properties()).findByText("1 file, +3 −0")).toBeInTheDocument();
+    expect(tab()).toHaveTextContent("Changes1");
+    expect(world.work).toHaveBeenCalledWith(52);
+  });
+
+  it("is not asked for once a try is handed over, nor before there is a worktree", async () => {
+    const { unmount } = open({ ...building(), candidates: lateOrdersFailed().candidates });
+    expect(tab()).toHaveTextContent("Changes3");
+    unmount();
+    const { workspace } = building();
+    open(building({ workspace: { ...workspace, state: "none", path: null } }));
+    await act(async () => {});
+    expect(world.work).not.toHaveBeenCalled();
+    expect(within(properties()).queryByText("Changes")).toBeNull();
+  });
+
+  it("reads as not finished, against where it started, with the files as they are now", async () => {
+    open(building(), {}, "changes");
+    await screen.findByRole("region", { name: "Diff" });
+    expect(screen.getByText(/^Not finished\. This is what the worktree holds so far/)).toBeInTheDocument();
+    const { path } = building().workspace;
+    expect(last()).toMatchObject({
+      left: { type: "rev", rev: "9e04c1d7" },
+      right: { type: "text", text: `now ${path}/${SERVICE}`, labelDetail: "not finished" },
+    });
+  });
+
+  it("stays as it was opened until the reader asks for what was written since", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open(building(), {}, "changes");
+    await screen.findByRole("region", { name: "Diff" });
+    const since = () => screen.queryByRole("button", { name: "Show What Was Written Since" });
+    expect(since()).toBeNull();
+    world.work.mockResolvedValue({ base: "9e04c1d7", diff: more });
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(tab()).toHaveTextContent("Changes2");
+    expect(last().chain ?? [last()]).toHaveLength(1);
+    fireEvent.click(since()!);
+    await vi.waitFor(() => expect(last().chain).toHaveLength(2));
+    expect(since()).toBeNull();
+    vi.useRealTimers();
   });
 });
 

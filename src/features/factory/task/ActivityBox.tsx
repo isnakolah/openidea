@@ -1,5 +1,14 @@
 /** The box under a task's activity: to the team, to its Jira ticket or to its pull request. */
-import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent, type RefObject } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import { toBase64 } from "@/platform/base64";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot, Member, Proof, Role, TaskDetail } from "@/platform/ipc";
@@ -211,6 +220,16 @@ export function ActivityBox({ detail, factory }: { detail: TaskDetail; factory: 
     useActivity.setState((s) => (s.focus?.task === task ? { focus: null } : s));
   }, [focus, task]);
 
+  /** Where the caret goes in words that were put in: at once when they are drawn, before the next key. */
+  const caretTo = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const at = caretTo.current;
+    if (at === null) return;
+    caretTo.current = null;
+    field.current?.focus();
+    field.current?.setSelectionRange(at, at);
+  });
+
   const write = (next: string, caret: number | null) => {
     setDraft(place, next);
     setActive(0);
@@ -218,14 +237,10 @@ export function ActivityBox({ detail, factory }: { detail: TaskDetail; factory: 
   };
   const pick = (member: Member) => {
     if (!mention) return;
-    const el = field.current;
-    const caret = el?.selectionStart ?? text.length;
+    const caret = field.current?.selectionStart ?? text.length;
     const before = `${text.slice(0, mention.from)}@${member.name} `;
+    caretTo.current = before.length;
     write(before + text.slice(caret).replace(/^ /, ""), null);
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(before.length, before.length);
-    });
   };
   const startMention = () => {
     const el = field.current;
@@ -234,9 +249,9 @@ export function ActivityBox({ detail, factory }: { detail: TaskDetail; factory: 
     if (mention) return setMention(null);
     const at = el.selectionStart;
     const lead = at === 0 || /\s/.test(text[at - 1]!) ? "@" : " @";
+    caretTo.current = at + lead.length;
     write(text.slice(0, at) + lead + text.slice(at), null);
     setMention({ from: at + lead.length - 1, query: "" });
-    requestAnimationFrame(() => el.setSelectionRange(at + lead.length, at + lead.length));
   };
 
   const added = files.length + images.length;

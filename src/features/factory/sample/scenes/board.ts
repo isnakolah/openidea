@@ -659,19 +659,9 @@ function empty(): FactorySnapshot {
   };
 }
 
-/** Work lands by pull request: a card waits in review, one asks for its ticket, one for its pull request. */
+/** Work lands by pull request: a card waits in review, the Lead looks for the ticket of one, and one asks for its pull request. */
 function PullRequests(): Scene {
   const f = tableForTwo();
-  const ticket = decision("d47", "Which ticket is “Email confirmation” for?", HM("10:40"), {
-    kind: "ticket",
-    task: 47,
-    why: "Finished work lands through a pull request, and its branch is named after the ticket. Write the key of an existing ticket. The factory never makes one.",
-    recommendation: "Link CRT-731",
-    options: [
-      { id: "link", label: "Link the Ticket", detail: "Write its key, such as CRT-719.", recommended: true },
-      { id: "stop", label: "Set It Aside", detail: "It does not start.", recommended: false },
-    ],
-  });
   const open = decision("d43", "Table plan drag is ready. Open its pull request?", HM("11:06"), {
     kind: "pullRequest",
     task: 43,
@@ -719,7 +709,11 @@ function PullRequests(): Scene {
       ...f,
       delegation: { ...f.delegation, autoLand: false, landing: { type: "pullRequest", target: null } },
       cards: [
-        card(47, { line: "Waits for its ticket.", ticket: null, hold: null }),
+        card(47, {
+          line: "The Lead is looking for its Jira ticket.",
+          ticket: null,
+          hold: { reason: "blocked", text: "The Lead is looking for its Jira ticket.", sinceMs: HM("10:40") },
+        }),
         ...f.cards.filter((c) => c.state === "planned" && c.id !== 47),
         card(44, {
           state: "review",
@@ -764,7 +758,7 @@ function PullRequests(): Scene {
         }),
         ...f.cards.filter((c) => c.state === "done"),
       ],
-      decisions: [open, ticket],
+      decisions: [open],
     },
     { open: () => useFactory.setState({ selected: 44 }) },
   );

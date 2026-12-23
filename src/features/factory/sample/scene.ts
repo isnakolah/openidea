@@ -8,7 +8,6 @@ import { toolWindowService } from "@/workbench/contributions";
 import { workScenes } from "./board";
 import { checksScenes } from "./checks";
 import { currentScene, setScene, type Scenes } from "./current";
-import { flowScenes } from "./flows";
 import { healthScenes } from "./health";
 import { besideLead } from "./lead";
 import { activityScenes } from "./scenes/activity";
@@ -25,7 +24,7 @@ import { standupScenes } from "./scenes/standup";
 import { taskScenes } from "./scenes/task";
 import { taskPageScenes } from "./scenes/taskPage";
 import { firstTalk } from "./talk";
-import { usageScenes } from "./usage";
+import { usageScenes, usedFlowScenes } from "./usage";
 import { ticketScenes } from "./ticket";
 
 const scenes: Scenes = {
@@ -36,7 +35,7 @@ const scenes: Scenes = {
   ...besideLead(taskPageScenes, Object.keys(taskPageScenes)),
   ...besideLead(changesScenes, Object.keys(changesScenes)),
   ...besideLead(checksScenes, Object.keys(checksScenes)),
-  ...besideLead(flowScenes, Object.keys(flowScenes)),
+  ...besideLead(usedFlowScenes, Object.keys(usedFlowScenes)),
   ...besideLead(usageScenes, Object.keys(usageScenes)),
   ...besideLead(ticketScenes, Object.keys(ticketScenes), { TicketOffline: firstTalk }),
   ...leadScenes,

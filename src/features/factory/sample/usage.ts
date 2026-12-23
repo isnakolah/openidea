@@ -303,6 +303,17 @@ export function usageDetail(done: number = LATER.steps.length, running = false):
 export const failedUsageDetail = (): TaskDetail =>
   withUse(lateOrdersFailed(), usageOf(EARLIER, EARLIER.steps.length, false), [answered("14:17", "14:21")]);
 
+const usedBy = (of: Scene, usage: TaskUse): Scene => ({
+  ...of,
+  tasks: { ...of.tasks, [TASK]: { ...of.tasks![TASK]!, usage } },
+});
+
+/** The Flows view, with what #52 had used by then. */
+export const usedFlowScenes: Scenes = {
+  Flow: () => usedBy(flowScenes.Flow!(), failedUsageDetail().usage!),
+  FlowLight: () => usedBy(flowScenes.FlowLight!(), lateUse()),
+};
+
 const trace = JSON.stringify({ resourceSpans: [{ scopeSpans: [{ spans: [{ name: `Task #${TASK}` }] }] }] });
 
 /** The board of every scene, with `detail` as its #52. */
