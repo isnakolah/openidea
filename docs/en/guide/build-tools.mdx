@@ -34,6 +34,26 @@ By default, builds run in the background and show progress in the status bar. Th
 
 The **Build** tool window streams the output. Compiler errors and warnings are grouped by file, appear in the Problems view and are underlined in the editor. **Stop Build** cancels a running build.
 
+### Build in the title bar
+
+**Build** has a button of its own in the title bar, beside the run control, wherever OpenIDEA finds something to build. In a project with a [software factory](/en/guide/software-factory) it builds in the place that the [place button](/en/guide/run#run-in-several-places) names: the project or the worktree of a task.
+
+The button shows how the last build of that place went, and its menu says it in words:
+
+| The menu says                                               | Meaning                                                                                      |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Up to date, built at 14:02 by you**                       | Nothing changed since the last build.                                                        |
+| **Not built. OrderService.cs changed after the last build** | A file changed. Build again to include it.                                                   |
+| **2 errors, built at 14:02 by the Builder**                 | The build failed. The first errors are listed; click one to open its line.                   |
+| **Being built by the Builder**                              | A build is running. Java builds of the IDE and Maven with several modules show a percentage. |
+
+The same menu has **Build Project**, **Rebuild Project**, **Build Before Every Run** and **Open Build Window**.
+
+- **Build Before Every Run** builds before a Cargo, Go or .NET configuration starts, if it has no **Before launch** tasks of its own and something changed since the last build. It is off at first and counts for the whole project.
+- Each folder has one build at a time. A second one waits. Only who started a build can stop it.
+- A build that an agent runs through OpenIDEA counts too. Its errors are shown, but its output is not kept. A build in a terminal outside OpenIDEA is not seen.
+- **Build Artifacts** works in the project only.
+
 ## Maven
 
 When the project has a `pom.xml`, a **Maven** tool window appears on the right. On first open, OpenIDEA imports the project with Maven in the background (effective POMs and dependency trees).
