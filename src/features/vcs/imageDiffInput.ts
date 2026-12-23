@@ -6,8 +6,9 @@ import { stagedDocumentAtPath } from "./stagedDocument";
 import { isIndex, type DiffData, type DiffSide } from "./diffInput";
 
 export function imageDiffKind(data: DiffData): "svg" | "raster" | null {
-  if (data.stagingRange || data.line !== undefined || data.context || data.annotations?.length || data.annotateLeft)
-    return null;
+  if (data.stagingRange || data.annotations?.length || data.annotateLeft) return null;
+  // Lines have a meaning here, unless the host says that it shows pictures too.
+  if (!data.pictures && (data.line !== undefined || data.context)) return null;
   const paths: string[] = [];
   for (const side of [data.left, data.middle, data.right]) {
     if (!side || (side.type === "text" && side.absent && !side.gitlinkSource)) continue;
@@ -17,7 +18,9 @@ export function imageDiffKind(data: DiffData): "svg" | "raster" | null {
     paths.push(path);
   }
   if (!paths.length) return null;
-  return paths.every(isSvgPath) ? "svg" : "raster";
+  if (!paths.every(isSvgPath)) return "raster";
+  // The text of an SVG has lines for what the context adds.
+  return data.pictures && data.context ? null : "svg";
 }
 
 const svgDataUrl = (text: string) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text);

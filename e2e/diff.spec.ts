@@ -107,7 +107,7 @@ const differences = (n: number) => (n === 1 ? "1 difference" : `${n} differences
 
 async function expectCount(page: Page, path: string, n = gitHunks(repo, path)) {
   await expect(counter(page)).toHaveText(
-    new RegExp(`^(${differences(n)}|\\d+ of ${n} differences)(?: · (?:Whitespace-only changes|\\d+ moved blocks?))?$`),
+    new RegExp(`^(${differences(n)}|\\d+ of ${differences(n)})(?: · (?:Whitespace-only changes|\\d+ moved blocks?))?$`),
   );
 }
 

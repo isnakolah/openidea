@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { setContext } from "@/platform/context";
+import { tx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { IconButton, isPopupOpen } from "@/ui";
 import { editorService } from "@/workbench/contributions";
 import type { DiffEditorProps } from "./DiffEditor";
-import { chainNeighbour, openDiff, sideFile, type DiffData } from "./diffInput";
+import { displayPath } from "./compareData";
+import { DiffFilesPopup, filesCounter } from "./DiffFilesPopup";
+import { chainEntry, chainNeighbour, chainPosition, openDiff, sideFile, type DiffData } from "./diffInput";
 import { changedChainNeighbour } from "./diffNavigation";
 import { focusedDiffNavigator, setFocusedDiffNavigator, type DiffNavigator } from "./diffNavigator";
 import { loadDiffOptions } from "./diffOptions";
@@ -68,6 +71,18 @@ export function ImageDiffHost({
     setContext("diffEditorFocus", false);
   }, [navigator]);
   const root = useRef<HTMLDivElement>(null);
+  const position = chainPosition(data);
+  const [filesAnchor, setFilesAnchor] = useState<HTMLElement | null>(null);
+  const neighbour = (dir: 1 | -1) => (
+    <IconButton
+      icon={dir === 1 ? "arrow-right" : "arrow-left"}
+      size="small"
+      title={dir === 1 ? "Compare Next File" : "Compare Previous File"}
+      shortcut={shortcutLabel(dir === 1 ? "diff.nextFile" : "diff.prevFile")}
+      disabled={!chainNeighbour(data, dir)}
+      onClick={() => navigator.file(dir)}
+    />
+  );
   useEffect(() => {
     if (root.current?.contains(document.activeElement)) {
       setFocusedDiffNavigator(navigator);
@@ -112,18 +127,37 @@ export function ImageDiffHost({
         onSource={onSource}
         toolbarActions={
           <>
-            {data.chain &&
-              ([-1, 1] as const).map((dir) => (
-                <IconButton
-                  key={dir}
-                  icon={dir === 1 ? "arrow-right" : "arrow-left"}
-                  size="small"
-                  title={dir === 1 ? "Compare Next File" : "Compare Previous File"}
-                  shortcut={shortcutLabel(dir === 1 ? "diff.nextFile" : "diff.prevFile")}
-                  disabled={!chainNeighbour(data, dir)}
-                  onClick={() => navigator.file(dir)}
-                />
-              ))}
+            {data.namesFile && <span className={styles.count}>{displayPath(data.path)}</span>}
+            {data.chain && (
+              <>
+                {neighbour(-1)}
+                {position && (
+                  <button
+                    type="button"
+                    className={styles.filesCounter}
+                    aria-haspopup="dialog"
+                    aria-expanded={!!filesAnchor}
+                    onClick={(e) => setFilesAnchor(e.currentTarget)}
+                  >
+                    {position.count === 1 ? tx("1 file") : filesCounter(position.index + 1, position.count)}
+                  </button>
+                )}
+                {position && filesAnchor && (
+                  <DiffFilesPopup
+                    chain={data.chain}
+                    current={position.index}
+                    anchor={filesAnchor}
+                    onPick={(entry) => {
+                      const target = chainEntry(data, entry);
+                      if (onNeighbour) onNeighbour(target);
+                      else void openDiff(target, { preview: true });
+                    }}
+                    onClose={() => setFilesAnchor(null)}
+                  />
+                )}
+                {neighbour(1)}
+              </>
+            )}
             {toolbarActions}
           </>
         }

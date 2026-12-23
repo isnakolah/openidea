@@ -26,6 +26,9 @@ interface Grouping {
   byModule: boolean;
 }
 
+/** IntelliJ's files counter: the shown file's place in its chain. */
+export const filesCounter = (n: number, count: number) => tx`${n}/${count} files`;
+
 const GROUPING_KEY = "openidea.vcs.diffFilesGrouping";
 
 function readGrouping(): Grouping {

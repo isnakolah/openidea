@@ -1,5 +1,53 @@
+.view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Scrolls down only: a wide table or code block scrolls by itself. */
+.document {
+  composes: surface from "../../../styles/BackgroundImage.module.css";
+  contain: strict;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden auto;
+  overflow-anchor: none;
+  padding: var(--space-4) 28px 40vh;
+  outline: none;
+  --background-image-surface: var(--bg-editor, var(--bg-app));
+  background-color: var(--background-image-surface);
+}
+.document:focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+/* A piece of the preview's document: the whole of it scrolls. */
+.document > .segment {
+  contain: none;
+  flex: none;
+  overflow: visible;
+  padding: 0;
+  background: none;
+}
+/* The document paints the glass once. */
+:global(:root[data-glass]) .document > .segment.segment {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.segment:first-child > :first-child > :first-child,
+.segment:first-child > .fold:first-child > :nth-child(2) > :first-child {
+  margin-top: 0;
+}
+
 .added,
-.removed {
+.removed,
+.unseen {
   position: relative;
   margin-inline-start: calc(-1 * var(--space-3));
   padding-inline-start: calc(var(--space-3) - 3px);
@@ -16,6 +64,13 @@
   color: var(--fg-muted);
   text-decoration: line-through;
 }
+.segment > .unseen {
+  margin-bottom: var(--space-3);
+  border-color: var(--diff-modified-stripe);
+  background: color-mix(in srgb, var(--diff-modified) 70%, transparent);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
 .added + .added,
 .removed + .removed,
 .removed + .added {
@@ -26,11 +81,120 @@
   margin-bottom: var(--space-2);
 }
 
+/* The one that the counter names. */
+.document:not(.plain) :is(.added, .removed, .unseen)[data-current] {
+  border-color: var(--accent);
+}
+
+/* The changed items of a list and rows of a table, with their stripe where a block has it. */
+.parts {
+  isolation: isolate;
+}
+.removedPart {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+li.addedPart,
+li.removedPart {
+  position: relative;
+}
+li.addedPart::before,
+li.removedPart::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline: calc(-40px - var(--space-3)) 0;
+  border-inline-start: 3px solid var(--diff-inserted-stripe);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--diff-inserted) 70%, transparent);
+}
+li.removedPart::before {
+  border-color: var(--diff-deleted-stripe);
+  background: color-mix(in srgb, var(--diff-deleted) 70%, transparent);
+}
+tr.addedPart {
+  background: color-mix(in srgb, var(--diff-inserted) 70%, transparent);
+}
+tr.removedPart {
+  background: color-mix(in srgb, var(--diff-deleted) 70%, transparent);
+}
+tr.addedPart > :first-child {
+  box-shadow: inset 3px 0 0 var(--diff-inserted-stripe);
+}
+tr.removedPart > :first-child {
+  box-shadow: inset 3px 0 0 var(--diff-deleted-stripe);
+}
+
+.document:not(.plain) li[data-current]::before {
+  border-color: var(--accent);
+}
+.document:not(.plain) tr[data-current] > :first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* As the text diff folds unchanged lines, from edge to edge. */
+.segment > .fold {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.segment > .fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 27px;
+  margin: 0 -28px var(--space-2);
+  padding: 0 var(--space-3);
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+  font-weight: 400;
+  line-height: 1.4;
+  list-style: none;
+  user-select: none;
+}
+.segment > .fold > summary::-webkit-details-marker {
+  display: none;
+}
+.segment > .fold > summary:hover,
+.segment > .fold > summary:focus-visible {
+  background: var(--bg-hover);
+  color: var(--fg-strong);
+}
+.segment > .fold > summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.segment > .fold > summary::after {
+  content: "";
+  flex: 1;
+  height: var(--space-1);
+  margin-inline-start: var(--space-2);
+  background: repeating-linear-gradient(-45deg, var(--diff-separator-wave) 0 1px, transparent 1px 5px);
+}
+.segment > .fold[open] > summary {
+  display: none;
+}
+
+.inlay {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-3);
+}
+
 /* Do not highlight: the document as it is, removed blocks left out as the text diff shows them. */
-.plain .added {
+.plain :is(.added, .unseen) {
   border-color: transparent;
   background: none;
 }
-.plain .removed {
+.plain :is(.removed, .removedPart) {
   display: none;
+}
+.plain .addedPart,
+.plain .addedPart::before {
+  border-color: transparent;
+  background: none;
+}
+.plain tr.addedPart > :first-child {
+  box-shadow: none;
 }

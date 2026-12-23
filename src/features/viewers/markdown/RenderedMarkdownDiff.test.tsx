@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DiffEditor } from "@/features/vcs/DiffEditor";
 import { diffInput } from "@/features/vcs/diffInput";
 import { registerDiffViewerProvider } from "@/features/vcs/diffViewerProviders";
@@ -47,13 +47,96 @@ describe("rendered Markdown diff", () => {
     const right = "# Title\n\nNew line.\n";
     const data = { path: "/p/README.md", left: { type: "text", text: left }, right: { type: "text", text: right } };
     const Body = renderedMarkdownDiff(data as never)!.Body!;
-    const host = { doc: (side: string) => Text.of((side === "left" ? left : right).split("\n")) } as never;
+    const host = {
+      doc: (side: string) => Text.of((side === "left" ? left : right).split("\n")),
+      changes: () => [{ left: [2, 3], right: [2, 3] }],
+    } as never;
     const { container, rerender } = render(<Body host={host} highlight="words" />);
     const doc = container.querySelector('[role="document"]')!;
     const added = doc.querySelector('[data-change="added"]')!;
     expect(added.className).not.toBe("");
     rerender(<Body host={host} highlight="none" />);
     expect(doc.className).toMatch(/plain/);
+  });
+
+  describe("a long document with two changes", () => {
+    const paragraphs = (name: string) => Array.from({ length: 10 }, (_, i) => `${name} ${i}.`);
+    const text = (first: string, second: string) =>
+      `${[...paragraphs("Top"), first, ...paragraphs("Middle"), second, ...paragraphs("End")].join("\n\n")}\n`;
+    const open = async () => {
+      render(
+        <DiffEditor
+          input={diffInput({
+            path: "/p/README.md",
+            left: { type: "text", text: text("Old one.", "Old two."), label: "Before" },
+            right: { type: "text", text: text("New one.", "New two."), label: "After" },
+          })}
+        />,
+      );
+      const doc = await screen.findByRole("document", { name: "Rendered Markdown diff" });
+      await waitFor(() => expect(doc.querySelectorAll('[data-change="added"]')).toHaveLength(2));
+      const count = () => screen.getByRole("toolbar", { name: "Diff" }).textContent;
+      await waitFor(() => expect(count()).toContain("1 of 2 differences"));
+      return { doc, count, folds: () => [...doc.querySelectorAll<HTMLDetailsElement>("details")] };
+    };
+
+    it("folds what is unchanged while Collapse Unchanged Fragments is on", async () => {
+      const { doc, folds } = await open();
+      expect(folds().map((f) => [f.open, f.querySelector("summary")!.textContent])).toEqual([
+        [false, "18 unchanged lines"],
+        [false, "16 unchanged lines"],
+        [false, "18 unchanged lines"],
+      ]);
+      expect(within(doc).getByText("Top 9.").closest("details")).toBeNull();
+      expect(within(doc).getByText("Top 8.").closest("details")).toBe(folds()[0]);
+      fireEvent.click(folds()[0]!.querySelector("summary")!);
+      await waitFor(() => expect(folds()[0]!.open).toBe(true));
+
+      // What was opened stays open after a look at the text, and folds again with the button.
+      const rendered = screen.getByRole("button", { name: "Show Rendered Markdown" });
+      fireEvent.click(rendered);
+      fireEvent.click(rendered);
+      await waitFor(() => expect(document.querySelectorAll("details[open]")).toHaveLength(1));
+      const collapse = screen.getByRole("button", { name: "Collapse Unchanged Fragments" });
+      fireEvent.click(collapse);
+      await waitFor(() => expect(document.querySelectorAll("details")).toHaveLength(0));
+      fireEvent.click(collapse);
+      await waitFor(() => expect(document.querySelectorAll("details:not([open])")).toHaveLength(3));
+      expect(doc.isConnected).toBe(false);
+    });
+
+    it("counts and marks the difference that the buttons and clicks go to", async () => {
+      const { doc, count } = await open();
+      const current = () => [...doc.querySelectorAll("[data-current]")].map((e) => e.textContent!.trim());
+      expect(current()).toEqual(["Old one.", "New one."]);
+      fireEvent.click(screen.getByRole("button", { name: "Next Difference" }));
+      await waitFor(() => expect(count()).toContain("2 of 2 differences"));
+      expect(current()).toEqual(["Old two.", "New two."]);
+      expect(document.activeElement).toBe(doc);
+      fireEvent.click(within(doc).getByText("Old one."));
+      await waitFor(() => expect(count()).toContain("1 of 2 differences"));
+      fireEvent.click(within(doc).getByText("Middle 9."));
+      await waitFor(() => expect(count()).not.toContain("1 of 2"));
+      expect(count()).toContain("2 differences");
+    });
+
+    it("offers only the options that the document follows", async () => {
+      await open();
+      const split = screen.getByRole<HTMLButtonElement>("button", { name: /^Side-by-side Viewer/ });
+      const unified = screen.getByRole<HTMLButtonElement>("button", { name: /^Unified Viewer/ });
+      expect([split, unified].map((b) => [b.disabled, b.getAttribute("aria-pressed")])).toEqual([
+        [true, "false"],
+        [true, "false"],
+      ]);
+      expect(split.getAttribute("aria-label")).toContain("turn off the rendered view first");
+      expect(screen.queryByRole("button", { name: "Synchronize Scrolling" })).toBeNull();
+      // Words are the default; the document marks whole lines.
+      expect(screen.getByLabelText("Highlighting").textContent).toContain("Highlight lines");
+      fireEvent.click(screen.getByRole("button", { name: "Show Rendered Markdown" }));
+      expect(split.disabled).toBe(false);
+      expect(split.getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByLabelText("Highlighting").textContent).toContain("Highlight words");
+    });
   });
 
   it("leaves other files' diffs alone", async () => {

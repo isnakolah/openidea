@@ -131,6 +131,19 @@
   outline: 1px solid var(--focus-ring);
   outline-offset: -1px;
 }
+/* Too little room: the name of a branch gives way to the file's. */
+.labelText {
+  flex-shrink: 1000000;
+  min-width: 4ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.label:has(> .labelText ~ .labelText) > .labelText:first-child {
+  flex-shrink: 1;
+}
+.label > .badge {
+  flex: none;
+}
 .labelFile {
   min-width: 0;
   overflow: hidden;
