@@ -527,6 +527,7 @@ factory_task                                 always             project_host bin
 factory_task_trace                           always             project_host bindings async
 factory_turn_off                             trusted            project_host bindings async
 factory_turn_on                              trusted            project_host bindings async
+factory_work_diff                            always             project_host bindings async
 file_dialog_needs_gtk                        always             desktop      bindings async
 file_trust_set                               always             project_host bindings async
 file_trust_status                            always             project_host bindings sync
