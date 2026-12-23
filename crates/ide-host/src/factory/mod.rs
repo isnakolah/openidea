@@ -20,6 +20,7 @@ mod git;
 mod landing;
 pub(crate) mod mirror;
 mod notify;
+pub(crate) mod on_word;
 mod permit;
 mod prompts;
 pub mod resources;
@@ -31,6 +32,7 @@ pub mod skills;
 mod tools;
 mod usage;
 pub mod versions;
+mod worked;
 
 use crate::Host;
 use crate::project::{Project, agent_worktrees_dir, project_key};

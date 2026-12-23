@@ -11,7 +11,7 @@ use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
     FactoryService, Listed, comments, design, erase, git, landing, mirror, now_ms, prompts, review, reviewing, serving,
-    skills, tools, usage, versions,
+    skills, tools, usage, versions, worked,
 };
 use crate::Host;
 use futures::FutureExt as _;
@@ -797,7 +797,20 @@ impl Running {
     }
 
     async fn mirror_tickets(&self, host: &Arc<Host>) -> IdeResult<()> {
-        let Some(tickets) = mirror::read(host, &self.places.root, &self.stop).await? else { return Ok(()) };
+        let root = &self.places.root;
+        let prs = mirror::pull_requests(host, root, &self.stop).await;
+        let mirrored = erase(self.mirror_with(host, prs.as_deref().unwrap_or_default())).await;
+        // What was done on the tickets the board has is found without Jira, too.
+        let seen = Arc::new(worked::read(root, self.agents_now(), prs).await?);
+        let same = seen.clone();
+        if self.factory.read(move |s| engine::worked::changes(s, &same)).await? {
+            self.factory.record(move |c| engine::worked::found(c, &seen)).await?;
+        }
+        mirrored
+    }
+
+    async fn mirror_with(&self, host: &Arc<Host>, prs: &[ide_azure_devops::AdoPrSummary]) -> IdeResult<()> {
+        let Some(tickets) = mirror::read(host, &self.places.root, prs, &self.stop).await? else { return Ok(()) };
         let same = {
             let tickets = tickets.clone();
             self.factory.read(move |s| engine::mirror::unchanged(s, &tickets)).await?

@@ -1163,7 +1163,7 @@ fn own_and_external(agents: &ide_agent::AgentManager) -> Vec<ide_agent::External
     all
 }
 
-fn own_tasks(agents: &ide_agent::AgentManager) -> Vec<ide_agent::AgentTask> {
+pub(super) fn own_tasks(agents: &ide_agent::AgentManager) -> Vec<ide_agent::AgentTask> {
     let name = format!("factory-setup-{}", uuid::Uuid::new_v4());
     let all = agents.subscribe_as(&name, Arc::new(|_| {}));
     agents.unsubscribe(&name);
