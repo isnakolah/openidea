@@ -5,13 +5,13 @@ import { createRoot } from "react-dom/client";
 import { create } from "zustand";
 import { useTx } from "@/platform/i18n";
 import type { Decision, DecisionKind, DecisionOption } from "@/platform/ipc";
-import { Button, Icon, IconButton, Input, Popup, tooltipAttrs } from "@/ui";
+import { Button, Icon, IconButton, Popup, tooltipAttrs } from "@/ui";
 import { PopupDocument } from "@/ui/popupDocument";
 import { notifications } from "@/workbench/contributions";
 import { ErrorBoundary } from "@/workbench/ErrorBoundary";
 import { isFixed } from "../board/model";
 import { setDraft, useFactory } from "../store";
-import { answerDecision, inOrder, suggestedTicket, ticketKey, wantsTicket, wantsWords } from "./decide";
+import { answerDecision, inOrder, wantsWords } from "./decide";
 import { duration, useNow } from "./format";
 import styles from "./NeedsBadge.module.css";
 import { LinkedText, TaskRef } from "./ui";
@@ -260,21 +260,20 @@ interface WordsProps {
   onCancel: () => void;
 }
 
-/** What the answer needs said: what should change, or the key of a ticket. Unsent words are kept. */
+/** What the answer needs said: what should change. Unsent words are kept. */
 function Words({ decision, option, busy, onSend, onCancel }: WordsProps) {
   const tx = useTx();
-  const ticket = wantsTicket(option);
   const place = draftOf(decision, option);
-  const text = useFactory((s) => s.drafts[place]) ?? (ticket ? suggestedTicket(decision) : "");
+  const text = useFactory((s) => s.drafts[place]) ?? "";
   const [wrong, setWrong] = useState(false);
-  const hint = ticket ? tx("Write the key of a ticket, such as CRT-719.") : tx("Say what should change.");
+  const hint = tx("Say what should change.");
   const write = (words: string) => {
     setWrong(false);
     setDraft(place, words);
   };
   const send = () => {
     if (busy) return;
-    const note = ticket ? ticketKey(text) : text.trim();
+    const note = text.trim();
     if (note) onSend(note);
     else setWrong(true);
   };
@@ -286,32 +285,20 @@ function Words({ decision, option, busy, onSend, onCancel }: WordsProps) {
         send();
       }}
     >
-      {ticket ? (
-        <Input
-          autoFocus
-          mono
-          aria-label={option.label}
-          invalid={wrong}
-          placeholder={hint}
-          value={text}
-          onChange={(e) => write(e.target.value)}
-        />
-      ) : (
-        <textarea
-          autoFocus
-          rows={2}
-          aria-label={tx(option.label)}
-          aria-invalid={wrong || undefined}
-          placeholder={hint}
-          value={text}
-          onChange={(e) => write(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-            e.preventDefault();
-            send();
-          }}
-        />
-      )}
+      <textarea
+        autoFocus
+        rows={2}
+        aria-label={tx(option.label)}
+        aria-invalid={wrong || undefined}
+        placeholder={hint}
+        value={text}
+        onChange={(e) => write(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          send();
+        }}
+      />
       {wrong && (
         <p className={styles.wrong} role="alert">
           {hint}

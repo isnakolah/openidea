@@ -132,33 +132,6 @@ describe("the question", () => {
     expect(act.mock.calls[0]![0]).toMatchObject({ option: "changes", note: "Only for tables of six" });
   });
 
-  it("offers the ticket the factory suggests and takes only a key", async () => {
-    const which = decision(paymentRule.id, "Which ticket is it for?", at("10:00"), {
-      kind: "ticket",
-      task: 50,
-      recommendation: "Link CRT-731",
-      options: [
-        { id: "link", label: "Link the Ticket", detail: null, recommended: true },
-        { id: "stop", label: "Set It Aside", detail: null, recommended: false },
-      ],
-    });
-    const next = { ...factory, decisions: [which] };
-    setScene({ factory: next });
-    useFactory.setState({ factory: next });
-    const act = vi.spyOn(sampleClient, "act");
-    render(<Bell />);
-    fireEvent.click(screen.getByRole("button", { name: "Needs your decision" }));
-    fireEvent.click(answer("Link the Ticket"));
-    expect(screen.getByRole("textbox")).toHaveValue("CRT-731");
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "the late orders" } });
-    fireEvent.click(answer("Link the Ticket"));
-    expect(screen.getByRole("alert")).toHaveTextContent("Write the key of a ticket, such as CRT-719.");
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "crt-719" } });
-    fireEvent.click(answer("Link the Ticket"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(act.mock.calls[0]![0]).toMatchObject({ option: "link", note: "CRT-719" });
-  });
-
   it("shows the question as it stands now when it changed before the answer", async () => {
     vi.spyOn(sampleClient, "act").mockImplementationOnce(async () => {
       setScene({

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tx } from "@/platform/i18n";
 import type { PullRequest } from "@/platform/ipc";
-import { suggestedTicket, ticketKey } from "./decide";
 import { pullRequestLine } from "./pullRequest";
 
 const pr = (over: Partial<PullRequest> = {}): PullRequest => ({
@@ -38,21 +37,5 @@ describe("a pull request's line", () => {
   it("says only that it is settled", () => {
     expect(pullRequestLine(pr({ state: "merged", approvals: 2 }), tx)).toBe("PR 8768 · merged");
     expect(pullRequestLine(pr({ state: "abandoned" }), tx)).toBe("PR 8768 · abandoned");
-  });
-});
-
-describe("a ticket's key", () => {
-  it("is written as Jira writes it", () => {
-    expect(ticketKey(" crt-719 ")).toBe("CRT-719");
-    expect(ticketKey("PROJ2-12")).toBe("PROJ2-12");
-  });
-
-  it("is refused when it can't be one", () => {
-    for (const text of ["", "CRT", "CRT-", "CRT-0", "719", "table plan", "CRT 719"]) expect(ticketKey(text)).toBeNull();
-  });
-
-  it("is taken from the factory's suggestion", () => {
-    expect(suggestedTicket({ recommendation: "Link CRT-731" })).toBe("CRT-731");
-    expect(suggestedTicket({ recommendation: null })).toBe("");
   });
 });

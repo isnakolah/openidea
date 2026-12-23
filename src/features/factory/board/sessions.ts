@@ -2,8 +2,9 @@
 import { tx } from "@/platform/i18n";
 import type { Decision, FactorySnapshot, Member } from "@/platform/ipc";
 import type { SessionQuestion, SessionWork, SessionWorkService } from "@/workbench/contributions";
-import { answerDecision, inOrder, ticketKey, wantsTicket, wantsWords } from "../shared/decide";
+import { answerDecision, inOrder, wantsWords } from "../shared/decide";
 import { duration, now } from "../shared/format";
+import { worded, wordedAll } from "../shared/hostWords";
 import { personLabel } from "../shared/ui";
 import { useFactory } from "../store";
 import { isFixed, waitingDecisions } from "./model";
@@ -20,18 +21,16 @@ export function proposedIn(diff: string | null): string | null {
 function questionOf(d: Decision): SessionQuestion {
   const options = inOrder(d.options);
   return {
-    question: d.question,
-    why: [d.why, d.recommendation].filter(Boolean).join(" ") || null,
+    question: worded(d.question),
+    why: wordedAll(d.why, d.recommendation) || null,
     options,
     proposed: proposedIn(d.diff),
     waited: () => duration(now() - d.askedMs),
     answer: async (id, words) => {
       const option = options.find((o) => o.id === id) ?? options.find(wantsWords);
       if (!option) throw new Error(tx("Choose one of the answers."));
-      if (wantsTicket(option) && !ticketKey(words ?? ""))
-        throw new Error(tx("Write the key of a ticket, such as CRT-719."));
       if (wantsWords(option) && !words) throw new Error(tx("Say what should change."));
-      const outcome = await answerDecision(d, option.id, wantsTicket(option) ? ticketKey(words!) : words);
+      const outcome = await answerDecision(d, option.id, words);
       if (outcome === "stale")
         throw new Error(
           tx("The question changed before your answer arrived, so nothing was decided. This is how it stands now."),

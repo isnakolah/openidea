@@ -3,11 +3,11 @@ import clsx from "clsx";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import { registerKeyClaim } from "@/platform/keymap";
-import type { Decision, DecisionOption, FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
+import type { Decision, FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
 import { Button, Icon, tooltipAttrs } from "@/ui";
 import { notifications, writeInTalk } from "@/workbench/contributions";
 import { talkId } from "../place/context";
-import { answerDecision, inOrder, suggestedTicket, ticketIn, wantsTicket, wantsWords } from "../shared/decide";
+import { answerDecision, inOrder, wantsWords } from "../shared/decide";
 import { CodeText, LinkedText } from "../shared/ui";
 import { loadTask, setDraft, useFactory } from "../store";
 import { openTask } from "../task/open";
@@ -237,10 +237,6 @@ function Answers({ decision, later, onLeave, onStay }: AnswersProps) {
     opener.current = null;
   }, [writing]);
   const options = inOrder(decision.options);
-  const suggested = suggestedTicket(decision);
-  const ticket = options.some(wantsTicket);
-  // A ticket the record already names is one press away.
-  const asIs = (o: DecisionOption) => !wantsWords(o) || (wantsTicket(o) && suggested !== "");
 
   const answer = async (option: string, note: string | null) => {
     if (busy) return;
@@ -258,30 +254,19 @@ function Answers({ decision, later, onLeave, onStay }: AnswersProps) {
       });
   };
 
-  if (writing !== null) {
-    const forTicket = ticket && writing !== "changes";
+  if (writing !== null)
     return (
       <Words
         place={draftOf(decision, writing)}
-        hint={
-          forTicket
-            ? tx("Write the ticket's key, such as CRT-719")
-            : writing === OWN
-              ? tx("Your answer")
-              : tx("Say what should change.")
-        }
+        hint={writing === OWN ? tx("Your answer") : tx("Say what should change.")}
         busy={busy}
-        onSend={(text) => {
-          const key = forTicket ? ticketIn(text) : null;
-          void (key ? answer("link", key) : answer(writing === "changes" ? writing : OWN, text));
-        }}
+        onSend={(text) => void answer(writing, text)}
         onCancel={() => {
           opener.current = writing;
           setWriting(null);
         }}
       />
     );
-  }
   return (
     <div ref={answers} className={styles.answers}>
       {options.map((o, i) => (
@@ -292,12 +277,12 @@ function Answers({ decision, later, onLeave, onStay }: AnswersProps) {
           variant={i === 0 ? "primary" : "secondary"}
           title={o.detail ?? undefined}
           disabled={busy}
-          onClick={() => (asIs(o) ? void answer(o.id, wantsTicket(o) ? suggested : null) : setWriting(o.id))}
+          onClick={() => (wantsWords(o) ? setWriting(o.id) : void answer(o.id, null))}
         >
-          {wantsTicket(o) && suggested ? tx`Link ${suggested}` : o.label}
+          {o.label}
         </Button>
       ))}
-      {options.every(asIs) && (
+      {!options.some(wantsWords) && (
         <Button size="small" variant="ghost" data-answer={OWN} disabled={busy} onClick={() => setWriting(OWN)}>
           Other…
         </Button>
