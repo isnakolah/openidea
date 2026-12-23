@@ -39,6 +39,14 @@
   --filled: 100%;
 }
 
+.glyph.failed {
+  --ring: var(--danger);
+}
+
+.glyph.stands {
+  --ring: var(--warning);
+}
+
 .chip {
   display: inline-flex;
   flex: none;
@@ -51,9 +59,4 @@
   color: var(--fg);
   font-size: var(--fs-small);
   white-space: nowrap;
-}
-
-.waits {
-  color: var(--warning);
-  font-weight: 600;
 }

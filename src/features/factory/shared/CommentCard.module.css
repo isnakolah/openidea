@@ -15,14 +15,19 @@
 
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: var(--space-0-5) var(--space-1-5);
   min-height: 28px;
-  padding: 0 10px;
+  box-sizing: border-box;
+  padding: 3px 10px;
   border-bottom: 1px solid var(--border);
 }
 
+/* Where it was written goes on in a second row when it has no room beside who wrote it. */
 .header > strong {
+  flex: none;
+  max-width: calc(100% - 48px);
   overflow: hidden;
   color: var(--fg-strong);
   font-weight: 600;
@@ -42,7 +47,8 @@
 
 .tag {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: var(--space-1);
   margin-left: 2px;
@@ -50,7 +56,14 @@
   font-size: var(--fs-small);
 }
 
+.tag > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tag > i {
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -67,6 +80,15 @@
 
 .tag[data-tone="ok"] > i {
   background: var(--success);
+}
+
+.where {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-left: auto;
 }
 
 .source {
@@ -104,6 +126,7 @@ button.source:focus-visible {
   outline-offset: 1px;
 }
 
+/* The longest of them: it is cut. */
 .file {
   display: flex;
   min-width: 0;
@@ -228,6 +251,7 @@ button.source:focus-visible {
   display: flex;
   flex: none;
   align-items: center;
+  --icon-color: var(--fg-secondary);
 }
 
 .lead {

@@ -1,46 +1,4 @@
 /* One message */
-.message {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  line-height: 1.45;
-}
-
-.body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 3px;
-  min-width: 0;
-}
-
-.body > header {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1-5);
-  line-height: 18px;
-}
-
-.body > header > b {
-  color: var(--fg-strong);
-  font-weight: 600;
-}
-
-.body > header > time {
-  color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
-}
-
-.mine > .body {
-  align-items: flex-end;
-}
-
-.mine > .body > header {
-  flex-direction: row-reverse;
-}
-
 .text {
   color: var(--fg-strong);
   overflow-wrap: anywhere;
@@ -51,13 +9,6 @@
 
 .text:not(:last-child) {
   margin-bottom: 3px;
-}
-
-.mine .text {
-  max-width: 88%;
-  padding: 6px 10px;
-  border-radius: 10px 10px 3px 10px;
-  background: var(--bg-selected);
 }
 
 .delivery code,
@@ -75,13 +26,8 @@
   opacity: 0;
 }
 
-.mine .more {
-  right: auto;
-  left: 0;
-}
-
-.message:hover .more,
-.message:focus-within .more,
+.say:hover .more,
+.say:focus-within .more,
 .moreOpen {
   opacity: 1;
 }
@@ -209,10 +155,6 @@
 .delivery {
   flex-wrap: wrap;
   align-items: center;
-}
-
-.mine .delivery {
-  justify-content: flex-end;
 }
 
 .fact > svg,
@@ -379,10 +321,6 @@
   color: var(--fg);
   font-size: var(--fs-small);
   line-height: 17px;
-}
-
-.mine .access {
-  align-self: stretch;
 }
 
 .asked {
@@ -676,11 +614,13 @@
   font-size: var(--fs-tiny);
 }
 
-/* In a task's activity: face and name, and under the name what was said and brought */
+/* Face and name, and under the name what was said and brought */
 .say {
+  position: relative;
+  display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0;
+  line-height: 1.45;
 }
 
 .say > header {

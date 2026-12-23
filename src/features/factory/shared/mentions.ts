@@ -1,3 +1,4 @@
+import { tx } from "@/platform/i18n";
 import type { Member } from "@/platform/ipc";
 
 /** What a message says besides its words: who it asks, which tasks it names, and its code. */
@@ -67,13 +68,20 @@ export const mentionsOf = (text: string): string[] => [
   ...new Set(piecesOf(text).flatMap((p) => (p.type === "mention" ? [p.text] : []))),
 ];
 
+/** A member's name as the person reads it: "Builder 2" by its role, a specialist's own name as it is. */
+export function memberWord(label: string): string {
+  const [, role, number = ""] =
+    /^(Lead|Builder|Tester|Designer|Architect|Reviewer|Specialist)( \d+)?$/.exec(label) ?? [];
+  return role ? tx(role) + number : label;
+}
+
 /**
  * How a member is called where everybody speaks for themself: "Builder" while there is one, else
- * "Builder 2". Text to translate.
+ * "Builder 2". In the person's language.
  */
 export function calledIn(name: string, members: readonly Member[]): string {
   const member = members.find((m) => m.name === name);
-  if (!member) return name.replace(/-/g, " ");
+  if (!member) return memberWord(name.replace(/-/g, " "));
   const alone = !members.some((m) => m !== member && m.role === member.role && m.state !== "gone");
-  return alone ? member.label.replace(/ \d+$/, "") : member.label;
+  return memberWord(alone ? member.label.replace(/ \d+$/, "") : member.label);
 }

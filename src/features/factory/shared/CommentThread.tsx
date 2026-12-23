@@ -1,13 +1,25 @@
 /** A comment of a task with what the person does under it: an answer, a draft to post, own words to change. */
 import clsx from "clsx";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useTx } from "@/platform/i18n";
 import type { TaskComment, TaskCommentDraft, TaskDetail } from "@/platform/ipc";
 import { Button, Icon, Spinner } from "@/ui";
 import { isFixed } from "../board/model";
 import { setDraft, useFactory } from "../store";
+import { focusBox, rewrite, sourceOf } from "../task/activityState";
 import {
+  answeredIn,
   authorOf,
+  canSend,
   changeDraft,
   discardDraft,
   draftPlace,
@@ -22,10 +34,11 @@ import {
   viewOf,
   type CommentBox,
 } from "./comments";
-import { CommentCard } from "./CommentCard";
+import { CommentCard, type CommentCardView } from "./CommentCard";
 import styles from "./CommentThread.module.css";
 import { MessageText, Say, TeamLine } from "./Message";
 import { useMembers, WrittenText } from "./MessageText";
+import { reveal } from "./reveal";
 import { RoleFace } from "./RoleFace";
 import { useSendKey } from "./sendKey";
 import { roleOf } from "./ui";
@@ -45,9 +58,24 @@ function useBoxKeys(send: () => void, leave: () => void) {
   };
 }
 
+/** A box that opens takes the keyboard and comes into view with its buttons. */
+function useOpened(field: RefObject<HTMLTextAreaElement | null>, mode: string) {
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    if (el.form) reveal(el.form);
+  }, [field, mode]);
+}
+
 interface BoxProps {
   detail: TaskDetail;
   comment: TaskComment;
+}
+
+interface CommentThreadProps extends BoxProps {
+  /** How the comment is drawn, where that is not its card. */
+  draw?: (view: CommentCardView, under: ReactNode) => ReactNode;
 }
 
 function ReplyBox({ detail, comment: c, mode }: BoxProps & { mode: "reply" | "team" }) {
@@ -58,12 +86,11 @@ function ReplyBox({ detail, comment: c, mode }: BoxProps & { mode: "reply" | "te
   const text = useFactory((s) => s.drafts[place] ?? "");
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => field.current?.focus(), [mode]);
+  useOpened(field, mode);
   const team = mode === "team";
   /** A comment of the person's own that is not there yet. */
   const fresh = !c.text;
   const checked = isChecked(detail, members);
-  const canSend = !c.own && c.source !== "teamReview" && checked && c.sentMs === null && c.draft === null;
   const close = () => setCommentBox(task, null);
   const send = async () => {
     const words = text.trim();
@@ -73,9 +100,7 @@ function ReplyBox({ detail, comment: c, mode }: BoxProps & { mode: "reply" | "te
     setBusy(false);
   };
   const onKeyDown = useBoxKeys(() => void send(), close);
-  // Under the person's own comment the answer is to whoever wrote last.
-  const other = c.own ? c.replies.findLast((r) => !r.own) : undefined;
-  const who = authorOf(other ?? c, members).split(" ")[0]!;
+  const who = authorOf(answeredIn(c) ?? c, members).split(" ")[0]!;
   const placeholder = team ? tx("A note for the team (optional)") : fresh ? tx("Your comment") : tx`Reply to ${who}`;
   const hint = team
     ? tx("The team does the work and drafts the reply. You confirm it here")
@@ -103,7 +128,7 @@ function ReplyBox({ detail, comment: c, mode }: BoxProps & { mode: "reply" | "te
                 ? tx("Reply on the Pull Request")
                 : tx("Reply to the Reviewer")}
           </button>
-          {canSend && (
+          {canSend(detail, c, members) && (
             <button type="button" aria-pressed={team} onClick={() => openReply(task, c, "team")}>
               <Icon name="people" size={14} />
               {tx("Send to the Team")}
@@ -141,7 +166,7 @@ function EditBox({ detail, comment: c, reply }: BoxProps & { reply: string | nul
   const [text, setText] = useState(before);
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => field.current?.focus(), []);
+  useOpened(field, "edit");
   const close = () => setCommentBox(task, null);
   const save = async () => {
     const next = text.trim();
@@ -233,6 +258,11 @@ function Decide({ detail, comment: c, draft }: BoxProps & { draft: TaskCommentDr
     setAsked(false);
   };
   const post = (resolve: boolean) => void run(() => postDraft(task, c, resolve));
+  const discard = async () => {
+    const gone = await discardDraft(task, c, (words) => rewrite(task, sourceOf(c), words));
+    // A comment of the person's own goes with its words; the box it was written in has the keyboard then.
+    if (gone && !c.text) focusBox(task);
+  };
   return (
     <>
       {draft.failed && !busy && (
@@ -258,7 +288,7 @@ function Decide({ detail, comment: c, draft }: BoxProps & { draft: TaskCommentDr
         <Button size="small" disabled={busy} onClick={() => changeDraft(task, c)}>
           Change
         </Button>
-        <Button size="small" variant="ghost" disabled={busy} onClick={() => void run(() => discardDraft(task, c))}>
+        <Button size="small" variant="ghost" disabled={busy} onClick={() => void run(discard)}>
           Discard
         </Button>
         {busy && <Spinner size={14} />}
@@ -322,6 +352,8 @@ function useKept(open: unknown) {
     if (was.current === open) return;
     was.current = open;
     const el = root.current;
+    const draft = el?.querySelector("[data-draft]");
+    if (draft) reveal(draft);
     if (!el || el.contains(document.activeElement) || document.activeElement !== document.body) return;
     const next = ["[data-draft] button", "[data-action='reply']", "footer button", "article button"];
     const found = next.flatMap((s) => el.querySelector<HTMLElement>(s) ?? []);
@@ -330,7 +362,13 @@ function useKept(open: unknown) {
   return root;
 }
 
-export function CommentThread({ detail, comment: c }: BoxProps) {
+const drawCard: NonNullable<CommentThreadProps["draw"]> = (view, under) => (
+  <CommentCard view={view}>{under}</CommentCard>
+);
+
+export function CommentThread({ detail, comment: c, draw = drawCard }: CommentThreadProps) {
+  // What `viewOf` writes follows the language.
+  useTx();
   const members = useMembers();
   const reading = useFactory((s) => s.factory != null && isFixed(s.factory));
   const box = useCommentBox((s) => {
@@ -348,7 +386,7 @@ export function CommentThread({ detail, comment: c }: BoxProps) {
       {!c.text && draft ? (
         <Fresh detail={detail} comment={c} draft={draft} box={box} />
       ) : (
-        <CommentCard view={viewOf(detail, c, members, box !== null, reading)}>{under}</CommentCard>
+        draw(viewOf(detail, c, members, box !== null, reading), under)
       )}
     </div>
   );

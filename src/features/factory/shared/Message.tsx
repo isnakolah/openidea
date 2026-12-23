@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { memo, useContext, useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { writeClipboardText } from "@/platform/clipboard";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import {
   type Decision,
   type Delivery,
@@ -19,10 +19,12 @@ import {
   type Message,
   type Proof,
   type ProofKind,
+  type Role,
   type TaskDetail,
 } from "@/platform/ipc";
 import { Button, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import { act, useFactory } from "../store";
+import { answerWord } from "./decide";
 import { clock, duration, useStamp } from "./format";
 import { proofFailed, proofInFull, proofName, proofResult } from "./proof-name";
 import { calledIn, linkTo } from "./mentions";
@@ -399,7 +401,8 @@ function DecisionRecord({ decision }: { decision: Decision }) {
   const tx = useTx();
   const stamp = useStamp();
   const waiting = decision.state === "waiting";
-  const answer = decision.options.find((o) => o.id === decision.answer)?.label ?? decision.answer;
+  const chosen = decision.options.find((o) => o.id === decision.answer);
+  const answer = chosen ? answerWord(chosen.label) : decision.answer;
   return (
     <section className={clsx(styles.record, waiting && styles.recordWaiting)}>
       <header>
@@ -411,7 +414,7 @@ function DecisionRecord({ decision }: { decision: Decision }) {
         <dd>{decision.question}</dd>
         {waiting ? (
           <>
-            <dt>{tx("Sent")}</dt>
+            <dt>{t("factory.sent")}</dt>
             <dd>{stamp(decision.askedMs)}</dd>
             <dt>{tx("Meanwhile")}</dt>
             <dd>
@@ -444,7 +447,7 @@ function DecisionRecord({ decision }: { decision: Decision }) {
           className={styles.link}
           onClick={() => void executeAction("factory.task.decision", { decision: decision.id })}
         >
-          {tx("Open the decision")}
+          {tx("Open the Decision")}
         </button>
       )}
     </section>
@@ -590,7 +593,7 @@ function Earlier({ message }: { message: Message }) {
   return (
     <div className={styles.earlier}>
       <button type="button" className={styles.link} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? tx("Hide earlier wording") : tx("Show earlier wording")}
+        {open ? tx("Hide Earlier Wording") : tx("Show Earlier Wording")}
       </button>
       {open && message.earlier.map((text) => <p key={text}>{text}</p>)}
     </div>
@@ -692,6 +695,8 @@ function Carried({
 export interface MessageViewProps {
   message: Message;
   members: readonly Member[];
+  /** The message right above: what answers that one does not quote it. */
+  above?: string;
   /** Under the message, for the view that shows it. */
   children?: ReactNode;
 }
@@ -731,7 +736,40 @@ function Words({ message, editing, onDone }: { message: Message; editing: boolea
   );
 }
 
-export const MessageView = memo(function MessageView({ message, members, children }: MessageViewProps) {
+interface RowProps {
+  role: Role | "person";
+  who: string;
+  /** Beside the name. */
+  at: string | null;
+  side?: ReactNode;
+  menu?: ReactNode;
+  tone?: "waiting" | "soft";
+  message?: string;
+  children: ReactNode;
+}
+
+/** A face and a name on one line, and under the name what they say. */
+function Row({ role, who, at, side, menu, tone, message, children }: RowProps) {
+  return (
+    <article
+      className={clsx(styles.say, tone === "waiting" && styles.sayWaiting, tone === "soft" && styles.saySoft)}
+      data-message={message}
+      data-tone={tone}
+      aria-label={at === null ? who : `${who}, ${at}`}
+    >
+      <header>
+        <RoleFace role={role} title={who} />
+        <b>{who}</b>
+        {at !== null && <time>{at}</time>}
+        {side && <small>{side}</small>}
+        {menu}
+      </header>
+      <div className={styles.said}>{children}</div>
+    </article>
+  );
+}
+
+export const MessageView = memo(function MessageView({ message, members, above, children }: MessageViewProps) {
   const tx = useTx();
   const stamp = useStamp();
   const [editing, setEditing] = useState(false);
@@ -743,28 +781,21 @@ export const MessageView = memo(function MessageView({ message, members, childre
   const who = you ? tx("You") : member?.role === "lead" ? tx("Lead") : tx("The team");
   return (
     <People.Provider value={members}>
-      <article
-        className={clsx(styles.message, you && styles.mine)}
-        data-message={message.id}
-        aria-label={`${who}, ${stamp(message.atMs)}`}
+      <Row
+        role={you ? "person" : (member?.role ?? roleOf(message.author))}
+        who={who}
+        at={stamp(message.atMs)}
+        side={message.editedMs !== null && tx`edited ${stamp(message.editedMs)}`}
+        menu={<MessageMenu message={message} onEdit={() => setEditing(true)} />}
+        message={message.id}
       >
-        <div className={styles.body}>
-          <header>
-            <b>{who}</b>
-            <time>
-              {stamp(message.atMs)}
-              {message.editedMs !== null && ` · ${tx`edited ${stamp(message.editedMs)}`}`}
-            </time>
-            <MessageMenu message={message} onEdit={() => setEditing(true)} />
-          </header>
-          {answered && <Answered message={answered} />}
-          <Words message={message} editing={editing} onDone={() => setEditing(false)} />
-          <Earlier message={message} />
-          <Carried message={message} detail={detail}>
-            {children}
-          </Carried>
-        </div>
-      </article>
+        {answered && answered.id !== above && <Answered message={answered} />}
+        <Words message={message} editing={editing} onDone={() => setEditing(false)} />
+        <Earlier message={message} />
+        <Carried message={message} detail={detail}>
+          {children}
+        </Carried>
+      </Row>
     </People.Provider>
   );
 });
@@ -772,12 +803,23 @@ export const MessageView = memo(function MessageView({ message, members, childre
 // ------------------------------------------------------------------------------------- in a task's activity
 
 /** One line under a message: a check once somebody has it, a beating dot while nobody does. */
-export function TeamLine({ waits, onOpen, children }: { waits?: boolean; onOpen?: () => void; children: ReactNode }) {
+export function TeamLine({
+  waits,
+  tip = "Show the answer",
+  onOpen,
+  children,
+}: {
+  waits?: boolean;
+  /** What `onOpen` does. */
+  tip?: string;
+  onOpen?: () => void;
+  children: ReactNode;
+}) {
   return (
     <div className={clsx(styles.line, waits && styles.lineWaits)} data-waits={waits || undefined}>
       {waits ? <i aria-hidden="true" /> : <Icon name="check" size={12} />}
       {onOpen ? (
-        <button type="button" className={styles.word} onClick={onOpen} {...tooltipAttrs("Show the answer")}>
+        <button type="button" className={styles.word} onClick={onOpen} {...tooltipAttrs(tip)}>
           {children}
         </button>
       ) : (
@@ -841,29 +883,19 @@ export function Say({ author, atMs, side, menu, tone, message, children }: SayPr
   const members = useMembers();
   const who = tx(calledIn(author, members));
   const role = author === "You" ? "person" : (members.find((m) => m.name === author)?.role ?? roleOf(author));
-  const at = atMs === null ? null : stamp(atMs);
   return (
     <Named.Provider value>
-      <article
-        className={clsx(
-          styles.message,
-          styles.say,
-          tone === "waiting" && styles.sayWaiting,
-          tone === "soft" && styles.saySoft,
-        )}
-        data-message={message}
-        data-tone={tone}
-        aria-label={at === null ? who : `${who}, ${at}`}
+      <Row
+        role={role}
+        who={who}
+        at={atMs === null ? null : stamp(atMs)}
+        side={side}
+        menu={menu}
+        tone={tone}
+        message={message}
       >
-        <header>
-          <RoleFace role={role} />
-          <b>{who}</b>
-          {at !== null && <time>{at}</time>}
-          {side && <small>{side}</small>}
-          {menu}
-        </header>
-        <div className={styles.said}>{children}</div>
-      </article>
+        {children}
+      </Row>
     </Named.Provider>
   );
 }

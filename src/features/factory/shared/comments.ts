@@ -5,7 +5,7 @@
 import { create } from "zustand";
 import { executeAction } from "@/platform/actions";
 import { writeClipboardText } from "@/platform/clipboard";
-import { tx } from "@/platform/i18n";
+import { t, tx } from "@/platform/i18n";
 import type {
   FactoryAction,
   FactoryReceipt,
@@ -48,7 +48,7 @@ const said = (title: string, undo?: () => void) =>
     level: "info",
     title,
     userInitiated: true,
-    ...(undo ? { actions: [{ label: tx("Undo"), run: undo }] } : {}),
+    ...(undo ? { actions: [{ label: tx("Undo"), undo: true, run: undo }] } : {}),
   });
 
 /** A change of a comment. One that was refused may have left a reason on it, so the task is read again. */
@@ -102,8 +102,25 @@ export async function postOnPullRequest(task: number, text: string): Promise<boo
   return true;
 }
 
-export const discardDraft = (task: number, comment: TaskComment) =>
-  change(task, { type: "commentDiscard", task, comment: comment.id });
+/**
+ * Throws the words that wait away, with an Undo. A reply goes back into the box under its comment; a
+ * comment of the person's own has none, so `putBack` says where its words go.
+ */
+export async function discardDraft(
+  task: number,
+  comment: TaskComment,
+  putBack?: (words: string) => void,
+): Promise<boolean> {
+  const words = comment.draft?.text ?? "";
+  if (!(await change(task, { type: "commentDiscard", task, comment: comment.id }))) return false;
+  const back = () => {
+    if (!comment.text) return putBack?.(words);
+    setDraft(draftPlace(comment.id), words);
+    setCommentBox(task, { comment: comment.id, mode: "reply" });
+  };
+  said(comment.text ? tx("The reply is discarded.") : tx("The comment is discarded."), words ? back : undefined);
+  return true;
+}
 
 /** Puts the words that wait back into a box. They stay as they are until the new ones are sent. */
 export function changeDraft(task: number, comment: TaskComment): void {
@@ -119,6 +136,8 @@ const THREAD: Record<TaskThreadStatus, string> = {
   closed: "Closed",
 };
 const THREADS = Object.keys(THREAD) as TaskThreadStatus[];
+const threadWord = (status: TaskThreadStatus) =>
+  status === "active" ? t("factory.thread.active") : tx(THREAD[status]);
 const isClosed = (status: TaskThreadStatus | null) =>
   status === "resolved" || status === "wontFix" || status === "closed";
 
@@ -138,13 +157,13 @@ export async function setThread(
     if (now && was) void setThread(task, now, was, true);
   };
   const undo = undone || !was ? undefined : back;
-  if (comment.source === "teamReview") return said(tx`The note is ${tx(THREAD[status])}.`, undo);
+  if (comment.source === "teamReview") return said(tx`The note is ${threadWord(status)}.`, undo);
   said(
     status === "resolved"
       ? tx("Resolved on the pull request.")
       : status === "active" && isClosed(was)
         ? tx("Reopened on the pull request.")
-        : tx`The thread is ${tx(THREAD[status])} on the pull request.`,
+        : tx`The thread is ${threadWord(status)} on the pull request.`,
     undo,
   );
 }
@@ -185,7 +204,7 @@ export function refOf(detail: TaskDetail, source: TaskComment["source"]): { labe
   const { card } = detail;
   if (source === "jira") {
     const key = card.ticket ?? card.mirror?.key;
-    return key ? { label: key, open: () => void executeAction("jira.ticket.openByKey", key) } : null;
+    return key ? { label: key, open: () => void executeAction("factory.ticket.open", key) } : null;
   }
   const all = card.mirror?.pullRequests ?? [];
   const reviewed = card.review && { id: card.review.pullRequest, url: card.review.url };
@@ -206,6 +225,7 @@ export function askAboutComment(detail: TaskDetail, comment: TaskComment, member
           : tx`${who} in the team's review`,
     text: comment.text,
     task: detail.card.id,
+    what: "comment",
   });
 }
 
@@ -215,7 +235,12 @@ const STATE: Record<
   TaskCommentState,
   { label: string; tone: CommentCardView["state"]["tone"]; mark?: CommentMark | null }
 > = {
-  new: { label: "New", tone: "info" },
+  new: {
+    get label() {
+      return t("factory.new");
+    },
+    tone: "info",
+  },
   waitsForYou: { label: "Waits for you", tone: "warn" },
   atWork: { label: "Being worked on", tone: "info", mark: "work" },
   answered: { label: "Answered", tone: "muted" },
@@ -233,6 +258,10 @@ export function authorOf(c: Pick<TaskComment | TaskCommentReply, "author" | "rol
   return c.role ? tx(calledIn(c.author, members)) : c.author;
 }
 
+/** Whom an answer under a comment is to: under the person's own, to whoever wrote there last. */
+export const answeredIn = (c: TaskComment): TaskComment | TaskCommentReply | undefined =>
+  c.own ? c.replies.findLast((r) => !r.own) : c;
+
 /** On somebody else's pull request the person waits for its author, and others review it too. */
 const IN_REVIEW: Partial<Record<TaskCommentState, string>> = {
   posted: "Waits for the author",
@@ -240,9 +269,9 @@ const IN_REVIEW: Partial<Record<TaskCommentState, string>> = {
 };
 
 function stateOf(c: TaskComment, review: boolean): CommentCardView["state"] {
-  if (c.state === "closed" && c.thread) return { label: tx(THREAD[c.thread]), tone: "ok", note: c.doing };
+  if (c.state === "closed" && c.thread) return { label: threadWord(c.thread), tone: "ok", note: c.doing };
   const theirs = review ? IN_REVIEW[c.state] : undefined;
-  if (theirs) return { label: tx(theirs), tone: "muted", note: null };
+  if (theirs) return { label: tx(theirs), tone: "muted", note: null, mark: null };
   const { label, tone, mark } = STATE[c.state];
   const word =
     c.state === "posted"
@@ -272,7 +301,7 @@ function moreOf(detail: TaskDetail, c: TaskComment): CommentAction[] {
     for (const [i, status] of THREADS.entries())
       out.push({
         id: `thread-${status}`,
-        label: tx(THREAD[status]),
+        label: threadWord(status),
         checked: status === c.thread,
         run: () => void setThread(task, c, status),
         ...(i === 0 ? { heading: c.source === "teamReview" ? tx("Note status") : tx("Thread status") } : {}),
@@ -328,6 +357,15 @@ function openLine(detail: TaskDetail, c: TaskComment): void {
 export const isChecked = (detail: TaskDetail, members: readonly Member[]) =>
   !detail.card.mirror && !detail.card.review && members.some((m) => m.role === "lead" && m.state !== "gone");
 
+/** Whether the team can be given the comment. One it asks the person about is with the team already. */
+export const canSend = (detail: TaskDetail, c: TaskComment, members: readonly Member[]) =>
+  !c.own &&
+  c.source !== "teamReview" &&
+  c.sentMs === null &&
+  c.draft === null &&
+  c.state !== "waitsForYou" &&
+  isChecked(detail, members);
+
 /** What the Reviewer called the comment the person sent, on a pull request under review. */
 function tagOf(detail: TaskDetail, c: TaskComment): CommentCardView["tag"] {
   const thread = /^pr:\d+:(\d+):/.exec(c.id)?.[1];
@@ -373,12 +411,12 @@ export function viewOf(
             ? { label: tx("Mentions you"), tone: "info" }
             : tagOf(detail, c),
     thread: c.thread && {
-      status: tx(THREAD[c.thread]),
+      status: threadWord(c.thread),
       closed: isClosed(c.thread),
       tip:
         c.source === "teamReview"
           ? tx("The note's status")
-          : tx`The thread's status on the pull request: ${tx(THREAD[c.thread])}`,
+          : tx`The thread's status on the pull request: ${threadWord(c.thread)}`,
     },
     body: c.text,
     replies: c.replies.map((r) => ({
@@ -397,10 +435,7 @@ export function viewOf(
           ? tx("Reply in Jira, after the team has checked it")
           : tx("Reply on the pull request, after the team has checked it"),
     reply: answers ? () => openReply(task, c, "reply") : undefined,
-    sendToTeam:
-      answers && !c.own && c.source !== "teamReview" && c.sentMs === null && isChecked(detail, members)
-        ? () => openReply(task, c, "team")
-        : undefined,
+    sendToTeam: answers && canSend(detail, c, members) ? () => openReply(task, c, "team") : undefined,
     askLead: answers && c.text ? () => askAboutComment(detail, c, members) : undefined,
     resolve: threaded && !isClosed(c.thread) ? () => void setThread(task, c, "resolved") : undefined,
     reopen: threaded && isClosed(c.thread) ? () => void setThread(task, c, "active") : undefined,

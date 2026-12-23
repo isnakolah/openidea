@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "@/platform/i18n";
 import type { DeliveryState } from "@/platform/ipc";
 import { at, builder1, lead } from "../sample/people";
 import { setScene } from "../sample/scene";
@@ -23,7 +24,7 @@ afterEach(() => {
 
 const options = [
   { id: "decline", label: "Decline", detail: null, recommended: false },
-  { id: "changes", label: "Ask for changes", detail: null, recommended: false },
+  { id: "changes", label: "Ask for Changes", detail: null, recommended: false },
   { id: "allow", label: "Allow", detail: null, recommended: true },
 ];
 
@@ -57,7 +58,7 @@ describe("a message", () => {
     render(<MessageView message={m} members={[]} />);
     expect(screen.getByText(/edited 10:02/)).toBeInTheDocument();
     expect(screen.queryByText("Try 125 %")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show earlier wording" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Earlier Wording" }));
     expect(screen.getByText("Try 125 %")).toBeInTheDocument();
   });
 
@@ -83,13 +84,45 @@ describe("a message", () => {
     expect(screen.queryByRole("img", { name: "Done" })).toBeNull();
   });
 
+  it("has the face, the name and the time of who speaks, the person's like the others", () => {
+    for (const [author, name] of [
+      ["Lead", "Lead"],
+      ["You", "You"],
+    ] as const) {
+      render(<MessageView message={say(author, author, "10:00", "Good.")} members={[lead]} />);
+      const row = screen.getByRole("article");
+      expect(row).toHaveTextContent(`${name}10:00`);
+      expect(row.querySelector("svg")).not.toBeNull();
+      cleanup();
+    }
+  });
+
+  it("quotes what it answers only when that is not right above", () => {
+    const asked = say("q", "You", "10:00", "What is late?");
+    const answer = say("a", "Lead", "10:01", "Nothing.", { replyTo: "q" });
+    useFactory.setState({ factory: tableForTwo({ leadTalk: [asked, answer] }) });
+    const { rerender } = render(<MessageView message={answer} members={[lead]} above="other" />);
+    expect(screen.getByRole("article")).toHaveTextContent("What is late?");
+    rerender(<MessageView message={answer} members={[lead]} above="q" />);
+    expect(screen.getByRole("article")).not.toHaveTextContent("What is late?");
+  });
+
+  it("links the tickets the board knows", () => {
+    const f = tableForTwo();
+    const cards = f.cards.map((c, i) => (i === 0 ? { ...c, ticket: "CRT-733" } : c));
+    useFactory.setState({ factory: { ...f, cards } });
+    render(<MessageView message={say("t", "Lead", "10:00", "CRT-733 and UTF-8 moved.")} members={[lead]} />);
+    expect(screen.getByRole("button", { name: "CRT-733" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "UTF-8" })).toBeNull();
+  });
+
   it("folds a very long one and opens it again", () => {
     const text = Array.from({ length: 60 }, (_, i) => `- item ${i}`).join("\n");
     render(<MessageView message={say("l", "Lead", "10:00", text)} members={[]} />);
     expect(screen.queryByText("item 59")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show More" }));
     expect(screen.getByText("item 59")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Show Less" })).toHaveAttribute("aria-expanded", "true");
   });
 
   it("has a menu whose link leads back to it", () => {
@@ -142,6 +175,14 @@ describe("the dock's keys", () => {
 describe("in a task's activity", () => {
   const team = [lead, builder1];
   beforeEach(() => useFactory.setState({ factory: tableForTwo({ members: team }) }));
+
+  it("names whom a message asks in the person's language", async () => {
+    await setLocale("zh");
+    render(<TeamMessage message={say("t", "Lead", "10:00", "@You and @Tester please look.")} />);
+    expect(screen.getByRole("article")).toHaveTextContent("@你 and @测试者 please look.");
+    cleanup();
+    await setLocale("en");
+  });
 
   it("everybody speaks under their own name, and a mention keeps it", () => {
     render(<TeamMessage message={say("t", "Builder-1", "10:00", "@Lead the deposit changes a rule.")} />);

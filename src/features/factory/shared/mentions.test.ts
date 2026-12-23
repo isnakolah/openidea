@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLocale } from "@/platform/i18n";
 import { builder1, builder2, lead } from "../sample/people";
-import { calledIn, linkTo, mentionsOf, piecesOf } from "./mentions";
+import { calledIn, linkTo, memberWord, mentionsOf, piecesOf } from "./mentions";
 
 describe("mentions", () => {
   it("finds who a message asks, each once", () => {
@@ -41,4 +42,17 @@ it("calls a member by the role while nobody shares it", () => {
   expect(calledIn("Builder-1", [lead, builder1, builder2])).toBe("Builder 1");
   expect(calledIn("Builder-1", [lead, builder1, { ...builder2, state: "gone" }])).toBe("Builder");
   expect(calledIn("Builder-7", [lead])).toBe("Builder 7");
+});
+
+describe("the names of the team", () => {
+  afterEach(() => setLocale("en"));
+
+  it("follow the person's language, but for a name somebody was given", async () => {
+    expect(memberWord("Builder 2")).toBe("Builder 2");
+    await setLocale("zh");
+    expect(calledIn(builder2.name, [lead, builder1, builder2])).toBe("构建者 2");
+    expect(calledIn(builder1.name, [lead, builder1])).toBe("构建者");
+    expect(memberWord("Payment Expert")).toBe("Payment Expert");
+    expect(memberWord("Builder Bob")).toBe("Builder Bob");
+  });
 });

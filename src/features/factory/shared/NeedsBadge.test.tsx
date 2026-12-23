@@ -29,10 +29,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** As a card shows it: while its question waits. */
+/** As a card shows it, under its menu and its name: while its question waits. */
 function Bell({ onPress }: { onPress?: () => void }) {
   const waiting = useFactory((s) => s.factory?.decisions.find((d) => d.id === paymentRule.id));
-  return <div onClick={onPress}>{waiting && <NeedsBadge decision={waiting} />}</div>;
+  return (
+    <div onClick={onPress} data-card={50}>
+      <div>
+        <button type="button">More actions</button>
+      </div>
+      <button type="button">Card deposits</button>
+      <div>{waiting && <NeedsBadge decision={waiting} />}</div>
+    </div>
+  );
 }
 
 const bell = () => screen.getByRole("button", { name: "Needs your permission" });
@@ -76,7 +84,7 @@ describe("the question", () => {
     const names = within(dialog)
       .getAllByRole("button")
       .map((b) => b.textContent);
-    expect(names.slice(-3)).toEqual(["Allow for #50 only", "Ask for changes", "Decline"]);
+    expect(names.slice(-3)).toEqual(["Allow for #50 Only", "Ask for Changes", "Decline"]);
     // A key still held from opening it must not answer.
     expect(document.activeElement).toBe(within(dialog).getByRole("heading"));
   });
@@ -96,18 +104,20 @@ describe("the question", () => {
     const act = vi.spyOn(sampleClient, "act");
     const pressed = vi.fn();
     open(pressed);
-    fireEvent.click(answer("Allow for #50 only"));
+    fireEvent.click(answer("Allow for #50 Only"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(act).toHaveBeenCalledWith({ type: "decide", decision: "d50", revision: 1, option: "allow", note: null });
     expect(currentScene()!.factory!.decisions).toEqual([]);
     expect(notify).not.toHaveBeenCalled();
     expect(pressed).not.toHaveBeenCalled();
+    // The bell is gone with its question: the card's name has the keyboard, and Enter opens it.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Card deposits" })));
   });
 
   it("asks for the words first, and keeps them when it is closed", async () => {
     const act = vi.spyOn(sampleClient, "act");
     open();
-    fireEvent.click(answer("Ask for changes"));
+    fireEvent.click(answer("Ask for Changes"));
     expect(document.activeElement).toBe(screen.getByRole("textbox"));
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
     expect(screen.getByRole("alert")).toHaveTextContent("Say what should change.");
@@ -115,9 +125,9 @@ describe("the question", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Only for tables of six" } });
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     fireEvent.click(bell());
-    fireEvent.click(answer("Ask for changes"));
+    fireEvent.click(answer("Ask for Changes"));
     expect(screen.getByRole("textbox")).toHaveValue("Only for tables of six");
-    fireEvent.click(answer("Ask for changes"));
+    fireEvent.click(answer("Ask for Changes"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(act.mock.calls[0]![0]).toMatchObject({ option: "changes", note: "Only for tables of six" });
   });
@@ -128,8 +138,8 @@ describe("the question", () => {
       task: 50,
       recommendation: "Link CRT-731",
       options: [
-        { id: "link", label: "Link the ticket", detail: null, recommended: true },
-        { id: "stop", label: "Set it aside", detail: null, recommended: false },
+        { id: "link", label: "Link the Ticket", detail: null, recommended: true },
+        { id: "stop", label: "Set It Aside", detail: null, recommended: false },
       ],
     });
     const next = { ...factory, decisions: [which] };
@@ -138,13 +148,13 @@ describe("the question", () => {
     const act = vi.spyOn(sampleClient, "act");
     render(<Bell />);
     fireEvent.click(screen.getByRole("button", { name: "Needs your decision" }));
-    fireEvent.click(answer("Link the ticket"));
+    fireEvent.click(answer("Link the Ticket"));
     expect(screen.getByRole("textbox")).toHaveValue("CRT-731");
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "the late orders" } });
-    fireEvent.click(answer("Link the ticket"));
+    fireEvent.click(answer("Link the Ticket"));
     expect(screen.getByRole("alert")).toHaveTextContent("Write the key of a ticket, such as CRT-719.");
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "crt-719" } });
-    fireEvent.click(answer("Link the ticket"));
+    fireEvent.click(answer("Link the Ticket"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(act.mock.calls[0]![0]).toMatchObject({ option: "link", note: "CRT-719" });
   });

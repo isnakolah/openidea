@@ -2,7 +2,7 @@
 import clsx from "clsx";
 import { createContext, Fragment, useContext, useMemo, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import { openExternalUrl } from "@/platform/openUrl";
 import type { Member, TaskState } from "@/platform/ipc";
 import { Icon, tooltipAttrs } from "@/ui";
@@ -19,7 +19,7 @@ import {
   type Item,
   type Span,
 } from "./message-blocks";
-import { calledIn } from "./mentions";
+import { calledIn, memberWord } from "./mentions";
 import styles from "./MessageText.module.css";
 import { codeName } from "./proof-name";
 import { inOneVoice } from "./voice";
@@ -80,11 +80,33 @@ function Person({ name }: { name: string }) {
   );
 }
 
+/** "CRT-741", as a link when the board knows a ticket of that key. */
+function TicketKey({ name }: { name: string }) {
+  const known = useFactory(
+    ({ factory }) =>
+      factory?.cards.some((c) => c.ticket === name || c.mirror?.key === name) ||
+      factory?.tickets?.some((t) => t.key === name),
+  );
+  if (!known) return name;
+  return (
+    <button
+      type="button"
+      className={styles.link}
+      onClick={() => void executeAction("factory.ticket.open", { key: name })}
+    >
+      {name}
+    </button>
+  );
+}
+
 /** "@Builder-1" as people say it: "@Builder", or "@Builder 1" when there are more. */
 function Mention({ name }: { name: string }) {
+  const tx = useTx();
   const members = useMembers();
   return (
-    <span className={styles.mention}>@{members.some((m) => m.name === name) ? calledIn(name, members) : name}</span>
+    <span className={styles.mention}>
+      @{name === "You" ? tx("You") : members.some((m) => m.name === name) ? calledIn(name, members) : memberWord(name)}
+    </span>
   );
 }
 
@@ -109,6 +131,16 @@ function FileChip({ name, href }: { name: string; href?: string }) {
 /** A short name breaks nowhere, not even at its hyphens. */
 const keeps = (code: string) => code.length <= 24 && styles.whole;
 
+/** Marked as code. In a task's activity only its letters say so. */
+function Code({ text }: { text: string }) {
+  const named = useContext(Named);
+  return (
+    <code className={clsx(styles.code, !named && styles.washed, keeps(text))} {...codeInFull(text)}>
+      {codeName(text)}
+    </code>
+  );
+}
+
 function SpanView({ span: s }: { span: Span }) {
   switch (s.type) {
     case "bold":
@@ -130,11 +162,7 @@ function SpanView({ span: s }: { span: Span }) {
         </del>
       );
     case "code":
-      return (
-        <code className={clsx(styles.code, keeps(s.text))} {...codeInFull(s.text)}>
-          {codeName(s.text)}
-        </code>
-      );
+      return <Code text={s.text} />;
     case "name":
       return (
         <code className={clsx(styles.name, keeps(s.text))} {...tooltipAttrs(s.full, undefined, true)}>
@@ -150,6 +178,8 @@ function SpanView({ span: s }: { span: Span }) {
       );
     case "person":
       return <Person name={s.text} />;
+    case "ticket":
+      return <TicketKey name={s.text} />;
     case "mention":
       return <Mention name={s.text} />;
     case "file":
@@ -170,7 +200,7 @@ function Words({ spans }: { spans: readonly Span[] }) {
     const span = spans[i]!;
     const next = spans[i + 1];
     const stop =
-      next?.type === "text" && (span.type === "task" || span.type === "message") && /^[.,;:!?)]+/.exec(next.text);
+      next?.type === "text" && ["task", "ticket", "message"].includes(span.type) && /^[.,;:!?)]+/.exec(next.text);
     if (!stop) {
       out.push(<SpanView key={i} span={span} />);
       continue;
@@ -382,7 +412,7 @@ export function MessageBody({ text, own }: { text: string; own?: boolean }) {
       {start && (
         <button type="button" className={styles.unfold} aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon name={open ? "chevron-up" : "chevron-down"} size={14} />
-          {open ? tx("Show less") : tx("Show more")}
+          {open ? tx("Show Less") : tx("Show More")}
         </button>
       )}
     </div>
@@ -404,7 +434,7 @@ function useHeld(blocks: readonly Block[] | undefined): string {
   ].filter((p) => p !== false);
   const last = parts.pop();
   if (last === undefined) return tx("and more text");
-  return parts.length ? tx`and ${parts.join(", ")} and ${last}` : tx`and ${last}`;
+  return parts.length ? tx`and ${parts.join(t("factory.listComma"))} and ${last}` : tx`and ${last}`;
 }
 
 /**
