@@ -125,7 +125,7 @@ describe("own corrections", () => {
     );
     useSetup.setState({ step: "check" });
     render(<SetupTab />);
-    await press(/^Not sure/);
+    await press(/^Not Sure/);
     expect(sent()).toEqual([[7, { type: "unsure", correction: "attach-7c2e1d0" }]]);
     expect(blockers(useSetup.getState().setup!)).toEqual([]);
     expect(screen.getByText("Left to the Lead")).toBeTruthy();

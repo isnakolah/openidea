@@ -1,7 +1,7 @@
 /** The one review: everything the factory assumed, corrected here and accepted once. */
 import { useState } from "react";
 import { executeAction } from "@/platform/actions";
-import { tx, useTx } from "@/platform/i18n";
+import { t, tx, useTx } from "@/platform/i18n";
 import type { Limits, Plan, Role, RoleSetup, Setup } from "@/platform/ipc";
 import { Button, Dialog, Icon, Kbd, SegmentedControl, T } from "@/ui";
 import { day, dollars } from "../shared/format";
@@ -77,7 +77,7 @@ export function Review({ setup }: { setup: Setup }) {
   const cards = planned(setup);
   const stops = blockers(setup);
   const paths = (list: string[]) =>
-    list.length ? <span className={styles.mono}>{list.join(", ")}</span> : tx("Nothing");
+    list.length ? <span className={styles.mono}>{list.join(", ")}</span> : t("factory.nothing");
   const skipped = setup.questions.length;
   const replaced = setup.files.filter((f) => f.exists);
   const folder = commonFolder(setup.files.map((f) => f.path));
@@ -127,7 +127,7 @@ export function Review({ setup }: { setup: Setup }) {
                       {paths(delegation.byRequest)}, {tx("approved by the Lead")}
                     </>
                   ) : (
-                    tx("Nothing")
+                    t("factory.nothing")
                   ),
                 ],
                 [
@@ -138,7 +138,7 @@ export function Review({ setup }: { setup: Setup }) {
                       {(delegation.protected.length > 0 || delegation.alwaysAsk.length === 0) &&
                         paths(delegation.protected)}
                       {delegation.protected.length > 0 && delegation.alwaysAsk.length > 0 && "; "}
-                      {delegation.alwaysAsk.map((a) => tx(a)).join(", ")}
+                      {delegation.alwaysAsk.map((a) => tx(a)).join(t("factory.listComma"))}
                       <br />
                       {tx("Any change here comes to you.")}
                     </span>
@@ -333,14 +333,14 @@ export function Review({ setup }: { setup: Setup }) {
       <Foot
         buttons={
           <>
-            <Button onClick={() => void executeAction("factory.setup.later")}>Save and decide later</Button>
+            <Button onClick={() => void executeAction("factory.setup.later")}>Save and Decide Later</Button>
             <Button
               variant="primary"
               disabled={busy || stops.length > 0}
               title={stops.join(" ")}
               onClick={() => void start()}
             >
-              Start the factory
+              Start the Factory
               <Kbd binding="Meta+Enter" className={styles.key} />
             </Button>
           </>
@@ -468,7 +468,7 @@ function PlanDialog({ plan, onClose }: { plan: Plan; onClose: () => void }) {
           {LINES.map(([key, label]) => (
             <label key={key} className={styles.field}>
               <span>
-                {tx(label)} <span className={styles.tiny}>{tx("One per line")}</span>
+                {tx(label)} <span className={styles.tiny}>{t("factory.onePerLine")}</span>
               </span>
               <textarea
                 className={styles.idea}

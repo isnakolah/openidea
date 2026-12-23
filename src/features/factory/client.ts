@@ -13,6 +13,7 @@ import type {
   FactoryReceipt,
   FactoryRestorePreview,
   FactorySnapshot,
+  FactoryWorkDiff,
   JiraDossier,
   JiraTransitionOutcome,
   Health,
@@ -59,6 +60,8 @@ export interface FactoryClient {
   /** A recorded run of an API flow, with everything its steps sent and got. */
   flowRun(digest: string): Promise<FactoryFlowRun>;
   candidateDiff(task: number, letter: string, against: string | null): Promise<string>;
+  /** What the worktree of a task changes so far, before it is handed over. */
+  workDiff(task: number): Promise<FactoryWorkDiff>;
   /** What the checks of a candidate covered; `null` when none of them left a report. */
   coverage(task: number, letter: string): Promise<FactoryCoverage | null>;
   /** The text of a file of a task's checkout. */
@@ -112,6 +115,7 @@ const hostClient: FactoryClient = {
   proof: (digest) => call(commands.factoryProof(digest)),
   flowRun: (digest) => call(commands.factoryFlowRun(digest)),
   candidateDiff: (task, letter, against) => call(commands.factoryCandidateDiff(task, letter, against)),
+  workDiff: (task) => call(commands.factoryWorkDiff(task)),
   coverage: (task, letter) => call(commands.factoryCoverage(task, letter)),
   readFile: (path) => call(commands.fsReadText(path)),
   restorePreview: (version) => call(commands.factoryRestorePreview(version)),

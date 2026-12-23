@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { choosePath } from "@/platform/choosePath";
-import { tx, useTx } from "@/platform/i18n";
+import { t, tx, useTx } from "@/platform/i18n";
 import type { FoundTask, Setup, Source, SourceState } from "@/platform/ipc";
 import { Button, Checkbox, Icon, Input, ProgressBar, Spinner, T } from "@/ui";
 import { bytes } from "../shared/format";
@@ -74,7 +74,7 @@ function SourceStatus({ source }: { source: Source }) {
   return (
     <span className={styles.status}>
       <Icon name={icon} size={14} className={tone} />
-      {tx(word)}
+      {source.state === "waiting" ? t("factory.next") : tx(word)}
     </span>
   );
 }
@@ -257,7 +257,7 @@ export function Reading({ setup, onBackground }: { setup: Setup; onBackground: (
                 Cancel
               </Button>
               <Button variant="primary" onClick={onBackground}>
-                Continue in background
+                Continue in Background
               </Button>
             </>
           )

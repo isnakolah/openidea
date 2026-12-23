@@ -124,9 +124,9 @@ export function Findings({ setup }: { setup: Setup }) {
       <Foot
         buttons={
           <>
-            <Button onClick={() => void executeAction("factory.setup.later")}>Save and decide later</Button>
+            <Button onClick={() => void executeAction("factory.setup.later")}>Save and Decide Later</Button>
             <Button variant="primary" onClick={() => useSetup.setState({ step: "review" })}>
-              Continue to the review
+              Continue to the Review
             </Button>
           </>
         }
@@ -254,7 +254,7 @@ function Ask({ setup, correction: c }: { setup: Setup; correction: Correction })
             <kbd className={styles.key}>2</kbd>
           </Button>
           <Button size="small" disabled={busy} onClick={() => void leaveToLead(c)}>
-            Not sure
+            Not Sure
             <kbd className={styles.key}>3</kbd>
           </Button>
           <span className={styles.tiny}>
