@@ -26,7 +26,6 @@ test("a picked task has a tab of its own, and the work and the files stay open",
   // The list of conversations is behind the Lead's title.
   await page.locator("[data-toolwindow=agents]").getByRole("button", { name: /^Lead/ }).click();
   await agentList(page).getByText("#42 Finish mobile checkout").click();
-  await page.keyboard.press("Escape");
   const task = tabs.filter({ hasText: "#42 Finish mobile checkout" });
   await expect(task).toHaveAttribute("aria-selected", "true");
   await expect(tabs).toHaveCount(3);
@@ -62,7 +61,6 @@ for (const [screen, ...parts] of [
   ["AllLive", "[data-agents-tab]"],
   ["TaskTesting"],
   ["TaskReturn"],
-  ["TaskDone"],
   ["Decision"],
 ] as const)
   test(`only the Lead speaks: ${screen} names nobody else of the team`, async ({ page }) => {

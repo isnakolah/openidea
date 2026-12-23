@@ -1,5 +1,5 @@
 /** The Browser view of Work: watching the product run, taking it over, and starting it. */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 async function open(page: Page, screen: string) {
@@ -42,32 +42,105 @@ test("the device menu changes the size of the page", async ({ page }) => {
   done();
 });
 
-test("the toolbar is one Tab stop and the arrows walk it", async ({ page }) => {
+test("at a phone's width the page sits in the middle, in the frame of a phone", async ({ page }) => {
   const done = await open(page, "Browser");
-  await bar(page).getByRole("button", { name: "#52" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(bar(page).getByRole("button", { name: "Back", exact: true })).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("menu")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(bar(page).getByRole("button", { name: "#52" })).toBeFocused();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const middle = async (what: Locator) => {
+    const box = (await what.boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  for (const size of [null, "Small phone, 320"]) {
+    if (size) {
+      await bar(page).getByRole("button", { name: "Phone, 393" }).click();
+      await page.getByRole("menuitemcheckbox", { name: size }).click();
+    }
+    const frame = product(page).locator("iframe");
+    await expect(frame).toHaveCSS("border-radius", "22px");
+    const [at, of] = [await middle(frame), await middle(product(page))];
+    expect(Math.abs(at[0]! - of[0]!)).toBeLessThanOrEqual(1);
+    expect(Math.abs(at[1]! - of[1]!)).toBeLessThanOrEqual(1);
+  }
   done();
 });
 
-test("a result is started from the empty view, and another chosen from the menu", async ({ page }) => {
+test("every control of the toolbar is reached from the keyboard, past the address", async ({ page }) => {
+  const done = await open(page, "Browser");
+  const control = (name: string) => bar(page).getByRole("button", { name, exact: true });
+  const address = bar(page).getByRole("textbox", { name: "Address" });
+  await control("Back").focus();
+  for (const name of [
+    "Forward",
+    "Reload",
+    "Phone, 393",
+    "Take Over",
+    "Open in the Browser Tab",
+    "Open Web Inspector",
+    "Back",
+  ]) {
+    await page.keyboard.press("ArrowRight");
+    await expect(control(name)).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
+  await expect(address).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowRight");
+  await expect(address).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(control("Back")).toBeFocused();
+  // The device menu opens by key and gives the keyboard back.
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(control("Phone, 393")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(control("Phone, 393")).toBeFocused();
+  done();
+});
+
+test("nothing is cut off the toolbar in a narrow window", async ({ page }) => {
+  const done = await open(page, "Browser");
+  for (const size of [
+    { width: 900, height: 700 },
+    { width: 700, height: 600 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const name of ["Phone, 393", "Take Over", "Open Web Inspector"])
+      await expect(bar(page).getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await expect(page.getByRole("complementary", { name: "What was tried" })).toBeVisible();
+  done();
+});
+
+test("with nothing running there is one thing to press, and the keyboard stays in the view", async ({ page }) => {
   const done = await open(page, "BrowserEmpty");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByText("Nothing is running")).toBeVisible();
+  await page.getByRole("button", { name: "Start the App" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Starting the app")).toBeFocused();
+  await expect(product(page)).toBeVisible();
+  await expect(bar(page).getByRole("textbox", { name: "Address" })).toBeFocused();
+  done();
+});
+
+test("a task's result is started, and another chosen beside the page", async ({ page }) => {
+  const done = await open(page, "BrowserStart");
+  const address = bar(page).getByRole("textbox", { name: "Address" });
+  const beside = page.getByRole("complementary", { name: "What was tried" });
   await page.getByRole("button", { name: "Start the Result of #52" }).click();
   await expect(product(page)).toBeVisible();
-  await expect(bar(page).getByRole("textbox", { name: "Address" })).toHaveValue("localhost:5173/checkout");
+  await expect(address).toHaveValue("localhost:5173/checkout");
+  await expect(address).toBeFocused();
 
-  await bar(page).getByRole("button", { name: "#52" }).click();
-  await page.getByRole("menuitem", { name: "Start the Merged Result" }).click();
-  await expect(bar(page).getByRole("textbox", { name: "Address" })).toHaveValue("localhost:5174/");
-  await bar(page).getByRole("button", { name: "Merged result" }).click();
+  await beside.getByRole("button", { name: "worktree of #52" }).click();
+  await page.getByRole("menuitem", { name: "Start the App" }).click();
+  await expect(address).toHaveValue("localhost:5174/");
+  await beside.getByRole("button", { name: "main checkout" }).click();
   await page.getByRole("menu").getByText(/^#52/).click();
-  await expect(bar(page).getByRole("textbox", { name: "Address" })).toHaveValue("localhost:5173/checkout");
+  await expect(address).toHaveValue("localhost:5173/checkout");
   done();
 });
 

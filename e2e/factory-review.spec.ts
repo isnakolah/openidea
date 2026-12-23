@@ -44,6 +44,56 @@ test("drafts are kept, dropped and changed, then sent with a vote", async ({ pag
   await expect(page.locator("[data-thread]")).toHaveCount(4);
   await expect(page.locator("[data-thread]", { hasText: "Return an empty list here." })).toBeVisible();
   await expect(merge(page)).toHaveText("3 comments open");
+  // The keyboard is with the line that says it was sent.
+  await expect(page.getByText(/^Sent to Azure DevOps at/)).toBeFocused();
+  done();
+});
+
+test("the page takes the keyboard from its card, and Escape goes back to the board", async ({ page }) => {
+  const done = await open(page, "Review");
+  await page.getByRole("button", { name: "Back to the Board" }).click();
+  const card = page.getByRole("button", { name: "Show allergens on the menu", exact: true });
+  await card.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-review='8790'] [data-task-scroll]")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-review='8790']")).toBeHidden();
+  await expect(card).toBeVisible();
+  done();
+});
+
+test("a comment that is being written goes along with Send", async ({ page }) => {
+  const done = await open(page, "Review");
+  await page.getByRole("button", { name: "Write a Comment" }).click();
+  await page.getByRole("textbox", { name: "Your comment" }).fill("Can the kitchen see this too?");
+  await page.getByRole("button", { name: "Send 4 Comments" }).click();
+  await expect(page.locator("[data-thread]", { hasText: "Can the kitchen see this too?" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Your comment" })).toHaveCount(0);
+  done();
+});
+
+test("a deleted comment hands the keyboard to its neighbour", async ({ page }) => {
+  const done = await open(page, "ReviewSent");
+  await page
+    .locator("[data-thread='pr:8790:312:1']")
+    .getByRole("button", { name: "More for This Comment" })
+    .press("Enter");
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator("[data-thread]")).toHaveCount(3);
+  await expect(page.locator("[data-thread='pr:8790:313:1']")).toBeFocused();
+  done();
+});
+
+test("the facts beside it are shown in full", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const done = await open(page, "Review");
+  const aside = page.getByRole("complementary", { name: "Properties" });
+  for (const text of ["Comments drafted", "Validation passed, 14:52", "None of yours open"]) {
+    const value = aside.getByText(text, { exact: true });
+    await expect(value).toBeVisible();
+    expect(await value.evaluate((el) => el.scrollWidth <= el.clientWidth), text).toBe(true);
+  }
   done();
 });
 
@@ -51,7 +101,8 @@ test("the threads are resolved until it can be merged", async ({ page }) => {
   const done = await open(page, "ReviewSent");
   await expect(page.getByText("Replied to you", { exact: true })).toBeVisible();
   const active = page.locator("[data-thread][data-state=active]");
-  for (const left of [2, 1, 0]) {
+  // Three of the person's own and one of another reviewer.
+  for (const left of [3, 2, 1, 0]) {
     await active.first().getByRole("button", { name: "Resolve", exact: true }).click();
     await expect(active).toHaveCount(left);
   }
@@ -85,6 +136,7 @@ test("the box says where a comment goes, and Enter sends it", async ({ page }) =
   await page.getByRole("textbox", { name: "Ask the Reviewer about this pull request" }).fill("Is it worth an enum?");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "Activity" })).toContainText("Is it worth an enum?");
+  await expect(page.getByText("Is it worth an enum?")).toBeInViewport({ ratio: 1 });
   await expect(page.locator("[data-thread]")).toHaveCount(4);
   await page.getByRole("button", { name: "Where this comment goes" }).focus();
   await page.keyboard.press("Enter");
@@ -97,6 +149,7 @@ test("the box says where a comment goes, and Enter sends it", async ({ page }) =
   await box.fill("Looks good to me.");
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-thread]")).toHaveCount(5);
+  await expect(page.locator("[data-thread]", { hasText: "Looks good to me." })).toBeInViewport({ ratio: 0.99 });
   done();
 });
 

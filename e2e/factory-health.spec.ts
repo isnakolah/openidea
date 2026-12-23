@@ -27,14 +27,32 @@ test("a suggestion is agreed to and stands in effect, and Undo brings it back", 
   done();
 });
 
-test("Show the Tasks lists them and hides them again", async ({ page }) => {
+test("Show the Tasks opens them as a filtered board", async ({ page }) => {
   const done = await open(page, "Health");
-  const permission = row(page, "Asks you for the same permission");
-  await permission.getByRole("button", { name: "Show the Tasks" }).click();
-  const task = permission.getByRole("button", { name: "#49 Waiting list for full evenings" });
-  await expect(task).toBeVisible();
-  await permission.getByRole("button", { name: "Show the Tasks" }).click();
-  await expect(task).toHaveCount(0);
+  await row(page, "Asks you for the same permission").getByRole("button", { name: "Show the Tasks" }).click();
+  const cards = page.locator("[data-card]");
+  await expect(cards).toHaveCount(3);
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await page.getByRole("menu").getByText("Clear Filter", { exact: true }).click();
+  await expect.poll(() => cards.count()).toBeGreaterThan(3);
+  done();
+});
+
+test("what is removed can be put back, and the focus stays on the page", async ({ page }) => {
+  const done = await open(page, "HealthApplied");
+  const lint = row(page, "Run the linter before handing over");
+  await lint.getByRole("button", { name: "Remove" }).press("Enter");
+  await expect(lint).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "In effect, and what it changed" })).toBeFocused();
+  await runFromNews(page, "Removed", "Undo");
+  await expect(lint).toBeVisible();
+  const repairs = part(page, "Fixed by itself").getByRole("article");
+  await page.getByRole("button", { name: "Stop Doing That" }).press("Enter");
+  await expect(repairs).toHaveCount(1);
+  // The Notifications window is open now, so the next one is not told as news.
+  await expect(page.getByText("Nobody is told this any more.")).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect(repairs).toHaveCount(2);
   done();
 });
 

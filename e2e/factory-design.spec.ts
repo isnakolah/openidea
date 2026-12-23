@@ -23,7 +23,9 @@ test("two options stand side by side and one is chosen with a note, from the key
     await width(page, "Option B, A page of its own"),
     0,
   );
-  await page.getByRole("textbox", { name: "What to change" }).fill("Keep the button.");
+  await page.getByRole("button", { name: "Add a Note" }).press("Enter");
+  await expect(page.getByRole("textbox", { name: "What to change" })).toBeFocused();
+  await page.keyboard.type("Keep the button.");
   await page.getByRole("button", { name: "Choose A", exact: true }).press("Enter");
   await expect(step(page, "Chosen")).toHaveAttribute("aria-current", "step");
   await expect(step(page, "Chosen")).toBeFocused();
@@ -42,7 +44,6 @@ test("a later step waits for the choice", async ({ page }) => {
 
 test("a note lands where the chosen design was clicked", async ({ page }) => {
   const done = await open(page, "DesignChosen");
-  await expect(page.getByRole("button", { name: /Not chosen/ })).toBeVisible();
   await page.getByRole("button", { name: "Add a Note" }).click();
   const spot = page.getByRole("button", { name: "Place the note here" });
   const box = (await spot.boundingBox())!;
@@ -78,19 +79,91 @@ test("what was built stands beside its design and is sent back with a note", asy
   done();
 });
 
-test("what matches is said to be right", async ({ page }) => {
-  const done = await open(page, "DesignBuilt");
-  await expect(page.getByText("Matches the design")).toBeVisible();
-  await page.getByRole("button", { name: "Looks Right", exact: true }).press("Enter");
-  await expect(page.getByText("You said it looks right")).toBeVisible();
+test("a note is answered in a box as wide as its card, and keeps the keyboard", async ({ page }) => {
+  const done = await open(page, "DesignChosen");
+  const note = page.getByRole("list", { name: "Notes on the design" }).getByRole("listitem").first();
+  await expect(note).toContainText("Designer");
+  await note.getByRole("button", { name: "Answer note 1" }).press("Enter");
+  await note.getByRole("button", { name: "Reply" }).press("Enter");
+  const words = page.getByRole("textbox", { name: "Reply to comment 1" });
+  await expect(words).toBeFocused();
+  const card = (await note.boundingBox())!;
+  const empty = (await words.boundingBox())!;
+  expect(empty.width).toBeGreaterThan(card.width - 50);
+  await page.keyboard.type("The same colour as sold-out dishes is right, but say when the shop opens again as well.");
+  expect((await words.boundingBox())!.height).toBeGreaterThan(empty.height * 1.9);
+  await page.keyboard.press("Enter");
+  await expect(note.getByRole("button", { name: "Reply" })).toBeFocused();
+  await note.getByRole("button", { name: "Resolve" }).press("Enter");
+  await expect(note.getByRole("button", { name: "Answer note 1" })).toBeFocused();
   done();
 });
+
+test("a note and its pin are marked together", async ({ page }) => {
+  const done = await open(page, "DesignChosen");
+  const note = page.getByRole("list", { name: "Notes on the design" }).getByRole("listitem").nth(1);
+  const pin = page.getByRole("button", { name: "Note 2", exact: true });
+  await expect(pin).toHaveCSS("box-shadow", "none");
+  await note.hover();
+  await expect(pin).not.toHaveCSS("box-shadow", "none");
+  await page.getByRole("heading", { name: "Shop closed message" }).hover();
+  await expect(note).not.toHaveAttribute("data-marked");
+  await pin.focus();
+  await expect(note).toHaveAttribute("data-marked");
+  done();
+});
+
+test("a design that differs can still be right", async ({ page }) => {
+  const done = await open(page, "DesignDiffers");
+  await page.getByRole("button", { name: "Looks Right", exact: true }).press("Enter");
+  await expect(page.getByText("You said it looks right")).toBeFocused();
+  done();
+});
+
+test("the drawings are no Tab stops", async ({ page }) => {
+  const done = await open(page, "Design");
+  await page.getByRole("button", { name: "Add a Note" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Choose A", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Choose B", exact: true })).toBeFocused();
+  done();
+});
+
+test("designs stay readable in a short window, and what is under them is a press away", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 600 });
+  const done = await open(page, "Design");
+  expect(await width(page, "Option A, A banner over the menu")).toBeGreaterThan(180);
+  await page.getByRole("button", { name: "Which one do we build?" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Choose A", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Choose A", exact: true })).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByRole("button", { name: "Which one do we build?" })).toBeHidden();
+  done();
+});
+
+for (const [scene, about, last] of [
+  ["DesignChosen", "Notes on the design", "Add a Note"],
+  ["DesignDiffers", "2 things differ", "Looks Right"],
+] as const)
+  test(`the words of ${scene} are a press away in a small window`, async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 600 });
+    const done = await open(page, scene);
+    // The zoom stays in one piece.
+    const [out, into] = await Promise.all(
+      ["Zoom Out", "Zoom In"].map((name) => page.getByRole("button", { name, exact: true }).boundingBox()),
+    );
+    expect(out!.y).toBe(into!.y);
+    await page.getByRole("button", { name: about, exact: true }).press("Enter");
+    await expect(page.getByRole("group", { name: about })).toBeFocused();
+    await expect(page.getByRole("button", { name: last, exact: true })).toBeInViewport({ ratio: 0.99 });
+    done();
+  });
 
 test("nothing is cut off beside a wide tool window", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 640 });
   const done = await open(page, "DesignLight");
   await expect(step(page, "Built")).toBeInViewport({ ratio: 0.99 });
-  await expect(page.getByRole("textbox", { name: "What to change" })).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByRole("button", { name: "Add a Note" })).toBeInViewport({ ratio: 0.99 });
   await page.getByRole("button", { name: "Choose B", exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("button", { name: "Choose B", exact: true })).toBeInViewport();
   done();

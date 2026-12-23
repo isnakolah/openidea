@@ -101,7 +101,7 @@ test("a decision is answered from the keyboard and the message box is next", asy
     tasks[50] = { ...tasks[50], decisions: [] };
   });
   const question = conversation(page, "Lead").getByRole("group", { name: "Should I check the card earlier?" });
-  await question.getByRole("button", { name: "Yes, check it earlier" }).press("Enter");
+  await question.getByRole("button", { name: "Yes, Check It Earlier" }).press("Enter");
   await expect(question).toHaveCount(0);
   await expect(conversation(page, "Lead").getByRole("textbox", { name: "Message", exact: true })).toBeFocused();
   done();
