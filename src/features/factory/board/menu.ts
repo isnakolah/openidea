@@ -101,18 +101,20 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
   if (card.mirror) return mirrorMenu(card, open, copy, fixed);
   if (card.review) return reviewMenu(card.review, card.title, open);
   const pr = card.pullRequest?.url;
-  const { ticket } = card;
+  const { id: task, ticket, external } = card;
+  const jira = ticket && external?.label === ticket ? external.url : null;
   const elsewhere: MenuItem[] = [
     ...(pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : []),
     ...(ticket
       ? [
           {
-            label: tx`Open ${ticket} in Jira`,
+            label: tx`Open ${ticket}`,
             verbatim: true,
-            run: () => void executeAction("jira.ticket.openByKey", ticket),
+            run: () => void executeAction("factory.ticket.open", ticket),
           },
         ]
       : []),
+    ...(jira ? [{ label: "Open in Jira", run: () => void openExternalUrl(jira) }] : []),
   ];
   // Another tool runs the project: what it alone may change is not offered at all.
   if (fixed && !offline) return [open, { kind: "separator" }, copy];
@@ -169,9 +171,19 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
       label: "Set Aside",
       hint: tx("It leaves the board and keeps everything. You can take it back."),
       disabled: fixed,
-      run: () => void act({ type: "setAside", task: card.id, reason: "" }),
+      run: () => void putAside(task, tx`#${task} is set aside`),
     },
   ];
+}
+
+/** Off the board, with the way back at hand. */
+async function putAside(task: number, title: string): Promise<void> {
+  if (!(await act({ type: "setAside", task, reason: "" }))) return;
+  notifications().notify({
+    level: "info",
+    title,
+    actions: [{ label: "Undo", undo: true, run: () => void act({ type: "takeBack", task }) }],
+  });
 }
 
 /** A colleague's pull request the person reviews: nothing of it is planned, sized or ordered. */
@@ -208,7 +220,7 @@ function mirrorMenu(card: TaskCard, open: ItemRow, copy: MenuItem, fixed: boolea
             label: "Stop Following",
             hint: tx("It leaves the board. You find it again under what was set aside."),
             disabled: fixed,
-            run: () => void act({ type: "setAside", task: card.id, reason: "" }),
+            run: () => void putAside(card.id, tx`You no longer follow ${card.mirror!.key}`),
           },
         ]
       : []),

@@ -1,84 +1,166 @@
-/** Over the Work tab: its views, and at the right what the shown one can do. */
+/** Over every page of the Work tab: its views, and at the right what the shown one can do. */
 import clsx from "clsx";
-import { useRef, useState, type RefCallback } from "react";
-import { executeAction } from "@/platform/actions";
+import { useLayoutEffect, useRef, useState, type RefCallback, type RefObject } from "react";
+import { executeAction, getAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
-import { IconButton, Menu, tooltipAttrs } from "@/ui";
-import { showAgentView } from "@/workbench/contributions";
+import { IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
+import { showAgentView, useContributions, type EditorInput } from "@/workbench/contributions";
+import { DESIGN_KIND } from "../design/kind";
 import { LEAD_ROW } from "../place/rows";
+import { useFactory } from "../store";
 import { setView } from "./view";
-import { useWorkEntries, useWorkView, type WorkView } from "./workViews";
+import { openWorkView, titleOfView, useWorkEntries, useWorkView, WORK_VIEWS, type WorkView } from "./workViews";
 import styles from "./work.module.css";
 
-const VIEWS: readonly [WorkView, string][] = [
-  ["board", "Board"],
-  ["standup", "Standup"],
-  ["design", "Design"],
-  ["browser", "Browser"],
-  ["health", "Health"],
-];
+/** Pages opened from a view, which stays the one that is marked. */
+const PART_OF: Readonly<Record<string, WorkView>> = { [DESIGN_KIND]: "design", browser: "browser" };
+
+/** Beside the views while a page that is none of them shows. */
+const PAGE = "page";
+
+interface Tab {
+  id: string;
+  title: string;
+  /** What its dot says. */
+  news: string | null;
+  info: boolean;
+  open: () => void;
+}
+
+const NOTHING: ReadonlySet<string> = new Set();
+
+/** The tabs that find no room in `nav`, the last ones first; the marked one always stays. */
+function useOverflow(nav: RefObject<HTMLElement | null>, ids: string, current: string): ReadonlySet<string> {
+  const [over, setOver] = useState(NOTHING);
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const measure = () => {
+      const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+      const tabs = [...el.children].map((b) => ({
+        id: (b as HTMLElement).dataset.workView!,
+        width: Math.ceil(b.getBoundingClientRect().width) + gap,
+      }));
+      let used = tabs.find((t) => t.id === current)?.width ?? 0;
+      // The row gives the views what they need, and takes it back from them first.
+      el.style.setProperty("--all", `${tabs.reduce((sum, t) => sum + t.width, 0)}px`);
+      el.style.setProperty("--least", `${used}px`);
+      let full = false;
+      const next = tabs.filter((t) => {
+        if (t.id === current) return false;
+        full ||= used + t.width > el.clientWidth + gap;
+        if (!full) used += t.width;
+        return full;
+      });
+      setOver((was) =>
+        was.size === next.length && next.every((t) => was.has(t.id)) ? was : new Set(next.map((t) => t.id)),
+      );
+    };
+    // Told once at the start, and whenever the row, a name in another language or a dot changes a width.
+    const resized = new ResizeObserver(measure);
+    for (const part of [el, ...el.children]) resized.observe(part);
+    return () => resized.disconnect();
+  }, [nav, ids, current]);
+  return over;
+}
 
 export function WorkBar({
   factory,
+  page,
   slot,
 }: {
   factory: FactorySnapshot;
+  /** The page that shows in place of the board and its views. */
+  page?: EditorInput;
   /** Where the shown view puts its own controls. */
   slot: RefCallback<HTMLElement>;
 }) {
   const tx = useTx();
   const entries = useWorkEntries();
-  const current = useWorkView();
+  const view = useWorkView();
   const [more, setMore] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  const pageTitle = useContributions((s) => (page ? s.editorKinds.get(page.kind)?.title(page) : undefined));
+
+  const tabs = WORK_VIEWS.flatMap((id): Tab[] => {
+    const entry = entries.find((e) => e.id === id);
+    if (id !== "board" && !entry) return [];
+    return [
+      {
+        id,
+        title: titleOfView(id),
+        news: entry?.dot?.(factory) ?? null,
+        info: (entry?.tone ?? (id === "health" ? "info" : "warning")) === "info",
+        open: () =>
+          page ? void openWorkView(id) : setView(factory.projectId, { view: id, resume: false, adding: false }),
+      },
+    ];
+  });
+  const part = page && PART_OF[page.kind];
+  const current = !page ? view : part && tabs.some((t) => t.id === part) ? part : PAGE;
+  if (page && current === PAGE)
+    tabs.push({ id: PAGE, title: pageTitle ?? page.key, news: null, info: false, open: () => {} });
+  const over = useOverflow(nav, tabs.map((t) => t.id).join(), current);
+
+  const items: MenuItem[] = [
+    ...tabs
+      .filter((t) => over.has(t.id))
+      .map((t): MenuItem => ({ label: t.title, hint: t.news ?? undefined, verbatim: true, run: t.open })),
+    ...(over.size ? [{ kind: "separator" } as MenuItem] : []),
+    { label: "Plan", icon: "document", run: () => void executeAction("factory.plan.open") },
+    { label: "All Live", icon: "people", run: () => showAgentView(LEAD_ROW, "all") },
+    ...(factory.kind.surface === "game" && getAction("game.place")
+      ? [{ label: "Game", icon: "run", run: () => void executeAction("game.place", { task: null }) } as MenuItem]
+      : []),
+    { label: "Team", icon: "people", run: () => void executeAction("factory.team.open", {}) },
+  ];
   return (
-    <div className={styles.bar}>
-      <nav aria-label={tx("Views")} className={styles.views}>
-        {VIEWS.map(([id, title]) => {
-          const entry = entries.find((e) => e.id === id);
-          if (id !== "board" && !entry) return null;
-          const news = entry?.dot?.(factory) ?? null;
-          const tone = entry?.tone ?? (id === "health" ? "info" : "warning");
-          return (
+    <div className={styles.host}>
+      <div className={styles.bar}>
+        <nav ref={nav} aria-label={tx("Views")} className={styles.views}>
+          {tabs.map((t) => (
             <button
-              key={id}
+              key={t.id}
               type="button"
-              className={styles.view}
-              data-work-view={id}
-              aria-current={id === current ? "page" : undefined}
-              onClick={() => setView(factory.projectId, { view: id, resume: false, adding: false })}
-              {...tooltipAttrs(news ?? undefined, undefined, true)}
+              className={clsx(styles.view, over.has(t.id) && styles.over)}
+              data-work-view={t.id}
+              aria-current={t.id === current ? "page" : undefined}
+              onClick={t.open}
+              {...tooltipAttrs(t.news ?? undefined, undefined, true)}
             >
-              {tx(title)}
-              {news !== null && (
-                <i role="img" aria-label={news} className={clsx(styles.dot, tone === "info" && styles.info)} />
+              {t.title}
+              {t.news !== null && (
+                <i role="img" aria-label={t.news} className={clsx(styles.dot, t.info && styles.info)} />
               )}
             </button>
-          );
-        })}
-      </nav>
-      <div ref={slot} className={styles.own} />
-      <IconButton
-        ref={moreButton}
-        icon="more"
-        title="More Pages"
-        aria-haspopup="menu"
-        aria-expanded={more}
-        onClick={() => setMore(!more)}
-      />
-      <Menu
-        open={more}
-        onClose={() => setMore(false)}
-        anchor={moreButton}
-        placement="bottom-end"
-        aria-label={tx("More Pages")}
-        items={[
-          { label: "Plan", icon: "document", run: () => void executeAction("factory.plan.open") },
-          { label: "All Live", icon: "people", run: () => showAgentView(LEAD_ROW, "all") },
-          { label: "Team", icon: "people", run: () => void executeAction("factory.team.open", {}) },
-        ]}
-      />
+          ))}
+        </nav>
+        <div ref={slot} className={styles.own} />
+        <IconButton
+          ref={moreButton}
+          icon="more"
+          title="More Pages"
+          aria-haspopup="menu"
+          aria-expanded={more}
+          onClick={() => setMore(!more)}
+        />
+        <Menu
+          open={more}
+          onClose={() => setMore(false)}
+          anchor={moreButton}
+          placement="bottom-end"
+          aria-label={tx("More Pages")}
+          items={more ? items : []}
+        />
+      </div>
     </div>
   );
+}
+
+/** The same row over the pages that are no view of the board's own. */
+export function PageBar({ input, slot }: { input: EditorInput; slot: RefCallback<HTMLElement> }) {
+  const factory = useFactory((s) => s.factory);
+  return factory ? <WorkBar factory={factory} page={input} slot={slot} /> : null;
 }

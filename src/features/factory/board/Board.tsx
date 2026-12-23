@@ -25,6 +25,7 @@ import { useKept } from "./kept";
 import { CARD_DRAG, DoneRail, Lane } from "./Lane";
 import { cardMenu, orderPlanned } from "./menu";
 import {
+  besideGone,
   COLUMNS,
   columnOf,
   decisionsByTask,
@@ -133,12 +134,14 @@ function Work({ factory }: { factory: FactorySnapshot }) {
   const entry = useWorkEntries().find((e) => e.id === current);
   // The shown view draws its own controls into the row of the views.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const sync = syncOf(factory);
   return (
     <div className={styles.work}>
       <BoardNotes factory={factory} />
-      {syncOf(factory)?.first && (
+      {sync?.first && (
         <Note tone="info">
-          <b>{tx("Reading your Jira tickets.")}</b> {tx("Cards appear as they are read.")}
+          <b>{tx("Reading your Jira tickets.")}</b>{" "}
+          {sync.progress && tx`${sync.progress.read} of ${sync.progress.total}.`} {tx("Cards appear as they are read.")}
         </Note>
       )}
       <WorkBar factory={factory} slot={setSlot} />
@@ -247,7 +250,8 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
 
   // A focus asked for before the card is drawn, or lost because the card moved to another column.
   const focusNext = useRef<number | null>(null);
-  const hadFocus = useRef(false);
+  const lastCard = useRef<number | null>(null);
+  const lastLanes = useRef(visible);
   const focusCard = useCallback((id: number | null, scroll = true) => {
     const button = root.current?.querySelector<HTMLElement>(`[data-card="${id}"] > button`);
     if (!button) return false;
@@ -256,8 +260,13 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     return true;
   }, []);
   useLayoutEffect(() => {
+    const before = lastLanes.current;
+    lastLanes.current = visible;
+    const last = lastCard.current;
     if (focusNext.current !== null && focusCard(focusNext.current)) focusNext.current = null;
-    else if (hadFocus.current && shown && document.activeElement === document.body) focusCard(selected, false);
+    // The card moved to another column, or left the board and the next one stands there now.
+    else if (last !== null && shown && document.activeElement === document.body && !focusCard(last, false))
+      focusCard(besideGone(before, visible, last), false);
   });
   const goTo = (id: number | null) => {
     if (id === null) return;
@@ -526,10 +535,14 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
       className={styles.board}
       data-factory-board=""
       onKeyDown={onKeyDown}
-      onFocus={() => (hadFocus.current = true)}
+      onFocus={(e) => {
+        // A popup's focus comes by here too, and is no card's.
+        const at = root.current?.contains(e.target) ? e.target.closest<HTMLElement>("[data-card]") : null;
+        lastCard.current = at ? Number(at.dataset.card) : null;
+      }}
       onBlur={(e) => {
         // A card that is taken out of the page blurs to nothing; a person goes somewhere.
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) hadFocus.current = false;
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) lastCard.current = null;
       }}
     >
       <FactoryRow
@@ -543,13 +556,13 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
           />
         }
       />
-      <div className={styles.lanes}>
+      <div className={styles.lanes} data-done-open={doneOpen || undefined}>
         {visible.filter((l) => l.state !== "done" || doneOpen).map(lane)}
         {!doneOpen && (
           <DoneRail
             cards={done}
             title={tx(stateWord("done"))}
-            counted={!bare && !first}
+            counted={!first || done.length > 0}
             onOpen={() => showDone(true)}
             onBack={() => goTo(startCard(visible, selected))}
           />
@@ -559,7 +572,12 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
         {said}
       </span>
       {view.adding && !fixed && (
-        <NewTask anchor={addButton} onClose={() => setView(project, { adding: false })} onMade={goTo} />
+        <NewTask
+          project={project}
+          anchor={addButton}
+          onClose={() => setView(project, { adding: false })}
+          onMade={goTo}
+        />
       )}
     </div>
   );

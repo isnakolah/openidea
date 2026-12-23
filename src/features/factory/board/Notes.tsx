@@ -1,5 +1,5 @@
 /** Lines above the board about the factory as a whole. */
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { reconnectRemote, useRemote } from "@/platform/remote";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
@@ -12,6 +12,7 @@ import { Synced } from "./Inspecting";
 import { leadAway } from "./model";
 import { RestartLead } from "./Restart";
 import { setView } from "./view";
+import styles from "./board.module.css";
 
 export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
@@ -19,8 +20,24 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
   const started = useFactory((s) => s.started);
   const lost = !host.connected;
   const heldTask = resumed?.held[0];
+  // The button that was pressed goes with its note: the keyboard goes on in what the tab shows.
+  const inside = useRef(false);
+  useLayoutEffect(() => {
+    if (!inside.current || document.activeElement !== document.body) return;
+    inside.current = false;
+    const next =
+      document.querySelector<HTMLElement>('[data-factory-board] [data-card] > button[tabindex="0"]') ??
+      document.querySelector<HTMLElement>('[data-work-view][aria-current="page"]');
+    next?.focus({ preventScroll: true });
+  });
   return (
-    <>
+    <div
+      className={styles.notes}
+      onFocus={() => (inside.current = true)}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) inside.current = false;
+      }}
+    >
       {lost ? <Lost host={host.name} /> : <Back factory={factory} />}
       {factory.external === "inspect" && (
         <Note tone="info" action={lost ? undefined : <Synced factory={factory} />}>
@@ -87,7 +104,7 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
           <b>{tx("The factory is paused.")}</b> {factory.pausedReason ?? tx("Every step so far is saved.")}
         </Note>
       )}
-    </>
+    </div>
   );
 }
 

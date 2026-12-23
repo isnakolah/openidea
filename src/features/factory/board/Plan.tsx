@@ -2,7 +2,7 @@
 import clsx from "clsx";
 import { useMemo, useState } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type {
   FactorySnapshot,
   GoalDefect,
@@ -145,7 +145,9 @@ const RANK: Record<TaskState, number> = { needsYou: 0, review: 1, testing: 2, bu
 
 function Plan({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
-  const { plan, stages, cards } = factory;
+  const { plan, stages } = factory;
+  // Jira tickets it only shows and reviews for colleagues are no part of what the team set out to do.
+  const cards = useMemo(() => factory.cards.filter((c) => !c.mirror && !c.review), [factory.cards]);
   const view = usePlanView((s) => s.view);
   const offline = !factory.host.connected;
   const fixed = isFixed(factory);
@@ -256,7 +258,7 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
                 {tx("Nothing is planned.")}{" "}
                 {!fixed && (
                   <button type="button" className={styles.link} onClick={() => writeToLead(null)}>
-                    {tx("Ask the Lead for something")}
+                    {tx("Ask the Lead for Something")}
                   </button>
                 )}
               </p>
@@ -344,7 +346,7 @@ function PlanRow({
         : isHeld(c)
           ? tx("Held")
           : c.next
-            ? tx("Next")
+            ? t("factory.next")
             : tx("Planned");
   return (
     <li className={clsx(change && styles.changed)}>
@@ -518,7 +520,7 @@ function EditRow({ card, number, onDone }: { card: TaskCard; number: number; onD
         <p role="alert">
           {tx`#${card.id} changed while you were writing. It is now “${card.title}”.`}{" "}
           <button type="button" className={styles.link} onClick={() => setRead(card)}>
-            {tx("Keep mine")}
+            {tx("Keep Mine")}
           </button>
         </p>
       )}
@@ -562,7 +564,7 @@ function Agreement({ factory }: { factory: FactorySnapshot }) {
                 {tx("Edit the Plan")}
               </button>
               <button type="button" className={styles.link} onClick={() => writeToLead(null, tx("About the plan: "))}>
-                {tx("Ask the Lead to change it")}
+                {tx("Ask the Lead to Change It")}
               </button>
             </p>
           )}

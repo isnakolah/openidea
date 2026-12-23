@@ -103,15 +103,20 @@ export function BoardTools({
   const { filter, searching } = view;
   const [filtering, setFiltering] = useState(false);
   const filterButton = useRef<HTMLButtonElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  /** Opened with the button, which then takes the keyboard back; else it was in a card. */
+  const byButton = useRef(false);
   const wasSearching = useRef(searching);
   // Opened now, not found open on coming back: the caret goes in only when it was asked for.
   useEffect(() => {
     if (searching && !wasSearching.current) field.current?.focus();
+    if (!searching) byButton.current = false;
     wasSearching.current = searching;
   }, [searching, field]);
   const close = () => {
     setView(projectId, { searching: false, filter: { ...filter, text: "" } });
-    onLeaveSearch();
+    if (byButton.current) searchButton.current?.focus();
+    else onLeaveSearch();
   };
   const chosen = filterCount(filter);
   const needs = askingCards(factory).size;
@@ -130,7 +135,7 @@ export function BoardTools({
       </button>
     );
   return (
-    <div className={styles.tools}>
+    <div className={styles.tools} data-work-tools="">
       {searching && (
         <input
           ref={field}
@@ -169,11 +174,16 @@ export function BoardTools({
       )}
       <SyncButton factory={factory} />
       <IconButton
+        ref={searchButton}
         icon="search"
         title="Search Cards"
         shortcut={formatBinding(isMacHost() ? "Meta+F" : "Ctrl+F")}
-        pressed={searching}
-        onClick={() => (searching ? close() : setView(projectId, { searching: true }))}
+        aria-expanded={searching}
+        onClick={() => {
+          byButton.current = true;
+          if (searching) close();
+          else setView(projectId, { searching: true });
+        }}
       />
       <IconButton
         ref={filterButton}

@@ -1,12 +1,27 @@
 /** The views of the Work tab: the board itself, and the ones other parts of the factory add to it. */
 import type { ReactNode } from "react";
 import { create } from "zustand";
+import { t, tx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { useFactory } from "../store";
 import { BOARD, openTab } from "./tabs";
-import { setView, useBoardView } from "./view";
+import { setView, useBoardView, viewOf } from "./view";
 
 export type WorkView = "board" | "standup" | "design" | "browser" | "health";
+
+const TITLES: readonly [WorkView, string][] = [
+  ["board", "Board"],
+  ["standup", "Standup"],
+  ["design", "Design"],
+  ["browser", "Browser"],
+  ["health", "Health"],
+];
+
+export const WORK_VIEWS: readonly WorkView[] = TITLES.map(([id]) => id);
+
+/** The name of a view, translated. */
+export const titleOfView = (view: WorkView): string =>
+  view === "board" ? t("factory.board") : tx(TITLES.find(([id]) => id === view)![1]);
 
 export interface WorkViewEntry {
   id: Exclude<WorkView, "board">;
@@ -34,10 +49,19 @@ export async function openWorkView(view: WorkView): Promise<void> {
   await openTab(BOARD);
 }
 
-/** The view the Work tab shows; one that is not there leaves the board. */
+/** One that is not there leaves the board. */
+const thereOf = (view: WorkView, entries: readonly WorkViewEntry[]): WorkView =>
+  entries.some((e) => e.id === view) ? view : "board";
+
+/** The view the Work tab shows. */
 export function useWorkView(): WorkView {
   const project = useFactory((s) => s.factory?.projectId ?? "");
   const { view } = useBoardView(project);
-  const there = useEntries((s) => view === "board" || s.entries.some((e) => e.id === view));
-  return there ? view : "board";
+  return useEntries((s) => thereOf(view, s.entries));
+}
+
+/** What the view the Work tab was left on is called, translated. */
+export function workViewTitle(): string {
+  const view = thereOf(viewOf(useFactory.getState().factory?.projectId ?? "").view, useEntries.getState().entries);
+  return titleOfView(view);
 }

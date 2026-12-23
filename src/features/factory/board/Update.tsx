@@ -1,6 +1,6 @@
 /** What happened while the person was away. */
 import { Fragment, type ReactNode } from "react";
-import { useTx } from "@/platform/i18n";
+import { useT, useTx } from "@/platform/i18n";
 import type { BriefLine, FactorySnapshot, Recap } from "@/platform/ipc";
 import { Icon, IconButton, type IconName } from "@/ui";
 import { executeAction } from "@/platform/actions";
@@ -47,6 +47,7 @@ const names = (ids: readonly number[]) => ids.map((id) => `#${id}`).join(" ");
 
 export function AwayRecap({ factory, recap }: { factory: FactorySnapshot; recap: Recap }) {
   const tx = useTx();
+  const t = useT();
   useNow();
   const { usage, limits, briefing } = factory;
   const span = Math.max(1, recap.toMs - recap.fromMs);
@@ -142,7 +143,7 @@ export function AwayRecap({ factory, recap }: { factory: FactorySnapshot; recap:
           </Row>
         )}
         {briefing.next.length > 0 && (
-          <Row name={tx("Next")}>
+          <Row name={t("factory.standup.next")}>
             <Lines lines={briefing.next} />
           </Row>
         )}

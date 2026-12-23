@@ -2,7 +2,7 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { executeAction, useActions } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, LeadChange, Member, Message } from "@/platform/ipc";
 import { Button, Icon, IconButton, Popup, showContextMenu, type MenuItem } from "@/ui";
 import { LeadRecord } from "../shared/Message";
@@ -136,7 +136,7 @@ function Everyone({ factory }: { factory: FactorySnapshot }) {
         <Group id="busy" title={tx("On a task")} count={busy.length} members={busy} factory={factory} />
         <Group
           id="free"
-          title={factory.paused ? tx("Paused") : tx("Free")}
+          title={factory.paused ? tx("Paused") : t("factory.free")}
           note={factory.paused ? undefined : tx("using no memory")}
           count={free.length}
           members={free}
@@ -198,7 +198,7 @@ function Group({
   );
 }
 
-const quiet = (m: Member) => m.role !== "specialist" && personLabel(m.name, m).toLowerCase().startsWith(m.role);
+const quiet = (m: Member) => m.role !== "specialist" && m.label.toLowerCase().startsWith(m.role);
 
 /** "Sonnet 5.6 · medium"; the role only when the name does not say it. */
 function withModel(m: Member, tx: ReturnType<typeof useTx>): string {
@@ -224,7 +224,7 @@ function memberMenu(m: Member, tx: ReturnType<typeof useTx>, factory: FactorySna
       label: tx`Ask the Lead About ${personLabel(m.name, m)}`,
       verbatim: true,
       disabled: fixed,
-      run: () => writeToLead(null, `${personLabel(m.name, m)}: `),
+      run: () => writeToLead(null, `${m.label}: `),
     },
     ...(m.role === "lead" || m.state === "gone"
       ? []
@@ -250,7 +250,7 @@ function Row({ member: m, factory }: { member: Member; factory: FactorySnapshot 
       : m.state === "gone"
         ? m.replacedBy
           ? tx`replaced by ${personLabel(m.replacedBy)}`
-          : tx("left")
+          : t("factory.left")
         : m.task !== null
           ? null
           : (m.activity ?? (m.state === "paused" ? tx("paused") : tx("free")));
@@ -410,7 +410,7 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
             <span>
               {task !== null ? (
                 <>
-                  {tx("On")} <TaskRef id={task} title={title} />
+                  {t("factory.onTask")} <TaskRef id={task} title={title} />
                   {m.sinceMs !== null && ` ${tx`for ${duration(now - m.sinceMs)}`}`}
                 </>
               ) : (
@@ -482,7 +482,7 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
       )}
       {limits && (
         <button type="button" className={styles.link} onClick={() => void executeAction("factory.limits.open")}>
-          {tx("What the Lead may decide")}
+          {tx("What the Lead May Decide")}
         </button>
       )}
     </div>

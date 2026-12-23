@@ -1,6 +1,7 @@
 /* One card: where it is linked, its name, two lines on what goes on, and who has it. */
 
 .card {
+  --icon-color: currentColor;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -38,11 +39,6 @@
 
 .still {
   opacity: 0.6;
-}
-
-.selected,
-.selected:hover {
-  border-color: var(--accent);
 }
 
 .card:has(> .open:focus-visible) {
@@ -318,4 +314,33 @@ button.chip:hover:enabled {
   );
   -webkit-mask: radial-gradient(circle, transparent 3px, black 3.6px);
   mask: radial-gradient(circle, transparent 3px, black 3.6px);
+}
+
+/* A narrow column keeps every mark of a card: the number of the pull request is in its tooltip, and the actions
+   come with the pointer. */
+@container lane (max-width: 224px) {
+  .card {
+    padding-inline: 9px 6px;
+  }
+
+  .top {
+    gap: 5px;
+  }
+
+  .number {
+    display: none;
+  }
+
+  .card:not(.done) .more {
+    position: absolute;
+    top: 8px;
+    right: 9px;
+    background: var(--bg-elev);
+    opacity: 0;
+  }
+
+  .card:hover .more,
+  .card .more:focus-visible {
+    opacity: 1;
+  }
 }

@@ -4,8 +4,10 @@ import { workScenes } from "../sample/board";
 import { card as makeCard, tableForTwo } from "../sample/table";
 import {
   askingCards,
+  besideGone,
   columnOf,
   dropIndex,
+  filterCount,
   isFiltered,
   isNewlyDone,
   lanesOf,
@@ -43,7 +45,7 @@ describe("columns", () => {
     expect(columnOf(orders.cards.find((c) => c.id === 52)!)).toBe("review");
   });
 
-  it("put what needs the person first, then the team's order, then the tickets it only shows", () => {
+  it("put what needs the person first, then the team's order, then the tickets and reviews it only shows", () => {
     expect(ids("planned")).toEqual([47, 52, 53]);
     expect(ids("building")).toEqual([50, 44, 43, 46]);
     const of = (state: string) =>
@@ -51,8 +53,8 @@ describe("columns", () => {
         .find((l) => l.state === state)!
         .cards.map((c) => c.id);
     expect(of("planned")).toEqual([53, 47, 60]);
-    expect(of("building")).toEqual([50, 49, 61]);
-    expect(of("review")).toEqual([52, 43, 48]);
+    expect(of("building")).toEqual([50, 49, 62]);
+    expect(of("review")).toEqual([52, 43, 48, 61]);
   });
 
   it("put the newest version first in Done, which shows no card while it is closed", () => {
@@ -103,6 +105,23 @@ describe("arrows", () => {
   });
 });
 
+describe("a card that leaves the board", () => {
+  const without = (id: number) =>
+    shownLanes(lanesOf({ ...factory, cards: factory.cards.filter((c) => c.id !== id) }, NO_FILTER), OPEN);
+
+  it("hands the keyboard to the next of its column, at the end to the one before", () => {
+    expect(besideGone(lanes, without(47), 47)).toBe(52);
+    expect(besideGone(lanes, without(53), 53)).toBe(52);
+  });
+
+  it("hands it to where the board starts when its column is empty now", () => {
+    const only = { ...factory, cards: factory.cards.filter((c) => c.state !== "planned" || c.id === 47) };
+    const before = shownLanes(lanesOf(only, NO_FILTER), OPEN);
+    const after = shownLanes(lanesOf({ ...only, cards: only.cards.filter((c) => c.id !== 47) }, NO_FILTER), OPEN);
+    expect(besideGone(before, after, 47)).toBe(50);
+  });
+});
+
 describe("typing", () => {
   it("finds a card by number and by the start of a word", () => {
     expect(typeAhead(lanes, 47, "44")).toBe(44);
@@ -150,19 +169,28 @@ describe("filter", () => {
   });
 
   it("shows only what changed outside", () => {
-    expect(shown({ updates: true })).toEqual([46, 52, 60, 61]);
+    expect(shown({ updates: true })).toEqual([46, 52, 60, 62]);
     expect(isFiltered({ ...NO_FILTER, updates: true })).toBe(true);
   });
 
   it("shows only what is worked on, what is in Jira, or the person's own tickets", () => {
     expect(shown({ only: "working" })).toEqual([44, 45, 49]);
-    expect(shown({ only: "jira" })).toEqual([45, 47, 52, 60, 61]);
+    expect(shown({ only: "jira" })).toEqual([45, 47, 52, 60, 62]);
     expect(shown({ only: "mine" })).toEqual([60]);
+  });
+
+  it("shows only the tasks another view asked for", () => {
+    expect(shown({ tasks: [43, 45, 49] })).toEqual([43, 45, 49]);
+    expect(filterCount({ ...NO_FILTER, tasks: [43, 45, 49] })).toBe(1);
   });
 
   it("finds a card by the key of its ticket", () => {
     expect(shown({ text: "crt-733" })).toEqual([52]);
-    expect(shown({ text: "crt-806" })).toEqual([61]);
+    expect(shown({ text: "crt-806" })).toEqual([62]);
+    // And by what else the card says: its pull request, and who changed what.
+    expect(shown({ text: "pr 8768" })).toEqual([52]);
+    expect(shown({ text: "8790" })).toEqual([61]);
+    expect(shown({ text: "noor support" })).toEqual([60]);
   });
 });
 
@@ -179,7 +207,12 @@ describe("what changed outside", () => {
       problem: null,
       lastMs: orders.outside!.lastMs,
     });
-    expect(syncOf(workScenes.Loading!().factory!)).toMatchObject({ first: true, reading: true, lastMs: null });
+    expect(syncOf(workScenes.Loading!().factory!)).toMatchObject({
+      first: true,
+      reading: true,
+      lastMs: null,
+      progress: { read: 14, total: 31 },
+    });
     // The tickets of the last time are on the board already.
     const again = { ...orders, outside: { reading: true, lastMs: null, problem: null } };
     expect(syncOf(again)).toMatchObject({ first: false, reading: true });
@@ -200,7 +233,7 @@ describe("who has a card", () => {
   });
 
   it("is nobody before the work, after it, and for a ticket of Jira", () => {
-    expect([who(53), who(46), who(61)]).toEqual([null, null, null]);
+    expect([who(53), who(46), who(62)]).toEqual([null, null, null]);
   });
 });
 

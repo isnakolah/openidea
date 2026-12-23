@@ -39,6 +39,8 @@ export const landsByPullRequest = (factory: Pick<FactorySnapshot, "delegation">)
 
 export interface BoardFilter {
   text: string;
+  /** Only these cards: another view asked to show them. */
+  tasks: readonly number[];
   sizes: readonly TaskSize[];
   priorities: readonly TaskPriority[];
   /** Only cards one of these people is on. */
@@ -57,6 +59,7 @@ export type OnlyCards = "working" | "jira" | "mine";
 
 export const NO_FILTER: BoardFilter = {
   text: "",
+  tasks: [],
   sizes: [],
   priorities: [],
   people: [],
@@ -68,7 +71,12 @@ export const NO_FILTER: BoardFilter = {
 
 /** Choices of the filter menu; the search text and the two buttons beside it are not among them. */
 export const filterCount = (f: BoardFilter) =>
-  f.sizes.length + f.priorities.length + f.people.length + (f.attention ? 1 : 0) + (f.only ? 1 : 0);
+  (f.tasks.length ? 1 : 0) +
+  f.sizes.length +
+  f.priorities.length +
+  f.people.length +
+  (f.attention ? 1 : 0) +
+  (f.only ? 1 : 0);
 
 export const isFiltered = (f: BoardFilter) => f.text.trim() !== "" || f.needsYou || f.updates || filterCount(f) > 0;
 
@@ -88,6 +96,7 @@ const name = (person: string) => person.toLowerCase().replace(/-/g, " ");
 
 /** `asks`: the card waits for the person. */
 export function matches(card: TaskCard, f: BoardFilter, asks = card.state === "needsYou" && !card.mirror): boolean {
+  if (f.tasks.length && !f.tasks.includes(card.id)) return false;
   if (f.sizes.length && !f.sizes.includes(card.size)) return false;
   if (f.priorities.length && !f.priorities.includes(card.priority)) return false;
   if (f.people.length && !card.people.some((p) => f.people.includes(p))) return false;
@@ -95,8 +104,23 @@ export function matches(card: TaskCard, f: BoardFilter, asks = card.state === "n
   if (f.needsYou && !asks) return false;
   if (f.updates && !card.update) return false;
   if (f.only && !isOnly[f.only](card)) return false;
-  const ticket = card.mirror?.key ?? card.ticket ?? "";
-  const text = `#${card.id} ${ticket} ${card.title} ${card.line} ${card.people.map(name).join(" ")}`.toLowerCase();
+  const { mirror, review, update, pullRequest } = card;
+  // All that the card shows, and its pull requests by number or as "PR 8768".
+  const requests = [review?.pullRequest, pullRequest?.id, ...(mirror?.pullRequests ?? []).map((p) => p.id)];
+  const text = [
+    review ? "" : `#${card.id}`,
+    mirror?.key ?? card.ticket,
+    ...requests.map((id) => id && `PR ${id}`),
+    card.title,
+    card.line,
+    ...card.people.map(name),
+    mirror?.assignee,
+    review?.author,
+    update?.who,
+    update?.text,
+  ]
+    .join(" ")
+    .toLowerCase();
   // Every word, in any order: "builder drag" finds Builder 3's table plan drag.
   return f.text
     .toLowerCase()
@@ -116,8 +140,9 @@ export interface Lane {
   held: string | null;
 }
 
-/** What waits for the person first, then the team's own work, then the Jira tickets it only shows. */
-const rank = (card: TaskCard, asking: ReadonlySet<number>) => (card.mirror ? 2 : asking.has(card.id) ? 0 : 1);
+/** What waits for the person first, then the team's own work, then what it does not build: Jira tickets and reviews. */
+const rank = (card: TaskCard, asking: ReadonlySet<number>) =>
+  card.mirror ? 2 : asking.has(card.id) ? 0 : card.review ? 2 : 1;
 
 /** Newest version first in Done, the agreed order everywhere else. */
 export function lanesOf(
@@ -165,6 +190,15 @@ export function startCard(lanes: readonly Lane[], selected: number | null): numb
   const all = lanes.flatMap((l) => l.cards);
   if (selected !== null && all.some((c) => c.id === selected)) return selected;
   return (lanes.flatMap((l) => l.cards.filter((c) => l.asking.has(c.id)))[0] ?? all[0])?.id ?? null;
+}
+
+/** The card that takes the place of `gone`, which left the board: the next in its column, else the one before. */
+export function besideGone(before: readonly Lane[], after: readonly Lane[], gone: number): number | null {
+  const here = new Set(after.flatMap((l) => l.cards.map((c) => c.id)));
+  const was = before.find((l) => l.cards.some((c) => c.id === gone))?.cards.map((c) => c.id) ?? [];
+  const at = was.indexOf(gone);
+  const near = [...was.slice(at + 1), ...was.slice(0, Math.max(0, at)).reverse()];
+  return near.find((id) => here.has(id)) ?? startCard(after, null);
 }
 
 export type Move = "up" | "down" | "left" | "right" | "first" | "last";
@@ -299,6 +333,8 @@ export interface Sync {
   reading: boolean;
   lastMs: number | null;
   problem: string | null;
+  /** "14 of 31" of the first reading, once that is known. */
+  progress: { read: number; total: number } | null;
 }
 
 /** Where Jira tickets and pull requests come from, by the ids of their sources. */
@@ -311,12 +347,15 @@ export function syncOf(factory: Pick<FactorySnapshot, "outside" | "sources" | "c
   const read = sources.map((s) => s.lastMs).filter((ms) => ms !== null);
   const lastRead = read.length ? Math.max(...read) : null;
   const { outside } = factory;
-  if (!outside) return sources.length ? { first: false, reading: false, lastMs: lastRead, problem: null } : null;
+  if (!outside)
+    return sources.length ? { first: false, reading: false, lastMs: lastRead, problem: null, progress: null } : null;
   const { reading, problem } = outside;
   const lastMs = outside.lastMs ?? null;
   // After a restart the cards of the last time are there already.
   const first = reading && lastMs === null && !factory.cards.some((c) => c.mirror);
-  return { first, reading, lastMs: lastMs ?? lastRead, problem };
+  const jira = sources.find((s) => s.id === "jira" && s.state === "reading");
+  const progress = first && jira?.total ? { read: jira.read, total: jira.total } : null;
+  return { first, reading, lastMs: lastMs ?? lastRead, problem, progress };
 }
 
 export const lead = (factory: Pick<FactorySnapshot, "members">) => factory.members.find((m) => m.role === "lead");

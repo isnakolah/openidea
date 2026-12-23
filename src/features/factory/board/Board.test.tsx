@@ -6,7 +6,7 @@ import { draftedReview, sentReview } from "../sample/review";
 import { currentScene, setScene } from "../sample/scene";
 import { tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
-import { useFactory } from "../store";
+import { act as change, useFactory } from "../store";
 import { Board, BoardEditor } from "./Board";
 import { NO_FILTER } from "./model";
 import { keepSeen } from "./updates";
@@ -75,7 +75,7 @@ it("shows Work as it was left: filter, selection and scrolling", () => {
 
   render(<BoardEditor />);
   expect(order()).toEqual([53]);
-  expect(card(46).parentElement!.className).toContain("selected");
+  expect(card(46)).toHaveAttribute("aria-current", "true");
   expect(lane("Planned").querySelector<HTMLElement>("[data-slot]")!.parentElement!.scrollTop).toBe(30);
 });
 
@@ -94,6 +94,97 @@ it("keeps the focus on a card that moves to another column", () => {
   act(() => useFactory.setState({ factory: { ...factory, cards } }));
   expect(within(lane("Building")).getByText("Email confirmation")).toBeTruthy();
   expect(document.activeElement).toBe(card(47));
+});
+
+it("gives the focus to the card beside one that leaves the board", async () => {
+  orders();
+  render(<BoardEditor />);
+  card(49).focus();
+  await act(async () => void (await change({ type: "setAside", task: 49, reason: "" })));
+  await vi.waitFor(() => expect(card(49)).toBeNull());
+  expect(document.activeElement).toBe(card(62));
+});
+
+it("keeps the focus on a ticket that was handed to the team", async () => {
+  orders();
+  render(<BoardEditor />);
+  card(60).focus();
+  const hand = screen.getByRole("button", { name: "Hand to Team" });
+  hand.focus();
+  await act(async () => void fireEvent.click(hand));
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Hand to Team" })).toBeNull());
+  expect(document.activeElement).toBe(card(60));
+});
+
+it("keeps what was written for a new task when it is closed, and the keyboard on the button", async () => {
+  orders();
+  render(<BoardEditor />);
+  const add = screen.getByRole("button", { name: "New Task" });
+  add.focus();
+  fireEvent.click(add);
+  const title = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+  fireEvent.change(title(), { target: { value: "Tips for the kitchen" } });
+  fireEvent.keyDown(title(), { key: "Escape" });
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.activeElement).toBe(add);
+  fireEvent.click(add);
+  expect(title().value).toBe("Tips for the kitchen");
+  await act(async () => void fireEvent.submit(title().closest("form")!));
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  fireEvent.click(add);
+  expect(title().value).toBe("");
+});
+
+it("gives the keyboard back to where the search was opened from", () => {
+  orders();
+  render(<BoardEditor />);
+  const button = screen.getByRole("button", { name: "Search Cards" });
+  const field = () => screen.getByRole("textbox", { name: "Search cards" });
+  fireEvent.click(button);
+  expect(document.activeElement).toBe(field());
+  fireEvent.keyDown(field(), { key: "Escape" });
+  expect(document.activeElement).toBe(button);
+  act(() => card(49).focus());
+  fireEvent.keyDown(card(49), { key: "f", ctrlKey: true });
+  expect(document.activeElement).toBe(field());
+  fireEvent.keyDown(field(), { key: "Escape" });
+  expect(document.activeElement).toBe(card(49));
+});
+
+it("says on a finished card that its merge moved it, and nothing twice on any", () => {
+  const main = orders();
+  setView("orders", { doneOpen: true });
+  const cards = main.cards.map((c) => (c.id === 49 ? { ...c, state: "planned" as const, line: c.title } : c));
+  useFactory.setState({ factory: { ...main, cards } });
+  render(<BoardEditor />);
+  expect(card(46).parentElement!).toHaveTextContent("Merged, moved here by itself");
+  expect(within(card(49).parentElement!).getAllByText("Waiting list")).toHaveLength(1);
+});
+
+it("counts the comments of a ticket, also of one the board only shows", () => {
+  orders();
+  render(<BoardEditor />);
+  const comments = (id: number) => within(card(id).parentElement!).getByRole("img", { name: /comment/ });
+  expect(comments(60)).toHaveAccessibleName("2 comments in Jira");
+  expect(comments(62)).toHaveAccessibleName("1 comment in Jira");
+});
+
+it("keeps the work under way dim while paused, and a review the person can do as it is", () => {
+  orders("Paused");
+  render(<BoardEditor />);
+  expect(card(49).parentElement!.className).toContain("still");
+  for (const id of [50, 60, 61]) expect(card(id).parentElement!.className).not.toContain("still");
+});
+
+it("goes on in the board once the paused note is gone with its button", async () => {
+  orders("Paused");
+  vi.spyOn(actions, "executeAction").mockImplementation(async () => (await change({ type: "resume" })) !== null);
+  render(<BoardEditor />);
+  const resume = screen.getByRole("button", { name: "Resume" });
+  act(() => resume.focus());
+  await act(async () => void fireEvent.click(resume));
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Resume" })).toBeNull());
+  expect(document.activeElement?.closest("[data-card]")).not.toBeNull();
 });
 
 it("lets nothing change while the computer is out of reach", () => {
@@ -147,7 +238,7 @@ it("shows only what changed in Jira, and what changed in a line", () => {
   expect(only).toHaveAttribute("aria-pressed", "true");
   expect([...document.querySelectorAll<HTMLElement>("[data-card]")].map((c) => c.dataset.card)).toEqual([
     "60",
-    "61",
+    "62",
     "52",
   ]);
   expect(card(60).parentElement!.querySelector("[data-update=comment]")).toHaveTextContent(/^Noor Bakr Support gets/);
@@ -198,7 +289,9 @@ it("draws the shapes of cards while Jira is read for the first time", () => {
   render(<BoardEditor />);
   expect(screen.getByText("Reading your Jira tickets.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Reading Jira" })).toBeTruthy();
+  expect(screen.getByText(/14 of 31\. Cards appear/)).toBeTruthy();
   expect(card(49)).toBeTruthy();
+  expect(rail()).toHaveTextContent("7");
   expect(within(lane("In review")).queryByText("0")).toBeNull();
 });
 
@@ -215,6 +308,7 @@ it("offers what a card can do behind its dots, and opens nothing by that press",
   render(<BoardEditor />);
   fireEvent.click(screen.getByRole("button", { name: "More actions for Waiting list" }));
   fireEvent.click(screen.getByRole("button", { name: "CRT-733" }));
+  expect(run).toHaveBeenCalledWith("factory.ticket.open", "CRT-733");
   expect(run).not.toHaveBeenCalledWith("factory.task.open", expect.anything());
   // Anywhere else the card opens its task.
   fireEvent.click(card(49).parentElement!);
@@ -251,7 +345,7 @@ it("draws a colleague's pull request as what it is, not as a task in review", as
   const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
   const { card: asked } = draftedReview();
   const { card: sent } = sentReview();
-  const scene = { ...factory, cards: [...factory.cards, asked, { ...sent, id: 62 }] };
+  const scene = { ...factory, cards: [...factory.cards, asked, { ...sent, id: 70 }] };
   setScene({ factory: scene });
   useFactory.setState({ factory: scene });
   render(<BoardEditor />);
@@ -265,7 +359,7 @@ it("draws a colleague's pull request as what it is, not as a task in review", as
   fireEvent.click(within(waiting).getByRole("button", { name: "Review" }));
   expect(run).toHaveBeenCalledWith("factory.task.open", { task: asked.id });
 
-  const done = card(62).parentElement!;
+  const done = card(70).parentElement!;
   expect(done).toHaveTextContent("1 comment answered");
   expect(done).toHaveTextContent("Reviewed");
   expect(within(done).queryByRole("button", { name: "Review" })).toBeNull();

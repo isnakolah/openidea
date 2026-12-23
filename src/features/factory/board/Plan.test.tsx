@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { workScenes } from "../sample/board";
 import { sampleClient } from "../sample/client";
 import { currentScene, setScene } from "../sample/scene";
 import { tableForTwo } from "../sample/table";
@@ -20,6 +21,15 @@ afterEach(() => {
   cleanup();
   setScene(null);
   vi.restoreAllMocks();
+});
+
+it("lists the team's own tasks, not the tickets and reviews the board shows beside them", () => {
+  const { factory: orders } = workScenes.Main!();
+  useFactory.setState({ factory: orders });
+  render(<PlanEditor />);
+  expect(screen.getByText("Waiting list")).toBeTruthy();
+  for (const other of ["Refund report for shops", "Show allergens on the menu"])
+    expect(screen.queryByText(other)).toBeNull();
 });
 
 it("sends only what was changed, by the revision that was read", async () => {
