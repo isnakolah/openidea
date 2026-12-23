@@ -188,6 +188,9 @@ ipc! {
         updated: Option<String>,
         /// The pull requests whose branch or title names the ticket, newest first.
         pull_requests: Vec<MirrorPullRequest>,
+        /// How many comments it has in Jira; `None` until they were read.
+        #[serde(default)]
+        comments: Option<u32>,
         /// Not in the person's search any more.
         #[serde(default)]
         gone: bool,
@@ -378,7 +381,13 @@ ipc! {
 ipc! { enum MergeCheckState { Passed, Running, Failed } }
 ipc! {
     /// One thing that has to hold before the merge: a build by its name, a ticket by its key.
-    struct MergeCheck { name: String, state: MergeCheckState }
+    struct MergeCheck {
+        name: String,
+        state: MergeCheckState,
+        /// When a build ended.
+        #[specta(type = Option<Num>)]
+        at_ms: Option<f64>,
+    }
 }
 ipc! {
     /// A thread of comments on the pull request, as the service has it.
@@ -427,8 +436,6 @@ ipc! {
         files: u32,
         added: u32,
         removed: u32,
-        /// The Reviewer in a sentence or two: what the change does and whether it holds.
-        summary: Option<String>,
         findings: Vec<ReviewFinding>,
         /// The vote that goes along when it is sent.
         vote: ReviewVote,
@@ -1141,6 +1148,7 @@ ipc! {
     /// One task of the standup: what the record holds, with the Lead's sentences where they still fit.
     struct StandupItem {
         task: u32,
+        /// Its column on the board; one that waits for the person is in the column it goes on from.
         state: TaskState,
         /// `CRT-719`.
         ticket: Option<String>,
@@ -1159,6 +1167,9 @@ ipc! {
         checks_total: u32,
         checks_passed: u32,
         checks_failed: u32,
+        /// The API flows that prove it, when nothing else does and all of them pass.
+        #[serde(default)]
+        flows: u32,
         pull_request: Option<PullRequest>,
         diff: Option<StandupDiff>,
         /// The folder of its workspace.
@@ -1511,6 +1522,17 @@ ipc! {
 
 ipc! { enum HostKind { ThisComputer, Server } }
 ipc! {
+    /// What a machine has; a limit above it would hold nothing. `None`: it could not be read.
+    struct HostSize {
+        cores: Option<u32>,
+        #[specta(type = Option<Num>)]
+        memory_gb: Option<f64>,
+        /// The whole disk the project is on.
+        #[specta(type = Option<Num>)]
+        disk_gb: Option<f64>,
+    }
+}
+ipc! {
     struct FactoryHost {
         kind: HostKind,
         /// `atlas`, or this computer's name.
@@ -1526,6 +1548,9 @@ ipc! {
         /// Why members are not held in a sandbox here; `None` when they are.
         #[serde(default)]
         uncontained: Option<String>,
+        /// `None` for a machine that nothing asked yet.
+        #[serde(default)]
+        machine: Option<HostSize>,
     }
 }
 ipc! {
@@ -1957,10 +1982,6 @@ ipc! {
     }
 }
 ipc! {
-    /// What keeps going wrong, by the pattern that shows it.
-    enum HealthKind { SameFailure, SentBack, Stopped, Waiting, Asked, Refused, Tool }
-}
-ipc! {
     /// Which one setting a suggestion changes.
     enum HealthFixKind { Check, Rule, Member, Access, Skill }
 }
@@ -1980,14 +2001,60 @@ ipc! {
         ms: Option<f64>,
     }
 }
+/// What a suggestion is about, in values: the window says it in the language of the person. Texts
+/// in it are as the record has them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum HealthAbout {
+    /// `check` failed in one task after another; `said`: how it was put at most length. `known`:
+    /// they had the check already, and it is said before the work begins instead.
+    SameFailure {
+        check: String,
+        said: String,
+        paths: Vec<String>,
+        known: bool,
+    },
+    /// `skill`: all of them worked with it and none of the `passed` that passed at once.
+    SentBack {
+        skill: Option<String>,
+        passed: u32,
+    },
+    /// How often an agent fell silent and got stuck. `last`: the task to read how it went on,
+    /// where they mostly got stuck.
+    Stopped {
+        silent: u32,
+        stuck: u32,
+        last: Option<u32>,
+    },
+    /// Work waits for one of the `count` of `role`: on `days` days `most` tasks at once.
+    Waiting {
+        role: Role,
+        count: u32,
+        days: u32,
+        most: u32,
+    },
+    /// The person always allows it.
+    Asked {
+        role: Role,
+        action: String,
+        target: String,
+    },
+    /// It is always declined.
+    Refused {
+        action: String,
+        target: String,
+    },
+    Tool {
+        what: String,
+    },
+}
 ipc! {
     /// Something that keeps happening, and the one change that could end it.
     struct HealthSuggestion {
         id: String,
-        kind: HealthKind,
+        about: HealthAbout,
         fix: HealthFixKind,
-        title: String,
-        /// How often it happened since `since_ms`.
+        /// How often it happened, the first time at `since_ms`.
         times: u32,
         #[specta(type = Num)]
         since_ms: f64,
@@ -1995,14 +2062,11 @@ ipc! {
         #[specta(type = Option<Num>)]
         average_ms: Option<f64>,
         tasks: Vec<u32>,
-        cause: String,
-        proposal: String,
         evidence: Vec<HealthEvidence>,
-        /// What the evidence is a part of: "4 of 9 tasks".
-        note: String,
-        /// The exact change a yes makes, and to what.
-        change: String,
-        place: String,
+        /// What the evidence is a part of: tasks, or requests and how many of them were allowed.
+        counted: HealthMeasure,
+        /// What agents are told after a yes, word for word, where that is the change.
+        told: Option<String>,
         /// When the person put it off.
         #[specta(type = Option<Num>)]
         put_off_ms: Option<f64>,
@@ -2027,33 +2091,45 @@ ipc! {
         /// The id of the change, the proposal or the lesson.
         id: String,
         source: HealthSource,
+        /// The suggestion it comes from; what somebody wrote down has only its `title`.
+        about: Option<HealthAbout>,
         title: String,
         by: String,
         #[specta(type = Num)]
         at_ms: f64,
         tasks: Vec<u32>,
-        /// What is counted before and since.
-        metric: String,
         before: HealthMeasure,
         since: HealthMeasure,
     }
 }
 ipc! {
+    /// `Learned`: what repaired work that came back is told to whoever starts the next.
+    enum HealthRepairKind { Silent, Crashed, Environment, NotStarted, NotMerged, Recreated, Learned }
+}
+ipc! {
     /// What the factory put right without asking.
     struct HealthRepair {
         id: String,
-        title: String,
-        times: u32,
-        #[specta(type = Num)]
-        last_ms: f64,
+        kind: HealthRepairKind,
+        /// Whose work it was, when it was always the same role.
+        role: Option<Role>,
+        /// When it happened, oldest first.
+        #[specta(type = Vec<Num>)]
+        at_ms: Vec<f64>,
         tasks: Vec<u32>,
-        /// What happened and what was done about it.
-        text: String,
-        /// The step, the command or the place, as the record has it.
+        /// The step, what the tool said or the place, as the record has it.
         detail: String,
-        note: String,
-        /// The lesson that is told since: it can be forgotten.
-        lesson: Option<String>,
+        lesson: Option<HealthLesson>,
+    }
+}
+ipc! {
+    /// A lesson the factory drew by itself: it can be forgotten.
+    struct HealthLesson {
+        id: String,
+        text: String,
+        /// Tasks that were told, and those of them that came back all the same.
+        given: u32,
+        came_back: u32,
     }
 }
 ipc! {
@@ -2308,6 +2384,10 @@ pub enum FactoryAction {
     AnswerSuggestion {
         suggestion: String,
         answer: SuggestionAnswer,
+    },
+    /// Puts back what was removed in Health ([`HealthRule::id`]).
+    PutBack {
+        rule: String,
     },
     DismissRecap,
     DismissResumed,

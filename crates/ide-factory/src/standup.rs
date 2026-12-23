@@ -6,7 +6,7 @@
 
 use crate::briefing::sentence;
 use crate::engine::ASKED;
-use crate::engine::view::{back_for, count, digits, in_state, listed, number_word, stuck, talk_line};
+use crate::engine::view::{back_for, count, digits, in_state, listed, number_word, stuck, talk_line, waits_in};
 use crate::limits;
 use crate::model::*;
 use crate::state::{State, TaskRecord};
@@ -253,6 +253,26 @@ fn people(state: &State, task: &TaskRecord) -> Vec<StandupPerson> {
     names.into_iter().filter_map(of).collect()
 }
 
+/// The API flow a check names as its test.
+fn flow_of(test: &str) -> Option<&str> {
+    let end = [".http", ".rest"].iter().find_map(|kind| Some(test.find(kind)? + kind.len()))?;
+    let whole = !test[end..].starts_with(char::is_alphanumeric);
+    whole.then(|| test[..end].trim_start_matches("./"))
+}
+
+/// How many API flows prove the task; none when a check has another proof or does not pass.
+fn flows(task: &TaskRecord) -> u32 {
+    let mut found = Vec::new();
+    for check in &task.checks {
+        let test = check.test.as_deref().filter(|_| check.state == CheckState::Passed);
+        let Some(flow) = test.and_then(flow_of) else { return 0 };
+        found.push(flow);
+    }
+    found.sort_unstable();
+    found.dedup();
+    found.len() as u32
+}
+
 fn item(state: &State, task: &TaskRecord, place: StandupPlace) -> StandupItem {
     let card = &task.card;
     let candidate = task.candidate().filter(|k| k.files > 0 && k.state != CandidateState::Returned);
@@ -263,7 +283,7 @@ fn item(state: &State, task: &TaskRecord, place: StandupPlace) -> StandupItem {
     });
     StandupItem {
         task: card.id,
-        state: card.state,
+        state: waits_in(task).unwrap_or(card.state),
         ticket: card.ticket.clone().or_else(|| task.ticket.as_ref().map(|t| t.key.clone())),
         ticket_url: task.ticket.as_ref().and_then(|t| t.url.clone()),
         title: card.title.clone(),
@@ -276,6 +296,7 @@ fn item(state: &State, task: &TaskRecord, place: StandupPlace) -> StandupItem {
         checks_total: card.checks_total,
         checks_passed: card.checks_passed,
         checks_failed: card.checks_failed,
+        flows: flows(task),
         // When it was last looked at says nothing here, and would make every look a change.
         pull_request: card.pull_request.clone().map(|pr| PullRequest { checked_ms: None, ..pr }),
         diff: candidate.map(|k| StandupDiff { files: k.files, added: k.added, removed: k.removed }),
@@ -832,6 +853,7 @@ mod tests {
         let booked = get(&sections, 2);
         assert_eq!(booked.detail.as_deref(), Some("Guests can book a table now."));
         assert_eq!(booked.diff, Some(StandupDiff { files: 3, added: 27, removed: 2 }));
+        assert_eq!(booked.flows, 0);
         // Who is not in the record is not named.
         assert_eq!(booked.people.iter().map(|p| p.role).collect::<Vec<_>>(), [Role::Builder, Role::Tester]);
         assert_eq!(get(&sections, 3).detail.as_deref(), Some("The menu loads every photo at once."));
@@ -901,6 +923,42 @@ mod tests {
             summary(&sections),
             "Nothing was finished and nothing is moving. Three are held up, and one of those waits for you."
         );
+    }
+
+    #[test]
+    fn a_task_that_waits_for_the_person_keeps_the_column_it_goes_on_from() {
+        let now = tuesday();
+        let mut state = project(3, 1);
+        let t = add(&mut state, 12, "Closing time", TaskState::NeedsYou, now);
+        t.card.pull_request = Some(pull_request(8768, 0));
+        add(&mut state, 13, "Deposits", TaskState::NeedsYou, now).started_ms = Some(now);
+        let sections = facts(&state, since(&state, StandupRange::Today, now));
+        assert_eq!(get(&sections, 12).state, TaskState::Review);
+        assert_eq!(get(&sections, 13).state, TaskState::Building);
+    }
+
+    #[test]
+    fn flows_are_counted_once_and_only_when_they_are_all_the_proof() {
+        let check = |test: &str, state: CheckState| TaskCheck {
+            test: Some(test.into()),
+            state,
+            ..serde_json::from_value(serde_json::json!({
+                "id": test, "text": "", "state": "notRun", "proof": [], "fromComment": false
+            }))
+            .unwrap()
+        };
+        let mut task = TaskRecord::new(1, "Book a table", 0.0);
+        assert_eq!(flows(&task), 0);
+        task.checks = vec![
+            check("flows/book.http", CheckState::Passed),
+            check("./flows/book.http:12", CheckState::Passed),
+            check("flows/full.rest", CheckState::Passed),
+        ];
+        assert_eq!(flows(&task), 2);
+        task.checks[2].state = CheckState::Failed;
+        assert_eq!(flows(&task), 0);
+        task.checks[2] = check("tests/book.httpx.ts", CheckState::Passed);
+        assert_eq!(flows(&task), 0);
     }
 
     #[test]

@@ -295,8 +295,23 @@ fn a_comment_waits_for_the_question_it_led_to() {
     w.act(&lead(), report(&asked.id)).unwrap();
     assert_eq!(w.one("jira:10").state, TaskCommentState::WaitsForYou);
     let (id, revision) = (asked.id, asked.revision);
+    // A reply of their own does not answer the question.
+    w.you(reply_to("jira:10", "I ask the team.")).unwrap();
+    w.you(post("jira:10", false)).unwrap();
+    w.posted("jira:10", sent("jira:11", false));
+    assert_eq!(w.one("jira:10").state, TaskCommentState::WaitsForYou);
+    assert_eq!(w.one("jira:10").doing.as_deref(), Some("I ask you first."));
     w.you(FactoryAction::Decide { decision: id, revision, option: "allow".into(), note: None }).unwrap();
-    assert_eq!(w.one("jira:10").state, TaskCommentState::New);
+    assert_eq!((w.one("jira:10").state, w.one("jira:10").doing.clone()), (TaskCommentState::Answered, None));
+    let later = FactoryAction::CommentReport {
+        task: 1,
+        comment: "jira:10".into(),
+        doing: "The Builder adds it.".into(),
+        done: false,
+        decision: None,
+    };
+    w.act(&lead(), later).unwrap();
+    assert_eq!(w.one("jira:10").doing.as_deref(), Some("The Builder adds it."));
 }
 
 #[test]

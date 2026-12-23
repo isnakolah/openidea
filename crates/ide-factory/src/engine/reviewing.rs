@@ -89,7 +89,6 @@ fn create(c: &mut Change<'_>, request: ReviewRequest) -> u32 {
         files: 0,
         added: 0,
         removed: 0,
-        summary: None,
         findings: Vec::new(),
         vote: ReviewVote::ApproveWithSuggestions,
         sent_ms: None,
@@ -289,11 +288,18 @@ pub(super) fn prepared(
     let open = review.state == PullRequestState::Open;
     // The person may have sent it in the meantime.
     let ask = ask && matches!(review.stage, ReviewStage::Reading | ReviewStage::Drafted);
+    let number = review.id;
     let task = work::get_mut(c.state, id)?;
+    let made = task.workspace.path.is_none();
     task.workspace = checkout.workspace;
     let aside = task.is_aside();
+    let branch = task.workspace.branch.clone().filter(|_| made && !aside && open);
     show(task);
     follow(c, id)?;
+    if let Some(branch) = branch {
+        let text = format!("Worktree `pr-{number}` made on `{branch}`.");
+        talk::say(c, Some(id), MessageKind::Notice, "Factory", &text);
+    }
     if !open {
         over(c, id);
     } else if aside {
@@ -362,10 +368,10 @@ fn draft(c: &mut Change<'_>, id: u32, summary: &str, findings: Vec<NewFinding>) 
         let keep = f.tag != ReviewTag::Question;
         review.findings.push(finding(next, f, keep, false));
     }
-    review.summary = Some(summary.trim().to_owned());
     review.stage = ReviewStage::Drafted;
     review.problem = None;
     show_card(c, id);
+    talk::say(c, Some(id), MessageKind::Text, &author, summary.trim());
     let words = [("must fix", "must fix"), ("suggestion", "suggestions"), ("question", "questions")];
     let parts: Vec<String> = counts
         .into_iter()
@@ -514,6 +520,7 @@ pub(super) fn sent(c: &mut Change<'_>, id: u32, reading: PullRequestReading) -> 
         f.keep = false;
     }
     let count = review.findings.iter().filter(|f| f.thread.is_some()).count();
+    let number = review.id;
     let voted = match review.vote {
         ReviewVote::Approve => "Approve",
         ReviewVote::ApproveWithSuggestions => "Approve with Suggestions",
@@ -530,6 +537,9 @@ pub(super) fn sent(c: &mut Change<'_>, id: u32, reading: PullRequestReading) -> 
     talk::say(c, Some(id), MessageKind::Notice, "Factory", &text);
     if !open {
         over(c, id);
+    } else if work::get(c.state, id)?.workspace.path.is_some() {
+        let text = format!("Worktree `pr-{number}` is kept until the pull request is merged.");
+        talk::say(c, Some(id), MessageKind::Notice, "Factory", &text);
     }
     Ok(())
 }
@@ -858,8 +868,11 @@ mod tests {
         assert_eq!(r.findings.iter().map(|f| f.keep).collect::<Vec<_>>(), [true, true, false]);
         assert_eq!((w.card(id).drafted, w.card(id).kept, w.card(id).sent), (3, 2, 0));
         assert_eq!(line(w.card(id)), "Noor Bakr asks for your review. 3 comments are drafted");
-        let said = &w.state.messages.last().unwrap().text;
-        assert!(said.contains("1 must fix, 1 suggestion and 1 question"), "{said}");
+        let said: Vec<&str> = w.state.messages.iter().rev().take(2).map(|m| m.text.as_str()).collect();
+        assert!(said[0].contains("1 must fix, 1 suggestion and 1 question"), "{}", said[0]);
+        assert_eq!(said[1], "It holds, but for one dish.", "what the change does is said first");
+        let trees = |w: &World| w.state.messages.iter().filter(|m| m.text.starts_with("Worktree")).count();
+        assert_eq!(trees(&w), 1);
         let open = |m: &Message| m.deliveries.iter().any(|d| talk::is_open(d.state));
         assert!(!w.state.messages.iter().any(open), "the request to read it is still open");
         // Neither the Reviewer nor the Lead can send, vote or write there.

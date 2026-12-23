@@ -45,6 +45,8 @@ pub struct Ledger {
     pub undo: BTreeMap<String, Undo>,
     /// Checks every new task gets, from approved retrospective proposals.
     pub checks: Vec<StandingCheck>,
+    /// The machine this runs on, as last measured.
+    pub machine: Option<HostSize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -155,6 +157,7 @@ pub struct Sample {
     pub worktrees: Vec<(u32, f64)>,
     /// The same use by who has it.
     pub parts: Vec<UsagePart>,
+    pub machine: Option<HostSize>,
 }
 
 /// What was let in and no look has seen yet.
@@ -207,6 +210,9 @@ fn set_limits(change: &mut Change<'_>, limits: Limits) -> IdeResult<()> {
     let before = change.state.limits.clone();
     if limits == before && (change.state.ledger.owner.is_some() || *change.actor != Actor::Person) {
         return Ok(());
+    }
+    if let Some(what) = change.state.ledger.machine.as_ref().and_then(|m| beyond(&limits, &before, m)) {
+        return Err(IdeError::invalid(format!("A limit can't be more than this machine has: {what}")));
     }
     match change.actor {
         Actor::Person => change.state.ledger.owner = Some(limits.clone()),
@@ -271,6 +277,21 @@ fn check(limits: &Limits) -> IdeResult<()> {
         return Err(IdeError::invalid("A factory needs at least one Builder and one Tester"));
     }
     Ok(())
+}
+
+/// The first changed limit that is above what the machine has. One that was set before stays.
+fn beyond(wanted: &Limits, before: &Limits, machine: &HostSize) -> Option<String> {
+    let over = |wanted: Option<f64>, before: Option<f64>, has: Option<f64>| {
+        has.filter(|has| wanted != before && wanted.is_some_and(|w| w > *has))
+    };
+    let cores = |v: Option<u32>| v.map(f64::from);
+    if let Some(n) = over(cores(wanted.cpu_cores), cores(before.cpu_cores), cores(machine.cores)) {
+        return Some(format!("{n} processor cores"));
+    }
+    if let Some(n) = over(wanted.memory_gb, before.memory_gb, machine.memory_gb) {
+        return Some(format!("{} GB of memory", number(n)));
+    }
+    over(wanted.disk_gb, before.disk_gb, machine.disk_gb).map(|n| format!("{} GB of disk", number(n)))
 }
 
 /// The first limit in which `wanted` goes past `owner`; no limit is past any limit.
@@ -849,6 +870,7 @@ pub fn worth_recording(state: &State, sample: &Sample) -> bool {
     state.alive_ms - last >= 300_000.0
         || names(&sample.parts) != names(&usage.parts)
         || missing(sample, &state.ledger.unmeasured) != state.ledger.unmeasured
+        || (sample.machine.is_some() && sample.machine != state.ledger.machine)
         || moved(sample.cpu_cores, usage.cpu_cores.used, cores, 0.5)
         || moved(memory, usage.memory_gb.used, state.limits.memory_gb, 0.25)
         || moved(disk, usage.disk_gb.used, state.limits.disk_gb, 0.1)
@@ -886,6 +908,9 @@ pub fn measured(change: &mut Change<'_>, sample: Sample) {
     state.ledger.sampled_ms = Some(now);
     state.usage.read_ms = Some(now);
     state.usage.parts.clone_from(&sample.parts);
+    if sample.machine.is_some() {
+        state.ledger.machine.clone_from(&sample.machine);
+    }
     if let Some(cores) = sample.cpu_cores {
         state.usage.cpu_cores.used = round(cores);
     }
@@ -1014,7 +1039,11 @@ pub fn ask_to_raise(change: &mut Change<'_>, resource: Resource) {
         return;
     }
     let show = |v: f64| if unit.is_empty() { money(v) } else { format!("{}{unit}", number(v)) };
-    let to = raised(limit);
+    // More than the machine has would hold nothing.
+    let to = raised(limit).min(most(state, resource));
+    if to <= limit {
+        return;
+    }
     let waiting: Vec<u32> = state
         .tasks
         .values()
@@ -1048,7 +1077,7 @@ pub fn ask_to_raise(change: &mut Change<'_>, resource: Resource) {
                 detail: None,
                 recommended: false,
             },
-            DecisionOption { id: KEEP.into(), label: "Not now".into(), detail: None, recommended: false },
+            DecisionOption { id: KEEP.into(), label: "Not Now".into(), detail: None, recommended: false },
         ],
         proof: Vec::new(),
         diff: None,
@@ -1061,6 +1090,17 @@ pub fn ask_to_raise(change: &mut Change<'_>, resource: Resource) {
         revision: 1,
     });
     change.effect(None, EffectKind::Notify { title: question, text: why.into(), decision: Some(id) });
+}
+
+/// What the machine has of it.
+fn most(state: &State, resource: Resource) -> f64 {
+    let has = state.ledger.machine.as_ref().and_then(|m| match resource {
+        Resource::Spend => None,
+        Resource::Cpu => m.cores.map(f64::from),
+        Resource::Memory => m.memory_gb,
+        Resource::Disk => m.disk_gb,
+    });
+    has.unwrap_or(f64::INFINITY)
 }
 
 /// Half as much again, in whole tens: enough to go on with, and a number to agree to.
@@ -1092,7 +1132,8 @@ pub fn answered(change: &mut Change<'_>, decision: &Decision, option: &str) -> I
         .and_then(|o| {
             o.label.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect::<String>().parse::<f64>().ok()
         })
-        .ok_or_else(|| IdeError::internal("the question holds no amount"))?;
+        .ok_or_else(|| IdeError::internal("the question holds no amount"))?
+        .min(most(change.state, resource));
     let mut limits = change.state.limits.clone();
     let slot = match resource {
         Resource::Spend => &mut limits.spend_usd,
@@ -1699,7 +1740,38 @@ mod tests {
             workers: vec![("Builder-1".into(), 4.0 * MEMORY_GB)],
             worktrees: vec![(1, 3.0 * DISK_GB)],
             parts: Vec::new(),
+            machine: None,
         }
+    }
+
+    #[test]
+    fn no_limit_goes_above_what_the_machine_has() {
+        let mut s = state();
+        s.limits.disk_gb = Some(900.0);
+        let machine = HostSize { cores: Some(10), memory_gb: Some(18.0), disk_gb: Some(494.4) };
+        measured(&mut Change::new(&mut s, &HOST, T0), Sample { machine: Some(machine), ..sample(11.0, 10.0) });
+        let before = s.limits.clone();
+        for (change, what) in [
+            ((|l| l.cpu_cores = Some(11)) as fn(&mut Limits), "10 processor cores"),
+            (|l| l.memory_gb = Some(18.5), "18 GB of memory"),
+            (|l| l.disk_gb = Some(500.0), "494.4 GB of disk"),
+        ] {
+            let e = set(&mut s, &Actor::Person, change).unwrap_err();
+            assert!(e.message.contains(what), "{}", e.message);
+            assert_eq!(s.limits, before);
+        }
+        // All of it, no limit, and one set before the machine was known are no mistakes.
+        set(&mut s, &Actor::Person, |l| (l.cpu_cores, l.memory_gb) = (Some(10), None)).unwrap();
+        assert_eq!((s.limits.cpu_cores, s.limits.memory_gb, s.limits.disk_gb), (Some(10), None, Some(900.0)));
+
+        // The factory doesn't offer more than that either.
+        s.limits.memory_gb = Some(16.0);
+        ask_to_raise(&mut Change::new(&mut s, &HOST, T0), Resource::Memory);
+        assert_eq!(s.decisions.last().unwrap().options[0].label, "Raise to 18 GB");
+        s.decisions.clear();
+        s.limits.memory_gb = Some(18.0);
+        ask_to_raise(&mut Change::new(&mut s, &HOST, T0), Resource::Memory);
+        assert!(s.decisions.is_empty());
     }
 
     #[test]
@@ -1806,7 +1878,7 @@ mod tests {
         stuck(&mut c);
         stuck(&mut c);
         assert_eq!(s.decisions.len(), 1);
-        // "Not now" is an answer for this start.
+        // "Not Now" is an answer for this start.
         s.decisions[0].state = DecisionState::Answered;
         assert!(!is_stuck(&s));
     }

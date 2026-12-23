@@ -340,6 +340,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::SetLimits { .. } | A::CleanUp => limits::apply(c, action),
         A::AnswerProposal { .. } => retro::apply(c, action),
         A::AnswerSuggestion { suggestion, answer } => heal::answer(c, &suggestion, answer),
+        A::PutBack { rule } => heal::put_back(c, &rule),
         A::SetSkill { .. } | A::UpdateSkill { .. } | A::RollBackSkill { .. } | A::ChooseSkill { .. } => {
             skills::apply(c, action)
         }
@@ -564,9 +565,12 @@ pub fn settle(c: &mut Change<'_>) {
     work::show_numbers(c);
     comments::settle(c);
     let undo = &mut c.state.book.undo;
+    // What is in effect in Health can be removed for as long as it is.
+    let rules: BTreeSet<&String> = c.state.book.health.rules.iter().map(|r| &r.id).collect();
     while undo.len() > UNDO_STEPS {
         // The oldest records lose their button, not their entry.
-        let Some(oldest) = c.state.changes.iter().find(|ch| undo.contains_key(&ch.id)).map(|ch| ch.id.clone()) else {
+        let loses = |ch: &&LeadChange| undo.contains_key(&ch.id) && !rules.contains(&ch.id);
+        let Some(oldest) = c.state.changes.iter().find(loses).map(|ch| ch.id.clone()) else {
             break;
         };
         undo.remove(&oldest);

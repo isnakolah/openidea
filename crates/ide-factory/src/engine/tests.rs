@@ -378,16 +378,7 @@ pub(crate) fn check(state: &State) {
         assert!(d.options.len() >= 2, "{} can't be answered", d.question);
     }
     // Whatever the record holds can be shown.
-    let host = FactoryHost {
-        kind: HostKind::ThisComputer,
-        name: "here".into(),
-        connected: true,
-        as_of_ms: 0.0,
-        enforces_limits: false,
-        note: None,
-        uncontained: None,
-    };
-    let shown = view::snapshot(state, crate::kinds::built_in().remove(0), host, state.alive_ms);
+    let shown = view::snapshot(state, crate::kinds::built_in().remove(0), here(), state.alive_ms);
     assert_eq!(shown.cards.len(), state.tasks.values().filter(|t| !t.is_aside()).count());
     let waiting = shown.decisions.iter().filter(|d| d.state == DecisionState::Waiting).count();
     assert_eq!(waiting, state.waiting().count());
@@ -810,6 +801,7 @@ fn a_merge_nobody_can_make_alone_is_the_persons_question_after_the_builder_tried
     assert_eq!((w.is(id), w.task(id).holder(), w.task(id).attempts), (TaskState::NeedsYou, None, 0));
     assert!(w.task(id).conflict.as_ref().unwrap().with_person);
 
+    w.answer("open", None).unwrap();
     w.answer("merged", None).unwrap();
     assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Building, Some("Builder-1")));
     assert!(w.state.messages.iter().any(|m| m.text.contains("The person brought main and #1 together")));
@@ -833,6 +825,35 @@ fn the_person_can_take_a_merge_over_and_give_it_back() {
         assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Building, 0));
         assert!(w.state.messages.iter().any(|m| m.text.contains("The person says: Keep what is on main")));
         w.start_all();
+    }
+}
+
+#[test]
+fn the_question_who_gives_way_in_a_merge_offers_both_sides_and_waits_while_the_merge_is_open() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    let offered = |w: &World| w.decision().options.iter().map(|o| o.label.clone()).collect::<Vec<_>>();
+    for (chosen, said) in [("takeBranch", "keep what main has"), ("takeTask", "keep what #1 has")] {
+        w.conflicts(id);
+        while w.state.waiting().count() == 0 {
+            w.conflicts(id);
+        }
+        assert_eq!(w.decision().question, "Main changed the same lines. Which ones stay?");
+        assert_eq!(offered(&w), ["Open the Merge", "Take Main", "Take the Task's"]);
+        // Opening it decides nothing: the same question waits for the person to say that it is done.
+        let asked = w.decision();
+        w.answer("open", None).unwrap();
+        assert_eq!((w.decision().id, w.decision().revision > asked.revision), (asked.id, true));
+        assert_eq!(offered(&w), ["I Merged It", "Open the Merge", "Let the Builder Do It"]);
+        assert_eq!(w.is(id), TaskState::NeedsYou);
+        w.answer("builder", None).unwrap();
+
+        while w.state.waiting().count() == 0 {
+            w.conflicts(id);
+        }
+        w.answer(chosen, None).unwrap();
+        assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Building, 0));
+        assert!(w.state.messages.iter().any(|m| m.text.contains(said)), "{chosen}");
     }
 }
 
@@ -1515,6 +1536,7 @@ fn the_plan_shows_what_was_decided_about_cards_that_are_ahead() {
         enforces_limits: false,
         note: None,
         uncontained: None,
+        machine: None,
     };
     let shown = |w: &World| {
         let s = view::snapshot(&w.state, crate::kinds::built_in().remove(0), host(), w.now);
@@ -2228,7 +2250,7 @@ fn a_look_back_reaches_the_lead_and_sees_what_testers_sent_back() {
 fn keeps_failing() -> (World, HealthSuggestion) {
     let mut w = World::new(1, 1);
     for title in ["Menu", "Tables", "Orders"] {
-        assert!(w.state.book.health.waiting.is_empty());
+        assert_eq!(waiting(&w), 0);
         let checks = vec!["It opens".into(), "Each edge is tested".into()];
         let id = w.add(NewTask { checks, ..new_task(title) });
         round_trip(&mut w, id, &[1]);
@@ -2236,7 +2258,7 @@ fn keeps_failing() -> (World, HealthSuggestion) {
         w.land(id);
     }
     let found = health::open(&w.state, w.now).remove(0).suggestion;
-    assert_eq!(w.state.book.health.waiting, std::slice::from_ref(&found.id));
+    assert_eq!(waiting(&w), 1);
     (w, found)
 }
 
@@ -2251,6 +2273,27 @@ fn shown(w: &World) -> Health {
 fn told_person(w: &World) -> Vec<String> {
     let of = |m: &&Message| m.change.as_deref() == Some(health::MESSAGE);
     w.state.messages.iter().filter(of).map(|m| m.text.clone()).collect()
+}
+
+fn here() -> FactoryHost {
+    FactoryHost {
+        kind: HostKind::ThisComputer,
+        name: "here".into(),
+        connected: true,
+        as_of_ms: 0.0,
+        enforces_limits: false,
+        note: None,
+        uncontained: None,
+        machine: None,
+    }
+}
+
+/// What the Lead's window and the dot on the tab say. The page lists the same.
+fn waiting(w: &World) -> usize {
+    let kind = crate::kinds::built_in().remove(0);
+    let count = view::snapshot(&w.state, kind, here(), w.now).health_waiting as usize;
+    assert_eq!(shown(w).suggestions.len(), count);
+    count
 }
 
 #[test]
@@ -2271,7 +2314,7 @@ fn an_accepted_suggestion_is_in_new_tasks_until_it_is_undone() {
     assert!(!has(&w, ahead), "its checks were locked when it began");
     assert!(has(&w, planned) && has(&w, after));
     let health = shown(&w);
-    assert!(health.suggestions.is_empty() && w.state.book.health.waiting.is_empty() && health.kept);
+    assert!(health.suggestions.is_empty() && waiting(&w) == 0 && health.kept);
     let rule = &health.rules[0];
     assert_eq!((rule.id.as_str(), rule.source), (made.as_str(), HealthSource::Change));
     assert_eq!((rule.before.hits, rule.before.of, rule.since.of), (3, 3, 0));
@@ -2285,6 +2328,46 @@ fn an_accepted_suggestion_is_in_new_tasks_until_it_is_undone() {
     let health = shown(&w);
     assert_eq!((health.rules.len(), health.suggestions.len()), (0, 1), "it is suggested again");
     assert_eq!(told_person(&w).len(), 1, "and not told again");
+
+    // The Undo of the removal: the same rule, counted from when it was agreed to.
+    w.now += 60.0 * MINUTE;
+    w.you(FactoryAction::PutBack { rule: made.clone() }).unwrap();
+    w.you(FactoryAction::PutBack { rule: made.clone() }).unwrap();
+    let back = shown(&w).rules.remove(0);
+    assert_eq!((back.id, back.at_ms, back.before), (rule.id.clone(), rule.at_ms, rule.before.clone()));
+    assert!(has(&w, planned) && w.state.ledger.checks.len() == 1 && waiting(&w) == 0);
+    assert!(w.by("Lead", FactoryAction::PutBack { rule: made.clone() }).is_err(), "the person decides");
+    w.you(FactoryAction::UndoChange { change: made.clone() }).unwrap();
+    assert!(shown(&w).rules.is_empty() && !has(&w, planned), "and it can be removed again");
+}
+
+#[test]
+fn what_the_factory_learned_is_forgotten_and_put_back() {
+    let (mut w, _) = keeps_failing();
+    let learned = |w: &World| shown(w).repairs.into_iter().find_map(|r| r.lesson);
+    let lesson = learned(&w).expect("work came back and then passed").id;
+    let all = shown(&w).repairs.len();
+    w.you(FactoryAction::ForgetLesson { lesson: lesson.clone() }).unwrap();
+    assert_eq!(shown(&w).repairs.len(), all - 1);
+    w.you(FactoryAction::PutBack { rule: lesson }).unwrap();
+    assert_eq!(shown(&w).repairs.len(), all);
+    assert!(w.you(FactoryAction::PutBack { rule: "nothing".into() }).is_err());
+}
+
+#[test]
+fn a_rule_can_be_removed_however_much_happened_since() {
+    let (mut w, found) = keeps_failing();
+    let made = w.you(suggestion(&found, SuggestionAnswer::Accept)).unwrap().unwrap();
+    w.state.book.undo.insert(made.clone(), Undo::Standing);
+    for n in 0..UNDO_STEPS + 5 {
+        w.state.book.undo.insert(format!("later-{n}"), Undo::Ask);
+        let change = LeadChange { id: format!("later-{n}"), ..w.state.changes[0].clone() };
+        w.state.changes.push(change);
+    }
+    w.tick(1.0);
+    assert_eq!(w.state.book.undo.len(), UNDO_STEPS);
+    w.you(FactoryAction::UndoChange { change: made }).unwrap();
+    assert!(shown(&w).rules.is_empty());
 }
 
 #[test]
@@ -2294,10 +2377,10 @@ fn what_is_put_off_comes_back_and_what_is_refused_does_not() {
     w.you(suggestion(&found, SuggestionAnswer::PutOff)).unwrap();
     let health = shown(&w);
     assert_eq!((health.suggestions.len(), health.put_off.len()), (0, 1));
-    assert!(health.put_off[0].put_off_ms.is_some() && w.state.book.health.waiting.is_empty());
+    assert!(health.put_off[0].put_off_ms.is_some() && waiting(&w) == 0);
     w.you(suggestion(&found, SuggestionAnswer::BringBack)).unwrap();
     assert!(w.you(suggestion(&found, SuggestionAnswer::BringBack)).is_err());
-    assert_eq!((shown(&w).suggestions.len(), w.state.book.health.waiting.len()), (1, 1));
+    assert_eq!(waiting(&w), 1);
 
     // Left alone it is back after a week, while the record still shows it.
     const DAY: f64 = 24.0 * 60.0 * MINUTE;
@@ -2357,14 +2440,29 @@ fn one_more_tester_and_a_standing_access_are_taken_back_whole() {
         w.you(FactoryAction::AnswerAccess { grant, revision, answer, note: None }).unwrap();
     }
     let found = health::open(&w.state, w.now).remove(0).suggestion;
-    assert_eq!(found.kind, HealthKind::Asked);
+    assert!(matches!(found.about, HealthAbout::Asked { .. }));
     let made = w.you(suggestion(&found, SuggestionAnswer::Accept)).unwrap().unwrap();
     w.by("Builder-1", ask("flows/tips.http")).unwrap();
+    // The ledger has each use of it, and why nobody was asked.
     let last = w.state.grants.last().unwrap().clone();
     assert_eq!((last.state, last.answered_by.as_deref()), (GrantState::Active, Some("Factory")));
+    assert_eq!((last.target.as_str(), last.note.as_deref()), ("flows/tips.http", Some(health::AGREED)));
+    assert_eq!(w.state.messages.iter().filter(|m| m.grant.as_ref() == Some(&last.id)).count(), 1);
+    // A whole folder does not open the secret in it.
+    w.by("Builder-1", ask("flows/**")).unwrap();
+    assert_eq!(w.state.grants.last().unwrap().state, GrantState::Active);
+    let may = |w: &World, path: &str| policy::may_write(&w.state, "Builder-1", id, path);
+    assert!(matches!(may(&w, "flows/new.http"), policy::Access::Grant(_)));
+    assert!(matches!(may(&w, "flows/.env"), policy::Access::Refused(_)));
+    assert_eq!(shown(&w).rules[0].source, HealthSource::Change, "it is in effect, where it can be removed");
     let since = shown(&w).rules[0].since.clone();
-    assert_eq!((since.hits, since.of), (0, 1), "needed once, asked never");
+    assert_eq!((since.hits, since.of), (0, 2), "needed twice, asked never");
     w.you(FactoryAction::UndoChange { change: made }).unwrap();
+    // It is over at once, also where it was in use.
+    assert!(matches!(may(&w, "flows/new.http"), policy::Access::Refused(_)));
+    let used = w.state.grants.iter().filter(|g| g.note.as_deref() == Some(health::AGREED));
+    assert!(used.clone().count() == 2 && used.clone().all(|g| g.state == GrantState::Revoked));
+    assert!(matches!(may(&w, "flows/menu.http"), policy::Access::Grant(_)), "what the person gave stays");
     w.by("Builder-1", ask("flows/more.http")).unwrap();
     assert_ne!(w.state.grants.last().unwrap().state, GrantState::Active);
 
@@ -2395,9 +2493,9 @@ fn restarts_and_failed_starts_are_in_the_record() {
     assert_eq!(kinds, [IncidentKind::Silent, IncidentKind::NotStarted]);
     assert!(w.state.book.health.incidents.iter().all(|i| i.task == id));
     assert_eq!(shown(&w).total.restarts, 1);
-    assert!(shown(&w).repairs.iter().all(|r| r.title != "An agent stopped answering"), "it is not back yet");
+    assert!(shown(&w).repairs.iter().all(|r| r.kind != HealthRepairKind::Silent), "it is not back yet");
     w.by("Builder-1", text(id, "Here again")).unwrap();
-    assert!(shown(&w).repairs.iter().any(|r| r.title == "An agent stopped answering"));
+    assert!(shown(&w).repairs.iter().any(|r| r.kind == HealthRepairKind::Silent));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2878,8 +2976,10 @@ fn mirrored(key: &str, status: &str, state: TaskState) -> super::mirror::Mirrore
             assignee: Some("Me".into()),
             updated: None,
             pull_requests: vec![],
+            comments: None,
             gone: false,
         },
+        last_comment: None,
     }
 }
 
@@ -2938,6 +3038,26 @@ fn a_ticket_follows_jira_and_stays_when_it_leaves_the_search() {
 }
 
 #[test]
+fn a_new_comment_in_jira_is_told_with_who_wrote_it() {
+    let mut w = World::new(1, 1);
+    let read = |comments: Option<u32>, said: &str| {
+        let mut ticket = mirrored("CRT-1", "ToDo", TaskState::Planned);
+        ticket.mirror.comments = comments;
+        ticket.last_comment = comments.map(|_| ("Noor Bakr".to_owned(), said.to_owned()));
+        vec![ticket]
+    };
+    w.mirror(read(None, ""));
+    let id = w.mirror_of("CRT-1");
+    w.mirror(read(Some(1), "An old one"));
+    assert_eq!(w.task(id).card.update, None, "counted for the first time, nothing is new");
+    w.mirror(read(Some(2), "Support gets ten of these calls a week.\nMore below."));
+    let update = w.task(id).card.update.clone().unwrap();
+    assert_eq!((update.kind, update.who.as_deref()), (CardUpdateKind::Comment, Some("Noor Bakr")));
+    assert_eq!(update.text, "Support gets ten of these calls a week.");
+    assert_eq!(w.task(id).card.mirror.as_ref().unwrap().comments, Some(2));
+}
+
+#[test]
 fn a_handed_over_ticket_is_the_teams_work_for_that_ticket() {
     let mut w = World::new(1, 1);
     w.mirror(vec![mirrored("CRT-1", "In Progress", TaskState::Building)]);
@@ -2955,6 +3075,57 @@ fn a_handed_over_ticket_is_the_teams_work_for_that_ticket() {
     assert_eq!(w.is(id), TaskState::Planned);
     assert_eq!(w.state.tasks.len(), 1);
     assert!(w.you(FactoryAction::HandToTeam { task: id }).is_err());
+    check(&w.state);
+}
+
+#[test]
+fn a_ticket_taken_back_is_where_jira_has_it() {
+    let mut w = World::new(1, 1);
+    w.mirror(vec![mirrored("CRT-1", "In Progress", TaskState::Building)]);
+    let id = w.mirror_of("CRT-1");
+    w.you(FactoryAction::SetAside { task: id, reason: "You no longer follow it.".into() }).unwrap();
+    w.you(FactoryAction::TakeBack { task: id }).unwrap();
+    assert_eq!((w.is(id), w.task(id).is_aside()), (TaskState::Building, false));
+    // Moved in Jira while it was aside.
+    w.you(FactoryAction::SetAside { task: id, reason: String::new() }).unwrap();
+    w.mirror(vec![mirrored("CRT-1", "Review", TaskState::Review)]);
+    w.you(FactoryAction::TakeBack { task: id }).unwrap();
+    assert_eq!(w.is(id), TaskState::Review);
+    check(&w.state);
+}
+
+#[test]
+fn a_ticket_the_person_moved_shows_it_at_once_and_is_not_marked() {
+    let mut w = World::new(1, 1);
+    let read = |key: &str, status: &str, state: TaskState, updated: &str| {
+        let mut ticket = mirrored(key, status, state);
+        ticket.mirror.updated = Some(updated.into());
+        ticket
+    };
+    let all = |status: &str, state: TaskState, updated: &str| {
+        vec![read("CRT-1", status, state, updated), read("CRT-2", status, state, updated)]
+    };
+    w.mirror(all("ToDo", TaskState::Planned, "09:00"));
+    let (shown, ours) = (w.mirror_of("CRT-1"), w.mirror_of("CRT-2"));
+    w.you(FactoryAction::HandToTeam { task: ours }).unwrap();
+    w.mirror(all("ToDo", TaskState::Planned, "09:00"));
+    for key in ["CRT-1", "CRT-2"] {
+        let to = super::mirror::MovedTicket {
+            key: key.into(),
+            status: "In Progress".into(),
+            category: Some("indeterminate".into()),
+            state: TaskState::Building,
+        };
+        w.change(&Actor::Host, None, |c| super::mirror::moved(c, &to)).unwrap();
+    }
+    assert_eq!(w.is(shown), TaskState::Building);
+    assert_eq!(super::view::line(&w.state, w.task(shown)), "In Progress in Jira");
+    // The team's own task goes by its own steps.
+    assert_eq!(w.is(ours), TaskState::Planned);
+    w.mirror(all("In Progress", TaskState::Building, "09:05"));
+    assert!([shown, ours].iter().all(|id| w.task(*id).card.update.is_none()), "the person's own move is no news");
+    w.mirror(all("In Progress", TaskState::Building, "09:30"));
+    assert!([shown, ours].iter().all(|id| w.task(*id).card.update.is_some()));
     check(&w.state);
 }
 

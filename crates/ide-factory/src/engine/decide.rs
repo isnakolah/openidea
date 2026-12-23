@@ -22,6 +22,9 @@ const OWN: &str = "own";
 const LINK: &str = "link";
 /// The person brought a task together with its branch.
 const MERGED: &str = "merged";
+/// The lines both changed: what the branch has stays, or what the task has.
+const TAKE_BRANCH: &str = "takeBranch";
+const TAKE_TASK: &str = "takeTask";
 pub(super) const OPEN: &str = "open";
 /// Choosing it moves the project to its next stage.
 const NEXT_STAGE: &str = "next-stage";
@@ -139,8 +142,8 @@ pub(super) fn goal(
     add("I also noticed these. They are not part of what you asked for, so I left them:", extras);
     d.why = Some(why);
     d.options = vec![
-        option(KEEP, "It's what I wanted", "The goal is closed.", true),
-        option(CHANGES, "Ask for changes", "Tell me what should be different.", false),
+        option(KEEP, "It's What I Wanted", "The goal is closed.", true),
+        option(CHANGES, "Ask for Changes", "Tell me what should be different.", false),
     ];
     d.by = talk::lead_name(c.state).unwrap_or_else(|| "Factory".into());
     d.id = goal_id(version);
@@ -239,7 +242,7 @@ pub(super) fn result(c: &mut Change<'_>, task: u32, candidate: &str) {
     });
     d.options = vec![
         option(KEEP, "Keep", "It lands as the next version.", true),
-        option(CHANGES, "Ask for changes", "Tell me what should be different.", false),
+        option(CHANGES, "Ask for Changes", "Tell me what should be different.", false),
         option(STOP, "Stop", "Work ends. What was built is kept aside.", false),
     ];
     d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
@@ -272,8 +275,8 @@ pub(super) fn ticket(c: &mut Change<'_>, task: u32) {
     d.why = Some(review::ticket_why(t));
     d.recommendation = review::recommended_ticket(t).map(|key| format!("Link {key}"));
     d.options = vec![
-        option(LINK, "Link the ticket", "Write its key, such as CRT-719.", true),
-        option(STOP, "Set it aside", "It does not start.", false),
+        option(LINK, "Link the Ticket", "Write its key, such as CRT-719.", true),
+        option(STOP, "Set It Aside", "It does not start.", false),
     ];
     d.blocks = vec![task];
     d.id = id;
@@ -317,8 +320,8 @@ pub(super) fn pull_request(c: &mut Change<'_>, task: u32, candidate: &str) {
         out
     });
     d.options = vec![
-        option(OPEN, "Open the pull request", "The branch is pushed and the pull request opened.", true),
-        option(CHANGES, "Ask for changes", "Your words start a new round.", false),
+        option(OPEN, "Open Pull Request", "The branch is pushed and the pull request opened.", true),
+        option(CHANGES, "Ask for Changes", "Your words start a new round.", false),
         option(STOP, "Stop", "Work ends. What was built is kept aside.", false),
     ];
     d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
@@ -362,8 +365,8 @@ pub(super) fn abandoned(c: &mut Change<'_>, task: u32, pull_request: u32) {
     );
     d.why = Some(format!("Pull request {pull_request} was closed without merging. The branch and its work are kept."));
     d.options = vec![
-        option(OPEN, "Open it again", "A new pull request from the same branch.", false),
-        option(STOP, "Set it aside", "The rest goes on. Nothing is lost.", false),
+        option(OPEN, "Open It Again", "A new pull request from the same branch.", false),
+        option(STOP, "Set It Aside", "The rest goes on. Nothing is lost.", false),
     ];
     d.id = id;
     put(c, d);
@@ -378,8 +381,8 @@ pub(super) fn stuck(c: &mut Change<'_>, task: Option<u32>, why: &str) {
     let mut d = blank(DecisionKind::Stuck, task, format!("I can't get {name} on my own. What should I do?"));
     d.why = Some(why.into());
     d.options = vec![
-        option(RETRY, "Try again", "From the last saved step.", false),
-        option(STOP, "Set it aside", "The rest goes on. Nothing is lost.", false),
+        option(RETRY, "Try Again", "From the last saved step.", false),
+        option(STOP, "Set It Aside", "The rest goes on. Nothing is lost.", false),
     ];
     if let Some(task) = task {
         d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
@@ -394,22 +397,59 @@ pub(super) fn merge(c: &mut Change<'_>, task: u32, conflict: &MergeConflict) {
     let mut d = blank(
         DecisionKind::Stuck,
         Some(task),
-        format!("The same lines were changed on {branch} too. Which ones stay?"),
+        format!("{} changed the same lines. Which ones stay?", capitalized(branch)),
     );
     // One question for each time: an answered one stays on the record.
     d.id = format!("merge-{task}-{letter}-{}", c.now_ms as u64);
-    let place = if conflict.files.is_empty() { String::new() } else { format!(" in {}", listed(&conflict.files)) };
-    d.why = Some(format!(
-        "{branch} moved on while #{task} was built, and both changed the same lines{place}. Open the merge in the task to \
-         choose line by line, or let the Builder do it."
-    ));
+    d.why = Some(if conflict.files.is_empty() {
+        format!("{branch} moved on while #{task} was built.")
+    } else {
+        format!("{branch} moved on while #{task} was built, and both changed {}.", listed(&conflict.files))
+    });
     d.options = vec![
-        option("builder", "Let the Builder do it", "It brings both together and hands it over again.", true),
-        option(MERGED, "I merged it", "In the task's own files. It is checked again before it lands.", false),
+        option(OPEN, "Open the Merge", "You choose line by line, in the task's own files.", true),
+        option(
+            TAKE_BRANCH,
+            &format!("Take {}", capitalized(branch)),
+            &format!("The Builder keeps what {branch} has, wherever both changed the same lines."),
+            false,
+        ),
+        option(
+            TAKE_TASK,
+            "Take the Task's",
+            "The Builder keeps what the task has, wherever both changed the same lines.",
+            false,
+        ),
     ];
     d.proof = conflict.proof.iter().cloned().collect();
     d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
     put(c, d);
+}
+
+/// The person has the merge open: the question waits on, for them to say that it is done.
+pub(super) fn merge_opened(c: &mut Change<'_>, task: u32) {
+    let asked = |d: &&mut Decision| {
+        d.task == Some(task)
+            && d.state == DecisionState::Waiting
+            && d.id.starts_with("merge-")
+            && d.options[0].id != MERGED
+    };
+    let Some(d) = c.state.decisions.iter_mut().find(asked) else { return };
+    d.options = vec![
+        option(MERGED, "I Merged It", "It is checked again before it lands.", true),
+        option(OPEN, "Open the Merge", "You choose line by line, in the task's own files.", false),
+        option("builder", "Let the Builder Do It", "It brings both together and hands it over again.", false),
+    ];
+    d.revision += 1;
+}
+
+/// "main" as a sentence or a button begins with it; "release/2.1" is a name and stays as it is.
+fn capitalized(branch: &str) -> String {
+    let mut letters = branch.chars();
+    match letters.next() {
+        Some(first) if branch.chars().all(char::is_alphabetic) => first.to_uppercase().chain(letters).collect(),
+        _ => branch.to_owned(),
+    }
 }
 
 /// A request for access that only the person may answer. The member goes on meanwhile.
@@ -420,7 +460,7 @@ pub(super) fn about_grant(c: &mut Change<'_>, g: &Grant, why: &str) {
     d.why = Some(format!("{} It reaches you because {why}.", g.why.trim()));
     d.impact = vec!["Only for this task.".into(), "Other work goes on while this waits.".into()];
     d.options = vec![
-        option(ALLOW, "Allow for this task", "", false),
+        option(ALLOW, &format!("Allow for #{} Only", g.task), "", false),
         option(DECLINE, "Decline", "The task goes on without it.", false),
     ];
     d.by = g.by.clone();
@@ -483,11 +523,11 @@ pub(super) fn ask(c: &mut Change<'_>, new: NewDecision) -> IdeResult<()> {
     d.options = if !new.options.is_empty() {
         new.options
     } else if new.kind == DecisionKind::Stuck {
-        vec![option(RETRY, "Try again", "", false), option(STOP, "Set it aside", "", false)]
+        vec![option(RETRY, "Try Again", "", false), option(STOP, "Set It Aside", "", false)]
     } else {
         vec![
             option(ALLOW, "Allow", "", false),
-            option(CHANGES, "Ask for changes", "Tell me what should be different.", false),
+            option(CHANGES, "Ask for Changes", "Tell me what should be different.", false),
             option(DECLINE, "Decline", "", false),
         ]
     };
@@ -537,6 +577,10 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
     if option.is_none() && !own {
         let ids: Vec<&String> = d.options.iter().map(|o| &o.id).collect();
         return Err(IdeError::invalid(format!("“{chosen}” is not one of the answers: {}", listed(&ids))));
+    }
+    if let Some(task) = d.task.filter(|_| chosen == OPEN && d.id.starts_with("merge-")) {
+        // It decides nothing yet.
+        return work::take_merge(c, task);
     }
     let note = note.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
     if (chosen == CHANGES || own) && note.is_none() {
@@ -610,7 +654,13 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
             return Ok(());
         }
         (DecisionKind::Stuck, Some(task)) if d.id.starts_with("merge-") => {
-            work::merge_answered(c, task, chosen == MERGED, note.as_deref())?;
+            let how = match chosen {
+                MERGED => work::Merge::ByPerson,
+                TAKE_BRANCH => work::Merge::KeepBranch,
+                TAKE_TASK => work::Merge::KeepTask,
+                _ => work::Merge::ByBuilder,
+            };
+            work::merge_answered(c, task, how, note.as_deref())?;
             return Ok(());
         }
         (DecisionKind::Stuck, Some(task)) => match chosen {
@@ -812,9 +862,9 @@ pub(super) fn undo(c: &mut Change<'_>, id: &str) -> IdeResult<()> {
     if let Some(ch) = c.state.changes.iter_mut().find(|ch| ch.id == id) {
         ch.undone = true;
     }
-    c.state.book.health.rules.retain(|r| r.id != id);
+    heal::removed(c, id)?;
     c.state.book.unexplained.remove(id);
-    heal::look(c);
+    heal::tell(c);
     let message = talk::say(c, change.task, MessageKind::Notice, "You", &format!("Undone: {}", change.what));
     if let Some(lead) = talk::lead_name(c.state) {
         talk::send(c, &message, "Lead", Some(&lead), DeliveryState::ForInformation, None);
