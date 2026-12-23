@@ -28,7 +28,10 @@ for (const { screen, stage, count, worktree } of STAGES)
     await expect(task(page).getByRole("heading", { level: 1 })).toHaveText("Refuse orders after closing");
     await expect(properties(page)).toContainText(stage);
     await expect(checks(page)).toContainText(count);
-    await expect(properties(page).getByRole("button", { name: "CRT-733", exact: true }).first()).toBeVisible();
+    // The key of the ticket is never cut.
+    const key = properties(page).getByRole("button", { name: "CRT-733", exact: true }).first();
+    await expect(key).toBeVisible();
+    expect(await key.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     // Its files have a place of their own while it is worked on, and the status bar says where.
     await expect(properties(page).getByText("Worktree")).toHaveCount(worktree ? 1 : 0);
     await expect(page.getByText("orders.worktrees")).toHaveCount(worktree ? 1 : 0);
@@ -85,9 +88,11 @@ test("what waits for the person is answered from the top of the properties", asy
   const need = properties(page).getByRole("button", { name: /Allow a change to a payment rule\?/ });
   await need.press("Enter");
   const question = page.getByRole("dialog");
-  await question.getByRole("button", { name: "Allow for this task" }).click();
+  await question.getByRole("button", { name: "Allow for #50 Only" }).click();
   await expect(question).toHaveCount(0);
   await expect(need).toHaveCount(0);
+  // The header says so at once.
+  await expect(task(page).locator("header").first()).not.toContainText("Needs you");
   done();
 });
 
@@ -113,7 +118,7 @@ test("a ticket moves on from the page, and back", async ({ page }) => {
   await expect(properties(page)).toContainText("In Progress");
   await properties(page).getByRole("button", { name: "Move to Review" }).click();
   await expect(properties(page).getByRole("button", { name: "Move to Review" })).toHaveCount(0);
-  await runFromNews(page, "CRT-733 is in Review in Jira", "Undo");
+  await runFromNews(page, "Moved CRT-733 to Review", "Undo");
   await expect(properties(page)).toContainText("In Progress");
   done();
 });
@@ -135,29 +140,88 @@ test("a Builder that does not answer is restarted", async ({ page }) => {
   await expect(task(page).getByText("Stuck", { exact: true })).toBeVisible();
   const what = task(page).getByText(/The Builder has not answered since 12:38/);
   await expect(what).toBeVisible();
-  await expect(task(page).getByRole("button", { name: "Give It to Someone Else" })).toBeVisible();
-  await task(page).getByRole("button", { name: "Restart It Now" }).first().click();
+  await expect(task(page).getByRole("button", { name: "Give It to Another Builder" })).toBeInViewport();
+  await task(page).getByRole("button", { name: "Restart It Now" }).press("Enter");
   await expect(what).toHaveCount(0);
+  // The button is gone, and the keyboard is still on the page.
+  await expect(task(page).locator("[data-task-scroll]")).toBeFocused();
   await expect(task(page).getByText("Stuck", { exact: true })).toHaveCount(0);
   done();
 });
 
-test("lines that main changed too are merged by the person or by the Builder", async ({ page }) => {
+test("lines that main changed too are one question with one set of answers", async ({ page }) => {
   const done = await open(page, "Merge");
-  const strip = task(page).getByRole("status").filter({ hasText: "main changed the same lines as this task" });
-  await expect(strip).toContainText("QueueRules.cs");
-  await expect(strip.getByRole("button", { name: "Open the Merge" })).toBeVisible();
-  await strip.getByRole("button", { name: "Let the Builder Do It" }).click();
-  await expect(strip).toContainText("The Builder is bringing both together.");
+  const question = task(page).locator("[data-question]");
+  await expect(question).toContainText("Which one stays?");
+  await expect(question.getByRole("button", { name: "Open the Merge" })).toBeInViewport();
+  await expect(task(page).getByRole("button", { name: "Open the Merge" })).toHaveCount(1);
+  await question.getByRole("button", { name: "Take Main" }).click();
+  await expect(question.getByRole("button")).toHaveCount(0);
+  await expect(task(page).getByText("The Builder is bringing both together.")).toBeVisible();
   await expect(properties(page)).toContainText("Building");
+  done();
+});
+
+test("a merge the person makes waits for them to say that it is done", async ({ page }) => {
+  const done = await open(page, "Merge");
+  const question = task(page).locator("[data-question]");
+  await question.getByRole("button", { name: "Open the Merge" }).click();
+  await question.getByRole("button", { name: "I Merged It" }).click();
+  await expect(
+    task(page).getByText("You brought main and this task together. It is checked again before it lands."),
+  ).toBeVisible();
+  done();
+});
+
+test("Escape and the arrow go back one step, from every page of a task to the board", async ({ page }) => {
+  const done = await open(page, "Task");
+  const more = task(page).getByRole("button", { name: "More About This Task" });
+  // The page that was opened has the keyboard.
+  await expect(task(page).locator("[data-task-scroll]")).toBeFocused();
+  await more.click();
+  await page.getByRole("menuitem", { name: "Links to Other Tasks…" }).click();
+  await expect(task(page)).toHaveAttribute("data-view", "links");
+  await expect(task(page).locator("[data-task-scroll]")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(task(page)).toHaveAttribute("data-view", "place");
+  await task(page)
+    .getByRole("navigation", { name: "Views of the task" })
+    .getByRole("button", { name: /^Usage/ })
+    .click();
+  await expect(task(page)).toHaveAttribute("data-view", "usage");
+  await task(page).getByRole("button", { name: "Back to #52" }).click();
+  await expect(task(page)).toHaveAttribute("data-view", "place");
+  await expect(task(page).locator("[data-task-scroll]")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(task(page)).toHaveCount(0);
+  done();
+});
+
+test("a task that is set aside leaves the board, with a way back", async ({ page }) => {
+  const done = await open(page, "Task");
+  await task(page).getByRole("button", { name: "More About This Task" }).click();
+  await page.getByRole("menuitem", { name: "Set It Aside" }).click();
+  await expect(task(page)).toHaveCount(0);
+  await runFromNews(page, "#52 is set aside", "Undo");
+  await expect(task(page).getByRole("heading", { level: 1 })).toHaveText("Refuse orders after closing");
   done();
 });
 
 test("a narrow tab keeps the whole page within reach", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 600 });
   const done = await open(page, "Task");
+  // The number and the name have the first line; the views stand under them.
+  const name = task(page).getByRole("heading", { level: 1 });
+  expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(task(page).getByText("#52", { exact: true }).first()).toBeInViewport();
   const wide = await task(page).evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(wide).toBeLessThanOrEqual(0);
+  // What waits is not squeezed to make room; the rows under it scroll.
+  await properties(page)
+    .getByRole("button", { name: /Noor Bakr asks/ })
+    .click({ trial: true });
+  const box = properties(page).locator("> *").first();
+  expect(await box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   await properties(page).getByText("Spent").scrollIntoViewIfNeeded();
   await expect(properties(page).getByText("Spent")).toBeInViewport();
   done();

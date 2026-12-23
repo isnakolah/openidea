@@ -40,8 +40,10 @@ test("a chip's question is answered under its task and can be removed", async ({
   await chip.click();
   await expect(item(page, 48)).toContainText("Two comments from Noor Bakr on pull request 8761");
   await expect(chip).toHaveCount(0);
-  await item(page, 48).getByRole("button", { name: "Remove" }).click();
+  await item(page, 48).getByRole("button", { name: "Remove" }).focus();
+  await page.keyboard.press("Enter");
   await expect(item(page, 48)).not.toContainText("Two comments from Noor Bakr on pull request 8761");
+  await expect(item(page, 48).getByRole("button", { name: /^Pages fit small phones/ })).toBeFocused();
   done();
 });
 
@@ -51,7 +53,7 @@ test("a section is asked about, and the form chips change only it", async ({ pag
   await expect(page.getByRole("button", { name: "About Moving", exact: true })).toBeVisible();
   await expect(box(page)).toHaveAttribute("placeholder", "Ask about Moving, or say what to change");
   await expect(box(page)).toBeFocused();
-  await page.getByRole("button", { name: "Make it shorter" }).click();
+  await page.getByRole("button", { name: "Make It Shorter" }).click();
   await expect(item(page, 48)).not.toContainText("8761");
   await expect(item(page, 46)).toContainText("8755 merged");
   done();
@@ -83,9 +85,9 @@ test("everyone who worked on a task is named, and left out again", async ({ page
   const done = await open(page, "Standup");
   const faces = item(page, 46).getByRole("img", { name: /Builder 1|Tester 1/ });
   await expect(faces).toHaveCount(0);
-  await page.getByRole("button", { name: "Add who worked on each" }).click();
+  await page.getByRole("button", { name: "Add Who Worked on Each" }).click();
   await expect(faces).toHaveCount(2);
-  await page.getByRole("button", { name: "Leave out who worked on it" }).click();
+  await page.getByRole("button", { name: "Leave Out Who Worked on It" }).click();
   await expect(faces).toHaveCount(0);
   done();
 });
@@ -98,8 +100,10 @@ test("it is copied as text and as Markdown", async ({ page, context: browser }) 
   await expect
     .poll(copied)
     .toContain("- #46 Phone checkout takes three steps instead of five (Released today, Version 7)");
-  await page.getByRole("button", { name: "Copy As…" }).click();
-  await page.getByRole("menuitem", { name: "Copy as Markdown" }).click();
+  await page.keyboard.press("Meta+Shift+A");
+  await page.keyboard.type("Copy the Standup as Markdown");
+  await expect(page.getByRole("option", { name: /Copy the Standup as Markdown/ }).first()).toBeVisible();
+  await page.keyboard.press("Enter");
   await expect.poll(copied).toContain("- #46 **Phone checkout takes three steps instead of five**");
   done();
 });
@@ -113,17 +117,20 @@ test("what waits for the person is answered in place", async ({ page }) => {
   await question.getByRole("button", { name: /^Add it/i }).click();
   await expect(badge).toHaveCount(0);
   await expect(item(page, 52)).toContainText("In review");
+  await expect(item(page, 52).getByRole("button", { name: /^Orders placed after closing/ })).toBeFocused();
   done();
 });
 
 test("an earlier standup is opened from the range, and today's again", async ({ page }) => {
   const done = await open(page, "Standup");
   await page.getByRole("button", { name: "Since yesterday, 09:15" }).click();
-  await page.getByRole("menuitemcheckbox", { name: /^Monday,? 21 December$/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Monday, 21 December" }).click();
   await expect(page.getByText("Nothing was released yet.")).toBeVisible();
   await expect(box(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "Show Today" }).click();
+  await page.getByRole("button", { name: "Show Today" }).focus();
+  await page.keyboard.press("Enter");
   await expect(box(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Since yesterday, 09:15" })).toBeFocused();
   done();
 });
 
@@ -151,5 +158,53 @@ test("a narrow window cuts nothing off", async ({ page }) => {
   await expect(box(page)).toBeInViewport();
   const wider = await item(page, 52).evaluate((el) => el.scrollWidth > el.clientWidth);
   expect(wider).toBe(false);
+  const send = page
+    .locator("form")
+    .filter({ has: box(page) })
+    .getByRole("button", { name: "Send", exact: true });
+  for (const width of [700, 900, 1100]) {
+    await page.setViewportSize({ width, height: 600 });
+    for (const scope of ["Whole standup", "#48"]) {
+      if (scope === "#48")
+        await item(page, 48)
+          .getByRole("button", { name: /^Pages fit small phones/ })
+          .click();
+      await expect(page.getByRole("button", { name: `About ${scope}`, exact: true })).toBeInViewport();
+      await expect(send).toBeInViewport();
+      expect((await box(page).boundingBox())!.width).toBeGreaterThanOrEqual(150);
+    }
+    await page.keyboard.press("Escape");
+    await expect(context(page)).toHaveCount(0);
+  }
+  done();
+});
+
+test("long words and long wishes are read in full", async ({ page }) => {
+  const done = await open(page, "Standup");
+  const url = `https://dev.example.com/${"a-very-long-name/".repeat(12)}pull/8768`;
+  await box(page).fill(`${url} ${"w".repeat(200)}`);
+  await page.keyboard.press("Enter");
+  const note = page.locator("[data-note]");
+  await expect(note).toContainText(url);
+  const wish = `From now on, say it so that somebody new understands it, ${"and without any numbers, ".repeat(5)}please`;
+  await box(page).fill(wish);
+  await page.keyboard.press("Enter");
+  const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
+  for (const width of [1440, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await note.evaluate(cut)).toBe(false);
+    expect(await page.getByText(wish).evaluate(cut)).toBe(false);
+  }
+  done();
+});
+
+test("a task without facts is asked about as well", async ({ page }) => {
+  const done = await open(page, "Standup");
+  const about = item(page, 53).getByRole("button", { name: "Ask About #53" });
+  await item(page, 53).hover();
+  await expect(about).toHaveCSS("opacity", "1");
+  await about.click();
+  await expect(context(page)).toContainText("#53 Staff view of the day");
+  await expect(box(page)).toBeFocused();
   done();
 });

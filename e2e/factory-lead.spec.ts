@@ -24,10 +24,10 @@ const asked = (page: Page) =>
     return { text: last.text as string, about: last.about };
   });
 
-for (const screen of ["Lead", "LeadDark", "LeadTask", "LeadWorktree", "LeadHandover", "LeadDown"])
+for (const screen of ["Lead", "LeadLight", "LeadTask", "LeadWorktree", "LeadHandover", "LeadDown"])
   test(`${screen} opens with the same dock`, async ({ page }) => {
     const done = await open(page, screen);
-    await expect(dock(page)).toContainText("2 blocking");
+    await expect(dock(page)).toContainText("3 blocking");
     await expect(dock(page)).toContainText("1 not blocking");
     done();
   });
@@ -35,7 +35,7 @@ for (const screen of ["Lead", "LeadDark", "LeadTask", "LeadWorktree", "LeadHando
 test("the board's window says who it is, where the plan stands and what waits in Health", async ({ page }) => {
   const done = await open(page, "Lead");
   await expect(side(page).getByRole("button", { name: /^Lead/ })).toContainText("the whole board");
-  await expect(side(page)).toContainText("3 suggestions wait in Health.");
+  await expect(side(page).getByRole("log")).toContainText("3 suggestions wait in Health. Open Health");
   await expect(context(page)).toHaveCount(0);
   await side(page)
     .getByRole("button", { name: /^Plan.*stage 5 of 9/ })
@@ -46,33 +46,39 @@ test("the board's window says who it is, where the plan stands and what waits in
 
 test("questions are answered from the dock with the keyboard, one after the other", async ({ page }) => {
   const done = await open(page, "Lead");
-  await dock(page).getByRole("button", { name: "Add It" }).press("Enter");
-  const next = dock(page).getByRole("group", { name: "Change the payment rule for deposits?" });
+  await dock(page).getByRole("button", { name: "Allow for #50 Only" }).press("Enter");
+  const next = dock(page).getByRole("group", { name: "Add opensAt to the refusal?" });
   await expect(next).toBeVisible();
   await expect(next.getByRole("heading")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(next.getByRole("button", { name: "Allow for #50 Only" })).toBeFocused();
-  await expect(dock(page)).toContainText("1 blocking");
-  await next.getByRole("button", { name: "Ask for Changes" }).press("Enter");
-  await page.keyboard.type("Only above 200");
+  await expect(next.getByRole("button", { name: "Add It" })).toBeFocused();
+  await expect(dock(page)).toContainText("2 blocking");
+  // Escape leaves the words, not the window.
+  const other = next.getByRole("button", { name: "Other…" });
+  await other.press("Enter");
+  await page.keyboard.type("Only the hour");
+  await page.keyboard.press("Escape");
+  await expect(other).toBeFocused();
+  await expect(dock(page)).toBeVisible();
+  await other.press("Enter");
+  await expect(next.getByRole("textbox")).toHaveValue("Only the hour");
   await page.keyboard.press("Enter");
   await expect(next).toHaveCount(0);
-  await expect(dock(page)).not.toContainText(/\d blocking/);
+  await expect(dock(page)).toContainText("1 blocking");
   done();
 });
 
-test("what does not block can wait, and the message box is next when nothing is left", async ({ page }) => {
+test("what does not block can wait, and is brought back from where it says so", async ({ page }) => {
   const done = await open(page, "Lead");
   await expect(dock(page).getByRole("button", { name: "Later" })).toHaveCount(0);
-  await dock(page)
-    .getByRole("button", { name: /Keep the old photo sizes/ })
-    .press("Enter");
+  const asks = dock(page).getByRole("button", { name: /Noor Bakr asks on the pull request/ });
+  await asks.press("Enter");
   await dock(page).getByRole("button", { name: "Later" }).press("Enter");
+  await expect(asks).toHaveCount(0);
   await expect(dock(page)).not.toContainText("not blocking");
-  await dock(page).getByRole("button", { name: "Add It" }).press("Enter");
-  await dock(page).getByRole("button", { name: "Allow for #50 Only" }).press("Enter");
-  await expect(dock(page)).toHaveCount(0);
-  await expect(box(page)).toBeFocused();
+  await dock(page).getByRole("button", { name: "1 put off" }).press("Enter");
+  await expect(dock(page).getByRole("group", { name: /Noor Bakr asks/ })).toBeVisible();
+  await expect(dock(page)).toContainText("1 not blocking");
   done();
 });
 
@@ -84,12 +90,60 @@ test("a message from a task says where it was written, and may be about another 
   await box(page).press("Enter");
   await expect(side(page).getByRole("log")).toContainText("how is #50 going?");
   expect(await asked(page)).toMatchObject({ text: "how is #50 going?", about: { task: 52 } });
+  await context(page).hover();
   await context(page).getByRole("button", { name: "Leave It Out" }).click();
   await expect(context(page)).toHaveCount(0);
+  await expect(box(page)).toBeFocused();
   await box(page).fill("and the rest?");
   await box(page).press("Enter");
   await expect(side(page).getByRole("log")).toContainText("and the rest?");
   expect(await asked(page)).toMatchObject({ text: "and the rest?", about: null });
+  done();
+});
+
+test("a page left out is named again after another one was looked at", async ({ page }) => {
+  const done = await open(page, "LeadTask");
+  const show = (task: number) =>
+    page.evaluate(async (task) => {
+      const path = "/src/platform/actions.ts";
+      await (await import(path)).executeAction("factory.task.open", { task });
+    }, task);
+  await context(page).hover();
+  await context(page).getByRole("button", { name: "Leave It Out" }).click();
+  await expect(context(page)).toHaveCount(0);
+  await show(50);
+  await expect(context(page)).toContainText("#50 Card deposits");
+  await show(52);
+  await expect(context(page)).toContainText("#52 Refuse orders after closing");
+  done();
+});
+
+test("the conversations open with a click, and the arrows only move over them", async ({ page }) => {
+  const done = await open(page, "Lead");
+  await side(page).getByRole("button", { name: /^Lead/ }).click();
+  const list = page.getByRole("tree", { name: "Conversations" });
+  await expect(list).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(list).toBeVisible();
+  await expect(page.locator("[data-lane=planned]")).toBeVisible();
+  await list.getByText("#50 Card deposits").click();
+  await expect(list).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Properties" })).toBeVisible();
+  done();
+});
+
+test("the header says all it has to say in a window of the usual width, in Chinese too", async ({ page }) => {
+  const done = await open(page, "Lead");
+  const words = side(page).locator("button[aria-expanded] small").first();
+  const whole = () => words.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getClientRects().length === 1);
+  expect(await whole()).toBe(true);
+  await page.evaluate(async () => {
+    const path = "/src/platform/i18n.ts";
+    await (await import(path)).setLocale("zh");
+  });
+  await expect(words).toHaveText(/\p{Script=Han}/u);
+  expect(await whole()).toBe(true);
   done();
 });
 
@@ -102,7 +156,7 @@ test("what was handed to another task is said here, and opens there", async ({ p
   });
   await expect(context(page)).toContainText("#52 Refuse orders after closing");
   await side(page).getByRole("button", { name: "Your note is on #50, for the Builder" }).click();
-  await expect(page.getByRole("heading", { name: /Deposits for large bookings/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Card deposits/ })).toBeVisible();
   await expect(side(page).getByRole("log")).toContainText("tell its Builder that cash stays as it is");
   done();
 });
@@ -111,6 +165,10 @@ test("a file in a task's worktree is named with the worktree", async ({ page }) 
   const done = await open(page, "LeadWorktree");
   await expect(context(page)).toContainText("OrderService.cs, in worktree CRT-733");
   await expect(side(page)).toContainText("Message the Lead");
+  const bar = page.getByRole("note").filter({ hasText: "fix/CRT-733-refuse-late-orders" });
+  await expect(bar).toContainText("the worktree of #52");
+  await bar.getByRole("button", { name: "Back to #52" }).click();
+  await expect(page.getByRole("complementary", { name: "Properties" })).toBeVisible();
   done();
 });
 
@@ -139,9 +197,10 @@ test("a silent Lead is said on the board and in its window, and started again", 
   await expect(side(page)).toContainText("Not delivered yet. It is sent when the Lead answers again");
   await expect(page.locator("[data-lane=planned]")).toBeVisible();
   const restart = page.getByRole("button", { name: "Restart the Lead on Opus 5.6" });
-  await expect(restart).toHaveCount(2);
-  await restart.first().click();
+  await expect(restart).toHaveCount(1);
+  await restart.press("Enter");
   await expect(restart).toHaveCount(0);
+  await expect(page.locator("body")).not.toBeFocused();
   await expect(side(page).getByRole("button", { name: /^Lead/ })).toContainText("the whole board");
   done();
 });

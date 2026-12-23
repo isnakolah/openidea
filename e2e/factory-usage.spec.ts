@@ -15,13 +15,61 @@ const usage = (page: Page) => page.locator("[data-factory-usage='52']");
 const box = (page: Page, name: string) => usage(page).getByRole("region", { name });
 const tile = (page: Page, name: string) => usage(page).locator("dl > div").filter({ hasText: name }).first();
 
-for (const screen of ["TaskUsage", "TaskUsageLight"])
+for (const screen of ["TaskUsage", "TaskUsageLight", "TaskUsageRunning"])
   test(`${screen} opens and fits its page`, async ({ page }) => {
     const done = await open(page, screen);
     const wide = await usage(page).evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(wide).toBeLessThanOrEqual(0);
     done();
   });
+
+test("the totals fill their rows at every width", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const done = await open(page, "TaskUsage");
+  const rows = () =>
+    usage(page)
+      .locator("dl")
+      .first()
+      .evaluate((dl) => {
+        const right = dl.getBoundingClientRect().right;
+        const byTop = new Map<number, { tiles: number; right: number }>();
+        for (const tile of dl.children) {
+          const box = tile.getBoundingClientRect();
+          const row = byTop.get(Math.round(box.top)) ?? { tiles: 0, right: 0 };
+          byTop.set(Math.round(box.top), { tiles: row.tiles + 1, right: Math.max(row.right, box.right) });
+        }
+        return [...byTop.values()].map((r) => [r.tiles, Math.round(right - r.right)]);
+      });
+  await expect.poll(rows).toEqual([[5, 0]]);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect.poll(rows).toEqual([
+    [3, 0],
+    [2, 0],
+  ]);
+  done();
+});
+
+test("a tool's name takes the room it needs, and every bar starts at the same place", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const done = await open(page, "TaskUsage");
+  await page.getByRole("button", { name: /^Show usage of/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Lead" }).click();
+  const rows = box(page, "By tool").getByRole("listitem");
+  await expect(rows.filter({ hasText: "Azure DevOps: work_item" })).toBeVisible();
+  const cut = await rows.evaluateAll(
+    (all) =>
+      all.filter((r) => {
+        const name = r.querySelector("span > span")!;
+        return name.scrollWidth > name.clientWidth;
+      }).length,
+  );
+  expect(cut).toBe(0);
+  const starts = await rows
+    .locator("i")
+    .evaluateAll((bars) => bars.map((b) => Math.round(b.getBoundingClientRect().left)));
+  expect(new Set(starts).size).toBe(1);
+  done();
+});
 
 test("the scope menu shows one agent alone, from the keyboard", async ({ page }) => {
   const done = await open(page, "TaskUsage");
@@ -76,6 +124,14 @@ test("the trace is copied, and opens on a timeline", async ({ page, context }) =
   await back.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Open Trace" })).toBeFocused();
+
+  // Escape is the same step: to Usage, and only the next one to the task.
+  await page.keyboard.press("Enter");
+  await expect(back).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Open Trace" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(usage(page)).toHaveCount(0);
   done();
 });
 

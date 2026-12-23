@@ -5,6 +5,9 @@ import { expect, test } from "./fixtures";
 const SCREENS =
   "Comments CommentsReply CommentsSent CommentsWrite CommentsResolved ActivityFailed ActivityPermission ActivityHandover";
 
+/** Designed in Islands Light; the others open dark. */
+const LIGHT = new Set(["Comments", "CommentsSent"]);
+
 async function open(page: Page, screen: string) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`${screen}: ${e.stack ?? e.message}`));
@@ -16,10 +19,27 @@ async function open(page: Page, screen: string) {
 
 const activity = (page: Page) => page.getByRole("region", { name: "Activity", exact: true });
 const card = (page: Page, who: string) => activity(page).getByRole("article", { name: `Comment by ${who}` });
-const box = (page: Page) => activity(page).getByRole("textbox", { name: /^(Leave a comment|Comment on)/ });
+const form = (page: Page) => page.getByRole("form", { name: "Write a Comment" });
+const box = (page: Page) => form(page).getByRole("textbox", { name: /^(Leave a comment|Comment on)/ });
 const press = (what: Locator, key = "Enter") => what.press(key);
 
-for (const screen of SCREENS.split(" ").flatMap((s) => [s, `${s}Dark`]))
+/** Nothing lies over it: what is under each corner of `what` is `what` or in it. */
+const isClear = (what: Locator) =>
+  what.evaluate((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    const inside = [
+      [left + 3, top + 3],
+      [right - 3, top + 3],
+      [left + 3, bottom - 3],
+      [right - 3, bottom - 3],
+    ] as const;
+    return inside.every(([x, y]) => {
+      const at = document.elementFromPoint(x, y);
+      return at !== null && (el.contains(at) || at.contains(el));
+    });
+  });
+
+for (const screen of SCREENS.split(" ").flatMap((s) => [s, `${s}${LIGHT.has(s) ? "Dark" : "Light"}`]))
   test(`${screen} opens`, async ({ page }) => (await open(page, screen))());
 
 test("the activity is read from its last change of state, and opens at what waits", async ({ page }) => {
@@ -40,7 +60,7 @@ test("a failed check shows what was expected and who has it next", async ({ page
   await expect(run).toContainText("409 Conflict");
   await expect(run).toContainText("201 Created");
   await expect(activity(page)).toContainText("The Builder finishes a step on #49 first");
-  await expect(activity(page).locator("[data-typing]")).toContainText("Tester: Writing down what step 4 answered");
+  await expect(activity(page).locator("[data-typing]")).toContainText("Tester is writing down what step 4 answered");
   done();
 });
 
@@ -146,12 +166,12 @@ test("words for Jira are improved, taken back, and posted only once they are con
       },
     ]);
   });
-  await press(activity(page).getByRole("button", { name: "Where this comment goes: Team" }));
+  await press(form(page).getByRole("button", { name: "Where this comment goes: Team" }));
   await page.getByRole("menuitemcheckbox", { name: "Jira, CRT-733" }).click();
   await box(page).fill("thx ida, will answer today");
-  await press(activity(page).getByRole("button", { name: "Improve With Claude" }));
+  await press(form(page).getByRole("button", { name: "Improve With Claude" }));
   await expect(box(page)).toHaveValue("Thanks, Ida. I answer today.");
-  await press(activity(page).getByRole("button", { name: "Undo Improve" }));
+  await press(form(page).getByRole("button", { name: "Undo Improve" }));
   await expect(box(page)).toHaveValue("thx ida, will answer today");
   await expect(box(page)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -189,9 +209,93 @@ test("the filter narrows the activity and says so", async ({ page }) => {
   done();
 });
 
-test("the box stays in reach in a small window", async ({ page }) => {
-  await page.setViewportSize({ width: 900, height: 600 });
+for (const [width, height] of [
+  [1440, 900],
+  [1100, 600],
+  [900, 900],
+] as const)
+  test(`the box stays in reach and covers nothing that is in use, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const done = await open(page, "CommentsWrite");
+    await expect(box(page)).toBeInViewport();
+    // What waits for the person is in view when the task opens, also over a box full of words.
+    await expect.poll(() => isClear(activity(page).getByRole("button", { name: "Add It" }))).toBe(true);
+    const noor = card(page, "Noor Bakr");
+    await press(noor.getByRole("button", { name: "Reply on the Pull Request" }));
+    await expect.poll(() => isClear(noor.locator("[data-box]"))).toBe(true);
+    await page.keyboard.type("Good catch.");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => isClear(noor.locator("[data-draft]"))).toBe(true);
+    await press(noor.getByRole("button", { name: "Change", exact: true }));
+    await expect.poll(() => isClear(noor.locator("[data-box]"))).toBe(true);
+    await page.keyboard.press("Escape");
+    // From one control to the next, back to the beginning of the activity and to its end.
+    const focused = page.locator(":focus");
+    for (const key of [...Array<string>(12).fill("Shift+Tab"), ...Array<string>(28).fill("Tab")]) {
+      // oxlint-disable-next-line no-await-in-loop -- one keyboard
+      await page.keyboard.press(key);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await expect.poll(() => isClear(focused), { message: `after ${key}` }).toBe(true);
+    }
+    done();
+  });
+
+test("a message while a question waits goes to the team, and the end of the activity shows it", async ({ page }) => {
   const done = await open(page, "Comments");
-  await expect(box(page)).toBeInViewport();
+  await expect(form(page)).toContainText("No @ goes to the Lead");
+  await box(page).fill("Keep the message short.");
+  await box(page).press("Enter");
+  const mine = activity(page).getByRole("article", { name: "You, 15:07" });
+  await expect(mine).toContainText("Keep the message short.");
+  await expect(mine).toBeInViewport({ ratio: 1 });
+  await expect(activity(page).getByRole("button", { name: "Add It" })).toBeEnabled();
+  done();
+});
+
+test("a comment that is thrown away leaves the keyboard in the box, and Undo brings its words back", async ({
+  page,
+}) => {
+  const done = await open(page, "CommentsWrite");
+  const words = await box(page).inputValue();
+  await box(page).press("Enter");
+  await press(activity(page).getByRole("button", { name: "Discard" }));
+  await expect(activity(page).getByRole("button", { name: "Discard" })).toHaveCount(0);
+  await expect(box(page)).toBeFocused();
+  await expect(box(page)).toHaveValue("");
+  // The status bar says it; what can be done about it is in Notifications.
+  await page.getByRole("button", { name: /^Open: The comment is discarded\./ }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(box(page)).toHaveValue(words);
+  done();
+});
+
+test("a long text grows the box and shows its last line", async ({ page }) => {
+  const done = await open(page, "Comments");
+  const before = (await box(page).boundingBox())!.height;
+  await box(page).fill(Array.from({ length: 4 }, (_, i) => `Line ${i + 1}`).join("\n"));
+  await expect.poll(async () => (await box(page).boundingBox())!.height).toBeGreaterThan(before + 40);
+  expect(await box(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThan(2);
+  done();
+});
+
+test("a narrow card keeps the whole name of who wrote it", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 900 });
+  const done = await open(page, "Comments");
+  for (const who of ["Noor Bakr", "Reviewer", "Ida Holm"]) {
+    const name = card(page, who).locator("header > strong");
+    // oxlint-disable-next-line no-await-in-loop -- one page
+    expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth), who).toBeLessThanOrEqual(0);
+  }
+  done();
+});
+
+test("a move is one line, and what was built shows its lines in the activity", async ({ page }) => {
+  const done = await open(page, "ActivityFailed");
+  await expect(activity(page).getByText(/Testing$/)).toHaveCount(1);
+  const diff = activity(page).locator("[data-diff=A]");
+  await expect(diff).toContainText("OrderService.cs");
+  await expect(diff).toContainText("+3");
+  await press(diff.getByRole("button"));
+  await expect(page.getByRole("button", { name: /^Changes/, pressed: true })).toBeVisible();
   done();
 });

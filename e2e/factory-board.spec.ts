@@ -96,9 +96,9 @@ test("the arrows walk the cards, and the dots hold the rest", async ({ page }) =
   await page.keyboard.press("ArrowRight");
   await expect(named(page, 49)).toBeFocused();
   await page.keyboard.press("End");
-  await expect(named(page, 61)).toBeFocused();
+  await expect(named(page, 62)).toBeFocused();
   // The focused card shows a ring of its own.
-  const ring = await card(page, 61).evaluate((el) => getComputedStyle(el).outlineWidth);
+  const ring = await card(page, 62).evaluate((el) => getComputedStyle(el).outlineWidth);
   expect(ring).toBe("2px");
 
   await card(page, 49).getByRole("button", { name: "More actions for Waiting list" }).click();
@@ -125,8 +125,100 @@ test("the first day and the first reading of Jira show the board they are for", 
   await expect(lane(page, "Planned")).toContainText("Nothing planned. Ask the Lead for something.");
   first();
   const reading = await open(page, "Loading");
-  await expect(page.getByText("Reading your Jira tickets.")).toBeVisible();
+  await expect(page.getByText("Reading your Jira tickets. 14 of 31.")).toBeVisible();
   await expect(card(page, 49)).toBeVisible();
   await expect(page.locator("[aria-busy], [data-lane=testing]").first()).toBeVisible();
   reading();
+});
+
+for (const width of [1280, 1440])
+  test(`all four columns and the Done strip are on screen beside the Lead at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const done = await open(page, "Main");
+    await expect(page.locator("[data-toolwindow=agents]")).toBeVisible();
+    for (const name of ["Planned", "Building", "Testing", "In review"])
+      await expect(lane(page, name)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Show Done, 7 tasks" })).toBeInViewport({ ratio: 1 });
+    const board = await lane(page, "Planned").evaluate((el) => ({
+      room: el.parentElement!.clientWidth,
+      needs: el.parentElement!.scrollWidth,
+    }));
+    expect(board.needs).toBe(board.room);
+    done();
+  });
+
+test("in a small window the columns scroll, and the Done strip stays at the right edge", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  const done = await open(page, "Main");
+  const rail = page.getByRole("button", { name: "Show Done, 7 tasks" });
+  await expect(rail).toBeInViewport({ ratio: 1 });
+  await lane(page, "In review").evaluate((el) => (el.parentElement!.scrollLeft = 9999));
+  await expect(rail).toBeInViewport({ ratio: 1 });
+  // Nothing of the last column is left under the strip.
+  const last = (await lane(page, "In review").boundingBox())!;
+  expect(last.x + last.width).toBeLessThanOrEqual((await rail.boundingBox())!.x + 1);
+  done();
+});
+
+const views = (page: Page) => page.getByRole("navigation", { name: "Views" }).filter({ visible: true });
+
+test("the same views are over every page of the Work tab, and Board is the board", async ({ page }) => {
+  const done = await open(page, "Main");
+  await page.getByRole("button", { name: "More Pages" }).click();
+  await page.getByRole("menuitem", { name: "Plan", exact: true }).click();
+  await expect(views(page).locator("[aria-current=page]")).toHaveText("Plan");
+  await expect(page.getByRole("radiogroup", { name: "What to look at" }).filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Work" })).toBeVisible();
+  await views(page).getByRole("button", { name: "Board" }).click();
+  await expect(card(page, 53)).toBeVisible();
+  await expect(views(page).locator("[aria-current=page]")).toHaveText("Board");
+  done();
+});
+
+test("views that find no room are under More Pages", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 700 });
+  const done = await open(page, "Main");
+  const health = views(page).getByRole("button", { name: /^Health/ });
+  await expect(health).toBeHidden();
+  await expect(page.getByRole("button", { name: "Filter Cards" })).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "More Pages" }).click();
+  await page.getByRole("menuitem", { name: /^Health/ }).click();
+  await expect(views(page).locator("[aria-current=page]")).toHaveText("Health");
+  await expect(views(page).locator("[aria-current=page]")).toBeInViewport({ ratio: 1 });
+  done();
+});
+
+test("a card set aside gives the keyboard to the next one, and Undo brings it back", async ({ page }) => {
+  const done = await open(page, "Main");
+  await named(page, 49).focus();
+  await page.keyboard.press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Set Aside" }).click();
+  await expect(card(page, 49)).toHaveCount(0);
+  await expect(named(page, 62)).toBeFocused();
+  await page.getByRole("button", { name: "Open: #49 is set aside" }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(card(page, 49)).toBeVisible();
+  done();
+});
+
+test("a new task keeps its words when it is closed, and the search gives the keyboard back", async ({ page }) => {
+  const done = await open(page, "Main");
+  const add = page.getByRole("button", { name: "New Task" });
+  await add.click();
+  const title = page.getByRole("textbox", { name: "Title" });
+  await title.fill("Tips for the kitchen");
+  await page.keyboard.press("Escape");
+  await expect(title).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(title).toHaveValue("Tips for the kitchen");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(add).toBeFocused();
+
+  const search = page.getByRole("button", { name: "Search Cards" });
+  await search.click();
+  await expect(page.getByRole("textbox", { name: "Search cards" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeFocused();
+  done();
 });
