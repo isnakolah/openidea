@@ -10,7 +10,19 @@ export interface Snippet {
 
 /** So many lines say what was done; the rest is in the changes. */
 const MOST = 6;
-const TEST = /(?:^|[/._-])(?:tests?|specs?|__tests__)(?:[/._-]|$)|(?:Test|Tests|Should|Spec)\.\w+$/;
+/** The path of a test. */
+export const TEST = /(?:^|[/._-])(?:tests?|specs?|__tests__)(?:[/._-]|$)|(?:Test|Tests|Should|Spec)\.\w+$/;
+
+/** How far a line of a snippet stays indented, in characters. */
+const STEP = { " ": 4, "\t": 1 };
+
+/** Lines from deep inside a file start near its edge: what they all have in front goes, but for one step. */
+function outdented(lines: readonly PatchLine[]): PatchLine[] {
+  const fronts = lines.filter((l) => l.text.trim()).map((l) => /^(?: *|\t*)/.exec(l.text)![0]);
+  const shared = fronts.reduce((a, b) => (b.startsWith(a) ? a : a.startsWith(b) ? b : ""), fronts[0] ?? "");
+  const more = shared.length - (shared.startsWith("\t") ? STEP["\t"] : STEP[" "]);
+  return more > 0 ? lines.map((l) => ({ ...l, text: l.text.slice(more) })) : [...lines];
+}
 
 export function snippetOf(files: readonly PatchFile[]): Snippet | null {
   const shown = files.filter((f) => !f.binary && f.hunks.length > 0);
@@ -24,5 +36,5 @@ export function snippetOf(files: readonly PatchFile[]): Snippet | null {
   while (to < lines.length && to - from < MOST && !(lines[to - 1]!.kind === "same" && to - 1 > first)) to++;
   const part = lines.slice(from, to);
   const at = part.find((l) => l.kind !== "same") ?? part[0];
-  return { file, lines: part, line: at?.after ?? at?.before ?? null };
+  return { file, lines: outdented(part), line: at?.after ?? at?.before ?? null };
 }

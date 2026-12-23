@@ -13,16 +13,17 @@ import {
   noteOnNow,
   orders,
   OWN_WORDS,
-  patches,
 } from "../sample/activity";
+import { orderPatches } from "../sample/changes";
 import { sampleClient } from "../sample/client";
 import { at } from "../sample/people";
 import { setScene } from "../sample/scene";
+import { event, say } from "../sample/task-parts";
 import { setCommentBox } from "../shared/comments";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
 import { TaskActivity } from "./Activity";
-import { mentionAt } from "./ActivityBox";
+import { ActivityBox, mentionAt } from "./ActivityBox";
 import { focusBox, markSeen, useActivity } from "./activityState";
 import { usePlace } from "./open";
 
@@ -42,7 +43,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   setNow(at("15:07"));
-  useActivity.setState({ tasks: {}, focus: null });
+  useActivity.setState({ tasks: {}, focus: null, sent: null });
   usePlace.setState({ from: null, show: null, land: null });
   send = vi.spyOn(sampleClient, "act");
 });
@@ -55,13 +56,20 @@ afterEach(() => {
 
 function Page({ task }: { task: number }) {
   const detail = useFactory((s) => s.details.get(task));
-  return detail ? <TaskActivity detail={detail} /> : null;
+  const factory = useFactory((s) => s.factory);
+  if (!detail || !factory) return null;
+  return (
+    <>
+      <TaskActivity detail={detail} />
+      <ActivityBox detail={detail} factory={factory} />
+    </>
+  );
 }
 
 async function open(detail: TaskDetail) {
   const task = detail.card.id;
   const factory = orders([detail]);
-  setScene({ factory, tasks: { [task]: detail }, texts: patches });
+  setScene({ factory, tasks: { [task]: detail }, texts: orderPatches });
   useFactory.setState({ ...fresh, factory, openTask: task, details: new Map([[task, detail]]) }, true);
   const page = render(<Page task={task} />);
   // The comments are read again when the task opens.
@@ -77,6 +85,11 @@ const settle = (what: () => void) =>
     what();
     await new Promise((done) => setTimeout(done));
   });
+/** Presses Undo in the notice that says `title`. */
+const undo = (title: string) => {
+  const notice = world.notify.mock.calls.map(([n]) => n).find((n) => n.title === title);
+  return settle(() => notice.actions[0].run());
+};
 const click = (el: HTMLElement) => settle(() => void fireEvent.click(el));
 const sent = () => send.mock.calls.map(([action]) => action.type);
 
@@ -104,7 +117,7 @@ describe("reading a task", () => {
 
   it("shows a failed check with what should have happened, which opens it in Checks", async () => {
     await open(lateOrdersFailed());
-    const run = screen.getByRole("region", { name: "An order at closing time exactly is refused, Failed" });
+    const run = screen.getByRole("region", { name: "Place an order, Failed at step 4" });
     expect(run).toHaveTextContent("Expected409 Conflict");
     expect(run).toHaveTextContent("Actual201 Created");
     await click(within(run).getAllByRole("button")[0]!);
@@ -146,7 +159,7 @@ describe("reading a task", () => {
         : m,
     );
     act(() => useFactory.setState((s) => ({ factory: { ...s.factory!, members } })));
-    expect(screen.getByText("Tester: Running step 4")).toBeInTheDocument();
+    expect(screen.getByText("Tester is running step 4")).toBeInTheDocument();
     await click(button("Follow"));
     expect(watched).toHaveBeenCalledWith("s1");
     off();
@@ -178,6 +191,20 @@ describe("a question", () => {
     expect(after).toHaveTextContent("You answered, 15:07");
     expect(within(after).queryByRole("button", { name: "Decline" })).toBeNull();
     expect(screen.getByRole("article", { name: "You, 15:07" })).toHaveTextContent("Allow for #50 Only");
+  });
+});
+
+describe("what the factory did by itself", () => {
+  it("is taken back by its name, and the keyboard stays on its line", async () => {
+    await open(lateOrders());
+    await click(button("Show 12 earlier"));
+    const unlink = button("Unlink");
+    const line = unlink.closest("p")!;
+    expect(line).toHaveTextContent("Linked CRT-733 automatically.");
+    unlink.focus();
+    await click(unlink);
+    expect(send).toHaveBeenLastCalledWith({ type: "undoChange", change: "linked" });
+    expect(line).toHaveFocus();
   });
 });
 
@@ -220,6 +247,20 @@ describe("a comment", () => {
     await click(button("Discard", card("Ida Holm")));
     expect(sent()).toEqual(["commentDiscard"]);
     expect(card("Ida Holm")).toHaveTextContent("Waits for you");
+    await undo("The reply is discarded.");
+    expect(within(card("Ida Holm")).getByRole("textbox")).toHaveValue(
+      "Yes, the message will say when the shop opens again.",
+    );
+  });
+
+  it("waits for the answer to its question, also after a reply, and says nothing old afterwards", async () => {
+    await open(lateOrders([{ ...fromIda, ...draftForIda }]));
+    await click(button("Post in Jira", card("Ida Holm")));
+    expect(card("Ida Holm")).toHaveTextContent("Waits for you");
+    expect(card("Ida Holm")).toHaveTextContent("The Lead picked it up and asks you.");
+    await click(button("Add It"));
+    expect(card("Ida Holm")).toHaveTextContent("Answered");
+    expect(card("Ida Holm")).not.toHaveTextContent("asks you");
   });
 
   it("goes to the team with a note", async () => {
@@ -255,7 +296,12 @@ describe("a comment", () => {
   it("is taken to the Lead with its words", async () => {
     await open(lateOrders());
     await click(button("Ask the Lead About This Comment", card("Ida Holm")));
-    expect(world.ask).toHaveBeenCalledWith({ label: "Ida Holm in CRT-733", text: fromIda.text, task: 52 });
+    expect(world.ask).toHaveBeenCalledWith({
+      label: "Ida Holm in CRT-733",
+      text: fromIda.text,
+      task: 52,
+      what: "comment",
+    });
   });
 
   it("of the team's Reviewer gets its answer at once: nothing of it leaves the machine", async () => {
@@ -277,13 +323,31 @@ describe("the box", () => {
   const key = (name: string) => settle(() => void fireEvent.keyDown(box(), { key: name }));
 
   it("writes to the team, and says who gets it when nobody is named", async () => {
-    await open({ ...lateOrders(), decisions: [] });
+    await open(lateOrders());
     expect(screen.getByText("No @ goes to the Lead")).toBeInTheDocument();
     type("Keep the message short.");
     await key("Enter");
     expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ type: "post", text: "Keep the message short." }));
     expect(box()).toHaveValue("");
     expect(screen.getByRole("article", { name: "You, 15:07" })).toHaveTextContent("Keep the message short.");
+    // A question waits all this time: only its own buttons answer it.
+    expect(sent()).toEqual(["post"]);
+    expect(button("Add It")).toBeEnabled();
+  });
+
+  it("gives the words of a comment that was thrown away back, and has the keyboard", async () => {
+    await open(lateOrders());
+    await click(button("Where this comment goes: Team"));
+    await click(screen.getByRole("menuitemcheckbox", { name: "Jira, CRT-733" }));
+    type("Thanks, Ida.");
+    await key("Enter");
+    act(() => (document.activeElement as HTMLElement).blur());
+    await click(button("Discard"));
+    expect(screen.queryByText("Thanks, Ida.")).toBeNull();
+    expect(box()).toHaveFocus();
+    await undo("The comment is discarded.");
+    expect(box()).toHaveValue("Thanks, Ida.");
+    expect(button("Where this comment goes: CRT-733")).toBeInTheDocument();
   });
 
   it("finds someone after an @, from the keyboard", async () => {
@@ -334,6 +398,34 @@ describe("the box", () => {
     unmount();
     expect(focusBox(52)).toBe(false);
   });
+});
+
+it("ends finished work with the way to what changed, under the Lead's last words", async () => {
+  const of = lateOrders([]);
+  const done: TaskDetail = {
+    ...of,
+    card: { ...of.card, state: "done", sinceMs: at("15:30") },
+    decisions: [],
+    moves: [...of.moves!, { state: "done", atMs: at("15:30") }],
+    messages: [
+      ...of.messages,
+      say("end", "Lead", "15:30", "Merged as Version 8."),
+      event("gone", "15:31", "Worktree `CRT-733` removed."),
+    ],
+  };
+  const changes = vi.fn();
+  const off = registerActions([{ id: "factory.task.changes", title: "Changes", run: ({ arg }) => changes(arg) }]);
+  const { unmount } = await open(of);
+  expect(screen.queryByRole("button", { name: "See What Changed" })).toBeNull();
+  unmount();
+  await open(done);
+  const last = screen.getByRole("article", { name: "Lead, 15:30" });
+  await click(within(last).getByRole("button", { name: "See What Changed" }));
+  expect(changes).toHaveBeenCalledWith({ task: 52 });
+  expect(screen.getAllByRole("button", { name: "See What Changed" })).toHaveLength(1);
+  // Nothing of it runs any more, so there is nothing to try.
+  expect(screen.queryByRole("button", { name: "Try It Yourself" })).toBeNull();
+  off();
 });
 
 it("knows a name being typed from an address", () => {

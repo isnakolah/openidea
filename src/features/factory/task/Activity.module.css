@@ -3,6 +3,7 @@
   flex-direction: column;
   gap: var(--space-1);
   max-width: 760px;
+  margin-top: 10px;
 }
 
 .head {
@@ -47,12 +48,11 @@
 }
 
 .earlier > svg {
-  transform: rotate(-90deg);
   transition: transform 120ms;
 }
 
 .earlier[aria-expanded="true"] > svg {
-  transform: none;
+  transform: rotate(180deg);
 }
 
 .stream {
@@ -67,7 +67,7 @@
 .stream > li {
   position: relative;
   min-width: 0;
-  scroll-margin: 12px 0 110px;
+  scroll-margin: 12px 0;
 }
 
 /* What came since the person last looked */
@@ -108,18 +108,25 @@
   font-weight: 600;
 }
 
-.status > time,
-.event > time {
+.status > time {
   flex: none;
   color: var(--fg-muted);
 }
 
 .activity .event {
+  align-items: baseline;
   gap: var(--space-1-5);
   padding-left: 24px;
 }
 
+.event:focus {
+  outline: none;
+}
+
+/* Beside the first line, however many there are. */
 .event > svg {
+  position: relative;
+  top: 2px;
   flex: none;
 }
 
@@ -164,7 +171,8 @@
 }
 
 .earlier:focus-visible,
-.link:focus-visible {
+.link:focus-visible,
+.event:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
@@ -228,15 +236,6 @@
 .failed > span {
   flex: 1;
   min-width: 0;
-}
-
-/* The box stays in reach while the activity is read. */
-.activity > form {
-  position: sticky;
-  bottom: 10px;
-  z-index: 2;
-  margin-top: 8px;
-  box-shadow: 0 10px 0 var(--bg-app);
 }
 
 @media (prefers-reduced-motion: reduce) {

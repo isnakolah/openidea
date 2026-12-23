@@ -117,30 +117,41 @@
 
 .name {
   overflow: hidden;
+  color: var(--vcs-modified);
   font-family: var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.diffHead > small {
+.diffHead:hover > .name {
+  text-decoration: underline;
+}
+
+.count {
+  color: var(--fg);
+}
+
+.diffHead > svg {
   flex: none;
-  color: var(--fg-muted);
-  font-size: var(--fs-tiny);
+  --icon-color: var(--fg-secondary);
 }
 
 .diffHead > .added {
+  flex: none;
   background: none;
   color: var(--success);
   font-family: var(--font-mono);
 }
 
 .gone {
+  flex: none;
   color: var(--fg-muted);
   font-family: var(--font-mono);
 }
 
 .code {
   overflow-x: auto;
+  padding: 4px 0;
   border-top: 1px solid var(--border);
   font-family: var(--font-mono);
   font-size: var(--fs-small);
@@ -200,6 +211,10 @@
 /* The checks */
 .runFailed {
   border-color: var(--border-feedback-error);
+}
+
+.wrong {
+  --icon-color: var(--danger);
 }
 
 .run b {

@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { previewColors } from "@/editor/lineTokens";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { Candidate, Message, Proof, TaskCheck, TaskDetail } from "@/platform/ipc";
 import { basename } from "@/platform/project";
 import { fileIconName, Icon, tooltipAttrs } from "@/ui";
@@ -50,7 +50,7 @@ export function WorkFold({ message: m, files }: { message: Message; files: reado
       .map((p) => ({
         key: `p:${p.digest}`,
         verb: tx("Run"),
-        text: [proofName(p), proofResult(p)].filter(Boolean).join(", "),
+        text: [proofName(p), proofResult(p)].filter(Boolean).join(t("factory.comma")),
         full: proofInFull(p),
       })),
   ];
@@ -83,7 +83,7 @@ export function WorkFold({ message: m, files }: { message: Message; files: reado
                 className={styles.link}
                 onClick={() => void executeAction("agents.openTaskInEditor", trail.session)}
               >
-                {tx("Open the whole session")}
+                {tx("Open the Whole Session")}
               </button>
             </li>
           )}
@@ -147,22 +147,28 @@ function Diff({ detail, made, files }: { detail: TaskDetail; made: Candidate; fi
       ...letter,
     });
   const others = made.files - 1;
+  const tip = !path
+    ? tx("Open in the diff viewer")
+    : others < 1
+      ? tx`${path}. Open in the diff viewer`
+      : others === 1
+        ? tx`${path} and 1 more file. Open in the diff viewer`
+        : tx`${path} and ${others} more files. Open in the diff viewer`;
   return (
     <section className={styles.diff} aria-label={path ?? tx("What was changed")} data-diff={made.letter}>
-      <button type="button" className={styles.diffHead} onClick={open} {...tooltipAttrs("Open in the diff viewer")}>
+      <button type="button" className={styles.diffHead} onClick={open} {...tooltipAttrs(tip, undefined, true)}>
         {path ? (
           <>
             <Icon name={fileIconName(basename(path), path)} size={14} />
             <span className={styles.name}>{basename(path)}</span>
-            {others > 0 && <small>{others === 1 ? tx("and 1 more file") : tx`and ${others} more files`}</small>}
           </>
         ) : (
-          <span className={styles.name}>{made.files === 1 ? tx("1 file") : tx`${made.files} files`}</span>
+          <span className={styles.count}>{made.files === 1 ? tx("1 file") : tx`${made.files} files`}</span>
         )}
+        <span className={styles.grow} />
         <span className={styles.added}>+{shown?.file.added ?? made.added}</span>
         <span className={styles.gone}>−{shown?.file.removed ?? made.removed}</span>
-        <span className={styles.grow} />
-        <Icon name="maximize" size={12} />
+        <Icon name="maximize" size={14} />
       </button>
       {shown && (
         <div className={styles.code}>
@@ -197,19 +203,21 @@ function Run({
   title,
   state,
   good,
+  tip,
   onOpen,
   children,
 }: {
   title: string;
   state: string;
   good: boolean;
+  tip?: string;
   onOpen: () => void;
   children: ReactNode;
 }) {
   return (
     <section className={clsx(styles.run, !good && styles.runFailed)} aria-label={`${title}, ${state}`} data-run>
-      <button type="button" onClick={onOpen}>
-        <Icon name={good ? "test-passed" : "test-failed"} size={14} />
+      <button type="button" onClick={onOpen} {...tooltipAttrs(tip, undefined, true)}>
+        <Icon name={good ? "test-passed" : "problems"} size={14} className={good ? undefined : styles.wrong} />
         <b>{title}</b>
         <span className={good ? styles.good : styles.bad}>{state}</span>
         <span className={styles.grow} />
@@ -237,6 +245,60 @@ function ProofRow({ proof }: { proof: Proof }) {
   );
 }
 
+/** The flow that shows a failed check: it ran on that candidate and stopped at a step, counted from 1. */
+function stoppedIn(detail: TaskDetail, check: TaskCheck): { title: string; step: number } | null {
+  for (const { title, checks, steps, run } of detail.flows ?? []) {
+    const step = steps.findIndex((s) => s.state === "failed") + 1;
+    if (step && checks.includes(check.id) && run?.candidate === check.candidate && !run.stale) return { title, step };
+  }
+  return null;
+}
+
+/** A check that failed: the flow that shows it, what should have happened and what did. */
+function FailedCheck({
+  detail,
+  check: c,
+  proof,
+  onOpen,
+}: {
+  detail: TaskDetail;
+  check: TaskCheck;
+  proof: readonly Proof[];
+  onOpen: () => void;
+}) {
+  const tx = useTx();
+  const stopped = stoppedIn(detail, c);
+  return (
+    <Run
+      title={stopped?.title || c.text}
+      state={stopped ? tx`Failed at step ${stopped.step}` : tx("Failed")}
+      good={false}
+      tip={stopped ? c.text : undefined}
+      onOpen={onOpen}
+    >
+      {c.expected && (
+        <div className={styles.fact}>
+          <span>{tx("Expected")}</span>
+          <code className={styles.good}>
+            <MessageText text={c.expected} />
+          </code>
+        </div>
+      )}
+      {c.note && (
+        <div className={styles.fact}>
+          <span>{tx("Actual")}</span>
+          <code className={styles.bad}>
+            <MessageText text={c.note} />
+          </code>
+        </div>
+      )}
+      {(c.proof.length ? c.proof : proof).slice(0, 1).map((p) => (
+        <ProofRow key={p.digest} proof={p} />
+      ))}
+    </Run>
+  );
+}
+
 const FAILED_SHOWN = 2;
 const PROOF_SHOWN = 4;
 
@@ -260,27 +322,7 @@ export function Checked({ detail, message: m }: { detail: TaskDetail; message: M
     return (
       <>
         {failed.slice(0, FAILED_SHOWN).map((c) => (
-          <Run key={c.id} title={c.text} state={tx("Failed")} good={false} onOpen={() => open(c.id)}>
-            {c.expected && (
-              <div className={styles.fact}>
-                <span>{tx("Expected")}</span>
-                <code className={styles.good}>
-                  <MessageText text={c.expected} />
-                </code>
-              </div>
-            )}
-            {c.note && (
-              <div className={styles.fact}>
-                <span>{tx("Actual")}</span>
-                <code className={styles.bad}>
-                  <MessageText text={c.note} />
-                </code>
-              </div>
-            )}
-            {(c.proof.length ? c.proof : proof).slice(0, 1).map((p) => (
-              <ProofRow key={p.digest} proof={p} />
-            ))}
-          </Run>
+          <FailedCheck key={c.id} detail={detail} check={c} proof={proof} onOpen={() => open(c.id)} />
         ))}
         {failed.length > FAILED_SHOWN && (
           <button type="button" className={styles.link} onClick={() => open()}>
