@@ -1,7 +1,7 @@
 /** How fresh the tickets and pull requests on the board are, and a way to read them now. */
 import clsx from "clsx";
 import { useRef, useState } from "react";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Icon, Menu, Spinner, tooltipAttrs, type MenuItem } from "@/ui";
 import { clock, duration, useNow } from "../shared/format";
@@ -24,7 +24,7 @@ export function SyncButton({ factory }: { factory: FactorySnapshot }) {
     : problem
       ? tx("Jira not reachable")
       : lastMs === null
-        ? tx("Not read yet")
+        ? t("factory.notRead")
         : now - lastMs < 60_000
           ? tx("just now")
           : tx`${age} ago`;

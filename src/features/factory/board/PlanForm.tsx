@@ -1,7 +1,7 @@
 /** Editing the agreement where it stands, by the revision of the plan that was read. */
 import { useState } from "react";
 import { create } from "zustand";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { Plan, PlanChange } from "@/platform/ipc";
 import { Button } from "@/ui";
 import { act, refreshFactory } from "../store";
@@ -123,7 +123,7 @@ export function PlanForm({ project, plan }: { project: string; plan: Plan }) {
           <div key={field} className={styles.field}>
             <label htmlFor={id}>
               {tx(label)}
-              {list && <small>{tx("One per line")}</small>}
+              {list && <small>{t("factory.onePerLine")}</small>}
             </label>
             <div>
               <textarea

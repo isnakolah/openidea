@@ -1,0 +1,106 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { registerEditorKind, type EditorInput } from "@/workbench/contributions";
+import { DESIGN_KIND } from "../design/kind";
+import { workScenes } from "../sample/board";
+import { useFactory } from "../store";
+import { BOARD, openTab } from "./tabs";
+import { setView, viewOf } from "./view";
+import { PageBar, WorkBar } from "./WorkBar";
+import { registerWorkView, type WorkView } from "./workViews";
+
+vi.mock("./tabs", async (load) => ({ ...(await load<object>()), openTab: vi.fn(async () => {}) }));
+
+const factory = workScenes.LightBoard!().factory!;
+const page = (kind: string): EditorInput => ({ kind, key: kind, data: {} });
+const tabs = () => within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("button");
+const inRow = () => tabs().flatMap((t) => (t.className.includes("over") ? [] : [t.dataset.workView]));
+const current = () => tabs().find((t) => t.getAttribute("aria-current") === "page")!;
+const more = () => {
+  fireEvent.click(screen.getByRole("button", { name: "More Pages" }));
+  return screen.getAllByRole("menuitem").map((i) => i.textContent);
+};
+
+type Told = (entries: unknown[]) => void;
+
+/** Tells the row its width, as the browser does; a tab is 100 px wide. */
+let resize = (_: number) => {};
+let off: (() => void)[] = [];
+beforeEach(() => {
+  let width = 1000;
+  const observers = new Set<Told>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      told: Told;
+      constructor(told: Told) {
+        this.told = told;
+      }
+      observe() {
+        observers.add(this.told);
+        this.told([]);
+      }
+      unobserve() {}
+      disconnect() {
+        observers.delete(this.told);
+      }
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 0, 100, 28));
+  resize = (to) =>
+    act(() => {
+      width = to;
+      observers.forEach((told) => told([]));
+    });
+  useFactory.setState({ factory });
+  setView(factory.projectId, { view: "board" });
+  off = (["standup", "design", "browser", "health"] satisfies WorkView[]).map((id) =>
+    registerWorkView({ id, render: () => null }),
+  );
+  off.push(registerEditorKind({ kind: "plan", component: () => null, title: () => "Plan", icon: () => "document" }));
+});
+afterEach(() => {
+  cleanup();
+  off.forEach((dispose) => dispose());
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it("moves the views that find no room into More Pages, and brings them back", () => {
+  render(<WorkBar factory={factory} slot={() => {}} />);
+  expect(inRow()).toEqual(["board", "standup", "design", "browser", "health"]);
+  resize(320);
+  expect(inRow()).toEqual(["board", "standup", "design"]);
+  expect(more().slice(0, 2)).toEqual(["Browser", "Health"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Health" }));
+  expect(viewOf(factory.projectId).view).toBe("health");
+  resize(1000);
+  expect(inRow()).toHaveLength(5);
+});
+
+it("keeps the view that shows in the row, however narrow it is", () => {
+  setView(factory.projectId, { view: "health" });
+  render(<WorkBar factory={factory} slot={() => {}} />);
+  resize(210);
+  expect(inRow()).toEqual(["board", "health"]);
+  resize(90);
+  expect(inRow()).toEqual(["health"]);
+});
+
+it("is over every other page of the tab too, with that page beside the views", () => {
+  render(<PageBar input={page("plan")} slot={() => {}} />);
+  expect(current()).toHaveTextContent("Plan");
+  expect(tabs().map((t) => t.textContent)).toEqual(["Board", "Standup", "Design", "Browser", "Health", "Plan"]);
+  setView(factory.projectId, { view: "standup" });
+  // Board is always the board, not the view it was left on.
+  fireEvent.click(tabs()[0]!);
+  expect(openTab).toHaveBeenCalledWith(BOARD);
+  expect(viewOf(factory.projectId).view).toBe("board");
+});
+
+it("marks Design over a design that is open in the tab", () => {
+  render(<PageBar input={page(DESIGN_KIND)} slot={() => {}} />);
+  expect(current()).toHaveTextContent("Design");
+  expect(tabs()).toHaveLength(5);
+});

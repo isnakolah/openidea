@@ -1,15 +1,16 @@
 import clsx from "clsx";
 import { memo, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { CardUpdate, Decision, ReviewCard, TaskCard, TaskSize } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Icon, IconButton, tooltipAttrs, type IconName } from "@/ui";
-import { duration, whenShort } from "../shared/format";
+import { age, clockOrDay, duration } from "../shared/format";
 import { NeedsBadge } from "../shared/NeedsBadge";
 import { pullRequestLine } from "../shared/pullRequest";
 import { RoleFace } from "../shared/RoleFace";
 import { StatusGlyph } from "../shared/StatusChip";
+import { memberWord } from "../shared/mentions";
 import { CodeText } from "../shared/ui";
 import { columnOf, isHeld, type Holder } from "./model";
 import styles from "./card.module.css";
@@ -62,6 +63,8 @@ export const Card = memo(function Card(props: CardProps) {
   const asks = !mirror && (!!ask || card.state === "needsYou");
   const failed = !done && card.checksFailed > 0;
   const running = !done && !mirror && card.state !== "planned";
+  // What came back says why, which is more than what its Builder does about it.
+  const line = (running && !failed && doing(card, who)) || card.line;
   return (
     <div
       className={clsx(
@@ -69,8 +72,7 @@ export const Card = memo(function Card(props: CardProps) {
         // Somebody else's work, which the team does not build: a ticket in Jira, a colleague's pull request.
         mirror || (review && !asks) ? styles.mirror : asks ? styles.asks : failed ? styles.failed : undefined,
         done && styles.done,
-        still && !asks && !mirror && !done && styles.still,
-        selected && styles.selected,
+        still && !asks && !mirror && !card.review && !done && styles.still,
         arrived && styles.arrived,
       )}
       data-card={card.id}
@@ -87,9 +89,13 @@ export const Card = memo(function Card(props: CardProps) {
       }
     >
       <div className={styles.top}>
-        <Refs card={card} branch={(running && who?.member?.worktree && who.member.branch) || null} />
+        <Refs
+          card={card}
+          branch={running ? ((who?.member?.worktree && who.member.branch) ?? null) : null}
+          asks={asks}
+        />
         <span className={styles.grow} />
-        {done && <span className={styles.when}>{whenShort(card.sinceMs)}</span>}
+        {done && <span className={styles.when}>{clockOrDay(card.sinceMs)}</span>}
         {onMenu && (
           <IconButton
             icon="more-horizontal"
@@ -128,15 +134,13 @@ export const Card = memo(function Card(props: CardProps) {
               </span>
             )}
             <span className={clsx(styles.line, (update || asks) && styles.one, failed && styles.bad)}>
-              {done && card.version !== null ? (
-                tx`Version ${card.version}`
-              ) : (
-                <CodeText>{(running && doing(card, who)) || card.line}</CodeText>
-              )}
+              {done && card.version !== null
+                ? tx`Version ${card.version}`
+                : line !== card.title && <CodeText>{line}</CodeText>}
             </span>
           </>
         )}
-        {update && <Changed update={update} now={now} />}
+        {update && <Changed update={update} now={now} done={done} />}
       </div>
       {!done && (
         <div className={styles.foot}>
@@ -181,15 +185,28 @@ const doing = (card: TaskCard, who: Holder | null | undefined) =>
     : null;
 
 const faceTitle = ({ member }: Holder, card: TaskCard) =>
-  member ? [member.label, card.model ?? member.model].filter(Boolean).join(" · ") : undefined;
+  member ? [memberWord(member.label), card.model ?? member.model].filter(Boolean).join(" · ") : undefined;
 
 /** Its number, and where else it is: the ticket, the pull request, its own worktree. */
-function Refs({ card, branch }: { card: TaskCard; branch: string | null }) {
+function Refs({ card, branch, asks }: { card: TaskCard; branch: string | null; asks: boolean }) {
   const tx = useTx();
   const { mirror, ticket, external } = card;
   const pr = card.pullRequest ?? null;
   const theirs = mirror?.pullRequests[0];
-  const threads = pr?.state === "open" ? pr.threads : 0;
+  const threads = mirror ? (mirror.comments ?? 0) : pr?.state === "open" ? pr.threads : 0;
+  const threadsTip = mirror
+    ? threads === 1
+      ? tx("1 comment in Jira")
+      : tx`${threads} comments in Jira`
+    : threads === 1
+      ? tx("1 open comment")
+      : tx`${threads} open comments`;
+  const running = card.state !== "planned" && card.state !== "done";
+  const ownTree = branch
+    ? tx`Built on ${branch}, in its own worktree`
+    : running && card.candidate !== null
+      ? tx("Built in its own worktree")
+      : null;
   return (
     <>
       <span className={styles.ref}>
@@ -200,7 +217,7 @@ function Refs({ card, branch }: { card: TaskCard; branch: string | null }) {
           type="button"
           tabIndex={-1}
           className={clsx(styles.chip, styles.link)}
-          onClick={() => void executeAction("jira.ticket.openByKey", ticket)}
+          onClick={() => void executeAction("factory.ticket.open", ticket)}
           {...tooltipAttrs(tx`Open ${ticket}`, undefined, true)}
         >
           {ticket}
@@ -245,21 +262,18 @@ function Refs({ card, branch }: { card: TaskCard; branch: string | null }) {
           mark={theirs.approvals > 0 && theirs.status !== "completed" ? "approved" : null}
         />
       ) : (
-        branch && (
-          <span
-            role="img"
-            className={styles.chip}
-            aria-label={tx`Built on ${branch}, in its own worktree`}
-            {...tooltipAttrs(tx`Built on ${branch}, in its own worktree`, undefined, true)}
-          >
+        ownTree && (
+          <span role="img" className={styles.chip} aria-label={ownTree} {...tooltipAttrs(ownTree, undefined, true)}>
             <Icon name="branch" size={12} />
           </span>
         )
       )}
       {threads > 0 && (
         <span
-          className={clsx(styles.chip, styles.high)}
-          {...tooltipAttrs(threads === 1 ? tx("1 open comment") : tx`${threads} open comments`, undefined, true)}
+          role="img"
+          className={clsx(styles.chip, asks && styles.high)}
+          aria-label={threadsTip}
+          {...tooltipAttrs(threadsTip, undefined, true)}
         >
           <Icon name="toolwindow-comments" size={12} />
           {threads}
@@ -297,7 +311,7 @@ function PullRequestLink({
         size={12}
         className={merged ? styles.good : styles.request}
       />
-      {id}
+      <span className={styles.number}>{id}</span>
       {mark === "approved" && <Icon name="check" size={10} className={styles.good} />}
       {mark === "changes" && <i aria-hidden="true" className={styles.changes} />}
     </button>
@@ -320,17 +334,18 @@ function Ticket({ card }: { card: TaskCard }) {
 }
 
 const CHANGED: Record<CardUpdate["kind"], IconName> = {
-  comment: "review-comment",
+  comment: "toolwindow-comments",
   edited: "edit",
   moved: "edit",
   merged: "git-merge",
 };
 
 /** What changed in Jira or on the pull request since the person looked. */
-function Changed({ update, now }: { update: CardUpdate; now: number }) {
+function Changed({ update, now, done }: { update: CardUpdate; now: number; done: boolean }) {
   const tx = useTx();
   const { source, who, text } = update;
-  const age = duration(now - update.atMs);
+  // It came to Done by that, and the card says when.
+  const landed = done && update.kind === "merged";
   return (
     <span
       className={styles.changed}
@@ -340,9 +355,9 @@ function Changed({ update, now }: { update: CardUpdate; now: number }) {
       <Icon name={CHANGED[update.kind]} size={12} />
       <span>
         {who && <b>{who} </b>}
-        {update.kind === "comment" ? text : tx(text)}
+        {landed ? tx("Merged, moved here by itself") : update.kind === "comment" ? text : tx(text)}
       </span>
-      <span className={styles.age}>{age}</span>
+      {!landed && <span className={styles.age}>{age(now - update.atMs)}</span>}
     </span>
   );
 }
@@ -360,10 +375,11 @@ function CardTag({ card, unsized, stuck }: Pick<CardProps, "card" | "unsized" | 
   if (card.review) return card.review.stage === "sent" ? tag(tx("Reviewed")) : null;
   if (isHeld(card)) return tag(tx("Held"), styles.high, hold!.text);
   if (stuck) return tag(tx("Stuck"), styles.high);
+  // Its colour and its ring say already that a check failed.
+  if (returns > 0) return tag(tx`Sent back ${returns}×`, styles.high, tx("It did not work yet when it was tried"));
   if (checksFailed > 0)
     return tag(checksFailed === 1 ? tx("1 check failed") : tx`${checksFailed} checks failed`, styles.bad);
-  if (returns > 0) return tag(tx`Sent back ${returns}×`, styles.high, tx("It did not work yet when it was tried"));
-  if (card.next) return tag(tx("Next"));
+  if (card.next) return tag(t("factory.next"));
   // While somebody works on it, how big it was thought to be says little.
   return card.state === "planned" && !unsized ? tag(tx(SIZES[card.size])) : null;
 }

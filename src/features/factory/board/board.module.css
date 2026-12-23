@@ -9,7 +9,6 @@
 
 .work {
   height: 100%;
-  container: work / inline-size;
   background: var(--bg-island);
   color: var(--fg);
   font-size: var(--fs-ui);
@@ -23,6 +22,10 @@
 
 .grow {
   flex: 1;
+}
+
+.notes {
+  flex: none;
 }
 
 /* Where the row of the views comes once the record is read. */
@@ -82,25 +85,34 @@
   font-size: var(--fs-small);
 }
 
-/* Columns: plain, with one line between two of them */
+/* Columns: plain, with one line between two of them. They share the width; the closed Done strip stays at the
+   right edge, and an opened Done is a fifth column, which the board scrolls to when it is narrow. */
 
 .lanes {
+  --lane-min: 180px;
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
   overflow: auto hidden;
 }
 
+.lanes[data-done-open] {
+  --lane-min: 240px;
+}
+
 .lane {
   display: flex;
   flex: 1 0 0;
   flex-direction: column;
-  min-width: 240px;
+  min-width: var(--lane-min);
   min-height: 0;
   border-right: 1px solid var(--border);
+  container: lane / inline-size;
 }
 
-.lane:last-child {
+.lane:last-child,
+.lane:has(+ .rail) {
   border-right: 0;
 }
 
@@ -133,6 +145,24 @@
   overflow: hidden;
   text-align: end;
   text-overflow: ellipsis;
+}
+
+@container lane (max-width: 250px) {
+  .laneHead {
+    gap: var(--space-1);
+    padding-right: 4px;
+  }
+
+  .laneNote {
+    font-size: var(--fs-tiny);
+  }
+}
+
+/* A few letters of the note say nothing. */
+@container lane (max-width: 224px) {
+  .laneNote {
+    visibility: hidden;
+  }
 }
 
 .cards {
@@ -179,6 +209,9 @@
 /* Done, closed */
 
 .rail {
+  position: sticky;
+  right: 0;
+  z-index: 2;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -187,13 +220,14 @@
   width: 40px;
   padding: 9px 0 0;
   border: 0;
-  background: none;
+  border-left: 1px solid var(--border);
+  background: var(--bg-island);
   color: var(--fg-secondary);
   font: inherit;
 }
 
 .rail:hover {
-  background: var(--bg-toolbar-hover);
+  background: linear-gradient(var(--bg-toolbar-hover), var(--bg-toolbar-hover)), var(--bg-island);
 }
 
 .rail:focus-visible {
@@ -233,11 +267,11 @@
   width: 72%;
   height: 10px;
   border-radius: 3px;
-  background: var(--bg-hover);
+  background: var(--border-strong);
   animation: coming 1.6s ease-in-out infinite alternate;
 }
 
-.ghost:nth-of-type(even) > i:first-child {
+.ghost + .ghost > i:first-child {
   width: 58%;
 }
 
@@ -312,7 +346,7 @@
 
 .nothing > p {
   width: 100%;
-  margin: 0;
+  margin: 0 0 6px;
 }
 
 .none {

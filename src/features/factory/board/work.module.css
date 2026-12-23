@@ -1,5 +1,10 @@
 /* The row over the Work tab: its views, then what the shown one can do. */
 
+.host {
+  flex: none;
+  container: work / inline-size;
+}
+
 .bar {
   display: flex;
   flex: none;
@@ -10,10 +15,19 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* They give way before the page's controls do: what finds no room is under More Pages. */
 .views {
+  position: relative;
   display: flex;
-  flex: none;
+  flex: 0 1000 var(--all, auto);
   gap: var(--space-0-5);
+  min-width: var(--least, 0);
+  overflow: hidden;
+}
+
+.over {
+  position: absolute;
+  visibility: hidden;
 }
 
 .view {
@@ -61,7 +75,7 @@
 
 .own {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   align-items: center;
   min-width: 0;
   overflow: hidden;
@@ -73,12 +87,15 @@
   display: flex;
   flex: none;
   align-items: center;
+  max-width: 100%;
   gap: var(--space-0-5);
   font-size: var(--fs-ui);
 }
 
 .search {
+  flex: 0 1 180px;
   width: 180px;
+  min-width: 60px;
   height: 28px;
   margin-right: 4px;
   padding: 0 8px;
@@ -137,7 +154,7 @@
   }
 
   .search {
-    width: 120px;
+    flex-basis: 120px;
   }
 }
 
@@ -150,16 +167,20 @@
   }
 
   .views {
-    flex: 1;
-    overflow: hidden;
+    flex: 1 1 0;
   }
 
   .own {
     flex-basis: 100%;
     order: 1;
+    min-height: 28px;
   }
 
   .own:empty {
     display: none;
+  }
+
+  .tools {
+    flex-wrap: wrap;
   }
 }
