@@ -1,4 +1,6 @@
-/** The reason phrases of the statuses a check may expect (RFC 9110). */
+/** HTTP statuses as a person reads them. */
+
+/** The reason phrases of the statuses an API may answer with (RFC 9110). */
 export const STATUS_CODES: Readonly<Record<number, string>> = {
   200: "OK",
   201: "Created",
@@ -34,3 +36,7 @@ export const STATUS_CODES: Readonly<Record<number, string>> = {
   503: "Service Unavailable",
   504: "Gateway Timeout",
 };
+
+/** "409 Conflict": with the phrase the answer gave, else the standard one. */
+export const statusLine = (status: number | null, text?: string | null) =>
+  status === null ? "" : `${status} ${text || STATUS_CODES[status] || ""}`.trim();

@@ -2,6 +2,7 @@
 import clsx from "clsx";
 import { useMemo, useState } from "react";
 import { tx } from "@/platform/i18n";
+import { STATUS_CODES } from "@/platform/statusCodes";
 import type { EditorInput } from "@/workbench/contributions";
 import { Button, EmptyState, Icon, Spinner, T } from "@/ui";
 import { formatMs } from "../../format";
@@ -14,7 +15,6 @@ import { SIGNED_OUT } from "../setup";
 import { useRuns } from "../runs";
 import { slug } from "../flowFile";
 import { readText, writeText } from "../files";
-import { STATUS_CODES } from "../statusCodes";
 import { Banner, Host, Method } from "./Parts";
 import { ResultView } from "./ResultView";
 import styles from "./Tabs.module.css";

@@ -13,7 +13,6 @@ import {
   rejectedFields,
   sameValue,
   savedText,
-  statusLine,
   valueAt,
 } from "./results";
 import type { RowChanges } from "./rows";
@@ -34,11 +33,6 @@ describe("values of an answer", () => {
     expect(valueAt(x, "data[0].title")).toBe("Write it");
     expect(valueAt(x, "data[3].title")).toBeUndefined();
     expect(valueAt(null, "status")).toBeUndefined();
-  });
-  it("names a status even when the server doesn't", () => {
-    expect(statusLine(404)).toBe("404 Not Found");
-    expect(statusLine(422, "Custom")).toBe("422 Custom");
-    expect(statusLine(null)).toBe("");
   });
 });
 

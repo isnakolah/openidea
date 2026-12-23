@@ -5,11 +5,17 @@ import { useDebugRunSessions, useWebRunConfigs } from "@/workbench/contributions
 import { debugAskedStep, openAskedConsole, openAskedHandler, runAskedFlow } from "./outside";
 import { apiFile, fakeBackend, openProject } from "./testProject";
 
-const mocks = vi.hoisted(() => ({ openFile: vi.fn(async () => {}), console: vi.fn(async () => {}), setup: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  openFile: vi.fn(async () => {}),
+  console: vi.fn(async () => {}),
+  setup: vi.fn(),
+  notify: vi.fn(),
+}));
 vi.mock("@/workbench/contributions", async (load) => ({
   ...(await load<object>()),
   editorService: () => ({ openFile: mocks.openFile }),
   maybeDatabaseService: () => ({ openConsoleWith: mocks.console }),
+  notifications: () => ({ notify: mocks.notify }),
 }));
 vi.mock("./open", async (load) => ({ ...(await load<object>()), openSetup: mocks.setup }));
 
@@ -105,7 +111,9 @@ describe("where a step leads", () => {
   });
 
   it("says when nothing in the code answers the request", async () => {
-    await expect(openAskedHandler({ method: "PUT", url: "{{host}}/nothing" })).rejects.toThrow("answers PUT");
+    await expect(openAskedHandler({ method: "PUT", url: "{{host}}/nothing/{{id}}" })).rejects.toThrow(
+      "Nothing in the code answers PUT /nothing/{id}",
+    );
   });
 
   it("fills in a console of the API's database", async () => {
@@ -117,9 +125,10 @@ describe("where a step leads", () => {
     expect(mocks.console).toHaveBeenCalledWith("s1", "select 1;");
   });
 
-  it("opens API Setup when it names no database", async () => {
+  it("opens API Setup when it names no database, and says why", async () => {
     await openAskedConsole({ sql: "select 1;" });
     expect(mocks.console).not.toHaveBeenCalled();
     expect(mocks.setup).toHaveBeenCalledOnce();
+    expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Choose the API's database first" }));
   });
 });
