@@ -99,27 +99,48 @@ function startMerge(branch: string, repo: string) {
   return executeAction("vcs.mergeBranch", { branch, repo, remote });
 }
 
+/** A place in a file of a task's own checkout. */
+export interface FilePlace {
+  path: string;
+  line: number;
+  col: number;
+}
+
+/** What to do in a task's own checkout once it is there. */
+interface There {
+  /** Brings this branch in. */
+  merge?: string | null;
+  /** Goes on in this file. */
+  file?: FilePlace | null;
+}
+
 /** The task's own checkout is about to be shown, by Edit There in the one at `from`. */
-export async function arrive(task: number, from: string, merge: string | null = null): Promise<void> {
+export async function arrive(task: number, from: string, { merge, file }: There = {}): Promise<void> {
   usePlace.setState({ from });
   if (!useFactory.getState().factory) await refreshFactory();
   // Its files are what the person came for: the middle stays theirs.
   pickAgent(taskRow(task), { quiet: true });
+  if (file) await editorService().openFile(file.path, { selection: { line: file.line, col: file.col } });
   const here = useProject.getState().project?.root;
   // The frame waits for the arrival before it shows this window, and a merge can ask.
   if (merge && here) void startMerge(merge, here);
 }
 
-/** Goes into the task's own checkout, to work in it by hand; with `merge` to bring that branch in. */
-export async function editThere(task: number, merge: string | null = null): Promise<void> {
+/** Goes into the task's own checkout, to work in it by hand. */
+export async function editThere(task: number, { merge, file }: There = {}): Promise<void> {
   const { workspace, card } = useFactory.getState().details.get(task) ?? (await loadTask(task));
   if (workspace.state !== "ready" || !workspace.path) return;
   if (merge && isOpenHere(workspace.path)) return void (await startMerge(merge, workspace.path));
   const from = useProject.getState().project?.root ?? "";
-  const shown = await switchCheckout(workspace.path, workspace.branch ?? card.title, () => arrive(task, from, merge), {
-    action: "factory.task.arrive",
-    arg: merge ? { task, from, merge } : { task, from },
-  });
+  const shown = await switchCheckout(
+    workspace.path,
+    workspace.branch ?? card.title,
+    () => arrive(task, from, { merge, file }),
+    {
+      action: "factory.task.arrive",
+      arg: { task, from, ...(merge && { merge }), ...(file && { file }) },
+    },
+  );
   if (shown === false)
     notifications().notify({ level: "warning", title: tx`The files of #${task} could not be opened here` });
 }

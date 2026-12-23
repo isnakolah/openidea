@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { holdFolders } from "@/editor/api";
 import type { DocModel } from "./model/document";
 import { offerMakeWritable, readOnlyQuestion, toggleReadOnly } from "./fileAttributes";
 
@@ -42,6 +43,15 @@ describe("Toggle Read-only Attribute", () => {
     expect(confirm).not.toHaveBeenCalled();
     expect(readOnlyQuestion("a.txt", false).confirm).toBe("Make Read-only");
   });
+});
+
+it("offers nothing for a file somebody holds, whatever its attribute says", () => {
+  const release = holdFolders("test", ["/p"]);
+  toggleReadOnly(model(true));
+  toggleReadOnly(model(false));
+  expect(offerMakeWritable(model(true))).toBe(true);
+  release();
+  expect(confirm).not.toHaveBeenCalled();
 });
 
 describe("editing a read-only file", () => {

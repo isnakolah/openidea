@@ -24,6 +24,7 @@ import { TASK_KIND, type TaskTab } from "../task/places";
 import { LeadCompose } from "./Compose";
 import { askOfRow, isLeadRow, LEAD_ROW, rowsOf, taskOfRow, taskRow } from "./rows";
 import { ALL_LIVE, leadViews, taskViews, type TaskFacts } from "./views";
+import { startHolding } from "./held";
 import { useWorktreeBanner, WorktreeBar } from "./WorktreeBar";
 
 export const TEAM_TAB = "factory.team";
@@ -173,6 +174,7 @@ export function activatePlace(): () => void {
   const stop = [
     registerAgentSource(factorySource),
     registerEditorBanner({ id: "factory.worktree", order: 6, useBanner: useWorktreeBanner, component: WorktreeBar }),
+    startHolding(),
   ];
   return () => stop.forEach((s) => s());
 }

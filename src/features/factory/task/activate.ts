@@ -25,7 +25,7 @@ import { openMerge, restartTask } from "./doing";
 import { showInPlace } from "./surface";
 import { activateFlows } from "./flowsView";
 import { activateUsage } from "./usageActions";
-import { arrive, canGoBack, editThere, goBack, openTask, showMessage, showTab } from "./open";
+import { arrive, canGoBack, editThere, goBack, openTask, showMessage, showTab, type FilePlace } from "./open";
 import { beforeIt, candidateOf, TASK_KIND, type TaskTab } from "./places";
 import { usePickedProof } from "./proof";
 import { openTaskSubView, registerTaskSubView } from "./taskViews";
@@ -39,6 +39,12 @@ const numberIn = (arg: unknown, key = "task"): number | null => {
 const textIn = (arg: unknown, key: string): string | null => {
   const value = typeof arg === "object" && arg !== null ? (arg as Record<string, unknown>)[key] : null;
   return typeof value === "string" ? value : null;
+};
+/** `file: { path, line, col }`: where to go on in a task's own files. */
+const fileIn = (arg: unknown): FilePlace | null => {
+  const file = typeof arg === "object" && arg !== null ? (arg as { file?: unknown }).file : null;
+  const path = textIn(file, "path");
+  return path ? { path, line: numberIn(file, "line") ?? 0, col: numberIn(file, "col") ?? 0 } : null;
 };
 /** The task named by the call, or the open one. */
 const taskIn = (arg: unknown) => numberIn(arg) ?? useFactory.getState().openTask;
@@ -125,7 +131,7 @@ export function activateTask(): () => void {
         run: async ({ arg }) => {
           const task = numberIn(arg);
           const from = textIn(arg, "from");
-          if (task !== null && from) await arrive(task, from, textIn(arg, "merge"));
+          if (task !== null && from) await arrive(task, from, { merge: textIn(arg, "merge"), file: fileIn(arg) });
         },
       },
       {
@@ -148,11 +154,11 @@ export function activateTask(): () => void {
         category: "Software Factory",
         icon: "branch",
         when: "projectOpen",
-        enabled: () => useFactory.getState().openTask !== null,
+        enabled: ({ arg }) => taskIn(arg) !== null,
         run: async ({ arg }) => {
           const task = taskIn(arg);
           if (task === null) return;
-          await editThere(task);
+          await editThere(task, { file: fileIn(arg) });
         },
       },
       {

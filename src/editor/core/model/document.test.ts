@@ -7,6 +7,8 @@ import {
   onEditorEvent,
   registerSaveParticipant,
   remoteChange,
+  holdFolders,
+  isLibraryPath,
   setLibraryRoots,
   shownAgain,
 } from "@/editor/api";
@@ -918,6 +920,64 @@ describe("DocumentManager + slots", () => {
     } finally {
       slot.dispose();
       removeLibraryRoots();
+      manager.releaseProjectDocuments();
+      manager.stop();
+    }
+  });
+
+  it("takes no edits below a folder somebody holds, and takes them again when it is let go", async () => {
+    const { backend, manager } = setup({ "/w/a.txt": "abc", "/w/b.txt": "abc", "/wide/c.txt": "abc" });
+    let handler: Parameters<NonNullable<typeof backend.onReadOnly>>[0] = () => {};
+    backend.onReadOnly = (h) => {
+      handler = h;
+      return () => {};
+    };
+    manager.stop();
+    manager.start();
+    const model = await manager.acquire("/w/a.txt");
+    const slot = new EditorSlot(model, "t1", host);
+    let release = () => {};
+    try {
+      release = holdFolders("test", ["/w"]);
+      // It says so itself, so the editor's own notice stays away; its code is not a library's.
+      expect(useDocMeta.getState()["/w/a.txt"]).toMatchObject({ readOnly: true, banner: null });
+      expect(slot.currentState().readOnly).toBe(true);
+      expect(isLibraryPath("/w/a.txt")).toBe(false);
+      expect((await manager.acquire("/w/b.txt")).getMeta()).toMatchObject({ readOnly: true, banner: null });
+      expect((await manager.acquire("/wide/c.txt")).getMeta().readOnly).toBe(false);
+      // The file's own attribute changes nothing for as long as the folder is held.
+      model.setReadOnly(false);
+      handler({ doc: model.doc, readOnly: false });
+      expect(slot.currentState().readOnly).toBe(true);
+      handler({ doc: model.doc, readOnly: true });
+      release();
+      expect(model.getMeta()).toMatchObject({ readOnly: true, banner: "readOnly" });
+      handler({ doc: model.doc, readOnly: false });
+      expect(model.getMeta()).toMatchObject({ readOnly: false, banner: null });
+      expect(slot.currentState().readOnly).toBe(false);
+      expect(manager.get("/w/b.txt")!.getMeta().readOnly).toBe(false);
+    } finally {
+      release();
+      slot.dispose();
+      manager.releaseProjectDocuments();
+      manager.stop();
+    }
+  });
+
+  it("still saves what was typed before the folder was held", async () => {
+    const { backend, manager } = setup({ "/w/a.txt": "abc" });
+    const model = await manager.acquire("/w/a.txt");
+    const slot = new EditorSlot(model, "t1", host);
+    const save = vi.spyOn(backend, "save");
+    slot.dispatchLocal({ changes: { from: 0, insert: "x" }, userEvent: "input.type" });
+    const release = holdFolders("test", ["/w"]);
+    try {
+      await model.save("explicit");
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(model.getMeta()).toMatchObject({ dirty: false, readOnly: true });
+    } finally {
+      release();
+      slot.dispose();
       manager.releaseProjectDocuments();
       manager.stop();
     }

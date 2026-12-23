@@ -28,8 +28,10 @@ import {
   HEAVY_LIMIT,
   _emitEditorEvent,
   _saveParticipants,
+  isHeldPath,
   isLibraryPath,
   mirroredChange,
+  onHeldFoldersChanged,
   remoteChange,
   useEditorRegistry,
   type EditorDocContext,
@@ -389,6 +391,8 @@ export class DocModel {
   private saving: Promise<void> = Promise.resolve();
   private backendDirty: DocDirtyEvent | null = null;
   private meta: DocMeta;
+  /** The file itself takes no edits, whether or not somebody holds its folder (see `holdFolders`). */
+  private fileReadOnly: boolean;
 
   constructor(
     readonly manager: DocumentManager,
@@ -409,6 +413,8 @@ export class DocModel {
     const uiMode = this.ownUiMode ?? this.info?.uiMode ?? null;
     this.desc = this.large ? null : findLanguageDescription(uiMode, info.path);
     this.language = loadedSupport(this.desc);
+    // Library sources (External Libraries) open read-only, like IDEA's.
+    this.fileReadOnly = info.readOnly || (!this.virtual && isLibraryPath(info.path));
     this.meta = {
       doc: info.id,
       path: info.path,
@@ -417,8 +423,7 @@ export class DocModel {
       encoding: info.encoding,
       hasBom: info.hasBom,
       lineEnding: info.lineEnding,
-      // Library sources (External Libraries) open read-only, like IDEA's.
-      readOnly: info.readOnly || (!this.virtual && isLibraryPath(info.path)),
+      readOnly: this.fileReadOnly || isHeldPath(info.path),
       dirty: info.dirty,
       canReloadEncoding: info.canReloadEncoding,
       banner: bannerFor(info, this.large),
@@ -797,16 +802,23 @@ export class DocModel {
   }
 
   setReadOnly(readOnly: boolean) {
-    if (readOnly === this.meta.readOnly) return;
-    const banner = this.meta.banner;
-    this.setMeta({
-      readOnly,
-      banner: readOnly
-        ? (banner ?? (this.virtual || isLibraryPath(this.path) ? null : "readOnly"))
-        : banner === "readOnly"
-          ? null
-          : banner,
-    });
+    this.fileReadOnly = readOnly;
+    this.applyReadOnly();
+  }
+
+  /** The document takes edits when its file does and nobody holds its folder. */
+  applyReadOnly() {
+    const readOnly = this.fileReadOnly || isHeldPath(this.path);
+    // Whoever holds a folder says so themselves.
+    const banner = this.fileReadOnly
+      ? (this.meta.banner ?? (this.virtual || isLibraryPath(this.path) ? null : "readOnly"))
+      : this.meta.banner === "readOnly"
+        ? null
+        : this.meta.banner;
+    const same = readOnly === this.meta.readOnly;
+    if (same && banner === this.meta.banner) return;
+    this.setMeta({ readOnly, banner });
+    if (same) return;
     for (const s of this.slots) {
       s.reconfigure([
         compartments.readOnly.reconfigure(readOnlyExtension(readOnly)),
@@ -853,7 +865,7 @@ export class DocModel {
         ? this.meta.banner
         : "codeInsightDisabled"
       : this.meta.banner === "codeInsightDisabled"
-        ? this.meta.readOnly && !this.virtual && !isLibraryPath(this.path)
+        ? this.fileReadOnly && !this.virtual && !isLibraryPath(this.path)
           ? "readOnly"
           : null
         : this.meta.banner;
@@ -1016,7 +1028,8 @@ export class DocModel {
     const run = async (): Promise<boolean | void> => {
       // `dirty` can lag behind the buffer: a dropped backend event or a reused model. Only a buffer
       // with nothing left to send is a real no-op — otherwise Ctrl+S would silently write nothing.
-      if (this.closed || this.meta.readOnly || (!this.meta.dirty && this.sync.idle)) return;
+      // What was typed before somebody held the folder is still written.
+      if (this.closed || this.fileReadOnly || (!this.meta.dirty && this.sync.idle)) return;
       if (usePhoneRecovery.getState().current) {
         if (reason === "auto") return;
         throw new Error(tx("Server disconnected"));
@@ -1219,6 +1232,9 @@ export class DocumentManager {
       this.backend.onReadOnly?.((e) => this.modelsOf(e.doc).forEach((m) => m.onBackendReadOnly(e.readOnly))) ??
         (() => {}),
       this.backend.onDirty((e) => this.deliver(e.doc, e.version, (m) => m.onBackendDirty(e))),
+      onHeldFoldersChanged(() => {
+        for (const model of this.byId.values()) model.applyReadOnly();
+      }),
     );
     let prev = useEditorRegistry.getState().contributions;
     this.disposers.push(

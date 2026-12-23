@@ -20,7 +20,11 @@ export async function setAside(task: number): Promise<void> {
     level: "info",
     title: tx`#${task} is set aside`,
     actions: [
-      { label: "Undo", run: () => void act({ type: "takeBack", task }).then((done) => done && openTask(task)) },
+      {
+        label: "Undo",
+        undo: true,
+        run: () => void act({ type: "takeBack", task }).then((done) => done && openTask(task)),
+      },
     ],
   });
 }
@@ -32,5 +36,5 @@ export async function openMerge(task: number): Promise<void> {
   const asked = mergeAsked(detail, useFactory.getState().factory?.decisions ?? []);
   // Taken once, the question waits for the person to say that it is done.
   if (!asked?.options.some((o) => o.id === "merged") && (await act({ type: "takeMerge", task })) === null) return;
-  await editThere(task, detail.conflict.branch);
+  await editThere(task, { merge: detail.conflict.branch });
 }
