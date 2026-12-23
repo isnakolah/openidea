@@ -109,6 +109,10 @@ export interface DiffData {
   context?: { kind: string; [key: string]: unknown };
   /** Shown inside another view (deployment comparison), not as an editor tab: no tab controls. */
   embedded?: boolean;
+  /** Nothing around the diff names its file: the titles do, in every layout, and what it was called before. */
+  namesFile?: boolean;
+  /** A picture with a `context` is compared as a picture: what the context adds is for lines of text. */
+  pictures?: boolean;
   /** Annotate the left (previous) side with Git Blame when the diff opens. */
   annotateLeft?: boolean;
   /** Show the sides this way at first instead of the saved mode, which it leaves unchanged. */

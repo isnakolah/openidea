@@ -275,7 +275,7 @@ test("a narrow diff keeps navigation, settings and the difference count visible"
   await page.getByRole("menuitemcheckbox", { name: "Unified Viewer", exact: true }).click();
   await expect(toolbar.locator("..").locator(".cm-editor")).toHaveCount(1);
   await toolbar.getByRole("button", { name: "Next Difference", exact: true }).click();
-  await expect(toolbar).toContainText("1 of 1 differences");
+  await expect(toolbar).toContainText("1 of 1 difference");
 });
 
 test("revision titles keep both filenames in view when the diff divider moves", async ({ workbench: page }) => {
@@ -440,18 +440,18 @@ test("maximizes a diff preview tab and restores its previous layout", async ({ w
 test("continues between changed files from toolbar buttons and the keymap", async ({ workbench: page }) => {
   const toolbar = await openChain(page);
   const selected = page.getByRole("tablist", { name: "Editor tabs" }).locator('[aria-selected="true"]');
-  await expect(toolbar).toContainText("1 of 1 differences");
+  await expect(toolbar).toContainText("1 of 1 difference");
   await toolbar.getByRole("button", { name: "Next Difference", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Press again to go to the next file" })).toBeVisible();
   await expect(selected).toContainText("a.ts");
   await page.keyboard.press("F7");
   await expect(selected).toContainText("b.ts");
-  await expect(toolbar).toContainText("1 of 1 differences");
+  await expect(toolbar).toContainText("1 of 1 difference");
   await toolbar.getByRole("button", { name: "Previous Difference", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Press again to go to the previous file" })).toBeVisible();
   await toolbar.getByRole("button", { name: "Previous Difference", exact: true }).click();
   await expect(selected).toContainText("a.ts");
-  await expect(toolbar).toContainText("1 of 1 differences");
+  await expect(toolbar).toContainText("1 of 1 difference");
 });
 
 test("skips binary and unchanged siblings and restores after changing preview files", async ({ workbench: page }) => {
@@ -483,7 +483,7 @@ test("skips binary and unchanged siblings and restores after changing preview fi
   await page.keyboard.press("F7");
   await page.keyboard.press("F7");
   await expect(selected).toContainText("z.ts");
-  await expect(toolbar).toContainText("1 of 1 differences");
+  await expect(toolbar).toContainText("1 of 1 difference");
   await page.keyboard.press("F7");
   await expect(selected).toContainText("z.ts");
   await page.keyboard.press("Shift+F7");

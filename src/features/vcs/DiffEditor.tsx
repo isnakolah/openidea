@@ -57,13 +57,14 @@ import { call, commands, isTauri } from "@/platform/ipc";
 import { reducedMotion } from "@/platform/motion";
 import { bindingsFor, normalizeBinding, registerKeyClaim, shortcutLabel, strokeOf } from "@/platform/keymap";
 import { tx } from "@/platform/i18n";
-import { DiffFilesPopup } from "./DiffFilesPopup";
+import { DiffFilesPopup, filesCounter } from "./DiffFilesPopup";
 import { useProject } from "@/platform/project";
 import { isVirtualUri } from "@/platform/virtualDocs";
 import { hasMachineRoute } from "@/platform/tauriCore";
 import { isRemoteWindow } from "@/platform/remote";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
 import { Button, Icon, IconButton, Select, Spinner, T, isPopupOpen, showContextMenu, type MenuItem } from "@/ui";
+import type { SelectOption } from "@/ui/Select";
 import { registerSoftWrapSurface } from "@/workbench/softWrap";
 import {
   editorService,
@@ -95,6 +96,7 @@ import {
   revertUnifiedChunk,
   unifiedRevertGutter,
 } from "./diffControls";
+import { differencesText } from "./differencesText";
 import {
   HIGHLIGHT_OPTIONS,
   IGNORE_OPTIONS,
@@ -149,7 +151,9 @@ import { changedChainNeighbour } from "./diffNavigation";
 import { movedCodeHighlights } from "./movedCode";
 import {
   createDiffViewerContributions,
+  type DiffBodyInlay,
   type DiffPaneSide,
+  type DiffPlace,
   type DiffViewerContribution,
   type DiffViewerHost,
   type DiffViewerPane,
@@ -209,6 +213,7 @@ interface Views {
   b: EditorView;
   a: EditorView | null;
   key: string;
+  collapse: boolean;
   unifiedOnLeft: boolean;
   merge: MergeView | null;
   /** The panes' scroll machinery: unpadded panes sync through the changes, padded ones copy their scroll. */
@@ -289,17 +294,17 @@ function displayedDoc(views: Views, side: Side): Text {
   return side === mainSide(views) ? views.b.state.doc : getOriginalDoc(views.b.state);
 }
 
-/** Selects `pos` and scrolls it to the middle, first expanding the collapsed unchanged lines holding it. */
-function revealPos(v: EditorView, pos: number) {
+/** Expands the collapsed unchanged lines holding `pos`, if they are. */
+function unfoldPos(v: EditorView, pos: number) {
   const block = v.lineBlockAt(pos);
   const collapsed = v.state.doc.lineAt(block.from).number !== v.state.doc.lineAt(block.to).number;
-  v.dispatch({
-    selection: { anchor: pos },
-    effects: [
-      ...(collapsed ? [uncollapseUnchanged.of(block.from)] : []),
-      EditorView.scrollIntoView(pos, { y: "center" }),
-    ],
-  });
+  if (collapsed) v.dispatch({ effects: uncollapseUnchanged.of(block.from) });
+}
+
+/** Selects `pos` and scrolls it to the middle, first expanding the collapsed unchanged lines holding it. */
+function revealPos(v: EditorView, pos: number) {
+  unfoldPos(v, pos);
+  v.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
 }
 
 function keepViewState(state: DiffViewState, side: Side): Extension {
@@ -320,6 +325,84 @@ function restoreViewState(state: DiffViewState, side: Side, view: EditorView) {
   const saved = state[side];
   if (!saved || !saved.doc.eq(view.state.doc)) return;
   view.dispatch({ selection: saved.selection, effects: saved.expanded.map((pos) => uncollapseUnchanged.of(pos)) });
+}
+
+/** Offsets of a chunk as 0-based lines, the end exclusive; `to` is past the document for its last line. */
+function lineRange(from: number, to: number, doc: Text): readonly [number, number] {
+  const line = (pos: number) => (pos > doc.length ? doc.lines : doc.lineAt(pos).number - 1);
+  if (to > from) return [line(from), line(to)];
+  // At the end of a last line that holds text, the place is after it.
+  const at = from >= doc.length && doc.line(doc.lines).length > 0 ? doc.lines : line(from);
+  return [at, at];
+}
+
+/** The line that `view` is at: the difference with the caret while it is in view, else the first line in view. */
+function placeOf(view: EditorView, side: DiffPaneSide): DiffPlace {
+  const top = view.scrollDOM.getBoundingClientRect().top - view.documentTop;
+  const { doc, selection } = view.state;
+  const head = view.lineBlockAt(selection.main.head);
+  const block =
+    head.top >= top && head.bottom <= top + view.scrollDOM.clientHeight
+      ? head
+      : view.lineBlockAtHeight(Math.max(0, top));
+  return { side, line: doc.lineAt(block.from).number - 1, offset: block.top - top };
+}
+
+/** How long comments may take to get under their lines. */
+const SETTLE_MS = 500;
+
+/** Scrolls the panes to where `placeOf` was, also once the comments above it are in. */
+function showPlace(views: Views, host: DiffViewerHost, { side, line, offset }: DiffPlace) {
+  const at = host.locate(side, line);
+  if (!at) return;
+  const { view } = at.pane;
+  const show = () => {
+    if (views.panes instanceof PaddedPanes) views.panes.leadScroll(view === views.a ? "a" : "b");
+    const { from } = view.state.doc.line(at.line + 1);
+    view.dispatch({ effects: EditorView.scrollIntoView(from, { y: "start", yMargin: offset ?? 0 }) });
+  };
+  show();
+  if (typeof ResizeObserver === "undefined") return;
+  const { doc, selection } = view.state;
+  const observer = new ResizeObserver(() => {
+    // Whoever went on from here is not taken back.
+    if (view.dom.isConnected && view.state.doc === doc && view.state.selection.eq(selection)) show();
+    else stop();
+  });
+  const stop = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    for (const type of ["wheel", "pointerdown", "keydown"]) window.removeEventListener(type, stop, true);
+  };
+  const timer = setTimeout(stop, SETTLE_MS);
+  for (const type of ["wheel", "pointerdown", "keydown"]) window.addEventListener(type, stop, true);
+  observer.observe(view.contentDOM);
+}
+
+const NO_INLAYS: readonly DiffBodyInlay[] = [];
+
+/** What every contribution puts under lines, for the view that stands in place of the text panes. */
+function useBodyInlays(contribs: readonly DiffViewerContribution[]): readonly DiffBodyInlay[] {
+  const kept = useRef<{ of: readonly (readonly DiffBodyInlay[])[]; all: readonly DiffBodyInlay[] }>({
+    of: [],
+    all: NO_INLAYS,
+  });
+  return useSyncExternalStore(
+    useCallback(
+      (listener: () => void) => {
+        const offs = contribs.map((c) => c.bodyInlays?.subscribe(listener));
+        return () => offs.forEach((off) => off?.());
+      },
+      [contribs],
+    ),
+    () => {
+      const of = contribs.flatMap((c) => (c.bodyInlays ? [c.bodyInlays.get()] : []));
+      const was = kept.current;
+      if (of.length !== was.of.length || of.some((inlays, i) => inlays !== was.of[i]))
+        kept.current = { of, all: of.length ? of.flat() : NO_INLAYS };
+      return kept.current.all;
+    },
+  );
 }
 
 /** The panes as diff viewer contributions see them. */
@@ -343,17 +426,34 @@ function viewerHost(views: Views, data: DiffData, mode: DiffMode, focused: () =>
     if (!pane) return { pane: all[0]!, line: mapSide(side, line) };
     return line >= 0 && line < pane.view.state.doc.lines ? { pane, line } : null;
   };
+  const unfold = (side: DiffPaneSide, line: number) => {
+    const at = locate(side, line);
+    if (!at) return;
+    const { pane } = at;
+    const other = panes().find((p) => p !== pane && p.view !== pane.view);
+    const start = (view: EditorView, n: number) => view.state.doc.line(Math.min(n + 1, view.state.doc.lines)).from;
+    if (other) unfoldPos(other.view, start(other.view, mapSide(pane.side, at.line)));
+    unfoldPos(pane.view, start(pane.view, at.line));
+  };
   return {
     data,
     mode,
     panes,
+    unfold,
     doc: (side) => displayedDoc(views, side === "left" ? "a" : "b"),
+    changes: () => {
+      const left = displayedDoc(views, "a");
+      const right = displayedDoc(views, "b");
+      const seen = mainSide(views) === "a" ? swapped(chunks()) : chunks();
+      return seen.map((c) => ({ left: lineRange(c.fromA, c.toA, left), right: lineRange(c.fromB, c.toB, right) }));
+    },
     mapLine: mapSide,
     locate,
     reveal(side, line) {
       const at = locate(side, line);
       if (!at) return;
       const v = at.pane.view;
+      unfold(side, line);
       revealPos(v, v.state.doc.line(at.line + 1).from);
       v.focus();
     },
@@ -363,6 +463,10 @@ function viewerHost(views: Views, data: DiffData, mode: DiffMode, focused: () =>
     },
   };
 }
+
+const BODY_HIGHLIGHTS: readonly SelectOption<HighlightPolicy>[] = HIGHLIGHT_OPTIONS.map((o) =>
+  o.value === "words" ? { ...o, disabled: true, detail: "In the text diff only" } : o,
+);
 
 const NO_CONTRIBUTIONS: DiffViewerContribution[] = [];
 /** A file without a language; one value, so finding none again doesn't rebuild the views. */
@@ -522,9 +626,6 @@ export interface DiffEditorProps {
    */
   onFirstChangeShown?: () => void;
 }
-
-/** IntelliJ's files counter: the shown file's place in its chain. */
-const filesCounter = (n: number, count: number) => tx`${n}/${count} files`;
 
 export function DiffEditor(props: DiffEditorProps) {
   const diff = useGitDiffEntries(props.input.data as DiffData);
@@ -754,24 +855,58 @@ function TwoPaneDiff({
     };
   }, [path, leftKey, rightKey, contextKey]);
   const bodyContrib = contribs.find((c) => c.Body && c.bodyShown);
+  /** Where the view in place of the text panes is to be, and where it is. */
+  const [bodyAt, setBodyAt] = useState<DiffPlace | null>(null);
+  const bodyPlace = useRef<(() => DiffPlace | null) | null>(null);
+  /** Where the text panes go on from, once they are shown again. */
+  const panesAt = useRef<DiffPlace | null>(null);
   const bodyAsked = useSyncExternalStore(
-    useCallback((listener: () => void) => bodyContrib?.bodyShown?.subscribe(listener) ?? (() => {}), [bodyContrib]),
+    useCallback(
+      (listener: () => void) =>
+        bodyContrib?.bodyShown?.subscribe(() => {
+          // Before either view goes: the other one shows the same part of the file.
+          const views = viewsRef.current;
+          if (bodyPlace.current) panesAt.current = bodyPlace.current();
+          else if (views) setBodyAt(placeOf(views.b, originOf(mainSide(views), false)));
+          listener();
+        }) ?? (() => {}),
+      [bodyContrib],
+    ),
     () => bodyContrib?.bodyShown?.get() ?? false,
   );
   // A content-tall block of the all-in-one diff keeps its panes.
   const bodyShown = bodyAsked && !fit;
+  const bodyShownRef = useRef(bodyShown);
+  bodyShownRef.current = bodyShown;
+  const bodyInlays = useBodyInlays(contribs);
+  /** Where the panes were before their layout changes: the page around them changes first. */
+  const layoutPlace = useRef<DiffPlace | null>(null);
+  const keepPlace = useRef(() => {
+    const views = viewsRef.current;
+    layoutPlace.current = views && !bodyShownRef.current ? placeOf(views.b, originOf(mainSide(views), false)) : null;
+  });
+  useLayoutEffect(() => {
+    const place = panesAt.current;
+    panesAt.current = null;
+    if (!bodyShown && place && viewsRef.current && viewerRef.current)
+      showPlace(viewsRef.current, viewerRef.current, place);
+  }, [bodyShown]);
 
   // A host that picks the layout (the all-in-one diff's toolbar) switches it in place.
   const asked = input_.mode;
   useEffect(() => {
-    if (asked) setOptsState((o) => (o.mode === asked ? o : { ...o, mode: asked }));
+    if (!asked) return;
+    keepPlace.current();
+    setOptsState((o) => (o.mode === asked ? o : { ...o, mode: asked }));
   }, [asked]);
-  const setOpts = (patch: Partial<DiffViewOptions>) =>
+  const setOpts = (patch: Partial<DiffViewOptions>) => {
+    if (patch.mode) keepPlace.current();
     setOptsState((o) => {
       // Merge into what is stored now: options another viewer saved since this one opened stay.
       saveDiffOptions({ ...loadDiffOptions(), ...patch });
       return { ...o, ...patch };
     });
+  };
 
   // Live documents for file-backed sides (edits sync with editors, undo, save).
   useEffect(() => {
@@ -989,7 +1124,7 @@ function TwoPaneDiff({
     // The same panes built anew (the language came, an option changed) keep their carets and the keyboard.
     const kept = sameLayout ? { a: same.a?.state, b: same.b.state } : null;
     const carry =
-      prev && same && (prev.unifiedOnLeft !== unifiedOnLeft || (hadFocus && !sameLayout))
+      prev && same && !sameLayout
         ? (() => {
             const side = prev.a ? focusedSide.current : mainSide(prev);
             const view = side === "a" && prev.a ? prev.a : prev.b;
@@ -1000,11 +1135,22 @@ function TwoPaneDiff({
               line: line.number - 1,
               col: head - line.from,
               focused: view.hasFocus,
+              reveal: hadFocus || prev.unifiedOnLeft !== unifiedOnLeft,
             };
           })()
         : null;
+    // Lines folded or unfolded above, or another layout, move what is in view: it is put back by its line.
+    const place =
+      !same || carry?.reveal || bodyShownRef.current
+        ? null
+        : carry
+          ? layoutPlace.current
+          : same.collapse !== opts.collapse
+            ? placeOf(same.b, originOf(mainSide(same), false))
+            : null;
+    layoutPlace.current = null;
     const scrollTop =
-      prev && !carry
+      prev && !carry && !place
         ? prev.merge && !prev.panes
           ? (prev.merge.dom as HTMLElement).scrollTop
           : prev.b.scrollDOM.scrollTop
@@ -1265,6 +1411,7 @@ function TwoPaneDiff({
       );
       views = {
         key: builtKey,
+        collapse: opts.collapse,
         unifiedOnLeft: false,
         a: mv.a,
         b: mv.b,
@@ -1340,6 +1487,7 @@ function TwoPaneDiff({
           : attached.a?.subscribeExternalChanges(updateOriginal);
       views = {
         key: builtKey,
+        collapse: opts.collapse,
         unifiedOnLeft,
         a: null,
         b: view,
@@ -1417,10 +1565,13 @@ function TwoPaneDiff({
       const at = built.locate(carry.side, carry.line);
       if (at) {
         const line = at.pane.view.state.doc.line(at.line + 1);
-        revealPos(at.pane.view, line.from + Math.min(line.length, carry.col));
+        const pos = line.from + Math.min(line.length, carry.col);
+        if (carry.reveal) revealPos(at.pane.view, pos);
+        else at.pane.view.dispatch({ selection: { anchor: pos } });
         if (carry.focused) at.pane.view.focus();
       }
     }
+    if (place) showPlace(views, built, place);
     setViewer(built);
     setViewsGen((g) => g + 1);
     requestAnimationFrame(() => updateChunkInfo());
@@ -1545,7 +1696,10 @@ function TwoPaneDiff({
     if (data.line != null) {
       let line = data.line;
       const found = viewerRef.current?.locate(data.lineSide === "left" ? "left" : "right", line);
-      if (found) [v, line] = [found.pane.view, found.line];
+      if (found) {
+        viewerRef.current!.unfold(data.lineSide === "left" ? "left" : "right", line);
+        [v, line] = [found.pane.view, found.line];
+      }
       const target = v.state.doc.line(Math.min(v.state.doc.lines, Math.max(1, line + 1)));
       at = target.from + Math.min(data.col ?? 0, target.length);
     } else {
@@ -1555,6 +1709,13 @@ function TwoPaneDiff({
     if (at === undefined) return;
     if (data.line != null) revealPos(v, at);
     else v.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
+    const views = viewsRef.current!;
+    setBodyAt({
+      side: originOf(v === views.a ? "a" : mainSide(views), false),
+      line: v.state.doc.lineAt(Math.min(at, v.state.doc.length)).number - 1,
+      offset: null,
+      focus: !!data.reveal,
+    });
     if (!data.reveal && data.line == null) onFirstChangeShown?.();
     // A block of the all-in-one diff is scrolled by its host: the lines below the ones drawn have
     // estimated heights, so the first scroll falls short. Scroll again until the change is drawn in view.
@@ -1572,7 +1733,7 @@ function TwoPaneDiff({
       settle(5);
     }
     // Keep keyboard navigation in the revealed pane after moving to another file.
-    if (data.reveal || v === viewsRef.current?.a) v.focus();
+    if (!bodyShownRef.current && (data.reveal || v === viewsRef.current?.a)) v.focus();
     updateChunkInfo();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- shown once per request, whoever asks
   }, [ready, statics, revealKey, data.line, data.col, data.lineSide, data.reveal, reveal, updateChunkInfo]);
@@ -1652,6 +1813,13 @@ function TwoPaneDiff({
           const selection = tr.selection ?? v.state.selection;
           // No scrollIntoView effect: it would cut off the smooth scroll below, which centres the caret.
           v.dispatch({ selection, userEvent: "select.byChunk" });
+          if (bodyShownRef.current) {
+            const { number } = v.state.doc.lineAt(selection.main.head);
+            const side = originOf(onA ? "a" : mainSide(views), false);
+            setBodyAt({ side, line: number - 1, offset: null, focus: true });
+            rememberDiffCaret(inputKey.current, number - 1, 0, originOf(onA ? "a" : mainSide(views), swapped));
+            return;
+          }
           // CodeMirror draws the caret only in a focused editor, so a difference reached from
           // the toolbar, a menu or F7 pressed after those would move an invisible caret.
           v.focus();
@@ -1676,7 +1844,7 @@ function TwoPaneDiff({
       }
       updateChunkInfo();
     },
-    [updateChunkInfo, input_, openNeighbour],
+    [updateChunkInfo, input_, openNeighbour, swapped],
   );
 
   // A file-backed side is the source; for a diff of revisions (Git Log, Compare) the
@@ -1839,7 +2007,8 @@ function TwoPaneDiff({
 
   const openFind = (replace: boolean) => {
     const views = viewsRef.current;
-    if (!views) return;
+    // The view in place of the panes has a find of its own.
+    if (!views || bodyShown) return;
     const s = views.a ? focusedSide.current : mainSide(views);
     if (findOpen.current && findSide.current !== s)
       viewOf(findSide.current)?.dispatch({ effects: setFindOpen.of(false) });
@@ -1967,6 +2136,9 @@ function TwoPaneDiff({
     if (onNeighbour) onNeighbour(target);
     else await openDiff(target, { preview: true });
   };
+  // The view in place of the panes marks whole lines, never words.
+  const highlightOptions: readonly SelectOption<HighlightPolicy>[] = bodyShown ? BODY_HIGHLIGHTS : HIGHLIGHT_OPTIONS;
+  const shownHighlight = bodyShown && opts.highlight === "words" ? "lines" : opts.highlight;
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   /** The viewer settings menu, under the toolbar's gear (`from`) or its start. */
   const showSettings = (from?: HTMLElement) => {
@@ -1985,15 +2157,15 @@ function TwoPaneDiff({
       {
         id: "split",
         label: "Side-by-side Viewer",
-        checked: viewMode === "split",
-        disabled: single,
+        checked: !bodyShown && viewMode === "split",
+        disabled: single || bodyShown,
         run: () => setOpts({ mode: "split" }),
       },
       {
         id: "unified",
         label: "Unified Viewer",
-        checked: viewMode === "unified",
-        disabled: single,
+        checked: !bodyShown && viewMode === "unified",
+        disabled: single || bodyShown,
         run: () => setOpts({ mode: "unified" }),
       },
       { kind: "separator" },
@@ -2010,10 +2182,11 @@ function TwoPaneDiff({
       {
         id: "highlight",
         label: "Highlighting",
-        submenu: HIGHLIGHT_OPTIONS.map((o) => ({
+        submenu: highlightOptions.map((o) => ({
           id: o.value,
           label: o.label,
-          checked: opts.highlight === o.value,
+          checked: shownHighlight === o.value,
+          disabled: o.disabled,
           run: () => setOpts({ highlight: o.value }),
         })),
       },
@@ -2028,20 +2201,21 @@ function TwoPaneDiff({
         id: "softWrap",
         label: "Use Soft Wraps",
         checked: softWrap,
+        disabled: bodyShown,
         run: () => setOpts({ softWrap: !softWrap }),
       },
       {
         id: "sync",
         label: "Synchronize Scrolling",
         checked: opts.syncScroll,
-        disabled: viewMode !== "split",
+        disabled: viewMode !== "split" || bodyShown,
         run: () => setOpts({ syncScroll: !opts.syncScroll }),
       },
       {
         id: "align",
         label: "Align Changes",
         checked: aligned,
-        disabled: viewMode !== "split" || fit,
+        disabled: viewMode !== "split" || fit || bodyShown,
         run: () => setOpts({ alignChanges: !opts.alignChanges }),
       },
       ...(placementItems.length ? [{ kind: "separator" } as const, ...placementItems] : []),
@@ -2162,6 +2336,29 @@ function TwoPaneDiff({
       blameItems(viewer, pane),
     ].filter((g) => g.length);
     if (!groups.length) return;
+    e.preventDefault();
+    showContextMenu(
+      e,
+      groups.flatMap((g, i) => (i ? [{ kind: "separator" } as const, ...g] : g)),
+    );
+  };
+  /** A click in the view that stands in place of the panes puts their caret there. */
+  const onBodyLine = (side: DiffPaneSide, line: number) => {
+    const views = viewsRef.current;
+    const at = viewerRef.current?.locate(side, line);
+    if (!views || !at) return;
+    const put = (view: EditorView, to: number) =>
+      view.dispatch({ selection: { anchor: view.state.doc.line(to + 1).from } });
+    put(at.pane.view, at.line);
+    focusedSide.current = at.pane.view === views.a ? "a" : "b";
+    // The count is of the right pane's caret.
+    if (at.pane.view === views.a) put(views.b, viewerRef.current!.mapLine("left", line));
+    rememberDiffCaret(inputKey.current, line, 0, originOf(side === "left" ? "a" : "b", swapped));
+    updateChunkInfo();
+  };
+  const onBodyLineMenu = (e: MouseEvent, side: DiffPaneSide, line: number) => {
+    const groups = contribs.map((c) => c.contextMenuItems?.({ side, line }) ?? []).filter((g) => g.length);
+    if (!groups.length || e.defaultPrevented) return;
     e.preventDefault();
     showContextMenu(
       e,
@@ -2310,7 +2507,11 @@ function TwoPaneDiff({
   const captionB = [currentTitle, titleB.revisionPath ?? titleB.detail].filter(Boolean).join(" ");
   const sourceLabels = "labelDetail" in left || "labelDetail" in right;
   const labels = clsx(styles.labels, sourceLabels && styles.sourceLabels);
-  const namesFile = sourceLabels || !!headerPath || !!titleB.badge;
+  const namesFile = sourceLabels || !!headerPath || !!titleB.badge || !!data.namesFile;
+  // One line for both sides names the file once: beside the first one only if it was called something else.
+  const namesFirst =
+    sourceLabels ||
+    (!!data.namesFile && (deletedOneSided || (!!titleA.revisionPath && titleA.revisionPath !== titleB.revisionPath)));
 
   return (
     <div
@@ -2400,19 +2601,19 @@ function TwoPaneDiff({
           <IconButton
             icon="diff-side-by-side"
             className={styles.inlineOption}
-            title="Side-by-side Viewer"
+            title={bodyShown ? "Side-by-side Viewer: turn off the rendered view first" : "Side-by-side Viewer"}
             size="small"
-            pressed={viewMode === "split"}
-            disabled={single}
+            pressed={!bodyShown && viewMode === "split"}
+            disabled={single || bodyShown}
             onClick={() => setOpts({ mode: "split" })}
           />
           <IconButton
             icon="diff-unified"
             className={styles.inlineOption}
-            title="Unified Viewer"
+            title={bodyShown ? "Unified Viewer: turn off the rendered view first" : "Unified Viewer"}
             size="small"
-            pressed={viewMode === "unified"}
-            disabled={single}
+            pressed={!bodyShown && viewMode === "unified"}
+            disabled={single || bodyShown}
             onClick={() => setOpts({ mode: "unified" })}
           />
           <span className={styles.sep} />
@@ -2425,8 +2626,8 @@ function TwoPaneDiff({
           />
           <Select<HighlightPolicy>
             className={styles.select}
-            value={opts.highlight}
-            options={HIGHLIGHT_OPTIONS}
+            value={shownHighlight}
+            options={highlightOptions}
             onChange={(highlight) => setOpts({ highlight })}
             aria-label="Highlighting"
           />
@@ -2438,7 +2639,7 @@ function TwoPaneDiff({
             pressed={opts.collapse}
             onClick={() => setOpts({ collapse: !opts.collapse })}
           />
-          {viewMode === "split" && (
+          {viewMode === "split" && !bodyShown && (
             <IconButton
               icon="lock"
               className={styles.inlineOption}
@@ -2517,11 +2718,7 @@ function TwoPaneDiff({
                       : chunkInfo.whitespaceOnly
                         ? tx("Whitespace-only changes")
                         : tx("No differences")
-                  : chunkInfo.current >= 0 && !inclusion
-                    ? tx`${chunkInfo.current + 1} of ${chunkInfo.count} differences`
-                    : statusCount === 1
-                      ? tx`${statusCount} difference`
-                      : tx`${statusCount} differences`}
+                  : differencesText(inclusion ? -1 : chunkInfo.current, statusCount)}
               {inclusion &&
                 inclusion.included !== null &&
                 inclusion.included < statusCount &&
@@ -2579,7 +2776,7 @@ function TwoPaneDiff({
           </div>
         </div>
       )}
-      {viewMode === "split" ? (
+      {viewMode === "split" && !bodyShown ? (
         <div className={labels}>
           <span className={styles.label} title={captionA}>
             <span className={styles.labelText}>{titleA.label}</span>
@@ -2636,7 +2833,7 @@ function TwoPaneDiff({
             }
           >
             <span className={styles.labelText}>{sideLabel(deletedOneSided ? right : left)}</span>
-            {sourceLabels && <PaneTitleDetail {...(deletedOneSided ? titleB : titleA)} />}
+            {namesFirst && <PaneTitleDetail {...(deletedOneSided ? titleB : titleA)} />}
             {unifiedOnLeft && <span className={styles.badge}>{tx("editable")}</span>}
             {eolDiffers && (deletedOneSided ? eolB : eolA) && (
               <span className={styles.badge}>{deletedOneSided ? badgeB : badgeA}</span>
@@ -2658,7 +2855,7 @@ function TwoPaneDiff({
           </Button>
         </div>
       )}
-      {find && ready && (
+      {find && ready && !bodyShown && (
         <div
           className={clsx(
             styles.findRow,
@@ -2692,7 +2889,18 @@ function TwoPaneDiff({
         </div>
       ) : null}
       {bodyContrib?.Body && bodyShown && ready && !binary && !error && (
-        <bodyContrib.Body host={viewer} highlight={opts.highlight} />
+        <bodyContrib.Body
+          host={viewer}
+          highlight={opts.highlight}
+          collapse={opts.collapse}
+          current={chunkInfo.current}
+          deleted={deletedOneSided}
+          at={bodyAt}
+          place={bodyPlace}
+          inlays={bodyInlays}
+          onLine={onBodyLine}
+          onLineMenu={onBodyLineMenu}
+        />
       )}
       <div
         ref={hostRef}

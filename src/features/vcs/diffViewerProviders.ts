@@ -13,7 +13,7 @@
  * `attach` runs each time the viewer (re)builds its panes (mode / option changes).
  */
 import type { HighlightPolicy } from "./diffOptions";
-import type { ComponentType } from "react";
+import type { ComponentType, MouseEvent, ReactNode, RefObject } from "react";
 import type { Extension, Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import type { MenuItem } from "@/ui";
@@ -34,6 +34,15 @@ export interface DiffPaneInfo {
   unified: boolean;
 }
 
+/**
+ * A difference in 0-based lines of both sides, the ends exclusive. An empty range is the place
+ * where the other side's lines are not.
+ */
+export interface DiffLines {
+  left: readonly [from: number, to: number];
+  right: readonly [from: number, to: number];
+}
+
 /** The built viewer, as contributions see it. */
 export interface DiffViewerHost {
   readonly data: DiffData;
@@ -42,14 +51,61 @@ export interface DiffViewerHost {
   panes(): readonly DiffViewerPane[];
   /** Text of a side. */
   doc(side: DiffPaneSide): Text;
+  /** The differences the viewer counts and steps through, under its whitespace policy. */
+  changes(): readonly DiffLines[];
   /** The 0-based line of the other side matching `line` of `from` (across the changes between them). */
   mapLine(from: DiffPaneSide, line: number): number;
   /** The pane showing `line` of `side` and its line there (unified: left lines map to the right side). */
   locate(side: DiffPaneSide, line: number): { pane: DiffViewerPane; line: number } | null;
+  /** Shows the collapsed unchanged lines that hold `line` of `side`, in both panes. */
+  unfold(side: DiffPaneSide, line: number): void;
   /** Moves the caret to `line` of `side` and scrolls it to the middle, focusing that pane. */
   reveal(side: DiffPaneSide, line: number): void;
   /** The pane that had focus last. */
   focusedPane(): DiffViewerPane;
+}
+
+/** Where a view of the diff is: `line` of `side` stands `offset` pixels under its top edge. */
+export interface DiffPlace {
+  side: DiffPaneSide;
+  line: number;
+  /** `null`: the difference the line is in, or the line alone, stands around the middle. */
+  offset: number | null;
+  /** The keyboard goes there too. */
+  focus?: boolean;
+}
+
+/** Something under a line of the right side, in a view that stands in place of the text panes. */
+export interface DiffBodyInlay {
+  key: string;
+  line: number;
+  content: ReactNode;
+}
+
+/** What the viewer's own controls ask of the view in place of the text panes. */
+export interface DiffBodyProps {
+  host: DiffViewerHost | null;
+  highlight?: HighlightPolicy;
+  /** Collapse Unchanged Fragments. */
+  collapse?: boolean;
+  /** The difference that the counter shows (an index of `host.changes()`), or -1. */
+  current?: number;
+  /** The file is deleted: the text it had is on the right side, as if it was added. */
+  deleted?: boolean;
+  /** Where to be: a new object asks for it once. */
+  at?: DiffPlace | null;
+  /** Filled in by the view: where it is, for the text panes to go on from there. */
+  place?: RefObject<(() => DiffPlace | null) | null>;
+  inlays?: readonly DiffBodyInlay[];
+  /** The reader clicked on a line: the count, Next Difference and Jump to Source go on from it. */
+  onLine?: (side: DiffPaneSide, line: number) => void;
+  onLineMenu?: (event: MouseEvent, side: DiffPaneSide, line: number) => void;
+}
+
+/** A value that a contribution keeps; `get` returns the same one until it changes. */
+export interface DiffValue<T> {
+  get(): T;
+  subscribe(listener: () => void): () => void;
 }
 
 export interface DiffViewerContribution {
@@ -63,8 +119,10 @@ export interface DiffViewerContribution {
    * A view shown in place of the text panes while `bodyShown` says so (a rendered Markdown
    * diff). The panes stay built under it, so switching back keeps their caret and scroll.
    */
-  Body?: ComponentType<{ host: DiffViewerHost | null; highlight?: HighlightPolicy }>;
-  bodyShown?: { get(): boolean; subscribe(listener: () => void): () => void };
+  Body?: ComponentType<DiffBodyProps>;
+  bodyShown?: DiffValue<boolean>;
+  /** What it puts under lines of the panes, for a `Body` that another contribution shows. */
+  bodyInlays?: DiffValue<readonly DiffBodyInlay[]>;
   /** Items appended to the viewer settings popup (⇧⌘D, the gear). */
   settingsItems?(): MenuItem[];
   /** Items of the panes' right-click menu for `line` (0-based) of `side`. */
