@@ -63,7 +63,8 @@ async function openFrame(): Promise<MermaidRealm> {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.tabIndex = -1;
-  // Laid out (Mermaid measures text) but never seen or hit.
+  // Laid out (Mermaid measures text) but never seen or hit. Hidden rather than only transparent:
+  // it stays for good, and the built-in browser gives way to anything that may show over its page.
   Object.assign(frame.style, {
     position: "fixed",
     left: "0",
@@ -71,7 +72,7 @@ async function openFrame(): Promise<MermaidRealm> {
     width: "1600px",
     height: "1200px",
     border: "0",
-    opacity: "0",
+    visibility: "hidden",
     pointerEvents: "none",
     zIndex: "-1",
     contain: "strict",
