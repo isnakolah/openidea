@@ -66,8 +66,8 @@ export interface TabItem {
   tooltip?: string;
   /** Trailing content (counts, badges). */
   trailing?: ReactNode;
-  /** A set width in px, with a line after it: a tab that stays while the others come and go. */
-  width?: number;
+  /** Stands before the others with a line after it: whole, and in view while they come, go and scroll. */
+  apart?: boolean;
   /**
    * Replaces the label while the tab is being renamed. Rendered outside the tab
    * button so the field is not nested in it.
@@ -487,15 +487,14 @@ export function Tabs({
                 marker === index && styles.dropBefore,
                 marker === items.length && index === items.length - 1 && styles.dropAfter,
                 item.tint && styles.tinted,
-                item.width !== undefined && !vertical && styles.sized,
-                pinned && !vertical && layout === "scroll" && styles.stuck,
+                item.apart && !vertical && styles.apart,
+                (pinned || item.apart) && !vertical && layout === "scroll" && styles.stuck,
               )}
-              data-stuck={pinned && !vertical && layout === "scroll" ? "" : undefined}
+              data-stuck={(pinned || item.apart) && !vertical && layout === "scroll" ? "" : undefined}
               style={
                 {
                   "--tab-tint": item.tint,
                   "--tab-tint-strength": item.tintStrength,
-                  width: vertical ? undefined : item.width,
                   order: order?.get(item.id),
                 } as CSSProperties
               }

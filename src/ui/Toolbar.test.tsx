@@ -12,7 +12,7 @@ function Bar({ busy = false, extra = false }: { busy?: boolean; extra?: boolean 
         <button disabled={busy}>Stop</button>
         {extra && <button>Pin</button>}
         <button tabIndex={-1}>Hidden</button>
-        <input aria-label="Filter" />
+        <input type="checkbox" aria-label="Wrap" />
       </Toolbar>
       <button>After</button>
     </>
@@ -41,20 +41,51 @@ describe("Toolbar", () => {
     render(<Bar />);
     act(() => screen.getByRole("button", { name: "Run" }).focus());
     await user.keyboard("{ArrowLeft}");
-    expect(screen.getByRole("textbox", { name: "Filter" })).toHaveFocus();
-    // A text field keeps its caret keys.
+    expect(screen.getByRole("checkbox", { name: "Wrap" })).toHaveFocus();
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("textbox", { name: "Filter" })).toHaveFocus();
-    act(() => screen.getByRole("button", { name: "Stop" }).focus());
-    await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("textbox", { name: "Filter" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Run" })).toHaveFocus();
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(screen.getByRole("checkbox", { name: "Wrap" })).toHaveFocus();
     act(() => screen.getByRole("button", { name: "Stop" }).focus());
     await user.keyboard("{End}");
-    expect(screen.getByRole("textbox", { name: "Filter" })).toHaveFocus();
-    act(() => screen.getByRole("button", { name: "Stop" }).focus());
+    expect(screen.getByRole("checkbox", { name: "Wrap" })).toHaveFocus();
     await user.keyboard("{Home}");
     expect(screen.getByRole("button", { name: "Run" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Hidden" })).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("gives a text field its own Tab stop, and the arrows pass over it", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Toolbar aria-label="Browser">
+          <button>Reload</button>
+          <input aria-label="Address" defaultValue="localhost" />
+          <button>Device</button>
+          <input aria-label="Left out" tabIndex={-1} />
+        </Toolbar>
+        <button>After</button>
+      </>,
+    );
+    const at = (name: string) => screen.getByRole(/Address|Left/.test(name) ? "textbox" : "button", { name });
+    await user.tab();
+    expect(at("Reload")).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(at("Device")).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(at("Reload")).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(at("Device")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(at("Address")).toHaveFocus();
+    // The caret keys stay the field's, and the toolbar remembers the control used last.
+    await user.keyboard("{Home}{ArrowRight}{End}");
+    expect(at("Address")).toHaveFocus();
+    await user.tab();
+    expect(at("Device")).toHaveFocus();
+    await user.tab();
+    expect(at("After")).toHaveFocus();
+    expect(at("Left out")).toHaveAttribute("tabindex", "-1");
   });
 
   it("keeps one stop when controls are added or the remembered one is disabled", async () => {

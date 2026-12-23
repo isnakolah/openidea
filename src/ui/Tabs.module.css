@@ -50,23 +50,15 @@
     color var(--dur-fast) var(--ease),
     background var(--dur-fast) var(--ease);
 }
-.sized {
+.apart {
   margin-inline-end: 17px;
 }
-.sized::after {
+.apart::after {
   content: "";
   position: absolute;
   inset-block: 6px;
   inset-inline-end: -9px;
   border-inline-end: 1px solid var(--border);
-}
-.sized > .tabButton {
-  flex: 1;
-}
-.sized .tabLabel {
-  flex: 1;
-  max-width: none;
-  text-align: start;
 }
 /* showContextMenu's owner keeps its hover appearance while the menu is open. */
 .tab:hover,
@@ -230,6 +222,9 @@
 /* A closable tab keeps room for its close slot: only the label shrinks. */
 .squeeze .closable {
   min-width: 64px;
+}
+.squeeze .apart {
+  flex: none;
 }
 .squeeze .closeSlot {
   flex: none;

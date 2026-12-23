@@ -559,6 +559,23 @@ describe("Tabs drag & drop", () => {
   });
 });
 
+it("keeps a tab that stands apart whole and in view at the start, with its name", () => {
+  render(
+    <Tabs
+      items={[
+        { id: "work", label: "Work", apart: true, closable: false },
+        { id: "a", label: "a.ts" },
+      ]}
+      activeId="a"
+      onSelect={() => {}}
+    />,
+  );
+  const work = screen.getByRole("tab", { name: "Work" });
+  expect(work.closest("[data-stuck]")).not.toBeNull();
+  expect(work).toHaveTextContent("Work");
+  expect(screen.getByRole("tab", { name: /a\.ts/ }).closest("[data-stuck]")).toBeNull();
+});
+
 it("shows a verbatim tab label as written and translates the others", () => {
   const previous = useI18n.getState().texts;
   useI18n.setState({ texts: { ...previous, test: "测试", Console: "控制台" } });

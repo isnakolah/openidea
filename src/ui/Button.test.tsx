@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { registerAction } from "@/platform/actions";
 import { IconButton } from "./Button";
+import { tooltipAttrs } from "./Tooltip";
 
 afterEach(cleanup);
 
@@ -68,4 +69,19 @@ describe("IconButton bound to an action that indicates running", () => {
     expect(button.getAttribute("title")).toBe("");
     expect(button.getAttribute("data-tooltip")).toBe("End Process rustc (PID 42)");
   });
+});
+
+it("says of a tooltip whether it is translated already: its own title is, the caller's text is not", () => {
+  render(
+    <>
+      <IconButton icon="plugin" title="Send" />
+      <IconButton icon="plugin" title="Reply" {...tooltipAttrs("Reply to everybody")} />
+      <IconButton icon="plugin" title="Edit" {...tooltipAttrs("Bearbeiten", undefined, true)} />
+    </>,
+  );
+  expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("data-tooltip-verbatim");
+  const reply = screen.getByRole("button", { name: "Reply" });
+  expect(reply).toHaveAttribute("data-tooltip", "Reply to everybody");
+  expect(reply).not.toHaveAttribute("data-tooltip-verbatim");
+  expect(screen.getByRole("button", { name: "Edit" })).toHaveAttribute("data-tooltip-verbatim");
 });
