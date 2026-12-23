@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Decision, FactorySnapshot, TaskComment, TaskDetail } from "@/platform/ipc";
 import { comment, draftOf } from "../sample/comments";
 import { at } from "../sample/people";
+import { draftedReview } from "../sample/review";
 import { card, decision, tableForTwo } from "../sample/table";
 import { detailOf } from "../sample/task-parts";
 import { setNow } from "../shared/format";
-import { laterIn, putOff, showWait, useWaits, waitsOf } from "./waits";
+import { isPutOff, laterIn, putOff, showWait, useWaits, waitsOf } from "./waits";
 
 const NO_DETAILS: ReadonlyMap<number, TaskDetail> = new Map();
 const asks = (id: string, task: number | null, time: string, over: Partial<Decision> = {}) =>
@@ -21,8 +22,7 @@ const factory = (decisions: Decision[], over: Partial<FactorySnapshot> = {}): Fa
   decisions,
   ...over,
 });
-const keys = (f: FactorySnapshot, later: readonly string[] = []) =>
-  waitsOf(f, NO_DETAILS, new Set(later)).map((w) => w.key);
+const keys = (f: FactorySnapshot) => waitsOf(f, NO_DETAILS).map((w) => w.key);
 
 beforeEach(() => {
   setNow(at("15:07"));
@@ -31,31 +31,41 @@ beforeEach(() => {
 });
 
 describe("what waits for the person", () => {
-  it("has what blocks first, each kind oldest first", () => {
+  it("has what blocks first, each kind in the order of the board", () => {
     const f = factory([
       asks("free", 53, "14:00", { blocks: [] }),
       asks("second", 50, "15:04"),
       asks("whole", null, "14:30"),
       asks("first", 52, "15:03"),
     ]);
-    expect(keys(f)).toEqual(["first", "second", "free", "whole"]);
-    expect(waitsOf(f, NO_DETAILS, new Set()).map((w) => w.blocking)).toEqual([true, true, false, false]);
+    expect(keys(f)).toEqual(["second", "first", "whole", "free"]);
+    expect(waitsOf(f, NO_DETAILS).map((w) => w.blocking)).toEqual([true, true, false, false]);
   });
 
   it("names the task, or the project when it is about none", () => {
-    const [first, whole] = waitsOf(factory([asks("a", 52, "15:03"), asks("b", null, "15:04")]), NO_DETAILS, new Set());
-    expect(first).toMatchObject({ task: 52, title: "Refuse orders" });
-    expect(whole).toMatchObject({ task: null, title: "Table for Two" });
+    const [first, whole] = waitsOf(factory([asks("a", 52, "15:03"), asks("b", null, "15:04")]), NO_DETAILS);
+    expect(first).toMatchObject({ task: 52, ref: "#52", title: "Refuse orders" });
+    expect(whole).toMatchObject({ task: null, ref: null, title: "Table for Two" });
   });
 
-  it("leaves out what was put off, unless it blocks", () => {
+  it("names a review by its pull request", () => {
+    const review = draftedReview().card;
+    const [wait] = waitsOf(factory([asks("a", review.id, "15:03")], { cards: [review] }), NO_DETAILS);
+    expect(wait).toMatchObject({ task: review.id, ref: `PR ${review.review!.pullRequest}` });
+  });
+
+  it("has what was put off as such, unless it blocks", () => {
     const f = factory([asks("free", 53, "14:00", { blocks: [] }), asks("stuck", 52, "15:03")]);
-    expect(keys(f, ["free", "stuck"])).toEqual(["stuck"]);
+    const later = new Set(["free", "stuck"]);
+    expect(waitsOf(f, NO_DETAILS).map((w) => [w.key, isPutOff(w, later)])).toEqual([
+      ["stuck", false],
+      ["free", true],
+    ]);
   });
 
   it("has a result that waits to be looked at, once", () => {
     const cards = [card(47, { state: "needsYou", title: "Email", line: "Ready for you." })];
-    expect(waitsOf(factory([], { cards }), NO_DETAILS, new Set())).toMatchObject([
+    expect(waitsOf(factory([], { cards }), NO_DETAILS)).toMatchObject([
       { task: 47, question: "Ready for you.", blocking: true, decision: null, need: null },
     ]);
     expect(keys(factory([asks("q", 47, "15:00")], { cards }))).toEqual(["q"]);
@@ -73,22 +83,21 @@ describe("what waits for the person", () => {
         said("jira:3", "Ida Holm", "When?", { state: "replyWaits", draft }),
       ],
     });
-    const waits = waitsOf(f, new Map([[50, read]]), new Set());
+    const waits = waitsOf(f, new Map([[50, read]]));
     expect(waits.map((w) => [w.key, w.task, w.question, w.blocking, w.need?.kind ?? null])).toEqual([
       ["q", 53, "Question q", true, null],
       ["draft:d1", 50, "Your reply to Ida Holm waits for your OK", false, "draft"],
       ["asks:jira:1", 50, "Anna Lind asks in Jira: Does it hold at 23:00 too?", false, "asks"],
     ]);
-    expect(waitsOf(f, new Map([[50, read]]), new Set(["asks:jira:1"])).map((w) => w.key)).toEqual(["q", "draft:d1"]);
     // Nobody works on a planned task yet: who asks there is answered when it is begun.
     const planned = { ...f, cards: [card(50, { state: "planned", title: "Deposits" }), ...f.cards.slice(1)] };
-    expect(waitsOf(planned, new Map([[50, read]]), new Set()).map((w) => w.key)).toEqual(["q", "draft:d1"]);
+    expect(waitsOf(planned, new Map([[50, read]])).map((w) => w.key)).toEqual(["q", "draft:d1"]);
   });
 
   it("goes by the board when a task's own copy still has the question", () => {
     const f = factory([]);
     const old = detailOf(f.cards[0]!, { decisions: [asks("a", 50, "15:03")] });
-    expect(waitsOf(f, new Map([[50, old]]), new Set())).toEqual([]);
+    expect(waitsOf(f, new Map([[50, old]]))).toEqual([]);
   });
 
   it("is nothing where nothing can be answered", () => {
@@ -106,5 +115,9 @@ describe("Later", () => {
     expect(JSON.parse(localStorage.getItem("openidea.factory.later")!)).toEqual(["p:a", "q:b"]);
     showWait("p", "a");
     expect(useWaits.getState()).toMatchObject({ open: "a", later: ["q:b"] });
+    putOff("p", "a");
+    putOff("p", "c");
+    showWait("p", "c", "a");
+    expect(useWaits.getState()).toMatchObject({ open: "c", later: ["q:b"] });
   });
 });

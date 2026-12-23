@@ -15,14 +15,16 @@
 .dock > header {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  height: 28px;
-  padding: 0 10px;
+  gap: 0 10px;
+  padding: 5px 10px;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 .dock h4 {
-  flex: 1;
+  flex: 1 0 auto;
   margin: 0;
   color: var(--fg-strong);
   font: inherit;
@@ -35,6 +37,19 @@
 
 .other {
   color: var(--link);
+}
+
+.off {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+}
+
+.off:hover {
+  color: var(--fg);
+  text-decoration: underline;
 }
 
 .dock > ul {
@@ -106,10 +121,10 @@
   white-space: nowrap;
 }
 
-.about > b {
+.about > small {
   flex: none;
   color: var(--wait);
-  font-weight: 400;
+  font-size: inherit;
 }
 
 .dock h5 {
@@ -124,6 +139,7 @@
 
 .dock h5:focus-visible,
 .about > button:focus-visible,
+.off:focus-visible,
 .shut:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
@@ -153,24 +169,34 @@
   margin-top: 6px;
 }
 
-.words > textarea {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
+/* The room around the words is the frame's, so a long answer scrolls by whole lines. */
+.field {
   padding: 6px 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-small);
   background: var(--bg-field);
+}
+
+.field:focus-within {
+  border-color: var(--focus-ring);
+}
+
+.field > textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  max-height: 144px;
+  padding: 0;
+  field-sizing: content;
+  border: 0;
+  outline: none;
+  background: none;
   color: var(--fg);
   font: inherit;
   font-size: var(--fs-ui);
   line-height: 18px;
   resize: none;
-}
-
-.words > textarea:focus {
-  border-color: var(--focus-ring);
-  outline: none;
 }
 
 .shut {

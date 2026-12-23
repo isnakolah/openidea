@@ -7,15 +7,27 @@ import { useProject } from "@/platform/project";
 import { Button, Icon, Spinner, tooltipAttrs } from "@/ui";
 import { pickAgent, useTalkView, type TalkLine, type TalkSent } from "@/workbench/contributions";
 import { Dock } from "../board/Dock";
+import { HealthLine } from "../board/HealthLine";
 import { lead, leadAway } from "../board/model";
 import { recorded } from "../shared/attachments";
-import { MessageView } from "../shared/Message";
+import { MessageView, TeamLine } from "../shared/Message";
 import { TaskRef } from "../shared/ui";
 import { act, refused } from "../store";
 import { ProofPicture } from "../task/parts";
 import { usePlace } from "../task/open";
 import { About } from "./About";
-import { aboutOf, chooseTask, emptyBox, openBox, talkId, useActiveInput, useBox, usePage, type Page } from "./context";
+import {
+  aboutOf,
+  chooseTask,
+  emptyBox,
+  openBox,
+  talkId,
+  useActiveInput,
+  useBox,
+  usePage,
+  type Asked,
+  type Page,
+} from "./context";
 import { LEAD_ROW, taskRow } from "./rows";
 import { awaited, passedBy, talkOf } from "./talk";
 import styles from "./place.module.css";
@@ -34,8 +46,8 @@ const ROLES: Record<Role, string> = {
   specialist: "Specialist",
 };
 
-/** What the Lead's word about new suggestions carries as its change. */
-const ABOUT_HEALTH = "health";
+/** The Lead's word about new suggestions: one line, whose number is the one that waits now. */
+const isAboutHealth = (m: Message) => m.kind === "told" && m.change === "health";
 
 /** Puts the caret in the Lead's message box, after `words` when they are not there yet; about `task`, if given. */
 export function writeToLead(task: number | null, words = ""): void {
@@ -85,37 +97,26 @@ function Under({
           </Button>
         </div>
       )}
-      {task !== null && (
+      {task !== null && !message.text.includes(`#${task}`) && (
         <small className={styles.about}>
           <TaskRef id={task} />
         </small>
       )}
-      {message.kind === "told" && message.change === ABOUT_HEALTH && (
-        <div className={styles.ready}>
-          <Button size="small" variant="ghost" onClick={() => void executeAction("factory.health.open")}>
-            Open Health
-          </Button>
-        </div>
-      )}
       {passed.map((p) => {
         const role = t(ROLES[p.to]);
         return (
-          <button
+          <TeamLine
             key={p.message}
-            type="button"
-            className={styles.passed}
-            onClick={() => void executeAction("factory.task.showMessage", { message: p.message, task: p.task })}
-            {...tooltipAttrs("Open the task")}
+            tip="Open the task"
+            onOpen={() => void executeAction("factory.task.showMessage", { message: p.message, task: p.task })}
           >
-            <Icon name="check" size={12} />
-            <span>{t`Your note is on #${p.task}, for the ${role}`}</span>
-          </button>
+            {t`Your note is on #${p.task}, for the ${role}`}
+          </TeamLine>
         );
       })}
       {held && (
-        <div className={styles.held} role="status">
-          <Icon name="clock" size={12} />
-          <span>{t("Not delivered yet. It is sent when the Lead answers again")}</span>
+        <div role="status">
+          <TeamLine waits>{t("Not delivered yet. It is sent when the Lead answers again")}</TeamLine>
         </div>
       )}
     </>
@@ -132,15 +133,20 @@ const bare = (m: Message): Message => ({
 const isHeldBack = (m: Message) => m.deliveries.some((d) => d.state === "queued" || d.state === "notDelivered");
 
 function useLines(factory: FactorySnapshot): { lines: readonly TalkLine[]; open: boolean } {
-  const { leadTalk, decisions, members, cards } = factory;
+  const { leadTalk, decisions, members, cards, healthWaiting = 0 } = factory;
   const away = leadAway(factory);
   return useMemo(() => {
-    const said = talkOf(leadTalk, decisions, members);
+    const all = talkOf(leadTalk, decisions, members);
+    const news = all.findLast((l) => l.kind !== "answered" && isAboutHealth(l.message));
+    const said = all.filter(
+      (l) => l.kind === "answered" || !isAboutHealth(l.message) || (l === news && healthWaiting > 0),
+    );
     const passed = passedBy(said);
-    const last = said.at(-1);
-    const lines = said.map((l): TalkLine => {
+    const last = said.findLast((l) => l !== news);
+    const lines = said.map((l, i): TalkLine => {
       if (l.kind === "answered") return l;
       const { kind, id, atMs, message } = l;
+      if (l === news) return { kind, id, atMs, text: "", node: <HealthLine count={healthWaiting} /> };
       const done = cards.some((c) => c.id === message.task && c.state === "done");
       return {
         kind,
@@ -148,7 +154,7 @@ function useLines(factory: FactorySnapshot): { lines: readonly TalkLine[]; open:
         atMs,
         text: message.text,
         node: (
-          <MessageView message={bare(message)} members={members}>
+          <MessageView message={bare(message)} members={members} above={said[i - 1]?.id}>
             <Under
               message={message}
               passed={passed.get(id) ?? NONE_PASSED}
@@ -160,16 +166,25 @@ function useLines(factory: FactorySnapshot): { lines: readonly TalkLine[]; open:
       };
     });
     return { lines, open: awaited(said) };
-  }, [leadTalk, decisions, members, cards, away]);
+  }, [leadTalk, decisions, members, cards, healthWaiting, away]);
 }
 
-function usePlaceholder(factory: FactorySnapshot, page: Page | null, quoted: boolean): string {
+const ASK_ABOUT: Record<Asked, string> = {
+  comment: "Ask the Lead about this comment",
+  step: "Ask the Lead about this step",
+  design: "Ask the Lead about this design",
+};
+
+/** Names what the lines over the box name. */
+function usePlaceholder(factory: FactorySnapshot, page: Page | null): string {
   const t = useTx();
   const { surface } = factory.kind;
   const playing = useActiveInput()?.kind === surface && surface === "game";
-  if (quoted) return t("Ask the Lead about this comment");
+  const { quote, asked } = useBox();
+  if (quote) return t(asked ? ASK_ABOUT[asked] : "Ask the Lead about this");
   if (page?.ticket) return t`Ask the Lead about ${page.ticket}`;
-  if (page?.task != null && !page.file) return t`Ask the Lead about #${page.task}, or any task`;
+  const isReview = factory.cards.some((c) => c.id === page?.task && c.review);
+  if (page?.task != null && !page.file && !isReview) return t`Ask the Lead about #${page.task}, or any task`;
   if (playing) return t("Message the Lead, or pause and point at it");
   return factory.cards.length ? t("Message the Lead") : t("What do you want built next?");
 }
@@ -207,7 +222,7 @@ export function WorkTalk({ factory, news, after }: WorkTalkProps) {
   const show = usePlace((s) => s.show);
   const quote = useBox((s) => s.quote);
   const page = usePage(factory, root);
-  const placeholder = usePlaceholder(factory, page, quote !== null);
+  const placeholder = usePlaceholder(factory, page);
   const { lines, open } = useLines(factory);
   const { host } = factory;
   const who = lead(factory);

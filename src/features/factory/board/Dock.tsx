@@ -2,26 +2,44 @@
 import clsx from "clsx";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTx } from "@/platform/i18n";
-import type { Decision, DecisionOption, FactorySnapshot } from "@/platform/ipc";
+import { registerKeyClaim } from "@/platform/keymap";
+import type { Decision, DecisionOption, FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
 import { Button, Icon, tooltipAttrs } from "@/ui";
 import { notifications, writeInTalk } from "@/workbench/contributions";
 import { talkId } from "../place/context";
 import { answerDecision, inOrder, suggestedTicket, ticketIn, wantsTicket, wantsWords } from "../shared/decide";
 import { CodeText, LinkedText } from "../shared/ui";
-import { setDraft, useFactory } from "../store";
+import { loadTask, setDraft, useFactory } from "../store";
 import { openTask } from "../task/open";
-import { laterIn, putOff, useWaits, waitsOf, type Wait } from "./waits";
+import { isFixed } from "./model";
+import { isPutOff, laterIn, putOff, showWait, useWaits, waitsOf, type Wait } from "./waits";
 import styles from "./dock.module.css";
+
+const NO_CARDS: readonly TaskCard[] = [];
+
+/** Reads the tasks others can write on, once: who asks there waits here before the task was ever opened. */
+function useOutside(cards: readonly TaskCard[], details: ReadonlyMap<number, TaskDetail>) {
+  const asked = useRef(new Set<number>());
+  useEffect(() => {
+    for (const { id, state, ticket, pullRequest } of cards) {
+      if (state === "planned" || state === "done" || !(ticket || pullRequest)) continue;
+      if (details.has(id) || asked.current.has(id)) continue;
+      asked.current.add(id);
+      loadTask(id).catch(() => undefined);
+    }
+  }, [cards, details]);
+}
 
 export function Dock({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const details = useFactory((s) => s.details);
   const { open, later } = useWaits();
   const { projectId } = factory;
-  const waits = useMemo(
-    () => waitsOf(factory, details, laterIn(later, projectId)),
-    [factory, details, later, projectId],
-  );
+  useOutside(isFixed(factory) ? NO_CARDS : factory.cards, details);
+  const all = useMemo(() => waitsOf(factory, details, tx), [factory, details, tx]);
+  const off = laterIn(later, projectId);
+  const waits = all.filter((w) => !isPutOff(w, off));
+  const putAside = all.filter((w) => isPutOff(w, off));
   const shown = waits.find((w) => w.key === open) ?? waits[0];
   const section = useRef<HTMLElement>(null);
   // The button that was pressed goes with its question: the keyboard goes on to the next one, and
@@ -34,7 +52,7 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
     if (at) section.current?.querySelector<HTMLElement>("[data-question]")?.focus({ preventScroll: true });
     else writeInTalk(talkId());
   }, [at]);
-  if (!shown) return null;
+  if (!all.length) return null;
   const blocking = waits.filter((w) => w.blocking).length;
   const others = waits.length - blocking;
   const move = () => void (moving.current = true);
@@ -44,6 +62,19 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
         <h4>{tx("Waits for you")}</h4>
         {blocking > 0 && <span className={styles.blocking}>{tx`${blocking} blocking`}</span>}
         {others > 0 && <span className={styles.other}>{tx`${others} not blocking`}</span>}
+        {putAside.length > 0 && (
+          <button
+            type="button"
+            className={styles.off}
+            onClick={() => {
+              move();
+              showWait(projectId, ...putAside.map((w) => w.key));
+            }}
+            {...tooltipAttrs("Show what you put off")}
+          >
+            {tx`${putAside.length} put off`}
+          </button>
+        )}
       </header>
       <ul>
         {waits.map((w) => (
@@ -62,7 +93,7 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
                 {...tooltipAttrs(w.question, undefined, true)}
               >
                 <i aria-hidden="true" />
-                {w.task !== null && <code>#{w.task}</code>}
+                {w.ref !== null && <code>{w.ref}</code>}
                 <span>
                   <CodeText>{w.question}</CodeText>
                 </span>
@@ -90,30 +121,30 @@ function Open({ wait, project, onLeave, onStay }: OpenProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [changed, setChanged] = useState(false);
   const { task, blocking, decision, need } = wait;
-  const held = task ?? decision?.blocks[0] ?? null;
+  const heldRef = wait.ref ?? (decision?.blocks.length ? `#${decision.blocks[0]}` : null);
   return (
     <div role="group" aria-labelledby={question} data-wait={wait.key}>
       <div className={styles.about}>
         <i aria-hidden="true" />
         {task !== null && (
           <button type="button" onClick={() => void openTask(task)} {...tooltipAttrs("Open the task")}>
-            #{task}
+            {wait.ref}
           </button>
         )}
         <span>{wait.title}</span>
-        <b
+        <small
           {...tooltipAttrs(
             !blocking
               ? tx("The work goes on without your answer")
-              : held === null
+              : heldRef === null
                 ? tx("The work cannot go on until you answer")
-                : tx`#${held} cannot go on until you answer`,
+                : tx`${heldRef} cannot go on until you answer`,
             undefined,
             true,
           )}
         >
           {blocking ? tx("Blocks it") : tx("Not blocking")}
-        </b>
+        </small>
       </div>
       {changed && (
         <p className={styles.changed} role="status">
@@ -140,7 +171,6 @@ function Open({ wait, project, onLeave, onStay }: OpenProps) {
             setChanged(stale);
             heading.current?.focus({ preventScroll: true });
           }}
-          onBack={() => heading.current?.focus({ preventScroll: true })}
         />
       ) : (
         <div className={styles.answers}>
@@ -187,8 +217,6 @@ interface AnswersProps {
   onLeave: () => void;
   /** Nothing was decided; `stale` when the question is another one by now. */
   onStay: (stale: boolean) => void;
-  /** From the words back to the answers. */
-  onBack: () => void;
 }
 
 const draftOf = (decision: Decision, option: string) => `decision:${decision.id}:${option}`;
@@ -196,10 +224,18 @@ const draftOf = (decision: Decision, option: string) => `decision:${decision.id}
 const stillAsked = (id: string) =>
   useFactory.getState().factory?.decisions.some((d) => d.id === id && d.state === "waiting") ?? false;
 
-function Answers({ decision, later, onLeave, onStay, onBack }: AnswersProps) {
+function Answers({ decision, later, onLeave, onStay }: AnswersProps) {
   const tx = useTx();
   const [writing, setWriting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // From the words back to the button that opened them.
+  const answers = useRef<HTMLDivElement>(null);
+  const opener = useRef<string | null>(null);
+  useEffect(() => {
+    if (writing !== null || opener.current === null) return;
+    answers.current?.querySelector<HTMLElement>(`[data-answer="${CSS.escape(opener.current)}"]`)?.focus();
+    opener.current = null;
+  }, [writing]);
   const options = inOrder(decision.options);
   const suggested = suggestedTicket(decision);
   const ticket = options.some(wantsTicket);
@@ -240,17 +276,18 @@ function Answers({ decision, later, onLeave, onStay, onBack }: AnswersProps) {
           void (key ? answer("link", key) : answer(writing === "changes" ? writing : OWN, text));
         }}
         onCancel={() => {
-          onBack();
+          opener.current = writing;
           setWriting(null);
         }}
       />
     );
   }
   return (
-    <div className={styles.answers}>
+    <div ref={answers} className={styles.answers}>
       {options.map((o, i) => (
         <Button
           key={o.id}
+          data-answer={o.id}
           size="small"
           variant={i === 0 ? "primary" : "secondary"}
           title={o.detail ?? undefined}
@@ -261,7 +298,7 @@ function Answers({ decision, later, onLeave, onStay, onBack }: AnswersProps) {
         </Button>
       ))}
       {options.every(asIs) && (
-        <Button size="small" variant="ghost" disabled={busy} onClick={() => setWriting(OWN)}>
+        <Button size="small" variant="ghost" data-answer={OWN} disabled={busy} onClick={() => setWriting(OWN)}>
           Other…
         </Button>
       )}
@@ -288,6 +325,9 @@ interface WordsProps {
 /** What is not sent is kept. */
 function Words({ place, hint, busy, onSend, onCancel }: WordsProps) {
   const text = useFactory((s) => s.drafts[place]) ?? "";
+  const field = useRef<HTMLTextAreaElement>(null);
+  // Escape in the field leaves it, not the whole window.
+  useEffect(() => registerKeyClaim((e, stroke) => stroke === "Escape" && e.target === field.current), []);
   const send = () => {
     if (!busy && text.trim()) onSend(text.trim());
   };
@@ -299,23 +339,26 @@ function Words({ place, hint, busy, onSend, onCancel }: WordsProps) {
         send();
       }}
     >
-      <textarea
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the person asked to write
-        autoFocus
-        rows={2}
-        aria-label={hint}
-        placeholder={hint}
-        value={text}
-        onChange={(e) => setDraft(place, e.target.value)}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
-          if (e.key === "Escape") onCancel();
-          else if (e.key === "Enter" && !e.shiftKey) send();
-          else return;
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-      />
+      <div className={styles.field}>
+        <textarea
+          ref={field}
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- the person asked to write
+          autoFocus
+          rows={2}
+          aria-label={hint}
+          placeholder={hint}
+          value={text}
+          onChange={(e) => setDraft(place, e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Escape") onCancel();
+            else if (e.key === "Enter" && !e.shiftKey) send();
+            else return;
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        />
+      </div>
       <div className={styles.answers}>
         <Button type="submit" size="small" variant="primary" disabled={busy || !text.trim()}>
           Send
