@@ -17,7 +17,8 @@ The factory tries again by itself before it asks:
   after a wait that grows from 10 seconds to 30 minutes. After six failures in a row the Lead can give the task to
   somebody else.
 - **An agent hangs.** A turn without a sign of life for 45 minutes, or 90 while a command runs, is stopped and goes on.
-  The task's page says so earlier: **Restart It Now** doesn't wait, and **Give It to Someone Else** hands the task over.
+  The task's page says so earlier: **Restart It Now** doesn't wait, and **Give It to Another Builder** hands the task
+  over.
 - **A step fails**, such as making a worktree. It is tried up to ten times. The card says why, and the Lead hears of it
   after the third.
 - **Work is stuck.** The Lead helps up to three times. If the work still doesn't come forward, it comes to you.
@@ -32,8 +33,8 @@ branch move. If something fails, the branch stays as it was and the task goes ba
 changes are not touched.
 
 If the branch changed the same lines as the task, the Builder brings both together. When that keeps happening, you are asked:
-**Open the Merge** opens the merge viewer in the task's own worktree, or let the Builder do it. What comes out is checked
-again.
+**Open the Merge** opens the merge viewer in the task's own worktree, and you say **I Merged It** when you are done.
+**Take Main** and **Take the Task's** let the Builder merge and keep that side. What comes out is checked again.
 
 A test command that fails there runs once more. If it passes the second time, the task lands, and the Lead is told that
 the test is unsteady. The Lead is also told when fewer tests ran than before.
