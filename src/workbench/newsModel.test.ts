@@ -40,9 +40,11 @@ describe("status bar news", () => {
     const items = newsItems([n({ title: "a" }), n({ title: "b" }), n({ title: "c" })], new Set());
     expect(stepKey(items, items[2]!.key, 1)).toBe(items[0]!.key);
     expect(stepKey(items, items[0]!.key, -1)).toBe(items[2]!.key);
-    expect(currentItem(items, "gone", 1)).toBe(items[1]);
-    expect(currentItem(items.slice(0, 1), "gone", 5)).toBe(items[0]);
-    expect(currentItem([], null, 0)).toBeNull();
+    expect(currentItem(items, { current: "gone", back: null, lastIndex: 1 })).toBe(items[1]);
+    expect(currentItem(items.slice(0, 1), { current: "gone", back: null, lastIndex: 5 })).toBe(items[0]);
+    expect(currentItem([], { current: null, back: null, lastIndex: 0 })).toBeNull();
+    // One that came to the front gives its place back to the item it took it from.
+    expect(currentItem(items, { current: "gone", back: items[2]!.key, lastIndex: 0 })).toBe(items[2]);
   });
 
   it("is hidden until something newer than the hide arrives", () => {

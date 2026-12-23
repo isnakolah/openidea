@@ -85,6 +85,8 @@ interface StatusNewsState {
   current: string | null;
   /** Its index when last shown, to land on its neighbour when it leaves. */
   lastIndex: number;
+  /** The item shown before one that came to the front (`frontNews`): it returns when that one leaves. */
+  back: string | null;
   /** Hidden with ✕: shown again once a notification newer than this arrives. */
   hiddenAfter: number | null;
   phase: ReadonlyMap<string, NewsPhase>;
@@ -95,6 +97,7 @@ interface StatusNewsState {
 export const useStatusNews = create<StatusNewsState>(() => ({
   current: null,
   lastIndex: 0,
+  back: null,
   hiddenAfter: null,
   phase: new Map(),
   resolved: new Set(),
@@ -120,7 +123,12 @@ export function resolveNews(key: string) {
 }
 
 export function showNews(key: string | null) {
-  useStatusNews.setState({ current: key, hiddenAfter: null });
+  useStatusNews.setState({ current: key, back: null, hiddenAfter: null });
+}
+
+/** Shows `key` until it leaves, then the item it took the place of. */
+export function frontNews(key: string) {
+  useStatusNews.setState((s) => ({ current: key, back: s.back ?? s.current }));
 }
 
 export function hideNews(newestId: number) {
@@ -128,13 +136,24 @@ export function hideNews(newestId: number) {
 }
 
 export function resetStatusNews() {
-  useStatusNews.setState({ current: null, lastIndex: 0, hiddenAfter: null, phase: new Map(), resolved: new Set() });
+  useStatusNews.setState({
+    current: null,
+    lastIndex: 0,
+    back: null,
+    hiddenAfter: null,
+    phase: new Map(),
+    resolved: new Set(),
+  });
 }
 
-/** The item shown now: the chosen one while it is there, else its neighbour. */
-export function currentItem(items: readonly NewsItem[], current: string | null, lastIndex: number): NewsItem | null {
+/** The item shown now: the chosen one while it is there, else the one it took the place of, else its neighbour. */
+export function currentItem(
+  items: readonly NewsItem[],
+  { current, back, lastIndex }: Pick<StatusNewsState, "current" | "back" | "lastIndex">,
+): NewsItem | null {
   if (!items.length) return null;
-  return items.find((i) => i.key === current) ?? items[Math.min(lastIndex, items.length - 1)]!;
+  const at = (key: string | null) => items.find((i) => i.key === key);
+  return at(current) ?? at(back) ?? items[Math.min(lastIndex, items.length - 1)]!;
 }
 
 /** Hidden with ✕ and nothing newer since. */

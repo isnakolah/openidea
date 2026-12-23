@@ -1,4 +1,5 @@
-/* News in the status bar: a tinted item with a coloured left edge, where the file path is. */
+/* News in the status bar: a tinted item with a coloured left edge, where the file path is. In a narrow
+   window its text gives way; the buttons and the counter keep their size. */
 .news {
   --tone: var(--info);
   --tone-bg: var(--bg-feedback-info);
@@ -53,6 +54,7 @@
 }
 .main:focus-visible,
 .step:focus-visible,
+.undo:focus-visible,
 .count:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
@@ -72,12 +74,28 @@
 .icon-fixed {
   color: var(--success);
 }
+.text {
+  flex: 0 1000 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* Beside a place, some of the text stays. */
+.text:not(:last-child) {
+  min-width: 72px;
+}
 .heading {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   color: var(--tone);
 }
 .message {
+  flex: 0 1000 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -85,7 +103,8 @@
   color: var(--fg-strong);
 }
 .place {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -97,9 +116,16 @@
   font-family: var(--font-mono);
   font-size: var(--fs-small);
 }
+.placeName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* Which of how many: the only way through the others, in equal-width figures. */
-.step {
+.step,
+.undo {
   flex: none;
   height: calc(100% - 4px);
   padding: 0 var(--space-1-5);
@@ -113,7 +139,12 @@
   white-space: nowrap;
   cursor: default;
 }
-.step:hover {
+.undo {
+  color: var(--fg-strong);
+  font-weight: 500;
+}
+.step:hover,
+.undo:hover {
   background: var(--bg-toolbar-hover);
 }
 .fix,

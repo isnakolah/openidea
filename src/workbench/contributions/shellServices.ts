@@ -42,7 +42,8 @@ export interface NotificationService {
     icon?: string;
     title: string;
     body?: ReactNode;
-    actions?: Array<{ label: string; run: () => void }>;
+    /** `undo`: takes back what the notification says was just done; the status bar offers it beside the text. */
+    actions?: Array<{ label: string; run: () => void; undo?: boolean }>;
     /** Keep the balloon until dismissed (errors are sticky by default). */
     sticky?: boolean;
     /** Set to false when the notification provides its own dismissal preference. */

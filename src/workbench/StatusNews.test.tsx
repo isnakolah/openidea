@@ -134,4 +134,78 @@ describe("StatusNews", () => {
     expect(run).not.toHaveBeenCalled();
     expect(shown).toContain(NOTIFICATIONS_TOOL_WINDOW);
   });
+
+  describe("a notification with an undo", () => {
+    const setAside = (run = vi.fn()) => {
+      act(
+        () =>
+          void notify({
+            level: "info",
+            title: "#52 is set aside",
+            actions: [
+              { label: "Show", run: vi.fn() },
+              { label: "Undo", undo: true, run },
+            ],
+          }),
+      );
+      return run;
+    };
+
+    it("offers it beside the text, and only it; pressing it runs it once and the item leaves", () => {
+      render(<StatusNews />);
+      const run = setAside();
+      expect(news()).toHaveTextContent("#52 is set aside");
+      expect(screen.queryByRole("button", { name: "Show" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(document.querySelector("[data-status-news]")).toBeNull();
+      expect(useNotifications.getState().items[0]).toMatchObject({ title: "#52 is set aside", balloon: false });
+    });
+
+    it("comes to the front, and what was shown returns when it leaves", () => {
+      vi.useFakeTimers();
+      render(<StatusNews />);
+      act(() => {
+        notify({ level: "info", title: "Saved", sticky: true });
+        notify({ level: "error", title: "Sync failed" });
+      });
+      expect(news()).toHaveTextContent("Sync failed");
+      setAside();
+      expect(news()).toHaveTextContent("#52 is set aside");
+      expect(screen.getByRole("button", { name: "2 of 3. Show the next" })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(BALLOON_TIMEOUT.info! + 10));
+      expect(news()).toHaveTextContent("Sync failed");
+    });
+
+    it("gives the keyboard back to where it was, before the undo runs", () => {
+      render(
+        <>
+          <button type="button">Card</button>
+          <StatusNews />
+        </>,
+      );
+      const card = screen.getByRole("button", { name: "Card" });
+      act(() => card.focus());
+      let at: Element | null = null;
+      setAside(vi.fn(() => void (at = document.activeElement)));
+      act(() => screen.getByRole("button", { name: "Undo" }).focus());
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(at).toBe(card);
+      expect(card).toHaveFocus();
+    });
+
+    it("lets what comes after it fade, when it left from under the pointer", () => {
+      vi.useFakeTimers();
+      render(<StatusNews />);
+      setAside();
+      fireEvent.pointerEnter(news());
+      act(() => vi.advanceTimersByTime(BALLOON_TIMEOUT.info! + 10));
+      expect(news()).toHaveTextContent("#52 is set aside");
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      act(() => void notify({ level: "info", title: "Saved" }));
+      expect(news()).toHaveTextContent("Saved");
+      act(() => vi.advanceTimersByTime(BALLOON_TIMEOUT.info! + 10));
+      expect(document.querySelector("[data-status-news]")).toBeNull();
+    });
+  });
 });

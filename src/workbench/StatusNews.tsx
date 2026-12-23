@@ -1,11 +1,11 @@
 /**
- * News in the status bar (see `newsModel.ts`): the item, which of how many it is, Fix with Claude, ✕ and
- * the count that brings it back. Nothing opens over the editor: clicking goes to the code, or to the
- * Notifications window and its actions. It never takes focus; balloons stay for windows without a
+ * News in the status bar (see `newsModel.ts`): the item, its Undo, which of how many it is, Fix with
+ * Claude, ✕ and the count that brings it back. Nothing opens over the editor: clicking goes to the code,
+ * or to the Notifications window and its other actions. It never takes focus; balloons stay for windows without a
  * status bar.
  */
 import clsx from "clsx";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { diagnosticsFor, subscribeDiagnostics } from "@/editor/lsp/diagnostics";
 import { executeAction } from "@/platform/actions";
 import { tx, useTx, VerbatimTextContext } from "@/platform/i18n";
@@ -210,20 +210,30 @@ export function StatusNews() {
   const shownText = useShownText();
   const items = useNewsItems();
   const notifications = useNotifications((s) => s.items);
-  const { current, lastIndex, hiddenAfter, phase } = useStatusNews();
-  // Fading pauses while the pointer is over the item, so it can be read.
+  const { current, lastIndex, back, hiddenAfter, phase } = useStatusNews();
+  // Fading pauses while the pointer or the keyboard is on the item, so it can be read and answered.
   const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  // An item that leaves from under the pointer or the keyboard reports neither leaving it.
+  const element = useCallback((el: HTMLElement | null) => {
+    if (el) return;
+    setHovered(false);
+    setFocused(false);
+  }, []);
+  /** Where the keyboard was before it came to the item. */
+  const from = useRef<HTMLElement | null>(null);
   const wheel = useRef(0);
   const shownNotifications = useMemo(() => notifications.filter((n) => n.balloon), [notifications]);
 
-  useFadeTimers(shownNotifications, hovered);
+  useFadeTimers(shownNotifications, hovered || focused);
   useProblemResolution(items);
 
-  const item = currentItem(items, current, lastIndex);
+  const item = currentItem(items, { current, back, lastIndex });
   const index = item ? items.indexOf(item) : 0;
   useEffect(() => {
-    if (item && (item.key !== current || index !== lastIndex))
-      useStatusNews.setState({ current: item.key, lastIndex: index });
+    if (!item) return;
+    if (item.key !== current) useStatusNews.setState({ current: item.key, back: null, lastIndex: index });
+    else if (index !== lastIndex) useStatusNews.setState({ lastIndex: index });
   }, [item, current, index, lastIndex]);
 
   const hidden = isHidden(items, hiddenAfter);
@@ -257,17 +267,26 @@ export function StatusNews() {
   const bodyNode = !item.problem && typeof item.notification.body !== "string" ? item.notification.body : null;
   const place = item.problem ? placeLabel(item.problem) : null;
   const go = (delta: number) => showNews(stepKey(items, item.key, delta));
+  const text = [heading, message !== heading && message].filter(Boolean).join(" · ");
   const label = [heading, message, place].filter(Boolean).join(" · ");
+  const undo = item.problem ? undefined : shown.actions.find((a) => a.undo);
 
   return (
     <VerbatimTextContext.Provider value={!!item.notification.verbatim}>
       <div
+        ref={element}
         className={clsx(styles.news, styles[`tone-${tone}`])}
         // A failure is announced at once, as its balloon was; the rest politely.
         role={tone === "error" ? "alert" : "status"}
         data-status-news=""
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)}
+        onFocus={(e) => {
+          const before = e.relatedTarget;
+          if (!e.currentTarget.contains(before)) from.current = before instanceof HTMLElement ? before : null;
+          setFocused(e.target.matches(":focus-visible"));
+        }}
+        onBlur={() => setFocused(false)}
         onWheel={(e) => {
           if (items.length < 2) return;
           wheel.current += e.deltaY;
@@ -285,16 +304,35 @@ export function StatusNews() {
           onClick={() => openNews(item)}
         >
           <ToneIcon tone={tone} />
-          <span className={styles.heading}>{heading}</span>
-          {message && message !== heading && <span className={styles.message}>{message}</span>}
-          {!message && bodyNode && <span className={styles.message}>{bodyNode}</span>}
+          <span className={styles.text} data-tooltip-clipped={bodyNode ? undefined : text}>
+            <span className={styles.heading}>{heading}</span>
+            {message && message !== heading && <span className={styles.message}>{message}</span>}
+            {!message && bodyNode && <span className={styles.message}>{bodyNode}</span>}
+          </span>
           {place && (
             <span className={styles.place}>
               <Icon name="file" size={11} />
-              {place}
+              <span className={styles.placeName}>{place}</span>
             </span>
           )}
         </button>
+        {undo && (
+          <button
+            type="button"
+            className={styles.undo}
+            onClick={(e) => {
+              // The button leaves with its item: the keyboard goes back to where it was.
+              if (e.currentTarget === document.activeElement) {
+                e.currentTarget.blur();
+                if (from.current?.isConnected) from.current.focus({ preventScroll: true });
+              }
+              dismissBalloon(item.id);
+              undo.run();
+            }}
+          >
+            {undo.label}
+          </button>
+        )}
         {items.length > 1 && (
           <button
             type="button"
@@ -332,9 +370,10 @@ export function StatusNews() {
 /** Next / previous / open / fix / hide, as actions (`workbench.news.*`). */
 export function newsCommand(command: "next" | "previous" | "open" | "fix" | "hide"): boolean {
   const notifications = useNotifications.getState().items;
-  const { current, lastIndex, resolved, hiddenAfter } = useStatusNews.getState();
+  const state = useStatusNews.getState();
+  const { resolved, hiddenAfter } = state;
   const items = newsItems(notifications, resolved);
-  const item = currentItem(items, current, lastIndex);
+  const item = currentItem(items, state);
   if (!item) return false;
   switch (command) {
     case "next":
