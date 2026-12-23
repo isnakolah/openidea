@@ -9,7 +9,6 @@ import { useFilePresentations } from "@/ui/filePresentation";
  * keep a preview / maximize the editor, context menu) and the active editor.
  */
 import {
-  createElement,
   Fragment,
   memo,
   useCallback,
@@ -588,7 +587,7 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
           : undefined,
         italic: t.preview,
         pinned: t.pinned && !place,
-        width: place?.width,
+        apart: !!place,
         closable: !place,
         pinToggle: place ? undefined : kinds.get(t.input.kind)?.pinToggle,
         error: t.input.kind === "file" && errors[i],
@@ -1082,9 +1081,10 @@ function EditorTabActions({ paneId, tab }: { paneId: string; tab: Tab }) {
   const touch = useFormFactor((s) => s.touch);
   const editing = useTouchEditing((s) => s.editing);
   const text = isTextInput(tab.input);
-  const PlaceActions = useEditorPlaces((s) => s.places.find((p) => p.takes(tab.input))?.actions);
+  // A place has its own row of controls, and is not split.
+  const inPlace = useEditorPlaces((s) => s.places.some((p) => p.takes(tab.input)));
   const items: MenuItem[] = [];
-  if (PlaceActions) return <div className={styles.tabActions}>{createElement(PlaceActions, { input: tab.input })}</div>;
+  if (inPlace) return null;
   if (open) {
     if (phone && text) {
       if (editing) {

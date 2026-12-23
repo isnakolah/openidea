@@ -1,8 +1,11 @@
 .talk {
   height: 100%;
 }
-/* There is no turn rail here, so the text may use the whole width. */
-.stream {
+/* There is no turn rail here, so the text may use the whole width. A short talk rests at the bottom, over
+   the message box. */
+.talk .stream {
+  flex: 0 1 auto;
+  margin-top: auto;
   padding-right: var(--agent-chat-stream-padding);
 }
 .answered {

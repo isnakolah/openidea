@@ -1,6 +1,6 @@
 /** Around what the one agents' tab shows: the views of what is picked, and what can be done with it. */
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useTx } from "@/platform/i18n";
+import { createElement, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useT, useTx } from "@/platform/i18n";
 import { Button, SegmentedControl, isPopupOpen, tooltipAttrs } from "@/ui";
 import {
   agentSourceOf,
@@ -23,6 +23,7 @@ const KEEPS_ESCAPE =
 
 export function AgentsFrame({ input, children }: { input: EditorInput; children: ReactNode }) {
   const tx = useTx();
+  const t = useT();
   const picked = usePickedAgent();
   useAgentRevision();
   // The tab can come to a page by itself (Back, a link, the last session): the list follows it.
@@ -61,10 +62,13 @@ export function AgentsFrame({ input, children }: { input: EditorInput; children:
       if (!at || at === document.body || at.checkVisibility?.() === false) maybeEditorService()?.focus?.();
     });
   };
-  const ownViews = !!source?.drawsViews?.(input);
+  // The page decides, not what is picked: every page of a source has the same row over it.
+  const Bar = useAgentPlace((s) => s.sources.find((o) => o.takes(input) && o.barOf?.(input)))?.barOf?.(input);
+  const ownViews = useAgentPlace((s) => s.sources.some((o) => o.takes(input) && o.drawsViews?.(input)));
   return (
     <div className={styles.frame} data-agents-tab={picked ?? ""} onKeyDown={onKeyDown}>
-      {!ownViews && (
+      {Bar && !ownViews && createElement(Bar, { input, slot: setBar })}
+      {!Bar && !ownViews && (
         <div className={styles.bar} role="toolbar" aria-label={tx("Views")}>
           {back && (
             <Button
@@ -74,7 +78,7 @@ export function AgentsFrame({ input, children }: { input: EditorInput; children:
               className={styles.back}
               onClick={goBack}
               {...tooltipAttrs(
-                back.view.id === "board" ? tx("Back to the Board") : tx`Back to ${back.view.title}`,
+                back.view.title === t("factory.board") ? tx("Back to the Board") : tx`Back to ${back.view.title}`,
                 "Esc",
                 true,
               )}
@@ -100,11 +104,4 @@ export function AgentsFrame({ input, children }: { input: EditorInput; children:
       </div>
     </div>
   );
-}
-
-/** At the right end of the tab row: what the picked row's source keeps there. */
-export function AgentsTabTools() {
-  const picked = usePickedAgent();
-  const Tools = agentSourceOf(picked)?.TabTools;
-  return picked !== null && Tools ? <Tools row={picked} /> : null;
 }

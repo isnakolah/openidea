@@ -144,7 +144,9 @@ function ListPopup({
         rows={shownRows(rows, finished, picked)}
         picked={picked}
         autoFocus
-        onPick={(key) => pickAgent(key)}
+        // Here a row is a page to go to: moving over it opens nothing.
+        clickOpens={whole}
+        onPick={whole ? undefined : pickAgent}
         onOpen={(key) => {
           onClose();
           onOpen(key);
@@ -206,7 +208,7 @@ function WholeTitle({
         onClick={() => setOpen((o) => !o)}
       >
         <whole.Title />
-        <Icon name="chevron-down" size={12} />
+        <Icon name="chevron-down" size={12} className={styles.chevron} />
       </button>
       <ListPopup
         whole

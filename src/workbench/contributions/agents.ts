@@ -6,7 +6,7 @@
  * Picking a row is looking: it changes the conversation and what the tab shows, nothing else. The
  * window's checkout, the person's own tabs and the sizes stay.
  */
-import { useMemo, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { useMemo, useSyncExternalStore, type ComponentType, type ReactNode, type RefCallback } from "react";
 import { create } from "zustand";
 import type { MenuItem } from "@/ui/Menu";
 import type { EditorInput } from "./editor";
@@ -107,6 +107,11 @@ export interface AgentSource {
   views(key: string): readonly AgentView[];
   /** The page of `input` has a row of views of its own, and the tab draws none over it. */
   drawsViews?(input: EditorInput): boolean;
+  /**
+   * The source's one row of views over the page of `input`, in place of the picked row's. The page puts its own
+   * controls into `slot`.
+   */
+  barOf?(input: EditorInput): ComponentType<{ input: EditorInput; slot: RefCallback<HTMLElement> }> | undefined;
   /** The view a pick shows first; null leaves the middle to the person. */
   first(key: string): string | null;
   /** The tab's title while `key` is picked. */
@@ -119,8 +124,6 @@ export interface AgentSource {
   Tools?: ComponentType<{ row: string }>;
   /** At the right of the tab's views: where the work is, what else can be done with it. */
   ViewTools?: ComponentType<{ row: string; input: EditorInput }>;
-  /** At the right end of the tab row. */
-  TabTools?: ComponentType<{ row: string }>;
   menu?(key: string): MenuItem[];
   recipients?(): readonly AgentRecipient[];
   /** Entries of the window's More menu. */

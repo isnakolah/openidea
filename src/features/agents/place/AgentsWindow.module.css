@@ -18,9 +18,21 @@
   font: inherit;
   font-weight: 600;
 }
+/* The header is as wide as its content: a margin would take that width from the name. */
 .wholeTitle {
   max-width: 100%;
   min-width: 0;
+  margin-inline-start: 0;
+  padding-inline: 6px var(--space-1);
+}
+.chevron {
+  flex: none;
+  color: var(--fg-muted);
+  opacity: 0;
+}
+.wholeTitle:is(:hover, :focus-visible, [aria-expanded="true"]) > .chevron,
+:global(:root[data-touch]) .chevron {
+  opacity: 1;
 }
 .windowTitle:hover {
   background: var(--bg-toolbar-hover);
