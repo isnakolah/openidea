@@ -252,6 +252,8 @@ fn set_limits(change: &mut Change<'_>, limits: Limits) -> IdeResult<()> {
             at_ms: change.now_ms,
             undoable: true,
             undone: false,
+            asked: None,
+            ticket: None,
         });
         change.state.ledger.undo.insert(id.clone(), undo);
         change.made = Some(id);

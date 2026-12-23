@@ -344,8 +344,8 @@ fn items<'a>(state: &'a State, mut each: impl FnMut(Item<'a>)) {
             text.push_str(" · ");
             text.push_str(part);
         }
-        let mut item =
-            Item::new(format!("task:{id}"), MemoryKind::Message, text, t.done_ms.unwrap_or(t.created_ms)).on(Some(*id));
+        let mut item = Item::new(format!("task:{id}"), MemoryKind::Message, text, t.ended_ms().unwrap_or(t.created_ms))
+            .on(Some(*id));
         item.files = t.may_touch.iter().map(String::as_str).collect();
         item.version = t.card.version;
         each(item);

@@ -200,6 +200,7 @@ fn leave(c: &mut Change<'_>, name: &str, replaced_by: Option<String>) {
     }
     c.freed.remove(name);
     c.state.book.model_for.remove(name);
+    c.state.book.heard.remove(name);
     design::leave(c.state, name);
     let_out(c, name);
 }
@@ -464,6 +465,48 @@ pub(super) fn let_go(c: &mut Change<'_>, idle_ms: f64) {
     }
 }
 
+/// Members that read a request, have no task and were not heard for as long as nobody works in
+/// silence: their turn broke off and nothing said so. The Lead answers the person and is asked again
+/// by the host instead.
+pub(super) fn free_silent(c: &mut Change<'_>) {
+    let now = c.now_ms;
+    let heard = |m: &Member| c.state.book.heard.get(&m.name).copied().unwrap_or(0.0).max(m.since_ms.unwrap_or(0.0));
+    let silent: Vec<String> = c
+        .state
+        .members
+        .iter()
+        .filter(|m| m.role != Role::Lead && m.state == MemberState::Working && now - heard(m) >= super::LEASE_MS)
+        .filter(|m| super::busy_with(c.state, m).is_none())
+        .map(|m| m.name.clone())
+        .collect();
+    for name in silent {
+        let mut asked = false;
+        for m in &mut c.state.messages {
+            for d in m.deliveries.iter_mut().filter(|d| d.member.as_deref() == Some(&name)) {
+                if d.state == DeliveryState::PickedUp {
+                    d.state = DeliveryState::Blocked;
+                    d.reason = Some("Its turn broke off.".into());
+                    d.at_ms = now;
+                    asked |= m.author != "Factory";
+                    c.tasks.extend(m.task);
+                }
+            }
+        }
+        let minutes = (super::LEASE_MS / super::MINUTE) as u32;
+        let text = format!(
+            "{} has no task and gave no sign of life for {minutes} minutes. It was stopped and is free again.",
+            c.state.label(&name)
+        );
+        if asked {
+            // Whoever asked may still want it.
+            talk::tell_lead(c, None, &text);
+        } else {
+            talk::say(c, None, MessageKind::Notice, "Factory", &text);
+        }
+        let_out(c, &name);
+    }
+}
+
 /// Whether the person has taken the running product from `member`. A hold is about the task the
 /// member had then and ends with it.
 pub fn held(state: &State, member: &str) -> bool {
@@ -545,6 +588,9 @@ pub(super) fn states(c: &mut Change<'_>) {
         if m.state != state {
             m.state = state;
             m.since_ms = Some(now);
+            if state == MemberState::Idle {
+                m.activity = None;
+            }
         }
     }
 }

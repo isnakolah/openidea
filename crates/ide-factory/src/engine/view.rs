@@ -120,6 +120,7 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
             Some(d) => d.question.clone(),
             None => stored(String::new()),
         },
+        TaskState::Done if task.is_closed_on_word() => super::on_word::line(task),
         TaskState::Done => stored(match card.version {
             Some(version) => format!("Version {version}."),
             None if task.finds => talk_line(task.findings.as_deref().unwrap_or_default()),
@@ -196,14 +197,19 @@ pub(crate) fn waits_in(task: &TaskRecord) -> Option<TaskState> {
 }
 
 fn card(state: &State, task: &TaskRecord) -> TaskCard {
-    TaskCard { line: line(state, task), waits_in: waits_in(task), ..task.card.clone() }
+    let mut card = TaskCard { line: line(state, task), waits_in: waits_in(task), ..task.card.clone() };
+    if let Some(mirror) = &mut card.mirror {
+        let dropped = super::worked::dropped_pull_requests(state, &mirror.key);
+        mirror.pull_requests.retain(|pr| !dropped.contains(&pr.id));
+    }
+    card
 }
 
 fn cards(state: &State) -> (Vec<TaskCard>, Vec<TaskCard>) {
     let (mut aside, mut board): (Vec<&TaskRecord>, Vec<&TaskRecord>) = state.tasks.values().partition(|t| t.is_aside());
     let place = |t: &TaskRecord| match t.card.state {
         TaskState::Planned => f64::from(t.card.order),
-        TaskState::Done => -t.done_ms.unwrap_or_default(),
+        TaskState::Done => -t.ended_ms().unwrap_or_default(),
         _ => t.card.since_ms,
     };
     board.sort_by(|a, b| {
@@ -376,16 +382,26 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
         lessons: state.book.lessons.iter().rev().filter(|l| !l.retired).cloned().collect(),
         // The host knows this one.
         outside: None,
-        tickets: state.book.tickets.clone(),
+        tickets: tickets(state),
         health_waiting: crate::health::open(state, now).len() as u32,
         designs_waiting: state.design.pages.iter().filter(|p| design::waits(p)).count() as u32,
     }
 }
 
+/// What is known of each Jira ticket, without what was taken off it.
+pub(super) fn tickets(state: &State) -> Vec<TicketNotes> {
+    let mut all = state.book.tickets.clone();
+    for of in &mut all {
+        of.work.retain(|w| w.dropped_ms.is_none());
+        of.work.iter_mut().for_each(|w| w.since_ms = None);
+    }
+    all
+}
+
 /// What is about the whole project or a card that is still ahead. What was decided inside
-/// finished work is in its card.
+/// finished work is in its card, and what was linked to a ticket is on the ticket.
 fn changes_plan(state: &State, change: &LeadChange) -> bool {
-    change.task.is_none_or(|t| state.tasks.get(&t).is_some_and(|t| t.card.state != TaskState::Done))
+    change.task.is_none_or(|t| state.tasks.get(&t).is_some_and(|t| t.card.state != TaskState::Done && !t.is_mirror()))
 }
 
 /// Everything the opened task shows.

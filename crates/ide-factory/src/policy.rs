@@ -183,6 +183,9 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::OrderPlanned { .. }
         | A::SetAside { .. }
         | A::TakeBack { .. }
+        // Only on the person's own message, which is looked at where it is carried out.
+        | A::MarkDone { .. }
+        | A::Reopen { .. }
         | A::Restart { .. }
         | A::Unlink { .. }
         | A::Assign { .. }
@@ -204,6 +207,8 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::StandupWrite { .. }
         | A::ForgetLesson { .. }
         | A::DraftComment { .. }
+        | A::LinkTicket { .. }
+        | A::NoTicket { .. }
         | A::NoteTouches { .. } => only(lead, "Only the Lead decides this. Ask with @Lead."),
         // What reaches past the delegation is refused where the proposal is carried out.
         A::AnswerProposal { .. } => only(lead, "Only the Lead or the person answers a proposal."),
@@ -316,6 +321,8 @@ fn team_task(action: &FactoryAction) -> Option<u32> {
         | A::Report { task, .. }
         | A::Stuck { task, .. }
         | A::PassToTeam { task, .. }
+        | A::LinkTicket { task, .. }
+        | A::NoTicket { task, .. }
         | A::RecreateWorkspace { task }
         | A::CommentOnLine { task, .. }
         | A::CommentAnswer { task, .. }
@@ -340,6 +347,8 @@ fn check_person(action: &FactoryAction) -> IdeResult<()> {
         | A::PassToTeam { .. }
         | A::StandupWrite { .. }
         | A::DraftComment { .. }
+        | A::LinkTicket { .. }
+        | A::NoTicket { .. }
         | A::NoteTouches { .. } => Err(denied("This record is the Lead's.")),
         A::CommentOnLine { .. } | A::CommentAnswer { .. } | A::CommentCheck { .. } | A::CommentReport { .. } => {
             Err(denied("This is how the team answers. Reply to the comment instead."))

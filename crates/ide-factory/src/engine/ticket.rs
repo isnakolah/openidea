@@ -26,13 +26,25 @@ fn notes<'a>(c: &'a mut Change<'_>, key: String) -> &'a mut TicketNotes {
     let all = &mut c.state.book.tickets;
     let found = match all.iter().position(|t| t.key == key) {
         Some(at) => all.remove(at),
-        None => TicketNotes { key, draft: None, drafting_ms: None, touches: None, looking_ms: None },
+        None => TicketNotes { key, draft: None, drafting_ms: None, touches: None, looking_ms: None, work: Vec::new() },
     };
     all.push(found);
-    if all.len() > KEPT {
-        all.remove(0);
+    // The work that was found on a ticket lasts as long as the ticket is on the board.
+    if all.len() > KEPT
+        && let Some(at) = all.iter().position(|t| t.work.is_empty())
+    {
+        all.remove(at);
     }
     all.last_mut().expect("it was just added")
+}
+
+/// The work that was found on `key` ([`super::worked`]).
+pub(super) fn set_work(c: &mut Change<'_>, key: &str, work: Vec<TicketWork>) {
+    if let Some(of) = c.state.book.tickets.iter_mut().find(|t| t.key == key) {
+        of.work = work;
+    } else {
+        notes(c, key.to_owned()).work = work;
+    }
 }
 
 /// The person wants the Lead's words or its look at the code for a ticket.

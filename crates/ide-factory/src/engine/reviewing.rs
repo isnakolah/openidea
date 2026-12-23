@@ -893,6 +893,22 @@ mod tests {
     }
 
     #[test]
+    fn a_review_an_earlier_version_saved_still_opens() {
+        let mut w = World::new();
+        let id = w.drafted();
+        let mut old = serde_json::to_value(&w.state).unwrap();
+        // It kept the summary beside the findings and did not know when a build ended.
+        let review = old.pointer_mut(&format!("/tasks/{id}/review")).and_then(|r| r.as_object_mut()).unwrap();
+        review.insert("summary".into(), "It holds.".into());
+        review.insert("build".into(), serde_json::json!({ "name": "PR build", "state": "passed" }));
+        w.state = serde_json::from_value(old).unwrap();
+        assert_eq!(w.review(id).findings.len(), 3);
+        assert_eq!(w.review(id).build.as_ref().map(|b| b.at_ms), Some(None));
+        w.you(FactoryAction::SendReview { task: id }).unwrap();
+        assert!(w.has(is_send));
+    }
+
+    #[test]
     fn what_the_person_changed_or_wrote_outlives_a_second_reading() {
         let mut w = World::new();
         let id = w.drafted();

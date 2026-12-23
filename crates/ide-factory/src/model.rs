@@ -151,7 +151,28 @@ ipc! {
         /// Somebody else's pull request the person was asked to review.
         #[serde(default)]
         review: Option<ReviewCard>,
+        /// Done because the person said so, or merged by somebody else. Its checks stand as they are:
+        /// nothing proves it.
+        #[serde(default)]
+        closed: Option<ClosedOnWord>,
     }
+}
+ipc! {
+    struct ClosedOnWord {
+        #[specta(type = Num)]
+        at_ms: f64,
+        /// What they wrote, when the Lead closed it for them.
+        asked: Option<AskedFor>,
+        /// The Lead's record of it ([`LeadChange::id`]), whose Undo opens the task again.
+        change: Option<String>,
+        /// Nobody said so: this pull request of it was merged outside the factory.
+        #[serde(default)]
+        merged: Option<String>,
+    }
+}
+ipc! {
+    /// The person's message something was done on, and its words.
+    struct AskedFor { message: String, words: String }
 }
 ipc! { enum CardUpdateKind { Comment, Edited, Moved, Merged } }
 ipc! {
@@ -222,6 +243,54 @@ ipc! {
         /// The person asked where the ticket is in the code and does not know yet.
         #[specta(type = Option<Num>)]
         looking_ms: Option<f64>,
+        /// The work on it that was found outside the team, linked by itself: conversations first, then
+        /// branches, commits and pull requests, each the newest first.
+        #[serde(default)]
+        work: Vec<TicketWork>,
+    }
+}
+ipc! { enum TicketWorkKind { Conversation, Branch, Commits, PullRequest } }
+ipc! {
+    /// A conversation is at work, waits for an answer or rests; a pull request is one of the others.
+    enum TicketWorkState { Working, Waiting, Resting, Open, Draft, Merged, Abandoned }
+}
+ipc! {
+    /// Work on a Jira ticket that nobody on the team did.
+    struct TicketWork {
+        kind: TicketWorkKind,
+        id: String,
+        /// What opens it: the conversation's id, the branch, the newest commit, the number of the pull request.
+        target: String,
+        /// The conversation's or the pull request's title, the branch, the newest commit's subject.
+        title: String,
+        /// The agent of a conversation; the author of a pull request or of the newest commit.
+        who: Option<String>,
+        /// The agent's id, for its icon.
+        provider: Option<String>,
+        /// A conversation held in another app: it is imported before it opens.
+        outside: bool,
+        branch: Option<String>,
+        /// The folder of its worktree.
+        worktree: Option<String>,
+        url: Option<String>,
+        state: Option<TicketWorkState>,
+        /// How many commits.
+        count: u32,
+        /// When it was last worked on.
+        #[specta(type = Num)]
+        at_ms: f64,
+        /// Why it belongs to the ticket: "its branch names it".
+        why: String,
+        /// The change on the record that linked it, whose Undo takes it off the ticket.
+        change: Option<String>,
+        /// The person took it off the ticket. Clients never see such work.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(skip)]
+        dropped_ms: Option<f64>,
+        /// Commits up to here were taken off the ticket and don't count again.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(skip)]
+        since_ms: Option<f64>,
     }
 }
 ipc! { struct TicketDraft { text: String, #[specta(type = Num)] at_ms: f64 } }
@@ -1072,8 +1141,15 @@ ipc! {
         at_ms: f64,
         undoable: bool,
         undone: bool,
+        /// The person asked for exactly this: it was their decision, not the Lead's.
+        #[serde(default)]
+        asked: Option<AskedFor>,
+        /// It moved this ticket in Jira.
+        #[serde(default)]
+        ticket: Option<TicketStep>,
     }
 }
+ipc! { struct TicketStep { key: String, from: String, to: String } }
 
 ipc! {
     /// The Lead's rolling update, built from the record.
@@ -1580,7 +1656,7 @@ pub enum LandingMode {
     /// The factory merges it into [`Delegation::branch`] here.
     #[default]
     Merge,
-    /// Each task is for an existing ticket. Its branch is pushed and a pull request opened once
+    /// Each task is for an existing ticket, which the Lead finds. Its branch is pushed and a pull request opened once
     /// the person agrees; it lands when the pull request is merged. `target`: the repository's
     /// default branch when `None`.
     PullRequest { target: Option<String> },
@@ -2576,6 +2652,17 @@ pub enum FactoryAction {
     TakeBack {
         task: u32,
     },
+    /// Closes tasks because the person said they are done. Nothing is merged and no check passes by
+    /// it. The Lead names the person's `message` that asks for it; the person needs none.
+    MarkDone {
+        tasks: Vec<u32>,
+        message: Option<String>,
+    },
+    /// Opens tasks that were closed with [`FactoryAction::MarkDone`] again, where they were.
+    Reopen {
+        tasks: Vec<u32>,
+        message: Option<String>,
+    },
     /// Whoever has the task doesn't answer: its turn ends and it starts again from the last saved step.
     Restart {
         task: u32,
@@ -2611,6 +2698,17 @@ pub enum FactoryAction {
     /// The draft was posted, or is not wanted.
     DropDraft {
         ticket: String,
+    },
+    /// The Lead found the ticket a task is for. The host checks that Jira has it.
+    LinkTicket {
+        task: u32,
+        ticket: String,
+        why: String,
+    },
+    /// The Lead found that no ticket is about the task: it goes out without one.
+    NoTicket {
+        task: u32,
+        why: String,
     },
     NoteTouches {
         ticket: String,

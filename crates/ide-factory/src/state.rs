@@ -284,6 +284,9 @@ pub struct TaskRecord {
     /// The last lookup of the ticket it names that did not link one.
     #[serde(default)]
     pub ticket_lookup: Option<TicketLookup>,
+    /// Why it goes out without a ticket, when the Lead found none.
+    #[serde(default)]
+    pub no_ticket: Option<String>,
     /// Its ticket as it was last read, to tell what changed there since.
     #[serde(default)]
     pub ticket_read: Option<TicketRead>,
@@ -352,6 +355,27 @@ pub struct TaskRecord {
     /// The person's review of somebody else's pull request, in place of work for the team.
     #[serde(default)]
     pub review: Option<PullRequestReview>,
+    /// Where it was when the person said it is done ([`TaskCard::closed`]).
+    #[serde(default)]
+    pub closed_from: Option<ClosedFrom>,
+    /// The pull request from outside the factory whose merge is dealt with. It closes the task once:
+    /// who opens it again wants more.
+    #[serde(default)]
+    pub merged_seen: Option<String>,
+    /// What held it when it was set aside. It is held by that again when it is taken back.
+    #[serde(default)]
+    pub held: Option<TaskHold>,
+}
+
+/// What opening a task again puts back.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClosedFrom {
+    pub state: TaskState,
+    pub hold: Option<TaskHold>,
+    pub since_ms: f64,
+    pub people: Vec<String>,
+    pub line: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -370,6 +394,9 @@ pub struct TicketLookup {
     pub at_ms: f64,
     pub reason: String,
     pub unreachable: bool,
+    /// When the Lead was asked to find it.
+    #[serde(default)]
+    pub asked_ms: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -597,6 +624,7 @@ impl TaskRecord {
                 update: None,
                 waits_in: None,
                 review: None,
+                closed: None,
             },
             goal: String::new(),
             includes: Vec::new(),
@@ -613,6 +641,7 @@ impl TaskRecord {
             landing: None,
             ticket: None,
             ticket_lookup: None,
+            no_ticket: None,
             ticket_read: None,
             seen_threads: Vec::new(),
             comments: Vec::new(),
@@ -641,6 +670,9 @@ impl TaskRecord {
             machine: None,
             servers_off: BTreeSet::new(),
             review: None,
+            closed_from: None,
+            merged_seen: None,
+            held: None,
         }
     }
 
@@ -661,6 +693,22 @@ impl TaskRecord {
 
     pub fn is_review(&self) -> bool {
         self.review.is_some()
+    }
+
+    /// Done on the person's word, or merged outside the factory. Nothing recorded proves it, so it counts
+    /// in no number of proven work.
+    pub fn is_closed_on_word(&self) -> bool {
+        self.card.closed.is_some()
+    }
+
+    /// The pull request that was merged outside the factory and closed it.
+    pub fn merged_outside(&self) -> Option<&str> {
+        self.card.closed.as_ref()?.merged.as_deref()
+    }
+
+    /// When the work on it was over, proven or not.
+    pub fn ended_ms(&self) -> Option<f64> {
+        self.done_ms.or_else(|| self.card.closed.as_ref().map(|c| c.at_ms))
     }
 
     /// Set aside: off the board until it is taken back.

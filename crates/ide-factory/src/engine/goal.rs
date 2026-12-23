@@ -3,7 +3,7 @@
 //! would run into keeps the goal open, and the person tries it before it is closed.
 
 use super::view::{count, listed};
-use super::{decide, talk, work};
+use super::{decide, on_word, talk, work};
 use crate::change::Change;
 use crate::model::*;
 use crate::policy::denied;
@@ -39,6 +39,15 @@ pub(super) fn goes_further(c: &mut Change<'_>) {
     decide::withdraw_goal(c);
 }
 
+/// A task that was set aside is taken back. Set aside once more, it leaves the board the Lead was already
+/// asked about, so only the question to the person is asked anew.
+pub(super) fn taken_back(c: &mut Change<'_>) {
+    let fed = c.state.book.fed.take();
+    goes_further(c);
+    let now = c.now_ms;
+    c.state.book.fed = fed.map(|f| Fed { again: f.again.min(ASKED_AGAIN), at_ms: now, ..f });
+}
+
 /// What the Lead says delivers the goal, kept while the factory tries it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -65,8 +74,9 @@ pub(super) fn may_add(c: &Change<'_>, fixes: bool) -> IdeResult<()> {
     ))
 }
 
+/// A ticket the person keeps says nothing about the team's goal.
 fn done(state: &State) -> usize {
-    state.tasks.values().filter(|t| t.card.state == TaskState::Done).count()
+    state.tasks.values().filter(|t| t.card.state == TaskState::Done && !t.is_mirror()).count()
 }
 
 fn ahead(state: &State) -> usize {
@@ -174,12 +184,20 @@ fn ask(c: &mut Change<'_>, why: &str, again: u32) {
         "\nAdd only what one of these lines still lacks, with board_propose. If nothing is lacking, close the goal with \
          board_lead finishGoal: the factory then has the whole product tried by itself. Add no task for that.",
     );
+    let all: Vec<u32> = c.state.tasks.keys().copied().collect();
+    for unproven in on_word::among(c.state, &all) {
+        text.push_str(&format!(
+            "\nfinishGoal takes these as they are, and the person hears that nothing proves them: {unproven}."
+        ));
+    }
+    text.push_str("\nThis is asked once. If you can do neither, say why in one sentence: the person is then asked.");
     let message = talk::tell_lead(c, None, &text);
     c.state.book.fed = Some(Fed { plan, done: finished, at_ms: c.now_ms, again, message: Some(message) });
 }
 
 /// Nothing is planned, nothing is built and nobody was asked anything: without this the factory
-/// would stand still in silence.
+/// would stand still in silence. The Lead is asked again only while it has not answered. Once it has,
+/// the same board gets the same answer, and the person is asked instead.
 pub(super) fn still(c: &mut Change<'_>) {
     if !unfinished(c.state) || ahead(c.state) > 0 || at_work(c.state) || c.state.waiting().next().is_some() {
         return;
@@ -188,17 +206,27 @@ pub(super) fn still(c: &mut Change<'_>) {
     if c.now_ms - fed.at_ms < STILL_MS || on_its_way(c.state, &fed, c.now_ms) || fed.again > ASKED_AGAIN {
         return;
     }
-    if fed.again < ASKED_AGAIN {
+    let answered = |m: &&Message| m.deliveries.iter().any(|d| d.state == DeliveryState::Answered);
+    let answered = fed.message.as_deref().and_then(|id| c.state.message(id)).filter(answered).map(|m| m.id.clone());
+    if answered.is_none() && fed.again < ASKED_AGAIN {
         ask(c, "Nothing is planned or being built, the goal is not met", fed.again + 1);
         return;
     }
-    c.state.book.fed = Some(Fed { again: fed.again + 1, at_ms: c.now_ms, ..fed });
-    decide::tell_person(
-        c,
-        "The factory has nothing to do",
-        "The board is empty, the goal is not met and the Lead added nothing when it was asked. Write to the Lead what \
-         should happen next.",
-    );
+    c.state.book.fed = Some(Fed { again: ASKED_AGAIN + 1, at_ms: c.now_ms, ..fed });
+    let reply = |m: &&Message| answered.is_some() && m.reply_to == answered && m.author != "You";
+    let said = c.state.messages.iter().rfind(reply).map(|m| m.text.clone());
+    decide::goal_stands_still(c, said.as_deref(), &known_defects(c.state));
+}
+
+/// The person closes a goal the Lead did not: with what is done, whatever it proves.
+pub(super) fn close_as_it_is(c: &mut Change<'_>) {
+    let delivers = |line: &str| {
+        let is = |t: &&TaskRecord| t.card.state == TaskState::Done && !t.is_mirror() && same(&t.card.title, line);
+        c.state.tasks.values().filter(is).map(|t| t.card.id).collect()
+    };
+    let items = lines(c.state).into_iter().map(|text| GoalItem { tasks: delivers(&text), text, note: None }).collect();
+    let note = "You closed it as it is.".into();
+    c.state.book.closing = Some(Closing { items, note, unjudged: Vec::new(), at_ms: c.now_ms });
 }
 
 /// Why a task proves nothing about the goal; `None` when it does.
@@ -206,6 +234,10 @@ fn unproven(task: &TaskRecord) -> Option<String> {
     let id = task.card.id;
     if task.card.state != TaskState::Done {
         return Some(format!("#{id} is not done"));
+    }
+    // The person's word is enough for them; the question that closes the goal says what rests on it.
+    if task.is_closed_on_word() {
+        return None;
     }
     if task.checks.is_empty() || task.checks.iter().any(|k| k.state != CheckState::Passed) {
         return Some(format!("nothing recorded shows that #{id} was checked"));
@@ -415,6 +447,8 @@ pub(super) fn finish(c: &mut Change<'_>, items: Vec<GoalItem>, note: &str) -> Id
         )));
     }
     c.state.book.closing = Some(Closing { items, note: note.trim().into(), unjudged: Vec::new(), at_ms: c.now_ms });
+    // The Lead goes on with it after all, so nobody has to say what is next.
+    decide::withdraw_goal(c);
     close(c);
     Ok(())
 }

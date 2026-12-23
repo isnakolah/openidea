@@ -32,6 +32,9 @@ pub(super) fn ask(c: &mut Change<'_>, task: u32, action: &str, target: &str, why
     }
     let record = work::get(c.state, task)?;
     c.task = Some(task);
+    if record.card.state == TaskState::Done || record.is_aside() || record.is_mirror() {
+        return Err(denied(format!("Nobody works on #{task} now, so it can't give you access.")));
+    }
     let author = c.author();
     let on_it = record.holder() == Some(&author)
         || c.state
@@ -144,6 +147,7 @@ pub(super) fn ask(c: &mut Change<'_>, task: u32, action: &str, target: &str, why
             c.next = Some("The Lead has been asked. The answer comes in this conversation.".into());
         }
     }
+    c.made = Some(id);
     Ok(())
 }
 
@@ -325,6 +329,29 @@ pub(super) fn person_answered(c: &mut Change<'_>, grant: &str, allow: bool, note
     Ok(())
 }
 
+/// The person agreed that a role does something without asking: that answers whoever asked already.
+pub(super) fn agreed(c: &mut Change<'_>) {
+    let now = c.now_ms;
+    let open = |g: &&Grant| {
+        matches!(g.state, GrantState::Waiting | GrantState::Escalated)
+            && crate::health::allowed(c.state, &g.by, g.task, &g.action, &g.target)
+    };
+    let asked: Vec<String> = c.state.grants.iter().filter(open).map(|g| g.id.clone()).collect();
+    for id in asked {
+        let Ok(g) = find(c, &id) else { continue };
+        g.state = GrantState::Active;
+        g.until = THIS_TASK.into();
+        g.answered_ms = Some(now);
+        g.answered_by = Some("Factory".into());
+        g.note = Some(crate::health::AGREED.into());
+        g.revision += 1;
+        let g = g.clone();
+        decide::withdraw(c, g.task, |d| d.id == decide::grant_decision(&g.id));
+        finish(c, &g, "Factory", "Allowed, for this task only.");
+        c.touch(g.task);
+    }
+}
+
 /// Access the person gave with a decision about a proposed change: exactly its files.
 pub(super) fn give(c: &mut Change<'_>, task: u32, by: &str, files: Vec<String>, why: &str) {
     for target in files {
@@ -441,10 +468,13 @@ pub(super) fn end_for(c: &mut Change<'_>, task: u32, member: &str) {
     }
 }
 
-/// The task is over: nothing given for it stays open.
+/// The task is over: nothing given or asked for it stays open.
 pub(super) fn end_task(c: &mut Change<'_>, task: u32) {
     let now = c.now_ms;
-    for g in c.state.grants.iter_mut().filter(|g| g.task == task && g.state == GrantState::Active) {
+    let open = |g: &&mut Grant| {
+        g.task == task && matches!(g.state, GrantState::Active | GrantState::Waiting | GrantState::Escalated)
+    };
+    for g in c.state.grants.iter_mut().filter(open) {
         g.state = GrantState::Ended;
         g.ended_ms = Some(now);
         g.revision += 1;

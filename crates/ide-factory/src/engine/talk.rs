@@ -894,6 +894,31 @@ pub(super) fn block(c: &mut Change<'_>, delivery: &str, reason: &str) -> IdeResu
     Ok(())
 }
 
+/// Work a member read and no longer has, because its task was set aside, given to somebody else or
+/// waits for the person: nobody answers that, and it keeps nobody at work.
+pub(super) fn work_taken(c: &mut Change<'_>) {
+    let now = c.now_ms;
+    let state = &mut *c.state;
+    for m in &mut state.messages {
+        let work = match m.kind {
+            MessageKind::Handoff => m.author == "Factory",
+            MessageKind::Round | MessageKind::Result => true,
+            _ => false,
+        };
+        let Some(task) = m.task.and_then(|t| state.tasks.get(&t)).filter(|t| work && !t.is_review()) else { continue };
+        for d in m.deliveries.iter_mut().filter(|d| d.state == DeliveryState::PickedUp) {
+            let builds = |m: &&Member| matches!(m.role, Role::Builder | Role::Tester);
+            let member = d.member.as_ref().and_then(|n| state.members.iter().find(|m| m.name == *n)).filter(builds);
+            if member.is_some_and(|m| task.holder() != Some(&m.name)) {
+                d.state = DeliveryState::ForInformation;
+                d.at_ms = now;
+                d.reason = Some("It no longer has the task.".into());
+                c.tasks.insert(task.card.id);
+            }
+        }
+    }
+}
+
 /// Requests of `from` on a task go to `to`, with their authors and context. Access does not.
 pub(super) fn inherit(c: &mut Change<'_>, task: Option<u32>, from: &str, to: &str) {
     let label = c.state.label(to);

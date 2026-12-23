@@ -99,7 +99,7 @@ impl Standups {
 /// Finished after `from`, the first one first.
 pub(crate) fn finished(state: &State, from: f64) -> Vec<&TaskRecord> {
     let mut done: Vec<(f64, &TaskRecord)> =
-        state.tasks.values().filter_map(|t| Some((t.done_ms.filter(|d| *d > from)?, t))).collect();
+        state.tasks.values().filter_map(|t| Some((t.ended_ms().filter(|d| *d > from)?, t))).collect();
     done.sort_by(|a, b| a.0.total_cmp(&b.0));
     done.into_iter().map(|(_, t)| t).collect()
 }
@@ -165,8 +165,9 @@ fn place(state: &State, task: &TaskRecord, since: f64, held: &[u32]) -> Option<(
     }
     Some(match card.state {
         TaskState::Done => {
-            task.done_ms.filter(|d| *d > since)?;
+            task.ended_ms().filter(|d| *d > since)?;
             let how = match (card.version, task.finds) {
+                _ if task.is_closed_on_word() => P::Finished,
                 (Some(_), _) => P::Released,
                 (None, true) => P::Answered,
                 (None, false) => P::Finished,
@@ -211,6 +212,7 @@ fn detail(state: &State, task: &TaskRecord, place: StandupPlace) -> Option<Strin
         P::NoBuilder | P::After | P::Ready | P::Planned => return None,
         P::Waits => return hold().map(|h| sentence(&h)),
         P::Answered => talk_line(task.findings.as_deref().unwrap_or_default()),
+        P::Finished if task.is_closed_on_word() => return Some(crate::engine::on_word::line(task)),
         P::Released | P::Finished => task.news.clone().unwrap_or_else(|| talk_line(&task.goal)),
         _ => talk_line(&task.goal),
     };
@@ -289,7 +291,7 @@ fn item(state: &State, task: &TaskRecord, place: StandupPlace) -> StandupItem {
         title: card.title.clone(),
         detail: detail(state, task, place),
         place,
-        place_ms: task.done_ms.filter(|_| card.state == TaskState::Done).unwrap_or(card.since_ms),
+        place_ms: task.ended_ms().filter(|_| card.state == TaskState::Done).unwrap_or(card.since_ms),
         version: card.version,
         returns: card.returns,
         after: if place == StandupPlace::After { card.after.clone() } else { Vec::new() },
