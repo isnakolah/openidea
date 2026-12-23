@@ -113,6 +113,17 @@ describe("opening and coming back", () => {
     expect(world.active).toMatchObject({ kind: "factory.board" });
   });
 
+  it("goes back one step at a time: from a view to the task, from the task to the board", async () => {
+    await openTask(42);
+    expect(usePlace.getState().land).toBe("factory.task:42");
+    await openTaskSubView(42, "changes");
+    await goBack();
+    expect(world.active).toMatchObject({ kind: "factory.task", data: { task: 42, view: "place" } });
+    expect(usePlace.getState().land).toBe("factory.task:42");
+    await goBack();
+    expect(world.active).toMatchObject({ kind: "factory.board" });
+  });
+
   it("goes back to All Live when that is where the person came from", async () => {
     pickAgent("lead", { view: "all" });
     await openTask(47);

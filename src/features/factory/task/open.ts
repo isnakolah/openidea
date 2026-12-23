@@ -8,7 +8,14 @@ import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import type { TaskDetail } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { AGENTS_WINDOW, editorService, notifications, pickAgent, toolWindowService } from "@/workbench/contributions";
+import {
+  AGENTS_WINDOW,
+  editorService,
+  maybeEditorService,
+  notifications,
+  pickAgent,
+  toolWindowService,
+} from "@/workbench/contributions";
 import { isOpenHere, switchCheckout } from "@/workbench/switchCheckout";
 import { landsByPullRequest } from "../board/model";
 import { LEAD_ROW, taskRow } from "../place/rows";
@@ -61,19 +68,25 @@ const refusedOpen = (id: number, error: unknown) =>
 
 let opening = 0;
 
+/** Picks the task's row and shows `view` of it, or its page, which takes the keyboard. */
+function pickTask(id: number, view?: string) {
+  pickAgent(taskRow(id), { view });
+  if (!view || view === "overview" || view === "live") usePlace.setState({ land: tabKey({ task: id, view: "place" }) });
+}
+
 /** Picks task `id`, on `view` or its page. */
 export async function openTask(id: number, view?: string): Promise<void> {
   const turn = ++opening;
   const known = useFactory.getState().factory?.cards.some((c) => c.id === id);
   // A card on the board opens at once; its page reads the rest.
-  if (known) return pickAgent(taskRow(id), { view });
+  if (known) return pickTask(id, view);
   try {
     await loadTask(id);
   } catch (error) {
     if (turn === opening) refusedOpen(id, error);
     return;
   }
-  if (turn === opening) pickAgent(taskRow(id), { view });
+  if (turn === opening) pickTask(id, view);
 }
 
 /**
@@ -111,11 +124,34 @@ export async function editThere(task: number, merge: string | null = null): Prom
     notifications().notify({ level: "warning", title: tx`The files of #${task} could not be opened here` });
 }
 
-/** Back to the files Edit There came from; else from a task to the whole work. */
-export async function goBack(): Promise<void> {
+/** From a task to the whole work, with the keyboard. */
+export function leaveTask(): void {
+  pickAgent(LEAD_ROW);
+  // The page that had the keyboard is gone: it is with the one that comes, not nowhere.
+  requestAnimationFrame(() => {
+    const at = document.activeElement;
+    if (!at || at === document.body || at.checkVisibility?.() === false) maybeEditorService()?.focus?.();
+  });
+}
+
+/** The task whose tab is in front on anything but its overview. */
+function insideOf(): number | null {
+  const at = maybeEditorService()?.activeInput?.();
+  if (at?.kind !== TASK_KIND) return null;
+  const { task, view } = at.data as TaskTab;
+  return task && view !== "place" ? task : null;
+}
+
+/**
+ * One step out: from a view of a task to its overview, from there to the files Edit There came from,
+ * else to the whole work. `toFiles` goes to those files from wherever one is.
+ */
+export async function goBack(toFiles = false): Promise<void> {
   opening++;
   const { from } = usePlace.getState();
-  if (!from) return pickAgent(LEAD_ROW);
+  const inside = from && toFiles ? null : insideOf();
+  if (inside !== null) return showTab({ task: inside, view: "place" }, true);
+  if (!from) return leaveTask();
   usePlace.setState({ from: null });
   if (!(await switchCheckout(from))) usePlace.setState({ from });
 }

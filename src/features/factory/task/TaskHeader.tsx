@@ -8,12 +8,13 @@ import { useProject } from "@/platform/project";
 import { Button, Icon, IconButton, tooltipAttrs } from "@/ui";
 import { isOpenHere } from "@/workbench/switchCheckout";
 import { TaskTools } from "../place/TaskTools";
-import { StatusChip } from "../shared/StatusChip";
+import { StatusChip, StatusGlyph } from "../shared/StatusChip";
 import { copyMenu } from "./menu";
 import { usePlace } from "./open";
-import type { TaskView } from "./places";
-import { isStuck, stageOf, type Trouble } from "./standing";
-import { openTaskSubView, SUB_VIEW_TITLES, useTaskSubViews } from "./taskViews";
+import { currentCandidate, type TaskView } from "./places";
+import { isStuck, stageOf, worksOf, type Trouble } from "./standing";
+import { openTaskSubView, subViewTitle, useTaskSubViews } from "./taskViews";
+import { useReadWork, useWork } from "./workSoFar";
 import styles from "./TaskHeader.module.css";
 
 /** The arrows go along the views, as in any row of tabs. */
@@ -60,7 +61,7 @@ function Worktree({ detail }: { detail: TaskDetail }) {
         <span>{name}</span>
       </button>
       {from && isOpenHere(path) && (
-        <Button size="small" variant="ghost" onClick={() => void executeAction("factory.task.back")}>
+        <Button size="small" variant="ghost" onClick={() => void executeAction("factory.task.back", { files: true })}>
           Back to Your Files
         </Button>
       )}
@@ -84,18 +85,30 @@ export function TaskHeader({
   const tx = useTx();
   const views = useTaskSubViews();
   const { card } = detail;
-  // Before anything is made its views have nothing to show.
-  const shown = card.state === "planned" && !detail.candidates.length && view === "place" ? [] : views;
+  const stage = stageOf(detail);
+  useReadWork(detail);
+  // The number beside "Changes" follows it.
+  useWork(detail);
+  // A view that has nothing to show yet has no tab, but for the one that is open.
+  const tried = !!currentCandidate(detail) && worksOf(detail).some((w) => w.state !== "notRun");
+  const shown = views.flatMap((v) => {
+    const count = v.count?.(detail, factory) ?? null;
+    return v.id === view || (count !== null && (v.id !== "checks" || tried)) ? [{ ...v, count }] : [];
+  });
   return (
     <header className={styles.header}>
-      <IconButton icon="chevron-left" action="factory.task.back" />
+      <IconButton
+        icon="chevron-left"
+        action="factory.task.back"
+        title={view === "place" ? undefined : tx`Back to #${card.id}`}
+      />
       {isStuck(trouble) && !asks ? (
-        <span className={styles.stuck}>
-          <Icon name="warning" size={14} />
+        <span className={styles.stuck} {...tooltipAttrs(tx("Nobody goes on with it"))}>
+          <StatusGlyph state={stage} stands />
           {tx("Stuck")}
         </span>
       ) : (
-        <StatusChip state={stageOf(detail)} needsYou={asks} />
+        <StatusChip state={stage} needsYou={asks} failed={worksOf(detail).some((w) => w.state === "failed")} />
       )}
       <span className={styles.id}>#{card.id}</span>
       <h1>{card.title}</h1>
@@ -103,8 +116,7 @@ export function TaskHeader({
         <nav className={styles.views} aria-label={tx("Views of the task")} onKeyDown={alongViews}>
           {shown.map((v) => {
             const on = v.id === view;
-            const title = tx(SUB_VIEW_TITLES[v.id]);
-            const count = v.count?.(detail, factory) ?? null;
+            const title = subViewTitle(v.id);
             return (
               <button
                 key={v.id}
@@ -114,7 +126,7 @@ export function TaskHeader({
                 {...tooltipAttrs(on ? tx("Back to the task") : tx`Open ${title}`, undefined, true)}
               >
                 {title}
-                {count !== null && <small className={clsx(v.failed?.(detail) && styles.failed)}>{count}</small>}
+                {v.count !== null && <small className={clsx(v.failed?.(detail) && styles.failed)}>{v.count}</small>}
               </button>
             );
           })}

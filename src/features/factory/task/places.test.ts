@@ -7,7 +7,7 @@ import { task41, task47 } from "../sample/task-others";
 import { proof } from "../sample/task-parts";
 import { task42 } from "../sample/task42";
 import { checkState, inFolder, pictureOf, tabKey } from "./places";
-import { didFor, isStuck, stageOf, troubleOf, worksOf } from "./standing";
+import { didFor, facesOf, isStuck, stageOf, troubleOf, worksOf } from "./standing";
 
 setNow(at("11:00"));
 
@@ -28,6 +28,12 @@ describe("where a task is", () => {
     expect(stageOf(asking(task42("09:30")))).toBe("building");
     expect(stageOf(asking(task42("10:10")))).toBe("testing");
     expect(stageOf(asking(task42("10:58"), { pullRequest: review }))).toBe("review");
+    // The record of its way knows better than what there is of it.
+    const moves = (["planned", "building", "testing", "review", "needsYou"] as const).map((state) => ({
+      state,
+      atMs: 0,
+    }));
+    expect(stageOf({ ...asking(task47()), moves })).toBe("review");
   });
 });
 
@@ -85,6 +91,22 @@ describe("what was done for a check", () => {
     const tested = (over: Partial<TaskCheck>) => done({ ...detail, checks: [{ ...first!, ...over }, ...rest] }, 0)[1];
     expect(tested({ test: "checkout.test.ts" })).toMatchObject({ role: "builder", text: "Its test: checkout.test.ts" });
     expect(tested({ untested: "A matter of taste" })!.text).toContain("A matter of taste");
+  });
+
+  it("says what a call answered instead of what it should", () => {
+    const detail = task42("10:24");
+    const failed = (note: string, expected: string) =>
+      done({ ...detail, checks: [{ ...detail.checks[1]!, note, expected }] }, 0).at(-1)!.text;
+    expect(failed("201 Created", "409 Conflict")).toBe("Got 201, expected 409. Sent back to the Builder");
+    expect(failed("The button is hidden", "It shows")).toBe("The button is hidden");
+  });
+
+  it("shows the faces of those who did something for it alone, at the time it was tried", () => {
+    const detail = task42("10:24");
+    const did = (over: Partial<TaskCheck>) => done({ ...detail, checks: [{ ...detail.checks[1]!, ...over }] }, 0);
+    expect(facesOf(did({}))).toEqual(["tester"]);
+    expect(facesOf(did({ test: "checkout.test.ts" }))).toEqual(["builder", "tester"]);
+    expect(did({ atMs: at("10:02") }).at(-1)!.atMs).toBe(at("10:02"));
   });
 
   it("counts for the try that is there now", () => {

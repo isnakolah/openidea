@@ -22,14 +22,16 @@
   max-width: 72ch;
   text-wrap: pretty;
 }
+.said {
+  margin: 0;
+  max-width: 72ch;
+  text-wrap: pretty;
+}
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1-5);
   margin-top: 6px;
-}
-.actions:empty {
-  display: none;
 }
 .files {
   display: flex;

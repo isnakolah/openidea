@@ -3,8 +3,9 @@
   flex: none;
   align-items: center;
   gap: var(--space-2);
-  height: 40px;
+  min-height: 40px;
   padding: 0 8px 0 6px;
+  box-sizing: border-box;
   border-bottom: 1px solid var(--border);
 }
 .header > * {
@@ -16,13 +17,10 @@
   gap: var(--space-1-5);
   height: 22px;
   padding: 0 8px;
-  border-radius: 6px;
-  background: var(--bg-feedback-warning);
+  border-radius: var(--radius-tab);
+  background: var(--bg-elev);
   color: var(--fg);
   font-size: var(--fs-small);
-}
-.stuck > svg {
-  color: var(--warning);
 }
 .id {
   color: var(--fg-muted);
@@ -106,21 +104,29 @@
   white-space: nowrap;
 }
 
-/* The name gives way first, then the folder keeps only its icon. */
-@container task-tab (max-width: 640px) {
-  .tree > span {
-    display: none;
+/* The number and the name keep the first line; the views stand under them. */
+@container task-tab (max-width: 860px) {
+  .header {
+    flex-wrap: wrap;
+    row-gap: 0;
   }
-  .views {
+  .header > * {
+    margin-block: 6px;
+  }
+  .header > h1 {
+    flex: 1 1 0;
+  }
+  .header > .views {
+    flex-basis: 100%;
+    order: 1;
+    margin-top: 0;
     gap: var(--space-0-5);
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 }
 @container task-tab (max-width: 460px) {
-  .id,
-  .views small {
+  .tree > span {
     display: none;
-  }
-  .views > button {
-    padding: 0 4px;
   }
 }

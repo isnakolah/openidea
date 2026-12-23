@@ -5,12 +5,16 @@ import { tx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskDetail, TaskPriority, TaskSize } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { showContextMenu, type MenuItem } from "@/ui";
+import { useWebRunConfigs, type WebRunConfig } from "@/workbench/contributions";
 import { isOpenHere } from "@/workbench/switchCheckout";
-import { askLeadAbout } from "../board/leadAsk";
+import { writeToLead } from "../place/Conversation";
+import { ofProject } from "../board/browserModel";
 import { editCard, orderPlanned } from "../board/menu";
 import { isFixed, reorder } from "../board/model";
 import { liveOf } from "../place/views";
 import { act, recreateWorkspace, useFactory } from "../store";
+import { setAside } from "./doing";
+import { linkedByTeam } from "./jira";
 import { showTab, usePlace } from "./open";
 import { currentCandidate, proofOf } from "./places";
 import { playsCandidates } from "./surface";
@@ -26,16 +30,27 @@ const PRIORITIES: [TaskPriority, string][] = [
   ["low", "Low"],
 ];
 
-/** Where the person tries what was built themselves: in the game, or in the running app. */
-export function tryIt({ card, landing, workspace, ...detail }: TaskDetail): { label: string; run: () => void } | null {
+/**
+ * Where the person tries what was built themselves: in the game, in the app that runs in the task's
+ * worktree, or, once it is merged and that worktree is gone, in the app of the main checkout, which
+ * the Browser view of Work shows and starts. `web`: the project's ways to run it.
+ */
+export function tryIt(
+  { card, landing, workspace, ...detail }: TaskDetail,
+  web: readonly WebRunConfig[],
+): { label: string; run: () => void } | null {
   if (card.state === "planned") return null;
   const letter = landing?.candidate ?? card.candidate ?? detail.candidates.at(-1)?.letter;
   const plays = playsCandidates();
   if (letter && plays)
     return { label: "Play It Yourself", run: () => void executeAction(plays, { task: card.id, letter }) };
   const { running } = workspace;
-  return running && /^https?:\/\//.test(running)
-    ? { label: "Try It Yourself", run: () => void executeAction("browser.openUrl", { url: running, focus: true }) }
+  const label = "Try It Yourself";
+  if (running && /^https?:\/\//.test(running))
+    return { label, run: () => void executeAction("browser.openUrl", { url: running, focus: true }) };
+  const merged = card.state === "done" && (landing !== null || card.pullRequest?.state === "merged");
+  return merged && useFactory.getState().factory?.kind.surface === "browser" && ofProject(web).length > 0
+    ? { label, run: () => void executeAction("factory.browser.open", { task: null }) }
     : null;
 }
 
@@ -55,7 +70,13 @@ function files({ card, workspace }: TaskDetail, connected: boolean): MenuItem[] 
   if (!isOpenHere(workspace.path))
     return [{ label: "Edit There", icon: "edit", run: () => void executeAction("factory.task.worktree", { task }) }];
   return usePlace.getState().from
-    ? [{ label: "Back to Your Files", icon: "undo", run: () => void executeAction("factory.task.back") }]
+    ? [
+        {
+          label: "Back to Your Files",
+          icon: "undo",
+          run: () => void executeAction("factory.task.back", { files: true }),
+        },
+      ]
     : [];
 }
 
@@ -88,8 +109,9 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
   const done = card.state === "done";
   const letter = detail.landing?.candidate ?? currentCandidate(detail)?.letter;
   const recording = letter && proofOf(detail, letter).find((p) => p.kind === "recording" && p.available);
-  const it = tryIt(detail);
+  const it = tryIt(detail, useWebRunConfigs.getState().configs);
   const pr = card.pullRequest?.url;
+  const linked = linkedByTeam(detail);
   const aside = card.hold?.reason === "setAside";
   return inGroups([
     [
@@ -98,7 +120,7 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
         verbatim: true,
         icon: "comment-add",
         disabled: fixed,
-        run: () => askLeadAbout({ label: `#${task} ${card.title}`, text: `#${task} ${card.title}`, task }),
+        run: () => writeToLead(task),
       },
       ...files(detail, connected),
       {
@@ -128,8 +150,17 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
             {
               label: tx`Open ${ticket.key} in Jira`,
               verbatim: true,
-              icon: "issue-open",
+              icon: "ticket",
               run: () => void openExternalUrl(ticket.url!),
+            },
+          ]
+        : []),
+      ...(ticket && linked && !fixed
+        ? [
+            {
+              label: tx`Unlink ${ticket.key}`,
+              verbatim: true,
+              run: () => void act({ type: "undoChange", change: linked.id }),
             },
           ]
         : []),
@@ -167,7 +198,7 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
                   label: "Set It Aside",
                   icon: "archive",
                   hint: tx("It leaves the board and keeps everything. You can take it back."),
-                  run: () => void act({ type: "setAside", task, reason: tx("Set aside by you") }),
+                  run: () => void setAside(task),
                 },
           ]),
     ],

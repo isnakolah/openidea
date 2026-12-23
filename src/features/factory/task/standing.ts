@@ -38,6 +38,9 @@ export const ROLE_WORDS: Record<Role, string> = {
 export function stageOf(detail: TaskDetail): Exclude<TaskState, "needsYou"> {
   const { state, pullRequest } = detail.card;
   if (state !== "needsYou") return state;
+  // The record of its way says it; a task older than that record is read from what there is of it.
+  const before = detail.moves?.findLast((m) => m.state !== "needsYou")?.state;
+  if (before && before !== "needsYou") return before;
   if (pullRequest?.state === "open" && !detail.conflict) return "review";
   const built = detail.candidates.at(-1);
   if (built && built.state !== "returned" && detail.checks.some((c) => checkState(c, built.letter) !== "notRun"))
@@ -67,6 +70,16 @@ export function troubleOf(detail: TaskDetail, factory: Pick<FactorySnapshot, "ho
   return null;
 }
 
+/** The question whose lines stay where the task and its branch both changed them: waiting, or the last one answered. */
+export const mergeAsked = (
+  detail: TaskDetail,
+  all: readonly Decision[],
+  state: Decision["state"] = "waiting",
+): Decision | undefined =>
+  [...detail.decisions, ...all].findLast(
+    (d) => d.task === detail.card.id && d.state === state && d.id.startsWith("merge-"),
+  );
+
 /** Nobody works on it although somebody should. */
 export const isStuck = (trouble: Trouble | null): boolean =>
   trouble?.kind === "silent" ||
@@ -82,6 +95,20 @@ export interface Did {
   opens: { candidate: string } | { check: string } | { proof: Proof } | null;
 }
 
+const status = (answer: string | null) => /^\d{3}\b/.exec(answer ?? "")?.[0];
+
+/** What a failed check says: the two answers of a call by their numbers, or what the Tester wrote. */
+function wrong({ note, expected }: TaskCheck): string {
+  const [got, wanted] = [status(note), status(expected)];
+  if (got && wanted) return tx`Got ${got}, expected ${wanted}. Sent back to the Builder`;
+  return note ?? tx("Failed. Sent back to the Builder");
+}
+
+/** Who did something for this check alone; what was built is there for all of them. */
+export const facesOf = (did: readonly Did[]): Did["role"][] => [
+  ...new Set(did.filter((d) => d.key !== "built").map((d) => d.role)),
+];
+
 /** What was done for `check`, oldest first; the last is how it went. */
 export function didFor(check: TaskCheck, detail: TaskDetail, factory: Pick<FactorySnapshot, "members">): Did[] {
   if (check.candidate === null || check.state === "notRun") return [];
@@ -89,8 +116,9 @@ export function didFor(check: TaskCheck, detail: TaskDetail, factory: Pick<Facto
   const result = detail.messages.findLast(
     (m) => m.kind === "result" && m.candidate === check.candidate && m.author !== "Factory",
   );
-  const tester = result ? roleOf(result.author, detail, factory) : "tester";
-  const atMs = result?.atMs ?? null;
+  const by = check.by ?? result?.author;
+  const tester = by ? roleOf(by, detail, factory) : "tester";
+  const atMs = check.atMs ?? result?.atMs ?? null;
   const out: Did[] = [];
   if (made)
     out.push({
@@ -112,7 +140,7 @@ export function didFor(check: TaskCheck, detail: TaskDetail, factory: Pick<Facto
     out.push({ key: proof.digest, role: tester, text: proofName(proof), atMs: null, opens: { proof } });
   const how = {
     passed: tx("Tested, it passes"),
-    failed: check.note ?? tx("Failed. Sent back to the Builder"),
+    failed: wrong(check),
     running: tx("Trying it now"),
     noRunner: check.note ?? tx("It can't be tried here"),
   }[check.state];
@@ -124,25 +152,4 @@ export function didFor(check: TaskCheck, detail: TaskDetail, factory: Pick<Facto
 export function worksOf(detail: TaskDetail): { check: TaskCheck; state: TaskCheck["state"] }[] {
   const letter = detail.landing?.candidate ?? currentCandidate(detail)?.letter;
   return detail.checks.map((check) => ({ check, state: checkState(check, letter) }));
-}
-
-/** "Today: the card is checked at the end." is one side of a choice. */
-const headed = (line: string) => /^([^:#`]{2,28}): (.+)$/s.exec(line);
-/** "#44: Payment recovery copy: the message…"; the title stands on the link already. */
-const aboutTask = (line: string) => /^#(\d+):? (?:[A-Z][^:.]{2,60}: )?(.+)$/s.exec(line);
-
-/** What the answers of `d` mean, and what else they touch. */
-export function meaningOf(d: Decision) {
-  const about = d.impact.flatMap((l) => {
-    const found = aboutTask(l);
-    return found ? [{ task: Number(found[1]), text: found[2]! }] : [];
-  });
-  const sides = d.impact.flatMap((l) => {
-    const found = aboutTask(l) ? null : headed(l);
-    if (!found) return [];
-    const [first = "", ...more] = found[2]!.split("\n").filter((p) => p.trim());
-    return [{ title: found[1]!, text: first, more }];
-  });
-  const rest = d.impact.filter((l) => !aboutTask(l) && !headed(l));
-  return { sides, about, rest };
 }

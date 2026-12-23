@@ -2,11 +2,18 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 248px;
+  /* 248px to read in, its padding and its line */
+  width: 277px;
   padding: 14px 12px 12px 16px;
   box-sizing: border-box;
   overflow-y: auto;
   border-inline-start: 1px solid var(--border);
+}
+.properties > * {
+  flex-shrink: 0;
+}
+.properties > section {
+  margin-bottom: 8px;
 }
 .properties > dl {
   margin: 0;
@@ -49,7 +56,10 @@
   white-space: nowrap;
 }
 .row small {
-  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--fg-muted);
   font-size: var(--fs-small);
 }
@@ -65,9 +75,23 @@
 .link {
   color: var(--link);
 }
+.link.plain {
+  color: inherit;
+}
+.whole {
+  flex: none;
+}
+.small {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+}
+.small > svg {
+  flex: none;
+}
 .link > svg {
-  margin-inline-end: 4px;
-  vertical-align: -1px;
+  --icon-color: currentColor;
 }
 .link:hover {
   text-decoration: underline;
@@ -92,6 +116,18 @@
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
   white-space: normal;
+}
+.pullRequest {
+  --icon-color: var(--syn-property);
+}
+.spent {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 0 1px;
+  border: 1.5px dashed var(--fg-muted);
+  border-radius: 50%;
+  box-sizing: border-box;
 }
 .info {
   color: var(--info);
