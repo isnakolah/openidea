@@ -85,6 +85,8 @@ export interface DiffData {
   lineSide?: "left" | "middle" | "right";
   /** UTF-16 column on `line` for the caret (the line start when absent). */
   col?: number;
+  /** The working file of a diff of revisions, where that is not `path` (another worktree's checkout). */
+  source?: string;
   /** Tab title instead of the default "name (left ↔ right)". */
   title?: string;
   /** Notes shown under lines (unified mode shows the right side's only). */

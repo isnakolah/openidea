@@ -93,15 +93,20 @@ export function chainTree(
     ? chainChangeTree(files, base, grouping.byDir, repos, heads, grouping.byRepo, modules, grouping.byModule)
     : chainChangeTree(files, base, grouping.byDir);
   // A chain can list one path twice under the same group (a multi-selection of both staging
-  // sides): its rows are keyed by their place in the chain.
-  const rekey = (nodes: readonly ChangeNode[]) => {
+  // sides): its rows are keyed by their place in the chain. They also stand in its order, which is
+  // how the arrows beside the counter walk them.
+  const place = (n: ChangeNode) => Math.min(...n.files.map((f) => indexOf.get(f) ?? Infinity));
+  const inChainOrder = (nodes: readonly ChangeNode[]): ChangeNode[] => {
     for (const n of nodes) {
       if (n.type === "file") n.key = `file:${indexOf.get(n.files[0]!)}`;
-      else rekey(n.children ?? []);
+      else if (n.children) n.children = inChainOrder(n.children);
     }
+    return nodes
+      .map((n) => [place(n), n] as const)
+      .sort(([a], [b]) => a - b)
+      .map(([, n]) => n);
   };
-  rekey(roots);
-  return { roots, indexOf };
+  return { roots: inChainOrder(roots), indexOf };
 }
 
 const nodeLabel = (n: ChangeNode) =>

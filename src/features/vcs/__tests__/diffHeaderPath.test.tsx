@@ -1,14 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Text } from "@codemirror/state";
 
+const { probed, openFile } = vi.hoisted(() => ({ probed: vi.fn(), openFile: vi.fn(async () => {}) }));
+vi.mock("@/workbench/contributions", async (load) => ({
+  ...(await load<object>()),
+  editorService: () => ({ openFile }),
+}));
 vi.mock("@/platform/ipc", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/platform/ipc")>();
   return {
     ...real,
     commands: {
       ...real.commands,
-      fsProbe: () => Promise.resolve({ status: "ok", data: { size: 3, binary: false, tooLarge: false } }),
+      fsProbe: (path: string) => {
+        probed(path);
+        return Promise.resolve({ status: "ok", data: { size: 3, binary: false, tooLarge: false } });
+      },
       vcsFileAt: () => Promise.resolve({ status: "ok", data: "foo\nbar\n" }),
       fsReadText: () => Promise.resolve({ status: "ok", data: "foo\nqux\n" }),
     },
@@ -33,11 +41,15 @@ vi.mock("@/editor/api", async (importOriginal) => ({
     }),
 }));
 
+import { useProject } from "@/platform/project";
 import { DiffEditor } from "../DiffEditor";
 import { unnamedFilePath } from "../compareData";
 import { diffInput, type DiffData } from "../diffInput";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useProject.setState(useProject.getInitialState(), true);
+});
 
 const agentDiff = (mode: "unified" | "split"): DiffData => ({
   path: "/p/src/deep/a.ts",
@@ -98,4 +110,28 @@ describe("DiffEditor header of a role-labelled diff", () => {
       expect(names[0]!.previousElementSibling?.textContent).toBe("/p/src/deep/");
     });
   }
+});
+
+describe("a diff of two revisions of a file in the project", () => {
+  const data: DiffData = {
+    path: "/p/src/deep/a.ts",
+    left: { type: "rev", rev: "1a2b3c4d", label: "main" },
+    right: { type: "rev", rev: "5e6f7a8b", label: "fix/late", badge: "worktree" },
+    mode: "split",
+  };
+
+  it("names the file as the project does where no repository is known", async () => {
+    useProject.setState({ project: { root: "/p" } as never });
+    render(<DiffEditor input={diffInput(data)} />);
+    expect(await screen.findByTitle("main src/deep/a.ts")).toBeInTheDocument();
+    expect(screen.getByTitle("fix/late src/deep/a.ts")).toBeInTheDocument();
+  });
+
+  it("jumps to the file it is the working copy of", async () => {
+    const source = "/p/.worktrees/late/src/deep/a.ts";
+    render(<DiffEditor input={diffInput({ ...data, source })} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Jump to Source" }));
+    expect(probed).toHaveBeenLastCalledWith(source);
+    await waitFor(() => expect(openFile).toHaveBeenCalledWith(source, expect.objectContaining({ focus: true })));
+  });
 });
