@@ -81,8 +81,10 @@ function Places({ detail, host }: { detail: TaskDetail; host: FactoryHost }) {
               <td>
                 {n.numbers}
                 {n.need && (
-                  <span className={`${styles.tiny} ${styles.stack}`}>
-                    <CodeText>{n.need}</CodeText>
+                  <span className={styles.stack}>
+                    <span className={styles.tiny}>
+                      <CodeText>{n.need}</CodeText>
+                    </span>
                   </span>
                 )}
               </td>

@@ -5,6 +5,7 @@ import { t, tx, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, Grant, GrantState } from "@/platform/ipc";
 import { Button, Dialog, Icon, T } from "@/ui";
 import { day, dollars, useStamp } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { LinkedText, Tag, TaskRef, type Tone } from "../shared/ui";
 import { act } from "../store";
 import { Protected } from "./EditDialog";
@@ -135,7 +136,7 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
                     <LinkedText>{c.what}</LinkedText>
                     {c.before && c.after && (
                       <span className={styles.before}>
-                        {c.before} → {c.after}
+                        {worded(c.before)} → {worded(c.after)}
                       </span>
                     )}
                   </td>
@@ -232,7 +233,9 @@ export function AccessView({ factory }: { factory: FactorySnapshot }) {
                 <td className={styles.nowrap}>
                   {given(g) === null ? <span className={styles.muted}>{tx("Not given")}</span> : stamp(given(g)!)}
                 </td>
-                <td>{g.endedMs !== null ? tx`Ended ${stamp(g.endedMs)}` : g.state === "active" ? g.until : ""}</td>
+                <td>
+                  {g.endedMs !== null ? tx`Ended ${stamp(g.endedMs)}` : g.state === "active" ? worded(g.until) : ""}
+                </td>
                 <td className={styles.muted}>
                   <LinkedText>{g.used ?? g.note ?? g.why}</LinkedText>
                 </td>
@@ -350,8 +353,8 @@ export function TeamView({ factory }: { factory: FactorySnapshot }) {
                 <td>{r.model ?? tx("Chosen by the Lead")}</td>
                 <td>{r.effort ? tx(r.effort) : tx("Automatic")}</td>
                 <td>{r.fallback.length ? r.fallback.join(", ") : tx("Waits")}</td>
-                <td>{tx(r.when)}</td>
-                <td className={styles.muted}>{r.responsibility}</td>
+                <td>{worded(r.when)}</td>
+                <td className={styles.muted}>{worded(r.responsibility)}</td>
               </tr>
             ))}
           </tbody>

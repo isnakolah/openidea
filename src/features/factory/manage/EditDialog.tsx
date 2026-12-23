@@ -4,6 +4,7 @@ import { useTx } from "@/platform/i18n";
 import type { Delegation, Limits, RoleSetup } from "@/platform/ipc";
 import { Checkbox, Dialog, Icon, Input, Select, T } from "@/ui";
 import { now } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { useFactory } from "../store";
 import { consequences, draftOf, readLimits, type LimitsDraft } from "./limits";
 import { Lines, Problem, Section } from "./parts";
@@ -180,7 +181,7 @@ function TeamForm({ value, save }: Extract<EditRequest, { what: "team" }>) {
                     onChange={(e) => set(i, { fallback: e.target.value })}
                   />
                 </td>
-                <td className={styles.muted}>{tx(r.when)}</td>
+                <td className={styles.muted}>{worded(r.when)}</td>
               </tr>
             );
           })}
@@ -289,7 +290,9 @@ function DelegationForm({ value, save }: Extract<EditRequest, { what: "delegatio
         />
         {landing.type === "pullRequest" && (
           <span className={styles.muted}>
-            {tx("Each task needs a ticket. You approve each pull request; it lands when the pull request is merged.")}
+            {tx(
+              "The Lead finds the ticket each task is for. You approve each pull request; it lands when the pull request is merged.",
+            )}
           </span>
         )}
       </div>
@@ -336,7 +339,7 @@ export function Protected({ delegation }: { delegation: Delegation }) {
         tx("Spending beyond the limit"),
         tx("Changing a locked check"),
         ...(delegation.landing?.type === "pullRequest" ? [tx("Opening each pull request")] : []),
-        ...delegation.alwaysAsk.map((a) => tx(a)),
+        ...delegation.alwaysAsk.map(worded),
       ].map((item, i) => (
         // oxlint-disable-next-line react/no-array-index-key -- a fixed list
         <li key={i}>

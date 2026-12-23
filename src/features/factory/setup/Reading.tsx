@@ -6,6 +6,7 @@ import { t, tx, useTx } from "@/platform/i18n";
 import type { FoundTask, Setup, Source, SourceState } from "@/platform/ipc";
 import { Button, Checkbox, Icon, Input, ProgressBar, Spinner, T } from "@/ui";
 import { bytes } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { Note } from "../shared/ui";
 import { Foot, Head, Section } from "./parts";
 import { cancelReading, editSetup, startSetup, useSetup } from "./store";
@@ -215,7 +216,9 @@ export function Reading({ setup, onBackground }: { setup: Setup; onBackground: (
                   <li key={u.what}>
                     <Icon name="branch" size={14} />
                     <span className={`${styles.grow} ${styles.clip} ${styles.mono}`}>{u.what}</span>
-                    <span className={styles.muted}>{u.bytes === null ? u.why : `${u.why}, ${bytes(u.bytes)}`}</span>
+                    <span className={styles.muted}>
+                      {u.bytes === null ? worded(u.why) : `${worded(u.why)}, ${bytes(u.bytes)}`}
+                    </span>
                   </li>
                 ))}
               </ul>

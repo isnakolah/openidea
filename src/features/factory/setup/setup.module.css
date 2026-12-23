@@ -620,11 +620,6 @@ kbd.key {
   font-style: normal;
 }
 
-.fileName {
-  flex: none;
-  width: 118px;
-}
-
 .preview {
   height: 460px;
   margin: 0;

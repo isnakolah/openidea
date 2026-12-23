@@ -2,6 +2,7 @@
 import type { Decision, Member, Message, PassedOn } from "@/platform/ipc";
 import { lead } from "../board/model";
 import { answerWord } from "../shared/decide";
+import { worded } from "../shared/hostWords";
 
 export type Said =
   | { kind: "you" | "them"; id: string; atMs: number; message: Message }
@@ -52,7 +53,12 @@ export function talkOf(
       const d = asked.get(m.decision);
       if (!d || d.state !== "answered" || d.task !== null || met.has(d.id)) continue;
       met.add(d.id);
-      out.push({ kind: "answered", id: `answer:${id}`, question: d.question, answer: words.get(d.id) ?? answerOf(d) });
+      out.push({
+        kind: "answered",
+        id: `answer:${id}`,
+        question: worded(d.question),
+        answer: words.get(d.id) ?? answerOf(d),
+      });
     } else if (m.author === "You") {
       if (m.kind === "text" || m.kind === "handoff" || m.kind === "round")
         out.push({ kind: "you", id, atMs, message: m });

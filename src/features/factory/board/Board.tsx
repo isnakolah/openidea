@@ -18,6 +18,7 @@ import { AgentsBarProvider } from "@/workbench/AgentsBar";
 import { usePaneShown } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
 import { useNow } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { FactoryRow, Note, stateWord } from "../shared/ui";
 import { Unread } from "../shared/Unread";
 import { act, useFactory } from "../store";
@@ -479,7 +480,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     if (l.held && !fixed && !leadAway(factory))
       return (
         <p className={styles.held}>
-          <b>{tx("Held.")}</b> {l.held}
+          <b>{tx("Held.")}</b> {worded(l.held)}
         </p>
       );
     return null;

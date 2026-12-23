@@ -5,6 +5,7 @@ import type { CleanupLine, CleanupReceipt, FactorySnapshot, UsageDay, UsageKind 
 import { Button, Dialog, EmptyState, Icon, Spinner, T, tooltipAttrs } from "@/ui";
 import { factoryClient } from "../client";
 import { bytes, day, dollars, when } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { LinkedText, Tag } from "../shared/ui";
 import { useFactory } from "../store";
 import { openTaskSubView } from "../task/taskViews";
@@ -241,8 +242,8 @@ function Lost({ title, icon, lines }: { title: string; icon: string; lines: read
         {lines.map((l) => (
           <li key={`${l.what}:${l.why}`}>
             <Icon name={icon} size={14} />
-            <span className={styles.what}>{l.what}</span>
-            <span className={styles.why}>{l.why}</span>
+            <span className={styles.what}>{worded(l.what)}</span>
+            <span className={styles.why}>{worded(l.why)}</span>
             {l.bytes !== null && <span className={styles.muted}>{bytes(l.bytes)}</span>}
           </li>
         ))}

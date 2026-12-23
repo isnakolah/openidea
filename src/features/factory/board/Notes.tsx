@@ -6,6 +6,7 @@ import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, IconButton } from "@/ui";
 import { clock, restartedName } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { Note } from "../shared/ui";
 import { act, refreshFactory, refused, useFactory } from "../store";
 import { Synced } from "./Inspecting";
@@ -101,7 +102,8 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
             </Button>
           }
         >
-          <b>{tx("The factory is paused.")}</b> {factory.pausedReason ?? tx("Every step so far is saved.")}
+          <b>{tx("The factory is paused.")}</b>{" "}
+          {factory.pausedReason ? worded(factory.pausedReason) : tx("Every step so far is saved.")}
         </Note>
       )}
     </div>

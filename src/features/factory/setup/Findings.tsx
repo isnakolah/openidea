@@ -6,6 +6,7 @@ import { tx, useTx } from "@/platform/i18n";
 import type { Correction, CorrectionKind, FoundTask, Setup, TaskPriority, TaskSize } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Icon, Input, Select, T } from "@/ui";
+import { worded } from "../shared/hostWords";
 import { SizeTag, Tag } from "../shared/ui";
 import { Facts, Foot, Head, LinkButton, Section } from "./parts";
 import { foundWord } from "./Reading";
@@ -56,7 +57,7 @@ export function Findings({ setup }: { setup: Setup }) {
     <div key={c.id} className={styles.fix} data-shown={current === c.id || undefined}>
       <button type="button" className={styles.fixText} aria-current={current === c.id} onClick={() => show(c.id)}>
         <b>{names(setup, c)}</b>
-        <span>{c.question}</span>
+        <span>{worded(c.question)}</span>
       </button>
       {end}
     </div>
@@ -233,13 +234,13 @@ function Ask({ setup, correction: c }: { setup: Setup; correction: Correction })
           <T>Needs your answer</T>
         </span>
       )}
-      <h3>{c.question}</h3>
+      <h3>{worded(c.question)}</h3>
       {rows.every(([label]) => label !== null) ? (
         <Facts rows={rows.map(([label, text]) => [label!, text])} />
       ) : (
         <ul>
           {rows.map(([label, text]) => (
-            <li key={text}>{label ? `${label}: ${text}` : text}</li>
+            <li key={text}>{label ? `${label}: ${text}` : worded(text)}</li>
           ))}
         </ul>
       )}

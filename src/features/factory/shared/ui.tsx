@@ -7,6 +7,7 @@ import type { LeadChange, Member, Role, TaskPriority, TaskSize, TaskState } from
 import { Icon, tooltipAttrs } from "@/ui";
 import { AgentsBar } from "@/workbench/AgentsBar";
 import { useFactory } from "../store";
+import { worded, wordedRow } from "./hostWords";
 import { memberWord } from "./mentions";
 import { codeName } from "./proof-name";
 import { RoleFace } from "./RoleFace";
@@ -112,7 +113,7 @@ export function ChangeRows({ change }: { change: Pick<LeadChange, "before" | "af
         <p key={`was ${i}`} className={styles.was}>
           <span aria-hidden="true">−</span>
           <del aria-label={tx("Before")}>
-            <LinkedText>{line}</LinkedText>
+            <LinkedText>{wordedRow(line)}</LinkedText>
           </del>
         </p>
       ))}
@@ -121,7 +122,7 @@ export function ChangeRows({ change }: { change: Pick<LeadChange, "before" | "af
         <p key={`is ${i}`} className={was.length ? styles.is : styles.plain}>
           {was.length > 0 && <span aria-hidden="true">+</span>}
           <ins aria-label={tx("After")}>
-            <LinkedText>{line}</LinkedText>
+            <LinkedText>{wordedRow(line)}</LinkedText>
           </ins>
         </p>
       ))}
@@ -220,7 +221,10 @@ export function TaskRef({ id, title }: { id: number; title?: string }) {
 export const codeInFull = (code: string) => (codeName(code) === code ? {} : tooltipAttrs(code, undefined, true));
 
 /** Text with its `code` set as code: the agents write that way. */
-export function CodeText({ children }: { children: string }) {
+export function CodeText({ children: text }: { children: string }) {
+  // The factory's own words follow the language.
+  useTx();
+  const children = worded(text);
   if (!children.includes("`")) return children;
   return children.split(/`([^`\n]+)`/).map((part, i) =>
     i % 2 === 0 ? (
@@ -236,9 +240,9 @@ export function CodeText({ children }: { children: string }) {
 
 /** Text with its `code` set as code and its #42 turned into links. `names`: it is about the team's members. */
 export function LinkedText({ children: text, names }: { children: string; names?: boolean }) {
-  // "The team" follows the language.
+  // "The team" and the factory's own words follow the language.
   useTx();
-  const children = names ? text : inOneVoice(text);
+  const children = names ? worded(text) : inOneVoice(text);
   if (!children.includes("`")) return <Links>{children}</Links>;
   return children.split(/(`[^`\n]+`)/).map((part, i) => {
     const Part = i % 2 === 0 ? Links : CodeText;
