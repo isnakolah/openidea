@@ -47,6 +47,11 @@
   font-size: var(--fs-ui);
 }
 
+/* Its dialog is over it, also where the window has no room for both. */
+.popup[data-popup].behind {
+  z-index: calc(var(--z-dialog) - 1);
+}
+
 .popup > * {
   flex: none;
 }
@@ -159,6 +164,10 @@
   background: var(--fg-strong);
 }
 
+.mark[data-pace] {
+  background: var(--fg-secondary);
+}
+
 .value,
 .edit,
 .plan {
@@ -172,7 +181,8 @@
 }
 
 .value {
-  margin-inline-end: -4px;
+  min-width: 104px;
+  margin-inline: -4px;
   padding: 2px 4px;
   border: 0;
   border-radius: var(--radius-small);
@@ -223,8 +233,8 @@
 .legend {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 24px;
+  gap: var(--space-3);
+  min-height: 22px;
   color: var(--fg-muted);
   font-size: var(--fs-tiny);
 }
@@ -237,13 +247,21 @@
 }
 
 .legend i {
-  width: 9px;
+  width: 8px;
   height: 6px;
+}
+
+.legend .reserved {
+  width: 10px;
 }
 
 .legend .mark {
   width: 1.5px;
   height: 10px;
+}
+
+.legend .cleanUp {
+  font-size: var(--fs-tiny);
 }
 
 /* What waits, and what is asked */
@@ -319,7 +337,7 @@
 }
 
 .parts th:nth-child(2) {
-  width: 56px;
+  width: 52px;
 }
 
 .parts th:nth-child(n + 3) {
@@ -327,6 +345,7 @@
 }
 
 .parts th:first-child {
+  padding-inline-end: 10px;
   text-align: start;
 }
 
@@ -348,6 +367,8 @@
 .face {
   display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
 }
@@ -406,8 +427,47 @@
   flex: 1;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-0-5);
   min-width: 0;
+}
+
+.today {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-0-5);
+}
+
+.today > strong {
+  margin-inline-end: 4px;
+}
+
+/* In the sentence, where the other numbers have a column. */
+.today > .value {
+  min-width: 0;
+  margin-inline: 0;
+  padding-inline: 2px;
+  color: var(--fg-muted);
+}
+
+.today > .value:hover {
+  color: var(--fg);
+}
+
+.today > .edit {
+  min-width: 0;
+  margin-inline-start: 4px;
+}
+
+/* All of the row for one bar. */
+.whole {
+  display: flex;
+  align-items: center;
+  height: 12px;
+}
+
+.more {
+  display: flex;
+  margin-top: 6px;
 }
 
 .spend strong {

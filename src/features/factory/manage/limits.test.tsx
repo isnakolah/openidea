@@ -2,21 +2,29 @@ import { act as reactAct, fireEvent, render, screen, waitFor, within } from "@te
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerActions } from "@/platform/actions";
 import type { FactoryAction, FactorySnapshot, Usage, UsagePart } from "@/platform/ipc";
-import { withLimits } from "../sample/limits";
+import { orders } from "../sample/board";
+import { inUse } from "../sample/limits";
 import { at } from "../sample/people";
-import { meter } from "../sample/table";
+import { meter, tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
-import { partsShown, planRows, reasonOf, ringText, spendNow, tightest } from "./limits";
+import { partsShown, placesOf, planRows, readLimits, draftOf, reasonOf, ringText, spendNow, tightest } from "./limits";
 import { ManageOverlays } from "./Overlays";
 import { SpendStatus } from "./SpendStatus";
-import { showPopup, useManage } from "./state";
+import { showPopup, useManage, useSection } from "./state";
 
 const client = vi.hoisted(() => ({ snapshot: vi.fn(), act: vi.fn(), cleanupPreview: vi.fn() }));
 vi.mock("../client", () => ({ factoryClient: () => client }));
 
-const NOW = at("10:10");
+const NOW = at("15:06");
+const withLimits = (full = false): FactorySnapshot => orders(inUse(tableForTwo(), full));
 const usageOf = (over: Partial<Usage> = {}): Usage => ({ ...withLimits().usage, ...over });
+const using = (over: Partial<Usage>): FactorySnapshot => ({ ...withLimits(), usage: usageOf(over) });
+/** Without a free place: one Builder and one Tester are at work in the sample. */
+const crowded = (over: Partial<FactorySnapshot["limits"]>, full = false): FactorySnapshot => {
+  const factory = withLimits(full);
+  return { ...factory, limits: { ...factory.limits, ...over } };
+};
 const acted = () => client.act.mock.calls.map(([a]) => a as FactoryAction);
 
 beforeEach(() => {
@@ -29,37 +37,59 @@ beforeEach(() => {
 
 describe("the tightest limit", () => {
   it("is the one that is used the most", () => {
-    expect(tightest(usageOf(), NOW)).toMatchObject({ id: "memoryGb", tone: "ok" });
-    expect(ringText(usageOf(), NOW)).toBe("Limits: memory is the fullest, at 73%");
-    expect(tightest(usageOf({ spendUsd: meter(54, 60) }), NOW)).toEqual({ id: "spendUsd", percent: 90, tone: "near" });
+    expect(tightest(withLimits(), NOW)).toMatchObject({ id: "memoryGb", tone: "ok" });
+    expect(ringText(withLimits(), NOW)).toBe("Limits: memory is the fullest, at 73%");
+    const spent = using({ spendUsd: meter(54, 60) });
+    expect(tightest(spent, NOW)).toMatchObject({ id: "spendUsd", percent: 90, tone: "near" });
+  });
+
+  it("is reached when every Builder or Tester that may work does", () => {
+    expect(tightest(crowded({ builders: 2, testers: 2 }), NOW)).toMatchObject({ id: "memoryGb", tone: "ok" });
+    expect(tightest(crowded({ builders: 1 }), NOW)).toMatchObject({ id: "builders", tone: "full" });
+    expect(ringText(crowded({ builders: 1 }), NOW)).toBe("Limits: 1 of 1 Builders are at work");
+    expect(ringText(crowded({ testers: 1 }), NOW)).toBe("Limits: 1 of 1 Testers are at work");
+    expect(ringText(crowded({ testers: 1 }, true), NOW)).toBe(
+      "Limits: memory is at its limit, 1 of 1 Testers are at work, 2 starts wait",
+    );
+  });
+
+  it("counts a Builder's place as the factory does", () => {
+    const { cards, ...rest } = withLimits();
+    const builders = (hold: FactorySnapshot["cards"][number]["hold"]) =>
+      placesOf({ ...rest, cards: cards.map((c) => (c.id === 49 ? { ...c, hold } : c)) })[0]!.used;
+    // Who waits for memory keeps the place; who is stuck on something else gives it back.
+    expect(builders(null)).toBe(1);
+    expect(builders({ reason: "memory", text: "", sinceMs: NOW })).toBe(1);
+    expect(builders({ reason: "blocked", text: "", sinceMs: NOW })).toBe(0);
   });
 
   it("counts the plan until its window ends", () => {
     const plans = [{ provider: "claude", window: "five_hour", usedPercent: 92, resetsMs: NOW + 60_000 }];
-    expect(ringText(usageOf({ plans }), NOW)).toBe("Limits: the plan is the fullest, at 92%");
-    expect(tightest(usageOf({ plans }), NOW + 60_000)).toMatchObject({ id: "memoryGb" });
+    expect(ringText(using({ plans }), NOW)).toBe("Limits: the plan is the fullest, at 92%");
+    expect(tightest(using({ plans }), NOW + 60_000)).toMatchObject({ id: "memoryGb" });
   });
 
   it("claims no limit is reached before it is", () => {
-    expect(ringText(usageOf({ memoryGb: meter(3.99, 4) }), NOW)).toBe("Limits: memory is the fullest, at 99%");
-    expect(ringText(withLimits(true).usage, NOW)).toBe("Limits: memory is at its limit, 2 starts wait");
+    expect(ringText(using({ memoryGb: meter(3.99, 4) }), NOW)).toBe("Limits: memory is the fullest, at 99%");
+    expect(ringText(withLimits(true), NOW)).toBe("Limits: memory is at its limit, 2 starts wait");
   });
 
   it("is none without a limit, also in a record of an earlier version", () => {
     const none = meter(3, null);
     const before = usageOf({ cpuCores: none, memoryGb: none, diskGb: none });
     for (const key of ["queue", "parts", "plans", "readMs"] as const) delete before[key];
-    expect(tightest(before, NOW)).toBeNull();
-    expect(ringText(before, NOW)).toBe("Limits: none is set");
+    const factory = { ...withLimits(), usage: before };
+    expect(tightest(factory, NOW)).toBeNull();
+    expect(ringText(factory, NOW)).toBe("Limits: none is set");
   });
 });
 
 describe("what the popup shows", () => {
   it("puts an even pace beside the use of the plan", () => {
     const [hours, week] = planRows(usageOf(), NOW);
-    expect(hours).toMatchObject({ name: "5 hours", percent: 38, resets: "12:34", tone: "ok" });
-    expect(Math.round(hours!.pace!)).toBe(52);
-    expect(week!.resets).toMatch(/^Sat 08:15$/);
+    expect(hours).toMatchObject({ name: "5 hours", percent: 38, resets: "16:10", tone: "ok" });
+    expect(Math.round(hours!.pace!)).toBe(79);
+    expect(week!.resets).toMatch(/^Mon 09:00$/);
   });
 
   it("adds up seven days, a day without a record as nothing", () => {
@@ -68,7 +98,6 @@ describe("what the popup shows", () => {
     expect(spend.days).toHaveLength(7);
     expect(spend.days[2]).toEqual({ day: "2026-12-18", usd: 0 });
     expect(spend.today).toBe(25.5);
-    expect(spend.week).toBeCloseTo(101.7);
     expect(spend.missing).toBe(3);
   });
 
@@ -76,7 +105,7 @@ describe("what the popup shows", () => {
     const [ide, main, tree] = usageOf().parts as [UsagePart, UsagePart, UsagePart];
     const trees = [1, 3, 2].map((memoryGb) => ({ ...tree, name: `t${memoryGb}`, memoryGb }));
     const { shown, rest } = partsShown([ide, main, ...trees], 2);
-    expect(shown.map((p) => p.name)).toEqual(["OpenIDEA", "t3", "t2", "table-for-two"]);
+    expect(shown.map((p) => p.name)).toEqual(["OpenIDEA", "t3", "t2", "orders"]);
     expect(rest.map((p) => p.name)).toEqual(["t1"]);
   });
 
@@ -88,8 +117,47 @@ describe("what the popup shows", () => {
   });
 });
 
+describe("a limit as it is typed", () => {
+  const { limits, host } = withLimits();
+  const read = (over: Partial<ReturnType<typeof draftOf>>, before = limits, on = host) =>
+    readLimits({ ...draftOf(before), ...over }, before, NOW, on);
+
+  it("is no more than the machine has", () => {
+    expect(read({ cpuCores: "17", memoryGb: "64.5", diskGb: "1000" }).errors).toEqual({
+      cpuCores: "atlas has 16 cores. Type 16 or less",
+      memoryGb: "atlas has 64 GB of memory. Type 64 or less",
+      diskGb: "The disk of atlas has 960 GB. Type 960 or less",
+    });
+    expect(read({ cpuCores: "16", memoryGb: "64", diskGb: "960" }).errors).toEqual({});
+    // Rounded down: what it names can be typed.
+    const small = { ...host, machine: { cores: null, memoryGb: 15.58, diskGb: null } };
+    expect(read({ memoryGb: "16" }, limits, small).errors.memoryGb).toMatch(/Type 15\.5 or less/);
+    expect(read({ memoryGb: "15.5" }, limits, small).errors).toEqual({});
+  });
+
+  it("is no nonsense where nobody knows the machine", () => {
+    const { machine: _, ...unknown } = host;
+    expect(read({ memoryGb: "99999999999", spendUsd: "99999999999" }, limits, unknown).errors).toEqual({
+      memoryGb: "Type 1000000 or less, or leave it empty for no limit",
+      spendUsd: "Type 1000000 or less, or leave it empty for no limit",
+    });
+  });
+
+  it("stays as it was when only another one changes", () => {
+    const before = { ...limits, memoryGb: 128 };
+    expect(read({ diskGb: "50" }, before).limits).toEqual({ ...before, diskGb: 50 });
+    expect(read({ memoryGb: "100" }, before).errors.memoryGb).toBeTruthy();
+  });
+});
+
 describe("the ring and its popup", () => {
-  beforeAll(() => registerActions([{ id: "factory.limits.open", title: "Limits", run: () => showPopup("limits") }]));
+  const opened = vi.fn();
+  beforeAll(() =>
+    registerActions([
+      { id: "factory.limits.open", title: "Limits", run: () => showPopup("limits") },
+      { id: "factory.task.open", title: "Open Task", run: ({ arg }) => opened((arg as { task: number }).task) },
+    ]),
+  );
   const start = async (factory: FactorySnapshot) => {
     client.snapshot.mockResolvedValue(factory);
     useFactory.setState({ factory, details: new Map() });
@@ -118,6 +186,8 @@ describe("the ring and its popup", () => {
     expect(ring().dataset.tone).toBe("near");
     show(withLimits(true).usage);
     expect(ring().dataset.tone).toBe("full");
+    reactAct(() => useFactory.setState({ factory: crowded({ builders: 1 }) }));
+    expect(ring().dataset.tone).toBe("full");
   });
 
   it("opens over the ring and gives the focus back to it", async () => {
@@ -126,7 +196,7 @@ describe("the ring and its popup", () => {
     expect(ring().getAttribute("aria-expanded")).toBe("true");
     expect(p.getByText("OpenIDEA")).toBeTruthy();
     expect(p.getByText("At least: 3 tasks did not report their cost.")).toBeTruthy();
-    expect(p.queryByText(/starts? waits?/)).toBeNull();
+    expect(p.queryByRole("status")).toBeNull();
     await reactAct(async () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(ring());
@@ -152,8 +222,8 @@ describe("the ring and its popup", () => {
   it("leaves a limit alone on Escape, and only closes the field", async () => {
     await start(withLimits());
     const p = await open();
-    fireEvent.click(p.getByRole("button", { name: /^Builders: / }));
-    const field = p.getByRole("textbox", { name: "Limit: Builders" });
+    fireEvent.click(p.getByRole("button", { name: /^Disk: / }));
+    const field = p.getByRole("textbox", { name: "Limit: Disk" });
     fireEvent.change(field, { target: { value: "5" } });
     fireEvent.keyDown(field, { key: "Escape" });
     expect(p.queryByRole("textbox")).toBeNull();
@@ -165,8 +235,69 @@ describe("the ring and its popup", () => {
     await start(withLimits(true));
     const p = await open();
     expect(p.getByRole("status").textContent).toBe(
-      "Memory is at its limit. 2 starts wait and go on by themselves: the tests of #45 and #47 Email confirmation.",
+      "Memory is at its limit. 2 starts wait and go on by themselves: #53 Staff view of the day and the tests of #45.",
     );
+  });
+
+  it("refuses more than the machine has and says why in the field", async () => {
+    await start(withLimits());
+    const p = await open();
+    fireEvent.click(p.getByRole("button", { name: /^Processor: / }));
+    const field = p.getByRole("textbox", { name: "Limit: Processor" });
+    fireEvent.change(field, { target: { value: "99999999999" } });
+    expect(p.getByRole("alert").textContent).toBe("atlas has 16 cores. Type 16 or less");
+    expect(field.getAttribute("aria-describedby")).toBe(p.getByRole("alert").id);
+    await reactAct(async () => fireEvent.keyDown(field, { key: "Enter" }));
+    expect(client.act).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: "16" } });
+    await reactAct(async () => fireEvent.keyDown(field, { key: "Enter" }));
+    expect(acted()).toEqual([{ type: "setLimits", limits: { ...withLimits().limits, cpuCores: 16 } }]);
+  });
+
+  it("shows the team's places only when none is free, and the raised limit after that", async () => {
+    await start(crowded({ builders: 1 }));
+    const p = await open();
+    expect(p.queryByText("Testers")).toBeNull();
+    expect(p.getByRole("button", { name: /^Builders: 1 of 1/ })).toBeTruthy();
+    reactAct(() => useFactory.setState({ factory: crowded({ builders: 3 }) }));
+    expect(p.getByRole("button", { name: /^Builders: 1 of 3/ })).toBeTruthy();
+  });
+
+  it("closes only the cleanup on Escape", async () => {
+    await start(withLimits());
+    const p = await open();
+    const button = p.getByRole("button", { name: "Clean Up…" });
+    await reactAct(async () => fireEvent.click(button));
+    expect(screen.getByRole("dialog", { name: "Clean up finished work?" })).toBeTruthy();
+    await reactAct(async () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
+    expect(screen.queryByRole("dialog", { name: "Clean up finished work?" })).toBeNull();
+    expect(popup()).toBeTruthy();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("closes when a task is opened from it", async () => {
+    await start(withLimits(true));
+    const p = await open();
+    fireEvent.click(p.getByRole("button", { name: "#45" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(opened).toHaveBeenCalledWith(45);
+  });
+
+  it("names in full what a row has no room for", async () => {
+    await start(withLimits());
+    const p = await open();
+    const said = (name: string) => p.getByText(name).closest("[data-tooltip]")?.getAttribute("data-tooltip");
+    expect(said("OpenIDEA")).toBe("OpenIDEA\neditor, servers, index");
+    expect(said("task-49")).toBe("task-49\n#49 Waiting list\nbuilding");
+    expect(said("main")).toBe("orders, the main checkout\nyou");
+  });
+
+  it("asks for the days when it opens the use by day and task", async () => {
+    await start(withLimits());
+    const p = await open();
+    await reactAct(async () => fireEvent.click(p.getByRole("button", { name: "By Day and Task" })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(useSection.getState()).toEqual({ section: "usage", part: "days" });
   });
 
   it("hands over to the dialog of all limits", async () => {

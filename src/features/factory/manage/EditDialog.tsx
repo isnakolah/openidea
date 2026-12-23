@@ -64,7 +64,7 @@ function LimitsForm({ value, host, save }: Extract<EditRequest, { what: "limits"
   const id = useId();
   const usage = useFactory((s) => s.factory?.usage ?? null);
   const [draft, setDraft] = useState(() => draftOf(value));
-  const { limits, errors } = readLimits(draft, value, now());
+  const { limits, errors } = readLimits(draft, value, now(), host);
   const field = (key: keyof LimitsDraft, name: string, unit: string, hint: string, type = "text") => (
     <div className={styles.field}>
       <label htmlFor={`${id}${key}`}>{tx(name)}</label>
@@ -240,7 +240,7 @@ function DelegationForm({ value, save }: Extract<EditRequest, { what: "delegatio
   );
   return (
     <FormDialog<Delegation>
-      title="What the Lead may decide"
+      title="What the Lead May Decide"
       width={600}
       value={problem ? null : { ...next, goal: next.goal.trim() }}
       save={save}

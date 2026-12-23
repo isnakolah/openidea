@@ -1,6 +1,7 @@
 /** What the computer, the plan and the money still give, over the ring in the status bar. */
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { useTx } from "@/platform/i18n";
+import { Fragment, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import clsx from "clsx";
+import { t, useTx } from "@/platform/i18n";
 import type { CleanupReceipt, Decision, FactorySnapshot, UsagePart } from "@/platform/ipc";
 import { Button, Icon, IconButton, Input, Popup, T, tooltipAttrs, type PopupAnchor } from "@/ui";
 import { factoryClient } from "../client";
@@ -14,6 +15,7 @@ import {
   limitsRing,
   meterRows,
   partsShown,
+  placesOf,
   planRows,
   queueText,
   readLimits,
@@ -25,7 +27,8 @@ import {
   type Tone,
 } from "./limits";
 import { LinkButton } from "./parts";
-import { change, editNow, openSection, showPopup, useManage } from "./state";
+import { change, editNow, openSection, showPopup } from "./state";
+import { CleanupDialog } from "./Usage";
 import styles from "./limits.module.css";
 
 const close = () => showPopup(null);
@@ -36,8 +39,6 @@ function leave(open: () => unknown) {
   close();
   void open();
 }
-
-const cleanUp = () => leave(() => useManage.setState({ cleaning: true }));
 
 /** The question a full disk makes; its id names the limit it is about. */
 const isAboutDisk = (d: Pick<Decision, "id" | "kind">) => d.kind === "limit" && d.id.startsWith("limit-disk-");
@@ -60,7 +61,16 @@ function useReclaimable(asked: boolean, revision: number): CleanupReceipt | null
   return asked ? preview : null;
 }
 
-function LimitRequest({ decision, revision }: { decision: Decision; revision: number }) {
+/** Opens a dialog and leaves the focus on what opened it: WebKit doesn't focus a clicked button. */
+type OpenDialog = (e: MouseEvent<HTMLElement>) => void;
+
+interface LimitRequestProps {
+  decision: Decision;
+  revision: number;
+  cleanUp: OpenDialog;
+}
+
+function LimitRequest({ decision, revision, cleanUp }: LimitRequestProps) {
   const tx = useTx();
   const no = declining(decision.options);
   const free = useReclaimable(isAboutDisk(decision), revision)?.freedBytes ?? 0;
@@ -114,37 +124,38 @@ interface BarProps {
   held?: number;
   /** The most of today, or where an even pace would be. */
   mark?: number | null;
+  /** The mark is a pace, which is quieter than a peak. */
+  pace?: boolean;
   tone?: Tone;
 }
 
 /** The numbers beside it say the same in words. */
-function Bar({ percent, held = 0, mark = null, tone = "ok" }: BarProps) {
+function Bar({ percent, held = 0, mark = null, pace, tone = "ok" }: BarProps) {
   return (
     <span className={styles.bar} data-tone={tone} aria-hidden="true">
       <i className={styles.used} style={{ width: width(percent) }} />
       {held > 0 && <i className={styles.reserved} style={{ width: width(Math.min(held, 100 - percent)) }} />}
-      {mark !== null && <i className={styles.mark} style={{ left: width(mark) }} />}
+      {mark !== null && <i className={styles.mark} data-pace={pace ? "" : undefined} style={{ left: width(mark) }} />}
     </span>
   );
 }
 
-interface LimitRowProps {
+interface LimitProps {
   factory: FactorySnapshot;
   field: Exclude<Field, "review">;
   name: string;
   value: string;
   tip: string;
   unit?: string;
-  /** Without a limit there is nothing to fill. */
-  bar?: BarProps;
 }
 
-/** A limit with its use. The number is a button that turns into the field of the limit. */
-function LimitRow({ factory, field, name, value, tip, unit, bar }: LimitRowProps) {
+/** The number of a limit: a button that turns into the field of the limit, and what to say below it. */
+function useLimit({ factory, field, name, value, tip, unit }: LimitProps): { control: ReactNode; note: ReactNode } {
   const tx = useTx();
-  const { limits } = factory;
+  const id = useId();
+  const { limits, host } = factory;
   const [draft, setDraft] = useState<string | null>(null);
-  const [refused, setRefused] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
   const saving = useRef(false);
   const refocus = useRef(false);
   const label = tx(name);
@@ -152,101 +163,108 @@ function LimitRow({ factory, field, name, value, tip, unit, bar }: LimitRowProps
   const end = (focus: boolean) => {
     refocus.current = focus;
     setDraft(null);
-    setRefused(null);
+    setRefused(false);
   };
-  const read = draft === null ? null : readLimits({ ...draftOf(limits), [field]: draft }, limits, now());
+  const read = draft === null ? null : readLimits({ ...draftOf(limits), [field]: draft }, limits, now(), host);
   const save = async (focus: boolean) => {
     if (!read || saving.current) return;
-    const { limits: wanted, errors } = read;
-    if (!wanted) {
-      // Left with something that is no limit: nothing was changed.
-      if (!focus) return end(false);
-      return setRefused(errors[field] ?? tx("This was not saved. Your changes are still here."));
-    }
+    const { limits: wanted } = read;
+    // Left with something that is no limit: nothing was changed.
+    if (!wanted) return focus ? undefined : end(false);
     if (wanted[field] === limits[field]) return end(focus);
     saving.current = true;
     const saved = await change({ type: "setLimits", limits: wanted });
     saving.current = false;
     if (saved) end(focus);
-    else setRefused(tx("This was not saved. Your changes are still here."));
+    else setRefused(true);
   };
   const effect = read?.limits && read.limits[field] !== limits[field] ? consequences(read.limits, factory.usage) : [];
-  const note = refused ?? effect.find((line) => line.startsWith(label)) ?? null;
+  const problem = refused ? tx("This was not saved. Your changes are still here.") : (read?.errors[field] ?? null);
+  const said = problem ?? effect.find((line) => line.startsWith(label)) ?? null;
 
+  const control =
+    draft === null ? (
+      <button
+        type="button"
+        ref={(el) => {
+          if (!el || !refocus.current) return;
+          refocus.current = false;
+          el.focus();
+        }}
+        className={styles.value}
+        aria-label={tx`${label}: ${value}. Change the limit`}
+        onClick={() => setDraft(draftOf(limits)[field])}
+        {...tooltipAttrs(`${tip}\n${tx("Click to change the limit")}`, undefined, true)}
+      >
+        {value}
+      </button>
+    ) : (
+      <span className={styles.edit}>
+        {field === "spendUsd" && <span>$</span>}
+        <Input
+          autoFocus
+          autoSelect
+          inputMode="decimal"
+          aria-label={tx`Limit: ${label}`}
+          aria-describedby={said ? id : undefined}
+          aria-invalid={problem !== null}
+          value={draft}
+          invalid={problem !== null}
+          placeholder={field === "builders" || field === "testers" ? undefined : tx("No limit")}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setRefused(false);
+          }}
+          onBlur={() => void save(false)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void save(true);
+            } else if (e.key === "Escape") {
+              // Only the field: the popup stays.
+              e.stopPropagation();
+              e.preventDefault();
+              end(true);
+            }
+          }}
+        />
+        {unit && <span>{unit}</span>}
+      </span>
+    );
+  const note = said && (
+    <p id={id} className={styles.note} role={problem ? "alert" : "status"} data-refused={problem ? "" : undefined}>
+      {said}
+    </p>
+  );
+  return { control, note };
+}
+
+/** A limit with its use. Without a limit there is nothing to fill. */
+function LimitRow({ bar, ...limit }: LimitProps & { bar?: BarProps }) {
+  const tx = useTx();
+  const { control, note } = useLimit(limit);
   return (
     <>
-      <div className={styles.row} {...tooltipAttrs(tip, undefined, true)}>
-        <span className={styles.name}>{label}</span>
+      <div className={styles.row} {...tooltipAttrs(limit.tip, undefined, true)}>
+        <span className={styles.name}>{tx(limit.name)}</span>
         {bar ? <Bar {...bar} /> : <span className={styles.grow} />}
-        {draft === null ? (
-          <button
-            type="button"
-            ref={(el) => {
-              if (!el || !refocus.current) return;
-              refocus.current = false;
-              el.focus();
-            }}
-            className={styles.value}
-            aria-label={tx`${label}: ${value}. Change the limit`}
-            onClick={() => setDraft(draftOf(limits)[field])}
-            {...tooltipAttrs(`${tip}\n${tx("Click to change the limit")}`, undefined, true)}
-          >
-            {value}
-          </button>
-        ) : (
-          <span className={styles.edit}>
-            {field === "spendUsd" && <span>$</span>}
-            <Input
-              autoFocus
-              autoSelect
-              inputMode="decimal"
-              aria-label={tx`Limit: ${label}`}
-              value={draft}
-              invalid={refused !== null}
-              placeholder={field === "builders" || field === "testers" ? undefined : tx("No limit")}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                setRefused(null);
-              }}
-              onBlur={() => void save(false)}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void save(true);
-                } else if (e.key === "Escape") {
-                  // Only the field: the popup stays.
-                  e.stopPropagation();
-                  e.preventDefault();
-                  end(true);
-                }
-              }}
-            />
-            {unit && <span>{unit}</span>}
-          </span>
-        )}
+        {control}
       </div>
-      {note && (
-        <p className={styles.note} role={refused ? "alert" : "status"} data-refused={refused ? "" : undefined}>
-          {note}
-        </p>
-      )}
+      {note}
     </>
   );
 }
 
 const UNITS: Record<string, string | undefined> = { cpuCores: "cores", memoryGb: "GB", diskGb: "GB" };
 
-/** The processor, the memory and the disk, and how many agents may run at once. */
+/** The processor, the memory and the disk, and the places in the team when none is free. */
 function Machine({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
-  const { usage, limits, host, cards } = factory;
-  const at = (state: "building" | "testing") =>
-    cards.filter((c) => c.state === state && c.hold === null && !c.mirror).length;
-  const roles = [
-    { field: "builders", name: "Builders", n: at("building"), most: limits.builders },
-    { field: "testers", name: "Testers", n: at("testing"), most: limits.testers },
-  ] as const;
+  const { usage, host } = factory;
+  const places = placesOf(factory);
+  // One that was full when the popup opened stays, so that its raised limit is seen.
+  const [full] = useState(() => places.filter((p) => p.used >= p.most).map((p) => p.id));
   return (
     <>
       {meterRows(usage, host)
@@ -276,17 +294,22 @@ function Machine({ factory }: { factory: FactorySnapshot }) {
             />
           );
         })}
-      {roles.map(({ field, name, n, most }) => (
-        <LimitRow
-          key={field}
-          factory={factory}
-          field={field}
-          name={name}
-          value={tx`${n} of ${most}`}
-          tip={tx("How many may work at once. The next task waits for a free place.")}
-          bar={{ percent: shareOf(n, most) }}
-        />
-      ))}
+      {places
+        .filter((p) => p.used >= p.most || full.includes(p.id))
+        .map(({ id, name, used, most }) => {
+          const percent = shareOf(used, most);
+          return (
+            <LimitRow
+              key={id}
+              factory={factory}
+              field={id}
+              name={name}
+              value={tx`${used} of ${most}`}
+              tip={tx("How many may work at once. The next task waits for a free place.")}
+              bar={{ percent, tone: percent >= 100 ? "full" : "ok" }}
+            />
+          );
+        })}
     </>
   );
 }
@@ -302,7 +325,8 @@ function Waiting({ factory }: { factory: FactorySnapshot }) {
   return (
     <div className={styles.wait} role="status">
       <Icon name="clock" size={12} />
-      <span>
+      {/* A task that is opened from here takes the popup's place, once its link has done so. */}
+      <span onClickCapture={(e) => (e.target as Element).closest("button") && setTimeout(close)}>
         <LinkedText>{reason}</LinkedText>{" "}
         <LinkedText>
           {n === 1
@@ -315,52 +339,48 @@ function Waiting({ factory }: { factory: FactorySnapshot }) {
 }
 
 /** Who works there and at what. */
-function PartName({ part }: { part: UsagePart }) {
+function whatOf({ place, member, role, task }: UsagePart, tx: ReturnType<typeof useTx>): string {
+  if (place === "ide") return tx("editor, servers, index");
+  if (place === "main") return member ? tx("you and the Lead") : tx("you");
+  if (role === "builder") return tx("building");
+  if (role === "tester") return tx("testing");
+  if (role === "reviewer") return tx("review");
+  if (role) return tx("at work");
+  return task === null ? tx("you") : tx("nobody at work");
+}
+
+function PartName({ part, title }: { part: UsagePart; title: string | undefined }) {
   const tx = useTx();
-  if (part.place === "ide")
-    return (
-      <>
-        <span className={styles.face}>
-          <Icon name="window-maximize" size={16} />
-        </span>
-        <span>{part.name}</span>
-        <span className={styles.what}>
-          <T>editor, servers, index</T>
-        </span>
-      </>
-    );
-  const what =
-    part.place === "main"
-      ? part.member
-        ? tx("you and the Lead")
-        : tx("you")
-      : part.role === "builder"
-        ? tx("building")
-        : part.role === "tester"
-          ? tx("testing")
-          : part.role === "reviewer"
-            ? tx("review")
-            : part.role
-              ? tx("at work")
-              : part.task === null
-                ? tx("you")
-                : tx("nobody at work");
-  const person = part.place === "main" || (part.role === null && part.task === null);
+  const { place, role, task } = part;
+  const what = whatOf(part, tx);
+  const ide = place === "ide";
+  const person = place === "main" || (role === null && task === null);
+  // The main checkout is known by that name; its folder has the project's.
+  const name = place === "main" ? "main" : part.name;
+  const about = task === null ? null : `#${task}${title ? ` ${title}` : ""}`;
+  const whole = [place === "main" ? tx`${part.name}, the main checkout` : name, about, what].filter(Boolean).join("\n");
   return (
-    <>
+    <span {...tooltipAttrs(whole, undefined, true)}>
       <span className={styles.face}>
-        {person ? <RoleFace role="person" size={16} /> : part.role && <RoleFace role={part.role} size={16} />}
+        {ide ? (
+          <Icon name="window" size={14} />
+        ) : person ? (
+          <RoleFace role="person" size={16} />
+        ) : (
+          role && <RoleFace role={role} size={16} />
+        )}
       </span>
-      <code>{part.name}</code>
-      <span className={styles.what}>{part.task === null ? what : `#${part.task} ${what}`}</span>
-    </>
+      {ide ? <span>{name}</span> : <code>{name}</code>}
+      <span className={styles.what}>{what}</span>
+    </span>
   );
 }
 
 const cell = (n: number) => String(Math.round(n * 10) / 10);
 
-function Parts({ parts }: { parts: readonly UsagePart[] }) {
+function Parts({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
+  const { parts = [] } = factory.usage;
   if (parts.length === 0) return null;
   const { shown, rest } = partsShown(parts);
   const sum = (of: (p: UsagePart) => number) => rest.reduce((n, p) => n + of(p), 0);
@@ -386,9 +406,7 @@ function Parts({ parts }: { parts: readonly UsagePart[] }) {
           // oxlint-disable-next-line react/no-array-index-key -- two worktrees can have one name
           <tr key={`${p.place}:${p.name}:${i}`}>
             <th scope="row">
-              <span>
-                <PartName part={p} />
-              </span>
+              <PartName part={p} title={factory.cards.find((c) => c.id === p.task)?.title} />
             </th>
             {numbers(p.cpuCores, p.memoryGb, p.diskGb)}
           </tr>
@@ -416,7 +434,7 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
   const several = new Set(rows.map((r) => r.provider)).size > 1;
   if (rows.length === 0) return null;
   return (
-    <section aria-label={tx("Plan")}>
+    <section aria-label={t("factory.limits.plan")}>
       {rows.map((r, i) => {
         const pace = r.pace === null ? null : Math.round(r.pace);
         const used = Math.round(r.percent);
@@ -430,7 +448,7 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
                   true,
                 )}
               >
-                {several ? tx`Plan of ${r.provider}` : tx("Plan")}
+                {several ? tx`Plan of ${r.provider}` : t("factory.limits.plan")}
               </h3>
             )}
             <div
@@ -442,7 +460,7 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
               )}
             >
               <span className={styles.name}>{r.name}</span>
-              <Bar percent={r.percent} mark={r.pace} tone={r.tone} />
+              <Bar percent={r.percent} mark={r.pace} pace tone={r.tone} />
               <span className={styles.plan}>
                 <b>{used}%</b>
                 {r.resets && tx`, resets ${r.resets}`}
@@ -470,25 +488,30 @@ function Spend({ factory }: { factory: FactorySnapshot }) {
           ? tx("At least: an agent did not report its cost.")
           : null;
   const percent = shareOf(usage.spendUsd.used, limits.spendUsd);
+  const { control, note } = useLimit({
+    factory,
+    field: "spendUsd",
+    name: "Spend",
+    value:
+      limits.spendUsd === null
+        ? tx("no limit is set")
+        : tx`${dollars(usage.spendUsd.used)} of ${dollars(limits.spendUsd)} in all`,
+    tip: `${row.more}\n${row.held}`,
+  });
   return (
     <section aria-label={tx("Spend")}>
-      <LimitRow
-        factory={factory}
-        field="spendUsd"
-        name="Spend"
-        value={limits.spendUsd === null ? tx("no limit is set") : row.use}
-        tip={`${row.more}\n${row.held}`}
-        bar={limits.spendUsd === null ? undefined : { percent, held: 0, tone: toneOf(percent) }}
-      />
+      <h3>{tx("Spend")}</h3>
+      {limits.spendUsd !== null && (
+        <div className={styles.whole}>
+          <Bar percent={percent} tone={toneOf(percent)} />
+        </div>
+      )}
       <div className={styles.spend}>
         <div>
-          <span>
-            <strong>{money(spend.today)}</strong> <T>today</T>
-            {" · "}
-            {tx`${dollars(Math.round(spend.week * 100) / 100)} in seven days`}
+          <span className={styles.today}>
+            <strong>{money(spend.today)}</strong> <T>today,</T> {control}
           </span>
           {missing && <small>{missing}</small>}
-          <LinkButton onClick={() => leave(() => openSection("usage"))}>{tx("By Day and Task")}</LinkButton>
         </div>
         <div className={styles.days} role="img" aria-label={tx("Spend of the last seven days")}>
           {spend.days.map((d) => (
@@ -499,6 +522,10 @@ function Spend({ factory }: { factory: FactorySnapshot }) {
             />
           ))}
         </div>
+      </div>
+      {note}
+      <div className={styles.more}>
+        <LinkButton onClick={() => leave(() => openSection("usage", "days"))}>{tx("By Day and Task")}</LinkButton>
       </div>
     </section>
   );
@@ -518,6 +545,11 @@ export function LimitsPopup({ factory }: { factory: FactorySnapshot }) {
     () => limitsRing.current ?? { x: window.innerWidth, y: window.innerHeight - 28 },
   );
   const asks = factory.decisions.filter((d) => d.kind === "limit" && d.state === "waiting");
+  const [cleaning, setCleaning] = useState(false);
+  const cleanUp: OpenDialog = (e) => {
+    e.currentTarget.focus();
+    setCleaning(true);
+  };
   const readAt = clock(factory.usage.readMs ?? factory.host.asOfMs);
   return (
     <Popup
@@ -525,7 +557,7 @@ export function LimitsPopup({ factory }: { factory: FactorySnapshot }) {
       anchor={anchor}
       placement="top-end"
       offset={6}
-      className={styles.popup}
+      className={clsx(styles.popup, cleaning && styles.behind)}
       style={{ left: "auto", right: 8 }}
       aria-label={tx("Limits")}
       onClose={(reason) => {
@@ -546,10 +578,10 @@ export function LimitsPopup({ factory }: { factory: FactorySnapshot }) {
         <Button size="small" variant="ghost" onClick={() => leave(() => editNow("limits"))}>
           Change…
         </Button>
-        <IconButton icon="close" size="small" title="Close" onClick={close} />
+        <IconButton icon="close" title="Close" onClick={close} />
       </header>
       {asks.map((d) => (
-        <LimitRequest key={d.id} decision={d} revision={factory.revision} />
+        <LimitRequest key={d.id} decision={d} revision={factory.revision} cleanUp={cleanUp} />
       ))}
       <Machine factory={factory} />
       <div className={styles.legend}>
@@ -557,23 +589,24 @@ export function LimitsPopup({ factory }: { factory: FactorySnapshot }) {
         <Legend of={styles.reserved}>{tx("reserved")}</Legend>
         <Legend of={styles.mark}>{tx("peak today")}</Legend>
         <span className={styles.grow} />
-        <Button size="small" variant="ghost" onClick={cleanUp}>
+        <Button size="small" variant="ghost" className={styles.cleanUp} onClick={cleanUp}>
           Clean Up…
         </Button>
       </div>
       <Waiting factory={factory} />
       <hr />
-      <Parts parts={factory.usage.parts ?? []} />
+      <Parts factory={factory} />
       <p className={styles.rule}>
         <T>
           Everything the project needs is counted: the IDE with its language servers and index, and in every worktree
-          the agents, runs, tests, builds and terminals. At a limit, new starts of the team wait in line. Nothing that
-          runs is stopped, and what you start yourself never waits.
+          the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is
+          stopped.
         </T>
       </p>
       <hr />
       <Plan factory={factory} />
       <Spend factory={factory} />
+      {cleaning && <CleanupDialog factory={factory} onClose={() => setCleaning(false)} />}
     </Popup>
   );
 }

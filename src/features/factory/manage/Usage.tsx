@@ -1,5 +1,5 @@
 /** What the factory uses now, per day and per task, and cleaning up after finished work. */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import type { CleanupLine, CleanupReceipt, FactorySnapshot, UsageDay, UsageKind } from "@/platform/ipc";
 import { Button, Dialog, EmptyState, Icon, Spinner, T, tooltipAttrs } from "@/ui";
@@ -8,9 +8,9 @@ import { bytes, day, dollars, when } from "../shared/format";
 import { LinkedText, Tag } from "../shared/ui";
 import { useFactory } from "../store";
 import { openTaskSubView } from "../task/taskViews";
-import { meterRows, receipts, type MeterRow } from "./limits";
+import { meterRows, placesOf, receipts, type MeterRow } from "./limits";
 import { Lines, Problem, Section } from "./parts";
-import { change, editNow, useManage } from "./state";
+import { change, editNow, useManage, useSection } from "./state";
 import styles from "./manage.module.css";
 
 const percent = (n: number, of: number) => `${Math.min(100, Math.max(0, (n / of) * 100))}%`;
@@ -44,12 +44,32 @@ function MeterLine({ row }: { row: MeterRow }) {
   );
 }
 
+/** How many Builders and Testers are at work of those that may be. */
+function Places({ factory }: { factory: FactorySnapshot }) {
+  const tx = useTx();
+  return placesOf(factory).map(({ id, name, used, most }) => (
+    <div key={id} className={styles.meterLine}>
+      <div>
+        <b>{tx(name)}</b>
+        <span>{tx`${used} of ${most}`}</span>
+      </div>
+      <div className={styles.bar} aria-hidden="true">
+        <i className={used >= most ? styles.full : styles.used} style={{ width: percent(used, most) }} />
+      </div>
+      <p className={styles.muted}>
+        {used >= most ? <T>The next task waits for a free place.</T> : <T>How many may work at once.</T>}
+      </p>
+    </div>
+  ));
+}
+
 export function Meters({ factory }: { factory: FactorySnapshot }) {
   return (
     <div className={styles.meters}>
       {meterRows(factory.usage, factory.host).map((row) => (
         <MeterLine key={row.id} row={row} />
       ))}
+      <Places factory={factory} />
       <div className={styles.legend}>
         <span>
           <i className={styles.used} />
@@ -251,6 +271,20 @@ export function UsageSection({ factory }: { factory: FactorySnapshot }) {
   const { usage } = factory;
   const details = useFactory((s) => s.details);
   const written = useMemo(() => receipts(details), [details]);
+  const part = useSection((s) => s.part);
+  const byDay = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (part !== "days") return;
+    useSection.setState({ part: null });
+    const el = byDay.current;
+    const land = () => el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "start" });
+    land();
+    // The editor area focuses the tab it has just opened: the focus goes on to where the link leads.
+    const host = el?.closest("[data-editor-focus]");
+    host?.addEventListener("focus", land, { once: true });
+    setTimeout(() => host?.removeEventListener("focus", land), 1000);
+  }, [part]);
   return (
     <div className={styles.pane}>
       <div className={styles.two}>
@@ -282,11 +316,11 @@ export function UsageSection({ factory }: { factory: FactorySnapshot }) {
             ))}
           </Section>
         </div>
-        <div>
-          <Costs factory={factory} />
+        <div ref={byDay} className={styles.landing} role="group" aria-label={tx("By Day and Task")} tabIndex={-1}>
           <Section title="By day">
             <Days days={usage.days} />
           </Section>
+          <Costs factory={factory} />
         </div>
       </div>
       <Section title="Record">
@@ -315,7 +349,7 @@ export function UsageSection({ factory }: { factory: FactorySnapshot }) {
 }
 
 /** What a cleanup would take, before it takes anything. */
-export function CleanupDialog({ factory }: { factory: FactorySnapshot }) {
+export function CleanupDialog({ factory, onClose: close }: { factory: FactorySnapshot; onClose: () => void }) {
   const tx = useTx();
   const { revision } = factory;
   // Of one revision only: work that ended or began meanwhile changes what can go.
@@ -332,7 +366,6 @@ export function CleanupDialog({ factory }: { factory: FactorySnapshot }) {
     return () => void (left = true);
   }, [revision]);
   const { preview = null, error = null } = looked?.at === revision ? looked : {};
-  const close = () => useManage.setState({ cleaning: false });
   const clean = async () => {
     setBusy(true);
     if (await change({ type: "cleanUp" }).catch(() => false)) close();

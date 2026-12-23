@@ -2,6 +2,7 @@
 import { tx, useI18n } from "@/platform/i18n";
 import type {
   CleanupReceipt,
+  FactoryHost,
   FactorySnapshot,
   Limits,
   Meter,
@@ -50,16 +51,44 @@ export interface ReadLimits {
   errors: Partial<Record<Field, string>>;
 }
 
-/** Reads the form. An empty field is no limit; the number of people is always needed. */
-export function readLimits(draft: LimitsDraft, before: Limits, nowMs: number): ReadLimits {
+/** No limit is above this, also where nobody knows what the machine has. */
+const MOST = 1_000_000;
+
+/** Why the machine makes a limit senseless; `null` when it has that much. */
+function beyond(field: Field, n: number, { name, machine }: FactoryHost): string | null {
+  // Rounded down, so that the number it names is one that can be typed.
+  const over = (has: number | null | undefined) => has != null && n > has && String(Math.floor(has * 10) / 10);
+  if (field === "cpuCores") {
+    const most = over(machine?.cores);
+    if (most) return tx`${name} has ${most} cores. Type ${most} or less`;
+  } else if (field === "memoryGb") {
+    const most = over(machine?.memoryGb);
+    if (most) return tx`${name} has ${most} GB of memory. Type ${most} or less`;
+  } else if (field === "diskGb") {
+    const most = over(machine?.diskGb);
+    if (most) return tx`The disk of ${name} has ${most} GB. Type ${most} or less`;
+  }
+  const most = MOST;
+  return n > most ? tx`Type ${most} or less, or leave it empty for no limit` : null;
+}
+
+/**
+ * Reads the form. An empty field is no limit; the number of people is always needed. A limit that
+ * was above what the machine has before stays until it is changed.
+ */
+export function readLimits(draft: LimitsDraft, before: Limits, nowMs: number, host: FactoryHost): ReadLimits {
   const errors: ReadLimits["errors"] = {};
-  const amount = (field: Field, whole = false): number | null => {
+  const amount = (field: "spendUsd" | "cpuCores" | "memoryGb" | "diskGb", whole = false): number | null => {
     const typed = draft[field].trim().replace(",", ".");
     if (!typed) return null;
     const n = /^\d+(\.\d+)?$/.test(typed) ? Number(typed) : NaN;
     if (!Number.isFinite(n)) errors[field] = tx("Type a number, or leave it empty for no limit");
     else if (n <= 0) errors[field] = tx("Type more than 0. To stop the work, pause the factory");
     else if (whole && !Number.isInteger(n)) errors[field] = tx("Type a whole number");
+    else {
+      const why = n === before[field] ? null : beyond(field, n, host);
+      if (why) errors[field] = why;
+    }
     return n;
   };
   const people = (field: "builders" | "testers"): number => {
@@ -184,46 +213,86 @@ export const shareOf = (used: number, limit: number | null) =>
 /** From four fifths on a limit is near. */
 export const toneOf = (percent: number): Tone => (percent >= 100 ? "full" : percent >= 80 ? "near" : "ok");
 
+interface Place {
+  id: "builders" | "testers";
+  name: string;
+  /** Who is at work now. */
+  used: number;
+  most: number;
+}
+
+/** The team's places, counted as the factory gives them out. */
+export function placesOf({ cards, members, limits }: FactorySnapshot): Place[] {
+  const taken = (reason: string | undefined) =>
+    reason !== "setAside" && reason !== "blocked" && reason !== "failedRestarts" && reason !== "missingRunner";
+  const tested = new Set(members.filter((m) => m.role === "tester").map((m) => m.task));
+  const building = cards.filter((c) => c.state === "building" && !c.mirror && taken(c.hold?.reason));
+  const testing = cards.filter((c) => c.state === "testing" && tested.has(c.id));
+  return [
+    { id: "builders", name: "Builders", used: building.length, most: limits.builders },
+    { id: "testers", name: "Testers", used: testing.length, most: limits.testers },
+  ];
+}
+
 interface Tight {
-  id: MeterRow["id"] | "plan";
+  id: MeterRow["id"] | "plan" | Place["id"];
   percent: number;
   tone: Tone;
+  /** Of a reached limit: "memory is at its limit". */
+  full: string;
+}
+
+/** Every limit with how far it is used. A place in the team says nothing until none is free. */
+function limitsNow(factory: FactorySnapshot, nowMs: number): Tight[] {
+  const { usage } = factory;
+  const all: Omit<Tight, "tone">[] = [];
+  const add = (id: MeterRow["id"], full: string) => {
+    if (usage[id].limit !== null) all.push({ id, percent: shareOf(usage[id].used, usage[id].limit), full });
+  };
+  add("memoryGb", tx("memory is at its limit"));
+  add("cpuCores", tx("the processor is at its limit"));
+  add("diskGb", tx("the disk is at its limit"));
+  add("spendUsd", tx("the spend is at its limit"));
+  const plan = Math.max(...plansNow(usage, nowMs).map((w) => w.usedPercent));
+  if (Number.isFinite(plan)) all.push({ id: "plan", percent: plan, full: tx("the plan is used up") });
+  for (const { id, used, most } of placesOf(factory)) {
+    if (used < most) continue;
+    const full =
+      id === "builders" ? tx`${used} of ${most} Builders are at work` : tx`${used} of ${most} Testers are at work`;
+    all.push({ id, percent: 100, full });
+  }
+  return all.map((limit) => ({ ...limit, tone: toneOf(limit.percent) }));
 }
 
 /** The limit that is used the most; `null` when there is none. */
-export function tightest(usage: Usage, nowMs: number): Tight | null {
-  const all: { id: Tight["id"]; percent: number }[] = (["memoryGb", "cpuCores", "diskGb", "spendUsd"] as const)
-    .filter((id) => usage[id].limit !== null)
-    .map((id) => ({ id, percent: shareOf(usage[id].used, usage[id].limit) }));
-  for (const w of plansNow(usage, nowMs)) all.push({ id: "plan", percent: w.usedPercent });
-  const top = all.reduce<(typeof all)[number] | null>((a, b) => (a && a.percent >= b.percent ? a : b), null);
-  return top && { ...top, tone: toneOf(top.percent) };
-}
+export const tightest = (factory: FactorySnapshot, nowMs: number): Tight | null =>
+  limitsNow(factory, nowMs).reduce<Tight | null>((a, b) => (a && a.percent >= b.percent ? a : b), null);
 
-/** What the ring's tooltip says: the tightest limit, and what waits. */
-export function ringText(usage: Usage, nowMs: number): string {
-  const top = tightest(usage, nowMs);
-  const said = top ? tightText(top) : tx("Limits: none is set");
-  const n = usage.queue?.length ?? 0;
+/** What the ring's tooltip says: the limits that are reached, else the tightest, and what waits. */
+export function ringText(factory: FactorySnapshot, nowMs: number): string {
+  const top = tightest(factory, nowMs);
+  const full = limitsNow(factory, nowMs).filter((l) => l.tone === "full");
+  const reached = full.map((l) => l.full).reduce((all, one) => (all ? tx`${all}, ${one}` : one), "");
+  const said = reached ? tx`Limits: ${reached}` : top ? tightText(top) : tx("Limits: none is set");
+  const n = factory.usage.queue?.length ?? 0;
   if (n === 0) return said;
   return n === 1 ? tx`${said}, 1 start waits` : tx`${said}, ${n} starts wait`;
 }
 
-function tightText({ id, percent, tone }: Tight): string {
+function tightText({ id, percent }: Tight): string {
   // Rounding must not claim a limit is reached.
   const at = Math.min(99, Math.round(percent));
-  const full = tone === "full";
   switch (id) {
     case "cpuCores":
-      return full ? tx("Limits: the processor is at its limit") : tx`Limits: the processor is the fullest, at ${at}%`;
+      return tx`Limits: the processor is the fullest, at ${at}%`;
     case "memoryGb":
-      return full ? tx("Limits: memory is at its limit") : tx`Limits: memory is the fullest, at ${at}%`;
+      return tx`Limits: memory is the fullest, at ${at}%`;
     case "diskGb":
-      return full ? tx("Limits: the disk is at its limit") : tx`Limits: the disk is the fullest, at ${at}%`;
+      return tx`Limits: the disk is the fullest, at ${at}%`;
     case "spendUsd":
-      return full ? tx("Limits: the spend is at its limit") : tx`Limits: the spend is the fullest, at ${at}%`;
-    case "plan":
-      return full ? tx("Limits: the plan is used up") : tx`Limits: the plan is the fullest, at ${at}%`;
+      return tx`Limits: the spend is the fullest, at ${at}%`;
+    default:
+      return tx`Limits: the plan is the fullest, at ${at}%`;
   }
 }
 
@@ -276,7 +345,6 @@ function resetTime(ms: number, nowMs: number): string {
 
 interface SpendNow {
   today: number;
-  week: number;
   /** The last seven days, today last; a day without a record is 0. */
   days: { day: string; usd: number }[];
   /** Tasks whose cost nobody reported. */
@@ -293,7 +361,6 @@ export function spendNow(usage: Usage, nowMs: number): SpendNow {
   });
   return {
     today: days[6]!.usd,
-    week: days.reduce((sum, d) => sum + d.usd, 0),
     days,
     missing: usage.byTask.filter((t) => t.usd === null).length,
   };
