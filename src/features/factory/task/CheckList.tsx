@@ -139,7 +139,7 @@ function Row({
   );
 }
 
-export function Checks({ detail, factory }: { detail: TaskDetail; factory: FactorySnapshot }) {
+export function CheckList({ detail, factory }: { detail: TaskDetail; factory: FactorySnapshot }) {
   const tx = useTx();
   const works = worksOf(detail);
   if (!works.length) return null;

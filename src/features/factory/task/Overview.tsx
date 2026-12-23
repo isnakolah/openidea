@@ -7,7 +7,7 @@ import type { Need } from "../shared/needs";
 import { LinkedText, TaskRef } from "../shared/ui";
 import { TaskActivity } from "./Activity";
 import { useLooked } from "../board/updates";
-import { Checks } from "./Checks";
+import { CheckList } from "./CheckList";
 import { useTicket } from "./jira";
 import { JiraText } from "./JiraText";
 import { waitingDecision } from "./places";
@@ -131,7 +131,7 @@ export function Overview({
             </section>
           )}
           {decision && <Touches decision={decision} factory={factory} task={card.id} />}
-          <Checks detail={detail} factory={factory} />
+          <CheckList detail={detail} factory={factory} />
           <TaskActivity detail={detail} />
         </article>
       </div>
