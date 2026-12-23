@@ -46,7 +46,7 @@ const ROLES: Record<Role, string> = {
   specialist: "Specialist",
 };
 
-/** The Lead's word about new suggestions: one line, whose number is the one that waits now. */
+/** The Lead's word about new suggestions: where the line about what waits in Health stands. */
 const isAboutHealth = (m: Message) => m.kind === "told" && m.change === "health";
 
 /** Puts the caret in the Lead's message box, after `words` when they are not there yet; about `task`, if given. */
@@ -132,7 +132,14 @@ const bare = (m: Message): Message => ({
 
 const isHeldBack = (m: Message) => m.deliveries.some((d) => d.state === "queued" || d.state === "notDelivered");
 
-function useLines(factory: FactorySnapshot): { lines: readonly TalkLine[]; open: boolean } {
+interface Lines {
+  lines: readonly TalkLine[];
+  open: boolean;
+  /** What waits in Health has its line among them. */
+  hasHealth: boolean;
+}
+
+function useLines(factory: FactorySnapshot): Lines {
   const { leadTalk, decisions, members, cards, healthWaiting = 0 } = factory;
   const away = leadAway(factory);
   return useMemo(() => {
@@ -165,7 +172,7 @@ function useLines(factory: FactorySnapshot): { lines: readonly TalkLine[]; open:
         ),
       };
     });
-    return { lines, open: awaited(said) };
+    return { lines, open: awaited(said), hasHealth: news !== undefined };
   }, [leadTalk, decisions, members, cards, healthWaiting, away]);
 }
 
@@ -223,8 +230,10 @@ export function WorkTalk({ factory, news, after }: WorkTalkProps) {
   const quote = useBox((s) => s.quote);
   const page = usePage(factory, root);
   const placeholder = usePlaceholder(factory, page);
-  const { lines, open } = useLines(factory);
-  const { host } = factory;
+  const { lines, open, hasHealth } = useLines(factory);
+  const { host, healthWaiting = 0 } = factory;
+  // The Lead said it too long ago to be among the lines, or not again when a suggestion came back.
+  const health = !hasHealth && healthWaiting > 0 && <HealthLine count={healthWaiting} />;
   const who = lead(factory);
   if (!Talk) return <Waiting />;
   return (
@@ -235,7 +244,14 @@ export function WorkTalk({ factory, news, after }: WorkTalkProps) {
       root={root}
       news={news}
       lines={lines}
-      after={after}
+      after={
+        (health || after) && (
+          <>
+            {health}
+            {after}
+          </>
+        )
+      }
       working={
         host.connected && open && who?.state === "working"
           ? { text: who.activity ?? t("Thinking"), sinceMs: who.sinceMs }

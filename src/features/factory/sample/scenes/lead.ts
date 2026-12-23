@@ -61,9 +61,14 @@ const refused = () => {
 /** `open` shows the page the window stands beside. */
 function scene(open: () => Promise<unknown>, over: Partial<Scene> = {}): Scene {
   const factory = over.factory ?? orders();
+  const { usage } = factory;
   setNow(at("15:07"));
   return {
-    factory: { ...factory, host: { ...factory.host, asOfMs: at("15:07") } },
+    factory: {
+      ...factory,
+      host: { ...factory.host, asOfMs: at("15:07") },
+      usage: { ...usage, spendUsd: { ...usage.spendUsd, used: 21, estimate: false } },
+    },
     tasks: { 50: handed(), 52: refused() },
     dark: true,
     ...over,

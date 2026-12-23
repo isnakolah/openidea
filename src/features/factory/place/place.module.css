@@ -113,9 +113,7 @@
 }
 .asked,
 .still {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
+  display: block;
   padding: 12px;
   line-height: 19px;
 }

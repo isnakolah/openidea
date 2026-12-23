@@ -1,11 +1,13 @@
 /** The one conversation with the Lead, the same on every page: who it is with, the plan, what was said. */
+import { useId } from "react";
+import { create } from "zustand";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, Icon, IconButton, tooltipAttrs } from "@/ui";
 import { useActiveInput } from "../place/context";
 import { WorkTalk } from "../place/Conversation";
-import { clock } from "../shared/format";
+import { clock, dollars } from "../shared/format";
 import { Unread } from "../shared/Unread";
 import { useFactory } from "../store";
 import { Inspecting } from "./Inspecting";
@@ -50,21 +52,62 @@ export function LeadHeader() {
   );
 }
 
-/** Where the plan stands; opens it. */
+/** Whether the plan's row is open: it stays as it is when the window is closed and opened. */
+const usePlanLine = create<{ open: boolean }>(() => ({ open: false }));
+
+/** Where the plan stands; opens to what was agreed. */
 function PlanLine({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
+  const { open } = usePlanLine();
+  const facts = useId();
   const { plan, stages } = factory;
   if (!plan.outcome) return null;
   const now = stages.findIndex((s) => s.state === "now");
   const stage = now < 0 ? stages.filter((s) => s.state === "done").length : now + 1;
   const total = stages.length;
   return (
-    <button type="button" className={styles.plan} onClick={() => void executeAction("factory.plan.open")}>
-      <small>{tx("Plan")}</small>
-      <span {...tooltipAttrs(plan.outcome, undefined, true)}>{plan.outcome}</span>
-      {total > 0 && stage > 0 && <small>{tx`stage ${stage} of ${total}`}</small>}
-      <Icon name="chevron-right" size={12} />
-    </button>
+    <>
+      <button
+        type="button"
+        className={styles.plan}
+        aria-expanded={open}
+        aria-controls={open ? facts : undefined}
+        onClick={() => usePlanLine.setState({ open: !open })}
+      >
+        <small>{tx("Plan")}</small>
+        <span {...tooltipAttrs(plan.outcome, undefined, true)}>{plan.outcome}</span>
+        {total > 0 && stage > 0 && <small>{tx`stage ${stage} of ${total}`}</small>}
+        <Icon name={open ? "chevron-up" : "chevron-down"} size={12} />
+      </button>
+      {open && <PlanFacts id={facts} factory={factory} />}
+    </>
+  );
+}
+
+function PlanFacts({ id, factory }: { id: string; factory: FactorySnapshot }) {
+  const tx = useTx();
+  const { plan, delegation, usage } = factory;
+  const { spendUsd } = usage;
+  const used = dollars(spendUsd.used);
+  // A cost nobody reported is never counted as nothing.
+  const spent = spendUsd.estimate ? tx`At least ${used}` : used;
+  const limit = spendUsd.limit === null ? null : dollars(spendUsd.limit);
+  const rows: [string, string][] = [
+    [tx("Goal"), plan.summary],
+    [tx("Only you"), delegation.alwaysAsk.join(", ")],
+    [tx("Spent"), limit === null ? tx`${spent} so far. No limit is set.` : tx`${spent} so far. The limit is ${limit}.`],
+  ];
+  return (
+    <dl id={id} className={styles.planFacts}>
+      {rows
+        .filter(([, text]) => text)
+        .map(([name, text]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{text}</dd>
+          </div>
+        ))}
+    </dl>
   );
 }
 
