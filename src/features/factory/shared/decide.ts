@@ -5,6 +5,8 @@ import type { Decision, DecisionOption } from "@/platform/ipc";
 import { factoryClient } from "../client";
 import { loadTask, refreshFactory, useFactory } from "../store";
 import { notifications } from "@/workbench/contributions";
+import { worded } from "./hostWords";
+import { taskName } from "./names";
 
 /** `stale`: the question changed or was settled before the answer arrived, and nothing was decided. */
 export type AnswerOutcome = "done" | "stale" | "failed";
@@ -35,7 +37,7 @@ export async function answerDecision(
     notifications().notify({
       level: "error",
       title: tx("Your answer was not recorded"),
-      body: error instanceof Error ? error.message : String(error),
+      body: worded(error instanceof Error ? error.message : String(error)),
     });
     return "failed";
   }
@@ -51,9 +53,11 @@ export const declining = (options: readonly DecisionOption[]) => options.find((o
 
 /** An answer as the person reads it. The factory's own are in English; an agent's stay as it wrote them. */
 export function answerWord(label: string): string {
+  // Questions from before the answer had the name of the action.
+  if (label === "Set It Aside") return tx("Set Aside");
   if (label === "Open Pull Request") return t("factory.answer.openPullRequest");
   const only = /^Allow for #(\d+) Only$/.exec(label);
-  if (only) return tx`Allow for #${only[1]} Only`;
+  if (only) return tx`Allow for ${taskName(Number(only[1]))} Only`;
   const more = /^Raise to (.+)$/.exec(label);
   if (more) return tx`Raise to ${more[1]}`;
   const said = tx(label);

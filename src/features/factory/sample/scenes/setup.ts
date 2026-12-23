@@ -3,7 +3,7 @@ import { useProject } from "@/platform/project";
 import { setNow } from "../../shared/format";
 import { at, member } from "../people";
 import type { Scenes } from "../current";
-import { atlas, fromIdea, historyRead, historyReading, IDEA, thisMac } from "../setup";
+import { atlas, fromIdea, historyRead, IDEA, thisMac } from "../setup";
 import { card, columns, landed, leadChange, message, tableForTwo } from "../table";
 import { holdDecision, task50 } from "../task-others";
 import { task42 } from "../task42";
@@ -19,11 +19,10 @@ const leaveProject = () => useProject.setState({ project: null });
 /** Loaded on demand: the areas read the scenes, so a scene must not import them while it is built. */
 const setupStore = () => import("../../setup/store");
 
-const openReview = async (step: "read" | "check" | "review") => {
-  const { loadSetup, useSetup } = await setupStore();
+const openReview = async () => {
+  const { loadSetup } = await setupStore();
   await loadSetup();
   await executeAction("factory.setup.open");
-  useSetup.setState({ step });
 };
 
 const outside = (state: string, pending: string | null = null): ExternalRef => ({
@@ -120,13 +119,11 @@ export const setupScenes: Scenes = {
       useNewProject.setState({ open: true, idea: IDEA });
     },
   }),
-  Enable: () => ({ factory: null, setup: historyReading(), open: () => openReview("read") }),
-  Rebuild: () => ({ factory: null, setup: historyRead(), open: () => openReview("check") }),
   Activation: () => ({
     factory: null,
-    setup: historyRead({ corrections: [] }),
+    setup: fromIdea(),
     open: async () => {
-      await openReview("review");
+      await openReview();
       const { useSetup } = await setupStore();
       useSetup.setState((s) => ({ before: s.before && { ...s.before, limits: { ...s.before.limits, spendUsd: 40 } } }));
     },

@@ -59,3 +59,4 @@ export * from "./rowSelection";
 export * from "./LogPane";
 export * from "./Chip";
 export * from "./NumberedChoices";
+export * from "./motion";

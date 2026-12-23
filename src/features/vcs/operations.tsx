@@ -24,6 +24,7 @@ import { notifications } from "@/workbench/contributions";
 import type { RevisionComparison } from "@/workbench/gitActions";
 import { ask } from "@/workbench/messages";
 import { diffInput, openVcsDiff, vcsDiffInFront, type DiffData, type DiffSide } from "./diffInput";
+import { mayChangeRepos } from "./agentGuard";
 import { confirmDialog, openDialog, promptText } from "./dialogs";
 import { KIND_COLOR, fileCount } from "./model";
 import {
@@ -591,6 +592,8 @@ async function applyCommitSelection(commits: Commit[], kind: "cherryPick" | "rev
     group.push({ ...commit, repo });
     groups.set(repo, group);
   }
+
+  if (!(await mayChangeRepos([...groups.keys()]))) return;
 
   const multiple = groups.size > 1;
   const completed: string[] = [];

@@ -183,7 +183,7 @@ export async function startConsole() {
     };
     const env = await djangoEnv(active);
     if (mine !== generation) return;
-    const info = await call(commands.runStart(config(python, root, env), channel, null));
+    const info = await call(commands.runStart(config(python, root, env), null, channel, null));
     if (mine !== generation) void call(commands.runStop(info.id)).catch(() => {});
     else {
       runId = info.id;

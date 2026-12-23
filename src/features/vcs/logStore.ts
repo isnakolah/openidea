@@ -26,11 +26,13 @@ import {
   currentRepo,
   currentRepoRoot,
   knownGitBranches,
+  knownRoots,
   repoName,
   repoOf,
   tagLines,
   useVcs,
   vcsKindOf,
+  type VcsState,
 } from "./store";
 import { chooseLogCommit } from "./CommitChooser";
 import { presentLogGraph } from "./logPresentation";
@@ -583,13 +585,36 @@ export function selectGitTab(id: string) {
 
 let tabSeq = 0;
 
+/** The filters that name a folder: each place that is shown has its own. */
+type PlaceFilters = Pick<LogFilters, "path" | "paths" | "repositories" | "repoRanges">;
+const ANYWHERE: PlaceFilters = { path: null, paths: undefined, repositories: undefined, repoRanges: undefined };
+const filtersOfPlace = new Map<string, PlaceFilters>();
+const placeKey = (s: Pick<VcsState, "root" | "place">) => s.place?.repo ?? s.root ?? "";
+
+/** The Log goes to another place: the folders it was narrowed to stay with the place that is left. */
+function moveLogToPlace(from: string, to: string) {
+  const { logTabs, shownLog, filters } = useGitLog.getState();
+  const move = (id: string, { path, paths, repositories, repoRanges, ...others }: LogFilters): LogFilters | null => {
+    const tab = logTabs.find((t) => t.id === id);
+    if (tab?.repo || tab?.repositories?.length) return null;
+    filtersOfPlace.set(`${from}\0${id}`, { path, paths, repositories, repoRanges });
+    return { ...others, ...(filtersOfPlace.get(`${to}\0${id}`) ?? ANYWHERE) };
+  };
+  for (const [id, view] of parked) {
+    const moved = move(id, view.filters);
+    if (moved) parked.set(id, { ...view, filters: moved });
+  }
+  const moved = move(shownLog, filters);
+  if (moved) useGitLog.setState({ filters: moved });
+}
+
 /**
  * The repository whose history Show History lists: a repository's own root (a submodule
  * folder included) is its own history, as in IDEA, not the folder's history in the
  * enclosing repository; any other path belongs to the innermost repository containing it.
  */
 function historyRepo(target: string): string | null {
-  return logPathRepository(target, useVcs.getState().roots);
+  return logPathRepository(target, knownRoots());
 }
 
 /**
@@ -734,6 +759,7 @@ export function installGitLog(): () => void {
   const unsubscribeVcs = useVcs.subscribe((s, prev) => {
     if (s.root !== prev.root) {
       saveLogSession(prev.root);
+      filtersOfPlace.clear();
       restoring = true;
       cancelLogRequests();
       loadPromises.clear();
@@ -752,6 +778,7 @@ export function installGitLog(): () => void {
       syncBookmarks();
       restoring = false;
     } else if (s.roots !== prev.roots) {
+      if (placeKey(s) !== placeKey(prev)) moveLogToPlace(placeKey(prev), placeKey(s));
       const { logTabs, shownLog } = useGitLog.getState();
       const comparisons = new Set(logTabs.filter((tab) => tab.comparison).map((tab) => tab.id));
       for (const [id, view] of parked) {
@@ -874,7 +901,8 @@ function saveLogSession(root: string | null) {
         bookmarks: state.bookmarks,
         views: [...views].map(([id, view]) => ({
           id,
-          filters: view.filters,
+          // The next start shows the project, not the worktree that is shown now.
+          filters: { ...view.filters, ...(useVcs.getState().place && filtersOfPlace.get(`${root}\0${id}`)) },
           options: view.options,
           fragments: Object.fromEntries(Object.entries(view.fragments).map(([key, ids]) => [key, [...ids]])),
           selected: view.selected,

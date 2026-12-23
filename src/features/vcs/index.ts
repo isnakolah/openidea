@@ -29,6 +29,7 @@ import { provideRevisionComparisonService } from "@/workbench/gitActions";
 import { executeAction, getAction, isActionEnabled, registerActions } from "@/platform/actions";
 import { lazyComponent } from "@/ui";
 import { commitWindowFocused, registerVcsActions } from "./actions";
+import { installPlaceRepository } from "./activeRepository";
 import { installChangelists } from "./changelists";
 import { trackAgentCommits } from "./agentCommit";
 import { registerHistoryActions, trackOperationContext } from "./historyActions";
@@ -101,11 +102,13 @@ import {
   repoOf,
   selectRepo,
   useVcs,
+  type VcsState,
 } from "./store";
 import { installRootSync } from "./rootSync";
 import { CHANGES_TO_PUSH_KIND, changesToPushInput, type ChangesToPushArgs } from "./changesToPushModel";
 import { requestChangesToPush, setChangesToPushSession } from "./changesToPushRequest";
 import { selfReviewDiffProvider } from "./selfReview";
+import { trackSortAndCommit } from "./sortCommitStore";
 import { registerDiffViewerProvider } from "./diffViewerProviders";
 import { tx } from "@/platform/i18n";
 import { call, commands, nextRequestId } from "@/platform/ipc";
@@ -270,6 +273,7 @@ function registerGitContributions(): () => void {
       },
     ]),
     trackCommitWindow(),
+    trackSortAndCommit(),
     registerVcsToolWindow(),
     installVcsArgContext(),
     provideRevisionComparisonService(openGitRevisionComparison),
@@ -360,6 +364,8 @@ function installSubmoduleNotice(): () => void {
   });
 }
 
+const NO_ROOTS: readonly string[] = [];
+
 /** Shows a sticky warning notification while any mapped repository is unreachable and expires it on recovery. */
 export function installUnavailableReposNotice(): () => void {
   const notified = new Set<string>();
@@ -396,9 +402,12 @@ export function installUnavailableReposNotice(): () => void {
       });
     }
   };
-  sync(useVcs.getState().unavailableRoots);
+  // A worktree that is shown is no directory mapping: the title bar and the Commit window say what it lacks.
+  const mapped = (s: Pick<VcsState, "unavailableRoots" | "place">) =>
+    s.place && !s.place.own ? NO_ROOTS : s.unavailableRoots;
+  sync(mapped(useVcs.getState()));
   const unsub = useVcs.subscribe((s, prev) => {
-    if (s.unavailableRoots !== prev.unavailableRoots) sync(s.unavailableRoots);
+    if (s.unavailableRoots !== prev.unavailableRoots || s.place !== prev.place) sync(mapped(s));
   });
   return () => {
     unsub();
@@ -451,6 +460,7 @@ export function activate(): () => void {
   const disposers = [
     installGitEnabledContext(),
     installVcsStore(),
+    installPlaceRepository(),
     trackOtherVcsRoots(),
     installLfsNotice(),
     installSubmoduleNotice(),

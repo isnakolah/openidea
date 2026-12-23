@@ -58,7 +58,7 @@ export function stillReported(problem: NewsProblem, diagnostics: ReadonlyArray<{
 
 const normalize = (s: string) => s.replace(/\s+/g, " ").trim();
 
-/** File name of `path`, for the item's chip. */
+/** File name of `path`, for the item's place. */
 export function baseName(path: string): string {
   const slash = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return path.slice(slash + 1);
@@ -87,10 +87,10 @@ interface StatusNewsState {
   lastIndex: number;
   /** The item shown before one that came to the front (`frontNews`): it returns when that one leaves. */
   back: string | null;
-  /** Hidden with ✕: shown again once a notification newer than this arrives. */
+  /** All of them hidden (`workbench.news.hide`): shown again once a notification newer than this arrives. */
   hiddenAfter: number | null;
   phase: ReadonlyMap<string, NewsPhase>;
-  /** Problems found gone from their file: their items left. */
+  /** Problems found gone from their file, or closed with ✕: their items left. */
   resolved: ReadonlySet<string>;
 }
 
@@ -128,7 +128,14 @@ export function showNews(key: string | null) {
 
 /** Shows `key` until it leaves, then the item it took the place of. */
 export function frontNews(key: string) {
-  useStatusNews.setState((s) => ({ current: key, back: s.back ?? s.current }));
+  useStatusNews.setState((s) => ({ current: key, back: s.current === key ? s.back : (s.back ?? s.current) }));
+}
+
+/** A notification that takes the place of an earlier one (the same `key`) is shown where that one was. */
+export function replaceNews(from: string, to: string) {
+  const { current, back } = useStatusNews.getState();
+  if (current === from) useStatusNews.setState({ current: to });
+  if (back === from) useStatusNews.setState({ back: to });
 }
 
 export function hideNews(newestId: number) {
@@ -156,7 +163,7 @@ export function currentItem(
   return at(current) ?? at(back) ?? items[Math.min(lastIndex, items.length - 1)]!;
 }
 
-/** Hidden with ✕ and nothing newer since. */
+/** All hidden, and nothing newer since. */
 export function isHidden(items: readonly NewsItem[], hiddenAfter: number | null): boolean {
   return hiddenAfter !== null && !items.some((i) => i.id > hiddenAfter);
 }

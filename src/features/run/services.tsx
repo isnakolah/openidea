@@ -1259,7 +1259,7 @@ export const runServiceProvider: ServiceProviderContribution = {
       ) {
         notifications().notify({
           group: "run",
-          level: "warning",
+          level: "info",
           title: "Cannot save service order",
           body: "The order will be kept for this session only.",
         });

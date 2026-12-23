@@ -6,9 +6,9 @@ import type { Limits, Plan, Role, RoleSetup, Setup } from "@/platform/ipc";
 import { Button, Dialog, Icon, Kbd, SegmentedControl, T } from "@/ui";
 import { day, dollars } from "../shared/format";
 import { worded } from "../shared/hostWords";
-import { PriorityTag, SizeTag, Tag } from "../shared/ui";
+import { Tag } from "../shared/ui";
 import { Facts, Foot, Head, LinkButton, Section } from "./parts";
-import { acceptSetup, blockers, editSetup, planned, useSetup } from "./store";
+import { acceptSetup, blockers, editSetup, useSetup } from "./store";
 import styles from "./setup.module.css";
 
 const ROLE_WORDS: Record<Role, [one: string, many: string]> = {
@@ -18,6 +18,7 @@ const ROLE_WORDS: Record<Role, [one: string, many: string]> = {
   designer: ["Designer", "Designers"],
   architect: ["Architect", "Architects"],
   reviewer: ["Reviewer", "Reviewers"],
+  committer: ["Committer", "Committers"],
   specialist: ["Specialist", "Specialists"],
 };
 
@@ -53,7 +54,7 @@ export function limitRows(now: Limits, before: Limits | null): { name: string; v
 }
 
 /** Opens the editor of `what`; the review takes the new value at its own revision. */
-const change = (what: "limits" | "team" | "delegation", setup: Setup) =>
+export const change = (what: "limits" | "team" | "delegation", setup: Setup) =>
   void executeAction("factory.manage.edit", {
     what,
     value: setup[what],
@@ -68,14 +69,11 @@ const change = (what: "limits" | "team" | "delegation", setup: Setup) =>
       ),
   });
 
-const FIRST = 5;
-
 export function Review({ setup }: { setup: Setup }) {
   const tx = useTx();
   const { busy, before } = useSetup();
   const [dialog, setDialog] = useState<"files" | "plan" | null>(null);
   const { delegation, limits } = setup;
-  const cards = planned(setup);
   const stops = blockers(setup);
   const paths = (list: string[]) =>
     list.length ? <span className={styles.mono}>{list.join(", ")}</span> : t("factory.nothing");
@@ -156,39 +154,10 @@ export function Review({ setup }: { setup: Setup }) {
             />
             <LinkButton onClick={() => setDialog("plan")}>{tx("Show the plan")}</LinkButton>
           </Section>
-          <Section
-            title="First cards"
-            action={
-              setup.found.length > 0 && (
-                <LinkButton onClick={() => useSetup.setState({ step: "check" })}>
-                  {tx("See all and sources")}
-                </LinkButton>
-              )
-            }
-          >
-            {cards.length > 0 ? (
-              <ul className={styles.rows}>
-                {cards.slice(0, FIRST).map((t, i) => (
-                  <li key={t.id}>
-                    <span className={styles.number}>{i + 1}</span>
-                    <span className={styles.stack}>
-                      <span className={styles.clip}>{t.title}</span>
-                      <span className={`${styles.tiny} ${styles.clip}`}>{t.origin}</span>
-                    </span>
-                    <PriorityTag priority={t.priority} />
-                    <SizeTag size={t.size} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className={styles.muted}>
-                <T>None yet. The Lead writes the first cards from your goal.</T>
-              </p>
-            )}
-            <span className={styles.muted}>
-              {cards.length > FIRST && <>{tx`Then ${cards.length - FIRST} more.`} </>}
-              <T>The Lead keeps the order up to date.</T>
-            </span>
+          <Section title="First cards">
+            <p className={styles.muted}>
+              <T>None yet. The Lead writes the first cards from your goal.</T>
+            </p>
           </Section>
         </div>
         <div>
@@ -372,7 +341,7 @@ export function commonFolder(paths: readonly string[]): string {
   return folder;
 }
 
-function FilesDialog({ setup, onClose }: { setup: Setup; onClose: () => void }) {
+export function FilesDialog({ setup, onClose }: { setup: Setup; onClose: () => void }) {
   const tx = useTx();
   const [path, setPath] = useState(setup.files[0]?.path);
   const file = setup.files.find((f) => f.path === path);

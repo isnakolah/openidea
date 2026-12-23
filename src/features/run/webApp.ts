@@ -11,10 +11,12 @@ import { useProject } from "@/platform/project";
 import { useWebRunConfigs, type WebRunConfig } from "@/workbench/contributions";
 import { upsertConfig } from "./configs";
 import { dotnetCommand } from "./dotnetTypes";
+import type { Place } from "./places";
 import {
   adoptTemporary,
   isLive,
   persistTemporary,
+  placeOfSession,
   runtime,
   saveUserConfigs,
   selectConfig,
@@ -163,6 +165,8 @@ export function appUrlOf(config: RunConfig): string | null {
 export interface WebApp {
   sessionId: string;
   configId: string;
+  /** The worktree it runs in; `null` is the project. */
+  place: Place;
   name: string;
   startedAt: number;
   /** Where the app serves, once known (declared, or printed by the run). */
@@ -192,15 +196,15 @@ export const PROBE_GIVE_UP_MS = 10 * 60_000;
 
 export interface WebAppHooks {
   probe: AppProbe;
-  /** The app answered: open `url` as `where` says. */
-  open: (url: string, where: OpensIn, config: RunConfig) => void;
+  /** The app answered: open `url` as `where` says. `place`: the worktree it runs in, when it does in one. */
+  open: (url: string, where: OpensIn, config: RunConfig, place?: string) => void;
   /** The app at `origin` stopped. */
   stopped: (origin: string) => void;
 }
 
 const defaultHooks: WebAppHooks = {
   probe: defaultProbe,
-  open: (url, where, config) => {
+  open: (url, where, config, place) => {
     if (where === "none") return;
     if (where === "ide" && getAction("browser.openUrl")) {
       void executeAction("browser.openUrl", {
@@ -208,7 +212,8 @@ const defaultHooks: WebAppHooks = {
         reuse: true,
         reload: true,
         source: "run",
-        runConfigId: config.id,
+        // The browser follows the project's run of a configuration: a page of a worktree is not its.
+        ...(place === undefined ? { runConfigId: config.id } : {}),
       });
       return;
     }
@@ -219,7 +224,7 @@ const defaultHooks: WebAppHooks = {
   },
 };
 
-/** Where the next answer of a configuration opens, whatever its setting ("Run and open"). */
+/** Where the next answer of the project's run of a configuration opens, whatever its setting ("Run and open"). */
 const openRequested = new Map<string, OpensIn>();
 
 export function requestOpenInIde(configId: string) {
@@ -255,8 +260,16 @@ function dropApp(sessionId: string) {
   });
 }
 
+/** `declared` at the port the host gave a worktree's run; its root when nothing is declared. */
+export function urlAtPort(declared: string | null, port: number): string {
+  const url = new URL(declared !== null && originOf(declared) ? declared : "http://localhost/");
+  url.port = String(port);
+  return url.href;
+}
+
 function watch(session: RunSession, hooks: WebAppHooks): Watcher {
   const { id: sessionId, config, startedAt } = session;
+  const place = placeOfSession(session);
   const declared = declaredAppUrl(config);
   let url: string | null = null;
   let answered = false;
@@ -271,6 +284,7 @@ function watch(session: RunSession, hooks: WebAppHooks): Watcher {
       [sessionId]: {
         sessionId,
         configId: config.id,
+        place,
         name: config.name,
         startedAt,
         url: null,
@@ -293,6 +307,10 @@ function watch(session: RunSession, hooks: WebAppHooks): Watcher {
     if (up) {
       answered = true;
       patchApp(sessionId, { answered: true });
+      if (place !== null) {
+        hooks.open(target, opensIn(config), config, place);
+        return;
+      }
       if (!declared) remember(config.id, target);
       const forced = openRequested.get(config.id);
       openRequested.delete(config.id);
@@ -312,7 +330,8 @@ function watch(session: RunSession, hooks: WebAppHooks): Watcher {
     void poll();
   };
 
-  if (declared) found(declared);
+  // The address a configuration declares is the project's: a worktree's run is moved to a port of its own.
+  if (declared && place === null) found(declared);
   else {
     runtime(sessionId)?.lineListeners.push((line) => {
       const printed = urlFromOutput(line);
@@ -320,8 +339,10 @@ function watch(session: RunSession, hooks: WebAppHooks): Watcher {
     });
   }
 
-  const fromPort = (s: RunSession) =>
-    s.httpPort ? `http://localhost:${s.httpPort}${s.httpPath ? `${s.httpPath}/` : "/"}` : null;
+  const fromPort = (s: RunSession) => {
+    if (s.httpPort) return `http://localhost:${s.httpPort}${s.httpPath ? `${s.httpPath}/` : "/"}`;
+    return place !== null && s.port ? urlAtPort(declared, s.port) : null;
+  };
 
   return {
     startedAt,
@@ -380,9 +401,11 @@ export function trackWebApps(hooks: WebAppHooks = defaultHooks): () => void {
   };
 }
 
-/** The answering app a configuration runs, if any. */
-export function liveAppOf(configId: string): WebApp | undefined {
-  return Object.values(useWebApps.getState().apps).find((a) => a.configId === configId && a.answered);
+/** The answering app a configuration runs in `place` (the project when left out), if any. */
+export function liveAppOf(configId: string, place: Place = null): WebApp | undefined {
+  return Object.values(useWebApps.getState().apps).find(
+    (a) => a.configId === configId && a.place === place && a.answered,
+  );
 }
 
 /**
@@ -421,11 +444,12 @@ export function reloadsWith(config: Pick<RunConfig, "kind" | "command" | "args" 
   return RELOADERS.find(([pattern]) => pattern.test(command))?.[1];
 }
 
-/** Keeps `useWebRunConfigs` (the browser's "Run and open" list) in step with configurations and runs. */
+/** Keeps `useWebRunConfigs` (the browser's "Run and open" list) in step with configurations and the project's runs. */
 export function publishWebRunConfigs(): () => void {
   const publish = () => {
     const { configs, sessions } = useRun.getState();
-    const apps = Object.values(useWebApps.getState().apps);
+    const apps = Object.values(useWebApps.getState().apps).filter((a) => a.place === null);
+    const own = sessions.filter((s) => isLive(s) && placeOfSession(s) === null);
     const list: WebRunConfig[] = [];
     for (const c of configs) {
       const live = apps.find((a) => a.configId === c.id && a.url);
@@ -435,7 +459,7 @@ export function publishWebRunConfigs(): () => void {
         id: c.id,
         name: c.name,
         url,
-        running: sessions.some((s) => s.config.id === c.id && isLive(s)),
+        running: own.some((s) => s.config.id === c.id),
         kind: c.kind,
         reloads: reloadsWith(c),
       });

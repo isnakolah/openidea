@@ -131,7 +131,7 @@ describe("Stop during target validation", () => {
     });
     await vi.waitFor(() => expect(ipc.runStart).toHaveBeenCalledOnce());
     const session = useRun.getState().sessions[0]!;
-    const request = ipc.runStart.mock.calls[0]![2];
+    const request = ipc.runStart.mock.calls[0]![3];
     expect(request).toEqual(expect.any(Number));
     await stopSession(session.id);
     expect(ipc.cancelRequest).toHaveBeenCalledExactlyOnceWith(request);

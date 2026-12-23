@@ -1,6 +1,7 @@
 /** The shape of a message: agents write light Markdown in one breath, this finds its parts. */
 import { Marked, type Token, type Tokens } from "marked";
 import { piecesOf } from "./mentions";
+import { taskName } from "./names";
 
 export type Span =
   | { type: "text" | "code" | "mention" | "task"; text: string }
@@ -26,11 +27,22 @@ export type Block =
       /** The line that says what the message is about. */
       opener?: boolean;
     }
-  | { type: "heading"; text: string }
+  /** `level` as written: 1 for `#`, 3 for `###`. */
+  | { type: "heading"; text: string; level: number }
   | { type: "list"; ordered: boolean; start: number; items: Item[] }
-  | { type: "table"; header: string[]; align: ("left" | "center" | "right" | null)[]; rows: string[][] }
-  | { type: "code"; text: string }
-  | { type: "quote"; blocks: Block[] }
+  | {
+      type: "table";
+      /** Null when it was written without a head row. */
+      header: string[] | null;
+      align: ("left" | "center" | "right" | null)[];
+      rows: string[][];
+      /** The line right above it that names it; only in what people wrote. */
+      caption?: string;
+    }
+  /** `lang`: what the fence says it is written in. */
+  | { type: "code"; text: string; lang?: string }
+  /** `by`: who said it, when the quote ends with their name. */
+  | { type: "quote"; blocks: Block[]; by?: string }
   | { type: "rule" };
 
 export interface Item {
@@ -69,7 +81,15 @@ const NAMES = new RegExp(
 );
 
 /** A standard is written like a ticket's key: "UTF-8", "SHA-256". */
-const PERSON = /\b(?:[A-Z][a-z]+|((?!(?:UTF|ISO|SHA|MD|RFC|CVE|AES|RSA|HTTP|GPT)-)[A-Z][A-Z0-9]+))-\d+\b/g;
+const KEY = "(?!(?:UTF|ISO|SHA|MD|RFC|CVE|AES|RSA|HTTP|GPT)-)[A-Z][A-Z0-9]+";
+const PERSON = new RegExp(String.raw`\b(?:[A-Z][a-z]+|(${KEY}))-\d+\b`, "g");
+/** What before a number makes it another tracker's. */
+const ELSEWHERE = /\b(?:PR|pull request|merge request|issue|GitHub|GitLab) $/i;
+/** People, tickets, tasks and messages named in a sentence; not a key inside a branch or a path. */
+const REFS = new RegExp(
+  String.raw`(^|[^\w/.#@-])(?:@(\w(?:[\w.:+-]*\w)?)|(${KEY}-\d+)(?!\w|-\w))|(^|[^\w#&-])#(\d+)(?:/message-([A-Za-z0-9-]+))?(?!\w)`,
+  "g",
+);
 const isCommit = (word: string) => /^[0-9a-f]+$/.test(word);
 const LONG_PATH = 36;
 
@@ -127,16 +147,36 @@ const names = (text: string) =>
   );
 
 const words = (text: string): Span[] =>
-  piecesOf(text).flatMap((p): Span[] =>
-    p.type === "text"
-      ? names(p.text)
-      : p.type === "message"
-        ? [p]
-        : [{ type: p.type === "mention" || p.type === "task" ? p.type : "text", text: p.text }],
+  piecesOf(text).flatMap((p, i, all): Span[] => {
+    if (p.type === "text") return names(p.text);
+    if (p.type === "message") return [p];
+    if (p.type === "task" && ELSEWHERE.test(all[i - 1]?.text ?? "")) return [{ type: "text", text: `#${p.text}` }];
+    return [{ type: p.type === "mention" || p.type === "task" ? p.type : "text", text: p.text }];
+  });
+
+/** Only what a sentence refers to; every other word stays as it was written. */
+export const refsOf = (text: string): Span[] =>
+  split(
+    text,
+    REFS,
+    (m) => {
+      const [all, before, login, key, front, task, id] = m;
+      const lead = (before ?? front ?? "").length;
+      const length = all.length - lead;
+      if (login !== undefined) return [lead, { type: "mention", text: login }, length];
+      if (key !== undefined) return [lead, { type: "ticket", text: key }, length];
+      if (id !== undefined) return [lead, { type: "message", text: all.slice(lead), task: Number(task), id }, length];
+      if (ELSEWHERE.test(text.slice(0, (m.index ?? 0) + lead))) return undefined;
+      return [lead, { type: "task", text: task! }, length];
+    },
+    (t) => [{ type: "text", text: t }],
   );
 
-/** One line of a message in spans. */
-export function spansOf(text: string): Span[] {
+/** One line of what a person wrote outside the factory, in spans. */
+export const writtenSpansOf = (text: string): Span[] => spansOf(text, refsOf);
+
+/** One line of a message in spans. `rest` reads what stands between the marks. */
+export function spansOf(text: string, rest: (text: string) => Span[] = words): Span[] {
   return split(
     text,
     MARKS,
@@ -155,19 +195,22 @@ export function spansOf(text: string): Span[] {
         const address = url.replace(/[.,;:!?]+$/, "").replace(/^([^(]*)\)+$/, "$1");
         return [0, { type: "link", href: address, text: address.replace(/^https?:\/\//, "") }, address.length];
       }
-      if (bold !== undefined) return [0, { type: "bold", spans: spansOf(bold) }, all.length];
-      if (strike !== undefined) return [0, { type: "strike", spans: spansOf(strike) }, all.length];
-      return [lead.length, { type: "em", spans: spansOf((star ?? under)!) }, all.length - lead.length];
+      if (bold !== undefined) return [0, { type: "bold", spans: spansOf(bold, rest) }, all.length];
+      if (strike !== undefined) return [0, { type: "strike", spans: spansOf(strike, rest) }, all.length];
+      return [lead.length, { type: "em", spans: spansOf((star ?? under)!, rest) }, all.length - lead.length];
     },
-    words,
+    rest,
   );
 }
 
-const plainOf = (spans: readonly Span[]): string =>
+/** The words as they are read, a task by its name. `people`: names of those who are mentioned by their login. */
+export const plainOf = (spans: readonly Span[], people?: ReadonlyMap<string, string>): string =>
   spans
-    .map((s) =>
-      "spans" in s ? plainOf(s.spans) : s.type === "mention" ? `@${s.text}` : s.type === "task" ? `#${s.text}` : s.text,
-    )
+    .map((s) => {
+      if ("spans" in s) return plainOf(s.spans, people);
+      if (s.type === "mention") return `@${people?.get(s.text) ?? s.text}`;
+      return s.type === "task" ? taskName(Number(s.text)) : s.text;
+    })
     .join("");
 
 /** The message on one line without its marks. */
@@ -280,10 +323,90 @@ const marked = new Marked({ gfm: true });
 /** "#1 jar and glow: landed", or a few words: about that task alone. "#3's check was not run" is not. */
 const ABOUT_TASK = /^#(\d+)(?= [^#:\n]*:[^#]*$|[^#'’/\n]{0,60}$)/;
 
-function itemOf(item: Tokens.ListItem): Item {
-  const blocks = item.tokens.filter((t) => t.type !== "checkbox").flatMap(blockOf);
+/** How the words of a block are read. */
+interface Reading {
+  lines: (text: string) => Block[];
+  /** A heading or a cell. */
+  text: (text: string) => string;
+  /** The team's own words: an item can be about a task and show how that stands. */
+  team: boolean;
+}
+
+const SAID: Reading = { lines: linesOf, text: (text) => text, team: true };
+
+/** Line breaks, addresses and attachments as Jira's and HTML's writers put them; code stays as it is. */
+const MARKUP =
+  /`[^`\n]*`|<!--[\s\S]*?-->|[ \t]*(?:<br\s*\/?>|\\\\(?=\s|$))[ \t]*\n?|<(https?:\/\/[^\s<>]+)>|\[[^\]\n]*\]\(([~^])([^)\n]+)\)/gi;
+
+const written = (text: string) =>
+  text
+    .replace(MARKUP, (all: string, url?: string, kind?: string, target?: string) => {
+      if (all.startsWith("`")) return all;
+      if (url !== undefined) return url;
+      if (kind !== undefined) return kind === "^" ? `[^${target}]` : `@${target}`;
+      return all.startsWith("<!--") ? "" : "\n";
+    })
+    .trim();
+
+/** Nothing is taken apart, joined or stressed: a paragraph is one line block with its own line breaks. */
+const WRITTEN: Reading = {
+  lines: (text) => {
+    const all = written(text);
+    return all ? [{ type: "line", label: "", text: all }] : [];
+  },
+  text: written,
+  team: false,
+};
+
+/** "Orders after closing, last four weeks" right above a table names it; a sentence does not. */
+const NAMES_TABLE = 80;
+const isTableName = (b: Block | undefined): b is Extract<Block, { type: "line" }> =>
+  b?.type === "line" && b.text.length <= NAMES_TABLE && !/[\n[\]]/.test(b.text) && !ENDED.test(b.text);
+
+function captioned(blocks: readonly Block[]): Block[] {
+  const out: Block[] = [];
+  for (const b of blocks) {
+    const above = out.at(-1);
+    if (b.type === "table" && isTableName(above)) out[out.length - 1] = { ...b, caption: above.text };
+    else out.push(b);
+  }
+  return out;
+}
+
+const DASHED = /^(?:[–—]|--)\s*(?=\S)/;
+const NAME = /^[\p{Lu}\p{Lo}@][^\n]{1,60}$/u;
+
+/** A quote ends with who said it: after a dash, or as a short line of its own under finished sentences. */
+function quoteOf(blocks: Block[], as: Reading): Block {
+  const last = blocks.at(-1);
+  const before = blocks.at(-2);
+  if (last?.type !== "line") return { type: "quote", blocks };
+  const lines = `${last.label} ${last.text}`.trim().split("\n");
+  const end = lines.at(-1)!.trim();
+  const alone = lines.length === 1;
+  if (DASHED.test(end) && (!alone || before)) {
+    const text = lines.slice(0, -1).join("\n");
+    const kept = blocks.slice(0, -1);
+    return {
+      type: "quote",
+      blocks: text ? [...kept, { type: "line", label: "", text }] : kept,
+      by: end.replace(DASHED, ""),
+    };
+  }
+  const named = !as.team && alone && before?.type === "line" && ENDED.test(before.text);
+  if (!named || ENDED.test(end) || !NAME.test(end)) return { type: "quote", blocks };
+  return { type: "quote", blocks: blocks.slice(0, -1), by: end };
+}
+
+const blocksIn = (tokens: readonly Token[], as: Reading): Block[] => tokens.flatMap((t) => blockOf(t, as));
+
+function itemOf(item: Tokens.ListItem, as: Reading): Item {
+  const blocks = blocksIn(
+    item.tokens.filter((t) => t.type !== "checkbox"),
+    as,
+  );
   const [first] = blocks;
-  const task = first?.type === "line" && !first.label ? ABOUT_TASK.exec(first.text)?.[1] : undefined;
+  const task = as.team && first?.type === "line" && !first.label ? ABOUT_TASK.exec(first.text)?.[1] : undefined;
   return {
     blocks,
     ...(item.task ? { checked: item.checked === true } : {}),
@@ -291,36 +414,62 @@ function itemOf(item: Tokens.ListItem): Item {
   };
 }
 
-function blockOf(token: Token): Block[] {
+function blockOf(token: Token, as: Reading): Block[] {
   switch (token.type) {
     case "space":
       return [];
-    case "heading":
-      return [{ type: "heading", text: (token as Tokens.Heading).text }];
+    case "heading": {
+      const { text, depth } = token as Tokens.Heading;
+      return [{ type: "heading", text: as.text(text), level: depth }];
+    }
     case "hr":
       return [{ type: "rule" }];
-    case "code":
-      return [{ type: "code", text: (token as Tokens.Code).text }];
+    case "code": {
+      const { text, lang } = token as Tokens.Code;
+      const word = /^[^\s{,:]+/.exec(lang ?? "")?.[0];
+      return [{ type: "code", text, ...(word && word !== "noformat" ? { lang: word } : {}) }];
+    }
     case "blockquote":
-      return [{ type: "quote", blocks: (token as Tokens.Blockquote).tokens.flatMap(blockOf) }];
+      return [quoteOf(blocksIn((token as Tokens.Blockquote).tokens, as), as)];
     case "list": {
       const list = token as Tokens.List;
-      return [{ type: "list", ordered: list.ordered, start: Number(list.start) || 1, items: list.items.map(itemOf) }];
+      const items = list.items.map((item) => itemOf(item, as));
+      return [{ type: "list", ordered: list.ordered, start: Number(list.start) || 1, items }];
     }
     case "table": {
       const { header, align, rows } = token as Tokens.Table;
-      return [{ type: "table", align, header: header.map((c) => c.text), rows: rows.map((r) => r.map((c) => c.text)) }];
+      const heads = header.map((c) => as.text(c.text));
+      const cells = rows.map((r) => r.map((c) => as.text(c.text)));
+      // Markdown has no table without a head: Jira's come with an empty one.
+      const headless = heads.every((h) => !h.trim());
+      if (headless && !cells.length) return [];
+      return [{ type: "table", align, header: headless ? null : heads, rows: cells }];
     }
     case "paragraph":
     case "text":
-      return linesOf((token as Tokens.Paragraph).text);
+      return as.lines((token as Tokens.Paragraph).text);
     default:
       // HTML and link definitions are shown as they were written.
-      return linesOf(token.raw);
+      return as.lines(token.raw);
   }
 }
 
-export const blocksOf = (text: string): Block[] => marked.lexer(apart(text)).flatMap(blockOf);
+/** The parts of a message of the team, read with what is known of how agents write. */
+export const blocksOf = (text: string): Block[] => blocksIn(marked.lexer(apart(text)), SAID);
+
+/** The parts of a ticket, a description or a comment, as its writer set them. */
+export const writtenBlocksOf = (text: string): Block[] => captioned(blocksIn(marked.lexer(apart(text)), WRITTEN));
+
+/** The first paragraph, else the first words of a list or a quote, else a heading. */
+export function firstWords(blocks: readonly Block[]): string {
+  for (const b of blocks) if (b.type === "line") return `${b.label} ${b.text}`.trim();
+  for (const b of blocks) {
+    const inside = b.type === "list" ? b.items.flatMap((i) => i.blocks) : b.type === "quote" ? b.blocks : [];
+    const words = inside.length ? firstWords(inside) : "";
+    if (words) return words;
+  }
+  return blocks.find((b) => b.type === "heading")?.text ?? "";
+}
 
 // ------------------------------------------------------------------------------------- rhythm
 
@@ -421,7 +570,7 @@ function height(b: Block): number {
     case "list":
       return b.items.reduce((n, item) => n + heightOf(item.blocks), 0);
     case "table":
-      return b.rows.length + 1.5;
+      return b.rows.length + (b.header ? 1.5 : 0.5);
     case "code":
       return Math.min(CODE_LINES, b.text.split("\n").length) + 1;
     case "quote":
@@ -489,7 +638,7 @@ function filesOf(b: Block): number {
   if (b.type === "line") return filesIn(spansOf(`${b.label} ${b.text}`));
   if (b.type === "quote") return all(b.blocks);
   if (b.type === "list") return b.items.reduce((n, item) => n + all(item.blocks), 0);
-  if (b.type === "table") return [b.header, ...b.rows].flat().reduce((n, cell) => n + filesIn(spansOf(cell)), 0);
+  if (b.type === "table") return [b.header ?? [], ...b.rows].flat().reduce((n, cell) => n + filesIn(spansOf(cell)), 0);
   return 0;
 }
 

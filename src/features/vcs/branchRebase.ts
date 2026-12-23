@@ -7,6 +7,7 @@ import { ask } from "@/workbench/messages";
 import { branchRef } from "./branchOps";
 import { conflictsInstead, rebaseFeedback } from "./operations";
 import { describeOperation, logConsole, runGitOperationWith, runOp, startShelfBatch } from "./ops";
+import { mayChangeRepos } from "./agentGuard";
 import { currentRepoRoot, refreshNow, repoName } from "./store";
 
 type TargetBranch = Pick<Branch, "name" | "remote">;
@@ -106,7 +107,7 @@ export function branchRebaseRoots(repos: readonly (string | null)[]): string[] {
 
 export async function runBranchRebases(plans: readonly PlannedRebase[], feedback: RebaseFeedback): Promise<void> {
   const project = useProject.getState().project;
-  if (!project || !plans.length) return;
+  if (!project || !plans.length || !(await mayChangeRepos(plans.map(({ root }) => root)))) return;
   const active = () => useProject.getState().project === project;
   const completed = new Map<PlannedRebase, HistoryTip>();
   let index = 0;

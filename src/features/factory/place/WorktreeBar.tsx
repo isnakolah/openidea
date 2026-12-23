@@ -7,6 +7,7 @@ import { basename, useProject } from "@/platform/project";
 import { Icon, tooltipAttrs } from "@/ui";
 import { maybeEditorService, type EditorBanner } from "@/workbench/contributions";
 import { useDocMeta } from "@/editor/core/model/document";
+import { taskName, useTaskName } from "../shared/names";
 import { loadTask, useFactory } from "../store";
 import { worktreeOf } from "./context";
 import { isElsewhere } from "./held";
@@ -47,7 +48,7 @@ export function useWorktreeBanner(path: string): EditorBanner | null {
     text: tree.branch ?? basename(tree.root!),
     actions: [
       { label: tx("Edit There"), run: editThere },
-      { label: tx`Back to #${task}`, run: () => void executeAction("factory.task.open", { task }) },
+      { label: tx`Back to ${taskName(task)}`, run: () => void executeAction("factory.task.open", { task }) },
     ],
   };
 }
@@ -55,11 +56,12 @@ export function useWorktreeBanner(path: string): EditorBanner | null {
 export function WorktreeBar({ path, banner }: { path: string; banner: EditorBanner }) {
   const tx = useTx();
   const task = useWorktree(path)?.task;
+  const name = useTaskName(task ?? 0);
   const readOnly = useDocMeta((s) => !!s[path]?.readOnly);
   if (task == null) return null;
   const whose = readOnly
-    ? tx`the worktree of #${task}, read only until you choose Edit There`
-    : tx`the worktree of #${task}`;
+    ? tx`the worktree of ${name}, read only until you choose Edit There`
+    : tx`the worktree of ${name}`;
   return (
     <div className={styles.bar} role="note">
       <Icon name="branch" size={12} />

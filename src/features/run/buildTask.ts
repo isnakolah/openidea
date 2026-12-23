@@ -1,4 +1,4 @@
-import { executeAction, getAction } from "@/platform/actions";
+import { executeAction, getAction, isActionEnabled } from "@/platform/actions";
 import { getContext, setContext, useContextKeys } from "@/platform/context";
 
 /** The last before-launch build asked for, while one is still running or waiting. */
@@ -31,10 +31,17 @@ export function buildTask(action: string, arg: unknown): Promise<string | null> 
   return task;
 }
 
+/** `build.running` is of the folder shown now; a build that names its folder waits for that one only. */
+function canBuild(arg: unknown): boolean {
+  const project = getAction("build.buildProject");
+  if (!project || typeof arg !== "object" || arg === null || !("place" in arg)) return !getContext()["build.running"];
+  return isActionEnabled(project, undefined, { place: arg.place });
+}
+
 /** Dispatches an awaitable build and consumes only its fresh completion status. */
 async function dispatch(action: string, arg: unknown): Promise<string | null> {
   if (!getAction(action)) return "Building is not available";
-  if (getContext()["build.running"]) return "A build is already running";
+  if (!canBuild(arg)) return "A build is already running";
   setContext("build.lastStatus", null);
   if (!(await executeAction(action, arg))) return "A build is already running";
   switch (getContext()["build.lastStatus"]) {

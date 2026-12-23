@@ -1,7 +1,67 @@
-import type { ReactNode } from "react";
+import clsx from "clsx";
+import type { CSSProperties, ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import { Icon } from "@/ui";
+import { worded } from "../shared/hostWords";
+import { withNames } from "../shared/names";
+import page from "./FactoryView.module.css";
 import styles from "./manage.module.css";
+
+/** The head of a section: its name, one fact about it, and at the right what can be done to all of it. */
+export function PageHead({ title, fact, children }: { title: string; fact?: ReactNode; children?: ReactNode }) {
+  const tx = useTx();
+  return (
+    <header className={page.head}>
+      {/* The focus lands here when what had it is gone. */}
+      <h1 tabIndex={-1}>{tx(title)}</h1>
+      {fact != null && fact !== false && (
+        <span className={page.fact}>{typeof fact === "string" ? tx(fact) : fact}</span>
+      )}
+      <span className={page.grow} />
+      {children}
+    </header>
+  );
+}
+
+/**
+ * A table as one grid for its head and rows, so that the columns always line up. `columns` is a
+ * `grid-template-columns`; a narrow page gives up columns with `--columns` in the CSS of `className`. The rows
+ * are the caller's: `role="row"` with a `role="cell"` for each column. `data-end` sets a cell, or what is in a
+ * head, to the right.
+ */
+export function GridTable({
+  label,
+  columns,
+  head,
+  children,
+  className,
+}: {
+  label: string;
+  columns: string;
+  head: ReactNode[];
+  children: ReactNode;
+  className?: string;
+}) {
+  const tx = useTx();
+  return (
+    <div
+      role="table"
+      aria-label={tx(label)}
+      className={clsx(page.table, className)}
+      style={{ "--own-columns": columns } as CSSProperties}
+    >
+      <div role="row" className={page.tableHead}>
+        {head.map((name, i) => (
+          // oxlint-disable-next-line react/no-array-index-key -- the columns of a table keep their places
+          <span key={i} role="columnheader">
+            {typeof name === "string" ? tx(name) : name}
+          </span>
+        ))}
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export function Section({
   title,
@@ -152,7 +212,7 @@ export function DiffText({ text, label, onOpen }: { text: string; label: string;
 export function Problem({ children }: { children: ReactNode }) {
   return (
     <p className={styles.error} role="alert">
-      {children}
+      {typeof children === "string" ? withNames(worded(children)) : children}
     </p>
   );
 }

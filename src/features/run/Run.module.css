@@ -553,6 +553,207 @@
 .chooserGroup:hover {
   color: var(--fg-secondary);
 }
+/* The chooser of a project with a factory: the runs of every place above what can start in this one. */
+
+.placed {
+  --list-inset: 4px;
+  width: 456px;
+}
+.placed .chooserSearch + .chooserViewport {
+  margin-top: var(--space-1);
+}
+.placed .chooserSearch {
+  height: 34px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+}
+.placed .chooserRow {
+  gap: var(--space-2);
+}
+.placed .chooserSelected {
+  font-weight: 600;
+}
+/* The check stands right after the name, not at the end of the row. */
+.placed .chooserChosen {
+  flex: 0 1 auto;
+}
+.chooserCheck {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.chooserLine {
+  flex: none;
+  height: 1px;
+  margin: var(--space-1);
+  background: var(--border-popup);
+}
+.chooserPush {
+  flex: 1;
+}
+.chooserNote {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.runs {
+  flex: 0 1 auto;
+  min-height: 80px;
+  padding: var(--space-1) var(--space-1) 0;
+  overflow: hidden auto;
+  user-select: none;
+}
+.runsHead,
+.runsWhy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  padding: 0 var(--space-2);
+  font-size: var(--fs-small);
+}
+.runsHead {
+  justify-content: space-between;
+  color: var(--fg-muted);
+}
+.runsWhy {
+  color: var(--fg-secondary);
+}
+.runsWhyIcon {
+  flex: none;
+  color: var(--warning);
+}
+.runsWhyText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-radius: var(--radius-selection);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.runActive {
+  background: var(--bg-tree-selected);
+}
+.runPlace {
+  flex: none;
+  width: 54px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.runHere {
+  color: var(--fg);
+}
+.runName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.runShown {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.runBug {
+  flex: none;
+  color: var(--success);
+}
+.runEnd {
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: flex-end;
+  min-width: 52px;
+}
+.runNote {
+  display: inline-flex;
+  gap: var(--space-1-5);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.runLink {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.runLink:hover {
+  text-decoration: underline;
+}
+.runTime {
+  flex: none;
+  min-width: 44px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.runActions {
+  display: flex;
+  flex: none;
+}
+.runStop:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+/* Keeps the other buttons under each other. */
+.runNoStop {
+  width: var(--toolbar-icon-button-size, 24px);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* Above a console: where the run belongs and whose it is. */
+.owner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 36px;
+  padding: 0 var(--space-1-5) 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.ownerPlace {
+  flex: none;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.ownerName {
+  flex: 0 1 auto;
+  min-width: 48px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg);
+}
+.ownerSaid {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.owner > button {
+  flex: none;
+}
+
 .badge {
   flex: none;
   padding: 0 5px;

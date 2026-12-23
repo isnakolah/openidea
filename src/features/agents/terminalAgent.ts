@@ -51,7 +51,7 @@ async function typeInto(session: TerminalAgentSession, targets: readonly Referen
     const text = targets.map((target) => terminalReference(target, session)).join(" ");
     // The space keeps what is typed next out of the last path.
     if (await terminalAgents()?.type(session, `${text} `)) return;
-    notifications().notify({ level: "warning", title: tx`${name} is no longer running in this terminal` });
+    notifications().notify({ level: "info", title: tx`${name} is no longer running in this terminal` });
   } catch (error) {
     notifications().notify({
       level: "error",

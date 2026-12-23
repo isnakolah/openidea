@@ -1,8 +1,8 @@
 /** What the next message to the Lead goes with: the page the person looks at, and what they ask about. */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { create } from "zustand";
-import { tx as txNow, useTx } from "@/platform/i18n";
-import type { FactorySnapshot, TalkAbout, TalkQuote, TaskCard, TaskDetail } from "@/platform/ipc";
+import { t, tx as txNow, useTx } from "@/platform/i18n";
+import type { FactorySnapshot, TalkAbout, TalkPlace, TalkQuote, TaskCard, TaskDetail } from "@/platform/ipc";
 import { basename, relativePath } from "@/platform/project";
 import {
   AGENTS_WINDOW,
@@ -16,6 +16,8 @@ import {
 } from "@/workbench/contributions";
 import { BOARD } from "../board/tabs";
 import { useWorkView, type WorkView } from "../board/workViews";
+import { useSection, type SectionId } from "../manage/state";
+import { nameOf, taskTitle } from "../shared/names";
 import { useFactory } from "../store";
 import { TASK_KIND, type TaskTab, type TaskView } from "../task/places";
 import { LEAD_ROW } from "./rows";
@@ -26,9 +28,11 @@ import { useSeen } from "./seen";
 export const talkId = () => `factory:${useFactory.getState().factory?.projectId ?? ""}:lead`;
 
 /** Where the person is; a quote is added on top of it. */
-export interface Page extends Omit<TalkAbout, "quote"> {
+export interface Page extends Omit<TalkAbout, "quote" | "place" | "of"> {
   /** The page itself, whatever of it is shown. */
   place: string;
+  /** Said to the Lead with the message, where the answer depends on it. */
+  part?: TalkPlace;
 }
 
 /** What a quote is, for the words in the box. */
@@ -59,21 +63,35 @@ export const dropPage = (page: Page) => leaveOut({ task: null, dropped: page.pla
 
 type Known = Pick<FactorySnapshot, "cards" | "setAside" | "members">;
 
-function pageOfTask({ id, title, mirror, review }: TaskCard, tx: typeof txNow, view: TaskView = "place"): Page {
-  const ticket = mirror?.key ?? null;
-  const label = review ? tx`Pull request ${review.pullRequest}, ${title}` : `${ticket ?? `#${id}`} ${title}`;
-  return { place: `task:${id}:${view}`, label, task: id, ticket, file: null };
+function pageOfTask(card: TaskCard, factory: Known, tx: typeof txNow, view: TaskView = "place"): Page {
+  const { id, title, mirror, review } = card;
+  const label = review ? tx`Pull request ${review.pullRequest}, ${title}` : taskTitle(card, factory);
+  return { place: `task:${id}:${view}`, label, task: id, ticket: mirror?.key ?? null, file: null };
 }
 
 /** What a view is called until it says what it shows. */
-const viewOfTask = (id: number, tx: typeof txNow): Partial<Record<TaskView, string>> => ({
-  changes: tx`Changes of #${id}`,
-  checks: tx`Checks of #${id}`,
-  flows: tx`Flows of #${id}`,
-  usage: tx`Usage of #${id}`,
+const viewOfTask = (task: string, tx: typeof txNow): Partial<Record<TaskView, string>> => ({
+  changes: tx`Changes of ${task}`,
+  checks: tx`Checks of ${task}`,
+  flows: tx`Flows of ${task}`,
+  usage: tx`Usage of ${task}`,
 });
 
-/** The board and Health are about nothing in particular. */
+const sectionName = (section: SectionId, tx: typeof txNow): string => {
+  const names: Record<SectionId, string> = {
+    health: tx("Health"),
+    limits: tx("Limits and use"),
+    team: tx("Team and delegation"),
+    access: tx("Access given"),
+    edits: tx("Your edits"),
+    versions: tx("Versions"),
+    skills: tx("Skills"),
+    sources: t("factory.sources"),
+  };
+  return names[section];
+};
+
+/** The board is about nothing in particular, and the Factory view is about the section it shows. */
 const WORK: Partial<Record<WorkView, string>> = { standup: "Standup", design: "Design", browser: "Browser" };
 
 const cardOf = ({ cards, setAside }: Known, id: number | null) =>
@@ -92,6 +110,8 @@ export const worktreeOf = (path: string, factory: Pick<Known, "members">, detail
 interface Shown {
   /** The view of the Work tab. */
   view?: WorkView;
+  /** What of the Factory view. */
+  section?: SectionId;
   /** What the pages say they show, by place. */
   words?: Readonly<Record<string, string>>;
   /** Of a component, so that the page's name follows the language. */
@@ -104,20 +124,25 @@ export function pageOf(
   factory: Known,
   details: Iterable<TaskDetail> = [],
   root = "",
-  { view = "board", words = {}, tx = txNow }: Shown = {},
+  { view = "board", section = "health", words = {}, tx = txNow }: Shown = {},
 ): Page | null {
   if (!input) return null;
   if (input.kind === BOARD) {
     const name = WORK[view];
     const place = `work:${view}`;
+    if (view === "health") {
+      const label = sectionName(section, tx);
+      const about: Page = { place: `${place}:${section}`, label, task: null, ticket: null, file: null };
+      return section === "health" ? { ...about, part: "health" } : about;
+    }
     return name ? { place, label: words[place] ?? tx(name), task: null, ticket: null, file: null } : null;
   }
   if (input.kind === TASK_KIND) {
     const tab = input.data as TaskTab;
     const card = cardOf(factory, tab.task);
     if (!card) return null;
-    const page = pageOfTask(card, tx, tab.view);
-    return { ...page, label: words[page.place] ?? viewOfTask(card.id, tx)[tab.view] ?? page.label };
+    const page = pageOfTask(card, factory, tx, tab.view);
+    return { ...page, label: words[page.place] ?? viewOfTask(nameOf(card, factory), tx)[tab.view] ?? page.label };
   }
   if (input.kind === TICKET_KIND) {
     const { key } = input.data as TicketTab;
@@ -151,11 +176,12 @@ export function usePage(factory: FactorySnapshot, root: string): Page | null {
   const input = useActiveInput();
   const details = useFactory((s) => s.details);
   const view = useWorkView();
+  const section = useSection((s) => s.section);
   const words = useSeen((s) => s.words);
   const { task, dropped, quote } = useBox();
   const page = useMemo(
-    () => pageOf(input, factory, details.values(), root, { view, words, tx }),
-    [input, factory, details, root, view, words, tx],
+    () => pageOf(input, factory, details.values(), root, { view, section, words, tx }),
+    [input, factory, details, root, view, section, words, tx],
   );
   const place = page?.place ?? null;
   // Left out once is not left out for good: it is named again after another page was looked at.
@@ -164,7 +190,7 @@ export function usePage(factory: FactorySnapshot, root: string): Page | null {
   }, [dropped, place]);
   return useMemo(() => {
     const chosen = cardOf(factory, task);
-    const shown = chosen ? pageOfTask(chosen, tx) : place === dropped ? null : page;
+    const shown = chosen ? pageOfTask(chosen, factory, tx) : place === dropped ? null : page;
     // What is asked about already says so.
     return shown?.label === quote?.label ? null : shown;
   }, [factory, task, page, place, dropped, quote, tx]);
@@ -172,8 +198,8 @@ export function usePage(factory: FactorySnapshot, root: string): Page | null {
 
 export function aboutOf(page: Page | null, quote: TalkQuote | null): TalkAbout | null {
   if (!page && !quote) return null;
-  const { label = "", task = null, ticket = null, file = null } = page ?? {};
-  return { label, task, ticket, file, quote };
+  const { label = "", task = null, ticket = null, file = null, part } = page ?? {};
+  return { label, task, ticket, file, quote, ...(part && { place: part }) };
 }
 
 /** Shows the Lead's conversation with the caret in its box, after `words` when they are not there yet. */

@@ -1,5 +1,5 @@
 /** What a card offers besides opening it. */
-import { formatBinding } from "@/platform/keymap";
+import { formatBinding, shortcutLabel } from "@/platform/keymap";
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { writeClipboardText } from "@/platform/clipboard";
@@ -10,9 +10,12 @@ import { notifications } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
 import { answerDecision, inOrder, wantsWords } from "../shared/decide";
 import { worded } from "../shared/hostWords";
+import { nameOf, withNames } from "../shared/names";
 import { closedOnWord, reopening } from "../shared/onWord";
-import { act } from "../store";
-import { reorder } from "./model";
+import { ticketOf } from "../shared/ticketSummary";
+import { act, useFactory } from "../store";
+import { takingBack } from "../task/ticket";
+import { columnOf, isOutside, reorder } from "./model";
 
 /** Changes the card by the revision that was read; a card that changed since is refused by the factory. */
 export const editCard = (card: TaskCard, change: Partial<TaskChange>) =>
@@ -62,14 +65,66 @@ export interface CardMenuContext {
   ask?: Decision;
 }
 
+/** Says what was just done, in one sentence. */
+const tell = (title: string, undo?: () => void) =>
+  notifications().notify({
+    level: "info",
+    title,
+    userInitiated: true,
+    system: false,
+    actions: undo && [{ label: tx("Undo"), undo: true, run: undo }],
+  });
+
+/** A ticket or work of the person's own becomes the team's; its card stays where it stands. */
+export async function handToTeam(card: TaskCard): Promise<void> {
+  const name = nameOf(card);
+  if (await act({ type: "handToTeam", task: card.id }))
+    tell(
+      tx`${name} is handed to the team.`,
+      takingBack(card.id, () => focusCard(card.id)),
+    );
+}
+
+/** How many frames a board that was just opened has to draw the card. */
+const FRAMES = 30;
+
+/**
+ * The keyboard goes on from the card once the board shows it, or from the head of Done when it is in there out of
+ * sight. A card that a search hides leaves the keyboard where it is.
+ */
+export function focusCard(task: number) {
+  useFactory.setState({ selected: task });
+  const look = (left: number) =>
+    requestAnimationFrame(() => {
+      const at = placeOf(task);
+      at?.focus({ preventScroll: true });
+      // What is not on screen yet does not take the focus.
+      if (at && document.activeElement === at)
+        (at.closest("[data-card]") ?? at).scrollIntoView({ block: "nearest", inline: "nearest" });
+      else if (left > 0) look(left - 1);
+    });
+  look(FRAMES);
+}
+
+function placeOf(task: number): HTMLElement | null {
+  const board = document.querySelector("[data-factory-board]");
+  const shown = board?.querySelector<HTMLElement>(`[data-card="${task}"] > button`);
+  if (shown) return shown;
+  const card = useFactory.getState().factory?.cards.find((c) => c.id === task);
+  if (!board || !card || columnOf(card) !== "done") return null;
+  return board.querySelector<HTMLElement>('button[data-lane="done"], [data-lane="done"] header button');
+}
+
 /** The question's answers. The ones that want words are given on the task's page, which asks for them. */
 function answers(ask: Decision, open: ItemRow): MenuItem[] {
   return [
-    { kind: "header", label: worded(ask.question), verbatim: true },
+    { kind: "separator" },
+    { kind: "header", label: withNames(worded(ask.question)), verbatim: true },
     ...inOrder(ask.options)
       .filter((option) => !wantsWords(option))
       .map((option): MenuItem => ({
-        label: option.label,
+        label: withNames(option.label),
+        verbatim: true,
         hint: option.detail ?? undefined,
         run: () => void answer(ask, option.id),
       })),
@@ -79,8 +134,7 @@ function answers(ask: Decision, open: ItemRow): MenuItem[] {
 }
 
 async function answer(ask: Decision, option: string): Promise<void> {
-  if ((await answerDecision(ask, option)) === "stale")
-    notifications().notify({ level: "info", title: tx("The question changed in the meantime. Read it again.") });
+  if ((await answerDecision(ask, option)) === "stale") tell(tx("The question changed in the meantime. Read it again."));
 }
 
 export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardMenuContext): MenuItem[] {
@@ -91,32 +145,34 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
     run: () => void executeAction("factory.task.open", { task: card.id }),
   };
   const talk: MenuItem = {
-    label: tx`Ask the Lead About #${card.id}`,
+    label: tx`Ask the Lead About ${nameOf(card)}`,
     verbatim: true,
+    shortcut: shortcutLabel("factory.message"),
     disabled: fixed,
     run: () => writeToLead(card.id),
   };
   const copy: MenuItem = {
     label: "Copy Name",
-    run: () => void writeClipboardText(`#${card.id} ${card.title}`),
+    run: () => void writeClipboardText(`${nameOf(card)} ${card.title}`),
   };
-  if (card.mirror) return mirrorMenu(card, open, copy, fixed);
+  if (isOutside(card)) return outsideMenu(card, open, copy, fixed);
   if (card.review) return reviewMenu(card.review, card.title, open);
   const pr = card.pullRequest?.url;
-  const { id: task, ticket, external } = card;
+  const { external } = card;
+  const ticket = ticketOf(card);
   const jira = ticket && external?.label === ticket ? external.url : null;
   const elsewhere: MenuItem[] = [
     ...(pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : []),
     ...(ticket
       ? [
           {
-            label: tx`Open ${ticket}`,
+            label: tx`Open ${ticket} in Jira`,
             verbatim: true,
-            run: () => void executeAction("factory.ticket.open", ticket),
+            // Where the site is not known, the ticket's page has the way there.
+            run: () => void (jira ? openExternalUrl(jira) : executeAction("factory.ticket.open", ticket)),
           },
         ]
       : []),
-    ...(jira ? [{ label: "Open in Jira", run: () => void openExternalUrl(jira) }] : []),
   ];
   // Another tool runs the project: what it alone may change is not offered at all.
   if (fixed && !offline) return [open, { kind: "separator" }, copy];
@@ -142,8 +198,8 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
           { kind: "separator" },
         ];
   return [
-    ...(ask && !fixed ? answers(ask, open) : []),
     open,
+    ...(ask && !fixed ? answers(ask, open) : []),
     talk,
     ...elsewhere,
     { kind: "separator" },
@@ -177,7 +233,7 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
       label: "Set Aside",
       hint: tx("It leaves the board and keeps everything. You can take it back."),
       disabled: fixed,
-      run: () => void putAside(task, tx`#${task} is set aside`),
+      run: () => void putAside(card.id, tx`${nameOf(card)} is set aside.`),
     },
   ];
 }
@@ -185,11 +241,7 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
 /** Off the board, with the way back at hand. */
 async function putAside(task: number, title: string): Promise<void> {
   if (!(await act({ type: "setAside", task, reason: "" }))) return;
-  notifications().notify({
-    level: "info",
-    title,
-    actions: [{ label: "Undo", undo: true, run: () => void act({ type: "takeBack", task }) }],
-  });
+  tell(title, () => void act({ type: "takeBack", task }));
 }
 
 /** A colleague's pull request the person reviews: nothing of it is planned, sized or ordered. */
@@ -197,36 +249,42 @@ function reviewMenu(review: ReviewCard, title: string, open: ItemRow): MenuItem[
   const { url } = review;
   return [
     open,
-    ...(url ? [{ label: "Open in Azure DevOps", run: () => void openExternalUrl(url) }] : []),
+    ...(url ? [{ label: "Open on the Pull Request", run: () => void openExternalUrl(url) }] : []),
     { kind: "separator" },
     { label: "Copy Name", run: () => void writeClipboardText(`${tx`PR ${review.pullRequest}`} ${title}`) },
   ];
 }
 
-/** A Jira ticket the board only shows: it is opened, handed to the team or followed to Jira. */
-function mirrorMenu(card: TaskCard, open: ItemRow, copy: MenuItem, fixed: boolean): MenuItem[] {
-  const jira = card.external?.url;
-  const pr = card.mirror?.pullRequests[0]?.url;
+/** What the board only shows, a Jira ticket or work of the person's own: opened, handed to the team, or followed. */
+function outsideMenu(card: TaskCard, open: ItemRow, copy: MenuItem, fixed: boolean): MenuItem[] {
+  const { mirror, own } = card;
+  const url = card.external?.url;
+  const pr = mirror ? mirror.pullRequests[0]?.url : own?.url;
+  const away: MenuItem[] = [
+    ...(mirror && url
+      ? [{ label: tx`Open ${mirror.key} in Jira`, verbatim: true, run: () => void openExternalUrl(url) }]
+      : []),
+    ...(pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : []),
+  ];
   return [
     open,
     {
       label: "Hand to Team",
       hint: tx("The team plans and builds it like any task, starting with its checks."),
       disabled: fixed,
-      run: () => void executeAction("factory.ticket.handOver", { task: card.id }),
+      run: () => void handToTeam(card),
     },
     { kind: "separator" },
-    ...(jira ? [{ label: "Open in Jira", run: () => void openExternalUrl(jira) }] : []),
-    ...(pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : []),
-    { kind: "separator" },
+    ...away,
+    ...(away.length ? [{ kind: "separator" } as MenuItem] : []),
     copy,
-    ...(card.mirror?.kind === "following"
+    ...(mirror?.kind === "following"
       ? [
           {
             label: "Stop Following",
             hint: tx("It leaves the board. You find it again under what was set aside."),
             disabled: fixed,
-            run: () => void putAside(card.id, tx`You no longer follow ${card.mirror!.key}`),
+            run: () => void putAside(card.id, tx`You no longer follow ${mirror.key}.`),
           },
         ]
       : []),

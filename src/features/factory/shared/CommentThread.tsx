@@ -12,10 +12,11 @@ import {
 } from "react";
 import { useTx } from "@/platform/i18n";
 import type { TaskComment, TaskCommentDraft, TaskDetail } from "@/platform/ipc";
-import { Button, Icon, Spinner } from "@/ui";
+import { Button, Icon, IconButton, Menu, Spinner } from "@/ui";
+import { mo } from "@/ui/motion";
 import { isFixed } from "../board/model";
 import { setDraft, useFactory } from "../store";
-import { focusBox, rewrite, sourceOf } from "../task/activityState";
+import { attach, focusBox, rewrite, sourceOf } from "../task/activityState";
 import {
   answeredIn,
   authorOf,
@@ -23,9 +24,11 @@ import {
   changeDraft,
   discardDraft,
   draftPlace,
+  goesToBox,
   isChecked,
   openReply,
   postDraft,
+  refOf,
   saveEdit,
   sendReply,
   sendToTeam,
@@ -34,7 +37,7 @@ import {
   viewOf,
   type CommentBox,
 } from "./comments";
-import { CommentCard, type CommentCardView } from "./CommentCard";
+import { CommentCard, CommentRow, type CommentCardView } from "./CommentCard";
 import styles from "./CommentThread.module.css";
 import { MessageText, Say, TeamLine } from "./Message";
 import { useMembers, WrittenText } from "./MessageText";
@@ -74,7 +77,7 @@ interface BoxProps {
 }
 
 interface CommentThreadProps extends BoxProps {
-  /** How the comment is drawn, where that is not its card. */
+  /** How the comment is drawn, where that is neither a row nor, in a review, a card. */
   draw?: (view: CommentCardView, under: ReactNode) => ReactNode;
 }
 
@@ -246,11 +249,61 @@ function Checked({ comment: c, draft }: { comment: TaskComment; draft: TaskComme
   );
 }
 
+/** What else can be done with a draft. */
+function DraftMenu({
+  comment: c,
+  busy,
+  post,
+  discard,
+}: {
+  comment: TaskComment;
+  busy: boolean;
+  post: (resolve: boolean) => void;
+  discard: () => void;
+}) {
+  const tx = useTx();
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <IconButton
+        ref={anchor}
+        icon="more-horizontal"
+        size="small"
+        iconSize={14}
+        title="More for This Reply"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={busy}
+        onClick={() => setOpen(!open)}
+      />
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={anchor}
+        iconColumn={false}
+        placement="bottom-end"
+        aria-label={tx("More for This Reply")}
+        items={[
+          ...(c.source === "pullRequest" && c.thread ? [{ label: "Post and Resolve", run: () => post(true) }] : []),
+          { label: "Discard", danger: true, run: discard },
+        ]}
+      />
+    </>
+  );
+}
+
 /** Post, change or discard what waits. */
-function Decide({ detail, comment: c, draft }: BoxProps & { draft: TaskCommentDraft }) {
+function Decide({
+  detail,
+  comment: c,
+  draft,
+  boxBelow = false,
+}: BoxProps & { draft: TaskCommentDraft; boxBelow?: boolean }) {
   const tx = useTx();
   const task = detail.card.id;
   const [asked, setAsked] = useState(false);
+  const jira = c.source === "jira" ? refOf(detail, "jira") : null;
   const busy = asked || draft.postingMs !== null;
   const run = async (what: () => Promise<unknown>) => {
     setAsked(true);
@@ -273,45 +326,61 @@ function Decide({ detail, comment: c, draft }: BoxProps & { draft: TaskCommentDr
       )}
       <div className={styles.decide}>
         <Button size="small" variant="primary" disabled={busy} onClick={() => post(false)}>
-          {c.source === "jira" ? "Post in Jira" : "Post on the Pull Request"}
+          {jira ? tx`Post in ${jira.label}` : c.source === "jira" ? tx("Post in Jira") : tx("Post on the Pull Request")}
         </Button>
-        {c.source === "pullRequest" && c.thread && (
-          <Button
-            size="small"
-            disabled={busy}
-            title="Post the reply and resolve the thread on the pull request"
-            onClick={() => post(true)}
-          >
-            Post and Resolve
-          </Button>
-        )}
-        <Button size="small" disabled={busy} onClick={() => changeDraft(task, c)}>
-          Change
+        <Button
+          size="small"
+          variant="ghost"
+          disabled={busy}
+          title={
+            boxBelow && goesToBox(c)
+              ? "Put it in the box below to change it"
+              : "Change the words before they are posted"
+          }
+          onClick={() => changeDraft(task, c)}
+        >
+          Edit First
         </Button>
-        <Button size="small" variant="ghost" disabled={busy} onClick={() => void run(discard)}>
-          Discard
-        </Button>
+        <DraftMenu comment={c} busy={busy} post={post} discard={() => void run(discard)} />
         {busy && <Spinner size={14} />}
       </div>
     </>
   );
 }
 
-function Pending({ detail, comment, draft }: BoxProps & { draft: TaskCommentDraft }) {
+function Pending({ detail, comment, draft, boxBelow }: BoxProps & { draft: TaskCommentDraft; boxBelow: boolean }) {
   const tx = useTx();
   const members = useMembers();
   const mine = draft.by === "You";
-  const who = authorOf({ author: draft.by, role: draft.role }, members);
+  const by = authorOf({ author: draft.by, role: draft.role }, members);
+  const to = authorOf(answeredIn(comment) ?? comment, members);
+  const ref = refOf(detail, comment.source)?.label;
+  const title =
+    ref === undefined
+      ? tx`Reply drafted for ${to}`
+      : comment.source === "jira"
+        ? tx`Reply drafted for ${to}, in ${ref}`
+        : tx`Reply drafted for ${to}, on pull request ${ref}`;
   return (
-    <section className={styles.pending} data-draft aria-label={tx("Not posted yet")}>
+    <section
+      className={styles.pending}
+      data-draft
+      aria-label={tx("Not posted yet")}
+      {...mo(`draft:${draft.id}`, "fold")}
+    >
       <header>
-        <RoleFace role={mine ? "person" : (draft.role ?? roleOf(draft.by))} size={16} />
-        <b>{mine ? tx("Your reply") : tx`Drafted by the ${who}`}</b>
+        <Icon
+          name={comment.source === "jira" ? "ticket" : "toolwindow-pull-requests"}
+          size={14}
+          className={comment.source === "jira" ? styles.jira : styles.pullRequest}
+        />
+        <b>{mine ? tx("Your reply") : title}</b>
+        {!mine && <RoleFace role={draft.role ?? roleOf(draft.by)} size={16} title={by} />}
         <span>{tx("not posted yet")}</span>
       </header>
       <WrittenText text={draft.text} />
       <Checked comment={comment} draft={draft} />
-      <Decide detail={detail} comment={comment} draft={draft} />
+      <Decide detail={detail} comment={comment} draft={draft} boxBelow={boxBelow} />
     </section>
   );
 }
@@ -362,11 +431,7 @@ function useKept(open: unknown) {
   return root;
 }
 
-const drawCard: NonNullable<CommentThreadProps["draw"]> = (view, under) => (
-  <CommentCard view={view}>{under}</CommentCard>
-);
-
-export function CommentThread({ detail, comment: c, draw = drawCard }: CommentThreadProps) {
+export function CommentThread({ detail, comment: c, draw }: CommentThreadProps) {
   // What `viewOf` writes follows the language.
   useTx();
   const members = useMembers();
@@ -380,14 +445,24 @@ export function CommentThread({ detail, comment: c, draw = drawCard }: CommentTh
   let under: ReactNode = null;
   if (box?.mode === "edit") under = <EditBox detail={detail} comment={c} reply={box.reply} />;
   else if (box) under = <ReplyBox detail={detail} comment={c} mode={box.mode} />;
-  else if (draft && !reading) under = <Pending detail={detail} comment={c} draft={draft} />;
+  // Only a page with its activity has a box below.
+  else if (draft && !reading)
+    under = <Pending detail={detail} comment={c} draft={draft} boxBelow={!draw && !detail.review} />;
+  const view = viewOf(detail, c, members, box !== null, reading);
+  const shown = () => {
+    if (draw) return draw(view, under);
+    // A review has no box below that a comment could be brought to.
+    if (detail.review) return <CommentCard view={view}>{under}</CommentCard>;
+    const task = detail.card.id;
+    return (
+      <CommentRow view={view} onAsk={reading ? undefined : (what) => attach(task, what)}>
+        {under}
+      </CommentRow>
+    );
+  };
   return (
     <div ref={root} className={styles.thread}>
-      {!c.text && draft ? (
-        <Fresh detail={detail} comment={c} draft={draft} box={box} />
-      ) : (
-        draw(viewOf(detail, c, members, box !== null, reading), under)
-      )}
+      {!c.text && draft ? <Fresh detail={detail} comment={c} draft={draft} box={box} /> : shown()}
     </div>
   );
 }

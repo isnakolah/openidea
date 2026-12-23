@@ -4,7 +4,7 @@ import { useI18n } from "@/platform/i18n";
 import { BarButton } from "@/ui";
 import { useNow } from "../shared/format";
 import { useFactory } from "../store";
-import { limitsRing, ringText, tightest } from "./limits";
+import { limitsRing, ringText, tightest, waitingNow } from "./limits";
 import { showPopup, useManage } from "./state";
 import styles from "./limits.module.css";
 
@@ -37,7 +37,7 @@ export function SpendStatus() {
       }}
     >
       <span aria-hidden="true" style={{ "--fill": `${Math.min(100, top?.percent ?? 0)}%` } as CSSProperties} />
-      {(factory.usage.queue?.length ?? 0) > 0 && <i aria-hidden="true" />}
+      {waitingNow(factory.usage).length > 0 && <i aria-hidden="true" />}
     </BarButton>
   );
 }

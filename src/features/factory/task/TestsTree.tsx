@@ -3,7 +3,8 @@ import clsx from "clsx";
 import { useMemo, useState } from "react";
 import { tx, useTx } from "@/platform/i18n";
 import type { CheckState } from "@/platform/ipc";
-import { Icon, Spinner, Tree } from "@/ui";
+import { Icon, mo, Spinner, Tree } from "@/ui";
+import { withNames } from "../shared/names";
 import { openPlace } from "./checksActions";
 import { countOf, failedRow, leafRows, matters, placeOf, type Files, type MoreRow, type Row } from "./checksModel";
 import { took } from "./took";
@@ -20,13 +21,14 @@ const STATE: Record<CheckState | "skipped", { icon: string; label: string }> = {
 
 export const stateOf = (row: Row): keyof typeof STATE => (row.kind === "check" ? row.state : (row.status ?? "notRun"));
 
-export function StateIcon({ state }: { state: keyof typeof STATE }) {
+/** `of` names the row it is about: where that turns to passed on the page, the check is drawn. */
+export function StateIcon({ state, of }: { state: keyof typeof STATE; of: string }) {
   const tx = useTx();
   const { icon, label } = STATE[state];
-  return state === "running" ? (
-    <Spinner size={16} variant="spokes" />
-  ) : (
-    <Icon name={icon} size={16} label={tx(label)} />
+  return (
+    <span className={styles.state} {...mo(`checks:${of}`, undefined, { value: String(state === "passed") })}>
+      {state === "running" ? <Spinner size={16} variant="spokes" /> : <Icon name={icon} size={16} label={tx(label)} />}
+    </span>
   );
 }
 
@@ -54,7 +56,8 @@ function Side({ row }: { row: Row }) {
 const moreOf = ({ count, count: n, of }: MoreRow): string =>
   of === "classes" ? tx`${count} more classes` : of === "files" ? tx`${count} more files` : tx`${n} more`;
 
-const nameOf = (row: Row) => (row.kind === "more" ? moreOf(row) : row.name);
+const nameOf = (row: Row) =>
+  row.kind === "more" ? moreOf(row) : row.kind === "check" ? withNames(row.name) : row.name;
 
 export function TestsTree({
   rows,
@@ -100,7 +103,7 @@ export function TestsTree({
         onJumpToSource={(row) => jump(row, files)}
         renderNode={(row) => (
           <span className={styles.row} data-state={stateOf(row)}>
-            <StateIcon state={stateOf(row)} />
+            <StateIcon state={stateOf(row)} of={`row:${row.key}`} />
             {row.kind === "more" ? (
               // The keyboard opens the row itself.
               <button
@@ -119,7 +122,7 @@ export function TestsTree({
                   stateOf(row) === "failed" && !row.children.length && styles.bad,
                 )}
               >
-                {row.name}
+                {nameOf(row)}
               </span>
             )}
             {row.kind === "test" && row.added && <span className={styles.new}>{tx("new")}</span>}

@@ -22,7 +22,9 @@ import type {
 import { Button, Icon, IconButton, selectableText, showContextMenu, Spinner, tooltipAttrs, type MenuItem } from "@/ui";
 import { useSaySeen } from "../place/seen";
 import { useNow } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { memberWord } from "../shared/mentions";
+import { withNames } from "../shared/names";
 import { NeedsBadge } from "../shared/NeedsBadge";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
 import { StatusGlyph } from "../shared/StatusChip";
@@ -39,6 +41,7 @@ import {
   isShort,
   itemOf,
   loadStandup,
+  nameOfItem,
   namesPeople,
   placeOf,
   rangeName,
@@ -360,7 +363,7 @@ function AskAbout({
   );
 }
 
-/** One task as a person would say it at standup: its number, what it does, where it is, then the detail. */
+/** One task as a person would say it at standup: its name, what it does, where it is, then the detail. */
 function Item({
   item,
   standup,
@@ -380,7 +383,8 @@ function Item({
   toggle: (() => void) | null;
 }) {
   const tx = useTx();
-  const { task, ticket, title, detail, ask } = item;
+  const { task, title, detail, ask } = item;
+  const name = nameOfItem(item);
   const decision = standup.today
     ? factory.decisions.find((d) => d.id === item.decision && d.state === "waiting")
     : undefined;
@@ -388,7 +392,7 @@ function Item({
   const faces = people ? item.people : [];
   const hasFacts = facts.length > 0 || faces.length > 0;
   const waits = decision !== undefined || (!standup.today && item.decision !== null);
-  const about = toggle && <AskAbout name={`#${task}`} asked={asked} className={styles.spark} onClick={toggle} />;
+  const about = toggle && <AskAbout name={name} asked={asked} className={styles.spark} onClick={toggle} />;
   return (
     <li data-task={task} className={clsx(styles.item, asked && styles.asked)}>
       <span className={clsx(styles.glyph, waits ? styles.waits : item.place === "sentBack" && styles.failed)}>
@@ -402,18 +406,8 @@ function Item({
             onClick={() => void executeAction("factory.task.open", { task })}
             {...tooltipAttrs(tx("Open the task"), undefined, true)}
           >
-            #{task}
+            {name}
           </button>
-          {ticket && (
-            <button
-              type="button"
-              className={clsx(styles.link, styles.mono, styles.ticket)}
-              onClick={() => void executeAction("factory.ticket.open", ticket)}
-              {...tooltipAttrs(tx`Open ${ticket}`, undefined, true)}
-            >
-              {ticket}
-            </button>
-          )}
           {toggle ? (
             <button
               type="button"
@@ -421,7 +415,7 @@ function Item({
               aria-pressed={asked}
               onClick={toggle}
               {...tooltipAttrs(
-                asked ? tx("In the question. Click to take it out") : tx`Ask about #${task}`,
+                asked ? tx("In the question. Click to take it out") : tx`Ask about ${name}`,
                 undefined,
                 true,
               )}
@@ -528,10 +522,10 @@ function Waiting({ pending: { question, blocked } }: { pending: StandupPending }
   const tx = useTx();
   return (
     <div className={clsx(styles.note, blocked !== null && styles.blocked)}>
-      <div className={styles.question}>{question}</div>
+      <div className={styles.question}>{withNames(question)}</div>
       <div className={styles.by} role="status">
         {blocked === null && <Spinner size={12} />}
-        <span>{blocked ?? tx("The Lead is looking it up…")}</span>
+        <span>{blocked === null ? tx("The Lead is looking it up…") : withNames(worded(blocked))}</span>
       </div>
     </div>
   );
@@ -554,8 +548,9 @@ function AskBar({
   const { scope, draft } = useStandup();
   const task = scope && "task" in scope ? scope.task : null;
   const about = scopeText(scope);
-  const title = factory.cards.find((c) => c.id === task)?.title ?? (task === null ? "" : itemOf(standup, task)?.title);
-  const context = `#${task} ${title}`;
+  const card = [...factory.cards, ...factory.setAside].find((c) => c.id === task);
+  const title = card?.title ?? (task === null ? "" : itemOf(standup, task)?.title);
+  const context = `${about} ${title}`;
   const scopes: Scope[] = [null, ...SECTIONS.map((section) => ({ section })), ...(task === null ? [] : [{ task }])];
   return (
     <div className={styles.dock}>

@@ -1,0 +1,181 @@
+.ticket {
+  margin-top: 14px;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+}
+.ticket:not([data-open]):hover {
+  border-color: var(--border-strong);
+}
+.ticket > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 4px 0 10px;
+}
+.ticket > header > * {
+  flex: none;
+}
+.ticket > header > svg {
+  color: var(--info);
+}
+.ticket > header > b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ticket > header > button:last-child {
+  margin-inline-start: auto;
+}
+.changed {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--link);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.changed > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--info);
+}
+
+.start {
+  padding: 0 12px 8px 32px;
+  color: var(--fg-secondary);
+  line-height: 20px;
+}
+.start p {
+  margin: 0;
+}
+
+.body {
+  padding: 10px 12px 12px 32px;
+  border-top: 1px solid var(--border-content);
+  line-height: 20px;
+}
+.quiet {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+
+.part {
+  margin-top: 10px;
+  line-height: 18px;
+}
+.part > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  padding-block: 4px;
+  color: var(--fg-strong);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.part small {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+.part > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nothing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  padding: 2px 0;
+  font-size: var(--fs-small);
+}
+.link {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-align: start;
+}
+.place:hover {
+  background: var(--bg-hover);
+}
+.place:focus-visible,
+.link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.method {
+  --icon-color: currentColor;
+
+  display: flex;
+  flex: none;
+  width: 52px;
+  color: var(--fg-muted);
+}
+.method[data-method="GET"] {
+  color: var(--info);
+}
+.method[data-method="POST"] {
+  color: var(--success);
+}
+.method:is([data-method="PUT"], [data-method="PATCH"]) {
+  color: var(--warning);
+}
+.method[data-method="DELETE"] {
+  color: var(--danger);
+}
+.path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flows {
+  flex: none;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+}
+.flows[data-none] {
+  color: var(--danger);
+}

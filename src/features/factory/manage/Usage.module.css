@@ -1,0 +1,324 @@
+/* Only for its keys: the parts stand in the frame's own column. */
+.limits {
+  display: contents;
+}
+
+.save[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+/* The parts under the table */
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 24px;
+}
+
+.columns > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.part > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+
+.part h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.part > article {
+  margin-bottom: 12px;
+}
+
+.landing:focus {
+  outline: none;
+}
+
+.landing:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.empty,
+.estimate {
+  margin: 0;
+  padding: 4px 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 17px;
+  text-wrap: pretty;
+}
+
+.estimate {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--fg-secondary);
+}
+
+/* Twice: as strong as the frame's own rules for its tables. */
+.table.table [role="row"]:not(:first-child) {
+  min-height: 25px;
+  border-bottom: 0;
+}
+
+.table.table [role="row"]:focus-visible,
+.record li:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.quiet {
+  color: var(--fg-secondary);
+}
+
+.whole b {
+  overflow: hidden;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.place > svg {
+  flex: none;
+  width: 16px;
+  color: var(--fg-secondary);
+}
+
+.place > span {
+  flex: 1 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+}
+
+.under {
+  color: var(--fg-secondary);
+}
+
+.under > :first-child {
+  padding-inline-start: 22px;
+  font-size: var(--fs-small);
+}
+
+.task {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task > code {
+  color: var(--link);
+}
+
+.task:hover {
+  text-decoration: underline;
+}
+
+.task:focus-visible,
+.record button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* By day */
+
+.dayBar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.dayBar > i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--info) 45%, var(--bg-progress-track));
+  transition: transform var(--dur-slow) var(--ease);
+}
+
+[data-today] .dayBar > i {
+  background: var(--info);
+}
+
+/* Beside the other column there is no room for the disk: it is in the tooltip of the day. */
+@container (min-width: 641px) and (max-width: 740px) {
+  .days {
+    --columns: 40px minmax(40px, 1fr) 56px 40px 50px;
+  }
+
+  .days.days [role="row"] > :nth-child(6) {
+    display: none;
+  }
+}
+
+@container (max-width: 640px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 360px) {
+  .days {
+    --columns: minmax(40px, 1fr) 56px 40px 50px 50px;
+  }
+
+  .days.days [role="row"] > :nth-child(2) {
+    display: none;
+  }
+}
+
+/* The record */
+
+.record {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border-content);
+  list-style: none;
+}
+
+.record > li > div:first-child,
+.record button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 25px;
+  padding: 0 6px;
+}
+
+.record button {
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.record > li > div:first-child:hover,
+.record button:hover {
+  background: var(--bg-hover);
+}
+
+.record time {
+  flex: none;
+  min-width: 40px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.record svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.record [data-kind="limitReached"] svg:first-of-type {
+  color: var(--warning);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.end {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 22px;
+  padding: 0 6px 0 48px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+/* The reason of a cleanup that names a folder */
+
+.path.path {
+  display: flex;
+  min-width: 0;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  overflow-wrap: normal;
+  white-space: pre;
+}
+
+.path > span {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The start is cut long before the end is. */
+.path > span:first-child {
+  flex-shrink: 1000;
+}
+
+.path:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}

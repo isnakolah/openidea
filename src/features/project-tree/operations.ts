@@ -16,6 +16,7 @@ import {
 } from "@/platform/fileManager";
 import { maybeEditorService, notifications } from "@/workbench/contributions";
 import { ask, confirm, confirmChecked } from "@/workbench/messages";
+import { mayDisturbAgents } from "@/workbench/agentsAtWork";
 import { deleteNotice, deleteToTrash, overwriteNotice } from "@/workbench/trashDelete";
 import { hostTrash, type TrashSupport } from "@/platform/trash";
 import { osClipboard } from "./clipboard";
@@ -168,7 +169,7 @@ export async function openFile(
   }
   const editor = maybeEditorService();
   if (!editor) {
-    notifications().notify({ level: "warning", title: "No editor available", body: path, key: "project.noEditor" });
+    notifications().notify({ level: "info", title: "No editor available", body: path, key: "project.noEditor" });
     return;
   }
   try {
@@ -551,6 +552,7 @@ export async function deleteSelection(nodes: ProjectNode[] = selectedNodes()) {
     }
   }
   if (searchable && answer.checked && !(await safeToDelete(files))) return;
+  if (!(await mayDisturbAgents([], paths)) || get().root !== root) return;
   const rows = visibleNodes();
   const fs = projectFs(root);
   // Snapshots and errors keep path order for Undo.
@@ -1187,7 +1189,7 @@ export function revealablePath(path: string): string {
 /** For a reveal invoked where the menus hide it (shortcut, Search Everywhere) in an SSH or dev-container window. */
 export function notifyRevealUnavailable() {
   const fileManager = txPart(fileManagerName());
-  notifications().notify({ level: "warning", title: tx`Remote project files cannot be shown in ${fileManager}` });
+  notifications().notify({ level: "info", title: tx`Remote project files cannot be shown in ${fileManager}` });
 }
 
 /**

@@ -400,7 +400,7 @@ export function SvnUpdateInfo({ id }: { id: string }) {
     const kind = await call(commands.fsEntryKind(file.path)).catch(() => null);
     if (kind === "dir") return;
     if (kind) void editorService().openFile(file.path, { focus: true });
-    else notifications().notify({ group: "vcs", level: "warning", title: tx`${file.path} no longer exists` });
+    else notifications().notify({ group: "vcs", level: "info", title: tx`${file.path} no longer exists` });
   };
   const menu = (e: { clientX: number; clientY: number }, keys: ReadonlySet<string>) => {
     const rows = selectedLeaves(keys);

@@ -18,7 +18,7 @@ import { toggleStatusWidget } from "./statusBarWidgets";
 export async function openProjectDialog() {
   if (!isTauri()) {
     notify({
-      level: "warning",
+      level: "info",
       title: "Opening folders requires the desktop app",
       body: "Run `pnpm tauri dev` to use the file system.",
     });

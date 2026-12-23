@@ -5,6 +5,7 @@ import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { CheckState, Proof, TaskCheck } from "@/platform/ipc";
 import { Icon, Spinner, tooltipAttrs } from "@/ui";
+import { worded } from "../shared/hostWords";
 import { proofName } from "../shared/proof-name";
 import { CodeText } from "../shared/ui";
 import { mediaSource, useProof } from "./proof";
@@ -101,10 +102,10 @@ export function ProofPicture({ proof, mark }: { proof: Proof; mark?: boolean }) 
     <button
       type="button"
       className={clsx(styles.picture, mark && styles.pictureFailed)}
-      aria-label={tx`Open ${proofName(proof)}`}
+      aria-label={tx`Open ${worded(proofName(proof))}`}
       onClick={() => void executeAction("factory.task.proof", { proof })}
     >
-      <img src={media.src} alt={proofName(proof)} />
+      <img src={media.src} alt={worded(proofName(proof))} />
     </button>
   );
 }

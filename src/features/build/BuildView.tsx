@@ -11,7 +11,9 @@ import clsx from "clsx";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { basename, relativeDir, useProject } from "@/platform/project";
+import { executeAction, getAction } from "@/platform/actions";
 import {
+  Button,
   EmptyState,
   Icon,
   IconButton,
@@ -26,7 +28,9 @@ import {
   type TreeRowState,
   T,
 } from "@/ui";
-import type { BuildMessage, Severity } from "@/platform/ipc";
+import { RoleFace } from "@/ui/RoleFace";
+import type { BuildMessage, Role, Severity } from "@/platform/ipc";
+import { placeOfRoot, useWorkPlaces } from "@/workbench/contributions";
 import {
   ROOT_KEY,
   fileChildren,
@@ -41,7 +45,16 @@ import {
 } from "./model";
 import { findOutputLinks, type OutputLink } from "@/features/run/links";
 import { openTarget, openUrl } from "@/features/run/navigate";
-import { navigateToMessage, rerunBuild, selectBuildNode, useBuildRun, useBuildTab } from "./store";
+import { refOf, windowSentence } from "./places";
+import {
+  navigateToMessage,
+  rerunBuild,
+  selectBuildNode,
+  stopBuild,
+  useBuildRun,
+  useBuildTab,
+  type BuildState,
+} from "./store";
 import { SyncView } from "./SyncView";
 import { useBuildSync } from "@/platform/buildSync";
 import styles from "./Build.module.css";
@@ -121,6 +134,69 @@ export function BuildTabs() {
   );
 }
 
+/** Whether the shown run built a folder; publishing or compiling one file did not. */
+const isBuild = (s: BuildState) => s.kind !== null || s.dotnetCommand?.command === "build";
+
+const FACES = new Set<string>([
+  "lead",
+  "builder",
+  "committer",
+  "tester",
+  "designer",
+  "architect",
+  "reviewer",
+  "specialist",
+] satisfies Role[]);
+const isFace = (role: string | null | undefined): role is Role => !!role && FACES.has(role);
+
+/** Where the shown build was, whose it is, how it went and when. */
+function BuildHead() {
+  const { root, status, endedMs, by, share, shown } = useBuildRun(
+    useShallow((s) => ({
+      root: s.root,
+      status: s.status,
+      endedMs: s.endedMs,
+      by: s.by,
+      share: s.share,
+      shown: isBuild(s),
+    })),
+  );
+  const factory = useWorkPlaces((s) => s.factory);
+  // Again when a place gets another name.
+  useWorkPlaces((s) => s.places);
+  if (!status || !shown || !root) return null;
+  const place = factory ? placeOfRoot(root) : null;
+  const role = by?.role;
+  const sentence = windowSentence({ status, endedMs, by, share }, place?.ref ?? null);
+  return (
+    <div className={styles.head}>
+      {place && <span className={clsx(styles.place, !place.isProject && styles.ref)}>{place.ref}</span>}
+      {place && !place.isProject && (
+        <span className={styles.placeTitle} title={place.title}>
+          {place.title}
+        </span>
+      )}
+      {place && by?.kind !== "agent" && <RoleFace role={isFace(role) ? role : "person"} size={16} />}
+      {sentence && (
+        <span className={styles.sentence} title={sentence}>
+          {sentence}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The window's header after its title: the tabs, once there are two, and what the shown build was. */
+export function BuildHeader() {
+  const tab = useShownTab();
+  return (
+    <div className={styles.header}>
+      <BuildTabs />
+      {tab === "build" && <BuildHead />}
+    </div>
+  );
+}
+
 function SyncHeaderActions() {
   const running = useBuildSync((s) => s.run?.status === "running");
   return (
@@ -135,13 +211,73 @@ export function BuildHeaderActions() {
   return useShownTab() === "sync" ? <SyncHeaderActions /> : <BuildRunHeaderActions />;
 }
 
+/** Hands the errors of the shown build to the chat, each with its place. */
+function fixWithClaude() {
+  const { messages } = useBuildRun.getState();
+  const errors = messages.filter((m) => m.severity === "error").slice(0, MAX_HANDED);
+  const first = errors.find((m) => m.path)?.path;
+  void executeAction("agents.enqueue", {
+    text: tx("Fix the errors of this build."),
+    context: errors.map((m) => {
+      if (!m.path) return { label: tx("Build output"), body: m.text };
+      const line = m.range && m.range.start.line + 1;
+      const name = basename(m.path);
+      return {
+        label: line ? `${name}:${line}` : name,
+        path: m.path,
+        ...(line && { startLine: line, endLine: line }),
+        body: m.text,
+      };
+    }),
+    ...(first && { preferSessionForPath: first }),
+    origin: "askBox",
+  });
+}
+
+/** Errors handed over at once: the first ones cause most of the others. */
+const MAX_HANDED = 20;
+
 function BuildRunHeaderActions() {
   const running = useBuildRun((s) => s.status === "running");
+  const stoppable = useBuildRun((s) => s.status === "running" && !s.recorded);
+  const again = useBuildRun((s) => s.status !== null && isBuild(s));
+  const failed = useBuildRun((s) => s.status === "failed" && s.messages.some((m) => m.severity === "error"));
+  const root = useBuildRun((s) => s.root);
   const showWarnings = useBuildFilters((s) => s.showWarnings);
+  const factory = useWorkPlaces((s) => s.factory);
+  const ref = factory && root ? refOf(root) : null;
   return (
     <>
-      <IconButton icon="rerun" size="small" title="Rebuild Last" onClick={() => void rerunBuild()} disabled={running} />
-      <IconButton icon="stop" size="small" action="build.stop" disabled={!running} />
+      {failed && getAction("agents.enqueue") && (
+        <Button size="small" variant="ghost" className={styles.headerButton} onClick={fixWithClaude}>
+          Fix with Claude
+        </Button>
+      )}
+      {again && !running ? (
+        <Button
+          size="small"
+          className={styles.headerButton}
+          title={ref ? tx`Build in ${ref}` : undefined}
+          onClick={() => void rerunBuild()}
+        >
+          Build Again
+        </Button>
+      ) : (
+        <IconButton
+          icon="rerun"
+          size="small"
+          title="Rebuild Last"
+          onClick={() => void rerunBuild()}
+          disabled={running}
+        />
+      )}
+      <IconButton
+        icon="stop"
+        size="small"
+        title="Stop Build"
+        disabled={!stoppable}
+        onClick={() => stopBuild(root ?? undefined)}
+      />
       <IconButton
         icon="warning"
         size="small"
@@ -153,10 +289,17 @@ function BuildRunHeaderActions() {
   );
 }
 
+/** The folder the shown build's paths are in. */
+function useBuildRoot(): string {
+  const project = useProject((s) => s.project?.root ?? "");
+  return useBuildRun((s) => s.root) ?? project;
+}
+
 function BuildTree() {
   // Not the console `lines`: a build streams them on every output chunk.
-  const { title, status, message, messages, durationMs, selected } = useBuildRun(
-    useShallow(({ title, status, message, messages, durationMs, selected }) => ({
+  const { title, status, message, messages, durationMs, selected, more } = useBuildRun(
+    useShallow(({ title, status, message, messages, durationMs, selected, more }) => ({
+      more,
       title,
       status,
       message,
@@ -165,7 +308,7 @@ function BuildTree() {
       selected,
     })),
   );
-  const root = useProject((s) => s.project?.root ?? "");
+  const root = useBuildRoot();
   const showWarnings = useBuildFilters((s) => s.showWarnings);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const tree = useRef<TreeHandle>(null);
@@ -208,7 +351,7 @@ function BuildTree() {
 
   const renderNode = (n: BuildNode, state: TreeRowState) => {
     if (n.kind === "root") {
-      const detail = rootDetail(n.status, n.errors, n.warnings, message);
+      const detail = rootDetail(n.status, n.errors + more, n.warnings, message);
       const elapsed = n.status !== "running" && durationMs != null ? formatDuration(durationMs) : null;
       return (
         <span className={styles.row} title={[n.title, detail, elapsed].filter(Boolean).join(" ")}>
@@ -342,7 +485,7 @@ function ConsoleLineText({ line, root }: { line: ConsoleLine; root: string }) {
 }
 
 function BuildConsole() {
-  const root = useProject((s) => s.project?.root ?? "/");
+  const root = useBuildRoot() || "/";
   const lines = useBuildRun((s) => s.lines);
   return (
     <OutputConsole
@@ -356,7 +499,7 @@ function BuildConsole() {
 
 /** Full text and location of the selected message (IDEA shows the node's own console). */
 function MessageDetail({ message }: { message: BuildMessage }) {
-  const root = useProject((s) => s.project?.root ?? "");
+  const root = useBuildRoot();
   const start = message.range?.start;
   const location = message.path
     ? `${relativeDir(root, message.path) ? `${relativeDir(root, message.path)}/` : ""}${basename(message.path)}${

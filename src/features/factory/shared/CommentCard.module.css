@@ -3,7 +3,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--from) 34%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--from) 34%, var(--border-content));
   border-radius: 8px;
   background: var(--bg-elev);
 }
@@ -21,7 +21,7 @@
   min-height: 28px;
   box-sizing: border-box;
   padding: 3px 10px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
 }
 
 /* Where it was written goes on in a second row when it has no room beside who wrote it. */
@@ -190,7 +190,7 @@ button.source:focus-visible {
   gap: var(--space-0-5) var(--space-2);
   min-height: 28px;
   padding: 2px 4px 2px 10px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
   background: var(--bg-app);
   font-size: var(--fs-small);
 }
@@ -257,4 +257,217 @@ button.source:focus-visible {
 .lead {
   color: var(--role-lead);
   --icon-color: var(--role-lead);
+}
+
+/* A row between other rows: no frame, only an edge while it wants something */
+.row {
+  display: flex;
+  gap: 10px;
+  margin-left: -10px;
+  padding: 10px 0 10px 8px;
+  border-left: 2px solid transparent;
+}
+
+.row[data-edge="new"] {
+  border-left-color: var(--info);
+}
+
+.row[data-edge="waits"] {
+  border-left-color: var(--warning);
+}
+
+.row[data-edge="bad"] {
+  border-left-color: var(--danger);
+}
+
+.face {
+  flex: none;
+  padding-top: 1px;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+/*
+ * One line at every width. Its own container: first where it was written loses its words, then the file is cut, then
+ * the note after the time. The name goes last, and the buttons never.
+ */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 22px;
+  container: note-head / inline-size;
+}
+
+.head > strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.head > time,
+.replies time {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+}
+
+.head > small {
+  flex: 0 30 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Its sign stays. */
+.head > .file {
+  flex: 0 1000 auto;
+  min-width: 16px;
+}
+
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--success);
+  --icon-color: currentColor;
+}
+
+.mark[data-mark="new"] {
+  color: var(--info);
+}
+
+.mark[data-mark="bell"] {
+  color: var(--warning);
+}
+
+.mark[data-mark="work"] {
+  color: var(--fg-muted);
+}
+
+.mark > i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Their room is always kept, so nothing moves when they show. */
+.acts {
+  display: flex;
+  flex: none;
+  gap: var(--space-0-5);
+  opacity: 0;
+  --icon-color: var(--fg-secondary);
+}
+
+.row:hover .acts,
+.row:focus-within .acts,
+.acts[data-open] {
+  opacity: 1;
+}
+
+.from {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.from > svg {
+  color: var(--info);
+  --icon-color: currentColor;
+}
+
+.from[data-source="pullRequest"] > svg,
+.from[data-source="teamReview"] > svg {
+  color: var(--syn-property);
+}
+
+button.from:hover > span {
+  text-decoration: underline;
+}
+
+button.from:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+@container note-head (max-width: 610px) {
+  .from > span {
+    display: none;
+  }
+}
+
+.words {
+  max-width: 72ch;
+  line-height: 20px;
+}
+
+.doing {
+  margin: 2px 0 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  text-wrap: pretty;
+}
+
+.replies {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  max-width: 72ch;
+  margin-top: 6px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-content);
+}
+
+.replies > div {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.replies > div > div {
+  flex: 1;
+  min-width: 0;
+  line-height: 20px;
+}
+
+.replies > div > div > p:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  margin: 0;
+}
+
+.replies strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

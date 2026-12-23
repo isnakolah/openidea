@@ -27,7 +27,7 @@
   gap: var(--space-1-5);
   height: 36px;
   padding: 0 var(--space-2);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
 }
 .inTab {
   flex: 1;
@@ -80,7 +80,7 @@ button.fact:hover {
   width: 184px;
   padding: var(--space-2);
   overflow: hidden auto;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--border-content);
 }
 .group {
   display: flex;
@@ -131,6 +131,9 @@ button.fact:hover {
 .itemEnd {
   display: inline-flex;
   flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  white-space: nowrap;
   color: var(--fg-secondary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -205,7 +208,7 @@ button.fact:hover {
 .narrow .group + .group {
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
 }
 .narrow .item,
 .narrow .more {

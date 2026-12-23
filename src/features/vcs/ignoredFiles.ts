@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FileStatus } from "@/bindings";
 import { call, commands, onIdeEvent } from "@/platform/ipc";
-import { useVcs } from "./store";
+import { ofShownPlace, useVcs } from "./store";
 
 export const TOGGLE_IGNORED_FILES = "vcs.toggleIgnoredFiles";
 
@@ -26,7 +26,7 @@ export function useIgnoredFiles(root: string, enabled: boolean) {
       }
       running = true;
       try {
-        const files = await call(commands.vcsIgnoredFiles());
+        const files = ofShownPlace(await call(commands.vcsIgnoredFiles()));
         if (live) setResult({ root, files, failed: false });
       } catch {
         if (live) setResult({ root, files: [], failed: true });

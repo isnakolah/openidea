@@ -24,6 +24,17 @@
 .group button:not(:disabled):is(:hover, [aria-expanded="true"]) {
   filter: brightness(var(--bar-group-lift, 1));
 }
+/* Buttons side by side, each with its own highlight. */
+.flat {
+  --toolbar-dropdown-pad-start: var(--space-2);
+  --toolbar-dropdown-chevron-gap: var(--toolbar-dropdown-gap);
+  gap: var(--space-1-5);
+  border-radius: 0;
+  background: none;
+}
+.flat button {
+  border-radius: var(--radius-toolbar-dropdown);
+}
 /* The title bar may narrow the name in a small window (workbench/toolbarLabelWidth), never widen it. */
 .name {
   --toolbar-label-max: var(--toolbar-name-width);
@@ -56,6 +67,9 @@
   .group button {
     width: var(--h-control-small);
   }
+  .flat {
+    gap: var(--space-0-5);
+  }
   .divider {
     display: none;
   }
@@ -66,7 +80,7 @@
   }
 }
 @media (forced-colors: active) {
-  .group {
+  .group:not(.flat) {
     border: 1px solid ButtonText;
   }
 }

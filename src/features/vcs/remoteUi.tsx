@@ -23,7 +23,7 @@ import { ask } from "@/workbench/messages";
 import { activeRepository } from "./activeRepository";
 import { isProtectedBranch } from "./branches";
 import { validateBranchName } from "./branchOps";
-import { isDialogOpen, openDialog } from "./dialogs";
+import { isDialogOpen, openDialog, withFolder } from "./dialogs";
 import { useBranches } from "./gitMenuDialogs";
 import { saveVcsSetting } from "./settingsUi";
 import { formatTime } from "./model";
@@ -54,6 +54,7 @@ import {
   usePushInspection,
   type InspectionTarget,
 } from "./pushInspection";
+import { mayChangeRepos } from "./agentGuard";
 import { splitTracked, type PushOp } from "./pushTarget";
 import { formatPushOutcomes, partialPushReport, type RepoPushOutcome } from "./pushReport";
 import {
@@ -86,7 +87,9 @@ export function showUpdateDialog(target: UpdateTarget = {}) {
   const onlyOtherSystems = updateRepos(target).every((repo) => vcsKindOf(repo) !== "git");
   if (onlyOtherSystems || !vcs.confirmation.showUpdateOptions)
     return void updateProject(vcs.git.updateMethod === "rebase", repos);
-  openDialog((close) => <UpdateDialog repos={repos} onClose={close} />);
+  openDialog((close) => <UpdateDialog repos={repos} onClose={close} />, undefined, {
+    repo: repos.length === 1 ? repos[0] : undefined,
+  });
 }
 
 async function updateProject(rebase: boolean, repos: Array<string | null>) {
@@ -133,7 +136,7 @@ async function resetToRemoteBranch() {
     const remote = branch.upstream;
     const r = await ask({
       title: "Reset to the Remote Branch",
-      body: tx`Do you want to reset local branch ${local} to ${remote}? Local commits will be dropped`,
+      body: withFolder(tx`Do you want to reset local branch ${local} to ${remote}? Local commits will be dropped`),
       icon: "warning",
       buttons: [
         { id: "ok", label: "OK", primary: true },
@@ -142,6 +145,7 @@ async function resetToRemoteBranch() {
     });
     if (r.button !== "ok") return;
   }
+  if (!(await mayChangeRepos([currentRepo()]))) return;
   await saveAll();
   await runRemote({ op: "resetToUpstream" }, branch?.upstream ? `${branch.head} ← ${branch.upstream}` : undefined);
 }
@@ -384,23 +388,27 @@ export function showPushDialog(target: PushTarget = {}): Promise<boolean> {
   };
   const pushing = () => (settled = true);
   const refreshed = refreshNow();
-  openDialog((dialogClose) => {
-    const close = () => {
-      dialogClose();
-      outcome?.closed();
-    };
-    return (
-      <RefreshedPushDialog
-        refreshed={refreshed}
-        project={project}
-        target={{ ...target, outcome }}
-        repositories={repositories}
-        repo={repo}
-        onPushing={pushing}
-        onClose={close}
-      />
-    );
-  }, PUSH_DIALOG);
+  openDialog(
+    (dialogClose) => {
+      const close = () => {
+        dialogClose();
+        outcome?.closed();
+      };
+      return (
+        <RefreshedPushDialog
+          refreshed={refreshed}
+          project={project}
+          target={{ ...target, outcome }}
+          repositories={repositories}
+          repo={repo}
+          onPushing={pushing}
+          onClose={close}
+        />
+      );
+    },
+    PUSH_DIALOG,
+    { repo: repositories?.length === 1 ? repositories[0] : repo },
+  );
   return refreshed.then(
     () => true,
     () => true,

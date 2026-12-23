@@ -572,6 +572,13 @@ export const intellijWindows: Record<string, string[]> = {
   "factory.design.actualSize": ["Ctrl+0"],
   "factory.design.zoomIn": ["Ctrl+="],
   "factory.design.zoomOut": ["Ctrl+-"],
+  // While a file of a task's changes has the keyboard (`keyWhen` of the actions): each takes the key when it can.
+  "factory.changes.leaveOut": ["Space"],
+  "factory.changes.include": ["Space"],
+  "factory.changes.moveToTask": [],
+  "factory.changes.discard": [],
+  "factory.changes.notASecret": [],
+  "factory.changes.editMessage": ["F2"],
   "agents.focusInput": ["Ctrl+L"],
   "agents.cycleEffort": ["Alt+T"],
   // Follow mode: Ctrl+Alt+F is Introduce Field here, and Ctrl+Alt is AltGr on many layouts.

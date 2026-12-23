@@ -120,8 +120,16 @@ export function onFlutterDevice(rc: RunConfig, from?: RunConfig): RunConfig {
   return device ? { ...rc, args: [...rc.args, "-d", device] } : rc;
 }
 
-/** `a` and `b` would be the same instance of one configuration: one id, and for Flutter one device. */
-export function sameRunInstance(a: RunConfig, b: RunConfig): boolean {
+/**
+ * `a` and `b` would be the same instance of one configuration: one id, and for Flutter one device.
+ * `places`: the worktrees they run in (`null` is the project), where one configuration runs once in each.
+ */
+export function sameRunInstance(
+  a: RunConfig,
+  b: RunConfig,
+  places?: readonly [a: string | null, b: string | null],
+): boolean {
+  if (places && places[0] !== places[1]) return false;
   return a.id === b.id && flutterInstanceKey(a) === flutterInstanceKey(b);
 }
 
@@ -242,7 +250,7 @@ export async function launchFlutterEmulator(e: FlutterEmulator) {
   else
     notifications().notify({
       group: "run",
-      level: "warning",
+      level: "info",
       key: "flutter.emulator",
       title: tx`${e.name} did not connect`,
       body: tx("It may still be starting: it appears in the device list once Flutter sees it."),

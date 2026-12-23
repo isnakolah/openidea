@@ -1,0 +1,308 @@
+import { act as reactAct, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { FactoryAction, FactorySnapshot, RoleSetup } from "@/platform/ipc";
+import { at } from "../sample/people";
+import { leadChange, tableForTwo } from "../sample/table";
+import { setNow } from "../shared/format";
+import { useFactory } from "../store";
+import { useManage, useSection } from "./state";
+import { fixedCount, modelName, modelsFor, tasksOf } from "./team";
+import { applied, changes, draftFrom, leavesProject, patternsIn, readDraft, termsOf } from "./teamDraft";
+import { TeamPage } from "./TeamPage";
+
+const client = vi.hoisted(() => ({ snapshot: vi.fn(), task: vi.fn(), act: vi.fn(), health: vi.fn() }));
+vi.mock("../client", () => ({ factoryClient: () => client }));
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("@/workbench/contributions", async (original) => ({
+  ...(await original<typeof import("@/workbench/contributions")>()),
+  notifications: () => ({ notify }),
+}));
+
+const NOW = at("10:10");
+const done = { revision: 1, task: null, message: null, made: null, next: null, repeated: false };
+
+const role = (name: RoleSetup["role"], over: Partial<RoleSetup> = {}): RoleSetup => ({
+  role: name,
+  count: 1,
+  provider: "claude",
+  model: "claude-sonnet-5-6",
+  effort: "high",
+  fallback: [],
+  when: "When there is work",
+  responsibility: "",
+  tools: [],
+  ...over,
+});
+
+function orders(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
+  const base = tableForTwo();
+  return {
+    ...base,
+    team: [
+      role("lead", { model: "claude-opus-5-6" }),
+      role("builder", { count: 3, model: "claude-opus-5-6", fallback: ["claude-sonnet-5-6"] }),
+      role("committer", { fallback: ["claude-haiku-5-5"] }),
+      role("tester", { count: 2, effort: "xhigh", fallback: ["claude-haiku-5-5"] }),
+      role("reviewer", { provider: "other", model: "north-2-large", when: "When asked" }),
+    ],
+    delegation: {
+      ...base.delegation,
+      goal: "Usable checkout and menu",
+      mayChange: ["src/orders/**", "tests/**"],
+      protected: ["src/payments/rules/**"],
+      commit: {
+        never: [".openidea/**", ".env*"],
+        largerThanKb: 1024,
+        group: "concern",
+        message: "history",
+        lastLine: "nothing",
+      },
+      ownFiles: "keptOut",
+    },
+    ...over,
+  };
+}
+
+/** The factory as its host has it: it takes every step but the one that is refused. */
+let host: FactorySnapshot;
+let refuses: FactoryAction["type"] | null;
+
+const acted = () => client.act.mock.calls.map(([a]) => a as FactoryAction);
+const button = (name: string) => screen.getByRole("button", { name });
+const press = (name: string) => reactAct(async () => fireEvent.click(button(name)));
+const field = (name: string) => screen.getByRole<HTMLInputElement>("textbox", { name });
+const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+async function choose(menu: string, option: string) {
+  await press(menu);
+  await reactAct(async () => fireEvent.click(screen.getByRole("option", { name: option })));
+}
+const rowOf = (name: string) =>
+  within(screen.getByRole("table", { name: "Team" }))
+    .getAllByRole("row")
+    .find((r) => r.querySelector("b")?.textContent === name)!;
+const lastNotice = () => notify.mock.lastCall![0] as { title: string; actions?: { label: string; run: () => void }[] };
+
+async function show(factory = orders()) {
+  host = factory;
+  useFactory.setState({ factory, details: new Map() });
+  await reactAct(async () => void render(<TeamPage />));
+}
+
+beforeEach(() => {
+  setNow(NOW);
+  for (const f of [...Object.values(client), notify]) f.mockReset();
+  refuses = null;
+  client.snapshot.mockImplementation(async () => host);
+  client.health.mockResolvedValue({ rules: [] });
+  client.act.mockImplementation(async (action: FactoryAction) => {
+    if (action.type === refuses) throw new Error("The factory is being restored");
+    if (action.type === "setTeam") host = { ...host, team: action.team };
+    if (action.type === "setDelegation") host = { ...host, delegation: action.delegation };
+    if (action.type === "setLimits") host = { ...host, limits: action.limits };
+    return done;
+  });
+  useManage.setState({ ...useManage.getInitialState(), overlays: true }, true);
+  useSection.setState({ ...useSection.getInitialState(), section: "team" }, true);
+});
+
+describe("the page", () => {
+  it("shows each role with its model by name and what it works on", async () => {
+    await show();
+    expect(rowOf("Lead")).toHaveTextContent("Opus 5.6");
+    expect(rowOf("Lead")).toHaveTextContent("The whole board");
+    expect(rowOf("Committer")).toHaveTextContent("Every hand-over");
+    expect(within(rowOf("Builder")).getByRole("button", { name: "#44" })).toBeInTheDocument();
+    expect(rowOf("Tester")).toHaveTextContent("Extra high");
+    expect(rowOf("Reviewer")).toHaveTextContent("north-2-large");
+  });
+
+  it("shows what the Committer keeps to only where there is one", async () => {
+    const base = tableForTwo();
+    const delegation = { ...base.delegation, commit: undefined };
+    await show({ ...base, delegation, team: [role("lead"), role("builder"), role("tester")] });
+    expect(screen.queryByRole("heading", { name: "What the Committer keeps to" })).toBeNull();
+  });
+
+  it("takes back what the Lead decided", async () => {
+    const plan = { ...tableForTwo().plan, changes: [leadChange("c1", at("09:20"), "Moved #53 behind #52", "Later.")] };
+    await show(orders({ plan }));
+    client.act.mockImplementation(async () => {
+      host = { ...host, plan: { ...plan, changes: plan.changes.map((c) => ({ ...c, undone: true })) } };
+      return done;
+    });
+    await press("Undo");
+    expect(acted()).toEqual([{ type: "undoChange", change: "c1" }]);
+    expect(screen.getByText("Undone")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+  });
+});
+
+describe("editing", () => {
+  it("puts fields in place, one count is fixed, and Esc leaves everything as it was", async () => {
+    await show();
+    await press("Edit");
+    expect(button("Model of Lead")).toHaveFocus();
+    expect(button("How many: Builder")).toHaveTextContent("3");
+    for (const name of ["Lead", "Committer", "Reviewer"])
+      expect(screen.queryByRole("button", { name: `How many: ${name}` })).toBeNull();
+    type("Goal", "Something else");
+    await reactAct(async () => fireEvent.keyDown(field("Goal"), { key: "Escape" }));
+    expect(screen.getByText("Usable checkout and menu")).toBeInTheDocument();
+    expect(button("Edit")).toHaveFocus();
+    expect(acted()).toEqual([]);
+  });
+
+  it("sends only what changed, over what the factory has by then, and takes it back", async () => {
+    await show();
+    await press("Edit");
+    await choose("Effort of Builder", "Medium");
+    // The Lead changes another role meanwhile.
+    host = { ...host, team: host.team.map((r) => (r.role === "tester" ? { ...r, effort: "low" } : r)) };
+    await reactAct(async () => useFactory.setState({ factory: host }));
+    await reactAct(async () => fireEvent.keyDown(field("Goal"), { key: "Enter", metaKey: true }));
+    expect(acted().map((a) => a.type)).toEqual(["setTeam"]);
+    expect(host.team.map((r) => r.effort)).toEqual(["high", "medium", "high", "low", "high"]);
+    expect(button("Edit")).toBeInTheDocument();
+    expect(lastNotice().title).toBe("Saved. Work that runs finishes on the model it started with.");
+    await reactAct(async () => lastNotice().actions![0]!.run());
+    expect(host.team.map((r) => r.effort)).toEqual(["high", "high", "high", "low", "high"]);
+  });
+
+  it("writes how many work at once where the engine reads it", async () => {
+    await show();
+    await press("Edit");
+    await choose("How many: Builder", "2");
+    await press("Save");
+    expect(acted().map((a) => a.type)).toEqual(["setTeam", "setLimits"]);
+    expect(host.team[1]!.count).toBe(2);
+    expect(host.limits.builders).toBe(2);
+  });
+
+  it("says what was saved when the rest is refused, and keeps the fields", async () => {
+    refuses = "setDelegation";
+    await show();
+    await press("Edit");
+    await choose("Effort of Builder", "Medium");
+    type("Goal", "Orders by phone");
+    await press("Save");
+    expect(acted().map((a) => a.type)).toEqual(["setTeam", "setDelegation"]);
+    const said = screen.getByRole("alert");
+    expect(said).toHaveTextContent("The team is saved.");
+    expect(said).toHaveTextContent("The factory is being restored.");
+    expect(field("Goal")).toHaveValue("Orders by phone");
+    expect(notify).not.toHaveBeenCalled();
+
+    refuses = null;
+    client.act.mockClear();
+    await press("Save");
+    expect(acted().map((a) => a.type)).toEqual(["setDelegation"]);
+    await reactAct(async () => lastNotice().actions![0]!.run());
+    expect(host.delegation.goal).toBe("Usable checkout and menu");
+    expect(host.team[1]!.effort).toBe("high");
+  });
+
+  it("keeps a model and an effort its menus do not know", async () => {
+    await show();
+    await press("Edit");
+    expect(button("Model of Reviewer")).toHaveTextContent("north-2-large");
+    expect(button("Effort of Tester")).toHaveTextContent("Extra high");
+    await choose("Effort of Reviewer", "Low");
+    await press("Save");
+    expect(host.team[4]).toMatchObject({ provider: "other", model: "north-2-large", effort: "low" });
+    expect(host.team[3]).toMatchObject({ effort: "xhigh" });
+  });
+
+  it("names a pattern that leaves the project and goes back to its field", async () => {
+    await show();
+    await press("Edit");
+    type("Never goes in", ".env*, ../secrets/**");
+    await press("Save");
+    expect(acted()).toEqual([]);
+    expect(screen.getByRole("alert")).toHaveTextContent("../secrets/**");
+    expect(field("Never goes in")).toHaveFocus();
+    type("Never goes in", ".env*, *.pem");
+    await press("Save");
+    expect(host.delegation.commit).toMatchObject({ never: [".env*", "*.pem"], group: "concern" });
+  });
+
+  it("saves the rules of the Committer", async () => {
+    await show();
+    await press("Edit");
+    await choose("Larger than", "5 MB");
+    await choose("Last line", "Signed-off-by");
+    await choose("The factory's own files", "In the history with each version");
+    await press("Save");
+    expect(host.delegation).toMatchObject({
+      commit: { largerThanKb: 5120, lastLine: "signedOff", never: [".openidea/**", ".env*"] },
+      ownFiles: "inHistory",
+    });
+  });
+});
+
+describe("what is read", () => {
+  const base = termsOf(orders());
+  const read = (over: Partial<ReturnType<typeof draftFrom>>) =>
+    readDraft({ ...draftFrom(base), ...over }, base, NOW, orders().host);
+
+  it("reads back what it was given", () => {
+    expect(read({}).terms).toEqual(base);
+  });
+
+  it("splits patterns at commas and lines, but not inside braces", () => {
+    expect(patternsIn("src/**, tests/*.{ts,tsx}\n docs/** ,, src/**")).toEqual([
+      "src/**",
+      "tests/*.{ts,tsx}",
+      "docs/**",
+    ]);
+  });
+
+  it.each([
+    ["/etc/**", true],
+    ["~/keys", true],
+    ["C:\\keys", true],
+    ["src/../../x", true],
+    ["src/a..b/**", false],
+    [".env*", false],
+  ])("%s leaves the project: %s", (pattern, leaves) => {
+    expect(leavesProject(pattern)).toBe(leaves);
+  });
+
+  it("refuses an empty goal, a protected folder to change and a day that is over", () => {
+    expect(read({ goal: " " }).errors).toHaveProperty("goal");
+    const { lists } = draftFrom(base);
+    expect(read({ lists: { ...lists, mayChange: "src/payments/rules/**" } }).errors).toHaveProperty("mayChange");
+    expect(read({ review: "2026-12-01" }).errors).toHaveProperty("review");
+    expect(read({ review: "" }).terms!.limits.reviewMs).toBeNull();
+  });
+
+  it("leaves alone what somebody else changed", () => {
+    const to = { ...base, delegation: { ...base.delegation, goal: "New" } };
+    const now = { ...base, delegation: { ...base.delegation, autoLand: false } };
+    expect(applied(changes(base, to), now).delegation).toMatchObject({ goal: "New", autoLand: false });
+  });
+});
+
+describe("the roles", () => {
+  it("names models and offers each once", () => {
+    expect(modelName("claude-opus-5-6")).toBe("Opus 5.6");
+    expect(modelName("claude-haiku-5-5-20260301")).toBe("Haiku 5.5");
+    expect(modelName("north-2-large")).toBe("north-2-large");
+    const models = modelsFor([role("lead", { model: "Opus 5.6" })], "claude");
+    expect(models.map(modelName).sort()).toEqual(["Fable 5.2", "Haiku 5.5", "Opus 5.6", "Sonnet 5.6"]);
+    expect(models).toContain("Opus 5.6");
+    expect(modelsFor(orders().team, "other")).toEqual(["north-2-large"]);
+  });
+
+  it("lets a team with more Reviewers change their number", () => {
+    expect(fixedCount({ role: "reviewer", count: 1 })).toBe(true);
+    expect(fixedCount({ role: "reviewer", count: 2 })).toBe(false);
+    expect(fixedCount({ role: "committer", count: 1 })).toBe(true);
+  });
+
+  it("finds the task of a Committer on the card", () => {
+    const { cards, members } = tableForTwo();
+    const committer = { ...members[0]!, name: "Committer", role: "committer" as const, task: null };
+    const sorted = cards.map((c) => (c.id === 44 ? { ...c, people: [...c.people, "Committer"] } : c));
+    expect(tasksOf({ cards: sorted, members: [...members, committer] }, "committer")).toEqual([44]);
+  });
+});

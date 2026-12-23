@@ -1,0 +1,128 @@
+/**
+ * An existing project becomes a factory on the Work tab: `/?factory=SetupStart` with its one button, `SetupReading`
+ * while the project is read, `SetupReady` with the plan, `SetupStarted` with the running board, and the others with
+ * what can be missing on the way.
+ */
+import { executeAction } from "@/platform/actions";
+import { useProject } from "@/platform/project";
+import { AGENTS_WINDOW, toolWindowService } from "@/workbench/contributions";
+import { useToolWindowLayout } from "@/workbench/toolwindows/store";
+import { setNow } from "../../shared/format";
+import type { Scene, Scenes } from "../current";
+import { at } from "../people";
+import { ALL_READ, type SetupCase } from "../setupPlan";
+import { setupWay } from "../setupWay";
+
+const NOW = "14:02";
+/** The step that reads the conversations: the first cards are on the board. */
+const HALFWAY = 4;
+
+/** Loaded on demand: the store reads the sample. */
+const setupStore = () => import("../../setup/store");
+
+/** The window is called as the project of the design. */
+function callItOrders() {
+  const { project } = useProject.getState();
+  if (project) useProject.setState({ project: { ...project, name: "orders", displayName: "orders" } });
+}
+
+/** `find` once the page has drawn it; nothing after two seconds. */
+async function drawn<T>(find: () => T | null | undefined): Promise<T | null> {
+  const until = performance.now() + 2000;
+  let found = find();
+  while (!found && performance.now() < until) {
+    // oxlint-disable-next-line no-await-in-loop -- polls until the page has drawn it
+    await new Promise((next) => setTimeout(next, 16));
+    found = find();
+  }
+  return found ?? null;
+}
+
+interface Shown {
+  kase?: SetupCase;
+  /** How far it is; before anything was read without it. */
+  from?: number | "started";
+  light?: boolean;
+  /** Without the Lead's window. */
+  alone?: boolean;
+  width?: number;
+}
+
+/** `open` runs with the project named and nothing opened yet. */
+function scene({ kase = "whole", from, light = false, width }: Shown, open: (goOn: () => void) => unknown): Scene {
+  setNow(at(NOW));
+  const { goOn, ...way } = setupWay(kase, from ?? null);
+  return {
+    ...way,
+    tasks: {},
+    hosts: way.setup ? [way.setup.host] : undefined,
+    dark: !light,
+    light,
+    width,
+    open: async () => {
+      setNow(at(NOW));
+      callItOrders();
+      await open(goOn);
+    },
+  };
+}
+
+/** The Work tab at `from`, with the Lead beside it. */
+function onWork(shown: Shown, then?: (goOn: () => void) => unknown): Scene {
+  return scene(shown, async (goOn) => {
+    useToolWindowLayout.setState((s) => ({ sizes: { ...s.sizes, right: 380 } }));
+    const [{ loadSetup }, { BOARD, openTab }] = await Promise.all([setupStore(), import("../../board/tabs")]);
+    await loadSetup();
+    await openTab(BOARD);
+    if (shown.alone) toolWindowService().hide(AGENTS_WINDOW);
+    else toolWindowService().show(AGENTS_WINDOW, false);
+    await then?.(goOn);
+  });
+}
+
+/** Nothing was read yet: the page with its one button. */
+const startPage = (kase?: SetupCase): Scene => scene({ kase }, () => executeAction("factory.setup.enable"));
+
+/** The plan with the popover of a card or a fact. */
+const plan = (shown: Shown, open: { card: string } | { fact: "build" | "tests" }): Scene =>
+  onWork({ from: ALL_READ, ...shown }, async () => {
+    await drawn(() =>
+      document.querySelector("fact" in open ? `[data-fact=${open.fact}]` : "[data-plan-board] [data-card]"),
+    );
+    (await setupStore()).useSetup.setState({ open });
+  });
+
+const askToUndo = async () => {
+  const button = await drawn(() =>
+    [...document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')].find((b) =>
+      b.textContent?.startsWith("Undo the Start"),
+    ),
+  );
+  button?.click();
+};
+
+const readOnByItself = (goOn: () => void) => {
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) goOn();
+};
+
+export const setupPageScenes: Scenes = {
+  SetupFind: () =>
+    scene({}, async () => {
+      const { showSearchEverywhere } = await import("@/features/search/everywhere/store");
+      showSearchEverywhere("all", { query: "factory" });
+    }),
+  SetupSettings: () => scene({}, () => executeAction("file.settings", "factory")),
+  SetupStart: () => startPage(),
+  SetupReading: () => onWork({ from: HALFWAY }, readOnByItself),
+  SetupReady: () => onWork({ from: ALL_READ }),
+  SetupReadyLight: () => onWork({ from: ALL_READ, light: true }),
+  SetupCard: () => plan({}, { card: "deposits" }),
+  SetupStarted: () => onWork({ from: "started" }),
+  SetupUndoLight: () => onWork({ from: "started", light: true }, askToUndo),
+  SetupNoGit: () => startPage("noGit"),
+  SetupRemote: () => startPage("remote"),
+  SetupTool: () => plan({ kase: "tool" }, { fact: "build" }),
+  SetupFailing: () => plan({ kase: "failing" }, { fact: "tests" }),
+  SetupNothing: () => onWork({ kase: "nothing", from: ALL_READ }),
+  SetupNarrow: () => onWork({ from: ALL_READ, alone: true, width: 1000 }),
+};

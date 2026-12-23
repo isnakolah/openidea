@@ -38,13 +38,15 @@ export interface NewsProblem {
 export interface NotificationService {
   notify(n: {
     level: "info" | "warning" | "error";
+    /** Something went well: a check instead of the level's icon. */
+    tone?: "ok";
     /** Optional icon name from `ui/icons` overriding the default level icon (e.g. a plugin's or agent's icon). */
     icon?: string;
     title: string;
     body?: ReactNode;
     /** `undo`: takes back what the notification says was just done; the status bar offers it beside the text. */
     actions?: Array<{ label: string; run: () => void; undo?: boolean }>;
-    /** Keep the balloon until dismissed (errors are sticky by default). */
+    /** Keep the balloon until dismissed (warnings and errors are sticky by default). */
     sticky?: boolean;
     /** Set to false when the notification provides its own dismissal preference. */
     suppressGroupAction?: boolean;

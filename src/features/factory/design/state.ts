@@ -3,6 +3,7 @@ import { create } from "zustand";
 import type { DesignBook, DesignFrame, DesignKind, FactoryAction, FactoryReceipt } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { factoryClient } from "../client";
+import { worded } from "../shared/hostWords";
 import { act, setDraft, useFactory } from "../store";
 import type { Anchor } from "./anchor";
 import { isToChoose, WHOLE_BOOK } from "./model";
@@ -106,7 +107,7 @@ async function read(): Promise<void> {
     const book = await factoryClient().design();
     if (useProject.getState().project?.root === root) set({ book, error: null });
   } catch (e) {
-    set({ error: e instanceof Error ? e.message : String(e) });
+    set({ error: worded(e instanceof Error ? e.message : String(e)) });
   }
 }
 

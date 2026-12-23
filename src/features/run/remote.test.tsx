@@ -331,13 +331,14 @@ describe("remote debugging", () => {
       await executeAction("run.debugConfig", py.id);
       expect(ipc.runStart).toHaveBeenCalledWith(
         expect.objectContaining({ id: "app", params: { targetDebug: "true" } }),
+        null,
         expect.anything(),
         expect.any(Number),
       );
       // Uploading the project and debugpy may take longer than a container start: no timeout.
       await vi.advanceTimersByTimeAsync(300_000);
       expect(ipc.runStop).not.toHaveBeenCalled();
-      const channel = ipc.runStart.mock.calls.at(-1)![1] as { onmessage: (m: unknown) => void };
+      const channel = ipc.runStart.mock.calls.at(-1)![2] as { onmessage: (m: unknown) => void };
       channel.onmessage({
         kind: "stderr",
         text: "debugpy is waiting for the debugger on port 50123, project folder /home/me/app\n",
@@ -371,7 +372,7 @@ describe("remote debugging", () => {
       await executeAction("run.debugConfig", node.id);
       await vi.advanceTimersByTimeAsync(300_000);
       expect(ipc.runStop).not.toHaveBeenCalled();
-      const channel = ipc.runStart.mock.calls.at(-1)![1] as { onmessage: (m: unknown) => void };
+      const channel = ipc.runStart.mock.calls.at(-1)![2] as { onmessage: (m: unknown) => void };
       channel.onmessage({ kind: "system", text: "Starting Node.js for the debugger, project folder /home/me/app\n" });
       channel.onmessage({ kind: "stderr", text: "Debugger listening on ws://127.0.0.1:50123/0a1b\n" });
       await vi.waitFor(() =>
@@ -394,7 +395,7 @@ describe("remote debugging", () => {
       useRun.setState({ configs: [py], loaded: true });
       ipc.runStart.mockResolvedValueOnce(ok);
       await executeAction("run.debugConfig", py.id);
-      const channel = ipc.runStart.mock.calls.at(-1)![1] as { onmessage: (m: unknown) => void };
+      const channel = ipc.runStart.mock.calls.at(-1)![2] as { onmessage: (m: unknown) => void };
       // Uploads take as long as they take; the wait starts with the program.
       await vi.advanceTimersByTimeAsync(300_000);
       expect(ipc.runStop).not.toHaveBeenCalled();
@@ -509,10 +510,11 @@ describe("remote debugging", () => {
       expect(startConfig).not.toHaveBeenCalled();
       expect(ipc.runStart).toHaveBeenCalledWith(
         expect.objectContaining({ id: "app", params: { targetDebug: "true" } }),
+        null,
         expect.anything(),
         expect.any(Number),
       );
-      const channel = ipc.runStart.mock.calls.at(-1)![1] as { onmessage: (m: unknown) => void };
+      const channel = ipc.runStart.mock.calls.at(-1)![2] as { onmessage: (m: unknown) => void };
       channel.onmessage({
         kind: "stderr",
         text: "debugpy is waiting for the debugger on port 41234, project folder /app\n",
@@ -549,10 +551,11 @@ describe("remote debugging", () => {
       expect(startConfig).not.toHaveBeenCalled();
       expect(ipc.runStart).toHaveBeenCalledWith(
         expect.objectContaining({ id: "app", params: { targetDebug: "true" } }),
+        null,
         expect.anything(),
         expect.any(Number),
       );
-      const channel = ipc.runStart.mock.calls.at(-1)![1] as { onmessage: (m: unknown) => void };
+      const channel = ipc.runStart.mock.calls.at(-1)![2] as { onmessage: (m: unknown) => void };
       // Node's line alone, before the IDE's line naming the folder, is not enough.
       channel.onmessage({ kind: "stderr", text: "Debugger listening on ws://0.0.0.0:41234/0a1b\n" });
       channel.onmessage({ kind: "system", text: "Starting Node.js for the debugger, project folder /app\n" });
@@ -653,6 +656,7 @@ describe("remote debugging", () => {
       );
       expect(ipc.runStart).toHaveBeenCalledWith(
         expect.objectContaining({ id: "app", params: { targetDebug: "true", targetDebugPort: "41777" } }),
+        null,
         expect.anything(),
         expect.any(Number),
       );
@@ -719,7 +723,7 @@ describe("remote debugging", () => {
       ipc.runStart.mockResolvedValueOnce(ok);
       await executeAction("run.debugConfig", go.id);
       expect(startConfig).not.toHaveBeenCalled();
-      const channel = ipc.runStart.mock.calls.at(-1)![1] as { onmessage: (m: unknown) => void };
+      const channel = ipc.runStart.mock.calls.at(-1)![2] as { onmessage: (m: unknown) => void };
       channel.onmessage({ kind: "system", text: "Starting Delve for the debugger, project folder /app\n" });
       expect(attach).not.toHaveBeenCalled();
       channel.onmessage({ kind: "stdout", text: "API server listening at: [::]:41234\n" });

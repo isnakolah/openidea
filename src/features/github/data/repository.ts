@@ -15,7 +15,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import type { GhAvailability, Remote } from "@/platform/ipc";
 import { call, commands, isTauri } from "@/platform/ipc";
-import { useVcs, type VcsState } from "@/features/vcs/store";
+import { useVcs, workingRoot, type VcsState } from "@/features/vcs/store";
 import { useProject } from "@/platform/project";
 import { errorMessage, setApiHost, setCurrentRepository } from "../api/client";
 import * as api from "../api/requests";
@@ -141,8 +141,8 @@ function uniqueRepositories(remotes: readonly GHRemote[]): GHRemote[] {
 export const NO_REMOTES: readonly GHRemote[] = [];
 export const connectedRemotes = (): readonly GHRemote[] => useGhRepository.getState().connection?.remotes ?? NO_REMOTES;
 
-/** The local repository of the connection, for gh and git commands (null: the primary one). */
-export const connectedRoot = (): string | null => useGhRepository.getState().connection?.root ?? null;
+/** The local repository of the connection, for gh and git commands (null: the primary one), or its worktree that is shown. */
+export const connectedRoot = (): string | null => workingRoot(useGhRepository.getState().connection?.root ?? null);
 
 /**
  * The local repository the connected pull requests are reviewed in, which their paths are
@@ -150,12 +150,14 @@ export const connectedRoot = (): string | null => useGhRepository.getState().con
  * as a remote too (another clone or worktree of it), else the connection's.
  */
 export function reviewRoot(
-  vcs: Pick<VcsState, "repo" | "roots" | "root"> = useVcs.getState(),
+  vcs: Pick<VcsState, "repo" | "roots" | "root"> & Partial<Pick<VcsState, "place">> = useVcs.getState(),
   connection: GHConnection | null = useGhRepository.getState().connection,
 ): string | null {
   const selected = vcs.repo ?? vcs.roots[0] ?? vcs.root;
   if (!connection) return selected;
-  const own = localRemotes.some((r) => r.root === selected && sameRepository(r, connection.coordinates));
+  // A worktree has the remotes of its repository.
+  const at = vcs.place?.of ?? selected;
+  const own = localRemotes.some((r) => r.root === at && sameRepository(r, connection.coordinates));
   return own ? selected : (connection.root ?? vcs.roots[0] ?? vcs.root);
 }
 
@@ -171,7 +173,7 @@ let checkSeq = 0;
 let localRemotes: GHRemote[] = [];
 
 async function projectGitHubRemotes(): Promise<{ remotes: GHRemote[]; all: Map<string | null, Remote[]> }> {
-  const roots = await call(commands.vcsRoots()).catch(() => []);
+  const roots = (await call(commands.vcsRoots()).catch(() => [])).filter((r) => !r.place);
   const dirs: Array<string | null> = roots.length ? roots.map((r) => String(r.root)) : [null];
   const lists = await Promise.all(
     dirs.map(async (root) => ({ root, remotes: await call(commands.vcsRemotes(root)).catch(() => [] as Remote[]) })),

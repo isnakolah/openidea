@@ -70,7 +70,7 @@ async function prepare(config: RunConfig): Promise<ExecutorLaunch | null> {
   if (!isTauri()) {
     notifications().notify({
       group: "run",
-      level: "warning",
+      level: "info",
       title: "Coverage needs the desktop app",
       userInitiated: true,
     });

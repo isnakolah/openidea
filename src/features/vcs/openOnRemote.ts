@@ -10,7 +10,7 @@ import { notifications, registerMenuGroup } from "@/workbench/contributions";
 import { openUrl } from "./issueLinks";
 import { fileWebUrl, remoteHosting, rootOf } from "./model";
 import { remoteWebSource } from "./remoteUrl";
-import { useVcs } from "./store";
+import { knownRoots, useVcs } from "./store";
 
 interface Target {
   path: string;
@@ -64,12 +64,12 @@ function pageFor(target: Target, root: string, rev: string | null, url: string |
 }
 
 async function remotePage(target: Target): Promise<string | null> {
-  const root = rootOf(target.path, useVcs.getState().roots);
+  const root = rootOf(target.path, knownRoots());
   return root ? pageFor(target, root, revision(root), cachedUrl(root) ?? (await readRemoteUrl(root))) : null;
 }
 
 function noPage() {
-  notifications().notify({ group: "vcs", level: "warning", title: "This file has no page on a Git remote" });
+  notifications().notify({ group: "vcs", level: "info", title: "This file has no page on a Git remote" });
 }
 
 async function openOnRemote(target: Target) {
@@ -132,11 +132,11 @@ export function registerOpenOnRemote(): () => void {
     for (const root of [...remoteUrls.keys()]) if (!roots.includes(root)) remoteUrls.delete(root);
     for (const root of roots) void readRemoteUrl(root);
   };
-  void refresh(useVcs.getState().roots);
+  void refresh(knownRoots());
   const unsubscribe = useVcs.subscribe((s, prev) => {
     const upstream = s.branch?.upstream;
     const movedFork = s.branchRoot !== prev.branchRoot && upstream && !upstream.startsWith("origin/");
-    if (s.roots !== prev.roots || upstream !== prev.branch?.upstream || movedFork) void refresh(s.roots);
+    if (s.roots !== prev.roots || upstream !== prev.branch?.upstream || movedFork) void refresh(knownRoots(s));
   });
   const unregister = registerMenuGroup({
     id: "vcs.openOnRemote",
@@ -144,7 +144,7 @@ export function registerOpenOnRemote(): () => void {
     items: (menu, { paths, dirs, line, endLine }) => {
       if (paths.length !== 1) return [];
       const path = paths[0]!;
-      const root = rootOf(path, useVcs.getState().roots);
+      const root = rootOf(path, knownRoots());
       const url = root ? cachedUrl(root) : null;
       const hosting = url ? remoteHosting(url) : null;
       if (!root || !hosting) return [];

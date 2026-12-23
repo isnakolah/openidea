@@ -163,7 +163,7 @@ async function openRecentNow(
 ): Promise<boolean> {
   if (!isTauri()) {
     notifications().notify({
-      level: "warning",
+      level: "info",
       title: "Opening projects requires the desktop app",
       body: "Run `pnpm tauri dev` to use the file system.",
     });

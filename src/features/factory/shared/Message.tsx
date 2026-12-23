@@ -1,6 +1,6 @@
 /**
  * A message as it was written: its words, what became of a request, and what it carries.
- * `MessageView` tells it in one voice; `TeamMessage` is the same message in a task's activity, where
+ * `MessageView` tells it in one voice; `MessageRow` is the same message in a task's activity, where
  * everybody speaks under their own face.
  */
 import clsx from "clsx";
@@ -20,18 +20,23 @@ import {
   type Proof,
   type ProofKind,
   type Role,
+  type TalkQuote,
   type TaskDetail,
 } from "@/platform/ipc";
 import { Button, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import { act, useFactory } from "../store";
+import { attach } from "../task/activityState";
+import { Checked, checkedIn, failedIn, LeftOut, leftOutIn, Made, madeBy } from "../task/Brought";
+import { NoteRow, type RowState } from "./CommentCard";
 import { answerWord } from "./decide";
 import { clock, duration, useStamp } from "./format";
 import { worded } from "./hostWords";
 import { proofFailed, proofInFull, proofName, proofResult } from "./proof-name";
-import { calledIn, linkTo } from "./mentions";
+import { calledIn, linkTo, mentionsOf } from "./mentions";
 import styles from "./Message.module.css";
 import { oneLine } from "./message-blocks";
 import { MessageBody, MessageText, Named, People, useMembers, useVoice, WrittenAt } from "./MessageText";
+import { nameOf, taskName, taskTitle, useTaskName, withNames } from "./names";
 import { askedFor } from "./onWord";
 import { RoleFace } from "./RoleFace";
 import { useSendKey } from "./sendKey";
@@ -53,7 +58,7 @@ function useLabel(): (name: string) => string {
 // ------------------------------------------------------------------------------------- delivery
 
 const DELIVERY: Record<DeliveryState, { icon: string; word: string; look?: string }> = {
-  queued: { icon: "clock", word: "Queued", look: styles.waiting },
+  queued: { icon: "hourglass", word: "Queued", look: styles.waiting },
   pickedUp: { icon: "step-active", word: "Picked up", look: styles.going },
   answered: { icon: "check", word: "Answered", look: styles.good },
   blocked: { icon: "warning", word: "Blocked", look: styles.bad },
@@ -154,13 +159,13 @@ const momentOf = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor
 /** Recorded evidence; opens at the moment that matters. */
 export function ProofChip({ proof }: { proof: Proof }) {
   const tx = useTx();
-  const detail = [proofResult(proof), proof.momentMs === null ? null : tx`from ${momentOf(proof.momentMs)}`]
+  const detail = [worded(proofResult(proof)), proof.momentMs === null ? null : tx`from ${momentOf(proof.momentMs)}`]
     .filter(Boolean)
     .join(" · ");
   return (
     <Attachment
       icon={PROOF_ICON[proof.kind]}
-      title={proofName(proof)}
+      title={worded(proofName(proof))}
       full={proofInFull(proof)}
       detail={detail}
       disabled={proof.available ? undefined : tx("No longer on this machine")}
@@ -172,7 +177,7 @@ export function ProofChip({ proof }: { proof: Proof }) {
 /** The same in one line of text height, for lists. */
 export function ProofTag({ proof }: { proof: Proof }) {
   const tx = useTx();
-  const result = proof.kind === "screenshot" ? "" : proofResult(proof);
+  const result = proof.kind === "screenshot" ? "" : worded(proofResult(proof));
   return (
     <button
       type="button"
@@ -182,7 +187,7 @@ export function ProofTag({ proof }: { proof: Proof }) {
       {...tooltipAttrs(proof.available ? proofInFull(proof) : tx("No longer on this machine"))}
     >
       <Icon name={PROOF_ICON[proof.kind]} size={12} />
-      <span>{proofName(proof)}</span>
+      <span>{worded(proofName(proof))}</span>
       {result && <small>{result}</small>}
     </button>
   );
@@ -196,12 +201,18 @@ interface Access {
   word: string;
   /** The word of a line under the message that changed it. */
   line: string;
-  icon: "lock" | "unlock" | "clock";
+  icon: "lock" | "unlock" | "hourglass";
 }
 
 const ACCESS: Record<GrantState, Access> = {
-  waiting: { look: styles.asked, tone: "warning", word: "Asked", line: "Access asked for", icon: "clock" },
-  escalated: { look: styles.asked, tone: "warning", word: "Waits for you", line: "Passed on to you", icon: "clock" },
+  waiting: { look: styles.asked, tone: "warning", word: "Asked", line: "Access asked for", icon: "hourglass" },
+  escalated: {
+    look: styles.asked,
+    tone: "warning",
+    word: "Waits for you",
+    line: "Passed on to you",
+    icon: "hourglass",
+  },
   active: { look: styles.open, tone: "success", word: "Open", line: "Access granted", icon: "unlock" },
   used: { look: styles.open, tone: "success", word: "Open", line: "Access granted", icon: "unlock" },
   ended: { tone: "quiet", word: "Ended", line: "Access ended", icon: "lock" },
@@ -266,6 +277,7 @@ export function AccessRecord({ grant, compact }: { grant: Grant; compact?: boole
   const stamp = useStamp();
   const label = useLabel();
   const steps = useAccessSteps(grant);
+  const task = useTaskName(grant.task);
   const { look, tone, word, icon } = ACCESS[grant.state];
   return (
     <section className={clsx(styles.access, look)} aria-label={tx`Extra access: ${tx(word)}`} data-access={grant.state}>
@@ -273,7 +285,7 @@ export function AccessRecord({ grant, compact }: { grant: Grant; compact?: boole
         <Icon name={icon} size={14} />
         <b>{tx("Extra access")}</b>
         <span className={styles.who}>
-          {label(grant.by)} · #{grant.task}
+          {label(grant.by)} · {task}
         </span>
         <Tag tone={tone}>{tx(word)}</Tag>
       </header>
@@ -297,7 +309,7 @@ export function AccessRecord({ grant, compact }: { grant: Grant; compact?: boole
       </ol>
       {(grant.used || grant.state === "denied") && (
         <footer>
-          <span>{grant.used ? worded(grant.used) : tx("Nothing was given.")}</span>
+          <span>{grant.used ? withNames(worded(grant.used)) : tx("Nothing was given.")}</span>
           {grant.used && (
             <button
               type="button"
@@ -322,7 +334,7 @@ function AccessLine({ grant }: { grant: Grant }) {
       <Icon name={icon} size={12} />
       <b>{tx(line)}</b>
       <span>
-        {grant.target} · {grant.endedMs === null ? grant.until : clock(grant.endedMs)}
+        {grant.target} · {grant.endedMs === null ? worded(grant.until) : clock(grant.endedMs)}
       </span>
     </div>
   );
@@ -352,14 +364,17 @@ export function LeadRecord({ change, about }: { change: LeadChange; about?: numb
     >
       <header>
         {card && <Icon name="code-link" size={14} />}
-        <b>{card ? `#${card.id} ${card.title}` : worded(change.what)}</b>
+        <b>{card ? taskTitle(card) : withNames(worded(change.what))}</b>
       </header>
       <ChangeRows change={change} />
       <dl>
         {card && (
           <>
             <dt>{tx("Where")}</dt>
-            <dd>{card.line ? `${tx(stateWord(card.state))}, ${worded(card.line)}` : tx(stateWord(card.state))}</dd>
+            <dd>
+              {tx(stateWord(card.state))}
+              {card.line && `, ${withNames(worded(card.line))}`}
+            </dd>
             <dt>{tx("Size")}</dt>
             <dd>
               <SizeTag size={card.size} />
@@ -383,14 +398,14 @@ export function LeadRecord({ change, about }: { change: LeadChange; about?: numb
         {change.wouldAsk && (
           <>
             <dt>{tx("Reaches you")}</dt>
-            <dd>{worded(change.wouldAsk)}</dd>
+            <dd>{withNames(worded(change.wouldAsk))}</dd>
           </>
         )}
       </dl>
       <footer>
         {card && (
           <Button size="small" onClick={() => void executeAction("factory.task.open", { task: card.id })}>
-            {tx`Open #${card.id}`}
+            {tx`Open ${nameOf(card)}`}
           </Button>
         )}
         {change.undone ? (
@@ -418,12 +433,12 @@ function DecisionRecord({ decision }: { decision: Decision }) {
   return (
     <section className={clsx(styles.record, waiting && styles.recordWaiting)}>
       <header>
-        <Icon name={waiting ? "clock" : "check"} size={14} />
+        <Icon name={waiting ? "hourglass" : "check"} size={14} />
         <b>{waiting ? tx("Waiting for you") : decision.state === "withdrawn" ? tx("Taken back") : tx("You decided")}</b>
       </header>
       <dl>
         <dt>{tx("Asked for")}</dt>
-        <dd>{worded(decision.question)}</dd>
+        <dd>{withNames(worded(decision.question))}</dd>
         {waiting ? (
           <>
             <dt>{t("factory.sent")}</dt>
@@ -492,9 +507,16 @@ function EventLine({ message }: { message: Message }) {
   );
 }
 
-function EditMessage({ message, onDone }: { message: Message; onDone: () => void }) {
+function EditMessage({ message, onDone: close }: { message: Message; onDone: () => void }) {
   const tx = useTx();
   const [text, setText] = useState(message.text);
+  const field = useRef<HTMLTextAreaElement>(null);
+  /** The keyboard goes back to the menu it was opened from. */
+  const onDone = () => {
+    const row = field.current?.closest("article");
+    close();
+    row?.querySelector<HTMLElement>("[aria-haspopup='menu']")?.focus({ preventScroll: true });
+  };
   const sends = useSendKey();
   const save = async () => {
     const next = text.trim();
@@ -504,6 +526,7 @@ function EditMessage({ message, onDone }: { message: Message; onDone: () => void
   return (
     <div className={styles.edit}>
       <textarea
+        ref={field}
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- the person asked to edit it
         autoFocus
         rows={3}
@@ -533,12 +556,10 @@ function EditMessage({ message, onDone }: { message: Message; onDone: () => void
   );
 }
 
-function MessageMenu({ message, onEdit }: { message: Message; onEdit: () => void }) {
+function useMessageItems(message: Message, onEdit: () => void): MenuItem[] {
   const tx = useTx();
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLButtonElement>(null);
   const { task } = message;
-  const items: MenuItem[] = [
+  return [
     ...(message.author === "You" ? [{ label: "Edit", icon: "edit", run: onEdit }] : []),
     ...(task === null
       ? []
@@ -546,7 +567,7 @@ function MessageMenu({ message, onEdit }: { message: Message; onEdit: () => void
           {
             label: "Make This a Linked Task",
             icon: "code-link",
-            hint: tx`The Lead writes the title and the checks, and links it to #${task}.`,
+            hint: tx`The Lead writes the title and the checks, and links it to ${taskName(task)}.`,
             run: () =>
               void act({
                 type: "post",
@@ -575,6 +596,13 @@ function MessageMenu({ message, onEdit }: { message: Message; onEdit: () => void
           },
         ]),
   ];
+}
+
+function MessageMenu({ message, onEdit }: { message: Message; onEdit: () => void }) {
+  const tx = useTx();
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const items = useMessageItems(message, onEdit);
   return (
     <span className={clsx(styles.more, open && styles.moreOpen)}>
       <IconButton
@@ -748,15 +776,20 @@ function saidIn({ author, kind, decision, text }: Message): string {
   return end === ":" ? t("factory.answer.withNote", { answer, note }) : answer;
 }
 
+/** Written under Health, about one of its suggestions or rules when it has a quote. */
+const isFromHealth = ({ about }: Message) => about?.place === "health";
+
 /** The words themselves, or the box that changes them. */
 function Words({ message, editing, onDone }: { message: Message; editing: boolean; onDone: () => void }) {
-  useTx();
+  const tx = useTx();
   if (editing) return <EditMessage message={message} onDone={onDone} />;
   if (!message.text) return null;
+  const name = isFromHealth(message) ? message.about?.quote?.label : undefined;
+  const said = saidIn(message);
   return (
     <div className={styles.text}>
       <WrittenAt.Provider value={message.atMs}>
-        <MessageBody text={saidIn(message)} own={message.author === "You"} />
+        <MessageBody text={name ? tx`About “${name}”: ` + said : said} own={message.author === "You"} />
       </WrittenAt.Provider>
     </div>
   );
@@ -810,7 +843,7 @@ export const MessageView = memo(function MessageView({ message, members, above, 
       <Row
         role={you ? "person" : (member?.role ?? roleOf(message.author))}
         who={who}
-        at={stamp(message.atMs)}
+        at={[stamp(message.atMs), ...(isFromHealth(message) ? [tx("from Health")] : [])].join(t("factory.comma"))}
         side={message.editedMs !== null && tx`edited ${stamp(message.editedMs)}`}
         menu={<MessageMenu message={message} onEdit={() => setEditing(true)} />}
         message={message.id}
@@ -828,22 +861,28 @@ export const MessageView = memo(function MessageView({ message, members, above, 
 
 // ------------------------------------------------------------------------------------- in a task's activity
 
-/** One line under a message: a check once somebody has it, a beating dot while nobody does. */
+/** One line under a message: a check once somebody has it, an hourglass while nobody does. */
 export function TeamLine({
   waits,
+  failed,
   tip = "Show the answer",
   onOpen,
   children,
 }: {
   waits?: boolean;
+  /** Nobody gets it as it is. */
+  failed?: boolean;
   /** What `onOpen` does. */
   tip?: string;
   onOpen?: () => void;
   children: ReactNode;
 }) {
   return (
-    <div className={clsx(styles.line, waits && styles.lineWaits)} data-waits={waits || undefined}>
-      {waits ? <i aria-hidden="true" /> : <Icon name="check" size={12} />}
+    <div
+      className={clsx(styles.line, waits && styles.lineWaits, failed && styles.lineFailed)}
+      data-waits={waits || undefined}
+    >
+      <Icon name={failed ? "warning" : waits ? "hourglass" : "check"} size={12} />
       {onOpen ? (
         <button type="button" className={styles.word} onClick={onOpen} {...tooltipAttrs(tip)}>
           {children}
@@ -855,7 +894,7 @@ export function TeamLine({
   );
 }
 
-/** "Tester picked up, 14:45". */
+/** A message that did not simply arrive says so in words: "Queued for Tester. behind #46". */
 function TeamDelivery({ delivery }: { delivery: Delivery }) {
   const tx = useTx();
   const stamp = useStamp();
@@ -875,6 +914,7 @@ function TeamDelivery({ delivery }: { delivery: Delivery }) {
   return (
     <TeamLine
       waits={state === "queued" || state === "blocked" || state === "notDelivered"}
+      failed={state === "blocked" || state === "notDelivered"}
       onOpen={answer ? () => void executeAction("factory.task.showMessage", { message: answer }) : undefined}
     >
       {said[state]}
@@ -926,43 +966,149 @@ export function Say({ author, atMs, side, menu, tone, message, children }: SayPr
   );
 }
 
-export interface TeamMessageProps {
-  message: Message;
-  /** Under the words, what the activity draws of the work that brought it. */
-  before?: ReactNode;
-  /** What it brought, drawn by the activity in place of its proof. */
-  brought?: ReactNode;
+/** What became of it that its icon says enough of. */
+const ARRIVED = new Set<DeliveryState>(["pickedUp", "answered", "forInformation"]);
+
+/** What the message is to the person now: read or answered for their own, new or waiting for somebody else's. */
+function useRowState(message: Message, own: boolean, answered: boolean, unread: boolean): RowState | null {
+  const tx = useTx();
+  const label = useLabel();
+  const members = useMembers();
+  const { deliveries, kind, text } = message;
+  if (own) {
+    if (answered || deliveries.some((d) => d.state === "answered")) return { mark: "check", label: tx("Answered") };
+    const read = deliveries.find((d) => d.state === "pickedUp");
+    if (!read) return null;
+    const by = read.member ?? read.to;
+    const lead = by === "Lead" || members.find((m) => m.name === by)?.role === "lead";
+    return { mark: "check", label: lead ? tx("Read by the Lead") : tx`Read by ${label(by)}` };
+  }
+  if (kind === "question" && mentionsOf(text).includes("You"))
+    return answered ? { mark: "check", label: tx("Answered") } : { mark: "bell", label: tx("Waits for you") };
+  return unread ? { mark: "new", label: t("factory.new") } : null;
 }
 
-/** One message of a task's activity. */
-export const TeamMessage = memo(function TeamMessage({ message, before, brought }: TeamMessageProps) {
+/** What it answers, in one line over its words. */
+function About({ message }: { message: Message }) {
+  const members = useMembers();
+  const tx = useTx();
+  const voice = useVoice();
+  const own = message.author === "You" || !!message.through;
+  const who = own ? tx("You") : tx(calledIn(message.author, members));
+  const words = oneLine(own ? saidIn(message) : voice(message.text));
+  return (
+    <button
+      type="button"
+      className={styles.about}
+      onClick={() => void executeAction("factory.task.showMessage", { message: message.id })}
+      {...tooltipAttrs("Show what it answers")}
+    >
+      <Icon name="comment-reply" size={12} />
+      <span>{`${who}: ${withNames(words)}`}</span>
+    </button>
+  );
+}
+
+/** The comment the person's words are about, where they answer no message. */
+function Quoted({ quote }: { quote: TalkQuote }) {
+  return (
+    <p className={styles.about} {...tooltipAttrs(quote.text, undefined, true)}>
+      <Icon name="comment-reply" size={12} />
+      <span>{`${withNames(quote.label)}: ${oneLine(quote.text)}`}</span>
+    </p>
+  );
+}
+
+const PROOF_SHOWN = 4;
+
+/** What it brought: the change, the checks, what was left out and the rest of its evidence, as chips. */
+function Brought({ message: m, detail }: { message: Message; detail: TaskDetail }) {
+  const made = madeBy(detail, m);
+  const checks = checkedIn(detail, m).length > 0;
+  const left = leftOutIn(m);
+  // How it was worked on has the runs already.
+  const proof = made ? m.proof.filter((p) => p.kind !== "log") : checks ? m.proof.slice(0, PROOF_SHOWN) : m.proof;
+  return (
+    <>
+      {made && <Made detail={detail} message={m} made={made} />}
+      {(checks || left > 0 || proof.length > 0) && (
+        <div className={styles.chips} data-mo-late="">
+          {checks && <Checked detail={detail} message={m} />}
+          {left > 0 && <LeftOut task={detail.card.id} count={left} />}
+          {proof.map((p) => (
+            <ProofTag key={p.digest} proof={p} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+interface MessageRowProps {
+  message: Message;
+  detail: TaskDetail;
+  answered: boolean;
+  unread: boolean;
+}
+
+function RowOfMessage({ message, detail, answered, unread }: MessageRowProps) {
   const tx = useTx();
   const stamp = useStamp();
+  const members = useMembers();
   const [editing, setEditing] = useState(false);
-  const detail = useFactory((s) => (message.task === null ? undefined : s.details.get(message.task)));
-  const answered = useAnswered(message);
-  const { editedMs } = message;
+  const items = useMessageItems(message, () => setEditing(true));
+  const { through, editedMs } = message;
   // The words are the person's: the Lead passed them on from its own conversation.
-  const { through } = message;
+  const own = message.author === "You" || !!through;
+  const about = useAnswered(message);
+  const state = useRowState(message, own, answered, unread);
+  const who = own ? tx("You") : tx(calledIn(message.author, members));
+  const role = own ? "person" : (members.find((m) => m.name === message.author)?.role ?? roleOf(message.author));
   const from = through?.task ?? null;
-  const passedOn = through && (from === null ? tx("through the Lead") : tx`through the Lead, from #${from}`);
+  const passedOn = through && (from === null ? tx("through the Lead") : tx`through the Lead, from ${taskName(from)}`);
+  const failed = failedIn(checkedIn(detail, message), message).length > 0;
+  const edge = state?.mark === "bell" ? "waits" : failed ? "bad" : state?.mark === "new" ? "new" : null;
+  const ask = {
+    title: "Reply or Ask About It",
+    run: () => attach(detail.card.id, { place: "comment", of: message.id, who, text: message.text, source: null }),
+  };
   return (
-    <Say
-      author={through ? "You" : message.author}
-      atMs={message.atMs}
-      message={message.id}
+    <NoteRow
+      id={message.id}
+      label={`${who}, ${stamp(message.atMs)}`}
+      face={<RoleFace role={role} size={20} title={who} />}
+      who={who}
+      whenMs={message.atMs}
       side={passedOn ?? (editedMs !== null && tx`edited ${stamp(editedMs)}`)}
-      menu={<MessageMenu message={message} onEdit={() => setEditing(true)} />}
+      state={state}
+      edge={edge}
+      ask={own ? undefined : ask}
+      menu={items}
+      motion={about && (about.author === "You" || about.through) ? "say" : "row"}
+      attributes={{ "data-message": message.id }}
     >
-      {answered && <Answered message={answered} />}
-      <Words message={message} editing={editing} onDone={() => setEditing(false)} />
+      {about ? <About message={about} /> : message.about?.quote && <Quoted quote={message.about.quote} />}
+      <div className={styles.rowText} data-mo-read="">
+        <Words message={message} editing={editing} onDone={() => setEditing(false)} />
+      </div>
       <Earlier message={message} />
-      {before}
-      {brought ?? <Proofs proof={message.proof} />}
+      <Brought message={message} detail={detail} />
       <Records message={message} detail={detail} />
-      {message.deliveries.map((d) => (
-        <TeamDelivery key={d.id} delivery={d} />
-      ))}
-    </Say>
+      {message.deliveries
+        .filter((d) => !ARRIVED.has(d.state))
+        .map((d) => (
+          <TeamDelivery key={d.id} delivery={d} />
+        ))}
+    </NoteRow>
+  );
+}
+
+/** One message of a task's activity, as a flat row. */
+export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
+  if (isEvent(props.message)) return <EventLine message={props.message} />;
+  return (
+    <Named.Provider value>
+      <RowOfMessage {...props} />
+    </Named.Provider>
   );
 });

@@ -2,6 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sampleClient } from "../sample/client";
 import { setScene } from "../sample/scene";
 import { tableForTwo } from "../sample/table";
+import { historyRead } from "../sample/setup";
+import { begin, hasBegun, putAway } from "../setup/page/begun";
+import { useSetup } from "../setup/store";
 import { useFactory } from "../store";
 
 interface Tab {
@@ -40,6 +43,10 @@ const file = (): Tab => ({ input: { kind: "file", key: "/a.ts" }, title: "", ico
 let stop = () => {};
 beforeEach(() => {
   tabs = [];
+  localStorage.clear();
+  putAway();
+  setScene(null);
+  useSetup.setState(useSetup.getInitialState(), true);
   useFactory.setState({ factory: undefined });
   stop = keepTabs();
 });
@@ -52,7 +59,19 @@ it("opens the one tab on the board for a project with a factory", async () => {
   expect(front()).toBe(BOARD);
 });
 
-it("opens nothing for a project without one", async () => {
+it("opens a factory that an earlier version started on its board, not on the start page", async () => {
+  const { startedMs: _at, startCanBeUndone: _can, ...older } = tableForTwo();
+  // The start page was asked for earlier; the factory is there all the same.
+  begin();
+  useSetup.setState({ setup: null });
+  useFactory.setState({ factory: older as never });
+  await settle();
+  expect(keys()).toEqual([BOARD]);
+  expect(front()).toBe(BOARD);
+  expect(hasBegun()).toBe(false);
+});
+
+it("opens nothing for a project without one that nobody makes a factory", async () => {
   tabs = [file()];
   useFactory.setState({ factory: null });
   await settle();
@@ -116,4 +135,50 @@ it("leaves Work open when the factory was turned off, to turn it on again", asyn
   await settle();
   expect(keys()).toEqual([BOARD]);
   setScene(null);
+});
+
+it("keeps Work while the project is made a factory, also after a restart, until it is put away", async () => {
+  begin();
+  tabs = [{ ...file(), input: { kind: BOARD, key: BOARD } }];
+  useFactory.setState({ factory: null });
+  await settle();
+  expect(keys()).toEqual([BOARD]);
+
+  // The next session finds the restored tab.
+  stop();
+  useFactory.setState({ factory: undefined });
+  stop = keepTabs();
+  useFactory.setState({ factory: null });
+  await settle();
+  expect(keys()).toEqual([BOARD]);
+
+  putAway();
+  useFactory.setState({ factory: undefined });
+  useFactory.setState({ factory: null });
+  await vi.waitFor(() => expect(keys()).toEqual([]));
+});
+
+it("keeps Work when the start was taken back: the plan is open there again", async () => {
+  const factory = tableForTwo();
+  setScene({ factory: null, setup: historyRead() });
+  useFactory.setState({ factory });
+  await settle();
+  const asked = vi.spyOn(sampleClient, "setup");
+  useFactory.setState({ factory: null });
+  await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+  await settle();
+  expect(keys()).toEqual([BOARD]);
+});
+
+it("goes on as the board of the factory that was started there", async () => {
+  begin();
+  tabs = [{ ...file(), input: { kind: BOARD, key: BOARD } }];
+  useFactory.setState({ factory: null });
+  await settle();
+  useFactory.setState({ factory: tableForTwo() });
+  await settle();
+  expect(keys()).toEqual([BOARD]);
+  // It is a factory now: without it the tab goes.
+  useFactory.setState({ factory: null });
+  await vi.waitFor(() => expect(keys()).toEqual([]));
 });

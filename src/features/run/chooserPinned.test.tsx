@@ -10,6 +10,7 @@ vi.mock("@/platform/ipc", async (importOriginal) => ({
 
 import type { RunConfig } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
+import { publishWorkPlaces } from "@/workbench/contributions";
 import { cmakeConfigName } from "./cmake";
 import { buildRows, ConfigChooserOverlay } from "./ConfigChooser";
 import { loadConfigs, resetRuns, selectConfig, toggleAllConfigurations, togglePinned, useRun } from "./store";
@@ -427,4 +428,33 @@ it("keeps row keys unique when a configuration's id equals its type", () => {
     const keys = rows.map((r) => r.key);
     expect(new Set(keys).size).toBe(keys.length);
   }
+});
+
+it("keeps Pinned, Recent and All Configurations inside Start in, in a project with a factory", async () => {
+  ipc.runConfigs.mockImplementation(async () => ({ status: "ok", data: many }));
+  await loadConfigs();
+  togglePinned("a");
+  const place = { branch: "main", order: 0, root: "/pinned", title: "orders", ref: "orders" };
+  publishWorkPlaces({
+    factory: true,
+    tab: null,
+    places: [{ ...place, id: "project", task: null, isProject: true }],
+  });
+  useRun.setState({ chooserOpen: true });
+  render(<ConfigChooserOverlay />);
+  const list = screen.getByRole("listbox", { name: "Configurations" });
+  expect(list.textContent).toMatch(/^Start in orders.*Pinned.*All Configurations6/);
+  fireEvent.click(screen.getByRole("option", { name: /^All Configurations/ }));
+  expect(screen.getByRole("option", { name: /^c/ })).toBeInTheDocument();
+  cleanup();
+  // A few are one short list, without a header for each kind.
+  ipc.runConfigs.mockImplementation(async () => ({ status: "ok", data: configs }));
+  togglePinned("a");
+  await loadConfigs();
+  useRun.setState({ chooserOpen: true });
+  render(<ConfigChooserOverlay />);
+  expect(screen.getByRole("option", { name: /^App/ })).toBeInTheDocument();
+  expect(screen.queryByText("npm")).not.toBeInTheDocument();
+  expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
+  publishWorkPlaces({ factory: false, tab: null, places: [] });
 });

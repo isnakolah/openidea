@@ -1,19 +1,10 @@
 import { expect, it } from "vitest";
-import type { FactorySnapshot, Member, RunConfig, TaskStep } from "@/platform/ipc";
+import type { FactorySnapshot, Member, TaskStep } from "@/platform/ipc";
 import type { BrowserPagesService, WebRunConfig } from "@/workbench/contributions";
 import { at } from "../sample/people";
 import { card, tableForTwo } from "../sample/table";
 import { detailOf, proof } from "../sample/task-parts";
-import {
-  driverOf,
-  inWorktree,
-  isHeld,
-  lastRecording,
-  lookAt,
-  triedIn,
-  useBrowserView,
-  type Seen,
-} from "./browserModel";
+import { driverOf, isHeld, lastRecording, lookAt, triedIn, useBrowserView, type Seen } from "./browserModel";
 
 const pages = (session: string | null) =>
   ({ pageOf: (s: string) => (s === session ? "p1" : null), get: () => null }) as unknown as BrowserPagesService;
@@ -75,32 +66,6 @@ it("tells a member that is held from a paused factory", () => {
   expect(isHeld(held, tester)).toBe(true);
   expect(driverOf(held, 42, null)?.name).toBe("Tester-1");
   expect(isHeld({ ...held, paused: true }, tester)).toBe(false);
-});
-
-it("moves a run configuration into the worktree", () => {
-  const config: RunConfig = {
-    id: "npm:dev",
-    name: "dev",
-    kind: "npm",
-    command: "npm",
-    args: ["run", "dev", "--config=/p/app/vite.config.ts", "/p/app-two/x"],
-    cwd: "/p/app",
-    env: { DATA: "/p/app/data" },
-    detected: true,
-    isTest: false,
-    debugAdapter: null,
-  };
-  expect(inWorktree(config, 52, "/p/app", "/w/52")).toMatchObject({
-    id: "factory:52:npm:dev",
-    name: "#52 dev",
-    cwd: "/w/52",
-    args: ["run", "dev", "--config=/w/52/vite.config.ts", "/p/app-two/x"],
-    env: { DATA: "/w/52/data" },
-    params: { opensIn: "none" },
-    detected: false,
-  });
-  expect(inWorktree({ ...config, cwd: "web" }, 52, "/p/app", "/w/52").cwd).toBe("/w/52/web");
-  expect(inWorktree({ ...config, cwd: null }, 52, "/p/app", "/w/52").cwd).toBe("/w/52");
 });
 
 const step = (text: string, from: string, over: Partial<TaskStep> = {}): TaskStep => ({

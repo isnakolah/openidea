@@ -30,6 +30,9 @@ const NUMBERS = [
   "twelve",
 ];
 const LINE = "[^\\n]+?";
+const SENTENCE = "(?:(?!\\. )[^\\n])+?";
+/** A path, which may have spaces in it, but not the full stop after it. */
+const FOLDER = "(?:(?!\\. )[^\\n])*?[^\\n.]";
 const WORD = "[\\p{L}\\p{M}\\d'’.-]*";
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
@@ -56,7 +59,7 @@ const amount: Place = {
   say: (value) => wordOf("value", value) ?? value,
 };
 const person: Place = {
-  takes: `[Tt]he (?:team|Lead|Builder|Tester|Reviewer|Designer|Architect)|(?!(?:The|An?|This|That|These|It|Its|There|Nothing|Everything|Every|No|My|Your|Our) )[\\p{Lu}\\p{Lo}]${WORD}(?: [\\p{Lu}\\p{Lo}\\d]${WORD}){0,3}`,
+  takes: `[Tt]he (?:team|Lead|Builder|Tester|Reviewer|Designer|Architect|Committer)|(?!(?:The|An?|This|That|These|It|Its|There|Nothing|Everything|Every|No|My|Your|Our) )[\\p{Lu}\\p{Lo}]${WORD}(?: [\\p{Lu}\\p{Lo}\\d]${WORD}){0,3}`,
   say: (who) => {
     if (who === "You") return tx("you");
     return memberWord(/^the team$/i.test(who) ? tx(who) : who.replace(/^the /i, ""));
@@ -74,6 +77,8 @@ const one = (group: Group): Place => ({
   say: (value) => wordOf(group, value) ?? wordOf(group, lowerFirst(value)),
 });
 const commas = (list: string) => list.split(", ");
+/** The commas inside quotation marks belong to a title. */
+const unquoted = (list: string) => list.split(/, (?![^“”]*”)/);
 const clauses = (parts: readonly string[]) => parts.join(t("factory.comma"));
 const several = (group: Group): Place => ({
   takes: LINE,
@@ -83,6 +88,10 @@ const severalClauses = (group: Group): Place => ({
   takes: LINE,
   say: (list) => each(commas(list), (part) => wordOf(group, part), clauses),
 });
+
+/** A file's name: a word with a dot or a slash in it, so that no plain words are taken for one. */
+const FILE = "[^\\s`,]*[./][^\\s`,]*[^\\s`,.]|(?:Make|Docker|Gem|Rake|Jenkins)file";
+const SIZE = "\\d[\\d.]* [KM]B";
 
 /** The places of the templates, by name. One that is not here takes any words of one line. */
 const PLACES: Record<string, Place> = {
@@ -110,7 +119,9 @@ const PLACES: Record<string, Place> = {
   whom: person,
   tasks: { takes: "#\\d+(?:, #\\d+)*(?: and #\\d+)?", say: (list) => joined(itemsOf(list)) },
   files: { takes: LINE, say: (list) => joined(itemsOf(list)) },
-  titles: { takes: LINE, say: (list) => joined(list.split(" and ")) },
+  /** Names, up to the end of the sentence: another one may follow. */
+  tools: { takes: SENTENCE, say: (list) => joined(itemsOf(list)) },
+  project: { takes: SENTENCE, say: (name) => wordOf("place", name) ?? name },
   others: { takes: LINE, say: (list) => each(commas(list), say) },
   why: words,
   note: words,
@@ -130,6 +141,46 @@ const PLACES: Record<string, Place> = {
   section: one("section"),
   vote: one("vote"),
   row: one("row"),
+  task: { takes: "[A-Z][A-Z0-9_]*-\\d+|#\\d+" },
+  file: { takes: FILE },
+  /** One file, two, or how many. */
+  changed: {
+    takes: `(?:${FILE})(?: and (?:${FILE}))?|\\d+ files?`,
+    say: (list) => wordOf("files", list) ?? joined(itemsOf(list)),
+  },
+  held: { takes: LINE, say: (list) => each(itemsOf(list), (part) => wordOf("held", part)) },
+  secret: one("secret"),
+  /** How a command ended. */
+  how: one("how"),
+  /** What Git, a hook or an agent printed. The host has masked it already; it is shown as it came, never looked into. */
+  output: { takes: "[\\s\\S]+?" },
+  /** Why a start stays as it is: also what left the project is said here. */
+  undone: { takes: LINE, say: (what) => wordOf("undone", what) ?? say(what) ?? what },
+  folder: { takes: FOLDER },
+  place: { takes: FOLDER },
+  /** What Git is in the middle of. */
+  operation: { takes: "[\\w-]+", say: (name) => wordOf("operation", name) ?? name },
+  /** Why a module does not run in a worktree; what a build printed may follow. */
+  unfit: { takes: "[\\s\\S]+?", say: (why) => wordOf("unfit", why) ?? say(why) ?? why },
+  /** Where one of two joined cards comes from. The first may be two joined cards itself. */
+  first: { takes: "[^\\n]+", say: (origin) => say(origin) ?? origin },
+  second: { takes: LINE, say: (origin) => say(origin) ?? origin },
+  /** Why a copy could not be saved: the factory's reason, or what Git said. */
+  unsaved: { takes: "(?:(?!\\. )[\\s\\S])+?", say: (why) => wordOf("unsaved", why) ?? why },
+  size: { takes: SIZE },
+  limitSize: { takes: SIZE },
+  /** What a folder or a file is called in `.gitignore`; "it." is none. */
+  pattern: { takes: "\\S*[./*]\\S*[^\\s.]|\\S*[/*]" },
+  /** A rule, which may have several lines. */
+  said: { takes: "[\\s\\S]+?" },
+  /** The name of a test, not a sentence about one. */
+  test: { takes: "\\S*[\\w)][._:/#]\\S+|\\w+_\\w+" },
+  roles: {
+    takes: "(?:Builder|Tester|Designer|Architect|Reviewer|Specialist|Committer|Lead)s",
+    say: (role) => memberWord(role.slice(0, -1)),
+  },
+  agent: { takes: "\\p{Lu}\\w+(?: \\p{Lu}\\w+)?" },
+  tracker: { takes: "\\p{Lu}[\\w.]*(?: \\p{Lu}[\\w.]*)?" },
 };
 
 interface Template {
@@ -237,6 +288,9 @@ const ANSWERS = [
   "Approved until handoff.",
   "Approved for this task.",
   "Declined.",
+  "Shorter, please.",
+  "Plainer words, please.",
+  "More detail, please.",
   "Allowed, for this task only.",
   "I have asked the person. Until then, go on without it.",
 ];
@@ -295,13 +349,24 @@ function paragraphs(text: string): string | null {
   return met ? out.join("\n") : null;
 }
 
+/** "Builder 1 is busy on #4, Builder 2 is not answering." */
+function reasons(text: string): string | null {
+  const all = commas(text);
+  return all.length > 1 ? each(all, say, clauses) : null;
+}
+
 function say(text: string): string | null {
   return (
     sentence(text) ??
     paragraphs(text) ??
     sentences(text) ??
     parts(text) ??
-    each(commas(text), (part) => wordOf("limits", part), clauses)
+    each(commas(text), (part) => wordOf("limits", part), clauses) ??
+    each(commas(text), (part) => wordOf("own", part), clauses) ??
+    each(unquoted(text), (part) => wordOf("origin", part), clauses) ??
+    reasons(text) ??
+    wordOf("proof", text) ??
+    wordOf("refusal", text)
   );
 }
 
@@ -315,6 +380,12 @@ export function worded(text: string): string {
   if (known.size >= MOST_KNOWN) known.clear();
   known.set(text, said);
   return said;
+}
+
+/** A few words of one kind, which `worded` leaves because as a whole text they may be somebody's own: "In the text". */
+export function wordedAs(kind: "found" | "skillNote", text: string): string {
+  const said = worded(text);
+  return said !== text || useI18n.getState().locale === "en" ? said : (wordOf(kind, text) ?? text);
 }
 
 /** Sentences that follow each other, each as `worded` says it. */

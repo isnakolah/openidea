@@ -1,7 +1,8 @@
 import { act as reactAct, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { registerActions } from "@/platform/actions";
-import type { FactoryAction, FactorySnapshot, MemoryHit, Skill } from "@/platform/ipc";
+import type { FactoryAction, FactorySnapshot, MemoryHit, PullRequest, Skill } from "@/platform/ipc";
+import { provideNotificationService, type NotificationService } from "@/workbench/contributions";
 import { setNow } from "../shared/format";
 import {
   buildRetro,
@@ -32,9 +33,11 @@ import { marked, queryOf, since, useSearch, wordsOf } from "./search";
 import { SourcesView } from "./Sources";
 import { TurnOffButton } from "./TurnOff";
 import { filesOf } from "./parts";
-import { conflicts, SkillsView, useSkills } from "./Skills";
-import { editNow, sectionOf, useManage } from "./state";
+import { OfFactory } from "./records";
+import { conflicts, SkillsView, usedLately, useSkills } from "./Skills";
+import { editInDialog, sectionOf, useManage, useSection } from "./state";
 import { readTeam, roleDraft } from "./team";
+import { VersionsSection } from "./Versions";
 
 const client = vi.hoisted(() => ({
   snapshot: vi.fn(),
@@ -58,6 +61,17 @@ function show(factory: FactorySnapshot) {
   client.snapshot.mockResolvedValue(factory);
   useFactory.setState({ factory, details: new Map() });
 }
+const press = (name: string) => reactAct(async () => fireEvent.click(screen.getByRole("button", { name })));
+const rows = (table: string) =>
+  within(screen.getByRole("table", { name: table }))
+    .getAllByRole("row")
+    .slice(1);
+/** What the notices say, and their Undo. */
+function heard() {
+  const notices: Parameters<NotificationService["notify"]>[0][] = [];
+  provideNotificationService({ notify: (notice) => void notices.push(notice) });
+  return notices;
+}
 const acted = () => client.act.mock.calls.map(([a]) => a as FactoryAction);
 
 beforeEach(() => {
@@ -69,6 +83,7 @@ beforeEach(() => {
   useManage.setState(useManage.getInitialState(), true);
   useSearch.setState(useSearch.getInitialState(), true);
   useSkills.setState(useSkills.getInitialState(), true);
+  useSection.setState(useSection.getInitialState(), true);
   localStorage.clear();
 });
 
@@ -122,7 +137,7 @@ describe("limits", () => {
 
   it("saves valid limits once and keeps the form when they are refused", async () => {
     show(tableForTwo());
-    editNow("limits");
+    editInDialog("limits");
     render(<ManageOverlays />);
     const spend = screen.getByLabelText("Spend");
     const save = () => screen.getByRole("button", { name: "Save" });
@@ -133,7 +148,7 @@ describe("limits", () => {
     await reactAct(async () => fireEvent.click(save()));
     expect(screen.getByRole("alert").textContent).toMatch(/not saved/);
     expect(spend).toHaveProperty("value", "80");
-    reactAct(() => editNow("limits"));
+    reactAct(() => editInDialog("limits"));
     await reactAct(async () => fireEvent.click(save()));
     expect(acted()).toEqual([{ type: "setLimits", limits: { ...limits, spendUsd: 80 } }]);
     expect(useManage.getState().edit).toBeNull();
@@ -206,8 +221,6 @@ describe("a full disk", () => {
 });
 
 describe("turning the factory off", () => {
-  const press = (name: string) => reactAct(async () => fireEvent.click(screen.getByRole("button", { name })));
-
   it("asks first, then shows that there is no factory", async () => {
     show(later());
     render(<TurnOffButton factory={later()} />);
@@ -248,9 +261,11 @@ describe("sources", () => {
     show(factory);
     client.refreshSources.mockResolvedValue(undefined);
     render(<SourcesView factory={factory} />);
-    await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Refresh GitHub" })));
+    await press("Read GitHub Now");
     expect(client.refreshSources).toHaveBeenCalledWith("github");
-    await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Drop #47 Instead" })));
+    expect(screen.queryByText(source.changes[0]!.text)).toBeNull();
+    await press("Details of GitHub");
+    await press("Drop #47 Instead");
     expect(acted()).toEqual([{ type: "setAside", task: 47, reason: "Dropped after a change on GitHub" }]);
   });
 
@@ -259,13 +274,46 @@ describe("sources", () => {
     const more = { text: "GitHub #31 is new: Gift cards", task: null, message: null, atMs: NOW };
     show(factory);
     render(<SourcesView factory={factory} />);
-    expect(screen.queryByText(/Caught up|Up to date/)).toBeNull();
+    expect(screen.getByText("1 change")).toBeTruthy();
+    expect(screen.queryByText(/new change|Up to date/)).toBeNull();
     client.refreshSources.mockResolvedValue(undefined);
     client.snapshot.mockResolvedValue(
       tableForTwo({ sources: [{ ...source, lastMs: NOW + 1, changes: [more, ...source.changes] }] }),
     );
-    await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Refresh GitHub" })));
-    expect(screen.getByText("Caught up on 1 change")).toBeTruthy();
+    await press("Read GitHub Now");
+    expect(screen.getByText("1 new change")).toBeTruthy();
+  });
+
+  it("reads them all, and offers to sign in only where that is missing", async () => {
+    const jira = { ...source, id: "jira", title: "Jira", state: "notSignedIn" as const, lastMs: null, changes: [] };
+    const factory = tableForTwo({ sources: [source, jira] });
+    show(factory);
+    client.refreshSources.mockResolvedValue(undefined);
+    const settings = vi.fn();
+    const off = registerActions([{ id: "file.settings", title: "Settings", run: ({ arg }) => settings(arg) }]);
+    render(<SourcesView factory={factory} />);
+    const [first, second] = rows("Sources");
+    expect(within(first!).queryByRole("button", { name: "Sign In…" })).toBeNull();
+    expect(within(second!).getByText("Not signed in")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Read Jira Now" })).toBeNull();
+    await press("Sign In…");
+    expect(settings).toHaveBeenCalledWith("vcs.jira");
+    await press("Read All Now");
+    expect(client.refreshSources).toHaveBeenCalledWith(null);
+    off();
+  });
+
+  it("says why a source could not be read, and why the reading failed", async () => {
+    const failed = { ...source, state: "failed" as const, detail: "GitHub does not answer", changes: [] };
+    const factory = tableForTwo({ sources: [failed] });
+    show(factory);
+    client.refreshSources.mockRejectedValue(new Error("atlas is out of reach"));
+    render(<SourcesView factory={factory} />);
+    expect(screen.getByText("GitHub does not answer")).toBeTruthy();
+    expect(screen.getByText("Failed")).toHaveAttribute("data-tooltip", "Could not be read");
+    await press("Read GitHub Now");
+    expect(screen.getByRole("alert").textContent).toBe("atlas is out of reach");
+    expect(screen.getByRole("button", { name: "Read GitHub Now" })).toHaveProperty("disabled", false);
   });
 
   it("names the Lead's answer only when it came after the change", () => {
@@ -283,6 +331,7 @@ describe("sources", () => {
       return { ...base, plan: { ...base.plan, changes: [{ ...kept, atMs, undoable: true, undone: false }] } };
     };
     const { rerender } = render(<SourcesView factory={answered(NOW)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Details of GitHub" }));
     expect(screen.getByText("Allowed by")).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Record" })).getAllByRole("listitem")).toHaveLength(2);
     rerender(<SourcesView factory={answered(NOW - 5000)} />);
@@ -330,6 +379,77 @@ describe("restoring a version", () => {
     await open();
     await reactAct(async () => useFactory.setState({ factory: later({ revision: 205 }) }));
     expect(client.restorePreview).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("versions", () => {
+  const start = async (factory = later()) => {
+    show(factory);
+    await reactAct(async () => void render(<VersionsSection factory={factory} />));
+  };
+
+  it("lists them newest first, and restores any but the current one", async () => {
+    await start();
+    const [first, second] = rows("Versions");
+    expect(first!.textContent).toContain("Version 10#46 Phone layout polish");
+    expect(within(first!).getByText("Current")).toBeTruthy();
+    expect(within(first!).queryByRole("button", { name: /^Restore/ })).toBeNull();
+    fireEvent.click(within(second!).getByRole("button", { name: "Restore Version 9" }));
+    expect(useManage.getState().restore).toBe(9);
+    expect(screen.queryByRole("columnheader", { name: "Pull request" })).toBeNull();
+  });
+
+  it("has a column for pull requests once a version came by one", async () => {
+    const pullRequest: PullRequest = {
+      provider: "github",
+      id: 118,
+      url: "https://git.example.test/orders/pull/118",
+      title: "Finish mobile checkout",
+      source: "factory/42-mobile-checkout",
+      target: "main",
+      state: "merged",
+      approvals: 1,
+      rejections: 0,
+      checks: null,
+      threads: 0,
+      candidate: "B",
+      pushed: "e2b7a90",
+      mergeCommit: "e2b7a90",
+      openedMs: NOW,
+      checkedMs: NOW,
+    };
+    await start(later({ cards: [{ ...task42("10:58").card, pullRequest }] }));
+    expect(screen.getByRole("columnheader", { name: "Pull request" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open PR 118 in the browser" })).toBeTruthy();
+  });
+
+  it("opens the workspace somebody asked for, once, with the focus on its row", async () => {
+    useSection.setState({ section: "versions", part: "workspace", of: 42 });
+    await start();
+    const button = screen.getByRole("button", { name: "Details of Version 7" });
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(document.activeElement).toBe(button);
+    expect(client.task).toHaveBeenCalledWith(42);
+    expect(screen.getByRole("button", { name: "Recreate the Workspace" })).toBeTruthy();
+    expect(useSection.getState()).toMatchObject({ part: null, of: null });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("says which later version needs one", async () => {
+    await start();
+    await press("Details of Version 6");
+    expect(screen.getByText("Needed by").parentElement!.textContent).toContain("Version 7");
+  });
+
+  it("opens a row by a click beside its buttons, not by a click on one", async () => {
+    await start();
+    const row = rows("Versions")[1]!;
+    const button = within(row).getByRole("button", { name: "Details of Version 9" });
+    await reactAct(async () => fireEvent.click(within(row).getByRole("button", { name: "Restore Version 9" })));
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    await reactAct(async () => fireEvent.click(within(row).getByText("Version 9")));
+    expect(button).toHaveAttribute("aria-expanded", "true");
   });
 });
 
@@ -423,18 +543,72 @@ describe("own edits", () => {
     const factory = tableForTwo({ unassigned: ownEdits });
     show(factory);
     await reactAct(async () => void render(<EditsSection factory={factory} />));
+    expect(screen.queryByLabelText("What you changed")).toBeNull();
+    await press("Details of MenuList.css");
     expect(screen.getByLabelText("What you changed").textContent).toContain("+  gap: 12px;");
+  });
+
+  it("offers the task that works on the same files first, and every other one behind a menu", async () => {
+    const factory = tableForTwo({ unassigned: ownEdits });
+    show(factory);
+    await reactAct(async () => void render(<EditsSection factory={factory} />));
+    expect(screen.getByRole("button", { name: "Attach to #46" })).toBeTruthy();
+    await press("Another Task…");
+    const others = screen.getAllByRole("menuitem").map((e) => e.textContent);
+    expect(others.some((text) => text?.startsWith("#42 "))).toBe(true);
+    expect(others.some((text) => text?.startsWith("#46 "))).toBe(false);
+  });
+
+  it("moves an edit to the table once its task has it", async () => {
+    const notices = heard();
+    const factory = tableForTwo({ unassigned: ownEdits });
+    const detail = task42("10:38");
+    const card = factory.cards.find((c) => c.id === 46)!;
+    show(factory);
+    client.task.mockImplementation(async (id: number) => ({
+      ...detail,
+      card: { ...detail.card, id, ...(id === 46 && card) },
+      messages: [],
+      edits: id === 46 && acted().length > 0 ? [{ ...ownEdits[0]!, task: 46 }] : [],
+    }));
+    await reactAct(async () => void render(<OfFactory>{(current) => <EditsSection factory={current} />}</OfFactory>));
+    client.snapshot.mockResolvedValue({ ...factory, unassigned: [] });
+    await press("Attach to #46");
+    expect(acted()).toEqual([{ type: "assignEdit", edit: "edit-menu", task: 46 }]);
+    expect(screen.queryByText("Where does this edit belong?")).toBeNull();
+    const [row] = rows("Your edits on a task");
+    expect(row!.textContent).toContain("1 file+4 −1");
+    expect(row!.textContent).toContain("You attached them to this task.");
+    expect(notices).toMatchObject([{ title: "Attached to #46. Its people are told and keep your lines." }]);
+    expect(notices[0]!.actions).toBeUndefined();
+  });
+
+  it("asks again when the host refused the edit", async () => {
+    const notices = heard();
+    const factory = tableForTwo({ unassigned: ownEdits });
+    show(factory);
+    client.act.mockRejectedValue(new Error("The task is done"));
+    await reactAct(async () => void render(<EditsSection factory={factory} />));
+    await press("Attach to #46");
+    expect(screen.getByRole("button", { name: "Attach to #46" })).toHaveProperty("disabled", false);
+    expect(notices.some((n) => n.title.startsWith("Attached"))).toBe(false);
   });
 
   it("leaves a draft alone without telling the host, and offers it again", async () => {
     const factory = tableForTwo({ unassigned: ownEdits });
     show(factory);
+    const notices = heard();
     render(<EditsSection factory={factory} />);
-    await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Leave It" })));
+    await press("Leave It");
     expect(client.act).not.toHaveBeenCalled();
     expect(screen.queryByText("Where does this edit belong?")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Decide Now" }));
+    expect(rows("Left as drafts")).toHaveLength(1);
+    await press("Decide Now");
     expect(screen.getByText("Where does this edit belong?")).toBeTruthy();
+    await press("Leave It");
+    await reactAct(async () => notices[1]!.actions![0]!.run());
+    expect(screen.getByText("Where does this edit belong?")).toBeTruthy();
+    expect(localStorage.getItem("openidea.factory.editsLeft")).toBe("[]");
   });
 
   it("shows an edit in a task's worktree and gives it back in words", async () => {
@@ -442,12 +616,18 @@ describe("own edits", () => {
     show(factory);
     useFactory.setState({ details: new Map([[42, withOwnEdit(task42("10:38"))]]) });
     await reactAct(async () => void render(<EditsSection factory={factory} />));
-    expect(screen.getByRole("region", { name: "Your edits in round 2" }).textContent).toContain("2 files, +3 −3");
+    const [row] = rows("Your edits on a task");
+    expect(row!.textContent).toContain("2 files+3 −3");
+    expect(row!.textContent).toContain("You own these lines until you give them back");
+    await press("Details of your edits on #42");
+    expect(screen.getByText(/That was in round 2\./)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Undo These Edits…" })).toBeNull();
     await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Give It Back" })));
     expect(acted()).toMatchObject([
       { type: "post", task: 42, text: "@Builder-1 You may change my lines in PayFooter.tsx, PayFooter.css again." },
     ]);
+    expect(rows("Your edits on a task")[0]!.textContent).toContain("Given back to Builder 1");
+    expect(screen.queryByRole("button", { name: "Give It Back" })).toBeNull();
   });
 
   it("numbers lines and keeps a removed line that looks like a header", () => {
@@ -494,7 +674,7 @@ describe("skills", () => {
   it("shows the change before an update can be used", async () => {
     await start(skills());
     expect(screen.queryByText("Use the New Version Everywhere")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "mobile-layout-check" }));
+    await press("Details of mobile-layout-check");
     expect(screen.getByLabelText("What changed").textContent).toContain("+Fail if a fixed bar covers a button.");
     await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Use the New Version Everywhere" })));
     expect(acted()).toEqual([{ type: "updateSkill", skill: "project:.agents/skills/mobile-layout-check" }]);
@@ -502,6 +682,7 @@ describe("skills", () => {
 
   it("keeps the roles when a skill is used only by name", async () => {
     await start(skills());
+    await press("Details of guest-copy");
     fireEvent.click(screen.getByRole("button", { name: "Mode of guest-copy" }));
     await reactAct(async () => fireEvent.click(screen.getByRole("option", { name: "Slash only" })));
     expect(acted()).toEqual([
@@ -517,11 +698,72 @@ describe("skills", () => {
 
   it("rolls back to the version before the one in use", async () => {
     await start(skills(true));
-    fireEvent.click(screen.getByRole("button", { name: "mobile-layout-check" }));
+    await press("Details of mobile-layout-check");
     await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Roll Back to Version 2" })));
     expect(acted()).toEqual([
       { type: "rollBackSkill", skill: "project:.agents/skills/mobile-layout-check", digest: "4e7a09c" },
     ]);
+  });
+});
+
+describe("the table of skills", () => {
+  const used = (days: number, n: number) =>
+    Array.from({ length: n }, () => ({
+      task: 42,
+      member: "Tester-1",
+      digest: "4e7a09c",
+      atMs: NOW - days * 86_400_000,
+    }));
+
+  it("counts the last 7 days, and says when it can only know the least", () => {
+    const say = (uses: Skill["uses"], byNameOnly = false) => usedLately({ uses, byNameOnly });
+    expect(say([...used(8, 3), ...used(1, 1)])).toEqual({ text: "1 time" });
+    expect(say([...used(8, 3), ...used(1, 9)])).toEqual({ text: "9 times" });
+    expect(say([...used(8, 1), ...used(1, 39)])).toEqual({ text: "39 times" });
+    expect(say(used(1, 40))).toMatchObject({ text: "at least 40", why: "Only the last 40 uses are remembered." });
+    expect(say(used(8, 40))).toEqual({ text: "never" });
+    expect(say([], true).text).toBe("not counted");
+  });
+
+  const start = async () => {
+    show(later());
+    client.skills.mockResolvedValue(skills());
+    await reactAct(async () => void render(<SkillsView factory={later()} />));
+  };
+
+  it("lists the project's own first and finds one by its words", async () => {
+    await start();
+    expect(rows("Skills").at(-1)!.textContent).toContain("tidy-imports");
+    fireEvent.change(screen.getByRole("textbox", { name: "Find a skill" }), { target: { value: "wording" } });
+    expect(rows("Skills").map((row) => row.querySelector("code")!.textContent)).toEqual(["guest-copy"]);
+  });
+
+  it("turns one off for new tasks, and Undo puts back what it was", async () => {
+    const notices = heard();
+    await start();
+    await press("Turn Off pr");
+    const skill = "personal:~/.claude/skills/pr";
+    const was = { type: "setSkill", skill, byNameOnly: true, roles: ["lead"] };
+    expect(acted()).toEqual([{ ...was, enabled: false }]);
+    expect(notices[0]!.title).toBe("pr is off for new tasks.");
+    await reactAct(async () => notices[0]!.actions![0]!.run());
+    expect(acted()[1]).toEqual({ ...was, enabled: true });
+  });
+
+  it("can't turn on one of two with the same name before one is chosen", async () => {
+    await start();
+    for (const button of screen.getAllByRole("button", { name: "Turn On verify" }))
+      expect(button).toHaveProperty("disabled", true);
+    await reactAct(async () => fireEvent.click(screen.getAllByRole("button", { name: "Use This One" })[1]!));
+    expect(acted()).toEqual([{ type: "chooseSkill", name: "verify", skill: "project:.claude/skills/verify" }]);
+  });
+
+  it("opens the skill somebody asked for, with the focus on its row", async () => {
+    useSkills.setState({ open: "project:.claude/skills/guest-copy" });
+    await start();
+    const button = screen.getByRole("button", { name: "Details of guest-copy" });
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(document.activeElement).toBe(button);
   });
 });
 
@@ -553,7 +795,7 @@ describe("the record", () => {
   });
 
   it("opens the first section for an unknown one", () => {
-    expect(sectionOf({ section: "nowhere" })).toBe("usage");
-    expect(sectionOf({ section: "retro" })).toBe("retro");
+    expect(sectionOf({ section: "nowhere" })).toBe("health");
+    expect(sectionOf({ section: "retro" })).toBe("health");
   });
 });

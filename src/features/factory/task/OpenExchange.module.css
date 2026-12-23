@@ -1,0 +1,222 @@
+.exchange {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 340px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-small);
+}
+
+.exchange:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.row {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.row > :first-child {
+  margin-top: 1px;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.head,
+.state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 22px;
+}
+
+.head > strong,
+.state > strong {
+  flex: none;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.head > time {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.to {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grow {
+  flex: 1;
+}
+
+.about {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 18px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  --icon-color: currentColor;
+}
+
+.about > svg {
+  flex: none;
+}
+
+.about > span,
+.for > span,
+.chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.text {
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* Who has it, and why it stands still */
+.state {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  --icon-color: var(--fg-muted);
+}
+
+.state > strong {
+  font-size: var(--fs-ui);
+}
+
+.state > svg {
+  flex: none;
+}
+
+.state > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.state[data-stage="blocked"],
+.state[data-stage="notDelivered"] {
+  --icon-color: var(--warning);
+}
+
+.alone,
+.posted {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 22px;
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.alone {
+  padding-left: 30px;
+  --icon-color: var(--warning);
+}
+
+.posted {
+  margin-top: 4px;
+  --icon-color: var(--success);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: 4px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+  --icon-color: var(--fg-muted);
+}
+
+.exchange .chips > button {
+  height: 22px;
+  padding: 0 8px;
+  font-size: var(--fs-small);
+}
+
+.chip > svg {
+  flex: none;
+}
+
+button.chip:hover {
+  background: var(--bg-hover);
+}
+
+button.chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* A reply that waits for the person */
+.draft {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-content);
+  border-radius: 6px;
+  background: var(--bg-elev);
+}
+
+.for {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-bottom: 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  --icon-color: var(--syn-property);
+}
+
+.for[data-source="jira"] {
+  --icon-color: var(--info);
+}
+
+.for > svg {
+  flex: none;
+}
+
+.failed {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: 8px;
+}

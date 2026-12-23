@@ -17,6 +17,8 @@ import {
   remoteJavaAgentNote,
   type JavaPreparation,
 } from "@/platform/javaLaunch";
+import { isSameOrInside } from "@/platform/paths";
+import { samePath } from "@/platform/project";
 import { maybeEditorService, notifications } from "@/workbench/contributions";
 import { withEnvFiles } from "./launch";
 
@@ -177,6 +179,15 @@ async function debugServer(module: string, signal?: AbortSignal): Promise<number
   }
 }
 
+/** Run marks a configuration it moved to a worktree with that worktree's root. */
+const PLACE_PARAM = "run.place";
+
+/** The worktree `rc` was moved to; `null` for the project. */
+export function worktreeOf(rc: RunConfig | undefined, root: string): string | null {
+  const place = rc?.params?.[PLACE_PARAM];
+  return place && !samePath(place, root) ? place : null;
+}
+
 /** Launch request for an Application configuration (`java … -cp ${classpath} Main args`). */
 export async function javaLaunchConfig(
   rc: RunConfig,
@@ -317,17 +328,18 @@ export interface JavaAttachTarget {
   module: string;
   hostName: string;
   port: number;
+  /** The configuration that started the JVM: its worktree is where the session's files are. */
+  runConfig?: RunConfig;
 }
 
-export function isJavaAttachTarget(
-  arg: unknown,
-): arg is JavaAttachTarget & { process?: number | null; runConfig?: RunConfig } {
+export function isJavaAttachTarget(arg: unknown): arg is JavaAttachTarget & { process?: number | null } {
   return !!arg && typeof arg === "object" && "port" in arg && typeof (arg as { port: unknown }).port === "number";
 }
 
 /** Attach request for a JVM listening with a JDWP agent. */
 export async function javaAttachConfig(target: JavaAttachTarget, root: string): Promise<LaunchConfig> {
-  const cwd = target.module ? join(root, target.module) : root;
+  const worktree = worktreeOf(target.runConfig, root);
+  const cwd = target.module ? join(worktree ?? root, target.module) : (worktree ?? root);
   if (await moduleHasKotlinSources(cwd)) {
     return {
       name: target.name,
@@ -352,18 +364,20 @@ export async function javaAttachConfig(target: JavaAttachTarget, root: string): 
       extraJson: JSON.stringify({ projectRoot: cwd, hostName: target.hostName, port: target.port, timeout: 30_000 }),
     };
   }
-  const port = await debugServer(target.module);
+  // The language server has imported the project only: a worktree's module goes by its name there.
+  const imported = worktree && isSameOrInside(cwd, worktree) ? `${root}${cwd.slice(worktree.length)}` : null;
+  const port = await debugServer(imported ?? target.module);
   // java-debug resolves the Java project for Evaluate from `mainClass` only when the class is in
   // a project it imported; a JDWP attach cannot even see the main class, so name the project the
   // language server imported for the module.
-  const project = await debugProjectName(cwd);
+  const project = await debugProjectName(imported ?? cwd);
   return {
     name: target.name,
     adapter: JAVA_ADAPTER,
     request: "attach",
     program: null,
     args: [],
-    cwd: target.module ? join(root, target.module) : root,
+    cwd,
     env: {},
     extraJson: JSON.stringify({
       debugServer: port,

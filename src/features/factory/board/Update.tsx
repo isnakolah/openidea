@@ -5,6 +5,7 @@ import type { BriefLine, FactorySnapshot, Recap } from "@/platform/ipc";
 import { Icon, IconButton, type IconName } from "@/ui";
 import { executeAction } from "@/platform/actions";
 import { bytes, clock, dollars, duration, money, useNow, when } from "../shared/format";
+import { taskName } from "../shared/names";
 import { LinkedText, MeterBar } from "../shared/ui";
 import { act } from "../store";
 import { waitingDecisions } from "./model";
@@ -43,7 +44,7 @@ const ICONS: Record<ReturnType<typeof kindOf>, IconName> = {
   other: "info",
 };
 
-const names = (ids: readonly number[]) => ids.map((id) => `#${id}`).join(" ");
+const names = (ids: readonly number[]) => ids.map((id) => taskName(id)).join(", ");
 
 export function AwayRecap({ factory, recap }: { factory: FactorySnapshot; recap: Recap }) {
   const tx = useTx();

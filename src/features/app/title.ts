@@ -2,14 +2,17 @@
  * Window title, IDEA style: `<project> – <file>`; with Settings › Appearance ›
  * "Always show full path in window header" the file's full path. A remote
  * project names its host: `<project> [<user@host>] – <file>`. A linked worktree
- * names its branch: `<project> (<branch>)`.
+ * names its branch: `<project> (<branch>)`, and so does a worktree that is shown instead of
+ * the project, as the branch in the title bar does.
  */
 import { useEditorRegistry } from "@/editor/api";
 import { t, useI18n } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { basename, useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
+import { shownPlace } from "@/features/vcs/activeRepository";
 import { useVcs } from "@/features/vcs/store";
+import { useWorkPlaces } from "@/workbench/contributions";
 import type { Worktree } from "@/bindings";
 
 export function windowTitle(
@@ -57,6 +60,12 @@ export function installWindowTitle(): () => void {
     }
     return linked ? branch : null;
   };
+  const branchShown = (root: string | null): string | null => {
+    const place = shownPlace();
+    if (!place || place.isProject) return branchOf(root);
+    const { heads, place: known } = useVcs.getState();
+    return heads[known?.id === place.id ? known.repo : place.root]?.head ?? place.branch;
+  };
   const update = () => {
     const { project, settings } = useProject.getState();
     const fullPath = settings?.appearance?.fullPathInTitle === true;
@@ -68,7 +77,7 @@ export function installWindowTitle(): () => void {
       fullPath,
       host,
       // Several attached projects have several branches: none names the window.
-      branchOf(project && !project.workspace ? project.root : null),
+      branchShown(project && !project.workspace ? project.root : null),
     );
     if (title === last) return;
     last = title;
@@ -82,6 +91,7 @@ export function installWindowTitle(): () => void {
     useI18n.subscribe(update),
     useRemote.subscribe(update),
     useVcs.subscribe(update),
+    useWorkPlaces.subscribe(update),
   ];
   return () => {
     asked = null;

@@ -23,10 +23,11 @@ export function ImageDiffHost({
   onJumpToSource,
   onClose,
   toolbarActions,
+  counterText,
   fit,
 }: Pick<
   DiffEditorProps,
-  "onNeighbour" | "skipUnchangedFiles" | "onJumpToSource" | "onClose" | "toolbarActions" | "fit"
+  "onNeighbour" | "skipUnchangedFiles" | "onJumpToSource" | "onClose" | "toolbarActions" | "counterText" | "fit"
 > & {
   data: DiffData;
   onSource?: () => void;
@@ -139,7 +140,8 @@ export function ImageDiffHost({
                     aria-expanded={!!filesAnchor}
                     onClick={(e) => setFilesAnchor(e.currentTarget)}
                   >
-                    {position.count === 1 ? tx("1 file") : filesCounter(position.index + 1, position.count)}
+                    {counterText ??
+                      (position.count === 1 ? tx("1 file") : filesCounter(position.index + 1, position.count))}
                   </button>
                 )}
                 {position && filesAnchor && (

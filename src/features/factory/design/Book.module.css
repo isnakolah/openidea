@@ -135,7 +135,7 @@
   width: 404px;
   padding: 12px 16px;
   overflow: auto;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--border-content);
   background: var(--bg-island);
 }
 .detail > * {

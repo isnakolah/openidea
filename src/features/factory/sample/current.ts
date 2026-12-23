@@ -20,6 +20,7 @@ import type {
   Standup,
   TaskDetail,
 } from "@/platform/ipc";
+import type { FactoryClient } from "../client";
 
 export interface Scene {
   factory: FactorySnapshot | null;
@@ -54,7 +55,21 @@ export interface Scene {
   coverage?: Record<string, FactoryCoverage>;
   /** Recorded runs of API flows by digest. */
   flowRuns?: Record<string, FactoryFlowRun>;
+  /**
+   * What this scene answers in place of the sample's client. Written as a method, `this` is that
+   * client: `act(action) { return action.type === "pause" ? mine() : this.act!(action); }`.
+   */
+  answers?: Partial<FactoryClient>;
+  /**
+   * What the Lead says to a message in the talk of `task`, or of setup without a task. Without an
+   * answer the message stays as it is while the Lead reads it.
+   */
+  replies?: (asked: { task: number | null; text: string }) => string | null;
   dark?: boolean;
+  /** Shown in the light theme, whatever the window has. */
+  light?: boolean;
+  /** How wide the window is in the design; the test that opens the scene sets it. */
+  width?: number;
   /** Opens what the screen shows, once the workbench is up. */
   open?: () => void | Promise<void>;
 }

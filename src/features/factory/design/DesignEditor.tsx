@@ -11,11 +11,13 @@ import {
   FILES_DRAG,
   Icon,
   IconButton,
+  MotionGroup,
   registerDropTarget,
   SearchField,
   SegmentedControl,
   Spinner,
 } from "@/ui";
+import { makeTitle, useProjectName } from "../setup/page/names";
 import { clock } from "../shared/format";
 import { useFactory } from "../store";
 import { addFiles, addPaths, isDesignFile } from "./addFiles";
@@ -41,6 +43,7 @@ export function DesignEditor() {
   const book = useDesign((s) => s.book);
   const error = useDesign((s) => s.error);
   const root = useRef<HTMLDivElement>(null);
+  const project = useProjectName();
   const [query, setQuery] = useState<string | null>(null);
   const [dropping, setDropping] = useState(false);
   useEffect(wantBook, []);
@@ -62,7 +65,11 @@ export function DesignEditor() {
       {factory === null ? (
         <EmptyState
           title={tx("This project has no factory")}
-          actions={<Button onClick={() => void executeAction("factory.setup.enable")}>Set Up a Factory…</Button>}
+          actions={
+            <Button onClick={() => void executeAction("factory.setup.enable")}>
+              {project ? makeTitle(project) : tx("Make This Project a Factory")}
+            </Button>
+          }
         >
           {tx("With one, every design the project has is kept here and built on.")}
         </EmptyState>
@@ -231,7 +238,7 @@ function Body({ book, query }: { book: DesignBook; query: string }) {
   const page = book.pages.find((p) => p.id === pageId);
   if (isEmpty(book) && view === "book") return <EmptyBook reading={book.savedMs === null ? reader : null} />;
   return (
-    <div className={styles.body}>
+    <MotionGroup when={view} page={view} className={styles.body}>
       {view === "book" ? (
         <BookList book={book} />
       ) : view === "canvas" && !isEmpty(book) ? (
@@ -251,6 +258,6 @@ function Body({ book, query }: { book: DesignBook; query: string }) {
         )}
         {compared && <Versions key={compared.id} book={book} entry={compared} version={compare.version} />}
       </div>
-    </div>
+    </MotionGroup>
   );
 }

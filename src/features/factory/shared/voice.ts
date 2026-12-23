@@ -6,7 +6,7 @@
 import { tx } from "@/platform/i18n";
 import { worded } from "./hostWords";
 
-const ROLE = "(?:Builder|Tester|Designer|Architect|Reviewer)";
+const ROLE = "(?:Builder|Tester|Designer|Architect|Reviewer|Committer)";
 /** Whom a message or a sentence of it is addressed to, before its words. */
 const ADDRESS = /(^|[.?!]\s+)(?:@[A-Z][\w-]*[\s,:]+)+(\S)/g;
 /** "@Tester", "Tester-1" and "Tester 1", but not a product of the project's own that is called "Builder". */

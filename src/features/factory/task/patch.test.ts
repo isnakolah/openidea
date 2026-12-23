@@ -41,6 +41,23 @@ describe("parsePatch", () => {
     ]);
   });
 
+  it("tells a file that is no text from an empty one and from one that is too large to compare", () => {
+    const files = parsePatch(
+      [
+        "diff --git a/s.png b/s.png\nnew file mode 100644\nindex 0000000..1f2e3d4",
+        "diff --git a/none b/none\nnew file mode 100644\nindex 0000000..e69de29",
+        "diff --git a/app.js b/app.js",
+        "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755",
+      ].join("\n"),
+    );
+    expect(files.map((f) => [f.path, f.binary, f.unread])).toEqual([
+      ["s.png", true, undefined],
+      ["none", false, undefined],
+      ["app.js", false, true],
+      ["run.sh", false, undefined],
+    ]);
+  });
+
   it("reads the sample's three files", () => {
     expect(parsePatch(patchAToB).map((f) => f.path)).toEqual([
       "src/checkout/CheckoutPage.tsx",

@@ -2,9 +2,8 @@ import { act as reactAct, fireEvent, render, screen } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emitLocalIdeEvent, IpcError, type Setup, type SetupEdit } from "@/platform/ipc";
 import { historyRead, historyReading, fromIdea } from "../sample/setup";
+import { registerActions } from "@/platform/actions";
 import { useProject } from "@/platform/project";
-import { useFactory } from "../store";
-import { evidenceRows } from "./Findings";
 import { commandIn, needsOf, numbersOf } from "./MissingRunner";
 import { continueWish, keepWish, keptWish, locationError, suggestName } from "./newProject";
 import { commonFolder, limitRows } from "./Review";
@@ -15,8 +14,10 @@ import {
   cancelReading,
   editSetup,
   loadSetup,
+  setupPhase,
   startSetup,
   startSetupStore,
+  undoStart,
   useSetup,
 } from "./store";
 
@@ -26,6 +27,7 @@ const client = vi.hoisted(() => ({
   setupEdit: vi.fn(),
   setupCancel: vi.fn(),
   activate: vi.fn(),
+  undoStart: vi.fn(),
   snapshot: vi.fn(async () => null),
 }));
 vi.mock("../client", () => ({ factoryClient: () => client }));
@@ -66,6 +68,14 @@ describe("edits by revision", () => {
     expect(client.setupEdit).toHaveBeenCalledTimes(1);
   });
 
+  it("sends quick changes one after the other, each from the one before it", async () => {
+    await open(historyRead());
+    client.setupEdit.mockImplementation(async (revision: number) => historyRead({ revision: revision + 1 }));
+    const sent = ["menu", "home", "form"].map((task) => editSetup({ type: "whose", task, whose: "team" }));
+    expect(await Promise.all(sent)).toEqual([true, true, true]);
+    expect(client.setupEdit.mock.calls.map(([revision]) => revision)).toEqual([7, 8, 9]);
+  });
+
   it("does not start a factory from an older review", async () => {
     await open(historyRead({ corrections: [] }));
     client.activate.mockRejectedValue(stale());
@@ -95,54 +105,45 @@ describe("accepting", () => {
     expect(blockers(historyRead({ corrections: [], external: "inspect" }))).toHaveLength(1);
   });
 
-  it("starts once, also on a double press", async () => {
+  it("starts once, also on a double press, and keeps what was found to be read", async () => {
     await open(historyRead({ corrections: [] }));
-    client.activate.mockResolvedValue(undefined);
+    client.activate.mockImplementation(async () => {
+      client.setup.mockResolvedValue(historyRead({ corrections: [], acceptedMs: 5 }));
+    });
     expect(await Promise.all([acceptSetup(), acceptSetup()])).toEqual([true, false]);
     expect(client.activate).toHaveBeenCalledTimes(1);
-    expect(useSetup.getState().setup).toBeNull();
-    expect(useFactory.getState().started).toBe(historyRead().files.length);
+    expect(useSetup.getState().setup?.acceptedMs).toBe(5);
+    expect(await acceptSetup()).toBe(false);
+    expect(client.activate).toHaveBeenCalledTimes(1);
   });
 
-  it("does not say that nothing else changed when an existing file did", async () => {
-    const [first, ...rest] = historyRead().files;
-    await open(historyRead({ corrections: [], files: [{ ...first!, exists: true }, ...rest] }));
+  it("starts from the last correction, also when it was still on its way", async () => {
+    await open(historyRead({ corrections: [] }));
+    client.setupEdit.mockResolvedValue(historyRead({ corrections: [], revision: 8 }));
     client.activate.mockResolvedValue(undefined);
+    void editSetup({ type: "first", task: "menu" });
     expect(await acceptSetup()).toBe(true);
-    expect(useFactory.getState().started).toBeNull();
-  });
-});
-
-describe("own corrections", () => {
-  const sent = () => client.setupEdit.mock.calls.map(([revision, edit]) => [revision, edit as SetupEdit]);
-  const press = (name: string | RegExp) => reactAct(async () => fireEvent.click(screen.getByRole("button", { name })));
-
-  it("leaves a question to the Lead, which then stops nothing", async () => {
-    await open(historyRead());
-    const [first, ...rest] = historyRead().corrections;
-    client.setupEdit.mockResolvedValue(
-      historyRead({ revision: 8, corrections: [{ ...first!, unsure: true }, ...rest] }),
-    );
-    useSetup.setState({ step: "check" });
-    render(<SetupTab />);
-    await press(/^Not Sure/);
-    expect(sent()).toEqual([[7, { type: "unsure", correction: "attach-7c2e1d0" }]]);
-    expect(blockers(useSetup.getState().setup!)).toEqual([]);
-    expect(screen.getByText("Left to the Lead")).toBeTruthy();
+    expect(client.activate).toHaveBeenCalledExactlyOnceWith(8);
   });
 
-  it("splits a card into the pieces that were named", async () => {
-    await open(historyRead());
-    client.setupEdit.mockResolvedValue(historyRead({ revision: 8 }));
-    useSetup.setState({ step: "check" });
-    render(<SetupTab />);
-    await press("Split…");
-    expect(screen.getByRole("button", { name: "Split" })).toHaveProperty("disabled", true);
-    fireEvent.change(screen.getByRole("textbox", { name: "New cards, one on each line" }), {
-      target: { value: "The form\nOpening hours\n" },
+  it("asks an existing project for no goal: its first card says it", () => {
+    const { delegation } = historyRead();
+    const none = { corrections: [], delegation: { ...delegation, goal: "" } };
+    expect(blockers(historyRead(none))).toEqual([]);
+    expect(blockers(historyRead({ ...none, idea: "A booking site" }))).toEqual(["The goal is empty."]);
+  });
+
+  it("opens the plan again when the start is taken back, before the factory is gone", async () => {
+    await open(historyRead({ acceptedMs: 5 }));
+    client.undoStart.mockResolvedValue(undefined);
+    client.setup.mockResolvedValue(historyRead());
+    client.snapshot.mockImplementation(async () => {
+      expect(useSetup.getState().setup?.acceptedMs ?? null).toBeNull();
+      return null;
     });
-    await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Split" })));
-    expect(sent()).toEqual([[7, { type: "propose", kind: "split", tasks: ["menu"], note: "The form\nOpening hours" }]]);
+    expect(await undoStart()).toBe(true);
+    expect(client.snapshot).toHaveBeenCalled();
+    expect(setupPhase(useSetup.getState())).toBe("ready");
   });
 });
 
@@ -166,28 +167,15 @@ describe("reading", () => {
     expect(useSetup.getState().setup?.revision).toBe(9);
   });
 
-  it("adds a folder or file to what is read", async () => {
-    await open(historyReading());
-    client.setupEdit.mockResolvedValue(historyReading());
-    render(<SetupTab />);
-    await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Add Source…" })));
-    fireEvent.change(screen.getByRole("textbox", { name: "Folder or file" }), { target: { value: " docs/notes " } });
-    await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Add" })));
-    expect(client.setupEdit).toHaveBeenCalledWith(historyReading().revision, { type: "addSource", path: "docs/notes" });
-  });
-
-  it("cancels, keeps what was read and continues with the same sources", async () => {
+  it("cancels, keeps what was read and goes on", async () => {
     await open(historyReading());
     client.setupCancel.mockResolvedValue(undefined);
     await cancelReading();
     expect(client.setup).toHaveBeenCalledTimes(1);
-    render(<SetupTab />);
-    expect(screen.getByText("Finish mobile checkout")).toBeTruthy();
+    expect(useSetup.getState()).toMatchObject({ stopped: true, setup: { reading: false } });
+    expect(useSetup.getState().setup!.found).toEqual(historyReading().found);
     client.setupStart.mockResolvedValue(historyReading());
-    await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Continue Reading" })));
-    expect(client.setupStart).toHaveBeenCalledWith(
-      expect.objectContaining({ sources: ["commits", "worktrees", "sessions", "github"] }),
-    );
+    await startSetup({ idea: null, kind: null, sources: null, host: null });
     expect(useSetup.getState()).toMatchObject({ stopped: false, setup: { reading: true } });
   });
 
@@ -201,35 +189,53 @@ describe("reading", () => {
     await late;
     expect(useSetup.getState().setup?.id).toBe("setup-idea");
   });
+});
 
-  it("opens a review left open at its next step", async () => {
-    await open(historyRead());
-    expect(useSetup.getState().step).toBe("check");
-    useSetup.setState(fresh, true);
-    await open(historyRead({ corrections: [] }));
-    expect(useSetup.getState().step).toBe("review");
+describe("the tab of a project made from an idea", () => {
+  const run = vi.fn();
+  let off = () => {};
+  beforeEach(() => {
+    run.mockReset();
+    const ids = ["factory.setup.open", "factory.setup.enable"];
+    off = registerActions(ids.map((id) => ({ id, title: id, run: () => run(id) })));
+    useProject.setState({ project: { root: "/work/orders", name: "orders" } as never });
+  });
+  afterEach(() => {
+    off();
+    useProject.setState({ project: null });
+  });
+  const show = async (setup: Setup | null) => {
+    client.setup.mockResolvedValue(setup);
+    await loadSetup();
+    render(<SetupTab />);
+  };
+  const press = (name: string) => reactAct(async () => fireEvent.click(screen.getByRole("button", { name })));
+
+  it("waits for the Lead, then shows the review; Stop goes there at once", async () => {
+    await show({ ...fromIdea(), reading: true });
+    expect(screen.getByText("The Lead is thinking it through")).toBeTruthy();
+    client.setupCancel.mockResolvedValue(undefined);
+    await press("Stop");
+    expect(client.setupCancel).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { name: "Review and start" })).toBeTruthy();
+  });
+
+  it("leads to Work when an older version left it open for an existing project", async () => {
+    await show(historyRead());
+    expect(screen.queryByRole("heading", { name: "Review and start" })).toBeNull();
+    await press("Open the Board");
+    expect(run).toHaveBeenCalledExactlyOnceWith("factory.setup.open");
+  });
+
+  it("offers the one command where nothing is set up", async () => {
+    await show(null);
+    await press("Make orders a Factory");
+    expect(run).toHaveBeenCalledExactlyOnceWith("factory.setup.enable");
+    expect(client.setupStart).not.toHaveBeenCalled();
   });
 });
 
 describe("the review's words", () => {
-  it("answers a question about history from the keyboard", async () => {
-    await open(historyRead());
-    client.setupEdit.mockResolvedValue(historyRead({ revision: 8 }));
-    render(<SetupTab />);
-    await reactAct(async () =>
-      fireEvent.keyDown(screen.getByRole("region", { name: /Menu page: evidence/ }), { key: "2" }),
-    );
-    expect(client.setupEdit).toHaveBeenCalledWith(7, { type: "correct", correction: "attach-7c2e1d0", apply: false });
-  });
-
-  it("splits labelled evidence", () => {
-    expect(evidenceRows(["For: Same week.", "just text", "at 10:41 it ran"])).toEqual([
-      ["For", "Same week."],
-      [null, "just text"],
-      [null, "at 10:41 it ran"],
-    ]);
-  });
-
   it("names what an edit of the limits replaced", () => {
     const { limits } = historyRead();
     const rows = limitRows(limits, { ...limits, spendUsd: 40, diskGb: null });

@@ -1,12 +1,15 @@
 /** How the board was left, per project: coming back to Work shows it the same way. */
 import { create } from "zustand";
 import type { TaskState } from "@/platform/ipc";
+import { sectionOf, type SectionId } from "../manage/sections";
 import { NO_FILTER, type BoardFilter } from "./model";
 import type { WorkView } from "./workViews";
 
 export interface BoardView {
   /** The view of the Work tab. */
   view: WorkView;
+  /** The section the Factory view was left at. */
+  section: SectionId;
   filter: BoardFilter;
   /** The search field is open (it can be open and empty). */
   searching: boolean;
@@ -23,6 +26,7 @@ export interface BoardView {
 
 const FRESH: BoardView = {
   view: "board",
+  section: "health",
   filter: NO_FILTER,
   searching: false,
   selected: null,
@@ -33,16 +37,17 @@ const FRESH: BoardView = {
 };
 
 /** What is remembered over restarts; the rest lasts as long as the window. */
-type Kept = Pick<BoardView, "view" | "doneOpen">;
+type Kept = Pick<BoardView, "view" | "section" | "doneOpen">;
 
 const keyOf = (project: string) => `openidea.factory.board.${project}`;
 const VIEWS: readonly string[] = ["board", "standup", "design", "browser", "health"] satisfies WorkView[];
 
 function readKept(project: string): Kept {
-  const kept: Kept = { view: FRESH.view, doneOpen: FRESH.doneOpen };
+  const kept: Kept = { view: FRESH.view, section: FRESH.section, doneOpen: FRESH.doneOpen };
   try {
     const stored = JSON.parse(localStorage.getItem(keyOf(project)) ?? "{}") as Partial<Record<keyof Kept, unknown>>;
     if (typeof stored.view === "string" && VIEWS.includes(stored.view)) kept.view = stored.view as WorkView;
+    if (stored.section !== undefined) kept.section = sectionOf(stored.section);
     if (typeof stored.doneOpen === "boolean") kept.doneOpen = stored.doneOpen;
   } catch {
     // Unreadable: the board starts fresh.
@@ -66,9 +71,9 @@ export const useBoardView = (project: string): BoardView => useViews((s) => s[pr
 export function setView(project: string, change: Partial<BoardView>): void {
   const next = { ...viewOf(project), ...change };
   useViews.setState({ [project]: next });
-  if (change.view === undefined && change.doneOpen === undefined) return;
+  if (change.view === undefined && change.section === undefined && change.doneOpen === undefined) return;
   try {
-    const kept: Kept = { view: next.view, doneOpen: next.doneOpen };
+    const kept: Kept = { view: next.view, section: next.section, doneOpen: next.doneOpen };
     localStorage.setItem(keyOf(project), JSON.stringify(kept));
   } catch {
     // Without storage it lasts as long as the window.

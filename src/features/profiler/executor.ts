@@ -67,7 +67,7 @@ async function prepare(config: RunConfig, mode: ProfileMode): Promise<ExecutorLa
   if (!isTauri()) {
     notifications().notify({
       group: "run",
-      level: "warning",
+      level: "info",
       title: "Profiling needs the desktop app",
       userInitiated: true,
     });

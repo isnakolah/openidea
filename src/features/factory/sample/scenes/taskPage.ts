@@ -123,7 +123,7 @@ const round = (asked: string, askedAt: string): Round => ({
   quick: false,
 });
 
-interface Page {
+export interface Page {
   time: string;
   detail: TaskDetail;
   /** Who is with the task now. */
@@ -135,7 +135,7 @@ interface Page {
 }
 
 /** The work with `detail` on it, opened on its page. */
-function page({ time, detail, member, did, ...rest }: Page): Scene {
+export function page({ time, detail, member, did, ...rest }: Page): Scene {
   const task = detail.card.id;
   const project = orders([detail]);
   setNow(at(time));
@@ -210,13 +210,13 @@ function late(
 const unfinished = (text: string) => text.replace("return Accept(order, now);", "return Accept(order, clock.Now);");
 
 /** What is written by then: the first of the files it hands over as try A. */
-const written = orderPatches["52:A"]!.split(/^(?=diff --git )/m)[0]!.replace(
+export const written = orderPatches["52:A"]!.split(/^(?=diff --git )/m)[0]!.replace(
   /^-(.*return Accept\(order, clock\.Now\);)\n\+.*\n/m,
   " $1\n",
 );
 
 /** `SERVICE` where the work started and as it is in the worktree, for the diff viewer. */
-function serveUnfinished() {
+export function serveUnfinished() {
   putFiles({ [SERVICE]: unfinished(orderFile.replace("now >= shop", "now > shop")) }, LATE_TREE);
   setInvokeRoute((command, args) =>
     command === "vcs_file_at" && (args as { path?: string }).path?.endsWith(SERVICE)
@@ -226,7 +226,7 @@ function serveUnfinished() {
 }
 
 /** What the first `turns` turns of `of` used, with `more` tokens in the last of them. */
-function used(of: TaskUse, turns: number, more: number, usd: number): TaskUse {
+export function used(of: TaskUse, turns: number, more: number, usd: number): TaskUse {
   const order = of.sessions.flatMap((s) => s.turns.map((t) => t.startedMs)).sort((a, b) => a - b);
   const last = order[turns - 1]!;
   const sessions = of.sessions
@@ -242,11 +242,28 @@ function used(of: TaskUse, turns: number, more: number, usd: number): TaskUse {
   return { ...of, sessions, costUsd: usd };
 }
 
-const at52 = (member: Member, since: string): Member => ({
+export const at52 = (member: Member, since: string): Member => ({
   ...member,
   ...busy(52, "Refuse orders after closing", since),
   session: sessionOf(member.name),
 });
+
+/** What the Builder did by 14:20, and the Tester by 14:37. */
+export const BUILDS: SampleStep[] = [
+  { title: "Read how an order is accepted", command: "rg ClosesAt src" },
+  {
+    title: "Refuse an order after closing",
+    file: SERVICE,
+    line: 57,
+    was: "    if (shop.IsAway)\n",
+    wrote: `    var now = clock.Now;\n    if (now > shop.ClosesAt)\n        return Refuse("Shop is closed");\n    if (shop.IsAway)\n`,
+    running: true,
+  },
+];
+export const TESTS: SampleStep[] = [
+  { title: "Order after closing", command: "dotnet test --filter RefuseAfterClosing" },
+  { title: "Order at closing time exactly", command: "dotnet test --filter RefuseAtClosingTime" },
+];
 
 const WAITING = [
   "A full shop offers the waiting list",
@@ -256,7 +273,7 @@ const WAITING = [
 ];
 
 /** Task #49 in Building since 11:20, with one check that passed. */
-const waitingList = (of: Partial<TaskDetail>, on: Partial<TaskCard> = {}): TaskDetail =>
+export const waitingList = (of: Partial<TaskDetail>, on: Partial<TaskCard> = {}): TaskDetail =>
   detailOf(
     card(49, {
       title: "Waiting list",
@@ -349,17 +366,7 @@ export const taskPageScenes: Scenes = {
       member: { ...at52(builder1, "14:05"), activity: `Writing ${SERVICE}` },
       did: {
         since: "14:05",
-        steps: [
-          { title: "Read how an order is accepted", command: "rg ClosesAt src" },
-          {
-            title: "Refuse an order after closing",
-            file: SERVICE,
-            line: 57,
-            was: "    if (shop.IsAway)\n",
-            wrote: `    var now = clock.Now;\n    if (now > shop.ClosesAt)\n        return Refuse("Shop is closed");\n    if (shop.IsAway)\n`,
-            running: true,
-          },
-        ],
+        steps: BUILDS,
       },
       messages: of.messages.slice(0, 5),
       moves: of.moves!.slice(0, 2),
@@ -384,10 +391,7 @@ export const taskPageScenes: Scenes = {
       member: at52(tester1, "14:32"),
       did: {
         since: "14:32",
-        steps: [
-          { title: "Order after closing", command: "dotnet test --filter RefuseAfterClosing" },
-          { title: "Order at closing time exactly", command: "dotnet test --filter RefuseAtClosingTime" },
-        ],
+        steps: TESTS,
       },
       flow: flowScenes.Flow!(),
       checks: of.checks.map((c, i) => (i === 0 ? { ...c, test: TESTED } : c)),
@@ -537,7 +541,7 @@ function cardDeposits(): TaskDetail {
 }
 
 /** The checks of #52 with the tests that prove them, as the Tester found them at 14:51. */
-function tested({ checks }: TaskDetail) {
+export function tested({ checks }: TaskDetail) {
   const answer = proof("late-order", "log", "The refused order", "POST /orders answers 409");
   return checks.map((c, i) => ({
     ...c,

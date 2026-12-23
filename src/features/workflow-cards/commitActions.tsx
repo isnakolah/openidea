@@ -13,6 +13,7 @@ import {
   type ChatCardActionArgs,
   type PushCurrentBranchArgs,
 } from "@/workbench/contributions";
+import { readStatusOf } from "@/features/vcs/store";
 import { confirm } from "@/workbench/messages";
 import styles from "./WorkflowCards.module.css";
 
@@ -92,7 +93,7 @@ export async function commitPlanned(args: ChatCardActionArgs, push: boolean): Pr
   const { root, inner } = repo;
   let statuses: FileStatus_Serialize[];
   try {
-    statuses = (await call(commands.vcsStatus())).filter(
+    statuses = (await readStatusOf(root)).filter(
       (s) => !s.dir && s.path.startsWith(`${root}/`) && !inner.some((r) => s.path.startsWith(`${r}/`)),
     );
   } catch (e) {

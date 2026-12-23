@@ -1,7 +1,3 @@
-.grow {
-  flex: 1;
-}
-
 .link {
   padding: 0;
   border: 0;
@@ -38,7 +34,7 @@
 }
 
 .fold > svg {
-  transition: transform 120ms;
+  transition: transform var(--dur-slow) var(--ease);
 }
 
 .fold[aria-expanded="true"] > svg {
@@ -48,7 +44,7 @@
 .work > ul {
   margin: 0 0 2px 6px;
   padding: 0 0 0 10px;
-  border-left: 1px solid var(--border-strong);
+  border-left: 1px solid var(--border-content);
   font-size: var(--fs-small);
   list-style: none;
 }
@@ -74,201 +70,68 @@
   white-space: nowrap;
 }
 
-/* The change */
-.diff,
-.run {
-  overflow: hidden;
-  margin-top: 6px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.diffHead,
-.run > button:first-child {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  width: 100%;
-  min-height: 28px;
-  padding: 0 8px;
-  border: 0;
-  background: var(--bg-elev);
-  color: var(--fg);
-  font: inherit;
-  text-align: start;
-}
-
-.diffHead:hover,
-.run > button:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
-
-.diffHead:focus-visible,
-.run > button:focus-visible,
 .fold:focus-visible,
 .link:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 
-.diffHead {
-  font-size: var(--fs-small);
-}
-
-.name {
-  overflow: hidden;
-  color: var(--vcs-modified);
-  font-family: var(--font-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.diffHead:hover > .name {
-  text-decoration: underline;
-}
-
-.count {
-  color: var(--fg);
-}
-
-.diffHead > svg {
-  flex: none;
-  --icon-color: var(--fg-secondary);
-}
-
-.diffHead > .added {
-  flex: none;
-  background: none;
-  color: var(--success);
-  font-family: var(--font-mono);
-}
-
-.gone {
-  flex: none;
-  color: var(--fg-muted);
-  font-family: var(--font-mono);
-}
-
-.code {
-  overflow-x: auto;
-  padding: 4px 0;
-  border-top: 1px solid var(--border);
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  line-height: 20px;
-  -webkit-user-select: text;
-  user-select: text;
-}
-
-.code > div {
-  width: max-content;
-  min-width: 100%;
-}
-
-.codeLine {
+/* What it brought */
+.chips {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: 4px;
 }
 
-.codeLine > code {
-  padding-right: 10px;
-  font: inherit;
-  white-space: pre;
-}
-
-.number {
-  flex: none;
-  width: 30px;
-  color: var(--fg-line-number);
-  text-align: right;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.sign {
-  flex: none;
-  width: 14px;
-  margin-left: 6px;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.added {
-  background: color-mix(in srgb, var(--diff-inserted) 55%, transparent);
-}
-
-.added > .sign {
-  color: var(--success);
-}
-
-.removed {
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-}
-
-.removed > .sign {
-  color: var(--danger);
-}
-
-/* The checks */
-.runFailed {
-  border-color: var(--border-feedback-error);
-}
-
-.wrong {
-  --icon-color: var(--danger);
-}
-
-.run b {
-  overflow: hidden;
-  color: var(--fg-strong);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.run > button > span:not(.grow) {
-  flex: none;
-  font-size: var(--fs-small);
-}
-
-.good {
-  color: var(--success);
-}
-
-.bad {
-  color: var(--danger);
-}
-
-.fact {
-  display: flex;
+.chip {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 22px;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  height: 22px;
   box-sizing: border-box;
-  padding: 0 8px 0 30px;
+  padding: 0 8px;
   border: 0;
-  border-top: 1px solid var(--border);
-  background: none;
+  border-radius: var(--radius-control);
+  background: var(--bg-button);
+  box-shadow: inset 0 0 0 1px var(--border-button);
   color: var(--fg);
   font: inherit;
   font-size: var(--fs-small);
   text-align: start;
+  --icon-color: var(--fg-muted);
 }
 
-.fact > span:first-child {
+.chip:hover {
+  background: var(--bg-hover);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.chip > svg,
+.chip > img,
+.chip > small {
   flex: none;
-  min-width: 62px;
-  max-width: 50%;
+}
+
+.chip > span {
+  min-width: 0;
   overflow: hidden;
-  color: var(--fg-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.fact > code {
-  min-width: 0;
-  font-family: var(--font-mono);
-  overflow-wrap: anywhere;
+.chip > small {
+  color: var(--fg-muted);
+  font-size: inherit;
+}
+
+.chip > .bad {
+  color: var(--danger);
 }
 
 @media (prefers-reduced-motion: reduce) {

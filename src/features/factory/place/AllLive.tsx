@@ -9,6 +9,7 @@ import { pickAgent, useAgentPlace } from "@/workbench/contributions";
 import { waitingDecisions } from "../board/model";
 import { duration, useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
+import { taskTitle, withNames } from "../shared/names";
 import { CodeText, FactoryRow, stateWord } from "../shared/ui";
 import { useFactory } from "../store";
 import { holderOf, isRunning, taskRow } from "./rows";
@@ -32,14 +33,14 @@ function LiveTile({ card, factory }: { card: TaskCard; factory: FactorySnapshot 
       onClick={() => pickAgent(taskRow(card.id), { view: session ? "live" : "overview" })}
     >
       <header>
-        {asks ? <Icon name="warning" size={14} /> : session ? <Spinner size={12} /> : <Icon name="clock" size={14} />}
-        <b>{`#${card.id} ${card.title}`}</b>
+        {!asks && session ? <Spinner size={12} /> : <Icon name={asks ? "warning" : "hourglass"} size={14} />}
+        <b>{taskTitle(card, factory)}</b>
       </header>
       <span className={styles.body}>
         {asks ? (
           <span className={styles.asked}>
-            <b>{worded(asked?.question ?? card.line)}</b>
-            {asked?.why && <span>{worded(asked.why)}</span>}
+            <b>{withNames(worded(asked?.question ?? card.line), factory)}</b>
+            {asked?.why && <span>{withNames(worded(asked.why), factory)}</span>}
           </span>
         ) : session && Tile ? (
           createElement(Tile, { session })

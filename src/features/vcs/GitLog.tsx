@@ -55,7 +55,8 @@ import {
 import { branchesByRepo } from "./multiRoot";
 import { stripSlash } from "./model";
 import { clearConsole, useVcsConsole } from "./ops";
-import { loadBranches, refreshNow, useAnyGit, useVcs, vcsKindOf } from "./store";
+import { isWorktreeShown, loadBranches, refreshNow, useAnyGit, useVcs, vcsKindOf } from "./store";
+import { ShownPlaceLine } from "./PlaceLine";
 import { UnavailableReposBanner } from "./UnavailableReposBanner";
 
 /** Tab between the log's main widgets. Fields, toolbars and the ends keep native traversal. */
@@ -152,6 +153,7 @@ export function GitToolWindow() {
       id={`openidea-git-panel-${shown}`}
       aria-labelledby={`openidea-git-tab-${shown}`}
     >
+      {!logShown && shown !== "console" && <ShownPlaceLine />}
       {shown === "changes" ? (
         <LocalChangesView />
       ) : shown === "shelf" || shown === "stashes" ? (
@@ -196,6 +198,7 @@ export function LogView() {
   const commits = useGitLog((s) => s.commits);
   const selection = useGitLog((s) => s.selection);
   const root = useVcs((s) => s.root);
+  const isPlace = useVcs(isWorktreeShown);
   const repo = useLogRepositories();
   const readOnly = useReadOnlyLog();
   const shallowRepo = useVcs((s) => (repo.length === 1 && s.heads[repo[0]!]?.shallow ? repo[0] : undefined));
@@ -440,6 +443,7 @@ export function LogView() {
       )}
       <SplitPanel id="commits" style={PANE_STYLE} defaultSize="54%" minSize="25%">
         <div className={styles.log}>
+          {!readOnly && <ShownPlaceLine />}
           <FilterBar />
           {!readOnly && repo.length > 0 && <UnavailableReposBanner />}
           {!readOnly && shallowRepo && (
@@ -471,9 +475,11 @@ export function LogView() {
                   >
                     <T>Retry</T>
                   </Button>
-                  <Button variant="ghost" onClick={() => void executeAction("file.settings", "vcs.mappings")}>
-                    <T>Directory Mappings…</T>
-                  </Button>
+                  {!isPlace && (
+                    <Button variant="ghost" onClick={() => void executeAction("file.settings", "vcs.mappings")}>
+                      <T>Directory Mappings…</T>
+                    </Button>
+                  )}
                 </>
               }
             >

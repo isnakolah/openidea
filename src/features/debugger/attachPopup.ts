@@ -8,7 +8,7 @@ import { useOverlays } from "./ui/popoverStore";
 /** Applies only the latest request of the open popup; results for a closed or refreshed one are dropped. */
 export async function openAttachPopup(mode: "all" | "unity" = "all", runConfig?: RunConfig) {
   if (!isTauri()) {
-    notifications().notify({ group: "run", level: "warning", title: "Attaching needs the desktop app" });
+    notifications().notify({ group: "run", level: "info", title: "Attaching needs the desktop app" });
     return;
   }
   const projectRoot = useProject.getState().project?.root ?? null;

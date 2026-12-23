@@ -51,6 +51,7 @@ import {
   Icon,
   IconButton,
   MenuList,
+  MotionGroup,
   Popup,
   Spinner,
   SplitGroup,
@@ -176,6 +177,7 @@ import { KIND_COLOR, KIND_LABEL, fileCount, stripSlash } from "./model";
 import { call, commands } from "@/platform/ipc";
 import type { FileStatus } from "@/bindings";
 import { OperationBanner } from "./operations";
+import { ShownPlaceLine } from "./PlaceLine";
 import { UnavailableReposBanner } from "./UnavailableReposBanner";
 import { runOp } from "./ops";
 import { ShelfPanel, syncShelves, useShelf } from "./shelf";
@@ -190,6 +192,9 @@ import {
   useVcs,
   vcsKindOf,
 } from "./store";
+import { LeftOutLine, usePlanCounter } from "./LeftOutLine";
+import { SortButton, SortPlan, cancelReadingKey } from "./SortCommit";
+import { showNeighbour, useSorting } from "./sortCommitStore";
 import { svnIgnoreSubmenuItems } from "./svnWcOps";
 import { useCommitTargetsGit } from "./commitSelection";
 import { RepoColor } from "./RepoColor";
@@ -268,6 +273,7 @@ export function CommitToolWindow() {
   const available = useVcs((s) => s.available);
   const anyGit = useAnyGit();
   const combine = useWorkflowSettings((s) => s.vcs.git.combineStashAndShelf) && anyGit;
+  const sorted = useSorting((s) => s.step === "plan");
   const tab = stashTabOf(
     useCommit((s) => s.tab),
     combine,
@@ -278,7 +284,13 @@ export function CommitToolWindow() {
         <T>Open a Git repository to commit changes.</T>
       </EmptyState>
     );
-  return <div className={styles.root}>{tab === "changes" ? <ChangesPanel /> : <StashContent tab={tab} />}</div>;
+  const panel = sorted ? <SortPlan /> : <ChangesPanel />;
+  return (
+    <MotionGroup className={styles.root} when={sorted} page={sorted ? "plan" : "changes"}>
+      <ShownPlaceLine />
+      {tab === "changes" ? panel : <StashContent tab={tab} />}
+    </MotionGroup>
+  );
 }
 
 /** The Shelf, Stash or combined "Stashes and Shelves" tab. */
@@ -960,6 +972,10 @@ export function LocalChangesView() {
   const preview = useCommit((s) => s.diffPreview);
   const path = useCommit((s) => (s.selection.length === 1 ? s.selection[0] : null));
   const working = usePreviewDiff("local", path);
+  const sorted = useSorting((s) => s.step === "plan");
+  const sortedDiff = useSorting((s) => s.shown);
+  const data = sorted ? sortedDiff : working.data;
+  const counter = usePlanCounter(sorted ? data : null);
   const anchor = useToolWindowPanelAnchor("git", "bottom");
   return (
     <SplitGroup
@@ -970,14 +986,21 @@ export function LocalChangesView() {
       }
     >
       <SplitPanel id="changes" defaultSize="50%" minSize="20%" className={styles.changesPanel}>
-        <ChangesTree mode="local" />
+        {sorted ? <SortPlan /> : <ChangesTree mode="local" />}
       </SplitPanel>
       {preview && (
         <>
           <SplitHandle />
           <SplitPanel id="preview" defaultSize="50%" minSize="120px">
-            {working.data ? (
-              <DiffEditor input={diffInput(working.data)} onNeighbour={working.onNeighbour} />
+            {data ? (
+              <>
+                {sorted && <LeftOutLine data={data} />}
+                <DiffEditor
+                  input={diffInput(data)}
+                  counterText={counter}
+                  onNeighbour={sorted ? showNeighbour : working.onNeighbour}
+                />
+              </>
             ) : (
               <EmptyState>
                 <T>Select a file to preview its changes</T>
@@ -1246,7 +1269,7 @@ function ChangesTreeContent({ mode, amended, runner, storageKey }: ChangesTreePr
   const rollbackPaths = rollbackOf?.paths;
 
   return (
-    <div className={styles.changes}>
+    <div className={styles.changes} onKeyDown={mode === "dialog" ? undefined : cancelReadingKey}>
       <div className={clsx(styles.toolbar, styles.changesToolbar)} role="toolbar" aria-label={tx("Changes")}>
         <div className={styles.changesTools}>
           <IconButton icon="refresh" title="Refresh" size="small" onClick={() => void refreshNow()} />
@@ -1352,6 +1375,7 @@ function ChangesTreeContent({ mode, amended, runner, storageKey }: ChangesTreePr
       </div>
       {mode !== "dialog" && <OperationBanner />}
       {mode !== "dialog" && <UnavailableReposBanner />}
+      {mode !== "dialog" && <SortButton />}
       {ignored?.failed && (
         <span role="status" className={styles.empty}>
           <T>Could not load ignored files</T>

@@ -15,11 +15,17 @@ import { boardScenes } from "./scenes/board";
 import { changesScenes } from "./scenes/changes";
 import { browserScenes } from "./scenes/browser";
 import { coinScenes } from "./scenes/coin";
+import { commitScenes } from "./scenes/commit";
 import { designScenes } from "./scenes/design";
+import { factoryScenes } from "./scenes/factory";
 import { leadScenes } from "./scenes/lead";
 import { manageScenes } from "./scenes/manage";
+import { motionScenes } from "./scenes/motion";
+import { onePageScenes } from "./scenes/onePage";
 import { reviewScenes } from "./scenes/review";
+import { runScenes } from "./scenes/run";
 import { setupScenes } from "./scenes/setup";
+import { setupPageScenes } from "./scenes/setupPage";
 import { standupScenes } from "./scenes/standup";
 import { taskScenes } from "./scenes/task";
 import { taskPageScenes } from "./scenes/taskPage";
@@ -48,6 +54,13 @@ const scenes: Scenes = {
   ...designScenes,
   ...besideLead(designScenes, ["Design", "DesignChosen", "DesignLight", "DesignChosenLight"]),
   ...coinScenes,
+  // The latest design, one scene for each of its screens: an older one of the same name gives way.
+  ...onePageScenes,
+  ...commitScenes,
+  ...motionScenes,
+  ...factoryScenes,
+  ...setupPageScenes,
+  ...runScenes,
 };
 
 export { currentScene, setScene, type Scene } from "./current";
@@ -60,7 +73,7 @@ export function startScene(): () => void {
   if (!scene) return () => {};
   // The project tree and the restored tabs come first; the scene opens over them.
   const timer = setTimeout(async () => {
-    if (scene.dark) document.documentElement.dataset.theme = "dark";
+    if (scene.dark || scene.light) document.documentElement.dataset.theme = scene.dark ? "dark" : "light";
     // The window is called as the project of the scene.
     const { project } = useProject.getState();
     if (project && scene.factory) useProject.setState({ project: { ...project, name: scene.factory.title } });

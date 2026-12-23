@@ -1,15 +1,27 @@
 /**
- * News in the status bar (see `newsModel.ts`): the item, its Undo, which of how many it is, Fix with
- * Claude, ✕ and the count that brings it back. Nothing opens over the editor: clicking goes to the code,
- * or to the Notifications window and its other actions. It never takes focus; balloons stay for windows without a
- * status bar.
+ * News in the status bar (see `newsModel.ts`): one line where the path of the file is without it. What happened, its
+ * place, Undo or one action, which of how many it is, and ✕. Nothing opens over the editor: clicking the words goes
+ * to the code, or to the Notifications window with the whole text and the other actions. It never takes focus;
+ * balloons stay for windows without a status bar.
  */
 import clsx from "clsx";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from "react";
 import { diagnosticsFor, subscribeDiagnostics } from "@/editor/lsp/diagnostics";
 import { executeAction } from "@/platform/actions";
 import { tx, useTx, VerbatimTextContext } from "@/platform/i18n";
 import { Icon, IconButton, Spinner, tooltipAttrs } from "@/ui";
+import { calm, mo, MotionGroup } from "@/ui/motion";
+import { EASE, TIME } from "@/ui/motion/names";
+import { handBusy } from "@/ui/motion/quiet";
 import { editorService, toolWindowService, type EnqueueProgress } from "./contributions";
 import { NOTIFICATIONS_TOOL_WINDOW, useShownText } from "./Notifications";
 import { balloonTimeout, dismissBalloon, useNotifications, type IdeNotification } from "./notificationStore";
@@ -18,6 +30,7 @@ import {
   FIXED_LINGER_MS,
   hideNews,
   isHidden,
+  MAX_PROBLEM_ITEMS,
   newsItems,
   placeLabel,
   problemKey,
@@ -37,12 +50,13 @@ const WHEEL_STEP = 40;
 /** After Claude's turn ends with the problem still reported, the item is an error again. */
 const FIX_SETTLE_MS = 4000;
 
-type Tone = "error" | "warning" | "info" | "fixing" | "fixed";
+type Tone = "error" | "warning" | "info" | "ok" | "fixing" | "fixed";
 
 function toneOf(item: NewsItem, phase: NewsPhase | undefined): Tone {
   if (phase === "fixing") return "fixing";
   if (phase === "fixed") return "fixed";
-  return item.level;
+  const { tone, actions } = item.notification;
+  return !item.problem && (tone === "ok" || actions?.some((a) => a.undo)) ? "ok" : item.level;
 }
 
 function subscribeWindowFocus(onChange: () => void) {
@@ -70,8 +84,8 @@ export function useNewsItems(): NewsItem[] {
 }
 
 /**
- * Fade-out as balloons had it: an item that fades (finished, info) goes after its timeout of
- * active window time, while the pointer is not on it; failures stay until handled.
+ * What only informs leaves after its time in the active window, while neither the pointer nor the
+ * keyboard is on it; a warning or a failure stays until it is handled.
  */
 function useFadeTimers(notifications: readonly IdeNotification[], paused: boolean) {
   const active = useWindowActive();
@@ -132,15 +146,21 @@ function useProblemResolution(items: readonly NewsItem[]) {
 
 const fixedTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+/** This item leaves; the others of its notification stay. */
+function closeNews(item: NewsItem) {
+  if (!item.problem) return dismissBalloon(item.id);
+  resolveNews(item.key);
+  const n = useNotifications.getState().items.find((x) => x.id === item.id);
+  const { resolved } = useStatusNews.getState();
+  // None of its problems is left: the notification is no longer news (it stays logged).
+  if (n?.problems?.slice(0, MAX_PROBLEM_ITEMS).every((_, i) => resolved.has(problemKey(n.id, i)))) dismissBalloon(n.id);
+}
+
 /** Its problem is gone: "Fixed" for a moment when Claude was on it, then the item leaves. */
 function problemGone(item: NewsItem) {
   const done = () => {
     fixedTimers.delete(item.key);
-    resolveNews(item.key);
-    const n = useNotifications.getState().items.find((x) => x.id === item.id);
-    const { resolved } = useStatusNews.getState();
-    // Every problem it reported is gone: the notification is no longer news (it stays logged).
-    if (n?.problems?.every((_, i) => resolved.has(problemKey(n.id, i)))) dismissBalloon(n.id);
+    closeNews(item);
   };
   if (useStatusNews.getState().phase.get(item.key) !== "fixing") return done();
   setNewsPhase(item.key, "fixed");
@@ -200,8 +220,43 @@ function ToneIcon({ tone }: { tone: Tone }) {
         <Spinner size={14} />
       </span>
     );
-  const name = tone === "fixed" ? "check" : tone;
+  const name = tone === "fixed" || tone === "ok" ? "check" : tone;
   return <Icon name={name} size={14} className={clsx(styles.toneIcon, styles[`icon-${tone}`])} />;
+}
+
+/** A new item is drawn from its icon to its end; under reduced motion it only fades in. */
+function unroll(el: HTMLElement) {
+  if (typeof el.animate !== "function" || el.ownerDocument.hidden || handBusy()) return;
+  const still = calm();
+  const from = still ? {} : { clipPath: "inset(0 100% 0 0 round 6px)" };
+  const to = still ? {} : { clipPath: "inset(0 0 0 0 round 6px)" };
+  el.animate(
+    [
+      { ...from, opacity: 0 },
+      { ...to, opacity: 1 },
+    ],
+    { duration: still ? TIME.fast : TIME.slow, easing: EASE },
+  );
+}
+
+/** Unrolls an item that arrived. One that waited behind another, or says more of the same, only takes its place. */
+function useArrival(
+  notice: { readonly current: HTMLElement | null },
+  items: readonly NewsItem[],
+  shown: NewsItem | null,
+) {
+  const before = useRef<{ newest: number; id: number | null; key: string | undefined } | null>(null);
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = {
+      newest: Math.max(was?.newest ?? 0, ...items.map((i) => i.id)),
+      id: shown?.id ?? null,
+      key: shown?.notification.key,
+    };
+    if (!was || !shown || !notice.current) return;
+    const same = was.key !== undefined && was.key === shown.notification.key;
+    if (was.id === null || (shown.id > was.newest && !same)) unroll(notice.current);
+  }, [notice, items, shown]);
 }
 
 /** The status bar's news item. */
@@ -214,14 +269,19 @@ export function StatusNews() {
   // Fading pauses while the pointer or the keyboard is on the item, so it can be read and answered.
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  // An item that leaves from under the pointer or the keyboard reports neither leaving it.
+  /** Where the keyboard was before it came to the item. */
+  const from = useRef<HTMLElement | null>(null);
+  const notice = useRef<HTMLElement | null>(null);
   const element = useCallback((el: HTMLElement | null) => {
+    const left = notice.current;
+    notice.current = el;
     if (el) return;
+    // An item that leaves from under the keyboard gives it back, and reports neither it nor the pointer leaving.
+    if (left?.contains(document.activeElement) && from.current?.isConnected)
+      from.current.focus({ preventScroll: true });
     setHovered(false);
     setFocused(false);
   }, []);
-  /** Where the keyboard was before it came to the item. */
-  const from = useRef<HTMLElement | null>(null);
   const wheel = useRef(0);
   const shownNotifications = useMemo(() => notifications.filter((n) => n.balloon), [notifications]);
 
@@ -236,134 +296,144 @@ export function StatusNews() {
     else if (index !== lastIndex) useStatusNews.setState({ lastIndex: index });
   }, [item, current, index, lastIndex]);
 
-  const hidden = isHidden(items, hiddenAfter);
-  const count = items.length;
-  if (!item) return null;
-  if (hidden) {
-    const errors = items.filter((i) => i.level === "error").length;
-    return (
-      <button
-        type="button"
-        className={clsx(styles.count, errors > 0 && styles.countError)}
-        aria-label={count === 1 ? txt("1 notification. Show it") : txt`${count} notifications. Show them`}
-        onClick={() => showNews(item.key)}
-      >
-        <Icon name={errors > 0 ? "error" : "info"} size={12} />
-        <span>{count}</span>
-      </button>
-    );
-  }
+  const visible = isHidden(items, hiddenAfter) ? null : item;
+  useArrival(notice, items, visible);
 
-  const tone = toneOf(item, phase.get(item.key));
-  const shown = shownText(item.notification);
-  const heading = tone === "fixing" ? txt("Claude is fixing") : tone === "fixed" ? txt("Fixed") : shown.title;
-  const message = item.problem
-    ? item.problem.message
-    : typeof item.notification.body === "string"
-      ? item.notification.verbatim
-        ? item.notification.body
-        : txt(item.notification.body)
-      : "";
-  const bodyNode = !item.problem && typeof item.notification.body !== "string" ? item.notification.body : null;
-  const place = item.problem ? placeLabel(item.problem) : null;
-  const go = (delta: number) => showNews(stepKey(items, item.key, delta));
-  const text = [heading, message !== heading && message].filter(Boolean).join(" · ");
-  const label = [heading, message, place].filter(Boolean).join(" · ");
-  const undo = item.problem ? undefined : shown.actions.find((a) => a.undo);
+  if (!visible)
+    return (
+      <MotionGroup when={false} className={styles.holder}>
+        {null}
+      </MotionGroup>
+    );
+
+  const count = items.length;
+  const tone = toneOf(visible, phase.get(visible.key));
+  const shown = shownText(visible.notification);
+  const title = tone === "fixing" ? txt("Claude is fixing") : tone === "fixed" ? txt("Fixed") : shown.title;
+  const { body, verbatim } = visible.notification;
+  const message = visible.problem
+    ? visible.problem.message
+    : typeof body === "string"
+      ? verbatim
+        ? body
+        : txt(body)
+      : (body ?? null);
+  const words = message && message !== title ? message : null;
+  const said = typeof words === "string" ? [title, words] : [title];
+  const label = said.join(" · ");
+  const place = visible.problem ? placeLabel(visible.problem) : null;
+  const go = (delta: number) => showNews(stepKey(items, visible.key, delta));
+  const own = shown.actions.slice(0, visible.notification.actions?.length ?? 0);
+  const action = visible.problem ? undefined : (own.find((a) => a.undo) ?? own[0]);
+  const run = (e: MouseEvent<HTMLButtonElement>, act: () => void) => {
+    // The button leaves with its item: the keyboard goes back to where it was.
+    if (e.currentTarget === document.activeElement) {
+      e.currentTarget.blur();
+      if (from.current?.isConnected) from.current.focus({ preventScroll: true });
+    }
+    dismissBalloon(visible.id);
+    act();
+  };
 
   return (
-    <VerbatimTextContext.Provider value={!!item.notification.verbatim}>
-      <div
-        ref={element}
-        className={clsx(styles.news, styles[`tone-${tone}`])}
-        // A failure is announced at once, as its balloon was; the rest politely.
-        role={tone === "error" ? "alert" : "status"}
-        data-status-news=""
-        onPointerEnter={() => setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
-        onFocus={(e) => {
-          const before = e.relatedTarget;
-          if (!e.currentTarget.contains(before)) from.current = before instanceof HTMLElement ? before : null;
-          setFocused(e.target.matches(":focus-visible"));
-        }}
-        onBlur={() => setFocused(false)}
-        onWheel={(e) => {
-          if (items.length < 2) return;
-          wheel.current += e.deltaY;
-          if (Math.abs(wheel.current) < WHEEL_STEP) return;
-          go(wheel.current > 0 ? 1 : -1);
-          wheel.current = 0;
-        }}
-      >
-        <button
-          type="button"
-          className={styles.main}
-          aria-label={txt`Open: ${label}`}
-          {...tooltipAttrs(item.problem ? txt("Open in the editor") : txt("Show in Notifications"), undefined, true)}
-          aria-keyshortcuts="Enter"
-          onClick={() => openNews(item)}
+    <MotionGroup when className={styles.holder}>
+      <VerbatimTextContext.Provider value={!!verbatim}>
+        <div
+          ref={element}
+          {...mo("news", undefined, { out: "fade" })}
+          className={styles.news}
+          // A failure is announced at once, as its balloon was; the rest politely.
+          role={tone === "error" ? "alert" : "status"}
+          data-status-news=""
+          data-tone={tone}
+          onPointerEnter={() => setHovered(true)}
+          onPointerLeave={() => setHovered(false)}
+          onFocus={(e) => {
+            const before = e.relatedTarget;
+            if (!e.currentTarget.contains(before)) from.current = before instanceof HTMLElement ? before : null;
+            setFocused(e.target.matches(":focus-visible"));
+          }}
+          onBlur={() => setFocused(false)}
+          onWheel={(e) => {
+            if (count < 2) return;
+            wheel.current += e.deltaY;
+            if (Math.abs(wheel.current) < WHEEL_STEP) return;
+            go(wheel.current > 0 ? 1 : -1);
+            wheel.current = 0;
+          }}
         >
-          <ToneIcon tone={tone} />
-          <span className={styles.text} data-tooltip-clipped={bodyNode ? undefined : text}>
-            <span className={styles.heading}>{heading}</span>
-            {message && message !== heading && <span className={styles.message}>{message}</span>}
-            {!message && bodyNode && <span className={styles.message}>{bodyNode}</span>}
-          </span>
-          {place && (
-            <span className={styles.place}>
-              <Icon name="file" size={11} />
-              <span className={styles.placeName}>{place}</span>
+          {/* First: the status bar measures how far the words can give way. */}
+          <button
+            type="button"
+            className={clsx(styles.main, words && styles.headed)}
+            aria-label={txt`Open: ${label}`}
+            {...tooltipAttrs(
+              visible.problem ? txt("Open in the editor") : txt("Show in Notifications"),
+              undefined,
+              true,
+            )}
+            aria-keyshortcuts="Enter"
+            onClick={() => openNews(visible)}
+          >
+            <ToneIcon tone={tone} />
+            <span
+              className={styles.text}
+              data-tooltip-clipped={words && typeof words !== "string" ? undefined : said.join(": ")}
+            >
+              {words && <b className={styles.head}>{title}</b>}
+              <span className={styles.words}>{words ?? title}</span>
             </span>
+          </button>
+          {place && (
+            <button
+              type="button"
+              className={styles.place}
+              aria-label={txt`Open ${place}`}
+              {...tooltipAttrs(txt`Open ${place}`, undefined, true)}
+              onClick={() => openNews(visible)}
+            >
+              {place}
+            </button>
           )}
-        </button>
-        {undo && (
-          <button
-            type="button"
-            className={styles.undo}
-            onClick={(e) => {
-              // The button leaves with its item: the keyboard goes back to where it was.
-              if (e.currentTarget === document.activeElement) {
-                e.currentTarget.blur();
-                if (from.current?.isConnected) from.current.focus({ preventScroll: true });
-              }
-              dismissBalloon(item.id);
-              undo.run();
-            }}
-          >
-            {undo.label}
-          </button>
-        )}
-        {items.length > 1 && (
-          <button
-            type="button"
-            className={styles.step}
-            aria-label={txt`${index + 1} of ${count}. Show the next`}
-            {...tooltipAttrs(txt("Next Notification"), undefined, true)}
-            onClick={() => go(1)}
-          >
-            {txt`${index + 1} of ${count}`}
-          </button>
-        )}
-        {item.problem && tone !== "fixing" && tone !== "fixed" && (
+          {action && (
+            <button type="button" className={clsx(styles.button, styles.action)} onClick={(e) => run(e, action.run)}>
+              {action.label}
+            </button>
+          )}
+          {visible.problem && tone !== "fixing" && tone !== "fixed" && (
+            <button
+              type="button"
+              className={clsx(styles.button, styles.action)}
+              onClick={(e) => {
+                // This button goes away while Claude works: the keyboard stays on the item.
+                if (e.currentTarget === document.activeElement) notice.current?.querySelector("button")?.focus();
+                void fixWithClaude(visible);
+              }}
+            >
+              {txt("Fix with Claude")}
+            </button>
+          )}
+          {count > 1 && (
+            <button
+              type="button"
+              className={clsx(styles.button, styles.step)}
+              aria-label={txt`${index + 1} of ${count}. Show the next`}
+              {...tooltipAttrs(txt("Show the next one. All of them are in Notifications"), undefined, true)}
+              onClick={() => go(1)}
+            >
+              {txt`${index + 1} of ${count}`}
+            </button>
+          )}
           <IconButton
-            icon="agent-claude"
+            icon="close"
             size="small"
-            iconSize={12}
-            title={txt("Fix with Claude")}
-            className={styles.fix}
-            onClick={() => void fixWithClaude(item)}
+            title={txt("Dismiss")}
+            className={styles.dismiss}
+            onClick={() => closeNews(visible)}
           />
-        )}
-        <IconButton
-          icon="close"
-          size="small"
-          iconSize={12}
-          title={txt("Hide until something new")}
-          className={styles.hide}
-          onClick={() => hideNews(Math.max(...items.map((i) => i.id)))}
-        />
-      </div>
-    </VerbatimTextContext.Provider>
+        </div>
+      </VerbatimTextContext.Provider>
+    </MotionGroup>
   );
 }
 

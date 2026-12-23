@@ -104,7 +104,7 @@ describe.each(["prettier", "oxfmt", "biome", "dprint", "ruff", "csharpier"])("%s
       const notes = useNotifications.getState().items;
       expect(notes).toHaveLength(1);
       expect(notes[0]).toMatchObject({ sticky: false, title: `${display} 格式化失败` });
-      expect(balloonTimeout(notes[0]!)).toBe(10000);
+      expect(balloonTimeout(notes[0]!)).toBe(8000);
       render(<Balloons />);
       expect(screen.getByRole("alert")).toHaveTextContent(stderr);
       expect(screen.queryByText("格式化超时")).toBeNull();

@@ -7,11 +7,11 @@ import { writeClipboardText } from "@/platform/clipboard";
 import { tx } from "@/platform/i18n";
 import { notifications, registerMenuGroup } from "@/workbench/contributions";
 import { rootOf, stripSlash } from "./model";
-import { useVcs } from "./store";
+import { knownRoots } from "./store";
 
 /** The paths inside a repository, each from its root; null when none is. */
 function repositoryPaths(paths: readonly string[]): string | null {
-  const { roots } = useVcs.getState();
+  const roots = knownRoots();
   const relative: string[] = [];
   for (const path of paths.map(stripSlash)) {
     // A nested repository's own root is its root, not a folder of the outer one.

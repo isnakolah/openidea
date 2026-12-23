@@ -21,6 +21,8 @@ export const toggleResolved = () =>
 
 /** Where in a task's changes the reader is. */
 export interface ChangesPlace {
+  /** The question whose proposed change is shown; `null`: the task's own changes, also while a proposal waits. */
+  decision?: string | null;
   /** The try that was asked for; without one it is the task's current try. */
   letter?: string;
   /** The try it is compared with; `null`: where the work started. */
@@ -28,6 +30,8 @@ export interface ChangesPlace {
   grant?: string;
   /** The file, as the change names it or as a link did. */
   path?: string;
+  /** The commit in which the file is looked at, where commits are listed. */
+  commit?: string | null;
   /** 1-based. */
   line?: number;
   reveal?: DiffData["reveal"];
@@ -37,9 +41,15 @@ export interface ChangesPlace {
   back?: boolean;
 }
 
+/** What a link can ask the Changes view for. */
+export interface ChangesAt extends TaskSubViewAt {
+  /** The question whose proposed change is shown, whatever else the task has. */
+  decision?: string;
+}
+
 interface Kept {
   /** The last request that was followed. */
-  asked: TaskSubViewAt | null;
+  asked: ChangesAt | null;
   place: ChangesPlace;
 }
 
@@ -54,7 +64,8 @@ function comeBack(task: number): Kept {
   return { ...was, place: { ...was.place, line: undefined, reveal: undefined, back: true } };
 }
 
-function follow({ place }: Kept, asked: TaskSubViewAt | null, current?: string): Kept {
+function follow({ place }: Kept, asked: ChangesAt | null, current?: string): Kept {
+  if (asked?.decision) return { asked, place: { decision: asked.decision, against: null, turn: place.turn + 1 } };
   if (!asked || (asked.path ?? asked.letter ?? asked.grant ?? asked.against) == null) return { asked, place };
   const { against = null, grant, path, line } = asked;
   // A link to the newest try goes on to the next one with it.
@@ -64,7 +75,7 @@ function follow({ place }: Kept, asked: TaskSubViewAt | null, current?: string):
 
 /** The place in the changes of `task`: what a link asked for, else where the reader left it. */
 export function useChangesPlace(task: number, current?: string): [ChangesPlace, (to: Partial<ChangesPlace>) => void] {
-  const at = useTaskSubViewAt(task);
+  const at: ChangesAt | null = useTaskSubViewAt(task);
   const [now, setNow] = useState(() => comeBack(task));
   const shown = at === now.asked ? now : follow(now, at, current);
   if (shown !== now) setNow(shown);

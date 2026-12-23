@@ -146,8 +146,10 @@ describe("the whole task", () => {
       "Memory1.1 GB, peak 1.9",
       "Disk1.2 GB, peak 1.2 of 40",
     ]);
-    fireEvent.click(box("Machine").getByRole("button", { name: "Limits" }));
-    expect(world.asked).toHaveBeenCalledWith("factory.limits.open", undefined);
+    const limits = box("Machine").getByRole("button", { name: "Limits" });
+    fireEvent.click(limits);
+    expect(world.asked).toHaveBeenCalledWith("factory.limits.open", { anchor: limits });
+    expect(limits).toHaveFocus();
   });
 });
 
@@ -255,7 +257,7 @@ describe("the trace", () => {
     await act(async () => void (await world.actions.get("factory.usage.copyTrace")!.run({ arg: { task: 52 } })));
     expect(world.copied).toHaveBeenCalledWith("{}");
     expect(world.notify).toHaveBeenLastCalledWith(
-      expect.objectContaining({ title: "The trace is copied in OpenTelemetry format" }),
+      expect.objectContaining({ title: "The trace is copied in OpenTelemetry format." }),
     );
     world.taskTrace.mockRejectedValueOnce(new Error("Nothing is recorded"));
     await act(async () => void (await world.actions.get("factory.usage.copyTrace")!.run({ arg: { task: 52 } })));

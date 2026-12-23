@@ -56,7 +56,7 @@ export function day(ms: number): string {
 }
 
 /** Whole days between the day of `ms` and today: 0 today, 1 yesterday. */
-const daysAgo = (ms: number) => Math.round((dayStart(now()) - dayStart(ms)) / (24 * HOUR));
+export const daysAgo = (ms: number) => Math.round((dayStart(now()) - dayStart(ms)) / (24 * HOUR));
 
 /** "today 08:52", "yesterday 22:05", "20 Dec, 10:41". */
 export function when(ms: number): string {
@@ -66,16 +66,18 @@ export function when(ms: number): string {
   return `${day(ms)}, ${clock(ms)}`;
 }
 
+/** A text of these where it begins a line: "Yesterday 22:05". */
+export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** When something began, in a row of its own: "Today, 14:05", "Yesterday 22:05", "20 Dec, 10:41". */
+export const begun = (ms: number): string => (daysAgo(ms) === 0 ? tx`Today, ${clock(ms)}` : capital(when(ms)));
+
 /** Today's time alone; an older one with its day. */
 export function useStamp(): (ms: number) => string {
   // "yesterday" follows the language.
   useTx();
   useNow();
-  return (ms) => {
-    if (daysAgo(ms) === 0) return clock(ms);
-    const text = when(ms);
-    return text.charAt(0).toUpperCase() + text.slice(1);
-  };
+  return (ms) => (daysAgo(ms) === 0 ? clock(ms) : capital(when(ms)));
 }
 
 /** The day alone once it is over: "today 08:52", "yesterday", "20 Dec". */

@@ -1,0 +1,238 @@
+.view {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-island);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  container: factory-view / inline-size;
+}
+
+/* The list of sections */
+
+.side {
+  display: flex;
+  flex: none;
+  min-height: 0;
+}
+
+.side > nav {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 212px;
+  padding: 8px 6px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border-content);
+}
+
+.side button {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  isolation: isolate;
+}
+
+.side button:hover {
+  background: var(--bg-hover);
+}
+
+.side button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.side svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+
+.mark {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--bg-selected);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.waits {
+  color: var(--warning);
+}
+
+/* Too narrow for the names: icons with a dot for a number. Names and numbers stay for screen readers. */
+@container factory-view (max-width: 700px) {
+  .side > nav {
+    width: 44px;
+  }
+
+  .side button {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .count {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 6px;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: currentColor;
+    font-size: 0;
+  }
+}
+
+/* The page */
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+/* Its width decides which columns its tables have room for. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  max-width: 1040px;
+  padding: 8px 16px 16px;
+  container: factory-page / inline-size;
+}
+
+.foot {
+  flex: none;
+}
+
+.foot:empty {
+  display: none;
+}
+
+:where(.page) code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+/* The head of a section */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+
+.head > h1 {
+  flex: none;
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.head > h1:focus {
+  outline: none;
+}
+
+.head > h1:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.fact {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grow {
+  flex: 1;
+}
+
+/* A table */
+
+.table {
+  display: flex;
+  flex-direction: column;
+}
+
+.table [role="row"] {
+  display: grid;
+  grid-template-columns: var(--columns, var(--own-columns));
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: 26px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border-content);
+}
+
+.table [role="row"]:not(.tableHead):hover {
+  background: var(--bg-hover);
+}
+
+.table > .tableHead {
+  height: 24px;
+  min-height: 24px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.table [role="cell"],
+.table [role="columnheader"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table [role="cell"][data-end],
+.table [role="columnheader"]:has(> [data-end]) {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

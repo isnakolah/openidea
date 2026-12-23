@@ -41,6 +41,7 @@ import {
   setTitle,
   useCreatePr,
 } from "./store";
+import { ShownPlaceLine } from "@/features/vcs/PlaceLine";
 import styles from "./Create.module.css";
 
 export function CreatePanel() {
@@ -82,6 +83,7 @@ export function CreatePanel() {
     <SplitGroup orientation="vertical" id="github-create-pull-request" className={styles.root}>
       <SplitPanel id="top" defaultSize="50%" minSize="90px">
         <div className={styles.top}>
+          <ShownPlaceLine />
           <DirectionSelector />
           <div className={styles.changesBox}>
             <ChangesPanel />

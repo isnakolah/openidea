@@ -1,7 +1,6 @@
 /** The dialogs of this area, over whatever is open. */
 import { useEffect } from "react";
 import { useFactory } from "../store";
-import { AccessDialog, DelegationDialog } from "./Delegation";
 import { EditDialog } from "./EditDialog";
 import { LimitsPopup } from "./LimitsPopup";
 import { MemoryPopup } from "./Memory";
@@ -24,8 +23,6 @@ export function ManageOverlays() {
   return (
     <>
       {factory && popup === "limits" && <LimitsPopup factory={factory} />}
-      {factory && popup === "delegation" && <DelegationDialog factory={factory} />}
-      {factory && popup === "access" && <AccessDialog factory={factory} />}
       {factory && popup === "memory" && <MemoryPopup factory={factory} />}
       {factory && restore !== null && <RestoreDialog key={restore} version={restore} factory={factory} />}
       {factory && cleaning && (

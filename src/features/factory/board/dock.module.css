@@ -52,7 +52,7 @@
   text-decoration: underline;
 }
 
-.dock > ul {
+.list {
   min-height: 0;
   margin: 0;
   padding: 0;

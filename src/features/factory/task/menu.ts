@@ -12,12 +12,17 @@ import { ofProject } from "../board/browserModel";
 import { editCard, orderPlanned } from "../board/menu";
 import { isFixed, reorder } from "../board/model";
 import { liveOf } from "../place/views";
+import { nameOf, taskTitle } from "../shared/names";
 import { closedOnWord, reopening } from "../shared/onWord";
+import { ticketOf } from "../shared/ticketSummary";
 import { act, recreateWorkspace, useFactory } from "../store";
 import { setAside } from "./doing";
+import { readAgain } from "./jira";
 import { showTab, usePlace } from "./open";
+import { cardOf, type PageOf } from "./pageOf";
 import { currentCandidate, proofOf } from "./places";
 import { playsCandidates } from "./surface";
+import { handOver } from "./ticket";
 
 const SIZES: [TaskSize, string][] = [
   ["small", "Small"],
@@ -104,6 +109,7 @@ const inGroups = (groups: MenuItem[][]): MenuItem[] =>
 export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem[] {
   const { card, ticket } = detail;
   const task = card.id;
+  const key = ticket?.key ?? ticketOf(card);
   const { connected } = factory.host;
   const fixed = isFixed(factory);
   const done = card.state === "done";
@@ -116,7 +122,7 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
   return inGroups([
     [
       {
-        label: tx`Ask the Lead About #${task}`,
+        label: tx`Ask the Lead About ${nameOf(card, factory)}`,
         verbatim: true,
         icon: "comment-add",
         disabled: fixed,
@@ -130,6 +136,15 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
       },
     ],
     [
+      ...(detail.landing || card.candidate
+        ? [
+            {
+              label: "See What Changed",
+              icon: "diff",
+              run: () => void executeAction("factory.task.changes", { task }),
+            },
+          ]
+        : []),
       ...(liveOf(factory, card)
         ? [{ label: "Watch It Live", icon: "people", run: () => void showTab({ task, view: "live" }, true) }]
         : []),
@@ -156,6 +171,7 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
           ]
         : []),
       ...(pr ? [{ label: "Open Pull Request", icon: "github-pr-open", run: () => void openExternalUrl(pr) }] : []),
+      ...(key ? [{ label: "Read Again from Jira", icon: "refresh", run: () => readAgain(key) }] : []),
     ],
     fixed ? [] : order(task, factory),
     done || fixed
@@ -179,7 +195,7 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
           },
         ],
     [
-      { label: "Copy Name", icon: "copy", run: () => void writeClipboardText(`#${task} ${card.title}`) },
+      { label: "Copy Name", icon: "copy", run: () => void writeClipboardText(taskTitle(card, factory)) },
       ...(closed && !fixed ? [{ label: "Reopen", icon: "undo", run: () => void act(reopening(task, closed)) }] : []),
       ...(done || fixed
         ? []
@@ -187,13 +203,32 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
             aside
               ? { label: "Go On with It", icon: "undo", run: () => void act({ type: "takeBack", task }) }
               : {
-                  label: "Set It Aside",
+                  label: "Set Aside",
                   icon: "archive",
                   hint: tx("It leaves the board and keeps everything. You can take it back."),
                   run: () => void setAside(task),
                 },
           ]),
     ],
+  ]);
+}
+
+/** For a ticket the team has no part in. A followed one is handed over from here; its overview offers to stop. */
+export function ticketMenu(
+  page: Extract<PageOf, { kind: "ticket" }>,
+  { title, url, fixed }: { title: string; url: string | null; fixed: boolean },
+): MenuItem[] {
+  const card = cardOf(page);
+  return inGroups([
+    card?.mirror?.kind === "following"
+      ? [{ label: "Hand to Team", disabled: fixed, run: () => void handOver(card.id) }]
+      : [],
+    [
+      ...(url ? [{ label: "Open in Jira", icon: "ticket", run: () => void openExternalUrl(url) }] : []),
+      { label: "Copy Key", icon: "copy", run: () => void writeClipboardText(page.key) },
+      { label: "Copy Name", icon: "copy", run: () => void writeClipboardText(`${page.key} ${title}`) },
+    ],
+    [{ label: "Read Again from Jira", icon: "refresh", run: () => readAgain(page.key) }],
   ]);
 }
 

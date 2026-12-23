@@ -9,9 +9,10 @@ export const ORDER_SERVICE = SERVICE;
 export const ORDER_TESTS = "tests/Orders/OrderServiceShould.cs";
 export const ORDER_FLOW = "flows/place-an-order.http";
 
-/** The first try, and the second one, which is in review. */
-const FIRST = "2b90f3c";
+/** The first try, the second one, which is in review, and the third, which says when the shop opens again. */
+export const FIRST = "2b90f3c";
 const HANDED = "7c1e04d";
+export const THIRD = "c40d9aa";
 
 // Every line of a file as a patch marks it: " " in both, "-" before only, "+" after only.
 const orderService = ` using Acme.Results;
@@ -378,11 +379,61 @@ const without = (mark: string, lines: readonly string[]) => lines.filter((l) => 
 /** The first try let an order at exactly closing time through. */
 const asFirst = (text: string) => text.replace("now >= shop.ClosesAt", "now > shop.ClosesAt");
 
+const ORDER_ANSWER = "src/Orders/OrderAnswer.cs";
+const orderAnswer = ` namespace Acme.Orders;
+
+ /// <summary>What a guest is told about an order.</summary>
+ public sealed record OrderAnswer
+ {
+     public required bool Taken { get; init; }
+     public string? Reason { get; init; }
++    /// <summary>When the shop opens again, if it was closed.</summary>
++    public TimeOnly? OpensAt { get; init; }
+ }`.split("\n");
+
+const swapped = (lines: readonly string[], ...swaps: readonly (readonly [was: string, now: readonly string[]])[]) =>
+  lines.flatMap((l) => swaps.find(([was]) => was === l)?.[1] ?? [l]);
+
+const REFUSES = `             return Refuse("Shop is closed");`;
+const REFUSES_LATE = `+            return Refuse("Shop is closed", shop.OpensAt);`;
+const REFUSE = [
+  "     private static Result<Order> Refuse(string reason)",
+  "         => Result<Order>.Refused(reason);",
+] as const;
+const REFUSE_UNTIL = [
+  "     private static Result<Order> Refuse(string reason, TimeOnly? opensAt = null)",
+  "         => Result<Order>.Refused(reason, opensAt);",
+] as const;
+const REASON = `+        Assert.Equal("Shop is closed", result.Reason);`;
+const REASON_IN_FLOW = `+> expect body.reason "Shop is closed"`;
+const as = (mark: string, line: string) => `${mark}${line.slice(1)}`;
+
+/** The third try: the refusal says when the shop opens again. */
+const markedThird: Record<string, string[]> = {
+  [ORDER_SERVICE]: swapped(
+    marked[ORDER_SERVICE]!,
+    [as("+", REFUSES), [REFUSES_LATE]],
+    [REFUSE[0], [as("-", REFUSE[0]), as("+", REFUSE_UNTIL[0])]],
+    [REFUSE[1], [as("-", REFUSE[1]), as("+", REFUSE_UNTIL[1])]],
+  ),
+  [ORDER_TESTS]: marked[ORDER_TESTS]!.flatMap((l, i, all) =>
+    l === REASON && all.indexOf(l) === i ? [l, "+        Assert.Equal(new TimeOnly(11, 0), result.OpensAt);"] : [l],
+  ),
+  [ORDER_FLOW]: swapped(marked[ORDER_FLOW]!, [REASON_IN_FLOW, [REASON_IN_FLOW, `+> expect body.opensAt "11:00"`]]),
+  [ORDER_ANSWER]: orderAnswer,
+};
+
 /** A file's text at one of the commits; `null` when it is not of this change. */
 export function orderFileAt(path: string, commit: string): string | null {
   const name = path.startsWith(`${ROOT}/`) ? path.slice(ROOT.length + 1) : path;
-  const lines = marked[name] ?? markedReadme[name] ?? markedOthers[name];
-  if (!lines || ![BASE, FIRST, HANDED].includes(commit)) return null;
+  const known = marked[name] ?? markedReadme[name] ?? markedOthers[name];
+  const lines = commit === THIRD ? (markedThird[name] ?? known) : (known ?? markedThird[name]);
+  if (!lines || ![BASE, FIRST, HANDED, THIRD].includes(commit)) return null;
+  // The second try has the file as it was where the work began.
+  if (!known && commit !== THIRD)
+    return `${without("+", lines)
+      .map((l) => l.slice(1))
+      .join("\n")}\n`;
   const text = `${without(commit === BASE ? "+" : "-", lines)
     .map((l) => l.slice(1))
     .join("\n")}\n`;
@@ -392,7 +443,7 @@ export function orderFileAt(path: string, commit: string): string | null {
 /** The code of `ORDER_SERVICE` in the second try. */
 export const orderFile = orderFileAt(ORDER_SERVICE, HANDED)!;
 
-const patchOf = (files: Readonly<Record<string, readonly string[]>>) =>
+export const patchOf = (files: Readonly<Record<string, readonly string[]>>) =>
   Object.entries(files)
     .map(([path, lines]) =>
       [
@@ -448,11 +499,29 @@ export const orderPatches: Record<string, string> = {
 +        if (now >= shop.ClosesAt)
              return Refuse("Shop is closed");
 `,
+  "52:C": patchOf(markedThird),
+  "52:C:B": patchOf({
+    [ORDER_SERVICE]: swapped(
+      without("-", marked[ORDER_SERVICE]!).map((l) => as(" ", l)),
+      [REFUSES, [as("-", REFUSES), REFUSES_LATE]],
+      [REFUSE[0], [as("-", REFUSE[0]), as("+", REFUSE_UNTIL[0])]],
+      [REFUSE[1], [as("-", REFUSE[1]), as("+", REFUSE_UNTIL[1])]],
+    ),
+    [ORDER_TESTS]: markedThird[ORDER_TESTS]!.filter((l) => !l.startsWith("-")).map((l) =>
+      l.includes("result.OpensAt") ? l : as(" ", l),
+    ),
+    [ORDER_FLOW]: markedThird[ORDER_FLOW]!.filter((l) => !l.startsWith("-")).map((l) =>
+      l.includes("body.opensAt") ? l : as(" ", l),
+    ),
+    [ORDER_ANSWER]: orderAnswer,
+  }),
 };
 
-/** What the worktree holds, by its path in it. */
-export const orderWorktree = (): Record<string, string> =>
-  Object.fromEntries(Object.keys(marked).map((path) => [path, orderFileAt(path, HANDED)!]));
+/** What the worktree holds at a try, by its path in it. */
+export const orderWorktree = (commit = HANDED): Record<string, string> =>
+  Object.fromEntries(
+    Object.keys(commit === THIRD ? markedThird : marked).map((path) => [path, orderFileAt(path, commit)!]),
+  );
 
 /** A run of the tests in the worktree: closing time itself was tried, the minute before was not. */
 export function orderCoverage(path: string): FileCoverage | null {

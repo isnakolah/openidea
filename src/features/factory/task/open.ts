@@ -19,8 +19,10 @@ import {
 import { isOpenHere, switchCheckout } from "@/workbench/switchCheckout";
 import { landsByPullRequest } from "../board/model";
 import { LEAD_ROW, taskRow } from "../place/rows";
+import { worded } from "../shared/hostWords";
+import { taskName } from "../shared/names";
 import { loadTask, refreshFactory, useFactory } from "../store";
-import { TASK_KIND, tabKey, taskInput, type TaskTab } from "./places";
+import { TASK_KIND, TICKET_KIND, tabKey, taskInput, type TaskTab } from "./places";
 
 interface PlaceState {
   /** The checkout Edit There came from, while this window stands in a task's own one. */
@@ -62,8 +64,8 @@ export async function showTab(tab: TaskTab, focus = false): Promise<void> {
 const refusedOpen = (id: number, error: unknown) =>
   notifications().notify({
     level: "error",
-    title: tx`Can't open #${id}`,
-    body: error instanceof Error ? error.message : String(error),
+    title: tx`Can't open ${taskName(id)}`,
+    body: worded(error instanceof Error ? error.message : String(error)),
   });
 
 let opening = 0;
@@ -142,7 +144,7 @@ export async function editThere(task: number, { merge, file }: There = {}): Prom
     },
   );
   if (shown === false)
-    notifications().notify({ level: "warning", title: tx`The files of #${task} could not be opened here` });
+    notifications().notify({ level: "warning", title: tx`The files of ${taskName(task)} could not be opened here` });
 }
 
 /** From a task to the whole work, with the keyboard. */
@@ -178,7 +180,11 @@ export async function goBack(toFiles = false): Promise<void> {
 }
 
 /** Whether there is anywhere for `goBack` to go. */
-export const canGoBack = () => usePlace.getState().from !== null || useFactory.getState().openTask !== null;
+export const canGoBack = () =>
+  usePlace.getState().from !== null ||
+  useFactory.getState().openTask !== null ||
+  // A ticket without a card is no open task, and its page is left the same way.
+  maybeEditorService()?.activeInput?.()?.kind === TICKET_KIND;
 
 /** Asks whoever shows `message` to bring it into view: the Lead's conversation, or its task's activity. */
 function bring(message: string): void {

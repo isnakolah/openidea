@@ -88,6 +88,44 @@
   font-weight: 600;
 }
 
+/* What an answer changes and costs; a line can have lines of its own. */
+.impact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0 0 0 16px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+  list-style: disc;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* The colour of a tag in the page is lost on a popup. */
+.proof > button {
+  background: var(--bg-toolbar-hover);
+}
+
+.proof > button:hover:enabled {
+  background: var(--bg-toolbar-pressed);
+}
+
+/* Its words stand in line with the text above. */
+.question > .change {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-left: -8px;
+}
+
 .head {
   display: flex;
   align-items: center;
@@ -118,6 +156,13 @@
 .waited {
   flex: none;
   color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+/* Nothing stands still for this one. */
+.free {
+  flex: none;
+  color: var(--info);
   white-space: nowrap;
 }
 

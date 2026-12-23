@@ -2,7 +2,9 @@ import type { CSSProperties } from "react";
 import { BarButton } from "@/ui";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import { useOtherProcesses } from "./processes";
+import { useWorkPlaces } from "@/workbench/contributions";
+import { inPlaceText, placeName } from "./places";
+import { placeOfProcess, useOtherProcesses } from "./processes";
 import { useRun } from "./store";
 import styles from "./RunControl.module.css";
 
@@ -13,10 +15,11 @@ import styles from "./RunControl.module.css";
 export function RunningItem() {
   const tx = useTx();
   const others = useOtherProcesses();
+  const factory = useWorkPlaces((s) => s.factory);
   const open = useRun((s) => s.chooserOpen);
   const count = others.length;
   if (count === 0) return null;
-  const names = others.map((p) => p.name).join(", ");
+  const names = others.map((p) => (factory ? inPlaceText(p.name, placeName(placeOfProcess(p))) : p.name)).join(", ");
   const label = tx`Also running: ${names}`;
   // The newest of them: the one that would come to the top if this one stopped.
   const newest = others.at(-1)!;
@@ -31,7 +34,11 @@ export function RunningItem() {
       data-run-others=""
       onClick={() => void executeAction("run.chooseConfig", "select")}
     >
-      <span className={styles.smallDot} style={{ "--run-dot": newest.color } as CSSProperties} aria-hidden="true" />
+      <span
+        className={styles.smallDot}
+        style={factory ? undefined : ({ "--run-dot": newest.color } as CSSProperties)}
+        aria-hidden="true"
+      />
       <span className={styles.othersCount}>{`+${count}`}</span>
     </BarButton>
   );

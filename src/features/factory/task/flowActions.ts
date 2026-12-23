@@ -10,6 +10,8 @@ import { useProject } from "@/platform/project";
 import { editorService } from "@/workbench/contributions";
 import { isOpenHere, switchCheckout } from "@/workbench/switchCheckout";
 import { askLeadAbout } from "../board/leadAsk";
+import { worded } from "../shared/hostWords";
+import { taskName } from "../shared/names";
 import { loadTask, refused, useFactory } from "../store";
 import { flowsOf, failedStep, routeOf } from "./flows";
 import { arrive } from "./open";
@@ -47,7 +49,7 @@ const ask = (key: string, value: Asked | null) =>
     return { byFlow: value ? { ...rest, [key]: value } : rest };
   });
 
-const why = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const why = (error: unknown) => worded(error instanceof Error ? error.message : String(error));
 
 async function flowAt({ task, file }: FlowRef): Promise<{ detail: TaskDetail; flow: TaskFlow; path: string }> {
   const detail = useFactory.getState().details.get(task) ?? (await loadTask(task));
@@ -79,7 +81,7 @@ async function inWorkspace(detail: TaskDetail, path: string, action: string, arg
     action: "factory.flows.arrive",
     arg: go,
   });
-  if (shown === false) throw new Error(tx`The files of #${task} could not be opened here`);
+  if (shown === false) throw new Error(tx`The files of ${taskName(task)} could not be opened here`);
 }
 
 interface Arrival {

@@ -23,6 +23,8 @@ import {
   type RunConfig,
   type RunId,
   type RunImportSource,
+  type RunInfo,
+  type RunOwner,
   type TestCaseReport,
   type UnityTestRun,
 } from "@/platform/ipc";
@@ -47,6 +49,7 @@ import {
   stripTransientPluginParams,
   toolWindowService,
   useDebugRunSessions,
+  useWorkPlaces,
 } from "@/workbench/contributions";
 import { expireAspireDashboard, watchAspireDashboard } from "@/workbench/aspireDashboard";
 import { applyBuildPolicyToCommand } from "./buildCommand";
@@ -87,7 +90,6 @@ import {
 } from "./testing/snapshots";
 import type { StateQuery } from "./testing/states";
 import {
-  buildCMake,
   cmakeChooserConfigs,
   cmakeCompanionBuilds,
   isCMakeBuild,
@@ -99,6 +101,23 @@ import { remoteLabel, startWithRemedies } from "./remote";
 import { TerminalOutput } from "./terminalOutput";
 import { typeFor, typeForConfig } from "./types";
 import { agentName, startedByAgent } from "./agentConfig";
+import {
+  buildCMakeAt,
+  buildsFirst,
+  debugRefusalIn,
+  pickedIn,
+  pickIn,
+  placeFor,
+  placeOfConfig,
+  plainId,
+  refusalIn,
+  rootOfOldRun,
+  shownIn,
+  useHostRuns,
+  withModuleIn,
+  worktreeAt,
+  type Place,
+} from "./places";
 import { loadRunTemplates } from "./runTemplates";
 import { startedServer } from "@/platform/serverPort";
 import { isTomcatStartupLine, tomcatBrowserUrl } from "./tomcat";
@@ -164,7 +183,16 @@ export interface RunSession {
   watching?: boolean;
   /** "Rerun Automatically": the tests run again after saves (`autoRerun.ts`). */
   autoRerun?: boolean;
+  /** The folder it belongs to: a worktree's root, or the project's (also when unset). */
+  root?: string | null;
+  /** Who started it; unset for the person, and for a host that doesn't say. */
+  owner?: RunOwner | null;
+  /** The port its app is known to serve. */
+  port?: number | null;
 }
+
+/** The worktree a session works in; `null` in the project. */
+export const placeOfSession = (session: Pick<RunSession, "root">): Place => worktreeAt(session.root);
 
 interface SessionRuntime {
   dotnetReports?: DotnetReports;
@@ -231,6 +259,10 @@ interface RunState {
    * started running last, wherever it started (`top.ts`). Null shows the selected configuration.
    */
   topId: string | null;
+  /** Where the one on top runs, when that is another place than `place`. */
+  topPlace: Place | undefined;
+  /** The place `selectedId` and `topId` are of: the one Run works in (`showPlace`). */
+  place: Place;
   /** Counts each time something that started came to the top, so the control flashes once. */
   topTurn: number;
   /** Ids of temporary configurations (created by gutter / context runs, not saved; last in `configs`). */
@@ -268,6 +300,8 @@ export const useRun = create<RunState>(() => ({
   loadError: null,
   selectedId: null,
   topId: null,
+  topPlace: undefined,
+  place: null,
   topTurn: 0,
   temporary: [],
   pinned: [],
@@ -319,6 +353,40 @@ function writeSelected(root: string, id: string | null) {
   }
 }
 
+/** What the project itself shows, while a worktree is shown. */
+let ofProject: { selectedId: string | null; topId: string | null } | null = null;
+/** What came to the top in each worktree. */
+const topsIn = new Map<string, string>();
+
+/**
+ * Run works in `place` now: the control shows what was chosen or started there. A worktree without a
+ * choice of its own goes along with the project's.
+ */
+export function showPlace(place: Place) {
+  const { place: before, selectedId, topId, topPlace, configs, loaded } = useRun.getState();
+  if (place === before) return;
+  const top = topPlace === undefined ? topId : null;
+  if (before === null) ofProject = { selectedId, topId: top };
+  else if (top === null) topsIn.delete(before);
+  else topsIn.set(before, top);
+  const known = (id: string | null | undefined) =>
+    id != null && (!loaded || id === CURRENT_FILE || configs.some((c) => c.id === id)) ? id : null;
+  const root = useProject.getState().project?.root;
+  // The worktree was shown before the project's configurations were there: then nothing was chosen yet.
+  const project = known(ofProject?.selectedId) ?? (root ? known(readSelected(root)) : null) ?? selectedId;
+  if (place === null) {
+    useRun.setState({ place, selectedId: project, topId: ofProject?.topId ?? null, topPlace: undefined });
+    ofProject = null;
+    return;
+  }
+  useRun.setState({
+    place,
+    selectedId: known(pickedIn(place)) ?? project,
+    topId: topsIn.get(place) ?? null,
+    topPlace: undefined,
+  });
+}
+
 let loadConfigsSeq = 0;
 
 export async function loadConfigs(): Promise<void> {
@@ -326,7 +394,7 @@ export async function loadConfigs(): Promise<void> {
   const seq = ++loadConfigsSeq;
   const root = useProject.getState().project?.root;
   if (!root) {
-    useRun.setState({ configs: [], loaded: false, selectedId: null, topId: null });
+    useRun.setState({ configs: [], loaded: false, selectedId: null, topId: null, topPlace: undefined });
     return;
   }
   if (!isTauri()) {
@@ -338,7 +406,8 @@ export async function loadConfigs(): Promise<void> {
     if (seq !== loadConfigsSeq || useProject.getState().project?.root !== root) return;
     // Temporary configs survive reloads (and restarts) until saved or evicted; a saved one wins.
     // They are kept without what settings derived: today's toolchains apply to them, as to the others.
-    const kept = readTemporary(root).filter((t) => !saved.some((c) => c.id === t.id));
+    // One the previous version made to run a saved configuration in a worktree is that configuration.
+    const kept = readTemporary(root).filter((t) => !saved.some((c) => c.id === t.id || c.id === plainId(t.id).id));
     const temps = kept.length ? await call(commands.runApplySettings(kept)).catch(() => kept) : kept;
     if (seq !== loadConfigsSeq || useProject.getState().project?.root !== root) return;
     const configs = [...saved, ...temps];
@@ -375,17 +444,16 @@ export async function loadConfigs(): Promise<void> {
     const available = cmake ? cmakeChooserConfigs(configs) : configs;
     const companions = cmakeCompanionBuilds(configs);
     // A selection the IDE made itself moves to an Android app the first Gradle sync found.
-    const { selectedId: current, configs: before } = useRun.getState();
+    const { selectedId: current, configs: before, place } = useRun.getState();
     const appAppeared =
       current === autoSelected &&
       configs.some((c) => c.kind === ANDROID_KIND) &&
       !before.some((c) => c.kind === ANDROID_KIND);
-    const savedSelection = (appAppeared ? null : current) ?? readSelected(root);
-    const stored = savedSelection === null ? null : (companions.get(savedSelection) ?? savedSelection);
-    const history = (key: string) => {
-      const ids = readIds(key, root);
-      return companions.size ? [...new Set(ids.map((id) => companions.get(id) ?? id))] : ids;
-    };
+    const savedSelection =
+      (appAppeared ? null : current) ?? (place === null ? null : pickedIn(place)) ?? readSelected(root);
+    const listed = (id: string) => plainId(companions.get(id) ?? id).id;
+    const stored = savedSelection === null ? null : listed(savedSelection);
+    const history = (key: string) => [...new Set(readIds(key, root).map(listed))];
     const defaults = cmake ? cmakeChooserConfigs(saved) : saved;
     const keep = stored === CURRENT_FILE || available.some((c) => c.id === stored);
     const selectedId = keep
@@ -441,7 +509,10 @@ async function reattachRuns(root: string, knownConfigs: readonly RunConfig[]): P
       const attached = await call(commands.runAttach(info.id, channel));
       if (useProject.getState().project?.root !== root) return;
       if (useRun.getState().sessions.some((s) => s.runId === info.id)) continue;
-      const config = knownConfigs.find((c) => c.id === attached.config.id) ?? attached.config;
+      const { info: run } = attached;
+      const ownRoot = run.root ?? rootOfOldRun(attached.config.id, attached.config.cwd);
+      const known = knownConfigs.find((c) => c.id === plainId(attached.config.id).id);
+      const config = known ? shownIn(known, worktreeAt(ownRoot)) : attached.config;
       const rt = newRuntime(config);
       generation = rt.generation;
       if (attached.info.pty) rt.terminal = createTerminalOutput(rt);
@@ -453,11 +524,13 @@ async function reattachRuns(root: string, knownConfigs: readonly RunConfig[]): P
         runId: attached.info.id,
         status: attached.info.running ? "running" : "finished",
         exitCode: null,
-        startedAt: Date.now(),
+        // The clock of a remote host may be ahead.
+        startedAt: Math.min(run.startedMs ?? Date.now(), Date.now()),
         endedAt: attached.info.running ? null : Date.now(),
         stdinClosed: !!config.stdinFile,
         terminal: attached.info.pty,
         pinned: workflowSettings().run.pinTabs || undefined,
+        ...placedAt(run, ownRoot),
       };
       useRun.setState((s) => ({
         sessions: [...s.sessions, session],
@@ -498,9 +571,11 @@ export function defaultSelection(configs: readonly RunConfig[]): RunConfig | und
 
 export function selectConfig(id: string | null) {
   // A configuration picked for the next run is what the control shows, until something else starts.
-  useRun.setState({ selectedId: id, topId: null });
+  useRun.setState({ selectedId: id, topId: null, topPlace: undefined });
   const root = useProject.getState().project?.root;
-  if (root) writeSelected(root, id);
+  const { place } = useRun.getState();
+  if (place !== null) pickIn(place, id);
+  else if (root) writeSelected(root, id);
 }
 
 const PINNED_KEY = "openidea.run.pinned:";
@@ -870,6 +945,28 @@ function patchSession(id: string, patch: Partial<RunSession>) {
   useRun.setState((s) => ({ sessions: s.sessions.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
 }
 
+/** What the host says of a run's place; an older one says nothing. */
+function placedAt(info: Partial<RunInfo>, root: string | null | undefined): Partial<RunSession> {
+  return {
+    root: info.root ?? root ?? undefined,
+    owner: info.owner ?? undefined,
+    port: info.port ?? undefined,
+  };
+}
+
+/** The host's list changed: a run changed hands, or its app's port is known. */
+export function followSessions(runs: readonly RunInfo[]) {
+  const { sessions } = useRun.getState();
+  const next = sessions.map((s) => {
+    const info = s.runId === null ? undefined : runs.find((r) => r.id === s.runId);
+    if (!info) return s;
+    const { root, owner, port } = { ...s, ...placedAt(info, s.root) };
+    const same = root === s.root && port === s.port && JSON.stringify(owner) === JSON.stringify(s.owner);
+    return same ? s : { ...s, root, owner, port };
+  });
+  if (next.some((s, i) => s !== sessions[i])) useRun.setState({ sessions: next });
+}
+
 function getSession(id: string): RunSession | undefined {
   return useRun.getState().sessions.find((s) => s.id === id);
 }
@@ -1062,6 +1159,8 @@ export type BeforeLaunchRunner = (
   chain: readonly string[],
   show?: boolean,
   signal?: AbortSignal,
+  /** The worktree it launches in, where its tasks run too. */
+  place?: string,
 ) => Promise<boolean>;
 let beforeLaunch: BeforeLaunchRunner | null = null;
 
@@ -1075,11 +1174,32 @@ export async function prepareLaunch(
   chain: readonly string[] = [],
   show?: boolean,
   signal?: AbortSignal,
+  place: Place = null,
 ): Promise<boolean> {
   signal?.throwIfAborted();
-  if (!config.beforeLaunch?.length || !beforeLaunch) return true;
+  if (!beforeLaunch || !(config.beforeLaunch?.length || (!signal && buildsFirst(config)))) return true;
   const next = [...chain, config.id];
+  if (place !== null) return beforeLaunch(config, next, show, signal, place);
   return signal ? beforeLaunch(config, next, show, signal) : beforeLaunch(config, next, show);
+}
+
+/** Says why `config` can not run in `place`; false when it can. Before anything of the launch has run. */
+export const refusedIn = (config: RunConfig, place: Place): boolean => refused(config, refusalIn(config, place));
+
+/** The same for Debug of one that may run there. */
+export const debugRefusedIn = async (config: RunConfig, place: Place): Promise<boolean> =>
+  refused(config, await debugRefusalIn(config, place));
+
+function refused(config: RunConfig, why: string | null): boolean {
+  if (why === null) return false;
+  notifications().notify({
+    group: "run",
+    level: "error",
+    title: tx`'${config.name}' was not started`,
+    body: why,
+    key: `run-place-${config.id}`,
+  });
+  return true;
 }
 
 /** Starts every configuration of a compound (after the compound's own before launch tasks). */
@@ -1087,11 +1207,15 @@ export async function startCompound(
   config: RunConfig,
   chain: readonly string[] = [],
   show?: boolean,
+  place: Place = null,
 ): Promise<RunSession[]> {
-  if (!(await prepareLaunch(config, chain, show))) return [];
+  if (refusedIn(config, place)) return [];
+  if (!(await prepareLaunch(config, chain, show, undefined, place))) return [];
   const children = compoundChildren(config, useRun.getState().configs);
   const sessions = await Promise.all(
-    children.map((c) => startRun(c, undefined, undefined, { chain: [...chain, config.id], show })),
+    children.map((c) =>
+      startRun(c, undefined, undefined, { chain: [...chain, config.id], show, ...(place === null ? {} : { place }) }),
+    ),
   );
   return sessions.filter((s): s is RunSession => !!s);
 }
@@ -1108,10 +1232,11 @@ export function sessionsOf(config: RunConfig, sessions = useRun.getState().sessi
  * pinned one; that of the same configuration first, then the selected one, then the first.
  * Agents' commands keep to their own tabs.
  */
-function reusableTab(sessions: readonly RunSession[], active: string | null, config: RunConfig) {
+function reusableTab(sessions: readonly RunSession[], active: string | null, config: RunConfig, place: Place) {
   const free = sessions.filter((s) => !isLive(s) && !s.pinned && !s.backgroundCheck && !claimedTabs.has(s.id));
-  const same = free.find((s) => s.config.id === config.id);
-  if (same || agentName(config) !== null) return same;
+  const own = free.filter((s) => s.config.id === config.id);
+  const same = own.find((s) => placeOfSession(s) === place);
+  if (same || agentName(config) !== null) return same ?? own[0];
   const others = free.filter((s) => agentName(s.config) === null);
   return others.find((s) => s.id === active) ?? others[0];
 }
@@ -1129,6 +1254,13 @@ export function pinSession(id: string, pinned: boolean) {
 
 interface StartRunOptions {
   show?: boolean;
+  /**
+   * The root it runs in: a worktree's, or `null` for the project. Left out, a tab that runs again
+   * stays where it was (`placeFor`).
+   */
+  place?: string | null;
+  /** `config` works in `place` already and the host knows it (an agent's start). */
+  placed?: boolean;
   /** Launch this instead of `config` (e.g. with a debug agent); the tab still shows `config`. Skips before launch tasks. */
   launch?: RunConfig;
   /** Every output line of this run. */
@@ -1313,6 +1445,9 @@ async function runUnityTestsSession(sessionId: string, generation: number, confi
   }
 }
 
+/** A start that takes this long waited for room. */
+const LINE_MS = 1_000;
+
 /** Starts `config`, reusing the tab of a finished (or the given) session (see `reusableTab`). */
 export async function startRun(
   config: RunConfig,
@@ -1340,6 +1475,8 @@ async function startRunIn(
   const check = options.check;
   check?.signal.throwIfAborted();
   config = onFlutterDevice(withGradleTestRun(withMavenRunnerToggles(withRunTarget(config))));
+  const place = placeFor(config, options.place, reuse ? getSession(reuse) : undefined);
+  if (!options.placed && refusedIn(config, place)) return null;
   if (!options.launch && followsVariant(config)) config = await withChosenVariant(config);
   try {
     config = await withExpandedRunMacros(config);
@@ -1350,7 +1487,7 @@ async function startRunIn(
   check?.signal.throwIfAborted();
   if (!options.launch && isCMakeBuild(config)) {
     const root = useProject.getState().project?.root;
-    const error = await buildCMake(config.id, options.show !== false, config.name);
+    const error = await buildCMakeAt(place, config.id, options.show !== false, config.name);
     if (!error && isCMakeTargetBuild(config) && useProject.getState().project?.root === root) {
       const { configs } = useRun.getState();
       markRecent(cmakeCompanionBuilds(configs).get(config.id) ?? config.id);
@@ -1358,7 +1495,7 @@ async function startRunIn(
     return null;
   }
   if (config.kind === "compound") {
-    await startCompound(config, options.chain, options.show);
+    await startCompound(config, options.chain, options.show, place);
     return null;
   }
   // IDEA offers only Debug for Remote JVM Debug and the like: there is nothing to run.
@@ -1376,7 +1513,7 @@ async function startRunIn(
   if (
     !options.launch &&
     !options.prepared &&
-    !(await prepareLaunch(config, options.chain, options.show, check?.signal))
+    !(await prepareLaunch(config, options.chain, options.show, check?.signal, place))
   )
     return null;
   check?.signal.throwIfAborted();
@@ -1388,13 +1525,21 @@ async function startRunIn(
   // runs asks before stopping its running instances; rerunning a tab restarts it without asking.
   const others = config.allowParallel
     ? []
-    : state.sessions.filter((s) => sameRunInstance(s.config, config) && busy(s) && s.id !== session?.id);
-  const debugging = config.allowParallel || options.debuggerWaiting ? [] : liveDebugSessions(config.id, config);
-  if (others.length || debugging.length) {
+    : state.sessions.filter(
+        (s) => sameRunInstance(s.config, config, [placeOfSession(s), place]) && busy(s) && s.id !== session?.id,
+      );
+  const debugging = config.allowParallel || options.debuggerWaiting ? [] : liveDebugSessions(config.id, config, place);
+  // One that has no tab here: an agent started it without this window, or another window did.
+  const elsewhere = config.allowParallel || options.placed ? [] : runsWithoutTab(config.id, place);
+  if (others.length || debugging.length || elsewhere.length) {
     if (check || options.unattended) return null;
-    const instances = others.length + debugging.length + (session && busy(session) ? 1 : 0);
+    const instances = others.length + debugging.length + elsewhere.length + (session && busy(session) ? 1 : 0);
     if (workflowSettings().run.confirmRerun && !(await confirmRerun(config.name, instances))) return null;
-    await Promise.all([...others.map((s) => stopSession(s.id)), ...debugging.map((d) => d.stop())]);
+    await Promise.all([
+      ...others.map((s) => stopSession(s.id)),
+      ...debugging.map((d) => d.stop()),
+      ...elsewhere.map((run) => stopWithoutTab(run.id)),
+    ]);
     session ??= others.find((item) => !item.backgroundCheck);
   }
   const stopping = others.map((s) => s.id);
@@ -1406,7 +1551,7 @@ async function startRunIn(
   // IDEA there is no time limit: a first Stop waits for the shutdown, a second one kills it.
   await waitForExit(stopping, null);
   const now = useRun.getState();
-  const picked = session || check ? undefined : reusableTab(now.sessions, now.activeSession, config);
+  const picked = session || check ? undefined : reusableTab(now.sessions, now.activeSession, config, place);
   session ??= picked;
 
   if (picked) claimedTabs.add(picked.id);
@@ -1423,11 +1568,14 @@ async function startRunIn(
   if (
     check &&
     !config.allowParallel &&
-    (useRun.getState().sessions.some((s) => sameRunInstance(s.config, config) && isLive(s)) ||
-      liveDebugSessions(config.id, config).length)
+    (useRun
+      .getState()
+      .sessions.some((s) => sameRunInstance(s.config, config, [placeOfSession(s), place]) && isLive(s)) ||
+      liveDebugSessions(config.id, config, place).length)
   )
     return null;
   const startedAt = Date.now();
+  const at = { root: place ?? undefined, owner: undefined, port: undefined };
   if (session) {
     const prev = runtimes.get(session.id);
     const rt = newRuntime(config);
@@ -1439,7 +1587,8 @@ async function startRunIn(
     runtimes.set(session.id, rt);
     session = {
       ...session,
-      config,
+      ...at,
+      config: shownIn(config, place),
       baseConfig,
       runId: null,
       status: "starting",
@@ -1463,7 +1612,8 @@ async function startRunIn(
   } else {
     session = {
       id: `run${++sessionSeq}`,
-      config,
+      ...at,
+      config: shownIn(config, place),
       runId: null,
       status: "starting",
       exitCode: null,
@@ -1568,6 +1718,10 @@ async function startRunIn(
     if (runtimes.get(sessionId)?.generation !== generation) return getSession(sessionId) ?? null;
     if (delegated) launch = delegated;
     else if (isJvmApplication(launch)) {
+      if (place !== null) {
+        launch = await withModuleIn(launch, place);
+        if (runtimes.get(sessionId)?.generation !== generation) return getSession(sessionId) ?? null;
+      }
       const resolved = await resolveJvmApplication(sessionId, launch);
       if (runtimes.get(sessionId)?.generation !== generation) return getSession(sessionId) ?? null;
       if (!resolved) {
@@ -1658,7 +1812,9 @@ async function startRunIn(
     rt.resolveRequest = request;
     const info = await startWithRemedies(started, () => {
       request.controller.signal.throwIfAborted();
-      return call(commands.runStart(started, channel, request.id));
+      // An agent's tab starts where the host put its command.
+      const there = options.placed || agentName(config) !== null ? null : place;
+      return call(commands.runStart(started, there, channel, request.id));
     }).finally(() => {
       if (rt.resolveRequest === request) delete rt.resolveRequest;
     });
@@ -1677,7 +1833,16 @@ async function startRunIn(
     // The process may already have exited (fast commands) before we got its id.
     const exited = pendingExits.get(info.id);
     // "Redirect input from": stdin is the file, the console takes no input.
-    patchSession(sessionId, { runId: info.id, status: "running", stdinClosed: !!launch.stdinFile });
+    patchSession(sessionId, {
+      runId: info.id,
+      status: "running",
+      stdinClosed: !!launch.stdinFile,
+      ...placedAt(info, place),
+      // One that stood in line for room starts now.
+      ...(useWorkPlaces.getState().factory && performance.now() - processStarted > LINE_MS
+        ? { startedAt: Date.now() }
+        : {}),
+    });
     offerLogcat(started);
     if (exited !== undefined) {
       pendingExits.delete(info.id);
@@ -1686,7 +1851,12 @@ async function startRunIn(
   } catch (e) {
     if (getSession(sessionId)?.stopped) return getSession(sessionId) ?? null;
     if (isCancelled(e)) {
-      if (check && runtimes.get(sessionId) === rt) patchSession(sessionId, { status: "failed", endedAt: Date.now() });
+      // Without a check: given up while it stood in line, from the list of limits.
+      if (runtimes.get(sessionId) === rt)
+        patchSession(sessionId, {
+          ...(check ? { status: "failed" as const } : { status: "finished" as const, stopped: true }),
+          endedAt: Date.now(),
+        });
       return getSession(sessionId) ?? null;
     }
     const recovery = goSdkRecovery(e);
@@ -2153,13 +2323,57 @@ export async function stopSession(sessionId: string): Promise<void> {
   }
 }
 
-/** The debugger's live sessions of the configuration `configId`. */
-export function liveDebugSessions(configId: string, instance?: RunConfig) {
+/** The host's runs of `configId` in `place` that no tab of this window shows. */
+function runsWithoutTab(configId: string, place: Place): RunInfo[] {
+  const { sessions } = useRun.getState();
+  return useHostRuns
+    .getState()
+    .runs.filter(
+      (r) =>
+        r.running && r.configId === configId && worktreeAt(r.root) === place && !sessions.some((s) => s.runId === r.id),
+    );
+}
+
+const GONE_MS = 10_000;
+
+/** Stops a run without a tab here, and waits until the host lists it no more. */
+export async function stopWithoutTab(id: RunId): Promise<void> {
+  try {
+    await call(commands.runStop(id));
+  } catch (e) {
+    notifications().notify({
+      group: "run",
+      level: "error",
+      title: "Cannot stop process",
+      body: e instanceof Error ? e.message : String(e),
+    });
+    return;
+  }
+  const isThere = () => useHostRuns.getState().runs.some((r) => r.id === id && r.running);
+  if (!isThere()) return;
+  await new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      off();
+      resolve();
+    };
+    const timer = setTimeout(done, GONE_MS);
+    const off = useHostRuns.subscribe(() => {
+      if (!isThere()) done();
+    });
+  });
+}
+
+/** The debugger's live sessions of the configuration `configId`; with `place` only those there. */
+export function liveDebugSessions(configId: string, instance?: RunConfig, place?: Place) {
   return useDebugRunSessions
     .getState()
     .serviceSessions.filter(
       (d) =>
-        d.config.id === configId && d.status !== "terminated" && (!instance || sameRunInstance(d.config, instance)),
+        d.config.id === configId &&
+        d.status !== "terminated" &&
+        (place === undefined || placeOfConfig(d.config) === place) &&
+        (!instance || sameRunInstance(d.config, instance)),
     );
 }
 
@@ -2170,8 +2384,11 @@ export function liveDebugSessions(configId: string, instance?: RunConfig) {
  */
 export async function stopRunningInstances(config: RunConfig): Promise<boolean> {
   if (config.allowParallel) return true;
-  const runs = useRun.getState().sessions.filter((s) => sameRunInstance(s.config, config) && isLive(s));
-  const debugging = liveDebugSessions(config.id, config);
+  const place = placeOfConfig(config);
+  const runs = useRun
+    .getState()
+    .sessions.filter((s) => sameRunInstance(s.config, config, [placeOfSession(s), place]) && isLive(s));
+  const debugging = liveDebugSessions(config.id, config, place);
   if (!runs.length && !debugging.length) return true;
   if (workflowSettings().run.confirmRerun && !(await confirmRerun(config.name, runs.length + debugging.length)))
     return false;
@@ -2193,8 +2410,10 @@ const debugLaunching = new Set<string>();
  */
 export async function debugSingleInstance(config: RunConfig, launch: () => Promise<void>): Promise<void> {
   if (config.allowParallel) return launch();
-  if (debugLaunching.has(config.id)) return;
-  debugLaunching.add(config.id);
+  const place = placeOfConfig(config);
+  const key = `${config.id}\u0000${place ?? ""}`;
+  if (debugLaunching.has(key)) return;
+  debugLaunching.add(key);
   let stopWatching = () => {};
   let launched: Promise<void> | null = null;
   try {
@@ -2202,14 +2421,19 @@ export async function debugSingleInstance(config: RunConfig, launch: () => Promi
     // From its session on, a further Debug asks to stop it (`stopRunningInstances`).
     const debugging = new Promise<void>((resolve) => {
       stopWatching = useDebugRunSessions.subscribe((s) => {
-        if (s.serviceSessions.some((d) => d.config.id === config.id && d.status !== "terminated")) resolve();
+        if (
+          s.serviceSessions.some(
+            (d) => d.config.id === config.id && placeOfConfig(d.config) === place && d.status !== "terminated",
+          )
+        )
+          resolve();
       });
     });
     launched = launch();
     await Promise.race([launched.catch(() => {}), debugging]);
   } finally {
     stopWatching();
-    debugLaunching.delete(config.id);
+    debugLaunching.delete(key);
   }
   await launched;
 }
@@ -2283,7 +2507,9 @@ export function debugSession(sessionId: string, options: { show?: boolean } = {}
   const session = getSession(sessionId);
   if (!session) return;
   const config = baseConfigOf(session);
-  void executeAction("run.debugConfig", options.show === false ? { config, show: false } : config);
+  const place = placeOfSession(session);
+  const extra = { ...(options.show === false ? { show: false } : {}), ...(place === null ? {} : { place }) };
+  void executeAction("run.debugConfig", Object.keys(extra).length ? { config, ...extra } : config);
 }
 
 /** Paths of the failed tests of a session's last run. */
@@ -2313,7 +2539,12 @@ export async function rerunFailedPlan(sessionId: string): Promise<{ base: RunCon
 export async function rerunFailed(sessionId: string): Promise<boolean> {
   const plan = await rerunFailedPlan(sessionId);
   if (!plan?.configs.length) return false;
-  plan.configs.forEach((config, index) => void startRun(config, index === 0 ? sessionId : undefined, plan.base));
+  const session = getSession(sessionId);
+  const place = session ? placeOfSession(session) : null;
+  plan.configs.forEach(
+    (config, index) =>
+      void startRun(config, index === 0 ? sessionId : undefined, plan.base, place === null ? undefined : { place }),
+  );
   return true;
 }
 
@@ -2341,6 +2572,8 @@ export async function runSelectedTests(
   );
   if (getSession(sessionId) !== session) return false;
   if (!derived.length) return false;
+  const place = placeOfSession(session);
+  const inThere = place === null ? undefined : { place };
   for (const [index, next] of derived.entries()) {
     const config =
       base.params?.framework === "plugin"
@@ -2354,10 +2587,10 @@ export async function runSelectedTests(
       await launch(config, base);
     } else if (debug) {
       // oxlint-disable-next-line no-await-in-loop -- derived tests launch in order to keep tab order and shared run state consistent
-      await executeAction("run.debugConfig", config);
+      await executeAction("run.debugConfig", inThere ? { config, ...inThere } : config);
     } else {
       // oxlint-disable-next-line no-await-in-loop -- derived tests launch in order to keep tab order and shared run state consistent
-      await startRun(config, undefined, base);
+      await startRun(config, undefined, base, inThere);
     }
   }
   return true;
@@ -2405,14 +2638,26 @@ export async function updateSnapshots(sessionId: string, nodeIds: readonly strin
   const derived = await Promise.all(configs.map((c) => testsBySubproject(c, paths)));
   if (getSession(sessionId) !== session || isLive(session)) return false;
   derived.forEach(
-    (config, index) => void startSnapshotUpdate(config, update, index === 0 ? sessionId : undefined, base),
+    (config, index) =>
+      void startSnapshotUpdate(config, update, index === 0 ? sessionId : undefined, base, placeOfSession(session)),
   );
   return true;
 }
 
 /** Runs `config` with `update`, then keeps the tab's configuration without it: its Rerun runs the tests, not another update. */
-async function startSnapshotUpdate(config: RunConfig, update: string[], reuse: string | undefined, base: RunConfig) {
-  const started = await startRun({ ...config, args: [...config.args, ...update] }, reuse, base);
+async function startSnapshotUpdate(
+  config: RunConfig,
+  update: string[],
+  reuse: string | undefined,
+  base: RunConfig,
+  place: Place,
+) {
+  const started = await startRun(
+    { ...config, args: [...config.args, ...update] },
+    reuse,
+    base,
+    place === null ? undefined : { place },
+  );
   const current = started && getSession(started.id);
   if (!current || current.startedAt !== started.startedAt) return;
   const args = current.config.args;
@@ -2563,6 +2808,8 @@ export function resetRuns(stopBackend = true) {
   runtimes.clear();
   activeUnityRun = null;
   pendingExits.clear();
+  ofProject = null;
+  topsIn.clear();
   resetTomcatSessions();
   useRun.setState({
     configs: [],
@@ -2570,6 +2817,8 @@ export function resetRuns(stopBackend = true) {
     loadError: null,
     selectedId: null,
     topId: null,
+    topPlace: undefined,
+    place: null,
     topTurn: 0,
     temporary: [],
     pinned: [],
@@ -2631,6 +2880,21 @@ export interface SampleConsoleOptions {
   lineLength?: number;
   /** Existing session opened via `openSampleConsoleSession`; creates one when omitted. */
   sessionId?: string;
+}
+
+/** Development only: the first `done` of `total` tests of a sample session have passed, the others are to come. */
+export function fillSampleTests(sessionId: string, done: number, total: number) {
+  const session = getSession(sessionId);
+  if (!session) return;
+  const rt = newRuntime(session.config);
+  runtimes.set(sessionId, rt);
+  rt.tests?.apply(
+    Array.from({ length: total }, (_, i): TestEvent => {
+      const path = ["Orders.Tests", `Takes an order of ${i + 1} dishes`];
+      return i < done ? { type: "result", path, status: "passed", durationMs: 12 } : { type: "start", path };
+    }),
+  );
+  bump(sessionId);
 }
 
 /**

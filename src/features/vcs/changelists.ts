@@ -18,7 +18,7 @@ import { notifications, setLocalChanges, type LocalChangelist } from "@/workbenc
 import type { CheckState } from "./changes";
 import { checkOf, groupOf } from "./changes";
 import { effectiveKind, relTo, stripSlash } from "./model";
-import { localChangesMayBeAside, refreshNow, useVcs } from "./store";
+import { knownStatus, localChangesMayBeAside, refreshNow, useVcs } from "./store";
 
 export const DEFAULT_LIST_ID = "default";
 export const DEFAULT_LIST_NAME = "Changes";
@@ -454,8 +454,9 @@ export function installChangelists(): () => void {
   let loadedFor: string | null = null;
   let loadRequest = 0;
   const sync = () => {
-    const { status, root, available, statusLoaded, operations, heads } = useVcs.getState();
+    const { root, available, statusLoaded, operations, heads, elsewhere } = useVcs.getState();
     if (!available || !root || !statusLoaded) return;
+    const status = knownStatus();
     const backend = perforceRoot();
     if (backend) {
       void loadBackendChangelists(backend);
@@ -472,7 +473,8 @@ export function installChangelists(): () => void {
         list.id === next.active ||
         used.has(list.id) ||
         !heads[list.appliedCommit.repo] ||
-        operations[list.appliedCommit.repo] === (list.appliedCommit.kind ?? "cherry-pick"),
+        (operations[list.appliedCommit.repo] ?? elsewhere.operations[list.appliedCommit.repo]) ===
+          (list.appliedCommit.kind ?? "cherry-pick"),
     );
     updateChangelists(() => (lists.length === next.lists.length ? next : { ...next, lists }));
   };

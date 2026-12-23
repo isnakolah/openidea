@@ -1,10 +1,11 @@
-/** The team as an owner edits it: one row per role. */
-import { tx } from "@/platform/i18n";
-import type { Role, RoleSetup } from "@/platform/ipc";
+/** The team as an owner sees and edits it: one row per role. */
+import { t, tx } from "@/platform/i18n";
+import type { FactorySnapshot, Role, RoleSetup } from "@/platform/ipc";
 
 export const ROLES: Record<Role, string> = {
   lead: "Lead",
   builder: "Builder",
+  committer: "Committer",
   tester: "Tester",
   designer: "Designer",
   architect: "Architect",
@@ -15,6 +16,7 @@ export const ROLES: Record<Role, string> = {
 export const MANY: Record<Role, string> = {
   lead: "Leads",
   builder: "Builders",
+  committer: "Committers",
   tester: "Testers",
   designer: "Designers",
   architect: "Architects",
@@ -26,7 +28,53 @@ export const MANY: Record<Role, string> = {
 export const roleCount = ({ role, count }: Pick<RoleSetup, "role" | "count">) =>
   count === 1 ? tx(ROLES[role]) : `${count} ${tx(MANY[role])}`;
 
-export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+const EFFORT_WORDS: Record<string, () => string> = {
+  low: () => tx("Low"),
+  medium: () => tx("Medium"),
+  high: () => tx("High"),
+  xhigh: () => tx("Extra high"),
+  max: () => t("factory.effort.max"),
+};
+
+export const EFFORTS = Object.keys(EFFORT_WORDS);
+
+/** One this version does not know is shown as it is written. */
+export const effortWord = (effort: string | null): string =>
+  effort ? (EFFORT_WORDS[effort]?.() ?? effort) : tx("Automatic");
+
+/** "claude-opus-5-6" → "Opus 5.6"; any other name as it is written. */
+export function modelName(model: string): string {
+  const parts = /^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(model);
+  if (!parts) return model;
+  const [, family = "", major = "", minor] = parts;
+  return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${minor ? `${major}.${minor}` : major}`;
+}
+
+/** What a menu offers although nobody in the team has it. */
+const KNOWN: Record<string, readonly string[]> = {
+  claude: ["claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"],
+};
+
+/** The models of one provider: those named in the team in the team's own spelling, then the known ones. */
+export function modelsFor(team: readonly RoleSetup[], provider: string): string[] {
+  const named = modelsOf(team.filter((r) => r.provider === provider));
+  const taken = new Set(named.map(modelName));
+  return [...named, ...(KNOWN[provider] ?? []).filter((m) => !taken.has(modelName(m)))];
+}
+
+/** Whether a role has just the one place it always has. A team set up with more Reviewers can change their number. */
+export const fixedCount = ({ role, count }: Pick<RoleSetup, "role" | "count">): boolean =>
+  role === "lead" || role === "committer" || (role === "reviewer" && count === 1);
+
+/** The tasks the people of a role are on now, by number. */
+export function tasksOf({ cards, members }: Pick<FactorySnapshot, "cards" | "members">, role: Role): number[] {
+  const people = members.filter((m) => m.role === role && m.state !== "gone");
+  const names = new Set(people.map((m) => m.name));
+  // The Committer holds no task: only the card says whose hand-over it sorts.
+  const on = cards.filter((c) => c.state !== "done" && c.people.some((name) => names.has(name))).map((c) => c.id);
+  const own = people.flatMap((m) => (m.task === null ? [] : [m.task]));
+  return [...new Set([...own, ...on])].sort((a, b) => a - b);
+}
 
 export interface RoleDraft {
   count: string;
@@ -42,13 +90,13 @@ export const roleDraft = (r: RoleSetup): RoleDraft => ({
   fallback: r.fallback.join(", "),
 });
 
-const names = (text: string) =>
+export const namesIn = (text: string): string[] =>
   text
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
 
-/** Reads the form; one Lead, and someone to build and to test, are always there. */
+/** Reads the form; one Lead and one Committer, and someone to build and to test, are always there. */
 export function readTeam(
   drafts: readonly RoleDraft[],
   before: readonly RoleSetup[],
@@ -57,9 +105,10 @@ export function readTeam(
     const { role } = before[i]!;
     const n = /^\d+$/.test(d.count.trim()) ? Number(d.count) : NaN;
     if (role === "lead" && n !== 1) return tx("A factory has exactly one Lead");
+    if (role === "committer" && n !== 1) return tx("A factory has exactly one Committer");
     if ((role === "builder" || role === "tester") && !(n >= 1)) return tx("At least one is needed to finish any task");
     if (!(n >= 0 && n <= 20)) return tx("Type a number from 0 to 20");
-    if (names(d.fallback).includes(d.model.trim())) return tx("The fallback must be another model");
+    if (namesIn(d.fallback).includes(d.model.trim())) return tx("The fallback must be another model");
     return null;
   });
   if (errors.some((e) => e !== null)) return { team: null, errors };
@@ -68,7 +117,7 @@ export function readTeam(
     count: Number(d.count),
     model: d.model.trim() || null,
     effort: d.effort || null,
-    fallback: names(d.fallback),
+    fallback: namesIn(d.fallback),
   }));
   return { team, errors };
 }

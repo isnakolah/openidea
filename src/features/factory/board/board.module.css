@@ -32,7 +32,7 @@
 .space {
   flex: none;
   height: 40px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
 }
 
 /* What was set aside */
@@ -85,8 +85,8 @@
   font-size: var(--fs-small);
 }
 
-/* Columns: plain, with one line between two of them. They share the width; the closed Done strip stays at the
-   right edge, and an opened Done is a fifth column, which the board scrolls to when it is narrow. */
+/* Columns: plain, with one line between two of them. They share the width, so they are 240px and more while the board
+   fits, and get narrower before it scrolls; the closed Done strip stays at the right edge. */
 
 .lanes {
   --lane-min: 180px;
@@ -97,7 +97,8 @@
   overflow: auto hidden;
 }
 
-.lanes[data-done-open] {
+/* An opened Done is a fifth column. The board scrolls then, so each column is as wide as a card reads well. */
+.withDone {
   --lane-min: 240px;
 }
 
@@ -107,7 +108,7 @@
   flex-direction: column;
   min-width: var(--lane-min);
   min-height: 0;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--border-content);
   container: lane / inline-size;
 }
 
@@ -220,7 +221,7 @@
   width: 40px;
   padding: 9px 0 0;
   border: 0;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--border-content);
   background: var(--bg-island);
   color: var(--fg-secondary);
   font: inherit;
@@ -313,7 +314,7 @@
 }
 
 .below:hover,
-.say:hover {
+button.say:hover {
   background: var(--bg-toolbar-hover);
 }
 

@@ -5,13 +5,13 @@ import { call, commands, isTauri, type AdoThread, type MirrorPullRequest } from 
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, IconButton, Spinner } from "@/ui";
 import { CommentCard } from "../shared/CommentCard";
+import { worded } from "../shared/hostWords";
 import { useSendKey, useSendKeyName } from "../shared/sendKey";
 import { Tag } from "../shared/ui";
 import { peoplesThreads, threadCard } from "./ticketModel";
 import styles from "./TicketPage.module.css";
-import box from "./TicketBox.module.css";
 
-const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const why = (e: unknown) => worded(e instanceof Error ? e.message : String(e));
 const PR_STATE: Record<string, string> = { active: "Open", completed: "Merged", abandoned: "Abandoned" };
 const open = (url: string) => void openExternalUrl(url);
 
@@ -19,7 +19,7 @@ export function TicketPullRequests({ prs }: { prs: readonly MirrorPullRequest[] 
   const tx = useTx();
   if (prs.length === 0) return null;
   return (
-    <section>
+    <section className={styles.requests} aria-label={tx("Pull requests")}>
       <div className={styles.heading}>
         <h2>{tx("Pull requests")}</h2>
         <span>{prs.length}</span>
@@ -128,7 +128,7 @@ function Reply({ send, onClose }: { send: (text: string) => Promise<void>; onClo
   };
   return (
     <form
-      className={box.box}
+      className={styles.reply}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -152,12 +152,12 @@ function Reply({ send, onClose }: { send: (text: string) => Promise<void>; onClo
         }}
       />
       {error && (
-        <p className={box.error} role="alert">
+        <p className={styles.error} role="alert">
           {error}
         </p>
       )}
-      <div className={box.foot}>
-        <span className={box.hint}>
+      <div className={styles.foot}>
+        <span className={styles.hint}>
           {text.trim() ? tx`${sendKey} posts to the pull request as you` : tx("Posts to the pull request as you")}
         </span>
         <Button size="small" variant="ghost" onClick={onClose}>

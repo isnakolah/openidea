@@ -139,7 +139,7 @@ describe("Send to Agent with an agent in a terminal", () => {
     type.mockResolvedValueOnce(false);
     await sendToAgent([`${ROOT}/b.md`]);
     expect(mocks.notify).toHaveBeenLastCalledWith({
-      level: "warning",
+      level: "info",
       title: "Claude Code is no longer running in this terminal",
     });
     type.mockRejectedValueOnce(new Error("bad name"));

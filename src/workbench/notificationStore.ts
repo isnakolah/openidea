@@ -1,13 +1,13 @@
 /** Notification center: news (status bar, or balloons where there is none) + history, backing `NotificationService`. */
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { create } from "zustand";
 import { call, commands, isTauri, onIdeEvent } from "@/platform/ipc";
 import { buildToolRecovery } from "@/platform/buildToolRecovery";
 import { tx, txTemplate } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import { playTone } from "@/platform/sound";
-import type { NewsProblem, NotificationService } from "./contributions";
-import { frontNews } from "./newsModel";
+import { noticeWords, type NewsProblem, type NotificationService } from "./contributions";
+import { frontNews, isHidden, newsItems, replaceNews, useStatusNews } from "./newsModel";
 
 export type NotificationLevel = "info" | "warning" | "error";
 
@@ -15,6 +15,8 @@ export interface IdeNotification {
   id: number;
   key?: string;
   level: NotificationLevel;
+  /** Something went well: a check instead of the level's icon. */
+  tone?: "ok";
   icon?: string;
   title: string;
   body?: ReactNode;
@@ -202,19 +204,29 @@ interface NotificationState {
 
 export const useNotifications = create<NotificationState>(() => ({ items: [] }));
 
-/** IDEA fades balloons out after 10 s; errors are sticky balloons (as IDEA's error groups). */
-export const BALLOON_TIMEOUT: Record<NotificationLevel, number | null> = { info: 10000, warning: 10000, error: null };
-/**
- * Sticky balloons fade too, after 5 minutes of active window time, as in IDEA:
- * the notification stays unread in the Notifications tool window. One that the
- * tool window does not list stays until dismissed.
- */
-export const STICKY_BALLOON_TIMEOUT = 5 * 60 * 1000;
+/** Whether the status bar shows a notice now (`StatusNews`): it stands where the path of the file is. */
+export function useNewsShown(): boolean {
+  const items = useNotifications((s) => s.items);
+  const resolved = useStatusNews((s) => s.resolved);
+  const hiddenAfter = useStatusNews((s) => s.hiddenAfter);
+  return useMemo(() => {
+    const news = newsItems(items, resolved);
+    return news.length > 0 && !isHidden(news, hiddenAfter);
+  }, [items, resolved, hiddenAfter]);
+}
 
-/** Fade-out delay of a balloon, or null when it stays until dismissed. */
-export function balloonTimeout(n: Pick<IdeNotification, "level" | "sticky" | "logged">): number | null {
-  if (n.sticky) return n.logged ? STICKY_BALLOON_TIMEOUT : null;
-  return BALLOON_TIMEOUT[n.level] ?? BALLOON_TIMEOUT.info;
+/** What only informs leaves by itself; a warning or an error stays until it is handled. */
+export const BALLOON_TIMEOUT = { info: 8000, warning: null, error: null } as const satisfies Record<
+  NotificationLevel,
+  number | null
+>;
+/** One that offers Undo stays a little longer. */
+export const UNDO_BALLOON_TIMEOUT = 12_000;
+
+/** Time until a balloon leaves, or null when it stays until dismissed. */
+export function balloonTimeout(n: Pick<IdeNotification, "sticky" | "actions">): number | null {
+  if (n.sticky) return null;
+  return n.actions?.some((a) => a.undo) ? UNDO_BALLOON_TIMEOUT : BALLOON_TIMEOUT.info;
 }
 const MAX_HISTORY = 200;
 let seq = 0;
@@ -281,6 +293,7 @@ export function notify(n: Parameters<NotificationService["notify"]>[0]): number 
     id,
     key: n.key,
     level: n.level,
+    tone: n.tone,
     icon: n.icon,
     title: n.title,
     body: n.body,
@@ -295,10 +308,12 @@ export function notify(n: Parameters<NotificationService["notify"]>[0]): number 
     logged: prefs.log,
     ...(n.problems?.length ? { problems: n.problems } : {}),
   };
+  const earlier = n.key ? useNotifications.getState().items.find((x) => x.key === n.key) : undefined;
   useNotifications.setState((s) => {
     const rest = n.key ? s.items.filter((x) => x.key !== n.key) : s.items;
     return { items: [item, ...rest].slice(0, MAX_HISTORY) };
   });
+  if (balloon && earlier) replaceNews(String(earlier.id), String(id));
   // The way back from what was just done is at hand at once, whatever else waits to be read.
   if (balloon && n.actions?.some((a) => a.undo)) frontNews(String(id));
   // OS toast owns the chime when system notifications are on and the app is backgrounded.
@@ -399,6 +414,12 @@ export const notificationServiceImpl: NotificationService = {
   expire: expireNotification,
 };
 
+/** A template of the catalog knows one sentence; a feature may know a text of several. */
+function backendText(text: string): string {
+  const said = noticeWords(text);
+  return said === text ? txTemplate(text) : said;
+}
+
 export function installNotifyEvents(): () => void {
   return onIdeEvent(
     "notify",
@@ -407,9 +428,9 @@ export function installNotifyEvents(): () => void {
       const recovery = e.body ? buildToolRecovery(e.body) : undefined;
       void notify({
         level: e.level,
-        title: txTemplate(e.title),
+        title: backendText(e.title),
         ...recovery,
-        body: recovery ? txTemplate(recovery.body) : undefined,
+        body: recovery ? backendText(recovery.body) : undefined,
       });
     },
   );

@@ -15,16 +15,21 @@ import {
   maybeEditorService,
   registerLaunchBuildFollower,
   registerMenuGroup,
+  registerPlaceState,
   registerTitleItem,
   registerToolWindow,
   toolWindowService,
+  useWorkPlaces,
 } from "@/workbench/contributions";
 import { BuildTitleItem } from "./BuildTitleItem";
-import { BuildHeaderActions, BuildTabs, BuildView } from "./BuildView";
+import { BuildHeader, BuildHeaderActions, BuildView } from "./BuildView";
+import { placeBuildState, useBuildMarks, watchBuildTools, watchMarks, workPlaceNow, worktreeOfPath } from "./places";
 import { useBuildSync } from "@/platform/buildSync";
 import {
   BUILD_RUNNING,
   followLaunchBuild,
+  followPlace,
+  isBuilding,
   resetBuildRun,
   startBuild,
   startCompileFile,
@@ -49,6 +54,25 @@ function showSync(focus: boolean) {
   }
 }
 
+/** The folder a caller names: a worktree of the project, or the project's own. */
+function givenPlace(arg: unknown): string | undefined {
+  return typeof arg === "object" && arg !== null && "place" in arg && typeof arg.place === "string"
+    ? arg.place
+    : undefined;
+}
+
+/** Where Build works now, `null` for the project's own folder. */
+function shownPlace(): string | null {
+  const place = workPlaceNow();
+  return place && !place.isProject ? place.root : null;
+}
+
+/** Two places may build at the same time, one place only once. */
+function canBuild({ ctx, arg }: { ctx: ContextKeys; arg?: unknown }): boolean {
+  const place = givenPlace(arg);
+  return place === undefined ? !ctx[BUILD_RUNNING] : !isBuilding(place);
+}
+
 /** The module to build: the invoker's path (project view) or the active editor's file. */
 function moduleTarget(arg: unknown): string | null {
   if (typeof arg === "string" && arg) return arg;
@@ -69,7 +93,7 @@ function javaFileTarget(arg: unknown, ctx: ContextKeys = getContext()): string |
 
 function useErrorBadge(): number | null {
   return useBuildRun((s) =>
-    s.status === "failed" ? s.messages.filter((m) => m.severity === "error").length || null : null,
+    s.status === "failed" ? s.messages.filter((m) => m.severity === "error").length + s.more || null : null,
   );
 }
 
@@ -84,8 +108,9 @@ export function activate(): () => void {
       stripe: "onUse",
       order: 6,
       component: BuildView,
-      headerContent: BuildTabs,
+      headerContent: BuildHeader,
       headerActions: BuildHeaderActions,
+      actionsShown: true,
       useBadge: useErrorBadge,
     }),
     registerTitleItem({
@@ -94,7 +119,6 @@ export function activate(): () => void {
       icon: "build-project",
       align: "right",
       priority: -1,
-      group: "run",
       component: BuildTitleItem,
     }),
     registerActions([
@@ -113,14 +137,18 @@ export function activate(): () => void {
         description: "Compiles the project's sources and tests with its build system",
         category: "Build",
         icon: "build-project",
-        when: WHEN,
+        when: "projectOpen",
+        enabled: canBuild,
         keywords: ["compile", "make", "mvn", "gradle", "cargo", "tsc", "go build", "cmake"],
         // Awaitable: Run's "Build" before launch task waits for the result.
         run: async ({ arg }) => {
           const activate = !(typeof arg === "object" && arg !== null && "activate" in arg && arg.activate === false);
+          const given = givenPlace(arg);
+          const place = given ?? shownPlace();
+          // The selected CMake configuration is one of the project's own folder.
           const cmake =
             arg == null
-              ? getContext()["run.cmakeBuild"]
+              ? place === null && getContext()["run.cmakeBuild"]
               : typeof arg === "object" && arg !== null && "cmake" in arg
                 ? arg.cmake
                 : null;
@@ -128,7 +156,8 @@ export function activate(): () => void {
             typeof arg === "object" && arg !== null && "title" in arg && typeof arg.title === "string"
               ? arg.title
               : null;
-          await startBuild("build", null, activate, typeof cmake === "string" ? cmake : null, title);
+          const id = typeof cmake === "string" ? cmake : null;
+          await startBuild("build", null, activate, id, title, id ? (given ?? null) : place);
         },
       },
       {
@@ -136,12 +165,15 @@ export function activate(): () => void {
         title: "Build Module",
         description: "Compiles the module of the current file",
         category: "Build",
-        when: WHEN,
+        when: "projectOpen",
+        enabled: canBuild,
         keywords: ["recompile", "compile file", "make module"],
         run: ({ arg }) => {
           const options = typeof arg === "object" && arg !== null ? arg : {};
           const activate = !("activate" in options && options.activate === false);
-          const build = startBuild("build", moduleTarget(arg), activate);
+          const target = moduleTarget(arg);
+          const place = givenPlace(arg) ?? (target ? worktreeOfPath(target) : shownPlace());
+          const build = startBuild("build", target, activate, null, null, place);
           if ("wait" in options && options.wait === true) return build.then(() => undefined);
         },
       },
@@ -166,11 +198,13 @@ export function activate(): () => void {
         description: "Cleans the build outputs, then builds the project",
         category: "Build",
         icon: "build-rebuild",
-        when: WHEN,
+        when: "projectOpen",
+        enabled: canBuild,
         keywords: ["clean", "compile"],
-        run: () => {
-          const cmake = getContext()["run.cmakeBuild"];
-          void startBuild("rebuild", null, true, typeof cmake === "string" ? cmake : null);
+        run: ({ arg }) => {
+          const place = givenPlace(arg) ?? shownPlace();
+          const cmake = place === null && getContext()["run.cmakeBuild"];
+          void startBuild("rebuild", null, true, typeof cmake === "string" ? cmake : null, null, place);
         },
       },
       {
@@ -178,12 +212,15 @@ export function activate(): () => void {
         title: "Build Artifacts",
         description: "Packages the current module's artifacts, or the whole project when no file is active",
         category: "Build",
-        when: WHEN,
+        when: "projectOpen",
+        enabled: canBuild,
         keywords: ["package", "assemble", "jar", "release", "module"],
         run: ({ arg }) => {
           const options = typeof arg === "object" && arg !== null ? arg : {};
           const activate = !("activate" in options && options.activate === false);
-          const build = startBuild("artifacts", moduleTarget(arg), activate);
+          const target = moduleTarget(arg);
+          const place = givenPlace(arg) ?? (target ? worktreeOfPath(target) : shownPlace());
+          const build = startBuild("artifacts", target, activate, null, null, place);
           if ("wait" in options && options.wait === true) return build.then(() => undefined);
         },
       },
@@ -267,8 +304,9 @@ export function activate(): () => void {
         title: "Stop Build",
         category: "Build",
         icon: "stop",
-        when: BUILD_RUNNING,
-        run: () => stopBuild(),
+        when: "projectOpen",
+        enabled: ({ ctx, arg }) => (givenPlace(arg) === undefined ? !!ctx[BUILD_RUNNING] : isBuilding(givenPlace(arg))),
+        run: ({ arg }) => stopBuild(givenPlace(arg)),
       },
       {
         id: "build.showSync",
@@ -303,6 +341,11 @@ export function activate(): () => void {
     useProject.subscribe((s, prev) => {
       if (s.project?.root !== prev.project?.root) resetBuildRun();
     }),
+    watchMarks(),
+    watchBuildTools(),
+    useWorkPlaces.subscribe(followPlace),
+    useBuildMarks.subscribe(followPlace),
+    registerPlaceState({ read: placeBuildState, subscribe: (changed) => useBuildMarks.subscribe(changed), rank: 0 }),
     // A failed sync shows its Sync tab, as IDEA does; one that succeeds stays out of the way.
     useBuildSync.subscribe((s, prev) => {
       if (s.run?.status === "failed" && prev.run?.status === "running" && s.run.id === prev.run.id) showSync(false);

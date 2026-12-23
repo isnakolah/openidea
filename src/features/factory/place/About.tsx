@@ -2,12 +2,14 @@
 import { useTx } from "@/platform/i18n";
 import type { TalkQuote } from "@/platform/ipc";
 import { Icon, IconButton, tooltipAttrs } from "@/ui";
+import { withNames } from "../shared/names";
 import { dropPage, dropQuote, type Page } from "./context";
 import styles from "./about.module.css";
 
 export function About({ page, quote }: { page: Page | null; quote: TalkQuote | null }) {
   const tx = useTx();
   if (!page && !quote) return null;
+  const words = quote && withNames(quote.text);
   return (
     <div className={styles.about}>
       {page && (
@@ -20,8 +22,8 @@ export function About({ page, quote }: { page: Page | null; quote: TalkQuote | n
       {quote && (
         <div className={styles.quote} role="group" aria-label={tx("You ask about this")}>
           <Icon name="toolwindow-comments" size={14} />
-          <span {...tooltipAttrs(quote.text, undefined, true)}>
-            {quote.label}: {quote.text}
+          <span {...tooltipAttrs(words ?? undefined, undefined, true)}>
+            {withNames(quote.label)}: {words}
           </span>
           <IconButton icon="close" size="small" iconSize={12} title="Remove" onClick={dropQuote} />
         </div>

@@ -12,7 +12,7 @@
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
   color: var(--fg-secondary);
 }
 
@@ -132,7 +132,7 @@
 }
 
 .card[data-source="pullRequest"] {
-  border-color: color-mix(in srgb, var(--syn-property) 34%, var(--border));
+  border-color: color-mix(in srgb, var(--syn-property) 34%, var(--border-content));
 }
 
 .head {
@@ -145,7 +145,7 @@
 }
 
 .head:not(:last-child) {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
 }
 
 .head > button:first-child {
@@ -330,4 +330,11 @@
 
 .told li > span:first-child {
   color: var(--fg-muted);
+}
+
+.question {
+  flex: 1 1 240px;
+  min-width: 0;
+  color: var(--fg);
+  text-wrap: pretty;
 }

@@ -51,7 +51,7 @@
   height: 30px;
   padding: 0 12px;
   border: 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
   background: none;
   color: var(--fg);
   font: inherit;
@@ -84,6 +84,11 @@
 .plan > svg {
   flex: none;
   color: var(--fg-muted);
+  transition: transform var(--dur-slow) var(--ease);
+}
+
+.plan[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
 }
 
 .planFacts {
@@ -91,11 +96,11 @@
   flex: none;
   flex-direction: column;
   gap: var(--space-1);
-  max-height: 40%;
+  max-height: min(240px, 40vh);
   margin: 0;
   padding: 8px 12px 10px;
   overflow-y: auto;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
   font-size: var(--fs-small);
 }
 
@@ -119,20 +124,38 @@
 
 .health {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-1-5);
+  align-items: center;
   min-height: 20px;
-  margin: 0;
   padding-left: 24px;
-  color: var(--fg-secondary);
-  font-size: var(--fs-small);
-  line-height: 20px;
 }
 
-.health > svg {
+.health > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+  line-height: 18px;
+  text-align: start;
+}
+
+.health > button:hover {
+  text-decoration: underline;
+}
+
+.health > button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.health svg {
   flex: none;
-  margin-top: 3px;
-  color: var(--fg-muted);
 }
 
 .empty {
@@ -245,7 +268,7 @@
   flex-direction: column;
   min-width: 0;
   padding: 6px 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-content);
   border-radius: var(--radius-small);
   background: var(--bg-island);
 }
@@ -327,7 +350,7 @@
   gap: var(--space-1-5);
   margin: 6px 0 0;
   padding: 0 0 8px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-content);
   list-style: none;
 }
 

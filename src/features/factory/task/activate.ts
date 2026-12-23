@@ -1,5 +1,6 @@
 /** A task's tab with its pages, and the actions that go there and back. */
 import { createElement } from "react";
+import { worded } from "../shared/hostWords";
 import { proofName } from "../shared/proof-name";
 import { registerActions, executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
@@ -14,6 +15,7 @@ import {
 } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
 import { activatePlace } from "../place/source";
+import { taskName, taskTitle } from "../shared/names";
 import { loadTask, useFactory } from "../store";
 import { activityActions } from "./activityActions";
 import { focusBox } from "./activityState";
@@ -24,12 +26,13 @@ import { tallyOf } from "./checksModel";
 import { openMerge, restartTask } from "./doing";
 import { showInPlace } from "./surface";
 import { activateFlows } from "./flowsView";
+import { registerTaskPlaceItems } from "./placeItems";
 import { activateUsage } from "./usageActions";
 import { arrive, canGoBack, editThere, goBack, openTask, showMessage, showTab, type FilePlace } from "./open";
-import { beforeIt, candidateOf, TASK_KIND, type TaskTab } from "./places";
+import { beforeIt, candidateOf, TASK_KIND, TICKET_KIND, type TaskTab, type TicketTab } from "./places";
 import { usePickedProof } from "./proof";
 import { openTaskSubView, registerTaskSubView } from "./taskViews";
-import { handOver, moveTicketTo, openTicket, TICKET_KIND, ticketTitle, type TicketTab } from "./ticket";
+import { handOver, moveTicketTo, openTicket, ticketTitle } from "./ticket";
 import { reviewActions } from "./reviewActions";
 
 const numberIn = (arg: unknown, key = "task"): number | null => {
@@ -53,13 +56,10 @@ const mirrored = (task: number | null) => !!useFactory.getState().factory?.cards
 
 function titleOf(input: EditorInput): string {
   const { task, proof } = input.data as TaskTab;
-  if (!task) return proof ? proofName(proof) : tx("Proof");
+  if (!task) return proof ? worded(proofName(proof)) : tx("Proof");
   const { details, factory } = useFactory.getState();
   const card = details.get(task)?.card ?? factory?.cards.find((c) => c.id === task);
-  const title = card?.title;
-  if (card?.mirror) return ticketTitle(card.mirror.key, title);
-  if (card?.review) return `${tx`PR ${card.review.pullRequest}`} ${title}`;
-  return title ? `#${task} ${title}` : `#${task}`;
+  return card ? taskTitle(card, factory) : taskName(task, factory);
 }
 
 const ChecksPage = lazyComponent(() => import("./ChecksPage").then((m) => m.ChecksPage));
@@ -71,7 +71,7 @@ const inTask = (target: EventTarget | null) =>
   (!!target.closest("[data-factory-task]") ||
     // The tab around the page, or nothing at all while a task's page is what shows.
     (target.matches("body, [data-editor-area], [data-editor-focus]") &&
-      maybeEditorService()?.activeInput?.()?.kind === TASK_KIND));
+      [TASK_KIND, TICKET_KIND].includes(maybeEditorService()?.activeInput?.()?.kind ?? "")));
 
 const isStrokeOf = (action: string, stroke: string) => bindingsFor(action).some((b) => normalizeBinding(b) === stroke);
 
@@ -105,6 +105,7 @@ export function activateTask(): () => void {
       restorable: true,
     }),
     activatePlace(),
+    registerTaskPlaceItems(),
     activateChanges(),
     // Where the file path stands for a file.
     activateFlows(),
@@ -162,7 +163,7 @@ export function activateTask(): () => void {
         },
       },
       {
-        // `{ key }` or the key alone: the ticket's card when the board has one, else its page alone.
+        // `{ key }` or the key alone: the page of its card when it has one, else a page of its own.
         id: "factory.ticket.open",
         title: "Open Jira Ticket",
         category: "Software Factory",

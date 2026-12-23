@@ -1,8 +1,8 @@
 /* The title bar's run control, the count of other processes beside it, and the marks both share
    with the chooser's Running rows. */
 
-/* One width in every state: the name takes what the buttons leave. Build (or the slot in its place)
-   comes first among them, so with or without either, Run, Debug and Stop stay where they are. */
+/* One width in every state: the name takes what the buttons and the slot leave, so with or without a slot
+   Run, Debug and Stop stay where they are. The slot has a button's room of its own. */
 .control {
   --run-slot-width: 46px;
   --run-chevron-room: calc(12px + var(--space-2));
@@ -16,7 +16,7 @@
 :global(:root[data-compact]) .control {
   --run-chevron-room: 0px;
 }
-/* The slot takes Build's place and the rest of its room from the name. */
+/* The slot takes the rest of its room from the name. */
 .control[data-slot] {
   --toolbar-name-width: calc(var(--run-name-width) - var(--run-slot-width) + var(--bar-group-button));
 }
@@ -25,12 +25,6 @@
   min-width: 0;
   padding: 0 var(--space-2);
   gap: var(--space-2);
-}
-.grouped {
-  display: flex;
-}
-.grouped button {
-  width: var(--bar-group-button);
 }
 .chevron {
   flex: none;
@@ -124,6 +118,50 @@
   height: 100%;
 }
 
+/* With a factory the group is as wide as its name, up to a limit, and the room for the slot stays: what
+   starts or stops in a place moves nothing. */
+.control[data-place] {
+  inline-size: auto;
+}
+.placed {
+  display: flex;
+  align-items: stretch;
+  min-inline-size: 0;
+}
+.placed .chooser {
+  flex: 0 1 auto;
+  gap: var(--space-1-5);
+}
+.placeName {
+  --toolbar-label-max: 240px;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.noSlot {
+  flex: none;
+  inline-size: var(--run-slot-width);
+}
+@media (max-width: 860px) {
+  .noSlot {
+    display: none;
+  }
+}
+.markBox {
+  flex: none;
+  display: flex;
+}
+.mark.wide {
+  width: 16px;
+  height: 16px;
+}
+.waits {
+  color: var(--warning);
+}
+
 .button {
   width: var(--bar-group-button);
 }
@@ -159,6 +197,11 @@
   }
   .control[data-slot] {
     --toolbar-name-width: var(--run-name-width);
+  }
+}
+@media (min-width: 861px) {
+  .control[data-place] .slot {
+    display: inline-flex;
   }
 }
 

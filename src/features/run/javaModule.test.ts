@@ -95,6 +95,7 @@ it.each(["sibling", "/outside/modules"])("runs from %s using the stored module's
   );
   expect(ipc.runStart).toHaveBeenCalledWith(
     expect.objectContaining({ cwd, args: ["-cp", "/p/app/target/classes", "a.Main"] }),
+    null,
     expect.anything(),
     expect.any(Number),
   );
@@ -180,6 +181,7 @@ it("finds the source module for an old saved configuration without a module", as
   );
   expect(ipc.runStart).toHaveBeenCalledWith(
     expect.objectContaining({ cwd: "/outside/modules" }),
+    null,
     expect.anything(),
     expect.any(Number),
   );
@@ -209,6 +211,7 @@ it.each([null, "/elsewhere"])("recovers an attached module from its indexed path
   );
   expect(ipc.runStart).toHaveBeenCalledWith(
     expect.objectContaining({ cwd: cwd ?? module, module }),
+    null,
     expect.anything(),
     expect.any(Number),
   );
@@ -221,6 +224,7 @@ it.each([["-cp", "lib/*"], []])("colours Spring Boot runs without classpath reso
   expect(session?.status).toBe("running");
   expect(ipc.runStart).toHaveBeenCalledWith(
     expect.objectContaining({ args: ["-Dspring.output.ansi.enabled=always", ...SERVER_LOG_VM_ARGS, ...args] }),
+    null,
     expect.anything(),
     expect.any(Number),
   );
@@ -242,6 +246,7 @@ it.each(["never", "detect", "always"])("preserves an explicit Spring Boot consol
   await startRun({ ...config, kind: "spring-boot", args });
   expect(ipc.runStart).toHaveBeenCalledWith(
     expect.objectContaining({ args: [...SERVER_LOG_VM_ARGS, ...args] }),
+    null,
     expect.anything(),
     expect.any(Number),
   );
@@ -259,7 +264,12 @@ it.each(["never", "detect", "always"])("preserves an explicit Spring Boot consol
 it("keeps plain Java runs with an explicit classpath free of Spring Boot options", async () => {
   const args = ["-cp", "lib/*", "a.Main"];
   await startRun({ ...config, args });
-  expect(ipc.runStart).toHaveBeenCalledWith(expect.objectContaining({ args }), expect.anything(), expect.any(Number));
+  expect(ipc.runStart).toHaveBeenCalledWith(
+    expect.objectContaining({ args }),
+    null,
+    expect.anything(),
+    expect.any(Number),
+  );
   expect(ipc.javaResolveLaunch).toHaveBeenCalledWith(
     "app",
     false,
@@ -300,6 +310,7 @@ it("adds the Spring Boot console option once when resolving the module classpath
     expect.objectContaining({
       args: ["-Dspring.output.ansi.enabled=always", ...SERVER_LOG_VM_ARGS, "-cp", "/p/app/target/classes", "a.Main"],
     }),
+    null,
     expect.anything(),
     expect.any(Number),
   );

@@ -7,6 +7,7 @@ import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, IconButton } from "@/ui";
 import { clock, restartedName } from "../shared/format";
 import { worded } from "../shared/hostWords";
+import { taskName, withNames } from "../shared/names";
 import { Note } from "../shared/ui";
 import { act, refreshFactory, refused, useFactory } from "../store";
 import { Synced } from "./Inspecting";
@@ -18,7 +19,6 @@ import styles from "./board.module.css";
 export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { host, resumed, projectId } = factory;
-  const started = useFactory((s) => s.started);
   const lost = !host.connected;
   const heldTask = resumed?.held[0];
   // The button that was pressed goes with its note: the keyboard goes on in what the tab shows.
@@ -45,24 +45,6 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
           <b>{tx("Another tool runs this project.")}</b> {tx("This board shows its work and changes nothing.")}
         </Note>
       )}
-      {started !== null && (
-        <Note
-          tone="success"
-          action={
-            <IconButton
-              icon="close"
-              size="small"
-              title="Dismiss"
-              onClick={() => useFactory.setState({ started: null })}
-            />
-          }
-        >
-          <b>{tx("The factory is running.")}</b>{" "}
-          {started === 1
-            ? tx("1 file was added in .openidea/factory/. Nothing else in the project changed.")
-            : tx`${started} files were added in .openidea/factory/. Nothing else in the project changed.`}
-        </Note>
-      )}
       {resumed && !lost && (
         <Note
           tone={resumed.held.length ? "warning" : "success"}
@@ -84,7 +66,7 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
           {resumed.held.length === 0
             ? tx("Nothing finished was lost.")
             : resumed.held.length === 1
-              ? tx`#${heldTask!} is held: it could not go on safely.`
+              ? tx`${taskName(heldTask!)} is held: it could not go on safely.`
               : tx`${resumed.held.length} tasks are held: they could not go on safely.`}
         </Note>
       )}
@@ -103,7 +85,7 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
           }
         >
           <b>{tx("The factory is paused.")}</b>{" "}
-          {factory.pausedReason ? worded(factory.pausedReason) : tx("Every step so far is saved.")}
+          {factory.pausedReason ? withNames(worded(factory.pausedReason)) : tx("Every step so far is saved.")}
         </Note>
       )}
     </div>

@@ -11,6 +11,7 @@ export const LATEST_COUNT = 5;
 export function activityText(e: JiraActivity): string {
   const who = e.author ?? tx("Someone");
   const to = e.to ?? "";
+  const from = e.from ?? "";
   switch (e.kind) {
     case "status":
       return tx`${who} moved it to ${to}`;
@@ -28,6 +29,16 @@ export function activityText(e: JiraActivity): string {
       const text = e.text ?? "";
       return text ? tx`${who} commented: ${text}` : tx`${who} commented`;
     }
+    case "priority":
+      return e.to ? tx`${who} set the priority to ${to}` : tx`${who} removed the priority`;
+    case "created":
+      return tx`${who} created it`;
+    case "attachment":
+      return e.to ? tx`${who} attached ${to}` : tx`${who} removed the attachment ${from}`;
+    case "link":
+      return e.to ? tx`${who} linked it to ${to}` : tx`${who} removed the link to ${from}`;
+    default:
+      return e.kind satisfies never;
   }
 }
 

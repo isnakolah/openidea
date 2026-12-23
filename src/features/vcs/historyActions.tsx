@@ -93,7 +93,7 @@ import {
   unshelve,
   unshelveSilently,
 } from "./shelf";
-import { currentRepo, currentRepoRoot, focusRepo, useVcs } from "./store";
+import { currentRepo, currentRepoRoot, focusRepo, knownRoots, useVcs } from "./store";
 import { refreshLogView } from "./logRefresh";
 import type { PatchDiffRequest } from "./patchDiff";
 
@@ -206,7 +206,7 @@ async function openCommitInBrowser(c: Commit) {
   const url = await remoteWebSource(currentRepo(), remote);
   const page = url ? commitWebUrl(url, c.id) : null;
   if (page) await openUrl(page);
-  else notifications().notify({ group: "vcs", level: "warning", title: `No web URL for remote '${remote}'` });
+  else notifications().notify({ group: "vcs", level: "info", title: `No web URL for remote '${remote}'` });
 }
 
 function withCommit(fn: (c: Commit) => unknown, allowReadOnly = false) {
@@ -310,7 +310,7 @@ export function registerHistoryActions(): () => void {
       run: async ({ arg }) => {
         const target = typeof arg === "string" ? parseCommitBookmark(arg) : null;
         if (target) {
-          if (target.repo && !useVcs.getState().roots.includes(target.repo)) {
+          if (target.repo && !knownRoots().includes(target.repo)) {
             const root = await call(commands.vcsOpenExternalLog(target.repo));
             openLogTab("external", root, "editor", [root]);
           }
@@ -413,7 +413,7 @@ export function registerHistoryActions(): () => void {
           repositories: goToRefRepositories(log),
         });
         if (rev && !(await goToRef(rev)))
-          notifications().notify({ group: "vcs", level: "warning", title: `'${rev}' was not found in the log` });
+          notifications().notify({ group: "vcs", level: "info", title: `'${rev}' was not found in the log` });
       },
     },
 

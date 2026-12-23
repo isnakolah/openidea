@@ -71,7 +71,7 @@ export const mentionsOf = (text: string): string[] => [
 /** A member's name as the person reads it: "Builder 2" by its role, a specialist's own name as it is. */
 export function memberWord(label: string): string {
   const [, role, number = ""] =
-    /^(Lead|Builder|Tester|Designer|Architect|Reviewer|Specialist)( \d+)?$/.exec(label) ?? [];
+    /^(Lead|Builder|Tester|Designer|Architect|Reviewer|Committer|Specialist)( \d+)?$/.exec(label) ?? [];
   return role ? tx(role) + number : label;
 }
 

@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { registerStatusItem } from "./contributions";
+import { resetStatusNews } from "./newsModel";
+import { clearNotifications, expireNotification, notify } from "./notificationStore";
+import { StatusNews } from "./StatusNews";
 import { overflowingStatusItems, StatusBar, type MeasuredStatusItem } from "./StatusBar";
+import styles from "./StatusBar.module.css";
 
 const m = (id: string, priority: number, width: number): MeasuredStatusItem => ({ id, priority, width });
 
@@ -108,5 +112,69 @@ describe("status bar overflow", () => {
     expect(mounts).toEqual({ caret: 1, encoding: 1, interpreter: 1 });
     disposers.forEach((d) => d());
     vi.unstubAllGlobals();
+  });
+});
+
+describe("a notice at the left", () => {
+  const item = (id: string) => document.querySelector<HTMLElement>(`footer > [data-status-item="${id}"]`)!;
+  const away = (id: string) => item(id).classList.contains(styles.away!);
+  let disposers: (() => void)[] = [];
+
+  const bar = () => {
+    const left = (id: string, priority: number) =>
+      registerStatusItem({
+        id,
+        align: "left",
+        priority,
+        component: () => <button type="button">{id}</button>,
+      });
+    disposers = [
+      left("editor.breadcrumbs", 0),
+      left("factory.crumbs", 1),
+      left("workbench.info", 5),
+      registerStatusItem({ id: "workbench.news", align: "left", priority: -100, component: StatusNews }),
+    ];
+    render(<StatusBar />);
+  };
+  afterEach(() => {
+    act(() => {
+      clearNotifications();
+      resetStatusNews();
+      disposers.forEach((d) => d());
+    });
+  });
+
+  it("stands first and takes the place of the path, which comes back when it leaves", () => {
+    bar();
+    const order = [...document.querySelectorAll<HTMLElement>("footer > [data-status-item]")];
+    expect(order.map((el) => el.dataset.statusItem)).toEqual([
+      "workbench.news",
+      "workbench.info",
+      "factory.crumbs",
+      "editor.breadcrumbs",
+    ]);
+    expect(away("workbench.news")).toBe(true);
+    expect(away("editor.breadcrumbs")).toBe(false);
+
+    act(() => void notify({ level: "warning", key: "limit", title: "Memory is at its limit" }));
+    expect(away("workbench.news")).toBe(false);
+    expect(away("editor.breadcrumbs")).toBe(true);
+    expect(away("factory.crumbs")).toBe(true);
+    expect(away("workbench.info")).toBe(false);
+
+    act(() => expireNotification("limit"));
+    expect(away("workbench.news")).toBe(true);
+    expect(away("editor.breadcrumbs")).toBe(false);
+    expect(away("factory.crumbs")).toBe(false);
+  });
+
+  it("leaves the path where it is while the keyboard is on it", async () => {
+    bar();
+    const crumb = screen.getByRole("button", { name: "editor.breadcrumbs" });
+    act(() => crumb.focus());
+    act(() => void notify({ level: "info", title: "Saved" }));
+    expect(away("editor.breadcrumbs")).toBe(false);
+    act(() => crumb.blur());
+    await vi.waitFor(() => expect(away("editor.breadcrumbs")).toBe(true));
   });
 });

@@ -377,7 +377,8 @@ async function startRemote(config: RunConfig, root: string, show?: boolean) {
       if (relay == null) return;
       [hostName, port] = ["127.0.0.1", relay];
     }
-    const launch = await javaAttachConfig({ name: config.name, module: t.module, hostName, port }, root);
+    const target = { name: config.name, module: t.module, hostName, port, runConfig: config };
+    const launch = await javaAttachConfig(target, root);
     // A listen relay accepts one debugger: rerunning listens again through the configuration.
     await startSession(launch, { runConfig: config, rerunnable: t.mode === "attach", show });
     return;
@@ -391,7 +392,7 @@ function browserUnavailable(name: string): boolean {
   if (!isRemoteWindow()) return false;
   notifications().notify({
     group: "run",
-    level: "warning",
+    level: "info",
     title: `“${name}” can't be debugged`,
     body: "JavaScript Debug isn't available in a remote project yet.",
   });
@@ -403,7 +404,7 @@ async function openDevTools(vmServiceUri: string) {
   if (isRemoteWindow()) {
     notifications().notify({
       group: "run",
-      level: "warning",
+      level: "info",
       title: "Flutter DevTools isn't available in a remote project yet",
     });
     return;
@@ -465,7 +466,7 @@ async function startConfig(arg: unknown) {
   let config: RunConfig | null = isRunConfig(input) ? input : null;
   if (!config) {
     if (!isTauri()) {
-      notifications().notify({ group: "run", level: "warning", title: "Debugging needs the desktop app" });
+      notifications().notify({ group: "run", level: "info", title: "Debugging needs the desktop app" });
       return;
     }
     const configs = (await call(commands.runConfigs())).filter((c) => c.debugAdapter);

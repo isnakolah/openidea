@@ -1,5 +1,5 @@
 /** What Health says about each kind of pattern, repair and rule: the host sends what they are and their values. */
-import { tx, useI18n } from "@/platform/i18n";
+import { t, tx, useI18n } from "@/platform/i18n";
 import type {
   HealthAbout,
   HealthFixKind,
@@ -7,20 +7,20 @@ import type {
   HealthRepairKind,
   HealthRule,
   HealthSuggestion,
-  Role,
 } from "@/platform/ipc";
-import { day, duration, now, when } from "../shared/format";
+import { capital, day, duration, now, when } from "../shared/format";
 import { dayStart, often, waited, weekday, type HealthTone } from "./healthNumbers";
 import { MANY, ROLES } from "./team";
 
 export const LOOKS: Record<HealthAbout["type"], { icon: string; tone: HealthTone }> = {
-  sameFailure: { icon: "undo", tone: "bad" },
-  sentBack: { icon: "undo", tone: "bad" },
-  stopped: { icon: "restart", tone: "bad" },
-  tool: { icon: "restart", tone: "bad" },
+  sameFailure: { icon: "undo", tone: "danger" },
+  sentBack: { icon: "undo", tone: "danger" },
+  stopped: { icon: "restart", tone: "danger" },
+  tool: { icon: "restart", tone: "danger" },
   waiting: { icon: "clock", tone: "info" },
-  asked: { icon: "lock", tone: "warn" },
-  refused: { icon: "lock", tone: "warn" },
+  asked: { icon: "lock", tone: "warning" },
+  refused: { icon: "lock", tone: "warning" },
+  leftOut: { icon: "undo", tone: "info" },
 };
 
 export const YES: Record<HealthFixKind, string> = {
@@ -29,15 +29,7 @@ export const YES: Record<HealthFixKind, string> = {
   member: "Add One",
   access: "Allow It",
   skill: "Turn It Off",
-};
-
-/** What is said once a suggestion was agreed to. */
-export const AGREED: Record<HealthFixKind, string> = {
-  check: "New tasks get this check from now on",
-  rule: "Whoever starts a task is told from now on",
-  member: "One more joins the team",
-  access: "This is allowed without asking from now on",
-  skill: "The skill is turned off",
+  ignore: "Add to .gitignore",
 };
 
 /** What removing a rule means for the work that comes. */
@@ -45,6 +37,7 @@ export function removedOf({ about }: HealthRule): string {
   if (about?.type === "asked") return tx("You are asked again from now on.");
   if (about?.type === "waiting") return tx("The team is as it was before.");
   if (about?.type === "sentBack" && about.skill !== null) return tx("The skill is turned on again.");
+  if (about?.type === "leftOut") return tx("It is not added to .gitignore any more.");
   return tx("It no longer applies to new tasks.");
 }
 
@@ -80,6 +73,8 @@ export function titleOf(about: HealthAbout): string {
       return tx("Asks again for what was declined");
     case "tool":
       return tx("The same tool keeps failing");
+    case "leftOut":
+      return tx("Left out of every commit");
   }
 }
 
@@ -124,6 +119,10 @@ export function causeOf({ about, tasks }: Pick<HealthSuggestion, "about" | "task
       return both(wanted(about.action, about.target), tx("It was declined every time, and each new agent asks again."));
     case "tool":
       return both(tx("Checks could not be run, although nothing was wrong with the work."), sentence(about.what));
+    case "leftOut":
+      return about.pattern.endsWith("/")
+        ? tx`Files land in \`${about.pattern}\` again and again. The Committer leaves them out each time, and they show as changes in every worktree.`
+        : tx`Files like \`${about.pattern}\` come up again and again. The Committer leaves them out each time, and they show as changes in every worktree.`;
   }
 }
 
@@ -168,7 +167,75 @@ export function proposalOf(about: HealthAbout): string {
       return tx("Tell every agent when it starts, so that it takes another way at once.");
     case "tool":
       return tx("Tell whoever starts a task to look at this first.");
+    case "leftOut":
+      return tx`Add \`${about.pattern}\` to \`.gitignore\`, as its own commit with the next task.`;
   }
+}
+
+/** What a yes puts in place, word for word where agents read it: the second line of a row and the marked block. */
+export function wordsOf({ about, told }: Pick<HealthSuggestion, "about" | "told">): string {
+  if (told !== null) return sentence(told);
+  switch (about.type) {
+    case "sameFailure":
+      return sentence(about.check);
+    case "waiting": {
+      const [more, many] = [capital(few(about.count + 1)), tx(MANY[about.role])];
+      return about.count === 1
+        ? tx`${more} ${many} can work at once. Now there is one.`
+        : tx`${more} ${many} can work at once. Now there are ${few(about.count)}.`;
+    }
+    case "asked": {
+      const { action, target } = about;
+      const who = tx(MANY[about.role]);
+      if (!isEdit(action)) return tx`${who} may ${doing(action)} \`${target}\` without asking.`;
+      return target.endsWith("/**")
+        ? tx`${who} may edit files under \`${target}\` without asking. Every other folder outside the task still needs your answer.`
+        : tx`${who} may edit \`${target}\` without asking. Everything else outside the task still needs your answer.`;
+    }
+    case "sentBack":
+      return about.skill === null ? proposalOf(about) : tx`The skill \`${about.skill}\` is not used any more.`;
+    default:
+      return proposalOf(about);
+  }
+}
+
+/** What kind of change that is. */
+export function changeOf({ about, fix }: Pick<HealthSuggestion, "about" | "fix">): string {
+  const paths = about.type === "sameFailure" ? about.paths.join(", ") : "";
+  switch (fix) {
+    case "check":
+      return paths ? tx`Adds a check to every new task in ${paths}` : tx("Adds a check to every new task");
+    case "rule":
+      return paths ? tx`Adds a rule for tasks in ${paths}` : tx("Adds a rule for every task");
+    case "member":
+      return tx("Changes the team");
+    case "access":
+      return tx("Changes a permission");
+    case "skill":
+      return tx("Turns a skill off");
+    case "ignore":
+      return tx("Adds one line to .gitignore");
+  }
+}
+
+/** What is said once a suggestion was agreed to. */
+export function agreedTo({ about, fix }: Pick<HealthSuggestion, "about" | "fix">): string {
+  if (fix === "check")
+    return about.type === "sameFailure" && about.paths.length > 0
+      ? tx("New tasks there get this check.")
+      : tx("The check is in every new task.");
+  if (about.type === "waiting") return tx`${capital(few(about.count + 1))} ${tx(MANY[about.role])} from now on.`;
+  if (about.type === "asked") {
+    const { action, target } = about;
+    const who = tx(MANY[about.role]);
+    if (!isEdit(action)) return tx`${who} ${doing(action)} ${target} without asking.`;
+    return target.endsWith("/**")
+      ? tx`${who} edit files under ${target.slice(0, -2)} without asking.`
+      : tx`${who} edit ${target} without asking.`;
+  }
+  if (about.type === "sentBack" && about.skill !== null) return tx`The skill ${about.skill} is turned off.`;
+  if (about.type === "leftOut") return tx`${about.pattern} goes into .gitignore with the next task.`;
+  return tx("Every agent reads it from the next task.");
 }
 
 /** What the evidence is a part of: "4 of 9 tasks". */
@@ -177,40 +244,13 @@ export function noteOf({ about, counted: { hits, of }, evidence }: HealthSuggest
     return inMinutes(evidence) ? tx("minutes waited, by day") : tx("how long they waited, by day");
   if (about.type === "asked") return tx`${of} asked, ${hits} allowed`;
   if (about.type === "refused") return tx`${of} asked, none allowed`;
+  if (about.type === "leftOut")
+    return `${t("factory.health.tasks", { count: hits })}, ${t("factory.health.commits", { count: of })}`;
   return tx`${hits} of ${of} tasks`;
 }
 
 const inMinutes = (evidence: HealthSuggestion["evidence"]) =>
   waited(Math.max(...evidence.map((e) => e.ms ?? 0), 0)).minutes;
-
-const ID: Record<Role, string> = {
-  lead: "leads",
-  builder: "builders",
-  tester: "testers",
-  designer: "designers",
-  architect: "architects",
-  reviewer: "reviewers",
-  specialist: "specialists",
-};
-
-/** The change as a line added to the settings, and which of them. The line itself reads the same in every language. */
-export function changeOf({ about, told }: HealthSuggestion): [line: string, place: string] {
-  if (told !== null) return [told, about.type === "sameFailure" ? inTasks(about.paths) : tx("every task")];
-  switch (about.type) {
-    case "waiting":
-      return [`${ID[about.role]} ${about.count + 1}`, tx`team, was ${about.count}`];
-    case "asked":
-      return [`allow ${ROLES[about.role]} ${about.action} ${about.target}`, tx("permissions")];
-    case "sentBack":
-      return [`${about.skill ?? ""}: off`, tx("skills")];
-    case "sameFailure":
-      return [`check: ${doing(about.check)}`, inTasks(about.paths)];
-    default:
-      return ["", ""];
-  }
-}
-
-const inTasks = (paths: readonly string[]) => (paths.length ? paths.join(", ") : tx("new tasks"));
 
 /** What a rule is called: the change it made, or the words of whoever wrote it. */
 export const ruleTitle = ({ about, title }: HealthRule) => (about ? proposalOf(about).replaceAll("`", "") : title);
@@ -238,15 +278,9 @@ export function metricOf({ about }: HealthRule): string {
     }
     case "tool":
       return tx("Tasks it failed in");
+    case "leftOut":
+      return tx`Tasks ${about.pattern} was left out of`;
   }
-}
-
-export function decidedBy({ atMs, by }: Pick<HealthRule, "atMs" | "by">): string {
-  const today = dayStart(atMs) === dayStart(now());
-  const date = day(atMs);
-  if (by === "You") return today ? tx("since today, decided by you") : tx`since ${date}, decided by you`;
-  if (by === "Lead") return today ? tx("since today, decided by the Lead") : tx`since ${date}, decided by the Lead`;
-  return today ? tx("since today, written down by the team") : tx`since ${date}, written down by the team`;
 }
 
 const inWeek = (ms: number) => ms >= dayStart(now(), -6);
@@ -279,6 +313,8 @@ export function frequency({
   times,
 }: Pick<HealthSuggestion, "about" | "averageMs" | "sinceMs" | "times">): string {
   const average = averageMs === null ? null : duration(averageMs);
+  // Looked for in a whole month.
+  if (about.type === "leftOut") return often(about.times);
   if (about.type === "waiting" && average !== null) return tx`${average} on average`;
   return inWeek(sinceMs) ? thisWeek(times) : inTwoWeeks(times);
 }
@@ -309,16 +345,23 @@ const REPAIRS: Record<Exclude<HealthRepairKind, "learned">, { title: string; tex
   recreated: { title: "A workspace was gone", text: "The factory made it anew from the task's branch." },
 };
 
-/** What happened, what was done about it, the record's own words for it and what they are. */
-export function repairWords(r: HealthRepair): { title: string; text: string; tech: string; note: string } {
+/** Why it happened where a lesson says so, what was done about it, the record's own words for it and what they are. */
+export function repairWords(r: HealthRepair): {
+  title: string;
+  text: string;
+  cause: string;
+  tech: string;
+  note: string;
+} {
   const { kind, detail, lesson, role, atMs } = r;
   if (kind === "learned" || lesson) {
-    const [, first = "", rest = ""] = /^(.*?[.!?])\s+(.*)$/s.exec(lesson?.text ?? "") ?? [];
     const { given = 0, cameBack = 0, text = "" } = lesson ?? {};
+    const [first = "", second = "", ...rest] = sentencesOf(text);
     const told = given === 1 ? tx("told in one task") : tx`told in ${given} tasks`;
     return {
-      title: (first || text).replace(/\.$/, ""),
-      text: rest,
+      title: first.replace(/\.$/, ""),
+      text: rest.length > 0 ? rest.join(" ") : second,
+      cause: rest.length > 0 ? second : "",
       tech: detail || tx("every task"),
       note:
         given === 0
@@ -338,7 +381,11 @@ export function repairWords(r: HealthRepair): { title: string; text: string; tec
   return {
     title: kind === "silent" && role && role !== "architect" ? tx`A ${tx(ROLES[role])} stopped answering` : tx(title),
     text: tx(text),
+    cause: "",
     tech: detail,
     note: kind === "silent" || kind === "crashed" || kind === "recreated" ? notes[kind] : tx("what it said"),
   };
 }
+
+/** "It broke. It was the clock. It is fixed." in three; a stop inside a name or a number ends nothing. */
+const sentencesOf = (text: string): string[] => text.match(/\S.*?(?:[.!?]+(?=\s|$)|$)/gs) ?? [];

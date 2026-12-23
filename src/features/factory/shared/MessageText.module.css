@@ -1,15 +1,45 @@
-/* The words of a message. One size throughout: weight, ink and space tell the parts apart. */
+/*
+ * One reading type for tickets, comments and messages: 8px between blocks, 16 before a heading and 4
+ * after it, a measure of 72 characters. Weight, ink and space tell the parts apart, never the size.
+ */
 .blocks {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   min-width: 0;
-  max-width: 640px;
   line-height: 18px;
+  overflow-wrap: break-word;
+}
+
+/* On a page that is read, not beside one. */
+.reading {
+  font-size: var(--fs-ui);
+  line-height: 20px;
+}
+
+.doc {
+  color: var(--fg);
+}
+
+:where(.blocks) :where(p, h3, h4, h5, h6, ul, ol, blockquote, pre) {
+  margin: 0;
+}
+
+.blocks > * + * {
+  margin-top: var(--space-2);
+}
+
+.blocks > .heading + * {
+  margin-top: var(--space-1);
+}
+
+.blocks > .heading:not(:first-child) {
+  margin-top: var(--space-4);
+}
+
+.blocks > :is(p, h3, h4, h5, h6, ul, ol, blockquote, .files) {
+  max-width: 72ch;
+  text-wrap: pretty;
 }
 
 .blocks p {
-  margin: 0;
   white-space: pre-wrap;
 }
 
@@ -20,15 +50,27 @@
   font-weight: 600;
 }
 
-.blocks > .heading {
-  margin-bottom: calc(-1 * var(--space-1));
+.heading {
+  font-size: inherit;
+  line-height: inherit;
 }
 
-.blocks > .heading:not(:first-child) {
-  margin-top: var(--space-1);
+/* The first lines alone: whole lines, whatever stands in them. */
+.start {
+  display: -webkit-box;
+  max-width: 72ch;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+  line-height: 20px;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
 }
 
 .blocks a,
+.start a,
 .link {
   color: var(--link);
   text-decoration: none;
@@ -36,6 +78,7 @@
 }
 
 .blocks a:hover,
+.start a:hover,
 .link:hover {
   text-decoration: underline;
 }
@@ -68,21 +111,28 @@
 .code,
 .name {
   font-family: var(--font-mono);
-  font-size: 0.92em;
+  font-size: min(1em, var(--fs-small));
   font-weight: 400;
+  /* Its letters sit differently in the line: they must not make it higher. */
+  line-height: 1;
   overflow-wrap: anywhere;
 }
 
+.code,
+.blocks pre {
+  --code-wash: color-mix(in srgb, var(--fg-strong) 7%, transparent);
+}
+
 /* What the writer marked as code; a name found in the text only changes its letters. */
-.washed {
-  margin-inline: 2px;
-  --code-wash: color-mix(in srgb, var(--fg) 7%, transparent);
-  border-radius: var(--radius-small);
+.code {
+  margin-inline: 4px;
+  padding-block: 1px;
+  border-radius: 3px;
   background: var(--code-wash);
   /* Side insets as shadows: a selection leaves inline padding unpainted. */
   box-shadow:
-    -2px 0 0 var(--code-wash),
-    2px 0 0 var(--code-wash);
+    -4px 0 0 var(--code-wash),
+    4px 0 0 var(--code-wash);
 }
 
 .name {
@@ -90,32 +140,54 @@
 }
 
 .blocks pre {
-  max-height: 288px;
-  margin: 0;
-  padding: 6px 8px;
+  max-width: 100%;
+  max-height: 444px;
+  padding: 6px 10px;
   overflow: auto;
-  border-radius: var(--radius-small);
-  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  border-radius: 6px;
+  background: var(--code-wash);
   font-family: var(--font-mono);
   font-size: var(--fs-small);
+  line-height: 18px;
+  overflow-wrap: normal;
+  white-space: pre;
+}
+
+.blocks pre:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.blocks pre > code {
+  font: inherit;
 }
 
 .blocks blockquote {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0 0 0 8px;
+  padding: 0 0 0 10px;
   border-left: 2px solid var(--border-strong);
   color: var(--fg-secondary);
+}
+
+.blocks blockquote > * + :not(footer) {
+  margin-top: var(--space-2);
+}
+
+.blocks blockquote > footer {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 18px;
 }
 
 .blocks hr {
   width: 100%;
   height: 1px;
-  margin: 0;
+  margin-bottom: 0;
   border: 0;
-  background: var(--border);
+  background: var(--border-content);
+}
+
+.blocks > hr:first-child {
+  margin-top: 0;
 }
 
 /* Lists */
@@ -123,51 +195,42 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .list > li {
-  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
-  padding-inline-start: 18px;
 }
 
-ol.list > li {
-  padding-inline-start: 22px;
-}
-
-/* A dot sits on the first line; a number is set in the column in front of it. */
-ul.list > li:not(:has(> .marker))::before {
-  position: absolute;
-  top: calc(0.75em - 2px);
-  inset-inline-start: 4px;
-  width: 4px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--fg-muted);
-  content: "";
-}
-
-ol.list > li:not(:has(> .marker))::before {
-  position: absolute;
-  inset-inline-start: 0;
-  color: var(--fg-secondary);
+/* The mark stands to the right in its column, so the words begin under each other. */
+.list > li:not(:has(> .marker))::before {
+  flex: none;
+  min-width: max(14px, var(--mark, 0px));
+  color: var(--fg-muted);
   font-variant-numeric: tabular-nums;
-  content: attr(data-number) ".";
+  text-align: right;
+  content: attr(data-mark);
+}
+
+.item {
+  flex: 1;
+  min-width: 0;
+}
+
+.item > * + * {
+  margin-top: var(--space-1);
 }
 
 .marker {
-  position: absolute;
-  top: calc(0.75em - 6px);
-  inset-inline-start: 0;
   display: flex;
+  flex: none;
   width: 12px;
   height: 12px;
+  margin-top: calc(0.75em - 6px);
+  margin-inline-start: 2px;
   --icon-color: currentColor;
 }
 
@@ -192,37 +255,9 @@ ol.list > li:not(:has(> .marker))::before {
   color: var(--warning);
 }
 
-/* Tables */
-.table {
-  overflow-x: auto;
-}
-
-.table table {
-  border-collapse: collapse;
-  font-size: var(--fs-small);
-}
-
-.table th,
-.table td {
-  padding: 3px 12px 3px 0;
-  overflow-wrap: normal;
-  text-align: start;
-  vertical-align: baseline;
-}
-
-.table th {
-  color: var(--fg-secondary);
-  font-weight: 600;
-}
-
-.table td {
-  border-top: 1px solid var(--border);
-}
-
 .unfold {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  align-self: flex-start;
   gap: var(--space-1);
   padding: 0;
   border: 0;
@@ -237,92 +272,79 @@ ol.list > li:not(:has(> .marker))::before {
   text-decoration: underline;
 }
 
-/* An attachment */
+/* Attachments */
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
 .file {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
   max-width: 100%;
   height: 24px;
-  margin: 2px 6px 2px 0;
   padding: 0 8px;
   border: 0;
   border-radius: var(--radius-small);
   background: var(--bg-button);
-  box-shadow: inset 0 0 0 1px var(--border-button);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
   color: var(--fg);
   font: inherit;
   font-size: var(--fs-small);
+  line-height: 18px;
   vertical-align: middle;
   --icon-color: var(--fg-muted);
 }
 
-.file > span {
+/* In a sentence the chips need room of their own; in a row the row gives it. */
+:is(p, td, th, b, em, del, footer) > .file {
+  margin: 2px;
+}
+
+.file > :first-child {
+  flex: none;
+}
+
+.fileName {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-button.file:hover {
-  background: var(--bg-hover);
-}
-
-/* Jira's and Azure DevOps' own words */
-.written {
-  gap: var(--space-1);
-  max-width: 72ch;
-  color: var(--fg);
-  line-height: 18px;
-  text-wrap: pretty;
-}
-
-.written .table {
-  max-width: 100%;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-}
-
-.written .table table {
-  width: 100%;
-  line-height: 16px;
-}
-
-.written .table th,
-.written .table td {
-  padding: 5px 10px;
-  font-variant-numeric: tabular-nums;
+.fileSize {
+  flex: none;
+  color: var(--fg-muted);
   white-space: nowrap;
 }
 
-.written .table th {
-  background: var(--bg-app);
+button.file:hover {
+  background: color-mix(in srgb, var(--bg-button) 94%, var(--fg-strong));
 }
 
-.written .table td:first-child {
-  color: var(--fg-strong);
+/* A long comment: its first words, and the rest that opens under them. */
+.doc > [data-mo-fold] {
+  margin-top: 0;
 }
 
-.written pre {
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-app);
-  line-height: 18px;
+.rest {
+  padding-top: var(--space-2);
 }
 
-.written blockquote {
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--bg-app);
+.fromHeading {
+  padding-top: var(--space-4);
 }
 
-.held {
+.blocks > .held {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 20px;
+  min-height: 22px;
+  margin-top: var(--space-1);
   font-size: var(--fs-small);
+  line-height: 18px;
 }
 
 .held > .link {

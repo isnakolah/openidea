@@ -47,6 +47,7 @@ import {
 import { useDistractionFree } from "../distractionFree";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { ProjectWindowRail } from "../ProjectWindowRail";
+import { AreaMotion } from "./areaMotion";
 import {
   anchorOf,
   hideToolWindow,
@@ -1557,6 +1558,8 @@ export function ToolWindowLayout({ editor }: { editor: ReactNode }) {
   const sync = () => {
     if (gridRef.current) syncTracks(gridRef.current, docked);
   };
+  const opened = useToolWindowLayout((s) => s.visible);
+  const loads = useToolWindowLayout((s) => s.layoutLoads);
   const frame = useStage((s) => s.frame);
   const stageLine = useStage((s) => s.line);
   useLayoutEffect(sync, [docked, sizes, maximized]);
@@ -1604,6 +1607,7 @@ export function ToolWindowLayout({ editor }: { editor: ReactNode }) {
         <SidePanel anchor="right" windows={windows} visible={visible} />
         {gap("bottom")}
         <SidePanel anchor="bottom" windows={windows} visible={visible} />
+        <AreaMotion grid={gridRef} shown={visible} opened={opened} loads={loads} />
         {stageLine && !maximized && <div className={styles.stageLine}>{createElement(stageLine)}</div>}
       </div>
       {rightStripe && stripeHandle("right")}

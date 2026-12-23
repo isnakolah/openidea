@@ -5,13 +5,15 @@ import { useTx } from "@/platform/i18n";
 import { registerKeyClaim } from "@/platform/keymap";
 import type { Decision, FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
 import { Button, Icon, tooltipAttrs } from "@/ui";
+import { mo, MotionGroup } from "@/ui/motion";
 import { notifications, writeInTalk } from "@/workbench/contributions";
 import { talkId } from "../place/context";
 import { answerDecision, inOrder, wantsWords } from "../shared/decide";
+import { taskName, withNames } from "../shared/names";
 import { CodeText, LinkedText } from "../shared/ui";
 import { loadTask, setDraft, useFactory } from "../store";
 import { openTask } from "../task/open";
-import { isFixed } from "./model";
+import { holdsNothing, isFixed } from "./model";
 import { isPutOff, laterIn, putOff, showWait, useWaits, waitsOf, type Wait } from "./waits";
 import styles from "./dock.module.css";
 
@@ -76,9 +78,13 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
           </button>
         )}
       </header>
-      <ul>
+      <MotionGroup as="ul" className={styles.list} when={[waits.map((w) => w.key).join(), at]}>
         {waits.map((w) => (
-          <li key={w.key} className={clsx(w.blocking ? styles.amber : styles.blue, w === shown && styles.open)}>
+          <li
+            key={w.key}
+            className={clsx(w.blocking ? styles.amber : styles.blue, w === shown && styles.open)}
+            {...mo(`wait:${w.key}`, "row", { size: true })}
+          >
             {w === shown ? (
               <Open wait={w} project={projectId} onLeave={move} onStay={() => void (moving.current = false)} />
             ) : (
@@ -90,7 +96,7 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
                   move();
                   useWaits.setState({ open: w.key });
                 }}
-                {...tooltipAttrs(w.question, undefined, true)}
+                {...tooltipAttrs(withNames(w.question, factory), undefined, true)}
               >
                 <i aria-hidden="true" />
                 {w.ref !== null && <code>{w.ref}</code>}
@@ -102,7 +108,7 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
             )}
           </li>
         ))}
-      </ul>
+      </MotionGroup>
     </section>
   );
 }
@@ -121,7 +127,7 @@ function Open({ wait, project, onLeave, onStay }: OpenProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [changed, setChanged] = useState(false);
   const { task, blocking, decision, need } = wait;
-  const heldRef = wait.ref ?? (decision?.blocks.length ? `#${decision.blocks[0]}` : null);
+  const heldRef = wait.ref ?? (decision?.blocks.length ? taskName(decision.blocks[0]!) : null);
   return (
     <div role="group" aria-labelledby={question} data-wait={wait.key}>
       <div className={styles.about}>
@@ -135,7 +141,9 @@ function Open({ wait, project, onLeave, onStay }: OpenProps) {
         <small
           {...tooltipAttrs(
             !blocking
-              ? tx("The work goes on without your answer")
+              ? decision && holdsNothing(decision)
+                ? tx("It is left out until you answer. The work goes on")
+                : tx("The work goes on without your answer")
               : heldRef === null
                 ? tx("The work cannot go on until you answer")
                 : tx`${heldRef} cannot go on until you answer`,
@@ -237,6 +245,8 @@ function Answers({ decision, later, onLeave, onStay }: AnswersProps) {
     opener.current = null;
   }, [writing]);
   const options = inOrder(decision.options);
+  // The file stays out until one of its answers is chosen, so there is nothing to put off or to add.
+  const only = holdsNothing(decision);
 
   const answer = async (option: string, note: string | null) => {
     if (busy) return;
@@ -282,12 +292,12 @@ function Answers({ decision, later, onLeave, onStay }: AnswersProps) {
           {o.label}
         </Button>
       ))}
-      {!options.some(wantsWords) && (
+      {!only && !options.some(wantsWords) && (
         <Button size="small" variant="ghost" data-answer={OWN} disabled={busy} onClick={() => setWriting(OWN)}>
           Other…
         </Button>
       )}
-      {later && (
+      {!only && later && (
         <Later
           onClick={() => {
             onLeave();

@@ -13,6 +13,8 @@ import { commands, type ProjectInfo, type RemoteTarget, type Settings } from "@/
 import { useProject } from "@/platform/project";
 import { usePlatform } from "@/platform/platformInfo";
 import { useRemote } from "@/platform/remote";
+import { publishWorkPlaces, registerTitleItem, type WorkPlace } from "./contributions";
+import { PLACE_WIDGET, RUN_LEAD_GROUP } from "./mainToolbar";
 import { useThemeOverride } from "./theme";
 import { customizeToolbarItems, gearMenuItems, TitleBar } from "./TitleBar";
 
@@ -408,5 +410,56 @@ describe("main toolbar action buttons", () => {
     } finally {
       useProject.setState(savedProject);
     }
+  });
+});
+
+describe("where Build and Run work", () => {
+  const widget = (id: string, priority: number, group?: string) =>
+    registerTitleItem({ id, align: "right", priority, group, component: () => <button type="button">{id}</button> });
+  const names = () => screen.getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label"));
+  const orders: WorkPlace = {
+    id: "project",
+    root: "/dev/orders",
+    ref: "orders",
+    title: "orders",
+    branch: "main",
+    task: null,
+    isProject: true,
+    order: 0,
+  };
+
+  it("stands between what else runs and Build, in one toolbar with them", () => {
+    const saved = useProject.getState();
+    useProject.setState({ project: { root: "/dev/orders", name: "orders" } as ProjectInfo });
+    disposers.push(
+      widget("run.widget", 0),
+      widget("build.project", -1),
+      widget(PLACE_WIDGET, -2),
+      widget("run.others", 0, RUN_LEAD_GROUP),
+      () => useProject.setState(saved),
+      () => publishWorkPlaces({ factory: false, tab: null, places: [] }),
+    );
+    publishWorkPlaces({ factory: true, tab: null, places: [orders] });
+    render(<TitleBar />);
+    const toolbar = screen.getByRole("toolbar", { name: "Build and run" });
+    expect([...toolbar.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "run.others",
+      PLACE_WIDGET,
+      "build.project",
+      "run.widget",
+    ]);
+    expect(names().at(-1)).toBe("IDE and Project Settings");
+  });
+
+  it("leaves the bar as it was without a factory", () => {
+    disposers.push(widget("run.widget", 0), widget("build.project", -1), widget("run.others", 0, RUN_LEAD_GROUP));
+    const { container } = render(<TitleBar />);
+    expect(screen.queryByRole("toolbar", { name: "Build and run" })).toBeNull();
+    const items = [...container.querySelectorAll("header > [data-title-item]")];
+    expect(items.map((el) => el.getAttribute("data-title-item"))).toEqual([
+      "run.others",
+      "build.project",
+      "run.widget",
+    ]);
   });
 });

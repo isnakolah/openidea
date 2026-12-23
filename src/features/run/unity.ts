@@ -101,7 +101,7 @@ export const unityTestType: RunConfigTypeContribution = {
 
 export async function showUnityAttach(config?: RunConfig): Promise<void> {
   if (!getAction("debug.attachUnity")) {
-    notifications().notify({ group: "run", level: "warning", title: "Debugger is not available" });
+    notifications().notify({ group: "run", level: "info", title: "Debugger is not available" });
     return;
   }
   await executeAction("debug.attachUnity", config);

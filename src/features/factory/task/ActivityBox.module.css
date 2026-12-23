@@ -1,3 +1,101 @@
+/* The bar at the bottom of the page's column */
+.chat {
+  flex: none;
+  min-width: 0;
+  border-top: 1px solid var(--border-content);
+}
+
+.dock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 8px 24px 12px;
+}
+
+/* Where it goes */
+.pills {
+  display: flex;
+  flex: none;
+  gap: var(--space-0-5);
+}
+
+.pill {
+  position: relative;
+  isolation: isolate;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.pill:hover {
+  background: var(--bg-toolbar-hover);
+}
+
+.pill[aria-pressed="true"] {
+  background: none;
+  color: var(--fg-strong);
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.mark {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-small);
+  background: var(--bg-toolbar-pressed);
+}
+
+/* What it is about */
+.attached {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  margin: 6px 6px 0;
+  padding: 0 2px 0 8px;
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  font-size: var(--fs-small);
+  --icon-color: var(--fg-muted);
+}
+
+.attached > svg,
+.attached > button {
+  flex: none;
+}
+
+.attached > strong {
+  flex: 0 1 auto;
+  min-width: 48px;
+  overflow: hidden;
+  color: var(--fg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attached > span {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Whom to ask */
 .mentions {
   position: absolute;

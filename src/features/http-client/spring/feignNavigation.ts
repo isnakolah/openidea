@@ -469,7 +469,7 @@ export async function navigateFeign(direction: "endpoint" | "clients", arg?: unk
     if (stale()) return;
     if (!complete)
       notifications().notify({
-        level: "warning",
+        level: "info",
         title: tx("The results may be incomplete"),
         key: "feign-navigation",
       });

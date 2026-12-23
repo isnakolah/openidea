@@ -25,16 +25,20 @@ import {
   toolbarGroupChevron,
 } from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
-import { useContributions, useWorkbenchSlots, type TitleItemContribution } from "./contributions";
+import { useContributions, useWorkbenchSlots, useWorkPlaces, type TitleItemContribution } from "./contributions";
 import { ErrorBoundary, Slot } from "./ErrorBoundary";
 import { MainMenu } from "./MainMenu";
 import {
+  BUILD_WIDGET,
   editableToolbar,
   entryAction,
   isActionEntry,
   NO_ICON,
+  PLACE_WIDGET,
   PROJECT_WIDGET,
   resolveToolbar,
+  RUN_LEAD_GROUP,
+  RUN_WIDGET,
   saveToolbar,
   SEARCH_ENTRY,
   toggleWidget,
@@ -65,6 +69,8 @@ import { isBusy, useBackgroundWork } from "./backgroundWork";
 
 /** Entries that make up the Checkout group when they stand side by side. */
 const CHECKOUT = new Set([PROJECT_WIDGET, VCS_WIDGET, "vcs.mergeRebase"]);
+/** Entries that make up the "Build and run" toolbar of a project with a factory. */
+const BUILD_AND_RUN = new Set([PLACE_WIDGET, BUILD_WIDGET, RUN_WIDGET]);
 
 export function orderTitleItems(items: Iterable<TitleItemContribution>) {
   const all = [...items];
@@ -85,7 +91,8 @@ export function TitleItem({ item }: { item: TitleItemContribution }) {
   );
 }
 
-export function ProjectButton() {
+/** `flat`: beside the branch without a tint around both, with the smaller arrow. */
+export function ProjectButton({ flat = false }: { flat?: boolean }) {
   const name = useProject((s) =>
     s.openingPath ? openingDisplayName(s.openingPath) : s.project?.displayName || s.project?.name,
   );
@@ -158,7 +165,7 @@ export function ProjectButton() {
           {label}
         </span>
         {/* A worktree is said by its branch's name, work in the background by the status bar. */}
-        <Icon name="chevron-down" size={16} className={clsx(styles.chevron, toolbarGroupChevron)} />
+        <Icon name="chevron-down" size={flat ? 12 : 16} className={clsx(styles.chevron, toolbarGroupChevron)} />
       </BarButton>
       {Popup ? (
         open && <Slot component={Popup} anchor={ref} onClose={() => setOpen(false)} />
@@ -172,7 +179,7 @@ export function ProjectButton() {
 const VCS_FALLBACK_ACTIONS = ["vcs.createRepository", "vcs.clone", "vcs.localHistory", "vcs.showLog"];
 
 /** "Version Control ▾" shown while no VCS widget is contributed (project without a repository). */
-export function VcsFallback() {
+export function VcsFallback({ flat = false }: { flat?: boolean }) {
   const gitOn = useGitEnabled();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
@@ -196,7 +203,7 @@ export function VcsFallback() {
         <span className={styles.widgetText} data-toolbar-label="">
           <T>Version Control</T>
         </span>
-        <Icon name="chevron-down" size={16} className={clsx(styles.chevron, toolbarGroupChevron)} />
+        <Icon name="chevron-down" size={flat ? 12 : 16} className={clsx(styles.chevron, toolbarGroupChevron)} />
       </BarButton>
       <Menu open={open} onClose={() => setOpen(false)} anchor={ref} items={items} aria-label="Version Control" />
     </>
@@ -285,12 +292,13 @@ function useToolbar() {
   const map = useContributions((s) => s.titleItems);
   const saved = useMainToolbarSettings();
   const shown = useMemo(() => resolveToolbar(saved, map.values()), [saved, map]);
+  const hidden = useMemo(() => editableToolbar(saved, map.values()).hidden, [saved, map]);
   const toggle = (id: string) => {
     const layout = editableToolbar(saved, map.values());
     const side = map.get(id)?.align ?? (id === SEARCH_ENTRY ? "right" : "left");
     void saveToolbar(toggleWidget(layout, id, side));
   };
-  const menu = customizeToolbarItems(shown, saved?.hidden ?? [], map, toggle, () => void saveToolbar(null));
+  const menu = customizeToolbarItems(shown, hidden, map, toggle, () => void saveToolbar(null));
   return { map, shown, menu };
 }
 
@@ -336,16 +344,24 @@ function GearButton({ customize }: { customize: MenuItem[] }) {
 }
 
 /** One main toolbar entry: a built-in widget, a contributed one or an added action. */
-function ToolbarEntry({ id, items }: { id: string; items: ReadonlyMap<string, TitleItemContribution> }) {
+function ToolbarEntry({
+  id,
+  items,
+  flat,
+}: {
+  id: string;
+  items: ReadonlyMap<string, TitleItemContribution>;
+  flat: boolean;
+}) {
   const actions = useActions((s) => s.actions);
   const iconSize = useChromeIconSize();
   const action = isActionEntry(id) ? actions.get(entryAction(id)) : undefined;
   const icon = useEntryIcon(useMainToolbarSettings()?.icons?.[id], action?.icon ?? NO_ICON);
-  if (id === PROJECT_WIDGET) return <ProjectButton />;
+  if (id === PROJECT_WIDGET) return <ProjectButton flat={flat} />;
   const item = items.get(id);
-  // An item that sits in a group (Build in Run) is shown by that group's control.
+  // An item that sits in a group is shown by that group.
   if (item) return item.group ? null : <TitleItem item={item} />;
-  if (id === VCS_WIDGET) return <VcsFallback />;
+  if (id === VCS_WIDGET) return <VcsFallback flat={flat} />;
   if (!action) return null;
   return (
     <div className={styles.tools}>
@@ -403,6 +419,8 @@ export function TitleBar({
   const showMainMenu = frameless || isWebMode();
   const windowButtons = usePlatform((s) => s.windowButtons);
   const { map, shown, menu } = useToolbar();
+  const factory = useWorkPlaces((s) => s.factory);
+  const tx = useTx();
   const [menuExpanded, setMenuExpanded] = useState(false);
   const separateMenu = useProject((s) => s.settings?.appearance?.mainMenuStyle === "toolbar");
   const [bar, setBar] = useState<HTMLElement | null>(null);
@@ -419,6 +437,7 @@ export function TitleBar({
   const captionsAtRight = frameless && captionButtons(windowButtons, "right", dialog).length > 0;
   const className = clsx(
     styles.bar,
+    factory && styles.factory,
     overlay && styles.overlay,
     frameless && styles.frameless,
     !menuRow && captionsAtLeft && styles.captionsAtLeft,
@@ -444,23 +463,40 @@ export function TitleBar({
         {frameless && <WindowControls side="right" />}
       </header>
     );
-  const entry = (id: string) => <ToolbarEntry key={id} id={id} items={map} />;
-  // The project, its branch and a merge in progress read as one thing: the Checkout group.
+  const entry = (id: string) => <ToolbarEntry key={id} id={id} items={map} flat={factory} />;
+  const runLead = [...map.values()].filter((i) => i.group === RUN_LEAD_GROUP).sort((a, b) => a.priority - b.priority);
+  // The project, its branch and a merge in progress read as one thing: the Checkout group. Where
+  // Build and Run work stands before them, after what else runs.
   const entries = (ids: readonly string[]) => {
     const out: ReactNode[] = [];
     for (let i = 0; i < ids.length; i++) {
-      if (!CHECKOUT.has(ids[i]!)) {
+      const kind = [CHECKOUT, BUILD_AND_RUN].find((set) => set.has(ids[i]!));
+      if (!kind) {
         out.push(entry(ids[i]!));
         continue;
       }
       const run: string[] = [];
-      while (i < ids.length && CHECKOUT.has(ids[i]!)) run.push(ids[i++]!);
+      while (i < ids.length && kind.has(ids[i]!)) run.push(ids[i++]!);
       i--;
+      if (kind === BUILD_AND_RUN) {
+        const parts = [
+          ...(run.includes(RUN_WIDGET) ? runLead.map((item) => <TitleItem key={item.id} item={item} />) : []),
+          ...run.map(entry),
+        ];
+        if (!factory) out.push(...parts);
+        else
+          out.push(
+            <div key={`run:${run[0]}`} role="toolbar" aria-label={tx("Build and run")} className={styles.buildAndRun}>
+              {parts}
+            </div>,
+          );
+        continue;
+      }
       out.push(
-        <ToolbarGroup key={`checkout:${run[0]}`} aria-label="Checkout" className={styles.checkout}>
+        <ToolbarGroup key={`checkout:${run[0]}`} aria-label="Checkout" className={styles.checkout} flat={factory}>
           {run.map((id, n) => (
             <Fragment key={id}>
-              {n > 0 && <ToolbarGroupDivider />}
+              {n > 0 && !factory && <ToolbarGroupDivider />}
               {entry(id)}
             </Fragment>
           ))}

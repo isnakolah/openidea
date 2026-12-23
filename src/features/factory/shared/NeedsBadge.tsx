@@ -3,17 +3,20 @@ import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { create } from "zustand";
+import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { Decision, DecisionKind, DecisionOption } from "@/platform/ipc";
 import { Button, Icon, IconButton, Popup, tooltipAttrs } from "@/ui";
 import { PopupDocument } from "@/ui/popupDocument";
 import { notifications } from "@/workbench/contributions";
 import { ErrorBoundary } from "@/workbench/ErrorBoundary";
-import { isFixed } from "../board/model";
+import { holdsNothing, isFixed } from "../board/model";
 import { setDraft, useFactory } from "../store";
 import { answerDecision, inOrder, wantsWords } from "./decide";
 import { duration, useNow } from "./format";
+import { ProofTag } from "./Message";
 import styles from "./NeedsBadge.module.css";
+import { withNames } from "./names";
 import { LinkedText, TaskRef } from "./ui";
 import { inOneVoice } from "./voice";
 
@@ -96,7 +99,7 @@ export function NeedsBadge({ decision, variant = "card" }: NeedsBadgeProps) {
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") e.stopPropagation();
       }}
-      {...tooltipAttrs(inOneVoice(decision.question), undefined, true)}
+      {...tooltipAttrs(withNames(inOneVoice(decision.question)), undefined, true)}
     >
       <Icon name="bell" size={icon ? 14 : 12} />
       {!icon && <span>{label}</span>}
@@ -178,7 +181,7 @@ function Question({ decision: asked, anchor }: Asked) {
       : null;
   const options = inOrder(decision.options);
   const words = options.find((o) => o.id === writing);
-  const question = inOneVoice(decision.question);
+  const question = withNames(inOneVoice(decision.question));
   return (
     <Popup
       open
@@ -198,7 +201,16 @@ function Question({ decision: asked, anchor }: Asked) {
           </span>
         )}
         <span className={styles.title}>{card?.title ?? (task === null ? factory?.title : null)}</span>
-        <span className={styles.waited}>{tx`waits ${duration(now - decision.askedMs)}`}</span>
+        {holdsNothing(decision) ? (
+          <span
+            className={styles.free}
+            {...tooltipAttrs(tx("It is left out until you answer. The work goes on"), undefined, true)}
+          >
+            {tx("Not blocking")}
+          </span>
+        ) : (
+          <span className={styles.waited}>{tx`waits ${duration(now - decision.askedMs)}`}</span>
+        )}
         <IconButton icon="close" size="small" title="Close" onClick={close} />
       </div>
       {changed && (
@@ -219,6 +231,42 @@ function Question({ decision: asked, anchor }: Asked) {
         <p>
           <b>{tx("The Lead suggests:")}</b> <LinkedText>{decision.recommendation}</LinkedText>
         </p>
+      )}
+      {decision.impact.length > 0 && (
+        <ul className={styles.impact}>
+          {decision.impact.map((line) => (
+            <li key={line}>
+              <LinkedText>{line}</LinkedText>
+            </li>
+          ))}
+        </ul>
+      )}
+      {decision.proof.length > 0 && (
+        <div
+          className={styles.proof}
+          onClickCapture={(e) => {
+            // What it opens would be under the question.
+            if ((e.target as Element).closest("button:enabled")) close();
+          }}
+        >
+          {decision.proof.map((p) => (
+            <ProofTag key={p.digest} proof={p} />
+          ))}
+        </div>
+      )}
+      {decision.diff && task !== null && (
+        <Button
+          size="small"
+          variant="ghost"
+          className={styles.change}
+          disabled={factory?.host.connected === false}
+          onClick={() => {
+            close();
+            void executeAction("factory.changes.proposal", { task, decision: decision.id });
+          }}
+        >
+          Show What It Changes
+        </Button>
       )}
       {off && <p role="status">{off}</p>}
       {words ? (
@@ -241,7 +289,7 @@ function Question({ decision: asked, anchor }: Asked) {
               disabled={busy || off !== null}
               onClick={() => (wantsWords(o) ? setWriting(o.id) : void choose(o, null))}
             >
-              {o.label}
+              {withNames(o.label)}
             </Button>
           ))}
         </div>
@@ -306,7 +354,7 @@ function Words({ decision, option, busy, onSend, onCancel }: WordsProps) {
       )}
       <div className={styles.answers}>
         <Button type="submit" size="small" variant="primary" disabled={busy}>
-          {option.label}
+          {withNames(option.label)}
         </Button>
         <Button size="small" variant="ghost" onClick={onCancel}>
           Cancel

@@ -19,8 +19,11 @@ import { writeToLead } from "../place/Conversation";
 import { LEAD_ROW } from "../place/rows";
 import { TEAM_TAB } from "../place/source";
 import { ALL_LIVE } from "../place/views";
+import { isSettingUp, onBegun, putAway } from "../setup/page/begun";
+import { useSetup } from "../setup/store";
 import { act, useFactory } from "../store";
 import { BoardEditor } from "./Board";
+import { focusCard } from "./menu";
 import { isFixed, NO_FILTER } from "./model";
 import { startAnnouncing } from "./notify";
 import { PlanEditor } from "./Plan";
@@ -35,6 +38,7 @@ import { TeamEditor } from "./Team";
 import { keepKept } from "./kept";
 import { useTeamView } from "./teamView";
 import { usePlanView } from "./planView";
+import { keepUpdatedSaid } from "./updated";
 import { keepSeen, markSeen, readOutside } from "./updates";
 import { setView, viewOf } from "./view";
 import { openWorkView, registerWorkView } from "./workViews";
@@ -51,15 +55,22 @@ function keepContext(): () => void {
     // Work then says why, and offers to try again.
     setContext("factoryUnread", factory === undefined && unread !== null);
     if (factory !== undefined) setContext("factoryOpen", factory !== null);
+    // On its way to a factory: Work shows the setup.
+    setContext("factorySetup", factory === null && isSettingUp());
   };
   follow();
   const off = useFactory.subscribe(
     (s, before) => (s.factory !== before.factory || s.unread !== before.unread) && follow(),
   );
+  const offSetup = useSetup.subscribe((s, before) => s.setup !== before.setup && follow());
+  const offBegun = onBegun(follow);
   return () => {
     off();
+    offSetup();
+    offBegun();
     setContext("factoryOpen", false);
     setContext("factoryUnread", false);
+    setContext("factorySetup", false);
   };
 }
 
@@ -76,6 +87,7 @@ export function activateBoard(): () => void {
       singleton: true,
       keepAlive: true,
       pinnedByDefault: true,
+      onClose: putAway,
     }),
     registerEditorKind({
       kind: PLAN,
@@ -133,9 +145,14 @@ export function activateBoard(): () => void {
         category: "Software Factory",
         icon: "board-columns",
         keywords: ["board", "cards", "tasks", "kanban", "software factory"],
-        when: "factoryOpen || factoryKept || factoryUnread",
-        keyWhen: "factoryOpen || factoryKept || factoryUnread",
-        run: () => openWorkView("board"),
+        when: "factoryOpen || factoryKept || factoryUnread || factorySetup",
+        keyWhen: "factoryOpen || factoryKept || factoryUnread || factorySetup",
+        // `{ task }`: with the keyboard on that card.
+        run: async ({ arg }) => {
+          await openWorkView("board");
+          const task = (arg as { task?: unknown } | undefined)?.task;
+          if (typeof task === "number") focusCard(task);
+        },
       },
       {
         id: "factory.board.done",
@@ -326,6 +343,7 @@ export function activateBoard(): () => void {
     keepKept(),
     keepSeen(),
     startAnnouncing(),
+    keepUpdatedSaid(),
     useI18n.subscribe(notifyTabTitlesChanged),
   ];
   return () => disposers.reverse().forEach((d) => d());

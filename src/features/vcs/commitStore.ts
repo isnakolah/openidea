@@ -20,7 +20,7 @@ import { gitPersonKey, readConfiguredGitIdentity } from "./gitIdentity";
 import { stagingAreaOn } from "./staging";
 import { currentPlan } from "./commitSelection";
 import { loadCommitInclusion, saveCommitInclusion } from "./commitInclusionStorage";
-import { useVcs, vcsKindOf } from "./store";
+import { useVcs, vcsKindOf, type VcsState } from "./store";
 
 export type AmendPreview =
   | { root: string; status: "loading" }
@@ -304,6 +304,9 @@ export function rememberMessage(message: string, root = useVcs.getState().root) 
   }
 }
 
+/** What a draft belongs to: the project, or the worktree that is shown instead of it. */
+const draftRoot = (s: Pick<VcsState, "root" | "place"> = useVcs.getState()) => s.place?.repo ?? s.root;
+
 const draftKey = (root: string, list: string) =>
   list === DEFAULT_LIST_ID
     ? `openidea.vcs.commitDraft:${root}`
@@ -333,10 +336,12 @@ function writeDraft(root: string, list: string, text: string | null) {
 
 const authorKey = (root: string, list: string) => `openidea.vcs.commitAuthor:${JSON.stringify([root, list])}`;
 
-function defaultCommitAuthor(root: string, list: string): CommitAuthorDetails {
+function defaultCommitAuthor(list: string): CommitAuthorDetails {
   const changelists = useChangelists.getState();
   const source =
-    changelists.root === root ? changelists.state.lists.find((item) => item.id === list)?.appliedCommit : null;
+    changelists.root === useVcs.getState().root
+      ? changelists.state.lists.find((item) => item.id === list)?.appliedCommit
+      : null;
   return source && source.kind !== "revert"
     ? {
         author: source.author ?? "",
@@ -347,7 +352,7 @@ function defaultCommitAuthor(root: string, list: string): CommitAuthorDetails {
 
 function savedCommitAuthor(root: string | null, list: string): CommitAuthorDetails {
   if (!root) return DEFAULT_COMMIT_AUTHOR;
-  const defaults = defaultCommitAuthor(root, list);
+  const defaults = defaultCommitAuthor(list);
   try {
     const saved = JSON.parse(
       localStorage.getItem(authorKey(root, list)) ?? "null",
@@ -367,7 +372,7 @@ function savedCommitAuthor(root: string | null, list: string): CommitAuthorDetai
 
 export function setCommitAuthor(update: Partial<CommitAuthorDetails>) {
   const { author, authorDate, amend, messageChangelist } = useCommit.getState();
-  const root = useVcs.getState().root;
+  const root = draftRoot();
   const details = { author, authorDate, ...update };
   useCommit.setState(details);
   if (root && !amend) saveCommitAuthor(root, messageChangelist, details);
@@ -376,7 +381,7 @@ export function setCommitAuthor(update: Partial<CommitAuthorDetails>) {
 function saveCommitAuthor(root: string, list: string, details: CommitAuthorDetails) {
   try {
     const key = authorKey(root, list);
-    const defaults = defaultCommitAuthor(root, list);
+    const defaults = defaultCommitAuthor(list);
     if (details.author !== defaults.author || details.authorDate !== defaults.authorDate)
       localStorage.setItem(key, JSON.stringify(details));
     else localStorage.removeItem(key);
@@ -404,7 +409,7 @@ export function flushDraft() {
 }
 
 function scheduleDraft() {
-  const root = useVcs.getState().root;
+  const root = draftRoot();
   const list = useCommit.getState().messageChangelist;
   const text = draftText();
   if (!root || text === null) return;
@@ -415,10 +420,10 @@ function scheduleDraft() {
 }
 
 function changelistMessage() {
-  const root = useVcs.getState().root;
+  const root = draftRoot();
   const list = useCommit.getState().messageChangelist;
   const changelists = useChangelists.getState();
-  if (!root || changelists.root !== root || stagingAreaOn()) return null;
+  if (!root || changelists.root !== useVcs.getState().root || stagingAreaOn()) return null;
   if (pendingDraft?.root === root && pendingDraft.list === list) return null;
   if (readDraft(root, list) !== null) return null;
   const entry = changelists.state.lists.find((item) => item.id === list);
@@ -448,7 +453,8 @@ let amendRequest = 0;
  * Amend is unchecked again, unless the amend message was edited meanwhile).
  */
 export async function setAmend(on: boolean, target: EarlierAmend | null = null) {
-  const { root: project, roots } = useVcs.getState();
+  const { roots } = useVcs.getState();
+  const drafted = draftRoot();
   // The original commit is unambiguous only in a single root.
   const previewRoot = roots.length === 1 ? roots[0]! : null;
   if (on && target && previewRoot !== target.root) return;
@@ -482,7 +488,7 @@ export async function setAmend(on: boolean, target: EarlierAmend | null = null) 
     if (data) scheduleDraft();
     return;
   }
-  const current = () => request === amendRequest && useCommit.getState().amend && useVcs.getState().root === project;
+  const current = () => request === amendRequest && useCommit.getState().amend && draftRoot() === drafted;
   let head = target?.commit;
   let messages = head ? [head.message] : [];
   if (!head) {
@@ -592,12 +598,12 @@ export function typedCommitMessage(): string | null {
 
 export function captureCommitDraft() {
   const { message, messageChangelist: list } = useCommit.getState();
-  return { root: useVcs.getState().root, list, message, text: draftText() };
+  return { root: draftRoot(), list, message, text: draftText() };
 }
 
 /** Takes the message from Undo Commit into the list receiving its restored changes. */
 export function setChangelistDraft(list: string, message: string) {
-  const root = useVcs.getState().root;
+  const root = draftRoot();
   if (!root) return;
   flushDraft();
   writeDraft(root, list, message);
@@ -714,7 +720,7 @@ export function installCommitMessages(): () => void {
     };
   };
   const syncChangelist = () => {
-    const root = useVcs.getState().root;
+    const root = draftRoot();
     const list = includedChangelist();
     if (!root || list === useCommit.getState().messageChangelist) return;
     flushDraft();
@@ -743,10 +749,10 @@ export function installCommitMessages(): () => void {
       s.excludedStagedRepos === prev.excludedStagedRepos
     )
       return;
-    const root = useVcs.getState().root;
+    const root = draftRoot();
     if (root) saveCommitInclusion(root, target(), s);
   });
-  const initialRoot = useVcs.getState().root;
+  const initialRoot = draftRoot();
   if (initialRoot) {
     const current = useCommit.getState();
     const empty =
@@ -800,17 +806,18 @@ export function installCommitMessages(): () => void {
     window.addEventListener("blur", onHide);
   }
   const offVcs = useVcs.subscribe((s, prev) => {
-    if (s.root !== prev.root) {
+    const root = draftRoot(s);
+    if (root !== draftRoot(prev)) {
       flushDraft();
       keptMessage = null;
       appliedMessage = null;
-      const inclusion = loadCommitInclusion(s.root, target());
+      const inclusion = loadCommitInclusion(root, target());
       const list = includedChangelist(inclusion.checks);
       displayCommitDraft({
         ...resetAmendDraft(),
-        ...savedCommitAuthor(s.root, list),
+        ...savedCommitAuthor(root, list),
         messageChangelist: list,
-        message: s.root ? savedDraft(s.root, list) : "",
+        message: root ? savedDraft(root, list) : "",
         fixupTarget: null,
         checks: inclusion.checks,
         excludedStagedRepos: inclusion.excludedStagedRepos,

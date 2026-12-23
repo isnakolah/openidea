@@ -7,6 +7,7 @@ import type { DesignBook, DesignComment, DesignFrame, DesignPage, TaskCard, Task
 import { Button, Icon, Input, tooltipAttrs } from "@/ui";
 import { askLeadAbout } from "../board/leadAsk";
 import { clock, day, now } from "../shared/format";
+import { taskName, withNames } from "../shared/names";
 import { setDraft, useFactory } from "../store";
 import { mediaSource, useProof } from "../task/proof";
 import { Composer } from "./Composer";
@@ -243,6 +244,12 @@ function Notes({ notes }: { notes: readonly DesignComment[] }) {
 // ---------------------------------------------------------------------------
 // Brief
 
+/** The task a design came from, by the ticket it has when its card is not known here. */
+function cameFrom(task: number, detail: TaskDetail | undefined): string {
+  const name = taskName(task);
+  return name === `#${task}` ? (detail?.ticket?.key ?? detail?.card.ticket ?? name) : name;
+}
+
 export function BriefStage({
   measured,
   scale,
@@ -254,7 +261,6 @@ export function BriefStage({
   const tx = useTx();
   const sketch = sketchOf(book, page);
   const lines = detail ? briefOf(detail) : [];
-  const ticket = detail?.ticket?.key ?? detail?.card.ticket;
   return (
     <Stage
       measured={measured}
@@ -264,20 +270,18 @@ export function BriefStage({
       words={
         <>
           <h3>{tx("Brief")}</h3>
-          {detail?.goal && <p>{detail.goal}</p>}
+          {detail?.goal && <p>{withNames(detail.goal)}</p>}
           {lines.length > 0 && (
             <ul>
               {lines.map((line) => (
-                <li key={line}>{line}</li>
+                <li key={line}>{withNames(line)}</li>
               ))}
             </ul>
           )}
           {page.task === null ? (
             <p>{tx("No task asked for this design. It was started in the design book.")}</p>
           ) : (
-            <span className={styles.from}>
-              {ticket ? tx`From #${page.task} and ${ticket}` : tx`From #${page.task}`}
-            </span>
+            <span className={styles.from}>{tx`From ${cameFrom(page.task, detail)}`}</span>
           )}
         </>
       }

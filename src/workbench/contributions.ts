@@ -23,5 +23,20 @@ export * from "./contributions/browserActivity";
 export * from "./contributions/browserPages";
 export * from "./contributions/stage";
 export * from "./contributions/place";
+export * from "./contributions/workPlaces";
 export * from "./contributions/talk";
 export * from "./contributions/agents";
+
+type NoticeWords = (text: string) => string;
+let words: NoticeWords | null = null;
+
+/** Says the backend's own sentences in the person's language, several in one text too; any other text as it is. */
+export function provideNoticeWords(say: NoticeWords): () => void {
+  words = say;
+  return () => {
+    if (words === say) words = null;
+  };
+}
+
+/** `text` of a backend notice in the words a feature provided; as it is when none knows it. */
+export const noticeWords: NoticeWords = (text) => words?.(text) ?? text;

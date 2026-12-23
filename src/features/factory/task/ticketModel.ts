@@ -8,7 +8,6 @@ import type {
   JiraIssue,
   JiraStatus,
   MirrorPullRequest,
-  TaskComment,
   TaskDetail,
   TaskState,
 } from "@/platform/ipc";
@@ -61,18 +60,24 @@ function withoutCriteria({ description, sections, acceptance }: JiraIssue): stri
   return [...lines.slice(0, from), ...(to < 0 ? [] : lines.slice(to))].join("\n").trim();
 }
 
-/** What Jira's text shows as a picture needs Jira's sign-in, so it is a link to the attachment. */
-function withFiles(text: string, { attachments }: JiraDossier, as: "link" | "file" = "link"): string {
+/** A picture or file in the text needs Jira's sign-in, so it is shown by its name and opens in Jira. */
+function withFiles(text: string, { attachments }: JiraDossier): string {
   return text.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (whole, alt: string, src: string) => {
     if (/^https?:/i.test(src)) return whole;
     const file = attachments.find((a) => a.filename === src);
     if (!file) return `*${alt || src}*`;
     const url = file.url.replace(/[\s()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
-    return `${as === "file" ? "!" : ""}[${alt || src}](${url})`;
+    return `![${alt || src}](${url})`;
   });
 }
 
 export const descriptionOf = (dossier: JiraDossier) => withFiles(withoutCriteria(dossier.issue), dossier);
+
+/** The people around a ticket by their login, for the mentions in its texts. */
+export function peopleOf({ issue, comments }: JiraDossier): ReadonlyMap<string, string> {
+  const people = [issue.assignee, issue.reporter, ...comments.map((c) => c.author)];
+  return new Map(people.flatMap((p) => (p?.name ? [[p.name, p.displayName] as const] : [])));
+}
 
 interface Criterion {
   text: string;
@@ -110,17 +115,9 @@ interface CommentTools {
   askLead?: (comment: JiraComment) => void;
 }
 
-/** What the task knows of a comment on its ticket: what the team does about it and what it asks. */
-export const recordOf = (task: TaskDetail | null, c: JiraComment): TaskComment | undefined =>
-  task?.comments?.find((r) => r.source === "jira" && r.text && (r.id === `jira:${c.id}` || r.url === c.url));
-
 /** A comment that shows under the one it answers, in the task's record of that. */
 const isReply = (task: TaskDetail | null, c: JiraComment) =>
   !!task?.comments?.some((r) => r.source === "jira" && r.replies.some((reply) => reply.id === `jira:${c.id}`));
-
-/** The person's own comments that wait to be posted. */
-export const waitingComments = (task: TaskDetail | null): TaskComment[] =>
-  task?.comments?.filter((r) => r.source === "jira" && !r.text && r.draft) ?? [];
 
 /** The files Jira has that no text on the page links to. */
 export function looseFiles({ issue, comments, attachments }: JiraDossier): JiraDossier["attachments"] {
@@ -178,7 +175,7 @@ export function commentCards(dossier: JiraDossier, tools: CommentTools): Comment
       whenMs: jiraTime(c.created),
       ref: { label: tools.ticket, tip: tx`Written in Jira, on ${tools.ticket}`, open: () => tools.openJira(c.url) },
       tag: asksMe && !mine(c) ? { label: tx("Mentions you"), tone: "info" } : null,
-      body: withFiles(c.markdown, dossier, "file"),
+      body: withFiles(c.markdown, dossier),
       replies: [],
       state,
       reply: tools.reply && !mine(c) ? () => tools.reply!(c) : undefined,
@@ -189,23 +186,6 @@ export function commentCards(dossier: JiraDossier, tools: CommentTools): Comment
     return [view];
   });
 }
-
-/** What the box gets when the person answers a comment: Jira tells whoever is named this way. */
-export const mentionOf = (comment: JiraComment): string => {
-  const { author } = comment;
-  if (!author) return "";
-  return author.name ? `[~${author.name}] ` : `${author.displayName}: `;
-};
-
-/** A comment as the team is told about it. The link says which one it was. */
-export const forTheTeam = (comment: JiraComment, ticket: string): string => {
-  const who = comment.author?.displayName ?? "Someone";
-  const quoted = comment.markdown
-    .split("\n")
-    .map((line) => `> ${line}`)
-    .join("\n");
-  return `@Lead ${who} commented on [${ticket}](${comment.url}):\n${quoted}`;
-};
 
 const THREAD: Record<AdoThreadStatus, string> = {
   active: "Active",
@@ -251,6 +231,6 @@ export function threadCard(
     })),
     state: isOpen(thread) ? { label, tone: "info" } : { label, tone: "ok" },
     reply,
-    more: [{ id: "open", label: tx("Open in Azure DevOps"), run: () => open(thread.webUrl) }],
+    more: [{ id: "open", label: tx("Open on the Pull Request"), run: () => open(thread.webUrl) }],
   };
 }

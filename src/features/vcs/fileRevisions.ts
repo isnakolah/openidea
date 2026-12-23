@@ -6,7 +6,7 @@ import { editorService, notifications, toolWindowService } from "@/workbench/con
 import { isUncommitted } from "./blame";
 import { committedPath } from "./changes";
 import { revealCommit } from "./logStore";
-import { repoOf, statusOf, useVcs } from "./store";
+import { knownRoots, repoOf, statusOf, useVcs } from "./store";
 import { repositoryPath } from "./repositoryPaths";
 
 const historyFiles = new Map<string, { head: string | null; files: Set<string> }>();
@@ -19,7 +19,8 @@ export function trackFileHistory(): () => void {
   if (phoneHistory()) return () => {};
   let alive = true;
   const refresh = () => {
-    const { roots, heads, statusLoaded, kinds } = useVcs.getState();
+    const { heads, statusLoaded, kinds } = useVcs.getState();
+    const roots = knownRoots();
     for (const root of historyFiles.keys()) if (!roots.includes(root)) historyFiles.delete(root);
     if (!statusLoaded) return;
     // Git's tree of HEAD; a working copy of another system decides from its status (below).

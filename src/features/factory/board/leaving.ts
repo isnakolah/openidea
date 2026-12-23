@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { tx } from "@/platform/i18n";
 import { commands, isTauri, type FactorySnapshot, type QuitTurn } from "@/platform/ipc";
 import { factoryClient } from "../client";
+import { worded } from "../shared/hostWords";
 import { setWhenQuitting, whenQuitting } from "../shared/quitChoice";
 import { act, useFactory } from "../store";
 import { atWork } from "./model";
@@ -75,7 +76,7 @@ async function askAndSeeTo(factory: FactorySnapshot): Promise<"keep" | "pause" |
       useQuit.setState({ answer: null, busy: false });
       return "keep";
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = worded(e instanceof Error ? e.message : String(e));
     }
   }
   if (!(await act({ type: "pause", reason: tx("OpenIDEA was closed.") }))) return null;

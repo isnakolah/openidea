@@ -1,0 +1,432 @@
+.details {
+  flex: none;
+  box-sizing: border-box;
+  width: 280px;
+  padding: 12px 14px 16px 16px;
+  overflow-y: auto;
+  border-inline-start: 1px solid var(--border-content);
+}
+.details:focus,
+.sections > section:focus {
+  outline: none;
+}
+/* Narrow, the page lays it over itself. */
+.over {
+  width: 100%;
+  height: 100%;
+  background: var(--bg-island);
+  box-shadow: var(--shadow-popup);
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+}
+.sections > * + * {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-content);
+}
+.group,
+.list,
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.heading > h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+}
+.row > dt {
+  flex: none;
+  width: 82px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row > dd {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+.row > dd > svg,
+.row > dd > img {
+  flex: none;
+}
+.row > dd > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row > dd > .glyph,
+.glyph {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  overflow: visible;
+}
+
+.link {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link > svg {
+  --icon-color: currentColor;
+  flex: none;
+}
+.link:focus-visible,
+.move:focus-visible,
+.waiting:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+/* Reads as the text it is; what it opens is an extra. */
+.link.plain {
+  color: var(--fg);
+  cursor: default;
+}
+
+.work {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: 26px;
+}
+.mark {
+  --icon-color: currentColor;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 26px;
+}
+.label {
+  flex: none;
+  width: 74px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 26px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.value {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 0;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  min-width: 0;
+  line-height: 18px;
+}
+.line > span:not(.beside) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.beside,
+.link.beside {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.link.beside:hover {
+  color: var(--link);
+}
+.value > small {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code,
+.link.code {
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.off {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  opacity: 0;
+}
+.work:is(:hover, :focus-within) > .off {
+  opacity: 1;
+}
+/* Without a pointer that hovers it is always there. */
+@media (hover: none) {
+  .off {
+    opacity: 1;
+  }
+}
+
+.said {
+  margin: 0 0 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  text-wrap: pretty;
+}
+.said > .link {
+  display: inline;
+  white-space: normal;
+}
+
+.waiting {
+  --icon-color: currentColor;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 20px;
+  margin-inline-start: auto;
+  padding: 0 6px;
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--warning);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.waiting:is(:hover, [aria-expanded="true"]) {
+  background: var(--bg-hover);
+}
+.needs {
+  width: min(320px, calc(100vw - 32px));
+  padding: 8px;
+  box-sizing: border-box;
+}
+
+.key {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.next {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+}
+.all {
+  flex: none;
+  font-size: var(--fs-small);
+}
+
+.move {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-inline: -4px;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.move > span:not(.glyph) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* What it does shows when it is pointed at. */
+.move > svg {
+  flex: none;
+  opacity: 0;
+}
+.move:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--bg-hover);
+}
+.move:is(:hover, :focus-visible, [aria-expanded="true"]) > svg {
+  opacity: 1;
+}
+
+.ticket {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: calc(100% + 12px);
+  min-height: 26px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  font: inherit;
+  text-align: start;
+}
+.ticket:hover {
+  background: var(--bg-hover);
+}
+.ticket:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.relation {
+  flex: none;
+  width: 82px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row > dd > .refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  white-space: normal;
+}
+.touched {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+}
+.touched > small {
+  flex: none;
+  color: var(--danger);
+  font-size: var(--fs-tiny);
+}
+
+.history > li {
+  display: flex;
+  gap: var(--space-2);
+  padding: 2px 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+}
+.history > li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.history b {
+  color: var(--fg);
+  font-weight: 600;
+}
+.history code {
+  color: var(--fg);
+  font-family: var(--font-mono);
+}
+.history time {
+  flex: none;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.missing {
+  margin: 0;
+  padding: 2px 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+}
+
+.spent {
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin: 0 1px;
+  border: 1.5px dashed var(--fg-muted);
+  border-radius: 50%;
+}
+.quiet,
+.link.quiet {
+  color: var(--fg-secondary);
+}
+.muted {
+  color: var(--fg-muted);
+}
+.none,
+.faint {
+  color: var(--fg-faint);
+}
+.ok {
+  color: var(--success);
+}
+.now {
+  color: var(--info);
+}
+.warn,
+.you {
+  color: var(--warning);
+}
+.bad,
+.link.bad {
+  color: var(--danger);
+}

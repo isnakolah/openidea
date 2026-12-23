@@ -2,7 +2,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { OutputChunk, RunConfig } from "@/platform/ipc";
 
 const ipc = vi.hoisted(() => ({
-  runStart: vi.fn(async (_config: RunConfig, _channel: unknown) => ({ status: "ok", data: { id: 7, pty: false } })),
+  runStart: vi.fn(async (_config: RunConfig, _place: unknown, _channel: unknown) => ({
+    status: "ok",
+    data: { id: 7, pty: false },
+  })),
 }));
 vi.mock("@/platform/ipc", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/platform/ipc")>();
@@ -40,7 +43,7 @@ it("shows a test's stderr (`testStdErr`) as stderr and reveals the console for i
   const show = vi.fn();
   provideToolWindowService({ show, hide: vi.fn(), isVisible: () => false } as unknown as ToolWindowService);
   const session = await startRun(gradle, undefined, undefined, { prepared: true });
-  const channel = ipc.runStart.mock.calls[0]![1] as { onmessage: (chunk: OutputChunk) => void };
+  const channel = ipc.runStart.mock.calls[0]![2] as { onmessage: (chunk: OutputChunk) => void };
   show.mockClear();
   channel.onmessage({
     kind: "stdout",

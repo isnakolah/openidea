@@ -7,7 +7,7 @@ import { useFactory } from "../store";
 import { BOARD, openTab } from "./tabs";
 import { setView, viewOf } from "./view";
 import { PageBar, WorkBar } from "./WorkBar";
-import { registerWorkView, type WorkView } from "./workViews";
+import { openWorkView, registerWorkView, type WorkView } from "./workViews";
 
 vi.mock("./tabs", async (load) => ({ ...(await load<object>()), openTab: vi.fn(async () => {}) }));
 
@@ -67,16 +67,52 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("moves the views that find no room into More Pages, and brings them back", () => {
+it("moves the views that find no room into More Pages, but never the Factory, and brings them back", () => {
   render(<WorkBar factory={factory} slot={() => {}} />);
   expect(inRow()).toEqual(["board", "standup", "design", "browser", "health"]);
   resize(320);
-  expect(inRow()).toEqual(["board", "standup", "design"]);
-  expect(more().slice(0, 2)).toEqual(["Browser", "Health"]);
-  fireEvent.click(screen.getByRole("menuitem", { name: "Health" }));
-  expect(viewOf(factory.projectId).view).toBe("health");
+  expect(inRow()).toEqual(["board", "standup", "health"]);
+  expect(more().slice(0, 2)).toEqual(["Design", "Browser"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Browser" }));
+  expect(viewOf(factory.projectId).view).toBe("browser");
+  resize(90);
+  expect(inRow()).toEqual(["browser", "health"]);
   resize(1000);
   expect(inRow()).toHaveLength(5);
+});
+
+const told = (healthWaiting: number) => {
+  off.push(
+    registerWorkView({
+      id: "health",
+      count: (f) => f.healthWaiting ?? 0,
+      tip: (f) => (f.healthWaiting ? `Health: ${f.healthWaiting} suggestions` : "Health, limits, team and versions"),
+      render: () => null,
+    }),
+  );
+  return { ...factory, healthWaiting };
+};
+
+it("counts on the Factory what waits in Health, and says so in its name", () => {
+  const { rerender } = render(<WorkBar factory={told(3)} slot={() => {}} />);
+  const tab = screen.getByRole("button", { name: "Factory. Health: 3 suggestions" });
+  expect(tab).toHaveTextContent("Factory3");
+  expect(tab).toHaveAttribute("data-tooltip", "Health: 3 suggestions");
+  rerender(<WorkBar factory={{ ...factory, healthWaiting: 0 }} slot={() => {}} />);
+  expect(screen.getByRole("button", { name: "Factory" })).toBe(tab);
+  expect(tab).toHaveTextContent(/^Factory$/);
+  expect(tab).toHaveAttribute("data-tooltip", "Health, limits, team and versions");
+});
+
+it("goes back to the Factory as it was left, and by its name to what that says", async () => {
+  const named = vi.fn();
+  off.push(registerWorkView({ id: "health", named, render: () => null }));
+  render(<PageBar input={page("plan")} slot={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: "Factory" }));
+  expect(viewOf(factory.projectId).view).toBe("health");
+  expect(named).not.toHaveBeenCalled();
+  await openWorkView("health");
+  expect(named).toHaveBeenCalledOnce();
 });
 
 it("keeps the view that shows in the row, however narrow it is", () => {
@@ -91,7 +127,7 @@ it("keeps the view that shows in the row, however narrow it is", () => {
 it("is over every other page of the tab too, with that page beside the views", () => {
   render(<PageBar input={page("plan")} slot={() => {}} />);
   expect(current()).toHaveTextContent("Plan");
-  expect(tabs().map((t) => t.textContent)).toEqual(["Board", "Standup", "Design", "Browser", "Health", "Plan"]);
+  expect(tabs().map((t) => t.textContent)).toEqual(["Board", "Standup", "Design", "Browser", "Factory", "Plan"]);
   setView(factory.projectId, { view: "standup" });
   // Board is always the board, not the view it was left on.
   fireEvent.click(tabs()[0]!);

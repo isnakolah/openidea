@@ -48,7 +48,7 @@ function SigningDialog({ projectRoot, onClose }: { projectRoot: string; onClose:
     void call(commands.vcsRoots()).then(
       (roots) => {
         if (!live) return;
-        const available = roots.filter((root) => !root.unavailable);
+        const available = roots.filter((root) => !root.unavailable && !root.place);
         setHasUnavailable(roots.length > 0 && available.length === 0);
         setRoots(available);
         setRepo(available.find((root) => root.root === projectRoot)?.root ?? available[0]?.root);

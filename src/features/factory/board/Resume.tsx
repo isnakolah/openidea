@@ -5,6 +5,7 @@ import { shortcutLabel } from "@/platform/keymap";
 import { Button, Icon, Kbd } from "@/ui";
 import { clock, restartedName } from "../shared/format";
 import { worded } from "../shared/hostWords";
+import { withNames } from "../shared/names";
 import { FactoryRow, Note, TaskRef } from "../shared/ui";
 import { setView } from "./view";
 import styles from "./resume.module.css";
@@ -15,7 +16,7 @@ export function ResumePage({ factory, report }: { factory: FactorySnapshot; repo
   const going = report.tasks.length - report.held.length;
   const back = shortcutLabel("factory.board.open");
   const steps = [
-    { title: tx`${clock(report.downMs)} ${host} went down`, text: worded(report.reason) },
+    { title: tx`${clock(report.downMs)} ${host} went down`, text: withNames(worded(report.reason)) },
     {
       title: tx`${clock(report.upMs)} ${host} came back`,
       text:
@@ -80,12 +81,12 @@ export function ResumePage({ factory, report }: { factory: FactorySnapshot; repo
                   <td>
                     <TaskRef id={t.task} title={t.title} />
                   </td>
-                  <td>{worded(t.saved)}</td>
-                  <td>{worded(t.cutOff)}</td>
+                  <td>{withNames(worded(t.saved))}</td>
+                  <td>{withNames(worded(t.cutOff))}</td>
                   <td>
                     <span className={styles.who} data-held={held || undefined}>
                       <Icon name={held ? "warning" : "check"} size={14} />
-                      {worded(t.resumedAt)}
+                      {withNames(worded(t.resumedAt))}
                     </span>
                   </td>
                 </tr>
@@ -103,7 +104,7 @@ export function ResumePage({ factory, report }: { factory: FactorySnapshot; repo
               {report.kept.map((k) => (
                 <li key={k}>
                   <Icon name="check" size={14} />
-                  {worded(k)}
+                  {withNames(worded(k))}
                 </li>
               ))}
             </ul>
@@ -114,7 +115,7 @@ export function ResumePage({ factory, report }: { factory: FactorySnapshot; repo
               {tx("Done again")}
             </h3>
             {report.redone.length ? (
-              report.redone.map((r) => <p key={r}>{r}</p>)
+              report.redone.map((r) => <p key={r}>{withNames(worded(r))}</p>)
             ) : (
               <p>{tx("Nothing had to be done again.")}</p>
             )}

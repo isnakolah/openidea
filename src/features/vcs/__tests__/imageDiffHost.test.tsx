@@ -26,3 +26,17 @@ it("navigates from the focused image past an unchanged text file and drops the n
   expect(focusedDiffNavigator()).toBeNull();
   expect(getContext().diffEditorFocus).toBe(false);
 });
+
+it("counts the files, or says the host's own words instead", () => {
+  const picture = (path: string): DiffData => ({
+    path,
+    left: { type: "rev", rev: "HEAD" },
+    right: { type: "worktree" },
+  });
+  const data = withChain([picture("badge.png"), picture("logo.png")], 0);
+  const viewer = render(<ImageDiffHost data={data} />);
+  expect(viewer.getByRole("button", { name: "1/2 files" })).toBeInTheDocument();
+  viewer.rerender(<ImageDiffHost data={data} counterText="Left out, 1/2 files" />);
+  expect(viewer.getByRole("button", { name: "Left out, 1/2 files" })).toBeInTheDocument();
+  expect(viewer.queryByRole("button", { name: "1/2 files" })).toBeNull();
+});

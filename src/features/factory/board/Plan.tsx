@@ -13,9 +13,11 @@ import type {
   TaskSize,
   TaskState,
 } from "@/platform/ipc";
-import { Button, Icon, IconButton, Select } from "@/ui";
+import { Button, Icon, IconButton, MotionGroup, Select } from "@/ui";
 import { RetroPane } from "../manage/Retro";
+import { makeTitle, useProjectName } from "../setup/page/names";
 import { day, when } from "../shared/format";
+import { nameOf, taskName, withNames } from "../shared/names";
 import { Avatar, ChangeRows, FactoryRow, LinkedText, PriorityTag, SizeTag, stateWord } from "../shared/ui";
 import { Unread } from "../shared/Unread";
 import { act, useFactory } from "../store";
@@ -30,11 +32,14 @@ export function PlanEditor() {
   const tx = useTx();
   const factory = useFactory((s) => s.factory);
   const unread = useFactory((s) => s.unread !== null);
+  const project = useProjectName();
   if (!factory)
     return factory === null ? (
       <div className={styles.none}>
         <p>{tx("This project has no software factory.")}</p>
-        <Button onClick={() => void executeAction("factory.setup.enable")}>Set Up a Software Factory…</Button>
+        <Button onClick={() => void executeAction("factory.setup.enable")}>
+          {project ? makeTitle(project) : tx("Make This Project a Factory")}
+        </Button>
       </div>
     ) : unread ? (
       <div className={styles.none}>
@@ -63,10 +68,10 @@ function Met({ met }: { met: GoalMet }) {
       <ul>
         {met.items.map((item) => (
           <li key={item.text}>
-            {item.text}{" "}
+            {withNames(item.text)}{" "}
             <small>
               <LinkedText>{item.tasks.map((id) => `#${id}`).join(", ")}</LinkedText>
-              {item.note && ` · ${item.note}`}
+              {item.note && ` · ${withNames(item.note)}`}
             </small>
           </li>
         ))}
@@ -87,7 +92,7 @@ function Lines({ plan, fixed }: { plan: FactorySnapshot["plan"]; fixed: boolean 
       <ol className={styles.lines}>
         {plan.inScope.map((line) => (
           <li key={line}>
-            {line}
+            {withNames(line)}
             {open
               .filter((d) => d.line === line)
               .map((d) => (
@@ -101,7 +106,7 @@ function Lines({ plan, fixed }: { plan: FactorySnapshot["plan"]; fixed: boolean 
           <h2>{tx("Also noticed, not part of the goal")}</h2>
           <ul className={styles.extras}>
             {extras.map((d) => (
-              <li key={d.id}>{d.what}</li>
+              <li key={d.id}>{withNames(d.what)}</li>
             ))}
           </ul>
         </>
@@ -117,7 +122,7 @@ function OpenDefect({ defect: d, fixed }: { defect: GoalDefect; fixed: boolean }
     <div className={styles.defect}>
       <Icon name="warning" size={12} />
       <p>
-        {d.what}{" "}
+        {withNames(d.what)}{" "}
         <small>
           {d.fix === null ? tx("Not repaired yet") : <LinkedText>{tx`Being repaired in ${`#${d.fix}`}`}</LinkedText>}
         </small>
@@ -136,6 +141,24 @@ function OpenDefect({ defect: d, fixed }: { defect: GoalDefect; fixed: boolean }
           Leave It As It Is
         </Button>
       )}
+    </div>
+  );
+}
+
+/** The Plan tab has the look-backs to choose from; Health shows what the last one found. */
+function Retrospective({ factory }: { factory: FactorySnapshot }) {
+  const tx = useTx();
+  return (
+    <div className={styles.retro}>
+      {factory.cards.some((c) => c.state === "done") && (
+        <p className={styles.newest}>
+          {tx("The newest one is in Health.")}{" "}
+          <button type="button" className={styles.link} onClick={() => void executeAction("factory.manage.retro")}>
+            {tx("Open Health")}
+          </button>
+        </p>
+      )}
+      <RetroPane />
     </div>
   );
 }
@@ -199,12 +222,10 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
           </>
         }
       />
-      {view === "retro" ? (
-        <div className={styles.scroll}>
-          <RetroPane />
-        </div>
-      ) : (
-        <div className={styles.scroll}>
+      <MotionGroup when={view} page={view} className={styles.scroll}>
+        {view === "retro" ? (
+          <Retrospective factory={factory} />
+        ) : (
           <article className={styles.page}>
             {writing ? (
               <PlanForm project={factory.projectId} plan={plan} />
@@ -222,8 +243,8 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
                     />
                   )}
                 </h2>
-                <h1>{plan.outcome}</h1>
-                {plan.summary && <p className={styles.quiet}>{plan.summary}</p>}
+                <h1>{withNames(plan.outcome)}</h1>
+                {plan.summary && <p className={styles.quiet}>{withNames(plan.summary)}</p>}
                 {plan.met && <Met met={plan.met} />}
                 <Lines plan={plan} fixed={fixed} />
               </>
@@ -308,8 +329,8 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
               )}
             </p>
           </article>
-        </div>
-      )}
+        )}
+      </MotionGroup>
     </div>
   );
 }
@@ -336,13 +357,14 @@ function PlanRow({
   onEdit: (on: boolean) => void;
 }) {
   const tx = useTx();
+  const name = nameOf(c);
   const at = planned.indexOf(c.id);
   const move = (index: number) => void orderPlanned(reorder(planned, c.id, index));
   const place =
     c.state !== "planned"
       ? tx(stateWord(c.state))
       : c.after.length
-        ? tx`After ${c.after.map((id) => `#${id}`).join(", ")}`
+        ? tx`After ${c.after.map((id) => taskName(id)).join(", ")}`
         : isHeld(c)
           ? tx("Held")
           : c.next
@@ -361,7 +383,7 @@ function PlanRow({
             disabled={offline}
             onClick={() => void executeAction("factory.task.open", { task: c.id })}
           >
-            <span className={styles.quiet}>#{c.id}</span>
+            <span className={styles.quiet}>{name}</span>
             <span>{c.title}</span>
           </button>
           <span className={styles.priority}>
@@ -390,20 +412,20 @@ function PlanRow({
                 <IconButton
                   icon="arrow-up"
                   size="small"
-                  title={tx`Move #${c.id} Up`}
+                  title={tx`Move ${name} Up`}
                   disabled={at === 0}
                   onClick={() => move(at - 1)}
                 />
                 <IconButton
                   icon="arrow-down"
                   size="small"
-                  title={tx`Move #${c.id} Down`}
+                  title={tx`Move ${name} Down`}
                   disabled={at === planned.length - 1}
                   onClick={() => move(at + 2)}
                 />
               </>
             )}
-            {!fixed && <IconButton icon="edit" size="small" title={tx`Edit #${c.id}`} onClick={() => onEdit(true)} />}
+            {!fixed && <IconButton icon="edit" size="small" title={tx`Edit ${name}`} onClick={() => onEdit(true)} />}
           </span>
         </div>
       )}
@@ -518,7 +540,7 @@ function EditRow({ card, number, onDone }: { card: TaskCard; number: number; onD
       </Button>
       {moved && (
         <p role="alert">
-          {tx`#${card.id} changed while you were writing. It is now “${card.title}”.`}{" "}
+          {tx`${nameOf(card)} changed while you were writing. It is now “${card.title}”.`}{" "}
           <button type="button" className={styles.link} onClick={() => setRead(card)}>
             {tx("Keep Mine")}
           </button>
@@ -553,11 +575,11 @@ function Agreement({ factory }: { factory: FactorySnapshot }) {
               .map(([name, lines]) => (
                 <div key={name}>
                   <dt>{name}</dt>
-                  <dd>{lines.join(" · ")}</dd>
+                  <dd>{withNames(lines.join(" · "))}</dd>
                 </div>
               ))}
           </dl>
-          {plan.text && <p className={styles.text}>{plan.text}</p>}
+          {plan.text && <p className={styles.text}>{withNames(plan.text)}</p>}
           {!isFixed(factory) && (
             <p className={styles.offers}>
               <button type="button" className={styles.link} onClick={() => editPlan(factory.projectId, plan)}>

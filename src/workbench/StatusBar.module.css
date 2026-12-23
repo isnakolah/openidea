@@ -39,23 +39,19 @@
   flex-shrink: 1000;
   min-width: min(152px, 28vw);
 }
-/* The factory's place gives way to what the news says, down to its last name. Wholly: a news item a
-   fraction of a pixel short already ends in an ellipsis. */
 .shrink[data-status-item="factory.crumbs"]:not(:empty) {
-  flex-shrink: 100000;
+  flex-shrink: 1000;
   min-width: min(104px, 20vw);
 }
-/* Now: the news takes the free space and sits at its end, beside the project's items. */
-.shrink[data-status-item="workbench.news"]:not(:empty) {
-  flex-grow: 1;
-  justify-content: flex-end;
+/* A notice stands on the island's edge, where the path is without it, and is the last to give way. */
+.shrink[data-status-item="workbench.news"] {
+  margin-inline-start: calc(-1 * var(--space-1-5));
 }
-/* Room for its mark, its buttons and its counter; right items move into the overflow popup for it. */
-.shrink[data-status-item="workbench.news"]:has(> [data-status-news]) {
-  min-width: 212px;
+.shrink[data-status-item="workbench.news"]:not(.away) ~ .shrink {
+  flex-shrink: 1000;
 }
-.shrink[data-status-item="workbench.news"]:not(:empty) + .spacer {
-  flex-grow: 0;
+.item.away {
+  display: none;
 }
 .shrink > * {
   min-width: 0;

@@ -65,6 +65,7 @@ import { startFailureMessage } from "./startFailure";
 import { evaluateWithImports, forgetImports } from "./classImports";
 import { JAVA_ADAPTER, JAVA_ANALYZER_ADAPTER, KOTLIN_ADAPTER } from "./java";
 import { clearObjectMarks } from "./objectMarks";
+import { inItsPlace } from "./sourcePlace";
 import { listensAgain, reconnects, remoteWaitingNote } from "./remote";
 import { isTracing, markTraceStop } from "./streams/streamStore";
 
@@ -1083,7 +1084,7 @@ export async function startSession(
   } = {},
 ): Promise<DebugSessionId | null> {
   if (!isTauri()) {
-    notifications().notify({ group: "run", level: "warning", title: "Debugging needs the desktop app" });
+    notifications().notify({ group: "run", level: "info", title: "Debugging needs the desktop app" });
     return null;
   }
   // Attaching to a JVM that may be gone: the finished session stays until the attach succeeds.
@@ -1106,7 +1107,8 @@ export async function startSession(
     const adapterStarted = performance.now();
     const pending = { name: launch.name, runConfig: options.runConfig, preparation: options.preparation?.id };
     pendingConfigs.push(pending);
-    const id = await (options.start?.() ?? call(commands.debugStart(launch))).finally(() => {
+    const start = options.start ?? (() => call(commands.debugStart(inItsPlace(launch, options.runConfig))));
+    const id = await start().finally(() => {
       // Its session took the entry when it was announced, unless it never was.
       const at = pendingConfigs.indexOf(pending);
       if (at >= 0) pendingConfigs.splice(at, 1);

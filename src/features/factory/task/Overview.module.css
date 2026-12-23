@@ -1,16 +1,10 @@
-/* The task: what it is and what happened on the left, its properties on the right. */
-.overview {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-/* What is read, and under it the box to write from */
+/* What is read, and under it the chat to write from. */
 .column {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 .main {
   flex: 1;
@@ -21,20 +15,17 @@
   outline: none;
 }
 .main > article {
-  max-width: 760px;
+  max-width: 780px;
   margin: 0 auto;
-  padding: 14px 24px 12px;
+  padding: 14px 24px 24px;
   box-sizing: border-box;
 }
-.goal,
 .agreed {
   max-width: 72ch;
-  text-wrap: pretty;
-}
-.agreed {
   margin: 4px 0 0;
   color: var(--fg-secondary);
   font-size: var(--fs-small);
+  text-wrap: pretty;
 }
 .section {
   margin-top: 10px;
@@ -42,25 +33,14 @@
 .section > h2 {
   display: flex;
   align-items: center;
-  height: 28px;
+  min-height: 28px;
   margin: 0;
   color: var(--fg-strong);
   font-size: var(--fs-ui);
   font-weight: 600;
 }
 @container task-tab (max-width: 640px) {
-  .overview {
-    flex-direction: column;
-    overflow-y: auto;
-  }
-  .column,
-  .main {
-    flex: none;
-  }
-  .main {
-    overflow: visible;
-  }
   .main > article {
-    padding: 12px 14px;
+    padding: 12px 14px 20px;
   }
 }

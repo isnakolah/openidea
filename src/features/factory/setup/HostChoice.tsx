@@ -6,6 +6,7 @@ import type { FactoryHost } from "@/platform/ipc";
 import { Dialog, Icon, Radio, Select, Spinner, T } from "@/ui";
 import { factoryClient } from "../client";
 import { when } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { Tag } from "../shared/ui";
 import { LinkButton } from "./parts";
 import { startSetup, useSetup } from "./store";
@@ -41,7 +42,7 @@ function HostChoice({ current }: { current: FactoryHost }) {
       .hosts()
       .then(setHosts, (e: unknown) => {
         setHosts([]);
-        setProblem(e instanceof Error ? e.message : String(e));
+        setProblem(worded(e instanceof Error ? e.message : String(e)));
       });
   }, []);
   useEffect(look, [look]);
@@ -175,9 +176,13 @@ function HostChoice({ current }: { current: FactoryHost }) {
                 </T>
               )}
             </Fact>
-            {here?.note && <Fact icon="info">{here.note}</Fact>}
+            {here?.note && <Fact icon="info">{worded(here.note)}</Fact>}
             <Fact icon={current.uncontained ? "warning" : "lock"}>
-              {current.uncontained ?? <T>Members write only in their own workspace. The system holds them to it.</T>}
+              {current.uncontained ? (
+                worded(current.uncontained)
+              ) : (
+                <T>Members write only in their own workspace. The system holds them to it.</T>
+              )}
             </Fact>
           </section>
         </div>
@@ -211,7 +216,7 @@ function HostStatus({ host }: { host: FactoryHost }) {
         className={host.connected ? styles.ok : styles.warn}
       />
       <span>
-        {host.connected ? tx("Connected.") : tx("Not connected.")} {host.note}
+        {host.connected ? tx("Connected.") : tx("Not connected.")} {host.note && worded(host.note)}
         <br />
         <span className={styles.tiny}>{tx`Checked ${when(host.asOfMs)}`}</span>
       </span>

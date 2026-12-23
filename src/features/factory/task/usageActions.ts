@@ -5,6 +5,7 @@ import { tx } from "@/platform/i18n";
 import { copyText, lazyComponent } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { factoryClient } from "../client";
+import { taskName } from "../shared/names";
 import { act, loadTask, refused, useFactory } from "../store";
 import { openTaskSubView, registerTaskSubView } from "./taskViews";
 import { short, tokensOf, turnsOf } from "./usage";
@@ -25,7 +26,7 @@ async function copyTrace(task: number): Promise<void> {
     await copyText(await factoryClient().taskTrace(task));
     notifications().notify({
       level: "info",
-      title: "The trace is copied in OpenTelemetry format",
+      title: "The trace is copied in OpenTelemetry format.",
       key: "factory-trace-copied",
       system: false,
       userInitiated: true,
@@ -44,9 +45,10 @@ async function turnServers(task: number, names: readonly string[]): Promise<void
   if (!(await setServers(task, off))) return;
   const servers = listed(names.length > 0 ? names : before);
   if (!servers) return;
+  const name = taskName(task);
   notifications().notify({
     level: "info",
-    title: names.length > 0 ? tx`Off for #${task}: ${servers}` : tx`On again for #${task}: ${servers}`,
+    title: names.length > 0 ? tx`Off for ${name}: ${servers}.` : tx`On again for ${name}: ${servers}.`,
     body: "It takes effect with each agent's next turn.",
     key: `factory-servers-${task}`,
     system: false,

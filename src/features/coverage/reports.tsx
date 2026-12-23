@@ -58,7 +58,7 @@ function outsideText(outside: number, runner: string): string | undefined {
 /** Imports `path` (asks for a file without one) and shows it like a run's suite. */
 export async function importReport(path?: string): Promise<Suite | null> {
   if (!isTauri()) {
-    notifications().notify({ group: "run", level: "warning", title: "Importing coverage needs the desktop app" });
+    notifications().notify({ group: "run", level: "info", title: "Importing coverage needs the desktop app" });
     return null;
   }
   const project = captureCoverageProject();

@@ -1,0 +1,233 @@
+/* A written table: 12/18, a frame it scrolls in, the first column and the head in place. */
+.block {
+  min-width: 0;
+}
+
+.caption {
+  margin-bottom: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 16px;
+  overflow-wrap: break-word;
+}
+
+.frame {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-content);
+  border-radius: 6px;
+}
+
+.frame:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 0;
+}
+
+.frame table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--fg);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  line-height: 18px;
+  text-align: start;
+}
+
+.frame .pinned {
+  table-layout: fixed;
+}
+
+.frame th,
+.frame td {
+  padding: 5px 10px;
+  overflow-wrap: break-word;
+  text-align: start;
+}
+
+.frame th {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-content);
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  font-weight: 600;
+  vertical-align: bottom;
+}
+
+.frame :is(a, button, code) {
+  overflow-wrap: break-word;
+}
+
+.frame td {
+  background: var(--bg-island);
+  vertical-align: top;
+  white-space: pre-line;
+}
+
+.frame tbody td {
+  border-top: 1px solid var(--border-content);
+}
+
+/* Without a head the frame is the first line. */
+.frame tbody:not(thead + tbody) > tr:first-child > td {
+  border-top: 0;
+}
+
+.frame tbody > tr:hover > td {
+  background: var(--bg-elev);
+}
+
+.frame .right {
+  text-align: end;
+}
+
+.frame td.number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.frame td.long {
+  min-width: 168px;
+}
+
+.frame .first {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+}
+
+.frame th.first {
+  z-index: 3;
+}
+
+.frame td.first {
+  color: var(--fg-strong);
+}
+
+.frame td.first:not(.long) {
+  white-space: pre;
+}
+
+.frame .pinned td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The place of the Expand button stays in sight at the end of the row. */
+.frame .tools {
+  position: sticky;
+  z-index: 3;
+  right: 0;
+  width: 28px;
+  padding: 0 2px;
+  text-align: end;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.frame tbody .tools {
+  z-index: 1;
+}
+
+.frame thead .tools {
+  border-bottom: 1px solid var(--border-content);
+  background: var(--bg-elev);
+}
+
+.expand {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-small);
+  vertical-align: middle;
+}
+
+/* A column's edge: seen when its head is pointed at, in the accent when it can be moved. */
+.edge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.frame td:has(> .edge) {
+  position: relative;
+}
+
+.frame td.first:has(> .edge) {
+  position: sticky;
+}
+
+.frame :is(th, td):hover > .edge {
+  background: var(--border-strong);
+}
+
+.frame :is(th, td) > .edge:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--accent);
+}
+
+@media (forced-colors: active) {
+  .frame :is(th, td) > .edge:is(:hover, :focus-visible) {
+    background: Highlight;
+  }
+}
+
+/* As wide as the window. The panel is in the popup's own colour; its cells keep the page's. */
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: calc(100vh - 122px);
+  padding: 10px 12px 12px;
+  background: var(--bg-popup);
+  color: var(--fg);
+}
+
+:global(:root[data-glass]) .dialog {
+  background: transparent;
+}
+
+.dialog > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+}
+
+.dialog h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.size {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  margin-inline-start: auto;
+}
+
+.dialog .wide {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+}

@@ -1,15 +1,6 @@
 /** What the Browser view of Work shows: whose result runs, where, and who drives it. */
 import { create } from "zustand";
-import type {
-  FactorySnapshot,
-  Member,
-  Proof,
-  RunConfig,
-  TaskCard,
-  TaskDetail,
-  TaskState,
-  TaskStep,
-} from "@/platform/ipc";
+import type { FactorySnapshot, Member, Proof, TaskCard, TaskDetail, TaskState, TaskStep } from "@/platform/ipc";
 import type { BrowserPagesService, WebRunConfig } from "@/workbench/contributions";
 
 /** A task's number, or everything that is merged. */
@@ -87,7 +78,7 @@ export interface Seen {
   view: BrowserViewState;
 }
 
-/** Marks the configurations that run a task's result, which are no way to run the merged one. */
+/** Marks the runs the previous version started for a task's result, which are no way to run the merged one. */
 const OF_TASK = "factory:";
 export const ofProject = (web: readonly WebRunConfig[]) => web.filter((c) => !c.id.startsWith(OF_TASK));
 
@@ -178,27 +169,4 @@ export function triedIn(detail: TaskDetail | undefined, driver: Member | null): 
   if (driver?.activity && !tried.some((t) => t.state === "now"))
     tried.push({ key: "now", state: "now", text: driver.activity, atMs: null, proof: null });
   return tried;
-}
-
-/**
- * The project's run configuration in a task's worktree: every path of it inside the project points
- * to the same place there. It is another configuration, so both can run.
- */
-export function inWorktree(config: RunConfig, task: number, root: string, worktree: string): RunConfig {
-  const moved = (text: string) => (text === root ? worktree : text.split(`${root}/`).join(`${worktree}/`));
-  const all = (record: Partial<Record<string, string>> | undefined) =>
-    Object.fromEntries(Object.entries(record ?? {}).map(([key, value]) => [key, moved(value ?? "")]));
-  const { cwd } = config;
-  const inside = !cwd ? worktree : cwd.startsWith("/") ? moved(cwd) : `${worktree}/${cwd}`;
-  return {
-    ...config,
-    id: `${OF_TASK}${task}:${config.id}`,
-    name: `#${task} ${config.name}`,
-    cwd: inside,
-    args: config.args.map(moved),
-    env: all(config.env),
-    // Its page shows here, not in a tab of its own.
-    params: { ...all(config.params), opensIn: "none" },
-    detected: false,
-  };
 }

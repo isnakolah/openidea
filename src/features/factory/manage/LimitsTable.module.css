@@ -1,0 +1,219 @@
+.limits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* Twice: as strong as the frame's own rules for its tables. */
+.table.table [role="row"]:not(:first-child) {
+  min-height: 25px;
+  border-bottom: 0;
+}
+
+.table.table [role="row"]:focus-visible,
+.legend > span:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.table.table [data-first] {
+  box-shadow: inset 0 1px 0 var(--border-content);
+}
+
+.table.table .name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.name > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* It gives way before the name, but enough of it stays to point at: the tooltip has a cut text whole. */
+.note,
+.sub {
+  flex: 0 1000 auto;
+  min-width: 24px;
+  overflow: hidden;
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+}
+
+.note {
+  color: var(--warning);
+}
+
+.sub {
+  color: var(--fg-muted);
+}
+
+/* The mark is taller than its bar. */
+.table.table .use {
+  display: flex;
+  align-items: center;
+  height: 12px;
+}
+
+.strong {
+  color: var(--fg-strong);
+}
+
+.number {
+  color: var(--fg-secondary);
+}
+
+.limit {
+  color: var(--fg);
+}
+
+.limit.quiet {
+  color: var(--fg-muted);
+}
+
+/* Fields in the limit column: no row grows, and the edge of the focused one is not cut. */
+.table.table .limit:has(.edit) {
+  overflow: visible;
+}
+
+.edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1-5);
+  vertical-align: middle;
+}
+
+.edit .input {
+  box-sizing: border-box;
+  width: 52px;
+  height: 22px;
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.edit .pick {
+  --h-field: 22px;
+  --combo-pad-start: 7px;
+  --combo-pad-end: 3px;
+  gap: var(--space-0-5);
+  box-sizing: border-box;
+  width: 52px;
+}
+
+.unit {
+  min-width: 36px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.limits > p {
+  margin: 0;
+  padding: 0 6px;
+  font-size: var(--fs-small);
+  line-height: 17px;
+  text-wrap: pretty;
+}
+
+.limits > .problem {
+  color: var(--danger);
+}
+
+.limits > .effect {
+  color: var(--warning);
+}
+
+/* What the bars show */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  padding: 2px 6px 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.legend > span > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legend i {
+  flex: none;
+  width: 8px;
+  height: 6px;
+  border-radius: 2px;
+}
+
+.ofIde {
+  background: var(--bg-counter);
+}
+
+.ofProject {
+  background: var(--info);
+}
+
+.legend .ofHeld {
+  width: 10px;
+  background: repeating-linear-gradient(135deg, var(--info) 0 2px, transparent 2px 4px);
+}
+
+.legend .ofPeak {
+  width: 1.5px;
+  height: 10px;
+  border-radius: 0;
+  background: var(--fg-strong);
+}
+
+/* A narrow table gives up columns instead of cutting them; the tooltip of a row has all its numbers. */
+@container (max-width: 700px) {
+  .table {
+    --columns: minmax(96px, 1.6fr) minmax(48px, 1fr) 68px 32px 64px 112px;
+  }
+
+  .table.table [role="row"] > :nth-child(6),
+  .table.table [role="row"] > :nth-child(7) {
+    display: none;
+  }
+}
+
+@container (max-width: 520px) {
+  .table {
+    --columns: minmax(96px, 2.4fr) minmax(40px, 1fr) 68px 112px;
+  }
+
+  .table.table [role="row"] > :nth-child(4),
+  .table.table [role="row"] > :nth-child(5) {
+    display: none;
+  }
+}
+
+@container (max-width: 400px) {
+  .table {
+    --columns: minmax(0, 1fr) 60px 108px;
+  }
+
+  .table.table [role="row"] > :nth-child(2),
+  .legend {
+    display: none;
+  }
+}

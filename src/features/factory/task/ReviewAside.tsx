@@ -5,6 +5,8 @@ import { t, useTx } from "@/platform/i18n";
 import type { PullRequestReview, PullRequestReviewer, TaskDetail } from "@/platform/ipc";
 import { Icon, tooltipAttrs } from "@/ui";
 import { useStamp } from "../shared/format";
+import { worded } from "../shared/hostWords";
+import { withNames } from "../shared/names";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
 import { editThere } from "./open";
 import { mergeOf, openTicket, standing, votedAs } from "./review";
@@ -24,6 +26,7 @@ export function ReviewAside({ detail, review }: { detail: TaskDetail; review: Pu
   const merge = mergeOf(review, tx, useStamp());
   const { given, needed } = merge.approvals;
   const { ticket, files, added, removed } = review;
+  const { note } = detail.workspace;
   const over = review.state !== "open";
   const count = files === 1 ? tx("1 file") : tx`${files} files`;
   return (
@@ -120,7 +123,7 @@ export function ReviewAside({ detail, review }: { detail: TaskDetail; review: Pu
               type="button"
               className={styles.place}
               onClick={() => void editThere(detail.card.id)}
-              {...tooltipAttrs(detail.workspace.note ?? tx("Edit There"), undefined, true)}
+              {...tooltipAttrs(note ? withNames(worded(note)) : tx("Edit There"), undefined, true)}
             >
               <code>{`pr-${review.id}`}</code>
             </button>

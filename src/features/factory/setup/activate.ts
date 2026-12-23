@@ -1,6 +1,8 @@
 import { executeAction, registerActions } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
+import { BOARD, openTab as openPage } from "../board/tabs";
+import { taskName } from "../shared/names";
 import {
   maybeEditorService,
   notifications,
@@ -15,14 +17,22 @@ import { NewFactoryOverlay } from "./NewFactory";
 import { continueWish, showNewProject } from "./newProject";
 import { SetupStatus } from "./SetupStatus";
 import { MissingRunner, runnerTask } from "./MissingRunner";
-import { enable, SetupTab } from "./SetupTab";
-import { startSetupStore, useSetup } from "./store";
-import { dropTab, followTab, SETUP_TAB } from "./tabFollows";
+import { followEnable } from "./page/enable";
+import { SetupTab } from "./SetupTab";
+import { isUnaccepted, startSetupStore, useSetup } from "./store";
+import { followTab, SETUP_TAB } from "./tabFollows";
+import { dropTab } from "./wanted";
 import { WelcomeFactories } from "./WelcomeFactories";
 
 const READY = "factory.setup.ready";
 
-const openTab = () => maybeEditorService()?.openInput(SETUP_TAB, { preview: false });
+/** A project made from an idea has a review of its own; an existing one is set up on the Work tab. */
+const openTab = () => {
+  const { setup } = useSetup.getState();
+  return isUnaccepted(setup) && setup.idea !== null
+    ? maybeEditorService()?.openInput(SETUP_TAB, { preview: false })
+    : openPage(BOARD);
+};
 
 /** The task asked for, else the first card held for want of a runner. */
 function runnerFor(arg: unknown): number | null {
@@ -44,7 +54,7 @@ export function activateSetup(): () => void {
     registerEditorKind({
       kind: "factory.runner",
       component: MissingRunner,
-      title: (input) => tx`Runner for #${runnerTask(input) ?? 0}`,
+      title: (input) => tx`Runner for ${taskName(runnerTask(input) ?? 0)}`,
       icon: () => "warning",
     }),
     registerOverlay({ id: "factory.setup.new", component: NewFactoryOverlay }),
@@ -57,31 +67,16 @@ export function activateSetup(): () => void {
         title: "New Factory Project…",
         description: "Say what you want built. A team of agents plans, builds and tests it.",
         category: "Software Factory",
-        icon: "hot-reload",
+        icon: "plus",
         keywords: ["software factory", "new project", "idea", "agents", "team"],
         run: showNewProject,
-      },
-      {
-        id: "factory.setup.enable",
-        title: "Enable Software Factory…",
-        description: "Reads this project's history and shows one review before anything is written.",
-        category: "Software Factory",
-        icon: "hot-reload",
-        keywords: ["agents", "team", "set up", "rebuild history"],
-        when: "projectOpen",
-        enabled: () => !useFactory.getState().factory,
-        run: async () => {
-          await openTab();
-          const { setup, stopped, busy } = useSetup.getState();
-          if (!busy && (!setup || stopped)) await enable();
-        },
       },
       {
         id: "factory.setup.open",
         title: "Open the Factory Review",
         category: "Software Factory",
         when: "projectOpen",
-        enabled: () => !!useSetup.getState().setup,
+        enabled: () => isUnaccepted(useSetup.getState().setup),
         run: async () => void (await openTab()),
       },
       {
@@ -89,7 +84,7 @@ export function activateSetup(): () => void {
         title: "Choose Where the Factory Lives…",
         category: "Software Factory",
         when: "projectOpen",
-        enabled: () => !!useSetup.getState().setup,
+        enabled: () => isUnaccepted(useSetup.getState().setup),
         run: () => useHostChoice.setState({ open: true }),
       },
       {
@@ -107,12 +102,6 @@ export function activateSetup(): () => void {
             { preview: false },
           );
         },
-      },
-      {
-        id: "factory.setup.background",
-        title: "Close the Factory Setup Tab",
-        hidden: true,
-        run: async () => void (await maybeEditorService()?.closeInput?.(SETUP_TAB.key)),
       },
       {
         id: "factory.setup.later",
@@ -141,6 +130,7 @@ export function activateSetup(): () => void {
         },
       },
     ]),
+    followEnable(),
     startSetupStore(),
     followTab(),
     useProject.subscribe((s, before) => {
@@ -148,13 +138,13 @@ export function activateSetup(): () => void {
     }),
     useSetup.subscribe((s, before) => {
       // Told only when it finished while nobody was watching the tab.
-      if (!before.setup?.reading || !s.setup || s.setup.reading || s.stopped) return;
-      if (maybeEditorService()?.activeInput?.()?.key === SETUP_TAB.key || s.setup.idea !== null) return;
+      if (!before.setup?.reading || !s.setup || s.setup.reading || s.stopped || s.setup.stopped) return;
+      if (maybeEditorService()?.activeInput?.()?.key === BOARD || s.setup.idea !== null || s.setup.error) return;
       notifications().notify({
         level: "info",
-        title: "The factory review is ready",
+        title: "The factory's plan is ready.",
         key: READY,
-        actions: [{ label: "Open the Review", run: () => void executeAction("factory.setup.open") }],
+        actions: [{ label: "Open the Board", run: () => void executeAction("factory.setup.open") }],
       });
     }),
   ];

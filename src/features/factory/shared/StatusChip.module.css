@@ -60,3 +60,16 @@
   font-size: var(--fs-small);
   white-space: nowrap;
 }
+
+.ticket {
+  flex: none;
+  color: var(--info);
+}
+
+/* A status in Jira can be a long one. */
+.word {
+  min-width: 0;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

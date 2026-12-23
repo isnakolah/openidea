@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type R
 import { useTx } from "@/platform/i18n";
 import type { Decision, TaskCard } from "@/platform/ipc";
 import { Icon, registerDropTarget, tooltipAttrs } from "@/ui";
+import { CountText, mo } from "@/ui/motion";
+import type { CardMark } from "../setup/plan/foundCard";
 import { StatusGlyph } from "../shared/StatusChip";
 import { Card } from "./Card";
 import { dropIndex, isMovable, isNewlyDone, type Holder, type Lane as LaneModel } from "./model";
@@ -35,7 +37,8 @@ export interface LaneProps {
   holders: ReadonlyMap<number, Holder | null>;
   asks: ReadonlyMap<number, Decision>;
   stuck: ReadonlySet<number>;
-  arrived: ReadonlySet<number>;
+  /** What cards say before the factory has started, by their number. */
+  marks?: ReadonlyMap<number, CardMark>;
   headerAction?: ReactNode;
   footer?: ReactNode;
   onOpen: (card: TaskCard) => void;
@@ -64,8 +67,8 @@ function anchorOf(el: HTMLElement): Anchor | null {
 
 export function Lane(props: LaneProps) {
   const { project, lane, title, count, note, empty, ghosts = 0, now, selected, tabbable, footer, headerAction } = props;
-  const { stale, unsized, still, holders, asks, stuck, arrived, onOpen, onSelect, onMenu, onGrab, onHand, onDrop } =
-    props;
+  const { stale, unsized, still, holders, asks, stuck, marks } = props;
+  const { onOpen, onSelect, onMenu, onGrab, onHand, onDrop } = props;
   const tx = useTx();
   const { cards, state, limit } = lane;
   const list = useRef<HTMLDivElement>(null);
@@ -132,7 +135,7 @@ export function Lane(props: LaneProps) {
             className={styles.count}
             {...tooltipAttrs(limit === null ? undefined : tx`${lane.total} of ${limit} places used`, undefined, true)}
           >
-            {count}
+            <CountText value={count} />
           </span>
         )}
         <span className={styles.laneNote}>{note}</span>
@@ -170,7 +173,7 @@ export function Lane(props: LaneProps) {
               unsized={unsized}
               still={still}
               stuck={stuck.has(card.id)}
-              arrived={arrived.has(card.id)}
+              mark={marks?.get(card.id)}
               onOpen={onOpen}
               onSelect={onSelect}
               onMenu={onMenu}
@@ -230,7 +233,12 @@ export function DoneRail({
       {...tooltipAttrs("Show Done")}
     >
       <Icon name="chevron-left" size={16} />
-      {counted && <span className={styles.count}>{length}</span>}
+      {counted && (
+        // A card that is finished goes in here while the column is closed.
+        <span className={styles.count} {...mo("done", undefined, { value: length })}>
+          {length}
+        </span>
+      )}
       {news && (
         <i
           aria-hidden="true"

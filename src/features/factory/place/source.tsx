@@ -19,10 +19,14 @@ import { showWait } from "../board/waits";
 import { PageBar } from "../board/WorkBar";
 import { DESIGN_KIND } from "../design/kind";
 import { MANAGE_TAB } from "../manage/state";
+import { useSetup } from "../setup/store";
+import { worded } from "../shared/hostWords";
+import { taskName, taskTitle } from "../shared/names";
 import { loadTask, useFactory } from "../store";
 import { TASK_KIND, type TaskTab } from "../task/places";
 import { LeadCompose } from "./Compose";
-import { askOfRow, isLeadRow, LEAD_ROW, rowsOf, taskOfRow, taskRow } from "./rows";
+import { planning } from "./planning";
+import { askOfRow, isLeadRow, LEAD_ROW, planningRow, rowsOf, taskOfRow, taskRow } from "./rows";
 import { ALL_LIVE, leadViews, taskViews, type TaskFacts } from "./views";
 import { startHolding } from "./held";
 import { useWorktreeBanner, WorktreeBar } from "./WorktreeBar";
@@ -47,13 +51,15 @@ function factsOf(key: string): TaskFacts | null {
 
 /** Times in the rows ("12 min") are as old as this at most. */
 const REFRESH_MS = 30_000;
-let made: { factory: unknown; at: number; rows: readonly AgentRow[] } = { factory: null, at: 0, rows: [] };
+let made: { of: unknown; at: number; rows: readonly AgentRow[] } = { of: null, at: 0, rows: [] };
 let moment = 0;
 
 function rows(): readonly AgentRow[] {
   const { factory } = useFactory.getState();
-  if (made.factory !== factory || made.at !== moment)
-    made = { factory, at: moment, rows: factory ? rowsOf(factory) : [] };
+  const setup = planning();
+  const of = factory ?? setup;
+  if (made.of !== of || made.at !== moment)
+    made = { of, at: moment, rows: factory ? rowsOf(factory) : setup ? [planningRow(setup)] : [] };
   return made.rows;
 }
 
@@ -61,12 +67,16 @@ function subscribe(listener: () => void): () => void {
   const off = useFactory.subscribe((s, before) => {
     if (s.factory !== before.factory || s.details !== before.details) listener();
   });
+  const offSetup = useSetup.subscribe((s, before) => {
+    if (s.setup !== before.setup) listener();
+  });
   const timer = setInterval(() => {
     moment++;
     listener();
   }, REFRESH_MS);
   return () => {
     off();
+    offSetup();
     clearInterval(timer);
   };
 }
@@ -81,8 +91,8 @@ function onPick(key: string): void {
   void loadTask(task).catch((error: unknown) =>
     notifications().notify({
       level: "error",
-      title: tx`Can't open #${task}`,
-      body: error instanceof Error ? error.message : String(error),
+      title: tx`Can't open ${taskName(task)}`,
+      body: worded(error instanceof Error ? error.message : String(error)),
     }),
   );
 }
@@ -120,13 +130,16 @@ function more(): MenuItem[] {
   ];
 }
 
+/** While a factory is set up, its Lead already answers questions about the plan. */
+const hasLead = () => !!useFactory.getState().factory || planning() !== null;
+
 export const factorySource: AgentSource = {
   id: "factory",
   order: 0,
   rows,
   subscribe,
-  owns: (key) => !!useFactory.getState().factory && (isLeadRow(key) || cardOf(taskOfRow(key)) !== undefined),
-  home: () => (useFactory.getState().factory ? LEAD_ROW : null),
+  owns: (key) => (isLeadRow(key) ? hasLead() : !!useFactory.getState().factory && cardOf(taskOfRow(key)) !== undefined),
+  home: () => (hasLead() ? LEAD_ROW : null),
   takes: ({ kind }: EditorInput) => {
     // A task has a tab of its own.
     if (LEAD_PAGES.has(kind) || OTHER_PAGES.has(kind)) return true;
@@ -148,7 +161,7 @@ export const factorySource: AgentSource = {
   first: (key) => (isLeadRow(key) ? "board" : "overview"),
   tabTitle: (key) => {
     const card = cardOf(taskOfRow(key));
-    return card ? `#${card.id} ${card.title}` : tx("Work");
+    return card ? taskTitle(card) : tx("Work");
   },
   tabIcon: (key) => (taskOfRow(key) === null ? "board-columns" : "people"),
   onPick,

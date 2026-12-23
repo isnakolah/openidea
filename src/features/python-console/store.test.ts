@@ -45,7 +45,7 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
       sdkPythonEffective: () => ok(ipc.python),
       sdkContainerPython: () => ok(ipc.container),
       findFilesNamed: () => ok([]),
-      runStart: (config: { command: string }, channel: NonNullable<typeof ipc.started>["channel"]) =>
+      runStart: (config: { command: string }, _place: null, channel: NonNullable<typeof ipc.started>["channel"]) =>
         new Promise((resolve) => {
           ipc.command = config.command;
           ipc.started = { channel, resolve: (id) => resolve({ status: "ok", data: { id } }) };

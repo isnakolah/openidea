@@ -104,7 +104,7 @@ const notify = (n: Parameters<ReturnType<typeof notifications>["notify"]>[0]) =>
 export async function createGist(arg: unknown): Promise<void> {
   const files = (await gistFiles(arg)).filter((f) => f.content.trim());
   if (!files.length) {
-    notify({ level: "warning", title: "Nothing to put in a gist", body: tx("Select some text or a non-empty file.") });
+    notify({ level: "info", title: "Nothing to put in a gist", body: tx("Select some text or a non-empty file.") });
     return;
   }
   const single = files.length === 1 ? files[0]!.name : null;

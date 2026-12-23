@@ -151,7 +151,7 @@ export async function showStructuralResults(
   if (summary.limitHit) {
     notifications().notify({
       group: "analysis",
-      level: "warning",
+      level: "info",
       title: "Search Structurally",
       body: tx`Stopped after ${summary.matches} matches`,
     });

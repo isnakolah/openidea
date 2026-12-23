@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 const ipc = vi.hoisted(() => ({
-  runStart: vi.fn((_config: unknown, _channel: unknown) =>
+  runStart: vi.fn((_config: unknown, _place: unknown, _channel: unknown) =>
     Promise.resolve({
       status: "ok" as const,
       data: { id: 9, configId: "c", name: "c", pid: 1, running: true, pty: false },
@@ -55,7 +55,7 @@ const WS = "ws://127.0.0.1:50300/abc=/ws";
 /** Starts `flutter run --machine` and has it print `lines`, up to `app.started`. */
 async function startedApp(...lines: string[]) {
   const session = (await startRun(flutter(["--machine"])))!;
-  const channel = ipc.runStart.mock.calls.at(-1)![1] as { onmessage: (c: unknown) => void };
+  const channel = ipc.runStart.mock.calls.at(-1)![2] as { onmessage: (c: unknown) => void };
   const out = [
     event("daemon.connected", { version: "0.6.1", pid: 1 }),
     event("app.start", { appId: "A1", deviceId: "sim-1", supportsRestart: true, mode: "debug" }),

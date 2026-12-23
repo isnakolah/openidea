@@ -6,7 +6,7 @@ import { t, useTx } from "@/platform/i18n";
 import type { TaskDetail } from "@/platform/ipc";
 import { shortcutLabel } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
-import { IconButton, Spinner, Toolbar, tooltipAttrs } from "@/ui";
+import { IconButton, MotionGroup, Spinner, Toolbar, tooltipAttrs } from "@/ui";
 import { recordedTests } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { useSaySeen } from "../place/seen";
@@ -254,7 +254,12 @@ export function ChecksPage({ detail }: { detail: TaskDetail }) {
           <Spinner size={18} />
         </div>
       ) : (
-        <div className={styles.body}>
+        <MotionGroup
+          className={styles.body}
+          when={checksNow(detail)
+            .map(({ check, state }) => `${check.id} ${state}`)
+            .join("\n")}
+        >
           <TestsTree
             rows={rows}
             selected={selected?.key ?? null}
@@ -267,7 +272,7 @@ export function ChecksPage({ detail }: { detail: TaskDetail }) {
           {shown && shown.kind !== "more" && (
             <RowPane key={shown.key} detail={detail} row={shown} runs={runs} files={files} />
           )}
-        </div>
+        </MotionGroup>
       )}
     </div>
   );

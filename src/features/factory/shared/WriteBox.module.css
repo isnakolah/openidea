@@ -13,11 +13,25 @@
   margin: 0 auto 8px;
 }
 
-.box:focus-within {
+/* In a bar of its owner's, which gives it its width */
+.docked {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-input);
+}
+
+.box:focus-within,
+.docked:focus-within {
   border-color: var(--focus-ring);
 }
 
-.box > textarea {
+.box > textarea,
+.docked > textarea {
   height: 34px;
   max-height: 160px;
   box-sizing: border-box;
@@ -32,11 +46,26 @@
   resize: none;
 }
 
-.box > textarea::placeholder {
+.docked > textarea {
+  height: 32px;
+  padding: 7px 10px 5px;
+  border-radius: 8px;
+  line-height: 20px;
+}
+
+.box > textarea::placeholder,
+.docked > textarea::placeholder {
   color: var(--fg-muted);
 }
 
-.box > textarea:read-only {
+.docked > textarea::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.box > textarea:read-only,
+.docked > textarea:read-only {
   color: var(--fg-secondary);
 }
 
@@ -47,6 +76,12 @@
   height: 32px;
   padding: 0 4px;
   --icon-color: var(--fg-secondary);
+}
+
+.docked > .tools {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 4px 4px 6px;
 }
 
 .where {
@@ -140,6 +175,15 @@
   color: var(--fg-secondary);
 }
 
+.docked .send {
+  border-radius: 6px;
+}
+
+.docked .send:disabled {
+  background: var(--bg-progress-track);
+  color: var(--fg-muted);
+}
+
 /* Files that go with the words */
 .chips {
   display: flex;
@@ -148,6 +192,10 @@
   margin: 4px 0 0;
   padding: 0 8px;
   list-style: none;
+}
+
+.docked > .chips {
+  margin: 0 0 4px;
 }
 
 .chips > li {

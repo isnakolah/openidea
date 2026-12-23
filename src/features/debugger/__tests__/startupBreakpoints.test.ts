@@ -20,6 +20,7 @@ import { useProject } from "@/platform/project";
 import {
   provideNotificationService,
   provideToolWindowService,
+  useWorkPlaces,
   type ToolWindowService,
 } from "@/workbench/contributions";
 
@@ -427,6 +428,23 @@ it("prefers the same configuration over another selected tab with the same name"
   await startSession({ ...config("launch"), name: "Same" }, { runConfig: runConfig("b") });
   expect(tabIds()).toEqual([1, 3]);
   expect(useDebug.getState().sessions[3]?.runConfig?.id).toBe("b");
+});
+
+it("names the copy of the files to the host, and keeps the launch as it was for Rerun", async () => {
+  useProject.setState({ project: { root: "/p" } as never });
+  useWorkPlaces.setState({ factory: true });
+  try {
+    const launch = config("launch");
+    await startSession(launch, { runConfig: runConfig("a") });
+    expect(ipc.debugStart).toHaveBeenCalledWith({
+      ...launch,
+      extraJson: JSON.stringify({ __openideaPlace: { project: "/p", worktree: "/p" } }),
+    });
+    expect(useDebug.getState().sessions[42]?.launch).toBe(launch);
+  } finally {
+    useWorkPlaces.setState(useWorkPlaces.getInitialState(), true);
+    useProject.setState({ project: null });
+  }
 });
 
 it("keeps a rerun tab in place and selected while its adapter starts", async () => {

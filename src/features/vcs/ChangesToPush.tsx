@@ -37,6 +37,7 @@ import {
 } from "./changesToPushRequest";
 import { CHANGES_TO_PUSH_CONTEXT, type ChangesToPushContext } from "./selfReview";
 import { notesPrompt, useSelfReviewNotes } from "./selfReviewNotes";
+import { readStatusOf } from "./store";
 import styles from "./ChangesToPush.module.css";
 
 interface Loaded {
@@ -93,7 +94,7 @@ async function load(root: string, base: string): Promise<Loaded> {
         range: `${mergeBase}..HEAD`,
       }),
     ).catch(() => []),
-    call(commands.vcsStatus()).catch(() => []),
+    readStatusOf(root).catch(() => []),
   ]);
   const lines = new Map(stats.map((s) => [s.path, { added: s.added, removed: s.removed }]));
   const oldestFirst = log.slice(0, COMMITS_READ).reverse();

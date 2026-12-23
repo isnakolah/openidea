@@ -1,23 +1,29 @@
 import clsx from "clsx";
 import { memo, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { executeAction } from "@/platform/actions";
-import { t, useTx } from "@/platform/i18n";
-import type { CardUpdate, Decision, ReviewCard, TaskCard, TaskSize } from "@/platform/ipc";
+import { t, useTx, type tx as TxFn } from "@/platform/i18n";
+import type { CardUpdate, Decision, Member, PullRequest, ReviewCard, TaskCard, TaskSize } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Icon, IconButton, tooltipAttrs, type IconName } from "@/ui";
-import { age, clockOrDay, duration } from "../shared/format";
+import { CountText, mo } from "@/ui/motion";
+import { age, clockOrDay, duration, when } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { NeedsBadge } from "../shared/NeedsBadge";
-import { pullRequestLine } from "../shared/pullRequest";
+import { nameOf, withNames } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
 import { RoleFace } from "../shared/RoleFace";
 import { StatusGlyph } from "../shared/StatusChip";
 import { calledIn } from "../shared/mentions";
+import type { CardMark } from "../setup/plan/foundCard";
+import { ticketOf } from "../shared/ticketSummary";
 import { aboutWork, nameOfWork, workInShort, workOn } from "../shared/ticketWork";
 import { CodeText } from "../shared/ui";
 import { useFactory } from "../store";
-import { columnOf, isHeld, type Holder } from "./model";
+import { showTab } from "../task/activityState";
+import { columnOf, isHeld, isOutside, type Holder } from "./model";
 import styles from "./card.module.css";
+
+type Tx = typeof TxFn;
 
 export interface CardProps {
   card: TaskCard;
@@ -38,13 +44,13 @@ export interface CardProps {
   still?: boolean;
   /** It has not moved for longer than such a card takes. */
   stuck?: boolean;
-  /** It came into this column while the person was looking. */
-  arrived?: boolean;
+  /** What it says before the factory has started, in place of what only a task has. */
+  mark?: CardMark;
   onOpen?: (card: TaskCard) => void;
   onSelect?: (card: TaskCard) => void;
   onMenu?: (card: TaskCard, at: { x: number; y: number }) => void;
   onGrab?: (card: TaskCard, e: PointerEvent<HTMLElement>) => void;
-  /** Hands a ticket of the person's own to the team. */
+  /** Hands a ticket or work of the person's own to the team. */
   onHand?: (card: TaskCard) => void;
 }
 
@@ -58,31 +64,47 @@ const onControl = (e: { target: EventTarget; currentTarget: Element }) => {
 
 /** What a card says; the same card everywhere the factory shows one. */
 export const Card = memo(function Card(props: CardProps) {
-  const { card, now, who, ask, selected, tabbable, stale, unsized, still, stuck, arrived } = props;
+  const { card, now, who, ask, selected, tabbable, stale, unsized, still, stuck, mark } = props;
   const { onOpen, onSelect, onMenu, onGrab, onHand } = props;
   const tx = useTx();
-  const { mirror, update } = card;
+  const { mirror, own, update } = card;
   const review = card.review ?? null;
   const done = card.state === "done";
-  const asks = !mirror && (!!ask || card.state === "needsYou");
+  const outside = isOutside(card);
+  const asks = !outside && (!!ask || card.state === "needsYou");
   const failed = !done && card.checksFailed > 0;
-  const running = !done && !mirror && card.state !== "planned";
+  const running = !done && !outside && card.state !== "planned";
   // What came back says why, which is more than what its Builder does about it.
   const line = (running && !failed && doing(card, who)) || card.line;
+  // Of what the team does not have, how long it lies there; a change since the person looked says its own time.
+  const changed = outside && !update ? lastChange(card) : null;
+  const text = (one: boolean) => (
+    <span
+      className={clsx(styles.line, one && styles.one, failed && styles.bad)}
+      {...mo(`line:${card.id}`, undefined, { value: line })}
+    >
+      {done && card.version !== null ? tx`Version ${card.version}` : line !== card.title && <CodeText>{line}</CodeText>}
+    </span>
+  );
   return (
     <div
       className={clsx(
         styles.card,
         // Somebody else's work, which the team does not build: a ticket in Jira, a colleague's pull request.
-        mirror || (review && !asks) ? styles.mirror : asks ? styles.asks : failed ? styles.failed : undefined,
+        outside || (review && !asks) ? styles.mirror : asks ? styles.asks : failed ? styles.failed : undefined,
         done && styles.done,
-        still && !asks && !mirror && !card.review && !done && styles.still,
-        arrived && styles.arrived,
+        still && !asks && !outside && !card.review && !done && styles.still,
       )}
+      {...mo(`card:${card.id}`, "card", {
+        trace: true,
+        to: "done",
+        list: columnOf(card),
+        value: outside ? "theirs" : "team",
+      })}
       data-card={card.id}
       data-mirror={mirror ? mirror.kind : undefined}
       onClick={onOpen ? (e) => !onControl(e) && onOpen(card) : undefined}
-      onPointerDown={onGrab && !mirror && !review ? (e) => !onControl(e) && onGrab(card, e) : undefined}
+      onPointerDown={onGrab && !outside && !review ? (e) => !onControl(e) && onGrab(card, e) : undefined}
       onContextMenu={
         onMenu
           ? (e: MouseEvent) => {
@@ -93,13 +115,9 @@ export const Card = memo(function Card(props: CardProps) {
       }
     >
       <div className={styles.top}>
-        <Refs
-          card={card}
-          branch={running ? ((who?.member?.worktree && who.member.branch) ?? null) : null}
-          asks={asks}
-        />
+        <Refs card={card} member={who?.member ?? null} mark={mark} />
         <span className={styles.grow} />
-        {done && <span className={styles.when}>{clockOrDay(card.sinceMs)}</span>}
+        {done && isKnown(card.sinceMs) && <span className={styles.when}>{clockOrDay(card.sinceMs)}</span>}
         {onMenu && (
           <IconButton
             icon="more-horizontal"
@@ -137,18 +155,14 @@ export const Card = memo(function Card(props: CardProps) {
                 {tx("Needs you")}
               </span>
             )}
-            <span className={clsx(styles.line, (update || asks) && styles.one, failed && styles.bad)}>
-              {done && card.version !== null
-                ? tx`Version ${card.version}`
-                : line !== card.title && <CodeText>{line}</CodeText>}
-            </span>
+            {text(!!update || asks)}
           </>
         )}
         {update && <Changed update={update} now={now} done={done} />}
       </div>
       {!done && (
         <div className={styles.foot}>
-          {mirror?.kind === "assigned" && onHand && (
+          {(own || mirror?.kind === "assigned") && onHand && !mark?.kept && (
             <Button
               size="small"
               tabIndex={-1}
@@ -158,26 +172,54 @@ export const Card = memo(function Card(props: CardProps) {
               Hand to Team
             </Button>
           )}
-          {review && waitsForReview(review) && onOpen && (
+          {review && waitsForReview(review) && onOpen && !mark?.kept && (
             <Button
               size="small"
               tabIndex={-1}
-              onClick={() => onOpen(card)}
-              {...tooltipAttrs("Read what the Reviewer drafted, and pick what is sent.")}
+              onClick={mark?.onReview ?? (() => onOpen(card))}
+              {...(!mark?.onReview && tooltipAttrs("Read what the Reviewer drafted, and pick what is sent."))}
             >
               Review
             </Button>
           )}
           {who && <RoleFace role={who.role} size={18} title={faceTitle(who, card)} />}
-          <CardTag card={card} unsized={unsized} stuck={stuck} />
+          {mark?.tag ? (
+            <span className={styles.tag}>{mark.tag}</span>
+          ) : (
+            <CardTag card={card} unsized={unsized} stuck={stuck} />
+          )}
           <span className={styles.grow} />
-          {running && !stale && <span className={styles.age}>{duration(now - card.sinceMs)}</span>}
-          {!mirror && <CheckRing card={card} />}
+          {running && !stale && isKnown(card.sinceMs) && (
+            <span className={styles.age}>{duration(now - card.sinceMs)}</span>
+          )}
+          {changed !== null && !stale && (
+            <span className={styles.age} {...tooltipAttrs(tx`Last changed ${when(changed)}`, undefined, true)}>
+              {age(now - changed)}
+            </span>
+          )}
+          {!outside && <CheckRing card={card} about={mark?.checks} />}
         </div>
       )}
     </div>
   );
 });
+
+/** A time somebody wrote down; 0 stands for none. */
+const isKnown = (ms: number) => ms > 0;
+
+/** What a card is called. Before the start it has no number of its own; the one it is told apart by is not shown. */
+function nameOn(card: TaskCard): string {
+  const name = nameOf(card);
+  const number = `#${card.id}`;
+  if (card.id > 0 || !name.endsWith(number)) return name;
+  return name.slice(0, -number.length).trim() || t("factory.new");
+}
+
+/** When Jira or the person last changed what the team does not have; `null` when nobody can say. */
+function lastChange({ mirror, own }: TaskCard): number | null {
+  const at = mirror?.updated ? Date.parse(mirror.updated) : (own?.lastMs ?? NaN);
+  return isKnown(at) ? at : null;
+}
 
 /** The person has not sent their review of it yet. */
 const waitsForReview = (r: ReviewCard) => r.state === "open" && (r.stage === "reading" || r.stage === "drafted");
@@ -191,43 +233,98 @@ const doing = (card: TaskCard, who: Holder | null | undefined) =>
 const faceTitle = ({ member, team = [] }: Holder, card: TaskCard) =>
   member ? [calledIn(member.name, team), card.model ?? member.model].filter(Boolean).join(" · ") : undefined;
 
-/** Its number, and where else it is: the ticket, the pull request, its own worktree. */
-function Refs({ card, branch, asks }: { card: TaskCard; branch: string | null; asks: boolean }) {
+/** The worktree a task is built in, by its folder; `null` when only the host knows its name. */
+const treeOf = (card: TaskCard, member: Member | null | undefined) =>
+  (member?.task === card.id && member.worktree?.split(/[\\/]/).findLast(Boolean)) || card.ticket || null;
+
+/** "Pull request 8768 in Azure DevOps: open, waits for review". */
+function openRequest(id: number, host: string, approvals: number, rejections: number, tx: Tx): string {
+  if (rejections > 0) return tx`Pull request ${id} in ${host}: open, changes were asked for`;
+  if (approvals > 0) return tx`Pull request ${id} in ${host}: approved, not merged yet`;
+  return tx`Pull request ${id} in ${host}: open, waits for review`;
+}
+
+const HOSTS: Readonly<Record<string, string>> = { azureDevOps: "Azure DevOps", github: "GitHub" };
+
+/** Where the code of a task is, by its pull request. */
+function requestTip(pr: PullRequest, card: TaskCard, tree: string | null, tx: Tx): string {
+  if (pr.state === "merged") {
+    const merged = tx`Pull request ${pr.id} is merged into ${pr.target}`;
+    return card.state === "done" ? tx`${merged}. Its worktree is removed` : merged;
+  }
+  if (pr.state === "abandoned") return tx`Pull request ${pr.id} was closed without merging`;
+  const open = openRequest(pr.id, HOSTS[pr.provider] ?? pr.provider, pr.approvals, pr.rejections, tx);
+  return tree ? tx`${open}. Worktree ${tree}` : open;
+}
+
+/** What stands in Jira or on the pull request to be read, and whether it waits for an answer. */
+function commentsOf(card: TaskCard, tx: Tx): { count: number; waits: boolean; tip: string } | null {
+  const { mirror, own } = card;
+  if (mirror) {
+    const count = mirror.comments ?? 0;
+    return count > 0 ? { count, waits: false, tip: tx`${count} in Jira` } : null;
+  }
+  const pr = card.pullRequest ?? null;
+  const count = own ? own.threads : pr?.state === "open" ? pr.threads : 0;
+  if (count === 0) return null;
+  return { count, waits: true, tip: count === 1 ? tx("1 comment to answer") : tx`${count} comments to answer` };
+}
+
+/** Opens the card with its activity on the comments. */
+function openComments(task: number) {
+  showTab(task, "comments");
+  void executeAction("factory.task.open", { task });
+}
+
+/** What it is called, and where else it is: its pull request, its own worktree, its comments. */
+function Refs({ card, member, mark }: { card: TaskCard; member: Member | null; mark: CardMark | undefined }) {
   const tx = useTx();
-  const { mirror, ticket, external } = card;
+  // The name changes with the other cards: a second one for the same ticket carries its number, too.
+  const name = useFactory(() => nameOn(card));
+  const { mirror, external, own } = card;
+  const ticket = ticketOf(card);
   const pr = card.pullRequest ?? null;
   const theirs = mirror?.pullRequests[0];
-  const threads = mirror ? (mirror.comments ?? 0) : pr?.state === "open" ? pr.threads : 0;
-  const threadsTip = mirror
-    ? threads === 1
-      ? tx("1 comment in Jira")
-      : tx`${threads} comments in Jira`
-    : threads === 1
-      ? tx("1 open comment")
-      : tx`${threads} open comments`;
-  const running = card.state !== "planned" && card.state !== "done";
-  const ownTree = branch
-    ? tx`Built on ${branch}, in its own worktree`
-    : running && card.candidate !== null
-      ? tx("Built in its own worktree")
-      : null;
+  const comments = commentsOf(card, tx);
+  const tree = treeOf(card, member);
+  const built = !mirror && !own && card.state !== "planned" && card.state !== "done";
+  const inTree = built && (card.candidate !== null || (member?.task === card.id && !!member.worktree));
+  const treeTip = tree ? tx`In worktree ${tree}. No pull request yet` : tx("In its own worktree. No pull request yet");
+  const refTip = mirror
+    ? tx("A Jira issue the team does not have")
+    : own
+      ? own.label
+      : card.review
+        ? undefined
+        : ticket
+          ? tx`${ticket} in Jira, linked automatically`
+          : external
+            ? undefined
+            : tx("A task of the team, not in Jira");
+  const high = card.priority === "high";
+  const priority = ticket
+    ? high
+      ? tx("High priority in Jira")
+      : tx("Low priority in Jira")
+    : high
+      ? tx("High priority")
+      : tx("Low priority");
   return (
     <>
-      <span className={styles.ref}>
-        {mirror ? mirror.key : card.review ? tx`PR ${card.review.pullRequest}` : `#${card.id}`}
+      <span className={clsx(styles.ref, own && styles.branch)} {...tooltipAttrs(refTip, undefined, true)}>
+        {mark?.name ?? name}
       </span>
-      {!mirror && ticket && (
-        <button
-          type="button"
-          tabIndex={-1}
-          className={clsx(styles.chip, styles.link)}
-          onClick={() => void executeAction("factory.ticket.open", ticket)}
-          {...tooltipAttrs(tx`Open ${ticket}`, undefined, true)}
+      {mark?.branch && (
+        <span
+          role="img"
+          className={styles.chip}
+          aria-label={mark.branch}
+          {...tooltipAttrs(mark.branch, undefined, true)}
         >
-          {ticket}
-        </button>
+          <Icon name="branch" size={12} />
+        </span>
       )}
-      {!mirror && !ticket && external && external.label !== `#${card.id}` && (
+      {!ticket && external && external.label !== `#${card.id}` && (
         <button
           type="button"
           tabIndex={-1}
@@ -242,18 +339,18 @@ function Refs({ card, branch, asks }: { card: TaskCard; branch: string | null; a
       {card.state !== "done" && card.priority !== "normal" && (
         <span
           role="img"
-          className={clsx(styles.priority, card.priority === "high" ? styles.high : styles.low)}
-          aria-label={card.priority === "high" ? tx("High priority") : tx("Low priority")}
-          {...tooltipAttrs(card.priority === "high" ? tx("High priority") : tx("Low priority"), undefined, true)}
+          className={clsx(styles.priority, high ? styles.high : styles.low)}
+          aria-label={priority}
+          {...tooltipAttrs(priority, undefined, true)}
         >
-          <Icon name={card.priority === "high" ? "arrow-up" : "arrow-down"} size={12} />
+          <Icon name={high ? "arrow-up" : "arrow-down"} size={12} />
         </span>
       )}
       {pr ? (
         <PullRequestLink
           id={pr.id}
           url={pr.url}
-          tip={pullRequestLine(pr, tx)}
+          tip={requestTip(pr, card, tree, tx)}
           merged={pr.state === "merged"}
           mark={pr.state !== "open" ? null : pr.rejections > 0 ? "changes" : pr.approvals > 0 ? "approved" : null}
         />
@@ -261,27 +358,35 @@ function Refs({ card, branch, asks }: { card: TaskCard; branch: string | null; a
         <PullRequestLink
           id={theirs.id}
           url={theirs.url}
-          tip={`${tx`PR ${theirs.id}`} · ${theirs.title}`}
+          tip={
+            theirs.status === "completed"
+              ? tx`Pull request ${theirs.id} is merged into ${theirs.target}`
+              : theirs.status === "abandoned"
+                ? tx`Pull request ${theirs.id} was closed without merging`
+                : openRequest(theirs.id, "Azure DevOps", theirs.approvals, 0, tx)
+          }
           merged={theirs.status === "completed"}
           mark={theirs.approvals > 0 && theirs.status !== "completed" ? "approved" : null}
         />
       ) : (
-        ownTree && (
-          <span role="img" className={styles.chip} aria-label={ownTree} {...tooltipAttrs(ownTree, undefined, true)}>
+        inTree && (
+          <span role="img" className={styles.chip} aria-label={treeTip} {...tooltipAttrs(treeTip, undefined, true)}>
             <Icon name="branch" size={12} />
           </span>
         )
       )}
-      {threads > 0 && (
-        <span
-          role="img"
-          className={clsx(styles.chip, asks && styles.high)}
-          aria-label={threadsTip}
-          {...tooltipAttrs(threadsTip, undefined, true)}
+      {comments && (
+        <button
+          type="button"
+          tabIndex={-1}
+          className={clsx(styles.chip, comments.waits && styles.high)}
+          aria-label={comments.tip}
+          onClick={() => openComments(card.id)}
+          {...tooltipAttrs(comments.tip, undefined, true)}
         >
           <Icon name="toolwindow-comments" size={12} />
-          {threads}
-        </span>
+          <CountText value={comments.count} />
+        </button>
       )}
     </>
   );
@@ -331,9 +436,15 @@ function Ticket({ card, alone }: { card: TaskCard; alone: boolean }) {
   const work = useFactory((s) => workOn(s.factory, mirror.key));
   // The second line is for a change since the person looked; a finished card has none.
   const found = alone ? workInShort(work) : null;
+  const whose =
+    mirror.kind === "assigned"
+      ? tx`${mirror.status} in Jira, assigned to you`
+      : mirror.assignee
+        ? tx`${mirror.status} in Jira, assigned to ${mirror.assignee}`
+        : tx`${mirror.status} in Jira`;
   return (
     <>
-      <span className={styles.ticket} {...tooltipAttrs("A Jira ticket. The team leaves it until you hand it over.")}>
+      <span className={styles.ticket} {...tooltipAttrs(whose, undefined, true)}>
         <StatusGlyph state={at} size={9} />
         <span className={tone}>{mirror.status}</span>
         <span className={styles.owner}>{mirror.kind === "assigned" ? tx("yours") : mirror.assignee}</span>
@@ -369,14 +480,14 @@ function Changed({ update, now, done }: { update: CardUpdate; now: number; done:
     <span
       className={styles.changed}
       data-update={update.kind}
-      {...tooltipAttrs(`${source}: ${who ? `${who}: ` : ""}${text}`, undefined, true)}
+      {...tooltipAttrs(`${source}: ${who ? `${who}: ` : ""}${withNames(text)}`, undefined, true)}
     >
       <Icon name={CHANGED[update.kind]} size={12} />
       <span>
         {who && <b>{who} </b>}
-        {landed ? tx("Merged, moved here by itself") : text}
+        {landed ? tx("Merged, moved here by itself") : withNames(text)}
       </span>
-      {!landed && <span className={styles.age}>{age(now - update.atMs)}</span>}
+      {!landed && isKnown(update.atMs) && <span className={styles.age}>{age(now - update.atMs)}</span>}
     </span>
   );
 }
@@ -390,9 +501,10 @@ function CardTag({ card, unsized, stuck }: Pick<CardProps, "card" | "unsized" | 
       {text}
     </span>
   );
+  if (card.own) return null;
   if (mirror) return mirror.kind === "following" ? tag(tx("Following")) : null;
   if (card.review) return card.review.stage === "sent" ? tag(tx("Reviewed")) : null;
-  if (isHeld(card)) return tag(tx("Held"), styles.high, worded(hold!.text));
+  if (isHeld(card)) return tag(tx("Held"), styles.high, withNames(worded(hold!.text)));
   if (stuck) return tag(tx("Stuck"), styles.high);
   // Its colour and its ring say already that a check failed.
   if (returns > 0) return tag(tx`Sent back ${returns}×`, styles.high, tx("It did not work yet when it was tried"));
@@ -404,23 +516,24 @@ function CardTag({ card, unsized, stuck }: Pick<CardProps, "card" | "unsized" | 
 }
 
 /** How far its checks are: a ring of what passed and what failed. */
-function CheckRing({ card }: { card: TaskCard }) {
+function CheckRing({ card, about }: { card: TaskCard; about?: string }) {
   const tx = useTx();
   const { checksTotal: total, checksPassed: passed, checksFailed: failed } = card;
   if (total === 0) return null;
   const label =
-    failed > 0
+    about ??
+    (failed > 0
       ? tx`${passed} of ${total} checks pass, ${failed} failed`
       : passed + failed === 0
         ? total === 1
           ? tx("1 check")
           : tx`${total} checks`
-        : tx`${passed} of ${total} checks pass`;
+        : tx`${passed} of ${total} checks pass`);
   const share = (n: number) => `${Math.round((n / total) * 100)}%`;
   return (
     <span className={styles.checks} role="img" aria-label={label} {...tooltipAttrs(label, undefined, true)}>
       <i style={{ "--passed": share(passed), "--answered": share(passed + failed) } as CSSProperties} />
-      {passed}/{total}
+      <CountText value={`${passed}/${total}`} />
     </span>
   );
 }

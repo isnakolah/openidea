@@ -7,6 +7,7 @@ import { create } from "zustand";
 import type { AdoAvailability, AdoRemote } from "@/platform/ipc";
 import { call, commands } from "@/platform/ipc";
 import { setContext } from "@/platform/context";
+import { useVcs, workingRoot } from "@/features/vcs/store";
 
 interface ConnectionState {
   /** The Azure DevOps remotes of the project's repositories; `origin` first in each. */
@@ -23,14 +24,22 @@ export const useAdoConnection = create<ConnectionState>(() => ({
   connecting: false,
 }));
 
-/** The repository pull requests come from: the first one with an Azure DevOps remote. */
-export function connectedRoot(): string | null {
-  return useAdoConnection.getState().remotes[0]?.root ?? null;
+/** The remote pull requests come from: that of the worktree which is shown, else the project's first one. */
+function connectedRemote(): AdoRemote | undefined {
+  const { remotes } = useAdoConnection.getState();
+  const of = useVcs.getState().place?.of;
+  return (of ? remotes.find((r) => r.root === of) : undefined) ?? remotes[0];
 }
 
-/** The organization of the project's Azure DevOps remote. */
+/** The repository of that remote, or its worktree that is shown. */
+export function connectedRoot(): string | null {
+  const root = connectedRemote()?.root;
+  return root === undefined ? null : workingRoot(root);
+}
+
+/** The organization of that remote. */
 export function currentOrg(): string | null {
-  return useAdoConnection.getState().remotes[0]?.repo.org ?? null;
+  return connectedRemote()?.repo.org ?? null;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));

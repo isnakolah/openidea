@@ -2,7 +2,7 @@ import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
 import { Icon, T } from "@/ui";
-import { refreshNow, repoName, useVcs } from "./store";
+import { isWorktreeShown, refreshNow, repoName, useVcs } from "./store";
 import styles from "./common.module.css";
 
 /** Banner shown in Commit and Git Log views while one or more mapped repositories are unreachable. */
@@ -10,6 +10,7 @@ export function UnavailableReposBanner() {
   const unavailableRoots = useVcs((s) => s.unavailableRoots);
   const loading = useVcs((s) => s.unavailableRoots.length > 0 && s.loading);
   const tx = useTx();
+  const isPlace = useVcs(isWorktreeShown);
   if (!unavailableRoots.length) return null;
   const name = repoName(unavailableRoots[0]!);
   const count = unavailableRoots.length;
@@ -33,13 +34,15 @@ export function UnavailableReposBanner() {
       >
         <T>Retry</T>
       </button>
-      <button
-        type="button"
-        className={styles.linkButton}
-        onClick={() => void executeAction("file.settings", "vcs.mappings")}
-      >
-        <T>Directory Mappings…</T>
-      </button>
+      {!isPlace && (
+        <button
+          type="button"
+          className={styles.linkButton}
+          onClick={() => void executeAction("file.settings", "vcs.mappings")}
+        >
+          <T>Directory Mappings…</T>
+        </button>
+      )}
     </div>
   );
 }

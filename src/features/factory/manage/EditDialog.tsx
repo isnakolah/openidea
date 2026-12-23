@@ -9,7 +9,7 @@ import { useFactory } from "../store";
 import { consequences, draftOf, readLimits, type LimitsDraft } from "./limits";
 import { Lines, Problem, Section } from "./parts";
 import { useManage, type EditRequest } from "./state";
-import { EFFORTS, modelsOf, readTeam, roleDraft, ROLES } from "./team";
+import { EFFORTS, effortWord, modelsOf, readTeam, roleDraft, ROLES } from "./team";
 import styles from "./manage.module.css";
 
 const close = () => useManage.setState({ edit: null });
@@ -147,7 +147,7 @@ function TeamForm({ value, save }: Extract<EditRequest, { what: "team" }>) {
                     aria-label={tx`How many: ${role}`}
                     inputMode="numeric"
                     value={d.count}
-                    disabled={r.role === "lead"}
+                    disabled={r.role === "lead" || r.role === "committer"}
                     invalid={!!errors[i]}
                     onChange={(e) => set(i, { count: e.target.value })}
                   />
@@ -167,7 +167,7 @@ function TeamForm({ value, save }: Extract<EditRequest, { what: "team" }>) {
                     value={d.effort}
                     options={[
                       { value: "", label: "Automatic" },
-                      ...EFFORTS.map((e) => ({ value: e as string, label: e })),
+                      ...EFFORTS.map((e) => ({ value: e, label: effortWord(e), verbatim: true })),
                     ]}
                     onChange={(effort) => set(i, { effort })}
                   />

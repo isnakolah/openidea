@@ -1,0 +1,51 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 14px;
+}
+.label {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.list {
+  max-height: 220px;
+  margin: 0;
+  padding: 4px 8px;
+  overflow: auto;
+  border: 1px solid var(--border-content);
+  border-radius: var(--radius-small);
+  list-style: none;
+}
+.list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.list label {
+  min-width: 0;
+}
+.path {
+  overflow-wrap: anywhere;
+}
+.note {
+  flex: none;
+  margin-left: auto;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.message {
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-input);
+  color: var(--fg);
+  font: inherit;
+  resize: vertical;
+}
+.message:focus {
+  outline: none;
+  border-color: var(--focus-ring);
+}

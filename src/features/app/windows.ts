@@ -51,7 +51,7 @@ function errorText(e: unknown) {
 
 function desktopOnly(): boolean {
   if (isTauri()) return false;
-  notifications().notify({ level: "warning", title: t("app.window.desktopOnly") });
+  notifications().notify({ level: "info", title: t("app.window.desktopOnly") });
   return true;
 }
 

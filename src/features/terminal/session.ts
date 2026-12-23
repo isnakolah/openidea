@@ -263,7 +263,7 @@ export async function openFileLink(link: Extract<TerminalLink, { kind: "file" }>
       /* ignore */
     }
   }
-  notifications().notify({ level: "warning", title: "File not found", body: link.path });
+  notifications().notify({ level: "info", title: "File not found", body: link.path });
 }
 
 /**

@@ -1,184 +1,14 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  container: ticket / inline-size;
-  background: var(--bg-island);
-  outline: none;
-  color: var(--fg);
-  font-size: var(--fs-ui);
-  line-height: 18px;
+/* The pull requests of a ticket nobody on the team works on. */
+.requests {
+  margin-top: 10px;
 }
-.page p {
-  margin: 0;
-}
-
-.trouble {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 4px 8px 4px 12px;
-  border-bottom: 1px solid var(--border-feedback-warning);
-  background: var(--bg-feedback-warning);
-}
-.trouble > svg {
-  flex: none;
-  color: var(--warning);
-}
-.trouble p {
-  flex: 1;
-  min-width: 200px;
-}
-
-.head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  height: 40px;
-  padding: 0 8px 0 6px;
-  border-bottom: 1px solid var(--border);
-}
-
-.status {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: var(--bg-elev);
-  font-size: var(--fs-small);
-  white-space: nowrap;
-}
-.status > svg {
-  color: var(--info);
-}
-
-.page .title {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--fg-strong);
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.key {
-  flex: none;
-  color: var(--fg-muted);
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-}
-
-.grow {
-  flex: 1;
-}
-
-.read {
-  flex: none;
-  padding: 2px 4px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--fg-muted);
-  font: inherit;
-  font-size: var(--fs-small);
-  white-space: nowrap;
-}
-.read:hover {
-  background: var(--bg-hover);
-  color: var(--fg);
-}
-
-.columns {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-.main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: 12px 16px 16px;
-  overflow-y: auto;
-}
-.main > * {
-  flex: none;
-}
-
-.aside {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: var(--space-3);
-  box-sizing: border-box;
-  width: 304px;
-  padding: 12px 18px 16px;
-  overflow-y: auto;
-  border-left: 1px solid var(--border);
-}
-.aside > * {
-  flex: none;
-}
-.aside > [data-needs] {
-  margin-bottom: 8px;
-}
-
-@container ticket (max-width: 720px) {
-  .columns {
-    display: block;
-    overflow-y: auto;
-  }
-  .main,
-  .aside {
-    width: auto;
-    overflow: visible;
-  }
-  .aside {
-    padding: 12px 16px 16px;
-    border-top: 1px solid var(--border);
-    border-left: 0;
-  }
-}
-/* The More menu opens it in Jira and reads it again too. */
-@container ticket (max-width: 520px) {
-  .read,
-  .page .inJira {
-    display: none;
-  }
-}
-/* Beside the Lead in a small window: which ticket it is matters more than its status, which the details repeat. */
-@container ticket (max-width: 340px) {
-  .status > span {
-    display: none;
-  }
-  .page .title {
-    flex: 1;
-  }
-  .key,
-  .grow {
-    display: none;
-  }
-}
-
 .heading {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
   min-height: 24px;
 }
-.page .heading h2,
-.page .banner h2 {
+.heading h2 {
   margin: 0;
   color: var(--fg-strong);
   font-size: var(--fs-ui);
@@ -189,327 +19,28 @@
   font-size: var(--fs-small);
 }
 
-.banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-elev);
-}
-.banner[data-waits] {
-  border-color: var(--border-feedback-warning);
-}
-.page .banner > button {
-  padding-inline: 12px;
-}
-.banner > div {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  min-width: min(240px, 100%);
-}
-.banner p {
-  color: var(--fg-secondary);
-  text-wrap: pretty;
-}
-
-.reading {
-  display: flex;
-  justify-content: center;
-  padding: 24px 0;
-}
-
-/* The ticket's own text, as Jira has it. */
-.description {
-  overflow-wrap: anywhere;
-}
-.page .description > * {
-  max-width: 70ch;
-  margin: 0 0 6px;
-}
-.page .description > :last-child {
-  margin-bottom: 0;
-}
-.page .description :is(h1, h2, h3, h4, h5, h6) {
-  margin: 10px 0 4px;
-  color: var(--fg-strong);
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  line-height: 18px;
-}
-.description :is(ul, ol) {
-  padding-left: 20px;
-}
-.description blockquote {
-  padding-left: 10px;
-  border-left: 2px solid var(--border-strong);
-  color: var(--fg-secondary);
-}
-.page .description pre {
-  max-width: none;
-  padding: 8px 10px;
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-elev);
-}
-.description :is(code, pre) {
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-}
-.page .description table {
-  display: block;
-  max-width: 100%;
-  overflow-x: auto;
-  border-collapse: collapse;
-}
-.description :is(th, td) {
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  text-align: start;
-  vertical-align: top;
-}
-.description th {
-  background: var(--bg-elev);
-  font-weight: 600;
-}
-.description a {
-  color: var(--link);
-}
-
 .rows,
-.comments,
-.links {
+.comments {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .rows > li {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-content);
 }
 .comments > li {
   margin-top: 8px;
 }
 
-.criterion {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-height: 29px;
-  padding-block: 5px;
+.quiet,
+.error {
+  margin: 0;
 }
-.criterion > svg {
-  flex: none;
-  margin-top: 1px;
-  color: var(--fg-faint);
-}
-/* One box for the sentence: its code and links stay in the line, not beside it as columns. */
-.criterionText {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-/* Short code stays whole while it fits a line, and never sticks out of a narrow page. */
-.criterionText code {
-  display: inline-block;
-  max-width: 100%;
-  white-space: normal;
-}
-.criterion[data-passed] > svg {
-  color: var(--success);
-}
-
-.hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.nothing {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 28px;
-  border-top: 1px solid var(--border);
-  color: var(--fg-secondary);
-}
-
 .quiet {
   color: var(--fg-secondary);
 }
 .error {
   color: var(--danger);
-}
-
-.place {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  height: 28px;
-  padding: 0 4px;
-  border: 0;
-  background: none;
-  color: var(--fg);
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  text-align: start;
-}
-.place:hover {
-  background: var(--bg-hover);
-}
-.place:focus-visible,
-.link:focus-visible,
-.move:focus-visible,
-.read:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -1px;
-}
-.method {
-  --icon-color: currentColor;
-  display: flex;
-  flex: none;
-  width: 52px;
-  color: var(--fg-muted);
-}
-.method[data-method="GET"] {
-  color: var(--info);
-}
-.method[data-method="POST"] {
-  color: var(--success);
-}
-.method:is([data-method="PUT"], [data-method="PATCH"]) {
-  color: var(--warning);
-}
-.method[data-method="DELETE"] {
-  color: var(--danger);
-}
-.path {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.flows {
-  flex: none;
-  color: var(--fg-muted);
-  font-family: var(--font-ui);
-}
-.flows[data-none] {
-  color: var(--danger);
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: 86px minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-0-5) var(--space-2);
-  margin: 0;
-  font-size: var(--fs-small);
-}
-.facts dt {
-  color: var(--fg-muted);
-}
-.facts dd {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-width: 0;
-  min-height: 24px;
-  margin: 0;
-}
-.facts dd > span:last-child,
-.move > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mark {
-  --icon-color: currentColor;
-  display: flex;
-  flex: none;
-  color: var(--fg-muted);
-}
-.mark[data-look="bad"] {
-  color: var(--danger);
-}
-.mark[data-look="ok"] {
-  color: var(--success);
-}
-.mark[data-look="info"] {
-  color: var(--info);
-}
-.mark[data-look="warn"] {
-  color: var(--warning);
-}
-.mark[data-look="muted"],
-.none {
-  color: var(--fg-muted);
-}
-
-.move {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-width: 0;
-  margin-left: -4px;
-  padding: 3px 4px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: inherit;
-  font: inherit;
-}
-/* What it does shows when it is pointed at. */
-.move > svg {
-  flex: none;
-  opacity: 0;
-}
-.move:is(:hover, :focus-visible, [aria-expanded="true"]) > svg {
-  opacity: 1;
-}
-.move:hover,
-.move[aria-expanded="true"] {
-  background: var(--bg-hover);
-}
-
-.links {
-  font-size: var(--fs-small);
-}
-.links > li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 3px 0;
-}
-.links small {
-  color: var(--fg-muted);
-  font-size: var(--fs-small);
-}
-.links small::first-letter {
-  text-transform: uppercase;
-}
-.link {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-.link:hover {
-  text-decoration: underline;
 }
 
 .pr {
@@ -520,11 +51,80 @@
   min-height: 32px;
   font-size: var(--fs-small);
 }
+.link {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
 .branches {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The answer to a thread, written under it. */
+.reply {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+  border: 1px solid var(--border-popup);
+  border-radius: 8px;
+  background: var(--bg-island);
+}
+.reply:focus-within {
+  border-color: var(--focus-ring);
+}
+.reply textarea {
+  box-sizing: border-box;
+  height: 52px;
+  padding: 8px 10px 0;
+  resize: none;
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-ui);
+  line-height: 18px;
+}
+.reply textarea::placeholder {
+  color: var(--fg-muted);
+}
+.reply > .error {
+  padding: 0 10px;
+  font-size: var(--fs-small);
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 36px;
+  padding: 0 6px 0 10px;
+}
+.hint {
+  flex: 1;
+  min-width: 120px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

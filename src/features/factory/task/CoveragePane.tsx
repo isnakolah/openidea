@@ -7,6 +7,7 @@ import { shortcutLabel } from "@/platform/keymap";
 import { Button, fileIconName, Icon, showContextMenu, Spinner, tooltipAttrs, Tree } from "@/ui";
 import { editorService } from "@/workbench/contributions";
 import { factoryClient } from "../client";
+import { taskName } from "../shared/names";
 import { coverageInEditor } from "./checksActions";
 import type { Files } from "./checksModel";
 import { CodeLines } from "./CodeLines";
@@ -262,7 +263,8 @@ export function CoveragePane({
                 id: "editor",
                 label: "Show in Editor",
                 icon: "toolwindow-coverage",
-                run: () => void coverageInEditor(`#${task} ${letter}`, data.suite, files.top, n.path, lineOf(n)),
+                run: () =>
+                  void coverageInEditor(`${taskName(task)} ${letter}`, data.suite, files.top, n.path, lineOf(n)),
               },
             ]);
           }}

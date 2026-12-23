@@ -21,6 +21,7 @@ import {
   turnsOf,
   waitsOf,
 } from "./usage";
+import { nameIn, sessionOf } from "./usageWords";
 
 const use = usageDetail().usage as TaskUse;
 const all = turnsOf(use.sessions);
@@ -190,6 +191,18 @@ describe("waits in line", () => {
       times: 1,
       ms: 30,
     });
+  });
+});
+
+describe("who used it", () => {
+  it("is called by the role it had alone, the Committer too", () => {
+    const rows = [
+      { member: "Committer", role: "committer" },
+      { member: "Builder-1", role: "builder" },
+      { member: "Builder-2", role: "builder" },
+    ] as const;
+    expect(rows.map((r) => nameIn(rows, r.member))).toEqual(["Committer", "Builder 1", "Builder 2"]);
+    expect(sessionOf(rows, "Committer")).toBe("the Committer's session");
   });
 });
 

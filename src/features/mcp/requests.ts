@@ -227,7 +227,11 @@ export async function handleMcpRequest(
   if (request.type === "runConfiguration") {
     // A run configuration an agent started: a Run tool window tab, as if the user pressed Run.
     try {
-      await executeActionOrThrow("run.mcpStart", { config: request.config, agent: request.agent ?? null });
+      await executeActionOrThrow("run.mcpStart", {
+        config: request.config,
+        agent: request.agent ?? null,
+        place: request.place ?? null,
+      });
       await send(id, true);
     } catch (error) {
       await send(id, false, error instanceof Error ? error.message : String(error)).catch(() => {});

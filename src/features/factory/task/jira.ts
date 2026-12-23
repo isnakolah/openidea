@@ -1,40 +1,96 @@
-/** The Jira ticket a task is for: read when its page opens and now and then, moved only by the person. */
-import { useEffect } from "react";
+/** The Jira ticket a page is about: read while its page is open and now and then, moved only by the person. */
+import { useEffect, useMemo } from "react";
 import { create } from "zustand";
-import type { JiraIssue, LeadChange, PullRequest, TaskDetail } from "@/platform/ipc";
+import type { JiraDossier, JiraIssue, LeadChange, PullRequest, TaskDetail } from "@/platform/ipc";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { factoryClient } from "../client";
 
-/** The ticket is read again this often while its task's page is open. */
+/** The ticket is read again this often while its page is open. */
 const READ_AGAIN_MS = 3 * 60_000;
 
-/** Tickets by key, as they were read last. */
-const useTickets = create<{ tickets: Readonly<Record<string, JiraIssue>> }>(() => ({ tickets: {} }));
+export interface TicketRead {
+  /** The ticket with its comments and files as read now or, when Jira can't be read, last. */
+  dossier: JiraDossier | null;
+  /** Why it can't be read. */
+  failed: string | null;
+  reading: boolean;
+}
+
+/** `tickets`: as they were read last, or moved here since. */
+const useTickets = create<{
+  tickets: Readonly<Record<string, JiraIssue>>;
+  reads: Readonly<Record<string, TicketRead>>;
+}>(() => ({ tickets: {}, reads: {} }));
 
 export const rememberTicket = (issue: JiraIssue) =>
   useTickets.setState((s) => ({ tickets: { ...s.tickets, [issue.key]: issue } }));
 
-/** Jira may be out of reach or not set up: the task says then what it knows itself. */
+export const forgetTickets = () => useTickets.setState({ tickets: {}, reads: {} });
+
+const FIRST: TicketRead = { dossier: null, failed: null, reading: true };
+const NONE: TicketRead = { dossier: null, failed: null, reading: false };
+
+const setRead = (key: string, change: Partial<TicketRead>) =>
+  useTickets.setState((s) => ({ reads: { ...s.reads, [key]: { ...(s.reads[key] ?? FIRST), ...change } } }));
+
+/** The last reading asked for a ticket: one that was overtaken says nothing. */
+const asked = new Map<string, number>();
+
+/** Jira may be out of reach or not set up: `null` then, and the page says why. */
 export async function readTicket(key: string): Promise<JiraIssue | null> {
-  const issue = await factoryClient()
-    .ticket(key)
-    .then((read) => read.issue)
-    .catch(() => null);
-  if (issue) rememberTicket(issue);
-  return issue;
+  const turn = (asked.get(key) ?? 0) + 1;
+  asked.set(key, turn);
+  try {
+    const dossier = await factoryClient().ticket(key);
+    if (asked.get(key) === turn) {
+      rememberTicket(dossier.issue);
+      setRead(key, { dossier, failed: dossier.offline, reading: false });
+    }
+    return dossier.issue;
+  } catch (e) {
+    if (asked.get(key) === turn) setRead(key, { failed: e instanceof Error ? e.message : String(e), reading: false });
+    return null;
+  }
 }
 
-export function useTicket(key: string | null): JiraIssue | null {
-  useEffect(() => {
-    if (key === null) return;
+/** Reads the ticket because the person asked for it: the page says that it reads. */
+export function readAgain(key: string): void {
+  setRead(key, { reading: true });
+  void readTicket(key);
+}
+
+const watched = new Map<string, { by: number; timer: number }>();
+
+/** Several parts of a page show the ticket; it is read once for all of them. */
+function watch(key: string): () => void {
+  const now = watched.get(key) ?? { by: 0, timer: 0 };
+  if (now.by++ === 0) {
+    watched.set(key, now);
     void readTicket(key);
-    const timer = window.setInterval(() => void readTicket(key), READ_AGAIN_MS);
-    return () => window.clearInterval(timer);
-  }, [key]);
-  return useTickets((s) => (key === null ? null : (s.tickets[key] ?? null)));
+    now.timer = window.setInterval(() => void readTicket(key), READ_AGAIN_MS);
+  }
+  return () => {
+    if (--now.by > 0) return;
+    window.clearInterval(now.timer);
+    watched.delete(key);
+  };
 }
 
-/** The ticket as whoever asked for it last read it. */
+const useWatched = (key: string | null) => useEffect(() => (key === null ? undefined : watch(key)), [key]);
+
+/** Ticket `key` with all that belongs to it, kept up to date while the caller is mounted. */
+export function useDossier(key: string | null): TicketRead {
+  useWatched(key);
+  const read = useTickets((s) => (key === null ? NONE : (s.reads[key] ?? FIRST)));
+  // A move in Jira, here or from the ticket's task, shows before the ticket is read again.
+  const known = useTickets((s) => (key === null ? undefined : s.tickets[key]));
+  return useMemo(
+    () => (read.dossier && known ? { ...read, dossier: { ...read.dossier, issue: known } } : read),
+    [read, known],
+  );
+}
+
+/** The ticket as it was read last, without reading it. */
 export const useKnownTicket = (key: string): JiraIssue | null => useTickets((s) => s.tickets[key] ?? null);
 
 export const knownTicket = (key: string): JiraIssue | null => useTickets.getState().tickets[key] ?? null;
