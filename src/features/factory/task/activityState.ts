@@ -1,6 +1,6 @@
 /** What the person set in a task's activity: what it shows, how far back, and where the box writes to. */
 import { create } from "zustand";
-import type { TaskDetail } from "@/platform/ipc";
+import type { TaskComment, TaskDetail } from "@/platform/ipc";
 import { refOf } from "../shared/comments";
 import { setDraft, useFactory } from "../store";
 import type { StreamFilter } from "./stream";
@@ -23,9 +23,11 @@ interface ActivityState {
   tasks: Readonly<Record<number, TaskActivityState>>;
   /** The box of a task that the keyboard goes to; `turn` makes asking twice count. */
   focus: { task: number; turn: number } | null;
+  /** The person just wrote in this task: its end comes into view. */
+  sent: { task: number; turn: number } | null;
 }
 
-export const useActivity = create<ActivityState>(() => ({ tasks: {}, focus: null }));
+export const useActivity = create<ActivityState>(() => ({ tasks: {}, focus: null, sent: null }));
 
 export const activityOf = (task: number) => useActivity.getState().tasks[task] ?? FRESH;
 export const useActivityOf = (task: number) => useActivity((s) => s.tasks[task] ?? FRESH);
@@ -65,6 +67,23 @@ export function focusBox(task: number): boolean {
   useActivity.setState((s) => ({ focus: { task, turn: (s.focus?.turn ?? 0) + 1 } }));
   return true;
 }
+
+/** Puts the words of a comment that was not posted back where they were written. */
+export function rewrite(task: number, to: Destination, words: string): void {
+  const { details, drafts } = useFactory.getState();
+  // A pull request under review has a box of its own.
+  const place = details.get(task)?.review ? `review:${task}` : boxPlace(task);
+  const had = drafts[place]?.trim();
+  setDraft(place, had ? `${words}\n\n${had}` : words);
+  setActivity(task, { to });
+  focusBox(task);
+}
+
+export const showEnd = (task: number) =>
+  useActivity.setState((s) => ({ sent: { task, turn: (s.sent?.turn ?? 0) + 1 } }));
+
+/** Where the box writes to for a comment of the person's own. */
+export const sourceOf = ({ source }: TaskComment): Destination => (source === "teamReview" ? "team" : source);
 
 /** Where a task can be written about, the team first. */
 export function destinationsOf(detail: TaskDetail): Destination[] {

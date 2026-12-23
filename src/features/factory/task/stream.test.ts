@@ -42,6 +42,27 @@ describe("the rows of an activity", () => {
     ]);
   });
 
+  it("reads the moves of a task without their record from the lines that say them", () => {
+    const { messages } = lateOrdersFailed();
+    const said = [
+      event("m1", "14:05", "**Moved to Building**"),
+      event("m2", "14:32", "**Moved to Testing**"),
+      event("m3", "14:36", "**Back to Building** · sent back once", { kind: "round" }),
+      event("m4", "14:37", "**You approved the plan**"),
+    ];
+    const detail = { ...lateOrdersFailed(), moves: undefined, messages: [...messages, ...said] };
+    const rows = rowsOf(detail, []);
+    expect(rows.filter((r) => r.type === "status").map((r) => [r.id, r.state, r.note])).toEqual([
+      ["m1", "building", undefined],
+      ["m2", "testing", undefined],
+      ["m3", "building", "sent back once"],
+    ]);
+    expect(rows.filter((r) => r.type === "event").map((r) => r.id)).toEqual(["a3", "a5", "m4"]);
+    // With the record, the lines that repeat it are left out.
+    const both = kinds({ ...lateOrdersFailed(), messages: [...messages, ...said] });
+    expect(both.filter((k) => /m[123]$/.test(k))).toEqual([]);
+  });
+
   it("knows where an older task is now, without the record of its moves", () => {
     const detail = lateOrdersFailed();
     expect(kinds({ ...detail, moves: undefined }).filter((k) => k.startsWith("status"))).toEqual(["status:testing"]);

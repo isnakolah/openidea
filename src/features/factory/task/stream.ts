@@ -2,15 +2,18 @@
 import type { Decision, Message, TaskComment, TaskDetail, TaskState } from "@/platform/ipc";
 import { isEvent } from "../shared/Message";
 import { mentionsOf } from "../shared/mentions";
+import { stateWord } from "../shared/ui";
 
-export type StreamRow = { id: string; atMs: number } & (
-  | { type: "status"; state: TaskState }
-  | { type: "message"; message: Message }
-  | { type: "event"; message: Message }
-  | { type: "question"; decision: Decision }
-  | { type: "cleanup"; freedBytes: number }
-  | { type: "comment"; comment: TaskComment }
-);
+export type StreamRow = { id: string; atMs: number } &
+  /** `note`: what else the line that recorded the move says. */
+  (
+    | { type: "status"; state: TaskState; note?: string }
+    | { type: "message"; message: Message }
+    | { type: "event"; message: Message }
+    | { type: "question"; decision: Decision }
+    | { type: "cleanup"; freedBytes: number }
+    | { type: "comment"; comment: TaskComment }
+  );
 
 export type StreamFilter = "all" | "you" | "comments" | "team" | "changes";
 
@@ -27,15 +30,35 @@ export function questionsOf(detail: TaskDetail, all: readonly Decision[]): Decis
   return [...mine, ...detail.decisions.filter((d) => !mine.some((o) => o.id === d.id))];
 }
 
-function statusRows({ card, moves = [] }: TaskDetail): StreamRow[] {
+const MOVE = /^\*\*(?:Moved|Back) to ([\w ]+)\*\*(?: · (.+))?$/;
+const STATES: readonly TaskState[] = ["planned", "building", "testing", "review", "done"];
+
+/** "**Moved to Testing**": a line that says nothing but the state the task came to. */
+function moveIn(m: Message): { id: string; atMs: number; state: TaskState; note?: string } | null {
+  const [, word, note] = (isEvent(m) && MOVE.exec(m.text)) || [];
+  const state = STATES.find((s) => stateWord(s).toLowerCase() === word?.toLowerCase());
+  return state ? { id: m.id, atMs: m.atMs, state, ...(note && { note }) } : null;
+}
+
+function statusRows({ card, moves, messages }: TaskDetail): StreamRow[] {
+  const recorded = moves?.map((m, i) => ({ ...m, id: `status-${i}` }));
   // Waiting for the person is said by the question itself.
-  const shown = moves.filter((m) => m.state !== "needsYou");
+  const shown = (recorded?.length ? recorded : messages.flatMap((m) => moveIn(m) ?? [])).filter(
+    (m) => m.state !== "needsYou",
+  );
   const rows = shown
     .filter((m, i) => m.state !== shown[i - 1]?.state)
-    .map((m, i): StreamRow => ({ type: "status", id: `status-${i}`, atMs: m.atMs, state: m.state }));
+    .map((m): StreamRow => ({ type: "status", ...m }));
   if (rows.length || card.state === "needsYou") return rows;
   // A task older than the record knows only where it is now.
   return [{ type: "status", id: "status-0", atMs: card.sinceMs, state: card.state }];
+}
+
+/** Whether `m` is what the Lead said last of work that is done. */
+export function closes({ card, messages, moves }: TaskDetail, m: Message): boolean {
+  if (card.state !== "done" || m.author !== "Lead") return false;
+  const done = moves?.findLast((s) => s.state === "done")?.atMs ?? card.sinceMs ?? 0;
+  return m.atMs >= done && messages.findLast((x) => x.author === "Lead" && !isEvent(x))?.id === m.id;
 }
 
 export function rowsOf(detail: TaskDetail, all: readonly Decision[]): StreamRow[] {
@@ -45,7 +68,7 @@ export function rowsOf(detail: TaskDetail, all: readonly Decision[]): StreamRow[
   const onCards = new Set(comments.flatMap((c) => c.requests));
   const status = statusRows(detail);
   const isMove = (m: Message) =>
-    m.kind === "round" && isEvent(m) && status.some((s) => Math.abs(s.atMs - m.atMs) < SAME_MS);
+    moveIn(m) !== null || (m.kind === "round" && isEvent(m) && status.some((s) => Math.abs(s.atMs - m.atMs) < SAME_MS));
   const said = detail.messages
     .filter((m) => !onCards.has(m.id) && !isMove(m))
     // A question is a card of its own; the person's answer to it stays a message.

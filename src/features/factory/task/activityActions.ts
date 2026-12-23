@@ -12,7 +12,7 @@ import {
   setThread,
 } from "../shared/comments";
 import { useFactory } from "../store";
-import { activityOf, setActivity } from "./activityState";
+import { activityOf, rewrite, setActivity, sourceOf } from "./activityState";
 import type { StreamFilter } from "./stream";
 
 type Threaded = Extract<FactoryAction, { type: "commentThread" }>["status"];
@@ -53,7 +53,9 @@ export const activityActions = (): Action[] => [
   onComment("change", "Change the Reply", ({ task, comment }) => {
     if (comment.draft) changeDraft(task, comment);
   }),
-  onComment("discard", "Discard the Reply", ({ task, comment }) => discardDraft(task, comment)),
+  onComment("discard", "Discard the Reply", ({ task, comment }) =>
+    discardDraft(task, comment, (words) => rewrite(task, sourceOf(comment), words)),
+  ),
   onComment("resolve", "Resolve", ({ task, comment }) => setThread(task, comment, "resolved"), "check"),
   onComment("reopen", "Reopen", ({ task, comment }) => setThread(task, comment, "active"), "undo"),
   onComment("status", "Set the Thread's Status", ({ task, comment }, arg) => {
