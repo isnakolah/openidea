@@ -3,13 +3,13 @@ title: "The board"
 description: "Follow the work in five columns, talk to the Lead and to a task, and see the proof behind each check."
 ---
 
-| Column    | Meaning                                |
-| --------- | -------------------------------------- |
-| Planned   | Agreed and in order.                   |
-| Building  | A Builder works on it.                 |
-| Testing   | A Tester checks the candidate.         |
-| In review | Its pull request waits to be reviewed. |
-| Done      | It landed as a numbered version.       |
+| Column    | Meaning                                                  |
+| --------- | -------------------------------------------------------- |
+| Planned   | Agreed and in order.                                     |
+| Building  | A Builder works on it.                                   |
+| Testing   | A Tester checks the candidate.                           |
+| In review | Its pull request waits to be reviewed.                   |
+| Done      | It landed as a numbered version, or you said it is done. |
 
 Done is a narrow strip with its count. Select it to see the finished cards.
 
@@ -27,9 +27,16 @@ When three decisions wait for you, nothing new starts until you answer one. Work
 Your Jira tickets stand on the board next to the team's work, with a dashed edge. The team leaves a ticket alone until you
 choose **Hand to Team**.
 
+You never link work to a ticket yourself. OpenIDEA finds conversations with agents, branches, commits and pull requests
+that name the ticket, also those of others, and links them with the reason. The ticket's page lists them under **Linked**, and
+its card says who is on it. When a task of the team names no ticket, the Lead looks for the one it is about.
+
 When a ticket or a pull request changed since you last looked, its card says who changed what. **Updates** at the top shows
 only those cards. A change counts as seen once you open its card, or when you choose **Mark Everything as Seen** in the menu
 that says when Jira was last read.
+
+When the pull request a task was found with is merged outside the factory, the task moves to Done as **Merged outside the
+factory**. Its checks stay as they were. Choose **Reopen** in its menu if there is more to do.
 
 ## Checks and proof
 
@@ -50,6 +57,15 @@ and says what is missing.
 Write in the **Lead** tool window to ask about anything or to change direction. Asking doesn't pause the work, but nothing
 new starts until the Lead has read your message. The Lead turns a request into tasks, or answers it. A plain order such as
 “set #6 aside” is carried out at once.
+
+Two orders only count when you write them yourself. The Lead never does either on its own, or because an agent, a comment
+or a ticket says so:
+
+- **“Those tasks are done”** closes them on your word. The card says **Marked done by you**, and checks that did not run
+  stay shown as not run. Nothing is merged: work that has not landed stays on its branch. **Undo** or **Reopen** puts a
+  task back where it was.
+- **“Move ABC-1 to Testing”** moves the ticket in Jira, as far as its workflow allows. The Lead says which tickets moved
+  and why others did not. **Undo** moves a ticket back, unless somebody has moved it on since.
 
 ## Talk to a task
 
