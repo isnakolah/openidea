@@ -5,7 +5,8 @@
 use crate::client::JiraClient;
 use crate::dossier::{self, JiraComment, JiraDossier};
 use crate::model::{
-    JiraFieldsUpdate, JiraIssue, JiraSearchResult, JiraTransition, JiraTransitionOutcome, JiraUser, transitions,
+    JiraFieldsUpdate, JiraIssue, JiraIssueSummary, JiraSearchResult, JiraTransition, JiraTransitionOutcome, JiraUser,
+    transitions,
 };
 use crate::remote::normalize_issue_key;
 use ide_core::{CancellationToken, IdeError, IdeResult};
@@ -17,6 +18,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const MAX_RESULTS: u32 = 100;
 
 const SEARCH_FIELDS: &str = "summary,status,issuetype,priority,assignee,updated";
+/// The comments of an issue come with their whole text, so only who shows them asks for them.
+const COMMENTED_FIELDS: &str = "summary,status,issuetype,priority,assignee,updated,comment";
 
 /// The signed-in user (`/myself`).
 pub async fn myself(client: &JiraClient, cancel: &CancellationToken) -> IdeResult<JiraUser> {
@@ -63,6 +66,17 @@ pub async fn search(
     max_results: u32,
     cancel: &CancellationToken,
 ) -> IdeResult<JiraSearchResult> {
+    page(client, jql, start_at, max_results, SEARCH_FIELDS, cancel).await
+}
+
+async fn page(
+    client: &JiraClient,
+    jql: &str,
+    start_at: u32,
+    max_results: u32,
+    fields: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<JiraSearchResult> {
     let jql = jql.trim();
     if jql.is_empty() {
         return Err(IdeError::invalid("Enter a JQL query"));
@@ -71,7 +85,7 @@ pub async fn search(
         ("jql", jql.to_owned()),
         ("startAt", start_at.to_string()),
         ("maxResults", max_results.clamp(1, MAX_RESULTS).to_string()),
-        ("fields", SEARCH_FIELDS.to_owned()),
+        ("fields", fields.to_owned()),
     ];
     let v: Value = client.get(&["search"], &query, cancel).await?;
     Ok(JiraSearchResult::from_json(client.site(), &v))
@@ -83,14 +97,34 @@ pub async fn search_all(
     jql: &str,
     limit: u32,
     cancel: &CancellationToken,
-) -> IdeResult<Vec<crate::model::JiraIssueSummary>> {
+) -> IdeResult<Vec<JiraIssueSummary>> {
+    pages(client, jql, limit, SEARCH_FIELDS, cancel).await
+}
+
+/// [`search_all`] with how many comments each issue has, and its newest.
+pub async fn search_commented(
+    client: &JiraClient,
+    jql: &str,
+    limit: u32,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<JiraIssueSummary>> {
+    pages(client, jql, limit, COMMENTED_FIELDS, cancel).await
+}
+
+async fn pages(
+    client: &JiraClient,
+    jql: &str,
+    limit: u32,
+    fields: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<JiraIssueSummary>> {
     let mut out = Vec::new();
     loop {
         let start = u32::try_from(out.len()).unwrap_or(u32::MAX);
-        let page = search(client, jql, start, MAX_RESULTS.min(limit - start), cancel).await?;
-        let last = page.issues.is_empty();
-        out.extend(page.issues);
-        if last || out.len() as u32 >= page.total.min(limit) {
+        let found = page(client, jql, start, MAX_RESULTS.min(limit - start), fields, cancel).await?;
+        let last = found.issues.is_empty();
+        out.extend(found.issues);
+        if last || out.len() as u32 >= found.total.min(limit) {
             return Ok(out);
         }
     }

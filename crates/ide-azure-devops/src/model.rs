@@ -184,6 +184,9 @@ pub struct AdoPolicyCheck {
     /// How many people have to approve, for a policy that counts them.
     #[serde(default)]
     pub approvals: Option<u32>,
+    /// When it was decided; `None` while it runs.
+    #[serde(default)]
+    pub completed_at: Option<String>,
 }
 
 /// A status another service posted on the pull request (a quality gate, a scan).
@@ -508,6 +511,7 @@ pub mod wire {
         pub status: String,
         pub configuration: PolicyConfiguration,
         pub context: Option<serde_json::Value>,
+        pub completed_date: Option<String>,
     }
 
     #[derive(Deserialize, Default)]
@@ -779,6 +783,7 @@ impl AdoPolicyCheck {
             expired: flag("isExpired") || flag("buildIsNotCurrent"),
             build_id: context.get("buildId").and_then(|v| v.as_u64()),
             approvals: settings.get("minimumApproverCount").and_then(|v| v.as_u64()).and_then(|n| n.try_into().ok()),
+            completed_at: w.completed_date,
             kind,
         }
     }

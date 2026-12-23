@@ -110,6 +110,17 @@ pub struct JiraIssueSummary {
     pub priority: Option<String>,
     pub assignee: Option<String>,
     pub updated: Option<String>,
+    /// How many comments it has; `None` when the search did not ask for them.
+    pub comments: Option<u32>,
+    pub last_comment: Option<JiraLastComment>,
+}
+
+/// The newest comment of an issue, for a line about it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraLastComment {
+    pub author: String,
+    pub text: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -324,7 +335,17 @@ impl JiraIssueSummary {
     pub fn from_json(site: &JiraSite, v: &Value) -> Option<Self> {
         let key = owned(v, "/key")?;
         let f = v.get("fields").cloned().unwrap_or(Value::Null);
+        let comments = f.get("comment");
+        let last = comments
+            .and_then(|c| c.get("comments"))
+            .and_then(Value::as_array)
+            .and_then(|all| all.iter().max_by_key(|c| owned(c, "/created")));
         Some(Self {
+            comments: comments.and_then(|c| c.get("total")).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()),
+            last_comment: last.map(|c| JiraLastComment {
+                author: owned(c, "/author/displayName").unwrap_or_default(),
+                text: crate::wiki::wiki_to_markdown(&owned(c, "/body").unwrap_or_default()).text,
+            }),
             url: site.browse_url(&key),
             summary: owned(&f, "/summary").unwrap_or_default(),
             issue_type: owned(&f, "/issuetype/name"),
@@ -647,6 +668,19 @@ mod tests {
         assert_eq!((r.total, r.start_at, r.issues.len()), (2, 0, 2));
         assert_eq!(r.issues[0].assignee.as_deref(), Some("Ann"));
         assert_eq!(r.issues[0].status.as_ref().and_then(|s| s.category.as_deref()), Some("done"));
+        assert_eq!((r.issues[0].comments, &r.issues[0].last_comment), (None, &None));
+    }
+
+    #[test]
+    fn a_search_that_asks_for_comments_has_their_number_and_the_newest() {
+        let said = |name: &str, body: &str, created: &str| json!({ "author": { "displayName": name }, "body": body, "created": created });
+        let v = json!({ "issues": [{ "key": "ABC-1", "fields": { "summary": "One", "comment": { "total": 2, "comments": [
+            said("Ann", "Second", "2026-12-22T10:00:00.000+0000"),
+            said("Bob", "First", "2026-12-21T10:00:00.000+0000"),
+        ] } } }] });
+        let one = &JiraSearchResult::from_json(&site(), &v).issues[0];
+        assert_eq!(one.comments, Some(2));
+        assert_eq!(one.last_comment, Some(JiraLastComment { author: "Ann".into(), text: "Second".into() }));
     }
 
     #[test]
