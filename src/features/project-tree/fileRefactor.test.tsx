@@ -132,6 +132,7 @@ describe("runFileRefactoring", () => {
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ level: "warning", body: "tsserver: busy" }));
     const done = notify.mock.calls.map((c) => c[0]).find((n) => n.actions);
     expect(done.title).toBe("Move 'util.ts' to 'b'");
+    expect(done.actions[0]).toMatchObject({ label: "Undo", undo: true });
     expect(await undoFileRefactoring()).toBe(true);
     expect(backend.undo).toHaveBeenCalledWith(7);
     expect(lastFileRefactoring()).toBeNull();

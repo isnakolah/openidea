@@ -504,7 +504,7 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
       body,
       key: `factory-health-${key}`,
       system: false,
-      actions: [{ label: "Undo", run: () => void change(undo) }],
+      actions: [{ label: "Undo", undo: true, run: () => void change(undo) }],
     });
   const answer: Answer = (s, given) =>
     void once(SUGGESTIONS, async () => {

@@ -254,7 +254,7 @@ export async function runFileRefactoring(
       : edited === 1
         ? tx`Updated references in ${edited} file`
         : tx`Updated references in ${edited} files`,
-    actions: [{ label: "Undo", run: () => void undoFileRefactoring(id) }],
+    actions: [{ label: "Undo", undo: true, run: () => void undoFileRefactoring(id) }],
     key: "project.refactor.done",
   });
   return "done";
