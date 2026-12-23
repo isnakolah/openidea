@@ -83,6 +83,63 @@ test("a failed check says why without being opened", async ({ page }) => {
   done();
 });
 
+test("what is built so far is read before it is handed over", async ({ page }) => {
+  const done = await open(page, "TaskBuilding");
+  const views = task(page).getByRole("navigation", { name: "Views of the task" });
+  await expect(views.getByRole("button", { name: /^Changes/ })).toContainText("1");
+  await properties(page).getByRole("button", { name: "1 file, +3 −0" }).press("Enter");
+  await expect(task(page)).toHaveAttribute("data-view", "changes");
+  await expect(task(page).getByText(/^Not finished\./)).toBeVisible();
+  // The file as it is in the worktree, beside the one the work started from.
+  const [before, now] = [page.locator(".cm-merge-a"), page.locator(".cm-merge-b")];
+  await expect(now.locator(".cm-line", { hasText: "if (now > shop.ClosesAt)" })).toBeVisible();
+  await expect(before.locator(".cm-line", { hasText: "if (shop.IsAway)" })).toBeVisible();
+  await expect(before.locator(".cm-line", { hasText: "ClosesAt)" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(task(page)).toHaveAttribute("data-view", "place");
+  done();
+});
+
+test("finished work is tried in the Browser view, from the Lead's last words", async ({ page }) => {
+  const done = await open(page, "TaskDone");
+  await task(page).getByRole("button", { name: "Try It Yourself" }).press("Enter");
+  await expect(page.getByRole("toolbar", { name: "Browser" })).toBeVisible();
+  done();
+});
+
+for (const width of [760, 640])
+  test(`who wrote a comment and where never overlap at ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const done = await open(page, "Task");
+    const headers = task(page).locator("[data-source] > header");
+    await expect(headers.filter({ hasText: "Reviewer" })).toBeVisible();
+    await expect(headers.filter({ hasText: "Noor Bakr" })).toBeVisible();
+    const wrong = await headers.evaluateAll((all) =>
+      all.flatMap((header) => {
+        const name = header.querySelector("strong")!;
+        // The group on the right is measured by what is in it.
+        const parts = [...header.children].flatMap((c) => (c === header.lastElementChild ? [...c.children] : [c]));
+        const boxes = parts.map((part) => ({ text: part.textContent, box: part.getBoundingClientRect() }));
+        const outer = header.getBoundingClientRect();
+        const over = (a: DOMRect, b: DOMRect) =>
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+        return [
+          ...(name.scrollWidth > name.clientWidth ? [`${name.textContent} is cut`] : []),
+          ...boxes.filter(({ box }) => box.right > outer.right + 0.5).map(({ text }) => `${text} sticks out`),
+          ...boxes.flatMap((a, i) =>
+            boxes
+              .slice(i + 1)
+              .filter((b) => over(a.box, b.box))
+              .map((b) => `${a.text} over ${b.text}`),
+          ),
+        ];
+      }),
+    );
+    expect(wrong).toEqual([]);
+    done();
+  });
+
 test("what waits for the person is answered from the top of the properties", async ({ page }) => {
   const done = await open(page, "Permission");
   const need = properties(page).getByRole("button", { name: /Allow a change to a payment rule\?/ });

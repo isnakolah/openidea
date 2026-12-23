@@ -37,10 +37,18 @@ test("the board's window says who it is, where the plan stands and what waits in
   await expect(side(page).getByRole("button", { name: /^Lead/ })).toContainText("the whole board");
   await expect(side(page).getByRole("log")).toContainText("3 suggestions wait in Health. Open Health");
   await expect(context(page)).toHaveCount(0);
-  await side(page)
-    .getByRole("button", { name: /^Plan.*stage 5 of 9/ })
-    .click();
-  await expect(page.getByRole("heading", { name: "Usable checkout and menu" })).toBeVisible();
+  const plan = side(page).getByRole("button", { name: /^Plan.*stage 5 of 9/ });
+  const goal = side(page).getByText("Guests order and pay on a phone without help.");
+  await expect(goal).toHaveCount(0);
+  await plan.press("Enter");
+  await expect(plan).toHaveAttribute("aria-expanded", "true");
+  await expect(goal).toBeVisible();
+  await expect(side(page)).toContainText("Payment rules, publishing, changes to the API");
+  await expect(side(page)).toContainText("$21 so far. No limit is set.");
+  await expect(page.locator("[data-lane=planned]")).toBeVisible();
+  await plan.press("Space");
+  await expect(goal).toHaveCount(0);
+  await expect(plan).toBeFocused();
   done();
 });
 
@@ -166,9 +174,51 @@ test("a file in a task's worktree is named with the worktree", async ({ page }) 
   await expect(context(page)).toContainText("OrderService.cs, in worktree CRT-733");
   await expect(side(page)).toContainText("Message the Lead");
   const bar = page.getByRole("note").filter({ hasText: "fix/CRT-733-refuse-late-orders" });
-  await expect(bar).toContainText("the worktree of #52");
+  await expect(bar).toContainText("the worktree of #52, read only until you choose Edit There");
   await bar.getByRole("button", { name: "Back to #52" }).click();
   await expect(page.getByRole("complementary", { name: "Properties" })).toBeVisible();
+  done();
+});
+
+test("a file in a task's worktree takes no typing before Edit There, and does after", async ({ page }) => {
+  const done = await open(page, "LeadWorktree");
+  // The sample has no backend that opens projects: the window is told that it did.
+  await page.evaluate(async () => {
+    const paths = ["/src/platform/actions.ts", "/src/platform/project.ts"];
+    const [{ registerActions }, { useProject }] = await Promise.all(paths.map((path) => import(path)));
+    registerActions([
+      {
+        id: "file.openProjectPath",
+        title: "Open Project Path",
+        run: ({ arg }: { arg: { path: string } }) =>
+          useProject.setState((s: { project: object }) => ({ project: { ...s.project, root: arg.path } })),
+      },
+    ]);
+  });
+  const text = page.locator(".cm-content").filter({ hasText: "class OrderService" });
+  const line = text.locator(".cm-line").filter({ hasText: "var now = clock.Now;" });
+  const readOnly = page.getByRole("note").filter({ hasText: "read only until you choose Edit There" });
+  await expect(readOnly).toBeVisible();
+  const before = await text.innerText();
+  await line.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" // mine");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Backspace");
+  expect(await text.innerText()).toBe(before);
+  // The status bar's lock is no way around it.
+  await expect(page.getByRole("button", { name: "Make file writable" })).toHaveCount(0);
+
+  await readOnly.getByRole("button", { name: "Edit There" }).press("Enter");
+  await expect(readOnly).toHaveCount(0);
+  await expect(page.getByText("These are the files of #52.")).toBeVisible();
+  await expect(text).toBeFocused();
+  // It goes on where the caret was.
+  await page.keyboard.type(" // mine");
+  await expect(line).toHaveText(/clock\.Now; \/\/ mine$/);
+
+  await page.getByRole("button", { name: "Back to Your Files" }).click();
+  await expect(page.getByText("These are the files of #52.")).toHaveCount(0);
   done();
 });
 

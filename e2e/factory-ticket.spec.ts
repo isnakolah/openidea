@@ -1,6 +1,6 @@
 /** The page of a Jira ticket: handing it over, answering, commenting, moving it, and Jira out of reach. */
 import type { Page } from "@playwright/test";
-import { expect, runFromNews, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 
 async function open(page: Page, screen: string) {
   const errors: string[] = [];
@@ -83,7 +83,11 @@ test("a status move shows in the banner and on the board, and Undo takes it back
     .click();
   await page.getByRole("menuitem", { name: "In Progress" }).click();
   await expect(ticket(page).getByText("Yours in Jira, in progress")).toBeVisible();
-  await runFromNews(page, "Moved CRT-820 to In Progress", "Undo");
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Moved CRT-820 to In Progress" })
+    .getByRole("button", { name: "Undo" })
+    .click();
   await expect(ticket(page).getByText("Yours in Jira, not started")).toBeVisible();
   await expect(ticket(page).getByRole("button", { name: "Status: To Do" })).toBeVisible();
   await ticket(page)
@@ -101,7 +105,11 @@ test("Undo of Stop Following puts the card back where it was", async ({ page }) 
   await ticket(page, "CRT-806").getByRole("button", { name: "Stop Following" }).press("Enter");
   const card = page.locator("[data-card='58']").filter({ visible: true });
   await expect(card).toHaveCount(0);
-  await runFromNews(page, "You no longer follow CRT-806.", "Undo");
+  await page
+    .getByRole("status")
+    .filter({ hasText: "You no longer follow CRT-806." })
+    .getByRole("button", { name: "Undo" })
+    .click();
   await expect(card).toContainText("In Progress");
   expect(await card.evaluate((el) => el.closest("[data-column], [data-lane]")?.outerHTML.slice(0, 200))).toMatch(
     /building/,
@@ -181,5 +189,52 @@ test("a narrow page puts the details below the ticket", async ({ page }) => {
   const banner = (await ticket(page).getByText("The team leaves it alone until you hand it over.").boundingBox())!;
   const whole = (await ticket(page).boundingBox())!;
   expect(banner.x + banner.width).toBeLessThanOrEqual(whole.x + whole.width);
+  done();
+});
+
+test("work others did stands with the ticket, on its card and beside it", async ({ page }) => {
+  const done = await open(page, "TicketFollow");
+  const linked = ticket(page, "CRT-806").getByRole("complementary").locator("[data-work]");
+  await expect(linked).toHaveCount(3);
+  await expect(linked.first()).toContainText("Claude Code · its worktree is named after it");
+  await ticket(page, "CRT-806").getByRole("button", { name: "Back to the Board" }).click();
+  const card = page.locator("[data-card='58']").filter({ visible: true });
+  await expect(card.locator("[data-work]")).toHaveText("Claude Code is on it");
+  const inside = await card.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(inside).toBeLessThanOrEqual(1);
+  await card.click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Open in Jira" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /link/i })).toHaveCount(0);
+  done();
+});
+
+test("a criterion with code and another ticket's key stays one sentence", async ({ page }) => {
+  const done = await open(page, "TicketFollow");
+  const row = ticket(page, "CRT-806").getByRole("listitem").filter({ hasText: "leaves out what a guest cancelled" });
+  /** How far each line of the sentence begins from where the sentence does. */
+  const indents = () =>
+    row.evaluate((el) => {
+      const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const rects: DOMRect[] = [];
+      while (texts.nextNode()) {
+        range.selectNodeContents(texts.currentNode);
+        rects.push(...range.getClientRects());
+      }
+      const lines: DOMRect[][] = [];
+      for (const r of rects.filter((r) => r.width > 0).sort((x, y) => x.top - y.top)) {
+        const line = lines.find((l) => Math.abs(l[0]!.top - r.top) < 8);
+        if (line) line.push(r);
+        else lines.push([r]);
+      }
+      const left = Math.min(...rects.map((r) => r.left));
+      return lines.map((l) => Math.min(...l.map((r) => r.left)) - left);
+    });
+  // Its words go on after the code and wrap under it, not in a column beside it.
+  for (const by of await indents()) expect(by).toBeLessThan(6);
+  await page.setViewportSize({ width: 700, height: 700 });
+  await expect.poll(async () => (await indents()).length).toBeGreaterThan(1);
+  for (const by of await indents()) expect(by).toBeLessThan(6);
+  expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   done();
 });
