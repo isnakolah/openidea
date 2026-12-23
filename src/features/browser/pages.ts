@@ -1,7 +1,7 @@
 /** The browser's tabs as pages other views show (`workbench/contributions/browserPages.ts`). */
 import { lazyComponent } from "@/ui";
 import type { BrowserPagesService, EmbeddedPageState } from "@/workbench/contributions";
-import { addressToUrl, displayUrl, isBusy, sameOrigin } from "./model";
+import { addressToUrl, displayUrl, isBusy, sameOrigin, testClock } from "./model";
 import { browserNative } from "./native";
 import {
   claudeTabs,
@@ -34,6 +34,7 @@ function stateOf(tab: BrowserTab): EmbeddedPageState {
     errors: tab.console.filter((e) => e.level === "error").length,
     requests: tab.network.length,
     refused: tab.network.flatMap((n) => (n.status !== null && n.status >= 400 ? [n.status] : [])),
+    testClock: testClock(tab.network),
     session: tab.agent?.taskId ?? null,
     doing: tab.agent?.doing ?? null,
     tookOver: tab.tookOver,

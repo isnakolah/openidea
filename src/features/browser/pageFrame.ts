@@ -4,7 +4,7 @@ import { useProject } from "@/platform/project";
 import { clampZoom } from "@/platform/zoom";
 import { browserNative } from "./native";
 
-/** Keeps the native view over `placeholder`: position, size, zoom and whether it shows. */
+/** Keeps the native view over `placeholder`: position, size, corners, zoom and whether it shows. */
 export function useNativeFrame(view: number | null, placeholder: HTMLElement | null, visible: boolean) {
   const zoom = useProject((s) => clampZoom(s.settings?.appearance?.zoom) / 100);
   useLayoutEffect(() => {
@@ -15,11 +15,12 @@ export function useNativeFrame(view: number | null, placeholder: HTMLElement | n
       frame = 0;
       const r = placeholder.getBoundingClientRect();
       const shown = visible && r.width > 0 && r.height > 0 && placeholder.isConnected;
-      const key = `${r.left},${r.top},${r.width},${r.height},${zoom},${shown}`;
+      const radius = parseFloat(getComputedStyle(placeholder).borderTopLeftRadius) || 0;
+      const key = `${r.left},${r.top},${r.width},${r.height},${radius},${zoom},${shown}`;
       if (key === last) return;
       last = key;
       void browserNative
-        .setFrame(view, { x: r.left, y: r.top, width: r.width, height: r.height, zoom }, shown)
+        .setFrame(view, { x: r.left, y: r.top, width: r.width, height: r.height, radius, zoom }, shown)
         .catch(() => {});
     };
     const schedule = () => {

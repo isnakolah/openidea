@@ -183,9 +183,6 @@
 .embedded {
   background: var(--bg-frame);
 }
-.embedded .page {
-  box-shadow: 0 0 0 1px var(--border-strong);
-}
 /* Where the native page sits; it covers this exactly. Below what the pane says when a page can't show. */
 .page {
   position: absolute;
@@ -201,6 +198,7 @@
   display: block;
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   object-fit: cover;
   object-position: top left;
 }

@@ -29,6 +29,7 @@ import {
   shortUrl,
   stepOf,
   TAB_CAP,
+  testClock,
 } from "./model";
 
 describe("what the address row says of the page", () => {
@@ -367,4 +368,12 @@ describe("what chats do in the browser", () => {
     expect(chatActivity([{ url: "http://localhost:3002/cart", agent: null }], said).size).toBe(0);
     expect(said.size).toBe(0);
   });
+});
+
+it("reads the clock of a test server from the last request that names it", () => {
+  const request = (...requestHeaders: [string, string][]) => ({ requestHeaders }) as NetworkEntry;
+  expect(testClock([request(["Accept", "*/*"])])).toBeNull();
+  expect(
+    testClock([request(["X-Test-Clock", "12:30"]), request(["x-test-clock", "22:30"]), request(["X-Clockwork", "1"])]),
+  ).toBe("22:30");
 });

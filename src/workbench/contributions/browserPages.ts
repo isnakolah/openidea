@@ -21,6 +21,8 @@ export interface EmbeddedPageState {
   requests: number;
   /** The statuses of requests that were refused or failed (400 and up). */
   refused: readonly number[];
+  /** The time the app was told it is, from a header like `X-Test-Clock` of its last request that has one. */
+  testClock: string | null;
   /** The agent session that uses it, and what it does now: `clicking Checkout`. */
   session: string | null;
   doing: string | null;
@@ -34,6 +36,8 @@ export interface EmbeddedPageProps {
   page: string;
   /** Centred at this size, or as much of it as there is room for. */
   size: { width: number; height: number };
+  /** The look of the frame around the page; the page itself takes its corners. */
+  className?: string;
   /** The width it got. */
   onWidth?: (width: number) => void;
 }

@@ -14,7 +14,7 @@ import styles from "./Browser.module.css";
 /** Around the page, in pixels. */
 const MARGIN = 24;
 
-export function EmbeddedPage({ page, size, onWidth }: EmbeddedPageProps) {
+export function EmbeddedPage({ page, size, className, onWidth }: EmbeddedPageProps) {
   const tx = useTx();
   const tab = useBrowser((s) => s.tabs[page]);
   const mine = useBrowser((s) => s.embedded === page);
@@ -71,9 +71,9 @@ export function EmbeddedPage({ page, size, onWidth }: EmbeddedPageProps) {
   );
   return (
     <div ref={setPane} data-browser-pane className={clsx(styles.stage, styles.embedded)}>
-      {rect && <div ref={setPlaceholder} className={styles.page} style={rect} />}
+      {rect && <div ref={setPlaceholder} className={clsx(styles.page, className)} style={rect} />}
       {still && rect && (
-        <figure className={styles.still} style={rect}>
+        <figure className={clsx(styles.still, className)} style={rect}>
           <img src={still} alt={tx("Still frame of the page")} className={styles.stillImage} />
           <figcaption className={styles.stillLabel}>{tx("Still frame · live again when the popup closes")}</figcaption>
         </figure>
