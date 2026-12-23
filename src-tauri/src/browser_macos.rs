@@ -921,10 +921,26 @@ pub async fn set_frame(app: &AppHandle, id: u32, frame: BrowserFrame, visible: b
         }
         h.container.setFrame(rect);
         h.web.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), rect.size));
+        round_corners(&h.container, frame.radius.max(0.0) * zoom);
         h.container.setHidden(false);
         Ok(())
     })
     .await
+}
+
+/// Cuts the corners of the page; a page that never had round ones is left without a layer of its own.
+fn round_corners(container: &NSView, radius: f64) {
+    if radius > 0.0 {
+        container.setWantsLayer(true);
+    }
+    // SAFETY: AppKit's `layer` getter and two setters of `CALayer`, on the main thread.
+    unsafe {
+        let layer: Option<Retained<AnyObject>> = msg_send![container, layer];
+        if let Some(layer) = layer {
+            let _: () = msg_send![&*layer, setCornerRadius: radius];
+            let _: () = msg_send![&*layer, setMasksToBounds: true];
+        }
+    }
 }
 
 /// Opens `url`; with `wait`, answers when the page is ready (or slow, stopped or failed, or after

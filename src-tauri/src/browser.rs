@@ -333,6 +333,9 @@ pub struct BrowserFrame {
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    /// Of the page's corners: inside another view it is framed as a device.
+    #[serde(default)]
+    pub radius: f64,
     /// The IDE's zoom (1 = 100%): CSS pixels times this are points.
     pub zoom: f64,
 }
