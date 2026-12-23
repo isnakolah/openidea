@@ -7,8 +7,10 @@ import { applyStandup, dayBefore, openOn48, standup, standupOf } from "../sample
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
 import { StandupView } from "./Standup";
-import { chipsOf, standupText, useStandup } from "./standupView";
+import { chipsOf, copyStandup, standupText, useStandup } from "./standupView";
 
+const copyText = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/ui", async (original) => ({ ...(await original<object>()), copyText }));
 const host = vi.hoisted(() => ({ act: vi.fn(), standup: vi.fn(), snapshot: vi.fn(), task: vi.fn() }));
 vi.mock("../client", () => ({ factoryClient: () => host }));
 vi.mock("../shared/NeedsBadge", () => ({
@@ -26,6 +28,7 @@ beforeEach(() => {
   useStandup.setState(fresh, true);
   useFactory.setState({ factory });
   host.snapshot.mockImplementation(async () => factory);
+  copyText.mockClear();
   host.standup
     .mockReset()
     .mockImplementation(async (range: StandupRange, day: string | null) => standupOf(standups, range, day));
@@ -58,7 +61,7 @@ const SENTENCE_48 = "Pages fit small phones: nothing scrolls sideways, buttons a
 describe("the page", () => {
   it("says when, by whom and what, then every task in its section", async () => {
     await show();
-    expect(screen.getByText(/^Tuesday,? 22 December$/)).toBeInTheDocument();
+    expect(screen.getByText("Tuesday, 22 December")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Since yesterday, 09:15" })).toBeInTheDocument();
     expect(screen.getByText("Written by the Lead, 09:12")).toBeInTheDocument();
     expect(screen.getByText(/^Two things were released/)).toBeInTheDocument();
@@ -79,6 +82,7 @@ describe("the page", () => {
     expect(item(46).getByText("8755 merged")).toBeInTheDocument();
     expect(item(46).getByText("6 files, +212 −148")).toBeInTheDocument();
     expect(item(41).getByText("Released yesterday, Version 6")).toBeInTheDocument();
+    expect(item(41).getByText("4 API flows pass")).toBeInTheDocument();
     expect(item(48).getByText("8761, 2 comments open")).toBeInTheDocument();
     expect(item(45).getByText("worktree CRT-741, no pull request yet")).toBeInTheDocument();
     expect(item(50).getByText("stopped in worktree task-50")).toBeInTheDocument();
@@ -94,7 +98,7 @@ describe("the page", () => {
     await press("#52", item(52));
     expect(run).toHaveBeenLastCalledWith("factory.task.open", { task: 52 });
     await press("CRT-733", item(52));
-    expect(run).toHaveBeenLastCalledWith("jira.ticket.open", expect.objectContaining({ key: "CRT-733" }));
+    expect(run).toHaveBeenLastCalledWith("factory.ticket.open", "CRT-733");
   });
 
   it("has the question in place of where the task is, until it is answered", async () => {
@@ -123,11 +127,11 @@ describe("the page", () => {
   it("only shows an earlier day", async () => {
     await show();
     await act(async () => useStandup.setState({ day: "2026-12-21" }));
-    expect(await screen.findByText(/^Monday,? 21 December$/)).toBeInTheDocument();
+    expect(await screen.findByText("Monday, 21 December")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Ask About/ })).toBeNull();
     await press("Show Today");
-    expect(await screen.findByText(/^Tuesday,? 22 December$/)).toBeInTheDocument();
+    expect(await screen.findByText("Tuesday, 22 December")).toBeInTheDocument();
   });
 
   it("changes nothing while the factory's computer is out of reach", async () => {
@@ -139,7 +143,80 @@ describe("the page", () => {
   });
 });
 
+describe("the focus", () => {
+  const focused = async (name: string, place: ReturnType<typeof within> = screen) => {
+    const button = await place.findByRole("button", { name });
+    button.focus();
+    await act(async () => fireEvent.click(button));
+    await waitFor(() => expect(button).not.toBeInTheDocument());
+  };
+  const sentence = (task: number, name: string | RegExp) => item(task).getByRole("button", { name });
+
+  it("goes from a removed answer to its task, its section or the question's box", async () => {
+    const at = (id: string, over: object) => ({ ...openOn48, id, ...over });
+    standups = [
+      standup({
+        notes: [openOn48, at("n2", { task: null, section: "held" }), at("n3", { task: null, section: null })],
+      }),
+    ];
+    await show();
+    await focused("Remove", item(48));
+    await waitFor(() => expect(sentence(48, SENTENCE_48)).toHaveFocus());
+    await focused("Remove", section("Held up"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ask About Held up" })).toHaveFocus());
+    await focused("Remove");
+    await waitFor(() => expect(box()).toHaveFocus());
+  });
+
+  it("goes from a wish to the one beside it, and from the last one to the question's box", async () => {
+    standups = [standup({ form: { short: [], people: [], wishes: ["In Dutch", "No numbers"] } })];
+    await show();
+    await focused("Forget In Dutch");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Forget No numbers" })).toHaveFocus());
+    await focused("Forget No numbers");
+    await waitFor(() => expect(box()).toHaveFocus());
+  });
+
+  it("stays with what the standup covers after Show Today and Try Again", async () => {
+    await show();
+    await act(async () => useStandup.setState({ day: "2026-12-21" }));
+    await focused("Show Today");
+    const range = () => screen.getByRole("button", { name: "Since yesterday, 09:15" });
+    expect(range()).toHaveFocus();
+    host.standup.mockRejectedValueOnce(new Error("The host is away"));
+    await act(async () => useStandup.setState({ range: "today" }));
+    await focused("Try Again");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Today" })).toHaveFocus());
+  });
+
+  it("goes from an answered question to its task", async () => {
+    await show();
+    item(52).getByRole("button", { name: "Add opensAt to the refusal?" }).focus();
+    const decisions = factory.decisions.filter((d) => d.id !== "d52");
+    act(() => useFactory.setState({ factory: { ...factory, decisions } }));
+    await waitFor(() => expect(sentence(52, /^Orders placed after closing/)).toHaveFocus());
+  });
+
+  it("is not taken from where the person went meanwhile", async () => {
+    standups = [standup({ notes: [openOn48] })];
+    await show();
+    await press("Remove", item(48));
+    await waitFor(() => expect(item(48).queryByRole("button", { name: "Remove" })).toBeNull());
+    await new Promise((done) => setTimeout(done));
+    expect(document.body).toHaveFocus();
+  });
+});
+
 describe("asking", () => {
+  it("can be done about every task, however little of it is shown", async () => {
+    const all = [46, 41, 52, 48, 45, 49, 50, 43, 44, 53, 47];
+    await show();
+    for (const task of all) expect(item(task).getByRole("button", { name: `Ask About #${task}` })).toBeInTheDocument();
+    await press("Make It Shorter");
+    await waitFor(() => expect(item(46).queryByText("8755 merged")).toBeNull());
+    for (const task of all) expect(item(task).getByRole("button", { name: `Ask About #${task}` })).toBeInTheDocument();
+  });
+
   it("puts the answer to a chip's question under its task, where it can be removed", async () => {
     await show();
     await press("What is still open on #48?");
@@ -147,6 +224,7 @@ describe("asking", () => {
       { type: "standupAsk", range: "lastWorkday", task: 48, section: null, text: "What is still open on #48?" },
     ]);
     expect(await item(48).findByText(/^Two comments from Noor Bakr/)).toBeInTheDocument();
+    expect(item(48).getByText("You asked what is still open.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "What is still open on #48?" })).toBeNull();
     await press("Remove", item(48));
     await waitFor(() => expect(item(48).queryByText(/^Two comments from Noor Bakr/)).toBeNull());
@@ -193,7 +271,7 @@ describe("asking", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     await press(SENTENCE_48, item(48));
     type("Who is on it? ");
-    expect(screen.queryByRole("button", { name: "Make it shorter" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Make It Shorter" })).toBeNull();
     await send();
     expect(sent()).toEqual([
       { type: "standupAsk", range: "lastWorkday", task: 48, section: null, text: "Who is on it?" },
@@ -217,14 +295,14 @@ describe("asking", () => {
     expect(sent()).toEqual([{ type: "standupForm", section: "done", short: true, people: null }]);
     await waitFor(() => expect(item(46).queryByText("8755 merged")).toBeNull());
     expect(item(48).getByText("8761, 2 comments open")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show the detail again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show the Detail Again" })).toBeInTheDocument();
   });
 
   it("names who worked on each, and leaves them out again", async () => {
     await show();
-    await press("Add who worked on each");
+    await press("Add Who Worked on Each");
     expect(sent()).toEqual([{ type: "standupForm", section: null, short: null, people: true }]);
-    await press("Leave out who worked on it");
+    await press("Leave Out Who Worked on It");
     expect(sent()[1]).toEqual({ type: "standupForm", section: null, short: null, people: false });
   });
 
@@ -251,7 +329,7 @@ describe("asking", () => {
 
 it("offers what fits: no question that was answered, no form for one task", () => {
   const labels = (s: Standup, scope: Parameters<typeof chipsOf>[1]) => chipsOf(s, scope).map((c) => c.label);
-  const form = ["Make it shorter", "Add who worked on each"];
+  const form = ["Make It Shorter", "Add Who Worked on Each"];
   expect(labels(standup(), null)).toEqual(["What is still open on #48?", ...form]);
   expect(labels(standup(), { section: "held" })).toEqual(["What is still open on #44?", ...form]);
   expect(labels(standup({ notes: [openOn48] }), { section: "moving" })).toEqual(form);
@@ -260,6 +338,28 @@ it("offers what fits: no question that was answered, no form for one task", () =
 });
 
 describe("the copied text", () => {
+  it("is not an older standup when the present one could not be read", async () => {
+    await show();
+    host.standup.mockRejectedValueOnce(new Error("The host is away"));
+    await copyStandup("text");
+    expect(copyText).not.toHaveBeenCalled();
+    await copyStandup("text");
+    expect(copyText).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for a newer reading that overtook its own", async () => {
+    await show();
+    let answer = (_: Standup) => {};
+    host.standup.mockImplementationOnce(() => new Promise((done) => (answer = done)));
+    const copied = copyStandup("text");
+    standups = [standup({ summary: "All is new." })];
+    act(() => useStandup.setState({ range: "today" }));
+    await waitFor(() => expect(screen.getByText("All is new.")).toBeInTheDocument());
+    answer(standup({ summary: "All is old." }));
+    await copied;
+    expect(copyText).toHaveBeenCalledWith(expect.stringContaining("All is new."));
+  });
+
   const small = (over: Partial<Standup> = {}) => {
     const s = standup();
     const pick = (id: string, task: number) => {
@@ -270,7 +370,7 @@ describe("the copied text", () => {
   };
 
   it("is plain for a chat", () => {
-    expect(standupText(small(), "text", true).replace("Tuesday 22", "Tuesday, 22")).toBe(`Standup, Tuesday, 22 December
+    expect(standupText(small(), "text", true)).toBe(`Standup, Tuesday, 22 December
 
 One is done.
 
@@ -291,10 +391,10 @@ Moving
     const note = { ...openOn48, task: 46, question: "Is `Pay` done?", text: "Yes." };
     const form = { short: ["done" as const, "moving" as const], people: ["done" as const], wishes: [] };
     const text = standupText(small({ notes: [note], form }), "markdown", true);
-    expect(text).toMatch(/^## Standup, Tuesday,? 22 December\n\nOne is done\.\n\n### Done {2}\n\n- #46 /);
+    expect(text).toMatch(/^## Standup, Tuesday, 22 December\n\nOne is done\.\n\n### Done {2}\n\n- #46 /);
     expect(text).toContain("- #46 **Phone checkout takes three steps instead of five** (Released today, Version 7)");
     expect(text).toContain("\n  Builder 1, Tester 1  \n  Is \\`Pay\\` done? Yes.\n");
-    expect(text).toContain("- #52 [CRT-733](https://example.atlassian.net/browse/CRT-733) **Orders placed");
+    expect(text).toContain("- #52 [CRT-733](https://jira.example.org/browse/CRT-733) **Orders placed");
     expect(text).not.toContain("8755");
   });
 });

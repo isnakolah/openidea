@@ -1,5 +1,13 @@
 /** The Standup view: what was done, what moves, what is held up and what comes next, in plain words. */
-import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentPropsWithoutRef,
+  type MouseEvent,
+  type RefObject,
+} from "react";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
@@ -12,7 +20,9 @@ import type {
   StandupSection,
 } from "@/platform/ipc";
 import { Button, Icon, IconButton, selectableText, showContextMenu, Spinner, tooltipAttrs, type MenuItem } from "@/ui";
+import { useSaySeen } from "../place/seen";
 import { useNow } from "../shared/format";
+import { memberWord } from "../shared/mentions";
 import { NeedsBadge } from "../shared/NeedsBadge";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
 import { StatusGlyph } from "../shared/StatusChip";
@@ -20,6 +30,7 @@ import { LinkedText } from "../shared/ui";
 import { act, useFactory } from "../store";
 import { isFixed, landsByPullRequest } from "./model";
 import {
+  askedText,
   chipsOf,
   copyStandup,
   dayText,
@@ -54,6 +65,38 @@ function menuUnder(e: MouseEvent<HTMLElement>, title: string, items: MenuItem[])
   showContextMenu({ x: r.left, y: r.bottom + 2 }, items, { title });
 }
 
+const RANGE = "button[data-range]";
+const SENTENCE = "button[aria-pressed]";
+
+interface PassingProps extends ComponentPropsWithoutRef<"div"> {
+  /** Who gets the focus when this goes away with it; the question's box when there is nobody. */
+  heir: (going: HTMLElement) => HTMLElement | null | undefined;
+}
+
+/** Something of the page that can go away while it has the focus. */
+function Passing({ heir, ...rest }: PassingProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const find = useRef(heir);
+  useEffect(() => void (find.current = heir));
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const page = el.closest<HTMLElement>("[data-standup-page]");
+    return () => {
+      // The answers of an open question stand outside the page and give the focus back to it.
+      if (!el.contains(el.ownerDocument.activeElement) && !el.querySelector('[aria-expanded="true"]')) return;
+      const next = find.current(el);
+      setTimeout(() => {
+        const { activeElement, body } = el.ownerDocument;
+        if (activeElement && activeElement !== body) return;
+        const input = page?.querySelector<HTMLElement>("form input");
+        const to = next?.isConnected ? next : (input ?? page?.querySelector<HTMLElement>(RANGE));
+        to?.focus({ preventScroll: true });
+      });
+    };
+  }, []);
+  return <div ref={box} {...rest} />;
+}
+
 export function StandupView() {
   const factory = useFactory((s) => s.factory);
   return factory ? <Page factory={factory} /> : null;
@@ -64,13 +107,14 @@ function Page({ factory }: { factory: FactorySnapshot }) {
   const { project, standup, unread, range, day, scope } = useStandup();
   const input = useRef<HTMLInputElement>(null);
   const { projectId, revision, host } = factory;
+  useSaySeen("work:standup", standup && tx`Standup, ${dayText(standup.day).replace(",", "")}`);
   // "Since yesterday" is another day after midnight.
   const today = new Date(useNow()).toDateString();
   useEffect(() => void loadStandup(projectId), [projectId, revision, host.connected, range, day, today]);
 
   if (!standup || project !== projectId)
     return (
-      <div className={styles.page}>
+      <div data-standup-page="" className={styles.page}>
         <div className={styles.unread}>
           {unread === null ? <Spinner /> : <Unread why={unread} project={projectId} />}
         </div>
@@ -87,7 +131,7 @@ function Page({ factory }: { factory: FactorySnapshot }) {
   const toggle = (next: Scope) => aim(isScope(scope, next) ? null : next);
 
   return (
-    <div className={styles.page}>
+    <div data-standup-page="" className={styles.page}>
       <div className={styles.scroll}>
         <div className={styles.column}>
           <Header standup={standup} fixed={isFixed(factory)} />
@@ -122,29 +166,29 @@ function Page({ factory }: { factory: FactorySnapshot }) {
 function Unread({ why, project }: { why: string; project: string }) {
   const tx = useTx();
   const [busy, setBusy] = useState(false);
+  const again = () => {
+    if (busy) return;
+    setBusy(true);
+    void loadStandup(project).finally(() => setBusy(false));
+  };
   return (
-    <div role="alert" className={styles.why}>
+    <Passing role="alert" className={styles.why} heir={(el) => el.closest("[data-standup-page]")?.querySelector(RANGE)}>
       <Icon name="warning" size={14} />
       <span>
         {tx("The standup could not be read.")} {why}
       </span>
-      <Button
-        size="small"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          void loadStandup(project).finally(() => setBusy(false));
-        }}
-      >
+      {/* Not `disabled`: that drops the focus. */}
+      <Button size="small" aria-disabled={busy || undefined} onClick={again}>
         Try Again
       </Button>
-    </div>
+    </Passing>
   );
 }
 
 function Header({ standup, fixed }: { standup: Standup; fixed: boolean }) {
   const tx = useTx();
   const { range } = useStandup();
+  const rangeButton = useRef<HTMLButtonElement>(null);
   const show = (over: { range?: Standup["range"]; day: string | null }) =>
     useStandup.setState({ scope: null, ...over });
   const ranges = (): MenuItem[] => [
@@ -172,6 +216,8 @@ function Header({ standup, fixed }: { standup: Standup; fixed: boolean }) {
       <h1>{tx("Standup")}</h1>
       <span className={styles.date}>{dayText(standup.day)}</span>
       <button
+        ref={rangeButton}
+        data-range=""
         type="button"
         className={styles.menuButton}
         aria-haspopup="menu"
@@ -182,7 +228,15 @@ function Header({ standup, fixed }: { standup: Standup; fixed: boolean }) {
         <Icon name="chevron-down" size={12} />
       </button>
       {!standup.today && (
-        <button type="button" className={styles.link} onClick={() => show({ day: null })}>
+        <button
+          type="button"
+          className={styles.link}
+          onClick={() => {
+            // This one goes away.
+            rangeButton.current?.focus();
+            show({ day: null });
+          }}
+        >
           {tx("Show Today")}
         </button>
       )}
@@ -193,27 +247,9 @@ function Header({ standup, fixed }: { standup: Standup; fixed: boolean }) {
       {standup.today && (
         <IconButton icon="refresh" title="Write It Again" disabled={fixed} onClick={() => void writeAgain()} />
       )}
-      <span className={styles.copy}>
-        <Button
-          size="small"
-          title="Copy as text, to paste in chat or a ticket"
-          onClick={() => void copyStandup("text")}
-        >
-          Copy
-        </Button>
-        <IconButton
-          icon="chevron-down"
-          iconSize={12}
-          title="Copy As…"
-          aria-haspopup="menu"
-          onClick={(e) =>
-            menuUnder(e, "Copy As…", [
-              { label: "Copy as Text", run: () => void copyStandup("text") },
-              { label: "Copy as Markdown", run: () => void copyStandup("markdown") },
-            ])
-          }
-        />
-      </span>
+      <Button size="small" title="Copy as text, to paste in chat or a ticket" onClick={() => void copyStandup("text")}>
+        Copy
+      </Button>
     </header>
   );
 }
@@ -226,7 +262,11 @@ function Wishes({ wishes, fixed }: { wishes: readonly string[]; fixed: boolean }
     <div className={styles.wishes}>
       <span>{tx("The Lead keeps to:")}</span>
       {wishes.map((wish) => (
-        <span key={wish} className={styles.tag}>
+        <Passing
+          key={wish}
+          className={clsx(styles.tag, styles.wish)}
+          heir={(el) => (el.nextElementSibling ?? el.previousElementSibling)?.querySelector("button")}
+        >
           <span>{wish}</span>
           {!fixed && (
             <button
@@ -238,7 +278,7 @@ function Wishes({ wishes, fixed }: { wishes: readonly string[]; fixed: boolean }
               <Icon name="close" size={10} />
             </button>
           )}
-        </span>
+        </Passing>
       ))}
     </div>
   );
@@ -269,16 +309,7 @@ function Section({
         <h2>{name}</h2>
         <span className={styles.count}>{section.total}</span>
         <span aria-hidden className={styles.rule} />
-        {toggle && (
-          <IconButton
-            icon="toolwindow-agents"
-            iconSize={14}
-            size="small"
-            title={tx`Ask About ${name}`}
-            pressed={isScope(scope, here)}
-            onClick={() => toggle(here)}
-          />
-        )}
+        {toggle && <AskAbout name={name} asked={isScope(scope, here)} onClick={() => toggle(here)} />}
       </div>
       <Notes standup={standup} at={here} fixed={!toggle} />
       <ul>
@@ -304,6 +335,31 @@ function Section({
   );
 }
 
+function AskAbout({
+  name,
+  asked,
+  className,
+  onClick,
+}: {
+  name: string;
+  asked: boolean;
+  className?: string;
+  onClick: () => void;
+}) {
+  const tx = useTx();
+  return (
+    <IconButton
+      className={clsx(styles.about, className)}
+      icon="toolwindow-agents"
+      iconSize={14}
+      size="small"
+      title={tx`Ask About ${name}`}
+      pressed={asked}
+      onClick={onClick}
+    />
+  );
+}
+
 /** One task as a person would say it at standup: its number, what it does, where it is, then the detail. */
 function Item({
   item,
@@ -324,15 +380,18 @@ function Item({
   toggle: (() => void) | null;
 }) {
   const tx = useTx();
-  const { task, ticket, ticketUrl, title, detail, ask } = item;
+  const { task, ticket, title, detail, ask } = item;
   const decision = standup.today
     ? factory.decisions.find((d) => d.id === item.decision && d.state === "waiting")
     : undefined;
   const facts = short ? [] : factsOf(item, landsByPullRequest(factory));
   const faces = people ? item.people : [];
+  const hasFacts = facts.length > 0 || faces.length > 0;
+  const waits = decision !== undefined || (!standup.today && item.decision !== null);
+  const about = toggle && <AskAbout name={`#${task}`} asked={asked} className={styles.spark} onClick={toggle} />;
   return (
     <li data-task={task} className={clsx(styles.item, asked && styles.asked)}>
-      <span className={styles.glyph}>
+      <span className={clsx(styles.glyph, waits ? styles.waits : item.place === "sentBack" && styles.failed)}>
         <StatusGlyph state={item.state} size={12} />
       </span>
       <div className={styles.body}>
@@ -345,19 +404,16 @@ function Item({
           >
             #{task}
           </button>
-          {ticket &&
-            (ticketUrl ? (
-              <button
-                type="button"
-                className={clsx(styles.link, styles.mono, styles.ticket)}
-                onClick={() => void executeAction("jira.ticket.open", { key: ticket, url: ticketUrl })}
-                {...tooltipAttrs(tx("Open the Jira ticket"), undefined, true)}
-              >
-                {ticket}
-              </button>
-            ) : (
-              <span className={clsx(styles.mono, styles.ticket)}>{ticket}</span>
-            ))}
+          {ticket && (
+            <button
+              type="button"
+              className={clsx(styles.link, styles.mono, styles.ticket)}
+              onClick={() => void executeAction("factory.ticket.open", ticket)}
+              {...tooltipAttrs(tx`Open ${ticket}`, undefined, true)}
+            >
+              {ticket}
+            </button>
+          )}
           {toggle ? (
             <button
               type="button"
@@ -376,10 +432,11 @@ function Item({
             <span className={styles.title}>{title}</span>
           )}
           <span className={styles.grow} />
+          {!hasFacts && about}
           {decision ? (
-            <span className={styles.badge}>
+            <Passing className={styles.badge} heir={(el) => el.closest("li")?.querySelector(SENTENCE)}>
               <NeedsBadge decision={decision} variant="row" />
-            </span>
+            </Passing>
           ) : (
             <span className={clsx(styles.where, styles[whereTone(item)])}>{whereText(item, standup.atMs)}</span>
           )}
@@ -389,7 +446,7 @@ function Item({
             <LinkedText>{detail}</LinkedText>
           </div>
         )}
-        {(facts.length > 0 || faces.length > 0) && (
+        {hasFacts && (
           <div className={styles.meta}>
             {facts.map((f) => (
               <span key={f.kind} className={styles.fact}>
@@ -402,22 +459,11 @@ function Item({
             {faces.length > 0 && (
               <span className={styles.faces}>
                 {faces.map((p) => (
-                  <RoleFace key={p.name} role={p.role} size={16} title={tx(p.label)} />
+                  <RoleFace key={p.name} role={p.role} size={16} title={memberWord(p.label)} />
                 ))}
               </span>
             )}
-            <span className={styles.grow} />
-            {toggle && (
-              <IconButton
-                className={styles.spark}
-                icon="toolwindow-agents"
-                iconSize={14}
-                size="small"
-                title={tx`Ask About #${task}`}
-                pressed={asked}
-                onClick={toggle}
-              />
-            )}
+            {about}
           </div>
         )}
         {ask && (
@@ -454,9 +500,13 @@ function Notes({ standup, at, fixed }: { standup: Standup; at: Scope; fixed: boo
 function Note({ note, fixed }: { note: StandupNote; fixed: boolean }) {
   const tx = useTx();
   return (
-    <div data-note={note.id} className={styles.note}>
+    <Passing
+      data-note={note.id}
+      className={styles.note}
+      heir={(el) => el.closest("li, section")?.querySelector(SENTENCE)}
+    >
       <div className={selectableText}>
-        <span className={styles.question}>{note.question}</span> <LinkedText>{note.text}</LinkedText>
+        <span className={styles.question}>{askedText(note)}</span> <LinkedText>{note.text}</LinkedText>
       </div>
       <div className={styles.by}>
         <span>{tx`Added by the Lead, ${timeText(note.atMs)}`}</span>
@@ -470,7 +520,7 @@ function Note({ note, fixed }: { note: StandupNote; fixed: boolean }) {
           </button>
         )}
       </div>
-    </div>
+    </Passing>
   );
 }
 
@@ -541,7 +591,7 @@ function AskBar({
           </span>
           {task !== null && (
             <span data-context={task} className={clsx(styles.tag, styles.context)}>
-              <span>{context}</span>
+              <span {...tooltipAttrs(context, undefined, true)}>{context}</span>
               <button
                 type="button"
                 aria-label={tx`Take ${context} out of the question`}
@@ -590,7 +640,7 @@ function AskBar({
             }
             {...tooltipAttrs(tx("What the question is about"), undefined, true)}
           >
-            {about}
+            <span>{about}</span>
             <Icon name="chevron-down" size={12} />
           </button>
           <button
