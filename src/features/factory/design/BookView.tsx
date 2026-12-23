@@ -1,10 +1,11 @@
 /** The Book view: every design the project has, with its versions, its parts and where it is used. */
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { DesignBook, DesignEntry, DesignKind } from "@/platform/ipc";
 import { Button, EmptyState, IconButton, showContextMenu, type MenuItem } from "@/ui";
 import { clock, day } from "../shared/format";
+import { memberWord } from "../shared/mentions";
 import { voiceOf, Tag } from "../shared/ui";
 import { addFiles } from "./addFiles";
 import { earlierVersions, entriesOf, findEntries, KINDS, kindOf, partsOf, usersOf } from "./model";
@@ -239,7 +240,7 @@ function EntryDetail({ book, entry }: { book: DesignBook; entry: DesignEntry }) 
             <Entries entries={users} />
           </Fact>
         )}
-        {entry.path && <Fact name={tx("From")}>{entry.path}</Fact>}
+        {entry.path && <Fact name={t("factory.from")}>{entry.path}</Fact>}
       </dl>
       {earlier.length > 0 && (
         <section aria-label={tx("Earlier versions")}>
@@ -263,7 +264,7 @@ function EntryDetail({ book, entry }: { book: DesignBook; entry: DesignEntry }) 
       )}
       <div className={styles.buttons}>
         <Button size="small" icon="grid" onClick={() => openOnCanvas(entry.id)}>
-          Open on the canvas
+          Open on the Canvas
         </Button>
         <Button size="small" variant="ghost" icon="comment-add" onClick={comment}>
           Comment
@@ -325,7 +326,7 @@ export function EmptyBook({ reading }: { reading: string | null }) {
   const tx = useTx();
   return (
     <EmptyState
-      title={reading ? tx`${reading} is reading the designs this project already has` : tx("No designs yet")}
+      title={reading ? tx`${memberWord(reading)} is reading the designs this project already has` : tx("No designs yet")}
       actions={
         <>
           <Button onClick={() => void addFiles()}>Add Designs…</Button>

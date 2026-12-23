@@ -53,9 +53,7 @@ export const sketchOf = (book: DesignBook, page: DesignPage): DesignFrame | unde
 
 /** The designs of tasks and those with options, as the book has them; what waits for the person comes first. */
 export const workPages = (book: DesignBook): DesignPage[] =>
-  book.pages
-    .filter((p) => p.task !== null || p.choice !== null)
-    .sort((a, b) => Number(waits(b)) - Number(waits(a)));
+  book.pages.filter((p) => p.task !== null || p.choice !== null).sort((a, b) => Number(waits(b)) - Number(waits(a)));
 
 export const stepsOf = (page: DesignPage): readonly WorkStep[] =>
   page.choice ? ["brief", "options", "chosen", "built"] : ["brief", "chosen", "built"];
@@ -121,10 +119,6 @@ export const briefOf = (detail: TaskDetail) => detail.includes.filter((line) => 
 // ---------------------------------------------------------------------------
 // Sizes
 
-/** Room between two designs on the stage. */
-const STAGE_GAP = 48;
-const LEAST = 0.2;
-
 /** Several frames as they lie to each other, from their common corner. */
 export function arranged(
   frames: readonly DesignFrame[],
@@ -137,13 +131,46 @@ export function arranged(
   };
 }
 
-/** The one scale at which `parts` fit beside each other, never enlarged. `beside` and `below` keep their size. */
-export function stageScale(room: Size, parts: readonly Size[], beside = 0, below = 0): number {
-  const width = parts.reduce((sum, p) => sum + p.width, 0);
-  const height = Math.max(0, ...parts.map((p) => p.height));
-  if (!width || !height || !room.width || !room.height) return 1;
-  const gaps = STAGE_GAP * (parts.length - 1) + (beside && beside + STAGE_GAP);
-  return Math.min(1, Math.max(LEAST, Math.min((room.width - gaps) / width, (room.height - below) / height)));
+/** Smaller than this a design can't be read: this share of its size, or for a wide one this width. */
+const LEAST_SHARE = 0.75;
+const LEAST_WIDTH = 360;
+
+/** What a stage holds besides its designs, in pixels. */
+export interface Around {
+  /** Between the parts. */
+  gap: number;
+  /** The width of the words beside the designs, 0 without any. */
+  words: number;
+  /** The height of what stands under each design. */
+  below: number;
+}
+
+export interface StageFit {
+  scale: number;
+  /** There is no room for the words beside the designs: they stand under them. */
+  under: boolean;
+  /** Nor for the designs beside each other. */
+  stacked: boolean;
+}
+
+/**
+ * How `parts` stand on the stage: at one scale, never enlarged, and never so small that they can't be
+ * read. What does not fit then is scrolled to.
+ */
+export function stageFit(room: Size, parts: readonly Size[], { gap, words, below }: Around): StageFit {
+  const widest = Math.max(0, ...parts.map((p) => p.width));
+  const tallest = Math.max(0, ...parts.map((p) => p.height));
+  if (!room.width || !room.height) return { scale: 1, under: false, stacked: false };
+  if (!widest || !tallest) return { scale: 1, under: room.width < 2 * words + gap, stacked: false };
+  const least = Math.min(LEAST_SHARE, LEAST_WIDTH / widest);
+  const row = room.width - gap * (parts.length - 1);
+  const all = parts.reduce((sum, p) => sum + p.width, 0);
+  const beside = (row - (words && words + gap)) / all;
+  const under = words > 0 && beside < least;
+  const stacked = parts.length > 1 && row / all < least;
+  const wide = stacked ? room.width / widest : under ? row / all : beside;
+  const high = Math.max(least, (room.height - below) / tallest);
+  return { scale: Math.min(1, wide, high), under, stacked };
 }
 
 // ---------------------------------------------------------------------------
@@ -158,10 +185,13 @@ interface WorkUi {
   frame: string | null;
   /** `null` fits the stage. */
   zoom: number | null;
+  /** The note that is answered. */
   note: string | null;
+  /** The note that is pointed at, on the design or beside it. */
+  lit: string | null;
 }
 
-const FRESH: WorkUi = { page: null, step: null, frame: null, zoom: null, note: null };
+const FRESH: WorkUi = { page: null, step: null, frame: null, zoom: null, note: null, lit: null };
 
 export const useWorkDesign = create<WorkUi>(() => FRESH);
 
@@ -169,7 +199,7 @@ export const showWorkPage = (page: string | null, step: WorkStep | null = null) 
   useWorkDesign.setState({ ...FRESH, page, step });
 
 export const showStep = (page: string, step: WorkStep) =>
-  useWorkDesign.setState({ page, step, zoom: null, note: null });
+  useWorkDesign.setState({ page, step, zoom: null, note: null, lit: null });
 
 export const changeDraft = (page: string) => `design:change:${page}`;
 export const backDraft = (page: string) => `design:back:${page}`;

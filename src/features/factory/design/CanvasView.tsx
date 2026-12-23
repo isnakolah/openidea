@@ -130,7 +130,7 @@ function CanvasTools({ page, view }: { page: string; view: View }) {
           ref={add}
           size="large"
           icon="plus"
-          title="Add a frame, a picture or a file"
+          title="Add a Frame, a Picture or a File"
           aria-haspopup="menu"
           aria-expanded={open === "add"}
           onClick={() => setOpen("add")}
@@ -164,7 +164,7 @@ async function removeFrame(frame: DesignFrame) {
     title: translate`Removed ${frame.title}`,
     key: `design-remove-${frame.id}`,
     system: false,
-    actions: [{ label: "Undo", run: () => void putFrame({ ...frame, holder: null }) }],
+    actions: [{ label: "Undo", undo: true, run: () => void putFrame({ ...frame, holder: null }) }],
   });
 }
 
@@ -621,7 +621,7 @@ function MixBar({ page, choice, groups }: { page: DesignPage; choice: DesignChoi
             );
           }}
         >
-          Draw another
+          Draw Another
         </Button>
         <IconButton type="submit" icon="arrow-up" title="Send" disabled={!request || busy} />
       </div>

@@ -17,10 +17,20 @@ interface FrameProps extends Size {
   scale?: number;
   /** It can be scrolled, hovered and typed in; scripts still do not run. */
   live?: boolean;
+  /** -1 takes a live one out of the way of the Tab key: its place has no focus ring. */
+  tabIndex?: number;
 }
 
 /** A frame drawn from its file, in a document of its own that can do nothing but draw. */
-export const FramePicture = memo(function FramePicture({ html, title, width, height, scale = 1, live }: FrameProps) {
+export const FramePicture = memo(function FramePicture({
+  html,
+  title,
+  width,
+  height,
+  scale = 1,
+  live,
+  tabIndex = live ? 0 : -1,
+}: FrameProps) {
   const doc = useMemo(() => frameDocument(html), [html]);
   return (
     <span className={styles.frame} style={{ width: width * scale, height: height * scale }}>
@@ -30,7 +40,7 @@ export const FramePicture = memo(function FramePicture({ html, title, width, hei
         referrerPolicy="no-referrer"
         srcDoc={doc}
         inert={!live}
-        tabIndex={live ? 0 : -1}
+        tabIndex={tabIndex}
         scrolling={live ? "auto" : "no"}
         className={live ? styles.live : undefined}
         style={{ width, height, transform: scale === 1 ? undefined : `scale(${scale})` }}

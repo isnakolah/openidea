@@ -1,14 +1,14 @@
 /** One design comment with its replies: in the comments window, and beside its pin on the canvas. */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import type { DesignComment } from "@/platform/ipc";
 import { Button, Icon } from "@/ui";
 import { clock, day } from "../shared/format";
-import { piecesOf } from "../shared/mentions";
-import { inOneVoice } from "../shared/voice";
-import { voiceOf, Tag, TaskRef } from "../shared/ui";
-import { useFactory } from "../store";
+import { calledIn, piecesOf } from "../shared/mentions";
+import { useMembers } from "../shared/MessageText";
+import { Tag, TaskRef } from "../shared/ui";
+import { setDraft, useFactory } from "../store";
 import { Composer } from "./Composer";
 import { versionBefore, WHOLE_BOOK } from "./model";
 import { openComment, replyDraft, resolveComment, sendReply, useDesign } from "./state";
@@ -16,12 +16,14 @@ import styles from "./Comments.module.css";
 
 /** A message's words with its mentions and task numbers marked. */
 function Words({ children }: { children: string }) {
-  return piecesOf(inOneVoice(children)).map((p, i) => {
+  const tx = useTx();
+  const members = useMembers();
+  return piecesOf(children).map((p, i) => {
     // oxlint-disable react/no-array-index-key -- the pieces of a sent message keep their places
     if (p.type === "mention")
       return (
         <b key={i} className={styles.mention}>
-          @{p.text}
+          @{members.some((m) => m.name === p.text) ? tx(calledIn(p.text, members)) : p.text}
         </b>
       );
     if (p.type === "task") return <TaskRef key={i} id={Number(p.text)} />;
@@ -67,18 +69,11 @@ const isToday = (ms: number, now: number) => new Date(ms).toDateString() === new
 export function ThreadMessages({ comment }: { comment: DesignComment }) {
   const tx = useTx();
   const latest = comment.messages.at(-1)?.atMs ?? 0;
-  const members = useFactory((s) => s.factory?.members);
+  const members = useMembers();
   return comment.messages.map((m) => (
     <div key={m.id} className={styles.message}>
       <div>
-        <b>
-          {tx(
-            voiceOf(
-              m.author,
-              members?.find((x) => x.name === m.author),
-            ),
-          )}
-        </b>{" "}
+        <b>{tx(calledIn(m.author, members))}</b>{" "}
         <time dateTime={new Date(m.atMs).toISOString()}>
           {isToday(m.atMs, latest) ? clock(m.atMs) : `${day(m.atMs)}, ${clock(m.atMs)}`}
         </time>
@@ -95,17 +90,28 @@ type Before = NonNullable<ReturnType<typeof useDesign.getState>["compare"]>;
 
 const showBefore = (compare: Before) => useDesign.setState({ compare });
 
-/** What the person can do with the comment. `onBefore` shows the version before it elsewhere than here. */
+/**
+ * What the person can do with the comment. `onBefore` shows the version before it elsewhere than here;
+ * `onResolved` gives the keyboard a place, as these buttons are gone then.
+ */
 export function ThreadActions({
   comment,
   onBefore = showBefore,
+  onResolved,
 }: {
   comment: DesignComment;
   onBefore?: (before: Before) => void;
+  onResolved: () => void;
 }) {
   const tx = useTx();
   const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
+  const reply = useRef<HTMLButtonElement>(null);
+  const [closed, setClosed] = useState(0);
+  // The box is gone; the button that opened it is back.
+  useEffect(() => {
+    if (closed) reply.current?.focus({ preventScroll: true });
+  }, [closed]);
   const draft = useFactory((s) => s.drafts[replyDraft(comment.id)] ?? "");
   const entry = useDesign(({ book }) => {
     const frame = book?.frames.find((f) => f.id === comment.frame);
@@ -120,6 +126,14 @@ export function ThreadActions({
     await step();
     setBusy(false);
   };
+  const resolve = () =>
+    run(async () => {
+      if (await resolveComment(comment.id)) onResolved();
+    });
+  const close = () => {
+    setAsked(false);
+    setClosed((n) => n + 1);
+  };
   if (asked || draft)
     return (
       <Composer
@@ -128,10 +142,13 @@ export function ThreadActions({
         place={replyDraft(comment.id)}
         label={tx`Reply to comment ${comment.number}`}
         placeholder={tx("Reply")}
-        onCancel={asked && !draft ? () => setAsked(false) : undefined}
+        onCancel={asked && !draft ? close : undefined}
         onSend={async (text) => {
           const sent = await sendReply(comment.id, text);
-          if (sent) setAsked(false);
+          if (sent) {
+            setDraft(replyDraft(comment.id), "");
+            close();
+          }
           return sent;
         }}
       />
@@ -139,8 +156,8 @@ export function ThreadActions({
   return (
     <div className={styles.actions}>
       {(comment.state === "changed" || (theirs && comment.state === "open")) && (
-        <Button size="small" disabled={busy} onClick={() => void run(() => resolveComment(comment.id))}>
-          {comment.state === "changed" ? "Looks right" : colour ? "Good" : "Resolve"}
+        <Button size="small" disabled={busy} onClick={() => void resolve()}>
+          {comment.state === "changed" ? "Looks Right" : colour ? "Good" : "Resolve"}
         </Button>
       )}
       {colour && comment.state === "open" && (
@@ -150,19 +167,19 @@ export function ThreadActions({
           disabled={busy}
           onClick={() => void run(() => sendReply(comment.id, tx`Use this one: ${entry.name}.`))}
         >
-          Use this one
+          Use This One
         </Button>
       )}
       {before && (
         <Button size="small" variant="ghost" onClick={() => onBefore({ entry: entry!.id, version: before.number })}>
-          Show before
+          Show Before
         </Button>
       )}
-      <Button size="small" variant="ghost" onClick={() => setAsked(true)}>
+      <Button ref={reply} size="small" variant="ghost" onClick={() => setAsked(true)}>
         Reply
       </Button>
       {!theirs && comment.state === "open" && (
-        <Button size="small" variant="ghost" disabled={busy} onClick={() => void run(() => resolveComment(comment.id))}>
+        <Button size="small" variant="ghost" disabled={busy} onClick={() => void resolve()}>
           Resolve
         </Button>
       )}
@@ -175,12 +192,14 @@ export function Thread({ comment, page }: { comment: DesignComment; page?: strin
   const tx = useTx();
   const place = usePlace(comment);
   const open = useDesign((s) => s.comment === comment.id);
+  const head = useRef<HTMLButtonElement>(null);
   return (
     <article
       className={clsx(styles.thread, open && styles.threadOpen)}
       aria-label={tx`Comment ${comment.number}, ${place}`}
     >
       <button
+        ref={head}
         type="button"
         className={styles.threadHead}
         aria-current={open || undefined}
@@ -191,7 +210,7 @@ export function Thread({ comment, page }: { comment: DesignComment; page?: strin
         <StateWord comment={comment} />
       </button>
       <ThreadMessages comment={comment} />
-      <ThreadActions comment={comment} />
+      <ThreadActions comment={comment} onResolved={() => head.current?.focus({ preventScroll: true })} />
     </article>
   );
 }

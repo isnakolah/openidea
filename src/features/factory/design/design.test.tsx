@@ -200,7 +200,7 @@ describe("comments", () => {
     await act(loadBook);
     act(() => openPage("p-email"));
     const thread = screen.getByRole("article", { name: "Comment 1, Narrow, 375" });
-    await act(async () => fireEvent.click(within(thread).getByRole("button", { name: "Looks right" })));
+    await act(async () => fireEvent.click(within(thread).getByRole("button", { name: "Looks Right" })));
     expect(sent()).toEqual([{ type: "designResolve", comment: "c1" }]);
     act(() => openComment("c2"));
     const reply = screen.getByRole("textbox", { name: "Reply to comment 2" });

@@ -1,4 +1,5 @@
 /** What the design book says, arranged for the views. */
+import { t } from "@/platform/i18n";
 import type {
   DesignBook,
   DesignChoice,
@@ -16,7 +17,14 @@ export const WHOLE_BOOK = "book";
 
 export const KINDS: readonly { kind: DesignKind; title: string; icon: string; group: "Foundations" | "Parts" }[] = [
   { kind: "colour", title: "Colours", icon: "eyedropper", group: "Foundations" },
-  { kind: "type", title: "Type", icon: "text-lines", group: "Foundations" },
+  {
+    kind: "type",
+    get title() {
+      return t("factory.design.type");
+    },
+    icon: "text-lines",
+    group: "Foundations",
+  },
   { kind: "spacing", title: "Spacing", icon: "align-left", group: "Foundations" },
   { kind: "component", title: "Components", icon: "module-outline", group: "Parts" },
   { kind: "screen", title: "Screens", icon: "mobile", group: "Parts" },
