@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { executeAction } from "@/platform/actions";
-import { tx, useTx } from "@/platform/i18n";
+import { t, tx, useTx } from "@/platform/i18n";
 import type { FactoryAction, FactorySnapshot, Role, Skill } from "@/platform/ipc";
 import { Button, Checkbox, CheckboxGroup, EmptyState, Icon, Popup, SearchField, Select, Spinner, T } from "@/ui";
 import { factoryClient } from "../client";
@@ -53,7 +53,7 @@ export function conflicts(skills: readonly Skill[]): Skill[][] {
 export function usedBy(skill: Skill): string {
   if (skill.collidesWith.length > 0) return tx("Nobody yet");
   if (!skill.enabled) return tx("Nobody");
-  return skill.roles.length === 0 ? tx("Everyone") : skill.roles.map((r) => tx(ROLES[r])).join(", ");
+  return skill.roles.length === 0 ? tx("Everyone") : skill.roles.map((r) => tx(ROLES[r])).join(t("factory.listComma"));
 }
 
 const ROLE_OPTIONS = (Object.keys(ROLES) as Role[]).map((value) => ({ value, label: ROLES[value] }));

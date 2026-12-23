@@ -73,8 +73,9 @@ beforeEach(() => {
 });
 
 describe("limits", () => {
-  const { limits } = tableForTwo();
-  const read = (over: Partial<ReturnType<typeof draftOf>>) => readLimits({ ...draftOf(limits), ...over }, limits, NOW);
+  const { limits, host } = tableForTwo();
+  const read = (over: Partial<ReturnType<typeof draftOf>>) =>
+    readLimits({ ...draftOf(limits), ...over }, limits, NOW, host);
 
   it("reads back what it was given", () => {
     expect(read({})).toEqual({ limits, errors: {} });
@@ -191,7 +192,7 @@ describe("a full disk", () => {
     client.cleanupPreview.mockResolvedValue(cleaning());
     await show10();
     fireEvent.click(screen.getByRole("button", { name: "Clean Up 6.1 GB Now…" }));
-    expect(useManage.getState().cleaning).toBe(true);
+    expect(screen.getByRole("dialog", { name: "Clean up finished work?" })).toBeTruthy();
     expect(client.act).not.toHaveBeenCalled();
   });
 
@@ -199,7 +200,7 @@ describe("a full disk", () => {
     client.cleanupPreview.mockResolvedValue({ ...cleaning(), freedBytes: 0, reclaimed: [] });
     await show10();
     expect(screen.queryByRole("button", { name: /^Clean Up .* Now/ })).toBeNull();
-    await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Not now" })));
+    await reactAct(async () => fireEvent.click(screen.getByRole("button", { name: "Not Now" })));
     expect(acted()).toMatchObject([{ type: "decide", decision: "limit-disk-1", option: "no" }]);
   });
 });

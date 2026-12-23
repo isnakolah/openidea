@@ -1,7 +1,7 @@
 /** "What you delegated to the Lead", and "Access the Lead has given": records to open, nothing to answer. */
 import { useState } from "react";
 import { executeAction } from "@/platform/actions";
-import { tx, useTx } from "@/platform/i18n";
+import { t, tx, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, Grant, GrantState } from "@/platform/ipc";
 import { Button, Dialog, Icon, T } from "@/ui";
 import { day, dollars, useStamp } from "../shared/format";
@@ -169,7 +169,12 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
 
 const GRANTS: Record<GrantState, { word: string; tone: Tone }> = {
   waiting: { word: "Waiting for the Lead", tone: "warning" },
-  active: { word: "Active", tone: "accent" },
+  active: {
+    get word() {
+      return t("factory.grant.active");
+    },
+    tone: "accent",
+  },
   used: { word: "Used", tone: "quiet" },
   ended: { word: "Ended", tone: "quiet" },
   denied: { word: "Not given", tone: "quiet" },
@@ -267,7 +272,7 @@ export function PauseButton({ factory }: { factory: FactorySnapshot }) {
         icon={factory.paused ? "run" : "pause"}
         onClick={() => void act(factory.paused ? { type: "resume" } : { type: "pause", reason: null })}
       >
-        {factory.paused ? "Resume the factory" : "Pause the factory"}
+        {factory.paused ? "Resume the Factory" : "Pause the Factory"}
       </Button>
       {!factory.paused && <span className={styles.muted}>{tx("Work stops at a safe point. Nothing is lost.")}</span>}
     </>
