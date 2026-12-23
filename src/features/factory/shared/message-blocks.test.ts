@@ -118,6 +118,10 @@ describe("a line", () => {
       ["name", "game_run"],
       ["text", "."],
     ]);
+    expect(spans("更改了 src/a.ts、src/b.ts。").filter(([type]) => type === "name")).toEqual([
+      ["name", "src/a.ts"],
+      ["name", "src/b.ts"],
+    ]);
     expect(spans("README.md. .godot/ --fixed-fps snake_case_name").filter(([type]) => type === "name")).toEqual([
       ["name", "README.md"],
       ["name", ".godot/"],

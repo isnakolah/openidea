@@ -371,3 +371,13 @@ it("draws a colleague's pull request as what it is, not as a task in review", as
   expect(done).toHaveTextContent("Reviewed");
   expect(within(done).queryByRole("button", { name: "Review" })).toBeNull();
 });
+
+it("calls who has a card by role, with a number only among several", () => {
+  const main = orders();
+  const face = () => document.querySelector("[data-card='49'] [data-role=builder]")?.getAttribute("aria-label");
+  const first = render(<Board factory={main} />);
+  expect(face()).toMatch(/^Builder 1\b/);
+  first.unmount();
+  render(<Board factory={{ ...main, members: main.members.filter((m) => m.role !== "builder" || m.task === 49) }} />);
+  expect(face()).toMatch(/^Builder( ·|$)/);
+});

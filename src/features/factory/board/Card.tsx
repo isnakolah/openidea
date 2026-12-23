@@ -6,12 +6,16 @@ import type { CardUpdate, Decision, ReviewCard, TaskCard, TaskSize } from "@/pla
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Icon, IconButton, tooltipAttrs, type IconName } from "@/ui";
 import { age, clockOrDay, duration } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { NeedsBadge } from "../shared/NeedsBadge";
 import { pullRequestLine } from "../shared/pullRequest";
+import { closedOnWord } from "../shared/onWord";
 import { RoleFace } from "../shared/RoleFace";
 import { StatusGlyph } from "../shared/StatusChip";
-import { memberWord } from "../shared/mentions";
+import { calledIn } from "../shared/mentions";
+import { aboutWork, nameOfWork, workInShort, workOn } from "../shared/ticketWork";
 import { CodeText } from "../shared/ui";
+import { useFactory } from "../store";
 import { columnOf, isHeld, type Holder } from "./model";
 import styles from "./card.module.css";
 
@@ -120,11 +124,11 @@ export const Card = memo(function Card(props: CardProps) {
       >
         {card.title}
       </button>
-      <div className={clsx(styles.body, done && !update && styles.short)}>
+      <div className={clsx(styles.body, done && !update && !closedOnWord(card) && styles.short)}>
         {ask ? (
           <NeedsBadge decision={ask} variant="card" />
         ) : mirror ? (
-          <Ticket card={card} />
+          <Ticket card={card} alone={!update && !done} />
         ) : (
           <>
             {asks && (
@@ -184,8 +188,8 @@ const doing = (card: TaskCard, who: Holder | null | undefined) =>
     ? who.member.activity
     : null;
 
-const faceTitle = ({ member }: Holder, card: TaskCard) =>
-  member ? [memberWord(member.label), card.model ?? member.model].filter(Boolean).join(" · ") : undefined;
+const faceTitle = ({ member, team = [] }: Holder, card: TaskCard) =>
+  member ? [calledIn(member.name, team), card.model ?? member.model].filter(Boolean).join(" · ") : undefined;
 
 /** Its number, and where else it is: the ticket, the pull request, its own worktree. */
 function Refs({ card, branch, asks }: { card: TaskCard; branch: string | null; asks: boolean }) {
@@ -318,18 +322,32 @@ function PullRequestLink({
   );
 }
 
-/** How the ticket stands in Jira, and whose it is there. */
-function Ticket({ card }: { card: TaskCard }) {
+/** How the ticket stands in Jira, whose it is there, and what others did on it. */
+function Ticket({ card, alone }: { card: TaskCard; alone: boolean }) {
   const tx = useTx();
   const mirror = card.mirror!;
   const at = columnOf(card);
   const tone = at === "done" ? styles.good : at === "planned" ? undefined : styles.going;
+  const work = useFactory((s) => workOn(s.factory, mirror.key));
+  // The second line is for a change since the person looked; a finished card has none.
+  const found = alone ? workInShort(work) : null;
   return (
-    <span className={styles.ticket} {...tooltipAttrs("A Jira ticket. The team leaves it until you hand it over.")}>
-      <StatusGlyph state={at} size={9} />
-      <span className={tone}>{mirror.status}</span>
-      <span className={styles.owner}>{mirror.kind === "assigned" ? tx("yours") : mirror.assignee}</span>
-    </span>
+    <>
+      <span className={styles.ticket} {...tooltipAttrs("A Jira ticket. The team leaves it until you hand it over.")}>
+        <StatusGlyph state={at} size={9} />
+        <span className={tone}>{mirror.status}</span>
+        <span className={styles.owner}>{mirror.kind === "assigned" ? tx("yours") : mirror.assignee}</span>
+      </span>
+      {found && (
+        <span
+          className={clsx(styles.line, styles.one)}
+          data-work=""
+          {...tooltipAttrs(work.map((w) => `${nameOfWork(w)} (${aboutWork(w)})`).join("\n"), undefined, true)}
+        >
+          {found}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -343,7 +361,8 @@ const CHANGED: Record<CardUpdate["kind"], IconName> = {
 /** What changed in Jira or on the pull request since the person looked. */
 function Changed({ update, now, done }: { update: CardUpdate; now: number; done: boolean }) {
   const tx = useTx();
-  const { source, who, text } = update;
+  const { source, who } = update;
+  const text = update.kind === "comment" ? update.text : worded(update.text);
   // It came to Done by that, and the card says when.
   const landed = done && update.kind === "merged";
   return (
@@ -355,7 +374,7 @@ function Changed({ update, now, done }: { update: CardUpdate; now: number; done:
       <Icon name={CHANGED[update.kind]} size={12} />
       <span>
         {who && <b>{who} </b>}
-        {landed ? tx("Merged, moved here by itself") : update.kind === "comment" ? text : tx(text)}
+        {landed ? tx("Merged, moved here by itself") : text}
       </span>
       {!landed && <span className={styles.age}>{age(now - update.atMs)}</span>}
     </span>
@@ -373,7 +392,7 @@ function CardTag({ card, unsized, stuck }: Pick<CardProps, "card" | "unsized" | 
   );
   if (mirror) return mirror.kind === "following" ? tag(tx("Following")) : null;
   if (card.review) return card.review.stage === "sent" ? tag(tx("Reviewed")) : null;
-  if (isHeld(card)) return tag(tx("Held"), styles.high, hold!.text);
+  if (isHeld(card)) return tag(tx("Held"), styles.high, worded(hold!.text));
   if (stuck) return tag(tx("Stuck"), styles.high);
   // Its colour and its ring say already that a check failed.
   if (returns > 0) return tag(tx`Sent back ${returns}×`, styles.high, tx("It did not work yet when it was tried"));

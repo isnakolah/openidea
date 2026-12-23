@@ -313,6 +313,12 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Short code stays whole while it fits a line, and never sticks out of a narrow page. */
+.criterionText code {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+}
 .criterion[data-passed] > svg {
   color: var(--success);
 }

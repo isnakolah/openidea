@@ -52,7 +52,7 @@ const FILE =
 
 /** Files and folders, calls, names_with_underscores, --options and commits. */
 const NAMES = new RegExp(
-  String.raw`(^|[\s([{"'“‘,;:=/])(` +
+  String.raw`(^|[\s([{"'“‘,;:=/、，：])(` +
     [
       String.raw`(?:~|\.{1,2})?(?:/[\w.@+-]+){2,}/?`,
       String.raw`(?:[\w.@-]+/)*[\w@-][\w.@-]*\.(?:${FILE})(?::\d+)*(?!\w)`,

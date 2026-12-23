@@ -71,7 +71,11 @@ export function JiraText({ ticket, issue, open: first, update }: JiraTextProps) 
       {update && <Changed update={update} />}
       {open && reads && (
         <div id={id} className={styles.body}>
-          {issue.description && <MessageText text={issue.description} />}
+          {issue.description && (
+            <div>
+              <MessageText text={issue.description} />
+            </div>
+          )}
           {issue.acceptance.length > 0 && (
             <>
               <small>{tx("Acceptance criteria")}</small>

@@ -52,7 +52,7 @@ export async function moveTicketTo(key: string, to: string): Promise<void> {
       title: moved ? tx`Moved ${key} to ${status}` : tx`${key} already has the status ${status}`,
       userInitiated: true,
       system: false,
-      actions: back ? [{ label: tx("Undo"), run: () => void moveTicketTo(key, from) }] : undefined,
+      actions: back ? [{ label: tx("Undo"), undo: true, run: () => void moveTicketTo(key, from) }] : undefined,
     });
   } catch (e) {
     refused(tx`${key} did not move in Jira`, e);
@@ -85,7 +85,7 @@ export async function stopFollowing(key: string, task: number): Promise<void> {
     title: tx`You no longer follow ${key}.`,
     userInitiated: true,
     system: false,
-    actions: [{ label: tx("Undo"), run: () => void follow() }],
+    actions: [{ label: tx("Undo"), undo: true, run: () => void follow() }],
   });
 }
 
