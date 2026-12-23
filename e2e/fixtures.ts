@@ -328,3 +328,13 @@ export async function chooseMarkdownView(page: Page, view: string) {
   await markdownViewButton(page).click();
   await page.getByRole("menu").getByRole("menuitemcheckbox", { name: view, exact: true }).click();
 }
+
+/**
+ * Runs `button` of what was just done. With a status bar it is told there as news, and the buttons
+ * of a notification are in the Notifications window, which the news opens.
+ */
+export async function runFromNews(page: Page, title: string | RegExp, button: string) {
+  const news = page.locator("[data-status-news]").filter({ hasText: title });
+  await news.getByRole("button", { name: /^Open: / }).click();
+  await page.getByRole("button", { name: button, exact: true }).first().click();
+}

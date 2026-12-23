@@ -1,6 +1,6 @@
 /** The page of one task, at each step of its life and where it stands still, on the software factory's samples. */
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, runFromNews, test } from "./fixtures";
 
 async function open(page: Page, screen: string) {
   const errors: string[] = [];
@@ -53,7 +53,7 @@ test("a ticket that was handed over is a planned task with its checks", async ({
   done();
 });
 
-test("a check opens to what each agent did for it, and leads to its proof", async ({ page }) => {
+test("a check opens to what each agent did for it, and its proof is shown with the check", async ({ page }) => {
   const done = await open(page, "Task");
   const row = checks(page).getByRole("button", { name: /An order after closing is refused/ });
   await expect(row).toHaveAttribute("aria-expanded", "false");
@@ -64,7 +64,11 @@ test("a check opens to what each agent did for it, and leads to its proof", asyn
   await checks(page)
     .getByRole("button", { name: /The refused order/ })
     .click();
-  await expect(task(page)).toHaveAttribute("data-view", "proof");
+  // The evidence of a check stands with that check, in the task's Checks view.
+  await expect(task(page)).toHaveAttribute("data-view", "checks");
+  await expect(page.locator("[data-factory-checks]").getByRole("heading", { level: 2 })).toHaveText(
+    "An order after closing is refused",
+  );
   await page.keyboard.press("Escape");
   await expect(task(page)).toHaveAttribute("data-view", "place");
   done();
@@ -109,7 +113,7 @@ test("a ticket moves on from the page, and back", async ({ page }) => {
   await expect(properties(page)).toContainText("In Progress");
   await properties(page).getByRole("button", { name: "Move to Review" }).click();
   await expect(properties(page).getByRole("button", { name: "Move to Review" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Undo" }).click();
+  await runFromNews(page, "CRT-733 is in Review in Jira", "Undo");
   await expect(properties(page)).toContainText("In Progress");
   done();
 });

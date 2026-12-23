@@ -16,10 +16,11 @@ test("the test that failed is shown first, with its values, its code and a link 
   const { view, done } = await open(page, "Checks");
   await expect(view.getByText("8 passed, 1 failed")).toBeVisible();
   await expect(view.getByRole("treeitem").first()).toContainText("An order at closing time is refused");
-  await expect(view.getByText('"Shop is closed"', { exact: true })).toBeVisible();
+  await expect(view.getByRole("definition").filter({ hasText: '"Shop is closed"' })).toBeVisible();
   await expect(view.locator("[data-line='17']")).toContainText('expect(result.reason).toBe("Shop is closed")');
   await view.getByRole("button", { name: "src/orders/placeOrder.ts:15:10" }).click();
-  const editor = page.locator(".cm-editor:visible");
+  // The file's editor: the Lead's message box is an editor too.
+  const editor = page.locator(".cm-editor[data-language]:visible");
   await expect(editor).toContainText("return accept(order, now);");
   await expect(editor.locator(".cm-activeLine")).toContainText("return accept(order, now);");
   done();
@@ -61,7 +62,8 @@ test("a line no test runs opens in the changes", async ({ page }) => {
   await expect(view.locator("[data-line='10']")).toHaveAttribute("data-mark", "uncovered");
   await view.getByRole("button", { name: "Line 10", exact: true }).click();
   await expect(view).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: /^Changes/ })).toHaveAttribute("aria-selected", "true");
+  // The changes are a view of the task's own tab.
+  await expect(page.locator("[data-factory-task]")).toHaveAttribute("data-view", "changes");
   await expect(page.getByText('return refuse("Not open yet", shop.opensAt);').first()).toBeVisible();
   done();
 });
@@ -74,13 +76,11 @@ test("Show in Editor gives the report to the Coverage tool window", async ({ pag
   done();
 });
 
-test("the view keeps to a narrow page in both themes", async ({ page }) => {
-  await page.setViewportSize({ width: 900, height: 640 });
-  for (const screen of ["Checks", "ChecksDark", "Coverage", "CoverageDark"]) {
-    // oxlint-disable-next-line no-await-in-loop -- one page, one screen after the other
+// In both themes; each screen is a page load of its own.
+for (const screen of ["Checks", "ChecksDark", "Coverage", "CoverageDark"])
+  test(`${screen} keeps to a narrow page`, async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 640 });
     const { view, done } = await open(page, screen);
-    // oxlint-disable-next-line no-await-in-loop -- as above
     expect(await view.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     done();
-  }
-});
+  });
