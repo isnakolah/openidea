@@ -458,6 +458,7 @@ mod tests {
             expired: false,
             build_id: None,
             approvals: None,
+            completed_at: None,
         };
         let checks = |policies| AdoPrChecks { policies, statuses: vec![] };
         assert_eq!(checks_line(&checks(vec![])), None);

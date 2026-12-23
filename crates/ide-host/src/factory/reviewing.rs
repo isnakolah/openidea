@@ -216,7 +216,10 @@ fn check_state(p: &AdoPolicyCheck) -> MergeCheckState {
 fn build(policies: &[AdoPolicyCheck]) -> Option<MergeCheck> {
     let builds = policies.iter().filter(|p| p.blocking && p.kind == "Build");
     let worst = builds.max_by_key(|p| check_state(p))?;
-    Some(MergeCheck { name: worst.name.clone(), state: check_state(worst) })
+    let state = check_state(worst);
+    // The time of a build for an older commit says nothing of this one.
+    let ended = worst.completed_at.as_deref().filter(|_| state != MergeCheckState::Running);
+    Some(MergeCheck { name: worst.name.clone(), state, at_ms: ended.and_then(|t| parse_iso_timestamp_ms(t).ok()) })
 }
 
 /// The linked work: an item of Azure DevOps, or the ticket the branch names. `None` when neither
@@ -229,7 +232,7 @@ fn work_item(policies: &[AdoPolicyCheck], items: &[AdoWorkItem], key: Option<&st
         MergeCheckState::Running => MergeCheckState::Failed,
         done => done,
     });
-    (name.is_some() || policy.is_some()).then(|| MergeCheck { name: name.unwrap_or_default(), state })
+    (name.is_some() || policy.is_some()).then(|| MergeCheck { name: name.unwrap_or_default(), state, at_ms: None })
 }
 
 /// Reads the pull request and checks its newest commit out beside the project.
@@ -411,6 +414,7 @@ mod tests {
             expired: false,
             build_id: None,
             approvals: None,
+            completed_at: Some("2026-12-22T14:52:00Z".into()),
         }
     }
 
@@ -442,7 +446,9 @@ mod tests {
         assert_eq!(approvals(&policies), Some(2));
         assert_eq!(build(&policies).unwrap().state, MergeCheckState::Running);
         assert_eq!(work_item(&policies, &[], None).unwrap().state, MergeCheckState::Failed);
-        assert_eq!(build(&policies[..1]).unwrap().state, MergeCheckState::Passed);
+        assert_eq!(build(&policies).unwrap().at_ms, None, "a build that runs has not ended");
+        let passed = build(&policies[..1]).unwrap();
+        assert_eq!((passed.state, passed.at_ms), (MergeCheckState::Passed, Some(1_797_951_120_000.0)));
         let linked = work_item(&policies[..1], &[], Some("CRT-752")).unwrap();
         assert_eq!((linked.name.as_str(), linked.state), ("CRT-752", MergeCheckState::Passed));
         assert_eq!((approvals(&[]), build(&[]), work_item(&[], &[], None)), (None, None, None));

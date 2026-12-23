@@ -364,7 +364,10 @@ pub fn suite(dir: &Path) -> Option<String> {
     if let Some(script) = ["test.sh", "tests/run.sh", "tests/test.sh", "scripts/test.sh"].into_iter().find(|s| has(s)) {
         return Some(format!("sh {script}"));
     }
-    any_file(dir, &["."], |n| n.ends_with(".sln") || n.ends_with(".slnx")).then(|| "dotnet test".to_owned())
+    // .NET names the tests that passed only when asked; its newer test platform has no such option.
+    let plain = text("global.json").contains("Microsoft.Testing.Platform");
+    let dotnet = if plain { "dotnet test" } else { "dotnet test --logger \"console;verbosity=normal\"" };
+    any_file(dir, &["."], |n| n.ends_with(".sln") || n.ends_with(".slnx")).then(|| dotnet.to_owned())
 }
 
 /// Passed and all tests, when the output says so in a form that is known; never guessed.
@@ -394,6 +397,28 @@ pub fn counts(output: &str) -> Option<(u32, u32)> {
     };
     if let (Some(passed), Some(failed)) = (node("pass"), node("fail")) {
         return Some((passed, passed + failed));
+    }
+    // .NET, for each test project: "Total tests: 12", then "Passed: 11" and "Failed: 1" on lines of
+    // their own, or "Failed!  - Failed: 1, Passed: 11, Skipped: 0, Total: 12, …" on one.
+    let mut dotnet: Option<(u32, u32)> = None;
+    let mut totals = false;
+    for line in output.lines().map(str::trim) {
+        totals |= line.starts_with("Total tests:");
+        let one = line.starts_with("Passed!") || line.starts_with("Failed!");
+        for part in line.split([',', '-']).map(str::trim) {
+            let Some((word, n)) = part.split_once(':') else { continue };
+            let (Ok(n), true) = (n.trim().parse::<u32>(), one || (totals && line == part)) else { continue };
+            let so_far = dotnet.unwrap_or_default();
+            match word {
+                "Passed" => dotnet = Some((so_far.0 + n, so_far.1 + n)),
+                "Failed" => dotnet = Some((so_far.0, so_far.1 + n)),
+                _ => {}
+            }
+        }
+        totals &= !line.starts_with("Total time:");
+    }
+    if dotnet.is_some() {
+        return dotnet;
     }
     // Python's own runner: "Ran 12 tests in 0.1s", then "OK" or "FAILED (failures=1, errors=2)".
     if let Some(ran) = output.lines().rev().find(|l| l.starts_with("Ran ") && l.contains(" test")) {
@@ -473,6 +498,11 @@ mod tests {
         assert_eq!(counts("# pass 3\n# fail 0"), Some((3, 3)));
         assert_eq!(counts("Ran 12 tests in 0.1s\n\nOK"), Some((12, 12)));
         assert_eq!(counts("Ran 12 tests in 0.1s\n\nFAILED (failures=1, errors=2)"), Some((9, 12)));
+        let one = "Test Run Failed.\nTotal tests: 12\n     Passed: 11\n     Failed: 1\n Total time: 4.2 Seconds";
+        assert_eq!(counts(one), Some((11, 12)));
+        assert_eq!(counts(&format!("{one}\n{one}")), Some((22, 24)));
+        assert_eq!(counts("Failed!  - Failed:     1, Passed:    11, Skipped:     0, Total:    12"), Some((11, 12)));
+        assert_eq!(counts("Passed: 3"), None);
     }
 
     #[cfg(unix)]
@@ -529,6 +559,10 @@ mod tests {
             std::fs::write(at, text).unwrap();
         };
         assert_eq!(suite(dir.path()), None);
+        write("Shop.sln", "");
+        assert_eq!(suite(dir.path()).as_deref(), Some("dotnet test --logger \"console;verbosity=normal\""));
+        write("global.json", r#"{"test":{"runner":"Microsoft.Testing.Platform"}}"#);
+        assert_eq!(suite(dir.path()).as_deref(), Some("dotnet test"));
         write("scripts/test.sh", "");
         assert_eq!(suite(dir.path()).as_deref(), Some("sh scripts/test.sh"));
         write("tests/test_notes.py", "");

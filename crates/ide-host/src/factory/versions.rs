@@ -10,7 +10,7 @@
 //! factory in a trusted project.
 
 use super::git::{self, branch_ref};
-use crate::ops::factory::FactoryRestorePreview;
+use crate::ops::factory::{FactoryRestorePreview, FactoryWorkDiff};
 use ide_core::{IdeError, IdeResult, IpcPath};
 use ide_factory::change::Change;
 use ide_factory::state::TaskRecord;
@@ -543,6 +543,52 @@ pub fn candidate_diff(root: &Path, state: &State, task: u32, letter: &str, again
     Ok(diff)
 }
 
+/// What the task's worktree holds now against the commit its work started from: what is committed
+/// there, what is not, and new files. Changes nothing, also not the worktree's own index.
+pub fn work_diff(root: &Path, state: &State, task: u32) -> IdeResult<FactoryWorkDiff> {
+    let record = state.tasks.get(&task).ok_or_else(|| IdeError::not_found(format!("#{task} does not exist")))?;
+    let path = match (record.workspace.state, &record.workspace.path) {
+        (WorkspaceState::Ready, Some(path)) if path.0.is_dir() => &path.0,
+        _ => return Err(IdeError::not_found(format!("#{task} has no worktree"))),
+    };
+    in_same_repository(root, path)?;
+    let top = checkout_root(path, &git::project_folder(path)?);
+    let base = git::text(&top, &["merge-base", &branch_ref(&state.delegation.branch), "HEAD"])?;
+
+    // A copy of its index: it knows which files are unchanged, and new files are added to the copy.
+    let dir = tempfile::tempdir()?;
+    let index = dir.path().join("index");
+    let own = git::text(&top, &["rev-parse", "--path-format=absolute", "--git-path", "index"])?;
+    std::fs::copy(own, &index)?;
+    let with_index = |args: &[&str], stdin: Option<&str>| -> IdeResult<String> {
+        let mut cmd = command(&top)?;
+        cmd.args(args).env("GIT_INDEX_FILE", &index);
+        output(cmd, stdin)
+    };
+    let others = with_index(&["ls-files", "--others", "--exclude-standard", "-z"], None)?;
+    // One that ends with `/` is a repository of its own.
+    let new: Vec<&str> =
+        others.split('\0').filter(|f| !f.is_empty() && !f.ends_with('/') && !git::made_by_ide(f)).collect();
+    if !new.is_empty() {
+        let add = ["add", "--intent-to-add", "--pathspec-from-file=-", "--pathspec-file-nul"];
+        with_index(&add, Some(&new.join("\0")))?;
+    }
+    let diff = with_index(&["diff", "--no-ext-diff", "--no-textconv", "--find-renames", &base, "--"], None)?;
+    if diff.len() > MOST_DIFF {
+        return Err(IdeError::unavailable(format!("The diff has {} MB. Open the files instead.", diff.len() >> 20)));
+    }
+    Ok(FactoryWorkDiff { base, diff })
+}
+
+/// Refuses a checkout of another repository.
+fn in_same_repository(root: &Path, checkout: &Path) -> IdeResult<()> {
+    let common = |dir: &Path| git::text(dir, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    if common(checkout)? == common(root)? {
+        return Ok(());
+    }
+    Err(IdeError::invalid("This folder is not in the project's repository"))
+}
+
 fn short(commit: &str) -> &str {
     commit.get(..7).unwrap_or(commit)
 }
@@ -627,10 +673,7 @@ pub fn edit_diff(root: &Path, state: &State, edit: &str) -> IdeResult<String> {
     if !checkout.is_dir() {
         return Err(IdeError::not_found("The folder of this edit is gone"));
     }
-    let common = |dir: &Path| git::text(dir, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-    if common(checkout)? != common(root)? {
-        return Err(IdeError::invalid("This edit is not in the project's repository"));
-    }
+    in_same_repository(root, checkout)?;
     // An index of its own, so that new files show and the person's stays as it is.
     let dir = tempfile::tempdir()?;
     let with_index = |args: &[&str], files: &[&str]| -> IdeResult<String> {
@@ -1084,6 +1127,40 @@ pub(super) mod tests {
         let step = candidate_diff(&p.root, &p.state, 1, "B", Some("A")).unwrap();
         assert!(step.contains("-two") && step.contains("+three"), "{step}");
         assert!(candidate_diff(&p.root, &p.state, 1, "C", None).is_err());
+    }
+
+    #[test]
+    fn work_that_is_not_handed_over_shows_its_diff_and_stays_as_it_is() {
+        let mut p = project();
+        let path = p.worktree(1);
+        assert_eq!(work_diff(&p.root, &p.state, 1).unwrap().diff, "");
+        std::fs::write(path.join("a.txt"), "one\ntwo\n").unwrap();
+        let base = git_in(&p.root, &["rev-parse", "HEAD"]);
+        commit(&path, "a step");
+        std::fs::write(path.join("own.txt"), "changed\n").unwrap();
+        std::fs::write(path.join("staged.txt"), "staged\n").unwrap();
+        git_in(&path, &["add", "staged.txt"]);
+        std::fs::write(path.join("new file.txt"), "new\n").unwrap();
+        std::fs::write(path.join(".env.local"), "SECRET=1\n").unwrap();
+        std::fs::create_dir_all(path.join(".openidea")).unwrap();
+        std::fs::write(path.join(".openidea/changelists.json"), "{}\n").unwrap();
+        // What lands on the branch meanwhile is not this task's work.
+        std::fs::write(p.root.join("later.txt"), "later\n").unwrap();
+        commit(&p.root, "later");
+
+        let before = git_in(&path, &["status", "--porcelain"]);
+        let work = work_diff(&p.root, &p.state, 1).unwrap();
+        assert_eq!(work.base, base);
+        for part in ["+two", "-own", "+changed", "+staged", "+new"] {
+            assert!(work.diff.contains(part), "{part}: {}", work.diff);
+        }
+        for part in ["SECRET", "changelists", "later"] {
+            assert!(!work.diff.contains(part), "{part}: {}", work.diff);
+        }
+        assert_eq!(git_in(&path, &["status", "--porcelain"]), before);
+
+        p.state.tasks.get_mut(&1).unwrap().workspace.state = WorkspaceState::Reclaimed;
+        assert!(work_diff(&p.root, &p.state, 1).is_err());
     }
 
     fn old(path: &Path) {
