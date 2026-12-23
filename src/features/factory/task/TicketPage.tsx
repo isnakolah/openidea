@@ -175,7 +175,13 @@ function Ticket({ ticket, card }: { ticket: string; card: TaskCard | null }) {
         <span className={styles.grow} />
         <WhenRead dossier={dossier} offline={!!failed} reading={reading} onAgain={readAgain} />
         {url && (
-          <Button size="small" variant="ghost" icon="external-link" onClick={() => openUrl(url)}>
+          <Button
+            className={styles.inJira}
+            size="small"
+            variant="ghost"
+            icon="external-link"
+            onClick={() => openUrl(url)}
+          >
             {tx("Open in Jira")}
           </Button>
         )}
