@@ -1575,6 +1575,8 @@ export const commands = {
 	factoryTurnOff: () => typedError<null, IdeError>(__TAURI_INVOKE("factory_turn_off")),
 	/**  Turns the factory on again with its record; `fresh` sets that aside for a new setup. */
 	factoryTurnOn: (fresh: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("factory_turn_on", { fresh })),
+	/**  What the worktree of a task changes so far, committed or not. */
+	factoryWorkDiff: (task: number) => typedError<FactoryWorkDiff, IdeError>(__TAURI_INVOKE("factory_work_diff", { task })),
 	/**
 	 *  True when the plugin's dialogs can't be shown here: Linux with no portal service on the session
 	 *  bus (running or activatable) and no `zenity`. Every window picks files (the welcome
@@ -2050,7 +2052,7 @@ export const commands = {
 	jiraTicketWrite: (key: string, text: string, base: string | null) => typedError<string, IdeError>(__TAURI_INVOKE("jira_ticket_write", { key, text, base })),
 	/**
 	 *  Moves the issue to `target` (a transition id or name, or a status name). Writes to Jira:
-	 *  only from a button the user clicked.
+	 *  only from a button the user clicked. The project's board shows the ticket's new status at once.
 	 */
 	jiraTransition: (baseUrl: string | null, key: string, target: string) => typedError<JiraTransitionOutcome, IdeError>(__TAURI_INVOKE("jira_transition", { baseUrl, key, target })),
 	jiraTransitions: (baseUrl: string | null, key: string) => typedError<JiraTransition[], IdeError>(__TAURI_INVOKE("jira_transitions", { baseUrl, key })),
@@ -4924,6 +4926,8 @@ export type AdoPolicyCheck = {
 	buildId: number | null,
 	/**  How many people have to approve, for a policy that counts them. */
 	approvals?: number | null,
+	/**  When it was decided; `None` while it runs. */
+	completedAt?: string | null,
 };
 
 /**  A file the pull request changes, up to an iteration. */
@@ -9228,6 +9232,8 @@ export type BrowserFrame = {
 	y: number | null,
 	width: number | null,
 	height: number | null,
+	/**  Of the page's corners: inside another view it is framed as a device. */
+	radius?: number | null,
 	/**  The IDE's zoom (1 = 100%): CSS pixels times this are points. */
 	zoom: number | null,
 };
@@ -14160,7 +14166,9 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 /**  `revision` is the plan's own ([`Plan::revision`]). */
 { type: "setPlan"; revision: number; change: PlanChange } | { type: "restoreVersion"; version: number } | { type: "answerProposal"; proposal: string; approve: boolean } | 
 /**  Answers a suggestion of Health ([`HealthSuggestion::id`]). */
-{ type: "answerSuggestion"; suggestion: string; answer: SuggestionAnswer } | { type: "dismissRecap" } | { type: "dismissResumed" } | 
+{ type: "answerSuggestion"; suggestion: string; answer: SuggestionAnswer } | 
+/**  Puts back what was removed in Health ([`HealthRule::id`]). */
+{ type: "putBack"; rule: string } | { type: "dismissRecap" } | { type: "dismissResumed" } | 
 /**
  *  A question about the standup or a wish how it should read, for the Lead. `task` or `section`
  *  is what it is about; the whole standup without either.
@@ -14317,6 +14325,8 @@ export type FactoryHost = {
 	note: string | null,
 	/**  Why members are not held in a sandbox here; `None` when they are. */
 	uncontained?: string | null,
+	/**  `None` for a machine that nothing asked yet. */
+	machine?: HostSize | null,
 };
 
 /**  What a kind of software supplies. The factory itself knows nothing else about it. */
@@ -14448,6 +14458,14 @@ export type FactorySnapshot = {
 	healthWaiting?: number,
 	/**  Designs with options that wait for the person. */
 	designsWaiting?: number,
+};
+
+/**  The work in a task's worktree before it is handed over. */
+export type FactoryWorkDiff = {
+	/**  The commit it started from. */
+	base: string,
+	/**  The unified diff from there to the files as they are now. */
+	diff: string,
 };
 
 /**
@@ -15690,6 +15708,30 @@ export type Health = {
 	kept: boolean,
 };
 
+/**
+ *  What a suggestion is about, in values: the window says it in the language of the person. Texts
+ *  in it are as the record has them.
+ */
+export type HealthAbout = 
+/**
+ *  `check` failed in one task after another; `said`: how it was put at most length. `known`:
+ *  they had the check already, and it is said before the work begins instead.
+ */
+{ type: "sameFailure"; check: string; said: string; paths: string[]; known: boolean } | 
+/**  `skill`: all of them worked with it and none of the `passed` that passed at once. */
+{ type: "sentBack"; skill: string | null; passed: number } | 
+/**
+ *  How often an agent fell silent and got stuck. `last`: the task to read how it went on,
+ *  where they mostly got stuck.
+ */
+{ type: "stopped"; silent: number; stuck: number; last: number | null } | 
+/**  Work waits for one of the `count` of `role`: on `days` days `most` tasks at once. */
+{ type: "waiting"; role: Role; count: number; days: number; most: number } | 
+/**  The person always allows it. */
+{ type: "asked"; role: Role; action: string; target: string } | 
+/**  It is always declined. */
+{ type: "refused"; action: string; target: string } | { type: "tool"; what: string };
+
 /**  One line of what the record says. `ms`: how long, where the lines are compared. */
 export type HealthEvidence = {
 	text: string,
@@ -15702,8 +15744,14 @@ export type HealthEvidence = {
 /**  Which one setting a suggestion changes. */
 export type HealthFixKind = "check" | "rule" | "member" | "access" | "skill";
 
-/**  What keeps going wrong, by the pattern that shows it. */
-export type HealthKind = "sameFailure" | "sentBack" | "stopped" | "waiting" | "asked" | "refused" | "tool";
+/**  A lesson the factory drew by itself: it can be forgotten. */
+export type HealthLesson = {
+	id: string,
+	text: string,
+	/**  Tasks that were told, and those of them that came back all the same. */
+	given: number,
+	cameBack: number,
+};
 
 /**  `hits` of `of`; with `ms` it is an average over `of`. */
 export type HealthMeasure = {
@@ -15738,30 +15786,31 @@ export type HealthNumbers = {
 /**  What the factory put right without asking. */
 export type HealthRepair = {
 	id: string,
-	title: string,
-	times: number,
-	lastMs: number,
+	kind: HealthRepairKind,
+	/**  Whose work it was, when it was always the same role. */
+	role: Role | null,
+	/**  When it happened, oldest first. */
+	atMs: number[],
 	tasks: number[],
-	/**  What happened and what was done about it. */
-	text: string,
-	/**  The step, the command or the place, as the record has it. */
+	/**  The step, what the tool said or the place, as the record has it. */
 	detail: string,
-	note: string,
-	/**  The lesson that is told since: it can be forgotten. */
-	lesson: string | null,
+	lesson: HealthLesson | null,
 };
+
+/**  `Learned`: what repaired work that came back is told to whoever starts the next. */
+export type HealthRepairKind = "silent" | "crashed" | "environment" | "notStarted" | "notMerged" | "recreated" | "learned";
 
 /**  What was agreed because of the record, with what it changed. */
 export type HealthRule = {
 	/**  The id of the change, the proposal or the lesson. */
 	id: string,
 	source: HealthSource,
+	/**  The suggestion it comes from; what somebody wrote down has only its `title`. */
+	about: HealthAbout | null,
 	title: string,
 	by: string,
 	atMs: number,
 	tasks: number[],
-	/**  What is counted before and since. */
-	metric: string,
 	before: HealthMeasure,
 	since: HealthMeasure,
 };
@@ -15772,23 +15821,19 @@ export type HealthSource = "change" | "proposal" | "lesson";
 /**  Something that keeps happening, and the one change that could end it. */
 export type HealthSuggestion = {
 	id: string,
-	kind: HealthKind,
+	about: HealthAbout,
 	fix: HealthFixKind,
-	title: string,
-	/**  How often it happened since `since_ms`. */
+	/**  How often it happened, the first time at `since_ms`. */
 	times: number,
 	sinceMs: number,
 	/**  How long it took on average, where it is about waiting. */
 	averageMs: number | null,
 	tasks: number[],
-	cause: string,
-	proposal: string,
 	evidence: HealthEvidence[],
-	/**  What the evidence is a part of: "4 of 9 tasks". */
-	note: string,
-	/**  The exact change a yes makes, and to what. */
-	change: string,
-	place: string,
+	/**  What the evidence is a part of: tasks, or requests and how many of them were allowed. */
+	counted: HealthMeasure,
+	/**  What agents are told after a yes, word for word, where that is the change. */
+	told: string | null,
 	/**  When the person put it off. */
 	putOffMs: number | null,
 };
@@ -16139,6 +16184,14 @@ export type HostRequirementsCheck = {
 	requirements: HostRequirements | null,
 	environment: ResourceEnvironment,
 	shortfalls: RequirementShortfall[],
+};
+
+/**  What a machine has; a limit above it would hold nothing. `None`: it could not be read. */
+export type HostSize = {
+	cores: number | null,
+	memoryGb: number | null,
+	/**  The whole disk the project is on. */
+	diskGb: number | null,
 };
 
 /**  What triggered a hot reload; `flutter debug_adapter` takes it as `reason`. */
@@ -17909,6 +17962,15 @@ export type JiraIssueSummary = {
 	priority: string | null,
 	assignee: string | null,
 	updated: string | null,
+	/**  How many comments it has; `None` when the search did not ask for them. */
+	comments: number | null,
+	lastComment: JiraLastComment | null,
+};
+
+/**  The newest comment of an issue, for a line about it. */
+export type JiraLastComment = {
+	author: string,
+	text: string,
 };
 
 export type JiraSearchResult = {
@@ -20357,6 +20419,8 @@ current?: boolean | null; children: MenuNode_Serialize[] }) & { arg?: never; che
 export type MergeCheck = {
 	name: string,
 	state: MergeCheckState,
+	/**  When a build ended. */
+	atMs: number | null,
 };
 
 export type MergeCheckState = "passed" | "running" | "failed";
@@ -20532,6 +20596,8 @@ export type Mirror = {
 	updated: string | null,
 	/**  The pull requests whose branch or title names the ticket, newest first. */
 	pullRequests: MirrorPullRequest[],
+	/**  How many comments it has in Jira; `None` until they were read. */
+	comments?: number | null,
 	/**  Not in the person's search any more. */
 	gone?: boolean,
 };
@@ -23002,8 +23068,6 @@ export type PullRequestReview = {
 	files: number,
 	added: number,
 	removed: number,
-	/**  The Reviewer in a sentence or two: what the change does and whether it holds. */
-	summary: string | null,
 	findings: ReviewFinding[],
 	/**  The vote that goes along when it is sent. */
 	vote: ReviewVote,
@@ -26170,6 +26234,7 @@ export type StandupForm = {
 /**  One task of the standup: what the record holds, with the Lead's sentences where they still fit. */
 export type StandupItem = {
 	task: number,
+	/**  Its column on the board; one that waits for the person is in the column it goes on from. */
 	state: TaskState,
 	/**  `CRT-719`. */
 	ticket: string | null,
@@ -26187,6 +26252,8 @@ export type StandupItem = {
 	checksTotal: number,
 	checksPassed: number,
 	checksFailed: number,
+	/**  The API flows that prove it, when nothing else does and all of them pass. */
+	flows?: number,
 	pullRequest: PullRequest | null,
 	diff: StandupDiff | null,
 	/**  The folder of its workspace. */
