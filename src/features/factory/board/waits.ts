@@ -1,14 +1,17 @@
-/** What waits for the person over the Lead's message box, on every page: most urgent first. */
+/** What waits for the person over the Lead's message box, on every page: what blocks first, as on the board. */
 import { create } from "zustand";
-import type { Decision, FactorySnapshot, TaskDetail } from "@/platform/ipc";
+import { tx as txNow } from "@/platform/i18n";
+import type { Decision, FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
 import { needsOf, type Need } from "../shared/needs";
 import { inOneVoice } from "../shared/voice";
-import { isFixed, waitingDecisions } from "./model";
+import { COLUMNS, columnOf, isFixed, waitingDecisions } from "./model";
 
 export interface Wait {
   key: string;
   /** The task it is about; `null` for the whole project. */
   task: number | null;
+  /** "#50", or "PR 8790" for a pull request under review; `null` for the whole project. */
+  ref: string | null;
   /** Of the task, or of the project. */
   title: string;
   question: string;
@@ -21,11 +24,21 @@ export interface Wait {
   need: Need | null;
 }
 
-/** Blocking first, each group oldest first; what was put off is left out unless it blocks by now. */
+const refOf = (task: number, card: TaskCard | undefined, tx: typeof txNow) =>
+  card?.review ? tx`PR ${card.review.pullRequest}` : `#${task}`;
+
+/** Where each task stands on the board, lane by lane; what is about the whole project comes before them. */
+function placesOn(cards: readonly TaskCard[]): (w: Wait) => number {
+  const order = [...cards].sort((a, b) => COLUMNS.indexOf(columnOf(a)) - COLUMNS.indexOf(columnOf(b)));
+  const at = new Map(order.map((c, i) => [c.id, i]));
+  return ({ task }) => (task === null ? -1 : (at.get(task) ?? cards.length));
+}
+
+/** Everything that waits, also what was put off: blocking first, each group in the board's order. `tx` as for `needsOf`. */
 export function waitsOf(
   factory: FactorySnapshot,
   details: ReadonlyMap<number, TaskDetail>,
-  later: ReadonlySet<string>,
+  tx: typeof txNow = txNow,
 ): Wait[] {
   if (isFixed(factory)) return [];
   const cards = [...factory.cards, ...factory.setAside];
@@ -37,15 +50,16 @@ export function waitsOf(
   const needs = new Map(
     factory.cards
       .filter((c) => c.state !== "done")
-      .sort((a, b) => a.sinceMs - b.sinceMs || a.id - b.id)
-      .map((c) => [c.id, needsOf(factory, c.id, details.get(c.id)).filter((n) => !isOld(c.id, n.key))]),
+      .map((c) => [c.id, needsOf(factory, c.id, details.get(c.id), tx).filter((n) => !isOld(c.id, n.key))]),
   );
   const out = waiting.map((d): Wait => {
     const known = d.task === null ? undefined : needs.get(d.task)?.find((n) => n.key === d.id);
+    const card = cards.find((c) => c.id === d.task) ?? null;
     return {
       key: d.id,
       task: d.task,
-      title: cards.find((c) => c.id === d.task)?.title ?? factory.title,
+      ref: card && refOf(card.id, card, tx),
+      title: card?.title ?? factory.title,
       question: inOneVoice(d.question),
       why: d.why && inOneVoice(d.why),
       blocking: known?.blocking ?? (d.task !== null || d.blocks.length > 0),
@@ -62,6 +76,7 @@ export function waitsOf(
       out.push({
         key: need.key,
         task,
+        ref: refOf(task, card, tx),
         title: card.title,
         question: need.words ? `${need.text}: ${need.words}` : need.text,
         why: null,
@@ -74,6 +89,7 @@ export function waitsOf(
       out.push({
         key: `look:${task}:${card.sinceMs}`,
         task,
+        ref: refOf(task, card, tx),
         title: card.title,
         question: inOneVoice(card.line) || card.title,
         why: null,
@@ -82,9 +98,12 @@ export function waitsOf(
         need: null,
       });
   }
-  const shown = out.filter((w) => w.blocking || !later.has(w.key));
-  return [...shown.filter((w) => w.blocking), ...shown.filter((w) => !w.blocking)];
+  const place = placesOn(factory.cards);
+  return out.sort((a, b) => Number(b.blocking) - Number(a.blocking) || place(a) - place(b));
 }
+
+/** What was put off is shown again only when it blocks by now. */
+export const isPutOff = (wait: Wait, later: ReadonlySet<string>) => !wait.blocking && later.has(wait.key);
 
 const LATER_KEY = "openidea.factory.later";
 /** Old entries go: what they put off was settled long ago. */
@@ -127,9 +146,10 @@ export function putOff(project: string, key: string): void {
   keepLater([...later.filter((k) => k !== inProject(project, key)), inProject(project, key)].slice(-MOST_LATER));
 }
 
-/** Opens `key` in the dock, also when it was put off. */
-export function showWait(project: string, key: string): void {
+/** Opens the first of `keys` in the dock, and puts back those that were put off. */
+export function showWait(project: string, ...keys: readonly string[]): void {
   const { later } = useWaits.getState();
-  if (later.includes(inProject(project, key))) keepLater(later.filter((k) => k !== inProject(project, key)));
-  useWaits.setState({ open: key });
+  const back = new Set(keys.map((key) => inProject(project, key)));
+  if (later.some((k) => back.has(k))) keepLater(later.filter((k) => !back.has(k)));
+  useWaits.setState({ open: keys[0] ?? null });
 }

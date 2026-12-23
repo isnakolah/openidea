@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { registerAction } from "@/platform/actions";
 import type { Decision } from "@/platform/ipc";
+import { installKeyboardDispatcher, useKeymap } from "@/platform/keymap";
 import { at } from "../sample/people";
 import { sampleClient } from "../sample/client";
 import { comment, draftOf } from "../sample/comments";
@@ -71,10 +73,11 @@ describe("the dock", () => {
     show(photos, deposit, refusal);
     expect(within(dock()).getByText("2 blocking")).toBeInTheDocument();
     expect(within(dock()).getByText("1 not blocking")).toBeInTheDocument();
-    const first = open("Add the opening time?");
-    expect(first).toHaveTextContent("It changes the API.");
+    const first = open("Change the payment rule?");
     expect(first).toHaveTextContent("Blocks it");
-    expect(shut()).toEqual(["#50Change the payment rule?", "#53Keep the old photos?"]);
+    expect(shut()).toEqual(["#52Add the opening time?", "#53Keep the old photos?"]);
+    fireEvent.click(screen.getByRole("button", { name: /Add the opening time/ }));
+    expect(open("Add the opening time?")).toHaveTextContent("It changes the API.");
   });
 
   it("is not there when nothing waits", () => {
@@ -107,19 +110,19 @@ describe("the dock", () => {
 
   it("opens another in place, and the keyboard goes to its question", () => {
     show(refusal, deposit);
-    fireEvent.click(screen.getByRole("button", { name: /Change the payment rule/ }));
-    expect(open("Change the payment rule?")).toBeInTheDocument();
-    expect(shut()).toEqual(["#52Add the opening time?"]);
-    expect(document.activeElement).toHaveTextContent("Change the payment rule?");
+    fireEvent.click(screen.getByRole("button", { name: /Add the opening time/ }));
+    expect(open("Add the opening time?")).toBeInTheDocument();
+    expect(shut()).toEqual(["#50Change the payment rule?"]);
+    expect(document.activeElement).toHaveTextContent("Add the opening time?");
   });
 
   it("answers, and goes on to the next question", async () => {
     const act = vi.spyOn(sampleClient, "act");
     show(refusal, deposit);
     fireEvent.click(screen.getByRole("button", { name: "Add It" }));
-    await waitFor(() => expect(open("Change the payment rule?")).toBeInTheDocument());
-    expect(act).toHaveBeenCalledWith({ type: "decide", decision: "a", revision: 1, option: "add", note: null });
-    expect(document.activeElement).toHaveTextContent("Change the payment rule?");
+    await waitFor(() => expect(open("Add the opening time?")).toBeInTheDocument());
+    expect(act).toHaveBeenCalledWith({ type: "decide", decision: "b", revision: 1, option: "add", note: null });
+    expect(document.activeElement).toHaveTextContent("Add the opening time?");
   });
 
   it("takes an answer in the person's own words", async () => {
@@ -132,6 +135,26 @@ describe("the dock", () => {
     await waitFor(() =>
       expect(act).toHaveBeenCalledWith(expect.objectContaining({ option: "own", note: "Only for web orders" })),
     );
+  });
+
+  it("goes from the words back to the answers with Escape, and the window stays", async () => {
+    const leave = vi.fn();
+    useKeymap.setState({ overrides: { "t.leave": ["Escape"] } });
+    const stop = [
+      registerAction({ id: "t.leave", title: "Leave the Window", run: leave }),
+      installKeyboardDispatcher(window),
+    ];
+    try {
+      show(refusal);
+      fireEvent.click(screen.getByRole("button", { name: "Other…" }));
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Your answer" }), { key: "Escape", code: "Escape" });
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.getByRole("button", { name: "Other…" })).toHaveFocus();
+      expect(leave).not.toHaveBeenCalled();
+    } finally {
+      stop.forEach((s) => s());
+      useKeymap.setState({ overrides: {} });
+    }
   });
 
   it("says when the question changed, and decides nothing", async () => {
@@ -151,5 +174,29 @@ describe("the dock", () => {
     expect(shut()).toEqual([]);
     expect(open("Add the opening time?")).toBeInTheDocument();
     expect(within(dock()).queryByText(/not blocking/)).toBeNull();
+    fireEvent.click(within(dock()).getByRole("button", { name: "1 put off" }));
+    expect(open("Keep the old photos?")).toBeInTheDocument();
+    expect(within(dock()).queryByRole("button", { name: /put off/ })).toBeNull();
+  });
+
+  it("stays to say what was put off when nothing else waits", () => {
+    show(photos);
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(
+      within(dock())
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["1 put off"]);
+  });
+
+  it("reads the tasks others can write on, so that who asks there waits here", async () => {
+    const task = vi.spyOn(sampleClient, "task");
+    show(refusal);
+    expect(task).not.toHaveBeenCalled();
+    const { factory } = useFactory.getState();
+    const cards = factory!.cards.map((c) => (c.id === 50 ? { ...c, ticket: "CRT-1" } : c));
+    act(() => useFactory.setState({ factory: { ...factory!, cards } }));
+    await waitFor(() => expect(task).toHaveBeenCalledTimes(1));
+    expect(task).toHaveBeenCalledWith(50);
   });
 });

@@ -3,15 +3,17 @@ import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, Icon, IconButton, tooltipAttrs } from "@/ui";
+import { useActiveInput } from "../place/context";
 import { WorkTalk } from "../place/Conversation";
 import { clock } from "../shared/format";
 import { Unread } from "../shared/Unread";
 import { useFactory } from "../store";
-import { HealthLine } from "./HealthLine";
 import { Inspecting } from "./Inspecting";
 import { isFixed, lead, leadAway } from "./model";
 import { RestartLead } from "./Restart";
+import { BOARD } from "./tabs";
 import { AwayRecap } from "./Update";
+import { useWorkView } from "./workViews";
 import styles from "./lead.module.css";
 
 /** In the window's header. */
@@ -70,6 +72,8 @@ export function LeadPanel() {
   const tx = useTx();
   const factory = useFactory((s) => s.factory);
   const unread = useFactory((s) => s.unread !== null);
+  const view = useWorkView();
+  const onBoard = useActiveInput()?.kind === BOARD && view === "board";
   if (!factory)
     return (
       <div className={styles.none}>
@@ -90,11 +94,13 @@ export function LeadPanel() {
         <p className={styles.hint}>{tx("Another tool runs this project, so there is no Lead to write to.")}</p>
       </div>
     );
-  const news = leadAway(factory)
-    ? { atMs: lead(factory)?.sinceMs ?? Infinity, node: <LeadAway factory={factory} /> }
-    : recap
-      ? { atMs: recap.toMs, node: <AwayRecap factory={factory} recap={recap} /> }
-      : undefined;
+  const news =
+    leadAway(factory) && !onBoard
+      ? { atMs: lead(factory)?.sinceMs ?? Infinity, node: <LeadAway factory={factory} /> }
+      : recap
+        ? { atMs: recap.toMs, node: <AwayRecap factory={factory} recap={recap} /> }
+        : undefined;
+  const isNew = !factory.cards.length && !factory.leadTalk.length;
   return (
     <div className={styles.lead}>
       <PlanLine factory={factory} />
@@ -102,17 +108,14 @@ export function LeadPanel() {
         factory={factory}
         news={news}
         after={
-          factory.cards.length || factory.leadTalk.length ? (
-            <HealthLine factory={factory} />
-          ) : (
-            <p className={styles.health}>{tx("Nothing is planned yet. Tell the Lead what you want built.")}</p>
-          )
+          isNew && <p className={styles.empty}>{tx("Nothing is planned yet. Tell the Lead what you want built.")}</p>
         }
       />
     </div>
   );
 }
 
+/** The board says it by itself; anywhere else this is where to do something about it. */
 function LeadAway({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { activity, sinceMs } = lead(factory)!;

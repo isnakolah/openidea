@@ -1,7 +1,7 @@
 /** What the person and the Lead said to each other. What is said on a task stands in its activity. */
-import { tx } from "@/platform/i18n";
 import type { Decision, Member, Message, PassedOn } from "@/platform/ipc";
 import { lead } from "../board/model";
+import { answerWord } from "../shared/decide";
 
 export type Said =
   | { kind: "you" | "them"; id: string; atMs: number; message: Message }
@@ -26,7 +26,7 @@ function isTold(
   return m.task === null && m.author === leadName && !m.text.startsWith("@") && m.deliveries.length === 0;
 }
 
-const answerOf = (d: Decision): string => d.options.find((o) => o.id === d.answer)?.label ?? tx("Answered");
+const answerOf = (d: Decision): string => answerWord(d.options.find((o) => o.id === d.answer)?.label ?? "Answered");
 
 /** The conversation in `messages`. A question that waits stands over the message box, not here. */
 export function talkOf(

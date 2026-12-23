@@ -1,8 +1,10 @@
 /** Starting a silent Lead again, from wherever it is said that it doesn't answer. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Button } from "@/ui";
+import { writeInTalk } from "@/workbench/contributions";
+import { talkId } from "../place/context";
 import { act } from "../store";
 import { isFixed, lead } from "./model";
 
@@ -10,6 +12,7 @@ import { isFixed, lead } from "./model";
 export function RestartLead({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const [busy, setBusy] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const who = lead(factory);
   if (!who || isFixed(factory)) return null;
   const setup = factory.team.find((r) => r.role === "lead");
@@ -17,11 +20,23 @@ export function RestartLead({ factory }: { factory: FactorySnapshot }) {
   if (!model) return null;
   const restart = async () => {
     setBusy(true);
-    await act({ type: "setModel", member: who.name, model, effort: null, reason: "The Lead was not answering" });
+    const done = await act({
+      type: "setModel",
+      member: who.name,
+      model,
+      effort: null,
+      reason: "The Lead was not answering",
+    });
     setBusy(false);
+    // The button goes with what it was about: the keyboard goes on in the message box.
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      if (done) writeInTalk(talkId());
+      else button.current?.focus();
+    });
   };
   return (
-    <Button size="small" disabled={busy} onClick={() => void restart()}>
+    <Button ref={button} size="small" disabled={busy} onClick={() => void restart()}>
       {tx`Restart the Lead on ${model}`}
     </Button>
   );

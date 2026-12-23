@@ -1,11 +1,13 @@
+import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditorInput } from "@/workbench/contributions";
 import { askLeadAbout } from "../board/leadAsk";
 import { at, lead, member } from "../sample/people";
+import { draftedReview } from "../sample/review";
 import { card, tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
-import { aboutOf, chooseTask, emptyBox, pageOf, useBox } from "./context";
+import { aboutOf, chooseTask, dropPage, emptyBox, pageOf, useBox, usePage } from "./context";
 
 const shell = vi.hoisted(() => ({
   picked: null as string | null,
@@ -64,6 +66,7 @@ describe("the page the person looks at", () => {
     expect(pageOf(taskPage(52), factory)).toMatchObject({ label: "#52 Refuse orders", task: 52, ticket: null });
     expect(pageOf(taskPage(60), factory)).toMatchObject({ label: "CRT-740 Late orders", ticket: "CRT-740" });
     expect(pageOf({ kind: "file", key: "f", path: "/app/src/a.ts" }, factory, [], "/app")).toEqual({
+      place: "/app/src/a.ts",
       label: "a.ts",
       task: null,
       ticket: null,
@@ -75,11 +78,52 @@ describe("the page the person looks at", () => {
   it("says whose worktree a file is in", () => {
     const file = { kind: "file", key: "f", path: "/work/CRT-733/src/OrderService.cs" };
     expect(pageOf(file, factory, [], "/app")).toEqual({
+      place: "/work/CRT-733/src/OrderService.cs",
       label: "OrderService.cs, in worktree CRT-733",
       task: 52,
       ticket: null,
       file: "src/OrderService.cs",
     });
+  });
+
+  it("is the view of a task or of the work, in its own words once it has some", () => {
+    const changes: EditorInput = { kind: "factory.task", key: "c", data: { task: 52, view: "changes" } };
+    expect(pageOf(changes, factory)).toMatchObject({ label: "Changes of #52", task: 52 });
+    const words = { "task:52:changes": "Changes, Shop.cs", "work:design": "Design, Photo menu" };
+    expect(pageOf(changes, factory, [], "", { words })).toMatchObject({ label: "Changes, Shop.cs", task: 52 });
+    const work = { kind: "factory.board", key: "b" };
+    expect(pageOf(work, factory, [], "", { view: "standup" })).toMatchObject({ label: "Standup", task: null });
+    expect(pageOf(work, factory, [], "", { view: "design", words })).toMatchObject({ label: "Design, Photo menu" });
+    expect(pageOf(work, factory, [], "", { view: "health" })).toBeNull();
+  });
+
+  it("is a ticket without a card by its key, and by its title once that is read", () => {
+    const ticket: EditorInput = { kind: "factory.ticket", key: "k", data: { key: "CRT-733" } };
+    expect(pageOf(ticket, factory)).toMatchObject({ label: "CRT-733", ticket: "CRT-733", task: null });
+    const words = { "ticket:CRT-733": "CRT-733 Late orders" };
+    expect(pageOf(ticket, factory, [], "", { words })).toMatchObject({ label: "CRT-733 Late orders" });
+  });
+
+  it("is a review by its pull request", () => {
+    const { card: review } = draftedReview();
+    expect(pageOf(taskPage(review.id), { ...factory, cards: [review] })).toMatchObject({
+      label: `Pull request ${review.review!.pullRequest}, ${review.title}`,
+      task: review.id,
+    });
+  });
+
+  it("comes back after it was left out, once another page was looked at", () => {
+    shell.active = taskPage(52);
+    const { result, rerender } = renderHook(() => usePage(factory, ""));
+    act(() => dropPage(result.current!));
+    expect(result.current).toBeNull();
+    expect(shell.write).toHaveBeenCalledWith("factory:table-for-two:lead");
+    shell.active = taskPage(60);
+    rerender();
+    expect(result.current).toMatchObject({ task: 60 });
+    shell.active = taskPage(52);
+    rerender();
+    expect(result.current).toMatchObject({ task: 52 });
   });
 
   it("gives way to a task chosen for this message", () => {

@@ -23,9 +23,7 @@
 .about {
   font-size: var(--fs-small);
 }
-.quote,
-.passed,
-.held {
+.quote {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
@@ -39,25 +37,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.passed {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  text-align: start;
-}
-.passed:hover {
-  color: var(--fg);
-}
-.passed:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-  border-radius: var(--radius-small);
-}
-.held {
-  color: var(--warning);
-}
-:is(.quote, .passed, .held) > svg {
+.quote > svg {
   flex: none;
 }
 

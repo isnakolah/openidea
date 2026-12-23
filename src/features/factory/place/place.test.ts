@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Decision, Message, TaskDetail } from "@/platform/ipc";
+import type { Decision, Message, TaskCard, TaskDetail } from "@/platform/ipc";
 import { decision, tableForTwo } from "../sample/table";
 import { task41, task47 } from "../sample/task-others";
 import { delivery, say } from "../sample/task-parts";
@@ -34,6 +34,15 @@ describe("the list", () => {
       .map((c) => `task:${c.id}`);
     expect(rows.filter((r) => r.group === "needs").map((r) => r.key)).toEqual(expect.arrayContaining(asking));
     for (const r of rows) expect(`${r.title} ${r.note ?? ""} ${r.end ?? ""}`).not.toMatch(NAMES);
+  });
+
+  it("leaves out tickets that only show how they stand in Jira", () => {
+    const f = tableForTwo();
+    const mirror = { kind: "following", key: "CRT-806" } as TaskCard["mirror"];
+    const shown = { ...f, cards: f.cards.map((c) => (c.state === "building" ? { ...c, mirror } : c)) };
+    const building = f.cards.filter((c) => c.state === "building").map((c) => `task:${c.id}`);
+    expect(building).not.toEqual([]);
+    expect(rowsOf(shown).filter((r) => r.group === "now" && building.includes(r.key))).toEqual([]);
   });
 
   it("writes to the Lead and to nobody else", () => {

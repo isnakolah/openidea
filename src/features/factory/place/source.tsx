@@ -1,10 +1,11 @@
 /** The factory's part of the Agents window and tab: the Lead's one conversation, and one row per task. */
-import { tx } from "@/platform/i18n";
+import { t, tx } from "@/platform/i18n";
 import type { MenuItem } from "@/ui";
 import { executeAction } from "@/platform/actions";
 import {
   notifications,
   registerAgentSource,
+  registerEditorBanner,
   type AgentRecipient,
   type AgentRow,
   type AgentSource,
@@ -15,14 +16,15 @@ import { cardMenu } from "../board/menu";
 import { isFixed } from "../board/model";
 import { BOARD, PLAN } from "../board/tabs";
 import { showWait } from "../board/waits";
+import { PageBar } from "../board/WorkBar";
 import { DESIGN_KIND } from "../design/kind";
 import { MANAGE_TAB } from "../manage/state";
-import { Progress } from "../shared/ui";
 import { loadTask, useFactory } from "../store";
 import { TASK_KIND, type TaskTab } from "../task/places";
 import { LeadCompose } from "./Compose";
 import { askOfRow, isLeadRow, LEAD_ROW, rowsOf, taskOfRow, taskRow } from "./rows";
 import { ALL_LIVE, leadViews, taskViews, type TaskFacts } from "./views";
+import { useWorktreeBanner, WorktreeBar } from "./WorktreeBar";
 
 export const TEAM_TAB = "factory.team";
 
@@ -111,7 +113,7 @@ function more(): MenuItem[] {
     { label: "Skills", icon: "skills", run: open("skills") },
     { label: "Access Given", icon: "lock", run: open("access") },
     { label: "Your Edits", icon: "edit", run: open("edits") },
-    { label: "Sources", icon: "list", run: open("sources") },
+    { label: t("factory.sources"), icon: "list", run: open("sources") },
     { label: "Search the History…", icon: "search", run: open("memory") },
     { label: "Factory Settings", icon: "settings", run: open("team") },
   ];
@@ -141,6 +143,7 @@ export const factorySource: AgentSource = {
     return facts ? taskViews(facts) : [];
   },
   drawsViews: (input) => input.kind === BOARD,
+  barOf: () => (useFactory.getState().factory ? PageBar : undefined),
   first: (key) => (isLeadRow(key) ? "board" : "overview"),
   tabTitle: (key) => {
     const card = cardOf(taskOfRow(key));
@@ -152,7 +155,6 @@ export const factorySource: AgentSource = {
   Conversation: LeadPanel,
   whole: { row: LEAD_ROW, Title: LeadTitle },
   Tools: LeadHeader,
-  TabTools: Progress,
   menu: (key) => {
     const { factory } = useFactory.getState();
     const card = cardOf(taskOfRow(key));
@@ -167,4 +169,10 @@ export const factorySource: AgentSource = {
   more,
 };
 
-export const activatePlace = (): (() => void) => registerAgentSource(factorySource);
+export function activatePlace(): () => void {
+  const stop = [
+    registerAgentSource(factorySource),
+    registerEditorBanner({ id: "factory.worktree", order: 6, useBanner: useWorktreeBanner, component: WorktreeBar }),
+  ];
+  return () => stop.forEach((s) => s());
+}

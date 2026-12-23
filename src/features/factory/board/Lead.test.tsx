@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { registerActions } from "@/platform/actions";
 import type { FactoryAction, FactorySnapshot } from "@/platform/ipc";
 import { provideTalk, type TalkProps } from "@/workbench/contributions";
 import { emptyBox, useBox } from "../place/context";
@@ -14,6 +13,7 @@ import { setNow } from "../shared/format";
 import { useFactory } from "../store";
 import { LeadPanel, LeadTitle } from "./Lead";
 import { FactoryAttention } from "./Status";
+import { viewOf } from "./view";
 
 /** The chat with only what the factory gives it. */
 function Talk({ lines, above, dock, news, after, placeholder, send }: TalkProps) {
@@ -36,12 +36,13 @@ function Talk({ lines, above, dock, news, after, placeholder, send }: TalkProps)
 }
 
 let stop = () => {};
+const write = vi.fn();
 function show(over: Partial<FactorySnapshot> = {}) {
   setNow(at("15:07"));
   const factory = tableForTwo({ decisions: [], ...over });
   setScene({ factory, retros: [] });
   useFactory.setState({ ...useFactory.getInitialState(), factory }, true);
-  stop = provideTalk({ Talk, write: () => {} });
+  stop = provideTalk({ Talk, write });
   render(
     <>
       <LeadTitle />
@@ -89,7 +90,12 @@ describe("the conversation with the Lead", () => {
     const real = sampleClient.act;
     vi.spyOn(sampleClient, "act").mockImplementation((action) => (sent.push(action), real(action)));
     show();
-    act(() => useBox.setState({ quote: { label: "Ida Holm in CRT-733", text: "When do they open?", task: 42 } }));
+    act(() =>
+      useBox.setState({
+        quote: { label: "Ida Holm in CRT-733", text: "When do they open?", task: 42 },
+        asked: "comment",
+      }),
+    );
     expect(screen.getByRole("group", { name: "You ask about this" })).toHaveTextContent("Ida Holm in CRT-733");
     const box = screen.getByPlaceholderText("Ask the Lead about this comment");
     fireEvent.change(box, { target: { value: "What do we answer?" } });
@@ -119,19 +125,21 @@ describe("the conversation with the Lead", () => {
   });
 
   it("leads to Health from what the Lead says about new suggestions", () => {
-    const open = vi.fn();
-    const dispose = registerActions([{ id: "factory.health.open", title: "Health", run: open }]);
     show({
+      healthWaiting: 3,
       leadTalk: [
+        say("g", "Lead", "15:05", "One suggestion waits in Health.", { task: null, kind: "told", change: "health" }),
         say("h", "Lead", "15:06", "2 suggestions wait in Health.", { task: null, kind: "told", change: "health" }),
         say("o", "Lead", "15:07", "The deposit is in.", { task: null, kind: "told" }),
       ],
     });
     const button = screen.getByRole("button", { name: "Open Health" });
-    expect(button.closest("article")).toHaveTextContent("2 suggestions wait in Health.");
+    expect(button.closest("p")).toHaveTextContent("3 suggestions wait in Health. Open Health");
     fireEvent.click(button);
-    expect(open).toHaveBeenCalledOnce();
-    dispose();
+    expect(viewOf("table-for-two").view).toBe("health");
+    act(() => useFactory.setState((s) => ({ factory: { ...s.factory!, healthWaiting: 0 } })));
+    expect(screen.queryByRole("button", { name: "Open Health" })).toBeNull();
+    expect(screen.getByText("The deposit is in.")).toBeInTheDocument();
   });
 
   it("says that it does not answer, what waits for it, and starts it again", async () => {
@@ -149,5 +157,17 @@ describe("the conversation with the Lead", () => {
     expect(screen.getByText(/^Not delivered yet/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Restart the Lead on Opus 5.6" }));
     await waitFor(() => expect(screen.getByText("the whole board")).toBeInTheDocument());
+    await waitFor(() => expect(write).toHaveBeenCalledWith(expect.stringContaining(":lead"), ""));
+  });
+
+  it.each([
+    ["comment", "Ask the Lead about this comment"],
+    ["step", "Ask the Lead about this step"],
+    ["design", "Ask the Lead about this design"],
+    [null, "Ask the Lead about this"],
+  ] as const)("names a %s in the box as what it is", (asked, words) => {
+    show();
+    act(() => useBox.setState({ quote: { label: "a", text: "b", task: null }, asked }));
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveAttribute("placeholder", words);
   });
 });

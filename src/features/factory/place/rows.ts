@@ -25,7 +25,8 @@ export function holderOf(factory: Pick<FactorySnapshot, "members">, card: TaskCa
   return here.find((m) => m.task === card.id) ?? here.find((m) => card.people.includes(m.name));
 }
 
-export const isRunning = (card: TaskCard) => card.state === "building" || card.state === "testing";
+/** The team is at it; a ticket that only shows how it stands in Jira is somebody else's work. */
+export const isRunning = (card: TaskCard) => !card.mirror && (card.state === "building" || card.state === "testing");
 
 /** Its person is with it now, so it moves; else it waits for its turn, for room or for an answer. */
 const isMoving = (factory: FactorySnapshot, card: TaskCard): boolean => {

@@ -4,10 +4,11 @@ import type { FactorySnapshot, Member, TaskCard, TaskDetail } from "@/platform/i
 import { executeAction, getAction } from "@/platform/actions";
 import type { AgentView, EditorInput } from "@/workbench/contributions";
 import { BOARD, PLAN, tabInput } from "../board/tabs";
+import { workViewTitle } from "../board/workViews";
 import { DESIGN_KIND } from "../design/kind";
 import { showInPlace } from "../task/surface";
 import { TASK_KIND, taskInput, type TaskTab } from "../task/places";
-import { openTaskSubView, SUB_VIEW_TITLES, taskSubViews } from "../task/taskViews";
+import { openTaskSubView, subViewTitle, taskSubViews } from "../task/taskViews";
 import { holderOf, isRunning } from "./rows";
 
 export const ALL_LIVE = "factory.live";
@@ -21,7 +22,8 @@ export function leadViews(surface: string | undefined): AgentView[] {
   const game = surface === "game" && getAction("game.place");
   const browser = surface !== "game" && getAction("browser.show");
   return [
-    { id: "board", title: tx("Board"), input: tabInput(BOARD) },
+    // Back goes to the view that was left there.
+    { id: "board", title: workViewTitle(), input: tabInput(BOARD) },
     { id: "all", title: tx("All Live"), input: tabInput(ALL_LIVE) },
     { id: "plan", title: tx("Plan"), input: tabInput(PLAN) },
     {
@@ -88,6 +90,6 @@ export function taskViews({ factory, card, detail }: TaskFacts): AgentView[] {
       covers: (input) => input.kind === surface,
     });
   for (const view of taskSubViews())
-    views.push({ id: view.id, title: tx(SUB_VIEW_TITLES[view.id]), open: () => void openTaskSubView(id, view.id) });
+    views.push({ id: view.id, title: subViewTitle(view.id), open: () => void openTaskSubView(id, view.id) });
   return views;
 }
