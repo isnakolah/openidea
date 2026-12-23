@@ -652,7 +652,9 @@ function Criteria({
           <li key={i} className={styles.criterion} data-passed={c.passed || undefined}>
             <Icon name={c.passed ? "check" : "step-pending"} size={16} />
             {c.passed && <span className={styles.hidden}>{tx("Passed")}</span>}
-            <MessageText text={c.text} />
+            <span className={styles.criterionText}>
+              <MessageText text={c.text} />
+            </span>
           </li>
         ))}
       </ul>

@@ -297,13 +297,21 @@
 
 .criterion {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   min-height: 29px;
+  padding-block: 5px;
 }
 .criterion > svg {
   flex: none;
+  margin-top: 1px;
   color: var(--fg-faint);
+}
+/* One box for the sentence: its code and links stay in the line, not beside it as columns. */
+.criterionText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .criterion[data-passed] > svg {
   color: var(--success);
