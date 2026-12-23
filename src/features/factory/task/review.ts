@@ -1,6 +1,15 @@
 /** What the page of a pull request's review says: its votes and tags, and what the merge waits for. */
-import type { tx as Tx } from "@/platform/i18n";
-import type { PullRequestReview, PullRequestReviewer, PullRequestThread, ReviewTag, ReviewVote } from "@/platform/ipc";
+import { executeAction } from "@/platform/actions";
+import { t, type tx as Tx } from "@/platform/i18n";
+import type {
+  MergeCheck,
+  PullRequestReview,
+  PullRequestReviewer,
+  PullRequestThread,
+  ReviewTag,
+  ReviewVote,
+  Ticket,
+} from "@/platform/ipc";
 
 type Tone = "ok" | "warn" | "bad" | "info" | "muted";
 
@@ -36,7 +45,7 @@ export function votedAs(vote: ReviewVote | null): { label: string; icon: string;
   }
 }
 
-export const isOpenThread = (t: PullRequestThread) => t.state === "active" || t.state === "pending";
+const isOpenThread = (t: PullRequestThread) => t.state === "active" || t.state === "pending";
 
 /** The one line on where the review stands. */
 export function standing(review: PullRequestReview): string {
@@ -50,8 +59,24 @@ export function standing(review: PullRequestReview): string {
     case "sending":
       return "Sending…";
     default:
-      return "Sent";
+      return t("factory.sent");
   }
+}
+
+/** The ticket's own page opens, or its task's when the team works on it. */
+export const openTicket = (ticket: Ticket) => void executeAction("factory.ticket.open", ticket.key);
+
+/** Who the box writes to; the person sees where it goes, not the name in front. */
+export const TO_REVIEWER = "@Reviewer ";
+
+/**
+ * Whether the keyboard is on nothing in particular while `el` is on screen: what had it is gone.
+ * The task's tab may have given it to the page as a whole already.
+ */
+export function lostFocus(el: HTMLElement | null): boolean {
+  if (!el || el.checkVisibility?.() === false) return false;
+  const at = document.activeElement;
+  return !at || at === document.body || (at.matches("[data-task-scroll]") && at.contains(el));
 }
 
 /** Whether the person can still change what is sent. */
@@ -76,14 +101,26 @@ interface Merge {
 
 const approves = (r: PullRequestReviewer) => r.vote === "approve" || r.vote === "approveWithSuggestions";
 
-/** What has to hold before the merge, and the first thing that does not. */
-export function mergeOf(review: PullRequestReview, tx: typeof Tx): Merge {
+function buildLine({ name, state, atMs }: MergeCheck, tx: typeof Tx, stamp: (ms: number) => string): string {
+  if (state === "running") return tx`${name} is not done`;
+  if (atMs === null) return state === "passed" ? t("factory.check.passed", { name }) : tx`${name} failed`;
+  const time = stamp(atMs);
+  return state === "passed" ? t("factory.check.passedAt", { name, time }) : tx`${name} failed, ${time}`;
+}
+
+/**
+ * What has to hold before the merge, and the first thing that does not. The row of the comments is
+ * about the person's own; one of somebody else holds the merge too, and the headline says so last.
+ */
+export function mergeOf(review: PullRequestReview, tx: typeof Tx, stamp: (ms: number) => string): Merge {
   const given = review.reviewers.filter(approves).length;
   const owed = review.reviewers.filter((r) => r.required && !approves(r)).length;
   const missing = Math.max(review.approvalsNeeded - given, owed);
   const needed = Math.max(review.approvalsNeeded, given + missing);
   const rejected = review.reviewers.some((r) => r.vote === "reject");
-  const open = review.threads.filter(isOpenThread).length;
+  const threads = review.threads.filter(isOpenThread);
+  const own = threads.filter((t) => t.comments[0]?.me).length;
+  const others = threads.length - own;
   const { build, workItem } = review;
 
   const rows: MergeRow[] = [];
@@ -92,12 +129,7 @@ export function mergeOf(review: PullRequestReview, tx: typeof Tx): Merge {
       id: "build",
       label: tx("Build"),
       ok: build.state === "passed",
-      value:
-        build.state === "passed"
-          ? tx`${build.name} has passed`
-          : build.state === "failed"
-            ? tx`${build.name} failed`
-            : tx`${build.name} is not done`,
+      value: buildLine(build, tx, stamp),
     });
   if (workItem)
     rows.push({
@@ -114,29 +146,30 @@ export function mergeOf(review: PullRequestReview, tx: typeof Tx): Merge {
   });
   rows.push({
     id: "comments",
-    label: tx("Comments"),
-    ok: open === 0,
-    value: open ? tx`${open} to resolve` : tx("None open"),
+    label: t("factory.comments"),
+    ok: own === 0,
+    value: own ? tx`${own} to resolve` : others ? tx("None of yours open") : tx("None open"),
   });
 
+  const openLine = (open: number) => (open === 1 ? tx("1 comment open") : tx`${open} comments open`);
   const headline = rejected
     ? tx("Rejected")
     : missing
       ? missing === 1
         ? tx("1 approval missing")
         : tx`${missing} approvals missing`
-      : open
-        ? open === 1
-          ? tx("1 comment open")
-          : tx`${open} comments open`
+      : own
+        ? openLine(own)
         : build && build.state !== "passed"
           ? build.state === "failed"
             ? tx("Build failed")
             : tx("Build not done")
           : workItem && workItem.state !== "passed"
             ? tx("No work item linked")
-            : tx("Ready");
-  return { ready: rows.every((r) => r.ok), headline, approvals: { given, needed }, rows };
+            : others
+              ? openLine(others)
+              : tx("Ready");
+  return { ready: rows.every((r) => r.ok) && others === 0, headline, approvals: { given, needed }, rows };
 }
 
 /** "src/Menu.cs:41" as a file and a 0-based line. */
