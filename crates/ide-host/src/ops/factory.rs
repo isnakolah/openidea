@@ -51,6 +51,16 @@ pub struct FactoryRestorePreview {
     pub cannot_undo: Vec<String>,
 }
 
+/// The work in a task's worktree before it is handed over.
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FactoryWorkDiff {
+    /// The commit it started from.
+    pub base: String,
+    /// The unified diff from there to the files as they are now.
+    pub diff: String,
+}
+
 /// The lines of a file a candidate adds or changes.
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -251,6 +261,7 @@ pub async fn factory_hosts(host: &Arc<Host>) -> IdeResult<Vec<FactoryHost>> {
         enforces_limits: false,
         note: Some(format!("Open the project on {} to run its factory there", machine.name)),
         uncontained: None,
+        machine: None,
     }));
     Ok(hosts)
 }
@@ -354,6 +365,12 @@ pub async fn factory_candidate_diff(
 ) -> IdeResult<String> {
     from_git(host, window, move |root, state| versions::candidate_diff(root, state, task, &letter, against.as_deref()))
         .await
+}
+
+/// What the worktree of a task changes so far, committed or not.
+#[command(trust = always)]
+pub async fn factory_work_diff(host: &Arc<Host>, window: &str, task: u32) -> IdeResult<FactoryWorkDiff> {
+    from_git(host, window, move |root, state| versions::work_diff(root, state, task)).await
 }
 
 /// What the runs of candidate `letter` covered; `None` when none of them left a report.
@@ -503,6 +520,7 @@ ide_command::domain!(
     factory_proof,
     factory_flow_run,
     factory_candidate_diff,
+    factory_work_diff,
     factory_coverage,
     factory_restore_preview,
     factory_refresh_sources,

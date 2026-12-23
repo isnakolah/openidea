@@ -17,8 +17,8 @@ use ide_core::{IdeError, IdeResult, IpcPath};
 use ide_factory::limits::{self, Sample};
 use ide_factory::state::TaskRecord;
 use ide_factory::{
-    CleanupLine, CleanupReceipt, Factory, Limits, Member, MemberState, Role, State, TaskState, UsagePart, UsagePlace,
-    WorkspaceState,
+    CleanupLine, CleanupReceipt, Factory, HostSize, Limits, Member, MemberState, Role, State, TaskState, UsagePart,
+    UsagePlace, WorkspaceState,
 };
 use ide_vcs::Repo;
 use ide_workspace::memory::{self, CpuSampler, ProcessTable};
@@ -122,6 +122,15 @@ pub struct Around {
     pub servers: Vec<u32>,
     /// Other projects that are open here: what runs in them is not this one's.
     pub others: Vec<PathBuf>,
+}
+
+/// What this machine has, with the whole disk that `root` is on.
+pub fn machine(root: &Path) -> HostSize {
+    HostSize {
+        cores: std::thread::available_parallelism().ok().and_then(|n| u32::try_from(n.get()).ok()),
+        memory_gb: ide_workspace::process::total_memory_bytes().map(|b| b as f64 / limits::MEMORY_GB),
+        disk_gb: crate::ops::host_metrics::disk_space(root).map(|(_, total)| total as f64 / limits::DISK_GB),
+    }
 }
 
 impl Around {
@@ -338,6 +347,7 @@ impl Sampler {
             workers: workers.into_iter().collect(),
             worktrees: sizes.map(|s| s.tasks).unwrap_or_default(),
             parts,
+            machine: Some(machine(&places.root)),
         }
     }
 
@@ -1259,6 +1269,13 @@ mod tests {
         landed(&mut p, 1, &path);
         let places = Places { root: p.root.clone(), data: p.dir.path().join("data"), worktrees: p.worktrees.clone() };
         (p, places, path)
+    }
+
+    #[test]
+    fn the_machine_has_a_size() {
+        let has = machine(&std::env::temp_dir());
+        assert!(has.cores.is_some_and(|n| n > 0));
+        assert!(has.memory_gb.is_some_and(|gb| gb > 0.5) && has.disk_gb.is_some_and(|gb| gb > 0.5), "{has:?}");
     }
 
     /// The limits and a task's Usage page read one look: what a task takes is the sum of the

@@ -841,6 +841,7 @@ mod tests {
             enforces_limits: false,
             note: None,
             uncontained: None,
+            machine: None,
         };
         let kind = ide_factory::FactoryKind {
             id: "web".into(),

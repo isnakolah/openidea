@@ -187,17 +187,22 @@ pub async fn jira_transitions(
 }
 
 /// Moves the issue to `target` (a transition id or name, or a status name). Writes to Jira:
-/// only from a button the user clicked.
+/// only from a button the user clicked. The project's board shows the ticket's new status at once.
 #[command(trust = outside_restricted)]
 pub async fn jira_transition(
-    host: &Host,
+    host: &Arc<Host>,
     window: &str,
     base_url: Option<String>,
     key: String,
     target: String,
 ) -> IdeResult<JiraTransitionOutcome> {
+    let own = base_url.is_none();
     let client = client_for(host, Some(window), base_url).await?;
-    api::transition(&client, &key, &target, &CancellationToken::new()).await
+    let outcome = api::transition(&client, &key, &target, &CancellationToken::new()).await?;
+    if own && outcome.moved {
+        crate::factory::mirror::moved(host, window, &key, &outcome).await;
+    }
+    Ok(outcome)
 }
 
 /// Changes the issue's summary, description (wiki markup) or labels. Writes to Jira: only from

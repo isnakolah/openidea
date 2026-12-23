@@ -404,15 +404,17 @@ impl Judge<'_> {
     /// A live grant for exactly this, given to this member (or by the person, to the task).
     fn granted(&self, action: &str, target: &str) -> Option<()> {
         let task = self.task?;
+        let person = |g: &ide_factory::Grant| g.answered_by.as_deref() == Some("You");
         let live = |g: &&ide_factory::Grant| {
-            g.task == task
-                && g.state == GrantState::Active
-                && (g.by == self.member || g.answered_by.as_deref() == Some("You"))
+            g.task == task && g.state == GrantState::Active && (g.by == self.member || person(g))
         };
         let grant = self.state.grants.iter().filter(live).find(|g| {
             let same = squeeze(&g.target) == squeeze(target);
             match action {
-                "Read" => g.action.eq_ignore_ascii_case("read") && (same || policy::covers(&g.target, target)),
+                // Only secrets are asked for: a folder opens those in it when the person gave it.
+                "Read" => {
+                    g.action.eq_ignore_ascii_case("read") && (same || person(g) && policy::covers(&g.target, target))
+                }
                 _ => !policy::is_edit(&g.action) && !g.action.eq_ignore_ascii_case("read") && same,
             }
         })?;
@@ -1319,6 +1321,13 @@ mod tests {
         assert!(s.ask("Builder-1", "Write", edit(".claude/settings.json")).is_err());
         assert!(s.ask("Tester-1", "Edit", edit("src/pay/form.ts")).is_err());
         assert!(s.ask("Lead", "Edit", edit("src/pay/form.ts")).is_err());
+
+        s.grant("Read", "config");
+        let secret = || json!({ "file_path": "config/.env" });
+        assert!(s.ask("Builder-1", "Read", secret()).is_err(), "a folder the Lead gave does not open its secrets");
+        s.state.grants[0].answered_by = Some("You".into());
+        assert_eq!(s.ask("Builder-1", "Read", secret()), Ok(()));
+        s.state.grants.clear();
 
         s.grant("Edit", "src/cart.ts");
         assert_eq!(s.ask("Builder-1", "Edit", edit("src/cart.ts")), Ok(()));

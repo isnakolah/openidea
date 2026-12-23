@@ -6,9 +6,9 @@ use super::review;
 use crate::Host;
 use ide_azure_devops::{AdoPrQuery, AdoPrScope, AdoPrStatus, AdoPrSummary};
 use ide_core::{CancellationToken, IdeResult};
-use ide_factory::engine::mirror::MirroredTicket;
+use ide_factory::engine::mirror::{MirroredTicket, MovedTicket};
 use ide_factory::{Mirror, MirrorKind, MirrorPullRequest, TaskState};
-use ide_jira::JiraIssueSummary;
+use ide_jira::{JiraIssueSummary, JiraTransitionOutcome};
 use ide_workspace::workflow::Workflow;
 use std::path::Path;
 use std::sync::Arc;
@@ -26,9 +26,9 @@ const PULL_REQUESTS: u32 = 200;
 pub async fn read(host: &Arc<Host>, root: &Path, cancel: &CancellationToken) -> IdeResult<Option<Vec<MirroredTicket>>> {
     let (client, workflow) = review::jira(host, root).await?;
     let Some(workflow) = workflow.filter(|w| w.jira.is_some()) else { return Ok(None) };
-    let assigned = ide_jira::api::search_all(&client, ASSIGNED, MOST, cancel).await?;
+    let assigned = ide_jira::api::search_commented(&client, ASSIGNED, MOST, cancel).await?;
     // Following is an extra: a site that refuses the query still shows the person's own.
-    let following = ide_jira::api::search_all(&client, FOLLOWING, MOST, cancel).await.unwrap_or_default();
+    let following = ide_jira::api::search_commented(&client, FOLLOWING, MOST, cancel).await.unwrap_or_default();
     let prs = pull_requests(host, root, cancel).await;
     let mut out: Vec<MirroredTicket> = Vec::new();
     for (issues, kind) in [(assigned, MirrorKind::Assigned), (following, MirrorKind::Following)] {
@@ -76,8 +76,32 @@ fn ticket(issue: &JiraIssueSummary, kind: MirrorKind, workflow: &Workflow, prs: 
             assignee: issue.assignee.clone(),
             updated: issue.updated.clone(),
             pull_requests: prs.iter().filter(|pr| names(pr, &issue.key)).map(pull_request).collect(),
+            comments: issue.comments,
             gone: false,
         },
+        last_comment: issue.last_comment.clone().map(|c| (c.author, c.text)),
+    }
+}
+
+/// The person moved ticket `key` from this window: the board shows it now, not at the next read.
+/// A window without a factory has nothing to show, and the move itself is done either way.
+pub async fn moved(host: &Arc<Host>, window: &str, key: &str, outcome: &JiraTransitionOutcome) {
+    let shown = async {
+        let Some(factory) = host.factory.of(host, window).await? else { return Ok(()) };
+        let root = host.factory.paths(host, window)?.root;
+        let Some(workflow) = super::blocking(move || Ok(review::workflow(&root))).await? else { return Ok(()) };
+        let category = outcome.transition.as_ref().and_then(|t| t.to.as_ref()).and_then(|s| s.category.clone());
+        let ticket = MovedTicket {
+            key: ide_jira::normalize_issue_key(key)?,
+            status: outcome.status.clone(),
+            state: column(&outcome.status, category.as_deref(), &workflow),
+            category,
+        };
+        factory.record(move |c| ide_factory::engine::mirror::moved(c, &ticket)).await
+    };
+    let shown: IdeResult<()> = shown.await;
+    if let Err(e) = shown {
+        tracing::info!("factory: showing where {key} was moved to: {}", e.message);
     }
 }
 

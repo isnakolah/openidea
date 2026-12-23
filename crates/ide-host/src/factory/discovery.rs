@@ -202,12 +202,17 @@ pub fn this_host(host: &Host) -> FactoryHost {
         enforces_limits: false,
         note: None,
         uncontained: None,
+        machine: None,
     }
 }
 
 /// [`this_host`] as a project finds it.
 pub fn of_project(host: &Host, root: &Path) -> FactoryHost {
-    FactoryHost { uncontained: super::confine::missing(root), ..this_host(host) }
+    FactoryHost {
+        uncontained: super::confine::missing(root),
+        machine: Some(super::resources::machine(root)),
+        ..this_host(host)
+    }
 }
 
 /// What the project itself says may have changed since a review was left, so it is read again.

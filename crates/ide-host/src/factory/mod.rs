@@ -18,7 +18,7 @@ pub mod game;
 mod gate;
 mod git;
 mod landing;
-mod mirror;
+pub(crate) mod mirror;
 mod notify;
 mod permit;
 mod prompts;
