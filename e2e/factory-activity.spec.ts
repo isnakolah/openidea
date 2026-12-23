@@ -156,7 +156,9 @@ test("a thread is resolved, reopened and set from its menu", async ({ page }) =>
 test("words for Jira are improved, taken back, and posted only once they are confirmed", async ({ page }) => {
   const done = await open(page, "Comments");
   await page.evaluate(async () => {
-    const path = "/src/platform/actions.ts";
+    // The module as the app imports it: a dev server that has seen edits serves it under a longer address.
+    const importer = await (await fetch("/src/features/factory/shared/improve.ts")).text();
+    const path = /"(\/src\/platform\/actions\.ts[^"]*)"/.exec(importer)![1]!;
     const { registerActions } = await import(path);
     registerActions([
       {
@@ -294,7 +296,7 @@ test("a move is one line, and what was built shows its lines in the activity", a
   await expect(activity(page).getByText(/Testing$/)).toHaveCount(1);
   const diff = activity(page).locator("[data-diff=A]");
   await expect(diff).toContainText("OrderService.cs");
-  await expect(diff).toContainText("+3");
+  await expect(diff).toContainText("+4−1");
   await press(diff.getByRole("button"));
   await expect(page.getByRole("button", { name: /^Changes/, pressed: true })).toBeVisible();
   done();

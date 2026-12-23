@@ -195,8 +195,7 @@ test("a card set aside gives the keyboard to the next one, and Undo brings it ba
   await page.getByRole("menuitem", { name: "Set Aside" }).click();
   await expect(card(page, 49)).toHaveCount(0);
   await expect(named(page, 62)).toBeFocused();
-  await page.getByRole("button", { name: "Open: #49 is set aside" }).click();
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "#49 is set aside" }).getByRole("button", { name: "Undo" }).click();
   await expect(card(page, 49)).toBeVisible();
   done();
 });
