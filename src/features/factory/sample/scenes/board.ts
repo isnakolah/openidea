@@ -19,7 +19,7 @@ import {
   paymentRule,
   tableForTwo,
 } from "../table";
-import { sessionOf } from "../task42";
+import { sessionOf, task42 } from "../task42";
 
 const HM = (t: string) => at(t);
 
@@ -39,7 +39,12 @@ function scene(now: string, factory: FactorySnapshot, over: Partial<Scene> & { s
   };
 }
 
-const board = () => scene("10:10", tableForTwo(), { open: () => useFactory.setState({ selected: 50 }) });
+const board = () =>
+  scene("10:10", tableForTwo(), {
+    // The task being tested opens from its card and from the conversations.
+    tasks: { 42: task42("10:10") },
+    open: () => useFactory.setState({ selected: 50 }),
+  });
 
 const line = (text: string, task: number | null = null, atMs: number | null = null) => ({
   text,

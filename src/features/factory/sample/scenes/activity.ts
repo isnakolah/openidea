@@ -3,7 +3,7 @@ import { executeAction } from "@/platform/actions";
 import type { TaskDetail } from "@/platform/ipc";
 import { setNow } from "../../shared/format";
 import { draftPlace } from "../../shared/comments";
-import { setDraft } from "../../store";
+import { loadTask, setDraft } from "../../store";
 import { boxPlace } from "../../task/activityState";
 import { setActivity } from "../../task/activityState";
 import {
@@ -59,9 +59,11 @@ function scene({ detail, time = "15:07", dark, working, then }: Of): Scene {
   };
 }
 
-const replying = () => {
+const replying = async () => {
   setDraft(draftPlace(fromNoor.id), "Good catch, we will add that case.");
-  return executeAction("factory.comment.reply", { task: 52, comment: fromNoor.id });
+  // A comment is found in what was read of its task.
+  await loadTask(52);
+  await executeAction("factory.comment.reply", { task: 52, comment: fromNoor.id });
 };
 
 const writing = () => {

@@ -467,7 +467,13 @@ export const sampleClient: FactoryClient = {
     const named = (name: string | null | undefined) => name?.trim().toLowerCase() === target.trim().toLowerCase();
     const transition = issue.transitions.find((t) => t.id === target || named(t.name) || named(t.to?.name));
     if (!transition?.to) throw new Error(`${key} can't move there`);
-    put({ ...dossier, issue: { ...issue, status: transition.to } });
+    // The workflow goes both ways: the status it leaves is one it can go back to.
+    const from = issue.status;
+    const back = from && !issue.transitions.some((t) => t.to?.name === from.name);
+    const transitions = back
+      ? [...issue.transitions, { id: `back-${issue.transitions.length + 1}`, name: from.name, to: from }]
+      : issue.transitions;
+    put({ ...dossier, issue: { ...issue, status: transition.to, transitions } });
     return { moved: true, status: transition.to.name, transition };
   },
   ticketWatch: async (key) => void inJira(key),
