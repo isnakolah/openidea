@@ -13,7 +13,9 @@
  */
 import { useCallback, useSyncExternalStore } from "react";
 import { useContextKeys } from "@/platform/context";
+import { commands, isTauri } from "@/platform/ipc";
 import { floatingElements, layerElements, onFloatingChange } from "@/ui/popupState";
+import { SLOTS } from "@/workbench/toolwindows/store";
 import { intersects, type Rect } from "./model";
 import { framePresenter as presenter, type Frame, type FrameWant } from "./native";
 
@@ -30,6 +32,8 @@ const REFRESH_LATEST_MS = 2000;
 const REFRESH_EVERY_MS = 1000;
 /** A retaken still frame this much smaller (as JPEG) than the one shown is taken for blank. */
 const BLANK_RATIO = 0.2;
+/** A page covered this long is reported to the log, once per cover, with what covers it. */
+const REPORT_MS = 5000;
 
 /**
  * `live`: the page shows. `capturing`: an overlay arrived; the still frame is being taken while
@@ -49,6 +53,8 @@ interface Watched {
   /** Bumped on each phase change: a step that answers late sees it changed and stops. */
   token: number;
   since: number;
+  /** When this cover began; null once it is reported. */
+  coveredAt: number | null;
   /** Since when the overlay has been gone. */
   clearSince: number | null;
   /** The page showed when the cover began, so it shows again after. */
@@ -101,15 +107,21 @@ const centerIn = (f: Frame, r: Rect) => {
   return x > r.left && x < r.right && y > r.top && y < r.bottom;
 };
 
+/** Laid out without being on screen: a kept editor tab behind the shown one is, under `content-visibility: hidden`. */
+const isSkipped = (el: Element) => typeof el.checkVisibility === "function" && !el.checkVisibility();
+
 function overlaps(el: Element, pane: HTMLElement | null, area: Rect, depth: number): boolean {
   if ((pane && el.contains(pane)) || el.tagName === "SCRIPT" || el.tagName === "STYLE") return false;
   // A popup sits unplaced (and transparent) at the corner until its first placement.
   if (el.hasAttribute("data-popup") && !el.hasAttribute("data-positioned")) return false;
   const r = rectOf(el);
-  if (r.right > r.left && r.bottom > r.top) return intersects(area, r) && getComputedStyle(el).visibility !== "hidden";
+  if (r.right > r.left && r.bottom > r.top)
+    return intersects(area, r) && !isSkipped(el) && getComputedStyle(el).visibility !== "hidden";
   // A portal's wrapper may have no size of its own; its fixed-position children do.
   return depth < 2 && [...el.children].some((child) => overlaps(child, pane, area, depth + 1));
 }
+
+const TOOL_WINDOW_AREAS = SLOTS.map((slot) => `[data-slot="${slot}"]`).join(",");
 
 /**
  * Portaled overlays (direct children of `body` other than the app), open layers, and tool-window
@@ -121,7 +133,7 @@ function candidates(): Element[] {
     ...[...document.body.children].filter((el) => el !== root),
     ...layerElements(),
     ...floatingElements().filter((el) => !passed.has(el)),
-    ...document.querySelectorAll("[data-slot]"),
+    ...document.querySelectorAll(TOOL_WINDOW_AREAS),
   ];
 }
 
@@ -131,9 +143,7 @@ const overlaid = (pane: HTMLElement | null, area: Rect, found = candidates()) =>
 function paneShows(pane: HTMLElement): boolean {
   if (!pane.isConnected) return false;
   const r = rectOf(pane);
-  if (r.right <= r.left || r.bottom <= r.top) return false;
-  // A kept editor tab that isn't shown stays laid out, under `content-visibility: hidden`.
-  return typeof pane.checkVisibility !== "function" || pane.checkVisibility();
+  return r.right > r.left && r.bottom > r.top && !isSkipped(pane);
 }
 
 /** The view whose page lies in `pane` and shows, or is about to. */
@@ -213,6 +223,7 @@ function enter(w: Watched, phase: Phase): number {
 function beginCover(pane: HTMLElement, w: Watched, view: number) {
   const token = enter(w, "capturing");
   w.view = view;
+  w.coveredAt = w.since;
   w.clearSince = null;
   w.liveShown = presenter.wanted(view)?.visible ?? false;
   w.changedFirst = w.changedLast = null;
@@ -358,6 +369,28 @@ function step(pane: HTMLElement, w: Watched, over: boolean, view: number | null,
   }
 }
 
+/** `div.menu[data-popup][role="menu"] 500,30 280×270`; texts of the user (labels, tooltips) stay out of the log. */
+function describe(el: Element): string {
+  const attributes = [...el.attributes]
+    .filter(({ name }) => name === "id" || name === "role" || (name.startsWith("data-") && !name.includes("tooltip")))
+    .map(({ name, value }) => (value ? `[${name}="${value.slice(0, 40)}"]` : `[${name}]`));
+  const r = rectOf(el);
+  const place = [r.left, r.top, r.right - r.left, r.bottom - r.top].map(Math.round);
+  return `${[el.tagName.toLowerCase(), ...el.classList].join(".")}${attributes.join("")} ${place[0]},${place[1]} ${place[2]}×${place[3]}`;
+}
+
+/** A page that stays a picture can't be used, and nothing on screen may say why: the log does. */
+function report(pane: HTMLElement, w: Watched, area: Rect | null, found: Element[], t: number) {
+  if (w.coveredAt === null || t - w.coveredAt < REPORT_MS) return;
+  const seconds = Math.round((t - w.coveredAt) / 1000);
+  w.coveredAt = null;
+  if (!isTauri()) return;
+  const over = area ? found.filter((el) => overlaps(el, pane, area, 0)) : [];
+  const why = over.length ? `under ${[...new Set(over)].slice(0, 5).map(describe).join("; ")}` : "with nothing over it";
+  const message = `browser page ${w.view} still covered after ${seconds} s (${w.phase}), ${why}`;
+  void commands.logFrontend(over.length ? "info" : "warn", message).catch(() => {});
+}
+
 function check() {
   frame = 0;
   frameCount++;
@@ -373,6 +406,7 @@ function check() {
     const over =
       !!want && presenter.hasArea(want.frame) && paneShows(pane) && overlaid(pane, frameRect(want.frame), found);
     step(pane, w, over, view, t);
+    if (w.phase !== "live") report(pane, w, want ? frameRect(want.frame) : null, found, t);
   }
   // Overlays move and close without a DOM change of `body` (a popup inside the app): keep
   // looking while one is open, covers a pane, or keeps a page hidden.
@@ -437,6 +471,7 @@ const fresh = (): Watched => ({
   view: null,
   token: 0,
   since: 0,
+  coveredAt: null,
   clearSince: null,
   liveShown: false,
   hold: false,

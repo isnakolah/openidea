@@ -2,7 +2,11 @@ import { act, render } from "@testing-library/react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const ipc = vi.hoisted(() => ({ callDesktop: vi.fn() }));
+const ipc = vi.hoisted(() => ({
+  callDesktop: vi.fn(),
+  isTauri: () => true,
+  commands: { logFrontend: vi.fn((_level: string, _message: string) => Promise.resolve()) },
+}));
 vi.mock("@/platform/ipc", () => ipc);
 const channels = vi.hoisted(() => [] as ((e: unknown) => void)[]);
 vi.mock("@tauri-apps/api/core", () => ({
@@ -64,6 +68,7 @@ const stillImage = (container: HTMLElement) => container.querySelector("img");
 
 beforeEach(() => {
   log = [];
+  ipc.commands.logFrontend.mockClear();
   frameCallbacks = new Map();
   holdFrames = false;
   heldFrames = [];
@@ -325,6 +330,75 @@ describe("still frame while an overlay covers the browser pane", () => {
     await settle();
     expect(lastCovered()).toBe(true);
     expect(count("hide")).toBeGreaterThan(0);
+  });
+
+  it("shows the page while the board is kept laid out in the tab behind it", async () => {
+    const root = document.createElement("div");
+    root.id = "root";
+    document.body.appendChild(root);
+    const host = root.appendChild(document.createElement("div"));
+    // A kept tab keeps its place under `content-visibility: hidden`.
+    const kept = root.appendChild(document.createElement("div"));
+    const inKept = (slot: string) => {
+      const el = kept.appendChild(document.createElement("div"));
+      el.setAttribute("data-slot", slot);
+      el.checkVisibility = () => false;
+      place(el, { left: 40, top: 200, right: 260, bottom: 320 });
+      return el;
+    };
+    // No tool window has this name, whether it shows or not.
+    inKept("53").checkVisibility = () => true;
+    const area = inKept("left");
+    render(<Pane view={31} />, { container: host });
+    await settle();
+    expect(lastCovered()).toBe(false);
+    expect(log.filter((e) => e === "show" || e === "hide").at(-1)).toBe("show");
+    area.checkVisibility = () => true;
+    area.hidden = true;
+    area.hidden = false;
+    await settle();
+    expect(lastCovered()).toBe(true);
+  });
+
+  it("logs once what keeps a page covered", async () => {
+    render(<Pane view={32} />);
+    await frames(2);
+    const popup = document.createElement("div");
+    popup.setAttribute("data-test-overlay", "");
+    popup.setAttribute("data-kind", "menu");
+    popup.setAttribute("data-tooltip", "private");
+    popup.className = "forgotten";
+    place(popup, POPUP);
+    document.body.appendChild(popup);
+    await settle();
+    expect(ipc.commands.logFrontend).not.toHaveBeenCalled();
+    await frames(700);
+    expect(ipc.commands.logFrontend.mock.calls).toEqual([
+      [
+        "info",
+        'browser page 32 still covered after 5 s (covered), under div.forgotten[data-test-overlay][data-kind="menu"] 500,30 280×270',
+      ],
+    ]);
+    popup.remove();
+  });
+
+  it("logs a page that doesn't come back though nothing covers it", async () => {
+    render(<Pane view={33} />);
+    await frames(2);
+    const close = openPopup();
+    await settle();
+    holdFrames = true;
+    close();
+    await frames(400);
+    expect(ipc.commands.logFrontend.mock.calls).toEqual([
+      ["warn", "browser page 33 still covered after 5 s (revealing), with nothing over it"],
+    ]);
+    await act(async () => {
+      heldFrames.splice(0).forEach((done) => done());
+      await flush();
+    });
+    await frames(6);
+    expect(lastCovered()).toBe(false);
   });
 
   it("refreshes the still frame calmly when the page changes, without showing the page", async () => {

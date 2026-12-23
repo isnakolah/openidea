@@ -55,9 +55,9 @@ interface Anchor {
 /** The first card in view and where it stands; nothing to hold on to at the very top. */
 function anchorOf(el: HTMLElement): Anchor | null {
   if (el.scrollTop <= 0) return null;
-  for (const slot of el.querySelectorAll<HTMLElement>("[data-slot]")) {
+  for (const slot of el.querySelectorAll<HTMLElement>("[data-card-slot]")) {
     const top = slot.offsetTop - el.scrollTop;
-    if (top + slot.offsetHeight > 0) return { id: slot.dataset.slot!, top };
+    if (top + slot.offsetHeight > 0) return { id: slot.dataset.cardSlot!, top };
   }
   return null;
 }
@@ -84,7 +84,7 @@ export function Lane(props: LaneProps) {
     const el = list.current;
     if (!el) return;
     const was = anchor.current;
-    const slot = was && el.querySelector<HTMLElement>(`[data-slot="${was.id}"]`);
+    const slot = was && el.querySelector<HTMLElement>(`[data-card-slot="${was.id}"]`);
     if (was && slot) {
       const moved = slot.offsetTop - el.scrollTop - was.top;
       if (Math.abs(moved) >= 1) el.scrollTop += moved;
@@ -151,7 +151,7 @@ export function Lane(props: LaneProps) {
         {cards.slice(0, drawn).map((card) => (
           <div
             key={card.id}
-            data-slot={card.id}
+            data-card-slot={card.id}
             data-moves={isMovable(card) ? "" : undefined}
             className={clsx(
               styles.slot,

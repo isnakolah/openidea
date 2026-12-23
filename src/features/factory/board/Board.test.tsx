@@ -54,6 +54,13 @@ it("walks the cards with the arrows and opens one with a press", () => {
   expect(run).toHaveBeenCalledWith("factory.task.open", { task: 45 });
 });
 
+it("leaves the attribute of the tool window areas to them", () => {
+  render(<Board factory={factory} />);
+  expect(document.querySelectorAll("[data-card-slot]").length).toBeGreaterThan(0);
+  // The built-in browser takes these for windows over its page.
+  expect(document.querySelectorAll("[data-slot]")).toHaveLength(0);
+});
+
 it("is one stop for Tab", () => {
   render(<Board factory={factory} />);
   expect(document.querySelectorAll('[data-card] > button[tabindex="0"]')).toHaveLength(1);
@@ -68,7 +75,7 @@ it("shows Work as it was left: filter, selection and scrolling", () => {
     }),
   );
   act(() => card(46).focus());
-  const list = lane("Planned").querySelector<HTMLElement>("[data-slot]")!.parentElement!;
+  const list = lane("Planned").querySelector<HTMLElement>("[data-card-slot]")!.parentElement!;
   list.scrollTop = 30;
   fireEvent.scroll(list);
   first.unmount();
@@ -76,7 +83,7 @@ it("shows Work as it was left: filter, selection and scrolling", () => {
   render(<BoardEditor />);
   expect(order()).toEqual([53]);
   expect(card(46)).toHaveAttribute("aria-current", "true");
-  expect(lane("Planned").querySelector<HTMLElement>("[data-slot]")!.parentElement!.scrollTop).toBe(30);
+  expect(lane("Planned").querySelector<HTMLElement>("[data-card-slot]")!.parentElement!.scrollTop).toBe(30);
 });
 
 it("orders Planned from the keyboard and says where the card stands", async () => {
