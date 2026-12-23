@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { TaskUse, TurnUse } from "@/platform/ipc";
-import { usageDetail } from "../sample/usage";
+import type { TaskUse, TurnUse, UsageRecord } from "@/platform/ipc";
+import { failedUsageDetail, usageDetail } from "../sample/usage";
 import {
   byAgent,
   byStatus,
@@ -19,6 +19,7 @@ import {
   topTurn,
   traceOf,
   turnsOf,
+  waitsOf,
 } from "./usage";
 
 const use = usageDetail().usage as TaskUse;
@@ -66,12 +67,25 @@ describe("tokens", () => {
     const rows = byStatus(all).map((r) => [r.state, r.again, short(r.tokens.all)]);
     expect(rows).toEqual([
       ["planned", false, "22k"],
-      ["building", false, "150k"],
-      ["testing", false, "52k"],
-      ["building", true, "71k"],
-      ["testing", true, "44k"],
-      ["review", false, "73k"],
+      ["building", false, "138k"],
+      ["testing", false, "71k"],
+      ["building", true, "61k"],
+      ["testing", true, "54k"],
+      ["review", false, "66k"],
     ]);
+  });
+
+  it("add up while it is tested the first time too", () => {
+    const early = failedUsageDetail().usage as TaskUse;
+    expect(byAgent(early).map((r) => short(r.tokens.all))).toEqual(["138k", "58k", "35k", "16k"]);
+    expect(byStatus(turnsOf(early.sessions)).map((r) => short(r.tokens.all))).toEqual(["22k", "138k", "71k", "16k"]);
+  });
+
+  it("are not known while the only turn of a row runs", () => {
+    const [row] = byStatus([turn({ endedMs: null })]);
+    expect(row).toMatchObject({ running: true, tokens: { all: 0, known: false } });
+    const none = { fresh: 0, cached: 0, output: 0 };
+    expect(tokensOf([turn({ tokens: none }), turn({ endedMs: null })])).toMatchObject({ all: 0, known: true });
   });
 
   it("count only the one agent in its scope", () => {
@@ -104,7 +118,7 @@ describe("tools and turns", () => {
   });
 
   it("names the turn that used the most and what it called", () => {
-    expect(topTurn(all)).toMatchObject({ index: 5, tool: "Read" });
+    expect(topTurn(all)).toMatchObject({ index: 13, tool: "Read", calls: 9 });
     expect(topTurn([turn({})])).toBeNull();
   });
 
@@ -156,14 +170,37 @@ describe("time", () => {
   });
 });
 
+describe("waits in line", () => {
+  const record = (kind: UsageRecord["kind"], atMs: number, task = 1): UsageRecord => ({
+    kind,
+    atMs,
+    task,
+    text: "",
+    bytes: null,
+  });
+
+  it("last until the task starts, or its next turn does", () => {
+    const log = [record("wait", 10), record("start", 30), record("wait", 50), record("wait", 5, 2)];
+    expect(waitsOf(log, 1, [turn({ startedMs: 65 })], 100)).toEqual({ times: 2, ms: 35 });
+    expect(waitsOf(log, 3, [], 100)).toEqual({ times: 0, ms: 0 });
+  });
+
+  it("are one wait when only the reason changes, and go on up to now", () => {
+    expect(waitsOf([record("wait", 10), record("wait", 20)], 1, [turn({ startedMs: 5 })], 40)).toEqual({
+      times: 1,
+      ms: 30,
+    });
+  });
+});
+
 describe("what was loaded", () => {
   it("finds the servers nobody called, never the IDE's own", () => {
     const groups = loadedGroups(use.sessions);
     expect(groups.map((g) => [g.kind, g.used, g.items.length, g.tokens])).toEqual([
       ["server", 2, 4, 9000],
       ["skill", 2, 3, 2000],
-      ["memory", 3, 3, 4000],
-      ["plugin", 1, 1, 0],
+      ["memory", 3, 5, 4000],
+      ["plugin", 1, 1, 1000],
     ]);
     expect(idleServers(groups).map((s) => s.name)).toEqual(["Jira", "Browser"]);
     const [first, ...rest] = use.sessions;
@@ -188,9 +225,9 @@ describe("what was loaded", () => {
 });
 
 it("puts every turn on one line, the running one up to now", () => {
-  const running = usageDetail(13, true).usage as TaskUse;
+  const running = usageDetail(14, true).usage as TaskUse;
   const last = turnsOf(running.sessions).at(-1)!;
   const { turns, fromMs, toMs } = traceOf(running.sessions, last.startedMs + 5000);
-  expect(turns.map((t) => t.number)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
+  expect(turns.map((t) => t.number)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
   expect([fromMs, toMs]).toEqual([turns[0]!.turn.startedMs, last.startedMs + 5000]);
 });

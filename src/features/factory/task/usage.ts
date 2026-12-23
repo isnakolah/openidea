@@ -9,6 +9,7 @@ import type {
   TaskUse,
   TokenUse,
   TurnUse,
+  UsageRecord,
 } from "@/platform/ipc";
 
 /** Tokens added up. `fresh` is what did not come from the cache, what was written included. */
@@ -16,17 +17,21 @@ export interface Tokens {
   fresh: number;
   cached: number;
   all: number;
+  /** Some were reported. Without, the zeros say nothing: a turn tells its tokens when it ends. */
+  known: boolean;
 }
 
 export function tokensOf(turns: readonly Pick<TurnUse, "tokens">[]): Tokens {
   let fresh = 0;
   let cached = 0;
+  let known = false;
   for (const { tokens } of turns) {
     if (!tokens) continue;
+    known = true;
     fresh += tokens.fresh + tokens.output;
     cached += tokens.cached;
   }
-  return { fresh, cached, all: fresh + cached };
+  return { fresh, cached, all: fresh + cached, known };
 }
 
 const allOf = (t: TokenUse | null) => (t ? t.fresh + t.cached + t.output : 0);
@@ -62,9 +67,13 @@ export interface AgentRow {
   role: Role;
   model: string | null;
   turns: number;
+  /** One of them runs now. */
+  running: boolean;
   tokens: Tokens;
   costUsd: number | null;
 }
+
+const runs = (turns: readonly TurnUse[]) => turns.some((t) => t.endedMs === null);
 
 /** By agent, the one that used the most first. A member's sessions count together. */
 export function byAgent(use: TaskUse): AgentRow[] {
@@ -79,6 +88,7 @@ export function byAgent(use: TaskUse): AgentRow[] {
         role: last.role,
         model: last.model,
         turns: turns.length,
+        running: runs(turns),
         tokens: tokensOf(turns),
         costUsd: costOf(turns),
       };
@@ -91,6 +101,7 @@ export interface StatusRow {
   /** After the task had been sent back. */
   again: boolean;
   turns: number;
+  running: boolean;
   tokens: Tokens;
 }
 
@@ -109,7 +120,7 @@ const STATUSES: readonly [TaskState, boolean][] = [
 export const byStatus = (turns: readonly TurnUse[]): StatusRow[] =>
   STATUSES.map(([state, again]) => {
     const here = turns.filter((t) => t.state === state && t.again === again);
-    return { state, again, turns: here.length, tokens: tokensOf(here) };
+    return { state, again, turns: here.length, running: runs(here), tokens: tokensOf(here) };
   }).filter((row) => row.turns > 0);
 
 export interface ToolRow {
@@ -219,6 +230,21 @@ export function timeSplit(
     personMs,
     lineMs: Math.max(0, openMs - workingMs - personMs),
   };
+}
+
+/** How often task `task` waited in line, and for how long: until it started, or an agent of it did. */
+export function waitsOf(
+  record: readonly UsageRecord[],
+  task: number,
+  turns: readonly TurnUse[],
+  now: number,
+): { times: number; ms: number } {
+  const mine = record.filter((r) => r.task === task);
+  const starts = [...mine.filter((r) => r.kind === "start").map((r) => r.atMs), ...turns.map((t) => t.startedMs)];
+  const waits = mine.filter((r) => r.kind === "wait");
+  // The reason can change while it waits: that is still one wait.
+  const spans = merged(waits.map((r) => [r.atMs, Math.min(now, ...starts.filter((at) => at >= r.atMs))]));
+  return { times: spans.length, ms: lengthOf(spans) };
 }
 
 // ---------------------------------------------------------------------------

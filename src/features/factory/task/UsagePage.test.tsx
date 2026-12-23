@@ -101,6 +101,27 @@ describe("the whole task", () => {
     expect(box("By status").getByText("Being sent back cost 115k tokens, 28% of the task.")).toBeInTheDocument();
   });
 
+  it("says whose session is shown, what was read of the memory, and how long it waited in line", () => {
+    show(usageDetail());
+    expect(box("Context").getByText("the Builder's session")).toBeInTheDocument();
+    const loaded = box("Loaded for the agents");
+    expect(loaded.getByText("OpenIDEA, Jira, Azure DevOps, Browser")).toBeInTheDocument();
+    expect(loaded.getByText("3 notes read")).toBeInTheDocument();
+    const { factory } = useFactory.getState();
+    const waited = { atMs: at("13:33"), kind: "wait" as const, text: "It waits", task: 52, bytes: null };
+    act(() => useFactory.setState({ factory: { ...factory!, usage: { ...factory!.usage, record: [waited] } } }));
+    expect(box("Machine").getByText(/Waited 2 min in line once\.$/)).toBeInTheDocument();
+  });
+
+  it("counts a return by the Tester and a new round of the person alike", () => {
+    const of = usageDetail();
+    const { unmount } = show({ ...of, rounds: [...of.rounds, { ...of.rounds[0]!, number: 2 }] });
+    expect(tile("Sent back")).toHaveTextContent("2 times");
+    unmount();
+    show({ ...of, card: { ...of.card, returns: 0 } });
+    expect(tile("Sent back")).toHaveTextContent("Not yet");
+  });
+
   it("shows the same numbers as tables", () => {
     show(usageDetail());
     const bars = box("By agent").getAllByRole("listitem");
@@ -134,20 +155,33 @@ it("shows one agent alone when it is picked", () => {
   show(usageDetail());
   pick("Tester");
   expect(tile("Tokens")).toHaveTextContent("96k52k from cache");
-  expect(tile("Cost")).toHaveTextContent("$0.48Tester alone");
+  expect(tile("Cost")).toHaveTextContent("$0.48the Tester alone");
   expect(box("By status").getAllByRole("listitem")).toHaveLength(2);
+  expect(box("By status").getByText("Being sent back cost 40k tokens here, 42% of all.")).toBeInTheDocument();
   expect(box("Time").queryByText("Waiting in line")).toBeNull();
-  pick("Whole task");
+  pick("Whole Task");
   expect(tile("Tokens")).toHaveTextContent("412k");
 });
 
 it("moves with the task while it is worked on", () => {
-  show(usageDetail(13, true), "14:33");
+  show(usageDetail(14, true), "14:34");
   const before = tile("Tokens").textContent;
-  expect(screen.getByRole("img", { name: /^Turn 14, Testing again: it runs/ })).toBeInTheDocument();
-  act(() => useFactory.setState({ details: new Map([[52, usageDetail(14)]]) }));
+  expect(screen.getByRole("img", { name: /^Turn 15, Testing again: it runs/ })).toBeInTheDocument();
+  act(() => useFactory.setState({ details: new Map([[52, usageDetail(15)]]) }));
   expect(tile("Tokens").textContent).not.toBe(before);
-  expect(screen.getByRole("img", { name: /^Turn 14, Testing again: 17/ })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /^Turn 15, Testing again: 13/ })).toBeInTheDocument();
+});
+
+it("does not call the tokens of a running turn zero, as a bar or in the table", () => {
+  show(usageDetail(14, true), "14:34");
+  const row = box("By status").getAllByRole("listitem").at(-1)!;
+  expect(row).toHaveTextContent(/^Testing again–$/);
+  expect(row).toHaveAttribute("data-tooltip", "Testing again: it runs, and its tokens come when it ends");
+  fireEvent.click(screen.getByRole("button", { name: "Show as Tables" }));
+  const cells = within(screen.getByRole("table", { name: "By status" }))
+    .getAllByRole("row")
+    .at(-1)!;
+  expect(cells).toHaveTextContent(/^Testing again–––1$/);
 });
 
 describe("servers nobody called", () => {
@@ -189,6 +223,30 @@ describe("the trace", () => {
     expect(screen.getAllByText("Read").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Back to Usage" }));
     expect(screen.getByRole("button", { name: "Open Trace" })).toHaveFocus();
+  });
+
+  it("goes back to Usage with Escape, from anywhere in the task's page", () => {
+    const left = vi.fn();
+    detail = usageDetail();
+    show(detail).unmount();
+    render(
+      <div onKeyDown={left}>
+        <div data-factory-task={52} tabIndex={-1} data-testid="page">
+          <UsagePage detail={detail} />
+        </div>
+      </div>,
+    );
+    for (const from of [
+      () => screen.getByRole("button", { name: "Back to Usage" }),
+      () => screen.getByTestId("page"),
+    ]) {
+      fireEvent.click(screen.getByRole("button", { name: "Open Trace" }));
+      fireEvent.keyDown(from(), { key: "Escape" });
+      expect(screen.getByRole("button", { name: "Open Trace" })).toHaveFocus();
+    }
+    expect(left).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByTestId("page"), { key: "Escape" });
+    expect(left).toHaveBeenCalledOnce();
   });
 
   it("is copied as the factory writes it, and a failure is said", async () => {
