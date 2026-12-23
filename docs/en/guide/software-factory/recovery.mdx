@@ -1,6 +1,6 @@
 ---
 title: "Recovery"
-description: "What happens after a crash, a failed landing or a wrong turn, and how to go back."
+description: "What happens after a crash, a failed landing or a wrong turn, where uncommitted files are saved, and how to go back."
 ---
 
 ## After a restart
@@ -20,15 +20,46 @@ The factory tries again by itself before it asks:
   The task's page says so earlier: **Restart It Now** doesn't wait, and **Give It to Another Builder** hands the task
   over.
 - **A step fails**, such as making a worktree. It is tried up to ten times. The card says why, and the Lead hears of it
-  after the third.
+  after the third. A step that can never work, for example a push that a secret holds back, is not tried again. It says
+  what has to happen first.
 - **Work is stuck.** The Lead helps up to three times. If the work still doesn't come forward, it comes to you.
 
 A question for you, a met goal or a stopped factory shows as a notification: in the project's window, or from the system
 when no window has the project open.
 
+## Uncommitted files
+
+The factory removes the worktrees of finished tasks, its own temporary copies and, when you undo the start, all of them.
+If one holds changes that are not committed, they are saved first and a notice says where: in `recovered/` in the factory's
+data folder, with one folder for each worktree. In it are:
+
+- `files/`: every changed or new file as it was
+- `changes.patch` and, if something was staged, `staged.patch`: the changes for `git apply`
+- `about.json`: which folder and commit they came from
+
+If the files can't be saved, the worktree is not removed. Files that Git ignores are not saved. A copy made to review a pull
+request stays where it is when you changed something in it.
+
+What was saved from a task's worktree, from a copy you tried the work in, or when the start was undone is never removed by
+itself. Only you remove it, with [Clean Up…](/en/guide/software-factory/limits#cleaning-up). What was saved from the
+factory's own temporary copies goes with a cleanup after 14 days.
+
+### Data folder
+
+The factory's data folder is `factory/` in OpenIDEA's [user data](/en/reference/data-directories), with one folder for each project. On a server it
+is there, not on your computer. It holds the record, `factory.sqlite3`, and `recovered/`.
+
+### What the Committer keeps
+
+Before it sorts a hand-over, the Committer keeps a snapshot of the task's folder in the project's Git repository, on a
+hidden reference that no branch or log shows. **Discard**, **Leave Out** and their **Undo** work from it, and nothing is lost
+if OpenIDEA stops in the middle. A file with a secret and a file over 32 MB are not in the snapshot; they stay in the
+task's folder. If a copy is left over after a crash, it is moved to `recovered/`, and the hand-over goes on.
+
 ## Landing
 
-A candidate is merged in a separate copy first, and its checks and the project's tests run there. Only then does the
+A candidate is merged in a separate copy first, and its checks and the project's tests run there. If the factory knows your
+build command, the copy is built before the tests. Only then does the
 branch move. If something fails, the branch stays as it was and the task goes back to its Builder. Your uncommitted
 changes are not touched.
 
@@ -48,10 +79,42 @@ Each landed task is a version. **Restore** adds a commit that brings that versio
 The team uses one approved version of each skill in every worktree. A changed skill waits until you have seen the diff
 and approved it, and you can go back to an earlier version. A skill can also be set to run only when a message names it.
 
+## Undo the start
+
+Shortly after the start you can take all of it back: see [Undo the start](/en/guide/software-factory/start#undo-the-start).
+Later, turn the factory off.
+
 ## Turn the factory off
 
-Turning it off pauses and saves the work, then no agent works on the project. Your code, `.openidea/factory/`,
+Turning it off pauses the work, then no agent works on the project. Your code, `.openidea/factory/`,
 `.openidea/design/` and the record stay.
 
-The board then offers **Turn On**, which goes on from that record, and **Start Over…**, which sets the record aside and
-opens a new review. Branches of the old record are renamed, not deleted.
+The board then offers **Turn On**, which goes on from that record, and **Start Over…**, which sets the record aside,
+reads the project again and shows the new plan on the **Work** tab before anything starts. Branches of the old record are
+renamed, not deleted.
+
+## Going back to an older OpenIDEA
+
+The first time this version opens a factory to work on it, it keeps a copy of the record as it was:
+`factory.format1.sqlite3`, beside `factory.sqlite3` in [the factory's data folder](#data-folder). If there
+are several, such as `factory.format1-2.sqlite3`, take the newest.
+
+An older OpenIDEA refuses the updated record and changes nothing in it. To go back:
+
+<Steps>
+  <Step title="Quit every OpenIDEA">Also stop a factory that runs in the background or on a server.</Step>
+  <Step title="Move the new record away">
+    Move `factory.sqlite3` to another folder, together with `factory.sqlite3-wal` and `factory.sqlite3-shm` if they are
+    there.
+  </Step>
+  <Step title="Put the copy in its place">
+    Copy `factory.format1.sqlite3` to `factory.sqlite3`. Don't rename it, so that it is still there afterwards.
+  </Step>
+  <Step title="Start the older OpenIDEA">Open the project.</Step>
+</Steps>
+
+What the team did after the update is not in the copy. Commits, branches and worktrees stay as they are. The older version may
+list the factory's own files as edited by hand, because it doesn't know what was written since. The files themselves
+stay as they are.
+
+If you open the project in the newer version again, it keeps a new copy under the next free name.

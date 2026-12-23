@@ -47,6 +47,8 @@ It reads repository state (status, diffs, blame, log) in-process, and runs the `
 
 OpenIDEA finds the repository that contains the project and nested repositories up to four levels deep (skipping folders such as `node_modules`, `target` and `build`). Status, commit, fetch and update cover all of them; branch operations from the branches popup cover all of them too (see [Branches](#branches)); log actions work on the selected repository. Submodules show as nested repositories. Update Project can update detached submodules with their parent repository.
 
+In a project with a [software factory](/en/guide/software-factory), the Commit and Git windows, the Git menu, the branch widget and their shortcuts work in the folder the title bar shows: the project, or the worktree of the task whose tab is open. A line such as **In orders.worktrees/CRT-733** says where you are. See [Git follows the task](/en/guide/software-factory/board#git-follows-the-task).
+
 ## Commit changes
 
 The **Commit** tool window lists your changes in groups: **Merge Conflicts**, **Changes** (one group per changelist) and **Unversioned Files**. With **View Options › Group By › Staging State**, the changes split into **Staged Changes** and **Unstaged Changes**.
@@ -71,6 +73,32 @@ Turn off **View Options › Show Unversioned Files Separately** to list untracke
 Check **Amend** (`⌃⌥M` / `Alt+M`) to amend the last commit; the button changes to **Amend Commit**.
 
 Double-click a file (or press `Enter`) to see its diff; **Preview Diff** shows it next to the tree. The file context menu has **Show Diff**, **Jump to Source**, **Rollback…**, **Add to VCS**, **Add to .gitignore**, **Stage**, **Unstage**, **Move to Another Changelist…**, **Shelve Changes…**, **Create Patch…**, **Copy as Patch to Clipboard**, **Show History**, **Show Local History** and **Annotate with Git Blame**.
+
+### Sort and commit
+
+In a project with a [software factory](/en/guide/software-factory), **Sort and Commit…** above the changes lets the Committer group your files into commits and write the messages. You see the plan before anything is committed. The action is also in the branch menu and in Find Action.
+
+<Steps>
+  <Step title="Choose the files">
+    Check the files, or check none to take all of them, unversioned files too. Then click **Sort and Commit…**.
+  </Step>
+  <Step title="Edit the plan">
+    The plan lists the commits and, under **Left out**, the files that stay out, each with the reason. Select a file to
+    see its diff. `Space` leaves it out or includes it, `F2` edits the message of its commit, and its menu moves it to
+    another commit. Above the diff of a file that is left out are **Include** and **Discard**. **Discard** asks first.
+  </Step>
+  <Step title="Create the commits">
+    Click **Create 3 Commits**; the button shows the number. Nothing is pushed. **Undo** in the notice takes the commits
+    back and shows the plan again. It is there until you push them or another commit follows.
+  </Step>
+</Steps>
+
+- **A file that holds what looks like a secret** stays out, and the value is hidden in its diff. **Not a Secret** above the diff puts that file in. The same value in another file needs its own answer.
+- **The files changed** after the plan was made: choose **Read Again**. Your edits to the plan are kept where they still fit.
+- **The plan is one commit** when Claude is not installed, is not signed in or gives no usable answer. A line at the top says which. Sort the files by hand, or sign in and choose **Read Again**.
+- The author, date, **Sign-off commit** and **Run Git hooks** from **Commit Options** apply. The other checks there, such as **Reformat code** and **Analyze code**, do not run. A line above the button, for example **Create 3 Commits**, names those you have turned on. To run them, use **Commit** instead.
+
+The button is off, with the reason in its tooltip, when only a part of a file is chosen, when **Amend** is on, when the files are in more than one repository or in another one than the title bar shows, and while a merge, rebase or conflict is open.
 
 ### Partial commits
 

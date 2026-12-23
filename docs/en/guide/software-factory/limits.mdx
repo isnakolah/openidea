@@ -7,15 +7,23 @@ You can limit spending, processor cores, memory, disk, the number of Builders an
 work stops until you renew it.
 
 The ring in the status bar fills with the limit that is used the most. It turns amber when a limit is reached, also when
-every Builder or Tester that may work is at work, and its tooltip names what is reached. Click it to see what is in use
-and what is reserved, which worktree uses what, what is left of your agents' plan, and what was spent. Click a number to
-change its limit in place. **Change…** has all limits together, with the number of Builders and Testers.
+every Builder or Tester that may work is at work, and its tooltip names what is reached. Click it to see what is in use and
+what is reserved, what is left of your agents' plan, and what was spent. Click a number to change its limit in place.
+
+**Factory › Limits and use** has all of it on one page:
+
+- what is in use now, today's peak and the limit, for processor, memory, disk, spend, Builders and Testers. **Change…** edits
+  the limits in the table.
+- what is left of each agent's plan
+- the starts that wait, and why
+- **What uses it**: OpenIDEA, your checkout and each worktree
+- the cost of finished tasks and the use **By day**, for the last seven days
+- **Record**: what the factory measured and did
 
 A limit for cores, memory or disk can't be more than the machine that runs the factory has.
 
-At a limit new starts wait in one line, and the popup shows the line and why it waits. They go on by themselves, in
-their order, when there is room again. Nothing that already runs is stopped. If only a higher limit can help, the
-factory asks you. The Lead can't raise a limit.
+At a limit new starts wait in one line. They go on by themselves, in their order, when there is room again. Nothing that
+already runs is stopped. If only a higher limit can help, the factory asks you. The Lead can't raise a limit.
 
 ## What the numbers mean
 
@@ -24,6 +32,10 @@ factory asks you. The Lead can't raise a limit.
 - **Processor, memory and disk** count everything the project needs: OpenIDEA with its language servers, your checkout,
   and in every worktree the agents, runs, tests, builds and terminals. OpenIDEA doesn't cap a running program, so use can
   pass the limit for a while.
+- **IDE and project** are shown apart in the bars: the IDE itself (editor, language servers and agents), and the project
+  being built (its builds, tests and what runs). The split is close, not exact: a helper that both share counts for the IDE,
+  and an MCP server that starts through a shell, `uv` or `java` counts for the project.
+- **Peak today** is measured for the processor, memory and disk.
 - **Plan** is what your agents last reported about their subscription. It is measured only: nothing waits for it.
 
 ## What waits at a limit
@@ -32,10 +44,24 @@ factory asks you. The Lead can't raise a limit.
 - Check runs, play tests, and the tests that run before a version is made.
 - Builds, tests and dev servers that an agent starts in its shell. A command that OpenIDEA does not recognise as one of
   these is measured, and does not wait.
+- What you start yourself: runs, tests and dev servers.
 
-What you start yourself is counted, and never waits.
+Your own start is first in line. A notice says what is at its limit and has **Open Limits**, and the run control shows that
+the start waits. You have two choices, there and in the list of runs:
+
+- **Start Now** goes past the limit this once. It works for every start in the line that waits for processor, memory or disk,
+  also for one of an agent.
+- **Do Not Start** gives it up.
+
+**Start Now** doesn't pass a limit on spending or a decision that waits for you. Runs over SSH or in a
+container don't wait.
 
 ## Cleaning up
 
-Build output and the worktrees of finished tasks are removed. Work that is not committed is kept, and the usage page says
-what was left and why.
+**Clean Up…** under **What uses it** shows what can go before anything is removed: build output, caches and the worktrees of
+finished tasks. **Stays** and **Left alone** name what is kept and why. Changes that are not committed stay, or are saved first in
+the [recovery folder](/en/guide/software-factory/recovery#uncommitted-files).
+
+That folder is under **Left alone**, with its path and size. If something in it is older than 30 days, the dialog has the
+choice **Also remove saved uncommitted files older than 30 days**. It is off every time you open the dialog, and nobody but
+you can turn it on.

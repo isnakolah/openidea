@@ -1,0 +1,89 @@
+---
+title: "Update a factory"
+description: "What happens when a project that already has a factory opens in a newer OpenIDEA, what is new, and how to go back."
+---
+
+If a project got its factory from an earlier version of OpenIDEA, open it as always. The factory opens on its board and
+goes on. Nothing is set up again.
+
+## The first time it opens
+
+OpenIDEA copies the factory's record and then updates it. The copy is `factory.format1.sqlite3`, beside `factory.sqlite3` in
+[the factory's data folder](/en/guide/software-factory/recovery#data-folder). If a copy of another record has that name
+already, the new one is called `factory.format1-2.sqlite3`, and so on.
+
+Shortly after the board opens, a notice says once: **This factory was updated. A copy of its record from before is kept.**
+It names the copy, and **What Is New** opens this page. A factory that was turned off is updated when you turn it on.
+
+If the copy can't be written, for example because the disk is full, the record stays as it was. A message in
+place of the board then names the folder and the system's reason. Nothing was changed, and the project's files open as usual.
+Make room and press **Try Again**.
+
+These stay as they are:
+
+- tasks in every state, their conversations, proof and versions
+- links to Jira tickets and pull requests
+- the plan, limits, team, rules and what you delegated
+- worktrees and the uncommitted work in them
+- commits that were pushed, which are never rewritten
+
+## Work under way
+
+A task that somebody works on during the update keeps its member, its last saved step, its folder and branch, and the files
+that are not committed. A start that was cut off is taken up again, not made twice. A paused factory stays paused until you
+choose **Resume the Factory**.
+
+Each member gets a new session, because its instructions changed. The new session is told the task, the last saved step and
+the conversation. The old session is archived, not deleted.
+
+**What an agent had not saved since its last step is lost**, such as what it had worked out but not written down. Files it wrote
+are still there. To lose as little as possible, update when nobody is at work, or just after a task has reached its next step.
+Pausing first does not help here: it stops the members, but does not save what they have only thought.
+
+## Copies for reviewing pull requests
+
+The earlier version made copies of the project to review pull requests. What happens to one depends on what is in it:
+
+- **Without changes of yours**, it moves to the newest push, or is removed when the review is over. When it moves, a note can
+  say that it was made by the previous version and has no changes of yours.
+- **With changed files**, it is kept as it is.
+- **If it can't be told apart from your work**, it is kept too, and the note says so. Remove it yourself when you don't need it.
+
+## What is new
+
+- **The team has a Committer.** If one of your specialists has that name, the new member is called
+  Committer-1. It sorts what is not pushed yet into commits at the next hand-over. See
+  [Commits](/en/guide/software-factory/board#commits).
+- **Health, limits, team and versions are together** in the [Factory view](/en/guide/software-factory#the-factory-view).
+- **A task and its Jira ticket are one page**, and tasks go by their Jira key.
+- **Comments you write in Jira or on a pull request are posted at once**, with **Undo**.
+- **Starts of your own wait at a limit**, first in line and with **Start Now**. Starts that were already waiting before the
+  update don't have the button.
+- **Build and Run follow the task** whose tab is open. See [Run in several places](/en/guide/run#run-in-several-places).
+
+## What is different from a new factory
+
+- **The factory's own files stay in the Git history**, as before. To keep them out, change **The factory's own files** under
+  **Factory › Team and delegation**.
+- **`learned.md` changes once**, because rules are now written with their names. The rules are the same.
+- **Undo the Start…** is not offered: the earlier version did not note what the start made. You can
+  [turn the factory off](/en/guide/software-factory/recovery#turn-the-factory-off).
+- **Your Jira site** is read from `.openidea/workflow.toml`, as before. The update writes nothing into that file.
+- **Older tasks** have no overview and no list of commits until the team writes them. They can also lack details that were not
+  recorded then, such as who moved a ticket.
+- **Older rules** without a name show their text instead.
+
+## On a server
+
+The record is on the host, and `openidea-server` there updates it. Over SSH, WSL and Docker, OpenIDEA brings the server up to
+date itself. Only a paired server has to be updated by hand.
+
+- **An older paired server** works on with the record as it is. What it can't do yet is refused, with a message that says to
+  update `openidea-server` on that host.
+- **A server older than the record** refuses to open the factory, says that a newer OpenIDEA ran it last, and writes nothing.
+
+## Go back
+
+You can return to the older OpenIDEA with the copy of the record: see
+[Going back to an older OpenIDEA](/en/guide/software-factory/recovery#going-back-to-an-older-openidea). What the team did
+after the update is not in the copy.

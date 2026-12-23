@@ -1,44 +1,93 @@
 ---
 title: "Decisions and access"
-description: "What the Lead decides, what always comes to you, and what each agent may touch."
+description: "What the Lead decides, what always comes to you, the rules the team works by, and what each agent may touch."
 ---
 
 ## Delegation
 
-When you accept the review you hand the Lead a goal and say what the team may change, what it may change on request, and
-what is protected. You can change this later. The Lead decides inside it and does not ask.
+When you start the factory you hand the Lead a goal and say what the team may change, what it may change on request, and
+what is protected. You can change this later under **Factory › Team and delegation**. The Lead decides inside it and does not ask.
 
 These always come to you:
 
 - a change to something protected
 - raising a limit
+- something that looks like a secret and is needed in a commit
 - a result only a person can judge: while a goal is open, together with the finished product you get to try
 - whether the finished product is what you wanted
 - what is next, when the board is empty and the Lead has nothing to add: close the goal, or say what is missing
 
 ## Answer a decision
 
-A decision shows the question, the Lead's recommendation, the reasons and, for a protected change, the diff. The diff is
-not applied yet. An approval covers that one change to that one task.
+A decision shows the question, the Lead's recommendation, the reasons, what each answer leads to and, for a protected
+change, the diff. The diff is not applied yet. An approval covers that one change to that one task. You can answer from the
+badge on the card, on the task's page or in the **Lead** tool window.
 
 Each decision has a revision. If it changed after you read it, your answer is refused and nothing happens.
+
+### What the Committer asks
+
+The [Committer](/en/guide/software-factory/board#commits) decides by itself what belongs in a commit. It asks in two cases:
+
+- **A file could go either way**, for example “Keep the change in appsettings.json for everyone?”. **Leave It Out** is
+  recommended, **Include It** adds it, and **Move to Its Own Task** makes a card of it. This question holds nothing up: the
+  file stays out and the work goes on. You are reminded before the pull request.
+- **A file holds what looks like a secret.** **Move It to .env.local** lets the Builder take it out of the code, and **Not a
+  Secret** lets it through. If the task needs the file, the hand-over waits for your answer.
+
+## Rules
+
+A rule is a sentence that every agent reads when it starts a task. All of them are in **Factory › Health**, under **In
+effect**, in three groups: **How the team works**, **How it reports to you** and **What it must not touch**. They are kept
+in `.openidea/factory/learned.md`.
+
+A rule comes about in one of two ways:
+
+- You accept something under **The Lead suggests**. Some suggestions also change a setting: one more Tester, a standing
+  permission, a skill that is turned off, or a line for `.gitignore`. That line gets a commit of its own with the next task.
+- You tell the Lead, in the box on the Health page or in the **Lead** window, for example “write decimals with a comma”. The
+  Lead turns it into a proposal and shows the exact text.
+
+A proposal is one of these. It changes nothing until you answer, and the answer has **Undo**:
+
+- **New rule**: **Add the Rule** or **Not Now**.
+- **New wording** of a rule you have, with the words that go and come marked: **Use the New Wording** or **Keep the Old
+  Wording**.
+
+The menu of a rule has **Change the Wording…**, for writing it yourself in up to 1,200 characters, **Remove This Rule** and
+**Ask the Lead About It**. A new wording applies from the next task; work that is under way keeps the old one. If a rule came
+with a setting, other words do not change the setting. Remove the rule to take the setting back.
 
 ## Comments from Jira and the pull request
 
 A task's activity shows what people wrote on its Jira ticket and its pull request, and the notes of the team's Reviewer,
-among what the team did. **Reply** writes an answer yourself. **Send to the Team** lets the team do the work and draft the
-answer.
+among what the team did.
 
-No comment goes to Jira or the pull request until you post it. The Lead reads your words against the work first and says
-when they promise something that is not decided. They then wait under the comment: post them, change them or discard them.
-If a post fails, your words stay there with the reason.
+- **What you write yourself is posted at once**, as you. The notice has **Undo**, which deletes the comment. See
+  [Write to the team, or in Jira](/en/guide/software-factory/board#write-to-the-team-or-in-jira).
+- **What the Lead drafts waits for you.** Post it, choose **Edit First**, or discard it. The Lead never posts a comment by
+  itself.
+- **Send to the Team** lets the team do what a comment asks and draft the answer.
+
+If a post fails, the words stay where they are, with the reason.
 
 ## What an agent may touch
 
 Each task lists the files it may change. OpenIDEA checks every tool call of the agents that support it, and reads the
 whole diff again at the handover and before landing. A change outside the task is refused there. An agent that needs more
 asks for access. A file inside the delegation that no other task works on is given at once. The Lead answers the rest. The
-access ends with the task.
+access ends with the task. **Factory › Access given** lists all of it, with **Revoke** and its **Undo**. A permission that you
+gave for good in Health is there too.
+
+### Pushing
+
+Members can fetch, but not push. Pushing is closed in everything a member, a check or a commit hook runs, also in the
+scripts they start. A member that needs to push asks for exactly `git push`, the remote and the branch. If you allow it, the
+factory carries out the push itself, after it made sure that no commit on the way out holds a secret. Force, tags,
+deleting a branch and several branches at once are never possible for a member; do those yourself.
+
+This stops scripts that push as part of their work. It is not a wall against a program that wants to get around it: see
+[Known limits](/en/guide/software-factory/known-limits#agents-and-their-tools).
 
 ## What holds an agent back
 
@@ -47,7 +96,7 @@ holds each member and every check. It covers whatever a command starts, too. A m
 temporary folders and in the caches of build tools. It can't write in your checkout, another member's worktree or the
 factory's record, can't move your branches, and can't read your SSH, cloud and GitHub keys or browser data.
 
-The page where you choose the computer says whether the sandbox is on, and if not, why. Know its limits:
+**Choose Where the Factory Lives…** in Find Action says whether the sandbox is on, and if not, why. Know its limits:
 
 - It doesn't close the network. A program can still send what it can read.
 - Projects with an Xcode project or a `Package.swift` run without it on macOS, because Swift's own build needs a sandbox

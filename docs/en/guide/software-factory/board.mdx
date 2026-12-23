@@ -1,6 +1,6 @@
 ---
 title: "The board"
-description: "Follow the work in five columns, talk to the Lead and to a task, and see the proof behind each check."
+description: "Follow the work in five columns, open a task or its ticket on one page, write to the team, and decide what goes into the commits."
 ---
 
 | Column    | Meaning                                                  |
@@ -13,44 +13,235 @@ description: "Follow the work in five columns, talk to the Lead and to a task, a
 
 Done is a narrow strip with its count. Select it to see the finished cards.
 
-The tabs above the board lead to the other views. The three dots beside them open **Plan**, **All Live** and **Team**, and
-the tabs that find no room in a narrow window.
+The row above the board leads to the other views, such as **Standup**, **Browser** and
+[**Factory**](/en/guide/software-factory#the-factory-view). The three dots beside them open **Plan**, **All Live** and
+**Team**, and the tabs that find no room in a narrow window.
+
+## Cards
+
+A task that has a Jira ticket is called by its key everywhere, for example `CRT-733`. A task without a ticket has a number,
+for example `#58`. If two tasks belong to the same ticket, the second also shows its number: `CRT-733 #57`.
+
+A plain edge means that the team has the card. A dashed edge means that it does not: it is a Jira ticket, or unfinished
+work of your own such as a branch, a conversation with an agent or a pull request.
 
 A card that waits for you stays in its column, at the top, with an amber badge. Select the badge to read the question and
-answer it. Everything else you can do with a card is behind its three dots. A card you set aside leaves the board and
-keeps everything; **Undo** brings it back.
+what each answer leads to, and answer it there. **Show What It Changes** opens the change behind the question, when there is
+one. When three decisions wait for you, nothing new starts until you answer one. Work that is already running goes on.
 
-When three decisions wait for you, nothing new starts until you answer one. Work that is already running goes on.
+Everything else is behind the card's three dots: **Do First**, **Move Up** (`⌥↑`) and **Move Down** (`⌥↓`), **Priority**,
+**Size**, **Links to Other Tasks…**, **Copy Name**, **Ask the Lead About CRT-733** and **Open CRT-733 in Jira**.
+**Set Aside** takes a card off the board and keeps everything; **Undo** brings it back.
+
+### Hand to Team
+
+The team leaves a dashed card alone until you choose **Hand to Team**. It starts on a new branch in its own copy. If the
+card has work of yours, it starts from your last commit; your branch stays where it is.
+
+The notice says **CRT-733 is handed to the team.** and has **Undo**, which takes it back. This works until the team has begun:
+a member has it, its copy or branch exists, a question was asked, you posted a comment, or the Lead moved the ticket. Then
+use **Set Aside** to stop it. When a Builder is free and the checks are ready, the team begins at once, and there is no
+Undo.
 
 ## What changed in Jira and Azure DevOps
 
-Your Jira tickets stand on the board next to the team's work, with a dashed edge. The team leaves a ticket alone until you
-choose **Hand to Team**.
-
 You never link work to a ticket yourself. OpenIDEA finds conversations with agents, branches, commits and pull requests
-that name the ticket, also those of others, and links them with the reason. The ticket's page lists them under **Linked**, and
-its card says who is on it. When a task of the team names no ticket, the Lead looks for the one it is about.
+that name the ticket, also those of others, and links them with the reason. The ticket's page lists them, and its card says
+who is on it. When a task of the team names no ticket, the Lead looks for the one it is about.
 
-When a ticket or a pull request changed since you last looked, its card says who changed what. **Updates** at the top shows
-only those cards. A change counts as seen once you open its card, or when you choose **Mark Everything as Seen** in the menu
-that says when Jira was last read.
+Jira and Azure DevOps are read every minute. A card that changed gets a blue line until you open it, and says who changed
+what. **Updates** at the top shows only those cards. The menu that says when Jira was last read has **Read Now** and **Mark
+Everything as Seen**.
 
 When the pull request a task was found with is merged outside the factory, the task moves to Done as **Merged outside the
 factory**. Its checks stay as they were. Choose **Reopen** in its menu if there is more to do.
 
+## The page of a task
+
+A task and its Jira ticket are one page. It opens in a tab of its own, whichever of the two you choose. The key in the
+header opens the ticket in Jira.
+
+From top to bottom:
+
+- **Overview**, a few lines in plain words
+- **Acceptance criteria**. Click one to open its proof. Those the Lead added say so.
+- The ticket as it stands in Jira. **Read the Whole Ticket** opens it in full, and **Fold the Ticket** closes it again.
+- **Activity**, everything that happened
+- the box you write in
+
+The header also has **Changes**, **Checks**, **Flows** and **Usage**. While the tab is open, the files, changes, terminals
+and runs you open belong to the task's worktree. **Edit There** in the three dots shows its files in the Project view, and
+**Back to Your Files** returns.
+
+The same menu has **Watch It Live**, **Play the Recording**, **Try It Yourself**, **See What Changed** and **Read Again from
+Jira**.
+
+### Overview
+
+The Lead writes up to five lines at each stage: what was asked, what was done, what you should look at. Until it has, the
+page says the same from the record.
+
+To change it, open **Reword it, and more**: **Shorter**, **Plainer Words**, **More Detail** or **Say How It Should Read…**.
+**Put the Lead's First Wording Back** undoes all of it. You can also ask the Lead a question about it. While a new overview
+is being written, the old lines stay.
+
+### Activity and History
+
+**All**, **Comments**, **Team** and **History** show parts of the same list. The newest is on top; **Newest First** turns it
+around. The filter shows only some people or kinds of event. Comments include those on the Jira ticket and on the pull
+request, and the notes of the team's Reviewer.
+
+**History** says who did what and when, also in Jira: who moved the ticket, changed a field or attached a file. If Jira can't
+be read, it says that this part is missing.
+
+### Details
+
+**Details** opens a panel beside the page:
+
+- **Where the work is**: branch, changes, commits, checks, flows, pull request, build and merge. Each line leads to its page.
+- the status, who has it now, and the ticket's fields in Jira
+- linked work, with the reason for each link. You can take one off.
+
+## Write to the team, or in Jira
+
+The box at the bottom of the page has pills that say where your words go. The line beside **Send** says it too, before you
+press it.
+
+| Pill     | Where it goes                                                                     | When others see it                     |
+| -------- | --------------------------------------------------------------------------------- | -------------------------------------- |
+| **Team** | To the Lead, or to the member you name with `@`, for example `@Tester`            | Nothing is posted outside the factory. |
+| **Jira** | A comment on the ticket, as you                                                   | At once.                               |
+| **PR**   | A comment on the pull request, as you, or a reply in the thread you are answering | At once.                               |
+
+- After a post the notice has **Undo**, which deletes the comment. Mails that Jira or Azure DevOps already sent are not
+  recalled, and you need the right to delete your comments there.
+- If a post fails, your words and what you attached stay in the box, with the reason.
+- Jira has no threads. A reply to a comment is a new comment that names the person.
+- Pictures and files go only to the team.
+- On a ticket the team does not have, the Lead answers you, and the ticket stays yours.
+
+A question you ask and its answer stay above the box until you close them. They are in **Activity** too.
+
+**Lead Drafts It** lets the Lead write the comment. The draft waits for you: **Post in CRT-733** posts it as it is, **Edit
+First** puts it into the box so that you can change it, and the three dots have **Discard** and, on a pull request, **Post
+and Resolve**. Nothing the Lead writes is posted before you do so.
+
+You can bring a comment to the box and send it to the team with your words. The team then does the work and drafts the
+answer.
+
 ## Checks and proof
 
-Each task has a few checks that say when it is done. They are locked once approved. The Builder commits a test for each one
-to your project. A Tester, who never built the task, makes sure that the test would fail if the check did not hold, runs
+Each task has a few checks that say when it is done. They are locked once approved. The Builder writes a test for each one
+in your project. A Tester, who never built the task, makes sure that the test would fail if the check did not hold, runs
 them all and then uses the result like a person. A check passes only with proof OpenIDEA recorded itself: a picture, a test
 run or a log.
 
-Before a version is made, all tests of the project run again on the merged result. A failure that was there before is not
-held against the task. If this computer got in the way, for example because a port was in use, the check is tried again and
-the work does not go back.
+Before a version is made, the merged result is built if the factory knows your build command, and all tests of the project
+run again on it. A failure that was there before is not held against the task. If this computer got in the way, for example
+because a port was in use, the check is tried again and the work does not go back.
 
 A check that did not run is never counted as passed. If this computer has no way to run it, the task stays in Testing
 and says what is missing.
+
+## Commits
+
+The **Committer** works after each hand-over by a Builder and before the Tester. It sorts the changed files into commits:
+one concern each, tests with the code they test, and messages like those in your history. The Tester then checks exactly
+these commits. Your commit hooks run; if one fails, the task goes back to the Builder.
+
+It decides only what goes into which commit. It never changes what is in a file.
+
+### What it leaves out
+
+- files that hold what looks like a secret
+- pictures, recordings and results of trials, build output and temporary files
+- files that Git ignores, and the factory's own files
+- files over the size limit, 1 MB unless you change it
+- files where only spaces changed
+- files you changed yourself
+- everything that matches the list **Never goes in**: `.openidea/**`, `.env*`, `*.pem`, `*.key`, `test-results/**` and
+  `tmp/**` at first
+
+It never deletes an edit of yours, never rewrites a commit that was pushed, and never rewrites commits of your own that a
+task started from. You change its rules under **Factory › Team and delegation**, in **What the Committer keeps to**: the
+list, the size, one commit for each concern or for each hand-over, how messages read and what their last line is.
+
+### Decide about a file
+
+**Changes** on the task's page lists the commits and, under **Left out**, every other file with the reason. Select a file
+and use the buttons above the diff:
+
+| Button                   | What it does                                                                                          |
+| ------------------------ | ----------------------------------------------------------------------------------------------------- |
+| **Include**              | The file goes in. After a hand-over the Committer adds a commit, and the Tester starts again.         |
+| **Leave Out**            | The file leaves its commit and stays in the folder.                                                   |
+| **Discard**              | The change is undone in the task's folder, at once. A copy is kept. Not offered for your own changes. |
+| **Move to Its Own Task** | A new card starts with this change, for example **Reformat OrderMapper.cs**.                          |
+| **Edit Message**         | Changes the first line of a commit's message. The files are the same, so the checks go on.            |
+| **Not a Secret**         | The value is not asked about again, and the file goes in.                                             |
+
+With a file selected, `Space` includes it or leaves it out and `F2` edits the message of its commit. You can change both
+keys in the [keymap](/en/guide/keymap).
+
+Each of these has **Undo** until the branch is pushed. **After the first push** the commits stay as they are. You can still
+include a file, which makes a new commit, but there is no Undo and no other change.
+
+### Secrets
+
+If a change holds what looks like a password, key or token, you are asked, and the hand-over waits when the task needs that
+file:
+
+- **Move It to .env.local** lets the Builder take the value out of the code. This is recommended.
+- **Not a Secret** lets it through. OpenIDEA remembers a fingerprint of the value, never the value.
+
+While a commit that is only here holds a secret, nothing of that branch is pushed, opened as a pull request, merged or
+landed, not even with a push you allowed. The next hand-over makes the commits anew without it. The value is masked in the
+diff, in questions and in what agents read about them; at most its first four characters show.
+
+The Committer reads names, sizes and changed lines. It can miss a secret that looks like an ordinary word: see
+[Known limits](/en/guide/software-factory/known-limits#commits-and-secrets).
+
+### Sort your own changes
+
+In a project with a factory, **Sort and Commit…** above the changes in the Commit window does the same for your own work.
+
+<Steps>
+  <Step title="Choose the files">
+    Check them as for any commit, or check none to take all of them. Then click **Sort and Commit…**. It is also in the
+    branch menu and in Find Action.
+  </Step>
+  <Step title="Read the plan">
+    The Committer groups the files and writes the messages. Nothing is committed yet. Select a file to see its diff.
+    `Space` includes it or leaves it out, `F2` edits the message, and its menu moves it to another commit. A file with a
+    secret stays out until you choose **Not a Secret** above its diff.
+  </Step>
+  <Step title="Create the commits">
+    **Create 3 Commits** makes them, with the author, date and hook options you set for a commit. Nothing is pushed.
+    **Undo** in the notice takes them back until you push or another commit follows.
+  </Step>
+</Steps>
+
+If the files changed meanwhile, choose **Read Again**. If Claude is not installed, not signed in or gives no usable answer,
+the plan is one commit that you can sort by hand.
+
+More about the plan, and when the button is off, is in [Version control](/en/guide/vcs#sort-and-commit).
+
+## Git follows the task
+
+In a project with a factory the Commit window, the Git window, **Update**, **Commit**, **Push**, the branch menu and their
+shortcuts work in the folder the title bar shows. On a task's tab that is the task's worktree. Above the windows and in
+each Git dialog stands where you are, for example **In orders.worktrees/CRT-733**. The window's
+title names the branch of that worktree.
+
+- **An agent works there.** Before something that can lose uncommitted work, such as a checkout, reset, rollback, stash or
+  rebase, OpenIDEA asks **An Agent Works in This Folder** and names the agent and the task. It also asks when you
+  delete a file in the project tree or the Commit window, roll back lines, or put a change back with the arrows of the diff
+  editor. **Cancel** is selected; **Continue Anyway** goes on. Commit, Push and Update do not ask.
+- **The branch of a task holds a secret.** Your own push asks **Push a Secret?** with the file and line. **Push Anyway**
+  pushes it. Tags are checked too, because a tag takes its commits along.
+
+To stay in the project whichever tab is open, keep one place: see
+[Where Build and Run work](/en/guide/run#run-in-several-places).
 
 ## Talk to the Lead
 
@@ -64,15 +255,10 @@ or a ticket says so:
 - **“Those tasks are done”** closes them on your word. The card says **Marked done by you**, and checks that did not run
   stay shown as not run. Nothing is merged: work that has not landed stays on its branch. **Undo** or **Reopen** puts a
   task back where it was.
-- **“Move ABC-1 to Testing”** moves the ticket in Jira, as far as its workflow allows. The Lead says which tickets moved
+- **“Move CRT-733 to Testing”** moves the ticket in Jira, as far as its workflow allows. The Lead says which tickets moved
   and why others did not. **Undo** moves a ticket back, unless somebody has moved it on since.
-
-## Talk to a task
-
-Open a card to see its goal, checks, activity and properties in a tab of its own. A check opens to what each agent did
-for it, and leads to its proof. Beside the task are its Jira ticket, pull request, branch and worktree. A message goes
-to everyone on the task. Type `@` to ask one person, for example `@Tester`. You can see when it was picked up.
 
 ## Pause
 
-**Pause the factory** saves running work and starts nothing new. Resume goes on from there.
+**Pause the Factory** stops the members and starts nothing new. Their files stay as they are. **Resume the Factory** goes on
+from the last saved step of each task.

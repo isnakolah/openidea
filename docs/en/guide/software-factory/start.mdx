@@ -1,49 +1,182 @@
 ---
 title: "Start a factory"
-description: "Set up a factory for a project you have or a new one, and review everything before it is written."
+description: "Make a project a factory: let it be read, correct the plan on the board, start the team, and undo the start if you change your mind."
 ---
+
+The examples on these pages use a made-up project called `orders`, with Jira tickets such as `CRT-733`.
 
 ## In a project you have
 
-Open the project, trust it, and choose **Set Up a Software Factory…** on the board. The factory reads what the project
-already says:
+Open the project and trust it. Then choose one of these:
 
-- Git history, the README and other documents, TODO notes, and the commands that build and test it
-- issue trackers you are already signed in to
-- earlier agent sessions of this project on this computer
+- **Search Everywhere**: press Shift twice, type `factory` and choose **Make orders a Factory**. The entry carries the name of
+  your project.
+- **Settings › Software Factory**: choose **Make orders a Factory**.
 
-You see what is being read, what was skipped and why. You can cancel at any time.
+The **Work** tab opens on a start page. Nothing is read before you press its main button.
 
-If Claude Code is installed, it may be asked once to sum up the findings. They are then sent to that agent's provider,
-as in any agent task. Without it the review is built from the files alone and says what is missing. Files that hold
-secrets are never opened, and text that looks like a secret is removed.
+A project that already has a factory from an earlier version of OpenIDEA needs none of this: see
+[Update a factory](/en/guide/software-factory/updating).
 
-## Review it once
+## The start page
 
-The review shows the plan, finished and open work with where each came from, places where two sources disagree, a few
-questions that already have an answer, the limits, and the exact files that will be written to `.openidea/factory/`.
-Change what is wrong, then accept the whole.
+**What is here** lists what OpenIDEA can see without reading the project: its languages, open branches, trackers and the
+agent. The main button names the next step, and `⌘Enter` presses it.
 
-- **What you will be able to do** is the goal in a few lines. The product is tried against exactly these lines at the end, so
-  change them to what you mean.
-- Merge or split cards, say who did the work, attach a commit or ticket, or leave a card out.
-- **Not sure** leaves a question to the Lead, who finds out first.
-- Add a folder or file that should be read as well, also from outside the project. It is only read.
+| The button says                        | When                                      | What it does                                                            |
+| -------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------- |
+| **Make It a Factory**                  | Everything is there                       | Reads the project.                                                      |
+| **Create a Repository and Continue**   | The project is not in Git                 | Makes a repository and its first commit, then reads.                    |
+| **Make the First Commit and Continue** | There is a repository without a commit    | Makes the first commit, then reads.                                     |
+| **Install Claude Code and Continue**   | The agent is missing and can be installed | Installs it for your user, then reads. You sign in once in the browser. |
 
-Nothing is written into the project before you accept. A review you leave is still there after a restart. If it changed
-since you last read it, accepting is refused and you see the new version.
+If both a repository and the agent are missing, one press does both. **Not Now** closes the page.
 
-After you accept, the factory also keeps its record there up to date, and the
-[design book](/en/guide/software-factory/design) in `.openidea/design/`. Commit both folders like other files.
+- **No Git yet.** The team works in copies of the project, and copies need a repository. **Choose Files…** shows what the
+  first commit takes. Build output, files that may hold secrets and folders that are repositories of their own are left
+  out, each with the reason. Choose **Use These Files** when the list is right.
+- **A tracker you are not signed in to.** The plan then has no tickets. **Sign In…** opens its settings; you can also do it
+  later.
+- **Another agent.** **Another Agent…** opens the settings of the agents.
+- **Over SSH.** The page says **On build.example.test over SSH**, with the name of your host. The factory lives there and
+  goes on while this computer sleeps. A missing agent is installed on that host.
+
+## While it reads
+
+Reading changes nothing in your files and branches. A line at the top says what is being read, and cards appear on the
+board as they are found. OpenIDEA reads:
+
+- branches and worktrees, and the Git history
+- build files, documents and skills
+- issues and pull requests on GitHub, pull requests in Azure DevOps and tickets in Jira, where you are signed in
+- earlier conversations with agents about this project on this computer
+
+Then it makes a copy of the main branch in a folder beside the project, builds it, runs its tests there and removes the
+copy.
+
+If Claude Code is installed, it names the cards and says why each is on the board. What was found is then sent to that
+agent's provider, as in any agent task. Without it the cards show plain facts. Files that hold secrets are not opened, and
+text that looks like a secret is removed.
+
+**Stop** ends the reading, and what was read is kept. **Go On** continues. If reading fails, the page says why and offers
+**Try Again**.
+
+<Note>
+  Your Jira site comes from `.openidea/workflow.toml` or, if that names none, from Settings. In the second case only
+  tickets of Jira projects that your commits, branches, pull requests or conversations name are read, so a private
+  project does not fill with tickets from work.
+</Note>
+
+## The plan
+
+When it says **Ready to start**, the board shows the plan and nothing is changed yet. Everything on it can be corrected.
+Each correction is applied at once and has **Undo** in its notice.
+
+**The facts** above the cards say how the project is built and tested, what it runs, what the team follows, how many tickets
+were found, which of your folders are left alone, what happens to finished work and how much runs at once. Click a fact to
+see where it comes from and to change it.
+
+- **What happens to finished work** is **Pull Request to main**, **Merge Into main When Every Check Passes** or **Ask Me Each
+  Time**. The factory opens pull requests only in Azure DevOps.
+- **How much runs at once** offers a few sizes, and **Set Each Limit…** for your own numbers.
+
+**The Lead** answers questions about the plan and changes it when you ask, for example “leave the reports for later”. Before
+the start the Lead only reads. It takes words, not files, and can't change the limits, the team or what the team may touch.
+
+If nothing says what should come first, the page says **One question left**. Tell the Lead what should come first.
+
+### Whose a card is
+
+| Card                       | Whose it is                                                                                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| In **Planned**, plain edge | The team's. The order is on the card, and its checks are drafted.                                                             |
+| Dashed edge                | Whoever has it now. Your open branches, conversations, pull requests and uncommitted work are yours until you hand them over. |
+| Of somebody else           | Theirs. The team leaves it alone. Tickets of other people are not shown.                                                      |
+
+Branches nobody touched for 60 days and that name no ticket are only counted.
+
+The three dots of a card have:
+
+- **Hand to Team** and **Leave It Alone**
+- **Do First**
+- **Same as Another Card…**, when two cards are the same work
+- **Show Where It Came From**: the ticket, branch, commits and conversations behind it. Remove a row that is not part of it.
+- **Take Off the Board**
+
+When you hand over work of your own, the team starts from your last commit, on a new branch and in its own copy. Your branch
+is never moved. Files you did not commit are not taken along, and the notice says so.
+
+### A tool is missing
+
+If the project can't be built because a tool is not installed, the fact says so, for example **.NET SDK is missing**. Its
+panel has **Command that installs it**, filled in when OpenIDEA knows one. The command runs once, in a terminal you can
+watch. **Try Again** builds the copy anew.
+
+You can start without it. The team plans and writes, but nothing counts as checked until the build and the tests run.
+
+### Tests fail already
+
+When tests fail on the main branch before anybody changed anything, the fact says how many, and repairing them becomes the
+first task. No other task is blamed for them. The names of the failing tests are read for .NET, Jest, Vitest and Cargo; for
+other tools you see the end of the output.
+
+If the branch does not build, repairing that comes first. If there are no tests, the team tries its work by hand and adds
+tests on the way.
+
+### More Actions
+
+The three dots beside the main button have **Read Again**, **Show the Files It Adds…** and **Forget What Was Found…**, which
+removes the cards and your corrections and changes nothing else.
+
+## Start
+
+**Start on 6 Tasks** starts the team; the number is that of the team's cards. If the button is off, its tooltip says what
+is missing, for example that no card is the team's.
+
+Starting adds one folder to the project, `.openidea/factory`. If your Jira site was only in Settings, it is also written to
+`.openidea/workflow.toml`, and **Show the Files It Adds…** lists it. Your files and branches stay as they are.
+
+The factory's own files are kept out of the Git history of a new factory. To have them in the history with each version,
+change **The factory's own files** under **Factory › Team and delegation**. The
+[design book](/en/guide/software-factory/design) in `.openidea/design/` follows the same choice.
+
+## Undo the start
+
+After the start a line above the board says **Started just now**. It has two buttons:
+
+- **What Was Found** shows the plan as it was when you started.
+- **Undo the Start…** lists what goes and what stays, then removes the factory.
+
+You can undo until something left the factory: the first finished task or version, a push, a pull request, a comment, or a
+ticket that was moved. After that the line says that the start can't be undone any more; you can still
+[turn the factory off](/en/guide/software-factory/recovery#turn-the-factory-off).
+
+Undoing removes the folder, the team's copies and the record. Conversations with the team are archived. Your commits,
+branches and tickets stay, and the plan opens again, so you can start once more. If a copy holds changes that are not
+committed, they are saved first and the notice says where: see
+[Uncommitted files](/en/guide/software-factory/recovery#uncommitted-files). What can't be saved is not removed.
 
 ## A new project
 
 Choose **New Factory Project** on the Welcome screen, or **Factory Project** in **File › New Project…**, and say what you
-want built. OpenIDEA makes an empty folder for it and opens it. You get the same review, and nothing is written into the
-folder until you accept it. An agent works out what kind of software it is and turns your sentence into the lines of the goal; without one,
-your sentence is the goal. Accepting also makes the first commit, because every task works in
-its own worktree. For a web app that commit holds a small HTML starter. Other kinds start empty, and the first task sets
-the project up.
+want built. OpenIDEA makes an empty folder for it and opens it. You get a review of the plan, and nothing is written into
+the folder until you choose **Start the Factory**.
+
+An agent works out what kind of software it is and turns your sentence into the lines of the goal; without one, your
+sentence is the goal. Meanwhile the tab says **The Lead is thinking it through**, and **Stop** ends that.
+
+- **What you will be able to do** is the goal in a few lines. The product is tried against exactly these lines at the end, so
+  change them to what you mean under **Show the plan**.
+- **Open questions** have a marked answer, which is used if you skip them.
+- **Change** beside what you hand over, the limits and the team opens each of them.
+- **Files to add** lists what will be written. **Preview** shows the text.
+- There are no cards yet. The Lead writes the first ones from your goal.
+
+**Save and Decide Later** closes the review; open it again from the status bar. It is still there after a
+restart. If it changed since you last read it, accepting is refused and you see the new version.
+
+Accepting also makes the first commit, because every task works in its own worktree. For a web app that commit holds a
+small HTML starter. Other kinds start empty, and the first task sets the project up.
 
 ### A game
 

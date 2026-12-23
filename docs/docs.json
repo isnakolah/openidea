@@ -108,6 +108,7 @@
                   "en/guide/software-factory/server",
                   "en/guide/software-factory/command-line",
                   "en/guide/software-factory/recovery",
+                  "en/guide/software-factory/updating",
                   "en/guide/software-factory/known-limits"
                 ]
               },
@@ -360,6 +361,7 @@
                   "zh/guide/software-factory/server",
                   "zh/guide/software-factory/command-line",
                   "zh/guide/software-factory/recovery",
+                  "zh/guide/software-factory/updating",
                   "zh/guide/software-factory/known-limits"
                 ]
               },

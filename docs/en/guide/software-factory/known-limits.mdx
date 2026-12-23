@@ -3,21 +3,83 @@ title: "Known limits"
 description: "What the software factory can't do yet."
 ---
 
+## Agents and their tools
+
 - **The sandbox doesn't cover everything.** The network stays open, and Swift projects, Copilot and Windows have none. See
-  [Decisions and access](/en/guide/software-factory/decisions).
-- **The factory's own words are English.** What it writes in conversations and decisions is not translated yet.
-- **The record only grows.** Finished tasks, conversations and proof are kept, and no backup of them is made.
-- **Limits hold back new work.** They don't cap a program that is already running.
+  [Decisions and access](/en/guide/software-factory/decisions#what-holds-an-agent-back).
+- **Closed pushing is not a wall.** It stops scripts that call `git push`. A program can still get around it: one that clears
+  its environment or sets Git's settings itself, that spells the address of the remote in another way, or that uses a
+  sign-in on this computer without the `git` program. With Git older than 2.31 pushing is not closed at all. Protect your main
+  branch on the server.
 - **Costs can be incomplete.** Only what an agent reports is counted.
-- **Reading a project** uses GitHub when the `gh` command is signed in, Jira issues that the Git history names, and Azure
-  DevOps work items that pull requests name. Other trackers are not read.
+- **Limits hold back new work.** They don't cap a program that is already running. How much is the IDE and how much the
+  project is close, not exact.
+
+## Commits and secrets
+
+- **A secret can be missed.** OpenIDEA knows the formats of keys, names such as `password` beside a value, and strings that
+  look random. A password that is an ordinary word, a very short one or one that is split over several lines looks like any
+  text.
+- **Not everything is masked.** Values are masked in the commits' diffs, in questions and in what the Committer reads. They
+  are shown as they are in the editor, in diffs that show the whole file, in the Git log, in test logs, in what an agent
+  prints and in what you or an agent types.
+- **What was already pushed is not looked at**, and a secret in a commit of your own that a task started from needs you.
+- **Only whole files** go in or stay out. If you and an agent changed the same file, it counts as yours and stays out.
+- **After the first push** nothing in the commits can be changed or undone. Only new commits can be added.
+- **Only Claude sorts.** Without it, or without a usable answer, a hand-over is one commit, and the plan of **Sort and
+  Commit…** is one commit too.
+- **Files that Git ignores**, and commits made by hand inside one of the factory's temporary copies, are not saved when the
+  copy is removed.
+
+## The task page
+
+- **Undo of a comment deletes it.** Mails that were sent stay sent, and you need the right to delete.
+- **Jira has no threads.** A reply is a new comment that names the person.
+- **An overview can be behind.** While the Lead rewrites it, the page shows the old lines.
+- **Some history is missing.** Approvals have no line of their own, a merge doesn't say who merged, and older tasks lack what
+  was not recorded then.
+- **A file named in a ticket** opens in Jira, not in OpenIDEA.
+
+## Setup and reading
+
+- **Pull requests are opened only in Azure DevOps.** Elsewhere finished work is merged into the branch, or you decide each
+  time.
+- **Reading a project** uses GitHub when the `gh` command is signed in, the pull requests of Azure DevOps with the work items
+  they name, and Jira. A sign-in that exists only in the `az` command is not used. Other trackers are not read.
 - **Past sessions** are read for Claude Code and Codex. For other agents only their dates are known, if at all.
-- **Connected sources** are read again about every 15 minutes, only while the project is open in a window.
+- **Failing tests by name** are known for .NET, Jest, Vitest and Cargo. A command that installs a missing tool is known for .NET.
+- **Connected sources** are read again about every 15 minutes, only while the project is open in a window. Jira and Azure
+  DevOps cards on the board are read every minute.
+
+## Run and build in a worktree
+
+- **Tomcat** is refused, because it deploys only what the project builds.
+- **Debug of a Java application** with the Java language server's debugger is refused, because that debugger knows only the
+  project's files. Running it works, and so does debugging a Maven or Gradle task. There **Evaluate Expression…** and conditions know the
+  project's version of a class, not a member that exists only in the worktree.
+- **A run configuration** with an external tool or **Build Artifacts** before launch is refused.
+- For Tomcat and Java debugging, use the project or open the worktree as a project of its own.
+- **Breakpoints** belong to one copy of a file. Method, field and exception breakpoints name a class and stop in every
+  session. **Attach to Process** without a configuration gets all breakpoints, because nobody knows which copy it runs.
+- **Ports.** A server that ignores the address it is given, or is started by a script with several commands, keeps its own
+  port and can clash with another copy.
+- **Builds outside the IDE** are not seen: only builds that go through OpenIDEA change the mark on the Build button. A
+  percentage is known only for the IDE's own Java build and for Maven with several modules.
+- **Git in a worktree.** Worktrees of a submodule or of a bare repository are refused. Only members of the factory count as
+  agents at work, not another agent you started there yourself. Renaming or moving a file there, or replacing one by pasting,
+  does not ask.
+
+## The factory as a whole
+
+- **Some words are English in every language**: what the agents write in conversations, decisions and commits, and a few
+  messages of the factory.
+- **The record only grows.** Finished tasks, conversations and proof are kept, and no backup of them is made, apart from
+  one copy when OpenIDEA [updates the record](/en/guide/software-factory/updating).
 - **A runner can be missing.** A check that needs a phone-size browser or a game engine this machine doesn't have stays
   not run, and the task waits.
 - **Design program files** such as Figma and Sketch can't be read.
-- **Moving a factory** to another machine is not supported. The files in `.openidea/` travel with the code. Conversations
-  and proof do not.
+- **Moving a factory** to another machine is not supported. The files in `.openidea/` travel with the code if they are in
+  its history. Conversations and proof do not.
 - **On Windows** the command line can't reach a running service.
 - **The command line and the desktop app keep factories apart.** On one computer, `openidea-server factory` doesn't see a
   factory you started in the desktop app's local window. On a server both use the same one.
