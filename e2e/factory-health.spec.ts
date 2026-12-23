@@ -1,91 +1,181 @@
-/** Health of the software factory: what is suggested, agreed to, put off and counted. */
+/** Health in Work › Factory: five numbers, folded suggestions, and what was fixed by itself. */
 import type { Page } from "@playwright/test";
 import { expect, runFromNews, test } from "./fixtures";
 
-async function open(page: Page, screen: string) {
+const SCENES = ["Factory", "FactoryOpen", "FactoryLight", "FactoryApplied", "CommitHealth", "MotionHealth"] as const;
+const EDGE = "Sent back for the same reason";
+const PERMISSION = "Asks you for the same permission";
+const WAITING = "Finished work waits for a Tester";
+
+async function open(page: Page, screen: string, width = 1440) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`${screen}: ${e.stack ?? e.message}`));
+  // Without motion no copy of a row on its way is in the page.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width, height: 900 });
   await page.goto(`/?factory=${screen}`);
   await expect(page.locator("html[data-factory-scene=open]")).toBeAttached({ timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "Health", level: 1 })).toBeVisible();
+  await expect(part(page, "The Lead suggests")).toBeVisible();
   return () => expect(errors, "uncaught page errors").toEqual([]);
 }
 
 const part = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
-const row = (page: Page, name: string) => page.getByRole("article", { name, exact: true });
+const heading = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const row = (page: Page, name: string) => page.locator("li[data-row]").filter({ has: heading(page, name) });
+const tiles = (page: Page) => page.locator("[data-tile]");
 
-test("a suggestion is agreed to and stands in effect, and Undo brings it back", async ({ page }) => {
-  const done = await open(page, "Health");
-  await expect(part(page, "The Lead suggests").getByRole("article")).toHaveCount(3);
-  await row(page, "Sent back for the same reason").getByRole("button", { name: "Add the Check" }).click();
-  await expect(part(page, "The Lead suggests").getByRole("article")).toHaveCount(2);
-  const rule = part(page, "In effect, and what it changed").getByRole("article").first();
-  await expect(rule).toContainText("Tested at each edge of a range it changes");
-  await expect(rule).toContainText("4 of 9");
-  await runFromNews(page, /./, "Undo");
-  await expect(row(page, "Sent back for the same reason")).toBeVisible();
+/** What of the page is wider than its place, or cut without an ellipsis. */
+const cut = (page: Page) =>
+  page.getByRole("heading", { name: "Health", level: 1 }).evaluate((h) => {
+    const frame = h.closest("[data-mo-page]")!;
+    const edge = frame.getBoundingClientRect().right;
+    const clipped = (el: Element) => {
+      for (let at = el.parentElement; at && at !== frame; at = at.parentElement)
+        if (getComputedStyle(at).overflowX !== "visible") return true;
+      return false;
+    };
+    const shown = (el: Element) => el.getClientRects().length > 0 && !el.closest("[aria-hidden=true]");
+    const wide = [...frame.querySelectorAll<HTMLElement>("*")].filter(
+      (el) => shown(el) && !clipped(el) && el.getBoundingClientRect().right > edge + 1,
+    );
+    const buttons = [...frame.querySelectorAll<HTMLElement>("li[data-row] button")].filter(
+      (el) => shown(el) && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== "ellipsis",
+    );
+    return [...wide, ...buttons].map((el) => `${el.tagName} ${el.className} ${el.textContent?.slice(0, 40)}`);
+  });
+
+for (const screen of SCENES)
+  for (const width of [1440, 1100, 900])
+    test(`${screen} fits ${width} pixels`, async ({ page }) => {
+      const done = await open(page, screen, width);
+      await expect(tiles(page)).toHaveCount(5);
+      expect(await cut(page)).toEqual([]);
+      const heights = await page
+        .locator("li[data-row] button[aria-expanded=false]:not([aria-haspopup])")
+        .evaluateAll((all) => all.map((b) => b.closest("li")!.getBoundingClientRect().height));
+      expect(heights.length).toBeGreaterThan(0);
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(46);
+      done();
+    });
+
+test("the numbers stand in one strip with bars of four pixels", async ({ page }) => {
+  const done = await open(page, "Factory");
+  const tops = await tiles(page).evaluateAll((all) => all.map((t) => Math.round(t.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  const bars = await tiles(page)
+    .first()
+    .locator("i[data-state]")
+    .evaluateAll((all) => all.map((b) => b.getBoundingClientRect()).map(({ width, height }) => ({ width, height })));
+  expect(bars).toHaveLength(7);
+  expect(bars.every((b) => b.width === 4 && b.height <= 18)).toBe(true);
+  await expect(tiles(page).filter({ hasText: "Sent back" })).toContainText(/\d+ of \d+/);
+  done();
+});
+
+test("the whole row opens, and one at a time", async ({ page }) => {
+  const done = await open(page, "Factory");
+  await expect(page.locator("li[data-row] button[aria-expanded=true]")).toHaveCount(0);
+  // Its second line, away from every button.
+  await row(page, EDGE).click({ position: { x: 60, y: 34 } });
+  await expect(heading(page, EDGE)).toHaveAttribute("aria-expanded", "true");
+  await expect(row(page, EDGE)).toContainText("Adds a check to every new task");
+  await expect(row(page, EDGE)).toContainText("From the record:");
+  await heading(page, PERMISSION).click();
+  await expect(heading(page, EDGE)).toHaveAttribute("aria-expanded", "false");
+  await expect(row(page, PERMISSION)).toContainText("Changes a permission");
+  done();
+});
+
+test("an open suggestion shows all of its record when asked", async ({ page }) => {
+  const done = await open(page, "FactoryOpen");
+  await expect(heading(page, EDGE)).toHaveAttribute("aria-expanded", "true");
+  const record = row(page, EDGE).getByRole("group", { name: "From the record" });
+  await expect(record.getByRole("listitem")).toHaveCount(3);
+  await record.getByRole("button", { name: /^Show All/ }).click();
+  await expect(record.getByRole("listitem")).toHaveCount(4);
+  done();
+});
+
+test("a check is added and taken back from the keyboard", async ({ page }) => {
+  const done = await open(page, "Factory");
+  await heading(page, EDGE).focus();
+  await page.keyboard.press("Enter");
+  await expect(heading(page, EDGE)).toHaveAttribute("aria-expanded", "true");
+  await row(page, EDGE).getByRole("button", { name: "Add the Check" }).press("Enter");
+  await expect(row(page, EDGE)).toHaveCount(0);
+  await expect(heading(page, PERMISSION)).toBeFocused();
+  await runFromNews(page, "The check is in every new task.", "Undo");
+  await expect(row(page, EDGE)).toBeVisible();
+  await expect(heading(page, EDGE)).toHaveAttribute("aria-expanded", "false");
+  done();
+});
+
+test("what is put off waits at the end and comes back", async ({ page }) => {
+  const done = await open(page, "Factory");
+  await heading(page, WAITING).press("Enter");
+  await row(page, WAITING).getByRole("button", { name: "Not Now" }).press("Enter");
+  const last = part(page, "The Lead suggests").locator("li[data-row]").last();
+  await expect(last).toContainText("Put off.");
+  await expect(last).toContainText(WAITING);
+  await last.getByRole("button", { name: "Bring Back" }).press("Enter");
+  await expect(row(page, WAITING)).not.toContainText("Put off.");
+  done();
+});
+
+test("the key that writes to the Lead asks about the row", async ({ page }) => {
+  const done = await open(page, "Factory");
+  await heading(page, EDGE).focus();
+  await page.keyboard.press("ControlOrMeta+l");
+  await expect(page.locator("#factory-health-box")).toBeFocused();
+  await page.getByRole("button", { name: `More: ${PERMISSION}` }).click();
+  await page.getByRole("menuitem", { name: /^Ask the Lead About It/ }).click();
+  await expect(page.locator("#factory-health-box")).toBeFocused();
   done();
 });
 
 test("Show the Tasks opens them as a filtered board", async ({ page }) => {
-  const done = await open(page, "Health");
-  await row(page, "Asks you for the same permission").getByRole("button", { name: "Show the Tasks" }).click();
+  const done = await open(page, "Factory");
+  await page.getByRole("button", { name: `More: ${PERMISSION}` }).click();
+  await page.getByRole("menuitem", { name: "Show the Tasks" }).click();
   const cards = page.locator("[data-card]");
   await expect(cards).toHaveCount(3);
-  await page.getByRole("button", { name: /^Filter/ }).click();
-  await page.getByRole("menu").getByText("Clear Filter", { exact: true }).click();
-  await expect.poll(() => cards.count()).toBeGreaterThan(3);
   done();
 });
 
-test("what is removed can be put back, and the focus stays on the page", async ({ page }) => {
-  const done = await open(page, "HealthApplied");
-  const lint = row(page, "Run the linter before handing over");
-  await lint.getByRole("button", { name: "Remove" }).press("Enter");
-  await expect(lint).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "In effect, and what it changed" })).toBeFocused();
-  await runFromNews(page, "Removed", "Undo");
-  await expect(lint).toBeVisible();
-  const repairs = part(page, "Fixed by itself").getByRole("article");
-  await page.getByRole("button", { name: "Stop Doing That" }).press("Enter");
-  await expect(repairs).toHaveCount(1);
-  // The Notifications window is open now, so the next one is not told as news.
-  await expect(page.getByText("Nobody is told this any more.")).toBeVisible();
-  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
-  await expect(repairs).toHaveCount(2);
+test("what it does by itself is stopped and started again", async ({ page }) => {
+  const done = await open(page, "FactoryLight");
+  const stop = part(page, "Fixed by itself").getByRole("button", { name: "Stop Doing That" });
+  await expect(stop).toHaveCount(1);
+  await stop.press("Enter");
+  await expect(stop).toHaveCount(0);
+  await runFromNews(page, "Stopped. Nobody is told this any more.", "Undo");
+  await expect(stop).toHaveCount(1);
   done();
 });
 
-test("what is put off waits below and comes back, from the keyboard", async ({ page }) => {
-  const done = await open(page, "Health");
-  const wait = row(page, "Finished work waits for a Tester");
-  await wait.getByRole("button", { name: "Not Now" }).press("Enter");
-  await expect(part(page, "Put off").getByRole("article")).toHaveCount(1);
-  await expect(page.getByRole("heading", { name: "The Lead suggests" })).toBeFocused();
-  await part(page, "Put off").getByRole("button", { name: "Bring Back" }).press("Enter");
-  await expect(part(page, "Put off")).toHaveCount(0);
-  await expect(part(page, "The Lead suggests").getByRole("article")).toHaveCount(3);
+test("what was agreed to is in effect", async ({ page }) => {
+  const done = await open(page, "FactoryApplied");
+  await expect(row(page, EDGE)).toHaveCount(0);
+  await expect(part(page, "In effect")).toBeVisible();
   done();
 });
 
-test("the numbers are read for another time", async ({ page }) => {
-  const done = await open(page, "HealthApplied");
-  await expect(part(page, "The Lead suggests").getByRole("article")).toHaveCount(1);
-  const range = page.getByRole("button", { name: /^This week/ });
-  await range.focus();
-  await page.keyboard.press("Enter");
-  await page.getByRole("menu").getByText("Last Four Weeks", { exact: true }).click();
-  await expect(page.getByRole("button", { name: /^Last four weeks/ })).toBeVisible();
+test("what is left out of every commit goes into .gitignore", async ({ page }) => {
+  const done = await open(page, "CommitHealth");
+  const ignored = row(page, "Left out of every commit");
+  await expect(ignored).toContainText("test-results/");
+  await ignored.getByRole("button", { name: "Add to .gitignore" }).click();
+  await expect(ignored).toHaveCount(0);
+  await runFromNews(page, "test-results/ goes into .gitignore with the next task.", "Undo");
+  await expect(ignored).toBeVisible();
   done();
 });
 
-test("Health fits a narrow window", async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 600 });
-  const done = await open(page, "Health");
-  const wide = await page.getByRole("heading", { name: "Health", level: 1 }).evaluate((h) => {
-    const scroller = h.closest("header")!.parentElement!.parentElement!;
-    return scroller.scrollWidth > scroller.clientWidth;
-  });
-  expect(wide).toBe(false);
+test("the numbers are read for today", async ({ page }) => {
+  const done = await open(page, "Factory");
+  await page.getByRole("button", { name: "Last 7 days" }).press("Enter");
+  await page.getByRole("menuitemcheckbox", { name: "Today" }).click();
+  await expect(page.getByRole("button", { name: "Today", exact: true })).toBeVisible();
   done();
 });

@@ -6,11 +6,20 @@ const SCREENS = {
   board:
     "Main LightBoard BoardDone BoardUpdates Empty Loading NoMatch Paused Board BoardDark BoardEmpty BoardLong FirstBoard Briefing PlanTalk Morning TeamView Routing LeadOffline Decisions3 SessionCard Outside TurnedOff Closed",
   task: "AllLive TaskPlanned TaskBuilding TaskFailed Task TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone Permission Stuck Merge TicketHanded TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
-  setup: "Welcome NewFactory Enable Rebuild Activation HostChoice QuipuLinked",
+  setup: "Welcome NewFactory Activation HostChoice QuipuLinked",
   manage:
     "Sources MissingRunner Cli Resources Limits LimitsFull Usage Memory ManualEdits Restore Resume Reconnect Retro GoalMet GrantLedger Delegation SkillsView SkillUpdate KindsTwo",
   design: "DesignStart DesignBook DesignChange DesignChoose Design DesignChosen DesignBuilt",
   game: "CoinBoard CoinTask CoinReturn CoinPin CoinRound CoinRestore",
+  onePage:
+    "TaskReword TaskChat TaskChatWriting TaskChatAnswer TaskChatJira TaskTicket TaskTable TaskComment TaskHistoryJira TaskLight TaskNarrow TaskNarrowDetails TicketNew TicketFollowed FactoryBoard Notice NoticeWarn NoticeError NoticeLight NoticeNarrow",
+  commit:
+    "CommitAsk CommitClean CommitLeft CommitLeftLight CommitOwn CommitOwnPlan CommitRules CommitSecret CommitTask CommitTeam CommitWork",
+  motion: "MotionAsk MotionChat MotionAttach MotionStory MotionBoard MotionHand MotionTicket MotionLead",
+  factory:
+    "Factory FactoryOpen FactoryLight FactoryApplied FactoryRules FactoryRulesLight FactoryManyRules FactoryAsk FactoryProposal FactoryProposalLight FactoryNewRule FactoryReword FactoryLimits FactoryLimitsNarrow FactoryLimitsEdit FactoryLimitsLight FactoryFull FactoryTeam FactoryTeamEdit FactoryAccess FactoryCleanUp FactoryUpgraded CommitHealth MotionHealth MotionHealthAsk",
+  setupPage:
+    "SetupFind SetupSettings SetupStart SetupReading SetupReady SetupReadyLight SetupCard SetupStarted SetupUndoLight SetupNoGit SetupRemote SetupTool SetupFailing SetupNothing SetupNarrow",
 };
 
 async function open(page: Page, screen: string) {

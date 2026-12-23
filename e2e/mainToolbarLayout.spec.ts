@@ -149,3 +149,74 @@ test("the main toolbar compresses long labels before a short branch name", async
   await page.setViewportSize({ width: 1150, height: 620 });
   await expect.poll(() => Promise.all(labels.map(width))).toEqual(expanded);
 });
+
+test("with a factory the branch gives way first, then the long labels", async ({ workbench: page }) => {
+  const branchName = "feature/closing-hours";
+  await page.evaluate(async (branchName) => {
+    const places = "/src/workbench/contributions/workPlaces.ts";
+    const project = "/src/platform/project.ts";
+    const vcs = "/src/features/vcs/store.ts";
+    const { publishWorkPlaces } = await import(/* @vite-ignore */ places);
+    const { useProject } = await import(/* @vite-ignore */ project);
+    const { useVcs } = await import(/* @vite-ignore */ vcs);
+    const { branch } = useVcs.getState();
+    useVcs.setState({ branch: { ...branch, head: branchName } });
+    const { root, name } = useProject.getState().project;
+    const orders = { id: "project", root, ref: name, title: name, branch: branchName, task: null, order: 0 };
+    publishWorkPlaces({ factory: true, tab: null, places: [{ ...orders, isProject: true }] });
+  }, branchName);
+  const toolbar = page.locator("header").first();
+  const place = toolbar.locator("[data-work-place]");
+  await expect(place).toBeVisible();
+  const cut = (text: string) =>
+    toolbar
+      .getByText(text, { exact: true })
+      .first()
+      .evaluate((element) => {
+        const label = element.closest("[data-toolbar-label]")!;
+        return label.scrollWidth - label.clientWidth;
+      });
+  const branchWidth = () =>
+    toolbar.locator("[data-branches-widget]").evaluate((button) => button.getBoundingClientRect().width);
+
+  await page.setViewportSize({ width: 1650, height: 620 });
+  await expect.poll(() => cut(branchName)).toBe(0);
+  await expect.poll(() => cut(projectName)).toBe(0);
+  const full = await branchWidth();
+
+  const seen = { branchAlone: false, both: false };
+  for (let width = 1240; width >= 880; width -= 40) {
+    await page.setViewportSize({ width, height: 620 });
+    // The other labels are only short once the branch is at its least.
+    await expect(async () => {
+      const [branch, project] = [await branchWidth(), await cut(projectName)];
+      expect(branch).toBeGreaterThanOrEqual(63);
+      if (project > 1) expect(branch).toBeLessThanOrEqual(66);
+      seen.branchAlone ||= project === 0 && branch < full - 1;
+      seen.both ||= project > 1;
+    }).toPass({ timeout: 3000 });
+  }
+  expect(seen).toEqual({ branchAlone: true, both: true });
+
+  for (const width of [860, 480, 400]) {
+    await page.setViewportSize({ width, height: 620 });
+    await expect(place).toBeVisible();
+    await expect(toolbar.locator("[data-run-control]")).toBeVisible();
+    await expect
+      .poll(() =>
+        toolbar.locator("button:visible").evaluateAll((buttons) => {
+          const boxes = buttons
+            .map((button) => button.getBoundingClientRect())
+            .filter((box) => box.width > 0)
+            .sort((a, b) => a.left - b.left);
+          return boxes.filter((box, i) => box.right > innerWidth || box.left < (boxes[i - 1]?.right ?? 0) - 1).length;
+        }),
+      )
+      .toBe(0);
+  }
+
+  // Everything comes back.
+  await page.setViewportSize({ width: 1650, height: 620 });
+  await expect.poll(branchWidth).toBeCloseTo(full, 0);
+  await expect.poll(() => cut(projectName)).toBe(0);
+});

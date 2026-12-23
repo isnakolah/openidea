@@ -28,6 +28,12 @@ test("shows a notification in the status bar of a narrow window, its actions in 
   const item = (await news.boundingBox())!;
   expect(item.y).toBeGreaterThanOrEqual(bar.y);
   expect(item.x + item.width).toBeLessThanOrEqual(bar.x + bar.width);
+  // A long action gives way too where the bar has no room for it; ✕ stays whole.
+  const inline = (await news.getByRole("button", { name: action, exact: true }).boundingBox())!;
+  const dismiss = (await news.getByRole("button", { name: "Dismiss" }).boundingBox())!;
+  expect(inline.width).toBeGreaterThan(0);
+  expect(dismiss.x).toBeGreaterThanOrEqual(inline.x + inline.width);
+  expect(dismiss.x + dismiss.width).toBeLessThanOrEqual(item.x + item.width);
 
   // Nothing opens over the editor on hover; a click opens the Notifications window, whose entry
   // shows the whole message and the actions, which fit its width.

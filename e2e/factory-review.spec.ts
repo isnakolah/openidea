@@ -76,7 +76,7 @@ test("a deleted comment hands the keyboard to its neighbour", async ({ page }) =
   const done = await open(page, "ReviewSent");
   await page
     .locator("[data-thread='pr:8790:312:1']")
-    .getByRole("button", { name: "More for This Comment" })
+    .getByRole("button", { name: "More About This Comment" })
     .press("Enter");
   await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
@@ -123,7 +123,8 @@ test("a reply waits under its thread until it is posted", async ({ page }) => {
   // It is the person's own review: nobody of the team reads it first.
   await expect(waits).not.toContainText("Lead");
   await expect(merge(page)).toHaveText("3 comments open");
-  await waits.getByRole("button", { name: "Post and Resolve" }).click();
+  await waits.getByRole("button", { name: "More for This Reply" }).click();
+  await page.getByRole("menuitem", { name: "Post and Resolve" }).click();
   await expect(waits).toHaveCount(0);
   await expect(answered).toHaveAttribute("data-state", "resolved");
   await expect(answered).toContainText("Thanks, that will do.");

@@ -44,6 +44,7 @@ export default defineConfig({
         "keptTabSpinner.spec.ts",
         "mobileAgentTasks.spec.ts",
         "mobileWorkspaces.spec.ts",
+        "motion.spec.ts",
         "runConfigScrollbarGutter.spec.ts",
       ],
       use: { ...devices["Desktop Safari"], viewport: { width: 1400, height: 900 } },
