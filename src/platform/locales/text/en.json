@@ -9498,7 +9498,6 @@
   "Back to the task": "Back to the task",
   "The task works in its own worktree, {path}.": "The task works in its own worktree, {path}.",
   "The task works in its own worktree, {path}, on {branch}.": "The task works in its own worktree, {path}, on {branch}.",
-  "The files of #{front}: {path}": "The files of #{front}: {path}",
   "{branch} changed the same lines as this task, {age} ago.": "{branch} changed the same lines as this task, {age} ago.",
   "Which ones stay?": "Which ones stay?",
   "The Builder is bringing both together.": "The Builder is bringing both together.",

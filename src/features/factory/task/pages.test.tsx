@@ -65,7 +65,7 @@ beforeEach(() => {
   world.place = false;
   world.diff.mockResolvedValue(patchAToB);
   useFactory.setState(useFactory.getInitialState(), true);
-  usePlace.setState({ from: null, show: null, land: null, front: null });
+  usePlace.setState({ from: null, show: null, land: null });
 });
 
 describe("what changed", () => {

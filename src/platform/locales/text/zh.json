@@ -14885,7 +14885,6 @@
   "Back to the task": "返回任务",
   "The task works in its own worktree, {path}.": "任务在自己的工作树 {path} 中进行。",
   "The task works in its own worktree, {path}, on {branch}.": "任务在自己的工作树 {path} 中进行，分支为 {branch}。",
-  "The files of #{front}: {path}": "#{front} 的文件：{path}",
   "{branch} changed the same lines as this task, {age} ago.": "{age}前，{branch} 更改了与此任务相同的行。",
   "Which ones stay?": "保留哪些？",
   "The Builder is bringing both together.": "构建者正在合并两者。",
