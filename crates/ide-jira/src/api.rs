@@ -1,6 +1,7 @@
 //! One async function per Jira endpoint the IDE uses. `transition`, `update_fields`,
 //! `add_comment` and `watch` write:
-//! callers run them only from a user's click.
+//! callers run them only from a user's click. `transition` also runs on the user's own order to the
+//! factory's Lead.
 
 use crate::client::JiraClient;
 use crate::dossier::{self, JiraComment, JiraDossier};
@@ -208,8 +209,15 @@ pub fn pick_transition<'a>(list: &'a [JiraTransition], target: &str) -> Option<&
         .or_else(|| list.iter().find(|t| t.name.eq_ignore_ascii_case(target)))
 }
 
+/// The name of the issue's status now.
+pub async fn status(client: &JiraClient, key: &str, cancel: &CancellationToken) -> IdeResult<String> {
+    let key = normalize_issue_key(key)?;
+    let current: Value = client.get(&["issue", &key], &[("fields", "status".to_owned())], cancel).await?;
+    Ok(current.pointer("/fields/status/name").and_then(Value::as_str).unwrap_or_default().to_owned())
+}
+
 /// Moves the issue to `target` (a transition id or name, or a status name). Does nothing when it
-/// is in that status already. Writes to Jira: only from a user's click.
+/// is in that status already. Writes to Jira: only from a user's click or their own order.
 pub async fn transition(
     client: &JiraClient,
     key: &str,
@@ -217,8 +225,7 @@ pub async fn transition(
     cancel: &CancellationToken,
 ) -> IdeResult<JiraTransitionOutcome> {
     let key = normalize_issue_key(key)?;
-    let current: Value = client.get(&["issue", &key], &[("fields", "status".to_owned())], cancel).await?;
-    let status = current.pointer("/fields/status/name").and_then(Value::as_str).unwrap_or_default().to_owned();
+    let status = status(client, &key, cancel).await?;
     if status.eq_ignore_ascii_case(target.trim()) {
         return Ok(JiraTransitionOutcome { moved: false, status, transition: None });
     }

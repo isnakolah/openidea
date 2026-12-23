@@ -5,6 +5,7 @@
 //!
 //! Reads go through any caller; writes (`api::transition`, `api::update_fields`,
 //! `api::add_comment`, `api::watch`) are meant to run only from a user's click, never from an agent tool.
+//! One exception: `api::transition` also runs when the user told the factory's Lead to move a ticket.
 
 pub mod activity;
 pub mod api;
