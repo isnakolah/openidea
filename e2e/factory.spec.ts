@@ -5,21 +5,26 @@ import { agentList, expect, test } from "./fixtures";
 const SCREENS = {
   board:
     "Main LightBoard BoardDone BoardUpdates Empty Loading NoMatch Paused Board BoardDark BoardEmpty BoardLong FirstBoard Briefing PlanTalk Morning TeamView Routing LeadOffline Decisions3 SessionCard Outside TurnedOff Closed",
-  task: "AllLive TaskPlanned TaskBuilding TaskFailed Task TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone Permission Stuck Merge TicketHanded TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
-  setup: "Welcome NewFactory Activation HostChoice QuipuLinked",
+  browser: "BrowserLight BrowserEmptyLight",
+  task: "AllLive AllLiveDark TaskPlanned TaskBuilding TaskFailed Task TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone Permission Stuck Merge TicketHanded TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
+  setup: "Welcome NewFactory Activation QuipuLinked",
   manage:
     "Sources MissingRunner Cli Resources Limits LimitsFull Usage Memory ManualEdits Restore Resume Reconnect Retro GoalMet GrantLedger Delegation SkillsView SkillUpdate KindsTwo",
-  design: "DesignStart DesignBook DesignChange DesignChoose Design DesignChosen DesignBuilt",
+  activity:
+    "ActivityFailedLight ActivityPermissionLight ActivityHandoverLight CommentsDark CommentsReplyLight CommentsSentDark CommentsWriteLight CommentsResolvedLight CommentsLongLight StandupTask",
+  design:
+    "DesignStart DesignBook DesignBookDark DesignChange DesignChangeDark DesignChoose DesignChooseDark Design DesignChosen DesignChosenLight DesignBuilt DesignBuiltDark DesignDiffersDark",
   game: "CoinBoard CoinTask CoinReturn CoinPin CoinRound CoinRestore",
   onePage:
-    "TaskReword TaskChat TaskChatWriting TaskChatAnswer TaskChatJira TaskTicket TaskTable TaskComment TaskHistoryJira TaskLight TaskNarrow TaskNarrowDetails TicketNew TicketFollowed FactoryBoard Notice NoticeWarn NoticeError NoticeLight NoticeNarrow",
+    "TaskReword TaskChat TaskChatWriting TaskChatAnswer TaskChatJira TaskTicket TaskTable TaskComment TaskHistoryJira TaskLight TaskNarrow TaskNarrowDetails TicketNew TicketFollowed TicketWork TicketWorkLight FactoryBoard Notice NoticeWarn NoticeError NoticeLight NoticeNarrow",
   commit:
     "CommitAsk CommitClean CommitLeft CommitLeftLight CommitOwn CommitOwnPlan CommitRules CommitSecret CommitTask CommitTeam CommitWork",
   motion: "MotionAsk MotionChat MotionAttach MotionStory MotionBoard MotionHand MotionTicket MotionLead",
   factory:
-    "Factory FactoryOpen FactoryLight FactoryApplied FactoryRules FactoryRulesLight FactoryManyRules FactoryAsk FactoryProposal FactoryProposalLight FactoryNewRule FactoryReword FactoryLimits FactoryLimitsNarrow FactoryLimitsEdit FactoryLimitsLight FactoryFull FactoryTeam FactoryTeamEdit FactoryAccess FactoryCleanUp FactoryUpgraded CommitHealth MotionHealth MotionHealthAsk",
+    "Health Factory FactoryOpen FactoryLight FactoryApplied FactoryRules FactoryRulesLight FactoryManyRules FactoryAsk FactoryProposal FactoryProposalLight FactoryNewRule FactoryUnsaved FactoryUnsavedNarrow FactoryReword FactoryLimits FactoryLimitsNarrow FactoryLimitsEdit FactoryLimitsLight FactoryFull FactoryTeam FactoryTeamEdit FactoryAccess FactoryCleanUp FactoryUpgraded CommitHealth MotionHealth MotionHealthAsk",
+  run: "RunBoard RunTask RunTaskLight RunPlaces RunNarrow RunOpen RunOpenLight RunTaken RunWaits BuildRunning BuildFailed BuildFailedLight MotionRun",
   setupPage:
-    "SetupFind SetupSettings SetupStart SetupReading SetupReady SetupReadyLight SetupCard SetupStarted SetupUndoLight SetupNoGit SetupRemote SetupTool SetupFailing SetupNothing SetupNarrow",
+    "SetupFind SetupSettings SetupStart SetupReading SetupReady SetupReadyLight SetupCard SetupStarted SetupUndoLight SetupNoGit SetupPlanNoGit SetupRemote SetupTool SetupFailing SetupNothing SetupNarrow",
 };
 
 async function open(page: Page, screen: string) {
@@ -92,7 +97,7 @@ test("back to the board, and a card opens its task from the keyboard", async ({ 
   await page.keyboard.press("Enter");
   await expect(card).toBeHidden();
   await expect(page.getByRole("heading", { name: "Finish mobile checkout", exact: true })).toBeVisible();
-  await expect(page.getByText("4 of 6, 1 failed")).toBeVisible();
+  await expect(page.getByText("4 of 6 pass, 1 failed")).toBeVisible();
   // The one conversation stays, and the list behind its title has the task picked.
   await expect(conversation(page, "Lead")).toBeVisible();
   await page.locator("[data-toolwindow=agents]").getByRole("button", { name: /^Lead/ }).click();

@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 const SCREENS =
-  "Comments CommentsReply CommentsSent CommentsWrite CommentsResolved ActivityFailed ActivityPermission ActivityHandover";
+  "Comments CommentsReply CommentsSent CommentsWrite CommentsResolved CommentsLong ActivityFailed ActivityPermission ActivityHandover";
 
 /** Designed in Islands Light; the others open dark. */
 const LIGHT = new Set(["Comments", "CommentsSent"]);
@@ -79,6 +79,97 @@ test.describe("at rest", () => {
     done();
   });
 
+  test("another tab, filter or order leaves the header where it is", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    const done = await open(page, "Task");
+    const scroller = page.locator("[data-task-scroll]");
+    // The end of the page, where a shorter list would pull everything down.
+    for (const down of [1, 0.6]) {
+      // oxlint-disable-next-line no-await-in-loop -- one page
+      await scroller.evaluate((el, part) => el.scrollTo(0, (el.scrollHeight - el.clientHeight) * part), down);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      const was = (await tab(page, /^All/).boundingBox())!.y;
+      for (const name of [/^Comments/, /^History/, /^Team/, /^All/]) {
+        // oxlint-disable-next-line no-await-in-loop -- as above
+        await tab(page, name).click();
+        // oxlint-disable-next-line no-await-in-loop -- what moves has done so by then
+        await page.waitForTimeout(700);
+        // oxlint-disable-next-line no-await-in-loop -- as above
+        expect(Math.abs((await tab(page, name).boundingBox())!.y - was)).toBeLessThanOrEqual(1);
+      }
+    }
+    done();
+  });
+
+  test("work from before is told, and nothing moves while the list is turned over", async ({ page }) => {
+    const done = await open(page, "TicketWork", 1440, 700);
+    const list = activity(page);
+    await expect(list.getByRole("button", { name: "6 changes" })).toHaveAttribute("aria-expanded", "true");
+    for (const text of [
+      "Conversation Sum refunds per shop",
+      "Pull request 8655 Opened",
+      "Pull request 8655 Changes asked for",
+      "Pull request 8655 Approved",
+      "Pull request 8655 Merged into main",
+      "Moved from Sprint 29, Sprint 30 to Sprint 31",
+      "Six things about how the reason is kept:",
+      "refunds.ts:58",
+    ])
+      // oxlint-disable-next-line no-await-in-loop -- one page
+      await expect(
+        list
+          .getByText(text, { exact: false })
+          .or(rows(page).filter({ hasText: text }))
+          .first(),
+      ).toBeVisible();
+    await expect(list.getByRole("button", { name: "Show All", exact: true })).not.toHaveCount(0);
+    const commits = list.getByRole("button", { name: /^4 commits on/ });
+    await commits.press("Enter");
+    await expect(list.getByRole("button", { name: /^Leave out what a guest cancelled/ })).toBeVisible();
+
+    const scroller = page.locator("[data-task-scroll]");
+    const head = list.locator("header").first();
+    const top = async () => (await head.boundingBox())!.y;
+    /** The first row under the header, and where it stands. */
+    const read = () =>
+      list.evaluate((el) => {
+        const edge = el.querySelector("header")!.getBoundingClientRect().bottom;
+        const row = [...el.querySelectorAll<HTMLElement>("[data-row]")].find(
+          (r) => r.getBoundingClientRect().bottom > edge + 1,
+        )!;
+        return { key: row.dataset.key, top: Math.round(row.getBoundingClientRect().top) };
+      });
+    const turns = [
+      () => tab(page, /^Comments/).click(),
+      () => tab(page, /^History/).click(),
+      () => tab(page, /^All/).click(),
+      () => list.getByRole("button", { name: "Newest First" }).click(),
+      () => list.getByRole("button", { name: "Oldest First" }).click(),
+    ];
+    // Above the list, in its middle, at its end.
+    for (const down of [0.2, 0.6, 1]) {
+      // oxlint-disable-next-line no-await-in-loop -- one page
+      await scroller.evaluate((el, part) => el.scrollTo(0, (el.scrollHeight - el.clientHeight) * part), down);
+      // oxlint-disable-next-line no-await-in-loop -- what kept room gives it back
+      await page.waitForTimeout(300);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      const [was, reading] = [await top(), await read()];
+      for (const turn of turns) {
+        // oxlint-disable-next-line no-await-in-loop -- as above
+        await turn();
+        // oxlint-disable-next-line no-await-in-loop -- longer than anything takes to settle
+        await page.waitForTimeout(700);
+        // oxlint-disable-next-line no-await-in-loop -- as above
+        expect(Math.abs((await top()) - was)).toBeLessThan(1);
+      }
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      const now = await read();
+      expect(now.key).toBe(reading.key);
+      expect(Math.abs(now.top - reading.top)).toBeLessThanOrEqual(1);
+    }
+    done();
+  });
+
   test("a question is answered with the keyboard, and says so afterwards", async ({ page }) => {
     const done = await open(page, "Task");
     const answer = question(page).getByRole("button", { name: "Add It" });
@@ -117,11 +208,11 @@ test.describe("at rest", () => {
     await expect(rows(page)).toHaveCount(await said(page, /^History/));
     await expect(activity(page).getByRole("separator")).not.toHaveCount(0);
     const heights = await rows(page).evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
-    expect(new Set(heights)).toEqual(new Set([26]));
+    expect(new Set(heights)).toEqual(new Set([24]));
     const first = await rows(page).first().textContent();
     await activity(page).getByRole("button", { name: "Newest First" }).click();
     await expect(rows(page).last()).toHaveText(first!);
-    await expect(rows(page).first()).toContainText("Ida Holm created the ticket");
+    await expect(rows(page).first()).toContainText("Ticket created");
     done();
   });
 

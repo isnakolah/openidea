@@ -2,6 +2,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
+test.use({ reducedMotion: "no-preference" });
+
 interface Played {
   moves: boolean;
   duration: number;

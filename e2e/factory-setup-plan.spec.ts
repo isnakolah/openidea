@@ -151,7 +151,7 @@ test("leaving the failing tests takes their repair out of the plan", async ({ pa
 
 test("without open work the Lead asks, and the person's own words make the first card", async ({ page }) => {
   const done = await open(page, "SetupNothing");
-  await expect(board(page)).toContainText("Nothing is planned. Tell the Lead what should come first.");
+  await expect(board(page)).toContainText("Nothing is planned.");
   await expect(lead(page)).toContainText("What should come first?");
   const box = lead(page).getByRole("textbox", { name: "Message", exact: true });
   await box.click();

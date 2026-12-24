@@ -2,6 +2,9 @@
 import type { Locator } from "@playwright/test";
 import { expect, openFromTree, stubDesktop, test } from "./fixtures";
 
+// Reduced motion turns a spinner once.
+test.use({ reducedMotion: "no-preference" });
+
 /** How many of the element's own animations are running. */
 const running = (target: Locator) => () =>
   target.evaluate((el) => el.getAnimations().filter((a) => a.playState === "running").length);
