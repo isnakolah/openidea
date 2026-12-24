@@ -16,6 +16,7 @@ import type { FactorySnapshot } from "@/platform/ipc";
 import { CountText, Icon, IconButton, mo, MotionGroup, tooltipAttrs } from "@/ui";
 import { FactoryRow } from "../shared/ui";
 import { useFactory } from "../store";
+import { changedSections, useDrafts } from "./drafts";
 import { iconOfSection, SECTIONS, tipOfSection, titleOfSection, type SectionCount, type SectionId } from "./sections";
 import { showPopup, showSection, useSection } from "./state";
 import styles from "./FactoryView.module.css";
@@ -69,6 +70,7 @@ function SectionList({ factory, section, rail }: { factory: FactorySnapshot; sec
   const tx = useTx();
   const views = useViews();
   const list = useRef<HTMLElement>(null);
+  const changed = useDrafts((drafts) => changedSections(drafts).join());
   const move = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     const at = SECTIONS.indexOf(section);
@@ -89,6 +91,8 @@ function SectionList({ factory, section, rail }: { factory: FactorySnapshot; sec
           const count = views[id]?.count?.(factory);
           const tip = views[id]?.tip?.(factory) ?? tipOfSection(id, factory);
           const more = tip === title ? undefined : tip;
+          const unsaved = changed.split(",").includes(id);
+          const lines = [rail && more ? `${title}\n${more}` : tip, unsaved && tx("Unsaved changes")];
           return (
             <button
               key={id}
@@ -98,11 +102,13 @@ function SectionList({ factory, section, rail }: { factory: FactorySnapshot; sec
               aria-current={id === section ? "page" : undefined}
               aria-description={more}
               onClick={() => showSection(id)}
-              {...tooltipAttrs(rail && more ? `${title}\n${more}` : tip, undefined, true)}
+              {...tooltipAttrs(lines.filter(Boolean).join("\n"), undefined, true)}
+              data-tooltip-focus=""
             >
               {id === section && <span {...mo("pill:factory-section")} className={styles.mark} aria-hidden="true" />}
               <Icon name={iconOfSection(id)} size={16} />
               <span className={styles.name}>{title}</span>
+              {unsaved && <span role="img" aria-label={tx("Unsaved changes")} className={styles.unsaved} />}
               {!!count && count.n > 0 && (
                 <span className={clsx(styles.count, count.tone === "warning" && styles.waits)}>
                   <CountText value={count.n} />

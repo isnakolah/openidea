@@ -1,6 +1,6 @@
 /** The words of a rule as they stand: code, tasks and tickets, and addresses by their host. */
 import { tooltipAttrs, Icon } from "@/ui";
-import { refsOf } from "../../shared/message-blocks";
+import { refsOf } from "../../shared/refs";
 import { taskName } from "../../shared/names";
 import { inLine, refOf } from "../../shared/ui";
 import styles from "./rules.module.css";

@@ -130,7 +130,7 @@ interface DiffLine {
   number: number;
   text: string;
 }
-export interface DiffFile {
+interface DiffFile {
   path: string;
   /** It did not exist before. */
   created: boolean;

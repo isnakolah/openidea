@@ -5,8 +5,9 @@ import { at } from "../sample/people";
 import { leadChange, tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
+import { dropDrafts } from "./drafts";
 import { useManage, useSection } from "./state";
-import { fixedCount, modelName, modelsFor, tasksOf } from "./team";
+import { choicesFor, fixedCount, modelName, modelsFor, tasksOf } from "./team";
 import { applied, changes, draftFrom, leavesProject, patternsIn, readDraft, termsOf } from "./teamDraft";
 import { TeamPage } from "./TeamPage";
 
@@ -89,6 +90,7 @@ async function show(factory = orders()) {
 }
 
 beforeEach(() => {
+  dropDrafts();
   setNow(NOW);
   for (const f of [...Object.values(client), notify]) f.mockReset();
   refuses = null;
@@ -166,6 +168,30 @@ describe("editing", () => {
     expect(lastNotice().title).toBe("Saved. Work that runs finishes on the model it started with.");
     await reactAct(async () => lastNotice().actions![0]!.run());
     expect(host.team.map((r) => r.effort)).toEqual(["high", "high", "high", "low", "high"]);
+  });
+
+  it("offers the Committer no effort, and only models of Claude", async () => {
+    await show();
+    expect(rowOf("Committer")).toHaveTextContent("Chosen by the model");
+    await press("Edit");
+    expect(button("Effort of Builder")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Effort of Committer" })).toBeNull();
+    expect(rowOf("Committer")).toHaveTextContent("Chosen by the model");
+    expect(choicesFor(orders().team, { role: "committer", provider: "other" })).not.toContain("north-2-large");
+  });
+
+  it("keeps the focus on Save when the factory refuses, and Escape still leaves", async () => {
+    refuses = "setTeam";
+    await show();
+    await press("Edit");
+    await choose("Effort of Builder", "Medium");
+    reactAct(() => button("Save").focus());
+    await press("Save");
+    expect(screen.getByRole("alert")).toHaveTextContent("The change of the team is not saved.");
+    expect(button("Save")).toHaveFocus();
+    expect(button("Save")).toBeEnabled();
+    await reactAct(async () => fireEvent.keyDown(button("Save"), { key: "Escape" }));
+    expect(button("Edit")).toHaveFocus();
   });
 
   it("writes how many work at once where the engine reads it", async () => {

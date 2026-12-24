@@ -19,8 +19,15 @@ const CLOSED: PageState = { open: null, about: null, draft: "" };
 
 export const useHealthPage = create<PageState>(() => CLOSED);
 
-/** What was open and written belongs to one project. */
-export const resetHealthPage = (): void => useHealthPage.setState(CLOSED);
+/** What was written in the box and not sent, by project. */
+const unsent = new Map<string, Pick<PageState, "about" | "draft">>();
+
+/** What was open and written belongs to one project; the words wait there until it is open again. */
+export function turnHealthPage(from: string | undefined, to: string | undefined): void {
+  const { about, draft } = useHealthPage.getState();
+  if (from !== undefined) unsent.set(from, { about, draft });
+  useHealthPage.setState({ ...CLOSED, ...(to !== undefined && unsent.get(to)) });
+}
 
 /** The id of the text field under Health. */
 export const HEALTH_BOX = "factory-health-box";
@@ -53,6 +60,12 @@ interface ReadState {
 }
 
 const useRead = create<ReadState>(() => ({ project: null, health: null, edges: [], error: null }));
+
+/** What was read last of the project that is open. */
+export const healthNow = (): Health | null => {
+  const { project, health } = useRead.getState();
+  return project === useFactory.getState().factory?.projectId ? health : null;
+};
 
 /** What is being read, so that two views that ask for the same read it once. */
 let reading: { key: string } | null = null;

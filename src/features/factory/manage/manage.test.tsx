@@ -22,6 +22,7 @@ import { at } from "../sample/people";
 import { tableForTwo } from "../sample/table";
 import { task42 } from "../sample/task42";
 import { useFactory } from "../store";
+import { dropDrafts } from "./drafts";
 import { inLedgerOrder } from "./Delegation";
 import { EditsSection } from "./Edits";
 import { consequences, draftOf, meterRows, readLimits } from "./limits";
@@ -75,6 +76,7 @@ function heard() {
 const acted = () => client.act.mock.calls.map(([a]) => a as FactoryAction);
 
 beforeEach(() => {
+  dropDrafts();
   setNow(NOW);
   for (const f of Object.values(client)) f.mockReset();
   client.act.mockResolvedValue(done);
@@ -85,6 +87,62 @@ beforeEach(() => {
   useSkills.setState(useSkills.getInitialState(), true);
   useSection.setState(useSection.getInitialState(), true);
   localStorage.clear();
+});
+
+describe("the dialogs of Settings", () => {
+  const base = tableForTwo();
+  const factory = {
+    ...base,
+    limits: { ...base.limits, builders: 3 },
+    team: base.team.map((r) => (r.role === "builder" ? { ...r, count: 3 } : r)),
+  };
+  const counts = (action: FactoryAction) =>
+    action.type === "setLimits"
+      ? action.limits.builders
+      : action.type === "setTeam" && action.team.find((r) => r.role === "builder")!.count;
+  const save = async (label: string) => {
+    render(<ManageOverlays />);
+    fireEvent.change(screen.getByLabelText(label), { target: { value: "2" } });
+    await press("Save");
+  };
+
+  it("change the number of Builders in the limits and in the team", async () => {
+    show(factory);
+    editInDialog("limits");
+    await save("Builders at once");
+    expect(acted().map((a) => [a.type, counts(a)])).toEqual([
+      ["setLimits", 2],
+      ["setTeam", 2],
+    ]);
+    expect(useManage.getState().edit).toBeNull();
+  });
+
+  it("put the limits back when the team is refused", async () => {
+    show(factory);
+    heard();
+    client.act.mockImplementation(async (a: FactoryAction) => {
+      if (a.type === "setTeam") throw new Error("The factory is being restored");
+      return done;
+    });
+    editInDialog("limits");
+    await save("Builders at once");
+    expect(acted().map((a) => [a.type, counts(a)])).toEqual([
+      ["setLimits", 2],
+      ["setTeam", 2],
+      ["setLimits", 3],
+    ]);
+    expect(screen.getByRole("alert")).toHaveTextContent("This was not saved.");
+  });
+
+  it("change both from the team too", async () => {
+    show(factory);
+    editInDialog("team");
+    await save("How many: Builder");
+    expect(acted().map((a) => [a.type, counts(a)])).toEqual([
+      ["setTeam", 2],
+      ["setLimits", 2],
+    ]);
+  });
 });
 
 describe("limits", () => {
@@ -590,7 +648,9 @@ describe("own edits", () => {
     client.act.mockRejectedValue(new Error("The task is done"));
     await reactAct(async () => void render(<EditsSection factory={factory} />));
     await press("Attach to #46");
-    expect(screen.getByRole("button", { name: "Attach to #46" })).toHaveProperty("disabled", false);
+    const again = screen.getByRole("button", { name: "Attach to #46" });
+    expect(again).toHaveProperty("disabled", false);
+    expect(again).not.toHaveAttribute("aria-disabled");
     expect(notices.some((n) => n.title.startsWith("Attached"))).toBe(false);
   });
 

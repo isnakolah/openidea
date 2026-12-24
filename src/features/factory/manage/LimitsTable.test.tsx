@@ -8,6 +8,7 @@ import { at } from "../sample/people";
 import { meter, tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
+import { dropDrafts } from "./drafts";
 import { FactoryView } from "./FactoryView";
 import { limitsCount, limitsTip } from "./limitRows";
 import { useManage, useSection } from "./state";
@@ -26,6 +27,7 @@ const using = (usage: Partial<Usage>, full = false): FactorySnapshot => {
 const acted = () => client.act.mock.calls.map(([a]) => a as FactoryAction);
 
 beforeEach(() => {
+  dropDrafts();
   setNow(NOW);
   notify.mockReset();
   for (const f of Object.values(client)) f.mockReset();
@@ -132,10 +134,10 @@ describe("the limits table", () => {
   it("tells all numbers of a row in its description, whatever columns there are", async () => {
     await show(base(true));
     expect(limit("memoryGb")).toHaveAccessibleDescription(
-      "Memory: 4 GB in use (the IDE 0.7 GB, orders 3.3 GB), peak today 4 GB, limit 4 GB 2 starts wait",
+      "Memory: 4 GB in use (the IDE 0.7 GB, orders 3.3 GB), peak today 4 GB, limit 4 GB\n2 starts wait",
     );
-    expect(limit("claude:five_hour")).toHaveAccessibleDescription(/^38% used.* resets 16:10$/);
-    expect(table("Use by day").getAllByRole("row")[1]).toHaveAccessibleDescription(/\$25\.50 .*3\.8 GB of disk$/);
+    expect(limit("claude:five_hour")).toHaveAccessibleDescription(/^38% used[^]*\sresets 16:10$/);
+    expect(table("Use by day").getAllByRole("row")[1]).toHaveAccessibleDescription(/\$25\.50\s[^]*3\.8 GB of disk$/);
   });
 
   it("is one tab stop, with the arrow keys between its rows but not in its fields", async () => {

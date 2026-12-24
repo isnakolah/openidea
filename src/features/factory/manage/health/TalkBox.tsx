@@ -1,16 +1,17 @@
 /** The box under Health: what is written here goes to the Lead with the page, and the last answer stands over it. */
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { tx as txNow, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, Health, Message, TalkAbout } from "@/platform/ipc";
-import { Icon, IconButton, tooltipAttrs } from "@/ui";
+import { tooltipAttrs } from "@/ui";
 import { Dots, mo, MotionGroup } from "@/ui/motion";
 import { RoleFace } from "@/ui/RoleFace";
 import { leadAway } from "../../board/model";
 import { openBox } from "../../place/context";
+import { ContextChip, ContextLine, ContextTag } from "../../shared/ContextChip";
 import { oneLine } from "../../shared/message-blocks";
 import { withNames } from "../../shared/names";
-import { useSendKey, useSendKeyName } from "../../shared/sendKey";
 import { inOneVoice } from "../../shared/voice";
+import { WriteBox } from "../../shared/WriteBox";
 import { act, useFactory } from "../../store";
 import { wordsOf } from "../healthWords";
 import { textOf } from "./ruleWords";
@@ -114,26 +115,17 @@ function Box({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { about, draft } = useHealthPage();
   const { health } = useHealth();
-  const sends = useSendKey();
-  const sendKey = useSendKeyName();
   const field = useRef<HTMLTextAreaElement>(null);
   const [sending, setSending] = useState(false);
   const { connected } = factory.host;
   const exchange = lastExchange(factory);
   const ready = connected && draft.trim() !== "" && !sending;
 
-  useLayoutEffect(() => {
-    const el = field.current!;
-    el.style.height = "";
-    if (el.scrollHeight > el.clientHeight) el.style.height = `${el.scrollHeight}px`;
-  }, [draft]);
-
   const drop = () => {
     useHealthPage.setState({ about: null });
     field.current?.focus();
   };
-  const send = async (e?: FormEvent) => {
-    e?.preventDefault();
+  const send = async () => {
     if (!ready) return;
     setSending(true);
     const sent = await act({ type: "askLead", text: draft.trim(), about: aboutHealth(health, about), proof: [] });
@@ -146,12 +138,11 @@ function Box({ factory }: { factory: FactorySnapshot }) {
     }));
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.nativeEvent.isComposing) return;
-    if (sends(e)) void send();
-    else if (about && (e.key === "Escape" || (e.key === "Backspace" && draft === ""))) drop();
-    else return;
+    if (!about || !(e.key === "Escape" || (e.key === "Backspace" && draft === ""))) return false;
+    drop();
     e.preventDefault();
     e.stopPropagation();
+    return true;
   };
   return (
     <div className={styles.talk}>
@@ -165,54 +156,45 @@ function Box({ factory }: { factory: FactorySnapshot }) {
               </p>
             )}
           </div>
-          <form onSubmit={(e) => void send(e)}>
-            {about && (
-              <div
-                className={styles.quote}
-                role="group"
-                aria-label={tx("You ask about this")}
-                {...mo(`hq:${about.id}`, "row", { out: "fade" })}
-              >
-                <Icon name="toolwindow-comments" size={14} />
-                <span>{about.name}</span>
-                <IconButton icon="close" size="small" iconSize={12} title="Remove" onClick={drop} />
-              </div>
-            )}
-            <div className={styles.field}>
-              <span
-                className={styles.page}
-                {...tooltipAttrs("The Lead sees this page: the counts, the suggestions and the rules")}
-              >
-                <Icon name="eye" size={12} />
-                {tx("Health")}
-              </span>
-              <textarea
-                ref={field}
-                id={HEALTH_BOX}
-                rows={1}
-                aria-label={tx("Message the Lead about Health")}
-                placeholder={
-                  about
-                    ? tx("What should change, or what do you want to know?")
-                    : tx("Tell the Lead a rule, or ask why something keeps happening")
-                }
-                value={draft}
-                onChange={(e) => useHealthPage.setState({ draft: e.target.value })}
-                onKeyDown={onKeyDown}
-                {...mo(BOX)}
-              />
-              <IconButton
-                type="submit"
-                icon="arrow-up"
-                iconSize={14}
-                title="Send"
-                shortcut={sendKey}
-                className={styles.send}
-                data-ready={ready || undefined}
-                aria-disabled={!ready}
-              />
-            </div>
-          </form>
+          <WriteBox
+            docked
+            fieldRef={field}
+            text={draft}
+            placeholder={
+              about
+                ? tx("What should change, or what do you want to know?")
+                : tx("Tell the Lead a rule, or ask why something keeps happening")
+            }
+            area={{
+              id: HEALTH_BOX,
+              "aria-label": tx("Message the Lead about Health"),
+              onChange: (e) => useHealthPage.setState({ draft: e.target.value }),
+              onKeyDown,
+            }}
+            sending={sending}
+            canSend={ready}
+            onSend={() => void send()}
+            moName={BOX}
+            top={
+              <ContextLine>
+                <ContextTag
+                  icon="eye"
+                  title={tx("Health")}
+                  tip="The Lead sees this page: the counts, the suggestions and the rules"
+                />
+                {about && (
+                  <ContextChip
+                    icon="toolwindow-comments"
+                    title={about.name}
+                    aria-label={tx("You ask about this")}
+                    dropLabel={tx("Remove")}
+                    onDrop={drop}
+                    {...mo(`hq:${about.id}`, "row", { out: "fade" })}
+                  />
+                )}
+              </ContextLine>
+            }
+          />
         </div>
       </MotionGroup>
     </div>

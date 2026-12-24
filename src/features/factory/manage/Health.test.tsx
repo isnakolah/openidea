@@ -11,6 +11,7 @@ import type {
   HealthRule,
   HealthSuggestion,
   Retro,
+  RetroProposal,
   RuleProposal,
 } from "@/platform/ipc";
 import { bindingsFor } from "@/platform/keymap";
@@ -19,7 +20,7 @@ import { setView, viewOf } from "../board/view";
 import { orders } from "../sample/board";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
-import { HealthView } from "./Health";
+import { healthTip, HealthView, registerHealth } from "./Health";
 import { HEALTH_BOX, useHealthPage } from "./health/state";
 import { compared, datesOf, edgesBetween, edgesOf, measured, RANGES, tilesOf, useHealthRange } from "./healthNumbers";
 import {
@@ -35,6 +36,7 @@ import {
   titleOf,
   wordsOf,
 } from "./healthWords";
+import { RetroSection } from "./Retro";
 import { useSection } from "./state";
 
 const client = vi.hoisted(() => ({ snapshot: vi.fn(), act: vi.fn(), health: vi.fn(), retros: vi.fn() }));
@@ -747,4 +749,101 @@ describe("its words", () => {
       await setLocale("en");
     }
   });
+});
+
+describe("the entry of Health in the list of sections", () => {
+  it.each([
+    [3, 7, "3 suggestions wait, 7 rules in effect"],
+    [1, 1, "1 suggestion waits, 1 rule in effect"],
+    [0, 7, "Nothing to suggest, 7 rules in effect"],
+    [2, undefined, "2 suggestions wait"],
+  ])("says what waits and how many rules hold: %s, %s", (healthWaiting, rulesInEffect, said) => {
+    expect(healthTip({ healthWaiting, rulesInEffect })).toBe(said);
+  });
+
+  it("no longer follows the project once it is taken back", () => {
+    const off = registerHealth();
+    off();
+    useHealthPage.setState({ draft: "Why so often?" });
+    useFactory.setState({ factory: { ...factory, projectId: "elsewhere" } });
+    expect(useHealthPage.getState().draft).toBe("Why so often?");
+  });
+
+  it("keeps words nobody sent with their project", () => {
+    useFactory.setState({ factory });
+    const off = registerHealth();
+    useHealthPage.setState({ draft: "Why so often?" });
+    useFactory.setState({ factory: { ...factory, projectId: "elsewhere" } });
+    expect(useHealthPage.getState().draft).toBe("");
+    useFactory.setState({ factory });
+    expect(useHealthPage.getState().draft).toBe("Why so often?");
+    off();
+  });
+});
+
+describe("what a look-back proposes", () => {
+  const proposal = (over: Partial<RetroProposal> = {}): RetroProposal => ({
+    id: "propose-order",
+    title: "Test the edges of a range first",
+    why: "Three of ten tasks came back for one.",
+    from: [44],
+    approved: null,
+    effect: null,
+    ...over,
+  });
+  const title = proposal().title;
+
+  it("is answered among the suggestions, and is gone from the Plan too", async () => {
+    let list = [retro({ proposals: [proposal(), proposal({ id: "old", title: "Answered", approved: true })] })];
+    client.retros.mockImplementation(async () => list);
+    client.act.mockImplementation(async (a: FactoryAction) => {
+      if (a.type === "answerProposal")
+        list = list.map((r) => ({
+          ...r,
+          proposals: r.proposals.map((p) => (p.id === a.proposal ? { ...p, approved: a.approve } : p)),
+        }));
+      return { made: null };
+    });
+    shown = health({ suggestions: [] });
+    await open();
+    expect(within(part("The Lead suggests")).queryByText("Answered")).toBeNull();
+    expect(screen.queryByText(/Nothing to suggest right now/)).toBeNull();
+    const plan = await reactAct(async () => render(<RetroSection factory={factory} />));
+    expect(within(plan.container).getAllByText("Approved")).toHaveLength(1);
+    await press("Approve", row(title));
+    expect(acted()).toEqual([{ type: "answerProposal", proposal: "propose-order", approve: true }]);
+    expect(screen.queryByRole("button", { name: title })).toBeNull();
+    expect(within(plan.container).getAllByText("Approved")).toHaveLength(2);
+    expect(screen.getByText(/Nothing to suggest right now/)).toBeInTheDocument();
+  });
+
+  it("can be declined, and stays when the factory refuses", async () => {
+    client.retros.mockResolvedValue([retro({ proposals: [proposal()] })]);
+    client.act.mockRejectedValueOnce(new Error("The factory is being restored"));
+    await open();
+    await press(title);
+    await press("Decline", row(title));
+    expect(row(title)).toBeInTheDocument();
+    await press("Decline", row(title));
+    expect(acted()[1]).toEqual({ type: "answerProposal", proposal: "propose-order", approve: false });
+    expect(said().title).toBe("Declined. The Lead is told.");
+  });
+});
+
+it("has the numbers as one tab stop, each with its days in words", async () => {
+  await open();
+  const tiles = [...document.querySelectorAll<HTMLElement>("[data-tile]")];
+  expect(tiles.map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1]);
+  reactAct(() => tiles[0]!.focus());
+  fireEvent.keyDown(tiles[0]!, { key: "ArrowRight" });
+  expect(tiles[1]).toHaveFocus();
+  expect(tiles[1]).toHaveAccessibleDescription(/^Sent back: 6 of 14/);
+});
+
+it("says each day of a wait to the keyboard, one tab stop for all", async () => {
+  await open();
+  await press("Finished work waits for a Tester");
+  const days = [...row("Finished work waits for a Tester").querySelectorAll<HTMLElement>("li[data-row]")];
+  expect(days.map((d) => d.tabIndex)).toEqual([0, -1, -1]);
+  expect(days[0]).toHaveAccessibleDescription(/: 61 min$/);
 });

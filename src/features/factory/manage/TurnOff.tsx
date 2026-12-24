@@ -20,6 +20,7 @@ export function TurnOffButton({ factory }: { factory: FactorySnapshot }) {
     setError(null);
   };
   const turnOff = async () => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -43,7 +44,7 @@ export function TurnOffButton({ factory }: { factory: FactorySnapshot }) {
           onClose={close}
           buttons={[
             { label: "Cancel", role: "cancel" },
-            { label: "Turn Off", role: "default", disabled: busy, onClick: () => void turnOff() },
+            { label: "Turn Off", role: "default", onClick: () => void turnOff() },
           ]}
         >
           <div className={styles.form}>

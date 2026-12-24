@@ -83,6 +83,15 @@
   color: var(--warning);
 }
 
+/* As on the tab of a file that is not saved. */
+.unsaved {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg-secondary);
+}
+
 /* Too narrow for the names: icons with a dot for a number. Names and numbers stay for screen readers. */
 @container factory-view (max-width: 700px) {
   .side > nav {
@@ -111,6 +120,12 @@
     border-radius: 50%;
     background: currentColor;
     font-size: 0;
+  }
+
+  .unsaved {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
   }
 }
 
@@ -214,6 +229,11 @@
 
 .table [role="row"]:not(.tableHead):hover {
   background: var(--bg-hover);
+}
+
+.table [role="row"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .table > .tableHead {

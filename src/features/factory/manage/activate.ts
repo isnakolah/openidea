@@ -3,6 +3,7 @@ import { registerActions, type Action } from "@/platform/actions";
 import { t, tx } from "@/platform/i18n";
 import type { MemoryHit } from "@/platform/ipc";
 import {
+  provideUnsavedEdits,
   registerEditorKind,
   registerOverlay,
   registerSearchCategory,
@@ -12,14 +13,16 @@ import {
 import { registerWorkView } from "../board/workViews";
 import { factoryClient } from "../client";
 import { wordedAs } from "../shared/hostWords";
-import { taskName, withNames } from "../shared/names";
+import { taskName, withNames, withoutName } from "../shared/names";
 import { useFactory } from "../store";
 import { registerAccess } from "./AccessPage";
+import { settleUnsaved } from "./closing";
 import { registerEdits } from "./Edits";
 import { FactoryView } from "./FactoryView";
 import { registerHealth } from "./Health";
 import { ManageTab } from "./ManageTab";
 import { ManageOverlays } from "./Overlays";
+import { hasUnsaved } from "./saving";
 import { openHit } from "./search";
 import { iconOfSection, partOf } from "./sections";
 import { registerSkills, useSkills } from "./Skills";
@@ -101,7 +104,7 @@ const history: SearchCategory = {
         title: h.text,
         description: [
           h.who,
-          h.task === null ? null : `${taskName(h.task)} ${h.taskTitle ?? ""}`.trim(),
+          h.task === null ? null : `${taskName(h.task)} ${withoutName(taskName(h.task), h.taskTitle ?? "")}`.trim(),
           ...h.why.map((why) => withNames(wordedAs("found", why))),
         ]
           .filter(Boolean)
@@ -144,7 +147,6 @@ function offerHistory(): () => void {
 }
 
 export function activateManage(): () => void {
-  registerHealth();
   registerLimits();
   registerTeam();
   registerAccess();
@@ -153,7 +155,9 @@ export function activateManage(): () => void {
   registerSkills();
   registerSources();
   const disposers = [
+    registerHealth(),
     keepSection(),
+    provideUnsavedEdits({ has: hasUnsaved, settle: settleUnsaved }),
     registerEditorKind({
       kind: MANAGE_TAB,
       component: ManageTab,

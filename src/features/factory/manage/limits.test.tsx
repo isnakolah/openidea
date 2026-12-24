@@ -9,6 +9,7 @@ import { meter, tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
 import { taskName } from "../shared/names";
 import { useFactory } from "../store";
+import { dropDrafts } from "./drafts";
 import {
   draftOf,
   partsShown,
@@ -40,6 +41,7 @@ const crowded = (over: Partial<FactorySnapshot["limits"]>, full = false): Factor
 const acted = () => client.act.mock.calls.map(([a]) => a as FactoryAction);
 
 beforeEach(() => {
+  dropDrafts();
   setNow(NOW);
   for (const f of Object.values(client)) f.mockReset();
   client.act.mockResolvedValue({ revision: 1, task: null, message: null, made: null, next: null, repeated: false });
@@ -149,6 +151,9 @@ describe("what the popup shows", () => {
       "Orders API in orders first, #53 Staff view of the day, and the tests of #45",
     );
     expect(queueText([yours({ place: "#52" })], cards)).toBe("Orders API in #52");
+    // A title that brings the ticket's key along does not say it again.
+    const named = cards.map((c) => (c.id === 53 ? { ...c, ticket: "CRT-753", title: `CRT-753: ${c.title}` } : c));
+    expect(queueText(usage.queue!, named)).toBe(queueText(usage.queue!, cards));
   });
 
   it("does not count a start that only waits for the first look at the machine", () => {
@@ -413,8 +418,8 @@ describe("the ring and its popup", () => {
     const p = await open();
     const said = (name: string) => p.getByText(name).closest("[data-tooltip]")?.getAttribute("data-tooltip");
     expect(said("OpenIDEA")).toBe("OpenIDEA\neditor, servers");
-    expect(said("task-49")).toBe(`task-49\n${taskName(49)} Waiting list\nbuilding`);
-    expect(said("main")).toBe("orders, the main checkout\nyou");
+    expect(said("task-49")).toBe(`task-49\n${taskName(49)} Waiting list\nBuilder, building`);
+    expect(said("main")).toBe("orders, the main checkout\nYou");
   });
 
   it("asks for the days when it opens the use by day and task", async () => {

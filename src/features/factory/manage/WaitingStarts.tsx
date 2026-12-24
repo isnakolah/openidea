@@ -1,39 +1,36 @@
 /** The starts that wait at a limit, in their order, and what the person can do about their own. */
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useTx } from "@/platform/i18n";
-import type { FactorySnapshot, HoldReason, WaitingStart } from "@/platform/ipc";
+import type { FactorySnapshot, WaitingStart } from "@/platform/ipc";
 import { Button, Icon } from "@/ui";
+import { isPassable } from "../shared/passable";
 import { LinkedText } from "../shared/ui";
 import { doNotStart, startNow } from "./changeLimits";
 import { queueText, reasonOf } from "./limits";
+import { useOnce } from "./once";
 import { keyTip } from "./rowKeys";
 import styles from "./limits.module.css";
 
-/** What a start can go past once. Money and an open question are answered first. */
-const PASSABLE: readonly HoldReason[] = ["capacity", "memory", "disk"];
-
 function YourStart({ start, name, named }: { start: WaitingStart; name: string; named: boolean }) {
   const tx = useTx();
-  const [busy, setBusy] = useState(false);
+  const { busy, once } = useOnce();
   const row = useRef<HTMLDivElement>(null);
   const { id } = start;
   const run = async (what: () => Promise<unknown>) => {
     const popup = row.current?.closest<HTMLElement>("[data-popup]");
-    setBusy(true);
-    await what();
-    setBusy(false);
+    await once(what);
     // The button is gone with its row: the focus stays in the popup.
     if (popup?.isConnected && document.activeElement === document.body) popup.focus({ preventScroll: true });
   };
   return (
     <div ref={row} className={styles.yours}>
       {named && <span className={styles.yourName}>{name}</span>}
-      {id && PASSABLE.includes(start.reason) && (
+      {id && isPassable(start.reason) && (
         <Button
           size="small"
           {...keyTip([named && name, tx("Go past the limit this once")].filter(Boolean).join("\n"))}
           aria-label={named ? tx`Start Now: ${name}` : undefined}
-          disabled={busy}
+          aria-disabled={busy}
           onClick={() => void run(() => startNow(id, name))}
         >
           Start Now
@@ -44,7 +41,7 @@ function YourStart({ start, name, named }: { start: WaitingStart; name: string; 
         variant="ghost"
         aria-label={named ? tx`Do Not Start ${name}` : undefined}
         {...(named ? keyTip(name) : {})}
-        disabled={busy}
+        aria-disabled={busy}
         onClick={() => void run(() => doNotStart(start, name))}
       >
         Do Not Start

@@ -24,10 +24,12 @@ import {
 import { RoleFace } from "@/ui/RoleFace";
 import { factoryClient } from "../client";
 import { now, when } from "../shared/format";
-import { wordedAs } from "../shared/hostWords";
-import { Tag, TaskRef } from "../shared/ui";
+import { worded, wordedAs } from "../shared/hostWords";
+import { titleBeside } from "../shared/names";
+import { Tag, TaskRef, TaskRefs } from "../shared/ui";
 import { useFactory } from "../store";
 import { registerSection } from "./FactoryView";
+import { useOnce } from "./once";
 import { DiffText, Facts, GridTable, Problem, Section } from "./parts";
 import { Cell, Entry, keepFocus, landOn, OfFactory, RecordHead, tell } from "./records";
 import { change } from "./state";
@@ -45,7 +47,7 @@ interface SkillsState {
 export const useSkills = create<SkillsState>(() => ({ skills: null, error: null, open: null }));
 
 let turn = 0;
-export async function loadSkills(): Promise<void> {
+async function loadSkills(): Promise<void> {
   const mine = ++turn;
   try {
     const skills = await factoryClient().skills();
@@ -268,6 +270,7 @@ function Row({ skill, all, open, onToggle }: RowProps) {
       name={name}
       open={open}
       onToggle={onToggle}
+      tip={[usedBy({ ...skill, enabled: true }), lately.why].filter(Boolean).join("\n")}
       cells={
         <>
           <Cell tone={enabled ? undefined : "off"}>
@@ -328,7 +331,7 @@ function Where({ skill, version }: { skill: Skill; version: number }) {
           {running.map((c) => (
             <tr key={c.id}>
               <td>
-                <TaskRef id={c.id} title={c.title} />
+                <TaskRef id={c.id} title={titleBeside(c)} />
               </td>
               <td data-end="" className={styles.muted}>
                 {only ? tx`Version ${version}` : tx("The version it started with")}
@@ -346,11 +349,9 @@ function Detail({ skill }: { skill: Skill }) {
   const versions = [...skill.versions].sort((a, b) => b.atMs - a.atMs);
   const active = versions.find((v) => v.active);
   const before = versions.find((v) => !v.active && active !== undefined && v.atMs < active.atMs);
-  const [busy, setBusy] = useState(false);
-  const run = (action: FactoryAction) => (e: MouseEvent<HTMLButtonElement>) => {
-    setBusy(true);
-    void keepFocus(e.currentTarget, () => apply(action).finally(() => setBusy(false)));
-  };
+  const { busy, once } = useOnce();
+  const run = (action: FactoryAction) => (e: MouseEvent<HTMLButtonElement>) =>
+    void keepFocus(e.currentTarget, () => once(() => apply(action)));
   const numberOf = (digest: string) => versions.length - versions.findIndex((v) => v.digest === digest);
   return (
     <>
@@ -385,7 +386,7 @@ function Detail({ skill }: { skill: Skill }) {
             <Button
               size="small"
               variant="primary"
-              disabled={busy}
+              aria-disabled={busy}
               onClick={run({ type: "updateSkill", skill: skill.id })}
             >
               Use the New Version Everywhere
@@ -408,7 +409,7 @@ function Detail({ skill }: { skill: Skill }) {
             <Button
               size="small"
               icon="undo"
-              disabled={busy}
+              aria-disabled={busy}
               onClick={run({ type: "rollBackSkill", skill: skill.id, digest: before.digest })}
             >
               {tx`Roll Back to Version ${numberOf(before.digest)}`}
@@ -449,12 +450,7 @@ function Detail({ skill }: { skill: Skill }) {
           </p>
         ) : (
           <p>
-            {skill.usedBy.map((id, i) => (
-              <span key={id}>
-                {i > 0 && ", "}
-                <TaskRef id={id} />
-              </span>
-            ))}
+            <TaskRefs ids={skill.usedBy} />
           </p>
         )}
         {skill.uses.length > 0 && (
@@ -577,7 +573,7 @@ export function SkillsView({ factory, page = false }: { factory: FactorySnapshot
       ))}
       {!ready ? (
         <EmptyState
-          title={error ?? "Reading the skills…"}
+          title={error === null ? "Reading the skills…" : worded(error)}
           actions={error !== null && <Button onClick={read}>Try Again</Button>}
         >
           {error === null && <Spinner size={14} />}

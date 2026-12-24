@@ -10,10 +10,14 @@ import { maybeEditorService } from "@/workbench/contributions";
 import { useNow } from "../../shared/format";
 import { worded } from "../../shared/hostWords";
 import { act, useFactory } from "../../store";
+import { Changed, toProblem } from "../Changed";
+import { keepWording, leaveDraft, useDrafts, wordingChanged, type WordingForm } from "../drafts";
 import { compared, measured, readOnly } from "../healthNumbers";
 import { metricOf, removedOf } from "../healthWords";
+import { keyTip } from "../rowKeys";
+import { discardWording, saveWording } from "../saving";
 import { Part } from "./Part";
-import { asksLead, leaving, stopWording, useWording } from "./ruleRows";
+import { asksLead, leaving, startWording, takeFresh } from "./ruleRows";
 import {
   changedAt,
   comparable,
@@ -46,10 +50,11 @@ function KeptIn({ path, kept }: { path: string; kept: boolean }) {
   const root = useProject((s) => s.project?.root);
   const name = path.slice(path.lastIndexOf("/") + 1);
   const where = tx`Kept with the project, in ${path}. Every agent reads it when it starts a task.`;
-  const tip = tooltipAttrs(where, undefined, true);
+  const tip = keyTip(where);
   if (!kept || !root)
     return (
-      <code className={styles.file} {...tip}>
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the tooltip says where it is kept
+      <code className={styles.file} tabIndex={0} {...tip}>
         {name}
       </code>
     );
@@ -106,21 +111,28 @@ function Whole({ rule, onLess }: { rule: HealthRule; onLess: () => void }) {
   );
 }
 
-function Wording({ rule, onSaved }: { rule: HealthRule; onSaved: () => void }) {
+function Wording({ rule, form, onSaved }: { rule: HealthRule; form: WordingForm; onSaved: () => void }) {
   const tx = useTx();
   const locale = useI18n((s) => s.locale);
-  const text = useWording((s) => s.text);
+  const { id } = rule;
+  const known = textOf(rule);
+  // Words nobody touched follow the rule.
+  const text = wordingChanged(form) ? form.text : known;
+  const both = known !== form.base && text.trim() !== known.trim();
+  const rewording = worded(known);
+  const box = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const words = text.trim();
-  const ready = words !== "" && words !== textOf(rule).trim() && !saving;
+  const ready = words !== "" && words !== known.trim() && !saving && !both;
 
   useEffect(() => {
+    if (!takeFresh(id)) return;
     const el = field.current!;
     el.focus({ preventScroll: true });
     el.setSelectionRange(el.value.length, el.value.length);
     el.scrollIntoView?.({ block: "nearest" });
-  }, []);
+  }, [id]);
   // It only grows: a height the person gave it stays.
   useLayoutEffect(() => {
     const el = field.current!;
@@ -129,19 +141,17 @@ function Wording({ rule, onSaved }: { rule: HealthRule; onSaved: () => void }) {
   }, [text]);
 
   const save = async () => {
+    if (both) toProblem(box.current);
     if (!ready) return;
     setSaving(true);
-    const saved = await act({ type: "rewordRule", rule: rule.id, text: words });
+    keepWording(id, { ...form, base: known });
+    const saved = await saveWording(rule, rule);
     setSaving(false);
-    // Refused, the words stay in the field.
-    if (!saved) return;
-    if (useWording.getState().rule === rule.id) stopWording();
-    onSaved();
-    say(tx("The new wording applies from the next task."), () => void act({ type: "undoWording", rule: rule.id }));
+    if (saved) onSaved();
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
-    if (e.key === "Escape") stopWording();
+    if (e.key === "Escape") discardWording(id);
     else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save();
     else return;
     e.preventDefault();
@@ -151,27 +161,39 @@ function Wording({ rule, onSaved }: { rule: HealthRule; onSaved: () => void }) {
     ? tx("Applies from the next task. The Lead is told. The setting itself stays as it is.")
     : tx("Applies from the next task. The Lead is told.");
   return (
-    <div className={styles.wording}>
+    <div ref={box} className={styles.wording} data-fields="">
+      {both && (
+        <Changed
+          said={[tx`The rule now says: “${rewording}”`]}
+          onMine={() => keepWording(id, { ...form, base: known })}
+          onTheirs={() => keepWording(id, { ...form, base: known, text: known })}
+        />
+      )}
       <textarea
         ref={field}
         aria-label={tx("Wording of the rule")}
         value={text}
         maxLength={MOST_CHARACTERS}
-        onChange={(e) => useWording.setState({ text: e.target.value })}
+        onChange={(e) => keepWording(id, { ...form, base: both ? form.base : known, text: e.target.value })}
         onKeyDown={onKeyDown}
       />
       <div className={styles.answers}>
         <Button
           size="small"
           variant="primary"
+          data-save=""
           aria-disabled={!ready}
           onClick={() => void save()}
           {...tooltipAttrs("Save", formatBinding("Mod+Enter"))}
         >
           Save
         </Button>
-        <Button size="small" onClick={stopWording} {...tooltipAttrs("Cancel", formatBinding("Escape"))}>
-          Cancel
+        <Button
+          size="small"
+          onClick={() => discardWording(id)}
+          {...tooltipAttrs(form.left ? "Discard" : "Cancel", formatBinding("Escape"))}
+        >
+          {form.left ? "Discard" : "Cancel"}
         </Button>
         <span className={styles.hint}>{said}</span>
         {text.length >= COUNTED_FROM && (
@@ -196,7 +218,8 @@ function Row({ rule, open, fixed, onOpen }: RowProps) {
   const tx = useTx();
   const { id } = rule;
   const { name, line } = namesOf(rule);
-  const editing = useWording((s) => s.rule === id) && !fixed;
+  const form = useDrafts((drafts) => drafts.wording[id]);
+  const editing = form !== undefined && !fixed;
   const [menu, setMenu] = useState(false);
   const row = useRef<HTMLLIElement>(null);
   const flip = useRef<HTMLButtonElement>(null);
@@ -223,7 +246,7 @@ function Row({ rule, open, fixed, onOpen }: RowProps) {
     {
       label: "Change the Wording…",
       disabled: fixed,
-      run: () => useWording.setState({ rule: id, text: textOf(rule) }),
+      run: () => startWording(id, textOf(rule)),
     },
     { label: "Copy Text", run: () => void copyText(textOf(rule)).then(() => say(tx("Copied."))) },
     { kind: "separator" },
@@ -282,7 +305,7 @@ function Row({ rule, open, fixed, onOpen }: RowProps) {
       </div>
       <Fold open={open || editing}>
         {editing ? (
-          <Wording rule={rule} onSaved={() => onOpen(true)} />
+          <Wording rule={rule} form={form} onSaved={() => onOpen(true)} />
         ) : (
           <Whole
             rule={rule}
@@ -302,6 +325,25 @@ function Row({ rule, open, fixed, onOpen }: RowProps) {
         aria-label={name}
       />
     </li>
+  );
+}
+
+/** New words for a rule that is not there any more: they can be copied before they go. */
+function Lost({ rule, text }: { rule: string; text: string }) {
+  const tx = useTx();
+  return (
+    <div className={styles.lost} role="group" aria-label={tx("Wording of a removed rule")}>
+      <span>{tx("This rule was removed while you changed its wording:")}</span>
+      <p>{text}</p>
+      <span className={styles.answers}>
+        <Button size="small" onClick={() => void copyText(text).then(() => say(tx("Copied.")))}>
+          Copy Text
+        </Button>
+        <Button size="small" onClick={() => discardWording(rule)}>
+          Discard
+        </Button>
+      </span>
+    </div>
   );
 }
 
@@ -327,7 +369,10 @@ export function Rules({ rules, keptIn, kept }: { rules: readonly HealthRule[]; k
   const [query, setQuery] = useState("");
   const list = useRef<HTMLElement>(null);
   useRowKeys(list, !fixed);
-  if (rules.length === 0) return null;
+  const wording = useDrafts((drafts) => drafts.wording);
+  useEffect(() => () => leaveDraft("wording"), []);
+  const lost = Object.entries(wording).filter(([id, form]) => wordingChanged(form) && !rules.some((r) => r.id === id));
+  if (rules.length + lost.length === 0) return null;
 
   const many = rules.length > BY_LOOKING;
   const sought = many ? query.trim().toLowerCase() : "";
@@ -369,6 +414,9 @@ export function Rules({ rules, keptIn, kept }: { rules: readonly HealthRule[]; k
         </>
       }
     >
+      {lost.map(([id, { text }]) => (
+        <Lost key={id} rule={id} text={text} />
+      ))}
       <MotionGroup when={shown.map((r) => `${r.id} ${r.rewordedMs ?? ""}`).join()} className={styles.groups}>
         {groups.map(
           (g) =>

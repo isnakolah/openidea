@@ -1,11 +1,15 @@
 /** Which section and which dialog of this area is open, and the calls its views share. */
 import { create } from "zustand";
-import type { Delegation, FactoryAction, FactoryHost, Limits, RoleSetup } from "@/platform/ipc";
+import type { Delegation, FactoryHost, Limits, RoleSetup } from "@/platform/ipc";
 import { setView, viewOf } from "../board/view";
 import { openWorkView } from "../board/workViews";
-import { act, refreshFactory, useFactory } from "../store";
+import { refreshFactory, useFactory } from "../store";
+import { change } from "./change";
+import { changeLimits, changeTeam } from "./changeLimits";
+import { keepDraft } from "./drafts";
 import type { SectionId, SectionPart } from "./sections";
 
+export { change } from "./change";
 export { SECTIONS, sectionOf, type SectionId, type SectionPart } from "./sections";
 
 export type EditRequest = { host: FactoryHost } & (
@@ -52,8 +56,6 @@ export function showLimits(at?: unknown): void {
   showPopup("limits", at);
 }
 
-export const change = async (action: FactoryAction): Promise<boolean> => (await act(action)) !== null;
-
 /** The kind of the tab the sections had of their own; one that is restored goes on to the Factory view. */
 export const MANAGE_TAB = "factory.manage";
 
@@ -62,13 +64,13 @@ interface SectionState {
   /** Taken by the section once it is in view (`part: null`), so that asking again leads there again. */
   part: SectionPart;
   of: string | number | null;
-  /** The section whose values are fields now. */
+  /** The section that was asked for its fields; one with a draft has them too. */
   editing: "limits" | "team" | null;
 }
 
 export const useSection = create<SectionState>(() => ({ section: "health", part: null, of: null, editing: null }));
 
-/** Turns the Factory view to `section`, wherever the person is; fields that are open there stay. */
+/** Turns the Factory view to `section`, wherever the person is; what was typed in another one waits there. */
 export function showSection(section: SectionId, part: SectionPart = null, of: string | number | null = null): void {
   const project = useFactory.getState().factory?.projectId;
   if (project) setView(project, { section });
@@ -111,7 +113,11 @@ export function editNow(what: EditRequest["what"]): void {
   void openSection(section);
 }
 
-export const leaveEdit = (): void => useSection.setState({ editing: null });
+/** The fields close, and what was typed in them goes. */
+export function leaveEdit(what = useSection.getState().editing): void {
+  if (what) keepDraft(what, null);
+  if (useSection.getState().editing === what) useSection.setState({ editing: null });
+}
 
 /** The same in a dialog, for a page that must not be left: Settings. */
 export function editInDialog(what: EditRequest["what"]): void {
@@ -120,9 +126,9 @@ export function editInDialog(what: EditRequest["what"]): void {
   const { host } = factory;
   const edit: EditRequest =
     what === "limits"
-      ? { what, host, value: factory.limits, save: (limits) => change({ type: "setLimits", limits }) }
+      ? { what, host, value: factory.limits, save: (limits) => changeLimits(factory, limits) }
       : what === "team"
-        ? { what, host, value: factory.team, save: (team) => change({ type: "setTeam", team }) }
+        ? { what, host, value: factory.team, save: (team) => changeTeam(factory, team) }
         : {
             what,
             host,

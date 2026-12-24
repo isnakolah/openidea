@@ -48,6 +48,12 @@
   padding: 6px 10px 7px;
 }
 
+.tiles > div:focus-visible {
+  border-radius: 7px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
 .tiles > div + div {
   border-left: 1px solid var(--border-content);
 }
@@ -109,7 +115,7 @@
   display: flex;
   flex: none;
   align-items: flex-end;
-  gap: 2px;
+  gap: var(--space-0-5);
   height: 18px;
   margin-bottom: 2px;
 }
@@ -142,8 +148,12 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .tiles > div + div {
+  .tiles > div:nth-child(3n + 1) {
     border-left: 0;
+  }
+
+  .tiles > div:nth-child(n + 4) {
+    border-top: 1px solid var(--border-content);
   }
 }
 
@@ -222,4 +232,11 @@
 
 .waiting span:nth-child(3) > i {
   width: 32%;
+}
+
+/* The number is worth more than its bars, which the tooltip says too. */
+@container factory-page (max-width: 480px) {
+  .bars {
+    display: none;
+  }
 }

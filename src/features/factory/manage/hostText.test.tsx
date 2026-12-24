@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/platform/i18n";
 import { footerHits, later, skills } from "../sample/manage";
 import { useFactory } from "../store";
+import { LookBackRows } from "./health/LookBackRows";
 import { MemoryPopup } from "./Memory";
 import { Problem } from "./parts";
 import { useSearch } from "./search";
@@ -48,4 +49,19 @@ it("says where a version of a skill comes from in the person's language", async 
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Details of mobile-layout-check" })));
   await act(async () => void (await setLocale("zh")));
   expect(screen.getAllByText("由你批准").length).toBeGreaterThan(0);
+});
+
+it("says what a look back proposes in the person's language", async () => {
+  await setLocale("zh");
+  const proposal = {
+    id: "effort",
+    title: "Build with high effort",
+    why: "3 of 4 finished tasks were sent back. More effort costs more for each task.",
+    from: [],
+    approved: null,
+    effect: null,
+  };
+  render(<LookBackRows proposals={[proposal]} fixed={false} />);
+  expect(screen.getByText("以高思考强度构建")).toBeInTheDocument();
+  expect(screen.getAllByText(/4 项已完成的任务中有 3 项被退回/).length).toBeGreaterThan(0);
 });

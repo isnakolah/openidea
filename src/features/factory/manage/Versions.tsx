@@ -31,6 +31,7 @@ function Workspace({ task }: { task: number }) {
     return state === "failed" ? <Problem>{tx("This task could not be read")}</Problem> : <Spinner size={14} />;
   const { workspace: w, cleanup, card } = detail;
   const recreate = async () => {
+    if (state === "busy") return;
     setState("busy");
     const done = await recreateWorkspace(task).catch(() => false);
     setState(done ? "idle" : "failed");
@@ -62,7 +63,7 @@ function Workspace({ task }: { task: number }) {
                 <Button
                   size="small"
                   variant="primary"
-                  disabled={state === "busy"}
+                  aria-disabled={state === "busy" || undefined}
                   onClick={(e) => void keepFocus(e.currentTarget, recreate)}
                 >
                   Try Again
@@ -90,7 +91,7 @@ function Workspace({ task }: { task: number }) {
             <Button
               size="small"
               variant="primary"
-              disabled={state === "busy"}
+              aria-disabled={state === "busy" || undefined}
               onClick={(e) => void keepFocus(e.currentTarget, recreate)}
             >
               Recreate the Workspace
@@ -208,6 +209,7 @@ function Row({ version: v, pullRequest, requests, open, onToggle }: RowProps) {
       name={tx`Version ${version}`}
       open={open}
       onToggle={onToggle}
+      tip={when(v.atMs)}
       cells={
         <>
           <Cell tone="strong">{tx`Version ${version}`}</Cell>
@@ -323,6 +325,7 @@ export function RestoreDialog({ version, factory }: { version: number; factory: 
   const close = () => useManage.setState({ restore: null });
   const lasting = preview?.cannotUndo ?? [];
   const restore = async () => {
+    if (busy) return;
     setBusy(true);
     if (await change({ type: "restoreVersion", version }).catch(() => false)) close();
     else setBusy(false);
@@ -338,7 +341,7 @@ export function RestoreDialog({ version, factory }: { version: number; factory: 
         {
           label: tx`Restore Version ${version}`,
           role: "default",
-          disabled: !preview || busy || (lasting.length > 0 && !read),
+          disabled: !preview || (lasting.length > 0 && !read),
           onClick: () => void restore(),
         },
       ]}

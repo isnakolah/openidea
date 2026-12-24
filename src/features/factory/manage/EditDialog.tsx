@@ -9,7 +9,7 @@ import { useFactory } from "../store";
 import { consequences, draftOf, readLimits, type LimitsDraft } from "./limits";
 import { Lines, Problem, Section } from "./parts";
 import { useManage, type EditRequest } from "./state";
-import { EFFORTS, effortWord, modelsOf, readTeam, roleDraft, ROLES } from "./team";
+import { choicesFor, EFFORTS, effortOf, effortWord, modelsOf, readTeam, roleDraft, ROLES } from "./team";
 import styles from "./manage.module.css";
 
 const close = () => useManage.setState({ edit: null });
@@ -43,7 +43,8 @@ function FormDialog<V>({ title, width, value, save, children }: FormDialogProps<
         {
           label: "Save",
           role: "default",
-          disabled: value === null || state === "saving",
+          // Not while it saves: the button would lose the focus. `submit` takes no second press.
+          disabled: value === null,
           onClick: () => void submit(),
         },
       ]}
@@ -123,6 +124,11 @@ function TeamForm({ value, save }: Extract<EditRequest, { what: "team" }>) {
           <option key={m} value={m} />
         ))}
       </datalist>
+      <datalist id={`${list}-committer`}>
+        {choicesFor(value, { role: "committer", provider: "claude" }).map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
       <table className={styles.table}>
         <thead>
           <tr>
@@ -138,6 +144,7 @@ function TeamForm({ value, save }: Extract<EditRequest, { what: "team" }>) {
           {value.map((r, i) => {
             const d = drafts[i]!;
             const role = tx(ROLES[r.role]);
+            const models = r.role === "committer" ? `${list}-committer` : list;
             return (
               // oxlint-disable-next-line react/no-array-index-key -- the rows are the roles, in their order
               <tr key={`${r.role}${i}`}>
@@ -155,27 +162,31 @@ function TeamForm({ value, save }: Extract<EditRequest, { what: "team" }>) {
                 <td>
                   <Input
                     aria-label={tx`Model of ${role}`}
-                    list={list}
+                    list={models}
                     value={d.model}
                     placeholder={tx("Chosen by the Lead")}
                     onChange={(e) => set(i, { model: e.target.value })}
                   />
                 </td>
                 <td>
-                  <Select
-                    aria-label={tx`Effort of ${role}`}
-                    value={d.effort}
-                    options={[
-                      { value: "", label: "Automatic" },
-                      ...EFFORTS.map((e) => ({ value: e, label: effortWord(e), verbatim: true })),
-                    ]}
-                    onChange={(effort) => set(i, { effort })}
-                  />
+                  {r.role === "committer" ? (
+                    <span className={styles.muted}>{effortOf(r)}</span>
+                  ) : (
+                    <Select
+                      aria-label={tx`Effort of ${role}`}
+                      value={d.effort}
+                      options={[
+                        { value: "", label: "Automatic" },
+                        ...EFFORTS.map((e) => ({ value: e, label: effortWord(e), verbatim: true })),
+                      ]}
+                      onChange={(effort) => set(i, { effort })}
+                    />
+                  )}
                 </td>
                 <td>
                   <Input
                     aria-label={tx`Fallback models of ${role}`}
-                    list={list}
+                    list={models}
                     value={d.fallback}
                     placeholder={tx("Wait")}
                     onChange={(e) => set(i, { fallback: e.target.value })}

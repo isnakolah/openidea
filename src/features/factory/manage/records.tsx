@@ -6,9 +6,10 @@ import { tx as translate, useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Fold, IconButton, tooltipAttrs } from "@/ui";
 import { notifications } from "@/workbench/contributions";
-import { useTaskName } from "../shared/names";
+import { useTaskName, withoutName } from "../shared/names";
 import { useFactory } from "../store";
 import { PageHead } from "./parts";
+import { keyTip } from "./rowKeys";
 import styles from "./records.module.css";
 
 /** A section reads the factory for itself: the frame hands it nothing. */
@@ -90,6 +91,8 @@ interface EntryProps {
   cells: ReactNode;
   open?: boolean;
   onToggle?: () => void;
+  /** What the tooltips of its cells say, for the keyboard and a screen reader: at the button, else at the row. */
+  tip?: string;
   /** From `mo`: how the row moves. */
   motion?: Record<string, string>;
   /** What is behind the row; without it the row does not open. */
@@ -97,7 +100,7 @@ interface EntryProps {
 }
 
 /** A row of a `GridTable`. Its last column, 20 px wide, is the button that opens it. */
-export function Entry({ id, name, cells, open = false, onToggle, motion, children }: EntryProps) {
+export function Entry({ id, name, cells, open = false, onToggle, tip, motion, children }: EntryProps) {
   const tx = useTx();
   const detail = useId();
   const more = children !== undefined;
@@ -109,7 +112,7 @@ export function Entry({ id, name, cells, open = false, onToggle, motion, childre
   };
   return (
     <div role="rowgroup" className={styles.entry} data-entry={id} data-open={shown ? "" : undefined} {...motion}>
-      <div role="row" onClick={more ? press : undefined}>
+      <div role="row" onClick={more ? press : undefined} {...(!more && tip ? { tabIndex: 0, ...keyTip(tip) } : {})}>
         {cells}
         <Cell act>
           {more && (
@@ -119,6 +122,7 @@ export function Entry({ id, name, cells, open = false, onToggle, motion, childre
               iconSize={12}
               className={styles.toggle}
               title={tx`Details of ${name}`}
+              {...(tip ? { ...keyTip([tx`Details of ${name}`, tip].join("\n")), "aria-description": tip } : {})}
               aria-expanded={shown}
               aria-controls={shown ? detail : undefined}
               data-toggle=""
@@ -154,7 +158,7 @@ export function TaskLink({ id, title }: { id: number; title: string }) {
   const name = useTaskName(id);
   return (
     <button type="button" className={styles.task} onClick={() => void executeAction("factory.task.open", { task: id })}>
-      <span>{name}</span> {title}
+      <span>{name}</span> {withoutName(name, title) || title}
     </button>
   );
 }

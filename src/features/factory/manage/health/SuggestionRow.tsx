@@ -12,7 +12,7 @@ import {
 import { useTx } from "@/platform/i18n";
 import type { HealthEvidence, HealthSuggestion, SuggestionAnswer } from "@/platform/ipc";
 import { bindingsFor, normalizeBinding, registerKeyClaim, shortcutLabel, strokeOf } from "@/platform/keymap";
-import { Button, Fold, Icon, IconButton, Menu, mo, tooltipAttrs, type MenuItem } from "@/ui";
+import { Button, Fold, Icon, IconButton, Menu, mo, type MenuItem } from "@/ui";
 import { NO_FILTER } from "../../board/model";
 import { setView } from "../../board/view";
 import { openWorkView } from "../../board/workViews";
@@ -21,6 +21,7 @@ import { LinkedText, TaskRef } from "../../shared/ui";
 import { useFactory } from "../../store";
 import { waited, weekday, type HealthTone } from "../healthNumbers";
 import { causeOf, changeOf, frequency, LOOKS, noteOf, titleOf, wordsOf, YES } from "../healthWords";
+import { keyTip, useRowKeys } from "../rowKeys";
 import { askAbout, rowName, useHealthPage } from "./state";
 import styles from "./row.module.css";
 
@@ -211,7 +212,8 @@ export function FoldRow({
 export function RowMeta({ count, tip, tasks }: { count: string; tip?: string; tasks: readonly number[] }) {
   return (
     <>
-      <span className={styles.count} {...tooltipAttrs(tip, undefined, true)}>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the tooltip says when */}
+      <span className={styles.count} tabIndex={tip ? 0 : undefined} {...(tip ? keyTip(tip) : {})}>
         {count}
       </span>
       {tasks.length > 0 && (
@@ -250,6 +252,7 @@ function Evidence({ suggestion: s }: { suggestion: HealthSuggestion }) {
   const [all, setAll] = useState(false);
   const days = s.evidence.filter((e) => e.ms !== null);
   const lines = s.evidence.filter((e) => e.ms === null);
+  const keys = useRowKeys(days.map(evidenceKey));
   const longest = Math.max(...days.map((e) => e.ms ?? 0), 1);
   const { say } = waited(longest);
   if (s.evidence.length === 0) return null;
@@ -267,7 +270,7 @@ function Evidence({ suggestion: s }: { suggestion: HealthSuggestion }) {
         <ul>
           {(all ? lines : lines.slice(0, SHOWN)).map((e) => (
             <li key={evidenceKey(e)} className={e.failed ? styles.failed : styles.fine}>
-              <span className={styles.mark} {...tooltipAttrs(when(e.atMs), undefined, true)}>
+              <span className={styles.mark}>
                 <Icon name={e.failed ? "error" : "check"} size={12} />
               </span>
               {e.task !== null && (
@@ -278,17 +281,19 @@ function Evidence({ suggestion: s }: { suggestion: HealthSuggestion }) {
               <span className={styles.said}>
                 <LinkedText names>{e.text}</LinkedText>
               </span>
+              <span className={styles.when}>{when(e.atMs)}</span>
             </li>
           ))}
         </ul>
       )}
       {days.length > 0 && (
-        <ul className={styles.days}>
+        <ul className={styles.days} data-rows="">
           {days.map((e) => (
             <li
               key={evidenceKey(e)}
               data-long={(e.ms ?? 0) > LONG_WAIT || undefined}
-              {...tooltipAttrs(`${day(e.atMs)}: ${say(e.ms ?? 0)}`, undefined, true)}
+              {...keys(evidenceKey(e))}
+              {...keyTip(`${day(e.atMs)}: ${say(e.ms ?? 0)}`)}
             >
               <span>{daysAgo(e.atMs) === 0 ? tx("Today") : weekday(e.atMs)}</span>
               <span className={styles.track} aria-hidden="true">

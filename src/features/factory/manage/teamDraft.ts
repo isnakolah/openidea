@@ -22,12 +22,15 @@ export interface Terms {
 
 export const termsOf = ({ team, delegation, limits }: Terms): Terms => ({ team, delegation, limits });
 
+/** Commit messages read like the ones before them. */
+const LIKE_BEFORE: CommitRules["message"] = "history";
+
 /** What a factory of an earlier version keeps to. */
 const PRESET: CommitRules = {
   never: [".openidea/**", ".env*", "*.pem", "*.key", "test-results/**", "tmp/**"],
   largerThanKb: 1024,
   group: "concern",
-  message: "history",
+  message: LIKE_BEFORE,
   lastLine: "nothing",
 };
 
