@@ -57,6 +57,7 @@ import { findOutputLinks } from "@/features/run/links";
 import { debugConsoleUrl, openTarget, openUrl, runDirectory } from "@/features/run/navigate";
 import { containerTarget } from "@/features/run/remote";
 import { mergeSegmentLinks, segmentLine, type SegmentLink, type SegmentMark } from "@/features/run/segments";
+import { useLoggerLinks } from "@/features/run/useLoggerLinks";
 import styles from "./DebugToolWindow.module.css";
 import { textColumns, WidestColumns } from "@/platform/consoleColumns";
 
@@ -117,7 +118,8 @@ const DebugLine = memo(
   }) {
     const ruledSpans = rules ? styleSpans(line.spans, rules) : line.spans;
     const spans = semantic ? colorPlainSpans(ruledSpans, sql) : ruledSpans;
-    const links = line.category === "system" ? [] : mergeSegmentLinks(findOutputLinks(line.text), pluginLinks);
+    const { links: outputLinks, hover } = useLoggerLinks(line.text, findOutputLinks(line.text), module);
+    const links = line.category === "system" ? [] : mergeSegmentLinks(outputLinks, pluginLinks);
     const segments = segmentLine(spans, links, marks);
     const activate = (e: MouseEvent, link: SegmentLink) => {
       e.preventDefault();
@@ -129,7 +131,7 @@ const DebugLine = memo(
           JSON.stringify({ text, line: line.text, argument: link.argument ?? null }),
         );
       } else if (link.kind !== "url") void openTarget(link.target, cwd, true, module, container);
-      else if (!debugConsoleUrl(e, link.url)) void openUrl(link.url);
+      else if (!debugConsoleUrl(e, link.url)) void openUrl(link.url, true);
     };
     if (segments.length === 0) return <>{"\u200B"}</>;
     return (
@@ -155,18 +157,19 @@ const DebugLine = memo(
               onClick={(e) => activate(e, seg.link!)}
               role="link"
               tabIndex={-1}
+              {...hover}
               {...marked}
             >
               {seg.text}
             </a>
           ) : seg.mark ? (
             // oxlint-disable-next-line react/no-array-index-key -- segments repeat; position in an immutable line is stable
-            <mark key={i} className={styles.findMatch} style={style} {...marked}>
+            <mark key={i} className={styles.findMatch} style={style} {...hover} {...marked}>
               {seg.text}
             </mark>
           ) : (
             // oxlint-disable-next-line react/no-array-index-key -- segments repeat; position in an immutable line is stable
-            <span key={i} style={style}>
+            <span key={i} style={style} {...hover}>
               {seg.text}
             </span>
           );

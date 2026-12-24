@@ -44,10 +44,11 @@ import { removeWorktree } from "./sessions/removeWorktree";
 import { openMergeBack } from "./sessions/mergeBackState";
 import { focusedSession, inputSession, onSessionFocusChange, taskInFocus } from "./sessionFocus";
 import { confirmDeleteTasks } from "./deleteTasksDialog";
-import { focusedTaskListSelection, onTaskListSelectionChange } from "./taskListFocus";
+import { focusedTaskListSelection, lastFocusedTaskListSelection, onTaskListSelectionChange } from "./taskListFocus";
 import { clearContext, setContext } from "@/platform/context";
 import { maybeEditorService, notifications, useAgentPlace, useAgentRevision } from "@/workbench/contributions";
 import { collectBatchTasks, comparisonBatchIdFromKey } from "./compareModel";
+import { exportTaskAsMarkdown } from "./exportMarkdown";
 import { defaultAutomationsBackend, openAutomations, refreshAutomations, useAutomations } from "./automationsModel";
 
 /**
@@ -289,6 +290,20 @@ export const taskActions: Action[] = [
     },
   })),
   {
+    id: "agents.exportMarkdown",
+    title: "Export Conversation as Markdown…",
+    description: "Saves the conversation's prompts, replies and tool calls to a Markdown file on this machine.",
+    category: "Agents",
+    icon: "export",
+    when: "formFactor != 'phone'",
+    keywords: ["export", "markdown", "save", "transcript", "chat", "md"],
+    enabled: ({ ctx, arg }) => resolveExportTask(arg, ctx) !== null,
+    run: async ({ ctx, arg }) => {
+      const task = resolveExportTask(arg, ctx);
+      if (task) await exportTaskAsMarkdown(task);
+    },
+  },
+  {
     id: "agents.copySessionId",
     title: "Copy Agent Session ID",
     description: "Copies the agent's own id for the session, for resuming it in the agent's CLI.",
@@ -512,6 +527,27 @@ export const taskActions: Action[] = [
   },
 ];
 
+/** Resolves the single task to export, from an explicit argument, the focused task list, or the active session. */
+function resolveExportTask(arg: unknown, ctx?: Record<string, unknown>): AgentTask | null {
+  const tasks = useAgents.getState().tasks;
+  if (typeof arg === "string") return tasks.get(arg) ?? null;
+  if (Array.isArray(arg)) {
+    return arg.length === 1 && typeof arg[0] === "string" ? (tasks.get(arg[0]) ?? null) : null;
+  }
+  if (arg != null) return null;
+  const listKeys = ctx?.agentTaskListFocus ? lastFocusedTaskListSelection() : focusedTaskListSelection();
+  if (listKeys.length > 0) return listKeys.length === 1 ? (tasks.get(listKeys[0]!) ?? null) : null;
+  const focusedId = focusedSession()?.taskId;
+  if (focusedId) return tasks.get(focusedId) ?? null;
+  const activeInput = maybeEditorService()?.activeInput?.();
+  if (activeInput?.kind === SESSION_KIND) {
+    const taskId = (activeInput.data as { task?: string } | undefined)?.task;
+    if (taskId) return tasks.get(taskId) ?? null;
+  }
+  const fallbackId = inputSession()?.taskId ?? useAgents.getState().docked;
+  return fallbackId ? (tasks.get(fallbackId) ?? null) : null;
+}
+
 /** Resolves the comparison `batchId` associated with the focused task list selection or active task view. */
 export function activeComparisonBatchId(): string | null {
   const tasks = useAgents.getState().tasks;
@@ -717,6 +753,17 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = [], extras: Ta
                 { focus: true },
               ),
           },
+          ...(!comparisonBatchId
+            ? ([
+                {
+                  kind: "action",
+                  action: "agents.exportMarkdown",
+                  label: "Export as Markdown…",
+                  icon: "export",
+                  arg: task.id,
+                },
+              ] satisfies MenuItem[])
+            : []),
         ] satisfies MenuItem[])
       : []),
     ...(worktree

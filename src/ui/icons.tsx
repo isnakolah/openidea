@@ -24,13 +24,43 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import clsx from "clsx";
 import { create } from "zustand";
+import coreRaw from "virtual:icons-core";
+import { useCustomAppIcon } from "@/platform/appIcon";
 import styles from "./icons.module.css";
 
-const RAW = import.meta.glob<string>(["./expui/**/*.svg", "./openidea/**/*.svg", "./brands/*.svg"], {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+const RAW: Record<string, string> = { ...coreRaw };
+let restLoading: Promise<void> | null = null;
+
+/**
+ * Loads the icon set's non-core SVGs (agent logos, toolbars, file types…) after start-up.
+ * The core set is synchronous so the first frame has its folder, tool window and file icons.
+ */
+export function loadAllIcons(): Promise<void> {
+  if (restLoading) return restLoading;
+  restLoading = import("virtual:icons-rest")
+    .then(({ default: rest }) => {
+      Object.assign(RAW, rest);
+      prepared.clear();
+      useFileIconRevision.setState((n) => n + 1, true);
+    })
+    .catch((error: unknown) => {
+      restLoading = null;
+      console.error("could not load icons", error);
+    });
+  return restLoading;
+}
+
+// Let every window (including auxiliary windows that never activate the feature list)
+// fetch the remaining icons after its first paint. Development and tests include the
+// whole set in the core module already.
+if (
+  typeof window !== "undefined" &&
+  typeof window.setTimeout === "function" &&
+  import.meta.env.MODE !== "development" &&
+  import.meta.env.MODE !== "test"
+) {
+  window.setTimeout(() => void loadAllIcons(), 150);
+}
 
 const ICONS = {
   "openidea-mark": "openidea/general/openideaMark",
@@ -158,6 +188,7 @@ const ICONS = {
   "file-vue": "fileTypes/vue",
   "file-svelte": "openidea/fileTypes/svelte",
   "file-jsp": "openidea/fileTypes/jsp",
+  "file-gsp": "openidea/fileTypes/gsp",
   "file-razor": "openidea/fileTypes/razor",
   "file-freemarker": "openidea/fileTypes/freemarker",
   "file-t4": "openidea/fileTypes/t4",
@@ -462,6 +493,7 @@ const ICONS = {
   pulse: "openidea/general/pulse",
   "done-small": "openidea/general/doneSmall",
   "failed-small": "openidea/general/failedSmall",
+  cookie: "openidea/general/cookie",
   minimize: "general/openInToolWindow",
   "main-menu": "openidea/general/mainMenu",
   window: "openidea/general/window",
@@ -542,6 +574,7 @@ const ICONS = {
   "db-key": "openidea/database/key",
   "db-foreign-key": "openidea/database/foreignKey",
   "db-index": "openidea/database/index",
+  "db-check": "openidea/database/check",
   "db-schema": "openidea/database/schema",
   "db-database": "openidea/database/database",
   "db-console": "openidea/database/console",
@@ -583,7 +616,6 @@ const ICONS = {
   "general-import": "general/import",
   artifact: "openidea/general/artifact",
   web: "openidea/general/web",
-  cookie: "openidea/general/cookie",
   "web-inspector": "openidea/general/webInspector",
   "text-lines": "openidea/general/textLines",
   remote: "openidea/general/remote",
@@ -610,6 +642,7 @@ const ICONS = {
   warning: "status/warning",
   info: "status/info",
   success: "status/success",
+  typo: "general/inspectionsTypos",
   // Run / debug
   run: "run/run",
   "test-passed": "run/testPassed",
@@ -1228,7 +1261,29 @@ export interface IconProps {
   label?: string;
 }
 
+/** OpenIDEA's own brand icons follow Settings › Appearance › App icon, else the bundled mark. */
+const BRAND_ICONS: ReadonlySet<string> = new Set(["openidea", "openidea-mark"]);
+
+function AppIcon(props: IconProps) {
+  const custom = useCustomAppIcon();
+  if (!custom) return <SvgIcon {...props} />;
+  const { size = 16, className, style, label } = props;
+  return (
+    <img
+      className={clsx(styles.icon, styles.logo, className)}
+      style={style}
+      src={custom}
+      width={size}
+      height={size}
+      alt={label ?? ""}
+      aria-hidden={label ? undefined : true}
+      draggable={false}
+    />
+  );
+}
+
 export function Icon(props: IconProps) {
+  if (BRAND_ICONS.has(props.name)) return <AppIcon {...props} />;
   const logo = LOGOS.get(props.name);
   if (logo) return <LogoIcon {...props} logo={logo} />;
   return isImageIcon(props.name) ? <ImageIcon {...props} /> : <SvgIcon {...props} />;
@@ -1496,6 +1551,7 @@ const FILE_NAMES = table({
 
 /** Name patterns, tried in order (lower-case names). */
 const NAME_PATTERNS: readonly (readonly [RegExp, IconName])[] = [
+  [/\.(dockerignore|containerignore)$/, "file-ignored"],
   [/^(dockerfile|containerfile)[.-]/, "file-docker"],
   [/^.*compose.*\.ya?ml$/, "file-docker"],
   [/^\.env(\.|$)/, "file-dotenv"],
@@ -1518,6 +1574,7 @@ const EXT_ICONS = table({
   "file-vue": "vue",
   "file-svelte": "svelte",
   "file-jsp": "jsp jspx jspf jsph tag tagf tagx",
+  "file-gsp": "gsp",
   "file-razor": "cshtml razor",
   "file-freemarker": "ftl ftlh ftlx",
   "file-t4": "tt ttinclude",
@@ -1579,7 +1636,7 @@ const EXT_ICONS = table({
   "file-csharp": "cs csx",
   "file-fsharp": "fs fsi fsx",
   "file-swift": "swift swiftinterface",
-  "file-go": "go gotmpl tmpl",
+  "file-go": "go gotmpl tmpl gohtml",
   "file-rust": "rs",
   "file-ruby": "rb rake gemspec ru rbi jbuilder podspec erb rhtml",
   "file-lua": "lua luau rockspec",
@@ -1612,7 +1669,7 @@ const EXT_ICONS = table({
   "file-makefile": "mk mak make",
   "file-cmake": "cmake",
   "file-bazel": "bazel bzl",
-  "file-terraform": "tf tofu tfvars tftest.hcl",
+  "file-terraform": "tf tofu tfvars tfcomponent.hcl tfdeploy.hcl tftest.hcl tfmock.hcl tfquery.hcl",
   "file-hcl": "hcl nomad pkr.hcl",
   "file-http": "http rest",
   "file-regexp": "regexp",

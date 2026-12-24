@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DiffEditor } from "@/features/vcs/DiffEditor";
+import { useContextMenuStore, type MenuItem } from "@/ui";
 import { diffInput } from "@/features/vcs/diffInput";
 import { registerDiffViewerProvider } from "@/features/vcs/diffViewerProviders";
 import { renderedMarkdownDiff } from "./RenderedMarkdownDiff";
@@ -120,6 +121,14 @@ describe("rendered Markdown diff", () => {
       expect(count()).toContain("2 differences");
     });
 
+    /** The Highlighting Differences option Diff Options shows as chosen. */
+    const highlighting = () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Diff Options/ }));
+      const items = useContextMenuStore.getState().menu!.items as Extract<MenuItem, { id?: string }>[];
+      useContextMenuStore.setState({ menu: null });
+      return items.find((i) => i.id?.startsWith("highlight-") && i.checked)?.label;
+    };
+
     it("offers only the options that the document follows", async () => {
       await open();
       const split = screen.getByRole<HTMLButtonElement>("button", { name: /^Side-by-side Viewer/ });
@@ -131,11 +140,11 @@ describe("rendered Markdown diff", () => {
       expect(split.getAttribute("aria-label")).toContain("turn off the rendered view first");
       expect(screen.queryByRole("button", { name: "Synchronize Scrolling" })).toBeNull();
       // Words are the default; the document marks whole lines.
-      expect(screen.getByLabelText("Highlighting").textContent).toContain("Highlight lines");
+      expect(highlighting()).toBe("Lines");
       fireEvent.click(screen.getByRole("button", { name: "Show Rendered Markdown" }));
       expect(split.disabled).toBe(false);
       expect(split.getAttribute("aria-pressed")).toBe("true");
-      expect(screen.getByLabelText("Highlighting").textContent).toContain("Highlight words");
+      expect(highlighting()).toBe("Words");
     });
   });
 

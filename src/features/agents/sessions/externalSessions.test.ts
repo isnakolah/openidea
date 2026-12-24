@@ -14,6 +14,7 @@ vi.mock("../store", async (original) => ({
 
 const session = (sessionId: string, over: Partial<ExternalSession> = {}): ExternalSession => ({
   provider: "claude",
+  worktree: null,
   sessionId,
   title: sessionId,
   cwd: "/project",

@@ -1,7 +1,9 @@
 import type { AgentEntry, AgentQuestion } from "@/bindings";
 import { useActiveWorkspace, type TaskTarget } from "@/platform/phoneWorkspace";
 import { useTx } from "@/platform/i18n";
-import { Button, Icon, Input, T } from "@/ui";
+import { useAgentSettings } from "@/platform/agentSettings";
+import { isImeKey } from "@/platform/ime";
+import { Button, Icon, T } from "@/ui";
 import { RequestActions, type ChatCardButton } from "@/workbench/ChatCard";
 import clsx from "clsx";
 import {
@@ -26,6 +28,7 @@ import {
   type PermissionEntry,
 } from "../permission";
 import { answerQuestion, openTask, respond } from "../store";
+import { sendKeyAction } from "../Composer";
 import { Fold } from "./Folds";
 import { codeKind, splitQuestion, textParts } from "./questionText";
 import { providerName, type RowTask, shortTitle } from "./shared";
@@ -390,6 +393,7 @@ export function PermissionLine({
             ) : (
               <span className={styles.permissionDetail}>{shortTitle(task, detail)}</span>
             )}
+            {entry.reason && <span className={styles.permissionDetail}>{entry.reason}</span>}
             {children}
             {!asksInCard(entry) && (
               <PermissionAnswers task={task} entry={entry} className={styles.permissionAnswers} onReply={onReply} />
@@ -444,6 +448,7 @@ export function QuestionForm({
   const tx = useTx();
   const cacheKey = `${entry.type}:${entry.id}`;
   const phone = useActiveWorkspace((s) => !!s.current);
+  const { sendWith } = useAgentSettings();
   const [answers, setAnswers] = useState<QuestionAnswer[]>(
     () =>
       drafts.current.get(cacheKey) ??
@@ -569,11 +574,13 @@ export function QuestionForm({
       }}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
-        const typing = event.target instanceof HTMLInputElement && event.target.type === "text";
+        // The Other field's own keys send or add a line (see its textarea).
+        const field = event.target instanceof HTMLInputElement && event.target.type === "text";
+        const typing = field || event.target instanceof HTMLTextAreaElement;
         // A choice is picked with the pointer, Space or its number; Enter sends the answer.
         const picking =
           event.target instanceof HTMLElement && !!event.target.closest("[role='radio'], [role='checkbox']");
-        if (event.key === "Enter" && (typing || picking)) {
+        if (event.key === "Enter" && (field || picking)) {
           event.preventDefault();
           next();
         } else if (event.key === "Escape" && !onReply) {
@@ -682,19 +689,36 @@ export function QuestionForm({
                       </button>
                     ))}
                     {item.other !== null && (
-                      <Input
-                        autoFocus={(!onReply && entry.type === "permission") || item.question.options.length > 0}
-                        className={clsx(item.question.options.length > 0 && styles.questionOther)}
-                        value={item.other}
-                        placeholder="Type your answer"
-                        onChange={(event) => update(item, { ...item, other: event.target.value })}
-                        onKeyDown={(event) => {
-                          if (event.key === "Escape" && item.other) {
-                            event.stopPropagation();
-                            update(item, { ...item, other: "" });
-                          }
-                        }}
-                      />
+                      <div
+                        // A hidden copy of the text sizes the field: measuring it in JS collapses it and moves the scroll.
+                        className={clsx(
+                          styles.questionAnswer,
+                          item.question.options.length > 0 && styles.questionOther,
+                        )}
+                        data-value={item.other}
+                      >
+                        <textarea
+                          rows={1}
+                          spellCheck={false}
+                          autoComplete="off"
+                          autoCorrect="off"
+                          autoCapitalize="off"
+                          autoFocus={(!onReply && entry.type === "permission") || item.question.options.length > 0}
+                          value={item.other}
+                          placeholder={tx("Type your answer")}
+                          onChange={(event) => update(item, { ...item, other: event.target.value })}
+                          onKeyDown={(event) => {
+                            // The chat's send key submits; any other Enter is a new line.
+                            if (!isImeKey(event.nativeEvent) && sendKeyAction(event, sendWith, "queue")) {
+                              event.preventDefault();
+                              event.currentTarget.form?.requestSubmit();
+                            } else if (event.key === "Escape" && item.other) {
+                              event.stopPropagation();
+                              update(item, { ...item, other: "" });
+                            }
+                          }}
+                        />
+                      </div>
                     )}
                   </div>
                   {hasPreviews && (

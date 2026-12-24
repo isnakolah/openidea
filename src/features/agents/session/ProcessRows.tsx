@@ -5,8 +5,8 @@ import clsx from "clsx";
 import { memo } from "react";
 import { formatLatencyMs, summarizeProcessEntries, type ObservabilityFacet } from "../observabilityModel";
 import styles from "../Session.module.css";
-import { formatDuration } from "../conversation";
-import { runDuration, summarizeWork, workParts, type WorkSummary } from "../timeline";
+import { formatClockTooltip, formatDuration, formatSentAt } from "../conversation";
+import { runDuration, runTimeRange, summarizeWork, workParts, type WorkSummary } from "../timeline";
 import { liveStepOf, sameRow, type ProcessRow, type ToolEntryData } from "./conversationRows";
 import { Fold } from "./Folds";
 import { type RowTask, samePropsExcept } from "./shared";
@@ -97,6 +97,8 @@ export const ProcessRun = memo(function ProcessRun({
   const work = summarizeWork(rawEntries);
   const usage = summarizeProcessEntries(rawEntries);
   const elapsed = runDuration(rawEntries);
+  const timeRange = runTimeRange(rawEntries);
+  const clockTooltip = timeRange ? formatClockTooltip(timeRange.startMs, timeRange.endMs) : undefined;
   const working = busy && row.entries.some(({ index }) => index === lastIndex);
   const parts = workSummaryText(work, tx, toolCount, hasPlan);
   // What the run is doing now shows on a line of its own under the summary (`LiveStep`);
@@ -173,6 +175,16 @@ export const ProcessRun = memo(function ProcessRun({
           {usage.memory.length > 0 && stat("memory", usage.memory, memoryLabel(usage.memory, tx))}
           {usage.failed.length > 0 &&
             stat("trace", usage.failed, formatMessage(tx("{name} failed"), { name: usage.failed.length }))}
+          {/* No +/− or current step here: LiveStep shows the step. */}
+          {!working && timeRange && (
+            <time
+              className={styles.processTime}
+              dateTime={new Date(timeRange.startMs).toISOString()}
+              {...tooltipAttrs(clockTooltip, undefined, true)}
+            >
+              {formatSentAt(timeRange.startMs)}
+            </time>
+          )}
         </summary>
       }
     >
@@ -189,6 +201,7 @@ export const ProcessRun = memo(function ProcessRun({
                 sessionKey={sessionKey}
                 entryIndex={index}
                 text={entry.text}
+                startedMs={entry.startedMs ?? null}
                 took={thinking?.get(index) ?? null}
                 working={busy && index === lastIndex}
                 onDiagramDrawn={onDiagramDrawn}

@@ -1094,11 +1094,11 @@ export function Markdown({
           void executeAction("azureDevOps.pullRequest.open", {
             url: href,
           }).then((done) => {
-            if (!done) void openExternalUrl(href);
+            if (!done) void openExternalUrl(href, { allowHandlers: true });
           });
           return;
         }
-        if (/^https?:/i.test(href)) void openExternalUrl(href);
+        if (/^https?:/i.test(href)) void openExternalUrl(href, { allowHandlers: true });
         else {
           const link = fileHref(href, cwd, home);
           if (link) openPathLink(link);

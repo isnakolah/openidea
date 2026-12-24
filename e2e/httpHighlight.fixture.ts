@@ -42,6 +42,8 @@ POST https://example.test/messages
 
 ### Signed request
 < {%
+// sign the request
+const secret = "abc";
 /x
 %}
 GET https://example.test/signed`,

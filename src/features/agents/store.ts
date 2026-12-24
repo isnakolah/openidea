@@ -1446,8 +1446,10 @@ function notifyAttention(taskId: string, reason: "finished" | "input" | "failed"
   // The project window remains responsible for task notifications.
   if (auxiliaryWindow() || useActiveWorkspace.getState().current) return;
   if (viewing(taskId) || useAgents.getState().quietTasks.has(taskId)) return;
-  if (reason === "input") flashTaskbarForRequest();
   const known = useAgents.getState().tasks.get(taskId);
+  // A swarm member reports to its coordinator, whose own turn end is the news.
+  if (reason === "finished" && known?.swarm && known.swarm.member !== "coordinator") return;
+  if (reason === "input") flashTaskbarForRequest();
   // The Lead speaks for a software factory's team; its members' sessions say nothing by themselves.
   if (known?.factory) return;
   const root = useProject.getState().project?.root;
@@ -2929,13 +2931,17 @@ function restoreComposer(task: string, text: string, images: AgentImage[]) {
   focusComposer(task);
 }
 
+function turnActive(id: string) {
+  const task = useAgents.getState().tasks.get(id);
+  return !!task && isBusy(task.status) && !task.turnEnded;
+}
+
 /** Waits until a running turn has stopped, so it can be dropped. */
 async function stopForEdit(task: string) {
-  const busy = () => isBusy(useAgents.getState().tasks.get(task)?.status ?? "ready");
-  if (!busy()) return;
+  if (!turnActive(task)) return;
   await cancelTask(task);
   await settled(task);
-  if (busy()) throw new Error(tx("The agent is still stopping. Try again once it has stopped."));
+  if (turnActive(task)) throw new Error(tx("The agent is still stopping. Try again once it has stopped."));
 }
 
 /**
@@ -3011,7 +3017,7 @@ export async function rollBackTo(task: string, turn: number, text: string, image
 
 /** Resolves once the task's turn has ended (or after a while). */
 function settled(task: string, timeoutMs = 15_000): Promise<void> {
-  const done = () => !isBusy(useAgents.getState().tasks.get(task)?.status ?? "ready");
+  const done = () => !turnActive(task);
   if (done()) return Promise.resolve();
   return new Promise((resolve) => {
     const finish = () => {

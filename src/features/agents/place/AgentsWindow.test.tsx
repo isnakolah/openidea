@@ -502,6 +502,7 @@ describe("a side page", () => {
 describe("sessions other apps recorded", () => {
   const external = (sessionId: string, over: Partial<ExternalSession> = {}): ExternalSession => ({
     provider: "claude",
+    worktree: null,
     sessionId,
     title: sessionId,
     cwd: null,

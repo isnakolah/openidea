@@ -895,8 +895,8 @@ mod tests {
 
             b.you(FactoryAction::HandToTeam { task: 2 }).unwrap();
             assert_eq!(b.state.tasks[&2].start_commit.as_deref(), Some("c3"));
-            let said = b.state.messages.iter().filter(|m| m.task == Some(2)).map(|m| m.text.as_str());
-            assert!(said.clone().any(|t| t.starts_with("It goes on from your 3 commits")), "{:?}", said.last());
+            let mut said = b.state.messages.iter().filter(|m| m.task == Some(2)).map(|m| m.text.as_str());
+            assert!(said.clone().any(|t| t.starts_with("It goes on from your 3 commits")), "{:?}", said.next_back());
         }
     }
 

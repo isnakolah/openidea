@@ -913,6 +913,7 @@ mod tests {
                     caller_session: Some(session(&project.root)),
                     tool: tool.into(),
                     host: self.host.clone(),
+                    root: project.root.clone(),
                     project,
                     window: "main".into(),
                     args,

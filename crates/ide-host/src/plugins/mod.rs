@@ -55,6 +55,7 @@ mod linked_watch;
 mod market;
 mod mcp;
 pub mod navigation;
+mod net_requests;
 mod network_inbox;
 mod points;
 mod problems_changed;
@@ -66,6 +67,7 @@ pub mod remote;
 pub mod remote_host;
 mod run_detectors;
 pub mod run_targets;
+mod screenshots;
 pub mod search;
 mod semantic_tokens;
 mod skills;
@@ -95,6 +97,7 @@ pub use market::{
 pub use points::{COMMANDS, CommandDecl, register_builtin_points};
 pub use providers::{ProviderKind, set_editor_providers};
 pub(crate) use providers::{RenameEdits, editor_plugin_host, editor_providers as editor_providers_for};
+pub use screenshots::{PluginScreenshot, plugin_screenshots, write_bundle as write_screenshot_bundle};
 pub(crate) use semantic_tokens::merge as merge_semantic_tokens;
 pub use theme::{ThemeDef, ThemeKind};
 pub use types::*;
@@ -408,6 +411,10 @@ pub struct InstallPreview {
     pub needs_consent: bool,
 }
 
+/// Snapshot reader installed by the local desktop. The caller supplies only its own window id.
+pub type InputMethodReader =
+    Arc<dyn Fn(&str) -> Result<Option<ide_plugin::InputMethodSnapshot>, ide_plugin::HostError> + Send + Sync>;
+
 type ProjectPolicy = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
 /// (plugin, window) of a batch of workbench events.
 type QueueKey = (String, Option<String>);
@@ -489,10 +496,9 @@ pub struct PluginHost {
     announced_theme: Mutex<Option<ActiveTheme>>,
     /// [`PluginLanguages::revision`] last announced with `LanguagesChanged`.
     announced_languages: AtomicU64,
+    announced_tab_titles: AtomicU64,
     /// [`skills::PluginSkills::revision`] last announced to open projects.
     announced_skills: AtomicU64,
-    /// `PATH` used to resolve `process:` programs at grant time.
-    path_var: RwLock<PathVar>,
     /// (plugin id, `process:` capability) → the approved program; read by the
     /// language store's policy (plugin language servers and debug adapters).
     pins: Arc<RwLock<HashMap<(String, String), ProgramPin>>>,
@@ -559,9 +565,20 @@ impl PluginHost {
             concat!(env!("CARGO_PKG_VERSION"), ":svg-2"),
         ));
         ui.set_index(Some(index.clone()));
-        let languages = PluginLanguages::new();
-        let run_detectors: Arc<run_detectors::RunDetectors> = Arc::default();
+        let pins: Arc<RwLock<HashMap<(String, String), ProgramPin>>> = Arc::default();
+        let ledger = Arc::new(Mutex::new(Ledger::load(&plugins_dir)));
         let providers: Arc<providers::Providers> = Arc::default();
+        let shared = api::Shared::new(
+            sink.clone(),
+            plugins_dir.join(".data"),
+            pins.clone(),
+            ui.clone(),
+            ledger.clone(),
+            providers.clone(),
+            registry.clone(),
+        );
+        let languages = shared.languages.clone();
+        let run_detectors: Arc<run_detectors::RunDetectors> = Arc::default();
         let java_agents: Arc<java_agents::JavaAgents> = Arc::default();
         let skills: Arc<skills::PluginSkills> = Arc::default();
         let devices: Arc<devices::Devices> = Arc::default();
@@ -576,12 +593,10 @@ impl PluginHost {
             &devices,
         )
         .map_err(IdeError::internal)?;
-        let pins: Arc<RwLock<HashMap<(String, String), ProgramPin>>> = Arc::default();
         let policy_pins = pins.clone();
         languages.set_process_policy(Arc::new(move |plugin, cap| {
             policy_pins.read().get(&(plugin.to_owned(), cap.to_string())).cloned()
         }));
-        let ledger = Arc::new(Mutex::new(Ledger::load(&plugins_dir)));
         let plugins: Arc<RwLock<BTreeMap<String, Arc<LoadedPlugin>>>> = Arc::default();
         struct ScaffoldPolicy {
             pins: Arc<RwLock<HashMap<(String, String), ProgramPin>>>,
@@ -612,15 +627,6 @@ impl PluginHost {
             plugins: plugins.clone(),
             ledger: ledger.clone(),
         }));
-        let shared = api::Shared::new(
-            sink.clone(),
-            plugins_dir.join(".data"),
-            pins.clone(),
-            ui.clone(),
-            ledger.clone(),
-            providers.clone(),
-            registry.clone(),
-        );
         let official_keys = market::built_in_official_keys();
         let market = RwLock::new(Self::load_market_index(&plugins_dir, &official_keys).map(Arc::new));
         let host = Self {
@@ -668,11 +674,12 @@ impl PluginHost {
             fired_activations: Mutex::new(Vec::new()),
             announced_theme: Mutex::new(None),
             announced_languages: AtomicU64::new(0),
+            announced_tab_titles: AtomicU64::new(0),
             announced_skills: AtomicU64::new(0),
-            path_var: RwLock::new(Arc::new(|| std::env::var_os("PATH"))),
             pins,
         };
         host.refresh_pins(&host.ledger.lock());
+        host.shared.net_requests.set_wake(host.event_wake());
         Ok(host)
     }
 
@@ -687,7 +694,7 @@ impl PluginHost {
 
     /// `PATH` for resolving `process:` programs when they are granted.
     pub fn set_program_path(&self, path: PathVar) {
-        *self.path_var.write() = path;
+        *self.shared.path_var.write() = path;
     }
 
     /// Loads every installed and linked package (already loaded ones are kept).
@@ -1000,8 +1007,9 @@ impl PluginHost {
                 plugins.values().find(|p| p.source == PluginSource::Linked && p.dir() == dir).map(|p| p.id().to_owned())
             };
             let Some(id) = id else { continue };
-            if let Err(e) = self.reload(&id) {
-                tracing::info!(plugin = %id, "reload after a file change: {}", e.message);
+            match self.reload(&id) {
+                Ok(info) => tracing::info!(plugin = %id, status = ?info.status, "reloaded after a file change"),
+                Err(e) => tracing::info!(plugin = %id, "reload after a file change: {}", e.message),
             }
         }
     }
@@ -1248,6 +1256,11 @@ impl PluginHost {
         *self.shared.appearance.write() = appearance;
     }
 
+    /// Register a local desktop reader; remote and headless hosts leave it unset.
+    pub fn set_input_method_reader(&self, reader: InputMethodReader) {
+        *self.shared.input_method_reader.write() = Some(reader);
+    }
+
     pub fn ui_appearance(&self) -> ide_plugin::Appearance {
         *self.shared.appearance.read()
     }
@@ -1388,6 +1401,7 @@ impl PluginHost {
         let new_id = self.load_dir_with_reload(&dir, source, root, true);
         self.settle_dependents(&new_id);
         self.changed();
+        self.endpoints_loaded(&new_id);
         self.info_of(&new_id)
     }
 
@@ -2774,7 +2788,8 @@ impl PluginHost {
             return Ok(Vec::new());
         }
         let workspace = self.shared.workspace().ok_or_else(|| IdeError::unavailable("no workspace"))?;
-        let draft = api::commit_draft(&*workspace, selection, cancel).map_err(|e| match e {
+        let client = invocation.client.as_deref();
+        let draft = api::commit_draft(&*workspace, client, selection, cancel).map_err(|e| match e {
             HostError::Cancelled => IdeError::cancelled(),
             HostError::Invalid(m) => IdeError::invalid(m),
             e => IdeError::unavailable(e.to_string()),
@@ -3351,6 +3366,7 @@ impl PluginHost {
             global_settings: false,
             command_chain: Vec::new(),
             git_action: None,
+            confirmed_tool_call: false,
         };
         let kinds: BTreeSet<EventKind> = queue.events.iter().map(WorkbenchEvent::kind).collect();
         let filesystem = kinds.contains(&EventKind::FilesChanged);
@@ -3727,14 +3743,18 @@ impl PluginHost {
         self.plugins.read().values().any(|p| p.dir() == dir)
     }
 
-    /// Validates the manifest's icon, docs and every declaration of `pkg`; the
-    /// icon and doc files join the package files the declarations reference.
+    /// Validates the manifest's icon, docs, screenshots and every declaration of `pkg`;
+    /// their files join the package files the declarations reference.
     fn prepare(&self, pkg: &Package) -> Result<ide_extension::PreparedSet, String> {
         plugin_icon(pkg)?;
         let docs = plugin_docs(pkg)?;
+        plugin_screenshots(pkg)?;
+        let screenshots = pkg.manifest.screenshots.iter().map(|s| &s.path);
         let mut set = self.registry.prepare(pkg)?;
         check_setting_grants(pkg)?;
-        for file in [&pkg.manifest.icon, &pkg.manifest.icon_dark].into_iter().flatten().chain(&docs.files) {
+        for file in
+            [&pkg.manifest.icon, &pkg.manifest.icon_dark].into_iter().flatten().chain(&docs.files).chain(screenshots)
+        {
             if !set.files.contains(file) {
                 set.files.push(file.clone());
             }
@@ -4323,6 +4343,10 @@ impl PluginHost {
         }
         self.emit(None, PluginEvent::CommandsChanged);
         self.flush_extension_changes();
+        let tab_titles = self.providers.tab_title_revision();
+        if self.announced_tab_titles.swap(tab_titles, Ordering::AcqRel) != tab_titles {
+            self.emit(None, PluginEvent::TabTitleProvidersChanged);
+        }
         let languages = self.languages.revision();
         if self.announced_languages.swap(languages, Ordering::AcqRel) != languages {
             self.emit(None, PluginEvent::LanguagesChanged);
@@ -4482,7 +4506,7 @@ impl PluginHost {
     }
 
     fn resolve_binary(&self, program: &str) -> Option<BinaryGrant> {
-        let path_var = (self.path_var.read())();
+        let path_var = (self.shared.path_var.read())();
         let path = ledger::resolve_program(program, path_var.as_deref())
             .map_err(|e| tracing::info!("process:{program}: {e}"))
             .ok()?;
@@ -4578,6 +4602,7 @@ impl PluginHost {
             homepage: m.homepage.clone(),
             change_notes: p.docs.change_notes.clone(),
             change_notes_locales: p.docs.change_notes_locales.clone(),
+            screenshots: m.screenshots.len(),
             icon: p.icon.clone(),
             java_agent: self.java_agents.for_plugin(&m.id).map(|agent| {
                 let pin = self
@@ -4777,6 +4802,7 @@ fn placeholder_manifest(dir: &Path) -> Manifest {
         declared_categories: Vec::new(),
         icon: None,
         icon_dark: None,
+        screenshots: Vec::new(),
         engine: ide_extension::ENGINE_VERSION.into(),
         legacy: false,
         wasm: None,

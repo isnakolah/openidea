@@ -45,6 +45,7 @@ import {
   useStage,
 } from "../contributions";
 import { useDistractionFree } from "../distractionFree";
+import { usePresentationMode } from "../presentationMode";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { ProjectWindowRail } from "../ProjectWindowRail";
 import { AreaMotion } from "./areaMotion";
@@ -1476,8 +1477,9 @@ function GapHandle({
 function useToolWindowAppearance() {
   const a = useProject((s) => s.settings?.appearance);
   const distractionFree = useDistractionFree((s) => s.active);
+  const presentation = usePresentationMode((s) => s.active);
   return {
-    bars: a?.showToolWindowBars !== false && !distractionFree,
+    bars: a?.showToolWindowBars !== false && !distractionFree && !presentation,
     names: a?.showToolWindowNames === true,
     // The bottom panel fits under the editor (side windows, the agent chat, keep the full height)
     // unless the user chose full width.

@@ -131,6 +131,16 @@
   background-color: var(--bg-island);
   border-radius: var(--island-radius);
 }
+/* Over the content, so the outline is continuous and takes no space. */
+.island::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-panel) + 1);
+  border: 1px solid var(--border-island);
+  border-radius: inherit;
+  pointer-events: none;
+}
 /* Who works here: a thin frame over the island's edge, so its content never moves. */
 .island[data-stage]::after {
   content: "";

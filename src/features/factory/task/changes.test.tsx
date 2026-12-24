@@ -165,7 +165,7 @@ describe("the Changes view", () => {
       timeout: 5_000,
     });
     expect(screen.queryByRole("article")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Settings/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Diff Options/ }));
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Show Resolved Comments" }));
     const shown = await thread("Reviewer");
     expect(shown).not.toHaveTextContent("variable needed");

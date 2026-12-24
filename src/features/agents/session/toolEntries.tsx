@@ -1,7 +1,7 @@
 import type { AgentEntry, AgentPlanItem, AgentToolDiff } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { basename } from "@/platform/project";
-import { Icon, IconButton, Spinner, T, copyText, fileIconName, StatusMark } from "@/ui";
+import { Icon, IconButton, Spinner, T, copyText, fileIconName, StatusMark, tooltipAttrs } from "@/ui";
 import { AnsiStream, spanStyle } from "@/ui/ansi";
 import { colorPlainSpans } from "@/ui/outputColors";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
@@ -11,7 +11,7 @@ import { AgentReply } from "../AgentReply";
 import styles from "../Session.module.css";
 import { useAgentSettings } from "@/platform/agentSettings";
 import { formatTokensShort } from "../compareModel";
-import { formatDuration } from "../conversation";
+import { formatClockTooltip, formatDuration } from "../conversation";
 import { Markdown, openPathLink } from "../Markdown";
 import { subagentTitle, subagentWorking, type SubagentEntry } from "../model";
 import { referenceHover } from "../ReferenceChip";
@@ -55,6 +55,7 @@ export const ThoughtEntry = memo(function ThoughtEntry({
   sessionKey,
   entryIndex,
   text,
+  startedMs,
   took,
   working,
   onDiagramDrawn,
@@ -63,6 +64,8 @@ export const ThoughtEntry = memo(function ThoughtEntry({
   sessionKey?: string;
   entryIndex?: number;
   text: string;
+  /** When the reasoning started (epoch ms), when known. */
+  startedMs?: number | null;
   /** How long the finished thought took, when its times are known. */
   took: number | null;
   working: boolean;
@@ -72,6 +75,8 @@ export const ThoughtEntry = memo(function ThoughtEntry({
   const open = thinking === "expanded" || (thinking === "auto" && working);
   // Streaming reasoning in view is revealed at the reply's pace; folded, nothing is painted.
   const shown = useRevealedText(text, working && smoothText && open);
+  const clockTooltip =
+    startedMs != null ? formatClockTooltip(startedMs, took != null ? startedMs + took : null) : undefined;
   useLayoutEffect(() => {
     if (working && open) onDiagramDrawn();
   }, [shown, working, open, onDiagramDrawn]);
@@ -91,7 +96,9 @@ export const ThoughtEntry = memo(function ThoughtEntry({
               <span className={styles.thoughtPreview}>{thoughtPreview(text) || <T>Reasoning</T>}</span>
             )}
             {!working && took != null && took >= 1000 && (
-              <span className={styles.thoughtTook}>{formatDuration(took)}</span>
+              <span className={styles.thoughtTook} {...tooltipAttrs(clockTooltip, undefined, true)}>
+                {formatDuration(took)}
+              </span>
             )}
           </summary>
         }
@@ -444,7 +451,12 @@ function CompactionEntry({ entry, entryIndex }: { entry: ToolEntryData; entryInd
       )}
       {took != null && took >= 1000 && (
         <span className={styles.toolEnd}>
-          <span className={styles.muted}>{formatDuration(took)}</span>
+          <span
+            className={styles.muted}
+            title={entry.startedMs != null ? formatClockTooltip(entry.startedMs, entry.endedMs) : undefined}
+          >
+            {formatDuration(took)}
+          </span>
         </span>
       )}
     </>
@@ -553,7 +565,14 @@ export const ToolEntry = memo(function ToolEntry({
           </span>
         )}
         <span className={styles.toolEnd}>
-          {took != null && took >= 1000 && <span className={styles.muted}>{formatDuration(took)}</span>}
+          {took != null && took >= 1000 && (
+            <span
+              className={styles.muted}
+              title={entry.startedMs != null ? formatClockTooltip(entry.startedMs, entry.endedMs) : undefined}
+            >
+              {formatDuration(took)}
+            </span>
+          )}
           {live && <Spinner size={10} className={styles.toolSpinner} label={tx("Running")} />}
           {!live && isFailed && <Icon name="error" size={12} className={styles.toolFailedIcon} />}
           {entry.outsideCommit && <OutsideCommitMark />}
@@ -629,7 +648,9 @@ export const ToolEntry = memo(function ToolEntry({
   }));
   const inTitle = named.find((n) => n.span);
   const links = named.filter((n) => !n.span).map((n) => n.path);
-  const rowTooltip = took != null ? `${fullTitle} (${formatDuration(took)})` : fullTitle;
+  const clock = entry.startedMs != null ? formatClockTooltip(entry.startedMs, entry.endedMs) : null;
+  const timingMeta = [took != null ? formatDuration(took) : null, clock].filter(Boolean).join(" · ");
+  const rowTooltip = timingMeta ? `${fullTitle} (${timingMeta})` : fullTitle;
   const resolveAbs = (path: string) => (isAbsolute(path) ? path : `${task.cwd}/${path}`);
   const resolveRel = (path: string) => {
     const abs = resolveAbs(path);

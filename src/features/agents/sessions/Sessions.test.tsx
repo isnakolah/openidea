@@ -188,6 +188,7 @@ describe("Sessions", () => {
       external: [
         {
           provider: "claude",
+          worktree: null,
           sessionId: "s1",
           title: "From terminal",
           cwd: null,
@@ -198,6 +199,7 @@ describe("Sessions", () => {
         },
         {
           provider: "claude",
+          worktree: null,
           sessionId: "s2",
           title: "Open elsewhere",
           cwd: "/elsewhere",
@@ -229,6 +231,7 @@ describe("Sessions", () => {
       external: [
         {
           provider: "claude",
+          worktree: null,
           sessionId: "s2",
           title: "Open elsewhere",
           cwd: "/elsewhere",
@@ -458,6 +461,7 @@ describe("Sessions in a project with a workflow", () => {
       "Tag",
       "Group under Ticket…",
       "Show Changes",
+      "Export as Markdown…",
       "Archive",
       "Delete…",
     ]);
@@ -567,6 +571,7 @@ describe("Sessions row menu and keys", () => {
       "-",
       "agents.forkTask",
       "changes:open",
+      "agents.exportMarkdown",
       "-",
       "agents.mergeBack",
       "agents.removeWorktree",

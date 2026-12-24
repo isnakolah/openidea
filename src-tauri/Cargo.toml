@@ -61,6 +61,7 @@ ide-web.workspace = true
 ide-browser.workspace = true
 ide-game.workspace = true
 ide-ssh.workspace = true
+ide-account.workspace = true
 ide-remote.workspace = true
 ide-host.workspace = true
 ide-command.workspace = true

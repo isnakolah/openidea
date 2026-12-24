@@ -56,6 +56,11 @@ fn problem(root: &Path, m: &BuildMessage) -> Value {
     v
 }
 
+/// What a build of the whole project builds: an attached project alone, not its window's too.
+pub fn whole_project(call: &Call) -> Option<PathBuf> {
+    call.is_attached().then(|| call.root().to_path_buf())
+}
+
 /// Runs the build of `target` (the whole project when `None`) where the caller works, its console
 /// into `console`.
 /// Returns `None` when `deadline` passed first (the build is then stopped).
@@ -127,10 +132,11 @@ is an ERROR. On timeout (0 times out at once) the build is stopped.",
                 }
             }
             if targets.is_empty() {
-                targets.push(None);
+                targets.push(whole_project(&call));
             }
             let subject = if rebuild { "Rebuild project" } else { "Build project" };
-            let detail = targets.iter().flatten().map(|p| display(&root, p)).collect::<Vec<_>>().join(", ");
+            let named = targets.iter().flatten().filter(|_| !files.is_empty());
+            let detail = named.map(|p| display(&root, p)).collect::<Vec<_>>().join(", ");
             call.confirm(subject, (!detail.is_empty()).then(|| format!("modules of {detail}"))).await?;
             // The build system starts its processes, out of the git guard's reach: detected only.
             let watching = super::git_watch::begin(&call).await?;
@@ -358,6 +364,7 @@ mod tests {
                 }),
                 tool: "build_project".into(),
                 host: self.host.clone(),
+                root: self.host.project("main").unwrap().root.clone(),
                 project: self.host.project("main").unwrap(),
                 window: "main".into(),
                 args,

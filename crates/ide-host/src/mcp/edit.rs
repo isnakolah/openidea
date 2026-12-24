@@ -791,6 +791,7 @@ mod tests {
             caller_session: None,
             tool: "replace_in_file".into(),
             host: host.clone(),
+            root: host.project("main").unwrap().root.clone(),
             project: host.project("main").unwrap(),
             window: "main".into(),
             args: serde_json::json!({
@@ -835,6 +836,7 @@ mod tests {
             }),
             tool: tool.into(),
             host: host.clone(),
+            root: host.project("main").unwrap().root.clone(),
             project: host.project("main").unwrap(),
             window: "main".into(),
             args,

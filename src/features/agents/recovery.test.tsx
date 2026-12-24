@@ -11,7 +11,7 @@ import { TaskStatusMark } from "./TaskStatusMark";
 import { activate } from "./index";
 import { groupTasks, isInterrupted, isWaitingForNetwork, taskGroupStatus } from "./model";
 import { SessionComposer } from "./session/SessionComposer";
-import { WorkingRow } from "./session/WorkingRow";
+import { LiveStep, WorkingRow } from "./session/WorkingRow";
 import { Entry } from "./session/messages";
 import {
   connect,
@@ -647,6 +647,53 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("shows a live last-activity heartbeat once a running turn is quiet for at least a minute and clears it on streamed updates", () => {
+    const now = Date.now();
+    const task = makeTask("heartbeat", { status: "running" });
+    const entries: AgentEntry[] = [
+      { type: "user", text: "run suite", attachments: [], sentMs: now - 30 * 60_000, doneMs: null },
+      { type: "agent", text: "step 1 done", sentMs: now - 4 * 60_000 },
+    ];
+    const view = render(<WorkingRow task={task} entries={entries} subagent={null} revision={1} />);
+    expect(screen.getByText("Updated 4m ago")).toBeVisible();
+
+    // Advancing revision marks fresh streaming activity now, hiding the stale heartbeat.
+    view.rerender(<WorkingRow task={task} entries={entries} subagent={null} revision={2} />);
+    expect(screen.queryByText(/Updated .* ago/)).toBeNull();
+
+    // A short active run (< 1m idle) never shows the heartbeat.
+    const activeEntries: AgentEntry[] = [
+      { type: "user", text: "quick", attachments: [], sentMs: now - 45_000, doneMs: null },
+      { type: "agent", text: "working", sentMs: now - 10_000 },
+    ];
+    view.rerender(
+      <WorkingRow
+        task={makeTask("fast", { status: "running" })}
+        entries={activeEntries}
+        subagent={null}
+        revision={1}
+      />,
+    );
+    expect(screen.queryByText(/Updated .* ago/)).toBeNull();
+  });
+
+  it("shows the heartbeat on the live step while the step stands in for the working row", () => {
+    const now = Date.now();
+    const task = makeTask("heartbeat-step", { status: "running" });
+    const step = { type: "thought", text: "Planning", startedMs: now - 5 * 60_000 } as AgentEntry & { type: "thought" };
+    const entries: AgentEntry[] = [
+      { type: "user", text: "run suite", attachments: [], sentMs: now - 30 * 60_000, doneMs: null },
+      { type: "agent", text: "step 1 done", sentMs: now - 4 * 60_000 },
+      step,
+    ];
+    useAgents.setState({ entries: new Map([["k", entries]]), entryRevisions: new Map([["k", 1]]) });
+    render(<LiveStep task={task} entry={step} sessionKey="k" />);
+    expect(screen.getByText("Updated 4m ago")).toBeVisible();
+
+    act(() => useAgents.setState({ entryRevisions: new Map([["k", 2]]) }));
+    expect(screen.queryByText(/Updated .* ago/)).toBeNull();
   });
 
   it("renders synthetic recovery User entries as a compact separator pill instead of a chat bubble", () => {

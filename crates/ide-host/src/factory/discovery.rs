@@ -1746,7 +1746,7 @@ fn read_sessions(
         open.progress(source::SESSIONS, read, Some(total));
         let part = f64::from(read) / f64::from(total.max(1));
         open.step(Step::Conversations, part, format!("Conversations with agents, {} of {total}", read + 1));
-        if read % 10 == 0 {
+        if read.is_multiple_of(10) {
             tell();
         }
     };
@@ -1763,7 +1763,7 @@ fn read_sessions(
 
 /// Sessions of this project: the ones OpenIDEA keeps and the agents' own.
 fn own_and_external(agents: &ide_agent::AgentManager) -> Vec<ide_agent::ExternalSession> {
-    let mut all = agents.external_sessions(SessionScope::Project);
+    let mut all = agents.external_sessions(SessionScope::Project).unwrap_or_default();
     all.extend(own_tasks(agents).into_iter().filter_map(|t| {
         Some(ide_agent::ExternalSession {
             provider: agents.base_provider_id(&t.provider),
@@ -1774,6 +1774,7 @@ fn own_and_external(agents: &ide_agent::AgentManager) -> Vec<ide_agent::External
             created_ms: Some(t.created_ms),
             in_use: false,
             forkable: false,
+            worktree: None,
         })
     }));
     all.sort_by(|a, b| b.updated_ms.total_cmp(&a.updated_ms));
@@ -1862,7 +1863,7 @@ async fn answer_of(agents: &ide_agent::AgentManager, id: &str, cancel: &Cancella
         .entries(id, None)?
         .into_iter()
         .filter_map(|e| match e {
-            AgentEntry::Agent { text } => Some(text),
+            AgentEntry::Agent { text, .. } => Some(text),
             _ => None,
         })
         .collect();

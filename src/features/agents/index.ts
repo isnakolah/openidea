@@ -18,6 +18,7 @@ import { Badge, lazyComponent, lazyWhen } from "@/ui";
 import { isVirtualUri } from "@/platform/virtualDocs";
 import { call, commands } from "@/platform/ipc";
 import {
+  type CommitMessageTarget,
   maybeEditorService,
   notifyTabTitlesChanged,
   provideAgentsService,
@@ -78,6 +79,7 @@ import {
 } from "./automationsModel";
 import { openWorkspaceObservability, openSessionUsage, type TurnUsageTarget } from "./observabilityModel";
 import { trackEditorCopies } from "./references";
+import { registerSelectionButton } from "./selectionButton";
 import { sendToAgent } from "./terminalAgent";
 import { copyAgentReferenceActions, registerCopyAgentReference } from "./copyReference";
 import { diagnoseCommandFailure, isCommandFailure } from "./commandFailure";
@@ -159,6 +161,15 @@ export { activateSettingsPages } from "./settingsPages";
 function AutomationPromptMark() {
   const changed = useAutomations((s) => s.draftPrompt !== (s.dialog.editing?.prompt.text ?? ""));
   return changed ? createElement(Badge, { dot: true, tone: "accent", children: tx("Unsaved prompt changes") }) : null;
+}
+
+function isCommitMessageTarget(arg: unknown): arg is CommitMessageTarget {
+  const target = arg as Partial<CommitMessageTarget> | undefined;
+  return (
+    typeof target?.changes === "function" &&
+    typeof target.revision === "function" &&
+    typeof target.setMessage === "function"
+  );
 }
 
 function trackAgentButtonSetting(): () => void {
@@ -563,10 +574,12 @@ export function activate(): () => void {
         () => import("./sessions/SessionsPopup").then((m) => m.SessionsOverlay),
       ),
     }),
+    registerSelectionButton(),
     registerMenuGroup({
       id: "agents.send",
       menus: ["editor", "editorTab", "projectView"],
       order: 80,
+      top: true,
       items: (menu, { paths, dirs }) =>
         paths.length && !paths.some(isVirtualUri) && agentsHere()
           ? [
@@ -938,9 +951,9 @@ export function activate(): () => void {
         when: "projectOpen && vcsAvailable",
         keywords: ["agent", "commit", "message", "ai", "copilot", "generate"],
         indicatesRunning: true,
-        run: async () => {
+        run: async ({ arg }) => {
           const { generateCommitMessage } = await import("./commitMessage");
-          await generateCommitMessage();
+          await generateCommitMessage(isCommitMessageTarget(arg) ? arg : undefined);
         },
       },
       {

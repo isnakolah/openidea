@@ -962,6 +962,7 @@ mod tests {
             caller_session: None,
             tool: "replace_in_file".into(),
             host: f.host.clone(),
+            root: f.project().root.clone(),
             project: f.project(),
             window: "main".into(),
             args,

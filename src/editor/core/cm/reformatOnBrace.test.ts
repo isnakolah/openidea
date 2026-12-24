@@ -90,7 +90,7 @@ function type(view: EditorView, text: string) {
   view.dispatch(view.state.update(view.state.replaceSelection(text), { userEvent: "input.type" }));
 }
 
-// C# formats on typing through Roslyn by default, which leaves '}' to it (MERGE-DESIGN(FE1)).
+// C# formats on typing through Roslyn by default, which leaves '}' to it.
 const CSHARP_WITHOUT_ROSLYN_TYPING = { smartKeys: { formatOnTyping: false } };
 
 describe("Smart Keys: Reformat block on typing '}'", () => {

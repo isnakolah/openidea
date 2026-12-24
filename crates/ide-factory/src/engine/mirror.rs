@@ -369,7 +369,7 @@ mod tests {
             who: Some("Noor Bakr".into()),
             at_ms: 5.0,
         };
-        b.change(|c| moves_seen(c, &[seen.clone()]));
+        b.change(|c| moves_seen(c, std::slice::from_ref(&seen)));
         b.change(|c| moves_seen(c, &[seen]));
         b.read("Testing", TaskState::Testing);
         // The history of the next one could not be read.

@@ -74,11 +74,11 @@ import { XcodeReports, xcresultEvents } from "./testing/xcode";
 import { moveToReportedClasses } from "./testing/jvm";
 import { RubyTestOutput } from "./testing/ruby";
 import { TeamcityOutput } from "./testing/teamcity";
-import type { TestStdout } from "./testing/types";
+import type { TestLocation, TestStdout } from "./testing/types";
 import { flutterMachineOutput, isFlutterMachineRun } from "./flutterMachine";
 import { recordTestStates } from "./testing/states";
 import { packageScript, watchLaunch } from "./testing/watch";
-import { failedTestPaths, leafTestPaths, rerunFailedConfigs, testsConfigs } from "./testing/rerun";
+import { escapeRegExp, failedTestPaths, leafTestPaths, rerunFailedConfigs, testsConfigs } from "./testing/rerun";
 import { testsBySubproject } from "./testing/gradleSubprojects";
 import { followsVariant, withChosenVariant } from "./androidVariantRun";
 import {
@@ -483,12 +483,22 @@ export async function loadConfigs(): Promise<void> {
       loadError: null,
       selectedId,
     });
-    void reattachRuns(root, configs);
+    if (!reattached) {
+      reattached = true;
+      void reattachRuns(root, configs);
+    }
   } catch (e) {
     if (seq !== loadConfigsSeq) return;
     useRun.setState({ loaded: true, loadError: e instanceof Error ? e.message : String(e) });
   }
 }
+
+/**
+ * Whether the runs that were there when this project opened have been picked up. Only then: a run
+ * this window is starting is on the backend's list before its tab knows its id, and a later reload
+ * of the configurations would show it in a second tab.
+ */
+let reattached = false;
 
 /**
  * Reattaches running `ProcessManager` sessions (including `docker compose up`, `docker run` and apps):
@@ -499,13 +509,18 @@ async function reattachRuns(root: string, knownConfigs: readonly RunConfig[]): P
   try {
     live = isRemoteWindow() ? await commands.runList() : await call(commands.runRunning());
   } catch {
+    if (useProject.getState().project?.root === root) reattached = false;
     return;
   }
   if (useProject.getState().project?.root !== root) return;
   for (const info of live) {
     if (useProject.getState().project?.root !== root) return;
+    if (!info.running) continue;
+    // A run this window is starting is listed before its tab knows its id.
+    const { sessions } = useRun.getState();
+    if (sessions.some((s) => s.status === "starting" && s.config.id === info.configId)) continue;
     // oxlint-disable-next-line no-await-in-loop -- attaches in turn: the tabs keep the order of the runs
-    if (info.running) await attachRun(info.id, knownConfigs);
+    await attachRun(info.id, knownConfigs);
   }
 }
 
@@ -696,6 +711,8 @@ export function trackRecentConfigurations(): () => void {
   const offRun = useRun.subscribe((s, prev) => {
     if (s.sessions === prev.sessions) return;
     for (const x of s.sessions) {
+      // A one-off run (Services › Create Container…) has no configuration to list.
+      if (!s.configs.some((c) => c.id === x.config.id)) continue;
       if (!prev.sessions.some((p) => p.id === x.id && p.startedAt === x.startedAt)) markRecent(x.config.id);
     }
   });
@@ -1141,14 +1158,14 @@ function newRuntime(config: RunConfig): SessionRuntime {
     if (tests && parser) applyTests(parser.feed(line));
   };
   const framework = tests && parser ? frameworkFor(config) : null;
-  // PHPUnit `--teamcity` and Gradle's test init script report through service messages, Minitest,
-  // node:test, Mocha, Jasmine and Python's unittest and doctest through the IDE's own reporters (RSpec has none: its progress dots must show as they come).
+  // PHPUnit `--teamcity` and Gradle's test init script report through service messages, Minitest, RSpec,
+  // node:test, Mocha, Jasmine and Python's unittest and doctest through the IDE's own reporters.
   const stdout =
     framework === "go"
       ? new GoTestOutput(feed)
       : framework === "phpunit" || framework === "jvm" || framework === "cypress" || framework === "catch2" // Cypress, Catch2: their `teamcity` reporter
         ? new TeamcityOutput(feed, framework !== "phpunit")
-        : framework === "ruby" && config.kind !== "rspec"
+        : framework === "ruby"
           ? new RubyTestOutput(feed)
           : framework === "node-test" ||
               framework === "mocha" ||
@@ -1317,6 +1334,8 @@ interface StartRunOptions {
   typePrepared?: boolean;
   /** Configurations whose launch led to this one (before launch tasks, compounds): breaks cycles. */
   chain?: readonly string[];
+  /** Changes the resolved command of a JVM application (see `ExecutorLaunch.resolved`). */
+  resolved?: (launch: RunConfig) => Promise<RunConfig>;
   /** Runs before the stop signal when the user stops this run (run executors). */
   beforeStop?: (runId: RunId) => Promise<void>;
   check?: { signal: AbortSignal; own: (sessionId: string) => void };
@@ -1733,7 +1752,8 @@ async function startRunIn(
       revealSession(sessionId);
   };
   try {
-    let launch = options.launch ?? config;
+    // The hook changes the configuration's own launch: with its macros expanded.
+    let launch = options.resolved ? config : (options.launch ?? config);
     // Jest / Vitest "Watch for changes". Debug and derived runs (Rerun Failed, selected tests,
     // Update Snapshot) run the tests once.
     if (!options.launch && !baseConfig && launch.watch && launch.isTest && frameworkFor(launch) === "js") {
@@ -1751,7 +1771,7 @@ async function startRunIn(
     // A Maven/Gradle configuration's own command is its build; Rebuild adds clean.
     if (!options.launch) launch = applyBuildPolicyToCommand(launch);
     // "Build and run using: Gradle": the module's Gradle build compiles and launches it.
-    const delegated = isJvmApplication(launch) ? await gradleDelegation(launch) : null;
+    const delegated = isJvmApplication(launch) && !options.resolved ? await gradleDelegation(launch) : null;
     if (runtimes.get(sessionId)?.generation !== generation) return getSession(sessionId) ?? null;
     if (delegated) launch = delegated;
     else if (isJvmApplication(launch)) {
@@ -1769,6 +1789,22 @@ async function startRunIn(
         return getSession(sessionId) ?? null;
       }
       launch = resolved;
+      if (options.resolved) {
+        // Stop during a download gives up the launch.
+        const request = { id: nextRequestId(), controller: new AbortController() };
+        rt.resolveRequest = request;
+        const replaced = () => request.controller.signal.aborted || runtimes.get(sessionId)?.generation !== generation;
+        try {
+          launch = await options.resolved(launch);
+        } catch (e) {
+          // As for a device below: the tab may already have a newer run.
+          if (replaced()) return getSession(sessionId) ?? null;
+          throw e;
+        } finally {
+          if (rt.resolveRequest === request) delete rt.resolveRequest;
+        }
+        if (replaced()) return getSession(sessionId) ?? null;
+      }
     }
     // `npm run` scripts running Cypress pass the test selection the way the installed Cypress takes it, too.
     const prepare = options.typePrepared
@@ -2170,13 +2206,19 @@ export function testReportEvents(reports: readonly TestCaseReport[]): TestEvent[
     if (r.status !== "failed") continue;
     const text = [r.message, r.output].filter(Boolean).join("\n");
     for (const line of text.split("\n")) events.push({ type: "output", path, line, failure: true });
-    const outer = r.className.split("$")[0]!;
-    const frame = new RegExp(
-      `at (?:\\S*/)?(${outer.replace(/[.$]/g, "\\$&")}(?:\\$[\\w$]+)?)\\.[^()\\n]+\\(([\\w$-]+\\.(?:java|kt|groovy|scala)):(\\d+)\\)`,
-    ).exec(r.output ?? "");
-    if (frame) events.push({ type: "location", path, location: jvmFrameTarget(frame[1], frame[2]!, Number(frame[3])) });
+    const location = jvmFailureSite(r.className, r.output ?? "");
+    if (location) events.push({ type: "location", path, location });
   }
   return events;
+}
+
+/** The first line of the test class in a failure's stack trace. */
+export function jvmFailureSite(className: string, trace: string): TestLocation | null {
+  const outer = className.split("$")[0]!;
+  const frame = new RegExp(
+    `at (?:\\S*/)?(${escapeRegExp(outer)}(?:\\$[\\w$]+)?)\\.[^()\\n]+\\(([\\w$-]+\\.(?:java|kt|groovy|scala)):(\\d+)\\)`,
+  ).exec(trace);
+  return frame && jvmFrameTarget(frame[1], frame[2]!, Number(frame[3]));
 }
 
 function notifyExit(sessionId: string, code: number | null) {
@@ -2856,6 +2898,7 @@ export function resetRuns(stopBackend = true) {
   pendingExits.clear();
   ofProject = null;
   topsIn.clear();
+  reattached = false;
   resetTomcatSessions();
   useRun.setState({
     configs: [],

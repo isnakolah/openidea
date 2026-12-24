@@ -321,6 +321,23 @@
   font-size: var(--hc-code, var(--fs-code));
 }
 
+/* Python: the statement that imports the entry, with Copy. */
+.importStatement {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.importStatement code {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
+  color: var(--fg-muted);
+}
+
 /* Over the documentation popup's own code blocks, which are inset. */
 .card .signature :global(.cm-lsp-markdown pre) {
   margin: 0;

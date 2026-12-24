@@ -1,7 +1,8 @@
 /**
  * Hover tooltip (500ms): diagnostics under the pointer + quick documentation,
  * plus the explicit actions code.quickDocumentation (F1, sticky popup with
- * history, `docs.ts`) and code.quickDefinition (⌥Space, definition source popup).
+ * history, `docs.ts`), code.externalDocumentation (Shift+F1) and
+ * code.quickDefinition (⌥Space, definition source popup).
  */
 import { EditorSelection, Text } from "@codemirror/state";
 import { javascriptLanguage } from "@codemirror/lang-javascript";
@@ -31,6 +32,11 @@ import {
   type RequestId,
 } from "@/platform/ipc";
 import { executeAction } from "@/platform/actions";
+import { documentationSettings } from "@/platform/documentationSettings";
+import { externalDocsMappings } from "@/platform/externalDocsSettings";
+import { openExternalUrl } from "@/platform/openUrl";
+import { pythonExternalDocUrl } from "./semantic/python/externalDocs";
+import { pythonImportStatement } from "./semantic/python/importStatement";
 import { diagnosticsAt, type PlacedDiagnostic } from "./diagnostics";
 import { isEmptyMarkup, languageForPath } from "./markdown";
 import { selectableText } from "@/ui/selectableText";
@@ -52,10 +58,12 @@ import { readFileLines, targetLabel, withDocument } from "./files";
 import { openCodeLocation } from "@/editor/api";
 import {
   docOfReference,
+  docWindowPinned,
   docWindowVisible,
   hoverDoc,
   moveDocPopupToWindow,
   showInDocWindow,
+  useDocWindow,
   withSourceDocs,
 } from "./docs";
 import { mountHoverCard, type HoverCardActions, type HoverCardSources } from "./HoverCard";
@@ -66,11 +74,16 @@ import { basename } from "@/platform/project";
 import { applyCodeAction, quickFixesAt } from "./intentions";
 import { editorPrefs } from "@/platform/editorSettings";
 import {
+  activeEditor,
   CONTRIBUTED_HOVER,
   contributedAtAll,
   contributedProblemsAt,
+  editorsFor,
   isLibrarySource,
+  onEditorEvent,
   type ContributedHover,
+  type EditorEvent,
+  type TextEditorHandle,
 } from "@/editor/api";
 import { navigationModifierHeld, onNavigationModifier, pointerTarget } from "@/platform/navigationModifier";
 import { languageSemantics } from "./semantic";
@@ -447,6 +460,7 @@ export async function hoverSource(view: EditorView, pos: number) {
           source: d.problem?.source ?? null,
           code: d.problem?.code && !/^\d{6,}$/.test(d.problem.code) ? d.problem.code : null,
           contributed,
+          typo: d.markClass?.includes("cm-lsp-typo") ?? false,
         })),
         symbol: view.state.sliceDoc(from, to).trim() || null,
         language: docOf(view)?.language ?? null,
@@ -545,13 +559,22 @@ function definitionOf(doc: number, pos: Pos): () => Promise<Location | null> {
 /** The documentation `hover` shows for `pos`, with its declaration for Edit Source. */
 function docEntry(view: EditorView, pos: number, hover: Hover): DocEntry {
   const ctx = docOf(view);
+  const { doc } = view.state;
   const construct = constructAt(view.state, pos, ctx?.language);
+  const python = (ctx?.language ?? ctx?.uiMode)?.toLowerCase() === "python";
+  const source = ctx && !construct ? definitionOf(ctx.doc, offsetToPos(doc, pos)) : undefined;
+  let statement: Promise<string | null> | undefined;
   return {
     markup: hover.contents,
-    language: ctx?.uiMode ?? null,
+    language: ctx?.uiMode ?? ctx?.language ?? null,
     file: ctx?.path,
-    source: ctx && !construct ? definitionOf(ctx.doc, offsetToPos(view.state.doc, pos)) : undefined,
-    externalUrl: construct?.externalUrl,
+    source,
+    externalUrl:
+      construct?.externalUrl ?? (python ? pythonExternalDocUrl(view.state, pos, externalDocsMappings()) : undefined),
+    importStatement:
+      ctx && python && source
+        ? () => (statement ??= pythonImportStatement(ctx.path, doc.toString(), pos, source).catch(() => null))
+        : undefined,
   };
 }
 
@@ -567,8 +590,13 @@ async function followReference(view: EditorView, pos: number, link: Element, ope
   else showDoc(view, found.entry, pos, { x: left, y: bottom });
 }
 
+/** Whether Quick Documentation uses the Documentation tool window rather than a popup. */
+function docsInWindow(): boolean {
+  return !documentationSettings().openInPopup && docWindowVisible() && !docWindowPinned();
+}
+
 function showDoc(view: EditorView, entry: DocEntry, at: number, anchor?: PopupPoint) {
-  if (docWindowVisible()) {
+  if (docsInWindow()) {
     showInDocWindow(entry, view.themeClasses);
     return;
   }
@@ -606,9 +634,9 @@ export async function quickDocumentation(view: EditorView) {
   }
   const pos = view.state.selection.main.head;
   // The Documentation tool window needs no anchor in the editor, so a tab left meanwhile still feeds it.
-  const gone = () => !view.dom.isConnected && !docWindowVisible();
+  const gone = () => !view.dom.isConnected && !docsInWindow();
   // Only the popup needs the caret offset inside the text; a save trimming lines above can leave it past the end.
-  const stale = () => gone() || (pos > view.state.doc.length && !docWindowVisible());
+  const stale = () => gone() || (pos > view.state.doc.length && !docsInWindow());
   const lookup = showLookupDocs(view);
   if (lookup === "shown") return;
   if (lookup === "showing") {
@@ -632,6 +660,88 @@ export async function quickDocumentation(view: EditorView) {
   } catch (e) {
     if (!stale()) reportLspError(view, e, true);
   }
+}
+
+type DocAutoUpdateEvent = Extract<EditorEvent, { type: "caretMoved" | "activeEditorChanged" }>;
+
+function editorForDocEvent(event: DocAutoUpdateEvent): TextEditorHandle | null {
+  if (event.type === "activeEditorChanged" && event.path === null) return null;
+  const active = activeEditor();
+  const { doc } = event;
+  if (active && (doc === null || active.ctx.doc === doc)) return active;
+  const editors = event.path ? editorsFor(event.path) : [];
+  return (doc === null ? (editors[0] ?? active) : editors.find((e) => e.ctx.doc === doc)) ?? null;
+}
+
+/**
+ * Auto-Update: refreshes the Documentation tool window as the caret or active
+ * editor changes while the window is visible, Auto-Update is on and the content
+ * is not pinned. Late answers for a previous position, a closed editor, a pin,
+ * a hidden window, a disabled toggle or explicit navigation of the window are
+ * dropped, as F1 Quick Documentation does; failures stay silent like any
+ * background request.
+ */
+export function installDocumentationAutoUpdate(): () => void {
+  let seq = 0;
+  let disposed = false;
+
+  const refresh = (event: DocAutoUpdateEvent) => {
+    const mine = ++seq;
+    if (!documentationSettings().autoUpdate || docWindowPinned() || !docWindowVisible()) return;
+    const view = editorForDocEvent(event)?.view;
+    if (!view || !view.dom.isConnected) return;
+    const pos = event.type === "caretMoved" ? event.offset : view.state.selection.main.head;
+    if (pos < 0 || pos > view.state.doc.length) return;
+    // Explicit navigation (Back/Forward, a followed link, F1) replaces the window's state; drop this late answer.
+    const shown = useDocWindow.getState();
+    const stale = () =>
+      disposed ||
+      mine !== seq ||
+      useDocWindow.getState() !== shown ||
+      !view.dom.isConnected ||
+      !documentationSettings().autoUpdate ||
+      docWindowPinned() ||
+      !docWindowVisible() ||
+      pos > view.state.doc.length;
+    void (async () => {
+      try {
+        const hover = await requestHoverWithCommentDocs(view, pos);
+        if (stale() || !hover) return;
+        showInDocWindow(docEntry(view, pos, hover), view.themeClasses);
+      } catch (e) {
+        if (!stale()) reportLspError(view, e, false);
+      }
+    })();
+  };
+
+  const off = onEditorEvent((event) => {
+    if (event.type === "caretMoved" || event.type === "activeEditorChanged") refresh(event);
+  });
+  return () => {
+    disposed = true;
+    seq++;
+    off();
+  };
+}
+
+/**
+ * Shift+F1: opens the documentation URL of the symbol at the caret in the
+ * browser — Python's standard library, mapped third-party packages and user
+ * mappings, or a language construct's manual page (PHP).
+ */
+export async function externalDocumentation(view: EditorView) {
+  const ctx = docOf(view);
+  const pos = view.state.selection.main.head;
+  const construct = constructAt(view.state, pos, ctx?.language);
+  const language = ctx?.language ?? ctx?.uiMode;
+  const url =
+    construct?.externalUrl ??
+    (language?.toLowerCase() === "python" ? pythonExternalDocUrl(view.state, pos, externalDocsMappings()) : undefined);
+  if (!url) {
+    showHint(view, "No external documentation found");
+    return;
+  }
+  await openExternalUrl(url).catch(() => {});
 }
 
 const DEFINITION_CONTEXT_BEFORE = 1;

@@ -62,7 +62,15 @@ import { hasPrimaryModifier } from "@/platform/keymap";
 import { highlightInto, linkClickHandler, loadMarkdown, markupToHtml } from "@/editor/lsp/markdown";
 import type { RenderedDocMenuContext } from "@/workbench/contributions";
 import { clipboardDocumentPath } from "./clipboard";
-import { hasContent, renderDoc, type DocComment, type DocStyle, type RenderedDoc } from "./docRender";
+import { openRenderedDocLink } from "./docLinkNav";
+import {
+  DOC_LINK_TARGET_ATTRIBUTE,
+  hasContent,
+  renderDoc,
+  type DocComment,
+  type DocStyle,
+  type RenderedDoc,
+} from "./docRender";
 import { LINE_INSET } from "./lineInset";
 import { peekRenderedDoc, watchRenderedDoc, type RenderedDocQuery } from "./renderedDocPlugins";
 import { docRefOffset, renderXmlDoc, xmlDocContent } from "./xmlDocRender";
@@ -453,18 +461,24 @@ class DocWidget extends WidgetType {
         }),
       );
     }
-    dom.addEventListener(
-      "click",
-      linkClickHandler((href, e) => {
-        const offset = docRefOffset(href);
-        if (offset === null) return false;
-        const line = view.state.doc.lineAt(view.posAtDOM(dom));
-        const start = line.from + line.text.length - line.text.trimStart().length;
-        const link = (e.target as Element).closest("a")!;
-        view.state.facet(followDocReference)[0]?.(view, start + offset, link, hasPrimaryModifier(e));
-        return true;
-      }),
-    );
+    const onAnchor = linkClickHandler((href, e) => {
+      const offset = docRefOffset(href);
+      if (offset === null) return false;
+      const line = view.state.doc.lineAt(view.posAtDOM(dom));
+      const start = line.from + line.text.length - line.text.trimStart().length;
+      const link = (e.target as Element).closest("a")!;
+      view.state.facet(followDocReference)[0]?.(view, start + offset, link, hasPrimaryModifier(e));
+      return true;
+    });
+    dom.addEventListener("click", (e) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.("a")) return onAnchor(e);
+      const link = target?.closest?.(`[${DOC_LINK_TARGET_ATTRIBUTE}]`)?.getAttribute(DOC_LINK_TARGET_ATTRIBUTE);
+      // The end of a drag that selected text is no click on the link.
+      if (!link || !(document.getSelection()?.isCollapsed ?? true)) return;
+      e.preventDefault();
+      void openRenderedDocLink(view, view.posAtDOM(dom), this.text, link);
+    });
     return dom;
   }
 
@@ -1036,6 +1050,8 @@ const docsTheme = EditorView.theme({
   ".cm-openidea-renderedDoc a code": { padding: "0", background: "none", border: "none", color: "inherit" },
   // As specific as the code rule it must beat, or a link takes the plain code colour.
   ".cm-openidea-renderedDoc code.cm-openidea-docLink": { color: "var(--accent)" },
+  ".cm-openidea-renderedDoc code[data-doc-link-target]": { cursor: "pointer" },
+  ".cm-openidea-renderedDoc code[data-doc-link-target]:hover": { textDecoration: "underline" },
   ".cm-openidea-renderedDocSections": {
     display: "grid",
     gridTemplateColumns: "max-content 1fr",

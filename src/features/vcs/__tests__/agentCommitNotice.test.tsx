@@ -10,6 +10,7 @@ import { useVcs } from "../store";
 const runner: CommitRunner = {
   emptyError: false,
   canCommit: true,
+  canPush: true,
   run: vi.fn(async () => {}),
 };
 

@@ -8,15 +8,15 @@ vi.mock("./store", () => ({
 
 vi.mock("@/platform/openUrl", async (original) => ({
   ...(await original<typeof import("@/platform/openUrl")>()),
-  openExternalUrl: vi.fn(async () => {}),
+  openInDefaultBrowser: vi.fn(async () => {}),
 }));
 
 const respond = vi.mocked(await import("./store")).respond;
-const openExternalUrl = vi.mocked(await import("@/platform/openUrl")).openExternalUrl;
+const openInDefaultBrowser = vi.mocked(await import("@/platform/openUrl")).openInDefaultBrowser;
 
 beforeEach(() => {
   respond.mockClear();
-  openExternalUrl.mockClear();
+  openInDefaultBrowser.mockClear();
 });
 
 const task = { id: "t1" } as Parameters<typeof FormCard>[0]["task"];
@@ -76,7 +76,7 @@ it("shows target host and URL and opens external link on accept", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Open Link" }));
   await waitFor(() => {
-    expect(openExternalUrl).toHaveBeenCalledWith("https://auth.example.com/oauth?state=123");
+    expect(openInDefaultBrowser).toHaveBeenCalledWith("https://auth.example.com/oauth?state=123");
     expect(respond).toHaveBeenCalledWith("t1", 7, "accept");
   });
 });
@@ -92,13 +92,13 @@ it("declines or cancels URL elicitation without opening the link", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Decline" }));
   await waitFor(() => expect(respond).toHaveBeenCalledWith("t1", 8, "decline"));
-  expect(openExternalUrl).not.toHaveBeenCalled();
+  expect(openInDefaultBrowser).not.toHaveBeenCalled();
 
   // Cancel is the second way to decline, in the request's menu.
   fireEvent.click(screen.getByRole("button", { name: "More ways to decline" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Cancel" }));
   await waitFor(() => expect(respond).toHaveBeenCalledWith("t1", 8, null));
-  expect(openExternalUrl).not.toHaveBeenCalled();
+  expect(openInDefaultBrowser).not.toHaveBeenCalled();
 });
 
 it("disables Open Link for non-openable URLs", () => {
