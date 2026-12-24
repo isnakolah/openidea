@@ -650,7 +650,6 @@ export function lookOf(kase: SetupCase, hasGit = kase !== "noGit"): SetupLook {
     leftOut: hasGit ? [] : ["bin", "obj", ".env"],
     host: remote ? SERVER : null,
     canOpenPullRequests: kase !== "noGit" && !nothing,
-    kept: false,
   };
 }
 

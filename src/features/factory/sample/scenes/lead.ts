@@ -9,9 +9,9 @@ import { orders } from "../board";
 import { besideLead } from "../lead";
 import { at } from "../people";
 import type { Scene, Scenes } from "../current";
-import { handoverTalk, heldTalk } from "../talk";
+import { handoverTalk, heldTalk, listTalk } from "../talk";
 import { LATE_TREE, putFiles } from "../task-files";
-import { taskPageScenes } from "./taskPage";
+import { lateInReview, taskPageScenes } from "./taskPage";
 
 const ORDER_SERVICE = "src/Orders/OrderService.cs";
 const orderService = `namespace Trattoria.Orders;
@@ -52,7 +52,7 @@ const handed = () => {
 
 /** #52 as its page has it, with the board's own question. */
 const refused = () => {
-  const detail = taskPageScenes.Task!().tasks![52]!;
+  const detail = lateInReview().tasks![52]!;
   const decisions = own(52);
   const comments = detail.comments?.map((c) => (c.decision ? { ...c, decision: decisions[0]!.id } : c));
   return { ...detail, comments, decisions: [...detail.decisions.filter((d) => d.state !== "waiting"), ...decisions] };
@@ -99,10 +99,12 @@ const scenes: Scenes = {
   LeadWorktree: () => scene(() => editorService().openFile(`${LATE_TREE}/${ORDER_SERVICE}`, { focus: false })),
   LeadHandover: () => scene(task(50)),
   LeadDown: () => scene(board, { factory: silent(orders()) }),
+  LeadList: () => scene(board),
 };
 
 export const leadScenes = besideLead(scenes, Object.keys(scenes), {
   LeadTask: () => handoverTalk(HANDED),
   LeadHandover: () => handoverTalk(HANDED),
   LeadDown: heldTalk,
+  LeadList: listTalk,
 });

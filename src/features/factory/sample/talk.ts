@@ -35,6 +35,18 @@ export const firstTalk = (): Message[] => [
 /** While the Lead doesn't answer. */
 export const heldTalk = (): Message[] => [opening(), asked("queued")];
 
+/** Many references in one message, with commas, brackets and stops beside them. */
+export const listTalk = (): Message[] => [
+  ...firstTalk(),
+  said(
+    "talk:4",
+    "Lead",
+    "15:06",
+    "These wait for one answer (ORD-733), and these can start now: ORD-719, ORD-741, ORD-733, ORD-719, ORD-741. The rest is in ORD-733 (**see ORD-741**).",
+    { kind: "told" },
+  ),
+];
+
 /** `suggestions`: how many wait in Health. */
 export const leadTalk = (suggestions = 3): Message[] => [
   ...firstTalk(),

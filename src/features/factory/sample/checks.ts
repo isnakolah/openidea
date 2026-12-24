@@ -6,7 +6,7 @@ import { openTaskSubView } from "../task/taskViews";
 import { ORDER_SERVICE, ORDER_TESTS, orderPatch, orderPatches } from "./changes";
 import { at } from "./people";
 import type { Scene, Scenes } from "./current";
-import { taskPageScenes } from "./scenes/taskPage";
+import { lateFailed, lateInReview } from "./scenes/taskPage";
 import { LATE_TREE, putFiles } from "./task-files";
 import { proof } from "./task-parts";
 
@@ -199,14 +199,13 @@ function tested(detail: TaskDetail, failed: boolean): TaskDetail {
   return { ...detail, checks, candidates };
 }
 
-const task = (name: string): Scene => taskPageScenes[name]!();
+const base52 = (failed: boolean): Scene => (failed ? lateFailed() : lateInReview());
 /** #52 after its first try (`failed`), or in review after the second. */
-export const lateOrders = (failed = true): TaskDetail =>
-  tested(task(failed ? "TaskFailed" : "Task").tasks![LATE]!, failed);
+export const lateOrders = (failed = true): TaskDetail => tested(base52(failed).tasks![LATE]!, failed);
 
 function scene(mode: "tests" | "coverage", dark: boolean): Scene {
   const failed = mode === "tests";
-  const base = task(failed ? "TaskFailed" : "Task");
+  const base = base52(failed);
   const letter = failed ? "A" : "B";
   return {
     ...base,

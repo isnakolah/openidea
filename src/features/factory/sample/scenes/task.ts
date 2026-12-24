@@ -120,8 +120,6 @@ interface Place {
   /** Files open in the window before the task is. */
   tabs?: string[];
   dark?: boolean;
-  /** The width of the panel; 400 when left out. */
-  panel?: number;
   /** Before the task is opened, with the window as it was. */
   first?: () => void | Promise<void>;
   /** After the task was opened. */
@@ -129,7 +127,7 @@ interface Place {
 }
 
 export function place(of: Place): Scene {
-  const { time, detail, also = [], over, files, sessions: people, tabs = [], dark, panel = 400 } = of;
+  const { time, detail, also = [], over, files, sessions: people, tabs = [], dark } = of;
   const task = detail.card.id;
   return {
     factory: project(time, detail, over),
@@ -138,7 +136,7 @@ export function place(of: Place): Scene {
     dark,
     open: async () => {
       setNow(at(time));
-      useToolWindowLayout.setState((s) => ({ sizes: { ...s.sizes, right: panel } }));
+      useToolWindowLayout.setState((s) => ({ sizes: { ...s.sizes, right: 400 } }));
       if (files) putFiles(files);
       if (people) await putSessions(people);
       for (const path of tabs)
@@ -161,9 +159,8 @@ const look = (view: "overview" | "live", task = 42) => pickAgent(taskRow(task), 
 
 const files42 = { [CHECKOUT]: checkoutAt1026, [PAY_FOOTER]: payFooter, [INSET]: insetAt1033 };
 
-const testing = (dark = false, panel?: number): Scene =>
+const testing = (dark = false): Scene =>
   place({
-    panel,
     time: "10:10",
     detail: task42("10:10"),
     files: files42,
@@ -350,14 +347,6 @@ export const taskScenes: Scenes = {
       files: files42,
       tabs: [CHECKOUT, PAY_FOOTER],
     }),
-  TaskHistory: () =>
-    place({
-      time: "10:58",
-      detail: task42("10:58"),
-      then: async () => {
-        await executeAction("factory.task.history", { task: 42 });
-      },
-    }),
   TaskUnavailable: () => {
     const factory = tableForTwo();
     return place({
@@ -396,7 +385,6 @@ export const taskScenes: Scenes = {
     });
   },
   TaskDark: () => testing(true),
-  TaskSmall: () => testing(false, 320),
   Handoffs: () => {
     const detail = task43Handoffs();
     return place({ time: "11:20", detail });

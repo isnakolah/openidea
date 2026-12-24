@@ -1255,7 +1255,7 @@ const own: FactoryClient = {
   },
   setupCancel: async () => {},
   setupLook: async () => {
-    const { setup, off } = currentScene() ?? {};
+    const { setup } = currentScene() ?? {};
     return {
       stacks: [],
       branches: 0,
@@ -1269,7 +1269,6 @@ const own: FactoryClient = {
       leftOut: [],
       host: null,
       canOpenPullRequests: false,
-      kept: !!off,
     };
   },
   setupForget: async () => {
@@ -1417,6 +1416,7 @@ const own: FactoryClient = {
     if (down) throw new Error(down);
     return [];
   },
+  ticketWorkHistory: async () => ({ commits: [], pullRequests: [], me: null, missing: null }),
   ticketComment: async (key, markdown) => {
     const { dossier, put } = inJira(key);
     const written = new Date(now()).toISOString();

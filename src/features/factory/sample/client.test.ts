@@ -9,7 +9,7 @@ import { changesScenes } from "./scenes/changes";
 import { designScenes } from "./scenes/design";
 import { currentScene, setScene, type Scene } from "./scene";
 import { besideLead } from "./lead";
-import { taskPageScenes } from "./scenes/taskPage";
+import { lateInReview, taskPageScenes } from "./scenes/taskPage";
 import { decision, tableForTwo } from "./table";
 import { setupScenes } from "./scenes/setup";
 import { ticketScenes } from "./ticket";
@@ -34,7 +34,7 @@ it("refuses a change of the design where there is none", async () => {
 });
 
 it("opens the tasks beside the one a scene is about, with the card and the question of the board", async () => {
-  setScene(besideLead(taskPageScenes, ["Task"]).Task!());
+  setScene(besideLead({ Task: lateInReview }, ["Task"]).Task!());
   const { card, decisions } = await sampleClient.task(50);
   const { factory } = currentScene()!;
   expect(card).toBe(factory!.cards.find((c) => c.id === 50));
@@ -43,7 +43,7 @@ it("opens the tasks beside the one a scene is about, with the card and the quest
 });
 
 it("asks nothing more about a task that was set aside", async () => {
-  setScene(besideLead(taskPageScenes, ["Task"]).Task!());
+  setScene(besideLead({ Task: lateInReview }, ["Task"]).Task!());
   const about = () => currentScene()!.factory!.decisions.filter((d) => d.task === 52 && d.state === "waiting");
   expect(about()).toHaveLength(1);
   await sampleClient.act({ type: "setAside", task: 52, reason: "" });
@@ -52,7 +52,7 @@ it("asks nothing more about a task that was set aside", async () => {
 });
 
 it("compares a try with where the work began, or with the try before it", async () => {
-  setScene(taskPageScenes.Task!());
+  setScene(lateInReview());
   const read = async (against: string | null) => parsePatch(await sampleClient.candidateDiff(52, "B", against));
   const [whole, step] = [await read(null), await read("A")];
   expect(whole.map((f) => [f.added, f.removed])).toEqual([
@@ -65,12 +65,7 @@ it("compares a try with where the work began, or with the try before it", async 
 });
 
 it("says the same about #52 on its card, its page and its pull request", async () => {
-  for (const scene of [
-    workScenes.Main!(),
-    taskPageScenes.Task!(),
-    changesScenes.Changes!(),
-    ticketScenes.TicketLinked!(),
-  ]) {
+  for (const scene of [workScenes.Main!(), lateInReview(), changesScenes.Changes!(), ticketScenes.TicketLinked!()]) {
     const { card, candidates, workspace, goal } = scene.tasks![52]!;
     const onBoard = scene.factory!.cards.find((c) => c.id === 52)!;
     for (const c of [card, onBoard])
@@ -115,7 +110,7 @@ describe("what a page changes", () => {
   afterEach(() => void vi.useRealTimers());
 
   const show = (over: Partial<TaskDetail> = {}, more: Partial<Scene> = {}) => {
-    const scene: Scene = { ...taskPageScenes.Task!(), ...more };
+    const scene: Scene = { ...lateInReview(), ...more };
     scene.tasks![52] = { ...scene.tasks![52]!, ...over };
     setScene(scene);
     return scene;
@@ -397,7 +392,7 @@ describe("what a page changes", () => {
 });
 
 it("asks the scene's own answers first, and those can hand on", async () => {
-  const scene = taskPageScenes.Task!();
+  const scene = lateInReview();
   scene.answers = {
     sheetDiff: async () => "mine",
     act(action) {
@@ -482,6 +477,7 @@ it("answers every call, or says what the scene does not have", async () => {
     keepRunning: () => c.keepRunning(),
     ticket: () => c.ticket(key),
     ticketHistory: () => c.ticketHistory(key),
+    ticketWorkHistory: () => c.ticketWorkHistory(key, false),
     ticketComment: () => c.ticketComment(key, "Again."),
     ticketCommentDelete: () => c.ticketCommentDelete(key, written.id),
     ticketMove: () => c.ticketMove(key, "nowhere"),

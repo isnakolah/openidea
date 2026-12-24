@@ -833,49 +833,45 @@ const DELIVERED = ["Opening hours", "Footer links", "Photo gallery", "Address an
 
 function FirstBoard(): Scene {
   const f = empty();
-  return scene(
-    "14:20",
-    {
-      ...f,
-      flow: { ...f.flow, state: "flowing" },
-      cards: [
-        card(38, { next: true, line: "Being assigned now.", people: [], checksTotal: 3 }),
-        card(40, { order: 1, people: [], checksTotal: 4, line: "Started before. Allergy notes are missing." }),
-        card(41, { order: 2, people: [], checksTotal: 5, line: "Checkout needs this first." }),
-        card(42, { order: 3, line: "After #41.", after: [41] }),
-        card(43, { order: 4, checksTotal: 4, line: "Can run beside the others." }),
-        card(44, { order: 5, line: "After #42.", after: [42], priority: "normal" }),
-        card(45, { order: 6, line: "After #40.", after: [40] }),
-        card(46, { order: 7, line: "Last, before polish." }),
-        ...Array.from({ length: 37 }, (_, i) =>
-          landed(i + 1, null, null, at("12:00", -3 - i), {
-            title: DELIVERED[i % DELIVERED.length],
-            line: "Delivered before the factory started. Nothing recorded shows it was checked.",
-            people: [],
-          }),
-        ),
-      ],
-      members: with_(idleTeam, "Lead", { state: "working", activity: "giving out the first tasks" }),
-      briefing: {
-        atMs: HM("14:20"),
-        sinceMs: HM("14:20"),
-        now: [line("I am giving #38 Home page to Builder 1.", 38)],
-        since: [],
-        next: [line("#40 Menu page and #43 Table plan drag start beside it, in a few minutes.", 40)],
-        watch: [],
-        needsYou: [],
-      },
-      leadTalk: [
-        said(
-          "f1",
-          "Lead",
-          "14:20",
-          "The pages come first, because checkout needs the booking form. The first result to look at will be the home page. You can close the IDE. The team works on atlas and keeps going.",
-        ),
-      ],
+  return scene("14:20", {
+    ...f,
+    flow: { ...f.flow, state: "flowing" },
+    cards: [
+      card(38, { next: true, line: "Being assigned now.", people: [], checksTotal: 3 }),
+      card(40, { order: 1, people: [], checksTotal: 4, line: "Started before. Allergy notes are missing." }),
+      card(41, { order: 2, people: [], checksTotal: 5, line: "Checkout needs this first." }),
+      card(42, { order: 3, line: "After #41.", after: [41] }),
+      card(43, { order: 4, checksTotal: 4, line: "Can run beside the others." }),
+      card(44, { order: 5, line: "After #42.", after: [42], priority: "normal" }),
+      card(45, { order: 6, line: "After #40.", after: [40] }),
+      card(46, { order: 7, line: "Last, before polish." }),
+      ...Array.from({ length: 37 }, (_, i) =>
+        landed(i + 1, null, null, at("12:00", -3 - i), {
+          title: DELIVERED[i % DELIVERED.length],
+          line: "Delivered before the factory started. Nothing recorded shows it was checked.",
+          people: [],
+        }),
+      ),
+    ],
+    members: with_(idleTeam, "Lead", { state: "working", activity: "giving out the first tasks" }),
+    briefing: {
+      atMs: HM("14:20"),
+      sinceMs: HM("14:20"),
+      now: [line("I am giving #38 Home page to Builder 1.", 38)],
+      since: [],
+      next: [line("#40 Menu page and #43 Table plan drag start beside it, in a few minutes.", 40)],
+      watch: [],
+      needsYou: [],
     },
-    { open: () => useFactory.setState({ started: 5 }) },
-  );
+    leadTalk: [
+      said(
+        "f1",
+        "Lead",
+        "14:20",
+        "The pages come first, because checkout needs the booking form. The first result to look at will be the home page. You can close the IDE. The team works on atlas and keeps going.",
+      ),
+    ],
+  });
 }
 
 function BoardLong(): Scene {
