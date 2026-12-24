@@ -513,7 +513,13 @@
   font-size: var(--fs-chrome);
 }
 .headerTabbed {
+  container: toolwindow-header / inline-size;
   border-bottom: 1px solid var(--border);
+}
+/* What stands after the title gives way before it does. */
+.headerTabbed > :is(.titlePlain, .titleButton) {
+  flex: none;
+  max-width: 60%;
 }
 .title {
   min-width: 0;

@@ -19,6 +19,8 @@ export interface ToolWindowContribution {
   order?: number;
   /** Width (height at the bottom) its side grows to when it first shows; a size the user set stays. */
   size?: number;
+  /** On the left or the right it is never narrower than this: below it its content does not read. */
+  minWidth?: number;
   /**
    * Docks in the side's split area (IDEA `secondary` / `isSplit`): Left Bottom,
    * Bottom Right or Right Bottom, so it can show beside the primary window.

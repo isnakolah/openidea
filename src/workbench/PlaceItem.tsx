@@ -67,6 +67,8 @@ export function PlaceItem() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   if (!factory || !place) return null;
+  // Following the tab the project goes without its name, which stands beside it. Kept, the pin says of what.
+  const ref = place.isProject && !kept ? "" : place.ref;
   return (
     <>
       <BarButton
@@ -82,8 +84,8 @@ export function PlaceItem() {
         onClick={() => setOpen((v) => !v)}
       >
         <Icon name={kept ? "pin" : "folder"} size={14} className={styles.icon} />
-        <span className={clsx(styles.ref, place.isProject && styles.noRef)} data-toolbar-label="">
-          <PlaceWords value={place.isProject ? "" : place.ref} />
+        <span className={clsx(styles.ref, !ref && styles.noRef)} data-toolbar-label="">
+          <PlaceWords value={ref} />
         </span>
         <Icon name="chevron-down" size={12} className={styles.chevron} />
       </BarButton>

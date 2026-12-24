@@ -18,6 +18,14 @@ export interface TalkSent {
   images: readonly { name: string | null; mimeType: string; data: string }[];
 }
 
+/** Somebody `@` calls: `@name` goes into the message. */
+export interface TalkPerson {
+  name: string;
+  /** Who that is, beside the name. */
+  detail?: string;
+  icon?: string;
+}
+
 export interface TalkProps {
   /** Keeps the draft and the place read; one per conversation. */
   id: string;
@@ -39,6 +47,8 @@ export interface TalkProps {
   dock?: ReactNode;
   /** In the message box, over the text: what the message is about. */
   above?: ReactNode;
+  /** Whom `@` can name besides files; keep the array between renders. */
+  people?: readonly TalkPerson[];
   /** False keeps the draft: nothing was sent. */
   send(message: TalkSent): Promise<boolean>;
 }
