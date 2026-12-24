@@ -12,7 +12,7 @@ import { activityOf, attach } from "../task/activityState";
 import * as views from "../task/taskViews";
 import { declining, dockKey, inOrder } from "./decide";
 import { setNow } from "./format";
-import { AccessRecord, DeliveryLine, LeadRecord, MessageRow, MessageView, ProofChip, ProofTag } from "./Message";
+import { AccessRecord, DeliveryLine, MessageRow, MessageView, ProofChip, ProofTag } from "./Message";
 
 const fresh = useFactory.getInitialState();
 beforeEach(() => {
@@ -365,25 +365,4 @@ describe("in a task's activity", () => {
     row(passed);
     expect(screen.getByRole("article", { name: "You, 10:00" })).toHaveTextContent("through the Lead, from #52");
   });
-});
-
-it("says of what the person ordered that they did, in their words", () => {
-  const change = {
-    id: "c7",
-    what: "#3 marked done by you, through the Lead",
-    why: "",
-    task: 3,
-    atMs: at("10:00"),
-    undoable: true,
-    undone: false,
-    wouldAsk: null,
-    before: null,
-    after: null,
-    asked: { message: "m7", words: "move those tasks to done" },
-    ticket: null,
-  };
-  render(<LeadRecord change={change} />);
-  expect(screen.getByRole("region", { name: "Done because you asked" })).toHaveTextContent("move those tasks to done");
-  expect(screen.queryByText(/Decided by the Lead/)).toBeNull();
-  expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
 });

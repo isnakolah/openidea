@@ -1,5 +1,5 @@
 /** The trackers and histories the factory reads: when each was read last, and what changed there. */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { t, useTx } from "@/platform/i18n";
 import type { BriefLine, FactorySnapshot, Message, Source, SourceState } from "@/platform/ipc";
@@ -8,7 +8,7 @@ import { factoryClient } from "../client";
 import { clock, clockOrDay, when } from "../shared/format";
 import { worded, wordedAll } from "../shared/hostWords";
 import { nameOf, taskTitle, withNames } from "../shared/names";
-import { stateWord } from "../shared/ui";
+import { TaskStatus } from "../shared/TaskStatus";
 import { act, refreshFactory, useFactory } from "../store";
 import { registerSection } from "./FactoryView";
 import { Facts, GridTable, Problem } from "./parts";
@@ -168,9 +168,15 @@ function Difference({ line, source, factory }: { line: BriefLine; source: Source
     ...said.map((m) => ({ at: m.atMs, who: m.author, text: withNames(worded(m.text)) })),
     ...(decided ? [{ at: decided.atMs, who: "Lead", text: withNames(worded(decided.what)) }] : []),
   ];
-  const rows: [string, string][] = [];
+  const rows: [string, ReactNode][] = [];
   if (card?.external?.state) rows.push([tx`On ${source.title}`, `${card.external.label}: ${card.external.state}`]);
-  if (card) rows.push(["Here", `${taskTitle(card)}: ${tx(stateWord(card.state))}`]);
+  if (card)
+    rows.push([
+      "Here",
+      <>
+        {taskTitle(card)} <TaskStatus state={card.state} />
+      </>,
+    ]);
   if (decided) {
     rows.push(["The Lead", withNames(wordedAll(`${decided.what}.`, decided.why))]);
     rows.push(["Allowed by", tx("Your delegation. You can undo it in the Plan tab.")]);

@@ -6,7 +6,7 @@ import { t, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, LeadChange, Member, Message } from "@/platform/ipc";
 import { Button, Icon, IconButton, MotionGroup, Popup, showContextMenu, type MenuItem } from "@/ui";
 import { worded, wordedAll } from "../shared/hostWords";
-import { LeadRecord } from "../shared/Message";
+import { ToldDecision } from "../shared/DecisionLine";
 import { clock, duration, useNow, when } from "../shared/format";
 import { taskName, titleBeside, withNames } from "../shared/names";
 import { Avatar, FactoryRow, LinkedText, personLabel, TaskRef, Tag } from "../shared/ui";
@@ -151,7 +151,7 @@ function Everyone({ factory }: { factory: FactorySnapshot }) {
       </div>
       {joined.map((c) => (
         <div key={c.id} className={styles.joined}>
-          <LeadRecord change={c} />
+          <ToldDecision change={c} />
         </div>
       ))}
     </div>
@@ -490,7 +490,7 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
       </div>
       {last && (
         <div className={styles.joined}>
-          <LeadRecord change={last} />
+          <ToldDecision change={last} />
         </div>
       )}
       {limits && (

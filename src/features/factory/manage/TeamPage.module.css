@@ -77,8 +77,48 @@
   text-overflow: ellipsis;
 }
 
+.missing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.missing > svg {
+  flex: none;
+  color: var(--warning);
+}
+
+.missing > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.typed {
+  width: 100%;
+}
+
+.unchecked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
 /* The ring of a field with the focus is around it. */
-.team [role="cell"]:has(> button) {
+.team [role="cell"]:has(> button, > input, .typed) {
   overflow: visible;
 }
 
@@ -226,21 +266,10 @@
 
 /* What was decided lately */
 
-.lately > [role="row"]:not(:first-child) {
-  min-height: 29px;
-}
-
-.lately [data-end] > button {
-  height: 22px;
-}
-
-.lately [role="cell"]:has(> button) {
-  overflow: visible;
-}
-
-.before {
-  margin-left: 8px;
-  color: var(--fg-muted);
+.lately {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* Access given */

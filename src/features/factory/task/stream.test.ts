@@ -89,17 +89,24 @@ describe("the rows of an activity", () => {
     expect(rows.find((r) => r.id === "r")).toMatchObject({ type: "history", line: { kind: "status" } });
   });
 
-  it("offer to take back what can be taken back, on the line that tells it", () => {
-    const undoable = (rows: readonly StreamRow[]) =>
-      rows.flatMap((r) => (r.type === "history" && r.undo ? [[r.id, r.undo.id]] : []));
-    expect(undoable(read(lateOrders()))).toEqual([["a3", "linked"]]);
+  it("have one line for a decision, whoever else tells it", () => {
+    const decided = (rows: readonly StreamRow[]) =>
+      rows.flatMap((r) => (r.type === "history" && r.decided ? [[r.id, r.decided.change?.id]] : []));
+    expect(decided(read(lateOrders()))).toEqual([["a3", "linked"]]);
     const told = line("linked", "14:03", "code", "Linked by itself: the plan names **CRT-733**");
     const rows = read(lateOrders(), { lines: [...LINES, told] });
-    expect(undoable(rows)).toEqual([["linked", "linked"]]);
-    expect(ids(rows)).not.toContain("a3");
+    expect(decided(rows)).toEqual([["a3", "linked"]]);
+    expect(ids(rows)).not.toContain("linked");
+    // What the person took back stays in its place, and is not told again as words of theirs.
     const detail = lateOrders();
-    const undone = { ...detail, changes: detail.changes.map((c) => ({ ...c, undone: true })) };
-    expect(undoable(read(undone))).toEqual([]);
+    const back = say("back", "You", "14:40", `Undone: ${detail.changes[0]!.what}`, { kind: "notice" });
+    const undone = {
+      ...detail,
+      messages: [...detail.messages, back],
+      changes: detail.changes.map((c) => ({ ...c, undone: true })),
+    };
+    expect(decided(read(undone))).toEqual([["a3", "linked"]]);
+    expect(ids(read(undone))).not.toContain("back");
   });
 
   it("know the ticket's move by what it moved to, and a try that was sent back", () => {
@@ -113,8 +120,9 @@ describe("the rows of an activity", () => {
     ];
     const rows = read({ ...detail, changes: [change], messages: [back] } as TaskDetail, { lines });
     const history = rows.filter((r) => r.type === "history");
-    expect(ids(history)).toEqual([lines[1]!.id, "back:A"]);
-    expect(history[0]).toMatchObject({ undo: { id: "c7" } });
+    expect(ids(history)).toEqual(["c7", "back:A"]);
+    // Its marks come with the line of the history.
+    expect(history[0]).toMatchObject({ decided: { change: { id: "c7" }, step: lines[1] } });
   });
 
   it("say that the worktree is gone", () => {
@@ -264,8 +272,8 @@ describe("many events in a row", () => {
     expect(shape([...run(6), ...said], at("00:00", -4))).toHaveLength(7);
   });
 
-  it("stay when one can be taken back", () => {
+  it("are counted with the decisions among them", () => {
     const [first, ...rest] = run(6);
-    expect(shape([{ ...first!, undo: {} } as StreamRow, ...rest, ...said])).toHaveLength(7);
+    expect(shape([{ ...first!, decided: {} } as StreamRow, ...rest, ...said])).toEqual([6, said[0]!.id]);
   });
 });

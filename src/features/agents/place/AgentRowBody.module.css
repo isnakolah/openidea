@@ -20,14 +20,6 @@
 .drawn {
   display: contents;
 }
-/* Waits for something that is not you. */
-.circle {
-  box-sizing: border-box;
-  width: 8px;
-  height: 8px;
-  border: 1.5px solid var(--fg-muted);
-  border-radius: 50%;
-}
 .seen {
   opacity: 0.55;
   filter: grayscale(1);
@@ -58,6 +50,9 @@
 }
 .end {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--fg-muted);
   font-size: var(--fs-tiny);
   font-variant-numeric: tabular-nums;
@@ -75,6 +70,9 @@
 [aria-current="true"] > .body .note,
 [aria-current="true"] > .body .end {
   color: var(--fg-strong);
+}
+[aria-current="true"] > .body [data-status] {
+  --status: var(--status-on-selected);
 }
 [aria-selected="true"] > .asks .note,
 [aria-current="true"] > .asks .note {

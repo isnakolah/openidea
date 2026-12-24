@@ -159,7 +159,6 @@ const talk = (): Message[] => [
     "That is a different outcome from #42, so I made it its own task and planned it for after the release. Starting it now would redo the copy Builder 2 is writing on #44. The footer fix on #42 continues.",
     { kind: "change", change: "change-51", links: [51] },
   ),
-  event("m16", "10:33", "**Lead added #51 to Planned**"),
   say("m17", "Builder-1", "10:41", "@Tester-1 Candidate B is ready for another run.", {
     kind: "handoff",
     candidate: "B",

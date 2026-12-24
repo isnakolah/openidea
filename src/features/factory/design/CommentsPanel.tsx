@@ -4,7 +4,7 @@ import { t, useTx } from "@/platform/i18n";
 import type { DesignComment } from "@/platform/ipc";
 import { EmptyState, IconButton, Menu, SegmentedControl, type MenuItem } from "@/ui";
 import { calledIn } from "../shared/mentions";
-import { useMembers } from "../shared/MessageText";
+import { useMembers } from "../shared/people";
 import { Composer } from "./Composer";
 import { byState, commentsOn, isOpen, stepComment, WHOLE_BOOK } from "./model";
 import { Thread, usePlace } from "./Thread";

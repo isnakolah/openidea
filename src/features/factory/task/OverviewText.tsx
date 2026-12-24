@@ -109,9 +109,7 @@ function Talk({
                 {m === last && undo && (
                   <>
                     {" "}
-                    <button type="button" className={styles.link} onClick={undo}>
-                      {tx("Undo")}
-                    </button>
+                    <IconButton icon="undo" iconSize={14} className={styles.undo} title="Undo" onClick={undo} />
                   </>
                 )}
                 {m.id === undone && <span className={styles.undone}> {tx("The old wording is back.")}</span>}

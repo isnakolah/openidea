@@ -450,19 +450,16 @@ button.what:hover {
   white-space: nowrap;
 }
 
-.link {
+/* In a line of words, as high as the line. */
+.again {
   flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-small);
-  background: none;
-  color: var(--link);
-  font: inherit;
-  font-size: var(--fs-small);
+  height: 18px;
+  color: var(--fg-secondary);
 }
 
-.link:hover {
-  text-decoration: underline;
+.missing > .again {
+  margin-inline-start: 4px;
+  vertical-align: top;
 }
 
 .empty {
@@ -508,7 +505,6 @@ button.what:hover {
 .tabs button:focus-visible,
 .tool:focus-visible,
 .earlier:focus-visible,
-.link:focus-visible,
 .history:focus-visible {
   border-radius: var(--radius-small);
   outline: 2px solid var(--focus-ring);

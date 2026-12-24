@@ -581,11 +581,6 @@
   font-weight: 600;
 }
 
-.undone > header > b {
-  color: var(--fg-muted);
-  text-decoration: line-through;
-}
-
 .record dl {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -600,18 +595,6 @@
 .record dd {
   min-width: 0;
   margin: 0;
-}
-
-.record > footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1-5);
-}
-
-.record > footer > small {
-  color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
 }
 
 /* Face and name, and under the name what was said and brought */

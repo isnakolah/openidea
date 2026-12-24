@@ -87,13 +87,14 @@ export async function chooseProjectWindow(
 /**
  * Opens folder `path` of `target` (an SSH host or a WSL distribution): focuses the
  * window that has it, else opens it per "Open project in" or where `override` says.
- * A folder on the current target can also be attached to its workspace. `false`: cancelled.
+ * A folder on the current target can also be attached to its workspace, unless `attach` is false. `false`: cancelled.
  */
 export async function openRemoteProject(
   target: RemoteTarget,
   path: string,
   here: () => Promise<unknown> = () => connectRemote(target, path),
   override?: ProjectWindowOverride | null,
+  attach = true,
 ): Promise<boolean> {
   if ((await call(commands.windowOpenRemote(target, path, false, false))).kind === "focused") return true;
   const { session } = useRemote.getState();
@@ -103,6 +104,7 @@ export async function openRemoteProject(
   };
   const folder = path.trim();
   const allowAttach =
+    attach &&
     !!session &&
     connected() &&
     target.kind !== "devContainer" &&

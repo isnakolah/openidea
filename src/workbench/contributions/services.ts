@@ -331,6 +331,8 @@ export const prReplyDraftKey = (pr: number | string, thread: number | string) =>
 export interface TicketFacts {
   type: string | null;
   status: string | null;
+  /** Of the status, as Jira has it. */
+  category?: string | null;
 }
 
 /** Ticket facts by key, kept by the Jira feature from the tickets it read. */
@@ -339,7 +341,7 @@ export const useTicketFacts = create<{ byKey: ReadonlyMap<string, TicketFacts> }
 export function setTicketFacts(key: string, facts: TicketFacts) {
   useTicketFacts.setState((s) => {
     const was = s.byKey.get(key);
-    if (was && was.type === facts.type && was.status === facts.status) return s;
+    if (was && was.type === facts.type && was.status === facts.status && was.category === facts.category) return s;
     return { byKey: new Map(s.byKey).set(key, facts) };
   });
 }
@@ -545,6 +547,8 @@ export interface TicketSearchResult {
   key: string;
   summary?: string | null;
   status?: string | null;
+  /** Of the status, as Jira has it; without it the status is placed by its name. */
+  category?: string | null;
   url?: string | null;
 }
 

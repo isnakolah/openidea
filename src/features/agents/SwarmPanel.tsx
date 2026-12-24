@@ -18,6 +18,7 @@ import {
   Tabs,
   tooltipAttrs,
   type MenuItem,
+  StatusMark,
 } from "@/ui";
 import type { EditorInput } from "@/workbench/contributions";
 import { confirm, showError } from "@/workbench/messages";
@@ -153,7 +154,7 @@ function SwarmPanel({ swarmId, reader }: { swarmId: string; reader: string }) {
       </header>
       {needsInputMembers.length > 0 && (
         <div className={styles.needsInputBar} role="status">
-          <Icon name="warning" size={13} />
+          <StatusMark kind="needsYou" size={14} />
           <span>
             <T>Waiting for approval:</T>
           </span>

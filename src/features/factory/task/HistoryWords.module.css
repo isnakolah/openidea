@@ -13,12 +13,11 @@
   font-size: var(--fs-tiny);
 }
 
-.now {
-  white-space: nowrap;
+/* On the line of the words around it. */
+.words [data-status] {
+  vertical-align: bottom;
 }
 
-.now > :first-child:not(b) {
-  display: inline-block;
-  margin-inline-end: 5px;
-  vertical-align: -1px;
+.now {
+  color: var(--fg);
 }

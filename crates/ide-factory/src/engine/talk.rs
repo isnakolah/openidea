@@ -129,6 +129,184 @@ pub(super) fn only_asks(m: &Message) -> bool {
     matches!(place, Some(TalkPlace::Health | TalkPlace::Overview))
 }
 
+/// Whether the person asked for this: they wrote it, or pressed something the Lead answers.
+pub(super) fn from_person(state: &State, message: &Message) -> bool {
+    message.author == "You" || state.book.wished.contains(&message.id)
+}
+
+/// [`from_person`] for a request by its id.
+pub fn is_persons(state: &State, delivery: &str) -> bool {
+    find(state, delivery).is_some_and(|(m, _)| from_person(state, &state.messages[m]))
+}
+
+/// Whether something the person wants has not reached the Lead's session yet. A Lead that is gone
+/// keeps the rest waiting for a while only.
+fn person_waits(state: &State, now: f64) -> bool {
+    let Some(lead) = lead_name(state) else { return false };
+    let waits = |d: &Delivery| {
+        d.member.as_deref() == Some(&lead) && d.state == DeliveryState::Queued && now - d.at_ms < super::HEARD_MS
+    };
+    let recent = state.messages.iter().rev().take(200);
+    recent.filter(|m| m.deliveries.iter().any(waits)).any(|m| from_person(state, m))
+}
+
+/// What the factory told the Lead comes after what the person wants from it, and after a pause.
+fn stands_back(c: &Change<'_>, delivery: &str) -> bool {
+    !is_persons(c.state, delivery) && (c.state.paused || person_waits(c.state, c.now_ms))
+}
+
+/// Wakes the Lead for what stood back, once nothing of the person's is before it.
+pub(super) fn catch_up(c: &mut Change<'_>) {
+    if c.state.paused || c.state.book.behind.is_empty() || person_waits(c.state, c.now_ms) {
+        return;
+    }
+    let Some(lead) = lead_name(c.state) else { return };
+    for id in std::mem::take(&mut c.state.book.behind) {
+        let open = find(c.state, &id).is_some_and(|(m, d)| {
+            matches!(
+                c.state.messages[m].deliveries[d].state,
+                DeliveryState::Queued | DeliveryState::PickedUp | DeliveryState::ForInformation
+            )
+        });
+        if open {
+            wake(c, &lead, &id);
+        }
+    }
+}
+
+/// The host took these back before the Lead read them, so that the person comes first.
+pub fn hold_back(c: &mut Change<'_>, deliveries: &[String]) {
+    let now = c.now_ms;
+    for id in deliveries {
+        let Some((m, d)) = find(c.state, id) else { continue };
+        let delivery = &mut c.state.messages[m].deliveries[d];
+        match delivery.state {
+            DeliveryState::PickedUp => {
+                delivery.state = DeliveryState::Queued;
+                delivery.at_ms = now;
+            }
+            DeliveryState::Queued | DeliveryState::ForInformation => {}
+            _ => continue,
+        }
+        c.tasks.extend(c.state.messages[m].task);
+        if let Some(lead) = lead_name(c.state).filter(|_| is_persons(c.state, id)) {
+            wake(c, &lead, id);
+            continue;
+        }
+        if !c.state.book.behind.contains(id) {
+            c.state.book.behind.push(id.clone());
+        }
+    }
+}
+
+/// The Lead's agent failed or could not start. Whoever wrote to it sees that and why, at once; it is
+/// tried again meanwhile.
+pub fn lead_failed(c: &mut Change<'_>, why: &str) {
+    let Some(lead) = lead_name(c.state) else { return };
+    let now = c.now_ms;
+    let state = &mut *c.state;
+    for m in &mut state.messages {
+        if m.author != "You" && !state.book.wished.contains(&m.id) {
+            continue;
+        }
+        for d in &mut m.deliveries {
+            if d.member.as_deref() == Some(&lead) && matches!(d.state, DeliveryState::Queued | DeliveryState::PickedUp)
+            {
+                d.state = DeliveryState::NotDelivered;
+                d.at_ms = now;
+                d.reason = Some(why.trim().to_owned());
+                d.attempts += 1;
+                c.tasks.extend(m.task);
+            }
+        }
+    }
+}
+
+/// Said under a message the person took back from the Lead.
+const STOPPED: &str = "You stopped it.";
+
+/// The person ends the Lead's turn on `message`: see [`FactoryAction::StopAnswer`].
+pub(super) fn stop_answer(c: &mut Change<'_>, message: &str) -> IdeResult<()> {
+    let lead = lead_name(c.state).ok_or_else(no_lead)?;
+    let now = c.now_ms;
+    let m = c.state.message_mut(message).ok_or_else(|| IdeError::not_found("There is no such message"))?;
+    let mut stopped = Vec::new();
+    for d in m.deliveries.iter_mut().filter(|d| d.member.as_deref() == Some(&lead) && is_open(d.state)) {
+        d.state = DeliveryState::Blocked;
+        d.reason = Some(STOPPED.into());
+        d.at_ms = now;
+        stopped.push(d.id.clone());
+    }
+    let task = m.task;
+    c.task = task;
+    c.message = Some(message.into());
+    if !stopped.is_empty() {
+        c.tasks.extend(task);
+        c.effect(None, EffectKind::StopTurn { member: lead, deliveries: stopped, whole: false });
+    }
+    Ok(())
+}
+
+/// The person asks the Lead the same thing once more: see [`FactoryAction::AskAgain`].
+pub(super) fn ask_again(c: &mut Change<'_>, message: &str) -> IdeResult<()> {
+    let lead = lead_name(c.state).ok_or_else(no_lead)?;
+    let now = c.now_ms;
+    let heard = c.state.book.heard.get(&lead).copied().unwrap_or_default();
+    let at = c.state.messages.iter().rposition(|m| m.id == message);
+    let at = at.ok_or_else(|| IdeError::not_found("There is no such message"))?;
+    if !from_person(c.state, &c.state.messages[at]) {
+        return Err(IdeError::invalid("Only what the person wrote is asked again"));
+    }
+    c.task = c.state.messages[at].task;
+    c.message = Some(message.into());
+    let reason = delay(c.state, &lead, c.task);
+    let mut again = None;
+    for d in &mut c.state.messages[at].deliveries {
+        let running = matches!(d.state, DeliveryState::Queued | DeliveryState::PickedUp);
+        let settled = !is_open(d.state) && d.state != DeliveryState::Blocked;
+        // One that was asked a moment ago is still on its way.
+        if d.member.as_deref() != Some(&lead) || settled || running && now - d.at_ms.max(heard) < STILL_COMING_MS {
+            continue;
+        }
+        // The session knows the old one, and would take this for something it has read.
+        let old = std::mem::replace(&mut d.id, new_id());
+        d.state = DeliveryState::Queued;
+        d.at_ms = now;
+        d.reason = reason.clone();
+        d.attempts = 0;
+        again = Some((d.id.clone(), running.then_some(old)));
+    }
+    let Some((id, old)) = again else { return Ok(()) };
+    c.tasks.extend(c.task);
+    if let Some(old) = old {
+        c.effect(None, EffectKind::StopTurn { member: lead.clone(), deliveries: vec![old], whole: true });
+    }
+    wake(c, &lead, &id);
+    Ok(())
+}
+
+/// A Lead that says nothing for less than this is still at it.
+const STILL_COMING_MS: f64 = 30_000.0;
+
+/// The Lead has another model or was started again: what it could not answer is asked anew.
+pub(super) fn ask_unanswered(c: &mut Change<'_>) {
+    let Some(lead) = lead_name(c.state) else { return };
+    let failed = |d: &Delivery| d.member.as_deref() == Some(&lead) && d.state == DeliveryState::NotDelivered;
+    let recent = c.state.messages.iter().rev().take(200);
+    let mut all: Vec<String> =
+        recent.filter(|m| from_person(c.state, m) && m.deliveries.iter().any(failed)).map(|m| m.id.clone()).collect();
+    all.reverse();
+    let (task, message) = (c.task, c.message.clone());
+    for id in all {
+        let _ = ask_again(c, &id);
+    }
+    (c.task, c.message) = (task, message);
+}
+
+fn no_lead() -> IdeError {
+    IdeError::unavailable("There is no Lead to answer it.")
+}
+
 /// Tells the host that messages wait for a member. Several in one change wake it once.
 pub(super) fn wake(c: &mut Change<'_>, member: &str, delivery: &str) {
     let lead = c.state.member(member).is_some_and(|m| m.role == Role::Lead);
@@ -136,6 +314,13 @@ pub(super) fn wake(c: &mut Change<'_>, member: &str, delivery: &str) {
     if c.state.paused && !lead || team::held(c.state, member) {
         return;
     }
+    if lead && stands_back(c, delivery) {
+        if !c.state.book.behind.iter().any(|d| d == delivery) {
+            c.state.book.behind.push(delivery.into());
+        }
+        return;
+    }
+    c.state.book.behind.retain(|d| d != delivery);
     let now = c.now_ms;
     c.state.book.woken.insert(delivery.into(), now);
     for (_, kind) in &mut c.effects {
@@ -184,8 +369,20 @@ pub(super) fn news(c: &mut Change<'_>, task: Option<u32>, title: &str, text: &st
 
 /// The factory asks the Lead to look at something. Without a Lead the message still stands.
 pub(super) fn tell_lead(c: &mut Change<'_>, task: Option<u32>, text: &str) -> String {
+    ask_the_lead(c, task, text, false)
+}
+
+/// [`tell_lead`] for something the person pressed and waits for.
+pub(super) fn wish(c: &mut Change<'_>, task: Option<u32>, text: &str) -> String {
+    ask_the_lead(c, task, text, true)
+}
+
+fn ask_the_lead(c: &mut Change<'_>, task: Option<u32>, text: &str, wished: bool) -> String {
     let lead = lead_name(c.state);
     let message = say(c, task, MessageKind::Notice, "Factory", text);
+    if wished && lead.is_some() {
+        c.state.book.wished.insert(message.clone());
+    }
     if let Some(lead) = lead {
         send(c, &message, "Lead", Some(&lead), DeliveryState::Queued, None);
     }
@@ -713,6 +910,7 @@ pub(super) fn pass_to_team(c: &mut Change<'_>, task: u32, text: &str, message: &
 /// The person starts a Lead that does not answer again: everything it has not read is asked anew.
 pub(super) fn start_lead_again(c: &mut Change<'_>) {
     let Some(lead) = lead_name(c.state) else { return };
+    ask_unanswered(c);
     let waiting: Vec<String> = c
         .state
         .messages

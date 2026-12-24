@@ -877,6 +877,7 @@ mod tests {
             rules_in_effect: 0,
             started_ms: None,
             start_can_be_undone: false,
+            model_trouble: Vec::new(),
             project_id: "p".into(),
             title: "Table for Two".into(),
             revision: 9,

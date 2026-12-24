@@ -1,7 +1,7 @@
 import type { AgentEntry, AgentPlanItem, AgentToolDiff } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { basename } from "@/platform/project";
-import { Icon, IconButton, Spinner, T, copyText, fileIconName } from "@/ui";
+import { Icon, IconButton, Spinner, T, copyText, fileIconName, StatusMark } from "@/ui";
 import { AnsiStream, spanStyle } from "@/ui/ansi";
 import { colorPlainSpans } from "@/ui/outputColors";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
@@ -746,11 +746,12 @@ function OutsideCommitMark() {
 }
 
 function SubagentStatusIcon({ status }: { status: SubagentEntry["status"] }) {
+  const tx = useTx();
   switch (status) {
     case "running":
       return <Spinner size={11} />;
     case "needsInput":
-      return <Icon name="warning" size={13} label="Needs input" />;
+      return <StatusMark kind="needsYou" label={tx("Needs input")} iconOnly />;
     case "done":
       return <Icon name="check" size={13} className={styles.done} label="Done" />;
     case "cancelled":

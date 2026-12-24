@@ -1063,6 +1063,10 @@ async fn call(
         "board_lead" => {
             let action = args::<LeadAction>(arguments)?.action;
             if action.get("type").and_then(Value::as_str) == Some(MOVE_TICKETS) {
+                // This one goes to Jira without a change of the record that would refuse it.
+                if running.factory.read(|s| s.paused).await? {
+                    return Err(IdeError::unavailable(ide_factory::policy::PAUSED));
+                }
                 let moves = moves(role, action)?;
                 let site = super::on_word::Site::of(&*running.host()?, &running.paths().root).await?;
                 let moved = super::on_word::move_tickets(&site, &running.factory, &seat.member, &moves, &cancel);

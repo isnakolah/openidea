@@ -388,7 +388,7 @@ describe("a ticket nobody on the team has", () => {
     const open = vi.spyOn(tickets, "openTicket").mockResolvedValue(undefined);
     await showTicket();
     const linked = within(screen.getByRole("region", { name: "Linked" }));
-    fireEvent.click(linked.getByRole("button", { name: /^Is blocked by\s*CRT-820/ }));
+    fireEvent.click(linked.getByRole("button", { name: /^Is blocked by.*CRT-820/ }));
     expect(open).toHaveBeenCalledWith("CRT-820");
   });
 });

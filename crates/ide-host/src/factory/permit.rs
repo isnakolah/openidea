@@ -230,6 +230,10 @@ pub fn permit(
                 .into(),
         );
     }
+    let writes = matches!(call.tool.as_deref(), Some("Write" | "Edit" | "MultiEdit" | "NotebookEdit"));
+    if state.paused && writes {
+        return Err(ide_factory::policy::PAUSED.into());
+    }
     let judge =
         Judge { state, member: &seat.member, role: member.role, task: seat.task, ground, used: Cell::default() };
     match call.tool.as_deref() {
@@ -2430,6 +2434,10 @@ mod tests {
         assert!(s.ask("Builder-1", "mcp__gmail__send_message", json!({})).is_err());
         s.state.paused = true;
         assert!(s.ask("Builder-1", "Read", json!({ "file_path": "src/pay/a.ts" })).is_err());
+        // The Lead still reads, to answer the person.
+        assert_eq!(s.ask("Lead", "Read", json!({ "file_path": "src/pay/a.ts" })), Ok(()));
+        let refused = s.ask("Lead", "Write", json!({ "file_path": "docs/plan.md" })).unwrap_err();
+        assert_eq!(refused, ide_factory::policy::PAUSED);
         s.state.paused = false;
         let task = s.state.member("Builder-1").unwrap().task;
         s.state.book.held.insert("Builder-1".into(), task.unwrap());

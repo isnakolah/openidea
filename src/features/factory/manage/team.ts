@@ -1,6 +1,7 @@
 /** The team as an owner sees and edits it: one row per role. */
 import { t, tx } from "@/platform/i18n";
-import type { FactorySnapshot, Role, RoleSetup } from "@/platform/ipc";
+import type { FactoryModels, FactorySnapshot, Role, RoleSetup } from "@/platform/ipc";
+import { availableOf, sameModel } from "../shared/models";
 
 export const ROLES: Record<Role, string> = {
   lead: "Lead",
@@ -43,8 +44,11 @@ export const effortWord = (effort: string | null): string =>
   effort ? (EFFORT_WORDS[effort]?.() ?? effort) : tx("Automatic");
 
 /** What a role is offered: the Committer runs on Claude, which chooses the effort of each hand-over itself. */
-export const choicesFor = (team: readonly RoleSetup[], { role, provider }: Pick<RoleSetup, "role" | "provider">) =>
-  modelsFor(team, role === "committer" ? "claude" : provider);
+export const choicesFor = (
+  team: readonly RoleSetup[],
+  { role, provider }: Pick<RoleSetup, "role" | "provider">,
+  offers: readonly FactoryModels[] | null = null,
+) => modelsFor(team, role === "committer" ? "claude" : provider, offers);
 
 /** "Chosen by the model" for the Committer, whose effort nobody sets. */
 export const effortOf = ({ role, effort }: Pick<RoleSetup, "role" | "effort">): string =>
@@ -58,14 +62,27 @@ export function modelName(model: string): string {
   return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${minor ? `${major}.${minor}` : major}`;
 }
 
-/** What a menu offers although nobody in the team has it. */
+/** What a menu offers while nobody knows which models the account has. */
 const KNOWN: Record<string, readonly string[]> = {
-  claude: ["claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"],
+  claude: ["claude-fable-5-2", "claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "claude-haiku-5-5"],
 };
 
-/** The models of one provider: those named in the team in the team's own spelling, then the known ones. */
-export function modelsFor(team: readonly RoleSetup[], provider: string): string[] {
+/**
+ * The models of one provider in the team's own spelling. Where the account's are known: those, newest first, then
+ * what the team names besides. Else those named in the team, then the known ones.
+ */
+export function modelsFor(
+  team: readonly RoleSetup[],
+  provider: string,
+  offers: readonly FactoryModels[] | null = null,
+): string[] {
   const named = modelsOf(team.filter((r) => r.provider === provider));
+  const available = availableOf(offers, provider);
+  if (available)
+    return [
+      ...available.map((id) => named.find((m) => sameModel(m, id)) ?? id),
+      ...named.filter((m) => !available.some((id) => sameModel(m, id))),
+    ];
   const taken = new Set(named.map(modelName));
   return [...named, ...(KNOWN[provider] ?? []).filter((m) => !taken.has(modelName(m)))];
 }
@@ -83,6 +100,20 @@ export function tasksOf({ cards, members }: Pick<FactorySnapshot, "cards" | "mem
   const own = people.flatMap((m) => (m.task === null ? [] : [m.task]));
   return [...new Set([...own, ...on])].sort((a, b) => a - b);
 }
+
+/** Every role on Claude gets `model`; it is nobody's own fallback then. */
+export const withModel = (drafts: readonly RoleDraft[], team: readonly RoleSetup[], model: string): RoleDraft[] =>
+  drafts.map((d, i) =>
+    team[i]?.provider === "claude"
+      ? {
+          ...d,
+          model,
+          fallback: namesIn(d.fallback)
+            .filter((m) => !sameModel(m, model))
+            .join(", "),
+        }
+      : d,
+  );
 
 export interface RoleDraft {
   count: string;

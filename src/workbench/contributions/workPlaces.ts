@@ -6,6 +6,7 @@
 import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { create } from "zustand";
 import type { ProjectInfo } from "@/platform/ipc";
+import { isolateListeners } from "@/platform/isolateListeners";
 import { samePath, useProject } from "@/platform/project";
 
 export interface WorkPlace {
@@ -39,7 +40,10 @@ interface WorkPlaces {
   kept: string | null;
 }
 
-export const useWorkPlaces = create<WorkPlaces>(() => ({ factory: false, tab: null, places: [], kept: null }));
+export const useWorkPlaces = isolateListeners(
+  "the work places",
+  create<WorkPlaces>(() => ({ factory: false, tab: null, places: [], kept: null })),
+);
 
 const PROJECT = "project";
 const KEPT = "openidea.place.kept:";

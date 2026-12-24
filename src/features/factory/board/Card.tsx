@@ -11,7 +11,7 @@ import { NeedsBadge } from "../shared/NeedsBadge";
 import { nameOf, titleBeside, withNames } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
 import { RoleFace } from "../shared/RoleFace";
-import { StatusGlyph } from "../shared/StatusChip";
+import { JiraStatus, TaskStatus } from "../shared/TaskStatus";
 import { calledIn } from "../shared/mentions";
 import type { CardMark } from "../setup/plan/foundCard";
 import { ticketOf } from "../shared/ticketSummary";
@@ -153,12 +153,7 @@ export const Card = memo(function Card(props: CardProps) {
           <Ticket card={card} alone={!update && !done} />
         ) : (
           <>
-            {asks && (
-              <span className={styles.waits}>
-                <Icon name="bell" size={12} />
-                {tx("Needs you")}
-              </span>
-            )}
+            {asks && <TaskStatus state="needsYou" size={12} tip={null} className={styles.waits} />}
             {text(!!update || asks)}
           </>
         )}
@@ -431,8 +426,6 @@ function PullRequestLink({
 function Ticket({ card, alone }: { card: TaskCard; alone: boolean }) {
   const tx = useTx();
   const mirror = card.mirror!;
-  const at = columnOf(card);
-  const tone = at === "done" ? styles.good : at === "planned" ? undefined : styles.going;
   const work = useFactory((s) => workOn(s.factory, mirror.key));
   // The second line is for a change since the person looked; a finished card has none.
   const found = alone ? workInShort(work) : null;
@@ -445,8 +438,7 @@ function Ticket({ card, alone }: { card: TaskCard; alone: boolean }) {
   return (
     <>
       <span className={styles.ticket} {...tooltipAttrs(whose, undefined, true)}>
-        <StatusGlyph state={at} size={9} />
-        <span className={tone}>{mirror.status}</span>
+        <JiraStatus status={{ name: mirror.status, category: mirror.category }} size={12} tip={null} />
         <span className={styles.owner}>{mirror.kind === "assigned" ? tx("yours") : mirror.assignee}</span>
       </span>
       {found && (

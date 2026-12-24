@@ -1,12 +1,15 @@
 /** The one review: everything the factory assumed, corrected here and accepted once. */
 import clsx from "clsx";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { t, tx, useTx } from "@/platform/i18n";
-import type { Limits, Plan, Role, RoleSetup, Setup } from "@/platform/ipc";
-import { Button, Dialog, Icon, Kbd, SegmentedControl, T } from "@/ui";
+import type { Limits, ModelPick, Plan, Role, RoleSetup, Setup } from "@/platform/ipc";
+import { Button, Dialog, Icon, Kbd, SegmentedControl, T, tooltipAttrs } from "@/ui";
 import { day, dollars } from "../shared/format";
+import { modelName } from "../manage/team";
+import { troubleSaid } from "../manage/troubleSaid";
 import { worded } from "../shared/hostWords";
+import { troubleOf, useModels, wantModels } from "../shared/models";
 import { Tag } from "../shared/ui";
 import { Facts, Foot, Head, LinkButton, Section } from "./parts";
 import { acceptSetup, blockers, editSetup, useSetup } from "./store";
@@ -70,9 +73,47 @@ export const change = (what: "limits" | "team" | "delegation", setup: Setup) =>
       ),
   });
 
+/** Why a role of a new team does not have the model it usually has. */
+function whyPicked({ wanted, why }: ModelPick): string {
+  const than = tx`${modelName(wanted)} is not available for your account.`;
+  const because = {
+    family: tx("This is the newest of its family you have."),
+    fallback: tx("This is the role's next choice."),
+    newest: tx("This is the newest model you have."),
+  }[why];
+  return `${than} ${because}`;
+}
+
+function ModelOf({ role: r, setup, missing }: { role: RoleSetup; setup: Setup; missing: boolean }) {
+  const tx = useTx();
+  if (!r.model) return tx("The provider's default");
+  // One the person chose since then has no reason to give.
+  const pick = setup.modelPicks?.find((p) => p.role === r.role && p.model === r.model);
+  if (!pick && !missing) return modelName(r.model);
+  const tip = missing ? tx("Not available for your account") : whyPicked(pick!);
+  return (
+    <span
+      className={styles.picked}
+      data-missing={missing || undefined}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- its reason is read by keyboard too
+      tabIndex={0}
+      aria-description={tip}
+      {...tooltipAttrs(tip, undefined, true)}
+      data-tooltip-focus=""
+    >
+      {modelName(r.model)}
+      <Icon name={missing ? "warning" : "info"} size={14} />
+    </span>
+  );
+}
+
 export function Review({ setup }: { setup: Setup }) {
   const tx = useTx();
   const { busy, before } = useSetup();
+  const offers = useModels((s) => s.offers);
+  useEffect(() => wantModels(), []);
+  const trouble = troubleOf(setup, offers);
+  const said = troubleSaid(trouble);
   const [dialog, setDialog] = useState<"files" | "plan" | null>(null);
   const { delegation, limits } = setup;
   const stops = blockers(setup);
@@ -229,12 +270,19 @@ export function Review({ setup }: { setup: Setup }) {
                 {setup.team.map((r) => (
                   <tr key={r.role}>
                     <td>{roleLine(r)}</td>
-                    <td>{r.model ?? tx("The provider's default")}</td>
+                    <td>
+                      <ModelOf role={r} setup={setup} missing={trouble.some((t) => t.role === r.role)} />
+                    </td>
                     <td>{worded(r.when)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {said && (
+              <p className={styles.modelsMissing} role="status">
+                {said}
+              </p>
+            )}
           </Section>
         </div>
         <div>

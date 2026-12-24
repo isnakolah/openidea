@@ -1,15 +1,17 @@
 /** Work › Factory › Team and delegation: who works on what model, and what is decided without the person. */
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { tx as translate, txTemplate, useTx } from "@/platform/i18n";
 import type { Delegation, FactorySnapshot, RoleSetup } from "@/platform/ipc";
 import { formatBinding } from "@/platform/keymap";
-import { Button, Checkbox, Icon, IconButton, Input, Select, T, type SelectOption } from "@/ui";
-import { clockOrDay, now, useNow, when } from "../shared/format";
+import { Button, Checkbox, Icon, IconButton, Input, Menu, Select, T, tooltipAttrs, type SelectOption } from "@/ui";
+import { ToldDecision } from "../shared/DecisionLine";
+import { now, useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
+import { askModels, availableOf, isMissing, notAvailable, troubleOf, useModels, wantModels } from "../shared/models";
 import { withNames } from "../shared/names";
 import { RoleFace } from "../shared/RoleFace";
-import { LinkedText, TaskRef } from "../shared/ui";
+import { TaskRef } from "../shared/ui";
 import { useFactory } from "../store";
 import { Changed, toProblem } from "./Changed";
 import { CommitRules } from "./CommitRules";
@@ -19,12 +21,12 @@ import { useHealth } from "./health/state";
 import { readOnly } from "./healthNumbers";
 import { ruleTitle } from "./healthWords";
 import { mergeTeam, teamWithTheirs } from "./merge";
-import { onwards } from "./onwards";
+import { ModelField } from "./ModelField";
 import { GridTable, LinkButton, PageHead, Problem } from "./parts";
 import { keyTip, useRowKeys } from "./rowKeys";
 import { discardTeam, saveTeam } from "./saving";
 import { standingIn } from "./standing";
-import { change, editNow, openSection, useSection } from "./state";
+import { editNow, openSection, useSection } from "./state";
 import {
   choicesFor,
   EFFORTS,
@@ -32,11 +34,15 @@ import {
   effortWord,
   fixedCount,
   modelName,
+  modelsFor,
   namesIn,
   ROLES,
   tasksOf,
+  withModel,
   type RoleDraft,
 } from "./team";
+import { titleOfSection } from "./sections";
+import { troubleSaid } from "./troubleSaid";
 import { draftFrom, placesOfRole, readDraft, termsOf, type Sent, type TeamDraft, type Terms } from "./teamDraft";
 import { Fact, ListFact, Note, ReviewFact, TextFact, type Editing } from "./teamFields";
 import styles from "./TeamPage.module.css";
@@ -49,8 +55,24 @@ const MOST = 20;
 const typed = (text: string): SelectOption => ({ value: text, label: text, verbatim: true });
 const modelsIn = (models: string) => namesIn(models).map(modelName).join(", ");
 
+/** A model as it stands in the table, with a mark when the account does not have it. */
+function ModelShown({ models, missing, none }: { models: string; missing: boolean; none: string }) {
+  if (!missing) return <span className={styles.shown}>{models ? modelsIn(models) : none}</span>;
+  return (
+    <span className={styles.shown} {...tooltipAttrs(notAvailable(), undefined, true)}>
+      <span className={styles.missing}>
+        <Icon name="warning" size={14} />
+        <span>{modelsIn(models)}</span>
+      </span>
+      <span className={styles.unseen}>{notAvailable()}</span>
+    </span>
+  );
+}
+
 interface RoleRowProps {
   role: RoleSetup;
+  /** Models of the role that a start was refused. */
+  trouble: readonly string[];
   at: number;
   terms: Terms;
   tasks: readonly number[];
@@ -58,7 +80,7 @@ interface RoleRowProps {
   keys: ReturnType<ReturnType<typeof useRowKeys>>;
 }
 
-function RoleRow({ role: r, at, terms, tasks, edit, keys }: RoleRowProps) {
+function RoleRow({ role: r, trouble, at, terms, tasks, edit, keys }: RoleRowProps) {
   const tx = useTx();
   const role = tx(ROLES[r.role]);
   const draft = edit?.draft.roles[at];
@@ -68,11 +90,18 @@ function RoleRow({ role: r, at, terms, tasks, edit, keys }: RoleRowProps) {
   const least = r.role === "builder" || r.role === "tester" ? 1 : 0;
   const counts = [...new Set([...Array.from({ length: MOST + 1 - least }, (_, i) => i + least), count])];
   /** Of the provider the role has, and what it has now, which can be of another one. */
-  const models = (has: string, but?: string): SelectOption[] => {
-    const known = choicesFor(terms.team, r);
+  const models = (has: string, but?: string): string[] => {
+    const known = choicesFor(terms.team, r, offers);
     const all = !has || known.includes(has) ? known : [has, ...known];
-    return all.filter((m) => m !== but).map((m) => ({ value: m, label: modelsIn(m), keywords: m, verbatim: true }));
+    return all.filter((m) => m !== but);
   };
+  const offers = useModels((s) => s.offers);
+  /** Of several, all of them: with one that is there nobody waits. */
+  const missing = (names: string) => {
+    const all = namesIn(names);
+    return all.length > 0 && all.every((m) => isMissing(offers, r.provider, m));
+  };
+  const refused = !!r.model && trouble.includes(r.model);
   const efforts = EFFORTS.filter((e) => e !== "xhigh" || r.effort === e);
   if (r.effort && !efforts.includes(r.effort)) efforts.push(r.effort);
   return (
@@ -97,13 +126,13 @@ function RoleRow({ role: r, at, terms, tasks, edit, keys }: RoleRowProps) {
       </span>
       <span role="cell">
         {draft ? (
-          <Select
-            aria-label={tx`Model of ${role}`}
+          <ModelField
+            label={tx`Model of ${role}`}
             value={draft.model}
-            options={[{ value: "", label: "Chosen by the Lead" }, ...models(draft.model)]}
-            searchable
-            searchPlaceholder="Find or type a model"
-            customOption={typed}
+            none="Chosen by the Lead"
+            models={models(draft.model)}
+            nameOf={modelsIn}
+            isMissing={(m) => missing(m) || trouble.includes(m)}
             onChange={(model) =>
               set({
                 model,
@@ -114,7 +143,11 @@ function RoleRow({ role: r, at, terms, tasks, edit, keys }: RoleRowProps) {
             }
           />
         ) : (
-          <span className={styles.shown}>{r.model ? modelName(r.model) : tx("Chosen by the Lead")}</span>
+          <ModelShown
+            models={r.model ?? ""}
+            missing={refused || missing(r.model ?? "")}
+            none={tx("Chosen by the Lead")}
+          />
         )}
       </span>
       <span role="cell" className={styles.secondary}>
@@ -134,17 +167,17 @@ function RoleRow({ role: r, at, terms, tasks, edit, keys }: RoleRowProps) {
           {tx("If it is not available")}
         </span>
         {draft ? (
-          <Select
-            aria-label={tx`Fallback models of ${role}`}
+          <ModelField
+            label={tx`Fallback models of ${role}`}
             value={draft.fallback}
-            options={[{ value: "", label: "Waits" }, ...models(draft.fallback, draft.model)]}
-            searchable
-            searchPlaceholder="Find or type a model"
-            customOption={typed}
+            none="Waits"
+            models={models(draft.fallback, draft.model)}
+            nameOf={modelsIn}
+            isMissing={missing}
             onChange={(fallback) => set({ fallback })}
           />
         ) : (
-          <span className={styles.shown}>{r.fallback.length > 0 ? modelsIn(r.fallback.join(", ")) : tx("Waits")}</span>
+          <ModelShown models={r.fallback.join(", ")} missing={missing(r.fallback.join(", "))} none={tx("Waits")} />
         )}
       </span>
       <span role="cell" className={styles.secondary}>
@@ -183,6 +216,7 @@ function Team({ factory, terms, edit }: { factory: FactorySnapshot; terms: Terms
             // oxlint-disable-next-line react/no-array-index-key -- the rows are the roles, in their order
             key={`${r.role}${i}`}
             role={r}
+            trouble={(factory.modelTrouble ?? []).filter((t) => t.role === r.role).map((t) => t.model)}
             at={i}
             terms={terms}
             tasks={tasksOf(factory, r.role)}
@@ -199,6 +233,60 @@ function Team({ factory, terms, edit }: { factory: FactorySnapshot; terms: Terms
           ),
       )}
     </>
+  );
+}
+
+/** The menu that gives every role on Claude one model. */
+function SetAll({ edit, terms }: { edit: Editing; terms: Terms }) {
+  const tx = useTx();
+  const offers = useModels((s) => s.offers);
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const models = availableOf(offers, "claude") ?? modelsFor([], "claude");
+  return (
+    <>
+      <IconButton
+        ref={anchor}
+        icon="sliders"
+        title="Set All To…"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      />
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={anchor}
+        placement="bottom-end"
+        aria-label={tx("Set All To…")}
+        items={models.map((m) => ({
+          label: modelName(m),
+          verbatim: true,
+          run: () => edit.set({ roles: withModel(edit.draft.roles, terms.team, m) }),
+        }))}
+      />
+    </>
+  );
+}
+
+/** Looks again which models the account has; says so when that did not work. */
+function CheckModels({ failed }: { failed?: boolean }) {
+  const tx = useTx();
+  const { asking } = useModels();
+  const button = (
+    <IconButton
+      icon="refresh"
+      title={failed ? "Try Again" : "Check Which Models Your Account Has"}
+      aria-busy={asking || undefined}
+      onClick={() => !asking && void askModels(true)}
+    />
+  );
+  if (!failed) return button;
+  return (
+    <p className={styles.unchecked} role="status">
+      {tx("Couldn't check which models your account has.")}
+      {button}
+    </p>
   );
 }
 
@@ -378,16 +466,8 @@ const RECENT = 5;
 function Lately({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   useNow();
-  const busy = useRef(false);
   const fixed = readOnly(factory);
   const recent = [...factory.plan.changes].sort((a, b) => b.atMs - a.atMs).slice(0, RECENT);
-  const keys = useRowKeys(recent.map((c) => c.id));
-  const undo = async (button: HTMLElement, id: string) => {
-    if (busy.current) return;
-    busy.current = true;
-    await onwards(button, () => change({ type: "undoChange", change: id }));
-    busy.current = false;
-  };
   return (
     <Part
       title="What it decided lately"
@@ -402,48 +482,13 @@ function Lately({ factory }: { factory: FactorySnapshot }) {
           <T>The Lead has not used this yet.</T>
         </p>
       ) : (
-        <GridTable
-          label="What it decided lately"
-          columns="68px minmax(0, 1fr) minmax(0, 1fr) 60px"
-          className={styles.lately}
-          head={[tx("When"), tx("What"), tx("Why"), ""]}
-        >
+        <ul className={styles.lately} aria-label={tx("What it decided lately")}>
           {recent.map((c) => (
-            <div key={c.id} role="row" data-change={c.id} {...keys(c.id)} {...keyTip(when(c.atMs))}>
-              <span role="cell" className={styles.muted}>
-                {clockOrDay(c.atMs)}
-              </span>
-              <span role="cell">
-                <LinkedText>{c.what}</LinkedText>
-                {c.before && c.after && (
-                  <span className={styles.before}>
-                    {worded(c.before)} → {worded(c.after)}
-                  </span>
-                )}
-              </span>
-              <span role="cell" className={styles.secondary}>
-                <LinkedText>{c.why}</LinkedText>
-              </span>
-              <span role="cell" data-end="">
-                {c.undone ? (
-                  <span className={styles.muted}>{tx("Undone")}</span>
-                ) : (
-                  c.undoable && (
-                    <Button
-                      size="small"
-                      variant="ghost"
-                      data-act="undo"
-                      disabled={fixed}
-                      onClick={(e) => void undo(e.currentTarget, c.id)}
-                    >
-                      Undo
-                    </Button>
-                  )
-                )}
-              </span>
-            </div>
+            <li key={c.id}>
+              <ToldDecision change={c} fixed={fixed} />
+            </li>
           ))}
-        </GridTable>
+        </ul>
       )}
     </Part>
   );
@@ -491,6 +536,8 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
       : null;
   const editing = form !== null;
   useEffect(() => () => leaveDraft("team"), []);
+  useEffect(() => wantModels(), []);
+  const failed = useModels((s) => s.failed);
 
   const wasEditing = useRef(false);
   useEffect(() => {
@@ -558,6 +605,8 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
         {edit ? (
           <>
             <Note>{tx("Work that runs finishes on the model it started with")}</Note>
+            {terms.team.some((r) => r.provider === "claude") && <SetAll edit={edit} terms={terms} />}
+            {!failed && <CheckModels />}
             <Button
               size="small"
               {...keyTip(withKey(left ? tx("Discard") : tx("Cancel"), "Escape"))}
@@ -580,6 +629,7 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
           </>
         ) : (
           <>
+            {!failed && <CheckModels />}
             <IconButton
               icon="people"
               title="Show Who Is at Work"
@@ -606,6 +656,7 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
       )}
       {form?.sent?.refused && <Problem>{partlySaved(form.sent)}</Problem>}
       <Team factory={factory} terms={terms} edit={edit} />
+      {failed && <CheckModels failed />}
       <Part title="What you delegated to the Lead">
         <Delegated terms={terms} edit={edit} />
       </Part>
@@ -625,4 +676,13 @@ export function TeamPage() {
   return factory ? <TeamView key={factory.projectId} factory={factory} /> : null;
 }
 
-export const registerTeam = (): void => registerSection("team", { render: () => <TeamPage /> });
+/** The roles whose model the account does not have, by what is known now. */
+const inVain = (factory: FactorySnapshot) =>
+  factory.external === "inspect" ? [] : troubleOf(factory, useModels.getState().offers);
+
+export const registerTeam = (): void =>
+  registerSection("team", {
+    render: () => <TeamPage />,
+    count: (factory) => (inVain(factory).length > 0 ? { n: inVain(factory).length, tone: "warning" } : null),
+    tip: (factory) => troubleSaid(inVain(factory)) ?? titleOfSection("team"),
+  });

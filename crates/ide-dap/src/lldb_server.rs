@@ -230,19 +230,22 @@ mod tests {
     /// `DEVELOPER_DIR` it was started with.
     fn fake_lldb_dap(dir: &Path) -> Option<PathBuf> {
         use std::os::unix::fs::PermissionsExt;
-        std::process::Command::new("python3").arg("-c").arg("").status().ok()?.success().then_some(())?;
+        // The interpreter itself: macOS's `python3` shim fails when `DEVELOPER_DIR` does not exist.
+        let found = std::process::Command::new("python3").args(["-c", "import sys; print(sys.executable)"]).output();
+        let python = String::from_utf8(found.ok().filter(|o| o.status.success())?.stdout).ok()?;
         let path = dir.join("lldb-dap");
         let log = dir.join("starts");
         std::fs::write(
             &path,
             format!(
-                "#!/usr/bin/env python3\nimport os, socket, sys\n\
+                "#!{}\nimport os, socket, sys\n\
                  assert sys.argv[1] == '--connection'\n\
                  open({:?}, 'a').write('start\\n')\n\
                  path = sys.argv[2][len('accept://'):]\n\
                  s = socket.socket(socket.AF_UNIX)\n\
                  s.bind(path); s.listen()\n\
                  while True:\n    c, _ = s.accept(); c.sendall(f\"{{os.getpid()}} {{os.environ.get('DEVELOPER_DIR', '')}}\".encode()); c.close()\n",
+                python.trim(),
                 log.to_string_lossy(),
             ),
         )

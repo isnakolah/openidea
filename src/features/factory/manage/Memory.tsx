@@ -10,7 +10,8 @@ import { when } from "../shared/format";
 import { worded, wordedAs } from "../shared/hostWords";
 import { MessageView } from "../shared/Message";
 import { nameOf, taskName, taskTitle, titleBeside, withNames, withoutName } from "../shared/names";
-import { StateTag, Tag, voiceOf } from "../shared/ui";
+import { TaskStatus } from "../shared/TaskStatus";
+import { Tag, voiceOf } from "../shared/ui";
 import { loadTask, recreateWorkspace, useFactory } from "../store";
 import { marked, openHit, search, startSearch, useSearch, wordsOf, type Period } from "./search";
 import { showPopup, useManage } from "./state";
@@ -104,7 +105,7 @@ function Preview({ hit, words }: { hit: MemoryHit; words: readonly string[] }) {
         <header>
           <span className={styles.muted}>{nameOf(card)}</span>
           <b>{titleBeside(card)}</b>
-          <StateTag state={card.state} />
+          <TaskStatus state={card.state} />
           <span className={styles.grow} />
           {card.version !== null && <span className={styles.muted}>{tx`Version ${card.version}`}</span>}
         </header>

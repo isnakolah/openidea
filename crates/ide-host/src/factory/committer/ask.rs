@@ -10,7 +10,7 @@ use ide_agent::{
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::limits::SpendReport;
 use ide_factory::usage::{NotedTurn, SessionNote};
-use ide_factory::{CommitFallback, Role, RoleSetup, TaskState, TokenUse, TurnUse, secrets};
+use ide_factory::{CommitFallback, Factory, Role, RoleSetup, TaskState, TokenUse, TurnUse, secrets};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -64,6 +64,8 @@ pub(super) struct Agents {
     /// The Committer as the team has it.
     pub setup: Option<RoleSetup>,
     pub task: Option<u32>,
+    /// Hears of a model the account does not allow.
+    pub factory: Option<Factory>,
 }
 
 impl Ask for Agents {
@@ -126,11 +128,26 @@ impl Agents {
                 }
                 Err(e) => {
                     tracing::info!("the Committer's question to {model}: {}", secrets::mask(&e.message));
+                    self.note_refused(&agents, &provider, &model, &e.message).await;
                     last = e;
                 }
             }
         }
         Err(last.into())
+    }
+
+    /// A model of the team that the account does not allow is not asked again.
+    async fn note_refused(&self, agents: &AgentManager, provider: &str, model: &str, error: &str) {
+        let team = |s: &RoleSetup| s.model.iter().chain(&s.fallback).any(|m| m == model);
+        let Some(factory) = self.factory.as_ref().filter(|_| self.setup.as_ref().is_some_and(team)) else { return };
+        if ide_factory::models::refused(error, &[model]).is_none() {
+            return;
+        }
+        agents.forget_models(provider);
+        let noted = factory.record(|c| Ok(ide_factory::engine::model_refused(c, NAME, model, false)));
+        if let Err(e) = noted.await {
+            tracing::warn!("noting that {model} is not allowed: {}", e.message);
+        }
     }
 
     #[allow(clippy::too_many_arguments)]

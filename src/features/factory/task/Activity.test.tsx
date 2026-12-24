@@ -159,7 +159,7 @@ describe("the tabs", () => {
   it("leave out one that has nothing", async () => {
     const detail = lateOrders([]);
     world.lines = [];
-    await open({ ...detail, messages: detail.messages.filter((m) => m.id === "a2") });
+    await open({ ...detail, messages: detail.messages.filter((m) => m.id === "a2"), changes: [] });
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["All", "Team2"]);
   });
 
@@ -448,14 +448,19 @@ describe("what happened", () => {
     expect(row("created")).toHaveTextContent(/^Ticket createdIda Holm09:14$/);
   });
 
-  it("is taken back by its name, and the keyboard stays on its line", async () => {
+  it("is taken back with the keyboard, which stays on its line", async () => {
+    const user = userEvent.setup();
     await open(lateOrders());
-    const unlink = button("Unlink");
-    expect(unlink.closest("[data-row]")).toBe(row("a3"));
-    unlink.focus();
-    await click(unlink);
+    const undo = button("Undo: Linked to CRT-733");
+    expect(undo.closest("[data-row]")).toBe(row("a3"));
+    act(() => button("Reply or ask about it: Linked to CRT-733").focus());
+    await user.tab();
+    expect(undo).toHaveFocus();
+    await settle(() => user.keyboard("{Enter}"));
     expect(send).toHaveBeenLastCalledWith({ type: "undoChange", change: "linked" });
     expect(row("a3")).toContainElement(document.activeElement as HTMLElement);
+    expect(row("a3")).toHaveTextContent("Undone");
+    expect(within(row("a3")).queryByRole("button", { name: /^(?:Undo|Redo)/ })).toBeNull();
   });
 });
 
@@ -470,7 +475,7 @@ it("says who is at work, and lets the person watch", async () => {
   );
   act(() => useFactory.setState((s) => ({ factory: { ...s.factory!, members } })));
   expect(screen.getByText("Tester is running step 4")).toBeInTheDocument();
-  await click(button("Follow"));
+  await click(button("Follow Tester"));
   expect(watched).toHaveBeenCalledWith("s1");
   off();
 });

@@ -4,12 +4,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FactoryAction, FactorySnapshot, Meter, Setup } from "@/platform/ipc";
 import { registerAction } from "@/platform/actions";
 import { useProject } from "@/platform/project";
-import { provideNotificationService, provideTalk, type TalkProps } from "@/workbench/contributions";
+import {
+  provideNotificationService,
+  provideTalk,
+  provideToolWindowService,
+  type TalkProps,
+} from "@/workbench/contributions";
 import { emptyBox, useBox } from "../place/context";
 import { sampleClient } from "../sample/client";
 import { at, lead } from "../sample/people";
 import { setScene } from "../sample/scene";
-import { card, tableForTwo } from "../sample/table";
+import { card, leadChange, tableForTwo } from "../sample/table";
 import { delivery, say } from "../sample/task-parts";
 import { setNow } from "../shared/format";
 import { useSetup } from "../setup/store";
@@ -250,9 +255,9 @@ describe("the conversation with the Lead", () => {
   });
 
   it("says that the Lead is reading until it answers", () => {
-    const deliveries = [delivery("Lead", "Lead", "pickedUp", "15:06")];
+    const deliveries = [delivery("Lead", "Lead", "pickedUp", "15:07")];
     show({ leadTalk: [say("a", "You", "15:06", "how is it going?", { task: null, deliveries })] });
-    expect(screen.getByText("Lead is reading it").closest('[role="status"]')).toBeInTheDocument();
+    expect(screen.getByText("The Lead is reading…")).toHaveAttribute("role", "status");
     act(() =>
       useFactory.setState((s) => ({
         factory: {
@@ -264,8 +269,72 @@ describe("the conversation with the Lead", () => {
         },
       })),
     );
-    expect(screen.queryByText("Lead is reading it")).toBeNull();
+    expect(screen.queryByText("The Lead is reading…")).toBeNull();
     expect(screen.getByText("Well.")).toBeInTheDocument();
+  });
+
+  it("tells a decision in one line that says it once, with a reply and the way back", async () => {
+    const branch = "feature/CRT-733-refuse-empty-orders";
+    const link = leadChange(
+      "c1",
+      at("15:06"),
+      `Linked CRT-733 to the branch \`${branch}\` (its name has the key)`,
+      `Ida Holm · ${branch}`,
+      { task: 50 },
+    );
+    const own = leadChange("c2", at("15:06"), "Set #50 aside", "Not in this release.", { task: 50 });
+    show({
+      cards: [card(50, { ticket: "CRT-733" })],
+      plan: { ...tableForTwo().plan, changes: [link, own] },
+      leadTalk: [
+        say("a", "Lead", "15:06", link.what, { task: null, kind: "told", change: "c1" }),
+        say("b", "Lead", "15:06", "I moved it out of the way.", { task: null, kind: "told", change: "c2" }),
+      ],
+    });
+    const told = document.querySelector<HTMLElement>('[data-message="a"]')!;
+    expect(told.textContent!.split(branch.slice(0, 20))).toHaveLength(2);
+    expect(told).toHaveTextContent("Linked to branch");
+    expect(told).toHaveTextContent("name has the key");
+    expect(told).not.toHaveTextContent("Say so here");
+    expect(within(told).queryByRole("region")).toBeNull();
+    // What the Lead put in its own words stays, over the line.
+    const other = document.querySelector<HTMLElement>('[data-message="b"]')!;
+    expect(other).toHaveTextContent(/I moved it out of the way\..*Set aside.*Not in this release/);
+    provideToolWindowService({ show: vi.fn() } as never);
+    fireEvent.click(within(told).getByRole("button", { name: /^Reply or ask about it: Linked to branch/ }));
+    expect(useBox.getState().quote).toMatchObject({ label: "Decided by the Lead", task: 50 });
+    fireEvent.click(within(told).getByRole("button", { name: /^Undo: Linked to branch/ }));
+    await waitFor(() => expect(told).toHaveTextContent("Undone"));
+    expect(within(told).queryByRole("button", { name: /^Undo/ })).toBeNull();
+  });
+
+  it("keeps a message that failed, says why under it, and asks again", async () => {
+    const reason = 'The agent stopped: Model "Fable 5.2" is restricted by your organization.';
+    const deliveries = [delivery("Lead", "Lead", "notDelivered", "15:06", { reason })];
+    const modelTrouble = [{ role: "lead" as const, model: "claude-fable-5-2", instead: null, sinceMs: 0 }];
+    show({ modelTrouble, leadTalk: [say("a", "You", "15:06", "how is it going?", { task: null, deliveries })] });
+    const row = screen.getByText("how is it going?").closest("article")!;
+    expect(row).toHaveTextContent("Not answered");
+    expect(row).toHaveTextContent("Fable 5.2 is not available for your account");
+    const factory = { ...useFactory.getState().factory!, modelTrouble: [] };
+    setScene({ factory, retros: [] });
+    act(() => useFactory.setState({ factory }));
+    expect(row).toHaveTextContent("The Lead's session stopped");
+    fireEvent.click(within(row).getByRole("button", { name: "Try Again" }));
+    await waitFor(() => expect(row).toHaveTextContent("The Lead is reading…"));
+    fireEvent.click(within(row).getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(row).toHaveTextContent("You stopped it"));
+  });
+
+  it("says by the box that the factory is paused, and resumes it", () => {
+    const resume = vi.fn();
+    const off = registerAction({ id: "factory.resume", title: "Resume the Factory", run: resume });
+    show({ paused: true });
+    const mark = document.querySelector<HTMLElement>("[data-paused-mark]")!;
+    expect(mark).toHaveTextContent("Paused");
+    fireEvent.click(within(mark).getByRole("button", { name: "Resume the Factory" }));
+    expect(resume).toHaveBeenCalledOnce();
+    off();
   });
 
   it("calls a task by the key of its ticket", () => {

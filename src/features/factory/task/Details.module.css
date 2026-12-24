@@ -96,6 +96,10 @@
   overflow: visible;
 }
 
+.status {
+  gap: var(--space-2);
+}
+
 .link {
   min-width: 0;
   max-width: 100%;
@@ -204,9 +208,10 @@
   line-height: 18px;
   text-wrap: pretty;
 }
-.said > .link {
-  display: inline;
-  white-space: normal;
+.said > .go {
+  height: 18px;
+  margin-inline-start: 2px;
+  vertical-align: top;
 }
 
 .waiting {
@@ -266,12 +271,6 @@
   background: none;
   color: inherit;
   font: inherit;
-}
-.move > span:not(.glyph) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* What it does shows when it is pointed at. */
 .move > svg {
@@ -384,7 +383,7 @@
   width: 12px;
   height: 12px;
   margin: 0 1px;
-  border: 1.5px dashed var(--fg-muted);
+  border: 1.5px solid var(--fg-muted);
   border-radius: 50%;
 }
 .quiet,

@@ -1,7 +1,7 @@
 /** Where the person is needed on a task, as a short list at the top of its properties. */
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
-import { Icon, tooltipAttrs } from "@/ui";
+import { StatusMark, tooltipAttrs } from "@/ui";
 import type { Need } from "./needs";
 import styles from "./NeedsYou.module.css";
 import { CodeText } from "./ui";
@@ -12,7 +12,7 @@ export function NeedsYou({ needs }: { needs: readonly Need[] }) {
   return (
     <section className={styles.needs} aria-label={tx("Needs you")}>
       <div className={styles.head}>
-        <Icon name="bell" size={12} />
+        <StatusMark kind="needsYou" size={12} />
         {tx("Needs you")}
         <span className={styles.count}>{needs.length}</span>
       </div>

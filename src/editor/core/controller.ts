@@ -55,6 +55,7 @@ import { useLineNumberOptions } from "./cm/lineNumberOptions";
 import { restoreMaximizedToolWindow } from "@/workbench/toolwindows/store";
 import { ask, confirm } from "@/workbench/messages";
 import { t, tx } from "@/platform/i18n";
+import { isolateListeners } from "@/platform/isolateListeners";
 import { call, commands, isErrorKind, isTauri } from "@/platform/ipc";
 import { openLightweightEditor } from "./openLightweightEditor";
 import { windowBackgroundHex } from "@/workbench/theme";
@@ -111,6 +112,7 @@ import {
   type SplitEdge,
   type Tab,
   type TabsState,
+  withGroup,
 } from "./model/tabs";
 import { DocumentManager, useDocMeta } from "./model/document";
 import { attachDocument } from "./model/attachment";
@@ -197,7 +199,10 @@ export function isTextInput(input: EditorInput): input is EditorInput & { path: 
   return (input.kind === "file" || input.kind === "virtual" || input.kind === "untitled") && !!input.path;
 }
 
-export const useTabs = create<TabsState>(() => initialTabsState());
+export const useTabs = isolateListeners(
+  "the editor tabs",
+  create<TabsState>(() => initialTabsState()),
+);
 
 /** Session key of the LightEdit window: its tabs reopen the next time a window switches to LightEdit. */
 export const LIGHT_EDIT_SESSION = "<lightEdit>";
@@ -217,6 +222,7 @@ export interface EditorStatus {
 export const useEditorStatus = create<{ status: EditorStatus | null }>(() => ({ status: null }));
 /** Per-tab open errors (file missing, too large…). */
 export const useTabErrors = create<Record<string, string>>(() => ({}));
+const CLOSING = "The project is closing";
 /** Per-tab find bar state (open / replace mode), like IDEA's per-editor search session. */
 export const useFindBars = create<Record<string, { replace: boolean; seq: number } | undefined>>(() => ({}));
 /** Text file entry shown first in the save dialog's type dropdown. */
@@ -332,7 +338,13 @@ export function tabDetail(input: EditorInput, kinds: EditorKinds): string | unde
 /** Name on the tab of an editor input: the file name, or what its editor kind calls it. */
 export function tabName(input: EditorInput, kinds: EditorKinds): string {
   const place = placeOf(input);
-  if (place) return place.title(input);
+  if (place) {
+    try {
+      return place.title(input);
+    } catch {
+      // What the page calls itself, below.
+    }
+  }
   if (input.kind === "file") return basename(input.path ?? input.key);
   if (input.kind === "untitled") return untitledTitle(input.path ?? input.key);
   if (input.kind === "virtual")
@@ -347,7 +359,13 @@ export function tabName(input: EditorInput, kinds: EditorKinds): string {
 
 export function tabIcon(input: EditorInput, kinds: EditorKinds): string {
   const place = placeOf(input);
-  if (place) return place.icon(input);
+  if (place) {
+    try {
+      return place.icon(input);
+    } catch {
+      return "file";
+    }
+  }
   if (input.kind === "file") return fileIconName(basename(input.path ?? ""), input.path ?? null);
   if (input.kind === "untitled") return fileIconName(untitledTitle(input.path ?? ""));
   if (input.kind === "virtual") return fileIconName(tabTitle(input, kinds));
@@ -362,7 +380,13 @@ export function tabIcon(input: EditorInput, kinds: EditorKinds): string {
 /** A kind's trailing marker (status dot …); `null` when it has none. */
 export function tabTrailing(input: EditorInput, kinds: EditorKinds): ReactNode {
   const place = placeOf(input);
-  if (place) return place.trailing?.(input) ?? null;
+  if (place) {
+    try {
+      return place.trailing?.(input) ?? null;
+    } catch {
+      return null;
+    }
+  }
   const kind = kinds.get(input.kind);
   try {
     return kind?.trailing?.(input) ?? null;
@@ -483,6 +507,8 @@ export class EditorController implements SlotHost {
     let prevTabs = useTabs.getState();
     this.disposers.push(
       useTabs.subscribe((s, previous) => {
+        const whole = withGroup(s);
+        if (whole !== s) useTabs.setState(whole, true);
         const open = openKeys(s);
         const live = new Set<string>();
         for (const pane of Object.values(s.panes)) for (const tab of pane.tabs) live.add(tab.id);
@@ -1435,7 +1461,7 @@ export class EditorController implements SlotHost {
     if (generation.project !== this.projectGeneration) throw new Error("The project changed while opening the editor");
     this.releaseStaleClose();
     if (generation.admission !== this.admissionGeneration || this.closeSession || this.closeRequests)
-      throw new Error("The project is closing");
+      throw new Error(CLOSING);
   }
 
   private isCurrentOpening(generation: OpenRequest) {
@@ -1472,7 +1498,32 @@ export class EditorController implements SlotHost {
   async openFile(path: string, o: OpenOptions = {}): Promise<void> {
     // The place left behind, as it is now (a preview may have scrolled since it was recorded).
     this.recordLeaving();
-    return this.openFileRequest(path, o, this.openingGeneration(o));
+    return this.toldWhenRefused(basename(path), () => this.openFileRequest(path, o, this.openingGeneration(o)));
+  }
+
+  /** Most callers don't wait for a tab to open: that it could not is said here, once, whoever asked. */
+  private async toldWhenRefused(name: string, open: () => Promise<void>): Promise<void> {
+    const project = this.projectGeneration;
+    try {
+      await open();
+    } catch (e) {
+      // Leaving for another project is no failure of the file.
+      if (project === this.projectGeneration && !useProject.getState().opening) {
+        const reason = (e instanceof Error ? e.message : String(e)).split("\n")[0]!;
+        notifications().notify({
+          key: "editor-open-refused",
+          level: "warning",
+          title: tx`${name} could not be opened`,
+          body:
+            reason === CLOSING
+              ? tx("The project is about to close. Finish or cancel that, then open it again.")
+              : reason,
+          userInitiated: true,
+          system: false,
+        });
+      }
+      throw e;
+    }
   }
 
   private async openFileRequest(path: string, o: OpenOptions, generation: OpenRequest): Promise<void> {
@@ -1668,7 +1719,9 @@ export class EditorController implements SlotHost {
     const { kind, path } = input;
     if (path && (isClassFile(path) || (kind === "file" && isLibraryJavaSource(path)))) return this.openFile(path, o);
     this.recordLeaving();
-    return this.admitInput(input, o, this.openingGeneration(o));
+    return this.toldWhenRefused(tabName(input, useContributions.getState().editorKinds), () =>
+      this.admitInput(input, o, this.openingGeneration(o)),
+    );
   }
 
   /** File › New File: an editable untitled buffer; Save asks for a path. */
@@ -1775,7 +1828,7 @@ export class EditorController implements SlotHost {
     }
     this.navSuppress++;
     try {
-      const before = useTabs.getState();
+      const before = withGroup(useTabs.getState());
       let s = before;
       const activate = this.isCurrentOpening(generation);
       const restored = activate ? restoreMaximizedToolWindow() : false;
@@ -1786,8 +1839,8 @@ export class EditorController implements SlotHost {
       const preview = !!o.preview && !place && previewTabsFor(input, kinds) && canPreview;
       if (!activate && preview) return;
       const kind = kinds.get(input.kind);
-      let paneId = s.panes[generation.pane] ? generation.pane : activate ? s.activePane : null;
-      if (!paneId) return;
+      // The group it was asked for can be gone by now.
+      let paneId = s.panes[generation.pane] ? generation.pane : s.activePane;
       const existingSingleton = o.singleton || kind?.singleton ? findTab(s, input.key, paneId) : null;
       const held = place && findPlace(s, place.id);
       let tabId: string;

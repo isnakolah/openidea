@@ -147,10 +147,9 @@
 }
 /* Beside the Lead in a small window its sign says enough of where it stands. */
 @container task-tab (max-width: 400px) {
-  .header > [data-chip] {
-    padding: 0 5px;
-  }
-  .header > [data-chip] > :last-child {
-    display: none;
+  .header > [data-chip] [data-status] > :last-child {
+    position: absolute;
+    width: 1px;
+    clip-path: inset(50%);
   }
 }

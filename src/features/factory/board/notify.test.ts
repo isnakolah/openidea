@@ -230,3 +230,14 @@ it("has the host's notice of several sentences in the person's language", async 
     await setLocale("en");
   }
 });
+
+it("leaves a Lead without a model to the host's own notice", async () => {
+  const { announce } = await import("./notify");
+  const members = factory.members.map((m) => (m.role === "lead" ? { ...m, state: "notAnswering" as const } : m));
+  const away = { ...factory, decisions: [], members };
+  const trouble = { role: "lead" as const, model: "claude-opus-5-6", instead: null, sinceMs: 1 };
+  announce({ ...away, modelTrouble: [trouble] }, null);
+  expect(notify).not.toHaveBeenCalled();
+  announce({ ...away, modelTrouble: [] }, null);
+  expect(notify).toHaveBeenCalledTimes(1);
+});

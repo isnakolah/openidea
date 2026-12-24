@@ -11,7 +11,7 @@ import { isOpenHere } from "@/workbench/switchCheckout";
 import { isFixed } from "../board/model";
 import { clock, day, duration, useNow, when } from "../shared/format";
 import { nameOf, withoutName } from "../shared/names";
-import { StatusChip } from "../shared/StatusChip";
+import { StatusChip } from "../shared/TaskStatus";
 import { readAgain, type TicketRead } from "./jira";
 import { copyMenu, taskMenu, ticketMenu } from "./menu";
 import { usePlace } from "./open";
@@ -20,7 +20,6 @@ import { currentCandidate, type TaskView } from "./places";
 import { isStuck, stageOf, worksOf, type Trouble } from "./standing";
 import { openTaskSubView, subViewTitle, useTaskSubViews } from "./taskViews";
 import { TicketKey } from "./TicketKey";
-import { columnOf } from "./ticketModel";
 import { useReadWork, useWork } from "./workSoFar";
 import styles from "./TaskHeader.module.css";
 
@@ -266,7 +265,7 @@ export function TaskHeader({
           failed={worksOf(detail).some((w) => w.state === "failed")}
         />
       ) : (
-        <StatusChip state={status ? columnOf(status) : "planned"} jira={status?.name ?? "Jira"} />
+        <StatusChip jira={status} />
       )}
       {detail &&
         (key ? <TicketKey ticket={key} url={url} text={name!} icon /> : <span className={styles.id}>{name}</span>)}

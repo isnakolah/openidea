@@ -2,6 +2,7 @@
 
 use crate::Host;
 use crate::factory::flow_runs::{self, FactoryFlowRun};
+use crate::factory::models::{self, FactoryModels};
 use crate::factory::push_check::{self, FactoryPushHold, FactoryPushTags};
 use crate::factory::work_history::{self, TicketWorkHistory};
 use crate::factory::{committer, coverage, discovery, gate, reviewing, undo_start, versions};
@@ -302,6 +303,13 @@ pub async fn factory_setup_repository(
     discovery::repository::create(host, window, files, message).await
 }
 
+/// Makes the folder of a new project a repository with an empty first commit, before a window opens it. Asked again it
+/// changes nothing.
+#[command(trust = outside_project)]
+pub async fn factory_new_repository(host: &Arc<Host>, root: PathBuf) -> IdeResult<()> {
+    discovery::begin_new(host, root).await
+}
+
 /// Accepts the review as read at `revision`: writes the agreement and starts the factory.
 #[command(trust = trusted)]
 pub async fn factory_activate(host: &Arc<Host>, window: &str, revision: u32) -> IdeResult<()> {
@@ -398,6 +406,14 @@ pub async fn factory_retro_make(host: &Arc<Host>, window: &str, from_ms: Option<
 pub async fn factory_health(host: &Arc<Host>, window: &str, edges: Vec<f64>) -> IdeResult<Health> {
     let now = crate::factory::now_ms();
     host.factory.required(host, window).await?.read(move |s| ide_factory::health::look(s, &edges, now)).await?
+}
+
+/// The models the agents of the team offer with this account, by what the agents say themselves: one that was not asked
+/// lately is started once without a prompt. `again` asks anew.
+#[command(trust = trusted)]
+pub async fn factory_models(host: &Arc<Host>, window: &str, again: bool) -> IdeResult<Vec<FactoryModels>> {
+    host.require_trust(window)?;
+    models::of_team(host, window, again).await
 }
 
 #[command(trust = always)]
@@ -688,6 +704,7 @@ ide_command::domain!(
     factory_setup_ask,
     factory_setup_first_commit,
     factory_setup_repository,
+    factory_new_repository,
     factory_activate,
     factory_undo_start_preview,
     factory_undo_start,
@@ -701,6 +718,7 @@ ide_command::domain!(
     factory_retros,
     factory_retro_make,
     factory_health,
+    factory_models,
     factory_proof,
     factory_flow_run,
     factory_candidate_diff,

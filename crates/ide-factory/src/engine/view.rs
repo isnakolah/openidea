@@ -76,7 +76,7 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
         TaskState::Planned => stored("Starts as soon as there is room.".into()),
         TaskState::Building => {
             if let Some(why) = state.book.trouble.get(&card.id) {
-                return format!("{why}. It is tried again.");
+                return trouble(state, task, why);
             }
             if let Some(step) = task.step.as_ref().filter(|s| s.ended_ms.is_none()) {
                 return step.text.clone();
@@ -87,7 +87,7 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
         TaskState::Testing => {
             let Some(candidate) = task.candidate() else { return stored(String::new()) };
             if let Some(why) = state.book.trouble.get(&card.id) {
-                return format!("{why}. It is tried again.");
+                return trouble(state, task, why);
             }
             if candidate.state == CandidateState::Passed {
                 return match &card.pull_request {
@@ -130,6 +130,14 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
             None => "Done before the factory started.".into(),
         }),
     }
+}
+
+/// Why its start or merge does not work, and whether it is tried again by itself.
+fn trouble(state: &State, task: &TaskRecord, why: &str) -> String {
+    if task.holder().is_some_and(|h| super::team::waits_for_model(state, h).is_some()) {
+        return format!("{why}.");
+    }
+    format!("{why}. It is tried again.")
 }
 
 /// "Testing in Jira · PR 8768 merged".
@@ -418,6 +426,7 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
         rules_in_effect: crate::health::rules(state, now).len() as u32,
         started_ms: state.started_ms,
         start_can_be_undone: start_can_be_undone(state),
+        model_trouble: super::team::model_trouble(state),
     }
 }
 

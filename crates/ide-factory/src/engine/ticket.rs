@@ -73,7 +73,7 @@ pub(super) fn ask(c: &mut Change<'_>, ticket: &str, ask: TicketAsk, note: &str) 
              Name only what you found in the code."
         ),
     };
-    talk::tell_lead(c, None, &text);
+    talk::wish(c, None, &text);
     Ok(())
 }
 

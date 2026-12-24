@@ -159,7 +159,10 @@ impl Game {
     }
 
     fn add_task(&mut self, task: NewTask) -> u32 {
-        self.by("Lead", FactoryAction::AddTask { task }).unwrap().unwrap().parse().unwrap()
+        // During a pause only the person adds one.
+        let action = FactoryAction::AddTask { task };
+        let made = if self.state.paused { self.you(action) } else { self.by("Lead", action) };
+        made.unwrap().unwrap().parse().unwrap()
     }
 
     fn task(&self, id: u32) -> &TaskRecord {
@@ -2661,9 +2664,12 @@ fn three_pause_and_go_on_from_where_they_were() {
     g.you(FactoryAction::Pause { reason: None }).unwrap();
     g.you(FactoryAction::Pause { reason: None }).unwrap();
     assert_eq!(g.effects.iter().filter(|e| e.kind == EffectKind::PauseAll).count(), 1);
-    // The Lead moves work while nothing runs. Nobody starts before the person says so.
+    // The person moves work while nothing runs. Nobody starts before they say so, and the Lead leaves
+    // the board alone.
     g.you(aside(ids[2])).unwrap();
-    g.by("Lead", FactoryAction::Assign { task: ids[1], member: holders[2].clone().unwrap() }).unwrap();
+    let assign = FactoryAction::Assign { task: ids[1], member: holders[2].clone().unwrap() };
+    assert_eq!(g.by("Lead", assign.clone()).unwrap_err().message, policy::PAUSED);
+    g.you(assign).unwrap();
     g.tick(3.0 * LEASE_MS);
     assert!(g.state.tasks.values().all(|t| t.failed_restarts == 0), "a pause is nobody's silence");
     assert_eq!(g.is(next), TaskState::Planned);
@@ -2829,6 +2835,9 @@ fn twice(action: &FactoryAction) -> Twice {
         | A::RewordRule { .. }
         | A::UndoWording { .. }
         | A::OverviewFirst { .. }
+        // Asked a moment ago it is still on its way.
+        | A::AskAgain { .. }
+        | A::StopAnswer { .. }
         | A::CommitInclude { .. }
         | A::CommitLeaveOut { .. }
         | A::CommitDiscard { .. }

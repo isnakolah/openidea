@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { TaskCard } from "@/platform/ipc";
-import { Button, Icon, Popup } from "@/ui";
+import { Button, Popup, StatusMark } from "@/ui";
 import { act } from "../store";
 import { worded } from "../shared/hostWords";
 import { taskTitle, withNames } from "../shared/names";
@@ -38,7 +38,7 @@ export function SetAside({ cards, fixed }: { cards: readonly TaskCard[]; fixed: 
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <Icon name="archive" size={14} />
+        <StatusMark kind="setAside" />
         {tx`Set aside ${cards.length}`}
       </button>
       <Popup

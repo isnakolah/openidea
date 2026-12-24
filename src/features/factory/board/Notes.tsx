@@ -7,7 +7,9 @@ import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, IconButton } from "@/ui";
 import { clock, restartedName } from "../shared/format";
 import { worded } from "../shared/hostWords";
+import { leadNeedsModel, refusedIn, troubleOf, useModels, wantModels } from "../shared/models";
 import { taskName, withNames } from "../shared/names";
+import { troubleSaid } from "../manage/troubleSaid";
 import { Note } from "../shared/ui";
 import { act, refreshFactory, refused, useFactory } from "../store";
 import { Synced } from "./Inspecting";
@@ -70,7 +72,8 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
               : tx`${resumed.held.length} tasks are held: they could not go on safely.`}
         </Note>
       )}
-      {leadAway(factory) && !lost && (
+      {!lost && <ModelNote factory={factory} />}
+      {leadAway(factory) && !leadNeedsModel(factory) && !lost && (
         <Note tone="warning" action={<RestartLead factory={factory} />}>
           <b>{tx("The Lead is not answering.")}</b> {tx("It is tried again by itself, so you can simply wait.")}
         </Note>
@@ -89,6 +92,35 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
         </Note>
       )}
     </div>
+  );
+}
+
+/** Roles that can't work on the model the team names for them. */
+function ModelNote({ factory }: { factory: FactorySnapshot }) {
+  const tx = useTx();
+  const offers = useModels((s) => s.offers);
+  const own = factory.external !== "inspect";
+  const refused = refusedIn(factory);
+  useEffect(() => {
+    if (own) wantModels(refused);
+  }, [own, refused]);
+  const trouble = own ? troubleOf(factory, offers) : [];
+  const said = troubleSaid(trouble);
+  if (!said) return null;
+  return (
+    <Note
+      tone="warning"
+      action={
+        <Button size="small" onClick={() => void executeAction("factory.manage.open", { section: "team" })}>
+          Choose a Model
+        </Button>
+      }
+    >
+      <b>{said}</b>{" "}
+      {trouble.some((t) => t.instead === null)
+        ? tx("Work without a model waits until you choose another one.")
+        : tx("The next choice of the role is used instead.")}
+    </Note>
   );
 }
 

@@ -156,21 +156,9 @@
 .laneStep {
   padding: 2px var(--space-2);
   border-left: 2px solid var(--border-strong);
-  color: var(--fg-muted);
 }
 .laneCurrent {
-  border-left-color: currentColor;
-  background: var(--bg-selected);
-  font-weight: 600;
-}
-.laneCurrent.todo {
-  color: var(--warning);
-}
-.laneCurrent.progress {
-  color: var(--link);
-}
-.laneCurrent.done {
-  color: var(--success);
+  border-left-color: var(--accent);
 }
 .plainList {
   display: grid;

@@ -1,6 +1,7 @@
 /** Over the board before the start: how far the reading is, what was found, and the one button that starts the team. */
 import clsx from "clsx";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { executeAction } from "@/platform/actions";
 import { t, tx, useTx } from "@/platform/i18n";
 import type { GitState, Setup } from "@/platform/ipc";
 import { Button, Dialog, IconButton, Kbd, Menu, Spinner, tooltipAttrs } from "@/ui";
@@ -140,7 +141,11 @@ export function SetupHead({ setup }: { setup: Setup }) {
     </span>
   );
   const start = async () => {
-    if (await acceptSetup()) return;
+    if (await acceptSetup()) {
+      // The start lands on the board, also where Work was closed or covered meanwhile.
+      await executeAction("factory.board.open");
+      return;
+    }
     // The host looked at Git again; what it misses is said and made here.
     const now = await lookAtProject();
     if (now && now.git !== "ready") useSetup.setState({ error: null });

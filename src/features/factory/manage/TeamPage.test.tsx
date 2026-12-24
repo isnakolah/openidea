@@ -1,17 +1,20 @@
-import { act as reactAct, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act as reactAct, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FactoryAction, FactorySnapshot, RoleSetup } from "@/platform/ipc";
 import { at } from "../sample/people";
 import { leadChange, tableForTwo } from "../sample/table";
+import { offer, OLDER_ONLY } from "../sample/models";
 import { setNow } from "../shared/format";
+import { useModels } from "../shared/models";
 import { useFactory } from "../store";
 import { dropDrafts } from "./drafts";
+import { idIn } from "./ModelField";
 import { useManage, useSection } from "./state";
 import { choicesFor, fixedCount, modelName, modelsFor, tasksOf } from "./team";
 import { applied, changes, draftFrom, leavesProject, patternsIn, readDraft, termsOf } from "./teamDraft";
 import { TeamPage } from "./TeamPage";
 
-const client = vi.hoisted(() => ({ snapshot: vi.fn(), task: vi.fn(), act: vi.fn(), health: vi.fn() }));
+const client = vi.hoisted(() => ({ snapshot: vi.fn(), task: vi.fn(), act: vi.fn(), health: vi.fn(), models: vi.fn() }));
 vi.mock("../client", () => ({ factoryClient: () => client }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/workbench/contributions", async (original) => ({
@@ -96,6 +99,8 @@ beforeEach(() => {
   refuses = null;
   client.snapshot.mockImplementation(async () => host);
   client.health.mockResolvedValue({ rules: [] });
+  client.models.mockResolvedValue([]);
+  useModels.setState(useModels.getInitialState(), true);
   client.act.mockImplementation(async (action: FactoryAction) => {
     if (action.type === refuses) throw new Error("The factory is being restored");
     if (action.type === "setTeam") host = { ...host, team: action.team };
@@ -132,10 +137,36 @@ describe("the page", () => {
       host = { ...host, plan: { ...plan, changes: plan.changes.map((c) => ({ ...c, undone: true })) } };
       return done;
     });
-    await press("Undo");
+    const lately = within(screen.getByRole("list", { name: "What it decided lately" }));
+    const undo = lately.getByRole("button", { name: /^Undo: Moved / });
+    expect(undo).toHaveAttribute("data-tooltip", "Undo");
+    expect(undo).toHaveTextContent("");
+    expect(screen.queryByText(/Say so here/)).toBeNull();
+    await reactAct(async () => fireEvent.click(undo));
     expect(acted()).toEqual([{ type: "undoChange", change: "c1" }]);
-    expect(screen.getByText("Undone")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+    expect(lately.getByText("Undone")).toBeInTheDocument();
+    // The keyboard stays on the line whose button is gone.
+    expect(document.activeElement).toHaveTextContent("Undone");
+  });
+
+  it("says which task a decision is about, once, and who made it", async () => {
+    const { cards } = tableForTwo();
+    const { id } = cards[0]!;
+    const changes = [
+      leadChange("c1", at("09:20"), `Set #${id} aside`, "Later.", { task: id }),
+      leadChange("c2", at("09:10"), `Moved #${id} behind the others`, "", { task: id }),
+      leadChange("c3", at("09:00"), `Linked CRT-733 to the branch \`late\` (its name has the key)`, "", { task: id }),
+    ];
+    await show(orders({ cards, plan: { ...tableForTwo().plan, changes } }));
+    const [aside, moved, linked] = within(screen.getByRole("list", { name: "What it decided lately" }))
+      .getAllByRole("listitem")
+      .map((li) => within(li));
+    const its = () => new RegExp(`^#${id}$`);
+    expect(aside!.getAllByRole("button", { name: its() })).toHaveLength(1);
+    expect(aside!.getByText("Set aside")).toBeInTheDocument();
+    expect(moved!.getAllByText(new RegExp(`#${id}`))).toHaveLength(1);
+    expect(linked!.getByRole("img", { name: "Done by the Factory" })).toBeInTheDocument();
+    expect(aside!.getByRole("img", { name: "Decided by the Lead" })).toBeInTheDocument();
   });
 });
 
@@ -308,13 +339,85 @@ describe("what is read", () => {
   });
 });
 
+describe("the models of the account", () => {
+  const options = () => screen.getAllByRole("option").map((o) => o.textContent);
+
+  it("come first in the menu; one that is not there stays and is marked", async () => {
+    client.models.mockResolvedValue([offer(OLDER_ONLY)]);
+    await show();
+    expect(rowOf("Lead")).toHaveTextContent("Not available for your account");
+    expect(rowOf("Reviewer")).not.toHaveTextContent("Not available for your account");
+    await press("Edit");
+    expect(button("Model of Lead")).toHaveAccessibleDescription("Not available for your account");
+    await press("Model of Lead");
+    const [none, first, ...rest] = options();
+    expect([none, first]).toEqual(["Chosen by the Lead", "Opus 5.5"]);
+    expect(rest.at(-1)).toBe("Other…");
+    expect(rest.find((o) => o!.startsWith("Opus 5.6"))).toContain("Not available for your account");
+    expect(host.team[0]!.model).toBe("claude-opus-5-6");
+  });
+
+  it("are the known ones while nobody could be asked, with one line that asks again", async () => {
+    client.models.mockRejectedValue(new Error("offline"));
+    await show();
+    expect(screen.getAllByText("Couldn't check which models your account has.")).toHaveLength(1);
+    expect(screen.queryByText("offline")).toBeNull();
+    await press("Edit");
+    await press("Model of Builder");
+    expect(options()).toEqual(expect.arrayContaining(["Opus 5.5", "Fable 5.2"]));
+    await reactAct(async () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
+    client.models.mockResolvedValue([offer(OLDER_ONLY)]);
+    await press("Try Again");
+    expect(client.models).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByText("Couldn't check which models your account has.")).toBeNull();
+  });
+
+  it("take any other by its id: Enter keeps it, Esc goes back to what was there", async () => {
+    await show();
+    await press("Edit");
+    await choose("Model of Lead", "Other…");
+    expect(field("Model of Lead")).toHaveFocus();
+    type("Model of Lead", "claude opus");
+    await reactAct(async () => fireEvent.keyDown(field("Model of Lead"), { key: "Enter" }));
+    expect(field("Model of Lead")).toBeInvalid();
+    await reactAct(async () => fireEvent.keyDown(field("Model of Lead"), { key: "Escape" }));
+    expect(button("Model of Lead")).toHaveTextContent("Opus 5.6");
+    expect(button("Model of Lead")).toHaveFocus();
+
+    await choose("Model of Lead", "Other…");
+    type("Model of Lead", "  house-model-1 ");
+    await reactAct(async () => fireEvent.keyDown(field("Model of Lead"), { key: "Enter" }));
+    expect(button("Model of Lead")).toHaveTextContent("house-model-1");
+    expect(acted()).toEqual([]);
+    await press("Save");
+    expect(host.team[0]!.model).toBe("house-model-1");
+  });
+
+  it("are given to every role on Claude at once, and saved once", async () => {
+    client.models.mockResolvedValue([offer(OLDER_ONLY)]);
+    await show();
+    await press("Edit");
+    await press("Set All To…");
+    await reactAct(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Opus 5.5" })));
+    expect(acted()).toEqual([]);
+    await press("Save");
+    expect(acted().map((a) => a.type)).toEqual(["setTeam"]);
+    expect(host.team.map((r) => r.model)).toEqual([...Array(4).fill("claude-opus-5-5"), "north-2-large"]);
+  });
+
+  it("are ids without spaces, of 80 characters at most", () => {
+    expect(idIn(" a-1 ")).toBe("a-1");
+    expect(idIn("a".repeat(81))).toBeNull();
+  });
+});
+
 describe("the roles", () => {
   it("names models and offers each once", () => {
     expect(modelName("claude-opus-5-6")).toBe("Opus 5.6");
     expect(modelName("claude-haiku-5-5-20260301")).toBe("Haiku 5.5");
     expect(modelName("north-2-large")).toBe("north-2-large");
     const models = modelsFor([role("lead", { model: "Opus 5.6" })], "claude");
-    expect(models.map(modelName).sort()).toEqual(["Fable 5.2", "Haiku 5.5", "Opus 5.6", "Sonnet 5.6"]);
+    expect(models.map(modelName).sort()).toEqual(["Fable 5.2", "Haiku 5.5", "Opus 5.5", "Opus 5.6", "Sonnet 5.6"]);
     expect(models).toContain("Opus 5.6");
     expect(modelsFor(orders().team, "other")).toEqual(["north-2-large"]);
   });

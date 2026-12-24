@@ -779,6 +779,17 @@ const ICONS = {
   ticket: "openidea/vcs/ticket",
   "ticket-story": "openidea/vcs/story",
   "ticket-sprint": "openidea/vcs/sprint",
+  // Where a task or a ticket stands (`StatusMark`), drawn for 12, 14 and 16 px each
+  "status-todo": "openidea/status/todo",
+  "status-progress": "openidea/status/progress",
+  "status-testing": "openidea/status/testing",
+  "status-review": "openidea/status/review",
+  "status-needs-you": "openidea/status/needsYou",
+  "status-stuck": "openidea/status/stuck",
+  "status-set-aside": "openidea/status/setAside",
+  "status-failed": "openidea/status/failed",
+  "status-done": "openidea/status/done",
+  "status-neutral": "openidea/status/neutral",
   "github-local-branch": "github/localBranch",
   "github-warning": "github/githubWarning",
   "add-emoji": "github/addEmoji",
@@ -1064,6 +1075,12 @@ function raw(path: string): string | undefined {
   return RAW[path.startsWith("openidea/") || path.startsWith("brands/") ? `./${path}.svg` : `./expui/${path}.svg`];
 }
 
+/** The drawing made for exactly this size, where there is one: scaled down, a thin line falls between the pixels. */
+function atSize(path: string, size: number): string {
+  const own = `${path}@${size}x${size}`;
+  return path.startsWith("openidea/") && raw(own) ? own : path;
+}
+
 function parse(svg: string): Variant {
   const open = svg.indexOf("<svg");
   const start = svg.indexOf(">", open) + 1;
@@ -1266,7 +1283,7 @@ function SvgIcon({ name, size = 16, className, style, label }: IconProps) {
   useFileIconRevision();
   const uid = useId();
   const path = iconPath(name);
-  const p = (path && prepareFor(name, path, size >= 18)) || prepare(ICONS.file, size >= 18) || EMPTY;
+  const p = (path && prepareFor(name, atSize(path, size), size >= 18)) || prepare(ICONS.file, size >= 18) || EMPTY;
   const html = useMemo(() => withIds(p, `i${uid.replace(/[^a-zA-Z0-9_-]/g, "")}-`), [p, uid]);
   const ref = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {

@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentTask } from "@/bindings";
 import { useTx } from "@/platform/i18n";
+import { jiraStage } from "@/platform/jiraStatus";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Popup, Select, SelectListbox, type PopupAnchor, type SelectOption } from "@/ui";
 import { useTicketSearchProviders, type TicketSearchResult } from "@/workbench/contributions";
@@ -90,8 +91,9 @@ function useTicketOptions(task: AgentTask) {
           value: r.key,
           label: r.key,
           verbatim: true,
-          detail: [r.summary, r.status].filter(Boolean).join(" · ") || undefined,
+          detail: r.summary || undefined,
           verbatimDetail: true,
+          status: r.status ? { kind: jiraStage({ name: r.status, category: r.category }), label: r.status } : undefined,
           // Found for the typed text, which may be in the summary only.
           keywords: r.summary ?? undefined,
         });

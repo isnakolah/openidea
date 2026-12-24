@@ -466,6 +466,10 @@ pub struct AgentConfigValue {
     #[serde(default)]
     #[specta(optional)]
     pub pricing: Option<Box<AgentModelPricing>>,
+    /// The full id of the model a short name such as `opus` stands for, when the agent says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub resolved: Option<String>,
 }
 
 /// How a setting is changed.

@@ -1,6 +1,8 @@
 /** What the person and the Lead said to each other, at the times the pages of the design show. */
-import type { Message } from "@/platform/ipc";
+import type { Delivery, Message } from "@/platform/ipc";
 import { aboutGuest, guestText, TOO_LONG, TWO_SENTENCES } from "./rules";
+import type { SessionNow } from "@/workbench/contributions";
+import { at } from "./people";
 import { delivery, say } from "./task-parts";
 
 const said = (id: string, author: string, time: string, text: string, over: Partial<Message> = {}) =>
@@ -106,5 +108,43 @@ export const startTalk = (reading: boolean): Message[] => [
       ? "I am reading your Jira tickets. Cards appear as I go, and I will say here when one needs you."
       : "Nothing is planned yet. Tell me what you want built, or hand me one of your Jira tickets.",
     { kind: "told" },
+  ),
+];
+
+const WAITING = "to-lead";
+/** A question just before 15:07, and what became of it. */
+export const waitingTalk = (over: Partial<Delivery> = {}): Message[] => [
+  ...firstTalk(),
+  said("talk:9", "You", "15:06", "can CRT-733 still go out today?", {
+    deliveries: [delivery("Lead", "Lead", "pickedUp", "15:06", { id: WAITING, atMs: at("15:07") - 12_000, ...over })],
+  }),
+];
+
+/** The Lead's session at 15:07, at work on that question. */
+export const leadAtWork = (over: Partial<SessionNow> = {}): SessionNow => ({
+  state: "running",
+  error: null,
+  asked: `New on the board for you: [board ${WAITING}]`,
+  waiting: [],
+  step: null,
+  said: "",
+  retrying: false,
+  heardMs: at("15:07"),
+  ...over,
+});
+
+/** It finishes something else first. */
+export const leadBehind = (): SessionNow =>
+  leadAtWork({ asked: "New on the board for you: Write the overview of #49.", waiting: [`[board ${WAITING}]`] });
+
+/** The factory is paused, and the Lead answered what was asked meanwhile. */
+export const pausedTalk = (): Message[] => [
+  ...waitingTalk({ state: "answered", answer: "talk:10" }),
+  said(
+    "talk:10",
+    "Lead",
+    "15:07",
+    "Yes, if you resume before 16:00. Its last check is left, and nobody runs it while the factory is paused.",
+    { kind: "told", replyTo: "talk:9" },
   ),
 ];

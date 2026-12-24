@@ -40,7 +40,8 @@ import {
 import { CommentCard, CommentRow, type CommentCardView } from "./CommentCard";
 import styles from "./CommentThread.module.css";
 import { MessageText, Say, TeamLine } from "./Message";
-import { useMembers, WrittenText } from "./MessageText";
+import { WrittenText } from "./MessageText";
+import { useMembers } from "./people";
 import { reveal } from "./reveal";
 import { RoleFace } from "./RoleFace";
 import { useSendKey } from "./sendKey";

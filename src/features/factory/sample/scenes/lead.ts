@@ -1,7 +1,7 @@
 /** The Lead's side window: `/?factory=Lead` and the others, each on another page of the same project. */
 import { executeAction } from "@/platform/actions";
-import type { FactorySnapshot, Member } from "@/platform/ipc";
-import { AGENTS_WINDOW, editorService, toolWindowService } from "@/workbench/contributions";
+import type { FactorySnapshot, Member, Message, ModelTrouble } from "@/platform/ipc";
+import { AGENTS_WINDOW, editorService, toolWindowService, type SessionNow } from "@/workbench/contributions";
 import { useToolWindowLayout } from "@/workbench/toolwindows/store";
 import { setNow } from "../../shared/format";
 import { deposits } from "../activity";
@@ -9,7 +9,7 @@ import { orders } from "../board";
 import { besideLead } from "../lead";
 import { at } from "../people";
 import type { Scene, Scenes } from "../current";
-import { handoverTalk, heldTalk, listTalk } from "../talk";
+import { handoverTalk, heldTalk, leadAtWork, leadBehind, listTalk, pausedTalk, waitingTalk } from "../talk";
 import { LATE_TREE, putFiles } from "../task-files";
 import { lateInReview, taskPageScenes } from "./taskPage";
 
@@ -92,7 +92,59 @@ const silent = (factory: FactorySnapshot): FactorySnapshot => ({
   ),
 });
 
+/** The board with the Lead's session known to the window. */
+const known = (factory = orders()): FactorySnapshot => ({
+  ...factory,
+  members: factory.members.map((m): Member => (m.role === "lead" ? { ...m, session: "lead-session" } : m)),
+});
+
+const without = (instead: string | null): ModelTrouble => ({
+  role: "lead",
+  model: "claude-fable-5-2",
+  instead,
+  sinceMs: at("15:06"),
+});
+const RESTRICTED = 'The agent stopped: Model "Fable 5.2" is restricted by your organization.';
+
+/** A message to the Lead without its answer: what its place shows, by scene. */
+const answers: Record<
+  string,
+  { talk: () => Message[]; now?: () => SessionNow; paused?: boolean; model?: ModelTrouble }
+> = {
+  LeadBehind: { talk: waitingTalk, now: leadBehind },
+  LeadReading: { talk: waitingTalk, now: leadAtWork },
+  LeadStep: {
+    talk: waitingTalk,
+    now: () => leadAtWork({ step: { kind: "other", tool: "board_read", file: null } }),
+  },
+  LeadStreaming: {
+    talk: waitingTalk,
+    now: () => leadAtWork({ said: "The last check of CRT-733 runs now, so I look at how long the Tester needs for" }),
+  },
+  LeadNoModel: { talk: () => waitingTalk({ state: "notDelivered", reason: RESTRICTED }), model: without(null) },
+  LeadStandIn: { talk: waitingTalk, now: leadAtWork, model: without("claude-opus-5-5") },
+  LeadFailed: {
+    talk: () => waitingTalk({ state: "notDelivered", reason: "The usage limit of Claude is reached" }),
+  },
+  LeadPaused: { talk: pausedTalk, paused: true },
+};
+const answerScenes: Scenes = Object.fromEntries(
+  Object.entries(answers).flatMap(([name, { now, model, paused = false }]) =>
+    ([true, false] as const).map((dark) => [
+      dark ? name : `${name}Light`,
+      () =>
+        scene(board, {
+          dark,
+          light: !dark,
+          factory: { ...known(), paused, modelTrouble: model ? [model] : [] },
+          ...(now && { leadNow: now() }),
+        }),
+    ]),
+  ),
+);
+
 const scenes: Scenes = {
+  ...answerScenes,
   Lead: () => scene(board),
   LeadLight: () => scene(board, { dark: false }),
   LeadTask: () => scene(task(52)),
@@ -107,4 +159,10 @@ export const leadScenes = besideLead(scenes, Object.keys(scenes), {
   LeadHandover: () => handoverTalk(HANDED),
   LeadDown: heldTalk,
   LeadList: listTalk,
+  ...Object.fromEntries(
+    Object.entries(answers).flatMap(([name, { talk }]) => [
+      [name, talk],
+      [`${name}Light`, talk],
+    ]),
+  ),
 });

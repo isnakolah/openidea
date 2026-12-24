@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorkflowCard } from "@/bindings";
-import { searchJql, startNote, startStage, statusTone, ticketView, transitionTarget } from "./ticketData";
+import { searchJql, startNote, startStage, ticketView, transitionTarget } from "./ticketData";
 
 const card = (data: unknown): WorkflowCard => ({ id: "ticket-CRT-1", kind: "ticket", state: "active", data });
 
@@ -67,12 +67,6 @@ describe("Start task", () => {
     expect(transitionTarget({ start: "Doing" }, "start")).toBe("Doing");
     expect(transitionTarget({}, "merged")).toBe("Testing");
     expect(transitionTarget(null, "ship")).toBeNull();
-  });
-
-  it("colours statuses by category", () => {
-    expect(statusTone("To Do")).toBe("todo");
-    expect(statusTone("In Progress")).toBe("progress");
-    expect(statusTone("Done")).toBe("done");
   });
 });
 
