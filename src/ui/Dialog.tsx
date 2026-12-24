@@ -525,6 +525,7 @@ function DialogInner({
   const takesFocusRef = useRef(takesFocus);
   // Set by the effect below: focus the `autoFocus` button now that it is enabled, if it should have focus.
   const focusDefaultRef = useRef<(() => void) | null>(null);
+  const takesKeyRef = useRef<((target: EventTarget | null) => boolean) | null>(null);
   useEffect(() => {
     if (modeless) return;
     // Opened by `engage`: on mount, or for a dialog that takes no focus, once focus enters it.
@@ -627,11 +628,15 @@ function DialogInner({
     };
     const unclaim = registerKeyClaim(ownsPrimaryEnter);
     document.addEventListener("keydown", onPrimaryEnter, true);
-    const onKey = (e: KeyboardEvent) => {
-      if (!layer?.isTop() || !ref.current) return;
+    const takesKey = (t: EventTarget | null) =>
+      layer?.isTop() === true &&
+      !!ref.current &&
       // A page frozen with `inert` (a window waiting to close) still sends keys aimed at the body here.
-      if (ref.current.closest("[inert]")) return;
-      if (!takesFocusRef.current && !(e.target instanceof Node && ref.current.contains(e.target))) return;
+      !ref.current.closest("[inert]") &&
+      (takesFocusRef.current || (t instanceof Node && ref.current.contains(t)));
+    takesKeyRef.current = takesKey;
+    const onKey = (e: KeyboardEvent) => {
+      if (!ref.current || !takesKey(e.target)) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -655,6 +660,7 @@ function DialogInner({
     return () => {
       unclaim();
       focusDefaultRef.current = null;
+      takesKeyRef.current = null;
       document.removeEventListener("pointerdown", acted, true);
       document.removeEventListener("keydown", acted, true);
       document.removeEventListener("keydown", onPrimaryEnter, true);
@@ -834,16 +840,18 @@ function DialogInner({
           className,
         )}
         onPointerDown={sheet ? undefined : drag}
-        onKeyDown={
-          modeless
-            ? (event) => {
-                if (event.key === "Escape") {
-                  event.stopPropagation();
-                  onClose();
-                }
-              }
-            : undefined
-        }
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          if (modeless) {
+            event.stopPropagation();
+            onClose();
+          } else if (takesKeyRef.current?.(event.target)) {
+            // React hands the key on to what rendered the dialog before the document has it.
+            event.preventDefault();
+            event.stopPropagation();
+            dismiss(onCloseRef.current);
+          }
+        }}
         style={
           sheet
             ? undefined
