@@ -18,7 +18,7 @@ import { setView, type BoardView } from "../board/view";
 import { setNow } from "../shared/format";
 import { fromIda, fromNoor, lateOrders, noteOnNow, pullRequest as latePullRequest } from "./activity";
 import { inUse } from "./limits";
-import { at, busy, lead, member } from "./people";
+import { at, busy, lead, member, pausedTeam } from "./people";
 import { draftedReview, REVIEW } from "./review";
 import type { Scene, Scenes } from "./current";
 import { card, columns, decision, landed, tableForTwo } from "./table";
@@ -434,5 +434,5 @@ export const workScenes: Scenes = {
     };
     return { ...missed, open };
   },
-  Paused: () => atWorkScene({ paused: true, pausedReason: null, leadTalk: firstTalk() }),
+  Paused: () => atWorkScene({ members: pausedTeam(members), paused: true, pausedReason: null, leadTalk: firstTalk() }),
 };

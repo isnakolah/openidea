@@ -20,6 +20,7 @@ import {
   withOwnEdit,
 } from "../manage";
 import { orders } from "../board";
+import { noHealth } from "../health";
 import { inUse, ordersCleanup } from "../limits";
 import { at } from "../people";
 import type { Scene, Scenes } from "../current";
@@ -108,8 +109,10 @@ export const manageScenes: Scenes = {
       },
     ),
   Retro: () =>
-    over(at("09:22", 2), later(), () => executeAction("factory.manage.retro"), {
+    over(at("09:22", 2), { ...later(), healthWaiting: 3 }, () => executeAction("factory.manage.retro"), {
       retros: [buildRetro()],
+      // Only what the look-back proposes waits: the seven days before it were quiet.
+      health: noHealth(Array.from({ length: 8 }, () => 0)),
     }),
   GoalMet: () => {
     const f = later();

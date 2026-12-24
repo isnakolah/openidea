@@ -12,6 +12,7 @@ import type {
   Health,
   HealthRule,
   JiraComment,
+  JiraDossier,
   LeftFile,
   Limits,
   Message,
@@ -38,7 +39,8 @@ import { columnOf } from "../task/ticketModel";
 import { waits } from "../design/work";
 import { comment, keepAnswer, onComment } from "./comments";
 import { applyDesign } from "./design";
-import { applyHealth, healthOf, noHealth } from "./health";
+import { pausedTeam } from "./people";
+import { applyHealth, healthOf, noHealth, waitingIn, withMembers } from "./health";
 import { followed, reviewed } from "./review";
 import { everyModelOf } from "./models";
 import { currentScene, type Scene } from "./scene";
@@ -83,6 +85,9 @@ function keepHanded(scene: Scene, factory: FactorySnapshot, card: TaskCard, deta
     ]),
   });
 }
+
+const ofLookBack = ({ retros = [] }: Scene, proposal: string) =>
+  retros.some((r) => r.proposals.some((p) => p.id === proposal));
 
 /** The card as it was before the hand-over, while nobody has begun. What others wrote meanwhile stays. */
 function takenBack(scene: Scene, factory: FactorySnapshot, id: number): FactorySnapshot {
@@ -219,6 +224,8 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
         },
         task: null,
       };
+    case "setTeam":
+      return { next: { ...factory, team: action.team }, task: null };
     case "setPlan": {
       const { plan } = factory;
       if (action.revision !== plan.revision) throw new Error("The plan has changed since you read it");
@@ -609,7 +616,29 @@ function onPost(scene: Scene, action: FactoryAction): { task: number; made: stri
     ? comments.map((c) => (c.id === replyTo ? withReply(c) : c))
     : [...comments, comment(id, source, "You", now(), text, { own: true, state: "posted" })];
   scene.tasks![task] = { ...detail, comments: next };
+  if (source === "jira") inTicket(scene, task, (d) => [...d.comments, writtenInJira(d, id, text)]);
   return { task, made: id };
+}
+
+/** Changes the comments Jira has on the ticket of a card the team does not have; its page shows those. */
+function inTicket(scene: Scene, task: number, change: (of: JiraDossier) => JiraComment[]): void {
+  const key = scene.factory?.cards.find((c) => c.id === task)?.mirror?.key;
+  const dossier = key ? scene.tickets?.[key] : null;
+  if (key && dossier) scene.tickets![key] = { ...dossier, comments: change(dossier) };
+}
+
+/** A comment of the person's, as Jira gives it back. */
+function writtenInJira({ me, issue }: JiraDossier, id: string, markdown: string): JiraComment {
+  const written = new Date(now()).toISOString();
+  return {
+    id,
+    author: { name: me, displayName: "Dana", email: null },
+    created: written,
+    updated: written,
+    markdown,
+    mentions: [],
+    url: `${issue.url}#comment`,
+  };
 }
 
 /** Undo of `commentPostNow` names what was made, which may stand under another comment. */
@@ -1083,6 +1112,8 @@ const own: FactoryClient = {
     let next = { ...factory, revision };
     const commented = onPost(scene, action) ?? onComment(scene.tasks, namingReply(scene, action));
     if (commented) {
+      if (action.type === "commentDelete")
+        inTicket(scene, commented.task, (d) => d.comments.filter((c) => c.id !== action.comment));
       const after = scene.tasks?.[commented.task];
       // The card of a review counts the threads of its pull request.
       if (after?.review) {
@@ -1193,9 +1224,14 @@ const own: FactoryClient = {
       said = id;
       if (of) scene.tasks![(task = of.card.id)] = { ...of, messages: settled(of.messages) };
       else next = { ...next, leadTalk: settled(next.leadTalk) };
-    } else if (action.type === "pause") next = { ...next, paused: true, pausedReason: action.reason };
-    else if (action.type === "resume") next = { ...next, paused: false, pausedReason: null };
-    else if (action.type === "setModel")
+    } else if (action.type === "pause")
+      next = { ...next, members: pausedTeam(next.members), paused: true, pausedReason: action.reason };
+    else if (action.type === "resume") {
+      const members = next.members.map((m) =>
+        m.state === "paused" && m.role !== "lead" ? { ...m, state: m.task === null ? "idle" : "working" } : m,
+      ) as typeof next.members;
+      next = { ...next, members, paused: false, pausedReason: null };
+    } else if (action.type === "setModel")
       next = {
         ...next,
         members: next.members.map((m) =>
@@ -1221,14 +1257,19 @@ const own: FactoryClient = {
       scene.design = applied.book;
       next = { ...next, designsWaiting: applied.book.pages.filter(waits).length };
       made = applied.made;
+    } else if (action.type === "answerProposal" && ofLookBack(scene, action.proposal)) {
+      scene.retros = scene.retros!.map((r) => ({
+        ...r,
+        proposals: r.proposals.map((p) => (p.id === action.proposal ? { ...p, approved: action.approve } : p)),
+      }));
+      next = { ...next, healthWaiting: waitingIn(scene) };
     } else if (healed) {
       scene.health = healed.health;
       made = healed.made;
-      const { suggestions, proposals, rules } = healed.health;
       next = {
-        ...next,
-        healthWaiting: suggestions.length + (proposals?.length ?? 0),
-        ...(next.rulesInEffect !== undefined && { rulesInEffect: rules.length }),
+        ...withMembers(next, shown, healed.health),
+        healthWaiting: waitingIn(scene),
+        ...(next.rulesInEffect !== undefined && { rulesInEffect: healed.health.rules.length }),
       };
     } else if (!action.type.startsWith("standup")) {
       ({ next, task } = onTicket(scene, next, action) ?? changed(next, action));
@@ -1449,16 +1490,7 @@ const own: FactoryClient = {
   ticketWorkHistory: async () => ({ commits: [], pullRequests: [], me: null, missing: null }),
   ticketComment: async (key, markdown) => {
     const { dossier, put } = inJira(key);
-    const written = new Date(now()).toISOString();
-    const comment: JiraComment = {
-      id: `sample-${++posted}`,
-      author: { name: dossier.me, displayName: "Dana", email: null },
-      created: written,
-      updated: written,
-      markdown,
-      mentions: [],
-      url: `${dossier.issue.url}#comment`,
-    };
+    const comment = writtenInJira(dossier, `sample-${++posted}`, markdown);
     put({ ...dossier, comments: [...dossier.comments, comment] });
     return comment;
   },
