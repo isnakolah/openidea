@@ -9,7 +9,9 @@ const backend = vi.hoisted(() => ({
   httpEnvironmentSources: vi.fn(),
   httpEnvironments: vi.fn(),
   httpExecute: vi.fn(),
+  httpHistory: vi.fn(),
   httpRequests: vi.fn(),
+  httpRun: vi.fn(),
   httpRunSteps: vi.fn(),
 }));
 const notify = vi.hoisted(() => vi.fn());
@@ -69,6 +71,8 @@ beforeEach(() => {
   backend.httpEnvironments.mockResolvedValue(ok([]));
   backend.httpExecute.mockResolvedValue(ok({}));
   backend.httpRunSteps.mockResolvedValue(ok([]));
+  backend.httpHistory.mockResolvedValue(ok([]));
+  backend.httpRun.mockResolvedValue(ok({}));
 });
 
 afterEach(() => {
@@ -106,7 +110,11 @@ it("runAtCaret on a run line", async () => {
 
   await runAtCaret(view, "/project/caller.http");
 
-  expect(backend.httpRunSteps).toHaveBeenCalledExactlyOnceWith(expect.any(Number), "/project/caller.http", text, 1);
+  expect(backend.httpRun).toHaveBeenCalledExactlyOnceWith(
+    expect.any(Number),
+    expect.objectContaining({ path: "/project/caller.http", text, only: 1 }),
+    null,
+  );
   expect(backend.httpExecute).not.toHaveBeenCalled();
   expect(notify).not.toHaveBeenCalled();
 });

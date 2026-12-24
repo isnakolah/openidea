@@ -1,0 +1,59 @@
+.anchor {
+  --openidea-message-offset: 20px;
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: var(--openidea-editor-line-height, var(--lh-code));
+  vertical-align: top;
+  user-select: none;
+}
+.end {
+  position: absolute;
+  top: 0;
+  left: var(--openidea-message-offset);
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-inlay);
+  font: inherit;
+  line-height: inherit;
+  white-space: pre;
+  cursor: pointer;
+}
+.end[data-tone="good"] {
+  color: var(--success);
+}
+.end[data-tone="bad"] {
+  color: var(--danger);
+}
+/* About the request before it was changed. */
+.end[data-stale] {
+  color: var(--fg-inlay);
+  font-style: italic;
+}
+.end:hover {
+  text-decoration: underline;
+}
+.problem {
+  text-decoration: underline wavy var(--warning);
+}
+.problem[data-blocks] {
+  text-decoration-color: var(--danger);
+}
+.hover {
+  max-width: 420px;
+  padding: 6px 10px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+.hover code {
+  font-family: var(--font-mono);
+}
+.hover small {
+  display: block;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}

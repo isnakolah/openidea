@@ -5,6 +5,7 @@ import { tx } from "@/platform/i18n";
 import { call, commands, type HttpRunResult, type HttpStepResult } from "@/platform/ipc";
 import { notifications, type EndpointEntry } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
+import { effectiveEnvironment, effectiveEnvironmentSource } from "../store";
 import { endpointOf, routeName } from "./cover";
 import { writeText } from "./files";
 import { parseFlow, replaceStep, slug, type FlowStep } from "./flowFile";
@@ -477,7 +478,9 @@ export function runFlow(path: string, options: FlowRun = {}): Promise<HttpRunRes
       prove: options.prove ?? false,
       profile: profileFor(path),
       title: options.title ?? file?.title ?? null,
-      env: options.env ?? null,
+      // The one chosen for the file, as its editor sends it.
+      env: options.env ?? effectiveEnvironment(path),
+      envDir: options.env ? null : effectiveEnvironmentSource(path),
       address: options.address ?? address,
       overrides: options.address ? [["host", options.address]] : [],
       holdAt: options.before?.at ?? null,

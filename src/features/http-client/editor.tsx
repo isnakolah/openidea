@@ -1,7 +1,7 @@
 /**
- * Editor integration for `.http` files: a ▶ gutter icon on every request line
- * (like run configurations' gutter) and a toolbar panel above the text with
- * the environment selector, Run All and Stop.
+ * Editor integration for request text. A `.http` / `.rest` file is the Source of the API editor
+ * (`api/source`), whose frame has the environment, Run and Stop. Text elsewhere (a scratch in memory,
+ * a file with another extension) gets a ▶ per request and a toolbar panel above it instead.
  */
 import { EditorState, RangeSet, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { EditorView, GutterMarker, ViewPlugin, gutter, showPanel, type Panel, type ViewUpdate } from "@codemirror/view";
@@ -31,6 +31,11 @@ import {
   setEnvironmentSource,
   useHttpClient,
 } from "./store";
+import { httpCompletion } from "./api/source/complete";
+import { fileHost } from "./api/source/host";
+import { fileSourceExtension, isRequestFile } from "./api/source";
+import { httpModelExtension } from "./api/source/model";
+import { runRequests } from "./api/httpRun";
 import { httpBodyFormatter } from "./bodyFormat";
 import { HTTP_JSON_BODY_PRODUCER, httpJsonBodyDiagnostics } from "./jsonValidation";
 import { isDirectivePosition } from "./scriptScan";
@@ -217,7 +222,20 @@ export async function runAtCaret(view: EditorView, path: string | null): Promise
     });
     return;
   }
-  await runRequest(path, view.state.doc.toString(), request.index);
+  await sendRequest(path, view.state.doc.toString(), request.index);
+}
+
+/** A file's answers show in its own frame; those of other text in the HTTP Client window. */
+async function sendRequest(path: string | null, text: string, index: number): Promise<void> {
+  if (path && isRequestFile(path)) await runRequests(path, text, { only: index });
+  else await runRequest(path, text, index);
+}
+
+/** Run All HTTP Requests in File. */
+export async function runWholeFile(view: EditorView, path: string | null): Promise<void> {
+  const text = view.state.doc.toString();
+  if (path && isRequestFile(path)) await runRequests(path, text);
+  else await runAll(path, text);
 }
 
 /** Convert to cURL and Copy at the caret. A `run` line reports the prepare error and copies nothing. */
@@ -425,12 +443,19 @@ export function httpEditorExtension(ctx: EditorDocContext): Extension {
   );
   // Reformat Code: JSON request bodies (the blocks as last parsed).
   const format = httpBodyFormatter(currentRequests);
-  return [
+  const inFrame = path !== null && isRequestFile(path);
+  const complete = httpCompletion(inFrame ? fileHost(path) : null);
+  const common = [
     requestsField,
-    EditorState.languageData.of(() => [{ [CONTRIBUTED_FORMAT]: format }]),
+    EditorState.languageData.of(() => [{ [CONTRIBUTED_FORMAT]: format, openideaCompletion: complete }]),
     detector,
     jsonBodyDiagnosticsExtension(path),
     curlPaste,
+  ];
+  if (inFrame) return [common, fileSourceExtension(path)];
+  return [
+    common,
+    httpModelExtension,
     showPanel.of(toolbarPanel(path)),
     gutter({
       class: `${styles.runGutter} cm-openidea-gutter-http`,

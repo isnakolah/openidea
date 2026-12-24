@@ -15,7 +15,8 @@ import {
   searchEndpoints,
 } from "@/workbench/contributions";
 import { matchRoutes } from "@/features/search/everywhere/routes";
-import { endpointCompletion, endpointRequest } from "../endpoints";
+import { httpCompletion } from "../api/source/complete";
+import { endpointRequest } from "../endpoints";
 import { endpointRow, moduleDir } from "../endpointsWindow/model";
 import { resetConstantPool } from "../spring/constants";
 import { copyUrlAtCaret, generateRequests, springEditorExtension, urlActionsAtCaret } from "../spring/editor";
@@ -186,10 +187,10 @@ describe("JAX-RS endpoint provider integration", () => {
 
     // `.http` URL completion suggests normalized JAX-RS routes with `{{var}}`.
     const httpDoc = EditorState.create({ doc: "GET {{host}}/api/us" });
-    const completion = await endpointCompletion(new CompletionContext(httpDoc, httpDoc.doc.length, true));
+    const completion = await httpCompletion(null)(new CompletionContext(httpDoc, httpDoc.doc.length, true));
     expect(completion?.options.map((o) => o.label)).toEqual([
-      "/api/users/{{id}}",
-      "/api/users/{{id}}/orders/{{orderId}}",
+      "/api/users/{{userId}}",
+      "/api/users/{{userId}}/orders/{{orderId}}",
     ]);
 
     // `.http` URL navigation resolves both root and sub-resource endpoints.
@@ -291,8 +292,8 @@ public class LockSubResource {
 
     // Custom @HttpMethod verbs also complete in `.http`, navigate from request lines and filter in Search Everywhere.
     const httpDoc = EditorState.create({ doc: "LOCK {{host}}/lo" });
-    const completion = await endpointCompletion(new CompletionContext(httpDoc, httpDoc.doc.length, true));
-    expect(completion?.options.map((o) => o.label)).toEqual(["/locks/{{id}}"]);
+    const completion = await httpCompletion(null)(new CompletionContext(httpDoc, httpDoc.doc.length, true));
+    expect(completion?.options.map((o) => o.label)).toEqual(["/locks/{{lockId}}"]);
 
     const navDoc = EditorState.create({ doc: "LOCK http://localhost:8080/locks/7" }).doc;
     const target = requestPathAt(navDoc, navDoc.length - 1);
@@ -320,15 +321,15 @@ public class LockSubResource {
       }),
     );
     const todoDoc = EditorState.create({ doc: "TODO /" });
-    expect((await endpointCompletion(new CompletionContext(todoDoc, todoDoc.doc.length, true)))?.options).toEqual([]);
+    expect(await httpCompletion(null)(new CompletionContext(todoDoc, todoDoc.doc.length, true))).toBeNull();
     const scriptDoc = EditorState.create({
       doc: `< {%\nconst ratio = TOTAL / count;\n%}\nLOCK {{host}}/lo`,
     });
     expect(
-      (await endpointCompletion(new CompletionContext(scriptDoc, scriptDoc.doc.length, true)))?.options.map(
+      (await httpCompletion(null)(new CompletionContext(scriptDoc, scriptDoc.doc.length, true)))?.options.map(
         (o) => o.label,
       ),
-    ).toEqual(["/locks/{{id}}"]);
+    ).toEqual(["/locks/{{lockId}}"]);
     const bodyDoc = EditorState.create({
       doc: `POST http://localhost:8080/locks/1\n\nSEE https://example.com/any`,
     }).doc;

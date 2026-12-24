@@ -165,7 +165,7 @@ describe("a flow's head", () => {
     expect(changeHead(text, { as: null })).not.toContain("@as");
   });
   it("adds one to a file without", () => {
-    expect(changeHead("### A\nGET /a\n", { title: "T" })).toBe("# @flow T\n### A\nGET /a\n");
+    expect(changeHead("### A\nGET /a\n", { title: "T" })).toBe("# @flow T\n\n### A\nGET /a\n");
   });
 });
 
