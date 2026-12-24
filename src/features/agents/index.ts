@@ -349,6 +349,7 @@ export function activate(): () => void {
       headerMenu: useAgentsHeaderMenu,
       plainTitle: true,
       size: 400,
+      minWidth: 280,
       actionsShown: true,
       headerActions: lazyComponent(() => import("./place/AgentsHeaderActions").then((m) => m.AgentsHeaderActions)),
       useBadge: useAttentionCount,

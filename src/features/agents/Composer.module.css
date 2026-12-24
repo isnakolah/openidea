@@ -29,13 +29,16 @@
     0 0 0 1px var(--focus-ring);
 }
 /* The CodeMirror text field: the UI font, wrapping, growing with the text up to a limit. */
-.fieldWrap {
-  position: relative;
-  min-width: 0;
-}
+.fieldWrap,
 .field {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  /* In a box a host keeps low, the text scrolls and the bar under it stays whole. */
+  min-height: 0;
+}
+.field {
   /* Keep top breathing room outside the scroller so scrolled content never clips against the frame. */
   padding-top: 10px;
 }
@@ -64,6 +67,8 @@
 }
 .field :global(.cm-editor) {
   --composer-selection-bg: var(--bg-editor-selection-inactive);
+  min-width: 0;
+  min-height: 0;
   background: transparent;
   color: var(--fg-strong);
   font-size: var(--agent-fs-ui, var(--fs-ui));
@@ -155,6 +160,7 @@
 }
 .bar {
   display: flex;
+  flex: none;
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-1);
