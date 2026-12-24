@@ -932,6 +932,40 @@ impl crate::AgentManager {
         Ok(self.shared.paths.catalogs.request(&self.shared, spec, force, model).0)
     }
 
+    /// The models `provider` offers, waiting for a lookup that is running or due. No prompt is sent.
+    /// Where it failed the answer carries the error, with what was known before.
+    pub async fn models_now(&self, provider: &str, force: bool) -> IdeResult<AgentModelCatalog> {
+        let ask = |force: bool| {
+            let (shared, provider) = (self.shared.clone(), provider.to_owned());
+            tokio::task::spawn_blocking(move || {
+                shared.replace_providers(shared.paths.provider_specs());
+                let unknown = || IdeError::invalid(format!("unknown agent {provider}"));
+                let spec = shared.spec(&provider).ok_or_else(unknown)?;
+                Ok::<_, IdeError>(shared.paths.catalogs.request(&shared, spec, force, None))
+            })
+        };
+        let stopped = |e: tokio::task::JoinError| IdeError::internal(e.to_string());
+        let (now, flight) = ask(force).await.map_err(stopped)??;
+        let Some(mut ready) = flight else { return Ok(now) };
+        while !*ready.borrow_and_update() {
+            if ready.changed().await.is_err() {
+                break;
+            }
+        }
+        // What was just found is fresh: this only reads it.
+        Ok(ask(false).await.map_err(stopped)??.0)
+    }
+
+    /// The account refused a model `provider` offered: the next look asks the agent again.
+    pub fn forget_models(&self, provider: &str) {
+        let catalogs = &self.shared.paths.catalogs;
+        let key = AgentCatalogs::key(&self.shared, provider);
+        if let Some(entry) = catalogs.state.lock().entries.get_mut(&key) {
+            entry.completed = None;
+            entry.successful = None;
+        }
+    }
+
     /// Probes Copilot's model catalog for a staged `account` selection (`""` = Copilot CLI
     /// default) without mutating `models.json` or broadcasting to active sessions before Apply.
     pub async fn preview_copilot_models(&self, account: &str, model: Option<&str>) -> IdeResult<AgentModelCatalog> {
