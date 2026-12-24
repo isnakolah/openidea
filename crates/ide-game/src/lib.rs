@@ -9,6 +9,7 @@
 //! tools, the flight recorder and the play tests ([`play`]).
 
 pub mod build;
+mod carry;
 pub mod clip;
 pub mod input;
 pub mod play;

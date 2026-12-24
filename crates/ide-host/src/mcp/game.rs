@@ -175,8 +175,8 @@ fn run_game() -> Tool {
         "game_run",
         "Compiles the project's Godot game (its C#, when it has any), imports new assets and runs it. In the project's \
 own folder it runs in the IDE's Game tab, where the user watches and plays it; in a worktree it runs out of sight, on \
-your copy only. A running game is replaced by the new version and its state is kept where Godot allows; the answer says \
-what started again. A build that fails answers with the compiler's errors, and the last version that worked goes on \
+your copy only. A running game is replaced by the new version: what play had changed goes on, everything else, and all \
+you edited, is the new version's. The answer says what did not come along; game_stop first gives a fresh start. A build that fails answers with the compiler's errors, and the last version that worked goes on \
 running. Then check your change with game_screenshot, game_output and game_test.",
         |call| async move {
             call.confirm("Run the game", None).await?;
@@ -205,9 +205,24 @@ running. Then check your change with game_screenshot, game_output and game_test.
 
 /// What a new version took over, in words.
 fn describe(kept: &registry::Kept) -> String {
-    let mut out = format!("It goes on where the last one was ({} nodes).", kept.restored);
+    let mut out = format!(
+        "It goes on where the last one was: what play had changed in {} nodes came along, everything else is as in your files.",
+        kept.restored
+    );
+    if !kept.replaced.is_empty() {
+        out.push_str(&format!(
+            " Play and your edit both changed these, and your edit counts: {}.",
+            kept.replaced.join(", ")
+        ));
+    }
+    if !kept.unseen.is_empty() {
+        out.push_str(&format!(
+            " You changed these, but play had taken them away, so they are not there: {}. Use game_stop and then game_run to see them.",
+            kept.unseen.join(", ")
+        ));
+    }
     if !kept.missing.is_empty() {
-        out.push_str(&format!(" Not made again: {}.", kept.missing.join(", ")));
+        out.push_str(&format!(" Not in this version, or not made again: {}.", kept.missing.join(", ")));
     }
     if !kept.lost.is_empty() {
         out.push_str(&format!(" Started again: {}.", kept.lost.join(", ")));
@@ -893,13 +908,22 @@ mod tests {
 
     #[test]
     fn what_was_kept_is_said_in_words() {
-        let kept =
-            registry::Kept { restored: 4, missing: vec!["Area3D".into()], lost: vec!["_label in Main.cs".into()] };
+        let kept = registry::Kept {
+            restored: 4,
+            missing: vec!["Area3D".into()],
+            lost: vec!["_label in Main.cs".into()],
+            replaced: vec!["speed in Player".into()],
+            unseen: vec!["Coin".into()],
+        };
         let said = describe(&kept);
-        assert!(
-            said.contains("Not made again: Area3D.") && said.contains("Started again: _label in Main.cs."),
-            "{said}"
-        );
+        for part in [
+            "Not in this version, or not made again: Area3D.",
+            "Started again: _label in Main.cs.",
+            "your edit counts: speed in Player.",
+            "so they are not there: Coin.",
+        ] {
+            assert!(said.contains(part), "{said}");
+        }
         assert_eq!((length(14_200.0).as_str(), length(61_000.0).as_str()), ("0:14", "1:01"));
     }
 }
