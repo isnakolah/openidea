@@ -59,6 +59,12 @@ const POINTER_OWNERS = new Set(
       ["src/features/vcs/selfReview.tsx", ".cm-selfReviewGutter"],
       ["src/features/factory/task/changesDiff.tsx", ".cm-factoryAskGutter"],
       ["src/features/factory/shared/MessageText.module.css", ".unfold"],
+      ["src/features/factory/manage/Usage.module.css", ".task"],
+      ["src/features/factory/manage/records.module.css", ".request"],
+      ["src/features/factory/manage/health/row.module.css", ".more"],
+      ["src/features/factory/manage/health/rules.module.css", "button.file"],
+      ["src/features/factory/task/TicketKey.module.css", ".key:enabled"],
+      ["src/workbench/StatusNews.module.css", ".news .place"],
     ] as Array<[string, string]>
   ).map(([file, owner]) => `${file}\0${owner.toLowerCase()}`),
 );
