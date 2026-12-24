@@ -6,7 +6,15 @@
  */
 import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { openCodeLocation, activeEditor, editorsFor, whenSynced, type EditorDocContext } from "@/editor/api";
+import {
+  openCodeLocation,
+  activeEditor,
+  contributedAt,
+  CONTRIBUTED_STOPS,
+  editorsFor,
+  whenSynced,
+  type EditorDocContext,
+} from "@/editor/api";
 import { alsoInDiff, docOf, lspRequest } from "@/editor/lsp/lsp";
 import { offsetToPos, posToOffset } from "@/editor/lsp/positions";
 import { caretAnchor, openPopup } from "@/editor/lsp/popupStore";
@@ -68,7 +76,24 @@ async function caretOutline(
   }
 }
 
+/** Goes to the next or previous stop the file's own language gives; false when it gives none. */
+export function gotoContributedStop(view: EditorView, dir: 1 | -1): boolean {
+  const { state } = view;
+  const { head } = state.selection.main;
+  const stops = contributedAt<(state: EditorView["state"]) => readonly number[]>(
+    state,
+    CONTRIBUTED_STOPS,
+    head,
+  )?.(state);
+  if (!stops) return false;
+  const pos = dir > 0 ? stops.find((s) => s > head) : stops.findLast((s) => s < head);
+  if (pos !== undefined)
+    view.dispatch({ selection: EditorSelection.cursor(pos), scrollIntoView: true, userEvent: "select.navigate" });
+  return true;
+}
+
 async function gotoMethod(view: EditorView, dir: 1 | -1) {
+  if (gotoContributedStop(view, dir)) return;
   const ctx = docOf(view);
   if (!ctx) return;
   const at = await caretOutline(view, ctx);

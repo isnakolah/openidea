@@ -3075,7 +3075,7 @@ export const commands = {
 } | null) => typedError<View, IdeError>(__TAURI_INVOKE("plugin_view_render", { pluginId, view, viewport, doc, editor })),
 	/**
 	 *  The page of a plugin's web view or custom editor (`web = …`). Projectless
-	 *  Get from VCS windows show clone-source pages, and loose files' windows the editor panels;
+	 *  New Project windows show clone-source pages, and loose files' windows the editor panels;
 	 *  Restricted Mode still runs no plugin UI.
 	 */
 	pluginWebPage: (pluginId: string, view: string) => typedError<WebPage, IdeError>(__TAURI_INVOKE("plugin_web_page", { pluginId, view })),
@@ -3128,6 +3128,18 @@ export const commands = {
 	/**  Previous and new keys of the drafts carried by this open request. */
 	carriedUntitled?: { [key in string]: string } | null,
 } | null>("project_current"),
+	/**
+	 *  Answers a question of the factory of the project at `path`, or resumes it, without a window:
+	 *  recorded as from the project's own ([`super::factory::factory_act`]). The project has to be
+	 *  trusted. Answers with the factory as it is then.
+	 */
+	projectFactoryAct: (path: string, act: ProjectFactoryAct) => typedError<FrontFactory, IdeError>(__TAURI_INVOKE("project_factory_act", { path, act })),
+	/**
+	 *  The front page of the project at `path`. `open`: the files its saved editor session names, which
+	 *  only the caller has, the most wanted first; those in the project that still exist come back.
+	 *  Fails only when the folder itself is not there or does not answer, or when it is cancelled.
+	 */
+	projectFront: (path: string, request: RequestId, open: string[]) => typedError<ProjectFront, IdeError>(__TAURI_INVOKE("project_front", { path, request, open })),
 	/**
 	 *  The window's next open is another checkout of its project (a worktree, or back to the main
 	 *  one): the checkout it leaves stays loaded, its runs, terminals, debug sessions and agents
@@ -4593,20 +4605,10 @@ export const commands = {
 	/**  Opens an empty (welcome) window; returns its label. */
 	windowNew: () => typedError<string, IdeError>(__TAURI_INVOKE("window_new")),
 	/**
-	 *  Opens this window's Get from VCS window (or focuses it), filling in `url` when given.
-	 *  `background` (`#rrggbb`) paints a new window until its page has loaded.
-	 */
-	windowOpenClone: (url: string | null, background: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("window_open_clone", { url, background })),
-	/**
 	 *  Opens a window listing the files that differ between two revisions of this window's project.
 	 *  `background` (`#rrggbb`) paints it until its page has loaded.
 	 */
 	windowOpenComparison: (comparison: ComparisonLaunch, background: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("window_open_comparison", { comparison, background })),
-	/**
-	 *  Opens this window's Remote Development window (or focuses it). `background` (`#rrggbb`)
-	 *  paints a new window until its page has loaded.
-	 */
-	windowOpenConnect: (background: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("window_open_connect", { background })),
 	/**
 	 *  Opens this window's Sync with Deployed window comparing `paths` with `server` (or hands them
 	 *  to the open one). `background` (`#rrggbb`) paints a new window until its page has loaded.
@@ -4726,8 +4728,6 @@ export const commands = {
 	deployment: DeploymentLaunch | null,
 	/**  Editor windows: the file to show (Open in New Window → lightweight aux editor). */
 	editor: EditorLaunch_Serialize | null,
-	/**  Get from VCS windows: the repository URL to fill in. */
-	cloneUrl: string | null,
 	/**
 	 *  `project` is another checkout of the window's project: the window switches to it in
 	 *  place, keeping the one it leaves in the background.
@@ -15487,6 +15487,83 @@ export type Fragment = {
 	text: string,
 };
 
+export type FrontChanges = {
+	/**  All changed files in the project's folder; `files` has the first of them. */
+	total: number,
+	files: FrontFile[],
+};
+
+export type FrontCommit = {
+	hash: string,
+	shortHash: string,
+	/**  The first line of its message. */
+	subject: string,
+	author: string,
+	timeMs: number,
+};
+
+export type FrontFactory = {
+	paused: boolean,
+	/**  As in `FactoryProject`. */
+	running: number,
+	needsYou: number,
+	/**  The question that waits longest. */
+	question: FrontQuestion | null,
+	/**  Tasks between their start and their end, as the board orders them; the first few. */
+	work: FrontTask[],
+	/**  Tasks that were finished since the person last looked; `None` when they never did. */
+	doneSince: number | null,
+};
+
+export type FrontFile = {
+	path: IpcPath,
+	/**  From the project's folder, with `/`. */
+	relPath: string,
+	/**  Of an uncommitted change. */
+	status: ChangeKind | null,
+};
+
+export type FrontPart = "files" | "changes" | "commits" | "factory";
+
+export type FrontProblem = {
+	part: FrontPart,
+	reason: FrontReason,
+};
+
+export type FrontQuestion = {
+	id: string,
+	/**  The answer names it, so that an older question is not answered. */
+	revision: number,
+	task: number | null,
+	/**  Who asks, as people read it. */
+	by: string,
+	question: string,
+	options: DecisionOption[],
+	/**
+	 *  Ids of the options that need the project's window: words of the person, a merge to take part
+	 *  in, a diff to read first. [`project_factory_act`] refuses them.
+	 */
+	inWindow: string[],
+};
+
+export type FrontReason = 
+/**  It took longer than a glance may: a very large repository, a slow disk. */
+"tooSlow" | 
+/**  This account may not read it. */
+"notAllowed" | 
+/**  The factory was last run by a newer OpenIDEA. */
+"newer" | 
+/**  Damaged, or not understood. The log has the details. */
+"unreadable";
+
+export type FrontTask = {
+	id: number,
+	/**  `CRT-733`, `PR 12`, `#42`. */
+	name: string,
+	title: string,
+	state: TaskState,
+};
+
 export type FsConnection = { kind: "sftp"; ssh: string } | 
 /**  `server`: the deployment server whose saved password is used. */
 { kind: "ftp"; server: string; secure: boolean; ftp: FtpConnection } | 
@@ -16955,6 +17032,8 @@ export type HttpRunRequest = {
 	/**  Start at this request, with the values the last run left. */
 	from: number | null,
 	env: string | null,
+	/**  The folder whose environment files apply, when several could; the nearest without it. */
+	envDir?: IpcPath | null,
 	/**  The profile `only` is sent as, over the file's own; `none` sends it signed out. */
 	profile: string | null,
 	overrides: ([string, string])[],
@@ -19223,8 +19302,6 @@ export type Launch_Deserialize = {
 	deployment?: DeploymentLaunch | null,
 	/**  Editor windows: the file to show (Open in New Window → lightweight aux editor). */
 	editor?: EditorLaunch_Deserialize | null,
-	/**  Get from VCS windows: the repository URL to fill in. */
-	cloneUrl?: string | null,
 	/**
 	 *  `project` is another checkout of the window's project: the window switches to it in
 	 *  place, keeping the one it leaves in the background.
@@ -19266,8 +19343,6 @@ export type Launch_Serialize = {
 	deployment: DeploymentLaunch | null,
 	/**  Editor windows: the file to show (Open in New Window → lightweight aux editor). */
 	editor: EditorLaunch_Serialize | null,
-	/**  Get from VCS windows: the repository URL to fill in. */
-	cloneUrl: string | null,
 	/**
 	 *  `project` is another checkout of the window's project: the window switches to it in
 	 *  place, keeping the one it leaves in the background.
@@ -23457,6 +23532,11 @@ export type ProjectDiscovery = {
 	truncated: boolean,
 };
 
+/**  What Welcome can ask of a factory whose project is not open. */
+export type ProjectFactoryAct = 
+/**  As `FactoryAction::Decide`, without words. */
+{ type: "decide"; decision: string; revision: number; option: string } | { type: "resume" };
+
 export type ProjectFileSet = 
 /**  "Project Files": everything not excluded. */
 "all" | 
@@ -23464,6 +23544,22 @@ export type ProjectFileSet =
 "production" | 
 /**  "Project Test Files". */
 "test";
+
+/**  A project that is not open, at a glance. */
+export type ProjectFront = {
+	/**  Of the files the caller named, the first that are still there, in the caller's order. */
+	files: FrontFile[],
+	/**  Git answered that the project is in a repository. */
+	isRepository: boolean,
+	/**  `None` outside a repository, or when it could not be read ([`Self::problems`]). */
+	changes: FrontChanges | null,
+	/**  The newest first; empty before the first commit. */
+	commits: FrontCommit[],
+	/**  `None` when the project has no factory, it is off, or it could not be read ([`Self::problems`]). */
+	factory: FrontFactory | null,
+	/**  The parts that could not be read, each with why. */
+	problems: FrontProblem[],
+};
 
 export type ProjectInfo = ProjectInfo_Serialize | ProjectInfo_Deserialize;
 

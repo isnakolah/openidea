@@ -52,6 +52,24 @@
   font-size: var(--fs-small);
   overflow-wrap: anywhere;
 }
+.given {
+  grid-column: 2;
+  margin-top: -4px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stands {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.small {
+  font-size: var(--fs-small);
+}
 .line {
   min-width: 0;
   min-height: 24px;

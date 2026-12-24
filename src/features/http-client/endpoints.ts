@@ -1,5 +1,4 @@
-import type { CompletionContext, CompletionResult } from "@codemirror/autocomplete";
-import { EditorState, RangeSet, StateEffect, StateField, type Extension } from "@codemirror/state";
+import { RangeSet, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { EditorView, GutterMarker, ViewPlugin } from "@codemirror/view";
 import { iconAreaSource, mapLineStart, type EditorDocContext } from "@/editor/api";
 import { executeAction } from "@/platform/actions";
@@ -9,7 +8,6 @@ import { gutterIconMarkup, showContextMenu } from "@/ui";
 import { notifications, onEndpointsChanged, searchEndpoints, type EndpointEntry } from "@/workbench/contributions";
 import { aspnetEndpointsOf, aspnetHost } from "./aspnet/routeIndex";
 import { appendGeneratedRequests } from "./generatedRequests";
-import { headerCompletion } from "./headers";
 import { gutterFlows } from "./gutterMenu";
 import { applyHostVariable } from "./hostVariable";
 import { nodeEndpointsOf } from "./node/routeIndex";
@@ -121,26 +119,6 @@ export function completionTarget(
   };
 }
 
-export async function endpointCompletion(context: CompletionContext): Promise<CompletionResult | null> {
-  const target = completionTarget(context.state.doc.toString(), context.pos);
-  if (!target) return null;
-  const root = useProject.getState().project?.root ?? null;
-  const endpoints = await searchEndpoints(root);
-  if (context.aborted || root !== (useProject.getState().project?.root ?? null)) return null;
-  const seen = new Set<string>();
-  return {
-    from: target.from,
-    options: endpoints
-      .filter((e) => {
-        const methodOk = target.isCustom ? e.method === target.method : e.method === "*" || e.method === target.method;
-        if (!methodOk || !e.url.startsWith(target.prefix) || seen.has(e.url)) return false;
-        seen.add(e.url);
-        return true;
-      })
-      .map((e) => ({ label: endpointUrl(e.url), detail: e.handler ?? e.framework, type: "url" })),
-  };
-}
-
 const REFRESH_DELAY = 300;
 const isPluginProvider = (id: string) => id.startsWith("plugin:");
 
@@ -179,12 +157,8 @@ class EndpointMarker extends GutterMarker {
 }
 
 export function endpointEditorExtension(ctx: EditorDocContext): Extension {
-  if (ctx.language === "http")
-    return EditorState.languageData.of(() => [
-      { openideaCompletion: endpointCompletion },
-      { openideaCompletion: headerCompletion },
-    ]);
-  if (ctx.virtual) return [];
+  // Request text completes what `api/source/complete.ts` knows.
+  if (ctx.language === "http" || ctx.virtual) return [];
   return [
     marks,
     ViewPlugin.fromClass(

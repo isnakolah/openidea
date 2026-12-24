@@ -276,6 +276,15 @@ mod tests {
         }
     }
 
+    /// Welcome has no project and reads the others; a window on an untrusted project may neither read
+    /// nor steer them.
+    #[test]
+    fn front_pages_are_closed_to_a_window_on_an_untrusted_project() {
+        for name in ["project_front", "project_factory_act"] {
+            assert_eq!(super::trust_of(name), Some(super::TrustClass::OutsideRestricted), "{name}");
+        }
+    }
+
     /// What a window editing loose files gets beyond Restricted Mode's without trusting a file: a
     /// plugin's page comes from its package and the tools are the IDE's own, never from the folder of
     /// the file; language servers run there only for a trusted one.

@@ -7,7 +7,7 @@ import { executeAction, type Action } from "@/platform/actions";
 import { isPowerSaveMode } from "@/platform/editorSettings";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { notifications, registerEditorBanner } from "@/workbench/contributions";
+import { notifications, readProjectRequest, registerEditorBanner, useGenerators } from "@/workbench/contributions";
 import { pickItems, promptInput } from "@/workbench/inputDialogs";
 import { loadRecent } from "@/features/welcome/recent";
 import { showNewProject } from "./NewProject";
@@ -214,10 +214,8 @@ async function togglePowerSave() {
   }
 }
 
-const desktop = (run: () => Promise<void>) => () => {
-  if (isTauri()) return run();
-  notifications().notify({ level: "info", title: "This needs the desktop app" });
-};
+const needsDesktop = () => void notifications().notify({ level: "info", title: "This needs the desktop app" });
+const desktop = (run: () => Promise<void>) => () => (isTauri() ? run() : needsDesktop());
 
 export function projectActions(): Action[] {
   return [
@@ -236,7 +234,13 @@ export function projectActions(): Action[] {
       category: "File",
       icon: "folder-open",
       keywords: ["create project", "empty project", "git init"],
-      run: desktop(async () => showNewProject()),
+      // `{ generator?, kind?, text? }`: what it opens on, and what was typed already.
+      run: ({ arg }) => {
+        const request = readProjectRequest(arg);
+        // Without a host only a form that was asked for can be looked at.
+        if (isTauri() || request.kind || useGenerators.getState().preset) showNewProject(request);
+        else needsDesktop();
+      },
     },
     {
       id: "file.renameProject",

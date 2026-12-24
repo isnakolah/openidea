@@ -23,6 +23,10 @@
   background: var(--bg-elev);
   box-shadow: inset 0 -1px 0 var(--border);
 }
+.minimal.onFrame {
+  background: transparent;
+  box-shadow: none;
+}
 .minimal .windowTitle {
   margin-left: var(--space-2);
 }

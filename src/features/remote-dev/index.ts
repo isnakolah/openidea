@@ -29,15 +29,14 @@ import { isStatusItemVisible, setStatusWidgetAvailable, setStatusWidgetVisible }
 import { ask, confirm } from "@/workbench/messages";
 import { tx } from "@/platform/i18n";
 import { confirmLeaveProject, useProject } from "@/platform/project";
-import { ConnectHost } from "./ConnectDialog";
 import { closeChangeLimitsDialog, DevContainerLimitsDialogHost } from "./ChangeLimitsDialog";
-import { installConnectHandoff, showConnect } from "./connectWindow";
+import { installConnectHandoff, showConnect } from "./connectHandoff";
+import { registerRemoteKinds } from "./newProjectKinds";
 import { installDevContainerNotifications, registerDevContainerBanner, reopenInContainer } from "./container";
 import { installDirenvNotifications, reloadEnvironment } from "./environment";
 import { REMOTE_RESOURCES_WIDGET, RemoteResources } from "./RemoteResources";
 import { RemoteStatus } from "./RemoteStatus";
 import { ServerMismatchBanner } from "./ServerMismatchBanner";
-import { closeConnectDialog } from "./model";
 import { restorePorts, usePorts } from "./ports";
 import { installReconnect, reconnectNow } from "./reconnect";
 import { canMonitorRemoteHost, refreshRemoteResources, useRemoteResources } from "./resources";
@@ -200,7 +199,7 @@ export function activate(): () => void {
     installDevContainerNotifications(),
     registerDevContainerBanner(),
     registerWorkbenchBanner({ id: "remote.serverMismatch", component: ServerMismatchBanner }),
-    registerOverlay({ id: "remote.connect", component: ConnectHost }),
+    registerRemoteKinds(),
     registerOverlay({ id: "remote.devcontainerLimits", component: DevContainerLimitsDialogHost }),
     installConnectHandoff(),
     registerStatusItem({
@@ -476,7 +475,7 @@ export function activate(): () => void {
             id: "<manage>",
             label: tx(hosts.length ? "Manage P2P Hosts…" : "No paired P2P hosts. Pair one…"),
             icon: "settings",
-            run: () => showConnect(),
+            run: () => showConnect("remote.iroh"),
           });
           openPopup({
             kind: "list",
@@ -578,7 +577,6 @@ export function activate(): () => void {
   ];
   return () => {
     disposers.reverse().forEach((d) => d());
-    closeConnectDialog();
     closeChangeLimitsDialog();
   };
 }

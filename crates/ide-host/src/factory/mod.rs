@@ -232,7 +232,11 @@ impl Default for FactoryService {
 
 /// The project a window is about: its main checkout, also when it shows a worktree of it.
 fn home(project: &Project) -> PathBuf {
-    let root = project.agents.project_root();
+    main_checkout(project.agents.project_root())
+}
+
+/// The folder a factory belongs to when `root` is its project or a worktree of it.
+pub(crate) fn main_checkout(root: &Path) -> PathBuf {
     let root = ide_vcs::ref_state::linked_worktree_main(root).unwrap_or_else(|| root.to_path_buf());
     ide_core::canonicalize(&root).unwrap_or(root)
 }
@@ -369,6 +373,35 @@ impl FactoryService {
             .await?
             .ok_or_else(|| IdeError::not_found(format!("#{task} has no candidate {letter}.")))?;
         Ok((running, commit))
+    }
+
+    /// Reads the record of the factory at `root` ([`main_checkout`]) without opening it: from the one
+    /// that runs here, else as it is stored. `None` when the project has none or it is off.
+    pub(crate) async fn glance<R: Send>(
+        &self,
+        host: &Host,
+        root: &Path,
+        f: impl FnOnce(&State) -> R + Send,
+    ) -> IdeResult<Option<R>> {
+        if let Some(running) = self.running(root) {
+            return running.factory.read(f).await.map(Some);
+        }
+        Ok(Factory::look(&paths_of(host, root)).await?.map(|state| f(&state)))
+    }
+
+    /// The factory at `root` ([`main_checkout`]) for something the person asks of it from outside
+    /// its project. It opens as at the start of the host, which needs no window but their trust.
+    pub(crate) async fn without_window(&self, host: &Arc<Host>, root: PathBuf) -> IdeResult<(FactoryPaths, Factory)> {
+        let (at, folder) = (host.clone(), root.clone());
+        if !blocking(move || at.trust.window_trusted(&folder)).await? {
+            return Err(IdeError::new(ide_core::error::ErrorKind::PermissionDenied, crate::project::RESTRICTED_MODE));
+        }
+        let paths = paths_of(host, &root);
+        let running = self
+            .open(host, paths.clone())
+            .await?
+            .ok_or_else(|| IdeError::unavailable("This project has no factory"))?;
+        Ok((paths, running.factory.clone()))
     }
 
     pub async fn required(&self, host: &Host, window: &str) -> IdeResult<Factory> {
@@ -869,6 +902,30 @@ pub(crate) mod testing {
         let paths = paths_of(host, root);
         let factory = Factory::activate(paths.clone(), on_word::tests::setup()).await.unwrap();
         host.factory.adopt(host, paths, factory).unwrap()
+    }
+
+    /// Leaves a factory of the project at `root` in the store of `host` that nobody has open, its
+    /// record as `f` makes it. Answers with the file of the record.
+    pub(crate) async fn stored(host: &Host, root: &Path, f: impl FnOnce(&mut State) + Send) -> PathBuf {
+        let paths = paths_of(host, root);
+        let factory = Factory::activate(paths.clone(), on_word::tests::setup()).await.unwrap();
+        let made = factory.record(|c| {
+            f(c.state);
+            Ok(())
+        });
+        made.await.unwrap();
+        factory.close().await.unwrap();
+        drop(factory);
+        // The connection ends on a thread of its own, and only then is the file whole.
+        let journal = paths.data.join(format!("{}-wal", ide_factory::store::DATABASE));
+        for _ in 0..500 {
+            if !journal.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(!journal.exists(), "the record is still open");
+        paths.data.join(ide_factory::store::DATABASE)
     }
 
     /// The machine was looked at, and all the cores the limits allow are in use.

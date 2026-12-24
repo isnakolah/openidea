@@ -24,6 +24,7 @@ export function WindowDialogFrame({
   onCancel,
   sidebar,
   bodyClassName,
+  footerStart,
   children,
 }: {
   title: string;
@@ -33,6 +34,8 @@ export function WindowDialogFrame({
   /** Full-height navigation on the left (a list of kinds, sources…). */
   sidebar?: ReactNode;
   bodyClassName?: string;
+  /** Beside the buttons: what comes next, or what is going on. */
+  footerStart?: ReactNode;
   children: ReactNode;
 }) {
   const tx = useTx();
@@ -90,6 +93,7 @@ export function WindowDialogFrame({
           )}
           <div className={clsx(styles.body, bodyClassName)}>{children}</div>
           <footer className={styles.footer}>
+            {footerStart && <div className={styles.footerStart}>{footerStart}</div>}
             <DialogButtons buttons={buttons} onCancel={onCancel} />
           </footer>
         </div>

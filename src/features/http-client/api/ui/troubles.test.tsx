@@ -9,8 +9,8 @@ import { useKeptFlows } from "../learn";
 import { useApi } from "../project";
 import { launchApi, NotStarted, runFlow } from "../send";
 import { apiFile, fakeBackend, openProject } from "../testProject";
-import { FlowEditor } from "./FlowEditor";
 import { TroubleBanner } from "./SendState";
+import { openHttpFile } from "./testEditor";
 
 let back: ReturnType<typeof fakeBackend>;
 let offs: (() => void)[] = [];
@@ -113,7 +113,7 @@ describe("a check added to a flow Claude wrote", () => {
     useKeptFlows.setState({ text: { [ADDED.path]: file("").text } });
     openProject({ flows: [ADDED] });
     await runFlow(ADDED.path);
-    render(<FlowEditor input={{ kind: "api-flow", key: "f", data: { path: ADDED.path } }} />);
+    openHttpFile(ADDED.path, ADDED.text);
     await screen.findByText(/Should every flow do it\?/);
   };
 
