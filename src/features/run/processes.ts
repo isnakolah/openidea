@@ -7,7 +7,7 @@ import { executeAction, getAction } from "@/platform/actions";
 import { create } from "zustand";
 import { useContextKeys } from "@/platform/context";
 import { tx } from "@/platform/i18n";
-import type { RunInfo, RunOwner } from "@/platform/ipc";
+import type { RunId, RunInfo, RunOwner } from "@/platform/ipc";
 import {
   notifications,
   toolWindowService,
@@ -18,9 +18,19 @@ import {
 import { agentTask, startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
 import { compoundChildren } from "./configs";
-import { placeOfConfig, useHostRuns, waitsInLine, worktreeAt, type Place } from "./places";
-import { isLive, placeOfSession, rerunSession, stopSession, stopWithoutTab, useRun, type RunSession } from "./store";
-import { awayRuns, useShownRun } from "./top";
+import { ownerOf, starterOf } from "./owner";
+import { placeName, placeOfConfig, useHostRuns, waitsInLine, worktreeAt, type Place } from "./places";
+import {
+  attachRun,
+  isLive,
+  placeOfSession,
+  rerunSession,
+  stopSession,
+  stopWithoutTab,
+  useRun,
+  type RunSession,
+} from "./store";
+import { awayRuns, shownKey, useShownRun } from "./top";
 import { useWebApps, type WebApp } from "./webApp";
 
 const BUILD_PROCESS = "build";
@@ -37,6 +47,8 @@ export interface RunProcess {
   startedAt: number | null;
   /** The Run session, for its console and test results. */
   session?: RunSession;
+  /** The host's id of a run no tab of this window shows yet. */
+  away?: RunId;
   /** Where its app runs; only an answered one is worth opening. */
   url: string | null;
   answered: boolean;
@@ -59,8 +71,16 @@ export const placeOfProcess = (process: Pick<RunProcess, "root">): Place => work
 
 /** Gives up a start that waits for room. */
 export function doNotStart(session: RunSession) {
-  const { name } = session.config;
   void stopSession(session.id);
+  sayNotStarted(session.config.name);
+}
+
+/** The same for a start no tab of this window shows. */
+export async function giveUp(id: RunId, name: string) {
+  if (await stopWithoutTab(id)) sayNotStarted(name);
+}
+
+function sayNotStarted(name: string) {
   notifications().notify({
     group: "run",
     level: "info",
@@ -68,6 +88,37 @@ export function doNotStart(session: RunSession) {
     // The list of limits says the same with this key.
     key: `run.notStarted:${name}`,
   });
+}
+
+/** With a factory, stopping an agent's run is said once: whoever started it learns it was the person. */
+export function sayStopped(name: string, place: Place, owner: RunOwner) {
+  if (!useWorkPlaces.getState().factory || owner.kind === "you") return;
+  const where = placeName(place);
+  const who = starterOf(owner);
+  notifications().notify({
+    group: "run",
+    level: "info",
+    title: !who
+      ? tx`${name} in ${where} is stopped. The agent is told.`
+      : owner.role
+        ? tx`${name} in ${where} is stopped. The ${who} is told.`
+        : tx`${name} in ${where} is stopped. ${who} is told.`,
+    key: `run-stopped-${where}-${name}`,
+  });
+}
+
+/** The person's Stop of a run with a tab, wherever it is pressed. A second one kills. */
+export async function stopRun(session: RunSession): Promise<void> {
+  if (isWaiting(session, useHostRuns.getState().runs)) return doNotStart(session);
+  if (isLive(session) && session.status !== "stopping")
+    sayStopped(session.config.name, placeOfSession(session), ownerOf(session));
+  await stopSession(session.id);
+}
+
+/** The person's Stop of a run no tab of this window shows. */
+export function stopAway({ id, name, root, owner }: RunInfo) {
+  sayStopped(name, worktreeAt(root), owner ?? ownerOf(undefined));
+  void stopWithoutTab(id);
 }
 
 /** Whether `session` is a start that stands in line. */
@@ -78,6 +129,13 @@ export const isWaiting = (session: RunSession, hosts: readonly RunInfo[]): boole
 export function showRunConsole(sessionId: string) {
   useRun.setState({ activeSession: sessionId });
   toolWindowService().show("run", true);
+}
+
+/** The output of a run, which gets its tab first when it has none, or the debugger of one without a console. */
+export function showOutput({ session, away, debug }: RunProcess) {
+  if (session) showRunConsole(session.id);
+  else if (away !== undefined) void attachRun(away).then((attached) => attached && showRunConsole(attached.id));
+  else if (debug) toolWindowService().show("debug", true);
 }
 
 /** "Started by Claude Code · Check the cache" for a session an agent started, else null. */
@@ -131,13 +189,14 @@ export function runProcesses(
         agent: agentText(s),
         color: dotColor(s),
         rerun: () => rerunSession(s.id),
-        stop: () => (isWaiting(s, useHostRuns.getState().runs) ? doNotStart(s) : void stopSession(s.id)),
+        stop: () => void stopRun(s),
         root: s.root,
         owner: s.owner,
         port: s.port,
       })),
     ...awayRuns(hosts, sessions).map((r): RunProcess => ({
       key: `away:${r.id}`,
+      away: r.id,
       name: r.name,
       configId: r.configId,
       status: "running",
@@ -148,8 +207,8 @@ export function runProcesses(
       startedBy: null,
       agent: null,
       color: "var(--success)",
-      rerun: null,
-      stop: () => void stopWithoutTab(r.id),
+      rerun: () => void attachRun(r.id).then((session) => session && rerunSession(session.id)),
+      stop: () => stopAway(r),
       root: r.root,
       owner: r.owner,
       port: r.port,
@@ -229,24 +288,25 @@ export const usePendingLaunches = create<{ pending: readonly PendingLaunch[] }>(
 export function useOtherProcesses(): RunProcess[] {
   const configs = useRun((s) => s.configs);
   const factory = useWorkPlaces((s) => s.factory);
-  const { id: selectedId, place } = useShownRun();
+  const shown = useShownRun();
+  const { id: selectedId, place } = shown;
   const processes = useRunProcesses();
+  // Another run of the same configuration is one of the others.
+  const onTop = shownKey(processes, shown);
   // The build a launch waits for is that launch: the control says "Building…".
   const launching = usePendingLaunches((s) => s.pending.some((l) => l.configId === selectedId));
   const selected = configs.find((c) => c.id === selectedId);
-  const own = new Set([
-    selectedId,
-    ...(selected?.kind === "compound" ? compoundChildren(selected, configs).map((c) => c.id) : []),
-  ]);
+  const own = new Set(selected?.kind === "compound" ? compoundChildren(selected, configs).map((c) => c.id) : []);
   // With a factory Build says that it runs itself, and what waits runs nowhere yet.
   if (factory)
     return processes.filter(
       (p) =>
         p.key !== BUILD_PROCESS &&
         p.status !== "waiting" &&
+        p.key !== onTop &&
         !(p.configId !== null && own.has(p.configId) && placeOfProcess(p) === place),
     );
   return processes.filter((p) =>
-    p.configId === null ? !(launching && p.key === BUILD_PROCESS) : !own.has(p.configId),
+    p.configId === null ? !(launching && p.key === BUILD_PROCESS) : p.key !== onTop && !own.has(p.configId),
   );
 }

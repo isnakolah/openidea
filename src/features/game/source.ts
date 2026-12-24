@@ -29,7 +29,7 @@ const hostSource: GameSource = {
 /** What the tab shows of the task: the running game, a Tester's clip, two versions, or all versions. */
 export type View = "play" | "clip" | "round" | "versions";
 
-interface PlaceState {
+export interface PlaceState {
   source: GameSource;
   /** The task the tab stands at; `null` for the project's own game. */
   task: number | null;

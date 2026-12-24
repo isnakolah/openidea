@@ -167,7 +167,7 @@ function BuildHead() {
   if (!status || !shown || !root) return null;
   const place = factory ? placeOfRoot(root) : null;
   const role = by?.role;
-  const sentence = windowSentence({ status, endedMs, by, share }, place?.ref ?? null);
+  const sentence = windowSentence({ status, endedMs, by, share });
   return (
     <div className={styles.head}>
       {place && <span className={clsx(styles.place, !place.isProject && styles.ref)}>{place.ref}</span>}

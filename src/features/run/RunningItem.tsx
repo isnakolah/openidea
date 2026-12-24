@@ -32,7 +32,7 @@ export function RunningItem() {
       aria-haspopup="dialog"
       aria-expanded={open}
       data-run-others=""
-      onClick={() => void executeAction("run.chooseConfig", "select")}
+      onClick={() => void executeAction("run.chooseConfig", "runs")}
     >
       <span
         className={styles.smallDot}

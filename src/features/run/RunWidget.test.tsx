@@ -728,8 +728,8 @@ it("puts a running one on top from the chooser without restarting it, and keeps 
 
 it("lets the next running one take the place of the one on top when it stops", () => {
   const live = [
-    { configId: app.id, startedAt: 1 },
-    { configId: npm.id, startedAt: 3 },
+    { key: "run:1", configId: app.id, startedAt: 1 },
+    { key: "run:2", configId: npm.id, startedAt: 3 },
   ];
   const configs = [app, npm, config("docs")];
   expect(shownConfigId(null, "docs", configs, live)).toBe("docs");
@@ -850,6 +850,30 @@ describe("in a project with a factory", () => {
     expect(button("Run Orders API in orders")).toBeEnabled();
     expect(button("Stop")).toBeDisabled();
     expect(slot()).toBeNull();
+  });
+
+  it("says it as well when the shortcut or the console stops an agent's run", async () => {
+    const told = "Orders API in CRT-733 is stopped. The Tester is told.";
+    const titles = () => notify.mock.calls.map(([n]) => n.title as string).filter((title) => title === told);
+    const start = () => act(() => useRun.setState({ sessions: [at(api, LATE, { owner: tester })] }));
+    start();
+    await act(() => executeAction("run.stop"));
+    expect(titles()).toHaveLength(1);
+    notify.mockClear();
+
+    const { SessionPanel } = await import("./RunView");
+    const { openSampleConsoleSession } = await import("./store");
+    // A tab with a console; what it runs is the Tester's.
+    act(() => {
+      const id = openSampleConsoleSession("long");
+      useRun.setState((s) => ({
+        sessions: s.sessions.filter((x) => x.id === id).map((x) => ({ ...at(api, LATE, { owner: tester }), id: x.id })),
+      }));
+    });
+    render(<SessionPanel session={useRun.getState().sessions[0]!} showLifecycle />);
+    fireEvent.click(button("Stop"));
+    expect(titles()).toHaveLength(1);
+    expect(useRun.getState().sessions[0]?.stopped).toBe(true);
   });
 
   it("follows a run that changes hands", () => {

@@ -33,7 +33,7 @@ import {
   type RequestId,
   type RunOwner,
 } from "@/platform/ipc";
-import { relativeDir, samePath, useProject } from "@/platform/project";
+import { pathKey, relativeDir, samePath, useProject } from "@/platform/project";
 import { workflowSettings, type BuildToolWindowWhen } from "@/platform/workflowSettings";
 import {
   maybeEditorService,
@@ -82,6 +82,8 @@ export const useBuildTab = create<{ tab: "build" | "sync" }>(() => ({ tab: "buil
 
 export const BUILD_TASK_ID = "build:compile";
 export const BUILD_RUNNING = "build.running";
+/** The folders this window builds now, shown or not: their `pathKey`s, a line each. */
+const BUILD_RUNNING_IN = "build.runningIn";
 /** Outcome of the last build (`success` | `failed` | `cancelled`), e.g. for Run's "Build" before launch task. */
 export const BUILD_LAST_STATUS = "build.lastStatus";
 
@@ -259,7 +261,7 @@ export const INITIAL: BuildState = {
 
 export const useBuildRun = create<BuildState>(() => INITIAL);
 
-/** The builds of the places that are not shown. */
+/** The builds of the places that are not shown, by the `pathKey` of their folder. */
 const parked = new Map<string, BuildState>();
 /** Finished builds kept there at most; the output of each may be long. */
 const MAX_PARKED = 8;
@@ -275,11 +277,11 @@ const shownRoot = () => useBuildRun.getState().root ?? projectRoot();
 const isShown = (root: string) => samePath(shownRoot(), root);
 
 const read = (root: string): BuildState =>
-  isShown(root) ? useBuildRun.getState() : (parked.get(root) ?? { ...INITIAL, root, place: placeOf(root) });
+  isShown(root) ? useBuildRun.getState() : (parked.get(pathKey(root)) ?? { ...INITIAL, root, place: placeOf(root) });
 
 function write(root: string, patch: Partial<BuildState>) {
   if (isShown(root)) useBuildRun.setState(patch);
-  else parked.set(root, { ...read(root), ...patch });
+  else parked.set(pathKey(root), { ...read(root), ...patch });
 }
 
 /** Shows the last build of `root` in the window; the one shown until now is kept. */
@@ -287,12 +289,12 @@ export function showBuildOf(root: string) {
   if (isShown(root)) return;
   const shown = useBuildRun.getState();
   if (shown.status !== null) {
-    parked.set(shownRoot(), shown);
+    parked.set(pathKey(shownRoot()), shown);
     const finished = [...parked].filter(([, s]) => s.request === null);
     for (const [old] of finished.slice(0, Math.max(0, finished.length - MAX_PARKED))) parked.delete(old);
   }
   const next = read(root);
-  parked.delete(root);
+  parked.delete(pathKey(root));
   useBuildRun.setState(next);
 }
 
@@ -300,9 +302,13 @@ export function showBuildOf(root: string) {
 let followed: string | null = null;
 
 /** Whether Build can't start where it works now. */
-const syncRunning = () => setContext(BUILD_RUNNING, isBuilding());
+function syncRunning() {
+  setContext(BUILD_RUNNING, isBuilding());
+  const running = [useBuildRun.getState(), ...parked.values()].filter((s) => s.request !== null);
+  setContext(BUILD_RUNNING_IN, running.map((s) => pathKey(s.root ?? projectRoot())).join("\n"));
+}
 
-const taskIdOf = (place: string | null) => (place === null ? BUILD_TASK_ID : `${BUILD_TASK_ID}:${place}`);
+const taskIdOf = (place: string | null) => (place === null ? BUILD_TASK_ID : `${BUILD_TASK_ID}:${pathKey(place)}`);
 
 function statusOf({ running, result }: BuildMark): BuildStatus {
   if (running) return "running";
@@ -369,9 +375,9 @@ export function followPlace() {
   const root = workRoot();
   if (!root) return;
   if (useWorkPlaces.getState().factory) {
-    if (followed !== root) showBuildOf(root);
+    if (followed === null || !samePath(followed, root)) showBuildOf(root);
     showRecorded(root);
-  } else if (followed !== null && followed !== root) showBuildOf(root);
+  } else if (followed !== null && !samePath(followed, root)) showBuildOf(root);
   followed = root;
   syncRunning();
 }
@@ -469,7 +475,7 @@ function beginBuild(
   activate: boolean,
   state: Partial<BuildState> & { request: RequestId; title: string },
 ) {
-  if (activate || root === workRoot()) showBuildOf(root);
+  if (activate || samePath(root, workRoot())) showBuildOf(root);
   const place = placeOf(root);
   const { files } = read(root);
   write(root, { ...INITIAL, root, place, by: YOU, status: "running", files, ...state });
@@ -618,7 +624,7 @@ const DOTNET_SUMMARIES = {
 type DotnetTask = keyof typeof DOTNET_SUMMARIES;
 const isDotnetTask = (kind: string): kind is DotnetTask => kind in DOTNET_SUMMARIES;
 
-/** The latest build of each folder: its channel may still deliver output after its result (see `executeBuild`). */
+/** The latest build of each folder, by its `pathKey`: its channel may still deliver output after its result (see `executeBuild`). */
 const currentBuilds = new Map<string, RequestId>();
 
 /** Streams one backend build into the Build tool window until it finishes. */
@@ -640,12 +646,12 @@ async function executeBuild(
   const taskId = taskIdOf(place);
   const cancel = () => backend.cancel(request);
   const ownsBuild = () => read(root).request === request;
-  currentBuilds.set(root, request);
+  currentBuilds.set(pathKey(root), request);
   // Tauri delivers a channel message over 8 KiB through an async fetch and holds the later ones back
   // to keep their order, so output can still arrive after the command's result. It belongs to this
   // build until another build (or a launch build) takes the window; messages and progress are complete
   // in the result by then.
-  const accepts = () => currentBuilds.get(root) === request;
+  const accepts = () => currentBuilds.get(pathKey(root)) === request;
   let finished = false;
   await maybeEditorService()
     ?.saveAll()
@@ -779,7 +785,7 @@ function elsewhere(place: string | null): string | undefined {
   return tx`In ${ref}`;
 }
 
-const noticeKey = (place: string | null) => (place === null ? "build-finished" : `build-finished:${place}`);
+const noticeKey = (place: string | null) => (place === null ? "build-finished" : `build-finished:${pathKey(place)}`);
 
 /** A failed build's errors with a place in code, for the status bar's news. */
 function buildProblems(messages: readonly BuildMessage[]) {
@@ -803,16 +809,18 @@ export interface LaunchBuildFollower {
  * commands it runs in the launch's console (`report`), and, when no other build is running,
  * its whole output in the Build tool window, which opens per Settings › Compiler like any
  * before-launch build. Cancelling cancels `request`, which stops the build and the launch.
+ * `builtIn`: the worktree it is built in, `null` for the project.
  */
 export function followLaunchBuild(
   request: RequestId,
   title: string,
   report?: (text: string, kind?: "system" | "stderr") => void,
+  builtIn: string | null = null,
 ): LaunchBuildFollower {
   const taskId = `launch-build:${request}`;
   const cancel = () => backend.cancel(request);
-  // A launch is built in the project's own folder: its classes are resolved there.
-  const root = projectRoot();
+  const place = builtIn === null ? null : placeOf(builtIn);
+  const root = place ?? projectRoot();
   let owned = false;
   let done = false;
   const ownsBuild = () => owned && read(root).request === request;
@@ -831,10 +839,10 @@ export function followLaunchBuild(
   const take = () => {
     if (owned || isBuilding(root)) return;
     owned = true;
-    currentBuilds.delete(root);
-    if (root === workRoot()) showBuildOf(root);
+    currentBuilds.delete(pathKey(root));
+    if (samePath(root, workRoot())) showBuildOf(root);
     const { files } = read(root);
-    write(root, { ...INITIAL, root, by: YOU, request, kind: "build", title, status: "running", files });
+    write(root, { ...INITIAL, root, place, by: YOU, request, kind: "build", title, status: "running", files });
     setContext(BUILD_LAST_STATUS, null);
     syncRunning();
     beginMark(root, false);
@@ -927,6 +935,7 @@ export function resetBuildRun() {
   parked.clear();
   followed = null;
   setContext(BUILD_RUNNING, false);
+  setContext(BUILD_RUNNING_IN, "");
   setContext(BUILD_LAST_STATUS, null);
   useBuildRun.setState(INITIAL);
 }

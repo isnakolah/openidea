@@ -1,6 +1,7 @@
 import type { RunConfig } from "@/platform/ipc";
 import type { DebugServiceSession } from "@/workbench/contributions";
-import { stopSession, useRun, waitForExit, type RunSession, isLive } from "./store";
+import { stopRun } from "./processes";
+import { useRun, waitForExit, type RunSession, isLive } from "./store";
 
 /** One execution: a Run process and its attached debuggers, or a direct debug launch. */
 export interface ServiceSession {
@@ -91,7 +92,7 @@ export async function stopServiceSessions(sessions: readonly ServiceSession[]): 
     if (run) {
       // Detaching a live JVM republishes its JDWP port and can trigger another attachment.
       // oxlint-disable-next-line no-await-in-loop -- stop the owning Run before any root of this process is detached
-      await stopSession(run.id);
+      await stopRun(run);
       // oxlint-disable-next-line no-await-in-loop -- wait for the process to exit before detaching; a still-live JVM must not be detached or JDWP can reattach
       await waitForExit([run.id]);
       if (useRun.getState().sessions.some((s) => s.id === run.id && running(s))) {
@@ -109,5 +110,5 @@ export async function stopServiceSessions(sessions: readonly ServiceSession[]): 
     for (const [id, run] of runs) if (run.runId === processId) runs.delete(id);
   }
   // oxlint-disable-next-line no-await-in-loop -- leftover runs are stopped after every group was torn down and `runs` pruned; sequential stops keep lifecycle transitions and output ordered
-  for (const run of runs.values()) await stopSession(run.id);
+  for (const run of runs.values()) await stopRun(run);
 }

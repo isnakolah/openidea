@@ -4,17 +4,20 @@
  */
 import { useEffect, useState } from "react";
 import { executeActionQuietly, getAction } from "@/platform/actions";
-import type { RunOwner } from "@/platform/ipc";
+import type { RunId, RunInfo, RunOwner } from "@/platform/ipc";
 import { basename, samePath } from "@/platform/project";
 import { fuzzyMatch } from "@/ui";
 import { placeOfRoot, type WorkPlace } from "@/workbench/contributions";
 import { ownerOf, type Placed, type PlacedSession } from "./owner";
+import { worktreeAt } from "./places";
 import type { RunProcess } from "./processes";
 
 /** A start that waits at a limit, as `factory.starts.follow` tells it. */
 interface WaitingRun {
   /** Lets it start now; `null` when an older host cannot. */
   id: string | null;
+  /** The limit it waits at can be passed once: memory can, money and an open question can not. */
+  passable: boolean;
   /** Its configuration, else its command. */
   name: string;
   yours: boolean;
@@ -41,6 +44,8 @@ export interface PlacedRun {
   /** What runs; `null` for a start that has no process here to give it up with. */
   process: RunProcess | null;
   waiting: WaitingRun | null;
+  /** The host's id of your start that waits and has no process here: Do Not Start gives it up. */
+  giveUp: RunId | null;
   waits: boolean;
   place: WorkPlace | null;
   /** "CRT-733", or the project's branch. */
@@ -87,6 +92,8 @@ export function placedRuns(
   waiting: readonly WaitingRun[],
   places: readonly WorkPlace[],
   current: WorkPlace | null,
+  /** What the host says runs and waits. */
+  hosts: readonly RunInfo[] = [],
 ): PlacedRun[] {
   const project = places.find((p) => p.isProject) ?? (current?.isProject ? current : null);
   const isHere = (place: WorkPlace | null) => place !== null && place.id === current?.id;
@@ -107,6 +114,7 @@ export function placedRuns(
         configId: process.configId,
         process,
         waiting: start,
+        giveUp: null,
         waits: start !== null || (process.status as string) === "waiting",
         place,
         ref: place ? refOf(place) : root ? basename(root) : "",
@@ -115,6 +123,19 @@ export function placedRuns(
         port: port ?? null,
       };
     });
+  // Those a tab here shows are given up with it.
+  const shown = new Set(processes.flatMap((p) => (p.session && p.session.runId !== null ? [p.session.runId] : [])));
+  const inLine = hosts.filter((r) => !r.running && !shown.has(r.id) && (!r.owner || r.owner.kind === "you"));
+  const hostOf = ({ yours, name, task }: WaitingRun, place: WorkPlace | null): RunId | null => {
+    if (!yours) return null;
+    const root = place && worktreeAt(place.root);
+    const unknown = task !== null && !place;
+    const same = inLine.filter((r) => r.name === name && (unknown || worktreeAt(r.root) === root));
+    // Two of one name in a place nobody knows here: neither is given up for the other.
+    if (!same[0] || (unknown && same.length > 1)) return null;
+    inLine.splice(inLine.indexOf(same[0]), 1);
+    return same[0].id;
+  };
   const starts = left.map((start, i): PlacedRun => {
     const place = start.task === null ? project : (places.find((p) => p.task === start.task) ?? null);
     return {
@@ -123,6 +144,7 @@ export function placedRuns(
       configId: null,
       process: null,
       waiting: start,
+      giveUp: hostOf(start, place),
       waits: true,
       place,
       ref: place ? refOf(place) : (start.taskName ?? ""),

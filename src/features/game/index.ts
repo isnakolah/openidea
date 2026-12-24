@@ -90,6 +90,7 @@ export function activate() {
           : null,
       keepAlive: true,
       singleton: true,
+      keepsState: true,
       onClose: () => void stopGame().catch(() => {}),
     }),
     registerAgentSide({

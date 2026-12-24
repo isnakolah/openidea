@@ -11,7 +11,22 @@ import type {
   TaskDetail,
 } from "@/platform/ipc";
 import type { Clip, ClipCheck } from "./clip";
-import type { View } from "./source";
+import type { PlaceState, View } from "./source";
+
+/** What a task is called: by the key of its Jira issue, else by its number. */
+export function nameOfTask(task: number, { detail, factory }: Pick<PlaceState, "detail" | "factory">): string {
+  const cards = [...(detail ? [detail.card] : []), ...(factory?.cards ?? []), ...(factory?.setAside ?? [])];
+  const card = cards.find((c) => c.id === task);
+  const external = card?.external;
+  return card?.ticket ?? (external?.provider.toLowerCase() === "jira" ? external.label : `#${task}`);
+}
+
+/** "CRT-733 Refuse orders after closing"; a title that starts with the name is enough. */
+export function titleOfTask(detail: TaskDetail): string {
+  const { card } = detail;
+  const name = nameOfTask(card.id, { detail, factory: null });
+  return card.title.startsWith(name) ? card.title : `${name} ${card.title}`;
+}
 
 export interface CandidateClip {
   candidate: Candidate;

@@ -21,6 +21,7 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
 import { _emitEditorEvent } from "@/editor/api";
 import { useProject } from "@/platform/project";
 import {
+  publishWorkPlaces,
   provideEditorService,
   provideNotificationService,
   provideToolWindowService,
@@ -304,6 +305,49 @@ describe("Rerun Automatically", () => {
     await wait();
     expect(ipc.runStart.mock.calls.map(([c]) => c.id).sort()).toEqual(["pytest:a", "pytest:b"]);
     expect(useRun.getState().activeSession).toBe(third);
+  });
+
+  describe("in a worktree", () => {
+    const TREE = "/p.worktrees/CRT-733";
+    const place = { ref: "", title: "", branch: null, order: 0 };
+    beforeEach(async () => {
+      publishWorkPlaces({
+        factory: true,
+        tab: "project",
+        places: [
+          { ...place, id: "project", root: "/p", task: null, isProject: true },
+          { ...place, id: "task:52", root: TREE, task: 52, isProject: false },
+        ],
+      });
+      // Both keep a tab.
+      useRun.setState((s) => ({ sessions: s.sessions.map((x) => ({ ...x, pinned: true })) }));
+      const there = (await startRun(config(), undefined, undefined, { prepared: true, place: TREE }))!.id;
+      finish();
+      toggleAutoRerun(there);
+      ipc.runStart.mockClear();
+      await wait(10);
+    });
+    afterEach(() => publishWorkPlaces({ factory: false, tab: null, places: [] }));
+    const places = () => (ipc.runStart.mock.calls as unknown[][]).map((call) => call[1] ?? null);
+
+    it("a save runs the tests of its own place only", async () => {
+      save(`${TREE}/test_a.py`);
+      await wait();
+      expect(places()).toEqual([TREE]);
+      finish();
+      save();
+      await wait();
+      expect(places()).toEqual([TREE, null]);
+    });
+
+    it("the project's run of the same configuration is not in the way", async () => {
+      useRun.setState((s) => ({
+        sessions: s.sessions.map((x) => (x.id === id ? { ...x, status: "running" as const, runId: 9 } : x)),
+      }));
+      save(`${TREE}/test_a.py`);
+      await wait();
+      expect(places()).toEqual([TREE]);
+    });
   });
 
   it("drops the toggle when another configuration takes the tab", async () => {

@@ -19,7 +19,7 @@ import { gameNative } from "./native";
 import { Bar, CandidateChip, Checks, Where } from "./parts";
 import { Picture } from "./Picture";
 import { middleOf, type Place } from "./pins";
-import { checksOn, current, playerOf, watchedOf, type Watched } from "./place";
+import { checksOn, current, nameOfTask, playerOf, watchedOf, type Watched } from "./place";
 import { ask, errorText, usePlace } from "./source";
 import { playVersion, rewind, setSizeSource, setSpeed, shot, useGame } from "./store";
 import { Track } from "./Track";
@@ -270,7 +270,7 @@ export function PlayView({ versions }: { versions?: boolean }) {
         {trial ? (
           <span className={styles.roomy}>
             <Chip selected title={tx("A copy only for you: nobody works in it.")}>
-              {tx`Yours to try, from #${trial.task}`}
+              {tx`Yours to try, from ${nameOfTask(trial.task, { detail, factory })}`}
             </Chip>
           </span>
         ) : watching && testing && candidate ? (

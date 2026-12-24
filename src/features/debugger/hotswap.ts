@@ -32,6 +32,7 @@ import {
   onBuildCompleted,
   type BuildCompletedEvent,
 } from "@/workbench/contributions";
+import { worktreeOf } from "./java";
 import { isLive, selectFrame, selectSession, useDebug, type DebugSession } from "./state";
 import { tx } from "@/platform/i18n";
 import type { MenuItem } from "@/ui/Menu";
@@ -251,7 +252,11 @@ export async function reloadChangedClasses(
       }
       // One build per target: jdtls builds the workspace java-debug follows; java-analyzer
       // sessions build their own module with the IDE's Java build.
-      const targets = new Map<string, { module: string; test: boolean; analyzer: boolean; outputDirs: string[] }>();
+      const targets = new Map<
+        string,
+        { module: string; test: boolean; analyzer: boolean; outputDirs: string[]; place: string | null }
+      >();
+      const root = useProject.getState().project?.root ?? "";
       for (const s of sessions) {
         // Attached Tomcat sessions have no rerunnable launch. The update already built each
         // deployment and knows exactly which outputs belong to this configuration.
@@ -268,8 +273,8 @@ export async function reloadChangedClasses(
           targets.set(
             key,
             analyzer
-              ? { ...analyzer, analyzer: true }
-              : { module: s.launch?.cwd ?? "", test: false, analyzer: false, outputDirs: [] },
+              ? { ...analyzer, analyzer: true, place: worktreeOf(s.runConfig, root) }
+              : { module: s.launch?.cwd ?? "", test: false, analyzer: false, outputDirs: [], place: null },
           );
       }
       for (const target of targets.values()) {
@@ -304,6 +309,8 @@ export async function reloadChangedClasses(
             const follower = followLaunchBuild(
               request,
               tx`Build before launch: ${basename(target.module) || target.module}`,
+              undefined,
+              target.place,
             );
             // oxlint-disable-next-line no-await-in-loop -- builds run one target at a time against the shared activeBuild/cancel state and UI context; cancellation aborts the whole reload
             const info = await resolveJavaLaunch(target.module, target.test, "make", request, follower);

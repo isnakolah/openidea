@@ -18,7 +18,8 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
 }));
 
 import type { RunConfig, RunId } from "@/platform/ipc";
-import { registerRunExecutor, runExecutors } from "@/workbench/contributions";
+import { useProject } from "@/platform/project";
+import { provideNotificationService, registerRunExecutor, runExecutors } from "@/workbench/contributions";
 import { runWithExecutor } from "./executors";
 import { onRunExited, resetRuns, useRun } from "./store";
 
@@ -75,6 +76,35 @@ describe("run executors", () => {
     expect(session.config).toEqual(narrowed);
     expect(session.baseConfig).toEqual(config);
     dispose();
+  });
+
+  it("starts nothing in a worktree, and says where it works", async () => {
+    ipc.runStart.mockClear();
+    const notify = vi.fn();
+    provideNotificationService({ notify });
+    useProject.setState({ project: { root: "/w/orders", name: "orders" } as never });
+    const prepare = vi.fn(async (c: RunConfig) => ({ launch: c, finished: () => {} }));
+    const dispose = registerRunExecutor({
+      id: "coverage",
+      label: (n) => `Run '${n}' with Coverage`,
+      icon: "run",
+      action: "coverage.run",
+      supports: () => true,
+      prepare,
+    });
+    await runWithExecutor(config, "coverage", undefined, "/w/orders.worktrees/CRT-733");
+    expect(prepare).not.toHaveBeenCalled();
+    expect(ipc.runStart).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        title: "Run 'cargo test' with Coverage works only in the project, not in CRT-733",
+        body: "Run it in the project, or open that folder as a project.",
+      }),
+    );
+    await runWithExecutor(config, "coverage", undefined, null);
+    expect(ipc.runStart).toHaveBeenCalledOnce();
+    dispose();
+    useProject.setState({ project: null });
   });
 
   it("does nothing when the executor declines", async () => {

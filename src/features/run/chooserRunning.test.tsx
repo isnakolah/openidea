@@ -1,9 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 vi.mock("@/platform/ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/platform/ipc")>()),
   isTauri: () => false,
+}));
+
+vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tauri-apps/api/core")>()),
+  Channel: class {
+    onmessage: ((m: unknown) => void) | null = null;
+  },
 }));
 
 const tests = vi.hoisted(() => ({ counts: null as { done: number; failed: number; total: number } | null }));
@@ -16,14 +23,20 @@ import { registerAction } from "@/platform/actions";
 import { commands, type RunConfig, type RunOwner } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import {
+  provideNotificationService,
   provideToolWindowService,
+  registerRunExecutor,
   publishWorkPlaces,
   registerPlaceItems,
   useDebugRunSessions,
   type WorkPlace,
 } from "@/workbench/contributions";
 import { ConfigChooserOverlay } from "./ConfigChooser";
+import { useHostRuns } from "./places";
+import { RunningItem } from "./RunningItem";
+import { RunWidget } from "./RunWidget";
 import { resetRuns, useRun, type RunSession } from "./store";
+import { currentShownRun } from "./top";
 
 const config = (id: string, name: string): RunConfig => ({
   id,
@@ -150,10 +163,14 @@ describe("with a factory", () => {
     ({ id, config: of, runId: Number(id.slice(1)), status: "running", startedAt, root, owner, port }) as RunSession;
   let offs: (() => void)[] = [];
   const done = vi.fn();
+  const notify = vi.fn();
   const action = (id: string) => offs.push(registerAction({ id, title: id, run: ({ arg }) => done(id, arg) }));
 
   beforeEach(() => {
     done.mockReset();
+    notify.mockReset();
+    provideNotificationService({ notify });
+    useHostRuns.setState({ runs: [] });
     offs = [];
     useProject.setState({ project: { root: PROJECT, name: "orders" } as never });
     publishWorkPlaces({ factory: true, tab: here.id, places: [project, here] });
@@ -206,6 +223,7 @@ describe("with a factory", () => {
     render(<ConfigChooserOverlay />);
     fireEvent.click(screen.getByRole("button", { name: "Stop All of Yours" }));
     expect(stopped.mock.calls.map(([id]) => id).sort()).toEqual([1, 2]);
+    expect(notify.mock.calls.map(([n]) => n.title)).toEqual(["2 of yours are stopped. The team's go on."]);
     stopped.mockRestore();
   });
 
@@ -227,6 +245,164 @@ describe("with a factory", () => {
     fireEvent.keyDown(search(), { key: "Enter" });
     expect(useRun.getState()).toMatchObject({ activeSession: "s3", topId: api.id, chooserOpen: false });
     expect(show).toHaveBeenCalledWith("run", true);
+  });
+
+  it("puts the run that is clicked in the title bar, in its own place", () => {
+    provideToolWindowService({ show: vi.fn() } as never);
+    useRun.setState({ place: TREE });
+    render(<ConfigChooserOverlay />);
+    fireEvent.click(runs()[2]!);
+    // The same configuration runs in CRT-733 too: Stop is about the project's now.
+    expect(useRun.getState()).toMatchObject({ topId: api.id, topPlace: null, activeSession: "s2" });
+    expect(currentShownRun()).toEqual({ id: api.id, place: null, run: "run:s2" });
+  });
+
+  it("opens on the first run from the count beside the run control", () => {
+    useRun.setState({ chooserAtRuns: true });
+    render(<ConfigChooserOverlay />);
+    expect(runs()[0]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("names the place and who is told on Stop, and says it once", () => {
+    const stopped = vi.spyOn(commands, "runStop").mockResolvedValue({ status: "ok", data: null });
+    render(<ConfigChooserOverlay />);
+    expect(within(runs()[2]!).getByRole("button", { name: "Stop Orders API in orders" })).toBeInTheDocument();
+    fireEvent.click(within(runs()[0]!).getByRole("button", { name: "Stop Orders API in CRT-733, the Tester is told" }));
+    expect(stopped).toHaveBeenCalledExactlyOnceWith(3);
+    expect(notify.mock.calls.map(([n]) => n.title)).toEqual(["Orders API in CRT-733 is stopped. The Tester is told."]);
+    stopped.mockRestore();
+  });
+
+  it("puts the clicked one of two runs of a configuration in the title bar, and Stop stops that one", () => {
+    const stopped = vi.spyOn(commands, "runStop").mockResolvedValue({ status: "ok", data: null });
+    provideToolWindowService({ show: vi.fn() } as never);
+    const twice = { ...api, allowParallel: true };
+    useRun.setState({
+      configs: [twice, web],
+      place: TREE,
+      sessions: [run("s1", twice, TREE, you, minutes(30), 5001), run("s2", twice, TREE, you, minutes(5), 5002)],
+    });
+    render(
+      <>
+        <RunningItem />
+        <RunWidget />
+        <ConfigChooserOverlay />
+      </>,
+    );
+    const bar = () => screen.getByRole("group", { name: "Run" });
+    // Nothing was picked: the newest.
+    expect(within(bar()).getByRole("button", { name: /started by you 5 min ago/ })).toBeInTheDocument();
+    fireEvent.click(runs()[1]!);
+    expect(within(bar()).getByRole("button", { name: /started by you 30 min ago/ })).toBeInTheDocument();
+    expect(within(bar()).getByText(":5001")).toBeInTheDocument();
+    // The other one is counted beside it.
+    expect(screen.getByText("+1")).toBeInTheDocument();
+    fireEvent.click(within(bar()).getByRole("button", { name: "Stop Orders API in CRT-733" }));
+    expect(stopped).toHaveBeenCalledExactlyOnceWith(1);
+    // Once it is gone the other one is shown.
+    act(() => useRun.setState((s) => ({ sessions: s.sessions.filter((x) => x.id !== "s1") })));
+    expect(within(bar()).getByRole("button", { name: /started by you 5 min ago/ })).toBeInTheDocument();
+    stopped.mockRestore();
+  });
+
+  it.each(["Show Console", "Take Over"])("gives a run of another window its tab before %s", async (what) => {
+    const show = vi.fn();
+    provideToolWindowService({ show } as never);
+    const ok = (data: unknown) => ({ status: "ok", data }) as never;
+    const take = vi.spyOn(commands, "runTakeOver").mockResolvedValue(ok({ owner: { ...you, taken: true } }));
+    const host = {
+      id: 9,
+      configId: web.id,
+      name: web.name,
+      pid: 1,
+      running: true,
+      pty: false,
+      root: TREE,
+      owner: tester,
+      startedMs: minutes(0),
+    };
+    useHostRuns.setState({ runs: [host] });
+    const attach = vi
+      .spyOn(commands, "runAttach")
+      .mockResolvedValue({ status: "ok", data: { info: host, config: web, buffered: [] } } as never);
+    render(<ConfigChooserOverlay />);
+    fireEvent.keyDown(search(), { key: "Home" });
+    fireEvent.keyDown(search(), { key: "ArrowRight" });
+    const menu = screen.getAllByRole("menuitem").map((el) => el.textContent);
+    expect(menu).toEqual(expect.arrayContaining(["Show Console", "Rerun", "Take Over", "Stop"]));
+    fireEvent.click(screen.getByRole("menuitem", { name: what }));
+    const tabs = () => useRun.getState().sessions.filter((s) => s.config.id === web.id && s.root === TREE);
+    if (what === "Show Console") {
+      await vi.waitFor(() => expect(show).toHaveBeenCalledWith("run", true));
+      expect(tabs()).toMatchObject([{ id: useRun.getState().activeSession, runId: 9, owner: tester }]);
+    } else {
+      await vi.waitFor(() => expect(tabs()[0]?.owner?.taken).toBe(true));
+      expect(take).toHaveBeenCalledExactlyOnceWith(9);
+    }
+    expect(attach).toHaveBeenCalledExactlyOnceWith(9, expect.anything());
+    expect(tabs()).toHaveLength(1);
+    for (const mock of [attach, take]) mock.mockRestore();
+  });
+
+  it("turns off what works only in the project, and says so", () => {
+    offs.push(
+      registerRunExecutor({
+        id: "coverage",
+        label: (n) => `Run '${n}' with Coverage`,
+        icon: "run",
+        action: "run.coverage",
+        supports: () => true,
+        prepare: async () => null,
+      }),
+    );
+    useRun.setState({ sessions: [], place: TREE });
+    render(<ConfigChooserOverlay />);
+    fireEvent.keyDown(search(), { key: "ArrowRight" });
+    const item = screen.getByRole("menuitem", { name: "Run 'Orders API' with Coverage" });
+    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(item).toHaveAttribute("title", "Run 'Orders API' with Coverage works only in the project, not in CRT-733");
+  });
+
+  it("gives up a start of yours that has no tab here, and offers to pass only what can be passed", async () => {
+    offs.push(
+      registerAction({
+        id: "factory.starts.follow",
+        title: "follow",
+        run: ({ arg }) =>
+          (arg as { changed: (told: unknown) => void }).changed({
+            why: null,
+            starts: [
+              {
+                id: "w1",
+                passable: false,
+                name: "Order Tests",
+                yours: true,
+                task: 52,
+                taskName: "CRT-733",
+                role: null,
+                who: "",
+              },
+            ],
+          }),
+      }),
+    );
+    const inLine = { id: 11, configId: "dotnet:tests", name: "Order Tests", pid: null, running: false, pty: false };
+    useHostRuns.setState({
+      runs: [
+        { ...inLine, id: 10, root: PROJECT, owner: you },
+        { ...inLine, root: TREE, owner: you },
+      ],
+    });
+    const stopped = vi.spyOn(commands, "runStop").mockResolvedValue({ status: "ok", data: null });
+    render(<ConfigChooserOverlay />);
+    const row = (await screen.findByText("Order Tests")).closest<HTMLElement>("[role='option']")!;
+    expect(within(row).queryByRole("button", { name: "Start Now" })).not.toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "Do Not Start Order Tests" }));
+    await vi.waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Order Tests will not start." })),
+    );
+    expect(stopped).toHaveBeenCalledExactlyOnceWith(11);
+    stopped.mockRestore();
   });
 
   it("offers to take a run over, to go to its task, and all of today's menu", () => {
@@ -277,6 +453,7 @@ describe("with a factory", () => {
             starts: [
               {
                 id: "w1",
+                passable: true,
                 name: "Order Tests",
                 yours: false,
                 task: 52,

@@ -1418,6 +1418,50 @@ describe("build feature", () => {
       await act(async () => fake.resolve(result([], true)));
     });
 
+    it("marks the worktree a launch is built in, and leaves the project's build alone", () => {
+      act(showProject);
+      const follower = followLaunchBuild(45 as never, "Build before launch: App", undefined, TREE);
+      follower.onEvent({ kind: "started", system: "maven", title: "App" });
+      expect(getContext()).toMatchObject({ "build.running": false, "build.runningIn": TREE });
+      follower.onEvent({ kind: "message", message: err(`${TREE}/app/A.java`, 3) });
+      act(() => follower.finish("failed"));
+      expect(markOf(TREE)).toMatchObject({ result: "failed", problems: [{ file: "app/A.java" }] });
+      expect(markOf("/p")).toBeNull();
+      expect(useBuildRun.getState().status).toBeNull();
+      expect(getContext()["build.runningIn"]).toBe("");
+      act(show52);
+      expect(useBuildRun.getState()).toMatchObject({ root: TREE, place: TREE, status: "failed" });
+    });
+
+    it("keeps one build for a Windows worktree, however its folder is spelled", async () => {
+      const spelled = "C:\\orders.worktrees\\CRT-733";
+      const other = "c:/orders.worktrees/CRT-733";
+      useProject.setState({ project: { root: "C:/orders", name: "orders" } as never });
+      act(() =>
+        publishWorkPlaces({
+          factory: true,
+          tab: "project",
+          places: [
+            { ...project, root: "C:/orders" },
+            { ...task, root: other },
+          ],
+        }),
+      );
+      const build = startBuild("build", null, false, null, null, spelled);
+      await act(async () => {});
+      expect(getContext()["build.runningIn"]).toBe(other.toLowerCase());
+      // The same folder is being built already.
+      void startBuild("build", null, false, null, null, other);
+      await act(async () => {});
+      expect(fake.calls).toHaveLength(1);
+      await act(async () => {
+        fake.resolve(result([err(`${other}/A.java`, 30)], false));
+        await build;
+      });
+      expect(markOf(other)).toMatchObject({ result: "failed", problems: [{ file: "A.java" }] });
+      expect(markOf(spelled)).toEqual(markOf(other));
+    });
+
     it("builds two places at once and shows the one of the open tab", async () => {
       const first = fake;
       const inTask = startBuild("build", null, false, null, null, TREE);
@@ -1486,7 +1530,7 @@ describe("build feature", () => {
           <BuildTitleItem />
         </>,
       );
-      expect(screen.getByText("Failed at 15:04, in CRT-733, built by the Builder")).toBeInTheDocument();
+      expect(screen.getByText("Failed at 15:04, built by the Builder")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "2 errors, built at 15:04 by the Builder" }));
       fireEvent.click(await screen.findByRole("menuitem", { name: /No member 'First'.*File\.cs:31/ }));
       expect(openFile).toHaveBeenCalledWith(

@@ -14,6 +14,7 @@ const native = vi.hoisted(() => ({
 vi.mock("./native", () => ({ gameNative: native }));
 
 import { GameEditor } from "./GameEditor";
+import { nameOfTask, titleOfTask } from "./place";
 import { usePlace, type GameSource } from "./source";
 import { playVersion, runAgentTool, runGame, stopGame, useGame } from "./store";
 
@@ -106,6 +107,28 @@ it("says what is being tried, and which one the person plays", async () => {
     await playVersion(trial);
   });
   expect(screen.getByText("Yours to try, from #3")).toBeTruthy();
+});
+
+it("calls a task by the key of its Jira issue, wherever its card is known", async () => {
+  const keyed = { ...detail.card, ticket: "CRT-733", title: "Refuse orders" };
+  const name = (over: Partial<Parameters<typeof nameOfTask>[1]>) =>
+    nameOfTask(3, { detail: null, factory: null, ...over });
+  expect(name({ detail: { ...detail, card: keyed } })).toBe("CRT-733");
+  expect(name({ factory: { cards: [keyed], setAside: [] } as never })).toBe("CRT-733");
+  expect(name({ factory: { cards: [], setAside: [keyed] } as never })).toBe("CRT-733");
+  expect(name({})).toBe("#3");
+  expect(titleOfTask({ ...detail, card: keyed })).toBe("CRT-733 Refuse orders");
+  const twice = { ...keyed, title: "CRT-733: Refuse orders" };
+  expect(titleOfTask({ ...detail, card: twice })).toBe("CRT-733: Refuse orders");
+
+  const known = { ...detail, card: keyed };
+  at(async () => []);
+  usePlace.setState((s) => ({ detail: known, source: { ...s.source, task: async () => known } }));
+  render(<GameEditor input={{} as EditorInput} />);
+  await act(async () => {
+    await playVersion(trial);
+  });
+  expect(screen.getByText("Yours to try, from CRT-733")).toBeTruthy();
 });
 
 it("says that nothing is finished yet, before the project has a game of its own", async () => {

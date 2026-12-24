@@ -5,6 +5,7 @@ const ipc = vi.hoisted(() => ({
   runStart: vi.fn(),
   runStop: vi.fn(async () => ({ status: "ok", data: null })),
   runPlaceList: vi.fn(),
+  runAttach: vi.fn(),
   javaResolveLaunch: vi.fn(),
   javaDebugAdapter: vi.fn(async () => ({ status: "ok", data: "java-debug" })),
   cancelRequest: vi.fn(async () => ({ status: "ok", data: null })),
@@ -36,6 +37,7 @@ import {
   provideNotificationService,
   provideToolWindowService,
   publishWorkPlaces,
+  registerLaunchBuildFollower,
   type ToolWindowService,
 } from "@/workbench/contributions";
 import {
@@ -56,9 +58,10 @@ import {
   toggleBuildFirst,
   useHostRuns,
 } from "./places";
-import { doNotStart, isWaiting } from "./processes";
+import { doNotStart, isWaiting, runProcesses } from "./processes";
 import {
   followSessions,
+  onRunExited,
   prepareLaunch,
   resetRuns,
   setBeforeLaunchRunner,
@@ -275,8 +278,13 @@ describe("a start in a worktree", () => {
         hints: [],
       },
     }));
+    const follow = vi.fn(() => ({ onEvent: () => {}, finish: () => {} }));
+    const off = registerLaunchBuildFollower(follow as never);
     await startRun(java, undefined, undefined, { place: LATE });
     await startRun(java, undefined, undefined, { place: null });
+    off();
+    // The Build window and the hammer show each build where it is made.
+    expect(follow.mock.calls.map((call: unknown[]) => call[3])).toEqual([LATE, null]);
     expect(ipc.javaResolveLaunch.mock.calls.map(([module]) => module)).toEqual([`${LATE}/app`, "app"]);
     expect(ipc.runStart.mock.calls[0]).toEqual([
       expect.objectContaining({ args: ["-cp", `${LATE}/app/target/classes`, "orders.Main"], module: `${LATE}/app` }),
@@ -284,6 +292,22 @@ describe("a start in a worktree", () => {
       expect.anything(),
       expect.any(Number),
     ]);
+  });
+
+  it("reruns a run of another window in a tab of its own, where it ran", async () => {
+    const host = info({ id: 9, root: LATE, owner: tester });
+    ipc.runAttach.mockResolvedValue({ status: "ok", data: { info: host, config: api, buffered: [] } });
+    ipc.runStop.mockImplementationOnce(async () => {
+      onRunExited(9, 0);
+      return { status: "ok", data: null };
+    });
+    const [away] = runProcesses([], [], {}, false, new Set(), [host]);
+    away!.rerun!();
+    await vi.waitFor(() => expect(ipc.runStart).toHaveBeenCalledOnce());
+    expect(ipc.runAttach).toHaveBeenCalledExactlyOnceWith(9, expect.anything());
+    expect(ipc.runStop).toHaveBeenCalledExactlyOnceWith(9);
+    expect(ipc.runStart.mock.calls[0]!.slice(0, 2)).toEqual([expect.objectContaining({ id: api.id }), LATE]);
+    expect(useRun.getState().sessions).toHaveLength(1);
   });
 
   it("does not stop a run of another place for the debugger", async () => {

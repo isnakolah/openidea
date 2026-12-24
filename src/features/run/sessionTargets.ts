@@ -11,11 +11,19 @@ export function selectedTarget(
   debug: DebugRunSession[],
   /** The configuration about to run: only its own instance (its Flutter device) is a target. */
   instance?: RunConfig,
+  /** The run that was picked (`Shown.run`): the target while it goes on, else the newest is. */
+  picked?: string | null,
 ) {
   const candidates = [
     ...runs
-      .filter((s) => isLive(s) && s.config.id === selectedId && (!instance || sameRunInstance(s.config, instance)))
+      .filter(
+        (s) =>
+          isLive(s) &&
+          s.config.id === selectedId &&
+          (!instance || sameRunInstance(s.config, instance) || picked === `run:${s.id}`),
+      )
       .map((s) => ({
+        key: `run:${s.id}`,
         name: s.config.name,
         startedAt: s.startedAt,
         debug: false,
@@ -30,11 +38,11 @@ export function selectedTarget(
         (s) =>
           s.configId != null &&
           s.configId === selectedId &&
-          (!instance || !s.config || sameRunInstance(s.config, instance)),
+          (!instance || !s.config || sameRunInstance(s.config, instance) || picked === `debug:${s.id}`),
       )
-      .map((s) => ({ ...s, debug: true })),
+      .map((s) => ({ ...s, key: `debug:${s.id}`, debug: true })),
   ];
-  return candidates.sort((a, b) => b.startedAt - a.startedAt)[0] ?? null;
+  return candidates.find((c) => c.key === picked) ?? candidates.sort((a, b) => b.startedAt - a.startedAt)[0] ?? null;
 }
 
 export function compoundTargets(config: RunConfig | undefined, runs: RunSession[], debug: DebugRunSession[]) {

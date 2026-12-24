@@ -17,10 +17,11 @@ import {
 import { showContextMenu } from "@/ui";
 import { buildTomcatArtifact, syncTomcatOutputs } from "./tomcat";
 import { runUpdateBuild, updateBuildError } from "./buildUpdate";
-import { rerunConfig, startRun, stopSession, useRun, waitForExit, type RunSession } from "./store";
+import { placeOfConfig, withModuleIn, type Place } from "./places";
+import { placeOfSession, rerunConfig, startRun, stopSession, useRun, waitForExit, type RunSession } from "./store";
 import { isUpdatable, updateAllowed, type UpdateMode } from "./updatePolicies";
 
-export type UpdateSession = Pick<RunSession, "id" | "config"> & { debug?: DebugServiceSession };
+export type UpdateSession = Pick<RunSession, "id" | "config" | "root"> & { debug?: DebugServiceSession };
 export const useApplicationUpdates = create<{ ids: ReadonlySet<string> }>(() => ({ ids: new Set() }));
 const updatingConfigs = new Set<string>();
 
@@ -44,8 +45,8 @@ function params(session: UpdateSession): RunConfig["params"] {
   return useRun.getState().configs.find((c) => c.id === session.config.id)?.params ?? session.config.params;
 }
 
-async function updateSpringBoot(config: RunConfig, mode: UpdateMode, debugging: boolean) {
-  const module = await resolveJavaModule(config);
+async function updateSpringBoot(config: RunConfig, place: Place, mode: UpdateMode, debugging: boolean) {
+  const module = await resolveJavaModule(await withModuleIn(config, place));
   const parsed = parseJavaArgs(config.args);
   if (!parsed.mainClass) throw new Error(tx("The Spring Boot configuration has no main class"));
   const request = nextRequestId();
@@ -54,7 +55,7 @@ async function updateSpringBoot(config: RunConfig, mode: UpdateMode, debugging: 
     parsed.classpath === "test",
     mode === "classes" ? "make" : "noBuild",
     request,
-    followLaunchBuild(request, tx`Build before launch: ${config.name}`),
+    followLaunchBuild(request, tx`Build before launch: ${config.name}`, undefined, place),
     // HotSwap reloads what the Java language server compiles.
     debugging,
     parsed.classpath === "runtime",
@@ -129,7 +130,9 @@ export async function updateApplication(
       setContext("run.savingForUpdate", false);
     }
     if (session.config.kind === "spring-boot") {
-      await updateSpringBoot(session.config, mode, debugging);
+      // A debug session's configuration was moved to its place, a run knows its own.
+      const place = session.debug ? placeOfConfig(session.config) : placeOfSession(session);
+      await updateSpringBoot(session.config, place, mode, debugging);
     } else {
       // Synced: the deployment has the new outputs, but the WAR it was exploded from is older.
       const synced = mode !== "redeploy" && (await syncTomcatOutputs(session.config, mode === "resources"));

@@ -107,14 +107,12 @@ describe("the sentence of a mark", () => {
     );
   });
 
-  it("says in the window where it was", () => {
+  it("says in the window how it went; the place stands before it", () => {
     const build = { status: "failed", endedMs: at(15, 4), by: builder, share: null } as const;
-    expect(windowSentence(build, "CRT-733")).toBe("Failed at 15:04, in CRT-733, built by the Builder");
-    expect(windowSentence({ ...build, by: YOU }, null)).toBe("Failed at 15:04, built by you");
-    expect(windowSentence({ ...build, status: "success" }, "CRT-733")).toBe(
-      "Built at 15:04, in CRT-733, by the Builder",
-    );
-    expect(windowSentence({ ...build, status: "cancelled" }, null)).toBe("Stopped");
+    expect(windowSentence(build)).toBe("Failed at 15:04, built by the Builder");
+    expect(windowSentence({ ...build, by: YOU })).toBe("Failed at 15:04, built by you");
+    expect(windowSentence({ ...build, status: "success" })).toBe("Built at 15:04 by the Builder");
+    expect(windowSentence({ ...build, status: "cancelled" })).toBe("Stopped");
   });
 
   it("gives the hammer a sign only for what is certain", () => {

@@ -20,7 +20,11 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
     onmessage: ((m: unknown) => void) | null = null;
   },
 }));
-vi.mock("./dialogs", () => ({ confirmRerun: vi.fn(async () => true), confirmTerminate: vi.fn(async () => true) }));
+vi.mock("./dialogs", () => ({
+  confirmRerun: vi.fn(async () => true),
+  confirmTerminate: vi.fn(async () => true),
+  RunDialogsOverlay: () => null,
+}));
 
 import { executeActionOrThrow } from "@/platform/actions";
 import { setContext } from "@/platform/context";

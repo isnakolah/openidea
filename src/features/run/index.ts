@@ -126,7 +126,7 @@ import {
   worktreeAt,
   type Place,
 } from "./places";
-import { doNotStart, isWaiting } from "./processes";
+import { isWaiting, stopAway, stopRun } from "./processes";
 import { packageBinsRunAnything, watchPackageBinsChanges } from "./packageBins";
 import { runConfigsRunAnything } from "./runAnything";
 import { commandLinesRunAnything } from "./commandLines";
@@ -208,7 +208,6 @@ import {
   placeOfSession,
   debugRefusedIn,
   refusedIn,
-  stopWithoutTab,
   selectConfig,
   selectedConfig,
   startRun,
@@ -300,10 +299,10 @@ async function runSelected(arg?: unknown) {
   const config = shownConfig();
   if (config === CURRENT_FILE) return runCurrentFile(false);
   if (!config) {
-    useRun.setState({ chooserOpen: true, chooserMode: "run" });
+    useRun.setState({ chooserOpen: true, chooserMode: "run", chooserAtRuns: false });
     return;
   }
-  const { place } = currentShownRun();
+  const { place, run } = currentShownRun();
   // As in IDEA, Run starts another instance of a configuration that allows multiple instances;
   // otherwise it restarts the running one.
   const target = config.allowParallel
@@ -313,6 +312,7 @@ async function runSelected(arg?: unknown) {
         useRun.getState().sessions.filter((s) => placeOfSession(s) === place),
         useDebugRunSessions.getState().sessions.filter((s) => placeOfConfig(s.config) === place),
         config,
+        run,
       );
   if (target) {
     target.rerun?.();
@@ -489,7 +489,7 @@ async function debugSelected(arg?: unknown) {
   const config = shownConfig();
   if (config === CURRENT_FILE) return runCurrentFile(true);
   if (!config) {
-    useRun.setState({ chooserOpen: true, chooserMode: "debug" });
+    useRun.setState({ chooserOpen: true, chooserMode: "debug", chooserAtRuns: false });
     return;
   }
   await debugConfig(config, [], undefined, useWorkPlaces.getState().factory ? currentShownRun().place : undefined);
@@ -631,7 +631,7 @@ function stopAction() {
   if (ctx.toolWindowFocus && ctx.activeToolWindow === "run") {
     const active = running.find((s) => s.id === useRun.getState().activeSession);
     if (active) {
-      void stopSession(active.id);
+      void stopRun(active);
       return;
     }
   }
@@ -641,13 +641,13 @@ function stopAction() {
       label: nameInPlace(s.config.name, placeOfSession(s)),
       verbatim: true,
       icon: "run",
-      run: () => (isWaiting(s, useHostRuns.getState().runs) ? doNotStart(s) : void stopSession(s.id)),
+      run: () => void stopRun(s),
     })),
     ...awayRuns(useHostRuns.getState().runs, useRun.getState().sessions).map((r): MenuItem => ({
       label: nameInPlace(r.name, worktreeAt(r.root)),
       verbatim: true,
       icon: "run",
-      run: () => void stopWithoutTab(r.id),
+      run: () => stopAway(r),
     })),
     ...menuGroupItems("stopProcess", { paths: [] }),
     // The build running in the Build window (Build Project, a CMake build configuration).
@@ -1266,7 +1266,12 @@ export function activate(): () => void {
             return;
           }
           await ensureConfigs();
-          useRun.setState({ chooserOpen: true, chooserMode: arg === "select" ? "select" : "run" });
+          // "runs" only selects too, from the first of what runs.
+          useRun.setState({
+            chooserOpen: true,
+            chooserMode: arg === "select" || arg === "runs" ? "select" : "run",
+            chooserAtRuns: arg === "runs",
+          });
         },
       },
       {
@@ -1282,7 +1287,7 @@ export function activate(): () => void {
             return;
           }
           await ensureConfigs();
-          useRun.setState({ chooserOpen: true, chooserMode: "debug" });
+          useRun.setState({ chooserOpen: true, chooserMode: "debug", chooserAtRuns: false });
         },
       },
       {
@@ -1765,10 +1770,12 @@ export function activate(): () => void {
           }
           const target = config !== undefined ? configFromArg(config) : selectedConfig();
           if (!target) {
-            useRun.setState({ chooserOpen: true, chooserMode: "run" });
+            useRun.setState({ chooserOpen: true, chooserMode: "run", chooserAtRuns: false });
             return;
           }
-          await runWithExecutor(target, executor);
+          // The selected one starts where the title bar says it does.
+          const place = config === undefined ? currentShownRun().place : undefined;
+          await runWithExecutor(target, executor, undefined, place);
         },
       },
       {

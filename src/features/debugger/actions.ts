@@ -57,6 +57,7 @@ import {
   javaAttachConfig,
   javaLaunchConfig,
   jvmAttachDebuggerReady,
+  worktreeOf,
 } from "./java";
 import { cancelHotSwapBuild, reloadChangedClasses } from "./hotswap";
 import { refreshMemory, useMemory } from "./memory/memoryState";
@@ -444,7 +445,7 @@ async function startJavaConfig(config: RunConfig, root: string, origin: RunConfi
           request,
           signal,
           report,
-          build: followLaunchBuild(request, tx`Build before launch: ${config.name}`, report),
+          build: followLaunchBuild(request, tx`Build before launch: ${config.name}`, report, worktreeOf(config, root)),
           saveAll: async () => {
             await maybeEditorService()?.saveAll();
           },

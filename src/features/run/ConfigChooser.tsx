@@ -55,10 +55,12 @@ import {
   togglePinned,
   useRun,
 } from "./store";
-import { showRunConsole, useRunProcesses, type RunProcess } from "./processes";
-import { putOnTop, useShownConfigId } from "./top";
+import { executorRefusal } from "./executors";
+import { useHostRuns } from "./places";
+import { placeOfProcess, showOutput, useRunProcesses, type RunProcess } from "./processes";
+import { putOnTop, shownKey, useShownRun } from "./top";
 import { matchesRun, placedRuns, useWaitingStarts, type PlacedRun } from "./placed";
-import { placedMenu, PlacedRuns, showOutput } from "./PlacedRuns";
+import { placedMenu, PlacedRuns } from "./PlacedRuns";
 import { ProcessRow, processMenu, useMinuteClock } from "./ProcessRow";
 import controlStyles from "./RunControl.module.css";
 import styles from "./Run.module.css";
@@ -311,12 +313,19 @@ function ConfigChooser() {
   const runTargets = useWorkflowSettings((s) => s.runTargets);
   const executors = useRunExecutors((s) => s.executors);
   const processes = useRunProcesses();
-  const shownId = useShownConfigId();
+  const shown = useShownRun();
+  const shownId = shown.id;
+  const onTop = shownKey(processes, shown);
+  const atRuns = useRun((s) => s.chooserAtRuns);
+  const runPlace = useRun((s) => s.place);
+  // "Start in …" is about the open tab's place; what the title bar shows may run in another one.
+  const chosenId = placed && shown.place !== runPlace ? selectedId : shownId;
+  const hosts = useHostRuns((s) => s.runs);
   const now = useMinuteClock();
   const [query, setQuery] = useState("");
   const waiting = useWaitingStarts(placed, place);
   const runs = placed
-    ? placedRuns(processes, waiting?.starts ?? [], places, place).filter((r) => matchesRun(r, query))
+    ? placedRuns(processes, waiting?.starts ?? [], places, place, hosts).filter((r) => matchesRun(r, query))
     : [];
   const short =
     placed && !pinned.length && cmakeChooserConfigs(configs).length < MAX_RECENT && !configs.some(isCMakeProjectConfig);
@@ -347,11 +356,12 @@ function ConfigChooser() {
   const rows: Row[] = [...runs.map((run): Row => ({ type: "run", key: run.key, run })), ...listed];
   const isSection = (r: Row) => r.type === "section" || r.type === "running" || r.type === "nothing";
   const [active, setActiveRow] = useState(() => {
+    if (atRuns && runs[0]) return { index: 0, key: runs[0].key };
     const index = rows.findIndex(
       (r) =>
-        (r.type === "config" && r.config.id === (placed ? shownId : selectedId)) ||
-        (r.type === "run" && r.run.here && r.run.configId !== null && r.run.configId === shownId) ||
-        (r.type === "process" && r.process.configId !== null && r.process.configId === shownId) ||
+        (r.type === "config" && r.config.id === (placed ? chosenId : selectedId)) ||
+        (r.type === "run" && r.key === onTop) ||
+        (r.type === "process" && r.key === onTop) ||
         (r.type === "current" && selectedId === CURRENT_FILE),
     );
     return { index, key: rows[index]?.key ?? null };
@@ -419,15 +429,15 @@ function ConfigChooser() {
       return;
     }
     if (row.type === "process") {
-      const { configId, session, rerun } = row.process;
+      const { configId, session, away, rerun } = row.process;
       const known = configId !== null && configs.some((c) => c.id === configId);
       // A running one comes to the top as it is, without restarting; the selection stays for the next run.
-      if (known) putOnTop(configId);
+      if (known) putOnTop(configId, { run: row.process.key });
       if (how === "edit" && known) void executeAction("run.editConfigs", configId);
       else if (how === "run") rerun?.();
       else if (how === "debug" && known) void executeAction("run.debug");
       // Nothing to select (a command an agent ran): its output is what there is to see.
-      else if (!known && session) showRunConsole(session.id);
+      else if (!known && (session || away !== undefined)) showOutput(row.process);
       return;
     }
     if (row.type !== "config") return;
@@ -446,7 +456,8 @@ function ConfigChooser() {
       return;
     }
     const known = configId !== null && configs.some((c) => c.id === configId);
-    if (known) putOnTop(configId);
+    // Stop in the title bar is about the run that was clicked, whatever else runs of its configuration.
+    if (known) putOnTop(configId, { at: placeOfProcess(process), run: process.key });
     if (how === "edit" && known) void executeAction("run.editConfigs", configId);
     else if (how === "run") process.rerun?.();
     else if (how === "debug" && process.session) debugSession(process.session.id);
@@ -528,16 +539,22 @@ function ConfigChooser() {
       // Run with Coverage, Profile…: their actions run the selected configuration.
       ...runExecutors(executors)
         .filter((e) => e.supports(c))
-        .map((e): MenuItem => ({
-          label: e.label(c.name),
-          verbatim: true,
-          icon: e.icon,
-          run: () => {
-            close();
-            selectConfig(c.id);
-            void executeAction(e.action);
-          },
-        })),
+        .map((e): MenuItem => {
+          const label = e.label(c.name);
+          const refusal = placed ? executorRefusal(label, c, runPlace) : null;
+          return {
+            label,
+            verbatim: true,
+            icon: e.icon,
+            disabled: refusal !== null,
+            hint: refusal ?? undefined,
+            run: () => {
+              close();
+              selectConfig(c.id);
+              void executeAction(e.action);
+            },
+          };
+        }),
       { kind: "header", label: "Configuration" },
       { label: "Edit…", icon: "edit", run: () => activate(row, "edit") },
       pinItem(c),
@@ -578,7 +595,7 @@ function ConfigChooser() {
     if (items.length) setMenu({ name: run.ref ? `${run.name} · ${run.ref}` : run.name, anchor: at, items });
   };
   const chosen = (id: string): ReactNode =>
-    placed && id === shownId ? (
+    placed && id === chosenId ? (
       <>
         <Icon name="check" size={14} label={tx("Chosen")} className={styles.chooserCheck} />
         <span className={styles.chooserPush} />
@@ -636,7 +653,7 @@ function ConfigChooser() {
           runs={runs}
           why={waiting?.why ?? null}
           now={now}
-          shownId={shownId}
+          shownKey={onTop}
           active={clamped < runs.length ? clamped : -1}
           settled={waiting !== null}
           onActive={setActive}
@@ -711,7 +728,7 @@ function ConfigChooser() {
                 <ProcessRow
                   process={process}
                   now={now}
-                  selected={process.configId !== null && process.configId === shownId}
+                  selected={process.key === onTop}
                   onClose={close}
                   onMore={process.session || process.configId ? (at) => openProcessMenu(process, at) : undefined}
                 />
@@ -805,8 +822,8 @@ function ConfigChooser() {
                 <span
                   className={clsx(
                     styles.chooserName,
-                    c.id === (placed ? shownId : selectedId) && styles.chooserSelected,
-                    placed && c.id === shownId && styles.chooserChosen,
+                    c.id === (placed ? chosenId : selectedId) && styles.chooserSelected,
+                    placed && c.id === chosenId && styles.chooserChosen,
                   )}
                   title={name}
                 >

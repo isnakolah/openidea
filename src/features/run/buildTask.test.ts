@@ -7,6 +7,7 @@ let dispose: (() => void) | undefined;
 afterEach(async () => {
   dispose?.();
   setContext("build.running", false);
+  setContext("build.runningIn", "");
   setContext("build.lastStatus", null);
   // A build left unanswered by its test is dropped, as when the Build tool window is reset.
   await new Promise((resolve) => setTimeout(resolve, 10));
@@ -120,6 +121,31 @@ describe("before-launch build results", () => {
     setContext("build.running", false);
     await new Promise((resolve) => setTimeout(resolve, 10));
     void buildTask("build.buildModule", {});
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the line of a worktree while another place is shown, and drops it when its build was reset", async () => {
+    const TREE = "/w/orders.worktrees/CRT-733";
+    const run = vi.fn(() => {
+      setContext("build.running", true);
+      setContext("build.runningIn", TREE);
+      return new Promise<void>(() => {});
+    });
+    dispose = registerAction({ id: "build.buildModule", title: "Build", run });
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+    void buildTask("build.buildModule", { place: TREE });
+    await tick();
+    // The project's tab comes to the front: nothing is built there.
+    setContext("build.running", false);
+    await tick();
+    void buildTask("build.buildModule", { place: TREE });
+    await tick();
+    expect(run).toHaveBeenCalledTimes(1);
+    // The window was reset: what comes later does not wait for it.
+    setContext("build.runningIn", "");
+    await tick();
+    void buildTask("build.buildModule", { place: TREE });
+    await tick();
     expect(run).toHaveBeenCalledTimes(2);
   });
 
