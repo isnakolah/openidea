@@ -302,7 +302,13 @@ export function WriteBox({
           {hint}
         </span>
         {improving && improving.own !== null && !busy && (
-          <WordButton label="Undo Improve" tip="Put your own words back" onClick={improving.putBack} />
+          <IconButton
+            icon="undo"
+            title="Undo Improve"
+            data-tooltip-focus=""
+            onClick={improving.putBack}
+            {...tooltipAttrs("Undo Improve: your own words come back")}
+          />
         )}
         {docked && adding}
         {improves && improving && (

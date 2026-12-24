@@ -267,6 +267,15 @@
   white-space: nowrap;
 }
 
+/* In a sentence it goes to the next line in one piece; only a name longer than a line is broken. */
+p .whole {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+
 /* A reference with its brackets and stops. WebKit breaks a line beside a button even where nothing wraps. */
 .unit {
   display: inline-block;

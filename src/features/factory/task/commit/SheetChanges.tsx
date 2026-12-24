@@ -32,7 +32,7 @@ import { useRead, type Loaded } from "../proof";
 import { diffOf, ItemsDiff, Reading, useNarrow, type Side } from "./FilesDiff";
 import * as moves from "./moves";
 import { ReasonBar, type BarAct } from "./ReasonBar";
-import { longWhy, reasonOf, tooLargeText } from "./reasons";
+import { longWhy, reasonOf, titleOf, tooLargeText } from "./reasons";
 import {
   askedFile,
   counterOf,
@@ -333,8 +333,8 @@ function Why({ detail, row, question, canMove, pushed, busy, onMove }: WhyProps)
     <ReasonBar
       of={`${group}:${row.path}:${question?.id ?? ""}`}
       reason={reason}
-      title={question ? <LinkedText>{question.question}</LinkedText> : tx(reason.title)}
-      name={question ? withNames(inOneVoice(question.question)) : tx(reason.title)}
+      title={question ? <LinkedText>{question.question}</LinkedText> : titleOf(row, reason)}
+      name={question ? withNames(inOneVoice(question.question)) : titleOf(row, reason)}
       acts={acts}
       waits={waits}
       busy={busy}

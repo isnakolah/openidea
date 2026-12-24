@@ -70,6 +70,7 @@ describe("the header", () => {
 /** Where the word of a state is part of a text or names a column, whose head has the mark. */
 const WORDS_ALONE = [
   "board/Board.tsx",
+  "board/standupView.ts",
   "place/rows.ts",
   "setup/plan/PlanBoard.tsx",
   "shared/TaskStatus.tsx",

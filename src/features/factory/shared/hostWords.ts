@@ -421,9 +421,14 @@ function say(text: string): string | null {
   );
 }
 
+/** The host calls the limit "CPU" in its record and its questions, and the pages call it the processor. */
+const CPU = /(^|\b(?:Raise|limits:.*?) )CPU(?= (?:passed \d|reached its limit|is at \d|needs at least|from ))/;
+
 /** A text of the board in the person's language, if the factory itself said it; else as it is. */
 export function worded(text: string): string {
-  if (useI18n.getState().locale === "en" || !/[A-Za-z]/.test(text)) return text;
+  if (useI18n.getState().locale === "en")
+    return text.replace(CPU, (_, start) => `${start}${start ? "p" : "P"}rocessor`);
+  if (!/[A-Za-z]/.test(text)) return text;
   const { known } = reader();
   const before = known.get(text);
   if (before !== undefined) return before;
@@ -437,6 +442,14 @@ export function worded(text: string): string {
 export function wordedAs(kind: "found" | "skillNote" | "proposal", text: string): string {
   const said = worded(text);
   return said !== text || useI18n.getState().locale === "en" ? said : (wordOf(kind, text) ?? text);
+}
+
+/** What an access lets somebody do: "Edit", "run". One the factory does not know stays as it is written. */
+export function wordedAction(action: string): string {
+  if (useI18n.getState().locale === "en") return action;
+  const said = wordOf("action", lowerFirst(action));
+  if (said === null) return action;
+  return action === lowerFirst(action) ? said : said.charAt(0).toUpperCase() + said.slice(1);
 }
 
 /** Sentences that follow each other, each as `worded` says it. */

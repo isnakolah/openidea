@@ -35,7 +35,7 @@ import {
 import { isFixed } from "../board/model";
 import { holderOf, isRunning } from "../place/rows";
 import { liveOf } from "../place/views";
-import { begun, clockOrDay, duration, money, useNow, when } from "../shared/format";
+import { begun, clock, clockOrDay, daysAgo, duration, money, useNow, when, whenShort } from "../shared/format";
 import { withoutName } from "../shared/names";
 import { NeedsYou } from "../shared/NeedsYou";
 import { needsOf, type Need } from "../shared/needs";
@@ -46,7 +46,7 @@ import { taskOfTicket } from "../shared/ticketSummary";
 import { nameOfWork, openWork, takeOff, takeOffLabel, workOn } from "../shared/ticketWork";
 import { TaskRef } from "../shared/ui";
 import { useFactory } from "../store";
-import { showTab as showActivity } from "./activityState";
+import { placesOf, showTab as showActivity, writeToJira } from "./activityState";
 import { sheetLine } from "./commit/sheet";
 import { flowsFailed, flowsLine, flowsOf } from "./flows";
 import { FoundWork, type FoundItem, type FoundKind } from "./FoundWork";
@@ -66,7 +66,7 @@ import { openTaskSubView, useTaskSubViews, type TaskSubView, type TaskSubViewAt 
 import { moveTicketTo, openEndpoint, openProjectFile, openTicket, ticketTitle } from "./ticket";
 import { ago, jiraTime, relationOf } from "./ticketModel";
 import { short, tokensOf, turnsOf } from "./usage";
-import { sizeOf, useWork } from "./workSoFar";
+import { changeOf, useWork } from "./workSoFar";
 import { readWorkAgain, useWorkHistory, useWorkLines } from "./workHistory";
 import styles from "./Details.module.css";
 
@@ -159,12 +159,15 @@ function NowWith({ detail, factory, asks }: { detail: TaskDetail; factory: Facto
       </>
     );
   if (card.state === "done") return nobody(tx("Nobody, it is done"));
+  // Between the Builder and the Tester the Committer has it.
+  const sorts = factory.members.find((m) => m.role === "committer" && m.task === card.id && m.state === "working");
   const holder =
-    card.state === "review"
+    sorts ??
+    (card.state === "review"
       ? factory.members.find((m) => m.role === "reviewer" && m.task === card.id)
       : isRunning(card)
         ? holderOf(factory, card)
-        : undefined;
+        : undefined);
   if (holder?.task !== card.id) return nobody(card.state === "review" ? tx("Its reviewers") : tx("Nobody yet"));
   const word = <CountText value={tx(ROLE_WORDS[holder.role])} />;
   return (
@@ -261,20 +264,17 @@ function Standing({
 
 // ------------------------------------------------------------------------------------ the work
 
-interface Part {
+interface WorkRow {
   text: string;
   run?: (() => void) | undefined;
   tip?: string | undefined;
-}
-
-interface WorkRow extends Part {
   id: string;
   label: string;
   mark: Mark;
   /** A name of Git's, as it is written. */
   code?: boolean;
-  /** Stand beside it and open something of their own. */
-  more?: readonly Part[];
+  /** What stands beside it. */
+  more?: string;
   menu?: ((button: HTMLElement) => void) | undefined;
 }
 
@@ -317,17 +317,7 @@ function Work({ row }: { row: WorkRow }) {
               {words}
             </span>
           )}
-          {more?.map((part) =>
-            part.run ? (
-              <Link key={part.text} run={part.run} className={styles.beside}>
-                {part.text}
-              </Link>
-            ) : (
-              <span key={part.text} className={styles.beside}>
-                {part.text}
-              </span>
-            ),
-          )}
+          {more && <span className={styles.beside}>{more}</span>}
         </span>
       </span>
     </li>
@@ -352,20 +342,18 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[]): WorkRow[] {
 
   const branch = pr?.source ?? workspace.branch;
   const made = currentCandidate(detail);
-  const changed = made ?? (soFar && sizeOf(soFar));
+  const changed = changeOf(detail, soFar);
 
   const commits = (): Omit<WorkRow, "id" | "label"> => {
-    const [first, ...rest] = sheetLine(sheet).map(({ text, open }) => ({
-      text,
-      ...opens("changes", open === null ? undefined : { path: open }),
-    }));
-    if (first && sheet) {
+    const line = sheetLine(sheet);
+    if (line && sheet) {
       const waits = sheet.state === "asks" || sheet.state === "heldBack";
       const busy = sheet.state === "sorting" || sheet.adding.length > 0;
       return {
-        ...first,
         mark: waits ? "you" : busy ? "now" : sheet.commits.length ? "ok" : "none",
-        more: rest,
+        text: line.text,
+        tip: line.text,
+        ...opens("changes", line.open === null ? undefined : { path: line.open }),
       };
     }
     // A try from before commits were sorted is one commit.
@@ -423,9 +411,7 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[]): WorkRow[] {
       text: String(pr.id),
       tip: [pullRequestLine(pr, tx), pr.title].filter(Boolean).join("\n"),
       // In one line only how it was voted; its comments are in the tooltip and in the activity.
-      more: [
-        { text: pullRequestState({ ...pr, threads: 0, approvals: pr.state === "merged" ? 0 : pr.approvals }, tx) },
-      ],
+      more: pullRequestState({ ...pr, threads: 0, approvals: pr.state === "merged" ? 0 : pr.approvals }, tx),
       ...url(pr.url),
     };
   };
@@ -474,7 +460,7 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[]): WorkRow[] {
       label: tx("Changes"),
       ...(changed && changed.files > 0
         ? {
-            mark: made ? ("ok" as const) : ("now" as const),
+            mark: made && sheet?.state !== "sorting" ? ("ok" as const) : ("now" as const),
             text:
               changed.files === 1
                 ? tx`1 file, +${changed.added} −${changed.removed}`
@@ -821,10 +807,13 @@ function InJira({
   ticket,
   dossier,
   movable,
+  onComment,
 }: {
   page: PageOf;
   ticket: string;
   dossier: JiraDossier | null;
+  /** Goes to the box for a comment in Jira; `null` where this page has none for it. */
+  onComment: (() => void) | null;
   /** Jira can be read, so the ticket is where it says. */
   movable: boolean;
 }) {
@@ -865,19 +854,30 @@ function InJira({
     <section aria-label={tx("In Jira")}>
       <Heading
         right={
-          address ? (
-            <Link
-              className={styles.key}
-              label={tx("Open in Jira")}
-              tip={tx("Open in Jira")}
-              run={() => void openExternalUrl(address)}
-            >
-              {ticket}
-              <Icon name="external-link" size={12} />
-            </Link>
-          ) : (
-            <span className={styles.key}>{ticket}</span>
-          )
+          <span className={styles.ofTicket}>
+            {onComment && (
+              <IconButton
+                icon="toolwindow-comments"
+                size="small"
+                iconSize={14}
+                title={tx`Comment on ${ticket} in Jira, as you`}
+                onClick={onComment}
+              />
+            )}
+            {address ? (
+              <Link
+                className={styles.key}
+                label={tx("Open in Jira")}
+                tip={tx("Open in Jira")}
+                run={() => void openExternalUrl(address)}
+              >
+                {ticket}
+                <Icon name="external-link" size={12} />
+              </Link>
+            ) : (
+              <span className={styles.key}>{ticket}</span>
+            )}
+          </span>
         }
       >
         {tx("In Jira")}
@@ -1054,7 +1054,7 @@ function Around({
 
 // ------------------------------------------------------------------------------------ history
 
-/** One line each: what happened and when. Who did it is in the tooltip, and in the activity. */
+/** Two lines each at most: what happened and when. Who did it is in the tooltip, and in the activity. */
 function History({
   lines,
   count,
@@ -1069,6 +1069,11 @@ function History({
 }) {
   const tx = useTx();
   if (lines.length === 0 && !missing) return null;
+  const last = lines.slice(0, LAST);
+  // Days that are all the same tell nothing in each line: they are said once, and the lines have the time.
+  const [newest] = last;
+  const ago = newest ? daysAgo(newest.atMs) : 0;
+  const past = ago > 0 && last.every((l) => daysAgo(l.atMs) === ago);
   return (
     <section aria-label={tx("History")}>
       <Heading
@@ -1081,12 +1086,13 @@ function History({
         }
       >
         {tx("History")}
+        {past && <small>{whenShort(newest!.atMs)}</small>}
       </Heading>
       {missing && (
         <p className={styles.missing}>{tx("Jira can't be read right now. Its part of the history is missing.")}</p>
       )}
       <ol className={styles.history}>
-        {lines.slice(0, LAST).map((line) => (
+        {last.map((line) => (
           <li
             key={line.id}
             {...mo(`details:history:${line.id}`, "row")}
@@ -1102,9 +1108,9 @@ function History({
               {line.icon}
             </span>
             <span className={styles.told}>
-              <HistoryWords line={line} />
+              <HistoryWords line={line.brief ? { ...line, text: line.brief } : line} />
             </span>
-            <time dateTime={new Date(line.atMs).toISOString()}>{clockOrDay(line.atMs)}</time>
+            <time dateTime={new Date(line.atMs).toISOString()}>{past ? clock(line.atMs) : clockOrDay(line.atMs)}</time>
           </li>
         ))}
       </ol>
@@ -1200,6 +1206,12 @@ export function Details({ page, over, onClose }: { page: PageOf; over: boolean; 
     showActivity(idOf(page), "history");
   };
 
+  const comment = () => {
+    if (over) onClose();
+    writeToJira(idOf(page));
+  };
+  const inJira = page.kind !== "review" && !isFixed(factory) && placesOf(page, detail ?? undefined).includes("jira");
+
   return (
     <aside
       ref={root}
@@ -1230,7 +1242,15 @@ export function Details({ page, over, onClose }: { page: PageOf; over: boolean; 
         ) : (
           page.kind === "ticket" && <TicketFound ticket={page.key} card={page.card} factory={factory} />
         )}
-        {key && <InJira page={page} ticket={key} dossier={dossier} movable={!read.failed} />}
+        {key && (
+          <InJira
+            page={page}
+            ticket={key}
+            dossier={dossier}
+            movable={!read.failed}
+            onComment={inJira ? comment : null}
+          />
+        )}
         <Linked page={page} dossier={dossier} factory={factory} />
         {page.kind === "ticket" && <Around ticket={page.key} dossier={dossier} factory={factory} />}
         <History lines={lines} count={count} missing={jiraState === "missing"} onAll={showAll} />

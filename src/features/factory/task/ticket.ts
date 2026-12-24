@@ -81,6 +81,20 @@ export async function moveTicketTo(key: string, to: string): Promise<void> {
   }
 }
 
+/** The ticket the person stopped following is theirs to follow again; its card comes back where it was. */
+export async function follow(key: string, task: number): Promise<void> {
+  try {
+    await factoryClient().ticketWatch(key, true);
+  } catch (e) {
+    return refused(tx`You don't follow ${key}`, e);
+  }
+  // Jira may have moved it since.
+  if (await act({ type: "takeBack", task }))
+    await factoryClient()
+      .refreshSources(null)
+      .catch(() => undefined);
+}
+
 /** Takes the person off the ticket's watchers in Jira, and its card off the board. The open page stays. */
 export async function stopFollowing(key: string, task: number): Promise<void> {
   try {
@@ -89,24 +103,12 @@ export async function stopFollowing(key: string, task: number): Promise<void> {
     return refused(tx`You still follow ${key}`, e);
   }
   if (!(await act({ type: "setAside", task, reason: tx("You no longer follow it.") }))) return;
-  const follow = async () => {
-    try {
-      await factoryClient().ticketWatch(key, true);
-    } catch (e) {
-      return refused(tx`You don't follow ${key}`, e);
-    }
-    // It comes back where it was; Jira may have moved it since.
-    if (await act({ type: "takeBack", task }))
-      await factoryClient()
-        .refreshSources(null)
-        .catch(() => undefined);
-  };
   notifications().notify({
     level: "info",
     title: tx`You no longer follow ${key}.`,
     userInitiated: true,
     system: false,
-    actions: [{ label: tx("Undo"), undo: true, run: () => void follow() }],
+    actions: [{ label: tx("Undo"), undo: true, run: () => void follow(key, task) }],
   });
 }
 

@@ -4,7 +4,18 @@ import type { OwnWork, TaskCard } from "@/platform/ipc";
 import { card, tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
 import { linkTo } from "./mentions";
-import { aboutTask, nameOf, namesTask, taskName, taskTitle, titleBeside, useTaskName, withNames } from "./names";
+import {
+  aboutTask,
+  namedOnce,
+  nameOf,
+  namesTask,
+  plainNames,
+  taskName,
+  taskTitle,
+  titleBeside,
+  useTaskName,
+  withNames,
+} from "./names";
 
 const mirror = (key: string): NonNullable<TaskCard["mirror"]> => ({
   kind: "assigned",
@@ -215,4 +226,29 @@ it("finds a task in a text by its number or its ticket, and nothing that only be
   useFactory.setState({ factory: { ...f, cards: [{ ...card(5), ticket: "ORD-73" }] } });
   for (const text of ["Look at #5.", "ORD-73 is ready", "(ord-73)"]) expect(namesTask(text, 5)).toBe(true);
   for (const text of ["#52", "ORD-733", "fix/ORD-73-late", ""]) expect(namesTask(text, 5)).toBe(false);
+});
+
+describe("one thing under its key and its number", () => {
+  it.each([
+    ["Ida Holm commented on ORD-733; it is on #52.", "Ida Holm commented on ORD-733."],
+    ["ORD-733 was raised, which is on #52, so it goes first.", "ORD-733 was raised, so it goes first."],
+    ["Look at ORD-733 and it is now on task #52", "Look at ORD-733"],
+    // Another task, or one that was not named right before, is said.
+    ["ORD-733 waits; it is on #53.", "ORD-733 waits; it is on #53."],
+    ["ORD-733 blocks ORD-900; it is on #52.", "ORD-733 blocks ORD-900; it is on ORD-733."],
+    ["ORD-733 is late; it is on #52 that we wait.", "ORD-733 is late; it is on ORD-733 that we wait."],
+  ])("says it once in “%s”", (text, said) => {
+    expect(withNames(text, factory)).toBe(said);
+    expect(withNames(namedOnce(text, factory), factory)).toBe(said);
+  });
+
+  it("changes nothing without a factory", () =>
+    expect(namedOnce("ORD-733; it is on #52.", null)).toBe("ORD-733; it is on #52."));
+});
+
+it("has no marks of code or bold where only plain words are shown", () => {
+  expect(plainNames("Add `opensAt` to **#52** and `POST /orders`?", factory)).toBe(
+    "Add opensAt to ORD-733 and POST /orders?",
+  );
+  expect(plainNames("a ` alone stays", null)).toBe("a ` alone stays");
 });

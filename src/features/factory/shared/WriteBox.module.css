@@ -226,3 +226,16 @@
     box-shadow: 0 8px 0 var(--bg-app);
   }
 }
+
+/* No room for both: where it goes stands over what can be done. */
+@container task-tab (max-width: 320px) {
+  .docked > .tools {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 28px;
+  }
+
+  .docked > .tools > :first-child {
+    flex: 1 1 100%;
+  }
+}

@@ -58,6 +58,17 @@ describe("the list of sentences", () => {
   });
 });
 
+it("calls the processor in English as the pages do, and leaves what somebody wrote", () => {
+  const says = (text: string) => worded(text);
+  expect(says("CPU reached its limit: 4 cores of 4 cores. Nothing new starts")).toMatch(/^Processor reached/);
+  expect(says("CPU needs at least one core")).toBe("Processor needs at least one core");
+  expect(says("Raise CPU from 4 cores to 8 cores")).toBe("Raise processor from 4 cores to 8 cores");
+  expect(says("Lead changed the limits: spend from $40 to $60, CPU from 4 cores to 8 cores")).toContain(
+    ", processor from 4 cores",
+  );
+  expect(says("The CPU graph from Monday is wrong")).toBe("The CPU graph from Monday is wrong");
+});
+
 describe("in Chinese", () => {
   beforeEach(async () => void (await setLocale("zh")));
 

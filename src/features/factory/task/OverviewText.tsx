@@ -13,11 +13,12 @@ import { useSendKey, useSendKeyName } from "../shared/sendKey";
 import { CodeText, LinkedText, voiceOf } from "../shared/ui";
 import { act, setDraft, useFactory } from "../store";
 import { useKnownTicket } from "./jira";
-import { overviewLines, talkOf, type LineGo, type Said, type ShownLine } from "./overviewLines";
+import { overviewLines, shownTalk, talkOf, type LineGo, type Said, type ShownLine } from "./overviewLines";
 import { closeOverviewForm, openOverviewForm, overviewDraft, useOverviewForm } from "./overviewState";
 import { keyOf, type PageOf } from "./pageOf";
 import { openTaskSubView, useTaskSubViews } from "./taskViews";
-import { handOver, stopFollowing } from "./ticket";
+import { lostFocus } from "./review";
+import { follow, handOver, stopFollowing } from "./ticket";
 import styles from "./OverviewText.module.css";
 
 const TONES: readonly [tone: OverviewTone, label: string][] = [
@@ -26,8 +27,6 @@ const TONES: readonly [tone: OverviewTone, label: string][] = [
   ["detailed", "More Detail"],
 ];
 
-/** So many of the last messages about the overview stay under it. */
-const SHOWN = 4;
 /** The host writes the lines and the answer to the wish for them in one go. */
 const SAME_MS = 1000;
 
@@ -62,11 +61,14 @@ function Line({ line, at, children }: { line: ShownLine; at: number; children: R
 
 function Talk({
   said,
+  shown,
   task,
   undo,
   undone,
 }: {
   said: readonly Said[];
+  /** The last of it. */
+  shown: readonly Said[];
   task: number;
   /** Puts the wording before the last answer back, while that can be done. */
   undo: (() => void) | null;
@@ -74,7 +76,6 @@ function Talk({
   undone: string | null;
 }) {
   const tx = useTx();
-  const shown = said.slice(-SHOWN);
   const before = said[said.length - shown.length - 1];
   const last = shown.at(-1);
   return (
@@ -95,6 +96,7 @@ function Talk({
           <div
             key={m.id}
             className={styles.said}
+            data-said={m.id}
             {...mo(`overview:said:${m.id}`, m.writing ? "fade" : mine ? "row" : "say", m.writing ? {} : { from })}
           >
             <b>{tx(voiceOf(m.by))}</b>
@@ -214,24 +216,38 @@ function useOff(factory: FactorySnapshot | null | undefined): string | null {
   return lead(factory) ? null : tx("The team has no Lead who could reword it.");
 }
 
-/** What the person does with a ticket the team has no part in. */
-function TicketStep({ card, fixed }: { card: TaskCard; fixed: boolean }) {
+/** What the person does with a ticket the team has no part in. `left`: they no longer follow it. */
+function TicketStep({ card, left, fixed }: { card: TaskCard; left: boolean; fixed: boolean }) {
   const tx = useTx();
   const [busy, setBusy] = useState(false);
+  // It is one button for both, so that the keyboard stays with it.
+  const button = useRef<HTMLButtonElement>(null);
+  const was = useRef(left);
+  useEffect(() => {
+    // The notification with Undo went away, and the keyboard with it.
+    if (was.current !== left && lostFocus(button.current)) button.current?.focus({ preventScroll: true });
+    was.current = left;
+  }, [left]);
   const { mirror } = card;
   if (!mirror || mirror.gone) return null;
-  const during = (work: Promise<void>) => {
+  const during = (work: () => Promise<void>) => {
+    if (busy) return;
     setBusy(true);
-    void work.finally(() => setBusy(false));
+    void work().finally(() => setBusy(false));
   };
   return (
     <div className={styles.step}>
       {mirror.kind === "following" ? (
-        <Button disabled={busy || fixed} onClick={() => during(stopFollowing(mirror.key, card.id))}>
-          {tx("Stop Following")}
+        <Button
+          ref={button}
+          disabled={fixed}
+          aria-disabled={busy || undefined}
+          onClick={() => during(() => (left ? follow : stopFollowing)(mirror.key, card.id))}
+        >
+          {left ? tx("Follow Again") : tx("Stop Following")}
         </Button>
       ) : (
-        <Button variant="primary" disabled={busy || fixed} onClick={() => during(handOver(card.id))}>
+        <Button variant="primary" disabled={busy || fixed} onClick={() => during(() => handOver(card.id))}>
           {tx("Hand to Team")}
         </Button>
       )}
@@ -369,7 +385,15 @@ function useWords(detail: TaskDetail | null, lines: readonly ShownLine[], factor
   );
   return {
     buttons,
-    talk: said.length > 0 && <Talk said={said} task={task} undo={canUndo ? () => void undo() : null} undone={undone} />,
+    talk: said.length > 0 && (
+      <Talk
+        said={said}
+        shown={shownTalk(detail)}
+        task={task}
+        undo={canUndo ? () => void undo() : null}
+        undone={undone}
+      />
+    ),
     form: asking && (
       <Ask
         id={form}
@@ -390,7 +414,13 @@ export function OverviewText({ page, onAnswer }: { page: PageOf; onAnswer: (deci
   const factory = useFactory((s) => s.factory);
   const views = useTaskSubViews();
   const issue = useKnownTicket(keyOf(page) ?? "");
-  const card = page.kind === "ticket" ? page.card : null;
+  const mine = page.kind === "ticket" ? page.card : null;
+  // One the person stopped following is off the board, and can come back.
+  const left =
+    page.kind === "ticket" && !mine
+      ? factory?.setAside.find((c) => c.mirror?.kind === "following" && c.mirror.key === page.key)
+      : undefined;
+  const card = mine ?? left;
   const detail = page.kind === "ticket" ? null : page.detail;
   const lines = overviewLines(page, factory ?? null, issue);
   // The Lead writes about the team's own tasks, not about what somebody else does.
@@ -439,7 +469,7 @@ export function OverviewText({ page, onAnswer }: { page: PageOf; onAnswer: (deci
         </ul>
         {words?.talk}
         {words?.form}
-        {card && <TicketStep card={card} fixed={!factory || isFixed(factory)} />}
+        {card && <TicketStep card={card} left={!!left} fixed={!factory || isFixed(factory)} />}
       </section>
     </MotionGroup>
   );

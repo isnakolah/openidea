@@ -4,7 +4,7 @@ import { executeAction, getAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { TaskDetail } from "@/platform/ipc";
 import { Button, Icon, tooltipAttrs } from "@/ui";
-import { clock, duration, useNow } from "../shared/format";
+import { clock, useNow } from "../shared/format";
 import { FileLabel } from "../shared/FileLabel";
 import { LinkedText } from "../shared/ui";
 import { inOneVoice } from "../shared/voice";
@@ -15,6 +15,7 @@ import { mergeAsked, ROLE_WORDS, type Trouble } from "./standing";
 import { readAt } from "./TaskHeader";
 import { openTaskSubView } from "./taskViews";
 import { signInToJira } from "./ticket";
+import { agoIn } from "./ticketModel";
 import styles from "./Trouble.module.css";
 
 /** A button that is off while what it started runs. */
@@ -65,7 +66,7 @@ function Merge({ detail, what }: { detail: TaskDetail; what: Extract<Trouble, { 
   const tx = useTx();
   const { id } = detail.card;
   const { branch, files, atMs, withPerson } = what.conflict;
-  const age = duration(useNow() - atMs);
+  const now = useNow();
   const decisions = useFactory((s) => s.factory?.decisions) ?? [];
   const answered = mergeAsked(detail, decisions, "answered");
   const merged = !withPerson && answered?.answer === "merged" && (answered.answeredMs ?? 0) >= atMs;
@@ -87,7 +88,11 @@ function Merge({ detail, what }: { detail: TaskDetail; what: Extract<Trouble, { 
       }
     >
       <p>
-        {tx`${branch} changed the same lines as this task, ${age} ago.`}{" "}
+        {agoIn(atMs, now, {
+          fresh: () => tx`${branch} just changed the same lines as this task.`,
+          ago: (age) => tx`${branch} changed the same lines as this task, ${age} ago.`,
+          on: (date) => tx`${branch} changed the same lines as this task (${date}).`,
+        })}{" "}
         {asked || withPerson ? tx("Which ones stay?") : tx("The Builder is bringing both together.")}
       </p>
       {files.length > 0 && (

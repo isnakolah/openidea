@@ -233,6 +233,12 @@
   padding: 0 7px;
 }
 
+.empty {
+  margin: 2px 6px 4px;
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+
 .bar {
   display: flex;
   flex: none;
@@ -342,7 +348,8 @@
 
   .list {
     width: auto;
-    max-height: 196px;
+    /* As high as its files, and never more than half: the diff stays readable below. */
+    max-height: 50%;
     border-right: 0;
     border-bottom: 1px solid var(--border-content);
   }

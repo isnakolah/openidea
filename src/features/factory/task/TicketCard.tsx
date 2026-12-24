@@ -7,19 +7,18 @@ import { Button, Icon, IconButton, Spinner, tooltipAttrs } from "@/ui";
 import { Fold } from "@/ui/motion";
 import { isFixed } from "../board/model";
 import { useLooked } from "../board/updates";
-import { day, duration, useNow } from "../shared/format";
+import { day, useNow } from "../shared/format";
 import { DocText } from "../shared/MessageText";
 import { act, useFactory } from "../store";
 import { linkedByTeam, useDossier } from "./jira";
 import { cardOf, jiraUrlOf, keyOf, type PageOf } from "./pageOf";
 import { openEndpoint, openProjectFile } from "./ticket";
 import { TicketKey } from "./TicketKey";
-import { columnOf, descriptionOf, jiraTime, looseFiles, peopleOf } from "./ticketModel";
+import { agoIn, columnOf, descriptionOf, jiraTime, looseFiles, peopleOf } from "./ticketModel";
 import styles from "./TicketCard.module.css";
 
 /** A product's name; not text to translate. */
 const CONFLUENCE = "Confluence";
-const MINUTE = 60_000;
 
 const openUrl = (url: string) => void openExternalUrl(url);
 
@@ -43,8 +42,7 @@ function useChanged(page: PageOf): CardUpdate | null {
 
 function Changed({ update }: { update: CardUpdate }) {
   const tx = useTx();
-  const since = useNow() - update.atMs;
-  const age = duration(since);
+  const now = useNow();
   const what = update.kind === "comment" ? update.text : tx(update.text);
   return (
     <span
@@ -53,7 +51,11 @@ function Changed({ update }: { update: CardUpdate }) {
       {...tooltipAttrs(update.who ? `${update.who}: ${what}` : what, undefined, true)}
     >
       <i aria-hidden="true" />
-      {since < MINUTE ? tx("Changed just now") : tx`Changed ${age} ago`}
+      {agoIn(update.atMs, now, {
+        fresh: () => tx("Changed just now"),
+        ago: (age) => tx`Changed ${age} ago`,
+        on: (when) => tx`Last changed ${when}`,
+      })}
     </span>
   );
 }
@@ -195,7 +197,8 @@ function Card({ page, ticket }: { page: PageOf; ticket: string }) {
     <section className={styles.ticket} aria-label={tx("Jira ticket")} data-open={open || undefined}>
       <header onClick={open ? undefined : toggle}>
         <Icon name="ticket" size={14} />
-        <TicketKey ticket={ticket} url={jiraUrlOf(page, dossier)} />
+        {/* The head of the page has the key, or the number of the pull request under review. */}
+        {cardOf(page)?.review && <TicketKey ticket={ticket} url={jiraUrlOf(page, dossier)} />}
         <b>{title}</b>
         {update && <Changed update={update} />}
         <IconButton

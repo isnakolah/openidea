@@ -1,5 +1,5 @@
 import { tx } from "@/platform/i18n";
-import type { Member } from "@/platform/ipc";
+import type { Member, Role } from "@/platform/ipc";
 
 /** What a message says besides its words: who it asks, which tasks it names, and its code. */
 export type Piece =
@@ -12,6 +12,18 @@ export type Piece =
 /** Code, bold, a mention or a task number; everything between them is plain text. A login can be an e-mail address. */
 const INLINE =
   /`([^`\n]+)`|\*\*([^*\n]+)\*\*|(^|[\s([{,;:])@([\w.+-]*\w@\w[\w-]*(?:\.\w[\w-]*)+|[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)|(^|[\s([{,;:])#(\d+)(?:\/message-([A-Za-z0-9-]+))?\b/g;
+
+/** What somebody of the team is there for, beside their name. */
+export const DOES: Record<Role, string> = {
+  lead: "plans and decides",
+  builder: "builds one task at a time",
+  committer: "sorts and writes the commits",
+  tester: "runs the checks",
+  reviewer: "keeps the code simple",
+  designer: "draws the screens",
+  architect: "reads hard problems",
+  specialist: "knows one subject",
+};
 
 /** The words that lead to one message wherever messages are shown: `linkTo(42, "a1")` is `#42/message-a1`. */
 export const linkTo = (task: number, message: string) => `#${task}/message-${message}`;

@@ -64,8 +64,11 @@ const ADDING: Reason = {
 };
 const SORTING: Reason = { icon: "hourglass", tone: "now", tooltip: "Not sorted yet", title: "Sorting" };
 
-/** The person took it out themself. A secret stays a secret, whoever left it out. */
-const isByYou = ({ decision, reason }: LeftFile) => decision === "leftOut" && reason !== "secret";
+/** Reasons that say no more than that somebody chose it: once that was the person, this is said. */
+const CHOSEN: ReadonlySet<LeftReason> = new Set<LeftReason>(["notPartOfTask", "onlySpaces", "eitherWay"]);
+
+/** The person took it out themself. A secret, an edit of theirs or a build's output stays that, whoever left it out. */
+const isByYou = ({ decision, reason }: LeftFile) => decision === "leftOut" && CHOSEN.has(reason);
 
 /** `null` for a file in a commit: that needs no reason. */
 export function reasonOf({ group, left }: SheetRow): Reason | null {
@@ -75,6 +78,10 @@ export function reasonOf({ group, left }: SheetRow): Reason | null {
   if (group === "waits") return LEFT.eitherWay;
   return isByYou(left) ? BY_YOU : LEFT[left.reason];
 }
+
+/** The first words of the bar. An edit of the person's says when it was, and not once more whose. */
+export const titleOf = (row: SheetRow, reason: Reason): string =>
+  row.group === "left" && row.left?.reason === "yours" && row.left.why ? worded(row.left.why) : tx(reason.title);
 
 const sentence = (text: string) => (/[.!?。！？]$/.test(text) ? text : t("factory.commit.sentence", { text }));
 
@@ -94,7 +101,7 @@ export function longWhy({ group, left }: SheetRow): string {
       ? tx("The Builder moves the key out of the file first. Then it gets a commit of its own.")
       : tx("It gets a commit of its own.");
   if (left.reason === "secret") return secretText(left);
-  if (isByYou(left)) return tx("It stays in the folder.");
+  if (isByYou(left) || left.reason === "yours") return tx("It stays in the folder.");
   return left.why ? sentence(worded(left.why)) : "";
 }
 

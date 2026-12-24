@@ -268,6 +268,29 @@ describe("the lines the Lead wrote", () => {
     expect(linesOf({ ...lateOrders(), overview }).map((l) => l.mark)).toEqual(["passed", "you"]);
   });
 
+  it("are old once the person answered: the state is said from the record", () => {
+    const answered = { ...opensAt, state: "answered" as const, answer: "add", answeredMs: at("15:07") };
+    const detail = { ...lateOrders(), decisions: [answered], overview: written() };
+    expect(linesOf(detail)).toEqual(linesOf({ ...detail, overview: null }));
+    expect(linesOf(detail).some((l) => l.mark === "you")).toBe(false);
+    // The board can know it before the task does.
+    const early = { kind: "task" as const, detail: { ...lateOrders(), overview: written() } };
+    const lines = overviewLines(early, { ...board, decisions: [answered] }, null);
+    expect(lines.some((l) => l.mark === "you")).toBe(false);
+  });
+
+  it("stay while they are written anew, without what no longer waits", () => {
+    const answered = { ...opensAt, state: "answered" as const, answer: "add", answeredMs: at("15:07") };
+    const detail = { ...lateOrders(), decisions: [answered], overview: written({ pending: true }) };
+    expect(linesOf(detail)).toEqual([{ mark: "passed", text: "Closed shops refuse orders." }]);
+  });
+
+  it("that were written after an answer are the Lead's", () => {
+    const answered = { ...opensAt, state: "answered" as const, answer: "add", answeredMs: at("15:01") };
+    const detail = { ...lateOrders(), decisions: [answered], overview: written() };
+    expect(linesOf(detail)).toHaveLength(2);
+  });
+
   it("are computed until the first ones are there", () => {
     const overview = written({ lines: [], pending: true });
     expect(linesOf({ ...lateOrders(), overview })).toEqual(linesOf(lateOrders()));

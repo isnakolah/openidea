@@ -17,7 +17,7 @@ import { answerDecision, inOrder, wantsWords } from "./decide";
 import { duration, useNow } from "./format";
 import { ProofTag } from "./Message";
 import styles from "./NeedsBadge.module.css";
-import { titleBeside, withNames } from "./names";
+import { plainNames, titleBeside } from "./names";
 import { useSendKey } from "./sendKey";
 import { LinkedText, TaskRef } from "./ui";
 import { useGrow } from "./useGrow";
@@ -102,7 +102,7 @@ export function NeedsBadge({ decision, variant = "card" }: NeedsBadgeProps) {
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") e.stopPropagation();
       }}
-      {...tooltipAttrs(withNames(inOneVoice(decision.question)), undefined, true)}
+      {...tooltipAttrs(plainNames(inOneVoice(decision.question)), undefined, true)}
     >
       <Icon name="bell" size={icon ? 14 : 12} />
       {!icon && <span>{label}</span>}
@@ -187,7 +187,7 @@ function Question({ decision: asked, anchor }: Asked) {
       : null;
   const options = inOrder(decision.options);
   const words = options.find((o) => o.id === writing);
-  const question = withNames(inOneVoice(decision.question));
+  const question = plainNames(inOneVoice(decision.question));
   return (
     <Popup
       open
@@ -291,11 +291,11 @@ function Question({ decision: asked, anchor }: Asked) {
               key={o.id}
               size="small"
               variant={i === 0 ? "primary" : "secondary"}
-              title={o.detail || undefined}
+              title={o.detail ? plainNames(o.detail) : undefined}
               disabled={busy || off !== null}
               onClick={() => (wantsWords(o) ? setWriting(o.id) : void choose(o, null))}
             >
-              {withNames(o.label)}
+              {plainNames(o.label)}
             </Button>
           ))}
         </div>
@@ -364,7 +364,7 @@ function Words({ decision, option, busy, onSend, onCancel }: WordsProps) {
       )}
       <div className={styles.answers}>
         <Button type="submit" size="small" variant="primary" disabled={busy}>
-          {withNames(option.label)}
+          {plainNames(option.label)}
         </Button>
         <Button size="small" variant="ghost" onClick={onCancel}>
           Cancel

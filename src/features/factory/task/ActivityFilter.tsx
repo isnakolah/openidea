@@ -6,7 +6,7 @@ import { Icon, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import styles from "./Activity.module.css";
 import { setActivity, UNFILTERED, useActivityOf, type PageKey } from "./activityState";
 import type { HistoryKind } from "./historyLines";
-import { matches, type ActivityView, type StreamRow } from "./stream";
+import { matches, namesOf, type ActivityView, type StreamRow } from "./stream";
 
 const KINDS: Record<HistoryKind, string> = {
   status: "Status",
@@ -17,12 +17,13 @@ const KINDS: Record<HistoryKind, string> = {
 };
 
 /** What there is to choose, in the order it first happened, with how often. What is chosen stays in the list. */
-function tally<T extends string>(rows: readonly StreamRow[], chosen: ReadonlySet<T>, of: (row: StreamRow) => T | "") {
+function tally<T extends string>(
+  rows: readonly StreamRow[],
+  chosen: ReadonlySet<T>,
+  of: (row: StreamRow) => readonly T[],
+) {
   const counts = new Map<T, number>();
-  for (const row of rows) {
-    const key = of(row);
-    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
+  for (const row of rows) for (const key of of(row)) counts.set(key, (counts.get(key) ?? 0) + 1);
   for (const key of chosen) if (!counts.has(key)) counts.set(key, 0);
   return [...counts];
 }
@@ -61,12 +62,12 @@ export function ActivityFilter({ page, view, inTab }: FilterProps) {
   const people = tally(
     inTab.filter((r) => matches(r, { tab, who: UNFILTERED.who, kinds })),
     who,
-    (r) => r.who,
+    namesOf,
   );
   const events = tally(
     inTab.filter((r) => matches(r, { tab, who, kinds: UNFILTERED.kinds })),
     kinds,
-    (r) => (r.type === "history" ? r.line.kind : ""),
+    (r) => (r.type === "history" ? [r.line.kind] : []),
   );
   const items: MenuItem[] = [
     { kind: "header", label: "By whom" },
@@ -131,10 +132,12 @@ export function ActivityFilter({ page, view, inTab }: FilterProps) {
 export function ActivityOrder({ page }: { page: PageKey }) {
   const tx = useTx();
   const { oldestFirst } = useActivityOf(page);
+  const label = oldestFirst ? tx("Oldest First") : tx("Newest First");
   return (
     <button
       type="button"
       className={clsx(styles.tool, styles.order)}
+      aria-label={label}
       onClick={() => setActivity(page, { oldestFirst: !oldestFirst })}
       {...tooltipAttrs(
         oldestFirst
@@ -145,7 +148,7 @@ export function ActivityOrder({ page }: { page: PageKey }) {
       )}
     >
       <span className={styles.either} data-other={oldestFirst ? tx("Newest First") : tx("Oldest First")}>
-        {oldestFirst ? tx("Oldest First") : tx("Newest First")}
+        {label}
       </span>
       <Icon name="arrow-down" size={12} className={clsx(oldestFirst && styles.turned)} />
     </button>

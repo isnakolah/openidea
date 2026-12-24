@@ -9,7 +9,7 @@ import { useProject } from "@/platform/project";
 import { Button, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import { isOpenHere } from "@/workbench/switchCheckout";
 import { isFixed } from "../board/model";
-import { clock, day, duration, useNow, when } from "../shared/format";
+import { clock, day, useNow, when } from "../shared/format";
 import { nameOf, withoutName } from "../shared/names";
 import { StatusChip } from "../shared/TaskStatus";
 import { readAgain, type TicketRead } from "./jira";
@@ -19,14 +19,20 @@ import { jiraUrlOf, keyOf, type PageOf } from "./pageOf";
 import { currentCandidate, type TaskView } from "./places";
 import { isStuck, stageOf, worksOf, type Trouble } from "./standing";
 import { openTaskSubView, subViewTitle, useTaskSubViews } from "./taskViews";
+import { agoIn } from "./ticketModel";
 import { TicketKey } from "./TicketKey";
+import { useFold } from "./useFold";
 import { useReadWork, useWork } from "./workSoFar";
 import styles from "./TaskHeader.module.css";
 
-const MINUTE = 60_000;
-
 /** "14:40", with its day once that is over. */
 export const readAt = (ms: number, now: number) => (day(ms) === day(now) ? clock(ms) : when(ms));
+
+/**
+ * What goes from a header that is too narrow for it, the first to go first (`useFold`). All of it is in the More menu
+ * or in the details; the key, the name, Details and More stay.
+ */
+const FOLDS = { tree: 1, files: 2, read: 3, views: 4, inJira: 100 };
 
 /** The arrows go along the views, as in any row of tabs; those a narrow page hides are not in it. */
 function alongViews(e: KeyboardEvent<HTMLElement>) {
@@ -66,7 +72,7 @@ function Views({ detail, factory, view }: OfTask) {
   if (!shown.length) return null;
   return (
     <nav className={styles.views} aria-label={tx("Views of the task")} onKeyDown={alongViews}>
-      {shown.map((v) => {
+      {shown.map((v, i) => {
         const on = v.id === view;
         const title = subViewTitle(v.id);
         return (
@@ -74,6 +80,8 @@ function Views({ detail, factory, view }: OfTask) {
             key={v.id}
             type="button"
             aria-pressed={on}
+            // The last one first; the open one says where the person is.
+            data-folds={FOLDS.views + (on ? shown.length : shown.length - 1 - i)}
             onClick={() => void openTaskSubView(detail.card.id, on ? null : v.id)}
             {...tooltipAttrs(on ? tx("Back to the task") : tx`Open ${title}`, undefined, true)}
           >
@@ -104,6 +112,7 @@ function Worktree({ detail }: { detail: TaskDetail }) {
       <button
         type="button"
         className={styles.tree}
+        data-folds={FOLDS.tree}
         aria-haspopup="menu"
         onClick={(e) => {
           const { left, bottom } = e.currentTarget.getBoundingClientRect();
@@ -120,7 +129,7 @@ function Worktree({ detail }: { detail: TaskDetail }) {
       </button>
       {from && isOpenHere(path) && (
         <Button
-          className={styles.files}
+          data-folds={FOLDS.files}
           size="small"
           variant="ghost"
           onClick={() => void executeAction("factory.task.back", { files: true })}
@@ -145,17 +154,19 @@ function WhenRead({
   const now = useNow();
   if (!dossier) return null;
   const { readMs } = dossier;
-  const age = duration(now - readMs);
   const text = failed
     ? tx`as read at ${readAt(readMs, now)}`
-    : now - readMs < MINUTE
-      ? tx("read just now")
-      : tx`read ${age} ago`;
+    : agoIn(readMs, now, {
+        fresh: () => tx("read just now"),
+        ago: (age) => tx`read ${age} ago`,
+        on: (date) => tx`read ${date}`,
+      });
   return (
     <button
       ref={ref}
       type="button"
       className={styles.read}
+      data-folds={FOLDS.read}
       aria-busy={reading || undefined}
       onClick={() => readAgain(ticket)}
       {...tooltipAttrs("Read Again from Jira")}
@@ -248,8 +259,10 @@ export function TaskHeader({
   const name = detail && (detail.card.review ? nameOf(detail.card) : (key ?? nameOf(detail.card)));
   // The key or the pull request stands beside it.
   const said = withoutName(name ?? key ?? "", title) || title;
+  const header = useRef<HTMLElement>(null);
+  useFold(header);
   return (
-    <header className={styles.header}>
+    <header ref={header} className={styles.header}>
       <IconButton
         icon="chevron-left"
         size="large"
@@ -267,17 +280,19 @@ export function TaskHeader({
       ) : (
         <StatusChip jira={status} />
       )}
-      {detail &&
-        (key ? <TicketKey ticket={key} url={url} text={name!} icon /> : <span className={styles.id}>{name}</span>)}
+      {key && (detail || title !== key) ? (
+        <TicketKey ticket={key} url={url} text={name ?? key} icon />
+      ) : (
+        name && <span className={styles.id}>{name}</span>
+      )}
       <h1 {...tooltipAttrs(said, undefined, true)}>{said}</h1>
-      {!detail && title !== key && <span className={clsx(styles.id, styles.after)}>{key}</span>}
       <span className={styles.grow} />
       {detail && factory && <Views detail={detail} factory={factory} view={view} />}
       {detail && <Worktree detail={detail} />}
       {!detail && <WhenRead ref={readButton} ticket={key!} read={read} />}
       {!detail && url && (
         <Button
-          className={styles.inJira}
+          data-folds={FOLDS.inJira}
           size="small"
           variant="ghost"
           icon="external-link"
@@ -290,7 +305,7 @@ export function TaskHeader({
         <IconButton
           ref={details.button}
           className={styles.details}
-          icon="info"
+          icon="preview-details"
           size="large"
           title="Details: status, where the work is, Jira, history"
           aria-label={tx("Details")}

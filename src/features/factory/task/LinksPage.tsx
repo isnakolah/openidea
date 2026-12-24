@@ -9,7 +9,7 @@ import { clock } from "../shared/format";
 import { taskName, taskTitle, useTaskName } from "../shared/names";
 import { TaskStatus } from "../shared/TaskStatus";
 import { SizeTag, Tag, TaskRef } from "../shared/ui";
-import { act, useFactory } from "../store";
+import { act, setDraft, useFactory } from "../store";
 import styles from "./task.module.css";
 
 const WORD: Record<LinkKind, string> = {
@@ -189,7 +189,8 @@ function AddLink({ detail }: { detail: TaskDetail }) {
   const factory = useFactory((s) => s.factory);
   const [kind, setKind] = useState<LinkKind>("related");
   const [to, setTo] = useState("");
-  const [note, setNote] = useState("");
+  const place = `link:${detail.card.id}`;
+  const note = useFactory((s) => s.drafts[place] ?? "");
   const known = detail.links.filter((l) => !l.removed).map((l) => l.task);
   const choices = (factory?.cards ?? []).filter((c) => c.id !== detail.card.id && !known.includes(c.id));
   const id = Number(to);
@@ -205,7 +206,7 @@ function AddLink({ detail }: { detail: TaskDetail }) {
     });
     if (made) {
       setTo("");
-      setNote("");
+      setDraft(place, "");
     }
   };
   return (
@@ -235,7 +236,7 @@ function AddLink({ detail }: { detail: TaskDetail }) {
         value={note}
         placeholder={tx("Why they belong together")}
         aria-label={tx("Why they belong together")}
-        onChange={(e) => setNote(e.target.value)}
+        onChange={(e) => setDraft(place, e.target.value)}
       />
       <Button size="small" type="submit" disabled={!to}>
         Add the Link
