@@ -4,6 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { DEFAULT_DIFF_OPTIONS, loadDiffOptions, saveDiffOptions, type DiffMode } from "@/features/vcs/diffOptions";
 import { registerDiffViewerProvider } from "@/features/vcs/diffViewerProviders";
+import { provideVcsServices } from "@/features/vcs/services";
 import { useVcs } from "@/features/vcs/store";
 import { useProject } from "@/platform/project";
 import { setInvokeRoute } from "@/platform/tauriCore";
@@ -48,7 +49,8 @@ beforeEach(() => {
   forgetPlaces();
   vi.clearAllMocks();
   send = vi.spyOn(sampleClient, "act");
-  off = registerDiffViewerProvider(changesDiffProvider);
+  const offs = [provideVcsServices(), registerDiffViewerProvider(changesDiffProvider)];
+  off = () => offs.forEach((stop) => stop());
   setInvokeRoute((command, args) => {
     if (command !== "vcs_file_at") return null;
     const { path, rev } = args as unknown as { path: string; rev: string };

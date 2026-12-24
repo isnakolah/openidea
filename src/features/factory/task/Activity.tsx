@@ -20,16 +20,16 @@ import {
 import { executeAction } from "@/platform/actions";
 import { writeClipboardText } from "@/platform/clipboard";
 import { t, useI18n, useTx } from "@/platform/i18n";
-import type { Decision, Member, TaskDetail } from "@/platform/ipc";
+import type { Decision, JiraDossier, Member, TaskDetail } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Icon, tooltipAttrs } from "@/ui";
-import { Dots, mo, MotionGroup } from "@/ui/motion";
+import { calm, Dots, mo, MotionGroup } from "@/ui/motion";
 import { RoleFace } from "@/ui/RoleFace";
 import { isFixed } from "../board/model";
 import { readComments } from "../commentsReading";
 import { CommentRow } from "../shared/CommentCard";
 import { CommentThread } from "../shared/CommentThread";
-import { useNow } from "../shared/format";
+import { clock, now, useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { calledIn } from "../shared/mentions";
 import { MessageRow } from "../shared/Message";
@@ -54,6 +54,8 @@ import {
 import { useShownInChat } from "./exchange";
 import { historyLines } from "./historyLines";
 import { HistoryRow } from "./HistoryRow";
+import { holdPlace, letGo, scrollerOf } from "./holdPlace";
+import { useKnownDossier } from "./jira";
 import { useJiraHistory, useJiraHistoryState } from "./jiraHistory";
 import { usePlace } from "./open";
 import { idOf, keyOf, type PageOf } from "./pageOf";
@@ -61,6 +63,7 @@ import { QuestionRow } from "./QuestionRow";
 import {
   dayOf,
   foldedOf,
+  inRuns,
   isUnread,
   isWaiting,
   matches,
@@ -68,9 +71,12 @@ import {
   rowsOf,
   tabOf,
   type ActivityView,
+  type StreamItem,
   type StreamRow,
 } from "./stream";
-import { commentCards } from "./ticketModel";
+import { answerThread, ThreadRow } from "./ThreadRow";
+import { commentCards, peopleOf, threadCard } from "./ticketModel";
+import { readWorkAgain, threadsOf, useWorkHistory, useWorkLines, useWorkMissing } from "./workHistory";
 
 // ------------------------------------------------------------------------------------- one row
 
@@ -84,18 +90,34 @@ interface RowProps {
   /** The factory only shows its record here. */
   reading: boolean;
   onAsk?: (what: Attached) => void;
+  onPosted?: () => void;
+  /** The page's ticket, for the names and the files of its comments. */
+  dossier: JiraDossier | null;
 }
 
-const Row = memo(function Row({ row, detail, answered, unread, reading, onAsk }: RowProps) {
+const Row = memo(function Row({ row, detail, answered, unread, reading, onAsk, onPosted, dossier }: RowProps) {
   switch (row.type) {
     case "history":
       return <HistoryRow line={row.line} undo={reading ? undefined : row.undo} />;
     case "question":
       return <QuestionRow decision={row.decision} reading={reading} />;
     case "note":
-      return <CommentRow view={row.view} onAsk={onAsk} />;
+      return row.thread ? (
+        <ThreadRow of={row.thread} onPosted={onPosted} />
+      ) : (
+        <CommentRow view={row.view} onAsk={onAsk} />
+      );
     case "comment":
-      return detail && <CommentThread detail={detail} comment={row.comment} />;
+      return (
+        detail && (
+          <CommentThread
+            detail={detail}
+            comment={row.comment}
+            people={dossier ? peopleOf(dossier) : undefined}
+            files={dossier?.attachments}
+          />
+        )
+      );
     default:
       return detail && <MessageRow message={row.message} detail={detail} answered={answered} unread={unread} />;
   }
@@ -153,6 +175,31 @@ function Typing({ members, detail }: { members: readonly Member[]; detail: TaskD
     ));
 }
 
+/** How many events happened between what people wrote, by whom and until when; it opens to each of them. */
+function Changes({ rows, open, onToggle }: { rows: readonly StreamRow[]; open: boolean; onToggle: () => void }) {
+  const tx = useTx();
+  const who = [...new Set(rows.map((r) => r.who).filter(Boolean))];
+  const newest = rows.reduce((ms, r) => Math.max(ms, r.atMs), 0);
+  return (
+    <div className={styles.history}>
+      <span className={styles.sign} aria-hidden="true">
+        <Icon name="chevron-right" size={12} className={clsx(styles.turns, open && styles.down)} />
+      </span>
+      <button type="button" className={styles.what} aria-expanded={open} onClick={onToggle}>
+        {tx`${rows.length} changes`}
+      </button>
+      <span className={styles.by}>{who.join(t("factory.comma"))}</span>
+      <time>{clock(newest)}</time>
+    </div>
+  );
+}
+
+function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(set);
+  if (!next.delete(id)) next.add(id);
+  return next;
+}
+
 /** Reads the comments again where they were written, while the task is open. `first`: none are known yet. */
 function Reading({ task, first }: { task: number; first: boolean }) {
   const tx = useTx();
@@ -167,8 +214,8 @@ function Reading({ task, first }: { task: number; first: boolean }) {
         if (!live) return;
         setBusy(false);
         setFailed([
-          ...(jira ? [tx`Jira can't be read now: ${jira}`] : []),
-          ...(pullRequest ? [tx`The pull request can't be read now: ${pullRequest}`] : []),
+          ...(jira ? [tx`Jira can't be read now: ${worded(jira)}`] : []),
+          ...(pullRequest ? [tx`The pull request can't be read now: ${worded(pullRequest)}`] : []),
         ]);
       },
       (e: unknown) => {
@@ -210,40 +257,74 @@ function Reading({ task, first }: { task: number; first: boolean }) {
 
 // ------------------------------------------------------------------------------------- where the person reads
 
-/** The box that scrolls the page. */
-function scrollerOf(el: Element): HTMLElement | null {
-  for (let at = el.parentElement; at; at = at.parentElement)
-    if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
-  return null;
-}
-
-interface Kept {
-  scroller: HTMLElement;
-  row: string;
-  top: number;
-}
+/** What stood where before the list changed: a row the person reads, or what they pressed to change it. */
+type Kept =
+  | { of: "row"; scroller: HTMLElement; row: string; top: number }
+  | { of: "head" | "more"; el: HTMLElement; top: number; stuck: boolean };
 
 const rowsIn = (root: Element | null) => [...(root?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+
+interface HeldProps {
+  list: RefObject<HTMLElement | null>;
+  /** What the list shows: its tab, its filter and its order. */
+  what: string;
+  /** The beginning is unfolded. */
+  whole: boolean;
+  children: ReactNode;
+}
 
 /**
  * What arrives above the row the person reads does not push it away. While the top of the list is in view
  * nothing is held: there new rows are meant to be seen. WebKit does not do this by itself.
+ *
+ * Another tab, filter or order changes the list under its header, and the header stays where it is. Whoever comes
+ * back to a list they were in the middle of is there again.
  */
-class Held extends Component<{ list: RefObject<HTMLElement | null>; what: string; children: ReactNode }> {
-  getSnapshotBeforeUpdate(prev: { what: string }): Kept | null {
-    const { list, what } = this.props;
+class Held extends Component<HeldProps> {
+  /** Where the person was in each list they left in its middle. */
+  private left = new Map<string, { row: string; top: number; head: number }>();
+
+  getSnapshotBeforeUpdate(prev: HeldProps): Kept | null {
+    const { list, what, whole } = this.props;
     const root = list.current;
-    if (!root || prev.what !== what) return null;
-    const scroller = scrollerOf(root);
-    if (!scroller?.scrollTop) return null;
-    const edge = scroller.getBoundingClientRect().top;
+    const scroller = root && scrollerOf(root);
+    if (!root || !scroller) return null;
+    const section = root.closest<HTMLElement>("[data-activity]");
+    const head = section?.querySelector<HTMLElement>("header");
+    if (prev.what !== what) {
+      if (!section || !head) return null;
+      const { top, bottom } = head.getBoundingClientRect();
+      const stuck = section.getBoundingClientRect().top < top;
+      const read = stuck ? rowsIn(root).find((el) => el.getBoundingClientRect().bottom > bottom) : undefined;
+      if (read) this.left.set(prev.what, { row: read.dataset.key!, top: read.getBoundingClientRect().top, head: top });
+      else this.left.delete(prev.what);
+      return { of: "head", el: head, top, stuck };
+    }
+    if (prev.whole && !whole) {
+      const el = section?.querySelector<HTMLElement>("[data-goes-on]");
+      return el ? { of: "more", el, top: el.getBoundingClientRect().top, stuck: false } : null;
+    }
+    if (prev.whole !== whole || !scroller.scrollTop) return null;
+    // Under the header, which stays at the top.
+    const edge = scroller.getBoundingClientRect().top + (head?.getBoundingClientRect().height ?? 0);
     if (root.getBoundingClientRect().top >= edge) return null;
     const row = rowsIn(root).find((el) => el.getBoundingClientRect().bottom > edge);
-    return row ? { scroller, row: row.dataset.key!, top: row.getBoundingClientRect().top } : null;
+    return row ? { of: "row", scroller, row: row.dataset.key!, top: row.getBoundingClientRect().top } : null;
   }
 
   componentDidUpdate(_props: unknown, _state: unknown, kept: Kept | null) {
     if (!kept) return;
+    if (kept.of !== "row") {
+      const was = kept.of === "head" ? this.left.get(this.props.what) : undefined;
+      const read =
+        was &&
+        Math.abs(was.head - kept.top) < 1 &&
+        rowsIn(this.props.list.current).find((el) => el.dataset.key === was.row);
+      if (read) return holdPlace(read, was.top);
+      // A header that stands over the middle of the list stands over the beginning of the new one.
+      const el = kept.stuck ? kept.el.closest("[data-activity]")! : kept.el;
+      return holdPlace(el, kept.top);
+    }
     const row = rowsIn(this.props.list.current).find((el) => el.dataset.key === kept.row);
     const moved = row ? row.getBoundingClientRect().top - kept.top : 0;
     if (Math.abs(moved) >= 1) kept.scroller.scrollTop += moved;
@@ -267,6 +348,19 @@ function useSeen(project: string, task: number | null, rows: readonly StreamRow[
     return () => document.removeEventListener("visibilitychange", mark);
   }, [project, task, newest]);
   return before;
+}
+
+/** How far down the page the header of the activity may be to be read under it. */
+const IN_VIEW = 0.6;
+
+/** Brings the activity into view. One that is there stays: only its list is another. */
+function comeTo(section: HTMLElement): void {
+  const scroller = scrollerOf(section);
+  if (!scroller) return section.scrollIntoView({ block: "start" });
+  const at = section.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  if (at >= 0 && at < scroller.clientHeight * IN_VIEW) return;
+  letGo(section);
+  scroller.scrollTo({ top: scroller.scrollTop + at, behavior: calm() ? "instant" : "smooth" });
 }
 
 /** What comes in this long after the page was brought somewhere may push it away again. */
@@ -327,7 +421,7 @@ function useBrought(page: PageKey, section: RefObject<HTMLElement | null>, all: 
     if (!look || !ready || look.turn <= looked) return;
     looked = look.turn;
     const { question } = look;
-    if (question === null) return stay(() => section.current?.scrollIntoView({ block: "start" }));
+    if (question === null) return stay(() => section.current && comeTo(section.current));
     stay(() => bring(question));
     const row = rowOf(question);
     const at = row?.querySelector<HTMLElement>("[data-answer]:enabled") ?? row?.querySelector<HTMLElement>("article");
@@ -431,6 +525,8 @@ function useRows(page: PageOf, members: readonly Member[], inChat: ReadonlySet<s
   const tx = useTx();
   const decisions = useFactory((s) => s.factory?.decisions ?? NO_DECISIONS);
   const jira = useJiraHistory(keyOf(page));
+  const work = useWorkLines(page);
+  const history = useWorkHistory(keyOf(page));
   const all = useMemo(() => {
     const notes =
       page.kind === "ticket" && page.dossier
@@ -441,13 +537,21 @@ function useRows(page: PageOf, members: readonly Member[], inChat: ReadonlySet<s
             copy: (text) => void writeClipboardText(text),
           })
         : [];
-    return rowsOf(page, { decisions, lines: historyLines(page, jira), members, notes, tx });
-  }, [page, decisions, jira, members, tx]);
+    const open = (url: string) => void openExternalUrl(url);
+    const threads = threadsOf(page, history).map(({ pr, host, thread }) => ({
+      answer: (text: string) => answerThread(host, pr, thread, text),
+      view: threadCard(thread, pr, history?.me ?? null, open),
+    }));
+    return rowsOf(page, { decisions, lines: historyLines(page, jira, work), members, notes, threads, tx });
+  }, [page, decisions, jira, work, history, members, tx]);
   return useMemo(
     () => (inChat.size ? all.filter((r) => r.type !== "message" || !inChat.has(r.id)) : all),
     [all, inChat],
   );
 }
+
+/** The row that stands for it: its day, and what it is called. */
+const headOf = (item: StreamItem): StreamRow => (item.type === "row" ? item.row : item.rows[0]!);
 
 const NOTHING: ReadonlySet<string> = new Set();
 
@@ -509,10 +613,43 @@ function Stream({ page }: { page: PageOf }) {
   const inTab = useMemo(() => all.filter((r) => matches(r, { tab, ...UNFILTERED })), [all, tab]);
   const rows = useMemo(() => inTab.filter((r) => matches(r, view)), [inTab, view]);
   const chosen = [tab, ...who, "/", ...(tab === "history" ? kinds : [])].join("|");
-  const hidden = useFolded(rows, chosen);
-  const missing = useJiraHistoryState(keyOf(page)) === "missing" && tab === "history";
-  const shown = whole ? rows : rows.slice(hidden);
-  const listed = oldestFirst ? shown : shown.toReversed();
+  // What people wrote has the page; what happened between it before the page was opened is counted.
+  const [openedMs] = useState(now);
+  const items = useMemo(
+    () => (tab === "all" ? inRuns(rows, openedMs) : rows.map((row): StreamItem => ({ type: "row", row }))),
+    [tab, rows, openedMs],
+  );
+  const heads = useMemo(() => items.map(headOf), [items]);
+  const hidden = useFolded(heads, chosen);
+  const noJira = useJiraHistoryState(keyOf(page)) === "missing";
+  const noWork = useWorkMissing(keyOf(page));
+  const jiraMissing =
+    noJira && tab === "history" ? tx("Jira can't be read right now. Its part of the history is missing.") : null;
+  // Comments of people are missing then, too.
+  const workMissing =
+    noWork && tab !== "team"
+      ? tx("The pull requests can't be read right now. Some of their history and comments are missing.")
+      : null;
+  const missing = jiraMissing !== null || workMissing !== null;
+  const listed = useMemo(() => {
+    const shown = whole ? items : items.slice(hidden);
+    if (oldestFirst) return shown;
+    return shown
+      .toReversed()
+      .map((item): StreamItem => (item.type === "row" ? item : { ...item, rows: item.rows.toReversed() }));
+  }, [whole, items, hidden, oldestFirst]);
+  const [opened, setOpened] = useState(NOTHING);
+  // What somebody asks for may be one of those that are counted.
+  const wanted = usePlace((s) => s.show);
+  const [met, setMet] = useState<typeof wanted>(null);
+  const holds =
+    wanted && wanted !== met
+      ? items.find((i) => i.type === "changes" && i.rows.some((r) => r.id === wanted.message))
+      : undefined;
+  if (holds?.type === "changes") {
+    setMet(wanted);
+    setOpened(new Set([...opened, holds.id]));
+  }
 
   const answered = useMemo(
     () =>
@@ -525,6 +662,9 @@ function Stream({ page }: { page: PageOf }) {
     [detail],
   );
   const onAsk = useCallback((what: Attached) => attach(key, what), [key]);
+  const ticket = keyOf(page);
+  const dossier = useKnownDossier(ticket);
+  const onPosted = useCallback(() => void (ticket && readWorkAgain(ticket)), [ticket]);
 
   const section = useRef<HTMLElement>(null);
   const list = useRef<HTMLOListElement>(null);
@@ -537,6 +677,7 @@ function Stream({ page }: { page: PageOf }) {
       type="button"
       className={styles.earlier}
       aria-expanded={whole}
+      data-goes-on=""
       onClick={() => setActivity(key, { whole: !whole })}
     >
       <Icon name="chevron-down" size={12} />
@@ -554,6 +695,35 @@ function Stream({ page }: { page: PageOf }) {
     return mo(name, row.type === "message" && !own ? "say" : "row", { out: "row", trace: !own });
   };
 
+  const drawn = (row: StreamRow) => {
+    const unread = isUnread(row, seen);
+    return (
+      <li
+        key={rowKey(row)}
+        {...motionOf(row)}
+        className={clsx(row.type !== "history" && styles.said, found === row.id && styles.found)}
+        data-row={row.id}
+        data-key={rowKey(row)}
+        data-type={row.type}
+        data-wait={isWaiting(row) || undefined}
+      >
+        {unread && row.type === "comment" && (
+          <span className={styles.mark} role="img" aria-label={tx("New since you last looked")} />
+        )}
+        <Row
+          row={row}
+          detail={detail}
+          answered={answered.has(row.id)}
+          unread={unread}
+          reading={reading}
+          onAsk={reading ? undefined : onAsk}
+          onPosted={reading ? undefined : onPosted}
+          dossier={dossier}
+        />
+      </li>
+    );
+  };
+
   return (
     <People.Provider value={members}>
       <section ref={section} className={styles.activity} data-activity="" aria-label={tx("Activity")}>
@@ -567,55 +737,64 @@ function Stream({ page }: { page: PageOf }) {
         <Named.Provider value>
           <div id={panel} role="tabpanel" aria-label={tx("Activity")}>
             <MotionGroup
-              when={[whole, hidden, missing, ...listed.map((r) => `${rowKey(r)}:${stateOf(r)}`)]}
+              when={[
+                whole,
+                hidden,
+                missing,
+                opened,
+                ...listed.map((i) => (i.type === "row" ? `${rowKey(i.row)}:${stateOf(i.row)}` : i.id)),
+              ]}
               page={`${chosen}|${oldestFirst}`}
             >
               {missing && (
                 <p {...mo("activity:missing", "fade")} className={styles.missing} role="status">
-                  {tx("Jira can't be read right now. Its part of the history is missing.")}
+                  {[jiraMissing, workMissing].filter(Boolean).join(" ")}
+                  {workMissing && (
+                    <>
+                      {" "}
+                      <button type="button" className={styles.link} onClick={onPosted}>
+                        {tx("Try Again")}
+                      </button>
+                    </>
+                  )}
                 </p>
               )}
               {!oldestFirst && working}
               {oldestFirst && earlier}
-              <Held list={list} what={`${chosen}|${oldestFirst}|${whole}`}>
+              <Held list={list} what={`${chosen}|${oldestFirst}`} whole={whole}>
                 <ol ref={list} className={styles.stream}>
-                  {listed.map((row, i) => {
-                    const day = dayOf(row);
+                  {listed.map((item, i) => {
+                    const day = dayOf(headOf(item));
                     const before = listed[i - 1];
-                    const turned = !before || dayOf(before) !== day;
+                    const turned = !before || dayOf(headOf(before)) !== day;
                     const separated = turned && (i > 0 || day !== today);
                     const word = separated ? dayWord(tx, locale, day, today) : undefined;
-                    const unread = isUnread(row, seen);
                     return (
-                      <Fragment key={rowKey(row)}>
+                      <Fragment key={item.type === "row" ? rowKey(item.row) : `changes:${item.id}`}>
                         {separated && (
                           <li role="separator" className={styles.day} aria-label={word}>
                             <span>{word}</span>
                           </li>
                         )}
-                        <li
-                          {...motionOf(row)}
-                          className={clsx(
-                            row.type !== "history" && i > 0 && !separated && styles.apart,
-                            found === row.id && styles.found,
-                          )}
-                          data-row={row.id}
-                          data-key={rowKey(row)}
-                          data-type={row.type}
-                          data-wait={isWaiting(row) || undefined}
-                        >
-                          {unread && row.type === "comment" && (
-                            <span className={styles.mark} role="img" aria-label={tx("New since you last looked")} />
-                          )}
-                          <Row
-                            row={row}
-                            detail={detail}
-                            answered={answered.has(row.id)}
-                            unread={unread}
-                            reading={reading}
-                            onAsk={reading ? undefined : onAsk}
-                          />
-                        </li>
+                        {item.type === "row" ? (
+                          drawn(item.row)
+                        ) : (
+                          <>
+                            <li
+                              {...mo(`row:changes:${item.id}`)}
+                              data-row={`changes:${item.id}`}
+                              data-key={`changes:${item.id}`}
+                              data-type="changes"
+                            >
+                              <Changes
+                                rows={item.rows}
+                                open={opened.has(item.id)}
+                                onToggle={() => setOpened(toggled(opened, item.id))}
+                              />
+                            </li>
+                            {opened.has(item.id) && item.rows.map(drawn)}
+                          </>
+                        )}
                       </Fragment>
                     );
                   })}

@@ -1,0 +1,80 @@
+.line {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 6px 6px 0;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 2px 0 6px;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--fg-strong) 7%, transparent);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+
+.chip[data-fixed] {
+  padding-right: 8px;
+}
+
+.chip > svg {
+  flex: none;
+}
+
+.words {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+.words > b {
+  flex: none;
+  margin-inline-end: var(--space-1);
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.start {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.end {
+  flex: none;
+}
+
+.chip > button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-muted);
+  --icon-color: currentColor;
+}
+
+.chip > button:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.chip > button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}

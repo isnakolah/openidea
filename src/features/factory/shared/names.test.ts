@@ -4,7 +4,7 @@ import type { OwnWork, TaskCard } from "@/platform/ipc";
 import { card, tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
 import { linkTo } from "./mentions";
-import { nameOf, taskName, taskTitle, useTaskName, withNames } from "./names";
+import { aboutTask, nameOf, namesTask, taskName, taskTitle, titleBeside, useTaskName, withNames } from "./names";
 
 const mirror = (key: string): NonNullable<TaskCard["mirror"]> => ({
   kind: "assigned",
@@ -80,7 +80,7 @@ describe("the name of a card", () => {
   ])("calls #%i %s", (id, name) => expect(taskName(id, factory)).toBe(name));
 
   it("names work of the person's own by its pull request where it is one, and by its number without either", () => {
-    const named = (over: Partial<OwnWork>) => nameOf(card(64, { own: own(over) }), factory);
+    const named = (over: Partial<OwnWork>) => nameOf(card(64, { own: own(over) }));
     expect(named({ kind: "pullRequest", branch: "guest-notes", pullRequest: 8791 })).toBe("PR 8791");
     expect(named({ kind: "conversation", pullRequest: 8791 })).toBe("PR 8791");
     expect(named({ kind: "conversation" })).toBe("#64");
@@ -91,20 +91,66 @@ describe("the name of a card", () => {
       card(id, { title: "Waiting list", own: own({ kind: "conversation", label: "Waiting list" }) });
     const both = { cards: [talk(64), talk(65)], setAside: [] };
     expect([taskName(64, both), taskName(65, both)]).toEqual(["#64", "#65"]);
-    expect(taskTitle(talk(64), both)).toBe("#64 Waiting list");
+    expect(taskTitle(talk(64))).toBe("#64 Waiting list");
   });
 
-  it("adds the number to the second card with a key, however the key is written", () => {
-    const second = card(57, { ticket: "ord-733" });
+  it("calls every card of a Jira issue by its key alone", () => {
+    const second = card(57, { ticket: "ORD-733", title: "Say when the shop opens again" });
     const both = { cards: [second, ...factory.cards], setAside: [] };
-    expect([taskName(52, both), taskName(57, both)]).toEqual(["ORD-733", "ord-733 #57"]);
-    expect(taskName(57, { cards: [second], setAside: [late] })).toBe("ord-733 #57");
-    expect(nameOf(second, null)).toBe("ord-733");
+    expect([taskName(52, both), taskName(57, both)]).toEqual(["ORD-733", "ORD-733"]);
+    expect(taskTitle(second)).toBe("ORD-733 Say when the shop opens again");
+  });
+
+  it.each([
+    ["ORD-733 Refuse orders", "Refuse orders"],
+    ["Refuse orders (ORD-733)", "Refuse orders"],
+    ["ORD-7331 comes first", "ORD-7331 comes first"],
+  ])("says the key of “%s” once", (title, rest) => {
+    expect(titleBeside({ ...late, title })).toBe(rest);
+    expect(taskTitle({ ...late, title })).toBe(`ORD-733 ${rest}`);
+  });
+
+  it("keeps a title that is the name, and a number that is a word of a title", () => {
+    const bare = { ...late, title: "ORD-733" };
+    expect([titleBeside(bare), taskTitle(bare)]).toEqual(["ORD-733", "ORD-733"]);
+    expect(titleBeside({ ...staff, title: "#53 on the menu" })).toBe("#53 on the menu");
+  });
+
+  it("leads a sentence with the name unless it has it", () => {
+    expect(aboutTask("ORD-733", "Add the file?")).toBe("ORD-733 Add the file?");
+    expect(aboutTask("ORD-733", "May ORD-733 add the file?")).toBe("May ORD-733 add the file?");
+    expect(aboutTask("ORD-733", "After ORD-7331?")).toBe("ORD-733 After ORD-7331?");
+  });
+
+  it.each([
+    ["ORD-733", true],
+    ["ORD-733 is ready", true],
+    ["Is it ready (ORD-733)?", true],
+    ["See [ORD-733]", true],
+    ["Ready: ORD-733.", true],
+    ["XORD-733 is ready", false],
+    ["1ORD-733 is ready", false],
+    ["OLD-ORD-733 is ready", false],
+    ["ORD-7331 is ready", false],
+    ["ORD-733-a is ready", false],
+  ])("finds the name in “%s” only as a word of its own", (text, there) => {
+    useFactory.setState({ factory: tableForTwo({ cards: [late], setAside: [] }) });
+    expect(namesTask(text, 52)).toBe(there);
+    expect(aboutTask("ORD-733", text)).toBe(there ? text : `ORD-733 ${text}`);
+  });
+
+  it("drops only a second name that stands beside the same one", () => {
+    const said = (text: string) => withNames(text, factory);
+    expect(said("ORD-733 #52 waits")).toBe("ORD-733 waits");
+    expect(said("(ORD-733 #52)")).toBe("(ORD-733)");
+    expect(said("#52 (ORD-733) waits")).toBe("ORD-733 waits");
+    expect(said("XORD-733 #52 waits")).toBe("XORD-733 ORD-733 waits");
+    expect(said("OLD-ORD-733 #52 waits")).toBe("OLD-ORD-733 ORD-733 waits");
   });
 
   it("puts the title behind the name", () => {
-    expect(taskTitle(late, factory)).toBe("ORD-733 Refuse orders after closing");
-    expect(taskTitle(staff, factory)).toBe("#53 Staff view of the day");
+    expect(taskTitle(late)).toBe("ORD-733 Refuse orders after closing");
+    expect(taskTitle(staff)).toBe("#53 Staff view of the day");
   });
 
   it("follows the card in the store", () => {
@@ -147,11 +193,26 @@ describe("names in a sentence", () => {
   it("changes nothing the second time", () => {
     const both = { cards: [...factory.cards, card(57, { ticket: "ORD-733" })], setAside: [] };
     const once = withNames("#57 follows #52", both);
-    expect(once).toBe("ORD-733 #57 follows ORD-733");
+    expect(once).toBe("ORD-733 follows ORD-733");
     expect(withNames(once, both)).toBe(once);
   });
+
+  it.each([
+    ["ORD-733 #52 waits.", "ORD-733 waits."],
+    ["#52 (ORD-733) waits.", "ORD-733 waits."],
+    ["ORD-733 (#52) waits.", "ORD-733 waits."],
+    ["#52 ORD-733: Refuse orders is done.", "ORD-733: Refuse orders is done."],
+    ["#52 ORD-7331 waits.", "ORD-733 ORD-7331 waits."],
+  ])("says a key once in “%s”", (text, said) => expect(named(text)).toBe(said));
 
   it("leaves everything alone without a factory", () => {
     expect(withNames("#52 waits", null)).toBe("#52 waits");
   });
+});
+
+it("finds a task in a text by its number or its ticket, and nothing that only begins like it", () => {
+  const f = tableForTwo();
+  useFactory.setState({ factory: { ...f, cards: [{ ...card(5), ticket: "ORD-73" }] } });
+  for (const text of ["Look at #5.", "ORD-73 is ready", "(ord-73)"]) expect(namesTask(text, 5)).toBe(true);
+  for (const text of ["#52", "ORD-733", "fix/ORD-73-late", ""]) expect(namesTask(text, 5)).toBe(false);
 });

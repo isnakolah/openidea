@@ -10,7 +10,7 @@ import { Button, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/u
 import { isOpenHere } from "@/workbench/switchCheckout";
 import { isFixed } from "../board/model";
 import { clock, day, duration, useNow, when } from "../shared/format";
-import { nameOf } from "../shared/names";
+import { nameOf, withoutName } from "../shared/names";
 import { StatusChip } from "../shared/StatusChip";
 import { readAgain, type TicketRead } from "./jira";
 import { copyMenu, taskMenu, ticketMenu } from "./menu";
@@ -194,7 +194,7 @@ function More({ title, items }: { title: string; items: () => MenuItem[] }) {
   );
 }
 
-function MoreOfTask({ detail, factory, view }: OfTask) {
+function MoreOfTask({ detail, factory, view, jiraUrl }: OfTask & { jiraUrl: string | null }) {
   // A narrow page has no room for the views: they are here in every width.
   const views = useShownViews(detail, factory, view).map((v): MenuItem => ({
     id: `view:${v.id}`,
@@ -207,7 +207,11 @@ function MoreOfTask({ detail, factory, view }: OfTask) {
   return (
     <More
       title="More About This Task"
-      items={() => [...views, ...(views.length ? [{ kind: "separator" } as const] : []), ...taskMenu(detail, factory)]}
+      items={() => [
+        ...views,
+        ...(views.length ? [{ kind: "separator" } as const] : []),
+        ...taskMenu(detail, factory, jiraUrl),
+      ]}
     />
   );
 }
@@ -241,7 +245,10 @@ export function TaskHeader({
   const detail = page.kind === "ticket" ? null : page.detail;
   const mirror = page.kind === "ticket" ? page.card?.mirror : null;
   const status = read.dossier?.issue.status ?? (mirror ? { name: mirror.status, category: mirror.category } : null);
-  const name = detail && nameOf(detail.card, factory);
+  // A Jira issue goes by its key, also where only the task's record knows it.
+  const name = detail && (detail.card.review ? nameOf(detail.card) : (key ?? nameOf(detail.card)));
+  // The key or the pull request stands beside it.
+  const said = withoutName(name ?? key ?? "", title) || title;
   return (
     <header className={styles.header}>
       <IconButton
@@ -263,7 +270,7 @@ export function TaskHeader({
       )}
       {detail &&
         (key ? <TicketKey ticket={key} url={url} text={name!} icon /> : <span className={styles.id}>{name}</span>)}
-      <h1 {...tooltipAttrs(title, undefined, true)}>{title}</h1>
+      <h1 {...tooltipAttrs(said, undefined, true)}>{said}</h1>
       {!detail && title !== key && <span className={clsx(styles.id, styles.after)}>{key}</span>}
       <span className={styles.grow} />
       {detail && factory && <Views detail={detail} factory={factory} view={view} />}
@@ -300,7 +307,7 @@ export function TaskHeader({
           items={() => ticketMenu(page, { title, url, fixed: !factory || isFixed(factory) })}
         />
       ) : (
-        factory && <MoreOfTask detail={page.detail} factory={factory} view={view} />
+        factory && <MoreOfTask detail={page.detail} factory={factory} view={view} jiraUrl={url} />
       )}
     </header>
   );

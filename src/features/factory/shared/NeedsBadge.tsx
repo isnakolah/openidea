@@ -10,14 +10,17 @@ import { Button, Icon, IconButton, Popup, tooltipAttrs } from "@/ui";
 import { PopupDocument } from "@/ui/popupDocument";
 import { notifications } from "@/workbench/contributions";
 import { ErrorBoundary } from "@/workbench/ErrorBoundary";
+import { sayAnswered } from "../board/answered";
 import { holdsNothing, isFixed } from "../board/model";
 import { setDraft, useFactory } from "../store";
 import { answerDecision, inOrder, wantsWords } from "./decide";
 import { duration, useNow } from "./format";
 import { ProofTag } from "./Message";
 import styles from "./NeedsBadge.module.css";
-import { withNames } from "./names";
+import { titleBeside, withNames } from "./names";
+import { useSendKey } from "./sendKey";
 import { LinkedText, TaskRef } from "./ui";
+import { useGrow } from "./useGrow";
 import { inOneVoice } from "./voice";
 
 const LABELS: Record<DecisionKind, string> = {
@@ -166,7 +169,10 @@ function Question({ decision: asked, anchor }: Asked) {
         level: "info",
         title: tx("This question was already settled, so your answer changed nothing."),
       });
-    else if (note !== null) setDraft(draftOf(decision, option), "");
+    else {
+      if (note !== null) setDraft(draftOf(decision, option), "");
+      sayAnswered(decision, option);
+    }
     if (useAsked.getState().asked?.decision.id === asked.id) close();
     focusCard(card, anchor);
   };
@@ -200,7 +206,7 @@ function Question({ decision: asked, anchor }: Asked) {
             <TaskRef id={task} />
           </span>
         )}
-        <span className={styles.title}>{card?.title ?? (task === null ? factory?.title : null)}</span>
+        <span className={styles.title}>{card ? titleBeside(card) : task === null ? factory?.title : null}</span>
         {holdsNothing(decision) ? (
           <span
             className={styles.free}
@@ -314,6 +320,9 @@ function Words({ decision, option, busy, onSend, onCancel }: WordsProps) {
   const place = draftOf(decision, option);
   const text = useFactory((s) => s.drafts[place]) ?? "";
   const [wrong, setWrong] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useGrow(field, text);
+  const sends = useSendKey();
   const hint = tx("Say what should change.");
   const write = (words: string) => {
     setWrong(false);
@@ -334,6 +343,7 @@ function Words({ decision, option, busy, onSend, onCancel }: WordsProps) {
       }}
     >
       <textarea
+        ref={field}
         autoFocus
         rows={2}
         aria-label={tx(option.label)}
@@ -342,7 +352,7 @@ function Words({ decision, option, busy, onSend, onCancel }: WordsProps) {
         value={text}
         onChange={(e) => write(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+          if (!sends(e)) return;
           e.preventDefault();
           send();
         }}

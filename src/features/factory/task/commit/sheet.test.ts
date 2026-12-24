@@ -29,7 +29,7 @@ import {
   SETTINGS,
   SHOP,
   sheetOf,
-} from "./testSheet";
+} from "./__tests__/testSheet";
 import { mayReadBefore, textsOf } from "./texts";
 
 const places = (sheet: CommitSheet) => rowsOf(sheet).map((r) => [r.group, r.name]);

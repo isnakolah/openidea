@@ -25,7 +25,7 @@ import { recorded } from "../shared/attachments";
 import { authorOf, postDraft, postNow, refOf } from "../shared/comments";
 import { now } from "../shared/format";
 import { calledIn, mentionsOf } from "../shared/mentions";
-import { nameOf } from "../shared/names";
+import { nameOf, taskTitle } from "../shared/names";
 import { uncover } from "../shared/reveal";
 import { useSendKey } from "../shared/sendKey";
 import { ticketOf } from "../shared/ticketSummary";
@@ -200,7 +200,7 @@ async function ask(
   try {
     const proof = await recorded(added);
     const about = attached && {
-      label: `#${card.id} ${card.title}`,
+      label: taskTitle(card),
       task: card.id,
       ticket: ticketOf(card),
       file: null,
@@ -540,7 +540,7 @@ function Box({
 
   const ref = ticket ?? "";
   const pr = (detail && refOf(detail, "pullRequest")?.label) ?? "";
-  const name = card ? nameOf(card, factory) : ref;
+  const name = card ? nameOf(card) : ref;
   const placeholder = team
     ? tx`Write to the team about ${name}, or @ someone`
     : to === "jira"

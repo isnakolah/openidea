@@ -40,6 +40,7 @@ import { useRead } from "./proof";
 import { troubleOf, type Trouble } from "./standing";
 import { TaskHeader } from "./TaskHeader";
 import { openTaskSubView, useTaskSubViews } from "./taskViews";
+import { ticketTitle } from "./ticket";
 import { JiraStrip, TroubleStrip } from "./Trouble";
 import styles from "./task.module.css";
 
@@ -276,7 +277,7 @@ export function OnePage({
   const other = tab && detail && !alone ? viewOf(tab, detail, sub?.render({ detail })) : null;
   const view = other && tab ? tab.view : "place";
 
-  const seen = alone && title !== key ? `${key} ${title}` : null;
+  const seen = alone && title !== key ? ticketTitle(page.key, title) : null;
   useSaySeen(`ticket:${key ?? ""}`, seen);
   // The tab is named after the ticket, which may only be known now.
   useEffect(notifyTabTitlesChanged, [title]);

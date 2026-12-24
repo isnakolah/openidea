@@ -71,6 +71,7 @@ describe("reading a ticket", () => {
     vi.spyOn(sampleClient, "ticket").mockImplementation(() => new Promise((done) => void answers.push(done)));
     const { result } = renderHook(() => useDossier("ORD-820"));
     act(() => readAgain("ORD-820"));
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
     const newer = { ...dossier, issue: { ...dossier.issue, summary: "Newer" } };
     await act(async () => answers[1]!(newer));
     await act(async () => answers[0]!(dossier));

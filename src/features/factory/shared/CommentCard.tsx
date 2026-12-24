@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { useRef, useState, type ReactNode } from "react";
 import { writeClipboardText } from "@/platform/clipboard";
 import { t, useTx } from "@/platform/i18n";
-import type { Role } from "@/platform/ipc";
+import type { JiraAttachment, Role } from "@/platform/ipc";
 import { Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import { mo, type MotionKind } from "@/ui/motion";
 import type { Attached } from "../task/activityState";
@@ -65,6 +65,10 @@ export interface CommentCardView {
   more?: readonly CommentAction[];
   /** Opens a file that is attached to the comment. */
   openAttached?: (name: string) => void;
+  /** Names of the people it mentions, by their login. */
+  people?: ReadonlyMap<string, string>;
+  /** What is attached where it was written, for the sizes. */
+  files?: readonly JiraAttachment[];
 }
 
 export type CommentMark = "new" | "bell" | "work" | "check";
@@ -107,7 +111,9 @@ export function AuthorFace({
 function Header({ view }: { view: CommentCardView }) {
   const tx = useTx();
   const stamp = useStamp();
-  const { source, ref: from, file, tag, thread } = view;
+  const { source, ref: from, file, tag, state } = view;
+  // The footer says it already.
+  const thread = view.thread?.status === state.label ? null : view.thread;
   const { icon, name } = SOURCE[source];
   const where = (
     <>
@@ -158,6 +164,21 @@ function Header({ view }: { view: CommentCardView }) {
   );
 }
 
+/** The words of a comment or of an answer to it, in what their source writes. */
+function Body({ view, text, id }: { view: CommentCardView; text: string; id?: string }) {
+  const { source, openAttached, people, files } = view;
+  return (
+    <WrittenText
+      text={text}
+      onFile={openAttached}
+      people={people}
+      files={files}
+      format={source === "jira" ? "jira" : "markdown"}
+      id={id}
+    />
+  );
+}
+
 function Replies({ view }: { view: CommentCardView }) {
   const stamp = useStamp();
   return view.replies.map((r) => (
@@ -170,7 +191,7 @@ function Replies({ view }: { view: CommentCardView }) {
             {[r.where, r.whenMs === null ? null : stamp(r.whenMs)].filter(Boolean).join(t("factory.comma"))}
           </small>
         </p>
-        <WrittenText text={r.body} onFile={view.openAttached} />
+        <Body view={view} text={r.body} />
       </div>
     </div>
   ));
@@ -183,7 +204,15 @@ const itemsOf = (actions: readonly CommentAction[]): MenuItem[] =>
     { id: a.id, label: a.label, verbatim: true, checked: a.checked, danger: a.danger, run: a.run },
   ]);
 
-function More({ items, onOpen }: { items: readonly MenuItem[]; onOpen?: (open: boolean) => void }) {
+function More({
+  items,
+  title = "More About This Comment",
+  onOpen,
+}: {
+  items: readonly MenuItem[];
+  title?: string;
+  onOpen?: (open: boolean) => void;
+}) {
   const tx = useTx();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -199,7 +228,7 @@ function More({ items, onOpen }: { items: readonly MenuItem[]; onOpen?: (open: b
         icon="more-horizontal"
         size="small"
         iconSize={14}
-        title="More About This Comment"
+        title={title}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => show(!open)}
@@ -211,7 +240,7 @@ function More({ items, onOpen }: { items: readonly MenuItem[]; onOpen?: (open: b
         items={[...items]}
         iconColumn={false}
         placement="bottom-end"
-        aria-label={tx("More About This Comment")}
+        aria-label={tx(title)}
       />
     </>
   );
@@ -318,7 +347,7 @@ export function CommentCard({
       <Header view={view} />
       {(view.body || view.replies.length > 0) && (
         <div className={styles.body}>
-          {view.body && <WrittenText text={view.body} onFile={view.openAttached} />}
+          {view.body && <Body view={view} text={view.body} />}
           <Replies view={view} />
         </div>
       )}
@@ -370,6 +399,8 @@ interface NoteRowProps {
   from?: { source: CommentCardView["source"]; label: string; tip?: string; open?: () => void } | null;
   ask?: { title: string; tip?: string; run: () => void };
   menu: readonly MenuItem[];
+  /** What the menu is called where the row is no comment. */
+  menuTitle?: string;
   motion?: MotionKind;
   attributes?: Record<`data-${string}`, string | undefined>;
   children: ReactNode;
@@ -389,6 +420,7 @@ export function NoteRow({
   from,
   ask,
   menu,
+  menuTitle,
   motion = "row",
   attributes,
   children,
@@ -431,7 +463,7 @@ export function NoteRow({
                 onClick={ask.run}
               />
             )}
-            <More items={menu} onOpen={setMenuOpen} />
+            <More items={menu} title={menuTitle} onOpen={setMenuOpen} />
           </span>
           {file && (
             <span className={styles.file}>
@@ -558,7 +590,7 @@ export function CommentRow({
     >
       {view.body && (
         <div className={styles.words}>
-          <WrittenText text={view.body} onFile={view.openAttached} id={view.id} />
+          <Body view={view} text={view.body} id={view.id} />
         </div>
       )}
       {state.note && (
@@ -576,7 +608,7 @@ export function CommentRow({
                   <strong>{r.author}</strong>
                   {r.whenMs !== null && <Time ms={r.whenMs} />}
                 </p>
-                <WrittenText text={r.body} onFile={view.openAttached} id={`${view.id}:${r.id}`} />
+                <Body view={view} text={r.body} id={`${view.id}:${r.id}`} />
               </div>
             </div>
           ))}

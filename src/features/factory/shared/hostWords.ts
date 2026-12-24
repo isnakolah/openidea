@@ -77,6 +77,12 @@ const one = (group: Group): Place => ({
   say: (value) => wordOf(group, value) ?? wordOf(group, lowerFirst(value)),
 });
 const commas = (list: string) => list.split(", ");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** By its number. */
+const month: Place = {
+  takes: MONTHS.map((m) => `${m}[a-z]*`).join("|"),
+  say: (name) => String(MONTHS.indexOf(name.slice(0, 3)) + 1),
+};
 /** The commas inside quotation marks belong to a title. */
 const unquoted = (list: string) => list.split(/, (?![^“”]*”)/);
 const clauses = (parts: readonly string[]) => parts.join(t("factory.comma"));
@@ -180,8 +186,36 @@ const PLACES: Record<string, Place> = {
     say: (role) => memberWord(role.slice(0, -1)),
   },
   agent: { takes: "\\p{Lu}\\w+(?: \\p{Lu}\\w+)?" },
+  month,
+  until: month,
+  span: { takes: LINE, say: (days) => wordOf("span", days) ?? days },
+  day: { takes: LINE, say: (day) => wordOf("span", day) ?? day },
+  time: one("duration"),
+  often: one("often"),
+  effort: one("effort"),
+  /** What a look back proposes, and what that changed: only the factory's own words. */
+  proposal: { takes: "[\\s\\S]+?", say: (title) => wordOf("proposal", title) },
+  effect: { takes: SENTENCE, say: (what) => wordOf("effect", what) },
+  proposed: { takes: "[\\s\\S]+?", say: (list) => list.split("\n").map(proposedLine).join("\n") },
+  /** The names in it may have commas and "and" of their own. */
+  work: {
+    takes: LINE,
+    say: (list) =>
+      each(
+        list.split(/(?:, | and )(?=the (?:conversation|commit) “|the branch `|pull request \d|\d+ commits)/),
+        (part) => wordOf("work", part),
+      ),
+  },
   tracker: { takes: "\\p{Lu}[\\w.]*(?: \\p{Lu}[\\w.]*)?" },
 };
+
+/** "- Build with high effort: 3 of 4 …": the title may have a colon of its own, the reason has none. */
+function proposedLine(line: string): string {
+  const at = line.lastIndexOf(": ");
+  if (!line.startsWith("- ") || at < 0) return line;
+  const title = wordOf("proposal", line.slice(2, at));
+  return title === null ? line : `- ${t("factory.host.row", { row: title, text: worded(line.slice(at + 2)) })}`;
+}
 
 interface Template {
   pattern: RegExp;
@@ -355,8 +389,25 @@ function reasons(text: string): string | null {
   return all.length > 1 ? each(all, say, clauses) : null;
 }
 
+/** Why commits failed, which may be what a hook printed, and on the last line what is left of them. */
+function withRest(text: string): string | null {
+  const at = text.lastIndexOf("\n");
+  const rest = at > 0 ? wordOf("rest", text.slice(at + 1)) : null;
+  return rest && `${worded(text.slice(0, at))}\n${rest}`;
+}
+
+const BEGUN = " There is work on it already: ";
+/** What is to be reached, in anybody's words, and after it what the factory found on the ticket. */
+function withBegun(text: string): string | null {
+  const at = text.lastIndexOf(BEGUN);
+  const begun = at > 0 ? sentence(text.slice(at + 1)) : null;
+  return begun && follows(worded(text.slice(0, at)), begun);
+}
+
 function say(text: string): string | null {
   return (
+    withRest(text) ??
+    withBegun(text) ??
     sentence(text) ??
     paragraphs(text) ??
     sentences(text) ??
@@ -383,7 +434,7 @@ export function worded(text: string): string {
 }
 
 /** A few words of one kind, which `worded` leaves because as a whole text they may be somebody's own: "In the text". */
-export function wordedAs(kind: "found" | "skillNote", text: string): string {
+export function wordedAs(kind: "found" | "skillNote" | "proposal", text: string): string {
   const said = worded(text);
   return said !== text || useI18n.getState().locale === "en" ? said : (wordOf(kind, text) ?? text);
 }

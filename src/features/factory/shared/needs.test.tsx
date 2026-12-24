@@ -181,6 +181,10 @@ describe("what waits in Jira and on the pull request", () => {
     expect(needsOf(board, review.card.id, open)).toEqual([]);
     const named = { ...open, comments: [{ ...open.comments[0]!, namesYou: true }] };
     expect(needsOf(board, review.card.id, named).map((n) => n.text)).toEqual(["Ida Holm asks on the pull request"]);
+    // It is on one line here, so what Markdown means to draw goes.
+    const text = "**Make `Place` say why** it refuses\r\n\r\nSee \\<reason\\>.";
+    const marked = { ...open, comments: [{ ...named.comments[0]!, text }] };
+    expect(needsOf(board, review.card.id, marked)[0]!.words).toBe("Make Place say why it refuses See <reason>.");
   });
 
   it("names whom the reply is to under the person's own comment, not its author", () => {

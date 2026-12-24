@@ -16,6 +16,16 @@ describe("mentions", () => {
     expect(mentionsOf("`@Lead` and mail a@Lead.com\n> @Tester-1 said so\n```\n@Builder-1\n```")).toEqual([]);
   });
 
+  it("reads a login that is an e-mail address whole", () => {
+    expect(piecesOf("Ask @noor.bakr@example.org. Or @Lead.")).toEqual([
+      { type: "text", text: "Ask " },
+      { type: "mention", text: "noor.bakr@example.org" },
+      { type: "text", text: ". Or " },
+      { type: "mention", text: "Lead" },
+      { type: "text", text: "." },
+    ]);
+  });
+
   it("reads a link to one message", () => {
     expect(piecesOf(`See ${linkTo(42, "9f-1")}.`)[1]).toEqual({
       type: "message",

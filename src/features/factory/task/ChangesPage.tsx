@@ -1,13 +1,12 @@
 /** What was changed, against where it started or against an earlier try. */
 import clsx from "clsx";
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { DiffData } from "@/features/vcs/diffInput";
 import { useTx } from "@/platform/i18n";
 import { isTauri, type Candidate, type Decision, type Grant, type Round, type TaskDetail } from "@/platform/ipc";
 import { basename, useProject } from "@/platform/project";
 import { hasInvokeRoute } from "@/platform/tauriCore";
 import { Button, Icon, Select } from "@/ui";
-import { editorService } from "@/workbench/contributions";
+import { editorService, type DiffData } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { useSaySeen } from "../place/seen";
 import { clock } from "../shared/format";

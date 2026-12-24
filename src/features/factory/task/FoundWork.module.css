@@ -1,0 +1,93 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+}
+.sign {
+  flex: none;
+}
+.open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+button.open {
+  color: var(--link);
+}
+button.open:hover .name {
+  text-decoration: underline;
+}
+.open:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.open > svg {
+  --icon-color: currentColor;
+  flex: none;
+}
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.open > .code {
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.state {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.line > small {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.off {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-inline-start: auto;
+  opacity: 0;
+}
+.line > small + .off {
+  margin-inline-start: 0;
+}
+.line:is(:hover, :focus-within) > .off {
+  opacity: 1;
+}
+/* Without a pointer that hovers it is always there. */
+@media (hover: none) {
+  .off {
+    opacity: 1;
+  }
+}
+.popup {
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  max-height: 320px;
+  padding: 6px 8px 6px 12px;
+  overflow-y: auto;
+}

@@ -22,11 +22,16 @@
   margin: 0;
 }
 
-.blocks > * + * {
+:where(.blocks) > :not(:first-child) {
   margin-top: var(--space-2);
 }
 
-.blocks > .heading + * {
+.blocks > .heading + p,
+.blocks > .heading + ul,
+.blocks > .heading + ol,
+.blocks > .heading + blockquote,
+.blocks > .heading + pre,
+.blocks > .heading + div {
   margin-top: var(--space-1);
 }
 
@@ -168,7 +173,7 @@
   color: var(--fg-secondary);
 }
 
-.blocks blockquote > * + :not(footer) {
+.blocks blockquote > :not(:first-child, footer) {
   margin-top: var(--space-2);
 }
 
@@ -220,7 +225,7 @@
   min-width: 0;
 }
 
-.item > * + * {
+:where(.item) > :not(:first-child) {
   margin-top: var(--space-1);
 }
 
@@ -324,37 +329,25 @@ button.file:hover {
   background: color-mix(in srgb, var(--bg-button) 94%, var(--fg-strong));
 }
 
-/* A long comment: its first words, and the rest that opens under them. */
-.doc > [data-mo-fold] {
-  margin-top: 0;
+/* A long comment: its start, which fades where it is cut, and the rest on demand. */
+.written {
+  min-width: 0;
 }
 
-.rest {
-  padding-top: var(--space-2);
+.cut {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to top, transparent, var(--fg-strong) 40px);
+  mask-image: linear-gradient(to top, transparent, var(--fg-strong) 40px);
 }
 
-.fromHeading {
-  padding-top: var(--space-4);
-}
-
-.blocks > .held {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 22px;
+.all {
   margin-top: var(--space-1);
   font-size: var(--fs-small);
   line-height: 18px;
 }
 
-.held > .link {
-  flex: none;
-}
-
-.held > span {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--fg-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.all:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }

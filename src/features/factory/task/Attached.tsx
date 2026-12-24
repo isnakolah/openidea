@@ -2,12 +2,14 @@
 import { useTx } from "@/platform/i18n";
 import { Icon, IconButton } from "@/ui";
 import { mo } from "@/ui/motion";
-import { oneLine } from "../shared/message-blocks";
+import { oneLine, writtenLine } from "../shared/message-blocks";
 import styles from "./ActivityBox.module.css";
 import type { Attached } from "./activityState";
 
 export function AttachedRow({ what, onDrop }: { what: Attached; onDrop: () => void }) {
   const tx = useTx();
+  // A comment is Markdown somebody wrote; what Jira has, and what the team says, is not.
+  const written = what.place === "comment" && what.source !== "jira";
   return (
     <div
       className={styles.attached}
@@ -16,7 +18,7 @@ export function AttachedRow({ what, onDrop }: { what: Attached; onDrop: () => vo
     >
       <Icon name="comment-reply" size={12} />
       <strong>{what.who}</strong>
-      <span>{oneLine(what.text)}</span>
+      <span>{written ? writtenLine(what.text) : oneLine(what.text)}</span>
       <IconButton
         icon="close"
         size="small"

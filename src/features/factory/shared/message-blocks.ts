@@ -1,20 +1,8 @@
 /** The shape of a message: agents write light Markdown in one breath, this finds its parts. */
-import { Marked, type Token, type Tokens } from "marked";
+import { Lexer, Marked, type Token, type Tokens } from "marked";
 import { piecesOf } from "./mentions";
 import { taskName } from "./names";
-
-export type Span =
-  | { type: "text" | "code" | "mention" | "task"; text: string }
-  /** One message of a task's conversation. */
-  | { type: "message"; text: string; task: number; id: string }
-  /** A file, a tool, an option, a commit: named without marks. `full` is what was written, when `text` is shorter. */
-  | { type: "name"; text: string; full?: string }
-  /** Looks like a member's name, or like a Jira ticket's key. */
-  | { type: "person" | "ticket"; text: string }
-  | { type: "link"; href: string; text: string }
-  /** Attached where it was written; `href` when the text has its address. */
-  | { type: "file"; text: string; href?: string }
-  | { type: "bold" | "em" | "strike"; spans: Span[] };
+import { ELSEWHERE, KEY, refsOf, split, type Span } from "./refs";
 
 export type Outcome = "good" | "bad";
 
@@ -80,16 +68,7 @@ const NAMES = new RegExp(
   "g",
 );
 
-/** A standard is written like a ticket's key: "UTF-8", "SHA-256". */
-const KEY = "(?!(?:UTF|ISO|SHA|MD|RFC|CVE|AES|RSA|HTTP|GPT)-)[A-Z][A-Z0-9]+";
 const PERSON = new RegExp(String.raw`\b(?:[A-Z][a-z]+|(${KEY}))-\d+\b`, "g");
-/** What before a number makes it another tracker's. */
-const ELSEWHERE = /\b(?:PR|pull request|merge request|issue|GitHub|GitLab) $/i;
-/** People, tickets, tasks and messages named in a sentence; not a key inside a branch or a path. */
-const REFS = new RegExp(
-  String.raw`(^|[^\w/.#@-])(?:@(\w(?:[\w.:+-]*\w)?)|(${KEY}-\d+)(?!\w|-\w))|(^|[^\w#&-])#(\d+)(?:/message-([A-Za-z0-9-]+))?(?!\w)`,
-  "g",
-);
 const isCommit = (word: string) => /^[0-9a-f]+$/.test(word);
 const LONG_PATH = 36;
 
@@ -101,28 +80,6 @@ function shown(word: string): string | undefined {
   if (word.startsWith("mcp__")) return word.slice(word.lastIndexOf("__") + 2);
   if (word.length <= LONG_PATH || !word.includes("/")) return word;
   return `…/${word.replace(/\/$/, "").split("/").slice(-2).join("/")}`;
-}
-
-/** Splits `text` at what `pattern` finds; `read` answers undefined to leave a match as text. */
-function split(
-  text: string,
-  pattern: RegExp,
-  read: (m: RegExpMatchArray) => [lead: number, span: Span, length: number] | undefined,
-  rest: (text: string) => Span[],
-): Span[] {
-  const out: Span[] = [];
-  let at = 0;
-  for (const m of text.matchAll(pattern)) {
-    const found = read(m);
-    if (!found) continue;
-    const [lead, span, length] = found;
-    const from = m.index + lead;
-    if (from > at) out.push(...rest(text.slice(at, from)));
-    out.push(span);
-    at = from + length;
-  }
-  if (at < text.length) out.push(...rest(text.slice(at)));
-  return out;
 }
 
 const people = (text: string) =>
@@ -154,26 +111,101 @@ const words = (text: string): Span[] =>
     return [{ type: p.type === "mention" || p.type === "task" ? p.type : "text", text: p.text }];
   });
 
-/** Only what a sentence refers to; every other word stays as it was written. */
-export const refsOf = (text: string): Span[] =>
+const ENTITY = /&(?:#\d{1,7}|#x[\da-f]{1,6}|[a-z][\da-z]{1,31});/gi;
+/** "&lt;" as the character it stands for. */
+const decoded = (text: string): string =>
+  text.replace(ENTITY, (entity) => {
+    const page = new DOMParser().parseFromString(`<!doctype html><p>${entity}`, "text/html");
+    return page.querySelector("p")?.textContent || entity;
+  });
+
+/** `[^receipt.pdf]`, as Jira's attachments come; a footnote's `[^1]` is none. */
+const ATTACHED = /\[\^([^\]\n]+\.\w+)\]/g;
+/** Azure DevOps keeps a mention as the person's id. */
+const BY_ID = /@<([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})>/gi;
+
+const outsideWords = (text: string): Span[] =>
   split(
     text,
-    REFS,
-    (m) => {
-      const [all, before, login, key, front, task, id] = m;
-      const lead = (before ?? front ?? "").length;
-      const length = all.length - lead;
-      if (login !== undefined) return [lead, { type: "mention", text: login }, length];
-      if (key !== undefined) return [lead, { type: "ticket", text: key }, length];
-      if (id !== undefined) return [lead, { type: "message", text: all.slice(lead), task: Number(task), id }, length];
-      if (ELSEWHERE.test(text.slice(0, (m.index ?? 0) + lead))) return undefined;
-      return [lead, { type: "task", text: task! }, length];
-    },
-    (t) => [{ type: "text", text: t }],
+    ATTACHED,
+    (m) => [0, { type: "file", text: m[1]! }, m[0].length],
+    (t) => split(t, BY_ID, (m) => [0, { type: "mention", text: m[1]! }, m[0].length], refsOf),
   );
 
+const lastPart = (address: string) => address.slice(address.lastIndexOf("/") + 1);
+
+function linkOf({ href, raw, text, tokens }: Tokens.Link): Span {
+  // An address without words of its own.
+  if (raw === text || raw.startsWith("<"))
+    return { type: "link", href: decoded(href), text: decoded(text).replace(/^https?:\/\//, "") };
+  const label = plainOf(inlineOf(tokens)) || href;
+  // Only the web is opened from here; the words stay, and where they lead shows with them.
+  if (!/^https?:\/\//i.test(href)) return { type: "name", text: label, full: href };
+  return { type: "link", href: decoded(href), text: label };
+}
+
+/** Markdown's own reading of a line. Tags are text, and what Markdown does not know is looked at for references. */
+function inlineOf(tokens: readonly Token[]): Span[] {
+  const out: Span[] = [];
+  let text = "";
+  const put = (...spans: Span[]) => {
+    if (text) out.push(...outsideWords(text));
+    text = "";
+    out.push(...spans);
+  };
+  const within = (token: Token) => inlineOf((token as Tokens.Strong).tokens);
+  for (const token of tokens) {
+    switch (token.type) {
+      case "escape": {
+        const { text: sign } = token as Tokens.Escape;
+        // "\#12" was meant to be no reference.
+        if (sign === "#" || sign === "@") put({ type: "text", text: sign });
+        else text += sign;
+        break;
+      }
+      case "br":
+        text += "\n";
+        break;
+      case "text":
+        text += decoded((token as Tokens.Text).text);
+        break;
+      case "codespan":
+        put({ type: "code", text: (token as Tokens.Codespan).text });
+        break;
+      case "strong":
+        put({ type: "bold", spans: within(token) });
+        break;
+      case "em":
+        put({ type: "em", spans: within(token) });
+        break;
+      case "del":
+        // "~5 of ~10" is about a number.
+        if (token.raw.startsWith("~~")) put({ type: "strike", spans: within(token) });
+        else text += token.raw;
+        break;
+      case "image": {
+        const { href, text: alt } = token as Tokens.Image;
+        const web = /^https?:/i.test(href);
+        put({ type: "file", text: decoded(alt) || lastPart(href), ...(web ? { href: decoded(href) } : {}) });
+        break;
+      }
+      case "link": {
+        const link = token as Tokens.Link;
+        // An e-mail address is text, or the end of somebody's login.
+        if (/^mailto:/i.test(link.href) && !link.raw.startsWith("[")) text += link.text;
+        else put(linkOf(link));
+        break;
+      }
+      default:
+        text += token.raw;
+    }
+  }
+  put();
+  return out;
+}
+
 /** One line of what a person wrote outside the factory, in spans. */
-export const writtenSpansOf = (text: string): Span[] => spansOf(text, refsOf);
+export const writtenSpansOf = (text: string): Span[] => inlineOf(Lexer.lexInline(text, { gfm: true }));
 
 /** One line of a message in spans. `rest` reads what stands between the marks. */
 export function spansOf(text: string, rest: (text: string) => Span[] = words): Span[] {
@@ -330,33 +362,64 @@ interface Reading {
   text: (text: string) => string;
   /** The team's own words: an item can be about a task and show how that stands. */
   team: boolean;
+  /** Where links lead is written apart from them; it is put in, and not shown. */
+  links?: boolean;
 }
 
 const SAID: Reading = { lines: linesOf, text: (text) => text, team: true };
 
-/** Line breaks, addresses and attachments as Jira's and HTML's writers put them; code stays as it is. */
-const MARKUP =
-  /`[^`\n]*`|<!--[\s\S]*?-->|[ \t]*(?:<br\s*\/?>|\\\\(?=\s|$))[ \t]*\n?|<(https?:\/\/[^\s<>]+)>|\[[^\]\n]*\]\(([~^])([^)\n]+)\)/gi;
+/**
+ * What a text written outside the factory is in: `markdown` from a Git host or an agent, `jira` for the Markdown the
+ * host makes of Jira's own markup.
+ */
+export type Format = "markdown" | "jira";
 
-const written = (text: string) =>
-  text
-    .replace(MARKUP, (all: string, url?: string, kind?: string, target?: string) => {
-      if (all.startsWith("`")) return all;
-      if (url !== undefined) return url;
-      if (kind !== undefined) return kind === "^" ? `[^${target}]` : `@${target}`;
-      return all.startsWith("<!--") ? "" : "\n";
+/** Code and escaped signs stay. The rest: comments, line breaks as Jira's and HTML's writers put them, attachments. */
+const IN_JIRA =
+  /(`+)(?!`)[\s\S]*?[^`]\1(?!`)|<!--[\s\S]*?-->|[ \t]*(?:<br\s*\/?>|\\\\(?=\s|$))[ \t]*\n?|(\\\\)|\\.|\[[^\]\n]*\]\(([~^])([^)\n]+)\)/gi;
+
+function fromJira(text: string): string {
+  return text
+    .replace(IN_JIRA, (all: string, _ticks, pair?: string, kind?: string, target?: string) => {
+      // "\\server\files": Markdown would take one of the two away.
+      if (pair) return all + all;
+      if (kind) return kind === "^" ? `[^${target}]` : `@${target}`;
+      if (all.startsWith("<!--")) return "";
+      return all.startsWith("`") || /^\\[^\\]$/.test(all) ? all : "\n";
     })
     .trim();
+}
+
+/** Code and escaped signs stay. The rest: comments, line breaks, and links whose address stands somewhere else. */
+const IN_MARKDOWN =
+  /(`+)(?!`)[\s\S]*?[^`]\1(?!`)|<!--[\s\S]*?-->|[ \t]*<br\s*\/?>[ \t]*\n?|\\[\s\S]|\[([^\]\n]+)\](?:\[([^\]\n]*)\])?(?![(:])/gi;
+
+type Links = Readonly<Record<string, Pick<Tokens.Link, "href"> | undefined>>;
+
+function fromMarkdown(text: string, links: Links): string {
+  return text
+    .replace(IN_MARKDOWN, (all: string, _ticks, label?: string, id?: string) => {
+      if (label !== undefined) {
+        const to = links[(id || label).toLowerCase().replace(/\s+/g, " ")];
+        return to ? `[${label}](<${to.href}>)` : all;
+      }
+      if (all.startsWith("<!--")) return "";
+      return all.startsWith("`") || all.startsWith("\\") ? all : "\n";
+    })
+    .trim();
+}
 
 /** Nothing is taken apart, joined or stressed: a paragraph is one line block with its own line breaks. */
-const WRITTEN: Reading = {
-  lines: (text) => {
-    const all = written(text);
+const asWritten = (text: (text: string) => string, links: boolean): Reading => ({
+  lines: (raw) => {
+    const all = text(raw);
     return all ? [{ type: "line", label: "", text: all }] : [];
   },
-  text: written,
+  text,
   team: false,
-};
+  links,
+});
+const JIRA = asWritten(fromJira, false);
 
 /** "Orders after closing, last four weeks" right above a table names it; a sentence does not. */
 const NAMES_TABLE = 80;
@@ -449,16 +512,46 @@ function blockOf(token: Token, as: Reading): Block[] {
     case "text":
       return as.lines((token as Tokens.Paragraph).text);
     default:
-      // HTML and link definitions are shown as they were written.
-      return as.lines(token.raw);
+      // HTML is shown as it was written, and a link's address where nothing puts it into the link.
+      return token.type === "def" && as.links ? [] : as.lines(token.raw);
   }
 }
 
+const oneBreak = (text: string) => text.replace(/\r\n?/g, "\n");
+
 /** The parts of a message of the team, read with what is known of how agents write. */
-export const blocksOf = (text: string): Block[] => blocksIn(marked.lexer(apart(text)), SAID);
+export const blocksOf = (text: string): Block[] => blocksIn(marked.lexer(apart(oneBreak(text))), SAID);
 
 /** The parts of a ticket, a description or a comment, as its writer set them. */
-export const writtenBlocksOf = (text: string): Block[] => captioned(blocksIn(marked.lexer(apart(text)), WRITTEN));
+export function writtenBlocksOf(text: string, format: Format = "markdown"): Block[] {
+  if (format === "jira") return captioned(blocksIn(marked.lexer(apart(oneBreak(text))), JIRA));
+  const tokens = marked.lexer(oneBreak(text));
+  const as = asWritten((words) => fromMarkdown(words, tokens.links), true);
+  return captioned(blocksIn(tokens, as));
+}
+
+function plainIn(b: Block): string[] {
+  const words = (text: string) => plainOf(writtenSpansOf(text));
+  switch (b.type) {
+    case "line":
+    case "heading":
+      return [words(b.text)];
+    case "list":
+      return b.items.flatMap((item) => item.blocks.flatMap(plainIn));
+    case "quote":
+      return b.blocks.flatMap(plainIn);
+    case "table":
+      return [...(b.header ? [b.header] : []), ...b.rows].map((row) => row.map(words).join(" "));
+    case "code":
+      return [b.text];
+    default:
+      return [];
+  }
+}
+
+/** What a person wrote outside the factory on one line, without its marks. */
+export const writtenLine = (text: string): string =>
+  writtenBlocksOf(text).flatMap(plainIn).join(" ").replace(/\s+/g, " ").trim();
 
 /** The first paragraph, else the first words of a list or a quote, else a heading. */
 export function firstWords(blocks: readonly Block[]): string {
@@ -617,51 +710,4 @@ export function folded(blocks: readonly Block[]): Block[] | null {
   if (all <= FOLDS_FROM) return null;
   const kept = take(blocks, FOLDED);
   return all - heightOf(kept) >= 6 ? kept : null;
-}
-
-/** What a comment holds, in numbers. */
-export interface Holds {
-  tables: number;
-  steps: number;
-  points: number;
-  quotes: number;
-  code: number;
-  files: number;
-}
-
-const filesIn = (spans: readonly Span[]): number =>
-  spans.reduce((n, s) => n + ("spans" in s ? filesIn(s.spans) : s.type === "file" ? 1 : 0), 0);
-
-/** The files attached anywhere in a part, also in a step or a quote. */
-function filesOf(b: Block): number {
-  const all = (blocks: readonly Block[]) => blocks.reduce((n, o) => n + filesOf(o), 0);
-  if (b.type === "line") return filesIn(spansOf(`${b.label} ${b.text}`));
-  if (b.type === "quote") return all(b.blocks);
-  if (b.type === "list") return b.items.reduce((n, item) => n + all(item.blocks), 0);
-  if (b.type === "table") return [b.header ?? [], ...b.rows].flat().reduce((n, cell) => n + filesIn(spansOf(cell)), 0);
-  return 0;
-}
-
-export function holdsOf(blocks: readonly Block[]): Holds {
-  const out: Holds = { tables: 0, steps: 0, points: 0, quotes: 0, code: 0, files: 0 };
-  for (const b of blocks) {
-    if (b.type === "table") out.tables++;
-    else if (b.type === "code") out.code++;
-    else if (b.type === "quote") out.quotes++;
-    else if (b.type === "list") out[b.ordered ? "steps" : "points"] += b.items.length;
-    out.files += filesOf(b);
-  }
-  return out;
-}
-
-/** A comment taller than this shows its first words until it is opened. */
-const COMMENT_FOLDS_FROM = 9;
-
-/** The first words of a long comment and what is left out; null when all of it can stand. */
-export function opening(blocks: readonly Block[]): { start: Block[]; rest: Block[] } | null {
-  if (blocks.length < 2 || heightOf(blocks) <= COMMENT_FOLDS_FROM) return null;
-  const at = blocks.findIndex((b) => b.type !== "heading") + 1;
-  const start = blocks.slice(0, at);
-  const rest = blocks.slice(at);
-  return rest.length ? { start, rest } : null;
 }

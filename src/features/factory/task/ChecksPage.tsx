@@ -1,6 +1,6 @@
 /** The checks of a task: its tests as the Run tool window shows a run, and what they covered of its change. */
 import clsx from "clsx";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { executeAction } from "@/platform/actions";
 import { t, useTx } from "@/platform/i18n";
 import type { TaskDetail } from "@/platform/ipc";
@@ -11,6 +11,7 @@ import { recordedTests } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { useSaySeen } from "../place/seen";
 import { clock, whenShort } from "../shared/format";
+import { useLeft } from "../shared/left";
 import { useFactory } from "../store";
 import { useChecksView } from "./checksActions";
 import {
@@ -117,16 +118,17 @@ export function ChecksPage({ detail }: { detail: TaskDetail }) {
   const project = useProject((s) => s.project?.root ?? "");
   const { mode, passed: showPassed } = useChecksView();
   const at = useTaskSubViewAt(task);
-  const [picked, setPicked] = useState<{ check: string } | { row: string } | null>(null);
+  const place = `checks:${factory?.projectId ?? ""}:${task}`;
+  const [picked, setPicked] = useLeft<{ check: string } | { row: string } | null>(`${place}:picked`, null);
   /** The row beside the list; a row that only holds more of them leaves it as it was. */
-  const [beside, setBeside] = useState<string | null>(null);
+  const [beside, setBeside] = useLeft<string | null>(`${place}:beside`, null);
   const { runs, reading } = useRuns(detail);
   const { letter, read, data, covered } = useCovered(detail);
   const folder = data?.folder;
   const files = useMemo(() => filesOf(detail, project, folder), [detail, project, folder]);
 
   // Opened from a check or a run: that one is shown.
-  const [opened, setOpened] = useState<typeof at>(null);
+  const [opened, setOpened] = useLeft<typeof at>(`${place}:opened`, null);
   if (opened !== at) {
     setOpened(at);
     if (at?.check) setPicked({ check: at.check });

@@ -81,7 +81,7 @@ async function inWorkspace(detail: TaskDetail, path: string, action: string, arg
     action: "factory.flows.arrive",
     arg: go,
   });
-  if (shown === false) throw new Error(tx`The files of ${taskName(task)} could not be opened here`);
+  if (shown === false) throw new Error(tx`The files of ${taskName(task)} could not be opened here.`);
 }
 
 interface Arrival {

@@ -2,7 +2,7 @@
 import clsx from "clsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
-import { t, useTx } from "@/platform/i18n";
+import { t, useTx, type tx as Tx } from "@/platform/i18n";
 import type {
   FactorySnapshot,
   JiraDossier,
@@ -13,53 +13,64 @@ import type {
   OwnWork,
   TaskCard,
   TaskDetail,
+  TaskState,
   TicketWork,
+  WorkHost,
+  WorkPullRequest,
 } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
-import { CountText, Icon, IconButton, Menu, MotionGroup, Popup, mo, tooltipAttrs, type IconName } from "@/ui";
+import { CountText, Icon, Menu, MotionGroup, Popup, mo, tooltipAttrs, type IconName } from "@/ui";
 import { isFixed } from "../board/model";
 import { holderOf, isRunning } from "../place/rows";
 import { liveOf } from "../place/views";
 import { begun, clockOrDay, duration, money, useNow, when } from "../shared/format";
-import { taskTitle } from "../shared/names";
+import { withoutName } from "../shared/names";
 import { NeedsYou } from "../shared/NeedsYou";
 import { needsOf, type Need } from "../shared/needs";
 import { approvalsMissing, buildOf, buildWords, pullRequestLine, pullRequestState } from "../shared/pullRequest";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
 import { StatusGlyph } from "../shared/StatusChip";
 import { taskOfTicket } from "../shared/ticketSummary";
-import { detailsOfWork, openWork, rowOfWork, takeOff, takeOffLabel, workOn } from "../shared/ticketWork";
+import { nameOfWork, openWork, takeOff, takeOffLabel, workOn } from "../shared/ticketWork";
 import { stateWord, TaskRef } from "../shared/ui";
-import { plainOf, spansOf, type Span } from "../shared/message-blocks";
 import { useFactory } from "../store";
 import { showTab as showActivity } from "./activityState";
 import { sheetLine } from "./commit/sheet";
 import { flowsFailed, flowsLine, flowsOf } from "./flows";
+import { FoundWork, type FoundItem, type FoundKind } from "./FoundWork";
 import { historyLines, type HistoryLine } from "./historyLines";
+import { HistoryWords } from "./HistoryWords";
+import { holdOnClick } from "./holdPlace";
 import { knownTicket, useDossier, useNextStatus } from "./jira";
 import { rememberMe, useJiraHistory, useJiraHistoryState } from "./jiraHistory";
 import { copyMenu } from "./menu";
+import { MiddleCut } from "./MiddleCut";
 import { openTask, showTab } from "./open";
 import { cardOf, idOf, jiraUrlOf, keyOf, type PageOf } from "./pageOf";
 import { currentCandidate } from "./places";
 import { ROLE_WORDS, stageOf, worksOf } from "./standing";
+import { historyOf } from "./stream";
 import { openTaskSubView, useTaskSubViews, type TaskSubView, type TaskSubViewAt } from "./taskViews";
-import { moveTicketTo, openEndpoint, openProjectFile, openTicket } from "./ticket";
+import { moveTicketTo, openEndpoint, openProjectFile, openTicket, ticketTitle } from "./ticket";
 import { ago, columnOf, jiraTime, relationOf } from "./ticketModel";
 import { short, tokensOf, turnsOf } from "./usage";
 import { sizeOf, useWork } from "./workSoFar";
+import { readWorkAgain, useWorkHistory, useWorkLines } from "./workHistory";
 import styles from "./Details.module.css";
 
 /** So many lines of the history stand here; the activity has them all. */
-const LAST = 4;
+const LAST = 5;
 /** A product's name; not text to translate. */
 const CONFLUENCE = "Confluence";
 
 /** Done, went wrong, somebody or something is waited for, the person is, or nothing yet. */
 type Mark = "ok" | "bad" | "now" | "you" | "none";
 
+/** An icon's name; not text to translate. */
+const DONE: IconName = "check";
+
 const MARKS: Record<Mark, IconName> = {
-  ok: "check",
+  ok: DONE,
   bad: "close",
   now: "hourglass",
   you: "bell",
@@ -253,7 +264,6 @@ interface WorkRow extends Part {
   id: string;
   label: string;
   mark: Mark;
-  sub?: string | null | undefined;
   /** A name of Git's, as it is written. */
   code?: boolean;
   /** Stand beside it and open something of their own. */
@@ -261,10 +271,10 @@ interface WorkRow extends Part {
   menu?: ((button: HTMLElement) => void) | undefined;
 }
 
-function Work({ row, children }: { row: WorkRow; children?: ReactNode }) {
-  const { id, label, mark, text, run, tip, sub, code, more, menu } = row;
+function Work({ row }: { row: WorkRow }) {
+  const { id, label, mark, text, run, tip, code, more, menu } = row;
   const look = clsx(code && styles.code, mark === "bad" && styles.bad, mark === "none" && styles.muted);
-  const words = <CountText value={text} />;
+  const words = code ? <MiddleCut text={text} /> : <CountText value={text} />;
   return (
     <li className={styles.work} data-work={id} data-mark={mark} {...mo(`details:work:${id}`, "row")}>
       <span
@@ -312,13 +322,7 @@ function Work({ row, children }: { row: WorkRow; children?: ReactNode }) {
             ),
           )}
         </span>
-        {sub && (
-          <small>
-            <CountText value={sub} />
-          </small>
-        )}
       </span>
-      {children}
     </li>
   );
 }
@@ -410,8 +414,11 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[]): WorkRow[] {
                 ? "ok"
                 : "now",
       text: String(pr.id),
-      tip: pullRequestLine(pr, tx),
-      sub: pullRequestState(pr, tx),
+      tip: [pullRequestLine(pr, tx), pr.title].filter(Boolean).join("\n"),
+      // In one line only how it was voted; its comments are in the tooltip and in the activity.
+      more: [
+        { text: pullRequestState({ ...pr, threads: 0, approvals: pr.state === "merged" ? 0 : pr.approvals }, tx) },
+      ],
       ...url(pr.url),
     };
   };
@@ -493,61 +500,118 @@ function TaskWork({ detail, needs }: { detail: TaskDetail; needs: readonly Need[
   );
 }
 
-const STATES: Partial<Record<NonNullable<TicketWork["state"]>, Mark>> = {
-  working: "now",
-  waiting: "now",
-  open: "now",
-  draft: "now",
-  abandoned: "none",
+const REQUEST: Partial<Record<NonNullable<TicketWork["state"]>, [word: string, mark: TaskState]>> = {
+  open: ["Open", "review"],
+  draft: ["Draft", "building"],
+  merged: ["Merged", "done"],
+  abandoned: ["Abandoned", "planned"],
 };
 
-/** A pull request the board knows of that nobody linked: it stays as long as it names the ticket. */
-function mirrored(pr: MirrorPullRequest): WorkRow {
-  const open = pr.draft ? "draft" : "open";
-  const state = pr.status === "completed" ? "merged" : pr.status === "abandoned" ? "abandoned" : open;
-  const { text, sub } = detailsOfWork({
-    kind: "pullRequest",
-    id: `mirror:${pr.id}`,
-    target: String(pr.id),
-    title: pr.title,
-    who: null,
-    provider: null,
-    outside: false,
-    branch: pr.source,
-    worktree: null,
-    url: pr.url,
-    state,
-    count: 1,
-    atMs: 0,
-    why: "",
-    change: null,
-  });
+type PullFacts = Pick<MirrorPullRequest, "source" | "target" | "approvals"> & { host?: WorkHost; atMs?: number };
+
+/** What was linked to a ticket, as an item of its kind. `pr`: what is known of it as a pull request. */
+function foundItem(w: TicketWork, tx: typeof Tx, pr?: PullFacts): FoundItem {
+  const why = tx(w.why);
+  const request = w.kind === "pullRequest" && w.state ? REQUEST[w.state] : undefined;
+  // GitHub has no other word for one that was given up.
+  const closed = w.state === "abandoned" && pr?.host === "gitHub";
+  const count = t("factory.ticketWork.commits", { count: w.count });
   return {
-    id: `mirror:${pr.id}`,
-    label: rowOfWork("pullRequest"),
-    mark: STATES[state] ?? "ok",
-    text,
-    sub,
-    tip: pr.title,
-    ...url(pr.url),
+    id: w.id,
+    name: w.kind === "commits" ? count : nameOfWork(w),
+    ...(w.kind === "conversation" && { alone: tx("1 conversation") }),
+    ...(w.kind === "pullRequest" && { alone: tx`Pull request ${w.target}` }),
+    state: request
+      ? { word: closed ? tx("Closed") : tx(request[0]), mark: request[1] }
+      : w.state === "working"
+        ? { word: tx("Working"), mark: "building" }
+        : undefined,
+    tip: [
+      nameOfWork(w),
+      w.who && w.outside
+        ? tx`${w.who} outside the IDE, ${when(w.atMs)}`
+        : [w.who, w.atMs > 0 && when(w.atMs)].filter(Boolean).join(", "),
+      pr && `${pr.source} → ${pr.target}`,
+      !!pr?.approvals && t("factory.details.approvals", { count: pr.approvals }),
+      why && tx`Linked because ${why}`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    beside: w.kind === "conversation" && w.atMs > 0 ? clockOrDay(w.atMs) : undefined,
+    atMs: w.atMs,
+    count: w.count,
+    ...((w.kind !== "pullRequest" || w.url) && { run: () => openWork(w) }),
   };
 }
+
+/** A pull request the board knows of that nobody linked: it stays as long as it names the ticket. */
+const mirrored = (pr: MirrorPullRequest & PullFacts): TicketWork => ({
+  kind: "pullRequest",
+  id: `mirror:${pr.id}`,
+  target: String(pr.id),
+  title: pr.title,
+  who: null,
+  provider: null,
+  outside: false,
+  branch: pr.source,
+  worktree: null,
+  url: pr.url,
+  state: pr.status === "completed" ? "merged" : pr.status === "abandoned" ? "abandoned" : pr.draft ? "draft" : "open",
+  count: 1,
+  atMs: pr.atMs ?? 0,
+  why: "",
+  change: null,
+});
+
+/** The same for one that only its history knows: an old one, or one on GitHub. */
+const remembered = ({ pr, host, votes }: WorkPullRequest): MirrorPullRequest & PullFacts => ({
+  host,
+  atMs: jiraTime(pr.closedAt ?? pr.createdAt) ?? 0,
+  id: pr.id,
+  title: pr.title,
+  url: pr.webUrl,
+  status: pr.status,
+  draft: pr.isDraft,
+  source: pr.sourceBranch,
+  target: pr.targetBranch,
+  // The last word of each.
+  approvals: [...new Map(votes.map((v) => [v.who, v.vote])).values()].filter((vote) => vote > 0).length,
+});
 
 /** What was found for a ticket nobody on the team works on. */
 function TicketFound({ ticket, card, factory }: { ticket: string; card: TaskCard | null; factory: FactorySnapshot }) {
   const tx = useTx();
   const section = useRef<HTMLElement>(null);
   const goTo = useRef<number | null>(null);
-  const work = workOn(factory, ticket);
   const linked = taskOfTicket(factory, ticket);
-  const requests = (card?.mirror?.pullRequests ?? []).filter(
-    (pr) => !work.some((w) => w.kind === "pullRequest" && (w.target === String(pr.id) || w.url === pr.url)),
+  const known = workOn(factory, ticket);
+  const history = useWorkHistory(ticket);
+  /** Taken off here, and in what was read before that. */
+  const [off, setOff] = useState<readonly string[]>([]);
+  const onBoard = card?.mirror?.pullRequests ?? [];
+  const pulls: (MirrorPullRequest & PullFacts)[] = [
+    ...onBoard,
+    ...(history?.pullRequests ?? [])
+      .filter((p) => !onBoard.some((b) => b.id === p.pr.id) && !off.includes(String(p.pr.id)))
+      .map(remembered),
+  ];
+  const requests = pulls.filter(
+    (pr) => !known.some((w) => w.kind === "pullRequest" && (w.target === String(pr.id) || w.url === pr.url)),
   );
-  const some = work.length + requests.length > 0;
+  const work = [...known, ...requests.map(mirrored)];
   const mine = card?.mirror?.kind === "assigned";
 
+  // Its history leaves out what was taken off, and has it again after Undo.
+  const linkedPulls = known.flatMap((w) => (w.kind === "pullRequest" ? [w.target] : [])).join(" ");
+  const readFor = useRef(linkedPulls);
+  useEffect(() => {
+    if (readFor.current === linkedPulls) return;
+    readFor.current = linkedPulls;
+    readWorkAgain(ticket);
+  }, [linkedPulls, ticket]);
+
   // The × that was pressed went away with its row, and the keyboard with it.
-  const ids = work.map((w) => w.id).join("\n");
+  const ids = known.map((w) => w.id).join("\n");
   useLayoutEffect(() => {
     const at = goTo.current;
     const root = section.current;
@@ -555,26 +619,37 @@ function TicketFound({ ticket, card, factory }: { ticket: string; card: TaskCard
     goTo.current = null;
     const { activeElement, body } = root.ownerDocument;
     if (activeElement && activeElement !== body) return;
-    const left = root.querySelectorAll<HTMLElement>("[data-off]");
+    // In the list it was pressed in, while there is one.
+    const list = root.ownerDocument.querySelector("[data-work-list]") ?? root;
+    const left = list.querySelectorAll<HTMLElement>("[data-off]");
     (left[Math.min(at, left.length - 1)] ?? root).focus({ preventScroll: true });
   }, [ids]);
 
-  const remove = async (w: TicketWork, at: number) => {
-    goTo.current = at;
-    if (card && !(await takeOff(w, ticket, card.id))) goTo.current = null;
+  const remove = async (w: TicketWork) => {
+    const pressed = document.activeElement?.closest("[data-off]");
+    const list = pressed?.closest("[data-work-list]") ?? section.current;
+    goTo.current = Math.max(0, pressed && list ? [...list.querySelectorAll("[data-off]")].indexOf(pressed) : 0);
+    if (!card) return;
+    if (!(await takeOff(w, ticket, card.id))) goTo.current = null;
+    else if (w.kind === "pullRequest") setOff((all) => [...all, w.target]);
   };
 
-  const off = work.filter((w) => w.change);
+  const canTake = card && !isFixed(factory);
+  const item = (w: TicketWork): FoundItem => ({
+    ...foundItem(w, tx, w.kind === "pullRequest" ? pulls.find((pr) => String(pr.id) === w.target) : undefined),
+    ...(canTake && w.change && { off: { label: takeOffLabel(w, ticket), run: () => void remove(w) } }),
+  });
+  const ofKind = (kind: FoundKind) => work.filter((w) => w.kind === kind).map(item);
   return (
     <section ref={section} tabIndex={-1} aria-label={tx("Where the work is")}>
       <Heading>{tx("Where the work is")}</Heading>
       {linked && linked.id !== card?.id ? (
         <p className={styles.said}>
-          {tx("The team works on it.")} <Link run={() => void openTask(linked.id)}>{taskTitle(linked, factory)}</Link>
+          {tx("The team works on it.")} <Link run={() => void openTask(linked.id)}>{tx("Open Task")}</Link>
         </p>
       ) : (
         <p className={styles.said}>
-          {some
+          {work.length > 0
             ? mine
               ? tx("Found by itself. After Hand to Team, the team starts from it.")
               : tx("Found by itself. The team does not work on it.")
@@ -583,45 +658,14 @@ function TicketFound({ ticket, card, factory }: { ticket: string; card: TaskCard
               : tx("The team does not work on it.")}
         </p>
       )}
-      {some && (
-        <ul className={styles.list}>
-          {work.map((w) => {
-            const { text, sub } = detailsOfWork(w);
-            const why = tx(w.why);
-            const row: WorkRow = {
-              id: w.id,
-              label: rowOfWork(w.kind),
-              mark: (w.state && STATES[w.state]) ?? "ok",
-              text,
-              sub,
-              code: w.kind === "branch",
-              tip: [w.title, tx`Linked because ${why}`, when(w.atMs)].join("\n"),
-              ...((w.kind !== "pullRequest" || w.url) && { run: () => openWork(w) }),
-            };
-            const label = takeOffLabel(w, ticket);
-            return (
-              <Work key={w.id} row={row}>
-                {w.change && card && !isFixed(factory) && (
-                  <IconButton
-                    icon="close"
-                    size="small"
-                    iconSize={12}
-                    className={styles.off}
-                    data-off=""
-                    aria-label={label}
-                    {...tooltipAttrs(label, undefined, true)}
-                    onClick={() => void remove(w, off.indexOf(w))}
-                  />
-                )}
-              </Work>
-            );
-          })}
-          {requests.map((pr) => {
-            const row = mirrored(pr);
-            return <Work key={row.id} row={row} />;
-          })}
-        </ul>
-      )}
+      <FoundWork
+        found={{
+          conversation: ofKind("conversation"),
+          branch: ofKind("branch"),
+          commits: ofKind("commits"),
+          pullRequest: ofKind("pullRequest"),
+        }}
+      />
     </section>
   );
 }
@@ -630,54 +674,56 @@ function TicketFound({ ticket, card, factory }: { ticket: string; card: TaskCard
 function OwnFound({ own }: { own: OwnWork }) {
   const tx = useTx();
   const { branch, commit, commits, uncommitted, session, agent, pullRequest, label, author } = own;
-  const rows: WorkRow[] = [];
-  if (session)
-    rows.push({
-      id: "conversation",
-      label: rowOfWork("conversation"),
-      mark: "ok",
-      text: own.kind === "conversation" ? label : (agent ?? tx("Conversation")),
-      sub: own.kind === "conversation" ? agent : null,
-      run: () => void executeAction("agents.openTask", session),
-    });
-  if (branch)
-    rows.push({
-      id: "branch",
-      label: rowOfWork("branch"),
-      mark: "ok",
-      text: branch,
-      code: true,
-      tip: branch,
-      run: () => void executeAction("vcs.showLog", { branch }),
-    });
-  if (commits > 0 || uncommitted > 0)
-    rows.push({
-      id: "commits",
-      label: rowOfWork("commits"),
-      mark: commits > 0 ? "ok" : "none",
-      text: commits > 0 ? t("factory.ticketWork.commits", { count: commits }) : tx("None yet"),
-      sub: uncommitted > 0 ? t("factory.details.uncommitted", { count: uncommitted }) : null,
-      ...(commits > 0 && commit && { run: () => void executeAction("vcs.showCommit", commit) }),
-    });
-  if (pullRequest !== null)
-    rows.push({
-      id: "pullRequest",
-      label: rowOfWork("pullRequest"),
-      mark: "now",
-      text: String(pullRequest),
-      sub: author,
-      tip: label,
-      ...url(own.url),
-    });
+  const atMs = own.lastMs ?? 0;
+  const lost = uncommitted > 0 ? t("factory.details.uncommitted", { count: uncommitted }) : null;
+  const found: Partial<Record<FoundKind, FoundItem[]>> = {
+    ...(session && {
+      conversation: [
+        {
+          id: "conversation",
+          name: tx("1 conversation"),
+          tip: [own.kind === "conversation" && label, agent].filter(Boolean).join("\n"),
+          atMs,
+          run: () => void executeAction("agents.openTask", session),
+        },
+      ],
+    }),
+    ...(branch && {
+      branch: [
+        { id: "branch", name: branch, tip: branch, atMs, run: () => void executeAction("vcs.showLog", { branch }) },
+      ],
+    }),
+    ...((commits > 0 || lost) && {
+      commits: [
+        {
+          id: "commits",
+          name: [commits > 0 && t("factory.ticketWork.commits", { count: commits }), lost]
+            .filter(Boolean)
+            .join(t("factory.comma")),
+          tip: lost ?? "",
+          atMs,
+          ...(commits > 0 && commit && { run: () => void executeAction("vcs.showCommit", commit) }),
+        },
+      ],
+    }),
+    ...(pullRequest !== null && {
+      pullRequest: [
+        {
+          id: "pullRequest",
+          name: tx`Pull request ${pullRequest}`,
+          state: { word: tx("Open"), mark: "review" as const },
+          tip: [label, author].filter(Boolean).join("\n"),
+          atMs,
+          ...url(own.url),
+        },
+      ],
+    }),
+  };
   return (
     <section aria-label={tx("Where the work is")}>
       <Heading>{tx("Where the work is")}</Heading>
       <p className={styles.said}>{tx("Found by itself. After Hand to Team, the team starts from it.")}</p>
-      <ul className={styles.list}>
-        {rows.map((row) => (
-          <Work key={row.id} row={row} />
-        ))}
-      </ul>
+      <FoundWork found={found} />
     </section>
   );
 }
@@ -888,7 +934,7 @@ function Linked({ page, dossier, factory }: { page: PageOf; dossier: JiraDossier
           className={styles.ticket}
           onClick={() => void openTicket(l.key)}
           {...tooltipAttrs(
-            [`${l.key} ${l.summary ?? ""}`.trim(), l.status?.name].filter(Boolean).join("\n"),
+            [ticketTitle(l.key, l.summary ?? ""), l.status?.name].filter(Boolean).join("\n"),
             undefined,
             true,
           )}
@@ -902,7 +948,7 @@ function Linked({ page, dossier, factory }: { page: PageOf; dossier: JiraDossier
             )}
           </span>
           <span className={styles.key}>{l.key}</span>
-          <span className={styles.title}>{l.summary}</span>
+          <span className={styles.title}>{l.summary && withoutName(l.key, l.summary)}</span>
         </button>
       ))}
       {before.length + work > 0 && (
@@ -998,35 +1044,28 @@ function Around({
 
 // ------------------------------------------------------------------------------------ history
 
-const asWritten = (text: string): Span[] => [{ type: "text", text }];
-
-/** A line of the history: only its own marks are read, names in it stay as they are. */
-function Told({ spans }: { spans: readonly Span[] }): ReactNode {
-  return spans.map((span, i) =>
-    span.type === "bold" ? (
-      // oxlint-disable-next-line react/no-array-index-key -- the same words can come twice in one line
-      <b key={i}>
-        <Told spans={span.spans} />
-      </b>
-    ) : span.type === "code" ? (
-      // oxlint-disable-next-line react/no-array-index-key -- as above
-      <code key={i}>{span.text}</code>
-    ) : (
-      plainOf([span])
-    ),
-  );
-}
-
-function History({ lines, missing, onAll }: { lines: readonly HistoryLine[]; missing: boolean; onAll: () => void }) {
+/** One line each: what happened and when. Who did it is in the tooltip, and in the activity. */
+function History({
+  lines,
+  count,
+  missing,
+  onAll,
+}: {
+  lines: readonly HistoryLine[];
+  /** How many the History of the activity has. */
+  count: number;
+  missing: boolean;
+  onAll: () => void;
+}) {
   const tx = useTx();
   if (lines.length === 0 && !missing) return null;
   return (
     <section aria-label={tx("History")}>
       <Heading
         right={
-          lines.length > LAST && (
+          count > LAST && (
             <Link className={styles.all} run={onAll}>
-              {tx`Show All ${lines.length}`}
+              {tx`Show All ${count}`}
             </Link>
           )
         }
@@ -1038,19 +1077,33 @@ function History({ lines, missing, onAll }: { lines: readonly HistoryLine[]; mis
       )}
       <ol className={styles.history}>
         {lines.slice(0, LAST).map((line) => (
-          <li key={line.id} {...mo(`details:history:${line.id}`, "row")}>
-            <span {...tooltipAttrs(line.detail, undefined, true)}>
-              <Told spans={spansOf(line.text, asWritten)} />
+          <li
+            key={line.id}
+            {...mo(`details:history:${line.id}`, "row")}
+            {...tooltipAttrs(
+              [plainText(line), line.detail, [line.who, when(line.atMs)].filter(Boolean).join(", ")]
+                .filter(Boolean)
+                .join("\n"),
+              undefined,
+              true,
+            )}
+          >
+            <span className={styles.sign} aria-hidden="true">
+              {line.icon}
             </span>
-            <time dateTime={new Date(line.atMs).toISOString()} {...tooltipAttrs(when(line.atMs), undefined, true)}>
-              {clockOrDay(line.atMs)}
-            </time>
+            <span className={styles.told}>
+              <HistoryWords line={line} />
+            </span>
+            <time dateTime={new Date(line.atMs).toISOString()}>{clockOrDay(line.atMs)}</time>
           </li>
         ))}
       </ol>
     </section>
   );
 }
+
+/** The line without its marks, for a tooltip. */
+const plainText = ({ text }: HistoryLine) => text.replace(/\*\*|`/g, "");
 
 function Cost({ detail, factory }: { detail: TaskDetail; factory: FactorySnapshot }) {
   const tx = useTx();
@@ -1101,7 +1154,12 @@ export function Details({ page, over, onClose }: { page: PageOf; over: boolean; 
   const jira = useJiraHistory(key);
   const jiraState = useJiraHistoryState(key);
   // `tx` changes with the language, which the lines are written in.
-  const lines = useMemo(() => historyLines(page, jira), [page, jira, tx]);
+  const work = useWorkLines(page);
+  const lines = useMemo(() => historyLines(page, jira, work), [page, jira, work, tx]);
+  const count = useMemo(
+    () => (detail ? historyOf(detail, lines.toReversed(), tx).length : lines.length),
+    [detail, lines, tx],
+  );
 
   // Over the page it takes the keyboard; whoever opened it gets it back in `onClose`.
   useEffect(() => {
@@ -1111,7 +1169,7 @@ export function Details({ page, over, onClose }: { page: PageOf; over: boolean; 
   if (!factory) return null;
   const needs = card ? needsOf(factory, card.id, detail, tx) : [];
   const own = page.kind === "task" ? (card?.own ?? null) : null;
-  const work =
+  const found =
     page.kind === "ticket"
       ? workOn(factory, page.key)
           .map((w) => `${w.id} ${w.state}`)
@@ -1138,10 +1196,11 @@ export function Details({ page, over, onClose }: { page: PageOf; over: boolean; 
       aria-label={tx("Details")}
       tabIndex={-1}
       onKeyDown={escape}
+      onClickCapture={holdOnClick}
     >
       <MotionGroup
         className={styles.sections}
-        when={[detail, work, lines.map((l) => l.id).join("\n")]}
+        when={[detail, found, lines.map((l) => l.id).join("\n")]}
         // What is read when the page opens is no news.
         off={opening}
       >
@@ -1163,7 +1222,7 @@ export function Details({ page, over, onClose }: { page: PageOf; over: boolean; 
         {key && <InJira page={page} ticket={key} dossier={dossier} movable={!read.failed} />}
         <Linked page={page} dossier={dossier} factory={factory} />
         {page.kind === "ticket" && <Around ticket={page.key} dossier={dossier} factory={factory} />}
-        <History lines={lines} missing={jiraState === "missing"} onAll={showAll} />
+        <History lines={lines} count={count} missing={jiraState === "missing"} onAll={showAll} />
         {detail && page.kind === "task" && !own && <Cost detail={detail} factory={factory} />}
       </MotionGroup>
     </aside>

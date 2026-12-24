@@ -5,6 +5,7 @@ import type { Decision, FactorySnapshot, TaskComment, TaskDetail } from "@/platf
 import { isFixed, waitingDecisions } from "../board/model";
 import { showMessage } from "../task/open";
 import { answeredIn, authorOf, openReply } from "./comments";
+import { writtenLine } from "./message-blocks";
 import { taskName, withNames } from "./names";
 import { openNeed } from "./NeedsBadge";
 import { inOneVoice } from "./voice";
@@ -31,7 +32,9 @@ function heldBy(decision: Decision, task: number, working: boolean): number | nu
   return decision.blocks[0] ?? null;
 }
 
-const plain = (text: string) => text.replace(/`/g, "").replace(/\s+/g, " ").trim();
+/** A comment on one line. Only those of a pull request are written in Markdown. */
+const plain = (text: string, jira: boolean) =>
+  jira ? text.replace(/`/g, "").replace(/\s+/g, " ").trim() : writtenLine(text);
 
 /** The comments of a task that wait for the person: what they are about to post, then who asks. */
 function ofComments(detail: TaskDetail, factory: FactorySnapshot, tx: typeof txNow): Need[] {
@@ -72,10 +75,10 @@ function ofComments(detail: TaskDetail, factory: FactorySnapshot, tx: typeof txN
         key: `asks:${last.id}`,
         kind: "asks",
         text: jira ? tx`${from} replied to you in Jira` : tx`${from} replied to you on the pull request`,
-        words: plain(last.text),
+        words: plain(last.text, jira),
         sub: tx("Not blocking"),
         blocking: false,
-        tip: plain(last.text),
+        tip: plain(last.text, jira),
         popup: false,
         run: () => answer(c),
       });
@@ -86,10 +89,10 @@ function ofComments(detail: TaskDetail, factory: FactorySnapshot, tx: typeof txN
         key: `asks:${c.id}`,
         kind: "asks",
         text: jira ? tx`${who} asks in Jira` : tx`${who} asks on the pull request`,
-        words: plain(c.text),
+        words: plain(c.text, jira),
         sub: tx("Not blocking"),
         blocking: false,
-        tip: plain(c.text),
+        tip: plain(c.text, jira),
         popup: false,
         run: () => answer(c),
       });

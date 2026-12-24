@@ -127,23 +127,27 @@ describe("a comment in a frame", () => {
     expect(screen.getByText("Your reply").closest("article")).toBe(card());
   });
 
-  it("folds a long comment and says what else it holds", () => {
-    const body = [
-      "This is what we agreed.",
-      "| Who | Paid |\n|---|---|\n| Nove | 12 |\n| Uno | 8 |",
-      "1. Open the order\n2. Cancel it\n3. Look at the refund",
-      "> The kitchen decides",
-      "```\nPOST /orders\n```",
-      "[^receipt.pdf]",
-    ].join("\n\n");
-    render(<CommentCard view={view({ body })} />);
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(card()).toHaveTextContent("and a table, 3 steps, a quote, code and 1 file");
-    fireEvent.click(screen.getByRole("button", { name: "Show All" }));
-    expect(screen.getByRole("table")).toBeInTheDocument();
-    expect(screen.getByText("receipt.pdf")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show Less" }));
-    expect(screen.queryByRole("table")).toBeNull();
+  it("says where the thread stands once", () => {
+    const status = { status: "Active", closed: false };
+    const { rerender } = render(
+      <CommentCard view={view({ thread: status, state: { label: "Active", tone: "info" } })} />,
+    );
+    expect(screen.getAllByText("Active")).toHaveLength(1);
+    rerender(<CommentCard view={view({ thread: status, state: { label: "Waits for you", tone: "warn" } })} />);
+    expect(screen.getAllByText("Active")).toHaveLength(1);
+  });
+
+  it("mentions people by their names, in the comment and in an answer", () => {
+    const people = new Map([["noor.bakr", "Noor Bakr"]]);
+    const replies = [{ id: "r", author: "Ida Holm", whenMs: null, body: "Yes, @noor.bakr, and @sam.okoro." }];
+    for (const Comment of [CommentCard, CommentRow]) {
+      const { container, unmount } = render(
+        <Comment view={view({ source: "jira", body: "Ask @noor.bakr.", replies, people })} />,
+      );
+      expect(container).toHaveTextContent("Ask @Noor Bakr.");
+      expect(container).toHaveTextContent("Yes, @Noor Bakr, and @sam.okoro.");
+      unmount();
+    }
   });
 });
 

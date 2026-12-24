@@ -9,9 +9,9 @@ export type Piece =
   /** Lines of a fenced block, or lines quoted from somewhere else. */
   | { type: "block" | "quote"; text: string };
 
-/** Code, bold, a mention or a task number; everything between them is plain text. */
+/** Code, bold, a mention or a task number; everything between them is plain text. A login can be an e-mail address. */
 const INLINE =
-  /`([^`\n]+)`|\*\*([^*\n]+)\*\*|(^|[\s([{,;:])@([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)|(^|[\s([{,;:])#(\d+)(?:\/message-([A-Za-z0-9-]+))?\b/g;
+  /`([^`\n]+)`|\*\*([^*\n]+)\*\*|(^|[\s([{,;:])@([\w.+-]*\w@\w[\w-]*(?:\.\w[\w-]*)+|[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)|(^|[\s([{,;:])#(\d+)(?:\/message-([A-Za-z0-9-]+))?\b/g;
 
 /** The words that lead to one message wherever messages are shown: `linkTo(42, "a1")` is `#42/message-a1`. */
 export const linkTo = (task: number, message: string) => `#${task}/message-${message}`;

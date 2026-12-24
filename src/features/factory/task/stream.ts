@@ -10,6 +10,7 @@ import { askedFor } from "../shared/onWord";
 import type { ActivityTab } from "./activityState";
 import type { HistoryKind, HistoryLine } from "./historyLines";
 import type { PageOf } from "./pageOf";
+import type { ThreadOf } from "./ThreadRow";
 
 /** `who`: the name the row is found under, in the person's language; "" when nobody is known to have done it. */
 export type StreamRow = { id: string; atMs: number; who: string } &
@@ -20,7 +21,7 @@ export type StreamRow = { id: string; atMs: number; who: string } &
     | { type: "question"; decision: Decision }
     | { type: "comment"; comment: TaskComment }
     /** A comment on a ticket the team has no task for. */
-    | { type: "note"; view: CommentCardView }
+    | { type: "note"; view: CommentCardView; thread?: ThreadOf }
   );
 
 /** What the activity is narrowed to. An empty set leaves everything in. */
@@ -83,7 +84,7 @@ const isOf = (line: HistoryLine, change: LeadChange) =>
 const SENT_BACK = /^\*\*Back to /;
 
 /** The history, with those lines of the factory's own that it does not tell already. */
-function historyOf(detail: TaskDetail, lines: readonly HistoryLine[], tx: typeof txNow): StreamRow[] {
+export function historyOf(detail: TaskDetail, lines: readonly HistoryLine[], tx: typeof txNow): StreamRow[] {
   const open = (id: string | null) => detail.changes.find((c) => c.id === id && c.undoable && !c.undone);
   const undo = new Map<HistoryLine, LeadChange>();
   for (const change of detail.changes) {
@@ -111,7 +112,7 @@ function historyOf(detail: TaskDetail, lines: readonly HistoryLine[], tx: typeof
     }
     const asked = change && askedFor(change);
     const words = asked ? { detail: tx`You asked: “${asked.words}”` } : {};
-    add({ id: m.id, atMs: m.atMs, kind, who: "", icon: null, text: m.text, ...words }, change);
+    add({ id: m.id, atMs: m.atMs, kind, who: "", icon: null, text: m.text, recorded: true, ...words }, change);
   }
   const { cleanup } = detail;
   if (cleanup && !lines.some((l) => l.kind === "code" && Math.abs(l.atMs - cleanup.atMs) < SAME_MS))
@@ -143,6 +144,8 @@ export interface StreamSources {
   members: readonly Member[];
   /** The comments of a ticket without a task. */
   notes?: readonly CommentCardView[];
+  /** What people wrote on the ticket's pull requests, but for the task's own. */
+  threads?: readonly ThreadOf[];
   /** A component that keeps the rows gives its own, so that they follow the language. */
   tx?: typeof txNow;
 }
@@ -150,20 +153,19 @@ export interface StreamSources {
 /** Everything about the page's task or ticket, oldest first. */
 export function rowsOf(
   page: PageOf,
-  { decisions, lines, members, notes = [], tx = txNow }: StreamSources,
+  { decisions, lines, members, notes = [], threads = [], tx = txNow }: StreamSources,
 ): StreamRow[] {
   const byTime = (rows: StreamRow[]) => rows.sort((a, b) => a.atMs - b.atMs || rank(a) - rank(b));
-  if (page.kind === "ticket")
-    return byTime([
-      ...lines.toReversed().map((line) => told(line)),
-      ...notes.map((view): StreamRow => ({
-        type: "note",
-        id: view.id,
-        atMs: view.whenMs ?? NOT_YET,
-        who: view.author,
-        view,
-      })),
-    ]);
+  const noted = (view: CommentCardView, thread?: ThreadOf): StreamRow => ({
+    type: "note",
+    id: view.id,
+    atMs: view.whenMs ?? NOT_YET,
+    who: view.author,
+    view,
+    ...(thread && { thread }),
+  });
+  const written = [...notes.map((view) => noted(view)), ...threads.map((of) => noted(of.view, of))];
+  if (page.kind === "ticket") return byTime([...lines.toReversed().map((line) => told(line)), ...written]);
   const { detail } = page;
   const questions = questionsOf(detail, decisions);
   const comments = detail.comments ?? [];
@@ -171,6 +173,7 @@ export function rowsOf(
   const onCards = new Set(comments.flatMap((c) => c.requests));
   const nameOf = (name: string) => tx(calledIn(name, members));
   return byTime([
+    ...written,
     ...historyOf(detail, lines.toReversed(), tx),
     ...detail.messages
       .filter((m) => !isEvent(m) && !onCards.has(m.id) && !repeatsAnswer(m, asked))
@@ -260,3 +263,34 @@ export const newestOf = (rows: readonly StreamRow[]): number =>
 
 /** The day of a row as the number of its midnight. What is not posted yet is of today. */
 export const dayOf = (row: StreamRow): number => new Date(row.atMs === NOT_YET ? now() : row.atMs).setHours(0, 0, 0, 0);
+
+/** So many events in a row are shown one by one; more are counted, between what people wrote. */
+const RUN = 5;
+
+/** A row, or how many events happened in a row on one day. */
+export type StreamItem = { type: "row"; row: StreamRow } | { type: "changes"; id: string; rows: readonly StreamRow[] };
+
+/**
+ * The rows with their long runs of events counted. Where nobody wrote anything the events are what one came for, and
+ * they stay. So does one that can be taken back, and one from after `since`, when the page was opened.
+ */
+export function inRuns(rows: readonly StreamRow[], since: number): StreamItem[] {
+  if (rows.every((r) => r.type === "history")) return rows.map((row) => ({ type: "row", row }));
+  const items: StreamItem[] = [];
+  let run: StreamRow[] = [];
+  const end = () => {
+    if (run.length > RUN) {
+      const oldest = run.reduce((a, b) => (b.atMs < a.atMs ? b : a));
+      items.push({ type: "changes", id: oldest.id, rows: run });
+    } else items.push(...run.map((row) => ({ type: "row" as const, row })));
+    run = [];
+  };
+  for (const row of rows) {
+    const counts = row.type === "history" && !row.undo && row.atMs <= since;
+    if (run[0] && (!counts || dayOf(run[0]) !== dayOf(row))) end();
+    if (counts) run.push(row);
+    else items.push({ type: "row", row });
+  }
+  end();
+  return items;
+}

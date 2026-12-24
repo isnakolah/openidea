@@ -95,7 +95,7 @@ function Middle({ detail, merged }: { detail: TaskDetail; merged: TaskLink[] }) 
   const factory = useFactory((s) => s.factory);
   return (
     <section className={styles.middle}>
-      <h2>{taskTitle(detail.card, factory)}</h2>
+      <h2>{taskTitle(detail.card)}</h2>
       <div>
         <h3>{tx("Stays on this card")}</h3>
         {detail.rounds.length === 0 && <p className={styles.quiet}>{tx("Not started, so no round yet.")}</p>}
@@ -223,7 +223,7 @@ function AddLink({ detail }: { detail: TaskDetail }) {
         aria-label={tx("Task")}
         placeholder={tx("Choose a task")}
         searchable
-        options={choices.map((c) => ({ value: String(c.id), label: taskTitle(c, factory), verbatim: true }))}
+        options={choices.map((c) => ({ value: String(c.id), label: taskTitle(c), verbatim: true }))}
         onChange={setTo}
       />
       <Input

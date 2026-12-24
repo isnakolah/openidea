@@ -2,7 +2,7 @@
   flex: none;
   box-sizing: border-box;
   width: 280px;
-  padding: 12px 14px 16px 16px;
+  padding: 12px 14px calc(16px + var(--room, 0px)) 16px;
   overflow-y: auto;
   border-inline-start: 1px solid var(--border-content);
 }
@@ -22,7 +22,7 @@
   display: flex;
   flex-direction: column;
 }
-.sections > * + * {
+.sections > :not(:first-child) {
   margin-top: 8px;
   padding-top: 4px;
   border-top: 1px solid var(--border-content);
@@ -148,7 +148,7 @@
 }
 .label {
   flex: none;
-  width: 74px;
+  width: 82px;
   overflow: hidden;
   color: var(--fg-muted);
   font-size: var(--fs-small);
@@ -165,13 +165,18 @@
 }
 .line {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--space-2);
   min-width: 0;
   line-height: 18px;
 }
 .line > span:not(.beside) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.beside {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -185,36 +190,11 @@
 .link.beside:hover {
   color: var(--link);
 }
-.value > small {
-  overflow: hidden;
-  color: var(--fg-muted);
-  font-size: var(--fs-small);
-  line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .code,
 .link.code {
   color: var(--fg);
   font-family: var(--font-mono);
   font-size: var(--fs-small);
-}
-
-.off {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  margin-top: 2px;
-  opacity: 0;
-}
-.work:is(:hover, :focus-within) > .off {
-  opacity: 1;
-}
-/* Without a pointer that hovers it is always there. */
-@media (hover: none) {
-  .off {
-    opacity: 1;
-  }
 }
 
 .said {
@@ -363,30 +343,32 @@
 
 .history > li {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
-  padding: 2px 0;
+  min-height: 22px;
   color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
-  line-height: 16px;
+  font-size: var(--fs-small);
+  line-height: 18px;
 }
-.history > li > span {
+.sign {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 14px;
+}
+.told {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-.history b {
-  color: var(--fg);
-  font-weight: 600;
-}
-.history code {
-  color: var(--fg);
-  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .history time {
   flex: none;
   color: var(--fg-muted);
+  font-size: var(--fs-tiny);
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 .missing {
   margin: 0;

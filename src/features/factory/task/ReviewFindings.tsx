@@ -19,6 +19,7 @@ import { Button, Checkbox, Icon, Input, Menu, Spinner, tooltipAttrs } from "@/ui
 import { FileLabel } from "../shared/FileLabel";
 import { clock } from "../shared/format";
 import { MessageText, WrittenText } from "../shared/MessageText";
+import { useGrow } from "../shared/useGrow";
 import { act, setDraft, useFactory } from "../store";
 import { isDraft, lostFocus, placeIn, TAGS, voteLabel, VOTES } from "./review";
 import styles from "./ReviewPage.module.css";
@@ -274,6 +275,7 @@ function Words({ label, text, land, onChange, onSave, onDone, mayBeEmpty, before
     unsaved.add(entry);
     return () => void unsaved.delete(entry);
   });
+  useGrow(field, text);
   const onKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
     // The keys of a menu opened from here come by as well.
     if (e.nativeEvent.isComposing || e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return;

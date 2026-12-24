@@ -315,7 +315,7 @@ describe("in a task's activity", () => {
   it("opens what was left out of the commits in Changes", () => {
     const open = vi.spyOn(views, "openTaskSubView").mockResolvedValue();
     row(say("c", "Committer", "10:00", "Left out 5 files, among them `a.log`. None of them is needed here."));
-    fireEvent.click(screen.getByRole("button", { name: "Left out 5 files" }));
+    fireEvent.click(screen.getByRole("button", { name: /Left out\s*5 files/ }));
     expect(open).toHaveBeenCalledWith(detail.card.id, "changes");
   });
 

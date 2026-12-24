@@ -165,7 +165,9 @@ describe("the question", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(act).toHaveBeenCalledWith({ type: "decide", decision: "d50", revision: 1, option: "allow", note: null });
     expect(currentScene()!.factory!.decisions).toEqual([]);
-    expect(notify).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ level: "info", title: "Allow for #50 Only. The Lead has it." }),
+    );
     expect(pressed).not.toHaveBeenCalled();
     // The bell is gone with its question: the card's name has the keyboard, and Enter opens it.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Card deposits" })));

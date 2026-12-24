@@ -22,7 +22,7 @@ import { showTab, usePlace } from "./open";
 import { cardOf, type PageOf } from "./pageOf";
 import { currentCandidate, proofOf } from "./places";
 import { playsCandidates } from "./surface";
-import { handOver } from "./ticket";
+import { handOver, ticketTitle } from "./ticket";
 
 const SIZES: [TaskSize, string][] = [
   ["small", "Small"],
@@ -106,7 +106,8 @@ const SEPARATOR: MenuItem = { kind: "separator" };
 const inGroups = (groups: MenuItem[][]): MenuItem[] =>
   groups.filter((g) => g.length).flatMap((g, i) => (i ? [SEPARATOR, ...g] : g));
 
-export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem[] {
+/** `jiraUrl`: where the page's ticket is in Jira, as far as anybody told. */
+export function taskMenu(detail: TaskDetail, factory: FactorySnapshot, jiraUrl: string | null): MenuItem[] {
   const { card, ticket } = detail;
   const task = card.id;
   const key = ticket?.key ?? ticketOf(card);
@@ -122,7 +123,7 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
   return inGroups([
     [
       {
-        label: tx`Ask the Lead About ${nameOf(card, factory)}`,
+        label: tx`Ask the Lead About ${nameOf(card)}`,
         verbatim: true,
         icon: "comment-add",
         disabled: fixed,
@@ -160,13 +161,13 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
       ...(it ? [{ label: it.label, icon: "run", run: it.run }] : []),
     ],
     [
-      ...(ticket?.url
+      ...(key && jiraUrl
         ? [
             {
-              label: tx`Open ${ticket.key} in Jira`,
+              label: tx`Open ${key} in Jira`,
               verbatim: true,
               icon: "ticket",
-              run: () => void openExternalUrl(ticket.url!),
+              run: () => void openExternalUrl(jiraUrl),
             },
           ]
         : []),
@@ -195,7 +196,7 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot): MenuItem
           },
         ],
     [
-      { label: "Copy Name", icon: "copy", run: () => void writeClipboardText(taskTitle(card, factory)) },
+      { label: "Copy Name", icon: "copy", run: () => void writeClipboardText(taskTitle(card)) },
       ...(closed && !fixed ? [{ label: "Reopen", icon: "undo", run: () => void act(reopening(task, closed)) }] : []),
       ...(done || fixed
         ? []
@@ -226,7 +227,7 @@ export function ticketMenu(
     [
       ...(url ? [{ label: "Open in Jira", icon: "ticket", run: () => void openExternalUrl(url) }] : []),
       { label: "Copy Key", icon: "copy", run: () => void writeClipboardText(page.key) },
-      { label: "Copy Name", icon: "copy", run: () => void writeClipboardText(`${page.key} ${title}`) },
+      { label: "Copy Name", icon: "copy", run: () => void writeClipboardText(ticketTitle(page.key, title)) },
     ],
     [{ label: "Read Again from Jira", icon: "refresh", run: () => readAgain(page.key) }],
   ]);

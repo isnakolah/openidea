@@ -40,7 +40,8 @@ import { nameOf, taskName, taskTitle, useTaskName, withNames } from "./names";
 import { askedFor } from "./onWord";
 import { RoleFace } from "./RoleFace";
 import { useSendKey } from "./sendKey";
-import { ChangeRows, roleOf, SizeTag, stateWord, Tag, TaskRef, voiceOf, type Tone } from "./ui";
+import { useGrow } from "./useGrow";
+import { ChangeRows, roleOf, SizeTag, stateWord, Tag, TaskRefs, voiceOf, type Tone } from "./ui";
 
 export { MessageText } from "./MessageText";
 
@@ -445,14 +446,7 @@ function DecisionRecord({ decision }: { decision: Decision }) {
             <dd>{stamp(decision.askedMs)}</dd>
             <dt>{tx("Meanwhile")}</dt>
             <dd>
-              {decision.blocks.length
-                ? decision.blocks.map((id, i) => (
-                    <span key={id}>
-                      {i > 0 && ", "}
-                      <TaskRef id={id} />
-                    </span>
-                  ))
-                : tx("No other task waits for this.")}
+              {decision.blocks.length ? <TaskRefs ids={decision.blocks} /> : tx("No other task waits for this.")}
               {decision.blocks.length > 0 && ` ${tx("waits for the answer.")}`}
             </dd>
           </>
@@ -511,6 +505,7 @@ function EditMessage({ message, onDone: close }: { message: Message; onDone: () 
   const tx = useTx();
   const [text, setText] = useState(message.text);
   const field = useRef<HTMLTextAreaElement>(null);
+  useGrow(field, text);
   /** The keyboard goes back to the menu it was opened from. */
   const onDone = () => {
     const row = field.current?.closest("article");
@@ -1084,6 +1079,7 @@ function RowOfMessage({ message, detail, answered, unread }: MessageRowProps) {
       edge={edge}
       ask={own ? undefined : ask}
       menu={items}
+      menuTitle="More for This Message"
       motion={about && (about.author === "You" || about.through) ? "say" : "row"}
       attributes={{ "data-message": message.id }}
     >
