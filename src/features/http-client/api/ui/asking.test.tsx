@@ -19,11 +19,11 @@ import { useProposals } from "../proposals";
 import { useRuns } from "../runs";
 import { apiFile, fakeBackend, openProject, TODOS } from "../testProject";
 import { askFlow, askGroup, jsonIn } from "./asking";
-import { FlowEditor } from "./FlowEditor";
 import { FlowsSection } from "./FlowsSection";
 import { Answers, showAskMenu } from "./Parts";
 import { RequestPanel } from "./RequestPanel";
 import { SqlList } from "./SqlList";
+import { openHttpFile } from "./testEditor";
 
 const FLOW = apiFile(
   "http/flows/keep.http",
@@ -99,15 +99,12 @@ const progress = (more: Partial<EnqueueProgress>): EnqueueProgress => ({
 });
 
 describe("a step of a flow", () => {
-  const open = () =>
-    render(
-      <>
-        <FlowEditor input={{ kind: "api-flow", key: "f", data: { path: FLOW.path } }} />
-        <ContextMenuHost />
-      </>,
-    );
-  const rightClick = (at: number) =>
-    fireEvent.contextMenu(within(screen.getByRole("listbox", { name: "Steps" })).getAllByRole("option")[at]!);
+  const open = () => {
+    render(<ContextMenuHost />);
+    return openHttpFile(FLOW.path, FLOW.text);
+  };
+  const steps = () => within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
+  const rightClick = (at: number) => fireEvent.contextMenu(steps()[at]!.querySelector("[data-step-row]")!);
   const items = () => screen.getAllByRole("menuitem").map((e) => e.textContent);
 
   it("is asked about from its menu, and the answer is shown with it", async () => {
@@ -120,7 +117,7 @@ describe("a step of a flow", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     await screen.findByText("Why this one?");
     expect(screen.getByRole("log").textContent).toContain("Because the title is empty.");
-    expect(screen.getByText("title").tagName).toBe("CODE");
+    expect(within(screen.getByRole("log")).getByText("title").tagName).toBe("CODE");
     expect(aside[0]).toContain("About step 2, Read it back");
     expect(told).toEqual([]);
     expect(screen.queryByRole("menu")).toBeNull();
@@ -150,10 +147,7 @@ describe("a step of a flow", () => {
   it("is run, moved, signed out and taken out from its menu, and undone", async () => {
     openProject({ flows: [FLOW] });
     open();
-    const rows = () =>
-      within(screen.getByRole("listbox", { name: "Steps" }))
-        .getAllByRole("option")
-        .map((o) => o.textContent);
+    const rows = () => steps().map((o) => o.textContent);
     const pick = (name: RegExp) => fireEvent.click(screen.getByRole("menuitem", { name }));
     rightClick(1);
     pick(/^Run This Step/);
@@ -167,30 +161,29 @@ describe("a step of a flow", () => {
     expect(screen.getByRole("menuitem", { name: /^Send Signed In/ })).toBeTruthy();
     pick(/^Remove Step/);
     expect(rows()).toHaveLength(1);
-    fireEvent.keyDown(screen.getByRole("listbox", { name: "Steps" }), { key: "z", metaKey: true, ctrlKey: true });
+    fireEvent.keyDown(screen.getByRole("list", { name: "Steps" }), { key: "z", metaKey: true, ctrlKey: true });
     expect(rows()).toHaveLength(2);
   });
   it("is added at the end from the list of endpoints, with what it needs first", async () => {
     openProject({ flows: [FLOW] });
     open();
-    fireEvent.click(button("Add Step"));
-    const field = screen.getByLabelText("Search endpoints");
+    const field = screen.getByRole("combobox", { name: /^Add a step/ });
     fireEvent.change(field, { target: { value: "delete todos" } });
     fireEvent.keyDown(field, { key: "Enter" });
-    const rows = within(screen.getByRole("listbox", { name: "Steps" })).getAllByRole("option");
+    const rows = steps();
     // The flow passes no `todoId` on, so what makes one comes with it.
     expect(rows.slice(2).map((r) => r.textContent)).toEqual([
       expect.stringContaining("POST"),
       expect.stringContaining("DELETE"),
     ]);
-    expect(rows[3]!.getAttribute("aria-selected")).toBe("true");
+    expect(rows[3]!.querySelector("[data-step-row]")!.getAttribute("aria-expanded")).toBe("true");
   });
   it("offers the way out of a failure first, and goes on from the step before", async () => {
     status = 400;
     openProject({ flows: [FLOW] });
     open();
     fireEvent.click(button("Run"));
-    await screen.findByText("Failed at step 1");
+    await screen.findByText("Failed at Create a todo");
     rightClick(0);
     expect(items().slice(0, 5)).toEqual([
       "Explain Why It Failedanswers here",

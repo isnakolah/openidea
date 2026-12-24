@@ -32,6 +32,7 @@ import { currentCoverage, useApi } from "../api/project";
 import { useRuns, type FlowResult } from "../api/runs";
 import { DebugPanel } from "../api/ui/DebugPanel";
 import { FlowsSection } from "../api/ui/FlowsSection";
+import { RequestFilesSection } from "../api/ui/RequestFilesSection";
 import { NoEndpoints } from "../api/ui/NoEndpoints";
 import { Method } from "../api/ui/Parts";
 import { PickedPanel, RequestPanel } from "../api/ui/RequestPanel";
@@ -483,6 +484,7 @@ export function EndpointsView() {
       <FilterBar />
       <SearchBar />
       {all.length > 0 && <FlowsSection query={query} />}
+      <RequestFilesSection query={query} always={all.length > 0} />
       <div className={styles.body}>
         <SplitGroup orientation="vertical" storageKey="openidea.endpoints.split">
           <SplitPanel id="endpoints" minSize={120} className={styles.panel}>

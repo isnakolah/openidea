@@ -2,8 +2,10 @@
 import type { CSSProperties } from "react";
 import clsx from "clsx";
 import { tx } from "@/platform/i18n";
-import { EditableCombo, IconButton, Input, Select } from "@/ui";
+import { EditableCombo, IconButton, Select } from "@/ui";
 import type { Field } from "../openapi";
+import { whereFrom } from "../values";
+import { ValueInput, type Known } from "./Values";
 import styles from "./Form.module.css";
 
 /** A label column wide enough for these names, as far as the panel can spare it. */
@@ -20,6 +22,7 @@ export function FieldRow({
   onChange,
   onSubmit,
   onRemove,
+  known,
 }: {
   field: Field;
   /** What it is called where its label is only a number. */
@@ -30,6 +33,8 @@ export function FieldRow({
   onSubmit: () => void;
   /** An item of a list can go. */
   onRemove?: () => void;
+  /** Shows the value a `{{name}}` stands for, and where it is from. */
+  known?: Known;
 }) {
   const label = field.name || tx("Body");
   const common = { "aria-label": name ?? label };
@@ -56,9 +61,9 @@ export function FieldRow({
         onChange={onChange}
       />
     ) : (
-      <Input
+      <ValueInput
         {...common}
-        mono
+        known={known}
         className={styles.control}
         value={value}
         invalid={invalid}
@@ -74,6 +79,8 @@ export function FieldRow({
         }}
       />
     );
+  const only = /^\{\{\s*([\w.-]+)\s*\}\}$/.exec(value)?.[1];
+  const given = only === undefined ? undefined : known?.values.get(only);
   return (
     <div className={styles.field}>
       <span className={clsx(styles.label, styles.name, styles.mono)} title={field.description || label}>
@@ -91,6 +98,13 @@ export function FieldRow({
         </span>
       ) : (
         control
+      )}
+      {given && (
+        <span className={styles.given}>
+          {given.text === null
+            ? tx`no value yet, ${whereFrom(given, known!.steps)}`
+            : whereFrom(given, known!.steps)}
+        </span>
       )}
       {problem && <span className={styles.problem}>{problem}</span>}
     </div>
