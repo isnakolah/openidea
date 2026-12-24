@@ -181,7 +181,7 @@ test("adds a GitHub account in Settings › Version Control › GitHub with OAut
   await expect(dialog.getByRole("button", { name: "GitHub account" })).toContainText("alice-work");
 });
 
-test("signs in via the in-IDE GitHub CLI dialog from Pull Requests and Clone Repository", async ({
+test("signs in via the in-IDE GitHub CLI dialog from Pull Requests and New Project", async ({
   workbench: page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 840 });
@@ -268,17 +268,17 @@ test("signs in via the in-IDE GitHub CLI dialog from Pull Requests and Clone Rep
     });
   });
 
-  // 1. Open Clone Repository › GitHub while signed out.
+  // 1. Open New Project › GitHub while signed out.
   await page.evaluate(async () => {
     const actionsPath = "/src/platform/actions.ts";
     const { executeAction } = await import(/* @vite-ignore */ actionsPath);
     await executeAction("vcs.clone");
   });
-  const cloneDialog = page.getByRole("dialog", { name: "Clone Repository" });
+  const cloneDialog = page.getByRole("dialog", { name: "New Project" });
   await expect(cloneDialog).toBeVisible();
   await cloneDialog
-    .getByRole("complementary", { name: "Clone source" })
-    .getByRole("button", { name: "GitHub" })
+    .getByRole("listbox", { name: "Generators" })
+    .getByRole("option", { name: "GitHub" })
     .click();
   await expect(cloneDialog.getByText("Not logged in to GitHub")).toBeVisible();
   const cloneSignInBtn = cloneDialog.getByRole("button", { name: "Sign In…" });
@@ -319,7 +319,7 @@ test("signs in via the in-IDE GitHub CLI dialog from Pull Requests and Clone Rep
   await expect(signInDialog).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Search pull requests" })).toBeVisible();
 
-  // Reopen Clone Repository › GitHub now that gh is signed in.
+  // Reopen New Project › GitHub now that gh is signed in.
   await page.evaluate(async () => {
     const actionsPath = "/src/platform/actions.ts";
     const { executeAction } = await import(/* @vite-ignore */ actionsPath);
@@ -327,8 +327,8 @@ test("signs in via the in-IDE GitHub CLI dialog from Pull Requests and Clone Rep
   });
   await expect(cloneDialog).toBeVisible();
   await cloneDialog
-    .getByRole("complementary", { name: "Clone source" })
-    .getByRole("button", { name: "GitHub" })
+    .getByRole("listbox", { name: "Generators" })
+    .getByRole("option", { name: "GitHub" })
     .click();
   await expect(cloneDialog.getByRole("option", { name: /acme\/api/ })).toBeVisible();
   await expect(cloneDialog.getByRole("button", { name: "Add account…" })).toBeVisible();
