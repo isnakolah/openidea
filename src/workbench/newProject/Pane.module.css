@@ -1,0 +1,147 @@
+/* The form of a kind of new project; the same in its window and on Welcome's right side. */
+.form {
+  container: project-pane / inline-size;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px;
+  overflow: auto;
+  font-size: var(--fs-ui);
+}
+.form > * {
+  flex: none;
+}
+/* A list or tree takes the height that is left. */
+.form > [data-grow] {
+  flex: 1 0 200px;
+}
+.embedded {
+  padding: 24px 28px;
+}
+.head {
+  display: flex;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.head > svg {
+  flex: none;
+}
+.head > div {
+  min-width: 0;
+}
+.head h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.head p {
+  margin: var(--space-1) 0 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.row > label,
+.row > span {
+  overflow-wrap: anywhere;
+}
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* A field shares its line with the button behind it. */
+.control > :first-child:not(:last-child):is(input, [data-grow]) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.control > :is(input, [data-grow]):only-child {
+  flex: 1;
+  min-width: 0;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.under {
+  margin: -6px 0 0 132px;
+  min-height: 18px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.under.wrong {
+  color: var(--danger);
+}
+.note {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.problem > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.problem > div {
+  min-width: 0;
+}
+@container project-pane (max-width: 440px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .row > span:empty {
+    display: none;
+  }
+  .under {
+    margin: -6px 0 0;
+  }
+}
+
+/* In a page */
+.dialog {
+  height: min(620px, calc(100vh - 48px));
+}
+.dialog [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.dialog [data-dialog-footer] {
+  border-top: 1px solid var(--border);
+}
+.foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-3) 28px;
+  border-top: 1px solid var(--border);
+}
+.foot > .note {
+  flex: 1;
+  min-width: 0;
+}

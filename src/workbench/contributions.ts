@@ -27,6 +27,7 @@ export * from "./contributions/browserPages";
 export * from "./contributions/stage";
 export * from "./contributions/place";
 export * from "./contributions/projectFactories";
+export * from "./contributions/newProject";
 export * from "./contributions/workPlaces";
 export * from "./contributions/talk";
 export * from "./contributions/agents";
