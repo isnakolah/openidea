@@ -20,6 +20,9 @@ const MOST_PROPOSALS: usize = 5;
 /// Fewer finished tasks say nothing about a model.
 const ENOUGH_TASKS: usize = 3;
 
+/// Nothing a look back proposes is carried out before the person approves it, by nobody.
+pub(crate) const ONLY_THE_PERSON: &str = "Only the person answers what a look back proposes. It waits in Health.";
+
 /// A check an approved proposal adds to new tasks.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -65,25 +68,25 @@ pub fn apply(change: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
     }
 }
 
+/// What the newest look back proposes and nobody has answered yet.
+pub fn open(state: &State) -> impl Iterator<Item = &RetroProposal> {
+    state.retros.last().into_iter().flat_map(|r| &r.proposals).filter(|p| p.approved.is_none())
+}
+
 fn find<'a>(state: &'a mut State, id: &str) -> Option<&'a mut RetroProposal> {
     state.retros.iter_mut().flat_map(|r| r.proposals.iter_mut()).find(|p| p.id == id)
 }
 
 fn answer(change: &mut Change<'_>, id: &str, approve: bool) -> IdeResult<()> {
-    let proposal = find(change.state, id).ok_or_else(|| IdeError::not_found("There is no such proposal"))?.clone();
-    if proposal.approved == Some(approve) {
+    if !matches!(change.actor, Actor::Person) {
+        return Err(IdeError::invalid(ONLY_THE_PERSON));
+    }
+    let approved = find(change.state, id).ok_or_else(|| IdeError::not_found("There is no such proposal"))?.approved;
+    if approved == Some(approve) {
         return Ok(());
     }
-    let by_lead = match change.actor {
-        Actor::Person => false,
-        Actor::Member { role: Role::Lead, .. } => true,
-        _ => return Err(IdeError::invalid("Only the person and the Lead answer a proposal")),
-    };
-    if by_lead && proposal.approved.is_some() && !change.state.changes.iter().any(|c| c.id == id && !c.undone) {
-        return Err(IdeError::invalid("The person has answered this proposal"));
-    }
     if !approve {
-        if proposal.approved == Some(true) {
+        if approved == Some(true) {
             limits::undo(change, id)?;
             if let Some(c) = change.state.changes.iter_mut().find(|c| c.id == id) {
                 c.undone = true;
@@ -97,12 +100,7 @@ fn answer(change: &mut Change<'_>, id: &str, approve: bool) -> IdeResult<()> {
     }
 
     let setting = Setting::parse(id).ok_or_else(|| IdeError::internal("the proposal names no setting"))?;
-    if by_lead && let Some(why) = setting.beyond_the_lead(change.state) {
-        return Err(IdeError::invalid(why));
-    }
     let (undo, effect) = setting.carry_out(change.state, id)?;
-    let (before, after) = limits::before_after(&undo);
-    let after = after.or_else(|| change.state.ledger.checks.iter().find(|c| c.id == id).map(|c| c.text.clone()));
     change.state.ledger.undo.insert(id.to_owned(), undo);
     let words = health::words_mut(change.state, id);
     words.decided_ms = Some(change.now_ms);
@@ -112,24 +110,7 @@ fn answer(change: &mut Change<'_>, id: &str, approve: bool) -> IdeResult<()> {
     }
     if let Some(p) = find(change.state, id) {
         p.approved = Some(true);
-        p.effect = Some(effect.clone());
-    }
-    if by_lead {
-        change.state.changes.retain(|c| c.id != id);
-        change.state.changes.push(LeadChange {
-            id: id.to_owned(),
-            task: None,
-            what: format!("{}. {effect}", proposal.title),
-            why: proposal.why,
-            would_ask: Some("Raising a limit or changing what the team may touch".into()),
-            before,
-            after,
-            at_ms: change.now_ms,
-            undoable: true,
-            undone: false,
-            asked: None,
-            ticket: None,
-        });
+        p.effect = Some(effect);
     }
     limits::refresh(change.state, change.now_ms);
     change.made = Some(id.to_owned());
@@ -231,17 +212,6 @@ impl Setting {
             "allow" => Self::MayChange { grant: rest.to_owned() },
             _ => return None,
         })
-    }
-
-    fn beyond_the_lead(&self, state: &State) -> Option<&'static str> {
-        match self {
-            Self::Limit(..) => Some("Only the person raises a limit"),
-            Self::MayChange { .. } => Some("Only the person widens what the team may change"),
-            Self::Testers(n) if *n > state.limits.testers => {
-                Some("Only the person allows more to be tried out at once")
-            }
-            _ => None,
-        }
     }
 
     /// Changes the setting: how to take it back, and what happened in words.
@@ -1199,6 +1169,7 @@ mod tests {
         assert_eq!(next.earlier.len(), 1);
         // The Lead does not overrule the person.
         assert!(act(&mut s, &lead(), &id, false).is_err());
+        assert_eq!(s.retros[0].proposals[0].approved, Some(true));
 
         act(&mut s, &person(), &id, false).unwrap();
         assert_eq!(s.team, before);
@@ -1206,7 +1177,7 @@ mod tests {
     }
 
     #[test]
-    fn the_lead_approves_only_inside_its_delegation() {
+    fn the_lead_carries_out_nothing_the_person_has_not_approved() {
         let mut s = sent_back();
         let mut r = make(&s, T0 - M, T0 + 100.0 * M).unwrap();
         for key in ["limit.spend.90", "testers.3", "testers.2"] {
@@ -1222,14 +1193,16 @@ mod tests {
         let id = |key: &str| format!("{}/{key}", r.id);
         let (spend, three, two) = (id("limit.spend.90"), id("testers.3"), id("testers.2"));
         s.retros.push(r);
-        assert!(act(&mut s, &lead(), &spend, true).is_err());
-        assert!(act(&mut s, &lead(), &three, true).is_err());
-        assert_eq!(s.limits.spend_usd, Some(60.0));
+        let waiting = open(&s).count();
+        for id in [&spend, &three, &two] {
+            assert_eq!(act(&mut s, &lead(), id, true).unwrap_err().message, ONLY_THE_PERSON);
+            assert!(act(&mut s, &lead(), id, false).is_err(), "nor does it decline for the person");
+        }
+        assert_eq!((s.limits.spend_usd, open(&s).count()), (Some(60.0), waiting));
+        assert_eq!(s.team.iter().find(|t| t.role == Role::Tester).unwrap().count, 1);
 
-        act(&mut s, &lead(), &two, true).unwrap();
-        assert_eq!(s.changes.last().map(|c| (c.id.as_str(), c.undoable)), Some((two.as_str(), true)));
-        let c = s.changes.last().unwrap();
-        assert_eq!((c.before.as_deref(), c.after.as_deref()), (Some("1"), Some("2")));
+        act(&mut s, &person(), &two, true).unwrap();
+        assert_eq!(open(&s).count(), waiting - 1);
         assert_eq!(s.team.iter().find(|t| t.role == Role::Tester).unwrap().count, 2);
         let actor = person();
         assert!(limits::undo(&mut Change::new(&mut s, &actor, T0), &two).unwrap());

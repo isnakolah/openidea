@@ -295,7 +295,16 @@ impl Core {
         c.open = effects;
         engine::resume(&mut c, closed);
         engine::settle(&mut c);
-        crate::store::storable(&before, &mut after)
+        crate::store::storable(&before, &mut after).map_err(|e| {
+            let why = e.message;
+            IdeError::new(
+                e.kind,
+                format!(
+                    "The factory can't go on, because its record can't be brought up to date ({why}). Nothing was \
+                     changed, and the project's files open as usual."
+                ),
+            )
+        })
     }
 
     /// The first change of a process that writes: it takes up what the last one left.

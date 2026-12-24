@@ -1,10 +1,10 @@
 //! Work on the board's Jira tickets, wherever it was done: conversations with agents outside the
 //! team, branches, commits and pull requests. The host reads what is there; here is decided which
 //! ticket each belongs to, and it is linked on the record with its reason and an Undo. Nobody links
-//! a ticket by hand.
+//! a ticket by hand. The cards of the person's own work follow their branch and pull request here, too.
 
 use super::view::digits;
-use super::{Undo, decide, mirror, review, talk, ticket, work as tasks};
+use super::{Undo, decide, mirror, on_word, review, talk, ticket, work as tasks};
 use crate::change::Change;
 use crate::model::*;
 use crate::state::{State, TaskRecord};
@@ -53,6 +53,12 @@ pub struct SeenBranch {
     /// Who wrote its last commit, and when.
     pub who: Option<String>,
     pub at_ms: f64,
+    /// Its newest commit. `None` when it could not be read: then `ahead` says nothing.
+    pub commit: Option<String>,
+    /// Commits the project's branch does not have.
+    pub ahead: u32,
+    /// Files in its checkout that are in no commit.
+    pub uncommitted: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -72,6 +78,8 @@ pub struct SeenPullRequest {
     pub who: String,
     pub state: TicketWorkState,
     pub at_ms: f64,
+    /// Comments that wait for an answer. Read for the person's own open ones; `None` when it was not.
+    pub threads: Option<u32>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -452,13 +460,73 @@ fn unlinked(state: &State) -> Vec<(u32, String)> {
         .collect()
 }
 
-/// Whether [`found`] would change something, so the host need not write a journal entry.
-pub fn changes(state: &State, seen: &Seen) -> bool {
-    !unlinked(state).is_empty() || !plan(state, seen).is_empty()
+/// A card of the person's own work as it is now.
+struct OwnNow {
+    task: u32,
+    own: OwnWork,
+    /// Its pull request, when that was merged.
+    merged: Option<String>,
 }
 
-/// Links what the host read to the tickets it is for.
+/// The branch `name`, here or on a remote (`origin/…`).
+fn branch_of<'a>(seen: &'a Seen, name: &str) -> Option<&'a SeenBranch> {
+    let all = seen.branches.as_ref()?;
+    let on_a_remote = |b: &&SeenBranch| b.name.split_once('/').is_some_and(|(_, n)| n == name);
+    all.iter().find(|b| b.name == name).or_else(|| all.iter().find(on_a_remote))
+}
+
+/// The open cards of the person's own work that are different now. What was not read stays as it is known.
+fn own_now(state: &State, seen: &Seen) -> Vec<OwnNow> {
+    let now = |task: &TaskRecord| {
+        let before = task.card.own.as_ref().filter(|_| task.card.state != TaskState::Done)?;
+        let mut own = before.clone();
+        if let Some(branch) = own.branch.as_deref().and_then(|name| branch_of(seen, name)) {
+            if branch.commit.is_some() {
+                own.commit.clone_from(&branch.commit);
+                own.commits = branch.ahead;
+            }
+            own.uncommitted = branch.uncommitted;
+            if branch.at_ms > own.last_ms.unwrap_or(0.0) {
+                own.last_ms = Some(branch.at_ms);
+            }
+        }
+        let mut merged = None;
+        if let Some(pr) = seen.pull_requests.iter().flatten().find(|p| Some(p.id) == own.pull_request) {
+            own.threads = match pr.state {
+                TicketWorkState::Merged | TicketWorkState::Abandoned => 0,
+                _ => pr.threads.unwrap_or(own.threads),
+            };
+            let id = pr.id.to_string();
+            // A card the person opened again stays open.
+            let is_new = pr.state == TicketWorkState::Merged && task.merged_seen.as_deref() != Some(id.as_str());
+            merged = is_new.then_some(id);
+        }
+        (own != *before || merged.is_some()).then_some(OwnNow { task: task.card.id, own, merged })
+    };
+    state.tasks.values().filter_map(now).collect()
+}
+
+/// Brings the cards of the person's own work up to date, and closes those whose pull request was merged.
+fn follow_own(c: &mut Change<'_>, seen: &Seen) -> IdeResult<()> {
+    for OwnNow { task, own, merged } in own_now(c.state, seen) {
+        tasks::get_mut(c.state, task)?.card.own = Some(own);
+        if let Some(pr) = merged {
+            on_word::close(c, task, None, Some(&pr))?;
+            tasks::get_mut(c.state, task)?.merged_seen = Some(pr);
+        }
+        c.touch(task);
+    }
+    Ok(())
+}
+
+/// Whether [`found`] would change something, so the host need not write a journal entry.
+pub fn changes(state: &State, seen: &Seen) -> bool {
+    !unlinked(state).is_empty() || !own_now(state, seen).is_empty() || !plan(state, seen).is_empty()
+}
+
+/// Links what the host read to the tickets it is for, and brings the person's own work up to date.
 pub fn found(c: &mut Change<'_>, seen: &Seen) -> IdeResult<()> {
+    follow_own(c, seen)?;
     for (task, key) in unlinked(c.state) {
         if let Some(of) = mirror::ticket(c.state, &key) {
             review::link_named(c, task, of)?;
@@ -531,6 +599,43 @@ pub(super) fn dropped_pull_requests(state: &State, key: &str) -> Vec<u32> {
         .filter(|w| w.kind == TicketWorkKind::PullRequest && w.dropped_ms.is_some())
         .filter_map(|w| w.target.parse().ok())
         .collect()
+}
+
+/// What is linked to a ticket, for whoever reads all that was done for it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WorkKnown {
+    pub branches: Vec<String>,
+    pub pull_requests: Vec<u32>,
+    /// Pull requests the person took off it.
+    pub dropped: Vec<u32>,
+    /// Commits up to then were taken off it.
+    pub commits_since: Option<f64>,
+}
+
+pub fn known_work(state: &State, key: &str) -> WorkKnown {
+    let mut out = WorkKnown { dropped: dropped_pull_requests(state, key), ..WorkKnown::default() };
+    for work in known(state, key) {
+        match work.kind {
+            TicketWorkKind::Commits => out.commits_since = work.dropped_ms.or(work.since_ms),
+            _ if work.dropped_ms.is_some() => {}
+            TicketWorkKind::Branch => out.branches.push(work.target.clone()),
+            TicketWorkKind::PullRequest => out.pull_requests.extend(work.target.parse::<u32>().ok()),
+            TicketWorkKind::Conversation => {}
+        }
+    }
+    for task in state.tasks.values().filter(|t| ticket_of(t) == Some(key)) {
+        let board = task.card.mirror.iter().flat_map(|m| m.pull_requests.iter().map(|p| p.id));
+        out.pull_requests.extend(board.chain(task.card.pull_request.iter().map(|p| p.id)));
+    }
+    out
+}
+
+/// Whether the message of a commit is for ticket `key`: its subject, or a line under one that names none.
+pub fn is_for(message: &str, key: &str) -> bool {
+    let projects = projects([key]);
+    let (subject, body) = message.split_once('\n').unwrap_or((message, ""));
+    let of = if keys(subject, &projects).is_empty() { body } else { subject };
+    subjects(of, &projects).iter().any(|k| k.eq_ignore_ascii_case(key))
 }
 
 fn why(work: &TicketWork) -> &str {
@@ -649,6 +754,7 @@ mod tests {
             who: "Ida Holm".into(),
             state: TicketWorkState::Open,
             at_ms: 6.0,
+            threads: None,
         };
         let talk = SeenConversation { id: "a".into(), title: "CRT-806 columns".into(), ..SeenConversation::default() };
         let seen = Seen {
@@ -686,6 +792,174 @@ mod tests {
         seen.commits.as_mut().unwrap().push(commit("2", b.now + 60_000.0));
         b.found(&seen);
         assert!(b.put_back("commits").is_err());
+    }
+
+    #[test]
+    fn whoever_reads_the_whole_history_leaves_out_what_was_taken_off() {
+        let pull_request = SeenPullRequest {
+            id: 8790,
+            title: "CRT-806 Refund report".into(),
+            url: "https://example.org/pullrequest/8790".into(),
+            source: "refunds".into(),
+            who: "Ida Holm".into(),
+            state: TicketWorkState::Merged,
+            at_ms: 6.0,
+            threads: None,
+        };
+        let mut b = Board::new(&Seen {
+            branches: Some(vec![branch("feature/CRT-806-refunds")]),
+            commits: Some(vec![commit("1", 7.0)]),
+            pull_requests: Some(vec![pull_request]),
+            ..Seen::default()
+        });
+        let all = known_work(&b.state, "CRT-806");
+        assert_eq!(
+            (all.branches.as_slice(), all.pull_requests.as_slice()),
+            (&["feature/CRT-806-refunds".to_owned()][..], &[8790][..])
+        );
+        assert!(all.dropped.is_empty() && all.commits_since.is_none());
+        b.take_off("pullRequest:8790");
+        b.take_off("commits");
+        let left = known_work(&b.state, "CRT-806");
+        assert!(left.pull_requests.is_empty() && left.dropped == [8790] && left.commits_since.is_some());
+        assert!(is_for("fix(crt-806): x", "CRT-806") && is_for("Columns\n\nRefs: CRT-806", "CRT-806"));
+        assert!(!is_for("CRT-8061 x", "CRT-806") && !is_for("Merge CRT-806 into CRT-807", "CRT-806"));
+    }
+
+    impl Board {
+        /// The person's own branch, with a pull request when it has a number.
+        fn with_own(pull_request: Option<u32>) -> Self {
+            let mut b = Self::new(&Seen::default());
+            let mut task = TaskRecord::new(2, "Card deposits", 0.0);
+            task.card.state = TaskState::Review;
+            task.card.own = Some(OwnWork {
+                kind: if pull_request.is_some() { OwnWorkKind::PullRequest } else { OwnWorkKind::Branch },
+                label: pull_request.map_or_else(|| "feature/deposits".into(), |id| format!("PR {id}")),
+                branch: Some("feature/deposits".into()),
+                commit: Some("c1".into()),
+                commits: 2,
+                uncommitted: 3,
+                last_ms: Some(5.0),
+                session: None,
+                agent: None,
+                pull_request,
+                url: None,
+                threads: if pull_request.is_some() { 2 } else { 0 },
+                author: None,
+                asks_review: false,
+            });
+            b.state.tasks.insert(2, task);
+            b.state.next_task = 3;
+            b
+        }
+
+        fn own(&self) -> &OwnWork {
+            self.state.tasks[&2].card.own.as_ref().unwrap()
+        }
+
+        fn line(&self) -> String {
+            view::task(&self.state, 2).unwrap().card.line
+        }
+    }
+
+    /// The person's branch with one more commit, and nothing left to commit.
+    fn went_on(name: &str) -> SeenBranch {
+        SeenBranch { commit: Some("c3".into()), ahead: 3, at_ms: 9.0, ..branch(name) }
+    }
+
+    fn of_own(state: TicketWorkState, threads: Option<u32>) -> Seen {
+        let pull_request = SeenPullRequest {
+            id: 8801,
+            title: "Card deposits".into(),
+            url: "https://example.org/pullrequest/8801".into(),
+            source: "feature/deposits".into(),
+            who: "Ida Holm".into(),
+            state,
+            at_ms: 9.0,
+            threads,
+        };
+        Seen { pull_requests: Some(vec![pull_request]), ..Seen::default() }
+    }
+
+    #[test]
+    fn a_hand_over_starts_from_the_newest_commit_of_the_person() {
+        for name in ["feature/deposits", "origin/feature/deposits"] {
+            let mut b = Board::with_own(None);
+            let seen = Seen { branches: Some(vec![went_on(name)]), ..Seen::default() };
+            assert!(changes(&b.state, &seen));
+            b.found(&seen);
+            let own = b.own();
+            assert_eq!((own.commit.as_deref(), own.commits, own.uncommitted), (Some("c3"), 3, 0));
+            assert_eq!(own.last_ms, Some(9.0));
+            assert_eq!(b.line(), "Your branch, 3 commits");
+
+            b.you(FactoryAction::HandToTeam { task: 2 }).unwrap();
+            assert_eq!(b.state.tasks[&2].start_commit.as_deref(), Some("c3"));
+            let said = b.state.messages.iter().filter(|m| m.task == Some(2)).map(|m| m.text.as_str());
+            assert!(said.clone().any(|t| t.starts_with("It goes on from your 3 commits")), "{:?}", said.last());
+        }
+    }
+
+    #[test]
+    fn what_was_not_read_leaves_the_card_of_own_work_as_it_was() {
+        let unread = SeenBranch { commit: None, ahead: 0, uncommitted: 3, ..branch("feature/deposits") };
+        for seen in [
+            Seen::default(),
+            Seen { branches: Some(vec![went_on("deposits")]), ..Seen::default() },
+            Seen { branches: Some(vec![unread]), ..Seen::default() },
+            of_own(TicketWorkState::Open, None),
+        ] {
+            let mut b = Board::with_own(Some(8801));
+            let before = b.own().clone();
+            assert!(!changes(&b.state, &seen), "{seen:?}");
+            b.found(&seen);
+            assert_eq!(*b.own(), before);
+        }
+    }
+
+    #[test]
+    fn answered_comments_leave_the_card_of_the_persons_pull_request() {
+        let mut b = Board::with_own(Some(8801));
+        assert_eq!(b.line(), "Your pull request, 3 files not committed, 2 comments to answer");
+        b.found(&of_own(TicketWorkState::Open, Some(1)));
+        assert_eq!(b.own().threads, 1);
+        b.found(&of_own(TicketWorkState::Open, Some(0)));
+        assert_eq!(b.line(), "Your pull request, 3 files not committed");
+        b.found(&of_own(TicketWorkState::Open, Some(2)));
+        b.found(&of_own(TicketWorkState::Abandoned, None));
+        assert_eq!((b.own().threads, b.state.tasks[&2].card.state), (0, TaskState::Review));
+    }
+
+    #[test]
+    fn a_merged_pull_request_closes_the_card_of_the_persons_work_once() {
+        let merged = of_own(TicketWorkState::Merged, None);
+        let mut b = Board::with_own(Some(8801));
+        b.state.tasks.get_mut(&2).unwrap().checks = work_checks();
+        b.found(&merged);
+        let task = &b.state.tasks[&2];
+        assert_eq!((task.card.state, task.merged_outside()), (TaskState::Done, Some("8801")));
+        assert_eq!((b.own().threads, b.line().as_str()), (0, "Merged outside the factory."));
+        let said = b.state.messages.iter().rfind(|m| m.task == Some(2)).unwrap();
+        assert_eq!(said.text, "Pull request 8801 was merged outside the factory");
+        let refused = b.you(FactoryAction::HandToTeam { task: 2 }).unwrap_err();
+        assert_eq!(refused.message, "#2 is done already.");
+
+        b.you(FactoryAction::Reopen { tasks: vec![2], message: None }).unwrap();
+        b.found(&merged);
+        assert_eq!(b.state.tasks[&2].card.state, TaskState::Review, "it stays open when the person wants that");
+        b.you(FactoryAction::HandToTeam { task: 2 }).unwrap();
+    }
+
+    #[test]
+    fn a_pull_request_of_other_work_closes_nothing() {
+        let mut b = Board::with_own(None);
+        b.found(&of_own(TicketWorkState::Merged, None));
+        assert_eq!(b.state.tasks[&2].card.state, TaskState::Review);
+    }
+
+    /// Drafts, which nobody approved.
+    fn work_checks() -> Vec<TaskCheck> {
+        tasks::new_checks(&[], &["A deposit is taken".to_owned()])
     }
 
     fn crt() -> BTreeSet<String> {

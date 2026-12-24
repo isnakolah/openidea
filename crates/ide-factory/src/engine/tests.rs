@@ -1587,6 +1587,32 @@ fn a_card_says_what_was_committed_until_the_first_check_has_run() {
 }
 
 #[test]
+fn the_text_of_a_pull_request_names_no_number_of_the_factory() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Refuse late orders"));
+    w.state.title = "Orders".into();
+    let ticket = Ticket {
+        key: "CRT-733".into(),
+        title: "Refuse late orders".into(),
+        kind: None,
+        url: Some("https://jira.example.org/browse/CRT-733".into()),
+    };
+    for ticket in [None, Some(ticket)] {
+        w.state.tasks.get_mut(&id).unwrap().ticket.clone_from(&ticket);
+        let (title, body) = review::text(&w.state, w.task(id));
+        assert!(!title.contains('#') && !body.contains("task #"), "{title}\n{body}");
+        assert!(body.ends_with("\n\nBuilt and tested by the Orders software factory."), "{body}");
+        assert_eq!(body.contains("Ticket: CRT-733 (https://jira.example.org/browse/CRT-733)"), ticket.is_some());
+        assert_eq!(title.starts_with("[CRT-733] "), ticket.is_some());
+    }
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    let letter = w.task(id).candidate().unwrap().letter.clone();
+    let (_, body) = review::text(&w.state, w.task(id));
+    assert!(body.ends_with(&format!("software factory (candidate {letter}).")) && !body.contains("task #"), "{body}");
+}
+
+#[test]
 fn a_card_of_the_persons_own_work_says_what_is_there_and_stays_theirs() {
     let mut w = World::new(1, 1);
     let id = w.add(NewTask { checks: vec![], ..new_task("Card deposits") });
@@ -2554,9 +2580,53 @@ fn a_look_back_reaches_the_lead_and_sees_what_testers_sent_back() {
     assert_eq!((retro.asked_by.as_str(), retro.returns.len()), ("Factory", 5));
     let effort = retro.proposals.iter().find(|p| p.title.contains("effort")).expect("half of them came back").clone();
     assert_eq!(told_lead(&w, "A look back"), 1);
-    w.by("Lead", FactoryAction::AnswerProposal { proposal: effort.id.clone(), approve: true }).unwrap();
-    assert!(w.state.changes.iter().any(|c| c.id == effort.id && c.undoable));
-    assert!(w.by("Builder-1", FactoryAction::AnswerProposal { proposal: effort.id, approve: true }).is_err());
+    assert_eq!(told_lead(&w, "Carry out none of it before they approve it."), 1);
+    // It waits for the person: the Lead does not approve it for them.
+    let answer = |approve| FactoryAction::AnswerProposal { proposal: effort.id.clone(), approve };
+    let built_with = |w: &World| w.state.team.iter().find(|r| r.role == Role::Builder).unwrap().effort.clone();
+    assert!(w.by("Lead", answer(true)).is_err() && w.by("Builder-1", answer(true)).is_err());
+    assert_eq!(built_with(&w).as_deref(), Some("medium"));
+    w.you(answer(true)).unwrap();
+    assert_eq!(built_with(&w).as_deref(), Some("high"));
+    assert_eq!(told_lead(&w, &format!("Approved: {}. ", effort.title)), 1, "what is in effect it is told");
+    w.you(answer(true)).unwrap();
+    assert_eq!(told_lead(&w, "Approved: "), 1, "once");
+    w.you(answer(false)).unwrap();
+    assert_eq!(built_with(&w).as_deref(), Some("medium"));
+    assert_eq!(told_lead(&w, "No longer in effect: "), 1);
+}
+
+#[test]
+fn what_the_newest_look_back_proposes_is_counted_in_health_until_it_is_answered() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    round_trip(&mut w, id, &[0]);
+    round_trip(&mut w, id, &[]);
+    w.land(id);
+    let before = waiting(&w);
+    w.change(&Actor::Host, None, |c| goal::look_back_now(c, Some(0.0))).unwrap();
+    let retro = w.state.retros.last_mut().unwrap();
+    assert_eq!(retro.asked_by, "You");
+    retro.proposals = ["testers.2", "effort.high"]
+        .map(|key| RetroProposal {
+            id: format!("{}/{key}", retro.id),
+            title: key.into(),
+            why: String::new(),
+            from: vec![],
+            approved: None,
+            effect: None,
+        })
+        .into();
+    let first = retro.proposals[0].id.clone();
+    assert_eq!(waiting(&w), before + 2);
+    w.you(FactoryAction::AnswerProposal { proposal: first, approve: false }).unwrap();
+    assert_eq!(waiting(&w), before + 1);
+    assert_eq!(told_lead(&w, "Declined: "), 1);
+    // Only the newest counts: an older one is not in Health any more.
+    let mut newer = w.state.retros[0].clone();
+    newer.proposals.clear();
+    w.state.retros.push(newer);
+    assert_eq!(waiting(&w), before);
 }
 
 /// Three tasks that each came back for the same check: what Health makes of it.
@@ -2606,7 +2676,7 @@ fn waiting(w: &World) -> usize {
     let kind = crate::kinds::built_in().remove(0);
     let count = view::snapshot(&w.state, kind, here(), w.now).health_waiting as usize;
     let health = shown(w);
-    assert_eq!(health.suggestions.len() + health.proposals.len(), count);
+    assert_eq!(health.suggestions.len() + health.proposals.len() + crate::retro::open(&w.state).count(), count);
     count
 }
 
@@ -2945,6 +3015,8 @@ fn the_lead_finds_the_ticket_of_a_task_that_names_none() {
     assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Building, Some("Builder-1")));
     let record = w.state.changes.last().unwrap();
     assert_eq!((record.what.as_str(), record.undoable), ("Linked CRT-719 (It asks for the same)", true));
+    let refused = w.by("Lead", FactoryAction::NoTicket { task: id, why: "None".into() }).unwrap_err();
+    assert_eq!(refused.message, "There is a ticket for it already: CRT-719.");
 }
 
 #[test]
@@ -3668,6 +3740,7 @@ fn seen_pull_request(id: u32, title: &str, source: &str) -> worked::SeenPullRequ
         who: "Ana".into(),
         state: TicketWorkState::Open,
         at_ms: 1e12,
+        threads: None,
     }
 }
 
@@ -3858,10 +3931,10 @@ fn a_ticket_handed_to_the_team_says_what_was_done_on_it() {
     w.you(FactoryAction::HandToTeam { task: id }).unwrap();
     assert!(w.task(id).goal.contains("There is work on it already: the branch `mine/CRT-692`."), "{}", w.task(id).goal);
 
-    let own = w.add(new_task("[CRT-69] Rules"));
+    w.add(new_task("[CRT-69] Rules"));
     w.found(&worked::Seen::default());
     let refused = w.you(FactoryAction::HandToTeam { task: w.mirror_of("CRT-69") }).unwrap_err();
-    assert_eq!(refused.message, format!("The team works on CRT-69 already, as #{own}."));
+    assert_eq!(refused.message, "The team works on CRT-69 already.");
     // Its own card follows Jira while the team has a task for it.
     w.mirror(vec![mirrored("CRT-69", "Testing", TaskState::Testing)]);
     assert_eq!(w.is(w.mirror_of("CRT-69")), TaskState::Testing);

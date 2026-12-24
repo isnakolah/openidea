@@ -249,8 +249,8 @@ pub(super) fn ticket(state: &State, key: &str) -> Option<Ticket> {
 pub(super) fn hand_to_team(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     let now = c.now_ms;
     let key = work::get(c.state, id)?.card.mirror.as_ref().map(|m| m.key.clone()).unwrap_or_default();
-    if let Some(at) = worked::team_task(c.state, &key) {
-        return Err(IdeError::invalid(format!("The team works on {key} already, as #{at}.")));
+    if worked::team_task(c.state, &key).is_some() {
+        return Err(IdeError::invalid(format!("The team works on {key} already.")));
     }
     let so_far = worked::on(c.state, &key);
     let order = c.state.tasks.values().map(|t| t.card.order).max().unwrap_or(0) + 1;
@@ -280,7 +280,7 @@ pub(super) fn hand_to_team(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     task.card.revision += 1;
     c.touch(id);
     c.task = Some(id);
-    c.next = Some(format!("Write the checks of #{id} from {}: it can't start without them.", mirror.key));
+    c.next = Some(format!("Write the checks of #{id} from its ticket: it can't start without them."));
     Ok(())
 }
 

@@ -265,7 +265,7 @@ pub(super) fn watch(c: &mut Change<'_>) {
 pub(super) fn tell(c: &mut Change<'_>) {
     let open = health::open(c.state, c.now_ms);
     // What the Lead proposes after a message waits beside them; it has said so in its answer.
-    let waiting = open.len() + health::proposals(c.state).len();
+    let waiting = open.len() + health::proposals(c.state).len() + retro::open(c.state).count();
     let kept = &mut c.state.book.health;
     let new: Vec<_> = open.into_iter().map(|f| f.pattern).filter(|p| !health::known(&kept.told, p)).collect();
     if new.is_empty() {

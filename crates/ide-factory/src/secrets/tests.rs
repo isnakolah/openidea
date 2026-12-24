@@ -239,6 +239,65 @@ fn a_diff_keeps_its_shape() {
     assert_eq!(per_file(&plain).len(), 2);
 }
 
+/// A change of one line, with the three lines around it and one from above in the header.
+fn hunk_at(n: usize, old: &[String], new: &[String]) -> String {
+    let around = |lines: &[String]| lines.iter().map(|l| format!(" {l}\n")).collect::<String>();
+    format!(
+        "diff --git a/deploy/orders.txt b/deploy/orders.txt\n--- a/deploy/orders.txt\n+++ b/deploy/orders.txt\n\
+         @@ -{0},7 +{0},7 @@ {1}\n{2}-{3}\n+{4}\n{5}",
+        n,
+        old[n - 4],
+        around(&old[n - 3..n]),
+        old[n],
+        new[n],
+        around(&old[n + 1..n + 4])
+    )
+}
+
+#[test]
+fn a_private_key_changed_in_its_middle_is_masked() {
+    let last = format!("{}{}", "Td8Yh2", "Jk6Q==");
+    let old: Vec<String> = (0..39).map(|n| print(&format!("line {n}"))).chain([last]).collect();
+    let file = |lines: &[String]| format!("name: orders\n{}\nport: 8080\n", key_block(&lines.join("\n")));
+    // Line 20, and the last one that has the short end of the key below it but not its last marker.
+    for n in [19, 36] {
+        let mut new = old.clone();
+        new[n] = print("another line");
+        let diff = hunk_at(n, &old, &new);
+        let dots = vec![DOTS.to_owned(); old.len()];
+        assert_eq!(mask_diff_knowing(&diff, &[&file(&old), &file(&new)]), hunk_at(n, &dots, &dots), "{n}");
+    }
+}
+
+#[test]
+fn the_start_of_a_long_key_line_in_a_hunk_header_is_masked() {
+    let key = print("one").repeat(4);
+    let file = format!("{}\nport: 8080\n", key_block(&key));
+    let diff = |shown: &str| format!("--- a/a.txt\n+++ b/a.txt\n@@ -4 +4 @@ {shown}\n-port: 8080\n+port: 8081\n");
+    assert_eq!(mask_diff_knowing(&diff(&key[..80]), &[&file]), diff(DOTS));
+}
+
+#[test]
+fn a_value_whose_name_is_above_the_hunk_is_masked() {
+    let value = format!("{}{}", "v9Pz4Rt8", "Wn3Vbc6Y");
+    let shown = format!("v9Pz{DOTS}");
+    for (name, line) in [("- name: API_TOKEN", "  value: {}"), ("\"password\": {", "  \"value\": \"{}\",")] {
+        let file = |port: &str| format!("{name}\n{}\n  a: 1\n  b: 2\n  port: {port}\n", line.replace("{}", &value));
+        let diff = |v: &str| {
+            let line = line.replace("{}", v);
+            format!("--- a/a.txt\n+++ b/a.txt\n@@ -2,4 +2,4 @@\n {line}\n   a: 1\n   b: 2\n-  port: 80\n+  port: 81\n")
+        };
+        assert_eq!(mask_diff_knowing(&diff(&value), &[&file("80"), &file("81")]), diff(&shown), "{name}");
+    }
+}
+
+#[test]
+fn whole_files_without_a_secret_change_nothing_in_a_diff() {
+    let diff = added("src/Orders/Shop.cs", "clock.Now = 22;\nreturn closed;");
+    assert_eq!(mask_diff_knowing(&diff, &["clock.Now = 22;\nreturn closed;", ""]), diff);
+    assert_eq!(mask_diff_knowing(&diff, &[]), mask_diff(&diff));
+}
+
 #[test]
 fn what_is_over_the_limit_is_not_allowed_by_what_is_listed() {
     let line = |n: usize| format!("DB_PASSWORD_{n}=orders{n:04}kitchen{n:04}");

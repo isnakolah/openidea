@@ -216,7 +216,7 @@ fn what_can_be_closed_is_and_the_rest_says_why_not() {
     let next = w.mark(&[id, other, ticket], &message).unwrap().unwrap();
     assert_eq!(w.is(other), TaskState::Done);
     assert!(next.contains(&format!("#{id} is done already.")), "{next}");
-    assert!(next.contains("Jira ticket AB-7"), "{next}");
+    assert!(next.contains("AB-7 is a Jira ticket: ") && !next.contains(&format!("#{ticket} ")), "{next}");
     // What was proven stays proven.
     assert!(w.task(id).card.closed.is_none() && w.task(id).card.version == Some(1));
     assert_eq!(w.is(ticket), TaskState::Testing);

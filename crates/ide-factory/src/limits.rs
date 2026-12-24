@@ -1119,7 +1119,7 @@ pub fn ask_to_raise(change: &mut Change<'_>, resource: Resource) {
         answered_ms: None,
         revision: 1,
     });
-    change.effect(None, EffectKind::Notify { title: question, text: why.into(), decision: Some(id) });
+    change.effect(None, EffectKind::Notify { title: question, text: why.into(), decision: Some(id), in_window: true });
 }
 
 /// What the machine has of it.

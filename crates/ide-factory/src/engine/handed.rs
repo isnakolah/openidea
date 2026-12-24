@@ -23,6 +23,9 @@ pub struct HandedOver {
 pub(super) fn hand_over(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     let mut before = Box::new(work::get(c.state, id)?.clone());
     if before.card.own.is_some() {
+        if before.card.state == TaskState::Done {
+            return Err(IdeError::invalid(format!("#{id} is done already.")));
+        }
         start::hand_over_own(c, id)?;
     } else {
         mirror::hand_to_team(c, id)?;

@@ -124,6 +124,9 @@ pub enum EffectKind {
         title: String,
         text: String,
         decision: Option<String>,
+        /// An open window says it by itself, as it does every decision.
+        #[serde(default)]
+        in_window: bool,
     },
     RefreshSources,
     ResolveSkills,

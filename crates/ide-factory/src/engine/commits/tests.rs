@@ -28,7 +28,7 @@ fn out(path: &str, reason: LeftReason, why: &str) -> LeftFile {
         by: None,
         secrets: vec![],
         decision: None,
-        can_discard: reason != LeftReason::Yours,
+        can_discard: !matches!(reason, LeftReason::Yours | LeftReason::Secret),
         moved_to: None,
     }
 }
@@ -642,6 +642,33 @@ fn discarding_keeps_the_checks_and_never_takes_the_persons_own() {
     assert_eq!(w.waits_in_git(), 1, "the host brings the copy back");
     w.carries_out(id, true, |_| {});
     assert_eq!((w.letter(id).as_str(), w.left(id, MAPPER).decision), ("A", None));
+}
+
+#[test]
+fn a_file_without_a_copy_is_neither_discarded_nor_moved() {
+    const PLAN: &str = "docs/menu.pdf";
+    const RUN: &str = "tmp/run.log";
+    let (mut w, id) = World::new();
+    let large = LeftFile { can_discard: false, ..out(PLAN, LeftReason::TooLarge, "33 MB, larger than 1 MB") };
+    // As a sheet of an earlier version has it.
+    let old = LeftFile { can_discard: true, ..secret(API, "p1") };
+    let trial = LeftFile { secrets: old.secrets.clone(), ..out(RUN, LeftReason::Made, "A temporary file") };
+    let mine = LeftFile { file: file(SHOP), by: Some("You".into()), ..large.clone() };
+    let left = vec![large, old, trial, mine, secret(".env.test", "p2"), mapper()];
+    w.hand_over(id, sorted_as(CommitState::Ready, left));
+    let start = (w.state.clone(), w.effects.clone());
+
+    for path in [API, RUN, ".env.test"] {
+        assert!(error(w.discard(id, path)).contains("holds a secret, so no copy"), "{path}");
+        assert!(error(w.move_out(id, path)).contains("holds a secret"), "{path}");
+    }
+    assert!(error(w.discard(id, PLAN)).contains("too large to keep a copy"));
+    assert!(error(w.move_out(id, PLAN)).contains("too large to be moved"));
+    assert!(error(w.discard(id, SHOP)).contains("yourself"));
+    // One such file among others stops them all.
+    let paths = vec![MAPPER.into(), API.into()];
+    assert!(w.you(FactoryAction::CommitDiscard { task: id, paths }).is_err());
+    assert_eq!((&w.state, &w.effects), (&start.0, &start.1), "nothing is recorded");
 }
 
 #[test]

@@ -875,6 +875,48 @@ async fn a_record_that_cannot_be_read_stays_in_format_1() {
 }
 
 #[tokio::test]
+async fn a_record_whose_first_change_cannot_be_stored_stays_in_format_1() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths(dir.path());
+    let now = now_ms();
+    let mut state = project(1, 1);
+    (state.limits.spend_usd, state.limits.disk_gb, state.seen_ms) = (None, None, now - HOUR);
+    // It starts at once, and then the day's costs are added up: to more than a number can hold.
+    task(&mut state, 1, "Refuse late orders", now - HOUR, json!({ "checks": [open_check("k1")] }));
+    let line = json!({ "day": "2026-12-01", "task": null, "member": "Lead", "model": null, "usd": 1e305 });
+    state.ledger.lines.push(serde_json::from_value(line).unwrap());
+    earlier(&paths.data, &mut state).await;
+    let file = Store::path(&paths.data);
+    let before = all_items(&file).await;
+    for _ in 0..2 {
+        let said = Factory::open(paths.clone()).await.err().unwrap().message;
+        assert!(
+            said.starts_with("The factory can't go on, because its record can't be brought up to date ("),
+            "{said}"
+        );
+        assert!(said.contains("This change can't be stored: "), "{said}");
+        assert!(said.ends_with("Nothing was changed, and the project's files open as usual."), "{said}");
+        assert_eq!((format_of(&file).await, all_items(&file).await), (1, before.clone()));
+        assert!(copies(&paths.data).is_empty());
+    }
+
+    // With an amount that can be true it goes on.
+    let mut store = Store::connect(&file, false).await.unwrap();
+    sqlx::query("UPDATE item SET json = replace(json, '1e+305', '3.5') WHERE kind = 'project'")
+        .execute(&mut store.conn)
+        .await
+        .unwrap();
+    store.conn.close().await.unwrap();
+    let factory = open(&paths).await;
+    assert_eq!(state_of_task(&factory, 1).await, TaskState::Building);
+    assert_eq!(format_of(&file).await, SCHEMA);
+}
+
+async fn state_of_task(factory: &Factory, id: u32) -> TaskState {
+    factory.read(move |s| s.tasks[&id].card.state).await.unwrap()
+}
+
+#[tokio::test]
 async fn without_room_for_the_copy_nothing_changes_and_the_next_try_works() {
     let dir = tempfile::tempdir().unwrap();
     let paths = paths(dir.path());

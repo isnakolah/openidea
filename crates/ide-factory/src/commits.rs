@@ -25,6 +25,10 @@ const LINE: usize = 400;
 /// Subjects of the history shown as an example.
 const HISTORY: usize = 20;
 
+/// Files above this are not read, so nobody knows whether they hold a secret. No copy of them is
+/// kept, and nothing without a copy leaves the task's folder.
+pub const LARGEST_COPY: u64 = 32 << 20;
+
 /// A file that changed since the last commit nobody may touch any more.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Changed {
@@ -105,6 +109,9 @@ pub fn sort(
 }
 
 fn leave(file: Changed, reason: LeftReason, why: String) -> LeftFile {
+    let has_copy = reason != LeftReason::Secret
+        && file.secrets.is_empty()
+        && (file.bytes <= LARGEST_COPY || file.file.state == CommitFileState::Deleted);
     LeftFile {
         file: file.file,
         reason,
@@ -112,7 +119,7 @@ fn leave(file: Changed, reason: LeftReason, why: String) -> LeftFile {
         by: file.by_hand.then(|| "You".to_owned()),
         secrets: file.secrets,
         decision: None,
-        can_discard: !file.by_hand,
+        can_discard: !file.by_hand && has_copy,
         moved_to: None,
     }
 }

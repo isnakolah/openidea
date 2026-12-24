@@ -132,14 +132,19 @@ fn left_over(task: &TaskRecord) -> Option<String> {
 }
 
 /// Closes one task. Refuses before it changes anything.
-fn close(c: &mut Change<'_>, id: u32, asked: Option<&AskedFor>, merged: Option<&str>) -> IdeResult<Option<String>> {
+pub(super) fn close(
+    c: &mut Change<'_>,
+    id: u32,
+    asked: Option<&AskedFor>,
+    merged: Option<&str>,
+) -> IdeResult<Option<String>> {
     let task = work::get(c.state, id)?;
     if task.is_review() {
         return Err(IdeError::invalid(format!("#{id} is the person's review of a pull request and ends there.")));
     }
     if let Some(mirror) = &task.card.mirror {
         return Err(IdeError::invalid(format!(
-            "#{id} is the Jira ticket {}: it is done here when it is done in Jira, so move it there.",
+            "{} is a Jira ticket: it is done here when it is done in Jira, so move it there.",
             mirror.key
         )));
     }
@@ -324,6 +329,10 @@ pub(crate) fn line(task: &TaskRecord) -> String {
     let (all, passed) = (task.checks.len(), sum(CheckState::Passed));
     let how = if task.merged_outside().is_some() { "Merged outside the factory." } else { "Marked done by you." };
     let mut out = how.to_owned();
+    if task.card.own.is_some() {
+        // Its checks are drafts: the team never had it.
+        return out;
+    }
     if all > 0 && passed == 0 && sum(CheckState::Failed) == 0 {
         out.push_str(if all == 1 { " Its check did not run." } else { " Its checks did not run." });
     } else if passed < all {
