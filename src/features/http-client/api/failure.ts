@@ -4,7 +4,6 @@ import type { HttpExchange, HttpStepResult } from "@/platform/ipc";
 import type { FlowStep } from "./flowFile";
 import { checkLines, errorCode, jsonOf } from "./results";
 import { troubleOf, unreached } from "./runs";
-import type { Value } from "./values";
 
 export interface Failure {
   says: string;
@@ -23,7 +22,7 @@ export function saidBy(exchange: HttpExchange | null): string | null {
     const text = [b.message, b.detail, inner.message, b.title, b.error].find((t) => typeof t === "string" && t.trim());
     return text ? short(String(text).trim()) : errorCode(exchange);
   }
-  const text = exchange?.response?.body.trim() ?? "";
+  const text = exchange?.response?.body?.trim() ?? "";
   return text && !text.startsWith("<") ? short(text.split("\n")[0]!) : null;
 }
 
@@ -40,12 +39,14 @@ export function failureOf(
   if (names) {
     const list = names.split(/\s*,\s*/);
     return {
-      says: list.length === 1 ? tx`${list[0]!} has no value, so it wasn't sent.` : tx`${list.join(", ")} have no value, so it wasn't sent.`,
+      says:
+        list.length === 1
+          ? tx`${list[0]!} has no value, so it wasn't sent.`
+          : tx`${list.join(", ")} have no value, so it wasn't sent.`,
       detail: tx("Run the step that passes it on first, or set it in the file or its environment."),
     };
   }
-  if (result.status === null)
-    return { says: tx("It wasn't sent."), detail: result.error ? short(result.error) : null };
+  if (result.status === null) return { says: tx("It wasn't sent."), detail: result.error ? short(result.error) : null };
   const said = logged ?? (result.status >= 400 ? saidBy(exchange) : null);
   const detail = said ? tx`The API said: ${said}` : null;
   const bad = checkLines(result, step, exchange).filter((c) => !c.passed);
@@ -55,13 +56,17 @@ export function failureOf(
   if (status) return { says: tx`The API answered ${result.status}.`, detail };
   const first = bad[0];
   if (first?.check && first.expected !== null && first.actual !== null)
-    return { says: tx`${first.check.subject} is ${short(first.actual, 60)}, expected ${short(first.expected, 60)}.`, detail };
+    return {
+      says: tx`${first.check.subject} is ${short(first.actual, 60)}, expected ${short(first.expected, 60)}.`,
+      detail,
+    };
   if (first)
-    return { says: tx`${first.label} failed.`, detail: first.message && first.message !== "assertion failed" ? short(first.message) : detail };
-  if (result.scriptError) return { says: tx("The script after the answer stopped."), detail: short(result.scriptError) };
+    return {
+      says: tx`${first.label} failed.`,
+      detail: first.message && first.message !== "assertion failed" ? short(first.message) : detail,
+    };
+  if (result.scriptError)
+    return { says: tx("The script after the answer stopped."), detail: short(result.scriptError) };
   if (result.error) return { says: tx("The answer couldn't be read."), detail: short(result.error) };
   return { says: tx`The API answered ${result.status}.`, detail };
 }
-
-/** The names a step reads that nothing gives yet. */
-export const missingOf = (values: ReadonlyMap<string, Value>): Value[] => [...values.values()].filter((v) => v.text === null);

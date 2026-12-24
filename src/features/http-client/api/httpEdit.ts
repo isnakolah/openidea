@@ -17,7 +17,16 @@ import {
   type FlowStep,
   type PassOn,
 } from "./flowParts";
-import { lineAt, parseHttp, requestLine, type HttpCheck, type HttpFile, type HttpStep, type Span } from "./httpFile";
+import {
+  lineAt,
+  parseHttp,
+  requestLine,
+  type HttpCheck,
+  type HttpFile,
+  type HttpPass,
+  type HttpStep,
+  type Span,
+} from "./httpFile";
 
 export interface TextEdit {
   from: number;
@@ -202,7 +211,9 @@ const writeUrl =
       start += length;
     }
     const small = { from, to: Math.max(from, to), insert: edit.insert };
-    if (parseHttp(applyEdits(file.text, [small])).steps.some((s) => s.requestLine === step.requestLine && s.url === next))
+    if (
+      parseHttp(applyEdits(file.text, [small])).steps.some((s) => s.requestLine === step.requestLine && s.url === next)
+    )
       return [small];
     return [{ from: pieces[0]!.from, to: pieces.at(-1)!.to, insert: next }];
   };
@@ -312,7 +323,11 @@ function writeList<T extends { span: Span }, N>(
   at: number,
   list: (s: HttpStep) => readonly T[],
   next: readonly N[],
-  how: { same: (a: T, b: N) => boolean; change: (file: HttpFile, old: T, now: N) => TextEdit[]; print: (now: N) => string },
+  how: {
+    same: (a: T, b: N) => boolean;
+    change: (file: HttpFile, old: T, now: N) => TextEdit[];
+    print: (now: N) => string;
+  },
 ): boolean {
   const step = () => chain.file.steps[at]!;
   const { head, old, now } = middle(list(step()), next, how.same);
@@ -324,7 +339,8 @@ function writeList<T extends { span: Span }, N>(
         .flatMap((n, i) => how.change(chain.file, old[i]!, n))
         .sort((a, b) => a.from - b.from),
     );
-  for (let i = old.length; i > both; i--) chain.do([dropStatement(chain.file, step(), list(step())[head + i - 1]!.span)]);
+  for (let i = old.length; i > both; i--)
+    chain.do([dropStatement(chain.file, step(), list(step())[head + i - 1]!.span)]);
   const added = now.slice(both).map(how.print);
   if (!added.length) return true;
   const { file } = chain;
@@ -362,7 +378,8 @@ const changeCheck = (file: HttpFile, old: HttpCheck, now: Check): TextEdit[] => 
 // ---------------------------------------------------------------------------
 // A step
 
-const sameNames = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((n, i) => n === b[i]);
+const sameNames = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((n, i) => n === b[i]);
 const sameHeaders = (a: FlowStep["headers"], b: FlowStep["headers"]) =>
   a.length === b.length && a.every(([k, v], i) => k === b[i]![0] && v === b[i]![1]);
 
@@ -398,13 +415,19 @@ export function changeStep(file: HttpFile, at: number, next: FlowStep): Edits {
   if (checks.length !== old.checks.length || !checks.every((c, i) => sameCheck(old.checks[i]!, c))) {
     if (!checks.every((c) => old.checks.some((o) => sameCheck(o, c)) || readable(c))) return null;
     const long = writtenLong(file);
-    if (!writeList(chain, at, (s) => s.checks, checks, { same: sameCheck, change: changeCheck, print: (c) => testOf(c, long) }))
+    if (
+      !writeList(chain, at, (s) => s.checks, checks, {
+        same: sameCheck,
+        change: changeCheck,
+        print: (c) => testOf(c, long),
+      })
+    )
       return null;
   }
   if (next.passes.length !== old.passes.length || !next.passes.every((p, i) => samePass(old.passes[i]!, p))) {
     if (!next.passes.every((p) => p.name && !/["'\\\s]/.test(p.name) && p.from.trim())) return null;
     const ok = writeList(chain, at, (s) => s.passes, next.passes, {
-      same: samePass,
+      same: (o: HttpPass, now) => samePass(o, now),
       change: (f, o, now) => [
         ...(o.name === now.name ? [] : [put(o.at.name, JSON.stringify(now.name))]),
         ...(o.from === now.from ? [] : differing(f, o.at.value, subjectExpression(now.from))),
@@ -492,7 +515,7 @@ export function addStep(file: HttpFile, step: FlowStep, after = file.steps.lengt
 }
 
 /** The lines that are the step's: `run` and `@name = …` lines above its request stay in the file. */
-function ownText(file: HttpFile, step: HttpStep): { first: number; last: number; separated: boolean } {
+function ownText(step: HttpStep): { first: number; last: number; separated: boolean } {
   const { separator, ownLine } = step.at;
   const whole = separator !== null && ownLine === separator + 1;
   return { first: whole ? separator : ownLine, last: step.endLine, separated: whole };
@@ -501,7 +524,7 @@ function ownText(file: HttpFile, step: HttpStep): { first: number; last: number;
 export function removeStep(file: HttpFile, at: number): TextEdit[] {
   const step = file.steps[at];
   if (!step) return [];
-  const { first, last } = ownText(file, step);
+  const { first, last } = ownText(step);
   if (last + 1 < file.lines.length) return [dropLines(file, first, last)];
   // The last one: the blank lines above it were the gap to it.
   let from = first;
@@ -515,7 +538,7 @@ export function removeStep(file: HttpFile, at: number): TextEdit[] {
 export function moveStepTo(file: HttpFile, from: number, to: number): TextEdit[] {
   const step = file.steps[from];
   if (!step || !file.steps[to] || from === to) return [];
-  const own = ownText(file, step);
+  const own = ownText(step);
   let last = own.last;
   while (last > own.first && isBlank(file, last)) last--;
   const text = file.text.slice(file.lines[own.first]!.from, lineTo(file, last));
@@ -528,7 +551,7 @@ export function moveStepTo(file: HttpFile, from: number, to: number): TextEdit[]
 /** A step written anew, for a change the form can't make: its scripts or comments are others. */
 export function rewriteStep(file: HttpFile, at: number, next: FlowStep): TextEdit[] {
   const step = file.steps[at]!;
-  const { first } = ownText(file, step);
+  const { first } = ownText(step);
   return [{ from: file.lines[first]!.from, to: lineTo(file, step.at.lastLine), insert: lines(file, next) }];
 }
 

@@ -28,7 +28,15 @@ const NEW = emptyStep({ title: "New", method: "PUT", url: "/new", body: '{\n  "a
 
 const plain = (s: HttpStep) => ({
   // Without a title or a name, the request itself is its title.
-  ...{ title: s.title === `${s.method} ${s.url}` ? "" : s.title, id: s.id, needs: s.needs, as: s.as, method: s.method, url: s.url, headers: s.headers },
+  ...{
+    title: s.title === `${s.method} ${s.url}` ? "" : s.title,
+    id: s.id,
+    needs: s.needs,
+    as: s.as,
+    method: s.method,
+    url: s.url,
+    headers: s.headers,
+  },
   ...{ body: s.body, script: s.script, preamble: s.preamble, after: s.after },
   checks: s.checks.map(({ subject, op, value, name }) => ({ subject, op, value, name })),
   passes: s.passes.map(({ from, name }) => ({ from, name })),
@@ -82,7 +90,10 @@ const CHANGES: Record<string, (f: HttpFile, at: number) => [Edits, (s: ReturnTyp
   body: (f, at) => [setBody(f, at, '{\n  "b": "ü"\n}'), (s) => ({ ...s, body: '{\n  "b": "ü"\n}' })],
   "no body": (f, at) => [setBody(f, at, ""), (s) => ({ ...s, body: "" })],
   title: (f, at) => [changeStep(f, at, { ...f.steps[at]!, title: "Other" }), (s) => ({ ...s, title: "Other" })],
-  name: (f, at) => [changeStep(f, at, { ...f.steps[at]!, id: "other", title: "T" }), (s) => ({ ...s, id: "other", title: "T" })],
+  name: (f, at) => [
+    changeStep(f, at, { ...f.steps[at]!, id: "other", title: "T" }),
+    (s) => ({ ...s, id: "other", title: "T" }),
+  ],
   needs: (f, at) => [changeStep(f, at, { ...f.steps[at]!, needs: ["a", "b"] }), (s) => ({ ...s, needs: ["a", "b"] })],
   "sign-in": (f, at) => [
     changeStep(f, at, { ...f.steps[at]!, as: "none", title: "T" }),
@@ -152,7 +163,13 @@ describe.each(Object.entries(HOSTILE))("%s", (name, text) => {
       for (const to of each) {
         const after = sound(text, moveStepTo(file, from, to), null);
         const order = each.filter((i) => i !== from).toSpliced(to, 0, from);
-        const what = (s: HttpStep) => ({ method: s.method, url: s.url, headers: s.headers, body: s.body, script: s.script });
+        const what = (s: HttpStep) => ({
+          method: s.method,
+          url: s.url,
+          headers: s.headers,
+          body: s.body,
+          script: s.script,
+        });
         expect(after.steps.map(what)).toEqual(order.map((i) => what(file.steps[i]!)));
       }
   });

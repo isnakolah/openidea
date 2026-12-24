@@ -72,7 +72,9 @@ const complete = (marked: string, explicit = false) => {
     doc: marked.replace("|", ""),
     extensions: EditorState.languageData.of(() => []),
   });
-  return httpCompletion(fileHost(PATH))(new CompletionContext(state, pos, explicit)) as Promise<CompletionResult | null>;
+  return httpCompletion(fileHost(PATH))(
+    new CompletionContext(state, pos, explicit),
+  ) as Promise<CompletionResult | null>;
 };
 const labels = (r: CompletionResult | null) => r?.options.map((o) => o.label) ?? [];
 
@@ -110,7 +112,9 @@ describe("the text beside the form", () => {
     expect(httpDoc(PATH)!.file.steps.map((s) => s.title)).toEqual(["Create an order", "Read it back"]);
     editHttp(PATH, setMethod(httpDoc(PATH)!.file, 1, "PUT"));
     editHttp(PATH, setUrl(httpDoc(PATH)!.file, 1, "{{host}}/api/orders"));
-    expect(view.state.doc.toString()).toBe(TEXT.replace("GET {{host}}/api/orders/{{orderId}}", "PUT {{host}}/api/orders"));
+    expect(view.state.doc.toString()).toBe(
+      TEXT.replace("GET {{host}}/api/orders/{{orderId}}", "PUT {{host}}/api/orders"),
+    );
     expect(undoHttp(PATH)).toBe(true);
     expect(httpDoc(PATH)!.file.steps[1]).toMatchObject({ method: "PUT", url: "{{host}}/api/orders/{{orderId}}" });
     undoHttp(PATH);
@@ -221,7 +225,7 @@ describe("runs", () => {
       const run = newRun({ id: "r", title: "", file: PATH, only: null, startedMs: 1, agent: "Claude", steps: [] });
       return lineEnds(file, [{ run, step: 0, live: false, result: result(over) }, null], {})[0]!;
     };
-    const none = { status: null, statusText: null, state: "failed" as const };
+    const none = { status: null, statusText: "", state: "failed" as const };
     expect(at({ ...none, error: "Unresolved variable(s): region (os error 2)" })).toMatchObject({
       text: "not sent",
       tone: "bad",
@@ -230,7 +234,9 @@ describe("runs", () => {
     expect(at({ ...none, error: "io: broken pipe (os error 32)" }).more).toBe("It wasn't sent.");
     const run = newRun({ id: "r", title: "", file: PATH, only: null, startedMs: 1, agent: "Claude", steps: [] });
     const saved = [{ name: "token", value: "s3cret", secret: true, from: null }];
-    const texts = lineEnds(file, [{ run, step: 0, live: false, result: result({ saved }) }, null], {}).map((e) => e.text);
+    const texts = lineEnds(file, [{ run, step: 0, live: false, result: result({ saved }) }, null], {}).map(
+      (e) => e.text,
+    );
     expect(texts.join()).not.toContain("s3cret");
     expect(texts).toHaveLength(2);
   });
@@ -287,20 +293,18 @@ describe("completion", () => {
     expect(labels(await complete(TEXT.replace("/api/orders\n", "/api/orders/{{|\n")))).not.toContain("orderId");
   });
 
-  it("closes the braces once, wherever they are", async () => {
-    for (const [text, want] of [
-      ["GET {{host}}/{{re|", "GET {{host}}/{{region}}"],
-      ["GET {{host}}/{{re|}}", "GET {{host}}/{{region}}"],
-      ["GET {{host}}/{{re|gi}}/x", "GET {{host}}/{{region}}/x"],
-    ] as const) {
-      const r = (await complete(`@region = north\n\n${text}`))!;
-      const o = r.options.find((x) => x.label === "region")!;
-      const head = "@region = north\n\n".length;
-      const view = new EditorView({ doc: `@region = north\n\n${text.replace("|", "")}` });
-      (o.apply as (...a: unknown[]) => void)(view, o, r.from, head + text.indexOf("|"));
-      expect(view.state.sliceDoc(head)).toBe(want);
-      expect(view.state.sliceDoc(0, view.state.selection.main.head).endsWith("{{region}}")).toBe(true);
-    }
+  it.each([
+    ["GET {{host}}/{{re|", "GET {{host}}/{{region}}"],
+    ["GET {{host}}/{{re|}}", "GET {{host}}/{{region}}"],
+    ["GET {{host}}/{{re|gi}}/x", "GET {{host}}/{{region}}/x"],
+  ])("closes the braces of %s once", async (text, want) => {
+    const r = (await complete(`@region = north\n\n${text}`))!;
+    const o = r.options.find((x) => x.label === "region")!;
+    const head = "@region = north\n\n".length;
+    const view = new EditorView({ doc: `@region = north\n\n${text.replace("|", "")}` });
+    (o.apply as (...a: unknown[]) => void)(view, o, r.from, head + text.indexOf("|"));
+    expect(view.state.sliceDoc(head)).toBe(want);
+    expect(view.state.sliceDoc(0, view.state.selection.main.head).endsWith("{{region}}")).toBe(true);
   });
 
   it("knows headers, their values in this file, tags, needs, and the fields of the last answer", async () => {
@@ -351,7 +355,9 @@ describe("hover and environment", () => {
       { dir: "/p", label: "http-client.env.json", environments: ["prod"], error: null },
     ];
     useHttpClient.setState({ environmentSources: { [PATH]: sources }, envByFile: { [PATH]: "test" } });
-    const rows = environmentItems(PATH).flatMap((i) => ("label" in i && i.label ? [[i.label, "checked" in i && !!i.checked]] : []));
+    const rows = environmentItems(PATH).flatMap((i) =>
+      "label" in i && i.label ? [[i.label, "checked" in i && !!i.checked]] : [],
+    );
     expect(rows).toEqual([
       ["Environment", false],
       ["No Environment", false],

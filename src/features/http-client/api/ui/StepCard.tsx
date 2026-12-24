@@ -13,6 +13,7 @@ import { shownCheck, type Check, type FlowStep, type PassOn } from "../flowFile"
 import { shortResult, type StepRun } from "../flowRun";
 import { changeStep, whyNot } from "../httpEdit";
 import { checkResults, stepThen } from "../httpRun";
+import { checksIn } from "../sent";
 import type { HttpStep } from "../httpFile";
 import { webConfig } from "../project";
 import { jsonOf, rejectedFields, valueAt } from "../results";
@@ -27,6 +28,7 @@ import type { StepsDoc, Written } from "./stepsDoc";
 import { UrlValues, ValueInput } from "./Values";
 import form from "./Form.module.css";
 import styles from "./Editor.module.css";
+import chips from "./Values.module.css";
 
 export const STEP_DRAG = "application/x-openidea-api-step";
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
@@ -78,7 +80,8 @@ function FailedBox({
   noDebug: string | null;
   onDebug: () => void;
 }) {
-  const noStart = noDebug ?? (webConfig() ? null : tx("No run configuration starts this API. Choose one in API Setup."));
+  const noStart =
+    noDebug ?? (webConfig() ? null : tx("No run configuration starts this API. Choose one in API Setup."));
   const noHandler = entry ? null : tx("No endpoint in this project answers this request.");
   const noClaude = maybeAgentsService() ? null : tx("No agent is set up.");
   return (
@@ -146,7 +149,10 @@ function RequestField({
         value={hosted ? step.url.slice(8) : step.url}
         onChange={(e) => {
           const url = e.target.value.trimStart();
-          onChange({ ...step, url: url.startsWith("/") && (hosted || !step.url.startsWith("/")) ? `{{host}}${url}` : url });
+          onChange({
+            ...step,
+            url: url.startsWith("/") && (hosted || !step.url.startsWith("/")) ? `{{host}}${url}` : url,
+          });
         }}
         onKeyDown={(e) => {
           if (e.key !== "Enter") return;
@@ -161,13 +167,16 @@ function RequestField({
 
 function Checks({
   step,
+  written,
   text,
   last,
   body,
   fresh,
   onChange,
 }: {
-  step: HttpStep;
+  step: FlowStep;
+  /** The step as the file has it, while `step` holds what is typed. */
+  written: HttpStep;
   /** The file's. */
   text: string;
   last: StepRun | null;
@@ -177,7 +186,11 @@ function Checks({
 }) {
   const [editing, setEditing] = useState<number | null>(null);
   const exchange = useExchange(last);
-  const went = last?.result && !unreached(last.result) ? checkResults(step, last.result, stepThen(last.run, step, text)) : [];
+  const results =
+    last?.result && !unreached(last.result)
+      ? checkResults(written, last.result, stepThen(last.run, written, text))
+      : [];
+  const went = checksIn(written.checks, step.checks).map((at) => results[at] ?? null);
   const subjects = subjectsOf(body);
   const add = () => {
     onChange([
@@ -194,8 +207,8 @@ function Checks({
         const r = went[i];
         const was = r && !r.passed ? valueAt(exchange, c.subject) : undefined;
         return editing === i ? (
-          // oxlint-disable-next-line react/no-array-index-key -- two checks may be equal while one is being typed
           <CheckRow
+            // oxlint-disable-next-line react/no-array-index-key -- two checks may be equal while one is being typed
             key={i}
             check={c}
             subjects={subjects}
@@ -280,7 +293,17 @@ function PassesOn({
   const exchange = useExchange(last);
   const add = () => {
     const from = subjectsOf(body).find((s) => !step.passes.some((p) => p.from === s)) ?? "id";
-    onChange([...step.passes, { from, name: from.split(".").at(-1)!.replace(/[^\w.-]/g, "") || "value" }]);
+    onChange([
+      ...step.passes,
+      {
+        from,
+        name:
+          from
+            .split(".")
+            .at(-1)!
+            .replace(/[^\w.-]/g, "") || "value",
+      },
+    ]);
     setEditing(step.passes.length);
   };
   return (
@@ -315,7 +338,7 @@ function PassesOn({
             ) : (
               <>
                 <button type="button" className={styles.partText} title={tx("Edit")} onClick={() => setEditing(i)}>
-                  {p.from} <span className={parts.muted}>→</span> <span className={parts.value}>{p.name}</span>
+                  {p.from} <span className={parts.muted}>→</span> <span className={chips.chip}>{p.name}</span>
                 </button>
                 {value !== undefined && typeof value !== "object" && (
                   <span className={clsx(parts.mono, parts.muted, parts.ellipsis)}>
@@ -370,7 +393,7 @@ function StepBody({
   const step = doc.file.steps[at]!;
   // What was typed stays in the fields until the text has it, or with the reason why it can't.
   const [held, setHeld] = useStateFor<{ next: FlowStep; why: string | null } | null>(`${at}\n${doc.file.text}`, null);
-  const shown: HttpStep = held ? { ...step, ...held.next } : step;
+  const shown: FlowStep = held ? { ...step, ...held.next } : step;
   const set = (next: FlowStep) => {
     const written = doc.edit((file) => changeStep(file, at, next));
     setHeld({ next, why: written ? null : (whyNot(next) ?? tx("This can't be written in a request file.")) });
@@ -389,7 +412,9 @@ function StepBody({
     <div className={styles.open}>
       {notices}
       <Answers place={place} />
-      {failure && last && <FailedBox failure={failure} last={last} entry={entry} place={place} noDebug={doc.noDebug} onDebug={onDebug} />}
+      {failure && last && (
+        <FailedBox failure={failure} last={last} entry={entry} place={place} noDebug={doc.noDebug} onDebug={onDebug} />
+      )}
       <div className={styles.fields}>
         <div className={styles.part}>
           <span className={form.label}>
@@ -417,6 +442,7 @@ function StepBody({
         />
         <Checks
           step={shown}
+          written={step}
           text={doc.file.text}
           last={last}
           body={body}
@@ -500,7 +526,13 @@ export function StepCard({
     if (open) box.current?.scrollIntoView?.({ block: "nearest" });
   }, [open]);
   return (
-    <section ref={box} role="listitem" className={clsx(styles.step, open && styles.stepOpen)} data-step={at} aria-label={step.title}>
+    <section
+      ref={box}
+      role="listitem"
+      className={clsx(styles.step, open && styles.stepOpen)}
+      data-step={at}
+      aria-label={step.title}
+    >
       <div className={styles.rail} aria-hidden={!mark.label || undefined}>
         {gone ? (
           <Icon name="warning" size={16} label={tx("route changed")} />
@@ -549,9 +581,7 @@ export function StepCard({
           />
         </div>
         {!open && <Answers place={`${doc.place}:${at}`} />}
-        {open && (
-          <StepBody doc={doc} at={at} entry={entry} written={written} notices={notices} onDebug={onDebug} />
-        )}
+        {open && <StepBody doc={doc} at={at} entry={entry} written={written} notices={notices} onDebug={onDebug} />}
       </div>
     </section>
   );

@@ -81,9 +81,15 @@ export function withValues(text: string, values: ReadonlyMap<string, Value>): Pi
     });
 }
 
-const singular = (word: string) => word.replace(/ies$/i, "y").replace(/(s|x|ch|sh)es$/i, "$1").replace(/([^s])s$/i, "$1");
+const singular = (word: string) =>
+  word
+    .replace(/ies$/i, "y")
+    .replace(/(s|x|ch|sh)es$/i, "$1")
+    .replace(/([^s])s$/i, "$1");
 const camel = (words: string) =>
-  words.replace(/[^A-Za-z\d]+(.)?/g, (_, c: string | undefined) => (c ?? "").toUpperCase()).replace(/^./, (c) => c.toLowerCase());
+  words
+    .replace(/[^A-Za-z\d]+(.)?/g, (_, c: string | undefined) => (c ?? "").toUpperCase())
+    .replace(/^./, (c) => c.toLowerCase());
 
 /** What a value passed on is called: `id` of `POST /orders` is `orderId`. Never a name another step gives. */
 export function passName(path: string, step: Pick<FlowStep, "url">, taken: ReadonlySet<string> = new Set()): string {
@@ -97,7 +103,9 @@ export function passName(path: string, step: Pick<FlowStep, "url">, taken: Reado
   const own = camel(field);
   const prefix = noun ? camel(singular(noun)) : "";
   const name =
-    !prefix || own.toLowerCase().startsWith(prefix.toLowerCase()) ? own : `${prefix}${own[0]!.toUpperCase()}${own.slice(1)}`;
+    !prefix || own.toLowerCase().startsWith(prefix.toLowerCase())
+      ? own
+      : `${prefix}${own[0]!.toUpperCase()}${own.slice(1)}`;
   let free = name;
   for (let n = 2; taken.has(free); n++) free = `${name}${n}`;
   return free;

@@ -26,10 +26,21 @@ afterEach(cleanup);
 
 function show(over: Partial<Parameters<typeof HttpSource>[0]> = {}) {
   const calls = { onChange: vi.fn(), onRun: vi.fn(), onStop: vi.fn(), onOpenResult: vi.fn(), onStep: vi.fn() };
-  const props = { text: TEXT, id: "request:GET /api/orders/{id}", label: "Request source", results: [null, null], ...calls };
+  const props = {
+    text: TEXT,
+    id: "request:GET /api/orders/{id}",
+    label: "Request source",
+    results: [null, null],
+    ...calls,
+  };
   const page = render(<HttpSource {...props} {...over} />);
   const view = EditorView.findFromDOM(page.container)!;
-  return { ...calls, page, view, again: (more: object) => page.rerender(<HttpSource {...props} {...over} {...more} />) };
+  return {
+    ...calls,
+    page,
+    view,
+    again: (more: object) => page.rerender(<HttpSource {...props} {...over} {...more} />),
+  };
 }
 
 it("draws results as they come and opens the one that is pressed", () => {

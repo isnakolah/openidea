@@ -154,13 +154,7 @@ export function AnswerPanel({
       </div>
     );
   else if (last?.result && troubleOf(last.result))
-    body = (
-      <RunTrouble
-        result={last.result}
-        profile={last.run.info.steps[last.step]?.profile ?? null}
-        run={runAll}
-      />
-    );
+    body = <RunTrouble result={last.result} profile={last.run.info.steps[last.step]?.profile ?? null} run={runAll} />;
   else if (last?.result?.state === "skipped")
     body = (
       <div className={clsx(styles.idle, parts.muted)}>

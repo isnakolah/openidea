@@ -35,6 +35,8 @@ export interface StepListProps {
   children?: ReactNode;
 }
 
+const NONE_GONE: readonly GoneStep[] = [];
+
 export function StepList({
   doc,
   endpoints,
@@ -43,7 +45,7 @@ export function StepList({
   current,
   open,
   onOpen,
-  gone = [],
+  gone = NONE_GONE,
   written,
   menuOf,
   askingOf,

@@ -38,8 +38,12 @@ describe("the values a step reads", () => {
   });
   it("are the ones the last run used, until the earlier step ran again", () => {
     const uses = [{ name: "orderId", value: "o-7", from: 0, secret: false }];
-    expect(valuesOf(steps, 1, [ran(0, 1, { exchange: "a" }), ran(1, 1, { uses })], ANSWER).get("orderId")!.text).toBe("o-7");
-    expect(valuesOf(steps, 1, [ran(0, 2, { exchange: "b" }), ran(1, 1, { uses })], ANSWER).get("orderId")!.text).toBe("o-8");
+    expect(valuesOf(steps, 1, [ran(0, 1, { exchange: "a" }), ran(1, 1, { uses })], ANSWER).get("orderId")!.text).toBe(
+      "o-7",
+    );
+    expect(valuesOf(steps, 1, [ran(0, 2, { exchange: "b" }), ran(1, 1, { uses })], ANSWER).get("orderId")!.text).toBe(
+      "o-8",
+    );
   });
   it("are never shown when they look secret, by their name or the field they are from", () => {
     const v = valuesOf(steps, 1, [ran(0, 1, { exchange: "a" }), null], ANSWER).get("ticket")!;
@@ -53,7 +57,12 @@ describe("the values a step reads", () => {
 
 it("puts values in place, and leaves names nobody knows", () => {
   const v = valuesOf(steps, 1, [ran(0, 1, { exchange: "a" }), null], ANSWER);
-  expect(withValues("/orders/{{orderId}}/{{$uuid}}", v).map((p) => p.text)).toEqual(["/orders/", "o-7", "/", "{{$uuid}}"]);
+  expect(withValues("/orders/{{orderId}}/{{$uuid}}", v).map((p) => p.text)).toEqual([
+    "/orders/",
+    "o-7",
+    "/",
+    "{{$uuid}}",
+  ]);
   expect(withValues("{{note}}", v)[0]).toMatchObject({ text: "note", value: { text: null } });
 });
 

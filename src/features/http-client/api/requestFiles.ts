@@ -23,7 +23,12 @@ export async function loadRequestFiles(): Promise<void> {
   const mine = ++seq;
   if (!root) return useRequestFiles.setState({ root: null, paths: [] });
   const found = await Promise.all(
-    [".http", ".rest"].map((name) => call(commands.findFiles(name, MOST)).then((l) => l ?? [], () => [])),
+    [".http", ".rest"].map((name) =>
+      call(commands.findFiles(name, MOST)).then(
+        (l) => l ?? [],
+        () => [],
+      ),
+    ),
   );
   if (mine !== seq) return;
   const paths = new Set(found.flat().map((f) => ipcPath(String(f.path))));

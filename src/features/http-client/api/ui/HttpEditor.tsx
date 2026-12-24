@@ -136,7 +136,13 @@ function Page({
   );
   const covered = useMemo(() => (isFlow ? covers(file, all) : []), [isFlow, file, all]);
   const asFile = useMemo<ApiFile>(
-    () => ({ path, rel: known?.rel ?? (path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path), text, flow: file, title }),
+    () => ({
+      path,
+      rel: known?.rel ?? (path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path),
+      text,
+      flow: file,
+      title,
+    }),
     [path, known?.rel, root, text, file, title],
   );
 
@@ -464,6 +470,7 @@ function Page({
               size="small"
               variant="ghost"
               title={tx("Environment")}
+              aria-label={tx("Environment")}
               aria-haspopup="menu"
               onClick={(e) => showContextMenu(e, environmentItems(path))}
             >
@@ -485,53 +492,55 @@ function Page({
       notices={<Times steps={steps} results={results} current={index} onSelect={(at) => onOpen(at, true)} />}
       form={
         live && (
-        <StepList
-          doc={doc}
-          endpoints={all}
-          current={index}
-          open={open}
-          onOpen={onOpen}
-          gone={gone}
-          written={written}
-          menuOf={menuOf}
-          askingOf={askingOf}
-          noticesOf={noticesOf}
-          onDebug={debug}
-          onDropEndpoint={addFrom}
-          above={above}
-        >
-          <AddStep
-            file={asFile}
-            place={`flow:${path}:add`}
-            label={tx(
-              isFlow ? "Add a step: type a path or what it does" : "Add a request: type a path or what it does",
+          <StepList
+            doc={doc}
+            endpoints={all}
+            current={index}
+            open={open}
+            onOpen={onOpen}
+            gone={gone}
+            written={written}
+            menuOf={menuOf}
+            askingOf={askingOf}
+            noticesOf={noticesOf}
+            onDebug={debug}
+            onDropEndpoint={addFrom}
+            above={above}
+          >
+            <AddStep
+              file={asFile}
+              place={`flow:${path}:add`}
+              label={tx(
+                isFlow ? "Add a step: type a path or what it does" : "Add a request: type a path or what it does",
+              )}
+              onEndpoint={(e) => addFrom(e, steps.length)}
+              onStep={(step) => {
+                const done = edit((now) => addStep(now, step));
+                if (done) onOpen(steps.length, true);
+                return done;
+              }}
+            />
+            {covered.length > 0 && (
+              <div className={styles.covers}>
+                <Section title={<T>Covers</T>} note={String(covered.length)} open={false}>
+                  {covered.map((e) => (
+                    <div key={routeName(e)} className={parts.ellipsis}>
+                      {routeName(e)}
+                    </div>
+                  ))}
+                </Section>
+              </div>
             )}
-            onEndpoint={(e) => addFrom(e, steps.length)}
-            onStep={(step) => {
-              const done = edit((now) => addStep(now, step));
-              if (done) onOpen(steps.length, true);
-              return done;
-            }}
-          />
-          {covered.length > 0 && (
-            <div className={styles.covers}>
-              <Section title={<T>Covers</T>} note={String(covered.length)} open={false}>
-                {covered.map((e) => (
-                  <div key={routeName(e)} className={parts.ellipsis}>
-                    {routeName(e)}
-                  </div>
-                ))}
-              </Section>
-            </div>
-          )}
-        </StepList>
+          </StepList>
         )
       }
       source={
         <>
           {problem && (
             <div className={styles.asSource} role="status">
-              <span className={parts.ellipsis}>{tx`Shown as source. Line ${problem.line + 1}: ${problem.message}`}</span>
+              <span
+                className={parts.ellipsis}
+              >{tx`Shown as source. Line ${problem.line + 1}: ${problem.message}`}</span>
             </div>
           )}
           <div className={styles.text}>{children}</div>
@@ -552,11 +561,10 @@ export function HttpEditor({ path, tabId, children }: { path: string; tabId: str
   const [view, setView] = useState<View>(() => openingView(path));
   const ready = live !== null;
   // Text the form can't read is shown as it is, and stays so while someone puts it right.
-  if (problem && view === "form") setView("source");
+  const wanted = problem ? "source" : ready && asked ? asked : view;
+  if (wanted !== view) setView(wanted);
   useEffect(() => {
-    if (!asked || !ready) return;
-    setView(asked);
-    tookView(path);
+    if (asked && ready) tookView(path);
   }, [asked, ready, path]);
   useEffect(() => void ensureEnvironmentsLoaded(path), [path]);
   const form = view === "form" && !problem;

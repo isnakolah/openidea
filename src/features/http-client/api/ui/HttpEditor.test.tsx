@@ -56,7 +56,11 @@ beforeEach(() => {
   second = {};
   back = fakeBackend((s) =>
     s.method === "POST"
-      ? { status: 201, statusText: "Created", body: { id: "o-7", by: "Noor Bakr", token: "t0p", gone: null, lines: [2] } }
+      ? {
+          status: 201,
+          statusText: "Created",
+          body: { id: "o-7", by: "Noor Bakr", token: "t0p", gone: null, lines: [2] },
+        }
       : { status: 200, statusText: "OK", body: { id: "o-7" }, ...second },
   );
   openProject({}, ORDERS);
@@ -87,8 +91,7 @@ afterEach(() => {
 
 const open = (text = FLOW, path = PATH) => {
   back.files[path] = text;
-  if (text.startsWith("# @flow"))
-    openProject({ flows: [apiFile(path.slice(3), text)] }, ORDERS);
+  if (text.startsWith("# @flow")) openProject({ flows: [apiFile(path.slice(3), text)] }, ORDERS);
   return openHttpFile(path, text);
 };
 const button = (name: string | RegExp) => screen.getByRole("button", { name });

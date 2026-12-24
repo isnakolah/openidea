@@ -55,8 +55,8 @@ const sameCheck = (a: Check & { name?: string }, b: Check & { name?: string }) =
 
 /** Per check of `now`, its place among those of `sent`; -1 for one written or changed since. */
 export function checksIn(
-  sent: readonly (Check & { name: string })[],
-  now: readonly (Check & { name: string })[],
+  sent: readonly (Check & { name?: string })[],
+  now: readonly (Check & { name?: string })[],
 ): number[] {
   const left = new Set(sent.keys());
   return now.map((c) => {

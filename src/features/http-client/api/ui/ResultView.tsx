@@ -554,7 +554,7 @@ export function ResultView({
   );
   const values = !!tabs && kind === "json" && !finding && since?.before == null && pickable(response?.body ?? "");
   const bodyView = values ? (
-    <JsonView text={response!.body} label={tx("Response body")} picked={tabs.picked} onPick={tabs.onPick} />
+    <JsonView text={response?.body ?? ""} label={tx("Response body")} picked={tabs.picked} onPick={tabs.onPick} />
   ) : text ? (
     <CodeText
       text={text}
@@ -565,7 +565,7 @@ export function ResultView({
       before={since?.before}
     />
   ) : (
-    <div className={clsx(styles.sectionBody, styles.muted)}>
+    <div className={clsx(tabs ? styles.noBody : styles.sectionBody, styles.muted)}>
       {response ? tx("The answer has no body") : (result.error ?? "")}
     </div>
   );
@@ -700,7 +700,9 @@ export function ResultView({
   );
   if (tabs) {
     const unseen = tx("Not seen: start the API from here, with trace IDs in its log.");
-    const nothing = (words: string) => <div className={clsx(styles.sectionBody, styles.muted, styles.none)}>{words}</div>;
+    const nothing = (words: string) => (
+      <div className={clsx(styles.sectionBody, styles.muted, styles.none)}>{words}</div>
+    );
     return (
       <div className={styles.tabbed}>
         {head}

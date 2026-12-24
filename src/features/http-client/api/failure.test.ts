@@ -19,7 +19,12 @@ describe("why a step failed", () => {
     ).toEqual({ says: "Expected 200, the API answered 500.", detail: "The API said: Broken" });
   });
   it("prefers the error the server logged", () => {
-    const f = failureOf(failed({ status: 500, checks: [check("Status is 200")] }), step, exchange(500, {}), "No such table");
+    const f = failureOf(
+      failed({ status: 500, checks: [check("Status is 200")] }),
+      step,
+      exchange(500, {}),
+      "No such table",
+    );
     expect(f?.detail).toBe("The API said: No such table");
   });
   it("says a field's value beside the one expected", () => {
@@ -29,7 +34,11 @@ describe("why a step failed", () => {
     });
   });
   it("names a variable without a value", () => {
-    const f = failureOf(failed({ status: null, error: "unresolved variable(s): orderId (no environment selected)" }), step, null);
+    const f = failureOf(
+      failed({ status: null, error: "unresolved variable(s): orderId (no environment selected)" }),
+      step,
+      null,
+    );
     expect(f?.says).toBe("orderId has no value, so it wasn't sent.");
   });
   it("gives a check written by hand its own words", () => {
