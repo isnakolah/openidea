@@ -8,7 +8,9 @@
 //!
 //! Cleaning removes what can be made again. A folder is checked right before it goes, moved aside
 //! in one step and deleted from there, with a journal in the factory's private folder, so a
-//! cleanup that was cut off is finished by the next one.
+//! cleanup that was cut off is finished by the next one. A worktree is deleted only after a check of
+//! the folder that was moved aside said that nothing in it would be lost. A check that fails says
+//! nothing, so the worktree stays.
 
 use super::versions::{self, same};
 use super::{gate, git, saved};
@@ -672,6 +674,12 @@ struct Moving {
     aside: PathBuf,
     /// Git lists it as a worktree: that entry goes too.
     worktree: bool,
+    /// Nothing in it would be lost. From then on it may be there in part only.
+    #[serde(default)]
+    checked: bool,
+    /// Why it is still there.
+    #[serde(default)]
+    stopped: Option<String>,
     line: CleanupLine,
 }
 
@@ -726,7 +734,8 @@ pub fn cleanup_preview(
     task: Option<u32>,
     open: &[PathBuf],
 ) -> IdeResult<CleanupReceipt> {
-    let plan = plan(places, state, task.into(), open)?;
+    let mut plan = plan(places, state, task.into(), open)?;
+    plan.left.extend(stopped(&read_journal(places)));
     let gone: Vec<u32> = plan
         .items
         .iter()
@@ -769,6 +778,7 @@ pub fn clean(
     write_journal(places, &journal)?;
 
     let mut plan = plan(places, state, wanted, open)?;
+    plan.left.extend(stopped(&journal));
     for item in std::mem::take(&mut plan.items) {
         // Time has passed since the plan: look again.
         let why = match &item.kind {
@@ -794,7 +804,7 @@ pub fn clean(
         }
         write_journal(places, &journal)?;
     }
-    let receipt = receipt(state, &without_workspace(state), journal.reclaimed.clone(), plan.left);
+    let receipt = receipt(state, &without_workspace(places, state), journal.reclaimed.clone(), plan.left);
     journal.finished = Some(receipt.clone());
     write_journal(places, &journal)?;
     Ok(receipt)
@@ -848,17 +858,30 @@ fn gone(places: &Places, state: &State, receipt: &CleanupReceipt) -> (Vec<u32>, 
             && !places.data.join(BUILDS).join(format!("v{n}")).exists()
     };
     let builds = state.versions.iter().filter(|v| v.playable && taken(v.number)).map(|v| v.number).collect();
-    (builds, without_workspace(state))
+    (builds, without_workspace(places, state))
 }
 
 /// Finished tasks whose folder is gone although the record still has it.
-fn without_workspace(state: &State) -> Vec<u32> {
+fn without_workspace(places: &Places, state: &State) -> Vec<u32> {
+    if !in_reach(places) {
+        return Vec::new();
+    }
     let missing = |t: &&TaskRecord| {
         t.card.state == TaskState::Done
             && t.workspace.state == WorkspaceState::Ready
-            && t.workspace.path.as_ref().is_some_and(|p| !p.0.exists())
+            && t.workspace.path.as_ref().is_some_and(|p| is_gone(&p.0))
     };
     state.tasks.values().filter(missing).map(|t| t.card.id).collect()
+}
+
+/// Whether nothing is at `path`. What can't be looked at may be there.
+fn is_gone(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+}
+
+/// Whether a missing worktree is really gone: its disk may not be connected now.
+fn in_reach(places: &Places) -> bool {
+    places.worktrees.parent().is_some_and(Path::is_dir)
 }
 
 fn build_name(version: u32) -> String {
@@ -1011,7 +1034,7 @@ fn in_use(
     if repo.operation()?.is_some() {
         return Ok(Some("A merge or rebase in it is not finished".into()));
     }
-    if !git::changed(path, "", git::says_nothing)?.is_empty() {
+    if has_uncommitted(places, path)? {
         let builder = state.members.iter().find(|m| m.worktree.as_ref().is_some_and(|w| w.0.starts_with(path)));
         return Ok(Some(match builder {
             Some(m) => format!("It has uncommitted work ({} worked in it)", m.label),
@@ -1035,9 +1058,32 @@ fn in_use(
         return Ok(Some("It holds commits that are on no branch".into()));
     }
     if let Some(file) = own_ignored_file(root, path)? {
-        return Ok(Some(format!("It holds a file that Git ignores and exists nowhere else: {file}")));
+        return Ok(Some(only_here(&file)));
     }
     Ok(None)
+}
+
+fn only_here(file: &str) -> String {
+    format!("It holds a file that Git ignores and exists nowhere else: {file}")
+}
+
+/// Whether something in the checkout is in no commit. An error when Git can't tell, also where it was
+/// told not to look or answers for another checkout.
+fn has_uncommitted(places: &Places, path: &Path) -> IdeResult<bool> {
+    Ok(saved::needed(&places.data, path, &[])?.is_some())
+}
+
+/// What would be lost with the worktree that was moved to `aside`; `None` only when that is known to
+/// be nothing.
+fn lost_with(places: &Places, aside: &Path) -> IdeResult<Option<String>> {
+    if has_uncommitted(places, aside)? {
+        return Ok(Some("It has uncommitted work".into()));
+    }
+    // Asked in the project: a worktree has refs of its own, which go with it.
+    if !saved::is_on_a_ref(&places.root, &git::head(aside)?, &[])? {
+        return Ok(Some("It holds commits that are on no branch".into()));
+    }
+    Ok(own_ignored_file(&places.root, aside)?.map(|file| only_here(&file)))
 }
 
 /// Ignored files and folders, whole folders as one (`node_modules/`).
@@ -1066,7 +1112,10 @@ fn own_ignored_file(root: &Path, path: &Path) -> IdeResult<Option<String>> {
 }
 
 fn same_content(a: &Path, b: &Path) -> bool {
-    let Ok(meta) = std::fs::symlink_metadata(b) else { return true };
+    let meta = match std::fs::symlink_metadata(b) {
+        Ok(meta) => meta,
+        Err(e) => return e.kind() == std::io::ErrorKind::NotFound,
+    };
     if meta.is_symlink() {
         // The link goes, not what it names.
         return true;
@@ -1259,58 +1308,107 @@ fn put_aside(places: &Places, journal: &mut Journal, item: &Item, worktree: bool
         from: item.path.clone(),
         aside: parent.join(format!("{ASIDE}{}", uuid::Uuid::new_v4().simple())),
         worktree,
+        checked: false,
+        stopped: None,
         line: item.line.clone(),
     };
+    let at = journal.moving.len();
     journal.moving.push(moving.clone());
     write_journal(places, journal)?;
     let result = std::fs::rename(&moving.from, &moving.aside).map_err(IdeError::from);
-    let result = result.and_then(|()| finish_move(places, &moving));
+    let result = result.and_then(|()| finish_move(places, journal, at));
+    settle(journal, at, &result);
+    result
+}
+
+/// Notes how it ended for one entry. What is still aside stays listed for the next cleanup; returns
+/// whether it does.
+fn settle(journal: &mut Journal, at: usize, result: &IdeResult<()>) -> bool {
+    let moving = &mut journal.moving[at];
+    if let Err(e) = result {
+        // Back at its place. A worktree at neither place still has Git's entry.
+        let is_over = is_gone(&moving.aside) && !(moving.worktree && is_gone(&moving.from));
+        if !is_over {
+            moving.stopped = Some(e.message.clone());
+            return true;
+        }
+    }
+    let moving = journal.moving.remove(at);
     if result.is_ok() {
         journal.reclaimed.push(moving.line);
     }
-    // What could not be deleted stays listed for the next cleanup.
-    if !moving.aside.exists() {
-        journal.moving.pop();
-    }
-    result
+    false
+}
+
+/// What an earlier cleanup moved aside and could neither delete nor bring back.
+fn stopped(journal: &Journal) -> Vec<CleanupLine> {
+    let why = |m: &Moving| m.stopped.as_ref().map(|why| line(m.line.what.clone(), why.clone(), None));
+    journal.moving.iter().filter_map(why).collect()
 }
 
 /// Carries on where a cleanup stopped. A folder that was not moved yet is left as it is.
 fn finish_moves(places: &Places, journal: &mut Journal) -> IdeResult<()> {
-    for moving in std::mem::take(&mut journal.moving) {
+    let mut at = 0;
+    while let Some(moving) = journal.moving.get(at) {
         let named = moving.aside.file_name().is_some_and(|n| n.to_string_lossy().starts_with(ASIDE));
         // Neither place has it: it was deleted, only the note was missing.
-        if !named || (!moving.aside.exists() && moving.from.exists()) {
+        if !named || (is_gone(&moving.aside) && !is_gone(&moving.from)) {
+            journal.moving.remove(at);
             continue;
         }
-        match finish_move(places, &moving) {
-            Ok(()) => journal.reclaimed.push(moving.line),
-            Err(e) => {
-                tracing::warn!("cleaning up {}: {}", moving.aside.display(), e.message);
-                if moving.aside.exists() {
-                    journal.moving.push(moving);
-                }
-            }
+        let aside = moving.aside.clone();
+        let result = finish_move(places, journal, at);
+        if let Err(e) = &result {
+            tracing::warn!("cleaning up {}: {}", aside.display(), e.message);
+        }
+        if settle(journal, at, &result) {
+            at += 1;
         }
     }
     write_journal(places, journal)
 }
 
-/// Deletes what was moved aside. A worktree is looked at once more: what was written into it
-/// between the check and the move brings it back.
-fn finish_move(places: &Places, moving: &Moving) -> IdeResult<()> {
-    if moving.worktree && moving.aside.exists() {
-        let changed = git::changed(&moving.aside, "", git::says_nothing);
-        if changed.is_ok_and(|files| !files.is_empty()) && !moving.from.exists() {
-            std::fs::rename(&moving.aside, &moving.from)?;
-            git::run(&places.root, &["worktree", "repair", &moving.from.to_string_lossy()])?;
-            return Err(IdeError::unavailable("It has uncommitted work"));
+/// Deletes what was moved aside. A worktree goes only once a look at it there said that nothing would
+/// be lost: what was written into it between the check and the move brings it back, and so does a look
+/// that failed.
+fn finish_move(places: &Places, journal: &mut Journal, at: usize) -> IdeResult<()> {
+    let moving = journal.moving[at].clone();
+    if !moving.worktree {
+        return remove_all(&moving.aside);
+    }
+    if !in_reach(places) {
+        return Err(IdeError::unavailable("The folder of the worktrees can't be reached"));
+    }
+    if !moving.checked && !is_gone(&moving.aside) {
+        let looked = lost_with(places, &moving.aside);
+        let why = looked.unwrap_or_else(|e| Some(format!("It could not be checked: {}", e.message)));
+        if let Some(why) = why {
+            return Err(bring_back(places, &moving, why));
+        }
+        journal.moving[at].checked = true;
+        if let Err(e) = write_journal(places, journal) {
+            return Err(bring_back(places, &moving, e.message));
         }
     }
-    if moving.worktree {
-        forget_worktree(places, moving)?;
+    remove_all(&moving.aside)?;
+    forget_worktree(places, &moving)
+}
+
+/// Puts a worktree back where it was, and says why. Where something else is there by now, or it can't
+/// be moved, it stays aside and the reason says where.
+fn bring_back(places: &Places, moving: &Moving, why: String) -> IdeError {
+    let stays =
+        |because: String| IdeError::unavailable(format!("{why}. It is in {}: {because}", moving.aside.display()));
+    if !is_gone(&moving.from) {
+        return stays(format!("{} is another folder now", moving.from.display()));
     }
-    if moving.aside.exists() { remove_all(&moving.aside) } else { Ok(()) }
+    if let Err(e) = std::fs::rename(&moving.aside, &moving.from) {
+        return stays(e.to_string());
+    }
+    if let Err(e) = git::text(&places.root, &["worktree", "repair", &moving.from.to_string_lossy()]) {
+        tracing::warn!("bringing back {}: {}", moving.from.display(), e.message);
+    }
+    IdeError::unavailable(why)
 }
 
 /// Ends Git's entry for a worktree whose folder was moved aside, and no other entry.
@@ -1319,9 +1417,8 @@ fn forget_worktree(places: &Places, moving: &Moving) -> IdeResult<()> {
     let is = |w: &Path, p: &Path| w == p || (w.file_name() == p.file_name() && same_parent(w, p));
     let listed = main.worktrees()?.into_iter().filter(|w| !w.main);
     for w in listed {
-        // Git may have noticed the move.
-        let gone = is(&w.path.0, &moving.from) && !moving.from.exists();
-        if gone || is(&w.path.0, &moving.aside) {
+        // Git may have noticed the move. Only the entry goes: neither folder is there.
+        if [&moving.from, &moving.aside].iter().any(|p| is(&w.path.0, p) && is_gone(p)) {
             main.remove_worktree(&w.path.0, true)?;
         }
     }
@@ -1388,6 +1485,10 @@ fn compress(path: &Path) -> IdeResult<u64> {
     if unpack(&part)? != bytes {
         std::fs::remove_file(&part)?;
         return Err(IdeError::internal("the compressed copy differs"));
+    }
+    if std::fs::read(path)? != bytes {
+        std::fs::remove_file(&part)?;
+        return Err(IdeError::unavailable("it was written to meanwhile"));
     }
     std::fs::rename(&part, &packed)?;
     std::fs::remove_file(path)?;
@@ -1639,8 +1740,7 @@ mod tests {
         let (p, places, path) = finished();
         std::fs::create_dir_all(&places.data).unwrap();
         let aside = path.with_file_name(format!("{ASIDE}x"));
-        let moving =
-            Moving { from: path.clone(), aside: aside.clone(), worktree: true, line: line("Worktree 1", "", Some(5)) };
+        let moving = moving(&path, &aside);
         let journal = Journal { request: "e1".into(), moving: vec![moving.clone()], ..Journal::default() };
         write_journal(&places, &journal).unwrap();
         std::fs::rename(&path, &aside).unwrap();
@@ -1669,6 +1769,155 @@ mod tests {
         std::fs::write(path.join("a.txt"), "mine\n").unwrap();
         assert!(clean(&places, &p.state, None, &[], "e2").unwrap().reclaimed.is_empty());
         assert_eq!(std::fs::read_to_string(path.join("a.txt")).unwrap(), "mine\n");
+    }
+
+    /// The journal's note of a worktree that is on its way out.
+    fn moving(from: &Path, aside: &Path) -> Moving {
+        Moving {
+            from: from.to_path_buf(),
+            aside: aside.to_path_buf(),
+            worktree: true,
+            checked: false,
+            stopped: None,
+            line: line("Worktree 1", "", Some(5)),
+        }
+    }
+
+    /// A finished worktree that a cleanup had found clean and moved aside when it was cut off.
+    fn cut_off() -> (Project, Places, PathBuf, PathBuf) {
+        let (p, places, path) = finished();
+        std::fs::create_dir_all(&places.data).unwrap();
+        let aside = path.with_file_name(format!("{ASIDE}x"));
+        write_journal(&places, &Journal { moving: vec![moving(&path, &aside)], ..Journal::default() }).unwrap();
+        std::fs::rename(&path, &aside).unwrap();
+        (p, places, path, aside)
+    }
+
+    /// Git's own folder for the worktree at `path`.
+    fn entry_of(path: &Path) -> PathBuf {
+        PathBuf::from(git_in(path, &["rev-parse", "--absolute-git-dir"]))
+    }
+
+    type Break = fn(&Path) -> (PathBuf, Vec<u8>);
+
+    /// Ways to make Git fail in the worktree at a path, each with the file it spoiled as it was.
+    const BREAKS: [(&str, Break); 3] = [
+        ("a broken index", |at| spoil(entry_of(at).join("index"), Some("no index"))),
+        ("no .git file", |at| spoil(at.join(".git"), None)),
+        ("a .git file that leads nowhere", |at| spoil(at.join(".git"), Some("gitdir: /nowhere/at/all\n"))),
+    ];
+
+    fn spoil(file: PathBuf, with: Option<&str>) -> (PathBuf, Vec<u8>) {
+        let was = std::fs::read(&file).unwrap();
+        match with {
+            Some(text) => std::fs::write(&file, text).unwrap(),
+            None => std::fs::remove_file(&file).unwrap(),
+        }
+        (file, was)
+    }
+
+    #[test]
+    fn a_worktree_that_can_not_be_checked_stays_and_is_tried_again() {
+        for (what, spoil) in BREAKS {
+            // The check right before the deletion fails.
+            let (p, places, path, aside) = cut_off();
+            std::fs::write(aside.join("late.txt"), "mine\n").unwrap();
+            let (file, was) = spoil(&aside);
+            let done = clean(&places, &p.state, None, &[], "e1").unwrap();
+            assert!(done.reclaimed.is_empty() && !why(&done).is_empty(), "{what}: {done:?}");
+            assert_eq!(std::fs::read_to_string(path.join("late.txt")).unwrap(), "mine\n", "{what}");
+            assert!(!aside.exists() && read_journal(&places).moving.is_empty(), "{what}");
+            assert!(!cleanup_preview(&places, &p.state, None, &[]).unwrap().left_alone.is_empty(), "{what}");
+
+            // Git can tell again: first there is work in it, then there is none.
+            let file = file.strip_prefix(&aside).map_or(file.clone(), |rel| path.join(rel));
+            std::fs::write(&file, was).unwrap();
+            assert!(why(&clean(&places, &p.state, None, &[], "e2").unwrap()).contains("uncommitted"), "{what}");
+            std::fs::remove_file(path.join("late.txt")).unwrap();
+            let done = clean(&places, &p.state, None, &[], "e3").unwrap();
+            assert!(!path.exists() && done.reclaimed.len() == 1, "{what}: {done:?}");
+        }
+    }
+
+    #[test]
+    fn the_last_check_says_why_a_worktree_stays() {
+        let put = |spoil: &dyn Fn(&Path)| {
+            let (_p, places, path) = finished();
+            std::fs::create_dir_all(&places.data).unwrap();
+            // As right after the plan found it clean.
+            spoil(&path);
+            let item =
+                Item { path: path.clone(), kind: Kind::Worktree { task: 1 }, line: line("Worktree t-1", "", None) };
+            let mut journal = Journal::default();
+            let result = put_aside(&places, &mut journal, &item, true);
+            assert_eq!(path.exists(), result.is_err());
+            assert!(journal.moving.is_empty() && journal.reclaimed.len() == usize::from(result.is_ok()));
+            result.map_err(|e| e.message)
+        };
+        for (what, spoil) in BREAKS {
+            let why = put(&|at| drop(spoil(at))).unwrap_err();
+            assert!(why.contains("could not be checked"), "{what}: {why}");
+        }
+        let late = |file: &'static str| put(&move |at| std::fs::write(at.join(file), "mine\n").unwrap());
+        assert!(late("new.txt").unwrap_err().contains("uncommitted"));
+        assert!(late("a.txt").unwrap_err().contains("uncommitted"));
+        assert!(late(".env.local").unwrap_err().contains(".env.local"));
+        let hidden = put(&|at| {
+            git_in(at, &["update-index", "--assume-unchanged", "a.txt"]);
+            std::fs::write(at.join("a.txt"), "mine\n").unwrap();
+        });
+        assert!(hidden.unwrap_err().contains("told not to look"));
+        let commit_on_nothing = put(&|at| {
+            git_in(at, &["checkout", "-q", "--detach"]);
+            std::fs::write(at.join("a.txt"), "three\n").unwrap();
+            commit(at, "late");
+        });
+        assert!(commit_on_nothing.unwrap_err().contains("on no branch"));
+        // Build output is no work.
+        put(&|at| {
+            std::fs::create_dir_all(at.join("node_modules/x")).unwrap();
+            std::fs::write(at.join("node_modules/x/i.js"), "1").unwrap();
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn a_deletion_that_began_after_the_check_is_finished() {
+        let (p, places, path, aside) = cut_off();
+        // Git can say nothing about what is left of it, and need not.
+        std::fs::remove_file(aside.join(".git")).unwrap();
+        let begun = Moving { checked: true, ..moving(&path, &aside) };
+        write_journal(&places, &Journal { moving: vec![begun], ..Journal::default() }).unwrap();
+        let done = clean(&places, &p.state, None, &[], "e1").unwrap();
+        assert!(!aside.exists() && !path.exists() && done.freed_bytes == 5.0, "{done:?}");
+        assert!(!git_in(&p.root, &["worktree", "list"]).contains("factory/1"));
+    }
+
+    #[test]
+    fn a_worktree_that_can_not_go_back_stays_aside_and_is_named() {
+        let (p, places, path, aside) = cut_off();
+        std::fs::write(aside.join("late.txt"), "mine\n").unwrap();
+        std::fs::create_dir(&path).unwrap();
+        let named = |r: &CleanupReceipt| r.left_alone.iter().any(|l| l.why.contains(&aside.display().to_string()));
+        let done = clean(&places, &p.state, None, &[], "e1").unwrap();
+        assert!(done.reclaimed.is_empty() && named(&done), "{done:?}");
+        assert!(named(&cleanup_preview(&places, &p.state, None, &[]).unwrap()));
+        assert_eq!(std::fs::read_to_string(aside.join("late.txt")).unwrap(), "mine\n");
+        // The place is free again: the next cleanup brings it back.
+        std::fs::remove_dir(&path).unwrap();
+        assert!(!named(&clean(&places, &p.state, None, &[], "e2").unwrap()));
+        assert_eq!(std::fs::read_to_string(path.join("late.txt")).unwrap(), "mine\n");
+    }
+
+    #[test]
+    fn a_worktree_out_of_reach_is_not_gone() {
+        let (mut p, places, _) = finished();
+        let away = p.dir.path().join("disk/shop.worktrees");
+        p.state.tasks.get_mut(&1).unwrap().workspace.path = Some(IpcPath(away.join("t-1")));
+        let places = Places { worktrees: away.clone(), ..places };
+        assert!(without_workspace(&places, &p.state).is_empty());
+        std::fs::create_dir_all(&away).unwrap();
+        assert_eq!(without_workspace(&places, &p.state), [1]);
     }
 
     #[test]

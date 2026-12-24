@@ -859,7 +859,8 @@ pub(crate) struct Removed {
 
 /// Removes task `task_id`'s worktree at `cwd`, keeping the task. With `commit`, its uncommitted
 /// files are first committed to its branch with that message; without, they go with the folder.
-/// The branch is deleted only when `target` has every commit on it.
+/// The branch is deleted only when `target` has every commit on it. An error keeps the folder: with
+/// `commit`, also when Git can't say what is uncommitted or something is written after the commit.
 pub(crate) fn remove_for_task(
     project_root: &Path,
     worktrees_dir: &Path,
@@ -870,9 +871,12 @@ pub(crate) fn remove_for_task(
     commit: Option<&str>,
 ) -> IdeResult<Removed> {
     let (main_repo, wt_repo, root) = owned(project_root, worktrees_dir, cwd, task_id)?;
-    if let Some(message) = commit.filter(|_| !wt_repo.status().map(|s| s.is_empty()).unwrap_or(true)) {
-        wt_repo.stage(std::slice::from_ref(&root))?;
-        wt_repo.commit(message, false, false)?;
+    if let Some(message) = commit {
+        if !wt_repo.status()?.is_empty() {
+            wt_repo.stage(std::slice::from_ref(&root))?;
+            wt_repo.commit(message, false, false)?;
+        }
+        nothing_uncommitted(&wt_repo)?;
     }
     main_repo.remove_worktree(&root, true)?;
     let merged = match (branch, target) {
@@ -885,6 +889,14 @@ pub(crate) fn remove_for_task(
         main_repo.delete_branch(b, true)?;
     }
     Ok(Removed { branch_deleted: merged })
+}
+
+/// An error unless Git says that everything in the worktree is in a commit.
+pub(crate) fn nothing_uncommitted(wt: &Repo) -> IdeResult<()> {
+    if wt.status()?.is_empty() {
+        return Ok(());
+    }
+    Err(IdeError::invalid(format!("{} is kept: it has changes that are not committed", wt.root().display())))
 }
 
 /// Recreates a removed worktree of task `task_id` from its `branch`: at its old folder when
@@ -3837,6 +3849,26 @@ mod tests {
         let removed = remove_for_task(&repo, &worktrees, &back.cwd, id, Some(&c.branch), Some("main"), None).unwrap();
         assert_eq!(removed, Removed { branch_deleted: true }, "main has all of it");
         assert!(!open.has_rev(&format!("refs/heads/{}", c.branch)).unwrap());
+    }
+
+    #[test]
+    fn a_worktree_git_can_not_read_is_kept_when_its_files_were_to_be_committed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = ide_core::canonicalize(tmp.path()).unwrap().join("repo");
+        let worktrees = repo.with_extension("worktrees");
+        std::fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        let id = "0123abcdffff";
+        let c = create_for_task(&repo, &worktrees, id, "Harden login", Some("main"), None).unwrap();
+        std::fs::write(c.cwd.join("b.txt"), "two\n").unwrap();
+        let index = repo_at(&c.cwd).unwrap().metadata_dirs().unwrap()[0].join("index");
+        std::fs::write(index, "no index").unwrap();
+        remove_for_task(&repo, &worktrees, &c.cwd, id, Some(&c.branch), Some("main"), Some("work")).unwrap_err();
+        assert_eq!(std::fs::read_to_string(c.cwd.join("b.txt")).unwrap(), "two\n");
+        assert!(repo_at(&repo).unwrap().has_rev(&format!("refs/heads/{}", c.branch)).unwrap());
     }
 
     #[test]
