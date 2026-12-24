@@ -23,6 +23,7 @@ import clsx from "clsx";
 import { useStore } from "zustand";
 import { Icon, IconButton, Kbd, selectableText } from "@/ui";
 import { useTx } from "@/platform/i18n";
+import { writeClipboardText } from "@/platform/clipboard";
 import { shortcutLabel } from "@/platform/keymap";
 import { executeAction } from "@/platform/actions";
 import { openExternalUrl } from "@/platform/openUrl";
@@ -37,7 +38,7 @@ import {
   type HoverDoc,
 } from "./docs";
 import type { DocEntry } from "./popupStore";
-import { DocView, DomContent } from "./DocView";
+import { DocView, DomContent, useImportStatement } from "./DocView";
 import { highlightInto, renderMarkup } from "./markdown";
 import { containerOf, kindOf, splitHover, type HoverCommit } from "./hoverParts";
 import type { HoverPluginDocs, HoverPluginSection } from "./hoverAppend";
@@ -80,6 +81,8 @@ export interface HoverCardProblem {
   code: string | null;
   /** A plugin's own problem: its message only, no rule or fixes. */
   contributed: boolean;
+  /** A spelling problem, shown with the typo icon. */
+  typo?: boolean;
 }
 
 /** The problems' fixes: the server's preferred quick fix, once it named one, and More actions. */
@@ -304,7 +307,7 @@ function Problems({
           // oxlint-disable-next-line react/no-array-index-key -- two problems can say the same thing
           <div key={i} className={clsx(styles.problem, styles[p.severity])}>
             <Icon
-              name={p.severity === "error" ? "error" : p.severity === "warning" ? "warning" : "info"}
+              name={p.typo ? "typo" : p.severity === "error" ? "error" : p.severity === "warning" ? "warning" : "info"}
               size={14}
               className={styles.problemIcon}
             />
@@ -482,6 +485,7 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
   const appended = usePluginDocs(input.pluginDocs);
   // Plugins documented the hovered entry; a followed link shows without them.
   const pluginDocs = history?.index === 0 && entry ? appended : NO_PLUGIN_DOCS;
+  const importStatement = useImportStatement(entry ?? undefined);
 
   useEffect(() => {
     live.current = true;
@@ -597,6 +601,20 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
             return dom;
           }}
         />
+      )}
+
+      {doc && importStatement && (
+        <div className={clsx(styles.slot, styles.importStatement)}>
+          <code className={selectableText} title={importStatement}>
+            {importStatement}
+          </code>
+          <IconButton
+            icon="copy"
+            size="small"
+            title="Copy Import Statement"
+            onClick={() => void writeClipboardText(importStatement)}
+          />
+        </div>
       )}
 
       {!minimal && doc && (sections.body || hasSections(sections) || latest || pluginDocs.length > 0) && (

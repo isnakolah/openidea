@@ -332,7 +332,7 @@ async fn start_config(
     in_worktree: bool,
     env: Vec<(String, String)>,
 ) -> IdeResult<Output> {
-    call.project().require_trust()?;
+    call.require_trust()?;
     config.extras.before_launch.clear();
     let place = if in_worktree { caller_worktree(call) } else { None };
     if let Some(worktree) = &place {

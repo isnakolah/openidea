@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { setContext } from "@/platform/context";
 import { tx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { IconButton, isPopupOpen } from "@/ui";
 import { editorService } from "@/workbench/contributions";
-import type { DiffEditorProps } from "./DiffEditor";
+import type { DiffBlockHandle, DiffEditorProps } from "./DiffEditor";
 import { displayPath } from "./compareData";
 import { DiffFilesPopup, filesCounter } from "./DiffFilesPopup";
 import { chainEntry, chainNeighbour, chainPosition, openDiff, sideFile, type DiffData } from "./diffInput";
@@ -25,16 +25,59 @@ export function ImageDiffHost({
   toolbarActions,
   counterText,
   fit,
+  onBlockHandle,
+  onChunksChange,
+  onStepDifference,
+  onStepFile,
 }: Pick<
   DiffEditorProps,
-  "onNeighbour" | "skipUnchangedFiles" | "onJumpToSource" | "onClose" | "toolbarActions" | "counterText" | "fit"
+  | "onNeighbour"
+  | "skipUnchangedFiles"
+  | "onJumpToSource"
+  | "onClose"
+  | "toolbarActions"
+  | "counterText"
+  | "fit"
+  | "onBlockHandle"
+  | "onChunksChange"
+  | "onStepDifference"
+  | "onStepFile"
 > & {
   data: DiffData;
   onSource?: () => void;
 }) {
   const request = useRef<object | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const onStepDifferenceRef = useRef(onStepDifference);
+  const onStepFileRef = useRef(onStepFile);
+  useLayoutEffect(() => {
+    onStepDifferenceRef.current = onStepDifference;
+    onStepFileRef.current = onStepFile;
+  });
+  const blockHandle = useMemo<DiffBlockHandle>(
+    () => ({
+      step: () => false,
+      jumpToChunk: () => false,
+      hasFocus: () => !!root.current?.contains(document.activeElement),
+      isReady: () => true,
+      chunkCount: () => 0,
+    }),
+    [],
+  );
+  useLayoutEffect(() => {
+    if (!onBlockHandle) return;
+    onBlockHandle(blockHandle);
+    return () => onBlockHandle(null);
+  }, [onBlockHandle, blockHandle]);
+  useEffect(() => {
+    onChunksChange?.([], true, true);
+  }, [onChunksChange]);
   const navigator = useMemo<DiffNavigator>(() => {
     const file = async (dir: 1 | -1) => {
+      if (onStepFileRef.current) {
+        onStepFileRef.current(dir);
+        return;
+      }
       const id = {};
       request.current = id;
       const next = skipUnchangedFiles
@@ -46,8 +89,8 @@ export function ImageDiffHost({
     };
     return {
       file,
-      next: () => void file(1),
-      prev: () => void file(-1),
+      next: () => (onStepDifferenceRef.current ? onStepDifferenceRef.current(1) : void file(1)),
+      prev: () => (onStepDifferenceRef.current ? onStepDifferenceRef.current(-1) : void file(-1)),
       close: () => {
         onClose?.();
         return !!onClose;
@@ -71,7 +114,6 @@ export function ImageDiffHost({
     setFocusedDiffNavigator(null);
     setContext("diffEditorFocus", false);
   }, [navigator]);
-  const root = useRef<HTMLDivElement>(null);
   const position = chainPosition(data);
   const [filesAnchor, setFilesAnchor] = useState<HTMLElement | null>(null);
   const neighbour = (dir: 1 | -1) => (

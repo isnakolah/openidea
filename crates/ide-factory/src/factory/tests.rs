@@ -140,7 +140,7 @@ fn branch(name: &str, commits: u32, uncommitted: u32) -> OwnWork {
     }
 }
 
-fn said<'a>(s: &'a State, task: Option<u32>) -> Vec<&'a str> {
+fn said(s: &State, task: Option<u32>) -> Vec<&str> {
     s.messages.iter().filter(|m| m.task == task).map(|m| m.text.as_str()).collect()
 }
 

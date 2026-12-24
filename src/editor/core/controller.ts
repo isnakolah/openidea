@@ -51,6 +51,7 @@ import {
   type TextEditorWrapperContribution,
 } from "@/workbench/contributions";
 import { useDistractionFree } from "@/workbench/distractionFree";
+import { featuresReady, featuresReadyNow } from "@/platform/startupReadiness";
 import { useLineNumberOptions } from "./cm/lineNumberOptions";
 import { restoreMaximizedToolWindow } from "@/workbench/toolwindows/store";
 import { ask, confirm } from "@/workbench/messages";
@@ -463,6 +464,7 @@ export class EditorController implements SlotHost {
   private closeSession: EditorCloseSession | null = null;
   private closeCommitted = false;
   private projectGeneration = 0;
+  private restoreRequest = 0;
   private replacingProject = false;
   private admissionGeneration = 0;
   private openSequence = 0;
@@ -672,6 +674,8 @@ export class EditorController implements SlotHost {
     if (prevScope) this.projectTransition = this.restoreSession(prevScope);
     if (this.manager.backend.onFsChanged)
       this.disposers.push(this.manager.backend.onFsChanged((e) => this.onFilesRemoved(e.removed)));
+    if (this.manager.backend.onExcludedDirsChanged)
+      this.disposers.push(this.manager.backend.onExcludedDirsChanged((e) => void this.onExcludedDirsChanged(e.dirs)));
     // Back / Forward and Last Edit Location keep the places in a renamed or moved file, as in IDEA.
     this.disposers.push(
       onFilesMoved((moves) => {
@@ -888,6 +892,13 @@ export class EditorController implements SlotHost {
     clearTimeout(this.sessionTimer);
     const root = this.sessionRoot;
     if (!root) return;
+    // Editor kinds register with their features; a save before they are all in would drop their tabs.
+    if (!featuresReadyNow()) {
+      void featuresReady().then(() => {
+        if (this.sessionRoot === root) this.saveSession();
+      });
+      return;
+    }
     if (this.forgottenSessions.has(root)) {
       storeSession(root, null);
       return;
@@ -940,6 +951,13 @@ export class EditorController implements SlotHost {
   async restoreSession(root: string) {
     // The project window owns the saved layout; a lightweight window shows what it was opened for.
     if (auxiliaryWindow()) return;
+    const request = ++this.restoreRequest;
+    const generation = this.projectGeneration;
+    // Tabs of every editor kind restore, so wait until the deferred features registered them.
+    if (!featuresReadyNow()) {
+      await featuresReady();
+      if (request !== this.restoreRequest || generation !== this.projectGeneration) return;
+    }
     this.sessionRoot = root;
     // A window close dropped this session: the next open starts from the tabs opened now.
     if (this.forgottenSessions.delete(root)) return;
@@ -2847,6 +2865,21 @@ export class EditorController implements SlotHost {
     );
   }
 
+  /** Only the folders are reported, a build changes thousands of files in them: look for the open files there. */
+  private async onExcludedDirsChanged(dirs: string[]) {
+    const { isMissing } = this.manager.backend;
+    if (!isMissing) return;
+    const open = new Set<string>();
+    for (const pane of Object.values(useTabs.getState().panes))
+      for (const { input } of pane.tabs) {
+        const { path } = input;
+        // Not the entries of an archive (`lib.jar!/A.class`), which are no files on disk.
+        if (path && !path.includes("!/") && dirs.some((dir) => path.startsWith(`${dir}/`))) open.add(path);
+      }
+    const missing = await Promise.all([...open].map(async (path) => ((await isMissing(path)) ? path : null)));
+    this.onFilesRemoved(missing.filter((path) => path !== null));
+  }
+
   private onFilesRemoved(removed: string[]) {
     if (!removed.length) return;
     // A deleted (or renamed-away) file has no state worth remembering.
@@ -3033,21 +3066,26 @@ export class EditorController implements SlotHost {
     return { doc: slot.model.doc, path: slot.model.path, ...slot.caret() };
   }
 
-  private async saveCustomDocuments(auto = false): Promise<void> {
+  private async saveCustomDocuments(auto = false, written?: Set<string>): Promise<void> {
     const documents = customDocuments(useTabs.getState(), useContributions.getState().editorKinds);
     const results = await Promise.allSettled(
       [...documents.values()]
         .filter((d) => (!auto || !this.preparedDocuments.has(d.input.key)) && documentDirty(d))
-        .map((d) => Promise.resolve().then(() => d.lifecycle.save(d.input))),
+        .map(async (d) => {
+          await d.lifecycle.save(d.input);
+          // The document saved what its input points at; report it so a Git operation
+          // started around this save knows what Commit wrote itself.
+          if (written && d.input.path) written.add(d.input.path);
+        }),
     );
     const errors = failures(results);
     if (errors.length) throw combinedError(errors);
   }
 
-  async saveAll(opts?: { skipUntitled?: boolean }): Promise<void> {
+  async saveAll(opts?: { skipUntitled?: boolean; written?: Set<string> }): Promise<void> {
     const results = await Promise.allSettled([
-      this.manager.saveAll("explicit", opts?.skipUntitled),
-      this.saveCustomDocuments(),
+      this.manager.saveAll("explicit", opts?.skipUntitled, undefined, opts?.written),
+      this.saveCustomDocuments(false, opts?.written),
     ]);
     const errors = failures(results);
     if (errors.length) throw combinedError(errors);

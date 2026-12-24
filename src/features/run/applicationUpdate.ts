@@ -56,8 +56,6 @@ async function updateSpringBoot(config: RunConfig, place: Place, mode: UpdateMod
     mode === "classes" ? "make" : "noBuild",
     request,
     followLaunchBuild(request, tx`Build before launch: ${config.name}`, undefined, place),
-    // HotSwap reloads what the Java language server compiles.
-    debugging,
     parsed.classpath === "runtime",
   );
   if (info.build === "failed" || info.build === "withErrors" || info.build === "cancelled")
@@ -65,8 +63,7 @@ async function updateSpringBoot(config: RunConfig, place: Place, mode: UpdateMod
   await runUpdateBuild(await call(commands.runApplicationBuild(config, module)));
   const classPaths = parsed.explicitClasspath?.split(info.pathListSeparator) ?? info.classPaths;
   await call(commands.runApplicationPublish(config, classPaths, parsed.mainClass));
-  // The module was just compiled to the launch outputs: java-analyzer sessions reload those
-  // instead of building again; java-debug sessions still ask jdtls to build its workspace.
+  // The module was just compiled to the launch outputs: reload those instead of building again.
   if (
     mode === "classes" &&
     debugging &&
@@ -74,6 +71,7 @@ async function updateSpringBoot(config: RunConfig, place: Place, mode: UpdateMod
       configId: config.id,
       built: true,
       classFiles: info.writtenClasses,
+      ...(info.outputDirs.length && { outputDirs: info.outputDirs }),
     }))
   )
     return;
@@ -103,7 +101,7 @@ export async function updateApplication(
   if (!updateAllowed(session.config, mode) || updatingConfigs.has(session.config.id)) return;
   updatingConfigs.add(session.config.id);
   // The update saves and then compiles its modules: a save-triggered HotSwap prompt would
-  // duplicate it, so java-analyzer's save hook stands down until the update finishes.
+  // duplicate it, so the debugger's save hook stands down until the update finishes.
   setContext("run.applicationUpdating", true);
   useApplicationUpdates.setState((s) => ({ ids: new Set([...s.ids, session.id]) }));
   try {

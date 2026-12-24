@@ -451,6 +451,21 @@ describe("agent unread activity", () => {
     list.mockRestore();
   });
 
+  it("leaves a swarm member's finished turn to its coordinator, but asks and failures still notify", () => {
+    // The OS notifies a user who is away from the window.
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    const member = { ...task("member", "ready"), swarm: { swarmId: "s1", member: "reviewer" } };
+    emit({ type: "task", task: member });
+    emit({ type: "attention", task: "member", eventId: "member:finished:1", reason: "finished" });
+    expect(backend.notify).not.toHaveBeenCalled();
+    expect(useAgents.getState().unread.has("member")).toBe(true);
+    for (const reason of ["input", "failed"] as const) {
+      emit({ type: "attention", task: "member", eventId: `member:${reason}:1`, reason });
+      expect(backend.notify).toHaveBeenCalled();
+      backend.notify.mockClear();
+    }
+  });
+
   it("does not notify from status alone once Attention exists", () => {
     emit({ type: "task", task: task("one", "ready") });
     expect(backend.notify).not.toHaveBeenCalled();
@@ -964,6 +979,11 @@ describe("Send to Agent menus", () => {
       expect(send("editor")).toMatchObject({ arg: undefined });
       expect(send("editorTab")).toMatchObject({ arg: ["/p/a.ts"] });
       expect(send("projectView", [false, true])).toMatchObject({ arg: ["/p/a.ts", "/p/src/"] });
+      // The editor and the Project view show it near the top, not among the other groups.
+      const actions = (part: "top" | "rest") =>
+        menuGroupItems("editor", { paths: ["/p/a.ts"] }, part).flatMap((i) => ("action" in i ? [i.action] : []));
+      expect(actions("top")).toEqual(["agents.sendToAgent"]);
+      expect(actions("rest")).not.toContain("agents.sendToAgent");
     } finally {
       dispose();
     }

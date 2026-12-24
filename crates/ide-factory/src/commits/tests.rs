@@ -130,7 +130,7 @@ fn each_rule_against_the_one_before() {
 fn a_secret_in_code_is_left_to_the_caller() {
     for file in [with_token(new("tests/Orders/OrderApiShould.cs")), with_token(changed("appsettings.json"))] {
         let sorted = sort(vec![file.clone()], &CommitRules::default(), &BTreeMap::new(), &BTreeSet::new());
-        assert_eq!(sorted.open, [file.clone()], "it keeps its secrets");
+        assert_eq!(sorted.open, std::slice::from_ref(&file), "it keeps its secrets");
         let sorted = sort(vec![file.clone()], &CommitRules::default(), &BTreeMap::new(), &prints(&file));
         assert!(sorted.open[0].secrets.is_empty(), "nothing is left to ask");
     }

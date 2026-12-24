@@ -1,6 +1,6 @@
 # Upstream merge: design decisions
 
-Branch `sync/upstream-2026-12-21` merges `l0ng-ai/openidea` main (ee2fb4272, through #11916) into
+Branch `sync/upstream-2026-12-24` merges `l0ng-ai/openidea` main (8442405ec, through #13403) into
 `dogfood`. Cases from earlier syncs that are still open stay listed.
 Wherever both sides changed the same behaviour, ours was kept. The cases below are the ones
 that needed a decision. Each case has an interim resolution that compiles and passes the
@@ -9,13 +9,17 @@ settle the case.
 
 ## Open
 
-- **FE1:** typing `}` in C#. Our Roslyn on-type formatting (`formatOnTyping`) and upstream's
-  "Reformat block on typing '}'" (#11588) both default to on. Interim: in C#, upstream's is off while
-  ours is on, so a block is formatted once (`prefs.ts`); other languages get upstream's.
-- **FE2:** the endpoint gutter icon. Ours (`toolwindow-endpoints`, whose look says whether a flow
-  covers the endpoint) is kept; upstream's `gutter-endpoint` glyph is not used.
+No cases are open.
 
 ---
+
+## Settled (2026-12-24)
+
+- **M8-E1:** a clicked link goes to a consented plugin URL handler (only where the caller allows it), then the IDE's browser, then the default browser. Sign-in and OAuth pages (CLI sign-in, an agent's URL elicitation, the OpenIDEA account) always open in the default browser.
+- **M8-E2:** our hover card stays; typo problems get upstream's typo icon, and the Python import statement shows in its documentation.
+- **M8-R1:** a hook or `ask` rule that wants a call confirmed is asked, even for the IDE's edit and browser tools in Accept Edits.
+- **M8-A5:** upstream's "Updated … ago" heartbeat also shows inside LiveStep.
+- **Kept as merged:** M8-A1 (run summary without +/− or current step, with upstream's start time), M8-A2 (only uncommitted files and recorded edits are selectable in Changes), M8-A3 (our question buttons, with upstream's multi-line Other field), M8-A4 (no agents status-bar item; upstream's Send to Agent button is in), M8-F1 (file nesting on by default with the .NET rules), FE1 (C# leaves `}` to Roslyn's on-type formatting), FE2 (our endpoints gutter icon).
 
 ## Settled (2026-12-21)
 
@@ -47,6 +51,20 @@ settle the case.
 - **Kept as merged:** A3 (no hover Archive button), C1 (comparison rows), P1 (phone status groups), O1 (`storeOrganize.ts` stays deleted; resolve upstream edits to it by keeping it deleted), R1 (MCP tool groups).
 
 ## Done during the merge (no decision needed)
+
+### Eighth sync (760 upstream commits, through #13403)
+
+- **Lazy feature loading (upstream):** features activate after the first frame; ours are in upstream's staged list (`features/index.ts`, `features/phone.ts`) and its settings pages.
+- **Read-only documents:** upstream's `fileReadOnly` is the file's own flag; ours adds held folders on top (`ownReadOnly`), so text typed before a folder was held still saves.
+- **Diff viewer:** upstream's toolbar redesign (#12343), per-side find bars and gutter arrows; our rendered-Markdown diff turns the text-only controls off while it shows.
+- **HTTP client:** upstream's cookie jar, `@timeout` and per-environment certificate check, with our `trust_local` and `@needs`/`@as`/`@flow` tags.
+- **MCP trust:** upstream's multi-project `Call` (`call.require_trust()`); our worktree redirect and git guard stay in the run tools.
+- **Token counts:** our `AgentTokens.total` (Factory usage) kept beside upstream's normalisation.
+- **Links:** terminal and run links keep our `.NET :line N` suffix inside upstream's new patterns.
+- **Test failure comparison:** upstream's stricter xUnit `Expected:`/`Actual:` pairing replaces ours, which paired lines that weren't next to each other.
+- **Text catalog:** our "Signed in as {profile}" (HTTP client) uses upstream's "Signed in as {email}" entry; the catalog keys by shape.
+- **Ctrl+C in the Changes tree:** copies the clicked row when it can't be selected (a commit's file, a folder), since only working files are selectable (M8-A2).
+- **Lints:** the Rust 1.100 clippy lints upstream turned on are fixed in the Factory crates.
 
 - **A2:** upstream's `closeInline` was the same function as our `showTaskList`. The phone view now uses `showTaskList`.
 - **Restricted Mode test:** our `vcs_same_repository` was missing from the VCS sweep, so the test failed already on `dogfood`. It is now swept and passes.

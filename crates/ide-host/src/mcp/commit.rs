@@ -35,7 +35,7 @@ within `waitSeconds`; the user's commit or decline then comes as your next messa
             if !call.has_window() {
                 return Err(IdeError::unavailable("prepare_commit needs the project open in a window"));
             }
-            call.project().require_trust()?;
+            call.require_trust()?;
             let message = call.str("message")?;
             if message.trim().is_empty() {
                 return Err(IdeError::invalid("message must not be empty"));
@@ -157,6 +157,7 @@ mod tests {
                 caller_session: caller,
                 tool: "prepare_commit".into(),
                 host: self.host.clone(),
+                root: self.host.project("main").unwrap().root.clone(),
                 project: self.host.project("main").unwrap(),
                 window: "main".into(),
                 args,

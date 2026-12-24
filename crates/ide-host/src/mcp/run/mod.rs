@@ -7,6 +7,7 @@ pub(crate) mod configs;
 pub(crate) mod exec;
 pub(crate) mod git_guard;
 pub(crate) mod git_watch;
+mod js_calls;
 mod output;
 mod process;
 mod targets;

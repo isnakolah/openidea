@@ -27,6 +27,10 @@ for (const theme of ["light", "dark"] as const) {
       await expect(scriptLine).toHaveCSS("color", string);
       await expect(scriptLine).not.toHaveCSS("color", address);
       await expect(scriptLine).not.toHaveCSS("text-decoration-line", "underline");
+      const comment = theme === "light" ? "rgb(140, 140, 140)" : "rgb(122, 126, 133)";
+      await expect(token("// sign the request")).toHaveCSS("color", comment);
+      await expect(token("const")).toHaveCSS("color", keyword);
+      await expect(token('"abc"')).toHaveCSS("color", string);
       for (const text of ['"name"', '"World"', "12", "true", "false", "null", "{", "[", ":", ","]) {
         const color = async (editor: string) =>
           page.locator(`${editor} .cm-line`).evaluateAll((lines, target) => {

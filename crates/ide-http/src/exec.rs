@@ -3,6 +3,7 @@
 use crate::body::RequestBody;
 use crate::charset;
 use crate::client::{describe, with_scheme};
+use crate::cookies::RequestCookies;
 use crate::env::{Environments, Resolver};
 use crate::parse::{BodyPart, RawRequest};
 use base64::Engine;
@@ -14,7 +15,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Bodies above this are cut (the full size is still reported).
 pub const MAX_BODY: usize = 16 * 1024 * 1024;
@@ -42,6 +43,47 @@ pub struct PreparedRequest {
     pub headers: Vec<(String, String)>,
     #[specta(type = Option<String>)]
     pub body: Option<RequestBody>,
+}
+
+/// What the `# @…` tags above a request change in how it is sent.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RequestTags {
+    /// `# @no-redirect`: a redirect is the response.
+    pub no_redirect: bool,
+    /// `# @timeout`: the longest wait for the response to start, and then for more of its body.
+    pub timeout: Option<Duration>,
+    /// `# @connection-timeout`, instead of the client's 30 seconds.
+    pub connection_timeout: Option<Duration>,
+}
+
+impl RequestTags {
+    pub(crate) fn of(raw: &RawRequest) -> IdeResult<Self> {
+        let duration = |tag: &str, value: &Option<String>| match value {
+            None => Ok(None),
+            Some(value) => tag_duration(value).map(Some).ok_or_else(|| {
+                IdeError::invalid(format!("`{tag} {value}`: expected a number of seconds, or a number with ms, s or m"))
+            }),
+        };
+        Ok(Self {
+            no_redirect: raw.no_redirect,
+            timeout: duration("@timeout", &raw.timeout)?,
+            connection_timeout: duration("@connection-timeout", &raw.connection_timeout)?,
+        })
+    }
+}
+
+/// `600` (seconds), `100 ms`, `30s`, `2 m`, with a `# note` or `// note` after it. `0` is no limit.
+fn tag_duration(value: &str) -> Option<Duration> {
+    let value = value.split('#').next()?.split("//").next()?.trim_end();
+    let (number, unit) = value.split_at(value.find(|c: char| !c.is_ascii_digit()).unwrap_or(value.len()));
+    let number: u64 = number.parse().ok()?;
+    let duration = match unit.trim_start() {
+        "ms" => Duration::from_millis(number),
+        "" | "s" => Duration::from_secs(number),
+        "m" => Duration::from_secs(number.saturating_mul(60)),
+        _ => return None,
+    };
+    Some(if duration.is_zero() { Duration::MAX } else { duration })
 }
 
 /// One followed redirect: the response and the `Location` it pointed to.
@@ -425,6 +467,36 @@ fn same_origin(original: &reqwest::Url, url: &reqwest::Url) -> bool {
         && url.port_or_known_default() == original.port_or_known_default()
 }
 
+/// `headers` as sent to `url`: the sensitive ones dropped unless `keep_sensitive`, and the jar's
+/// cookies for `url` added to the `Cookie` header.
+fn headers_to(
+    headers: &[(String, String)],
+    cookies: &RequestCookies,
+    url: &reqwest::Url,
+    keep_sensitive: bool,
+) -> Vec<(String, String)> {
+    let mut headers: Vec<(String, String)> = headers
+        .iter()
+        .filter(|(k, _)| keep_sensitive || !SENSITIVE_HEADERS.iter().any(|s| k.eq_ignore_ascii_case(s)))
+        .cloned()
+        .collect();
+    let written: Vec<&str> =
+        headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case("cookie")).map(|(_, v)| v.as_str()).collect();
+    if let Some(cookie) = cookies.header(url, (!written.is_empty()).then(|| written.join("; ")).as_deref()) {
+        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("cookie"));
+        headers.push(("Cookie".to_owned(), cookie));
+    }
+    headers
+}
+
+/// `req`'s headers as its first hop sends them, for the history.
+pub(crate) fn sent_headers(req: &PreparedRequest, cookies: &RequestCookies) -> Vec<(String, String)> {
+    match req.url.parse() {
+        Ok(url) => headers_to(&req.headers, cookies, &url, true),
+        Err(_) => req.headers.clone(),
+    }
+}
+
 /// The request for one hop: `req`'s headers and body against `url`, the
 /// sensitive headers dropped when the redirect crosses to another origin
 /// (different scheme, host, or port).
@@ -433,15 +505,13 @@ fn request_to(
     method: &reqwest::Method,
     req: &PreparedRequest,
     body: Option<&RequestBody>,
+    cookies: &RequestCookies,
     original: &reqwest::Url,
     url: &reqwest::Url,
 ) -> IdeResult<reqwest::Request> {
-    let keep_sensitive = same_origin(original, url);
     let mut builder = client.request(method.clone(), url.clone());
-    for (k, v) in &req.headers {
-        if keep_sensitive || !SENSITIVE_HEADERS.iter().any(|s| k.eq_ignore_ascii_case(s)) {
-            builder = builder.header(k, v);
-        }
+    for (k, v) in headers_to(&req.headers, cookies, url, same_origin(original, url)) {
+        builder = builder.header(k, v);
     }
     if let Some(body) = body {
         builder = builder.body(body.to_bytes());
@@ -465,18 +535,21 @@ pub(crate) fn check_sendable(req: &PreparedRequest) -> IdeResult<()> {
     if !matches!(url.scheme(), "http" | "https") {
         return Err(IdeError::invalid(format!("invalid request: unsupported URL scheme {}", url.scheme())));
     }
-    request_to(&client, &method, req, None, &url, &url).map(drop)
+    request_to(&client, &method, req, None, &RequestCookies::default(), &url, &url).map(drop)
 }
 
-/// Sends `request`; cancelled when `cancel` fires.
-async fn send(
-    client: &reqwest::Client,
-    request: reqwest::Request,
+/// What `step` of the exchange returns; fails when it takes longer than `timeout`, cancelled when
+/// `cancel` fires.
+async fn receive<T>(
+    step: impl Future<Output = reqwest::Result<T>>,
+    timeout: Option<Duration>,
     cancel: &CancellationToken,
-) -> IdeResult<reqwest::Response> {
-    let send = client.execute(request);
+) -> IdeResult<T> {
+    let failed = |message| IdeError::new(ide_core::error::ErrorKind::Io, message);
+    let timeout = timeout.unwrap_or(Duration::MAX);
     tokio::select! {
-        r = send => r.map_err(|e| IdeError::new(ide_core::error::ErrorKind::Io, describe(&e))),
+        r = step => r.map_err(|e| failed(describe(&e))),
+        () = tokio::time::sleep(timeout) => Err(failed(format!("no data from the server for {timeout:?} (@timeout)"))),
         () = cancel.cancelled() => Err(IdeError::cancelled()),
     }
 }
@@ -487,12 +560,27 @@ async fn send(
 /// so a `POST` redirected to `https` on the same host is re-sent as a `POST`.
 /// Sensitive headers (Authorization, cookies, proxy credentials) are not
 /// re-sent across hosts. The followed hops are reported in the response.
-/// Cancelled when `cancel` fires.
+/// Every hop sends the `cookies` that match it and adds the ones it receives.
+/// The server's certificate goes unchecked without `verify_certificate`.
+/// `tags` turn the redirects off and limit the waiting. Cancelled when `cancel` fires.
 ///
 /// `trust_local`: an HTTPS server of this machine may have a certificate nobody vouches for (a
-/// development certificate). Other hosts are always verified, a redirect's too.
-pub async fn execute(req: &PreparedRequest, trust_local: bool, cancel: &CancellationToken) -> IdeResult<HttpResponse> {
-    let verified = crate::client::shared_without_redirects()?;
+/// development certificate). Other hosts are verified, a redirect's too, unless `verify_certificate` is off.
+pub async fn execute(
+    req: &PreparedRequest,
+    cookies: &mut RequestCookies,
+    verify_certificate: bool,
+    trust_local: bool,
+    tags: &RequestTags,
+    cancel: &CancellationToken,
+) -> IdeResult<HttpResponse> {
+    let client = if let Some(timeout) = tags.connection_timeout {
+        crate::client::with_connect_timeout(timeout, verify_certificate)?
+    } else if verify_certificate {
+        crate::client::shared_without_redirects()?
+    } else {
+        crate::client::shared_unverified()?
+    };
     let method = reqwest::Method::from_bytes(req.method.as_bytes())
         .map_err(|_| IdeError::invalid(format!("invalid method {}", req.method)))?;
     let original = req.url.parse::<reqwest::Url>().map_err(|e| IdeError::invalid(format!("invalid request: {e}")))?;
@@ -503,15 +591,19 @@ pub async fn execute(req: &PreparedRequest, trust_local: bool, cancel: &Cancella
     let started = Instant::now();
     let mut response;
     loop {
-        let client = if trust_local && url.scheme() == "https" && is_loopback(&url) {
-            crate::client::shared_trusting_local()?
+        let hop = if verify_certificate && trust_local && url.scheme() == "https" && is_loopback(&url) {
+            match tags.connection_timeout {
+                Some(timeout) => crate::client::with_connect_timeout(timeout, false)?,
+                None => crate::client::shared_unverified()?,
+            }
         } else {
-            verified.clone()
+            client.clone()
         };
-        let request = request_to(&client, &method, req, body, &original, &url)?;
-        response = send(&client, request, cancel).await?;
+        let request = request_to(&hop, &method, req, body, cookies, &original, &url)?;
+        response = receive(hop.execute(request), tags.timeout, cancel).await?;
+        cookies.receive(&url, response.headers());
         let status = response.status();
-        if redirects.len() >= MAX_REDIRECTS || !REDIRECT_STATUSES.contains(&status.as_u16()) {
+        if tags.no_redirect || redirects.len() >= MAX_REDIRECTS || !REDIRECT_STATUSES.contains(&status.as_u16()) {
             break;
         }
         let next = response
@@ -549,11 +641,7 @@ pub async fn execute(req: &PreparedRequest, trust_local: bool, cancel: &Cancella
     let mut bytes = Vec::new();
     let mut size = 0usize;
     loop {
-        let chunk = tokio::select! {
-            c = response.chunk() => c.map_err(|e| IdeError::new(ide_core::error::ErrorKind::Io, describe(&e)))?,
-            () = cancel.cancelled() => return Err(IdeError::cancelled()),
-        };
-        let Some(chunk) = chunk else { break };
+        let Some(chunk) = receive(response.chunk(), tags.timeout, cancel).await? else { break };
         size += chunk.len();
         if bytes.len() < MAX_BODY {
             let take = chunk.len().min(MAX_BODY - bytes.len());
@@ -844,7 +932,16 @@ mod tests {
             headers: vec![("Content-Type".into(), "application/json".into())],
             body: Some("{}".into()),
         };
-        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
+        let r = execute(
+            &req,
+            &mut RequestCookies::default(),
+            true,
+            false,
+            &RequestTags::default(),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
         assert_eq!(r.status, 201);
         assert_eq!(r.status_text, "Created");
         assert_eq!(r.body.as_deref(), Some("{\"ok\":true}"));
@@ -875,7 +972,9 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
             c.cancel();
         });
-        let err = execute(&req, false, &cancel).await.unwrap_err();
+        let err = execute(&req, &mut RequestCookies::default(), true, false, &RequestTags::default(), &cancel)
+            .await
+            .unwrap_err();
         assert_eq!(err.kind, ide_core::error::ErrorKind::Cancelled);
     }
 
@@ -892,7 +991,16 @@ mod tests {
                 headers: vec![("Content-Type".into(), "application/json".into())],
                 body: Some("{\"a\":1}".into()),
             };
-            let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
+            let r = execute(
+                &req,
+                &mut RequestCookies::default(),
+                true,
+                false,
+                &RequestTags::default(),
+                &CancellationToken::new(),
+            )
+            .await
+            .unwrap();
             let seen = server.await.unwrap();
             let (head, body) = &seen[1];
             assert_eq!(head.lines().next().unwrap(), "POST /landing HTTP/1.1", "{status_line}");
@@ -923,7 +1031,16 @@ mod tests {
             headers: vec![],
             body: Some("{\"a\":1}".into()),
         };
-        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
+        let r = execute(
+            &req,
+            &mut RequestCookies::default(),
+            true,
+            false,
+            &RequestTags::default(),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
         let seen = server.await.unwrap();
         assert_eq!(seen[1].0.lines().next().unwrap(), "GET /after HTTP/1.1");
         assert_eq!(seen[1].1, "");
@@ -946,7 +1063,9 @@ mod tests {
             headers: vec![("Authorization".into(), "Bearer secret".into())],
             body: None,
         };
-        execute(&req, false, &CancellationToken::new()).await.unwrap();
+        execute(&req, &mut RequestCookies::default(), true, false, &RequestTags::default(), &CancellationToken::new())
+            .await
+            .unwrap();
         let seen = server.await.unwrap();
         assert!(seen[1].0.to_ascii_lowercase().contains("authorization: bearer secret"), "{}", seen[1].0);
     }
@@ -967,7 +1086,16 @@ mod tests {
             headers: vec![("Authorization".into(), "Bearer secret".into())],
             body: Some("{\"a\":1}".into()),
         };
-        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
+        let r = execute(
+            &req,
+            &mut RequestCookies::default(),
+            true,
+            false,
+            &RequestTags::default(),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
         let seen_a = server_a.await.unwrap();
         let seen_b = server_b.await.unwrap();
         assert!(seen_a[0].0.to_ascii_lowercase().contains("authorization: bearer secret"), "{}", seen_a[0].0);
@@ -991,7 +1119,16 @@ mod tests {
             headers: vec![("Authorization".into(), "Bearer secret".into())],
             body: None,
         };
-        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
+        let r = execute(
+            &req,
+            &mut RequestCookies::default(),
+            true,
+            false,
+            &RequestTags::default(),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
         let seen_a = server_a.await.unwrap();
         let seen_b = server_b.await.unwrap();
         assert!(seen_a[0].0.to_ascii_lowercase().contains("authorization: bearer secret"), "{}", seen_a[0].0);
@@ -1019,7 +1156,16 @@ mod tests {
             headers: vec![],
             body: None,
         };
-        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
+        let r = execute(
+            &req,
+            &mut RequestCookies::default(),
+            true,
+            false,
+            &RequestTags::default(),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
         let seen = server.await.unwrap();
         assert_eq!(r.status, 301);
         assert_eq!(r.status_text, "Moved Permanently");
@@ -1042,7 +1188,16 @@ mod tests {
             headers: vec![],
             body: None,
         };
-        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
+        let r = execute(
+            &req,
+            &mut RequestCookies::default(),
+            true,
+            false,
+            &RequestTags::default(),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
         let seen = server.await.unwrap();
         assert_eq!(r.status, 200);
         assert_eq!(r.body.as_deref(), Some("end"));

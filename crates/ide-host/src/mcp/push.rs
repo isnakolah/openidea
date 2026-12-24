@@ -58,7 +58,7 @@ comes as your next message. Stop and wait after `awaitingUser`: don't call it ag
             if !call.has_window() {
                 return Err(IdeError::unavailable("prepare_push needs the project open in a window"));
             }
-            call.project().require_trust()?;
+            call.require_trust()?;
             let remote = name(&call, "remote")?;
             let branch = name(&call, "branch")?;
             let wait = wait_secs(call.opt_i64("waitSeconds")?)?;

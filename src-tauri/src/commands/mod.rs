@@ -7,6 +7,7 @@
 //! * streaming results use a `Channel<T>` argument; cancellable requests take a
 //!   UI-allocated `RequestId` and are cancelled via `cancel_request`.
 
+pub mod account;
 pub mod android;
 pub mod app;
 pub mod browser;
@@ -191,6 +192,7 @@ pub(crate) use command_paths;
 /// Every command, sorted by name: the commands in the bindings, and each command's declaration.
 fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
     let (commands, declarations) = command_paths!(@go []
+        desktop account;
         desktop android;
         desktop app;
         desktop browser;
@@ -278,7 +280,8 @@ mod tests {
 
     /// What a window editing loose files gets beyond Restricted Mode's without trusting a file: a
     /// plugin's page comes from its package and the tools are the IDE's own, never from the folder of
-    /// the file; language servers run there only for a trusted one.
+    /// the file; language servers run there only for a trusted one. A new factory project's
+    /// repository is made in the folder the user chose for it, before a window opens it.
     #[test]
     fn loose_files_allow_nothing_from_their_folder() {
         let mut allowed: Vec<_> = super::declarations()
@@ -289,7 +292,15 @@ mod tests {
         allowed.sort_unstable();
         assert_eq!(
             allowed,
-            ["lsp_message_request_answer", "lsp_restart", "lsp_stop", "plugin_web_page", "tools_install", "tools_list"]
+            [
+                "factory_new_repository",
+                "lsp_message_request_answer",
+                "lsp_restart",
+                "lsp_stop",
+                "plugin_web_page",
+                "tools_install",
+                "tools_list"
+            ]
         );
     }
 

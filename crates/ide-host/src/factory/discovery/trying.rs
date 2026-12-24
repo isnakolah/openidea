@@ -310,11 +310,11 @@ fn missing(dir: &Path, line: &str, ran: &checks::Ran) -> Option<MissingTool> {
 
 /// A program that is not there, in the words of the shell.
 fn no_tool(line: &str, output: &str) -> MissingTool {
-    let said = output.lines().map(str::trim).filter(|l| {
+    let mut said = output.lines().map(str::trim).filter(|l| {
         let l = l.to_lowercase();
         l.contains("not found") || l.contains("not recognized") || l.contains("permission denied")
     });
-    let said = said.last().unwrap_or_else(|| output.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or(""));
+    let said = said.next_back().unwrap_or_else(|| output.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or(""));
     // "sh: 1: vitest: not found", "sh: vitest: command not found"
     let named = ["command not found", "not found"].iter().find_map(|end| {
         let before = said.strip_suffix(end)?.trim_end().strip_suffix(':')?;

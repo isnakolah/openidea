@@ -17,6 +17,7 @@ vi.mock("@/workbench/contributions", async (orig) => {
 const { mountHoverCard } = await import("./HoverCard");
 type Input = Parameters<typeof mountHoverCard>[1];
 const { hoverDoc } = await import("./docs");
+const clipboard = await import("@/platform/clipboard");
 
 const record: DocEntry = {
   markup: {
@@ -140,6 +141,16 @@ describe("master hover card", () => {
     expect(card.textContent).toContain("VerticalSlice.Kernel.Errors");
     fireEvent.click(within(card).getByRole("button", { name: /CS0029/ }));
     expect(openUrl).toHaveBeenCalledWith("https://learn.microsoft.com/dotnet/csharp/misc/cs0029");
+  });
+
+  it("shows and copies the entry's import statement under its signature", async () => {
+    const copy = vi.spyOn(clipboard, "writeClipboardText").mockResolvedValue();
+    const entry = { ...record, importStatement: vi.fn(async () => "from shop.pricing import total") };
+    const { el } = await mount({ doc: hoverDoc(entry, vi.fn()) });
+    const card = within(el).getByRole("dialog", { name: "CreateUser documentation" });
+    expect(card.textContent).toContain("from shop.pricing import total");
+    fireEvent.click(within(card).getByRole("button", { name: "Copy Import Statement" }));
+    expect(copy).toHaveBeenCalledWith("from shop.pricing import total");
   });
 
   it("offers the server's quick fix as the primary action, with More actions", async () => {

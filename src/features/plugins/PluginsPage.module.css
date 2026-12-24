@@ -622,10 +622,10 @@
 .secretGroup + .secretGroup {
   border-top: 1px solid var(--border);
 }
-.secretGroupSummary {
+.secretGroup summary {
   overflow-wrap: anywhere;
 }
-.secretGroupSummary > .secretStatus {
+.secretGroupCount {
   margin-inline-start: var(--space-2);
 }
 .secretGroup details > :not(summary) {
@@ -748,8 +748,14 @@
   margin-bottom: 12px;
 }
 
+.marketFilters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
 .categorySelect {
-  flex: 0 1 150px;
+  width: 150px;
 }
 .ownIcon {
   background: transparent;

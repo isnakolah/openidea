@@ -384,7 +384,14 @@ function useTitleHints(): Map<string, string> {
       return out.sort();
     }),
   );
-  const labels = useFileDecorations(useShallow(() => paths.map((p) => getFileDecoration(p)?.tabTitle ?? basename(p))));
+  const labels = useFileDecorations(
+    useShallow(() =>
+      paths.map((p) => {
+        const decoration = getFileDecoration(p);
+        return decoration?.tabTitle ?? decoration?.pluginTabTitle ?? basename(p);
+      }),
+    ),
+  );
   return useMemo(() => {
     const byPath = new Map(paths.map((p, i) => [p, labels[i]!]));
     return disambiguateTitles(paths, (p) => byPath.get(p) ?? basename(p));
@@ -470,7 +477,17 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
   const dirty = tabs.map((tab, i) => inputDirty(tab.input, kinds) ?? textDirty[i] ?? false);
   const colors = useFileDecorations(useShallow(() => paths.map((p) => (p ? (getFileDecoration(p)?.color ?? "") : ""))));
   const tints = useFileDecorations(useShallow(() => paths.map((p) => (p ? (getFileDecoration(p)?.tint ?? "") : ""))));
-  const tabLabels = useFileDecorations(useShallow(() => paths.map((p) => getFileDecoration(p)?.tabTitle)));
+  const tabLabels = useFileDecorations(
+    useShallow(() =>
+      paths.map((p) => {
+        const decoration = getFileDecoration(p);
+        return decoration?.tabTitle ?? decoration?.pluginTabTitle;
+      }),
+    ),
+  );
+  const pluginTabTooltips = useFileDecorations(
+    useShallow(() => paths.map((p) => getFileDecoration(p)?.pluginTabTooltip)),
+  );
   const tabIcons = useFileDecorations(useShallow(() => paths.map((p) => getFileDecoration(p)?.tabIcon)));
   const errors = useFileDecorations(useShallow(() => paths.map((p) => !!p && !!getFileDecoration(p)?.error)));
   const marks = useFileDecorations(useShallow(() => paths.map((p) => (p ? (getFileDecoration(p)?.mark ?? "") : ""))));
@@ -606,7 +623,10 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
         // colour drops to `--file-tint-strength`, so a table matches its console.
         tintStrength: tints[i] || kindTint ? undefined : "var(--file-tint-strength)",
         tooltip:
-          originTooltip ?? virtualTooltip(t.input) ?? (showFullPathOnHover ? (t.input.path ?? plain) : undefined),
+          originTooltip ??
+          virtualTooltip(t.input) ??
+          pluginTabTooltips[i] ??
+          (showFullPathOnHover ? (t.input.path ?? plain) : undefined),
         trailing: (
           <>
             {libraryReadOnly && <Icon name="lock" size={10} className={styles.readOnlyLock} label={tx("Read-only")} />}
@@ -642,6 +662,7 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
     markTitles,
     tints,
     tabLabels,
+    pluginTabTooltips,
     tabIcons,
     origins,
     readOnlyTabs,

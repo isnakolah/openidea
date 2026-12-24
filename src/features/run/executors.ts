@@ -58,13 +58,14 @@ export async function runWithExecutor(
     return;
   }
   if (!plan) return;
-  const { launch, finished, beforeStop } = plan;
+  const { launch, resolved, finished, beforeStop } = plan;
   if (executor.debug) {
     await executeAction("run.debugConfig", launch);
     return;
   }
   await startRun(config, undefined, base, {
     launch,
+    resolved,
     onExit: (exitCode, stopped) => finished({ exitCode, stopped }),
     beforeStop,
   });

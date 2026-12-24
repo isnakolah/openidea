@@ -273,7 +273,11 @@ fn size(bytes: u64) -> String {
         return format!("{} KB", bytes.div_ceil(1024).max(1));
     }
     let tenths = (bytes * 10 + MB / 2) / MB;
-    if tenths % 10 == 0 { format!("{} MB", tenths / 10) } else { format!("{}.{} MB", tenths / 10, tenths % 10) }
+    if tenths.is_multiple_of(10) {
+        format!("{} MB", tenths / 10)
+    } else {
+        format!("{}.{} MB", tenths / 10, tenths % 10)
+    }
 }
 
 /// The patterns that are never in a commit. They hold in every folder, so that `test-results/**`

@@ -611,7 +611,7 @@ impl Step<'_> {
     ) -> IdeResult<(HttpExchange, GlobalsDelta)> {
         let trust = self.setup.allow_untrusted_localhost;
         let (exchange, delta) =
-            crate::execute_prepared(prepared, self.planned.path.as_deref(), globals, trust, self.cancel).await?;
+            crate::execute_prepared(prepared, self.planned.path.as_deref(), globals, None, trust, self.cancel).await?;
         Ok((exchange, delta))
     }
 
@@ -627,11 +627,13 @@ impl Step<'_> {
     async fn unnoticed(&self, response: HttpResponse, globals: &HashMap<String, String>) -> (Vec<String>, Vec<String>) {
         let Ok(prepared) = self.prepare(globals).await else { return Default::default() };
         let globals = globals.clone();
+        let url = prepared.request.url.clone();
         blocking(move || {
             let passes = |answer: &HttpResponse| {
                 let outcome = script::run_handlers(
                     &prepared.handlers,
                     Some(answer),
+                    &url,
                     &mut globals.clone(),
                     prepared.base_dir.as_deref(),
                 );

@@ -354,7 +354,7 @@ impl Sessions {
             *refused = Some((print, String::new()));
         }
         let trust = cx.setup.allow_untrusted_localhost;
-        let (exchange, delta) = crate::execute_prepared(prepared, Some(&file), &before, trust, cx.cancel).await?;
+        let (exchange, delta) = crate::execute_prepared(prepared, Some(&file), &before, None, trust, cx.cancel).await?;
         match exchange.response {
             Some(response) => Ok((Some(response), delta)),
             // The server could not be reached: nothing is known about the password or the token.

@@ -9,3 +9,13 @@ interface ImportMetaEnv {
   /** A local dogfood build's commit and What's New notes, as JSON (scripts/dogfoodNotes.ts). */
   readonly VITE_DOGFOOD_BUILD?: string;
 }
+
+declare module "virtual:icons-core" {
+  const icons: Record<string, string>;
+  export default icons;
+}
+
+declare module "virtual:icons-rest" {
+  const icons: Record<string, string>;
+  export default icons;
+}

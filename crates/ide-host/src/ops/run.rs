@@ -498,6 +498,10 @@ async fn start(
         let client = client.clone();
         Arc::new(move |chunk| client.emit_output(chunk))
     };
+    // Agents and plugins get a Ruby test run's text; the reporter's records are for the console's test tree.
+    let console = on_output.clone();
+    let records = ide_run::ruby_reporter::applies(&config).then(ide_run::ruby_reporter::RecordFilter::default);
+    let on_output: Emit<OutputChunk> = if records.is_some() { Arc::new(|_| {}) } else { on_output };
     let agent = host.mcp_agent_runs.launch(&project.root, window, &mut config)?;
     let cancel = request.map(|id| host.begin_request(id)).unwrap_or_default();
     let on_output = match &agent {
@@ -518,6 +522,16 @@ async fn start(
     let (on_output, plugin_output) = match host.plugin_host().filter(|_| project.require_trust().is_ok()) {
         Some(plugins) => plugins.wrap_run_output(window, &config.id, on_output),
         None => (on_output, None),
+    };
+    let on_output: Emit<OutputChunk> = match records {
+        Some(records) => {
+            let records = parking_lot::Mutex::new(records);
+            Arc::new(move |chunk: OutputChunk| {
+                records.lock().chunks(&chunk).into_iter().for_each(|kept| on_output(kept));
+                console(chunk);
+            })
+        }
+        None => on_output,
     };
     let mut origin = Origin { starter, asked: place, tab: None, cancel };
     if let Some(mcp) = &mcp {
@@ -1047,13 +1061,17 @@ async fn start_inner(
     let (root, settings, fallback) = settings_for(host, &project, &mut config)?;
     let in_place = |path: PathBuf| path.strip_prefix(&project.root).map(|rel| join(&base, rel)).unwrap_or(path);
     let (root, fallback) = (in_place(root), fallback.map(in_place));
-    // A CMake profile's toolchain environment: its script or vcvarsall can take seconds the first time.
-    if super::build::cmake_toolchain_of(&config).is_some() {
+    // A CMake profile's toolchain environment: its script or vcvarsall can take seconds the first
+    // time. A Docker toolchain's launch runs in its container, so the binary it built is there.
+    if let Some(name) = super::build::cmake_toolchain_of(&config).map(|n| n.unwrap_or_default().to_owned()) {
         let mut applied = config.clone();
         let tool_settings = settings.clone();
+        let docker_dir = host.data_dir.clone();
+        let project_root = root.clone();
         config = host
             .blocking(move || {
                 super::build::apply_cmake_toolchain(&mut applied, &tool_settings)?;
+                super::build::wrap_cmake_container(&mut applied, &project_root, &tool_settings, &name, &docker_dir)?;
                 Ok(applied)
             })
             .await?;
@@ -1064,7 +1082,10 @@ async fn start_inner(
     // Maven home) keeps the launcher that was current then; re-resolving at launch is
     // what makes the setting take effect without reopening the project.
     if config.kind == "maven" {
-        ide_sdk::apply::prepare_maven_run(&mut config, root, &settings);
+        let primary =
+            fallback.as_deref().map(|p| (p, ide_workspace::SettingsStore::load(&host.config_dir, Some(p)).effective()));
+        let primary = primary.as_ref().map(|(p, settings)| (*p, settings));
+        ide_sdk::apply::prepare_maven_run_in(&mut config, root, primary, &settings);
     } else if matches!(config.kind.as_str(), "gradle" | "tomcat" | "junit") {
         ide_sdk::apply::apply_to_run_configs_in(
             std::slice::from_mut(&mut config),
@@ -2089,18 +2110,7 @@ mod ownership_tests {
     async fn java_launch(orders: &Orders, module: PathBuf) -> IdeResult<ide_lsp::jdtls::JavaLaunchInfo> {
         let (request, silent) = (ide_core::RequestId::next(), Channel::new(|_| {}));
         let policy = ide_run::BuildPolicy::Make;
-        crate::ops::java::java_resolve_launch(
-            &orders.host,
-            "main",
-            module,
-            false,
-            false,
-            policy,
-            request,
-            false,
-            silent,
-        )
-        .await
+        crate::ops::java::java_resolve_launch(&orders.host, "main", module, false, policy, request, false, silent).await
     }
 
     /// Needs `mvn` and a JDK (`JAVA_HOME`), else it is skipped.

@@ -10,11 +10,15 @@ import { INLINE_SCRIPT, METHODS, scriptEnd } from "./scriptScan";
 
 export { METHODS };
 
+const scripts = javascript as StreamParser<ScriptState>;
+type ScriptState = Record<string, unknown>;
+
 interface State {
   phase: "preamble" | "headers" | "body";
   /** Inside a `< {% … %}` or `> {% … %}` script. */
   handler: boolean;
-  script: Record<string, unknown> | null;
+  /** The JavaScript mode's state in that script. */
+  script: ScriptState | null;
   json: boolean | null;
   string: "propertyName" | "string" | null;
   /** Position within the current line's structure. */
@@ -43,34 +47,31 @@ function urlToken(stream: Parameters<StreamParser<State>["token"]>[0], state: St
 
 type TokenStream = Parameters<StreamParser<State>["token"]>[0];
 
-/** The `< {%` / `> {%` marker is already consumed; what follows is a script until `%}`. */
+/** The `< {%` / `> {%` marker is already consumed; JavaScript follows until `%}`. */
 function beginInlineScript(stream: TokenStream, state: State): string {
   state.urlOpen = false;
   state.handler = true;
-  state.script = javascript.startState!(stream.indentUnit) as Record<string, unknown>;
+  state.script = scripts.startState!(stream.indentUnit);
   return "meta";
 }
 
-/** A piece of a script; the first `%}` closes it, wherever it stands. */
+/** A piece of the open script. The first `%}` closes it, even inside a string or comment. */
 function scriptToken(stream: TokenStream, state: State): string | null {
   const end = scriptEnd(stream.string.slice(stream.pos));
   if (end === 2) {
-    stream.match("%}");
+    stream.skipToEnd();
     state.handler = false;
     state.script = null;
-    state.part = "rest";
     return "meta";
   }
-  const from = stream.pos;
-  const style = javascript.token(stream, state.script);
-  // A string or a comment left open doesn't reach past the script.
-  if (end >= 0 && stream.pos > from + end - 2) stream.backUp(stream.pos - (from + end - 2));
+  const close = end < 0 ? stream.string.length : stream.pos + end - 2;
+  const style = scripts.token(stream, state.script!);
+  if (stream.pos > close) stream.pos = close;
   return style;
 }
 
-/** As CodeMirror copies a parser's state when it has no `copyState` of its own. */
-const copyScript = (script: State["script"]) =>
-  script && Object.fromEntries(Object.entries(script).map(([k, v]) => [k, Array.isArray(v) ? v.slice() : v]));
+const copyScript = (script: ScriptState): ScriptState =>
+  Object.fromEntries(Object.entries(script).map(([key, value]) => [key, Array.isArray(value) ? value.slice() : value]));
 
 export const httpParser: StreamParser<State> = {
   name: "http",
@@ -83,7 +84,7 @@ export const httpParser: StreamParser<State> = {
     part: "start",
     urlOpen: false,
   }),
-  copyState: (s) => ({ ...s, script: copyScript(s.script) }),
+  copyState: (s) => ({ ...s, script: s.script && copyScript(s.script) }),
   blankLine(state) {
     if (state.handler) return;
     if (state.phase === "headers" || (state.phase === "preamble" && state.part === "url")) state.phase = "body";
@@ -98,6 +99,7 @@ export const httpParser: StreamParser<State> = {
         stream.skipToEnd();
         state.phase = "preamble";
         state.handler = false;
+        state.script = null;
         state.json = null;
         return "heading";
       }

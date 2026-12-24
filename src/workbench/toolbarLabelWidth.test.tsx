@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { useState } from "react";
 import { measureLabelWidth, useToolbarLabelWidth } from "./toolbarLabelWidth";
 
@@ -36,7 +36,7 @@ afterEach(() => {
 it.each([
   ["leaves a squeezed item the width of its content", false, "170px"],
   ["counts only the visible width of an item clipping its content", true, "198px"],
-])("%s when dividing the space between labels", (_, clipped, expected) => {
+])("%s when dividing the space between labels", async (_, clipped, expected) => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
     return this.tagName === "HEADER" ? 200 : 0;
   });
@@ -51,11 +51,12 @@ it.each([
   });
   vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(() => [box(1)] as unknown as DOMRectList);
   const { getByTestId } = render(<Bar clipped={clipped} />);
+  await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
   // 200 wide, 30 (clipped: 2) for the squeezed item, the label item's other content 0: the rest for the label.
   expect(getByTestId("bar").style.getPropertyValue("--toolbar-label-width")).toBe(expected);
 });
 
-it("gives a fixed-width label its width back, whatever its text needs", () => {
+it("gives a fixed-width label its width back, whatever its text needs", async () => {
   function Fixed() {
     const [bar, setBar] = useState<HTMLElement | null>(null);
     useToolbarLabelWidth(bar);
@@ -78,17 +79,20 @@ it("gives a fixed-width label its width back, whatever its text needs", () => {
   vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => 40);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => box(40) as DOMRect);
   vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(() => [box(1)] as unknown as DOMRectList);
+  const frame = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
   const first = render(<Fixed />);
+  await frame();
   expect(first.getByTestId("bar").style.getPropertyValue("--toolbar-label-width")).toBe("100px");
   first.unmount();
   available = 300;
   const { getByTestId } = render(<Fixed />);
+  await frame();
   expect(getByTestId("bar").style.getPropertyValue("--toolbar-label-width")).toBe("");
 });
 
 // Issue #11665: the run widget's label alternated between two caps every frame when capping it
 // moved another item's measured width by a few pixels.
-it("settles on the narrower cap when capping the label asks for the previous one back", () => {
+it("settles on the narrower cap when capping the label asks for the previous one back", async () => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
     return this.tagName === "HEADER" ? 200 : 0;
   });
@@ -103,6 +107,7 @@ it("settles on the narrower cap when capping the label asks for the previous one
   });
   vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(() => [box(1)] as unknown as DOMRectList);
   const { getByTestId } = render(<Bar clipped />);
+  await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
   const bar = getByTestId("bar");
   const caps = [cap()];
   for (let i = 0; i < 4; i++) {

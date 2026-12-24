@@ -5,7 +5,7 @@
  * Sessions outlive React: they belong to the tab, which reattaches the same xterm
  * host when it is shown again.
  */
-import { editorService, notifyTabTitlesChanged } from "@/workbench/contributions";
+import { editorService, maybeEditorService, notifyTabTitlesChanged } from "@/workbench/contributions";
 import { workflowSettings } from "@/platform/workflowSettings";
 import { APP_TITLE_MAX, CLI_KIND, programTitle, trimMiddle, useClis } from "./cli";
 import { completionAlert, completionPrefs, raiseCompletionNotification, type CompletionInfo } from "./completion";
@@ -13,9 +13,24 @@ import { keepTerminal } from "./kept";
 import { TerminalSession, type SessionSnapshot } from "./session";
 
 const sessions = new Map<string, TerminalSession>();
+const disposeListeners = new Set<(sessionKey: string) => void>();
+
+/** Notifies listeners whenever a CLI editor session is disposed (including `kill = false`). */
+export function onCliDisposed(listener: (sessionKey: string) => void): () => void {
+  disposeListeners.add(listener);
+  return () => disposeListeners.delete(listener);
+}
 
 export function cliSession(key: string): TerminalSession | undefined {
   return sessions.get(key);
+}
+
+/** Finds the editor tab key and session matching a session's own `session.key` (invariant across moves). */
+export function cliEntryBySessionKey(sessionKey: string): { key: string; session: TerminalSession } | undefined {
+  for (const [key, session] of sessions) {
+    if (session.key === sessionKey) return { key, session };
+  }
+  return undefined;
 }
 
 function allCliSessions(): TerminalSession[] {
@@ -75,13 +90,20 @@ function noteCliCompletion(key: string, info: CompletionInfo) {
   });
 }
 
+/** The session of tab `key` ended: like a tool window tab, it closes unless its settings keep it (#12528). */
+function closeEnded(key: string) {
+  const session = sessions.get(key);
+  if (!session || session.keepOpen || !workflowSettings().terminal.closeOnExit) return;
+  void maybeEditorService()?.closeInput?.(key);
+}
+
 /** Tab `key` takes over `session`, a running tool window session (Move to Editor). */
 export function adoptCli(key: string, session: TerminalSession) {
   sessions.set(key, session);
   session.rebind({
     onChange: (_, snapshot) => onChange(key, snapshot),
     onFocus() {},
-    onExit: undefined,
+    onExit: () => closeEnded(key),
     onCompletion: (_, info) => noteCliCompletion(key, info),
   });
 }
@@ -99,6 +121,7 @@ export function startCli(key: string, cwd: string, command: string, fallbackRoot
     fallbackRoot,
     onChange,
     onFocus() {},
+    onExit: closeEnded,
     onCompletion: (_, info) => noteCliCompletion(key, info),
   });
   sessions.set(key, session);
@@ -126,6 +149,7 @@ export async function reattachCli(
     onlyAttach: true,
     onChange,
     onFocus() {},
+    onExit: closeEnded,
     onCompletion: (_, info) => noteCliCompletion(key, info),
   });
   sessions.set(key, session);
@@ -153,8 +177,10 @@ export function detachCli(key: string): TerminalSession | undefined {
 
 /** Ends the session of a closed tab. */
 export function disposeCli(key: string, kill = true) {
-  sessions.get(key)?.dispose(kill);
+  const session = sessions.get(key);
+  session?.dispose(kill);
   sessions.delete(key);
+  if (session) for (const fn of disposeListeners) fn(session.key);
   useClis.setState((s) => {
     const sessions = { ...s.sessions };
     delete sessions[key];
@@ -164,11 +190,13 @@ export function disposeCli(key: string, kill = true) {
 
 /** The project switched: the tabs are closed by the editor without `onClose`, so end the sessions here. */
 export function disposeAllClis(kill = true) {
-  for (const session of sessions.values()) {
+  const disposed = [...sessions.values()];
+  sessions.clear();
+  for (const session of disposed) {
     if (!kill) keepTerminal(session.persistedTerminalId ?? session.state.terminalId);
     session.dispose(kill);
+    for (const fn of disposeListeners) fn(session.key);
   }
-  sessions.clear();
   useClis.setState({ sessions: {} });
 }
 

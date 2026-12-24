@@ -71,7 +71,7 @@ async fn start(call: &Call, mut config: RunConfig, configs: &[RunConfig]) -> Ide
     let cwd = config.cwd.as_deref().map_or_else(|| call.root().to_path_buf(), |p| call.root().join(p));
     super::git_guard::guard_config(call, &mut config).await?;
     if call.interactive_agent() {
-        call.project().require_trust()?;
+        call.require_trust()?;
     } else {
         let detail = configs::confirmation_detail(&config, &call.display(&cwd), &stored_env, &[], configs);
         call.confirm(&config.name, Some(detail)).await?;

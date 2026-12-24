@@ -281,7 +281,7 @@ async fn answer_of(agents: &AgentManager, id: &str, until: Instant, cancel: &Can
         }
     }
     let said = agents.entries(id, None)?.into_iter().filter_map(|e| match e {
-        AgentEntry::Agent { text } => Some(text),
+        AgentEntry::Agent { text, .. } => Some(text),
         _ => None,
     });
     let text = said.collect::<Vec<_>>().join("\n");

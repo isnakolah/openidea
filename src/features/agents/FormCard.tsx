@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import clsx from "clsx";
 import type { AgentForm, AgentFormField, AgentUrlElicitation } from "@/bindings";
 import { useTx } from "@/platform/i18n";
-import { isOpenable, openExternalUrl } from "@/platform/openUrl";
+import { isOpenable, openInDefaultBrowser } from "@/platform/openUrl";
 import { Checkbox, Icon, Input, Radio, T } from "@/ui";
 import { RequestActions } from "@/workbench/ChatCard";
 import type { PermissionEntry } from "./permission";
@@ -160,7 +160,7 @@ export function UrlElicitationCard({
   const accept = () => {
     if (!openable || busy) return;
     setBusy(true);
-    void openExternalUrl(elicitation.url)
+    void openInDefaultBrowser(elicitation.url)
       .then(() => respond(task.id, entry.id, "accept"))
       .catch(() => {})
       .finally(() => setBusy(false));

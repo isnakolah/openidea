@@ -1,22 +1,26 @@
 import type { AgentEntry, AgentRetry, AgentTask } from "@/bindings";
-import { t, useTx } from "@/platform/i18n";
+import { formatMessage, t, useTx } from "@/platform/i18n";
 import { basename } from "@/platform/project";
 import { executeAction } from "@/platform/actions";
-import { Button, Spinner, T } from "@/ui";
+import { Button, Spinner, T, tooltipAttrs } from "@/ui";
+import { useEffect, useRef, useState } from "react";
 import styles from "../Session.module.css";
 import { retryParts } from "../composerModel";
-import { formatDuration } from "../conversation";
+import { formatClockTooltip, formatDuration, formatIdleAge } from "../conversation";
 import { openPathLink } from "../Markdown";
 import { isWaitingForNetwork, subagentWorking, type SubagentEntry } from "../model";
 import { asksInCard } from "../permission";
 import { commandProgram } from "../shellCommand";
 import { useAgents } from "../store";
-import { toolCommand, toolRun } from "../timeline";
+import { lastTurnActivityMs, toolCommand, toolRun } from "../timeline";
 import { ACTIVITY_STATUS, activityOf } from "../workingStatus";
 import type { ThoughtEntryData, ToolEntryData } from "./conversationRows";
 import { commandTitle, type RowTask, shortTitle, useNow, type UserEntry } from "./shared";
 import live from "./Stream.module.css";
 import { isAbsolute } from "./toolEntries";
+
+/** Quiet period (ms) before the working row surfaces a last-activity heartbeat. */
+const HEARTBEAT_IDLE_MS = 60_000;
 
 /** The agent lost its API connection (or was refused) and retries on its own. */
 function Retrying({ retry }: { retry: AgentRetry }) {
@@ -37,6 +41,66 @@ export function Elapsed({ since }: { since: number }) {
   return <span className={styles.muted}>{formatDuration(now - since)}</span>;
 }
 
+/** Total turn elapsed time, plus a last-activity heartbeat once updates have been quiet for ≥1m. */
+function TurnTiming({ since, lastActivity }: { since: number | null; lastActivity: number | null }) {
+  const tx = useTx();
+  const now = useNow(1000);
+  const idle = lastActivity != null ? now - lastActivity : null;
+  const showHeartbeat = idle != null && idle >= HEARTBEAT_IDLE_MS;
+  if (since == null && !showHeartbeat) return null;
+  return (
+    <span className={styles.workingTiming}>
+      {since != null && <span className={styles.muted}>{formatDuration(Math.max(0, now - since))}</span>}
+      {showHeartbeat && (
+        <>
+          {since != null && (
+            <span className={styles.muted} aria-hidden="true">
+              ·
+            </span>
+          )}
+          <span className={styles.muted} {...tooltipAttrs(formatClockTooltip(lastActivity!), undefined, true)}>
+            {formatMessage(tx("Updated {age} ago"), { age: formatIdleAge(idle) })}
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** Tracks the latest streamed activity observed while mounted without counting the initial mount as fresh activity. */
+function useStreamedActivityMs(key: string, revision: number | undefined): number | null {
+  const [at, setAt] = useState<number | null>(null);
+  const prev = useRef({ key, revision });
+  useEffect(() => {
+    if (prev.current.key !== key) {
+      prev.current = { key, revision };
+      setAt(null);
+      return;
+    }
+    if (revision !== undefined && prev.current.revision !== revision) {
+      prev.current = { key, revision };
+      setAt(Date.now());
+    }
+  }, [key, revision]);
+  return at;
+}
+
+/** The latest activity of the turn in `entries` (persisted times, or a streamed append seen since mount). */
+function useTurnActivityMs(
+  key: string,
+  entries: readonly AgentEntry[] | null | undefined,
+  revision: number | undefined,
+) {
+  const streamedAt = useStreamedActivityMs(key, revision);
+  if (!entries) return streamedAt;
+  const turnStart = entries.findLastIndex((e) => e.type === "user" && !e.steered);
+  const persisted = lastTurnActivityMs(
+    entries,
+    turnStart >= 0 ? turnStart : entries.findLastIndex((e) => e.type === "user"),
+  );
+  return persisted != null && streamedAt != null ? Math.max(persisted, streamedAt) : (persisted ?? streamedAt);
+}
+
 /**
  * The end of the conversation while the agent works on it: what it is doing (starting, working,
  * retrying the API) and for how long. Hidden while it waits for an approval, which says so itself.
@@ -46,24 +110,28 @@ export function WorkingRow({
   entries,
   subagent,
   stepShown = false,
+  revision,
 }: {
   task: AgentTask;
   entries: AgentEntry[] | null;
   subagent: SubagentEntry | null;
   /** The run at the end shows the step in progress (`LiveStep`), which says the same. */
   stepShown?: boolean;
+  revision?: number;
 }) {
   const awaitingCommit = useAgents((s) => s.awaitingCommit.has(task.id));
   const awaitingPush = useAgents((s) => s.awaitingPush.has(task.id));
+  const lastActivity = useTurnActivityMs(`${task.id}:${subagent?.id ?? ""}`, entries, revision);
   if (awaitingCommit && !subagent) return <WaitingForCommit />;
   if (awaitingPush && !subagent) return <WaitingForPush />;
   if (subagent) {
+    // While LiveStep shows the step, it carries the "Updated … ago" heartbeat too.
     if (!subagentWorking(subagent.status) || (stepShown && subagent.status !== "needsInput")) return null;
     return (
       <div className={styles.working} role="status">
         <Spinner size={12} />
         {subagent.status === "needsInput" ? <T>Waiting for your answer…</T> : <WorkingLabel turn={entries ?? []} />}
-        {subagent.startedMs != null && <Elapsed since={subagent.startedMs} />}
+        <TurnTiming since={subagent.startedMs ?? null} lastActivity={lastActivity} />
       </div>
     );
   }
@@ -72,6 +140,7 @@ export function WorkingRow({
   if (stepShown && task.status === "running" && !task.retry && !isWaitingForNetwork(task)) return null;
   const userAt = entries?.findLastIndex((e) => e.type === "user") ?? -1;
   const lastUser = userAt >= 0 ? (entries![userAt] as UserEntry) : undefined;
+  const since = lastUser?.sentMs != null && !lastUser.doneMs ? lastUser.sentMs : null;
   return (
     <div className={styles.working} role="status">
       <Spinner size={12} />
@@ -86,7 +155,7 @@ export function WorkingRow({
       ) : (
         <WorkingLabel turn={entries?.slice(userAt + 1) ?? []} />
       )}
-      {lastUser?.sentMs != null && !lastUser.doneMs && <Elapsed since={lastUser.sentMs} />}
+      <TurnTiming since={since} lastActivity={lastActivity} />
     </div>
   );
 }
@@ -174,8 +243,20 @@ export function stepFile(entry: ToolEntryData): { path: string; line: number | n
  * The step a run of work is on, under its summary: "Editing Main.java" with the file to open
  * where the agent works, and how long the step has taken.
  */
-export function LiveStep({ task, entry }: { task: RowTask; entry: ToolEntryData | ThoughtEntryData }) {
+export function LiveStep({
+  task,
+  entry,
+  sessionKey,
+}: {
+  task: RowTask;
+  entry: ToolEntryData | ThoughtEntryData;
+  /** The conversation's entries key, for the turn's "Updated … ago" heartbeat. */
+  sessionKey?: string;
+}) {
   const tx = useTx();
+  const entries = useAgents((s) => (sessionKey ? s.entries.get(sessionKey) : undefined));
+  const revision = useAgents((s) => (sessionKey ? s.entryRevisions.get(sessionKey) : undefined));
+  const lastActivity = useTurnActivityMs(sessionKey ?? "", entries, revision);
   const activity = activityOf([entry]) ?? "working";
   const verb = activity === "reading" ? t("agents.step.reading") : tx(STEP_VERB[activity]);
   const file = entry.type === "tool" && entry.kind !== "execute" ? stepFile(entry) : null;
@@ -216,11 +297,9 @@ export function LiveStep({ task, entry }: { task: RowTask; entry: ToolEntryData 
           </>
         )}
       </span>
-      {entry.startedMs != null && (
-        <span className={live.liveElapsed}>
-          <Elapsed since={entry.startedMs} />
-        </span>
-      )}
+      <span className={live.liveElapsed}>
+        <TurnTiming since={entry.startedMs ?? null} lastActivity={lastActivity} />
+      </span>
     </div>
   );
 }

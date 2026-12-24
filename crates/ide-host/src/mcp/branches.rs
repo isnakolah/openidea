@@ -322,6 +322,7 @@ mod tests {
                 }),
                 tool: tool.into(),
                 host: self.host.clone(),
+                root: self.host.project("main").unwrap().root.clone(),
                 project: self.host.project("main").unwrap(),
                 window: "main".into(),
                 args,
