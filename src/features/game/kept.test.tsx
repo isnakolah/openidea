@@ -41,6 +41,20 @@ it("names what an edit took from play, and an edit that play hides", () => {
   expect(said).toContain("Changed in this version, but gone in this play: Coin. Stop the game and run it again");
 });
 
+it("names the nodes nobody read before the other things that are not kept", () => {
+  const said = note({
+    restored: 2,
+    missing: ["A", "B", "C", "D", "E"],
+    lost: ["Nodes after the first 4000", "x in y"],
+  });
+  expect(said).toContain("Not kept: everything after the first 4000 nodes, A, B, C and more");
+});
+
+it("says that a game shown as pictures has no sound", () => {
+  act(() => useGame.setState({ pictures: true }));
+  expect(screen.getByText(/^Shown as pictures, a few each second, without sound/)).toBeInTheDocument();
+});
+
 it("tells an agent the same", () => {
   const said = keptText({ restored: 2, missing: ["Rock"], lost: [], replaced: ["speed in Player"], unseen: ["Coin"] });
   for (const part of ["in 2 nodes", "edit counts: speed in Player.", "not there: Coin.", "not made again: Rock."])
