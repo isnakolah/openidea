@@ -4,7 +4,7 @@ import { commands, type RunConfig, type RunInfo, type RunOwner as Owner } from "
 import { useProject } from "@/platform/project";
 import { publishWorkPlaces } from "@/workbench/contributions";
 import { debugSession, resetRuns, useRun, type RunSession } from "./store";
-import { AgentRunHeader, RunTabs, sessionIcon, testsRun } from "./RunView";
+import { AgentRunHeader, RunTabs, sessionIcon, sessionItems, testsRun } from "./RunView";
 import { agentConfig, withAgentStart } from "./agentConfig";
 import { resetAgentTabs, runAgent, useAgentTabs } from "./agentRuns";
 import { ownerText, type PlacedSession } from "./owner";
@@ -227,6 +227,25 @@ describe("whose run it is", () => {
     expect(said(you, 0)).toBe("Started by you just now");
     expect(said(agent, 65)).toBe("Started by Claude Code 1 h 5 min ago");
     expect(said({ ...agent, name: "" }, 1)).toBe("Started by an agent 1 min ago");
+  });
+
+  it("is named by its place in the tabs when they are of several, and only in the tooltip when not", () => {
+    const orders = { ...at, id: "project", root: "/dev/orders", ref: "orders", title: "orders", task: null };
+    publishWorkPlaces({
+      factory: true,
+      tab: null,
+      places: [
+        { ...orders, isProject: true, order: 0 },
+        { ...at, id: "task:52", root: TREE, ref: "CRT-733", title: "Refuse orders after closing", task: 52 },
+      ],
+    });
+    const here = run({ id: "a" });
+    const project = run({ id: "b", root: null });
+    const names = (sessions: PlacedSession[]) =>
+      sessionItems(sessions, [], new Set(), Infinity, true).map((tab) => tab.label);
+    expect(names([here, project])).toEqual(["CRT-733 · Orders API", "orders · Orders API"]);
+    expect(names([here, run({ id: "c" })])).toEqual(["Orders API", "Orders API"]);
+    expect(sessionItems([here], [], new Set(), Infinity, true)[0]!.tooltip).toContain("CRT-733");
   });
 
   it("is not there without a factory", () => {

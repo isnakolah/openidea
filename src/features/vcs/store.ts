@@ -469,8 +469,10 @@ export function showPlace(next: { id: string; root: string; branch: string | nul
   const operations = Object.fromEntries(Object.entries(projectOperations).filter(([root]) => !shown || root === shown));
   const turn = ++placeTurn;
   const generation = projectGeneration;
+  // The project's branch was not read yet when a worktree was shown first: as published until it is.
+  const published = next ? next.branch : useWorkPlaces.getState().places.find((p) => p.isProject)?.branch;
   setContext("vcsKind", kindOf(s, repo));
-  applyStatus(rows, (repo ? lastBranches.get(repo) : null) ?? provisional(next?.branch ?? null), repo, {
+  applyStatus(rows, (repo ? lastBranches.get(repo) : null) ?? provisional(published ?? null), repo, {
     place,
     repo,
     roots: shown ? [shown] : [...projectRoots],

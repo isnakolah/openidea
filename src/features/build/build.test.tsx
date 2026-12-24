@@ -1007,6 +1007,29 @@ describe("build feature", () => {
     expect(openFile).toHaveBeenCalledWith("/p/src/B.java", expect.objectContaining({ focus: true }));
   });
 
+  it("puts the messages over the output in a narrow window, and beside it in a wide one", async () => {
+    let wide = 420;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => wide);
+    const run = startBuild("build");
+    await act(async () => {});
+    await act(async () => {
+      fake.resolve(result([err("/p/src/A.java", 11)], false));
+      await run;
+    });
+    const way = () => {
+      const { container, unmount } = render(<BuildView />);
+      const seen = container.querySelector("[data-panel-group-direction], [aria-orientation]");
+      const at = seen?.getAttribute("data-panel-group-direction") ?? seen?.getAttribute("aria-orientation");
+      unmount();
+      return at;
+    };
+    const narrow = way();
+    wide = 1200;
+    const broad = way();
+    expect(narrow).toBeTruthy();
+    expect(narrow).not.toBe(broad);
+  });
+
   it("hides warnings from the tree with Show Warnings off and remembers it", async () => {
     const messages = [err("/p/src/A.java", 11, "first problem"), warn("/p/src/A.java", 3), warn("/p/src/B.java", 2)];
     const run = startBuild("build");

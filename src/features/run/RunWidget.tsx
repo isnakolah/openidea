@@ -51,6 +51,7 @@ import {
 } from "./processes";
 import { markOf, PlaceMark, RunMark, type RunPhase } from "./RunMark";
 import { hostOf, portOf, useWebApps } from "./webApp";
+import { refOfPlace } from "./placed";
 import { awayRuns, useShownRun } from "./top";
 import styles from "./RunControl.module.css";
 
@@ -191,13 +192,20 @@ export function RunWidget() {
             : "idle";
   // Said beside the name, and with it where the title bar is too narrow for that.
   const failure = failed && (failed.exitCode && !failed.config.isTest ? tx`Exit ${failed.exitCode}` : tx("Failed"));
-  const name = selected
+  // What runs has its name, whether or not its configuration is in the list (yet).
+  const named = selected
     ? label({ name: selectedName, target: selected.target })
-    : tx(currentFile ? "Current File" : "Select Configuration");
+    : currentFile
+      ? tx("Current File")
+      : target?.name;
+  const name = named ?? tx("Select Configuration");
+  // A run of another place says which, or it reads as one of the place that is named beside it.
+  const here = useRun((s) => s.place);
+  const elsewhere = factory && place !== here ? refOfPlace(place) : null;
   const host = web ? hostOf(web.url) : "";
   // The kind and a passing state are for the tooltip: the mark already says it runs.
   const plainTooltip = [
-    !selected
+    named === undefined
       ? tx("Run/Debug Configurations")
       : !web
         ? name
@@ -217,7 +225,7 @@ export function RunWidget() {
 
   const who = starterOf(owner);
   const placeTooltip = (() => {
-    if (!selected && !currentFile) return tx("Run/Debug Configurations");
+    if (named === undefined) return tx("Run/Debug Configurations");
     if (phase === "starting" && building) return tx`${name} in ${where}, starts when it is built`;
     if (phase === "waiting") return tx`${name} in ${where}, waits for memory`;
     if ((phase === "running" || phase === "paused") && target) {
@@ -338,6 +346,11 @@ export function RunWidget() {
           <span className={styles.markBox} {...mo("run-mark", "fade", { value: mark })}>
             <PlaceMark phase={phase} owner={owner} />
           </span>
+          {elsewhere && (
+            <span className={styles.elsewhere} data-run-elsewhere="">
+              {elsewhere}
+            </span>
+          )}
           <span className={styles.placeName} data-toolbar-label="" {...mo("run-name", "fade", { value: name })}>
             {name}
           </span>
@@ -366,7 +379,7 @@ export function RunWidget() {
       data-place={factory ? "" : undefined}
     >
       {factory ? (
-        <MotionGroup when={[name, mark]} className={styles.placed}>
+        <MotionGroup when={[name, mark, elsewhere]} className={styles.placed}>
           {chooser}
         </MotionGroup>
       ) : (
@@ -385,7 +398,7 @@ export function RunWidget() {
           <span className={clsx(styles.slotText, slot.port && styles.port)}>{slot.text}</span>
         </BarButton>
       )}
-      {factory && !slot && <span className={styles.noSlot} />}
+      {factory && !slot && <span className={styles.noSlot} data-run-no-slot="" />}
       <ToolbarGroupDivider />
       {phase === "paused" ? (
         <IconButton

@@ -229,6 +229,9 @@ function placedRows(
   return [...shown, last];
 }
 
+/** A row of something that runs already, or waits to start. */
+const isLiveRow = (r: Row | undefined) => r?.type === "run" || r?.type === "process";
+
 const runningTitle = (count: number) => tx`Running · ${count}`;
 
 const heightOf = (r: Row, rowHeight: number) => (r.type === "section" && !r.label ? SEPARATOR : rowHeight);
@@ -394,9 +397,12 @@ function ConfigChooser() {
       window.removeEventListener("blur", reset);
     };
   }, []);
-  const executor = mode === "select" ? "select" : shift ? (mode === "run" ? "debug" : "run") : mode;
+  const other = mode === "run" ? "debug" : "run";
+  /** What Enter or a click does with a row. What runs is only shown: starting it again has to be asked for. */
+  const plain = (row: Row | undefined, shifted = shift) =>
+    mode === "select" ? "select" : shifted ? other : isLiveRow(row) ? "select" : mode;
 
-  const activate = (row: Row | undefined, how: "select" | "run" | "debug" | "edit" = executor) => {
+  const activate = (row: Row | undefined, how: "select" | "run" | "debug" | "edit" = plain(row)) => {
     if (!row) return;
     if (row.type === "all") {
       toggleAllConfigurations();
@@ -470,7 +476,8 @@ function ConfigChooser() {
     if (e.key === "Enter") {
       e.preventDefault();
       // The widget (select mode) keeps Shift+Enter = Debug and Alt/⌘+Enter = Run.
-      activate(row, mode !== "select" ? executor : e.shiftKey ? "debug" : e.altKey || e.metaKey ? "run" : "select");
+      const asked = e.shiftKey ? "debug" : e.altKey || e.metaKey ? "run" : "select";
+      activate(row, mode === "select" ? asked : plain(row, e.shiftKey));
       return;
     }
     // IDEA: → opens the configuration's actions, as its ⋮ button does.
@@ -509,7 +516,7 @@ function ConfigChooser() {
       const target = rows.find((r) => numbers.get(r.key) === n);
       if (target) {
         e.preventDefault();
-        activate(target, e.shiftKey ? (mode === "run" ? "debug" : "run") : mode);
+        activate(target, plain(target, e.shiftKey));
         return;
       }
     }
@@ -520,6 +527,7 @@ function ConfigChooser() {
     }
   };
 
+  const executor = plain(rows[clamped]);
   const height = Math.min(
     listed.reduce((sum, r) => sum + heightOf(r, rowHeight), 0),
     (configs.some(isCMakeProjectConfig) ? 26 : 14) * rowHeight,
@@ -547,7 +555,7 @@ function ConfigChooser() {
             verbatim: true,
             icon: e.icon,
             disabled: refusal !== null,
-            hint: refusal ?? undefined,
+            why: refusal ?? undefined,
             run: () => {
               close();
               selectConfig(c.id);
@@ -630,7 +638,7 @@ function ConfigChooser() {
     >
       {mode !== "select" && (
         <div className={styles.chooserCaption}>
-          <T>{executor === "debug" ? "Debug" : "Run"}</T>
+          <T>{executor === "select" ? "Show" : executor === "debug" ? "Debug" : "Run"}</T>
         </div>
       )}
       <div className={styles.chooserSearch}>
@@ -894,9 +902,11 @@ function ConfigChooser() {
       {!phone && mode !== "select" && (
         <div className={styles.chooserHint}>
           <T>
-            {mode === "run"
-              ? "Hold Shift to Debug, F4 to edit, Delete to remove"
-              : "Hold Shift to Run, F4 to edit, Delete to remove"}
+            {isLiveRow(rows[clamped])
+              ? "Enter shows this run, → opens its actions"
+              : mode === "run"
+                ? "Hold Shift to Debug, F4 to edit, Delete to remove"
+                : "Hold Shift to Run, F4 to edit, Delete to remove"}
           </T>
         </div>
       )}
