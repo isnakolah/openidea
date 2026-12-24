@@ -6,6 +6,7 @@
  */
 import type { AgentTask, AgentWorkStatus, ExternalSession } from "@/bindings";
 import { relativePath } from "@/platform/project";
+import { withoutName } from "@/platform/titles";
 import type { IconName } from "@/ui/icons";
 import { backgroundTaskIcon, hasBackgroundTasks, isInterrupted, taskDisplayTitle, type TaskListState } from "../model";
 import { matchWorkItem, type WorkItem } from "../workItems";
@@ -247,7 +248,7 @@ function ticketGroups(
       const item = items.find((i) => i.key === key && ISSUE_SOURCES.has(i.source));
       // A work item without a linked issue is named after a session, which isn't the ticket's title.
       const title = item && item.title !== key && !item.tasks.some((t) => t.title === item.title) ? item.title : null;
-      return { group: "ticket", rows: list, ticket: { key, title } };
+      return { group: "ticket", rows: list, ticket: { key, title: title && (withoutName(key, title) || null) } };
     })
     .sort((a, b) => lastActive(b.rows) - lastActive(a.rows));
   if (reviews.length) groups.push({ group: "reviewGroup", rows: reviews, name: reviewGroup! });

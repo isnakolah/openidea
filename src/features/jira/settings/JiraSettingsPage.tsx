@@ -2,13 +2,14 @@
  * Settings › Version Control › Jira: the Jira Server / Data Center site the project's tickets are
  * read from (by default `[jira] base_url` of `.openidea/workflow.toml`) and the personal access
  * token for it, kept in the OS credential store. A token already kept in a keychain item (such as
- * `jira-ra-pat`) can be imported once; afterwards only the IDE's copy is read.
+ * `openidea-jira-pat`) can be imported once; afterwards only the IDE's copy is read.
  */
 import { useEffect, useId, useState } from "react";
 import type { JiraAuthStatus } from "@/bindings";
 import { call, commands } from "@/platform/ipc";
 import { tx } from "@/platform/i18n";
 import { Button, Input, Spinner, T } from "@/ui";
+import { forgetAccountTicketSite } from "@/workbench/contributions";
 import styles from "./Settings.module.css";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -71,6 +72,7 @@ export function JiraSettingsPage() {
         kind === "save"
           ? await call(commands.jiraSetPat(site, pat))
           : await call(commands.jiraImportKeychainPat(site, status?.keychainItem ?? null));
+      forgetAccountTicketSite();
       setPat("");
       setSaved(me.displayName);
       await refresh(site);
@@ -86,13 +88,14 @@ export function JiraSettingsPage() {
     setSaved(null);
     try {
       await call(commands.jiraClearPat(site));
+      forgetAccountTicketSite();
       await refresh(site);
     } catch (e) {
       setError(message(e));
     }
   };
 
-  const keychainItem = status?.keychainItem ?? "jira-ra-pat";
+  const keychainItem = status?.keychainItem ?? "openidea-jira-pat";
 
   return (
     <div className={styles.page}>

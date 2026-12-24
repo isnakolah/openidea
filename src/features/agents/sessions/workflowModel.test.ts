@@ -113,6 +113,15 @@ describe("workflowTitle", () => {
     );
   });
 
+  it("says the key once in the title the factory gives its sessions", () => {
+    expect(workflowTitle("ORD-719 Store the round", "ORD-719", six, { stage: "plan" })).toBe(
+      "[ORD-719] 2/6 Store the round",
+    );
+    expect(workflowTitle("ORD-7190 comes first", "ORD-719", six, { stage: "plan" })).toBe(
+      "[ORD-719] 2/6 ORD-7190 comes first",
+    );
+  });
+
   it("leaves other sessions' titles alone", () => {
     expect(workflowTitle("Fix the build", null, six, { stage: "build" })).toBe("Fix the build");
     expect(workflowTitle("ORD-719 notes", "ORD-719", [], { stage: "build" })).toBe("ORD-719 notes");

@@ -57,6 +57,8 @@
   color: var(--fg-muted);
 }
 .key {
+  -webkit-user-select: text;
+  user-select: text;
   font-family: var(--font-mono);
 }
 .pill {

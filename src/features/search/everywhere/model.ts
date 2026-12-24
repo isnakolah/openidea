@@ -404,6 +404,7 @@ export function matchActions(
   const q = query.trim();
   if (!q) return [];
   const out: ActionItem[] = [];
+  const ranked: Ranked[] = [];
   const recentRank = new Map(opts.recent.map((id, i) => [id, i]));
   for (const a of actions) {
     if (a.hidden) continue;
@@ -432,7 +433,7 @@ export function matchActions(
     if (!enabled) score -= 150;
     const r = recentRank.get(a.id);
     if (r !== undefined) score += 40 - Math.min(30, r * 3);
-    out.push({
+    const item: ActionItem = {
       kind: "action",
       key: `a:${a.id}`,
       id: a.id,
@@ -442,9 +443,33 @@ export function matchActions(
       enabled,
       indices,
       score,
-    });
+    };
+    out.push(item);
+    const hit = title ?? english;
+    if (hit && enabled && a.category)
+      ranked.push({ item, rank: a.rank ?? 0, group: `${a.category}:${matchKind(hit.indices)}` });
   }
-  return byScore(out);
+  return byScore(byRank(out, ranked));
+}
+
+interface Ranked {
+  item: ActionItem;
+  rank: number;
+  /** Category and kind of match: `Action.rank` counts only within one. */
+  group: string;
+}
+
+const matchKind = (indices: readonly number[]) =>
+  indices[0] === 0 ? "start" : indices.every((at, i) => i === 0 || at === indices[i - 1]! + 1) ? "run" : "words";
+
+/** Gives a ranked action at least the score of those it goes before, and puts it before them. */
+function byRank(items: ActionItem[], ranked: readonly Ranked[]): ActionItem[] {
+  if (!ranked.some((r) => r.rank)) return items;
+  const ranks = new Map(ranked.map((r) => [r.item, r.rank]));
+  for (const r of ranked.toSorted((a, b) => a.rank - b.rank))
+    for (const other of ranked)
+      if (other.group === r.group && other.rank < r.rank) r.item.score = Math.max(r.item.score, other.item.score);
+  return items.toSorted((a, b) => (ranks.get(b) ?? 0) - (ranks.get(a) ?? 0));
 }
 
 /** Settings below equally good actions, as IDEA's option matches. */

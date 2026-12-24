@@ -48,6 +48,17 @@ describe("decideClose", () => {
     expect(d.prepareClose).not.toHaveBeenCalled();
   });
 
+  it("keeps the project open when fields that are not saved stay so", async () => {
+    const { d } = deps([]);
+    d.settleUnsavedEdits = vi.fn(async () => false);
+    d.prepareClose = vi.fn(async () => undefined);
+    await expect(decideClose(base, d)).resolves.toBe(false);
+    expect(d.settleUnsavedEdits).toHaveBeenCalledOnce();
+    expect(d.prepareClose).not.toHaveBeenCalled();
+    d.settleUnsavedEdits = async () => true;
+    await expect(decideClose(base, d)).resolves.toBe(true);
+  });
+
   it("keeps an unsaved automation prompt when leaving the project is cancelled", async () => {
     const { d } = deps([]);
     d.confirmDiscardAutomationPrompt = async () => false;

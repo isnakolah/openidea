@@ -67,6 +67,8 @@
   white-space: nowrap;
 }
 .title {
+  -webkit-user-select: text;
+  user-select: text;
   margin: 0;
   color: var(--fg-strong);
   font-size: 20px;

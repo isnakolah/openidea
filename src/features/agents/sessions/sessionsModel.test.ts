@@ -196,6 +196,15 @@ describe("sessionGroups by ticket", () => {
     ]);
   });
 
+  it("says the ticket's key once in a group whose title begins with it", () => {
+    const tasks = [task("late", { branch: "feature/ORD-719-round", updatedMs: 2 })];
+    const titled = (title: string) => items(tasks).map((i) => ({ ...i, title }));
+    const ticket = (title: string) =>
+      sessionGroups(input(tasks, { items: titled(title), grouping: "ticket" }))[0]!.ticket;
+    expect(ticket("ORD-719: Store the round")).toEqual({ key: "ORD-719", title: "Store the round" });
+    expect(ticket("[ORD-719]")).toEqual({ key: "ORD-719", title: null });
+  });
+
   it("lists review sessions without a ticket under the workflow's review group", () => {
     const tasks = [
       task("rev", { branch: "pr-8800", isolation: "local", workflow: { tag: "review" }, updatedMs: 3 }),

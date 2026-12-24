@@ -17,7 +17,7 @@ const task = (patch: Partial<AgentTask> = {}) =>
     id: "t1",
     title: "t1",
     status: "ready",
-    branch: "feature/ORD-636-farms",
+    branch: "feature/ORD-636-dishes",
     workflow: null,
     ...patch,
   }) as AgentTask;

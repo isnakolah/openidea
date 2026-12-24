@@ -54,13 +54,13 @@ const MAX_CLOSED = 50;
 
 /** Editor Tabs › "When the current tab is closed, activate": set from settings by the controller. */
 export const tabOptions: { activateOnClose: "mru" | "left" | "right" } = { activateOnClose: "left" };
-/** Which place shows an input, and whether it has unsaved changes: set by the controller. */
+/** Which place shows an input, and whether dropping it would lose something: set by the controller. */
 export const placeOptions: {
   of: (input: EditorInput) => string | undefined;
   holds: (input: EditorInput) => boolean;
 } = { of: () => undefined, holds: () => false };
 
-/** Views a place keeps mounted behind the one it shows, besides those with unsaved changes. */
+/** Views a place keeps mounted behind the one it shows, besides those with unsaved changes or a live page. */
 const KEPT_BEHIND = 5;
 
 /** Everything a tab holds: what it shows, then what is behind it. */

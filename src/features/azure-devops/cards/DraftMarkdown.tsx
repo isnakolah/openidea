@@ -2,12 +2,12 @@
 import clsx from "clsx";
 import { useMarkupHtml } from "@/editor/lsp/markdown";
 import { openExternalUrl } from "@/platform/openUrl";
-import { useProjectWorkflow } from "@/platform/projectWorkflow";
+import { useTicketSite } from "@/workbench/contributions";
 import { linkIssueKeys } from "./prDraftModel";
 import styles from "./Cards.module.css";
 
 export function DraftMarkdown({ text, className }: { text: string; className?: string }) {
-  const base = useProjectWorkflow((s) => s.workflow?.jira?.baseUrl ?? null);
+  const base = useTicketSite();
   const html = useMarkupHtml({ kind: "markdown", value: linkIssueKeys(text, base) });
   return (
     <div

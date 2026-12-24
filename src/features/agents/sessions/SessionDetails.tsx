@@ -14,6 +14,7 @@ import { openExternalUrl } from "@/platform/openUrl";
 import { reviewerVoteText } from "@/platform/prVotes";
 import { basename, useProject } from "@/platform/project";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
+import { withoutName } from "@/platform/titles";
 import { Button, Spinner } from "@/ui";
 import { LOAD_TICKET_FACTS_ACTION, prReplyDraftKey, usePrReplyDrafts, useTicketFacts } from "@/workbench/contributions";
 import { currentStep, turnStartedMs } from "../agentWidget";
@@ -327,7 +328,7 @@ function Facts({
   const worktree = task.isolation === "worktree";
   const issue =
     item && (item.source === "issue" || item.source === "pr" || item.source === "branchKey")
-      ? [item.key, item.title !== item.key ? item.title : null, item.state].filter(Boolean).join(" · ")
+      ? [item.key, withoutName(item.key, item.title), item.state].filter(Boolean).join(" · ")
       : null;
   const branch = worktree
     ? status && !status.branchExists
@@ -490,7 +491,7 @@ function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null 
   }, [key, known]);
   const about = factsText
     ? [factsText]
-    : fromItem && [fromItem.title !== fromItem.key ? fromItem.title : null, fromItem.state].filter(Boolean);
+    : fromItem && [withoutName(fromItem.key, fromItem.title), fromItem.state].filter(Boolean);
   const pr = task.workflow?.pr ?? null;
   const threads = usePrThreadsOf(pr);
   const votes = usePrVotesOf(pr);

@@ -64,6 +64,11 @@ export interface Action {
   fieldEdit?: { edit: (text: string) => string | null; word: RegExp };
   /** Extra search terms for the Actions tab. */
   keywords?: string[];
+  /**
+   * Order in the Actions tab among actions of one category whose titles match a query in the same way,
+   * higher first (default 0). For a title that takes in a name, whose length would push it down.
+   */
+  rank?: number;
   /** The title comes from outside the IDE (a plugin) and is shown as written; the category still names an IDE group. */
   verbatim?: boolean;
   /** Hidden from Search Everywhere (internal / parameterised actions). */

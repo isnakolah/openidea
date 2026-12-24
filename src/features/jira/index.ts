@@ -10,6 +10,7 @@ import { lazyComponent } from "@/ui";
 import { registerChatCardRenderer, registerEditorKind, registerTicketSearchProvider } from "@/workbench/contributions";
 import { jiraActions } from "./actions";
 import { jiraTicketSearch } from "./search";
+import { installAccountSite } from "./site";
 import { SHOW_DIFF_ACTION, START_ACTION, ticketAsks, ticketEditAsks, UNDO_ACTION, UPDATE_ACTION } from "./ticket/asks";
 import { TICKET_KIND } from "./ticket/ticketModel";
 import { ticketTabTitle } from "./ticket/ticketTitle";
@@ -37,6 +38,7 @@ export function activate(): () => void {
       icon: () => "issue-open",
     }),
     registerActions(jiraActions),
+    installAccountSite(),
     registerTicketSearchProvider(jiraTicketSearch),
   ];
   return () => disposers.reverse().forEach((d) => d());

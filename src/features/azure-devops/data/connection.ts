@@ -7,7 +7,7 @@ import { create } from "zustand";
 import type { AdoAvailability, AdoRemote } from "@/platform/ipc";
 import { call, commands } from "@/platform/ipc";
 import { setContext } from "@/platform/context";
-import { useVcs, workingRoot } from "@/features/vcs/store";
+import { shownWorktreeOf, workingRoot } from "@/workbench/contributions";
 
 interface ConnectionState {
   /** The Azure DevOps remotes of the project's repositories; `origin` first in each. */
@@ -27,7 +27,7 @@ export const useAdoConnection = create<ConnectionState>(() => ({
 /** The remote pull requests come from: that of the worktree which is shown, else the project's first one. */
 function connectedRemote(): AdoRemote | undefined {
   const { remotes } = useAdoConnection.getState();
-  const of = useVcs.getState().place?.of;
+  const of = shownWorktreeOf();
   return (of ? remotes.find((r) => r.root === of) : undefined) ?? remotes[0];
 }
 

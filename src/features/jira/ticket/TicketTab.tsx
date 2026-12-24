@@ -30,6 +30,7 @@ import { call, commands, isTauri } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { reviewerVoteText } from "@/platform/prVotes";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
+import { withoutName } from "@/platform/titles";
 import { Button, IconButton, selectableText } from "@/ui";
 import {
   notifications,
@@ -453,7 +454,7 @@ export function TicketTab({ input }: { input: EditorInput }) {
             </button>
           </div>
           <h1 className={styles.title} data-ticket-title="">
-            {parts.title ?? issue.summary}
+            {withoutName(issue.key, parts.title ?? issue.summary) || issue.key}
           </h1>
           {file.offline && (
             <div className={styles.notice} role="status">
@@ -570,7 +571,7 @@ export function TicketTab({ input }: { input: EditorInput }) {
                         onClick={() => void executeAction("agents.switchToSession", s.id)}
                       >
                         {s.tag && <span className={styles.pill}>{t(TAG_LABEL[s.tag] ?? s.tag)}</span>}
-                        <span className={styles.sessionTitle}>{s.title}</span>
+                        <span className={styles.sessionTitle}>{withoutName(issue.key, s.title) || s.title}</span>
                         {s.progress && <span className={styles.muted}>{s.progress}</span>}
                       </button>
                     </li>

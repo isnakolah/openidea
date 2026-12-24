@@ -5,7 +5,12 @@
  */
 import type { CardSection, WorkflowCard } from "@/platform/ipc";
 import { tx } from "@/platform/i18n";
-import { notifyTabTitlesChanged, type ChatCardChoice, type EditorInput } from "@/workbench/contributions";
+import {
+  notifyTabTitlesChanged,
+  ticketAddress,
+  type ChatCardChoice,
+  type EditorInput,
+} from "@/workbench/contributions";
 import { cardKey, useCardEdits, type DraftEdits } from "./state";
 
 export interface PrDraftData {
@@ -89,14 +94,13 @@ export const targetName = (target: string | null | undefined) =>
 const ISSUE_KEY = /(^|[^\w/[-])([A-Z][A-Z0-9_]+-\d+)(?![\w\]-])/g;
 const CODE_OR_LINK = /(`[^`]*`|\[[^\]]*\]\([^)]*\))/;
 
-/** Bare Jira keys in Markdown as links to `<base>/browse/<KEY>`, leaving code and existing links alone. */
-export function linkIssueKeys(markdown: string, base: string | null | undefined): string {
-  const site = base?.trim().replace(/\/+$/, "");
+/** Bare Jira keys in Markdown as links to `<site>/browse/<KEY>`, leaving code and existing links alone. */
+export function linkIssueKeys(markdown: string, site: string | null): string {
   if (!site) return markdown;
   return markdown
     .split(CODE_OR_LINK)
     .map((part, i) =>
-      i % 2 ? part : part.replace(ISSUE_KEY, (_, pre, key) => `${pre}[${key}](${site}/browse/${key})`),
+      i % 2 ? part : part.replace(ISSUE_KEY, (_, pre, key) => `${pre}[${key}](${ticketAddress(site, key)})`),
     )
     .join("");
 }

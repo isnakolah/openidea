@@ -234,6 +234,29 @@ describe("matchActions", () => {
   it("returns nothing for an empty query", () => {
     expect(matchActions(actions, "  ", { isEnabled, recent: [] })).toEqual([]);
   });
+
+  it("orders equal matches of one category by rank, and nothing else", () => {
+    const team = (id: string, title: string, over = {}) => ({ id, title, category: "Team", run: () => {}, ...over });
+    const list = [
+      team("t.new", "New Board…"),
+      team("t.make", "Make a-project-with-a-long-name a Board", { rank: 1 }),
+      { ...team("v.board", "Board View"), category: "View" },
+      { ...team("v.hide", "Hide Board"), category: "View" },
+    ];
+    const ids = (query: string, on: (id: string) => boolean = () => true) =>
+      matchActions(list, query, { isEnabled: (a) => on(a.id), recent: [] }).map((a) => a.id);
+    // Without a rank the longer title is last.
+    const plain = matchActions(
+      list.map((a) => ({ ...a, rank: undefined })),
+      "board",
+      { isEnabled: () => true, recent: [] },
+    );
+    expect(plain.map((a) => a.id)).toEqual(["v.board", "t.new", "v.hide", "t.make"]);
+    expect(ids("board")).toEqual(["v.board", "t.make", "t.new", "v.hide"]);
+    expect(ids("board", (id) => id !== "t.make").at(-1)).toBe("t.make");
+    // A title that starts with the query is the better match.
+    expect(ids("ne")[0]).toBe("t.new");
+  });
 });
 
 describe("items and rows", () => {

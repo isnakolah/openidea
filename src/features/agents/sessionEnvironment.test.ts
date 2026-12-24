@@ -14,16 +14,16 @@ import {
 const task = (patch: Partial<AgentTask> = {}) =>
   ({
     id: "t1",
-    title: "[ORD-719] Store the certification round in its own table",
+    title: "[ORD-719] Store the delivery round in its own table",
     status: "ready",
     isolation: "local",
-    cwd: "/r/Orders",
-    branch: "feature/ORD-636-cfi-farms-list",
+    cwd: "/r/orders",
+    branch: "feature/ORD-636-dishes-list",
     workflow: null,
     ...patch,
   }) as AgentTask;
 
-const MAIN = { path: "/r/Orders", branch: "feature/ORD-636-cfi-farms-list", main: true };
+const MAIN = { path: "/r/orders", branch: "feature/ORD-636-dishes-list", main: true };
 
 describe("the ticket a session names", () => {
   it("reads the key of a [KEY] chat name and tags it as the task or a review", () => {
@@ -36,7 +36,7 @@ describe("the ticket a session names", () => {
   });
 
   it("falls back to the branch, and leaves a session that has a ticket or tag alone", () => {
-    expect(detectTicket(task({ title: "Fix the farms list" }))).toEqual({ key: "ORD-636", tag: null });
+    expect(detectTicket(task({ title: "Fix the dishes list" }))).toEqual({ key: "ORD-636", tag: null });
     expect(detectTicket(task({ workflow: { ticketKey: "ORD-1" } }))).toBeNull();
     expect(detectTicket(task({ workflow: { tag: "research" } }))).toEqual({ key: "ORD-719", tag: null });
     expect(detectTicket(task({ title: "Explore", branch: "main" }))).toBeNull();
@@ -45,30 +45,30 @@ describe("the ticket a session names", () => {
 
 describe("the checkout a session is attached to", () => {
   it("is its worktree when it has one", () => {
-    const t = task({ isolation: "worktree", cwd: "/r/Orders.worktrees/ORD-719", branch: "feature/ORD-719-x" });
+    const t = task({ isolation: "worktree", cwd: "/r/orders.worktrees/ORD-719", branch: "feature/ORD-719-x" });
     expect(intendedCheckout(t, { prBranch: "other" })).toEqual({
       kind: "worktree",
-      path: "/r/Orders.worktrees/ORD-719",
+      path: "/r/orders.worktrees/ORD-719",
       branch: "feature/ORD-719-x",
     });
   });
 
   it("is the PR's source branch first", () => {
-    expect(intendedCheckout(task(), { prBranch: "feature/ORD-719-certification-round-table" })).toEqual({
+    expect(intendedCheckout(task(), { prBranch: "feature/ORD-719-delivery-round-table" })).toEqual({
       kind: "branch",
-      branch: "feature/ORD-719-certification-round-table",
+      branch: "feature/ORD-719-delivery-round-table",
       source: "pr",
     });
   });
 
   it("ignores a shared-checkout branch of another ticket and finds the ticket's own", () => {
     const branches = [
-      { name: "origin/feature/ORD-719-certification-round-table", remote: true, lastCommitMs: 5 },
-      { name: "feature/ORD-636-cfi-farms-list", remote: false, lastCommitMs: 9 },
+      { name: "origin/feature/ORD-719-delivery-round-table", remote: true, lastCommitMs: 5 },
+      { name: "feature/ORD-636-dishes-list", remote: false, lastCommitMs: 9 },
     ];
     expect(intendedCheckout(task(), { branches })).toEqual({
       kind: "branch",
-      branch: "feature/ORD-719-certification-round-table",
+      branch: "feature/ORD-719-delivery-round-table",
       source: "ticket",
     });
     expect(intendedCheckout(task())).toBeNull();
@@ -98,20 +98,20 @@ describe("what the window does", () => {
   const branch = { kind: "branch", branch: "feature/ORD-719-round", source: "pr" } as const;
 
   it("stays when it shows the checkout already", () => {
-    const wt = { kind: "worktree", path: "/r/Orders.worktrees/ORD-719", branch: null } as const;
-    expect(planWindow(wt, { shown: ["/r/Orders.worktrees/ORD-719/"], worktrees: [], ticketKey: null })).toEqual({
+    const wt = { kind: "worktree", path: "/r/orders.worktrees/ORD-719", branch: null } as const;
+    expect(planWindow(wt, { shown: ["/r/orders.worktrees/ORD-719/"], worktrees: [], ticketKey: null })).toEqual({
       kind: "stay",
-      path: "/r/Orders.worktrees/ORD-719",
+      path: "/r/orders.worktrees/ORD-719",
     });
     const onIt = [{ ...MAIN, branch: "feature/ORD-719-round" }];
-    expect(planWindow(branch, { shown: ["/r/Orders"], worktrees: onIt, ticketKey: "ORD-719" })).toEqual({
+    expect(planWindow(branch, { shown: ["/r/orders"], worktrees: onIt, ticketKey: "ORD-719" })).toEqual({
       kind: "stay",
-      path: "/r/Orders",
+      path: "/r/orders",
     });
   });
 
   it("moves the session into a new worktree for a branch no checkout has, leaving the shared checkout alone", () => {
-    expect(planWindow(branch, { shown: ["/r/Orders"], worktrees: [MAIN], ticketKey: "ORD-719" })).toEqual({
+    expect(planWindow(branch, { shown: ["/r/orders"], worktrees: [MAIN], ticketKey: "ORD-719" })).toEqual({
       kind: "moveSession",
       branch: "feature/ORD-719-round",
       folder: "ORD-719",
@@ -119,14 +119,14 @@ describe("what the window does", () => {
   });
 
   it("reuses a managed worktree on the branch, and only shows one elsewhere", () => {
-    const managed = { path: "/r/Orders.worktrees/round", branch: "feature/ORD-719-round", main: false };
-    expect(planWindow(branch, { shown: ["/r/Orders"], worktrees: [MAIN, managed], ticketKey: null })).toEqual({
+    const managed = { path: "/r/orders.worktrees/round", branch: "feature/ORD-719-round", main: false };
+    expect(planWindow(branch, { shown: ["/r/orders"], worktrees: [MAIN, managed], ticketKey: null })).toEqual({
       kind: "moveSession",
       branch: "feature/ORD-719-round",
       folder: "round",
     });
     const own = { path: "/elsewhere/round", branch: "feature/ORD-719-round", main: false };
-    expect(planWindow(branch, { shown: ["/r/Orders"], worktrees: [MAIN, own], ticketKey: null })).toEqual({
+    expect(planWindow(branch, { shown: ["/r/orders"], worktrees: [MAIN, own], ticketKey: null })).toEqual({
       kind: "show",
       path: "/elsewhere/round",
       branch: "feature/ORD-719-round",
@@ -135,7 +135,7 @@ describe("what the window does", () => {
 
   it("names folders after the ticket, else the branch", () => {
     expect(worktreeFolder(null, "feature/Some Branch")).toBe("feature-some-branch");
-    expect(worktreesDirOf("/r/Orders")).toBe("/r/Orders.worktrees");
+    expect(worktreesDirOf("/r/orders")).toBe("/r/orders.worktrees");
   });
 });
 

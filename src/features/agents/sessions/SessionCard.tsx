@@ -9,6 +9,7 @@ import type { MouseEvent } from "react";
 import type { AgentEntry, AgentWorkStatus } from "@/bindings";
 import { useTx, type tx as Tx } from "@/platform/i18n";
 import { formatBinding } from "@/platform/keymap";
+import { withoutName } from "@/platform/titles";
 import { Icon, Spinner, tooltipAttrs } from "@/ui";
 import { currentStep } from "../agentWidget";
 import { age, providerIcon } from "../model";
@@ -162,7 +163,7 @@ export function SessionCard({
             )}
           </span>
           <span className={clsx(styles.cardTitle, row.kind === "removed" && styles.rowTitleDim)} title={row.title}>
-            {row.title}
+            {withoutName(row.issue ?? "", row.title) || row.title}
           </span>
           <span className={styles.cardWhen} data-row-when="">
             {row.background && (

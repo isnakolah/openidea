@@ -13,10 +13,10 @@ import {
   TICKET_TRANSITION_ACTION,
   chatCardActionId,
   notifications,
+  readStatusOf,
   type ChatCardActionArgs,
   type TicketTransitionArgs,
 } from "@/workbench/contributions";
-import { readStatusOf } from "@/features/vcs/store";
 import { confirm } from "@/workbench/messages";
 import { reloadBranchPr, useBranchPr } from "../data/branchPr";
 import { connectedRoot } from "../data/connection";
