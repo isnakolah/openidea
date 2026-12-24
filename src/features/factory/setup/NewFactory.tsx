@@ -88,9 +88,10 @@ export function FactoryPane() {
     was.current = shown;
   }, [shown, host]);
   // What was entered for another kind.
-  const first = useRef(true);
+  const taken = useRef(place);
   useEffect(() => {
-    if (first.current) return void (first.current = false);
+    if (taken.current === place) return;
+    taken.current = place;
     const { busy, made } = useNewProject.getState();
     if (!busy && !made) changeForm({ name: place.name, ...(place.location !== null && { location: place.location }) });
   }, [place]);
@@ -109,10 +110,16 @@ function useOffered() {
     let live = true;
     void factoryClient()
       .kinds()
-      .then((all) => live && setKinds(all), () => {});
+      .then(
+        (all) => live && setKinds(all),
+        () => {},
+      );
     void factoryClient()
       .hosts()
-      .then((all) => live && setHosts(all), () => {});
+      .then(
+        (all) => live && setHosts(all),
+        () => {},
+      );
     return () => {
       live = false;
     };
@@ -197,10 +204,7 @@ function SentenceForm() {
             aria-label="Runs on"
             disabled={working}
             value={form.server ?? ""}
-            options={[
-              { value: "", label: "This computer" },
-              ...servers.map((h) => ({ value: h.name, label: h.name })),
-            ]}
+            options={[{ value: "", label: "This computer" }, ...servers.map((h) => ({ value: h.name, label: h.name }))]}
             onChange={(server) => changeForm({ server: server || null })}
           />
           <span className={styles.muted}>
@@ -510,16 +514,7 @@ function Assumes({ setup, kinds }: { setup: Setup; kinds: FactoryKind[] }) {
         sub={limits.reviewMs === null ? undefined : tx("The work stops there until you renew it")}
         onChange={change}
       />
-      {root && (
-        <Assume
-          name="Folder"
-          value={
-            <span className={styles.mono}>
-              {root}
-            </span>
-          }
-        />
-      )}
+      {root && <Assume name="Folder" value={<span className={styles.mono}>{root}</span>} />}
     </section>
   );
 }

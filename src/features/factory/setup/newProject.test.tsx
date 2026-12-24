@@ -522,7 +522,11 @@ describe("the form", () => {
     type(await open(), IDEA);
     await act(async () => fireEvent.click(button("Continue")));
     await waitFor(() => expect(state().busy).toBe(step));
-    const doing = { folder: "Making the folder…", repository: "Making the Git repository…", open: "Opening the project…" };
+    const doing = {
+      folder: "Making the folder…",
+      repository: "Making the Git repository…",
+      open: "Opening the project…",
+    };
     expect(screen.getByText(doing[step])).toBeTruthy();
     await act(async () => fail());
     expect(screen.getByRole("alert").textContent).toMatch(/try again|choose another folder/i);
@@ -584,7 +588,9 @@ describe("the questions", () => {
     expect(newProject).not.toHaveBeenCalled();
     expect(screen.getByRole("heading", { name: /questions? from the Lead/ })).toBeTruthy();
     expect(screen.getByRole("region", { name: "What the factory will assume" })).toBeTruthy();
-    expect(screen.getByText("Next is one review of the whole plan. Nothing is written until you accept it.")).toBeTruthy();
+    expect(
+      screen.getByText("Next is one review of the whole plan. Nothing is written until you accept it."),
+    ).toBeTruthy();
     expect(button("Review and start").disabled).toBe(false);
   });
 

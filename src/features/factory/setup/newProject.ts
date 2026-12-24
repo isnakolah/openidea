@@ -164,9 +164,7 @@ const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"),
 
 /** The kept sentence belongs to the project this window shows: only the Lead is left to ask. */
 const isOpenHere = (wish: Wish | null) =>
-  !!wish?.root &&
-  wish.root === useProject.getState().project?.root &&
-  isHere(wish.made ?? { target: null });
+  !!wish?.root && wish.root === useProject.getState().project?.root && isHere(wish.made ?? { target: null });
 
 /**
  * "New Factory Project". `said`: the sentence typed elsewhere. What is under way or waits for an answer in this
