@@ -208,7 +208,7 @@ export function tilesOf({ total: t, parts }: Pick<Health, "total" | "parts">, ed
     },
     {
       id: "wait",
-      icon: "clock",
+      icon: "hourglass",
       tone: "info",
       name: tx("Wait for a Tester"),
       value: t.waits === 0 ? tx("None") : say(t.waitMs),

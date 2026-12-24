@@ -2,35 +2,31 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import clsx from "clsx";
 import { t, useTx } from "@/platform/i18n";
-import type {
-  CleanupLine,
-  CleanupReceipt,
-  FactorySnapshot,
-  Limits as LimitValues,
-  UsageDay,
-  UsageKind,
-  UsageRecord,
-} from "@/platform/ipc";
+import type { CleanupLine, CleanupReceipt, FactorySnapshot, UsageDay, UsageKind, UsageRecord } from "@/platform/ipc";
 import { Button, Checkbox, CountText, Dialog, EmptyState, Fold, Icon, Spinner, T, tooltipAttrs } from "@/ui";
 import { factoryClient } from "../client";
 import { bytes, clock, day, daysAgo, dollars, money, now, useNow, when } from "../shared/format";
 import { worded } from "../shared/hostWords";
-import { taskName, withNames } from "../shared/names";
+import { taskName, withNames, withoutName } from "../shared/names";
 import { LinkedText, Tag } from "../shared/ui";
 import { useFactory } from "../store";
 import { openTaskSubView } from "../task/taskViews";
-import { changeLimitsAndTell } from "./changeLimits";
+import { Changed, toProblem } from "./Changed";
+import { keepDraft, leaveDraft, limitsChanged, useDrafts, type LimitsForm } from "./drafts";
 import { registerSection } from "./FactoryView";
 import { LimitRequest } from "./LimitRequest";
 import { countsAgents, limitsCount, limitsTip, splitOf, tenth, waitingElsewhere, withoutAgents } from "./limitRows";
-import { consequences, dateOf, draftOf, partsShown, readLimits, receipts, weekday, type LimitsDraft } from "./limits";
+import { consequences, dateOf, draftOf, partsShown, readLimits, receipts, weekday } from "./limits";
 import { LimitsTable, type LimitsEdit } from "./LimitsTable";
+import { readOnly } from "./healthNumbers";
+import { limitsWithTheirs, mergeLimits } from "./merge";
 import { aboutPart, PartName } from "./PartName";
 import { GridTable, PageHead, Problem, Section } from "./parts";
 import { Reason } from "./PathText";
 import { groupRecord, type RecordGroup } from "./record";
 import { keyTip, useRowKeys } from "./rowKeys";
-import { change, leaveEdit, useManage, useSection } from "./state";
+import { discardLimits, saveLimits } from "./saving";
+import { change, useManage, useSection } from "./state";
 import { WaitingStarts } from "./WaitingStarts";
 import styles from "./manage.module.css";
 import page from "./Usage.module.css";
@@ -203,7 +199,7 @@ function Finished({ factory }: { factory: FactorySnapshot }) {
                       .join("\n"),
                   )}
                 >
-                  <code>{taskName(task, factory)}</code> {title}
+                  <code>{taskName(task, factory)}</code> {withoutName(taskName(task, factory), title) || title}
                 </button>
               </span>
               <span role="cell" data-end="" className={page.quiet}>
@@ -451,38 +447,28 @@ export function Receipt({ receipt }: { receipt: CleanupReceipt }) {
 }
 
 interface Form extends LimitsEdit {
+  /** It can't be saved as it stands. */
   wrong: boolean;
-  save: () => Promise<void>;
+  /** It is what was left here earlier. */
+  left: boolean;
+  /** What somebody else changed too. */
+  changed: ReactNode;
 }
 
-const FIELDS = ["cpuCores", "memoryGb", "diskGb", "builders", "testers", "spendUsd"] as const;
-
-/** The limits while they are fields: only what the person changed is saved, over what holds by then. */
+/** The limits while they are fields. */
 function useForm(factory: FactorySnapshot, editing: boolean): Form | null {
   const tx = useTx();
-  const [started, setStarted] = useState<{ base: FactorySnapshot["limits"]; draft: LimitsDraft } | null>(null);
-  const [refused, setRefused] = useState(false);
-  const saving = useRef(false);
-  if (editing && !started) setStarted({ base: factory.limits, draft: draftOf(factory.limits) });
-  if (!editing && started) {
-    setStarted(null);
-    setRefused(false);
-  }
-  if (!editing || !started) return null;
-  const { base, draft } = started;
+  const kept = useDrafts((drafts) => drafts.limits);
+  useEffect(() => () => leaveDraft("limits"), []);
+  if (!editing && !kept) return null;
+  const { limits } = factory;
+  const form: LimitsForm = kept
+    ? mergeLimits(kept, limits)
+    : { base: limits, draft: draftOf(limits), refused: false, both: [], left: false };
+  const { base, draft, refused, both, left } = form;
   const { limits: read, errors } = readLimits(draft, base, now(), factory.host);
   const before = consequences(base, factory.usage);
-  const save = async () => {
-    if (!read || saving.current) return;
-    const changed = FIELDS.filter((f) => read[f] !== base[f]);
-    if (changed.length === 0) return leaveEdit();
-    const to: LimitValues = Object.assign({ ...factory.limits }, ...changed.map((f) => ({ [f]: read[f] })));
-    saving.current = true;
-    const saved = await changeLimitsAndTell(factory, to);
-    saving.current = false;
-    if (saved) leaveEdit();
-    else setRefused(true);
-  };
+  const keep = (over: Partial<LimitsForm>) => keepDraft("limits", { ...form, ...over });
   return {
     draft,
     errors,
@@ -490,12 +476,16 @@ function useForm(factory: FactorySnapshot, editing: boolean): Form | null {
       ...(refused ? [tx("This was not saved. Your changes are still here.")] : []),
       ...(read ? consequences(read, factory.usage).filter((line) => !before.includes(line)) : []),
     ],
-    type: (field, value) => {
-      setStarted({ base, draft: { ...draft, [field]: value } });
-      setRefused(false);
-    },
-    wrong: read === null,
-    save,
+    type: (field, value) => keep({ draft: { ...draft, [field]: value }, refused: false }),
+    wrong: read === null || both.length > 0,
+    left: left && limitsChanged(form),
+    changed: both.length > 0 && (
+      <Changed
+        said={both.map((b) => b.said)}
+        onMine={() => keep({ both: [] })}
+        onTheirs={() => keep({ both: [], draft: limitsWithTheirs(form) })}
+      />
+    ),
   };
 }
 
@@ -504,15 +494,13 @@ function LimitsPage() {
   return factory ? <Limits factory={factory} /> : null;
 }
 
-/** A field with something in it that is no limit. */
-const NO_LIMIT = 'input[aria-invalid="true"]';
-
 function Limits({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { usage } = factory;
   const mine = factory.external === "none";
-  const editing = useSection((s) => s.editing === "limits") && mine;
-  const form = useForm(factory, editing);
+  const asked = useSection((s) => s.editing === "limits") && mine;
+  const form = useForm(factory, asked);
+  const editing = form !== null;
   const part = useSection((s) => s.part);
   const details = useFactory((s) => s.details);
   const written = useMemo(() => receipts(details), [details]);
@@ -523,6 +511,8 @@ function Limits({ factory }: { factory: FactorySnapshot }) {
   useEffect(() => {
     if (editing) {
       edited.current = true;
+      // Who only came back to the section goes on from its entry in the list.
+      if (useSection.getState().editing !== "limits") return;
       land(root.current?.querySelector("input") ?? null, (el) => {
         el.focus({ preventScroll: true });
         (el as HTMLInputElement).select();
@@ -543,13 +533,13 @@ function Limits({ factory }: { factory: FactorySnapshot }) {
   }, [part]);
 
   const save = () => {
-    if (form?.wrong) root.current?.querySelector<HTMLElement>(NO_LIMIT)?.focus();
-    else void form?.save();
+    if (form?.wrong) toProblem(root.current);
+    else void saveLimits();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // Keys of an open menu bubble here too, though it stands elsewhere in the document.
     if (!form || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
-    if (e.key === "Escape") leaveEdit();
+    if (e.key === "Escape") discardLimits();
     else if (e.key === "Enter" && (e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement)) save();
     else return;
     e.preventDefault();
@@ -557,20 +547,27 @@ function Limits({ factory }: { factory: FactorySnapshot }) {
   };
 
   return (
-    <div ref={root} className={page.limits} onKeyDown={onKeyDown}>
+    <div ref={root} className={page.limits} data-fields="" onKeyDown={onKeyDown}>
       <PageHead title="Limits and use" fact="New starts wait at a limit. Nothing that runs is stopped.">
         {form ? (
           <>
-            <Button key="cancel" size="small" {...keyTip(tx("Cancel  Esc"))} onClick={leaveEdit}>
-              Cancel
+            <Button
+              key="cancel"
+              size="small"
+              {...keyTip(form.left ? tx("Discard  Esc") : tx("Cancel  Esc"))}
+              onClick={discardLimits}
+            >
+              {form.left ? "Discard" : "Cancel"}
             </Button>
             <Button
               key="save"
               size="small"
               variant="primary"
               className={page.save}
+              data-save=""
               {...keyTip(tx("Save  ↵"))}
               aria-disabled={form.wrong}
+              disabled={readOnly(factory)}
               onClick={save}
             >
               Save
@@ -591,6 +588,7 @@ function Limits({ factory }: { factory: FactorySnapshot }) {
           )
         )}
       </PageHead>
+      {form?.changed}
       {factory.decisions
         .filter((d) => d.kind === "limit" && d.state === "waiting")
         .map((d) => (
@@ -660,6 +658,7 @@ export function CleanupDialog({ factory, onClose: close }: { factory: FactorySna
   const frees = (preview?.freedBytes ?? 0) + (also ? offered : 0);
   const some = preview !== null && (preview.reclaimed.length > 0 || also);
   const clean = async () => {
+    if (busy) return;
     setBusy(true);
     if (await change(also ? { type: "cleanUp", oldSaved: true } : { type: "cleanUp" }).catch(() => false)) close();
     else setBusy(false);
@@ -675,7 +674,7 @@ export function CleanupDialog({ factory, onClose: close }: { factory: FactorySna
         {
           label: some && frees > 0 ? tx`Clean Up ${bytes(frees)} Now` : "Clean Up Now",
           role: "default",
-          disabled: busy || !some,
+          disabled: !some,
           onClick: () => void clean(),
         },
       ]}

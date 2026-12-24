@@ -12,8 +12,10 @@ import { nameOf, taskName, taskTitle } from "../shared/names";
 import { personLabel } from "../shared/ui";
 import { act, loadTask, useFactory } from "../store";
 import { registerSection } from "./FactoryView";
+import { useOnce } from "./once";
 import { DiffText, filesOf, GridTable, LinkButton, PageHead, Problem } from "./parts";
 import { Cell, Entry, keepFocus, OfFactory, Part, TaskLink, tell, useOpened } from "./records";
+import { keyTip } from "./rowKeys";
 import { change } from "./state";
 import styles from "./manage.module.css";
 import own from "./records.module.css";
@@ -146,6 +148,7 @@ function OnTask({ item, open, onToggle }: { item: OwnEdit; open: boolean; onTogg
       name={tx`your edits on ${nameOf(card)}`}
       open={open}
       onToggle={onToggle}
+      tip={when(atMs)}
       motion={mo(`edit:${id}`, "row", { list: "tasks", trace: true })}
       cells={
         <>
@@ -246,17 +249,13 @@ function Question({ edit, factory, onAttach, onMakeTask, onLeave }: QuestionProp
   const tx = useTx();
   const [open, setOpen] = useState(false);
   const [choosing, setChoosing] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, once } = useOnce();
   const other = useRef<HTMLButtonElement>(null);
   const read = useEditDiff(edit.id, `${edit.atMs}:${edit.added}:${edit.removed}`, open);
   const suggested = factory.cards.find((c) => c.id === edit.suggestion);
   const tasks = factory.cards.filter((c) => c.state !== "done" && !c.mirror && !c.review && c.id !== suggested?.id);
-  const run = async (work: () => Promise<unknown>) => {
-    setBusy(true);
-    await work().finally(() => setBusy(false));
-  };
   const pressed = (work: () => Promise<unknown>) => (e: MouseEvent<HTMLButtonElement>) =>
-    void keepFocus(e.currentTarget, () => run(work));
+    void keepFocus(e.currentTarget, () => once(work));
   const files = filesIn(edit.files.length);
   const lines = linesIn(edit.added, edit.removed);
   const time = when(edit.atMs);
@@ -279,6 +278,8 @@ function Question({ edit, factory, onAttach, onMakeTask, onLeave }: QuestionProp
           iconSize={12}
           className={own.toggle}
           title={tx`Details of ${names}`}
+          {...keyTip([tx`Details of ${names}`, ...edit.files].join("\n"))}
+          aria-description={edit.files.join("\n")}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         />
@@ -307,7 +308,7 @@ function Question({ edit, factory, onAttach, onMakeTask, onLeave }: QuestionProp
           <Button
             size="small"
             variant="primary"
-            disabled={busy}
+            aria-disabled={busy}
             title="The people on that task are told, and keep your lines."
             onClick={pressed(() => onAttach(suggested.id))}
           >
@@ -317,11 +318,12 @@ function Question({ edit, factory, onAttach, onMakeTask, onLeave }: QuestionProp
         <Button
           ref={other}
           size="small"
-          disabled={busy || tasks.length === 0}
+          aria-disabled={busy}
+          disabled={tasks.length === 0}
           title="The people on that task are told, and keep your lines."
           aria-haspopup="menu"
           aria-expanded={choosing}
-          onClick={() => setChoosing(!choosing)}
+          onClick={() => !busy && setChoosing(!choosing)}
         >
           {suggested ? tx("Another Task…") : tx("Attach to a Task…")}
         </Button>
@@ -332,16 +334,16 @@ function Question({ edit, factory, onAttach, onMakeTask, onLeave }: QuestionProp
           title="Attach to a Task"
           items={tasks.map((c) => ({
             id: String(c.id),
-            label: taskTitle(c, factory),
+            label: taskTitle(c),
             verbatim: true,
             run: () => {
-              if (other.current) void keepFocus(other.current, () => run(() => onAttach(c.id)));
+              if (other.current) void keepFocus(other.current, () => once(() => onAttach(c.id)));
             },
           }))}
         />
         <Button
           size="small"
-          disabled={busy}
+          aria-disabled={busy}
           title="A small task for these files. The Lead adds its checks."
           onClick={pressed(onMakeTask)}
         >
@@ -350,9 +352,9 @@ function Question({ edit, factory, onAttach, onMakeTask, onLeave }: QuestionProp
         <Button
           size="small"
           variant="ghost"
-          disabled={busy}
+          aria-disabled={busy}
           title="Stays a draft, in no task."
-          onClick={(e) => void keepFocus(e.currentTarget, onLeave)}
+          onClick={(e) => !busy && void keepFocus(e.currentTarget, onLeave)}
         >
           Leave It
         </Button>
@@ -380,6 +382,7 @@ function Draft({
       name={names}
       open={open}
       onToggle={onToggle}
+      tip={[...edit.files, when(edit.atMs)].join("\n")}
       motion={mo(`edit:${edit.id}`, "row", { list: "left" })}
       cells={
         <>

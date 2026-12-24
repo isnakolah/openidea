@@ -1,11 +1,13 @@
 /** The look-backs of the project, the newest first, and what their numbers are called. */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
+import { create } from "zustand";
 import { tx } from "@/platform/i18n";
 import type { Retro, RetroModel, RetroSpan, RetroTime } from "@/platform/ipc";
 import { factoryClient } from "../../client";
 import { money } from "../../shared/format";
 import { worded } from "../../shared/hostWords";
 import { useFactory } from "../../store";
+import { change } from "../change";
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -19,37 +21,84 @@ interface Retros {
   make: () => Promise<Retro | null>;
 }
 
+interface Shared {
+  list: readonly Retro[] | null;
+  error: string | null;
+  busy: boolean;
+}
+
+const UNREAD: Shared = { list: null, error: null, busy: false };
+
+/** One list for Health and the Plan: an answer given in one shows in the other. */
+const useShared = create<Shared>(() => UNREAD);
+
+/** Views that show it. The last one that goes takes the list with it. */
+let shown = 0;
+/** The reading the list waits for; an answer that was overtaken is dropped. */
+let turn = 0;
+let reading: Promise<void> | null = null;
+
+function read(): Promise<void> {
+  const mine = ++turn;
+  const done = factoryClient()
+    .retros()
+    .then(
+      (list) => void (mine === turn && useShared.setState({ list, error: null })),
+      (e: unknown) => void (mine === turn && useShared.setState({ error: why(e) })),
+    )
+    .finally(() => {
+      if (reading === done) reading = null;
+    });
+  reading = done;
+  return done;
+}
+
+async function make(): Promise<Retro | null> {
+  if (useShared.getState().busy) return null;
+  const mine = useFactory.getState().factory?.projectId;
+  const here = () => useFactory.getState().factory?.projectId === mine;
+  useShared.setState({ busy: true });
+  try {
+    const made = await factoryClient().retroMake(newestFirst(useShared.getState().list)?.[0]?.toMs ?? null);
+    if (!here()) return null;
+    await read();
+    return made;
+  } catch (e) {
+    if (here()) useShared.setState({ error: why(e) });
+    return null;
+  } finally {
+    useShared.setState({ busy: false });
+  }
+}
+
+/** Says yes or no to a proposal of a look-back. */
+export async function answerProposal(proposal: string, approve: boolean): Promise<boolean> {
+  if (!(await change({ type: "answerProposal", proposal, approve }))) return false;
+  await read();
+  return true;
+}
+
+const newestFirst = (list: readonly Retro[] | null) => list && [...list].sort((a, b) => b.toMs - a.toMs);
+
 export function useRetros(): Retros {
-  const [list, setList] = useState<readonly Retro[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { list, error, busy } = useShared();
+  const project = useFactory((s) => s.factory?.projectId);
   // One is made by itself after some finished tasks.
   const finished = useFactory((s) => s.factory?.cards.filter((c) => c.state === "done").length ?? 0);
-  const read = useCallback(
-    () =>
-      factoryClient()
-        .retros()
-        .then(
-          (all) => (setList(all), setError(null)),
-          (e: unknown) => setError(why(e)),
-        ),
-    [],
-  );
-  useEffect(() => void read(), [read, finished]);
-  const retros = useMemo(() => list && [...list].sort((a, b) => b.toMs - a.toMs), [list]);
-  const make = async () => {
-    setBusy(true);
-    try {
-      const made = await factoryClient().retroMake(retros?.[0]?.toMs ?? null);
-      await read();
-      return made;
-    } catch (e) {
-      setError(why(e));
-      return null;
-    } finally {
-      setBusy(false);
-    }
-  };
+  useEffect(() => {
+    shown++;
+    return () => {
+      if (--shown > 0) return;
+      turn++;
+      reading = null;
+      useShared.setState(UNREAD);
+    };
+  }, [project]);
+  useEffect(() => {
+    // Every view on the page asks for the same.
+    if (!reading) void read();
+  }, [project, finished]);
+  const retros = useMemo(() => newestFirst(list), [list]);
   return { retros, error, busy, read, make };
 }
 

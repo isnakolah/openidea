@@ -1,38 +1,43 @@
 /** Work › Factory › Team and delegation: who works on what model, and what is decided without the person. */
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { tx as translate, txTemplate, useTx } from "@/platform/i18n";
 import type { Delegation, FactorySnapshot, RoleSetup } from "@/platform/ipc";
 import { formatBinding } from "@/platform/keymap";
-import { Button, Checkbox, Icon, IconButton, Input, Select, T, tooltipAttrs, type SelectOption } from "@/ui";
+import { Button, Checkbox, Icon, IconButton, Input, Select, T, type SelectOption } from "@/ui";
 import { clockOrDay, now, useNow, when } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { withNames } from "../shared/names";
 import { RoleFace } from "../shared/RoleFace";
 import { LinkedText, TaskRef } from "../shared/ui";
-import { refused, useFactory } from "../store";
+import { useFactory } from "../store";
+import { Changed, toProblem } from "./Changed";
 import { CommitRules } from "./CommitRules";
+import { draftsOf, keepDraft, leaveDraft, teamChanged, useDrafts, useSaving, type TeamForm } from "./drafts";
 import { registerSection } from "./FactoryView";
-import { say, useHealth } from "./health/state";
+import { useHealth } from "./health/state";
 import { readOnly } from "./healthNumbers";
 import { ruleTitle } from "./healthWords";
+import { mergeTeam, teamWithTheirs } from "./merge";
 import { onwards } from "./onwards";
 import { GridTable, LinkButton, PageHead, Problem } from "./parts";
+import { keyTip, useRowKeys } from "./rowKeys";
+import { discardTeam, saveTeam } from "./saving";
 import { standingIn } from "./standing";
-import { change, editNow, leaveEdit, openSection, useSection } from "./state";
-import { EFFORTS, effortWord, fixedCount, modelName, modelsFor, namesIn, ROLES, tasksOf, type RoleDraft } from "./team";
+import { change, editNow, openSection, useSection } from "./state";
 import {
-  changes,
-  draftFrom,
-  isEmpty,
-  placesOfRole,
-  readDraft,
-  send,
-  termsOf,
-  type Sent,
-  type TeamDraft,
-  type Terms,
-} from "./teamDraft";
+  choicesFor,
+  EFFORTS,
+  effortOf,
+  effortWord,
+  fixedCount,
+  modelName,
+  namesIn,
+  ROLES,
+  tasksOf,
+  type RoleDraft,
+} from "./team";
+import { draftFrom, placesOfRole, readDraft, termsOf, type Sent, type TeamDraft, type Terms } from "./teamDraft";
 import { Fact, ListFact, Note, ReviewFact, TextFact, type Editing } from "./teamFields";
 import styles from "./TeamPage.module.css";
 
@@ -50,9 +55,10 @@ interface RoleRowProps {
   terms: Terms;
   tasks: readonly number[];
   edit: Editing | null;
+  keys: ReturnType<ReturnType<typeof useRowKeys>>;
 }
 
-function RoleRow({ role: r, at, terms, tasks, edit }: RoleRowProps) {
+function RoleRow({ role: r, at, terms, tasks, edit, keys }: RoleRowProps) {
   const tx = useTx();
   const role = tx(ROLES[r.role]);
   const draft = edit?.draft.roles[at];
@@ -63,15 +69,15 @@ function RoleRow({ role: r, at, terms, tasks, edit }: RoleRowProps) {
   const counts = [...new Set([...Array.from({ length: MOST + 1 - least }, (_, i) => i + least), count])];
   /** Of the provider the role has, and what it has now, which can be of another one. */
   const models = (has: string, but?: string): SelectOption[] => {
-    const known = modelsFor(terms.team, r.provider);
+    const known = choicesFor(terms.team, r);
     const all = !has || known.includes(has) ? known : [has, ...known];
     return all.filter((m) => m !== but).map((m) => ({ value: m, label: modelsIn(m), keywords: m, verbatim: true }));
   };
   const efforts = EFFORTS.filter((e) => e !== "xhigh" || r.effort === e);
   if (r.effort && !efforts.includes(r.effort)) efforts.push(r.effort);
   return (
-    <div role="row">
-      <span role="cell" className={styles.role} {...tooltipAttrs(worded(r.responsibility), undefined, true)}>
+    <div role="row" {...keys} {...keyTip([role, worded(r.responsibility)].join("\n"))}>
+      <span role="cell" className={styles.role}>
         <span aria-hidden="true">
           <RoleFace role={r.role} />
         </span>
@@ -112,7 +118,7 @@ function RoleRow({ role: r, at, terms, tasks, edit }: RoleRowProps) {
         )}
       </span>
       <span role="cell" className={styles.secondary}>
-        {draft ? (
+        {draft && r.role !== "committer" ? (
           <Select
             aria-label={tx`Effort of ${role}`}
             value={draft.effort}
@@ -120,7 +126,7 @@ function RoleRow({ role: r, at, terms, tasks, edit }: RoleRowProps) {
             onChange={(effort) => set({ effort })}
           />
         ) : (
-          <span className={styles.shown}>{effortWord(r.effort)}</span>
+          <span className={styles.shown}>{effortOf(r)}</span>
         )}
       </span>
       <span role="cell" className={styles.secondary}>
@@ -163,6 +169,7 @@ function RoleRow({ role: r, at, terms, tasks, edit }: RoleRowProps) {
 
 function Team({ factory, terms, edit }: { factory: FactorySnapshot; terms: Terms; edit: Editing | null }) {
   const tx = useTx();
+  const keys = useRowKeys(terms.team.map((r, i) => `${r.role}${i}`));
   return (
     <>
       <GridTable
@@ -180,6 +187,7 @@ function Team({ factory, terms, edit }: { factory: FactorySnapshot; terms: Terms
             terms={terms}
             tasks={tasksOf(factory, r.role)}
             edit={edit}
+            keys={keys(`${r.role}${i}`)}
           />
         ))}
       </GridTable>
@@ -373,6 +381,7 @@ function Lately({ factory }: { factory: FactorySnapshot }) {
   const busy = useRef(false);
   const fixed = readOnly(factory);
   const recent = [...factory.plan.changes].sort((a, b) => b.atMs - a.atMs).slice(0, RECENT);
+  const keys = useRowKeys(recent.map((c) => c.id));
   const undo = async (button: HTMLElement, id: string) => {
     if (busy.current) return;
     busy.current = true;
@@ -400,8 +409,8 @@ function Lately({ factory }: { factory: FactorySnapshot }) {
           head={[tx("When"), tx("What"), tx("Why"), ""]}
         >
           {recent.map((c) => (
-            <div key={c.id} role="row" data-change={c.id}>
-              <span role="cell" className={styles.muted} {...tooltipAttrs(when(c.atMs), undefined, true)}>
+            <div key={c.id} role="row" data-change={c.id} {...keys(c.id)} {...keyTip(when(c.atMs))}>
+              <span role="cell" className={styles.muted}>
                 {clockOrDay(c.atMs)}
               </span>
               <span role="cell">
@@ -442,33 +451,6 @@ function Lately({ factory }: { factory: FactorySnapshot }) {
 
 // The page and its editing
 
-interface Form {
-  /** What the factory has of it: what is saved already moves in here. */
-  base: Terms;
-  /** What it had when the editing began: Undo goes back to it. */
-  first: Terms;
-  draft: TeamDraft;
-  /** The last try to save, when a part of it was refused. */
-  sent: Sent | null;
-}
-
-/** The fields while another view of the Work tab is open. */
-let kept: { project: string; form: Form } | null = null;
-
-const openForm = (factory: FactorySnapshot): Form => {
-  const base = termsOf(factory);
-  return { base, first: base, draft: draftFrom(base), sent: null };
-};
-
-/** Says that it is saved; Undo puts the same settings back, the others stay as they are by then. */
-function tellSaved(factory: FactorySnapshot, before: Terms, saved: Terms): void {
-  say(translate("Saved. Work that runs finishes on the model it started with."), () => {
-    void send(changes(saved, before), factory).then(({ refused: no }) => {
-      if (no) refused("The factory did not take the change", no.why);
-    });
-  });
-}
-
 /** "Save  ⌘↵". */
 const withKey = (name: string, binding: string) => [name, formatBinding(binding)].join("  ");
 
@@ -497,21 +479,27 @@ function partlySaved({ done, refused: no }: Sent): string {
 
 function TeamView({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
-  const editing = useSection((s) => s.editing === "team");
-  const [form, setForm] = useState<Form | null>(() => (kept?.project === factory.projectId ? kept.form : null));
-  const [saving, setSaving] = useState(false);
+  const asked = useSection((s) => s.editing === "team");
+  const kept = useDrafts((drafts) => drafts.team);
+  const saving = useSaving((s) => s.team);
   const root = useRef<HTMLDivElement>(null);
-  if (editing && !form) setForm(openForm(factory));
-  else if (!editing && form) setForm(null);
-
-  useEffect(() => {
-    kept = form && { project: factory.projectId, form };
-  }, [form, factory.projectId]);
+  const own = termsOf(factory);
+  const form: TeamForm | null = kept
+    ? mergeTeam(kept, own)
+    : asked
+      ? { base: own, first: own, draft: draftFrom(own), sent: null, both: [], left: false }
+      : null;
+  const editing = form !== null;
+  useEffect(() => () => leaveDraft("team"), []);
 
   const wasEditing = useRef(false);
   useEffect(() => {
     const page = root.current;
-    if (editing) page?.querySelector<HTMLElement>("[role=table] button")?.focus({ preventScroll: true });
+    if (editing) {
+      // Who only came back to the section goes on from its entry in the list.
+      if (useSection.getState().editing === "team")
+        page?.querySelector<HTMLElement>("[role=table] button")?.focus({ preventScroll: true });
+    }
     // Save and Cancel are gone, and the focus with them.
     else if (wasEditing.current && document.activeElement === document.body)
       page?.querySelector<HTMLElement>("[data-edit]")?.focus({ preventScroll: true });
@@ -519,48 +507,36 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
   }, [editing]);
 
   const read = form && readDraft(form.draft, form.base, now(), factory.host);
-  const terms = form?.base ?? termsOf(factory);
+  const terms = form?.base ?? own;
   const fixed = readOnly(factory);
+  const keep = (to: (draft: TeamDraft, form: TeamForm) => TeamDraft, both?: TeamForm["both"]) => {
+    // Two fields can change before the page is drawn again.
+    const latest = draftsOf().team;
+    const from = latest ? mergeTeam(latest, own) : form;
+    if (!from) return;
+    // What is on its way is no part of what Undo goes back to.
+    const first = saving && latest ? latest.first : from.first;
+    keepDraft("team", { ...from, first, draft: to(from.draft, from), both: both ?? from.both });
+  };
   const edit: Editing | null = form &&
     read && {
       draft: form.draft,
       read,
-      set: (over) => setForm((f) => f && { ...f, draft: { ...f.draft, ...over } }),
-      choose: (over) => setForm((f) => f && { ...f, draft: { ...f.draft, chosen: { ...f.draft.chosen, ...over } } }),
+      set: (over) => keep((draft) => ({ ...draft, ...over })),
+      choose: (over) => keep((draft) => ({ ...draft, chosen: { ...draft.chosen, ...over } })),
     };
+  const left = !!form?.left && teamChanged(form);
 
-  const cancel = () => {
-    if (!form || saving) return;
-    leaveEdit();
-    // A part of it was saved before the rest was refused.
-    if (form.base !== form.first) tellSaved(factory, form.first, form.base);
-  };
   const save = async () => {
-    if (!form || !read || saving || fixed) return;
-    if (!read.terms) {
-      root.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
-      return;
-    }
-    const patch = changes(form.base, read.terms);
-    if (isEmpty(patch)) return cancel();
-    setSaving(true);
-    const sent = await send(patch, factory).finally(() => setSaving(false));
-    const saved = { ...form.base };
-    if (sent.done.includes("team")) saved.team = read.terms.team;
-    if (sent.done.includes("delegation")) saved.delegation = read.terms.delegation;
-    if (sent.done.includes("limits")) saved.limits = read.terms.limits;
-    if (sent.refused) {
-      setForm((f) => f && { ...f, base: sent.done.length > 0 ? saved : f.base, sent });
-      return;
-    }
-    leaveEdit();
-    tellSaved(factory, form.first, saved);
+    if (!form || saving || fixed) return;
+    if (!read?.terms || form.both.length > 0) toProblem(root.current);
+    else await saveTeam();
   };
   const onKeyDown = (e: KeyboardEvent) => {
     // A menu that is open takes its own keys.
     if (!edit || e.defaultPrevented || e.nativeEvent.isComposing) return;
     const inText = e.target instanceof HTMLInputElement && e.target.type !== "checkbox";
-    if (e.key === "Escape") cancel();
+    if (e.key === "Escape") discardTeam();
     else if (e.key === "Enter" && (e.metaKey || e.ctrlKey || inText)) void save();
     else return;
     e.preventDefault();
@@ -570,19 +546,33 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
   const hasCommitter = terms.delegation.commit !== undefined || terms.team.some((r) => r.role === "committer");
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- ⌘↵ and Esc anywhere in the fields save and cancel
-    <div ref={root} className={styles.page} data-page="team" data-editing={edit ? "" : undefined} onKeyDown={onKeyDown}>
+    <div
+      ref={root}
+      className={styles.page}
+      data-page="team"
+      data-fields=""
+      data-editing={edit ? "" : undefined}
+      onKeyDown={onKeyDown}
+    >
       <PageHead title="Team and delegation">
         {edit ? (
           <>
             <Note>{tx("Work that runs finishes on the model it started with")}</Note>
-            <Button size="small" title={withKey(tx("Cancel"), "Escape")} onClick={cancel}>
-              Cancel
+            <Button
+              size="small"
+              {...keyTip(withKey(left ? tx("Discard") : tx("Cancel"), "Escape"))}
+              onClick={discardTeam}
+            >
+              {left ? "Discard" : "Cancel"}
             </Button>
             <Button
               size="small"
               variant="primary"
-              title={withKey(tx("Save"), "Mod+Enter")}
-              disabled={saving || fixed}
+              data-save=""
+              {...keyTip(withKey(tx("Save"), "Mod+Enter"))}
+              // Not `disabled` while it saves: the button would lose the focus.
+              aria-disabled={saving || undefined}
+              disabled={fixed}
               onClick={() => void save()}
             >
               Save
@@ -607,7 +597,14 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
           </>
         )}
       </PageHead>
-      {form?.sent && <Problem>{partlySaved(form.sent)}</Problem>}
+      {form && form.both.length > 0 && (
+        <Changed
+          said={form.both.map((b) => b.said)}
+          onMine={() => keep((draft) => draft, [])}
+          onTheirs={() => keep((_, from) => teamWithTheirs(from), [])}
+        />
+      )}
+      {form?.sent?.refused && <Problem>{partlySaved(form.sent)}</Problem>}
       <Team factory={factory} terms={terms} edit={edit} />
       <Part title="What you delegated to the Lead">
         <Delegated terms={terms} edit={edit} />
@@ -628,10 +625,4 @@ export function TeamPage() {
   return factory ? <TeamView key={factory.projectId} factory={factory} /> : null;
 }
 
-export function registerTeam(): void {
-  registerSection("team", { render: () => <TeamPage /> });
-  // Fields that were left with another section are not opened again.
-  useSection.subscribe(({ editing }) => {
-    if (editing !== "team") kept = null;
-  });
-}
+export const registerTeam = (): void => registerSection("team", { render: () => <TeamPage /> });

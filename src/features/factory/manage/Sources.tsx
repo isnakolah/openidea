@@ -65,7 +65,7 @@ const canReadAgain = ({ id, state }: Source) => !ONCE.includes(id) && state !== 
 const ALL = "";
 
 /** What a reading brought, by the lists before and after it: the host does not say. */
-export function broughtBy(before: Source | undefined, after: Source): number {
+function broughtBy(before: Source | undefined, after: Source): number {
   const known = new Set(before?.changes.map((c) => `${c.atMs}:${c.text}`));
   return after.changes.filter((c) => !known.has(`${c.atMs}:${c.text}`)).length;
 }
@@ -92,12 +92,14 @@ function Row({ source, factory, brought, asked, busy, open, onToggle, onRead }: 
   const reading = state === "reading" || asked;
   const read = state === "done" && lastMs !== null;
   const failed = state === "failed";
+  const last = failed ? tx("Could not be read") : read ? tx`Read ${when(lastMs)}` : undefined;
   return (
     <Entry
       id={id}
       name={title}
       open={open}
       onToggle={onToggle}
+      tip={last}
       cells={
         <>
           <Cell>
@@ -121,11 +123,7 @@ function Row({ source, factory, brought, asked, busy, open, onToggle, onRead }: 
                 : t("factory.sources.new", { count: brought })
               : changes.length > 0 && t("factory.sources.changes", { count: changes.length })}
           </Cell>
-          <Cell
-            end
-            tone={failed ? "danger" : "muted"}
-            tooltip={failed ? tx("Could not be read") : read ? tx`Read ${when(lastMs)}` : undefined}
-          >
+          <Cell end tone={failed ? "danger" : "muted"} tooltip={last}>
             {reading ? t("factory.reading") : read ? clockOrDay(lastMs) : tx(WORDS[state])}
           </Cell>
           <Cell act>
@@ -134,8 +132,8 @@ function Row({ source, factory, brought, asked, busy, open, onToggle, onRead }: 
                 icon="refresh"
                 size="small"
                 title={tx`Read ${title} Now`}
-                disabled={busy || reading}
-                onClick={(e) => void keepFocus(e.currentTarget, onRead)}
+                aria-disabled={busy || reading || undefined}
+                onClick={(e) => !busy && !reading && void keepFocus(e.currentTarget, onRead)}
               />
             )}
           </Cell>
@@ -157,7 +155,7 @@ function Difference({ line, source, factory }: { line: BriefLine; source: Source
   const tx = useTx();
   const text = withNames(worded(line.text));
   const card = factory.cards.find((c) => c.id === line.task);
-  const task = card && nameOf(card, factory);
+  const task = card && nameOf(card);
   // Only an answer that came after the change can be an answer to it.
   const decided = card
     ? factory.plan.changes
@@ -172,7 +170,7 @@ function Difference({ line, source, factory }: { line: BriefLine; source: Source
   ];
   const rows: [string, string][] = [];
   if (card?.external?.state) rows.push([tx`On ${source.title}`, `${card.external.label}: ${card.external.state}`]);
-  if (card) rows.push(["Here", `${taskTitle(card, factory)}: ${tx(stateWord(card.state))}`]);
+  if (card) rows.push(["Here", `${taskTitle(card)}: ${tx(stateWord(card.state))}`]);
   if (decided) {
     rows.push(["The Lead", withNames(wordedAll(`${decided.what}.`, decided.why))]);
     rows.push(["Allowed by", tx("Your delegation. You can undo it in the Plan tab.")]);
@@ -266,8 +264,8 @@ export function SourcesView({ factory, page = false }: { factory: FactorySnapsho
           <Button
             size="small"
             icon="refresh"
-            disabled={busy}
-            onClick={(e) => void keepFocus(e.currentTarget, () => read(null))}
+            aria-disabled={busy || undefined}
+            onClick={(e) => !busy && void keepFocus(e.currentTarget, () => read(null))}
           >
             Read All Now
           </Button>

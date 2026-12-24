@@ -24,18 +24,18 @@ import {
   type Range,
 } from "./healthNumbers";
 import { agreedTo } from "./healthWords";
+import { LookBackRows } from "./health/LookBackRows";
 import { LookingBack } from "./health/LookingBack";
 import { Proposals } from "./health/Proposals";
 import { Repairs } from "./health/Repairs";
 import { RowList } from "./health/RowList";
 import { Rules } from "./health/Rules";
 import { useRetros } from "./health/retros";
-import { resetHealthPage, say, useHealth, useHealthPage } from "./health/state";
+import { say, turnHealthPage, useHealth, useHealthPage } from "./health/state";
 import { laterId, PutOffRow, SuggestionRow, type Answer } from "./health/SuggestionRow";
 import { TalkBox } from "./health/TalkBox";
 import { Tiles } from "./health/Tiles";
 import { PageHead } from "./parts";
-import { titleOfSection } from "./sections";
 import { change, useSection } from "./state";
 import rows from "./health/row.module.css";
 import styles from "./Health.module.css";
@@ -169,6 +169,8 @@ const rowsOf = ({ proposals = [], suggestions, putOff, repairs, rules }: Health)
 function HealthPage({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { health, edges, error, reload } = useHealth();
+  const { retros } = useRetros();
+  const proposed = retros?.[0]?.proposals.filter((p) => p.approved === null) ?? [];
   /** The suggestion that was agreed to last, and the rule it goes to. */
   const [agreed, setAgreed] = useState<{ id: string; rule: string } | null>(null);
   const busy = useRef(false);
@@ -219,6 +221,7 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
           list="suggest"
         >
           <Proposals proposals={proposals} rules={rules} />
+          <LookBackRows proposals={proposed} fixed={fixed} />
           {suggestions.map((s) => (
             <SuggestionRow
               key={s.id}
@@ -227,7 +230,7 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
               onAnswer={fixed ? null : answer}
             />
           ))}
-          {proposals.length + suggestions.length === 0 && (
+          {retros !== null && proposals.length + proposed.length + suggestions.length === 0 && (
             <li className={rows.none}>
               {tx("Nothing to suggest right now. The Lead writes here when something keeps happening.")}
             </li>
@@ -245,7 +248,11 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
   return (
     <>
       {/* What is there when the page has been read does not arrive. */}
-      <MotionGroup when={health && rowsOf(health)} off={!health} className={styles.motion}>
+      <MotionGroup
+        when={health && [...rowsOf(health), ...proposed.map((p) => p.id)]}
+        off={!health}
+        className={styles.motion}
+      >
         <PageHead title="Health">
           <Period project={factory.projectId} edges={edges} />
         </PageHead>
@@ -263,15 +270,25 @@ export function HealthView() {
   return factory ? <HealthPage key={factory.projectId} factory={factory} /> : null;
 }
 
+/** "3 suggestions wait, 7 rules in effect"; an engine that does not count the rules leaves them out. */
+export function healthTip({
+  healthWaiting = 0,
+  rulesInEffect,
+}: Pick<FactorySnapshot, "healthWaiting" | "rulesInEffect">): string {
+  const waiting = t("factory.health.waiting", { count: healthWaiting });
+  if (rulesInEffect == null) return waiting;
+  return [waiting, t("factory.health.inEffect", { count: rulesInEffect })].join(t("factory.listComma"));
+}
+
 /** Health in Work › Factory, with the number of suggestions that wait. */
-export function registerHealth(): void {
+export function registerHealth(): () => void {
   registerSection("health", {
     render: () => <HealthView />,
     count: ({ healthWaiting = 0 }) => (healthWaiting > 0 ? { n: healthWaiting, tone: "info" } : null),
-    tip: ({ healthWaiting = 0 }) =>
-      healthWaiting > 0 ? t("factory.view.suggestions", { count: healthWaiting }) : titleOfSection("health"),
+    tip: healthTip,
   });
-  useFactory.subscribe((s, before) => {
-    if (s.factory?.projectId !== before.factory?.projectId) resetHealthPage();
+  return useFactory.subscribe((s, before) => {
+    const [to, from] = [s.factory?.projectId, before.factory?.projectId];
+    if (to !== from) turnHealthPage(from, to);
   });
 }

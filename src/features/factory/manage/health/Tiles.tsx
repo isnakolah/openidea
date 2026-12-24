@@ -2,18 +2,23 @@
 import type { Health } from "@/platform/ipc";
 import { CountText, Icon, tooltipAttrs } from "@/ui";
 import { tilesOf } from "../healthNumbers";
+import { keyTip, useRowKeys } from "../rowKeys";
 import styles from "../Health.module.css";
 
+/** Its number, then what each of its bars says. */
+const tipOf = ({ name, value, note, bars }: ReturnType<typeof tilesOf>[number]) =>
+  [`${name}: ${value}, ${note}`, ...bars.flatMap((bar) => (bar.tip ? [bar.tip] : []))].join("\n");
+
 export function Tiles({ health, edges }: { health: Health; edges: readonly number[] }) {
+  const tiles = tilesOf(health, edges);
+  const keys = useRowKeys(
+    tiles.map((tile) => tile.id),
+    true,
+  );
   return (
-    <dl className={styles.tiles}>
-      {tilesOf(health, edges).map((tile) => (
-        <div
-          key={tile.id}
-          data-tone={tile.tone}
-          data-tile={tile.id}
-          {...tooltipAttrs(`${tile.name}: ${tile.value}, ${tile.note}`, undefined, true)}
-        >
+    <dl className={styles.tiles} data-rows="">
+      {tiles.map((tile) => (
+        <div key={tile.id} data-tone={tile.tone} data-tile={tile.id} {...keys(tile.id)} {...keyTip(tipOf(tile))}>
           <dt>
             <Icon name={tile.icon} size={12} />
             <span>{tile.name}</span>

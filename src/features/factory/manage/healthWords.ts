@@ -17,7 +17,7 @@ export const LOOKS: Record<HealthAbout["type"], { icon: string; tone: HealthTone
   sentBack: { icon: "undo", tone: "danger" },
   stopped: { icon: "restart", tone: "danger" },
   tool: { icon: "restart", tone: "danger" },
-  waiting: { icon: "clock", tone: "info" },
+  waiting: { icon: "hourglass", tone: "info" },
   asked: { icon: "lock", tone: "warning" },
   refused: { icon: "lock", tone: "warning" },
   leftOut: { icon: "undo", tone: "info" },

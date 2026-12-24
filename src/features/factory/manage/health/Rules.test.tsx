@@ -6,7 +6,7 @@ import { bindingsFor } from "@/platform/keymap";
 import { orders } from "../../sample/board";
 import { setNow } from "../../shared/format";
 import { useFactory } from "../../store";
-import { stopWording } from "./ruleRows";
+import { dropDrafts } from "../drafts";
 import { Rules } from "./Rules";
 import { useHealthPage } from "./state";
 
@@ -108,7 +108,7 @@ beforeEach(() => {
     return { revision: factory.revision, task: null, message: null, made: null, next: null, repeated: false };
   });
   useHealthPage.setState({ open: null, about: null, draft: "" });
-  stopWording();
+  dropDrafts();
 });
 
 describe("the list", () => {

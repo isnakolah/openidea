@@ -3,9 +3,10 @@ import clsx from "clsx";
 import { useId, useState, type ClipboardEvent, type ReactNode } from "react";
 import { useI18n, useTx } from "@/platform/i18n";
 import type { Delegation } from "@/platform/ipc";
-import { Input, Select, tooltipAttrs, type SelectOption } from "@/ui";
+import { Input, Select, type SelectOption } from "@/ui";
 import { now } from "../shared/format";
 import { dateOf } from "./limits";
+import { keyTip } from "./rowKeys";
 import type { DraftField, ListField, ReadDraft, TeamDraft } from "./teamDraft";
 import styles from "./TeamPage.module.css";
 
@@ -51,7 +52,7 @@ export function Note({ mono, warn, children }: { mono?: boolean; warn?: boolean;
   return (
     <span
       className={clsx(styles.note, mono && styles.mono, warn && styles.warn)}
-      {...(mono && tooltipAttrs(children, undefined, true))}
+      {...(mono && { tabIndex: 0, ...keyTip(children) })}
     >
       {children}
     </span>

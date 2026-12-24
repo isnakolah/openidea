@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { executeAction } from "@/platform/actions";
 import { t, tx as txNow, useTx } from "@/platform/i18n";
-import type { Retro } from "@/platform/ipc";
+import type { Retro, RetroModel } from "@/platform/ipc";
 import { Button, Icon, T, tooltipAttrs } from "@/ui";
 import { duration, useNow } from "../../shared/format";
 import { worded } from "../../shared/hostWords";
@@ -11,6 +11,7 @@ import { LinkedText } from "../../shared/ui";
 import { useFactory } from "../../store";
 import { readOnly } from "../healthNumbers";
 import { Problem } from "../parts";
+import { keyTip, useRowKeys } from "../rowKeys";
 import { useSection } from "../state";
 import { Part } from "./Part";
 import { costOf, sizeOf, spentIn, useRetros } from "./retros";
@@ -50,8 +51,11 @@ function Times({ retro }: { retro: Retro }) {
   );
 }
 
+const rowOf = ({ work, model }: RetroModel) => `${work}:${model}`;
+
 function Models({ retro }: { retro: Retro }) {
   const tx = useTx();
+  const keys = useRowKeys(retro.models.map(rowOf));
   if (retro.models.length === 0) return null;
   return (
     <div role="table" aria-label={tx("How the model choices worked out")} className={styles.models}>
@@ -70,15 +74,17 @@ function Models({ retro }: { retro: Retro }) {
       </div>
       {retro.models.map((m) => {
         const cost = costOf(m);
+        const tasks = m.tasks.map((id) => taskName(id)).join(", ");
         return (
-          <div role="row" key={`${m.work}:${m.model}`}>
+          <div
+            role="row"
+            key={rowOf(m)}
+            {...keys(rowOf(m))}
+            {...keyTip([m.model, tasks, cost.tip].filter(Boolean).join("\n"))}
+          >
             <span role="cell">{sizeOf(m)}</span>
             <span role="cell">{m.model}</span>
-            <span
-              role="cell"
-              data-end=""
-              {...tooltipAttrs(m.tasks.map((id) => taskName(id)).join(", ") || undefined, undefined, true)}
-            >
+            <span role="cell" data-end="" {...tooltipAttrs(tasks || undefined, undefined, true)}>
               {m.tasks.length}
             </span>
             <span role="cell" data-end="">
@@ -103,7 +109,7 @@ function Newest({ retro }: { retro: Retro }) {
         <Models retro={retro} />
         {late.map((text) => (
           <p key={text} className={styles.late}>
-            <Icon name="clock" size={14} />
+            <Icon name="warning" size={14} />
             <span>
               <LinkedText>{text}</LinkedText>
             </span>
@@ -154,9 +160,10 @@ export function LookingBack() {
           {!fixed && (
             <Button
               size="small"
-              disabled={busy || !finished}
+              aria-disabled={busy || undefined}
+              disabled={!finished}
               onClick={() => void look()}
-              {...tooltipAttrs("It is also made after every ten finished tasks and when the goal is met")}
+              {...keyTip(tx("It is also made after every ten finished tasks and when the goal is met"))}
             >
               Look Back Now
             </Button>

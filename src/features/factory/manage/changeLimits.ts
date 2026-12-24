@@ -4,7 +4,7 @@ import { tx } from "@/platform/i18n";
 import { call, commands, type FactorySnapshot, type Limits, type RoleSetup, type WaitingStart } from "@/platform/ipc";
 import { notifications, placeOfRoot } from "@/workbench/contributions";
 import { refreshFactory, refused, useFactory } from "../store";
-import { change } from "./state";
+import { change } from "./change";
 
 const PLACES = { builder: "builders", tester: "testers" } as const;
 
@@ -33,7 +33,21 @@ export async function changeLimits(factory: Pick<FactorySnapshot, "limits" | "te
   return false;
 }
 
-/** The same with a notice that puts everything back. */
+/** The team by the same rule: a number of Builders or Testers that is changed is changed in the limits too. */
+export async function changeTeam(factory: Pick<FactorySnapshot, "limits" | "team">, to: RoleSetup[]): Promise<boolean> {
+  const { limits: from, team } = factory;
+  const limits = { ...from };
+  to.forEach(({ role, count }, i) => {
+    if ((role === "builder" || role === "tester") && count !== team[i]?.count) limits[PLACES[role]] = count;
+  });
+  if (!(await change({ type: "setTeam", team: to }))) return false;
+  const same = limits.builders === from.builders && limits.testers === from.testers;
+  if (same || (await change({ type: "setLimits", limits }))) return true;
+  await change({ type: "setTeam", team: [...team] });
+  return false;
+}
+
+/** `changeLimits` with a notice that puts everything back. */
 export async function changeLimitsAndTell(factory: FactorySnapshot, to: Limits): Promise<boolean> {
   const { limits: before, team } = factory;
   if (!(await changeLimits(factory, to))) return false;

@@ -9,7 +9,7 @@ import { Button, Dialog, EmptyState, Icon, Kbd, SearchField, Select, Spinner, T 
 import { when } from "../shared/format";
 import { worded, wordedAs } from "../shared/hostWords";
 import { MessageView } from "../shared/Message";
-import { nameOf, taskName, taskTitle, withNames } from "../shared/names";
+import { nameOf, taskName, taskTitle, titleBeside, withNames, withoutName } from "../shared/names";
 import { StateTag, Tag, voiceOf } from "../shared/ui";
 import { loadTask, recreateWorkspace, useFactory } from "../store";
 import { marked, openHit, search, startSearch, useSearch, wordsOf, type Period } from "./search";
@@ -49,7 +49,9 @@ function Hit({
   }, [on]);
   const where = [
     hit.who ? tx(voiceOf(hit.who)) : tx(KINDS[hit.kind].word),
-    ...(hit.task === null ? [] : [`${taskName(hit.task)}${hit.taskTitle ? ` ${hit.taskTitle}` : ""}`]),
+    ...(hit.task === null
+      ? []
+      : [`${taskName(hit.task)} ${withoutName(taskName(hit.task), hit.taskTitle ?? "")}`.trim()]),
     when(hit.atMs),
   ].join(" · ");
   return (
@@ -101,7 +103,7 @@ function Preview({ hit, words }: { hit: MemoryHit; words: readonly string[] }) {
       {card && (
         <header>
           <span className={styles.muted}>{nameOf(card)}</span>
-          <b>{card.title}</b>
+          <b>{titleBeside(card)}</b>
           <StateTag state={card.state} />
           <span className={styles.grow} />
           {card.version !== null && <span className={styles.muted}>{tx`Version ${card.version}`}</span>}
@@ -279,7 +281,7 @@ export function MemoryPopup({ factory }: { factory: FactorySnapshot }) {
           value={s.task === null ? "" : String(s.task)}
           options={[
             { value: "", label: "Any task" },
-            ...tasks.map((c) => ({ value: String(c.id), label: taskTitle(c, factory), verbatim: true })),
+            ...tasks.map((c) => ({ value: String(c.id), label: taskTitle(c), verbatim: true })),
           ]}
           onChange={(v) => void search({ task: chosen(v) })}
         />

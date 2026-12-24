@@ -8,6 +8,7 @@ import { setView, viewOf } from "../board/view";
 import { openWorkView, registerWorkView } from "../board/workViews";
 import { workScenes } from "../sample/board";
 import { useFactory } from "../store";
+import { dropDrafts } from "./drafts";
 import { FactoryView, registerSection, SectionFoot } from "./FactoryView";
 import { ManageTab } from "./ManageTab";
 import { GridTable, PageHead } from "./parts";
@@ -46,6 +47,7 @@ const press = (key: string, more = {}) => fireEvent.keyDown(document.activeEleme
 let off: (() => void)[] = [];
 const wide = (width: number) => vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
 beforeEach(() => {
+  dropDrafts();
   localStorage.clear();
   wide(1000);
   editor.openInput.mockClear();
@@ -215,7 +217,7 @@ describe("a kept tab in a project without a factory", () => {
 });
 
 describe("editing what is in use", () => {
-  it("opens the section with its fields, and leaves them with the section", () => {
+  it("opens the section with its fields; ones nobody touched close with the section", () => {
     useManage.setState({ overlays: true });
     editNow("delegation");
     expect(useSection.getState()).toMatchObject({ section: "team", editing: "team" });

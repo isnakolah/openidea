@@ -13,6 +13,7 @@ import type {
   WaitingStart,
 } from "@/platform/ipc";
 import { clock, dollars } from "../shared/format";
+import { titleBeside } from "../shared/names";
 
 export interface LimitsDraft {
   spendUsd: string;
@@ -397,8 +398,8 @@ export function queueText(queue: readonly WaitingStart[], cards: FactorySnapshot
     const task = s.task === null ? null : `#${s.task}`;
     switch (s.kind) {
       case "task": {
-        const title = cards.find((c) => c.id === s.task)?.title;
-        return title ? `${task} ${title}` : (task ?? tx("a task"));
+        const card = cards.find((c) => c.id === s.task);
+        return card ? `${task} ${titleBeside(card)}` : (task ?? tx("a task"));
       }
       case "session":
         return task ? tx`the next session of ${task}` : tx("a session");

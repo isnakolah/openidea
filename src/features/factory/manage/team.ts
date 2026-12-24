@@ -42,6 +42,14 @@ export const EFFORTS = Object.keys(EFFORT_WORDS);
 export const effortWord = (effort: string | null): string =>
   effort ? (EFFORT_WORDS[effort]?.() ?? effort) : tx("Automatic");
 
+/** What a role is offered: the Committer runs on Claude, which chooses the effort of each hand-over itself. */
+export const choicesFor = (team: readonly RoleSetup[], { role, provider }: Pick<RoleSetup, "role" | "provider">) =>
+  modelsFor(team, role === "committer" ? "claude" : provider);
+
+/** "Chosen by the model" for the Committer, whose effort nobody sets. */
+export const effortOf = ({ role, effort }: Pick<RoleSetup, "role" | "effort">): string =>
+  role === "committer" ? tx("Chosen by the model") : effortWord(effort);
+
 /** "claude-opus-5-6" → "Opus 5.6"; any other name as it is written. */
 export function modelName(model: string): string {
   const parts = /^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(model);

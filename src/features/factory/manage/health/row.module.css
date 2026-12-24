@@ -241,7 +241,7 @@
 .evidence {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   margin-top: 2px;
 }
 
@@ -255,7 +255,7 @@
 .evidence ul {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -314,6 +314,20 @@
   overflow-wrap: anywhere;
 }
 
+.when {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.count:focus-visible,
+.days li:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+}
+
 .evidence .days {
   gap: 0;
   max-width: 400px;
@@ -367,7 +381,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 10px;
+  gap: var(--space-0-5) 10px;
   padding: 0 10px 8px 42px;
   color: var(--fg-muted);
   font-size: var(--fs-small);
@@ -394,5 +408,26 @@
 @container factory-page (max-width: 640px) {
   .head:not([data-open]) .chips {
     display: none;
+  }
+}
+
+/* Too narrow for a row's words beside its answers: they go under the words. */
+@container factory-page (max-width: 480px) {
+  .head:not([data-open]):has(> .talk, > button) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .head:not([data-open]):has(> .talk, > button) .text {
+    flex-basis: calc(100% - 32px);
+  }
+
+  .head:not([data-open]) .text + .talk,
+  .head:not([data-open]) .text + button {
+    margin-inline-start: 32px;
+  }
+
+  .head:not([data-open]) .chevron {
+    margin-inline-start: auto;
   }
 }

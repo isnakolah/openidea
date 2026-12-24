@@ -1,10 +1,22 @@
 /** What the rows of rules share: the wording being changed, the key that asks, and where the focus goes. */
-import { create } from "zustand";
 import { bindingsFor, normalizeBinding } from "@/platform/keymap";
+import { draftsOf, keepDraft, wordingChanged } from "../drafts";
 
-/** The rule whose words are being changed, and the words so far: they outlive a look at another section. */
-export const useWording = create<{ rule: string | null; text: string }>(() => ({ rule: null, text: "" }));
-export const stopWording = () => useWording.setState({ rule: null, text: "" });
+/** The rule whose field opened just now and takes the focus; one that was left open does not. */
+let fresh: string | null = null;
+
+/** Opens the field of a rule with `text` in it. Another one that nobody typed in closes. */
+export function startWording(rule: string, base: string, text = base): void {
+  const typed = Object.entries(draftsOf().wording).filter(([, form]) => wordingChanged(form));
+  keepDraft("wording", { ...Object.fromEntries(typed), [rule]: { base, text, left: false } });
+  fresh = rule;
+}
+
+export function takeFresh(rule: string): boolean {
+  if (fresh !== rule) return false;
+  fresh = null;
+  return true;
+}
 
 /** The key that writes to the Lead: on a row it asks about the row. */
 export const asksLead = (stroke: string | null): boolean =>
