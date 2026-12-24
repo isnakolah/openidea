@@ -122,9 +122,21 @@ const openRule = (id: string) => async () => {
   await toRules();
 };
 
+/** Memory was raised in the limits and the section was left: its entry says so, and Health is what is shown. */
+const unsaved = async () => {
+  const [{ keepDraft }, { draftOf }, { useFactory }] = await Promise.all([
+    import("../../manage/drafts"),
+    import("../../manage/limits"),
+    import("../../store"),
+  ]);
+  const base = useFactory.getState().factory!.limits;
+  const draft = { ...draftOf(base), memoryGb: "6" };
+  keepDraft("limits", { base, draft, refused: false, both: [], left: true });
+};
+
 const reworded = async () => {
-  const { useWording } = await import("../../manage/health/ruleRows");
-  useWording.setState({ rule: PAYMENTS, text: PAYMENTS_REWORDED });
+  const { startWording } = await import("../../manage/health/ruleRows");
+  startWording(PAYMENTS, rules().find((r) => r.id === PAYMENTS)!.text!, PAYMENTS_REWORDED);
   (await drawnAt(`[data-rule="${PAYMENTS}"]`))?.scrollIntoView({ block: "center" });
 };
 
@@ -177,6 +189,8 @@ export const factoryScenes: Scenes = {
   FactoryProposal: () => scene({ health: proposed(), talk: healthTalk() }, showProposal),
   FactoryProposalLight: () => scene({ health: proposed(), talk: healthTalk(), light: true, alone: true }, showProposal),
   FactoryNewRule: () => scene({ health: ruled({ proposals: [newRule(at("14:50"))] }) }, openRow("proposal-allergens")),
+  FactoryUnsaved: () => scene({}, unsaved),
+  FactoryUnsavedNarrow: () => scene({ over: { width: 900 } }, unsaved),
   FactoryReword: () => scene({}, reworded),
   FactoryLimits: () => scene({}, section("limits")),
   FactoryLimitsNarrow: () => scene({ over: { width: 900 } }, section("limits")),

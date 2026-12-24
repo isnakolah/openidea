@@ -10,7 +10,9 @@ import {
   deposits,
   draftForIda,
   draftForNoor,
+  fromCheck,
   fromIda,
+  fromIdaToNoor,
   fromNoor,
   lateOrders,
   lateOrdersFailed,
@@ -138,6 +140,8 @@ export const activityScenes: Scenes = {
       then: asking,
     }),
   ),
+  /** A long comment in Markdown with escaped signs, and a short one that names people and tickets. */
+  ...inBoth("CommentsLong", "dark", (dark) => scene({ detail: lateOrders([fromCheck, fromIdaToNoor]), dark })),
   // The task's own page has the names Task, TaskFailed and Permission; these show its activity.
   ...inBoth("ActivityFailed", "dark", (dark) =>
     scene({

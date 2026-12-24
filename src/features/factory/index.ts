@@ -4,6 +4,7 @@
  * limits, memory and skills. Every part reads the store (`store.ts`) and changes the factory
  * with `act` (`client.ts`); the record itself lives on the host (`crates/ide-factory`).
  */
+import { txTemplate } from "@/platform/i18n";
 import { isTauri } from "@/platform/ipc";
 import { provideNoticeWords } from "@/workbench/contributions";
 import { activateBoard } from "./board/activate";
@@ -14,6 +15,7 @@ import { startAgentsAtWork } from "./place/atWork";
 import { startWorkPlaces } from "./place/workPlaces";
 import { activateSetup } from "./setup/activate";
 import { worded } from "./shared/hostWords";
+import { withNames } from "./shared/names";
 import { startFactoryStore } from "./store";
 import { activateTask } from "./task/activate";
 
@@ -31,9 +33,15 @@ function startSample(): () => void {
   };
 }
 
+/** A notice of the host in the person's language, with tasks by their names. Not all of them are the factory's. */
+function noticeWords(text: string): string {
+  const said = worded(text);
+  return withNames(said === text ? txTemplate(text) : said);
+}
+
 export function activate(): () => void {
   const disposers = [
-    provideNoticeWords(worded),
+    provideNoticeWords(noticeWords),
     startFactoryStore(),
     activateBoard(),
     activateBrowserView(),

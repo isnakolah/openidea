@@ -283,11 +283,32 @@ const foundWork = (): TicketNotes[] => [
     }),
   ]),
   notes("CRT-806", [
+    found("conversation", "refund-columns", "Which columns the shops need", {
+      who: "Claude Code",
+      provider: "claude",
+      state: "resting",
+      atMs: at("14:30", -1),
+      why: "its branch names it",
+    }),
+    found("conversation", "refund-sums", "Sum refunds per shop", {
+      who: "Claude Code",
+      provider: "claude",
+      state: "resting",
+      atMs: at("15:10", -1),
+      why: "its branch names it",
+    }),
     found("branch", REPORT_BRANCH, REPORT_BRANCH, {}),
     found("commits", "7d20c4e", "Sum refunds per shop and day", { count: 4, why: "their messages name CRT-806" }),
     found("pullRequest", "8812", "Refund report for shops", {
       url: REPORT_PULL,
       state: "draft",
+      why: "its branch names it",
+    }),
+    found("pullRequest", "8655", "[CRT-806] Keep the reason of a refund", {
+      url: REPORT_PULL.replace("8812", "8655"),
+      state: "merged",
+      branch: "feature/CRT-806-reasons",
+      atMs: at("09:45", -5),
       why: "its branch names it",
     }),
   ]),
@@ -322,6 +343,19 @@ const ticketScene = (key: string): Scene => ({
     toolWindowService().show(AGENTS_WINDOW, false);
   },
 });
+
+/** All that was done for CRT-806 before anybody opened it here, with what is counted on one day open. */
+function workScene(light: boolean): Scene {
+  const scene = ticketScene("CRT-806");
+  return {
+    ...scene,
+    ...lit(light),
+    open: async () => {
+      await scene.open!();
+      await press("[data-ticket] li", "6 changes");
+    },
+  };
+}
 
 // ---------------------------------------------------------------------------
 // The board, and the status bar
@@ -442,6 +476,8 @@ const scenes: Scenes = {
   TaskNarrowDetails: () => lateScene("review", { over: { width: 900 } }, () => press(ON_PAGE, "Details")),
   TicketNew: () => ticketScene("CRT-820"),
   TicketFollowed: () => ticketScene("CRT-806"),
+  TicketWork: () => workScene(false),
+  TicketWorkLight: () => workScene(true),
   TaskBuilding: () => lateScene("building"),
   TaskFailed: () => lateScene("failed"),
   TaskDone: () =>

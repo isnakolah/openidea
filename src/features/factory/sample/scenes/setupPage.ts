@@ -10,7 +10,7 @@ import { useToolWindowLayout } from "@/workbench/toolwindows/store";
 import { setNow } from "../../shared/format";
 import type { Scene, Scenes } from "../current";
 import { at } from "../people";
-import { ALL_READ, type SetupCase } from "../setupPlan";
+import { ALL_READ, lookOf, type SetupCase } from "../setupPlan";
 import { setupWay } from "../setupWay";
 
 const NOW = "14:02";
@@ -92,6 +92,18 @@ const plan = (shown: Shown, open: { card: string } | { fact: "build" | "tests" }
     (await setupStore()).useSetup.setState({ open });
   });
 
+/** A plan that was read before the project had a repository: it gets one first, and is read again. */
+function planWithoutGit(): Scene {
+  const shown = onWork({ kase: "noGit", from: ALL_READ });
+  let made = false;
+  if (shown.setup?.facts) shown.setup.facts.git = "noRepository";
+  Object.assign(shown.answers!, {
+    setupLook: async () => lookOf("noGit", made),
+    setupRepository: async () => void (made = true),
+  });
+  return shown;
+}
+
 const askToUndo = async () => {
   const button = await drawn(() =>
     [...document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')].find((b) =>
@@ -120,6 +132,7 @@ export const setupPageScenes: Scenes = {
   SetupStarted: () => onWork({ from: "started" }),
   SetupUndoLight: () => onWork({ from: "started", light: true }, askToUndo),
   SetupNoGit: () => startPage("noGit"),
+  SetupPlanNoGit: planWithoutGit,
   SetupRemote: () => startPage("remote"),
   SetupTool: () => plan({ kase: "tool" }, { fact: "build" }),
   SetupFailing: () => plan({ kase: "failing" }, { fact: "tests" }),

@@ -107,6 +107,7 @@ export function samplePages(driven?: { session: string; url: string }): BrowserP
       if (!pages.has(url)) pages = new Map(pages).set(url, fresh(url));
       return url;
     },
+    count: () => pages.size,
     get: (page) => pages.get(page) ?? null,
     subscribe: (listener) => {
       listeners.add(listener);

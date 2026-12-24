@@ -1,6 +1,7 @@
 /**
- * The page of one task at each step of its life, and where it stands still: `/?factory=Task` and the
- * others. #52 is the task the other pages show too; what is said on it stands in `../activity`.
+ * The page of one task where it waits or stands still: `/?factory=TaskPlanned` and the others, with what the
+ * scenes of `onePage` take from it. #52 is the task the other pages show too; what is said on it stands in
+ * `../activity`.
  */
 import { executeAction } from "@/platform/actions";
 import { setInvokeRoute } from "@/platform/tauriCore";
@@ -17,27 +18,15 @@ import type {
   TaskUse,
   TaskWorkspace,
 } from "@/platform/ipc";
-import { useWebRunConfigs } from "@/workbench/contributions";
 import { setNow } from "../../shared/format";
-import {
-  BASE,
-  deposits,
-  fromIda,
-  LATE,
-  lateOrders,
-  lateOrdersFailed,
-  noteOnNow,
-  fromNoor,
-  orders,
-  SERVICE,
-} from "../activity";
+import { BASE, deposits, fromIda, LATE, lateOrders, lateOrdersFailed, orders, SERVICE } from "../activity";
 import { orderFile, orderFileAt, orderPatches } from "../changes";
 import { flowScenes } from "../flows";
 import { at, builder1, busy, tester1 } from "../people";
 import type { Scene, Scenes } from "../current";
 import { card, decision } from "../table";
 import { LATE_TREE, putFiles, treeOf } from "../task-files";
-import { candidate, checksOf, delivery, detailOf, event, proof, say } from "../task-parts";
+import { checksOf, delivery, detailOf, proof, say } from "../task-parts";
 import { putSessions, type SampleStep } from "../task-sessions";
 import { sessionOf } from "../task42";
 import { failedUsageDetail, lateUse } from "../usage";
@@ -337,6 +326,34 @@ const mergeAsked: Decision = decision("merge-49-A-1", "Main changed the same lin
   blocks: [49],
 });
 
+/** #52 as the Tester sends it back; `../checks` shows its tests on it. */
+export const lateFailed = (): Scene => {
+  const of = lateOrdersFailed();
+  return late("14:37", "In Progress", of, {
+    on: { costUsd: 1.56 },
+    member: at52(tester1, "14:32"),
+    did: {
+      since: "14:32",
+      steps: TESTS,
+    },
+    flow: flowScenes.Flow!(),
+    checks: of.checks.map((c, i) => (i === 0 ? { ...c, test: TESTED } : c)),
+    comments: [{ ...asks, atMs: at("14:37") }],
+    usage: failedUsageDetail().usage,
+  });
+};
+
+/** #52 in review after its second try, for the scenes that build on it. */
+export const lateInReview = (): Scene => {
+  const of = lateOrders();
+  return late("15:06", "In Progress", of, {
+    on: { costUsd: 2.6 },
+    flow: flowScenes.FlowLight!(),
+    checks: tested(of),
+    usage: lateUse(),
+  });
+};
+
 export const taskPageScenes: Scenes = {
   TaskPlanned: () => {
     const of = lateOrdersFailed();
@@ -350,146 +367,6 @@ export const taskPageScenes: Scenes = {
       comments: [{ ...asks, atMs: at("14:03") }],
       workspace: { ...worktree("CRT-733", LATE), state: "none", path: null, branch: null },
     });
-  },
-  TaskBuilding: () => {
-    const of = lateOrdersFailed();
-    const scene = late("14:20", "In Progress", of, {
-      on: {
-        state: "building",
-        people: ["Builder-1"],
-        candidate: null,
-        checksPassed: 0,
-        checksFailed: 0,
-        sinceMs: at("14:05"),
-        costUsd: 0.78,
-      },
-      member: { ...at52(builder1, "14:05"), activity: `Writing ${SERVICE}` },
-      did: {
-        since: "14:05",
-        steps: BUILDS,
-      },
-      messages: of.messages.slice(0, 5),
-      moves: of.moves!.slice(0, 2),
-      checks: checksOf(of.checks.map((c) => c.text)),
-      candidates: [],
-      comments: [{ ...asks, atMs: at("14:12") }],
-      usage: used(failedUsageDetail().usage!, 7, 8_000, 0.78),
-    });
-    return {
-      ...scene,
-      texts: { ...orderPatches, "52:work": written },
-      open: async () => {
-        serveUnfinished();
-        await scene.open?.();
-      },
-    };
-  },
-  TaskFailed: () => {
-    const of = lateOrdersFailed();
-    return late("14:37", "In Progress", of, {
-      on: { costUsd: 1.56 },
-      member: at52(tester1, "14:32"),
-      did: {
-        since: "14:32",
-        steps: TESTS,
-      },
-      flow: flowScenes.Flow!(),
-      checks: of.checks.map((c, i) => (i === 0 ? { ...c, test: TESTED } : c)),
-      comments: [{ ...asks, atMs: at("14:37") }],
-      usage: failedUsageDetail().usage,
-    });
-  },
-  Task: () => {
-    const of = lateOrders();
-    return late("15:06", "In Progress", of, {
-      on: { costUsd: 2.6 },
-      flow: flowScenes.FlowLight!(),
-      checks: tested(of),
-      usage: lateUse(),
-    });
-  },
-  TaskDone: () => {
-    const of = lateOrders([
-      noteOnNow,
-      { ...fromNoor, thread: "resolved", state: "closed" },
-      { ...fromIda, state: "answered", doing: null },
-    ]);
-    const checks = [
-      ...tested(of),
-      ...checksOf(["The refusal says when the shop opens again"], ["passed"], "C", {
-        0: { test: "OrderServiceShould.SayWhenItOpens" },
-      }).map((c) => ({ ...c, id: "check-4", by: "Tester-1", atMs: at("15:21") })),
-    ];
-    const { pullRequest } = of.card;
-    const scene = late("15:31", "Review", of, {
-      on: {
-        state: "done",
-        people: [],
-        sinceMs: at("15:30"),
-        costUsd: 2.91,
-        candidate: "C",
-        version: 8,
-        returns: 1,
-        checksTotal: 4,
-        checksPassed: 4,
-        pullRequest: {
-          ...pullRequest!,
-          state: "merged",
-          threads: 0,
-          candidate: "C",
-          mergeCommit: "e5a7710",
-          pushed: "c40d9aa",
-        },
-      },
-      flow: flowScenes.FlowLight!(),
-      decisions: of.decisions.map((d) => ({ ...d, state: "answered", answer: "add", answeredMs: at("15:07") })),
-      checks: checks.map((c) => ({ ...c, candidate: "C" })),
-      candidates: [
-        ...of.candidates.map((c) => ({ ...c, state: "replaced" as const })),
-        candidate("C", 1, "c40d9aa", "Builder-1", "15:14", 4, 33, 4, { state: "integrated" }),
-      ],
-      timeMs: 88 * 60_000,
-      landing: {
-        version: 8,
-        commit: "e5a7710",
-        branch: "main",
-        atMs: at("15:30"),
-        candidate: "C",
-        rechecked: 4,
-        suitePassed: null,
-        suiteTotal: null,
-        recoveryKept: true,
-      },
-      workspace: { state: "reclaimed", path: null, branch: LATE, note: null, running: null },
-      moves: [...of.moves!, { state: "done", atMs: at("15:30") }],
-      usage: used(lateUse(), 22, 49_000, 2.91),
-      messages: [
-        ...of.messages,
-        say("a12", "Builder-1", "15:14", "The refusal carries `opensAt` now. @Tester again please.", {
-          kind: "handoff",
-          candidate: "C",
-        }),
-        say("a13", "Tester-1", "15:21", "All four checks pass.", { kind: "result", candidate: "C" }),
-        event("a14", "15:30", "Pull request 8768 was merged in Azure DevOps. The card moved to Done by itself."),
-        say(
-          "a15",
-          "Lead",
-          "15:30",
-          "Merged as Version 8. It took 1 h 28 min and was sent back once. CRT-733 is closed and Ida has her answer.",
-        ),
-        event("a16", "15:31", "Worktree `CRT-733` removed, 1.3 GB freed. The branch is merged."),
-      ],
-    });
-    return {
-      ...scene,
-      open: async () => {
-        // The app of the main checkout, which holds the merged work, can be started.
-        useWebRunConfigs.setState({
-          configs: [{ id: "npm:dev", name: "dev", url: "http://localhost:5174/", running: false }],
-        });
-        await scene.open?.();
-      },
-    };
   },
   Permission: () => page({ time: "12:46", detail: cardDeposits() }),
   Stuck: () =>

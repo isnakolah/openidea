@@ -33,35 +33,36 @@ import { firstTalk } from "./talk";
 import { usageScenes, usedFlowScenes } from "./usage";
 import { ticketScenes } from "./ticket";
 
-const scenes: Scenes = {
-  ...boardScenes,
-  ...besideLead(workScenes, ["Main", "LightBoard", "BoardDone", "BoardUpdates", "NoMatch"]),
-  ...besideLead(browserScenes, ["Browser", "BrowserLight", "BrowserEmpty", "BrowserEmptyLight"]),
-  ...taskScenes,
-  ...besideLead(taskPageScenes, Object.keys(taskPageScenes)),
-  ...besideLead(changesScenes, Object.keys(changesScenes)),
-  ...besideLead(checksScenes, Object.keys(checksScenes)),
-  ...besideLead(usedFlowScenes, Object.keys(usedFlowScenes)),
-  ...besideLead(usageScenes, Object.keys(usageScenes)),
-  ...besideLead(ticketScenes, Object.keys(ticketScenes), { TicketOffline: firstTalk }),
-  ...leadScenes,
-  ...besideLead(standupScenes, Object.keys(standupScenes)),
-  ...besideLead(reviewScenes, Object.keys(reviewScenes)),
-  ...besideLead(activityScenes, Object.keys(activityScenes)),
-  ...setupScenes,
-  ...manageScenes,
-  ...besideLead(healthScenes, Object.keys(healthScenes)),
-  ...designScenes,
-  ...besideLead(designScenes, ["Design", "DesignChosen", "DesignLight", "DesignChosenLight"]),
-  ...coinScenes,
-  // The latest design, one scene for each of its screens: an older one of the same name gives way.
-  ...onePageScenes,
-  ...commitScenes,
-  ...motionScenes,
-  ...factoryScenes,
-  ...setupPageScenes,
-  ...runScenes,
-};
+/** By area. A name stands once in all of them: a later one of the same name would hide the first. */
+export const sceneGroups: readonly Scenes[] = [
+  boardScenes,
+  besideLead(workScenes, ["Main", "LightBoard", "BoardDone", "BoardUpdates", "NoMatch"]),
+  besideLead(browserScenes, ["Browser", "BrowserLight", "BrowserEmpty", "BrowserEmptyLight"]),
+  taskScenes,
+  besideLead(taskPageScenes, Object.keys(taskPageScenes)),
+  besideLead(changesScenes, Object.keys(changesScenes)),
+  besideLead(checksScenes, Object.keys(checksScenes)),
+  besideLead(usedFlowScenes, Object.keys(usedFlowScenes)),
+  besideLead(usageScenes, Object.keys(usageScenes)),
+  besideLead(ticketScenes, Object.keys(ticketScenes), { TicketOffline: firstTalk }),
+  leadScenes,
+  besideLead(standupScenes, Object.keys(standupScenes)),
+  besideLead(reviewScenes, Object.keys(reviewScenes)),
+  besideLead(activityScenes, Object.keys(activityScenes)),
+  setupScenes,
+  manageScenes,
+  besideLead(healthScenes, Object.keys(healthScenes)),
+  besideLead(designScenes, ["Design", "DesignChosen", "DesignLight", "DesignChosenLight"]),
+  coinScenes,
+  onePageScenes,
+  commitScenes,
+  motionScenes,
+  factoryScenes,
+  setupPageScenes,
+  runScenes,
+];
+
+const scenes: Scenes = Object.assign({}, ...sceneGroups);
 
 export { currentScene, setScene, type Scene } from "./current";
 

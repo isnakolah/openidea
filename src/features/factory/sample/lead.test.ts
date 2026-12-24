@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { besideLead } from "./lead";
-import { taskPageScenes } from "./scenes/taskPage";
+import { lateFailed, lateInReview, taskPageScenes } from "./scenes/taskPage";
 import { usedFlowScenes } from "./usage";
 
-const pages = { ...taskPageScenes, ...usedFlowScenes };
+const pages = { ...taskPageScenes, lateFailed, lateInReview, ...usedFlowScenes };
 const scenes = besideLead(pages, Object.keys(pages));
 
 describe("the pages beside the Lead's window", () => {

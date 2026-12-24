@@ -177,6 +177,33 @@ export const fromNoor = comment(
   { path: SHOULD, line: 100, url: `${PULL}?discussionId=12` },
 );
 
+/** As a tool of the Git host writes it: signs escaped, a table, nested points, and longer than a card shows. */
+export const fromCheck = comment(
+  "pr:8768:13:1",
+  "pullRequest",
+  "Order Checks",
+  at("15:01"),
+  [
+    "**Make \\`Place\\` say why it refuses** ([orders:S1172](https://example.test/rules/S1172))\r\n",
+    "The refusal is built from \\<reason\\> and \\<opens\\_at\\>; use `\\<reason\\>` in the log as it is. See https://example.test/late_orders.\r\n",
+    "- [ ] Read the time once\r\n  - in `Place`\r\n  - not in `Accept`\r\n- [x] Keep 3 \\* 2 tries\r\n",
+    "| Shop | Closes |\r\n| --- | --- |\r\n| Trattoria Nove | 22:00 |\r\n| Bar Lumen \\| late | 01:00 |\r\n",
+    "> Guests read this &amp; nothing else.\r\n",
+    "![the refusal](https://example.test/refusal.png)",
+  ].join("\r\n"),
+  { path: SHOULD, line: 88, url: `${PULL}?discussionId=13` },
+);
+
+/** Short: it is whole, and mentions somebody whose login is an e-mail address. */
+export const fromIdaToNoor = comment(
+  "jira:90214",
+  "jira",
+  "Ida Holm",
+  at("15:03"),
+  "@noor.bakr@example.test: does this go with CRT-741 (or CRT-719)?",
+  { url: "https://jira.example.org/browse/CRT-733?focusedCommentId=90214#comment-90214" },
+);
+
 export const fromIda = comment(
   "jira:90210",
   "jira",

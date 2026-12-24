@@ -3,6 +3,7 @@
  * every page of the design agrees on numbers, names and times. `lateAt` is the task at one of its moments.
  */
 import type {
+  AdoThread,
   FactoryFlowRun,
   FactorySnapshot,
   JiraActivity,
@@ -18,6 +19,8 @@ import type {
   TaskFlow,
   TaskMove,
   TicketMove,
+  TicketWorkHistory,
+  WorkCommit,
 } from "@/platform/ipc";
 import { BASE, fromIda, fromNoor, LATE, lateOrders, noteOnNow, opensAt, pullRequest } from "./activity";
 import { orders } from "./board";
@@ -255,12 +258,158 @@ const HISTORY: Record<string, JiraActivity[]> = {
     inJira("CRT-733", "assignee", IDA, iso("08:50", -1), { to: DANA.displayName }),
   ],
   "CRT-820": [inJira("CRT-820", "created", IDA, iso("09:10", -6))],
-  "CRT-806": [inJira("CRT-806", "created", DANA, iso("09:10", -6))],
+  "CRT-806": [
+    inJira("CRT-806", "created", DANA, iso("09:10", -30)),
+    inJira("CRT-806", "assignee", DANA, iso("09:12", -30), { to: DANA.displayName }),
+    inJira("CRT-806", "sprint", NOOR, iso("10:00", -29), { to: "Sprint 29" }),
+    inJira("CRT-806", "sprint", NOOR, iso("10:05", -15), { from: "Sprint 29", to: "Sprint 29, Sprint 30" }),
+    inJira("CRT-806", "assignee", DANA, iso("08:40", -8), { from: DANA.displayName, to: IDA.displayName }),
+    inJira("CRT-806", "status", IDA, iso("08:55", -8), { from: "To Do", to: "In Progress" }),
+    inJira("CRT-806", "priority", NOOR, iso("08:58", -8), { from: "Low", to: "Medium" }),
+    inJira("CRT-806", "criteria", NOOR, iso("09:04", -8)),
+    inJira("CRT-806", "fixVersion", NOOR, iso("09:06", -8), { to: "2.4" }),
+    inJira("CRT-806", "link", NOOR, iso("09:08", -8), { to: "CRT-820" }),
+    inJira("CRT-806", "sprint", NOOR, iso("09:30", -1), { from: "Sprint 29, Sprint 30", to: "Sprint 31" }),
+  ],
+};
+
+const REPORT_BRANCH = "feature/CRT-806-refund-report";
+const pull = (id: number) => `https://dev.azure.com/example/project/_git/orders/pullrequest/${id}`;
+const identity = (name: string) => ({ id: name.toLowerCase().replace(" ", "."), displayName: name, uniqueName: "" });
+
+const did = (commit: string, subject: string, time: string, days: number, who = "Ida Holm"): WorkCommit => ({
+  commit,
+  subject,
+  who,
+  own: who === "Dana",
+  atMs: at(time, days),
+  branch: REPORT_BRANCH,
+});
+
+const threadOn = (
+  id: number,
+  pr: number,
+  status: AdoThread["status"],
+  line: number,
+  said: [who: string, time: string, days: number, text: string][],
+): AdoThread => ({
+  id,
+  status,
+  anchor: {
+    path: "src/reports/refunds.ts",
+    right: { line, col: 0, endLine: line, endCol: 24 },
+    left: null,
+  } as AdoThread["anchor"],
+  comments: said.map(([who, time, days, content], i) => ({
+    id: i + 1,
+    parentId: i,
+    author: identity(who),
+    content,
+    kind: "text",
+    publishedAt: iso(time, days),
+    updatedAt: iso(time, days),
+  })),
+  system: false,
+  publishedAt: iso(said[0]![1], said[0]![2]),
+  updatedAt: iso(said.at(-1)![1], said.at(-1)![2]),
+  iterations: null,
+  webUrl: `${pull(pr)}?discussionId=${id}`,
+});
+
+/** What was built for CRT-806 before anybody opened its page: an old pull request, and the one that is a draft. */
+const WORK: Record<string, TicketWorkHistory> = {
+  "CRT-806": {
+    me: "Dana",
+    missing: null,
+    commits: [
+      did("7d20c4e1", "Sum refunds per shop and day", "15:20", -1),
+      did("51ab90f2", "Leave out what a guest cancelled", "14:48", -1),
+      did("c08e77a3", "Write the report as CSV", "11:05", -1),
+      did("9be4d016", "Name the columns as the shops do", "10:32", -1, "Dana"),
+      did("2f6a11c7", "Keep the reason of a refund", "16:10", -7),
+    ],
+    pullRequests: [
+      {
+        host: "azureDevOps",
+        mergedBy: null,
+        pr: {
+          id: 8655,
+          title: "[CRT-806] Keep the reason of a refund",
+          author: identity("Ida Holm"),
+          sourceBranch: "feature/CRT-806-reasons",
+          targetBranch: "main",
+          status: "completed",
+          isDraft: false,
+          mergeStatus: null,
+          createdAt: iso("16:20", -7),
+          closedAt: iso("09:45", -5),
+          reviewers: [],
+          labels: [],
+          webUrl: pull(8655),
+        } as TicketWorkHistory["pullRequests"][number]["pr"],
+        votes: [
+          { who: "Noor Bakr", vote: -5, atMs: at("10:15", -6) },
+          { who: "Dana", vote: 10, atMs: at("14:02", -6) },
+          { who: "Noor Bakr", vote: 10, atMs: at("09:41", -5) },
+        ],
+        threads: [
+          threadOn(31, 8655, "fixed", 57, [
+            ["Noor Bakr", "10:14", -6, "A refund without a reason stops the import. Can `reason` be empty?"],
+            ["Ida Holm", "11:30", -6, "Yes, it is empty for the ones from before March now."],
+          ]),
+          threadOn(33, 8655, "wontFix", 88, [
+            [
+              "Noor Bakr",
+              "10:20",
+              -6,
+              [
+                "Six things about how the reason is kept:",
+                "- The list of reasons is in the code. A shop that wants its own has to wait for a release, so I would rather read it from the settings of the shop.",
+                "- `other` hides what really happened. Can the guest's own words be kept beside it, shortened to one line?",
+                "- When an order is refunded in two parts, only the reason of the last part stays. The report then says something else than the receipt.",
+                "- The names of the reasons are English everywhere. The shops abroad see them too, on the receipt and in the letter to the guest.",
+                "- A refund that a guest asked for and one that the shop made look the same in the table. One more column would tell them apart.",
+                "- The export writes the reason as its number. Whoever opens the file has no list to read the number from.",
+                "None of this has to stop the merge. If it is too much for now, please write it down in a ticket of its own, so that it is not forgotten.",
+              ].join("\n\n"),
+            ],
+            ["Ida Holm", "11:42", -6, "The third is fixed here, the others are for later."],
+          ]),
+        ],
+      },
+      {
+        host: "azureDevOps",
+        mergedBy: null,
+        pr: {
+          id: 8812,
+          title: "[CRT-806] Refund report for shops",
+          author: identity("Ida Holm"),
+          sourceBranch: REPORT_BRANCH,
+          targetBranch: "main",
+          status: "active",
+          isDraft: true,
+          mergeStatus: null,
+          createdAt: iso("15:25", -1),
+          closedAt: null,
+          reviewers: [],
+          labels: [],
+          webUrl: pull(8812),
+        } as TicketWorkHistory["pullRequests"][number]["pr"],
+        votes: [],
+        threads: [
+          threadOn(44, 8812, "active", 23, [
+            ["Noor Bakr", "15:35", -1, "Should a refund count for the day of the order or of the refund?"],
+          ]),
+        ],
+      },
+    ],
+  },
 };
 
 /** What Jira kept of these tickets, for the History of their pages. */
 export const jiraAnswers: NonNullable<Scene["answers"]> = {
   ticketHistory: async (key) => HISTORY[key] ?? [],
+  ticketWorkHistory: async (key) => WORK[key] ?? { commits: [], pullRequests: [], me: null, missing: null },
 };
 
 // ---------------------------------------------------------------------------

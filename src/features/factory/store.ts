@@ -26,8 +26,6 @@ interface FactoryState {
   openTask: number | null;
   /** Unsent text by place: `design:<comment>`, a note of setup. */
   drafts: Readonly<Record<string, string>>;
-  /** Files setup just added to the project, said once over the first board. */
-  started: number | null;
   /** The revision last seen before the connection was lost; `null` once that was said. */
   lostAt: number | null;
   /** Why the last reading failed. */
@@ -40,7 +38,6 @@ export const useFactory = create<FactoryState>(() => ({
   selected: null,
   openTask: null,
   drafts: {},
-  started: null,
   lostAt: null,
   unread: null,
 }));
@@ -51,7 +48,7 @@ export const setDraft = (place: string, text: string) =>
 /** The project of the copy shown last: a task's own worktree is the same project. */
 let project: string | null = null;
 
-const elsewhere = { details: new Map(), selected: null, openTask: null, started: null, lostAt: null };
+const elsewhere = { details: new Map(), selected: null, openTask: null, lostAt: null };
 
 let reading: Promise<void> | null = null;
 let after: Promise<void> | null = null;

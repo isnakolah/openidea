@@ -3,7 +3,7 @@ import { useProject } from "@/platform/project";
 import { setNow } from "../../shared/format";
 import { at, member } from "../people";
 import type { Scenes } from "../current";
-import { atlas, fromIdea, historyRead, IDEA, thisMac } from "../setup";
+import { fromIdea, IDEA } from "../setup";
 import { card, columns, landed, leadChange, message, tableForTwo } from "../table";
 import { holdDecision, task50 } from "../task-others";
 import { task42 } from "../task42";
@@ -126,16 +126,6 @@ export const setupScenes: Scenes = {
       await openReview();
       const { useSetup } = await setupStore();
       useSetup.setState((s) => ({ before: s.before && { ...s.before, limits: { ...s.before.limits, spendUsd: 40 } } }));
-    },
-  }),
-  HostChoice: () => ({
-    factory: null,
-    setup: historyRead(),
-    hosts: [thisMac, atlas],
-    open: async () => {
-      const { loadSetup } = await setupStore();
-      await loadSetup();
-      await executeAction("factory.setup.host");
     },
   }),
   QuipuLinked: () => ({

@@ -37,6 +37,7 @@ import type {
   StartUndo,
   TaskCommentsRead,
   TaskDetail,
+  TicketWorkHistory,
 } from "@/platform/ipc";
 
 export interface FactoryClient {
@@ -115,6 +116,11 @@ export interface FactoryClient {
   ticket(key: string): Promise<JiraDossier>;
   /** What was done to a ticket, as Jira kept it. */
   ticketHistory(key: string): Promise<JiraActivity[]>;
+  /**
+   * The commits and pull requests for a ticket, however old, from Git and the host of the repository. `again` reads
+   * them anew, also those that are settled.
+   */
+  ticketWorkHistory(key: string, again: boolean): Promise<TicketWorkHistory>;
   /** Writes to Jira as the person, as the next three do: only from a button they pressed. */
   ticketComment(key: string, markdown: string): Promise<JiraComment>;
   /** Takes back a comment of the person's. */
@@ -154,7 +160,6 @@ const noLook = async (): Promise<SetupLook> => ({
   leftOut: [],
   host: null,
   canOpenPullRequests: false,
-  kept: await call(commands.factoryKept()),
 });
 
 const noUndo = (): StartUndo => ({ possible: false, whyNot: null, removes: [], stays: [], keptFiles: [] });
@@ -208,6 +213,13 @@ const hostClient: FactoryClient = {
   turnOff: async () => void (await call(commands.factoryTurnOff())),
   ticket: (key) => call(commands.jiraDossier(null, key)),
   ticketHistory: (key) => call(commands.jiraActivity(null, key, 200)),
+  ticketWorkHistory: (key, again) =>
+    orBefore(call(commands.factoryTicketWorkHistory(key, again)), () => ({
+      commits: [],
+      pullRequests: [],
+      me: null,
+      missing: null,
+    })),
   ticketComment: (key, markdown) => call(commands.jiraAddComment(null, key, markdown)),
   ticketCommentDelete: async (key, comment) => void (await call(commands.jiraDeleteComment(null, key, comment))),
   ticketMove: (key, target) => call(commands.jiraTransition(null, key, target)),

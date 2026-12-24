@@ -324,16 +324,6 @@ export function withCheckAdded(health: Health): Health {
   };
 }
 
-/** After a yes to the check, and the third Tester put off. */
-const answered = () => {
-  const whole = story();
-  return story({
-    suggestions: [samePermission],
-    putOff: [{ ...waitsForTester, putOffMs: at("11:40") }],
-    rules: [agreed(missedEdge, at("11:38"), { hits: 0, of: 3, ms: null }), ...whole.rules],
-  });
-};
-
 /** A scene of another screen: nothing has happened. */
 export const noHealth = (edges: readonly number[]): Health => ({
   total: numbers(),
@@ -421,12 +411,12 @@ export function healthOf(scene: Pick<Scene, "factory" | "health">): Health | und
   return scene.health;
 }
 
-const scene = (dark: boolean, shown: Health): Scene => {
+const scene = (shown: Health): Scene => {
   setNow(NOW);
   return {
     factory: orders({ healthWaiting: shown.suggestions.length }),
     health: shown,
-    dark,
+    dark: true,
     open: async () => {
       await executeAction("factory.board.open");
       await executeAction("factory.lead.open");
@@ -436,6 +426,5 @@ const scene = (dark: boolean, shown: Health): Scene => {
 };
 
 export const healthScenes: Scenes = {
-  Health: () => scene(true, health()),
-  HealthApplied: () => scene(false, answered()),
+  Health: () => scene(health()),
 };

@@ -42,4 +42,21 @@ export const standupScenes: Scenes = {
     });
     return asked;
   },
+  /** A question of several lines about one task, whose title in Jira begins with its own key. */
+  StandupTask: () => {
+    const named = "CRT-733: Refuse orders that are placed after the shop has closed for the day";
+    const all = orders({ designsWaiting: 1, healthWaiting: 3 });
+    const factory = { ...all, cards: all.cards.map((c) => (c.id === 52 ? { ...c, title: named } : c)) };
+    return scene({
+      factory,
+      open: async () => {
+        await loadStandup(factory.projectId);
+        useStandup.setState({
+          scope: { task: 52 },
+          draft:
+            "Why did it come back twice?\nSay what the Tester found, and what is still open before it can be merged.",
+        });
+      },
+    });
+  },
 };
