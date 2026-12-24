@@ -20,6 +20,8 @@ const DOTS: &str = "••••••••";
 const SHORTEST: usize = 12;
 /// The end of a private key is looked for this far, in bytes.
 const LONGEST_KEY: usize = 16 * 1024;
+/// As much of a line above a hunk Git repeats in its header, in bytes.
+const HEADER: usize = 80;
 
 /// Whether a file holds secrets by its name.
 pub fn by_name(path: &str) -> bool {
@@ -83,14 +85,25 @@ pub fn mask(text: &str) -> String {
     redact(text, &hits, &known)
 }
 
-/// [`mask`] for a unified diff: signs, hunk headers and the number of lines stay.
+/// [`mask`] for a unified diff: signs, hunk headers and the number of lines stay. Where the whole
+/// files are at hand, use [`mask_diff_knowing`].
 pub fn mask_diff(diff: &str) -> String {
+    mask_diff_knowing(diff, &[])
+}
+
+/// [`mask_diff`] that knows the files from their first to their last line: `texts` has both sides
+/// of each. A hunk may lack what tells a secret, such as the first line of a private key or the
+/// name above a value.
+pub fn mask_diff_knowing(diff: &str, texts: &[&str]) -> String {
+    let mut known = Known::default();
+    for text in texts {
+        known.learn(text, &find(text));
+    }
     let sections = sections(diff);
     let hits: Vec<Vec<Hit>> = sections.iter().map(|s| find(&s.content)).collect();
-    if hits.iter().all(Vec::is_empty) {
+    if known.is_empty() && hits.iter().all(Vec::is_empty) {
         return diff.to_owned();
     }
-    let mut known = Known::default();
     for (section, hits) in sections.iter().zip(&hits) {
         known.learn(&section.content, hits);
     }
@@ -131,30 +144,48 @@ impl Hit {
 /// The values found, to mask them wherever they stand again.
 #[derive(Default)]
 struct Known {
-    /// By their first eight bytes, the longest first.
-    long: HashMap<[u8; 8], Vec<String>>,
+    /// By their first eight bytes, the longest first, each with what is shown for it.
+    long: HashMap<[u8; 8], Vec<(String, String)>>,
     /// Shorter ones count as whole words only.
     short: BTreeSet<String>,
+    /// The short last lines of private keys count as whole lines only.
+    ends: BTreeSet<String>,
 }
 
 impl Known {
+    fn is_empty(&self) -> bool {
+        self.long.is_empty() && self.short.is_empty() && self.ends.is_empty()
+    }
+
     fn learn(&mut self, text: &str, hits: &[Hit]) {
         for hit in hits {
             for part in &hit.parts {
                 let value = &text[part.clone()];
-                if hit.kind == SecretKind::PrivateKey && !(value.len() >= 16 && is_key_text(value)) {
-                    continue;
-                }
-                if let Some(start) = value.as_bytes().first_chunk::<8>() {
-                    let same = self.long.entry(*start).or_default();
-                    if !same.iter().any(|v| v == value) {
-                        same.push(value.to_owned());
-                        same.sort_by_key(|v| Reverse(v.len()));
+                if hit.kind != SecretKind::PrivateKey {
+                    self.add(value, masked(value));
+                } else if is_key_text(value) {
+                    if value.len() < 16 {
+                        self.ends.insert(value.to_owned());
+                        continue;
                     }
-                } else if value.len() >= 6 || value.bytes().any(|c| c.is_ascii_digit()) {
-                    self.short.insert(value.to_owned());
+                    self.add(value, DOTS.to_owned());
+                    if let Some(start) = value.get(..HEADER) {
+                        self.add(start, DOTS.to_owned());
+                    }
                 }
             }
+        }
+    }
+
+    fn add(&mut self, value: &str, shown: String) {
+        if let Some(start) = value.as_bytes().first_chunk::<8>() {
+            let same = self.long.entry(*start).or_default();
+            if !same.iter().any(|(v, _)| v == value) {
+                same.push((value.to_owned(), shown));
+                same.sort_by_key(|(v, _)| Reverse(v.len()));
+            }
+        } else if value.len() >= 6 || value.bytes().any(|c| c.is_ascii_digit()) {
+            self.short.insert(value.to_owned());
         }
     }
 
@@ -166,9 +197,9 @@ impl Known {
             let value = self
                 .long
                 .get(&bytes[at..at + 8])
-                .and_then(|values| values.iter().find(|v| bytes[at..].starts_with(v.as_bytes())));
-            if let Some(value) = value {
-                out.push((at..at + value.len(), masked(value)));
+                .and_then(|values| values.iter().find(|(v, _)| bytes[at..].starts_with(v.as_bytes())));
+            if let Some((value, shown)) = value {
+                out.push((at..at + value.len(), shown.clone()));
                 at += value.len();
             } else {
                 at += 1;
@@ -181,6 +212,17 @@ impl Known {
                 if !inside(at.checked_sub(1).and_then(|n| bytes.get(n))) && !inside(bytes.get(end)) {
                     out.push((at..end, masked(value)));
                 }
+            }
+        }
+        if !self.ends.is_empty() {
+            let mut from = 0;
+            for line in text.split('\n') {
+                let piece = bare_key(line);
+                if self.ends.contains(piece) {
+                    let start = from + line.find(piece).unwrap_or(0);
+                    out.push((start..start + piece.len(), DOTS.to_owned()));
+                }
+                from += line.len() + 1;
             }
         }
         out

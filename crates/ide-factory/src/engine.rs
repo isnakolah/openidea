@@ -40,7 +40,7 @@ use crate::health::{self, IncidentKind};
 use crate::limits;
 use crate::model::*;
 use crate::state::{Actor, Effect, EffectKind, EffectOutcome, State, Step, TaskRecord};
-use crate::{design, policy, retro, skills, usage};
+use crate::{design, policy, skills, usage};
 use ide_core::{IdeError, IdeResult};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -390,7 +390,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::StandupWrite { text } => standup::write(c, text),
 
         A::SetLimits { .. } | A::CleanUp { .. } => limits::apply(c, action),
-        A::AnswerProposal { .. } => retro::apply(c, action),
+        A::AnswerProposal { proposal, approve } => goal::answer_proposal(c, &proposal, approve),
         A::AnswerSuggestion { suggestion, answer } => heal::answer(c, &suggestion, answer),
         A::PutBack { rule } => heal::put_back(c, &rule),
         A::ProposeRule { rule, name, group, text, message } => rules::propose(c, rule, &name, group, &text, message),
@@ -891,6 +891,7 @@ fn not_answering(c: &mut Change<'_>, name: &str, why: &str) {
                 title: "The Lead is not answering".into(),
                 text: format!("{why}. Work that needs no decision goes on; nothing new starts."),
                 decision: None,
+                in_window: true,
             },
         );
         return;

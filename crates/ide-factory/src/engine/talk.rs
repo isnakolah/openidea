@@ -179,7 +179,7 @@ pub(super) fn wake_waiting(c: &mut Change<'_>, only: Option<&str>) {
 pub(super) fn news(c: &mut Change<'_>, task: Option<u32>, title: &str, text: &str) {
     let lead = lead_name(c.state).unwrap_or_else(|| "Lead".into());
     say(c, task, MessageKind::Told, &lead, text);
-    c.effect(None, EffectKind::Notify { title: title.into(), text: text.into(), decision: None });
+    c.effect(None, EffectKind::Notify { title: title.into(), text: text.into(), decision: None, in_window: false });
 }
 
 /// The factory asks the Lead to look at something. Without a Lead the message still stands.

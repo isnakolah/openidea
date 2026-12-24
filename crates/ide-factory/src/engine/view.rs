@@ -68,7 +68,7 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
     if let Some(hold) = &card.hold {
         return hold.text.clone();
     }
-    if let Some(own) = &card.own {
+    if let Some(own) = card.own.as_ref().filter(|_| !task.is_closed_on_word()) {
         return stored(own_line(own));
     }
     match card.state {
@@ -411,7 +411,9 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
         // The host knows this one.
         outside: None,
         tickets: tickets(state),
-        health_waiting: (crate::health::open(state, now).len() + crate::health::proposals(state).len()) as u32,
+        health_waiting: (crate::health::open(state, now).len()
+            + crate::health::proposals(state).len()
+            + crate::retro::open(state).count()) as u32,
         designs_waiting: state.design.pages.iter().filter(|p| design::waits(p)).count() as u32,
         rules_in_effect: crate::health::rules(state, now).len() as u32,
         started_ms: state.started_ms,

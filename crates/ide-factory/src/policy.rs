@@ -214,8 +214,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::LinkTicket { .. }
         | A::NoTicket { .. }
         | A::NoteTouches { .. } => only(lead, "Only the Lead decides this. Ask with @Lead."),
-        // What reaches past the delegation is refused where the proposal is carried out.
-        A::AnswerProposal { .. } => only(lead, "Only the Lead or the person answers a proposal."),
+        A::AnswerProposal { .. } => only(false, crate::retro::ONLY_THE_PERSON),
         A::AddSpecialist { tools, .. } => {
             only(lead, "Only the Lead brings in someone new. Ask with @Lead.")?;
             only(
@@ -771,6 +770,7 @@ mod tests {
             FactoryAction::PutBackWork { task, work: "w".into() },
             FactoryAction::AnswerRule { proposal: "r".into(), accept: true },
             FactoryAction::ReopenRule { proposal: "r".into() },
+            FactoryAction::AnswerProposal { proposal: "r/testers.2".into(), approve: true },
             FactoryAction::RewordRule { rule: "r".into(), text: "Say it in two sentences.".into() },
             FactoryAction::UndoWording { rule: "r".into() },
             FactoryAction::GiveBackAccess { grant: "g".into() },

@@ -2412,8 +2412,6 @@ ipc! {
         /// The machine the project is on, when it is not this one.
         host: Option<String>,
         can_open_pull_requests: bool,
-        /// An earlier setup or factory is kept.
-        kept: bool,
     }
 }
 ipc! {

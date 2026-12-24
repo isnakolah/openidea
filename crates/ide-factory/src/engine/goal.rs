@@ -7,6 +7,7 @@ use super::{decide, on_word, talk, work};
 use crate::change::Change;
 use crate::model::*;
 use crate::policy::denied;
+use crate::retro;
 use crate::state::{EffectKind, State, TaskRecord};
 use ide_core::{IdeError, IdeResult, IpcPath};
 use serde::{Deserialize, Serialize};
@@ -564,29 +565,69 @@ fn are(tasks: &[String]) -> String {
     format!("{} {}", listed(tasks), if tasks.len() == 1 { "is" } else { "are" })
 }
 
-/// A look back at every tenth finished task and at the end: what is proposed goes to the Lead,
-/// who carries out what is its own to decide.
+/// A look back at every tenth finished task and at the end.
 pub(super) fn look_back(c: &mut Change<'_>, end: bool) {
-    let from = c.state.retros.iter().map(|r| r.to_ms).fold(0.0, f64::max);
+    let from = looked_back(c.state);
     let since = c.state.tasks.values().filter(|t| t.done_ms.is_some_and(|d| d > from)).count();
     if since == 0 || since < LOOK_BACK && !end {
         return;
     }
-    let Ok(mut retro) = crate::retro::make(c.state, from, c.now_ms) else { return };
+    let Ok(mut retro) = retro::make(c.state, from, c.now_ms) else { return };
     retro.asked_by = "Factory".into();
-    let proposals = retro.proposals.clone();
+    keep_look_back(c, retro);
+}
+
+/// The person looks back now: at the work since `from_ms`, or since the last time.
+pub fn look_back_now(c: &mut Change<'_>, from_ms: Option<f64>) -> IdeResult<Retro> {
+    let from = from_ms.unwrap_or_else(|| looked_back(c.state));
+    let retro = retro::make(c.state, from, c.now_ms)?;
+    keep_look_back(c, retro.clone());
+    Ok(retro)
+}
+
+/// Until when the work was looked back at.
+fn looked_back(state: &State) -> f64 {
+    state.retros.iter().map(|r| r.to_ms).fold(0.0, f64::max)
+}
+
+/// What is proposed waits for the person in Health. The Lead knows of it and leaves it alone.
+fn keep_look_back(c: &mut Change<'_>, retro: Retro) {
+    let mut text = format!("A look back at {} proposes:\n", retro.title);
+    for p in &retro.proposals {
+        text.push_str(&format!("- {}: {}\n", p.title, p.why));
+    }
+    let proposes = !retro.proposals.is_empty();
     c.state.retros.push(retro);
-    if proposals.is_empty() {
-        return;
+    if proposes {
+        text.push_str(
+            "\nEach waits in Health for the person to approve or decline. Carry out none of it before they approve it.",
+        );
+        inform_lead(c, "Factory", &text);
     }
-    let mut text = format!("A look back at the last {since} finished tasks proposes:\n");
-    for p in &proposals {
-        text.push_str(&format!("- {} ({}): {}\n", p.title, p.id, p.why));
+}
+
+/// The person approves or declines what a look back proposes. Approving changes the setting at once,
+/// and the Lead goes on with what is in effect now.
+pub(super) fn answer_proposal(c: &mut Change<'_>, id: &str, approve: bool) -> IdeResult<()> {
+    let find = |state: &State| state.retros.iter().flat_map(|r| &r.proposals).find(|p| p.id == id).cloned();
+    let before = find(c.state).and_then(|p| p.approved);
+    retro::apply(c, FactoryAction::AnswerProposal { proposal: id.to_owned(), approve })?;
+    let Some(p) = find(c.state).filter(|p| p.approved != before) else { return Ok(()) };
+    let text = match (approve, before) {
+        (true, _) => format!("Approved: {}. {}", p.title, p.effect.unwrap_or_default()),
+        (false, Some(true)) => format!("No longer in effect: {}", p.title),
+        (false, _) => format!("Declined: {}", p.title),
+    };
+    inform_lead(c, "You", &text);
+    Ok(())
+}
+
+/// Something the Lead reads with its next turn and is not woken for.
+fn inform_lead(c: &mut Change<'_>, by: &str, text: &str) {
+    let message = talk::say(c, None, MessageKind::Notice, by, text);
+    if let Some(lead) = talk::lead_name(c.state) {
+        talk::send(c, &message, "Lead", Some(&lead), DeliveryState::ForInformation, None);
     }
-    text.push_str(
-        "\nAnswer each with board_lead answerProposal {proposal, approve}. What only the person may change stays for them.",
-    );
-    talk::tell_lead(c, None, &text);
 }
 
 /// Which part of the work the Lead is in: laying it out, building, or closing. Each needs other

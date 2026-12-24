@@ -690,6 +690,16 @@ fn holds_secret(task: &TaskRecord, file: &LeftFile) -> bool {
     named || !file.secrets.iter().all(known)
 }
 
+/// The person's own edit, whatever else keeps it out.
+fn is_own(file: &LeftFile) -> bool {
+    file.reason == LeftReason::Yours || file.by.as_deref() == Some("You")
+}
+
+/// No copy of it can be kept, and not because of a secret or the person's edit.
+fn is_too_large(file: &LeftFile) -> bool {
+    !file.can_discard && !is_own(file) && file.reason != LeftReason::Secret && file.secrets.is_empty()
+}
+
 /// Only what is about a file's place in the commits holds for later hand-overs too.
 fn decide_on(task: &mut TaskRecord, paths: &[String], decision: LeftDecision) {
     for path in paths {
@@ -841,15 +851,26 @@ fn keep_out(c: &mut Change<'_>, task: u32, paths: Vec<String>, answer: bool) -> 
 /// Puts files that were left out back to how the project has them. A copy is kept for Undo.
 pub fn discard(c: &mut Change<'_>, task: u32, paths: Vec<String>) -> IdeResult<()> {
     let paths = files(c, task, paths, false)?;
-    let before = open_sheet(work::get(c.state, task)?)?.clone();
+    let record = work::get(c.state, task)?;
+    let before = open_sheet(record)?.clone();
     not_pushed(task, &before)?;
     for path in &paths {
         let name = name(path);
         match left(&before, path) {
             None => return Err(IdeError::invalid(format!("{name} is in a commit. Leave it out first."))),
-            Some(f) if f.reason == LeftReason::Yours => {
+            Some(f) if is_own(f) => {
                 return Err(IdeError::invalid(format!(
                     "You changed {name} yourself. The factory never discards that."
+                )));
+            }
+            Some(f) if holds_secret(record, f) => {
+                return Err(IdeError::invalid(format!(
+                    "{name} holds a secret, so no copy of it is kept. The factory discards nothing without a copy."
+                )));
+            }
+            Some(f) if is_too_large(f) => {
+                return Err(IdeError::invalid(format!(
+                    "{name} is too large to keep a copy of. The factory discards nothing without a copy."
                 )));
             }
             Some(f) if !f.can_discard => {
@@ -906,6 +927,9 @@ fn take_out(c: &mut Change<'_>, task: u32, paths: Vec<String>, answer: bool) -> 
         };
         if holds_secret(record, file) {
             return Err(IdeError::invalid(format!("{} holds a secret and is in no task.", name(path))));
+        }
+        if is_too_large(file) {
+            return Err(IdeError::invalid(format!("{} is too large to be moved to another task.", name(path))));
         }
         moved.push(file);
     }

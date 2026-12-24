@@ -220,6 +220,33 @@ fn your_edit_is_never_discarded() {
 }
 
 #[test]
+fn a_file_without_a_copy_is_never_discarded() {
+    use LeftReason as R;
+    let left = |file: Changed, prints: &BTreeSet<String>| {
+        let left = sort(vec![file], &CommitRules::default(), &BTreeMap::new(), prints).left;
+        (left[0].reason, left[0].can_discard)
+    };
+    let none = BTreeSet::new();
+    let sized = |mut file: Changed, bytes: u64| {
+        file.bytes = bytes;
+        file
+    };
+    assert_eq!(left(new(".env.test"), &none), (R::Secret, false));
+    assert_eq!(left(with_token(new("deploy/settings.json")), &none), (R::Secret, false));
+    // Left out for another reason, it still holds one.
+    let notes = with_token(new("tmp/notes.txt"));
+    assert_eq!(left(notes.clone(), &none), (R::Made, false));
+    assert_eq!(left(notes.clone(), &prints(&notes)), (R::Made, true), "the person said that it is none");
+
+    assert_eq!(left(sized(changed("docs/menu.pdf"), 33 << 20), &none), (R::TooLarge, false));
+    assert_eq!(left(sized(changed("docs/menu.pdf"), LARGEST_COPY), &none), (R::TooLarge, true));
+    assert_eq!(left(sized(new("tmp/orders.bin"), 33 << 20), &none), (R::Made, false));
+    let mut gone = sized(changed("tmp/orders.bin"), 33 << 20);
+    gone.file.state = CommitFileState::Deleted;
+    assert_eq!(left(gone, &none), (R::Made, true), "the project still has it");
+}
+
+#[test]
 fn patterns_hold_in_every_folder() {
     let never = |pattern: &str, path: &str| Never::new(&[pattern.to_owned()]).covers(path);
     assert!(never("*.pem", "deploy/a.pem"));

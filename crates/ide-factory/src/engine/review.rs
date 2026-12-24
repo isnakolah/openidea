@@ -239,7 +239,7 @@ pub(super) fn goes_without(c: &mut Change<'_>, id: u32, why: &str) -> IdeResult<
     let why = because(why)?;
     let task = work::get_mut(c.state, id)?;
     if let Some(key) = &task.card.ticket {
-        return Err(IdeError::invalid(format!("#{id} is for {key}.")));
+        return Err(IdeError::invalid(format!("There is a ticket for it already: {key}.")));
     }
     c.task = Some(id);
     if task.no_ticket.as_ref() == Some(&why) {
@@ -279,11 +279,9 @@ pub fn text(state: &State, task: &TaskRecord) -> (String, String) {
         }
         body.push('\n');
     }
-    let candidate = task.candidate().map(|k| format!(", candidate {}", k.letter)).unwrap_or_default();
-    body.push_str(&format!(
-        "Built and tested by the {} software factory (task #{}{candidate}).",
-        state.title, task.card.id
-    ));
+    // The number of the task says nothing to those who read it there.
+    let candidate = task.candidate().map(|k| format!(" (candidate {})", k.letter)).unwrap_or_default();
+    body.push_str(&format!("Built and tested by the {} software factory{candidate}.", state.title));
     (title, body)
 }
 

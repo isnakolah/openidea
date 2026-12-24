@@ -85,7 +85,12 @@ fn bring_up(c: &mut Change<'_>, decision: &Decision) -> String {
     let id = decision.id.clone();
     c.effect(
         decision.task,
-        EffectKind::Notify { title: "Needs you".into(), text: decision.question.clone(), decision: Some(id.clone()) },
+        EffectKind::Notify {
+            title: "Needs you".into(),
+            text: decision.question.clone(),
+            decision: Some(id.clone()),
+            in_window: true,
+        },
     );
     let message = talk::say(c, decision.task, MessageKind::Decision, &decision.by.clone(), &decision.question);
     if let Some(m) = c.state.message_mut(&message) {
@@ -97,7 +102,7 @@ fn bring_up(c: &mut Change<'_>, decision: &Decision) -> String {
 /// Something the person should know and nobody can ask them to decide.
 pub(super) fn tell_person(c: &mut Change<'_>, title: &str, text: &str) {
     talk::say(c, None, MessageKind::Notice, "Factory", text);
-    c.effect(None, EffectKind::Notify { title: title.into(), text: text.into(), decision: None });
+    c.effect(None, EffectKind::Notify { title: title.into(), text: text.into(), decision: None, in_window: false });
 }
 
 /// Whether an answer is something to read and not an option that says all.
