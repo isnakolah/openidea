@@ -246,6 +246,7 @@ pub(super) fn snapshot(
         rules_in_effect: 0,
         started_ms: None,
         start_can_be_undone: false,
+        model_trouble: Vec::new(),
         project_id: empty.project_id,
         title: empty.title,
         revision: 0,
