@@ -428,6 +428,16 @@ impl Factory {
         blocking(move || ide_vfs::write_atomic_strict(&paths.data.join(OFF), b"").map(drop)).await?
     }
 
+    /// The record as it is now, without opening the factory: for a project that is not open. Takes
+    /// no lock, upgrades nothing and writes nothing. `None` when there is no factory or it is off.
+    pub async fn look(paths: &FactoryPaths) -> IdeResult<Option<State>> {
+        let data = paths.data.clone();
+        if blocking(move || is_off(&data)).await? {
+            return Ok(None);
+        }
+        Store::look(&paths.data).await
+    }
+
     /// What a factory that was turned off left here. The person is offered to go on with it
     /// ([`Self::turn_on`]) before a new one is set up ([`Self::start_over`]).
     pub async fn kept(paths: &FactoryPaths) -> IdeResult<Option<KeptRecord>> {

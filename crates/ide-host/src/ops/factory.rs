@@ -10,7 +10,7 @@ use ide_command::command;
 use ide_core::{IdeError, IdeResult, IpcPath, RequestId};
 use ide_coverage::CoverageSuite;
 use ide_factory::{
-    Actor, CleanupReceipt, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind, FactoryReceipt,
+    Actor, CleanupReceipt, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind, FactoryPaths, FactoryReceipt,
     FactoryRequest, FactorySnapshot, FirstCommitFile, Health, HostKind, MemoryHit, MemoryQuery, OwnCommitDone,
     OwnCommitPlan, Proof, Retro, Setup, SetupCommand, SetupEdit, SetupLook, SetupStart, Skill, Standup, StandupRange,
     StartUndo, State, TaskCommentsRead, TaskDetail, secrets,
@@ -175,28 +175,36 @@ pub async fn factory_read_comments(
 #[command(trust = trusted)]
 pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
     let factory = host.factory.required(host, window).await?;
+    act(host, &host.factory.paths(host, window)?, &factory, request).await
+}
+
+/// [`factory_act`] on the factory at `paths`, whether or not a window shows its project.
+pub(super) async fn act(
+    host: &Arc<Host>,
+    paths: &FactoryPaths,
+    factory: &Factory,
+    request: FactoryRequest,
+) -> IdeResult<FactoryReceipt> {
+    let root = &paths.root;
     if crate::factory::comments::goes_outside(&request.action) {
-        let root = host.factory.paths(host, window)?.root;
-        let receipt = crate::factory::comments::carry_out(host, &root, &factory, request).await?;
+        let receipt = crate::factory::comments::carry_out(host, root, factory, request).await?;
         // The card of a review follows the threads of its pull request.
         if let Some(task) = receipt.task
             && factory.read(move |s| s.tasks.get(&task).is_some_and(|t| t.is_review())).await?
         {
-            reviewing::refresh(host, &factory, &root, task).await;
+            reviewing::refresh(host, factory, root, task).await;
         }
         return Ok(receipt);
     }
-    if let Some(step) = crate::factory::on_word::undoes(&factory, &request.action).await? {
-        let root = host.factory.paths(host, window)?.root;
-        crate::factory::on_word::undo(host, &root, &factory, &request.action, &step).await?;
+    if let Some(step) = crate::factory::on_word::undoes(factory, &request.action).await? {
+        crate::factory::on_word::undo(host, root, factory, &request.action, &step).await?;
     }
     let drawn = crate::factory::is_design(&request.action);
     if let FactoryAction::StartReview { pull_request } = &request.action {
-        let root = host.factory.paths(host, window)?.root;
-        reviewing::reviewable(host, &root, *pull_request).await?;
+        reviewing::reviewable(host, root, *pull_request).await?;
     }
     if let FactoryAction::HandToTeam { task } = &request.action
-        && let Some(running) = host.factory.running(&host.factory.paths(host, window)?.root)
+        && let Some(running) = host.factory.running(root)
         && let Err(e) = running.look_before_hand_over(*task).await
     {
         // It goes on from the commit the card has.
@@ -206,16 +214,14 @@ pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest
         FactoryAction::SetDelegation { delegation } => Some(delegation.own_files),
         _ => None,
     };
-    committer::check(&factory, &request.action).await?;
+    committer::check(factory, &request.action).await?;
     let receipt = factory.act(Actor::Person, request).await?;
     // The choice is stored by now, whatever becomes of this.
-    if let Some(own) = own_files
-        && let Ok(paths) = host.factory.paths(host, window)
-    {
-        crate::factory::own_files_changed(&paths, own).await;
+    if let Some(own) = own_files {
+        crate::factory::own_files_changed(paths, own).await;
     }
     if drawn {
-        crate::factory::design_changed(&factory, &host.factory.paths(host, window)?).await;
+        crate::factory::design_changed(factory, paths).await;
     }
     Ok(receipt)
 }

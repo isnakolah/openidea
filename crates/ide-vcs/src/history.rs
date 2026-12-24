@@ -470,6 +470,42 @@ fn lock(index: &std::sync::Mutex<crate::log_index::LogIndex>) -> std::sync::Mute
     index.lock().unwrap_or_else(|p| p.into_inner())
 }
 
+/// [`Repo::last_commits`]. The log itself reads all of a history to put it in topological order.
+pub(crate) fn last_commits(r: &Repo, limit: usize, cancel: &CancellationToken) -> IdeResult<Vec<Commit>> {
+    use gix::revision::walk::Sorting;
+    use gix::traverse::commit::simple::CommitTimeOrder;
+    let repo = r.gix()?;
+    if repo.head().map_err(gx)?.is_unborn() {
+        return Ok(Vec::new());
+    }
+    let head = repo.head_id().map_err(gx)?.detach();
+    let walk = repo.rev_walk([head]).sorting(Sorting::ByCommitTime(CommitTimeOrder::NewestFirst)).all().map_err(gx)?;
+    let mut out = Vec::with_capacity(limit);
+    for item in walk.take(limit) {
+        if cancel.is_cancelled() {
+            return Err(IdeError::cancelled());
+        }
+        let commit = item.map_err(gx)?.object().map_err(gx)?;
+        let id = commit.id.to_string();
+        let encoding = crate::repo::commit_encoding(&commit);
+        let text = |bytes: &[u8]| crate::repo::commit_text(bytes.trim().as_bstr(), encoding);
+        let author = commit.author().map_err(gx)?;
+        let message = text(commit.message_raw_sloppy());
+        let time_ms = |time: Option<gix::date::Time>| time.map_or(0.0, |t| t.seconds as f64 * 1000.0);
+        out.push(Commit {
+            short_id: id.chars().take(8).collect(),
+            id,
+            author: text(author.name),
+            email: text(author.email),
+            time_ms: time_ms(author.time().ok()),
+            commit_time_ms: time_ms(commit.time().ok()),
+            summary: crate::log_index::subject(message.as_bytes().as_bstr()),
+            ..Commit::default()
+        });
+    }
+    Ok(out)
+}
+
 pub(crate) fn log(r: &Repo, q: &LogQuery, cancel: &CancellationToken) -> IdeResult<Vec<Commit>> {
     if cancel.is_cancelled() {
         return Err(IdeError::cancelled());
