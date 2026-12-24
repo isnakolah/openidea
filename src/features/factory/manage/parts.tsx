@@ -17,8 +17,7 @@ export function PageHead({ title, fact, children }: { title: string; fact?: Reac
       {fact != null && fact !== false && (
         <span className={page.fact}>{typeof fact === "string" ? tx(fact) : fact}</span>
       )}
-      <span className={page.grow} />
-      {children}
+      <span className={page.actions}>{children}</span>
     </header>
   );
 }

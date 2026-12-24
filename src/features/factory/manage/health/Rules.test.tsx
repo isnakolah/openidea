@@ -1,7 +1,7 @@
 import { act as reactAct, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FactoryAction, FactorySnapshot, HealthRule } from "@/platform/ipc";
+import type { FactoryAction, FactorySnapshot, HealthAbout, HealthRule } from "@/platform/ipc";
 import { bindingsFor } from "@/platform/keymap";
 import { orders } from "../../sample/board";
 import { setNow } from "../../shared/format";
@@ -16,6 +16,11 @@ const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/workbench/contributions", async (original) => ({
   ...(await original<typeof import("@/workbench/contributions")>()),
   notifications: () => ({ notify }),
+}));
+const ask = vi.hoisted(() => vi.fn());
+vi.mock("@/workbench/messages", async (original) => ({
+  ...(await original<typeof import("@/workbench/messages")>()),
+  ask,
 }));
 
 /** A time on the 23rd of December, a Wednesday, or days before it. */
@@ -206,6 +211,24 @@ describe("a rule", () => {
     expect(row(name)).not.toHaveTextContent(/1970|wrote it down/);
   });
 
+  it.each([
+    [
+      { type: "sameFailure", check: "Tested at each edge of a range it changes", said: "", paths: [], known: false },
+      "A check for every new task",
+    ],
+    [
+      { type: "sameFailure", check: "Works on a phone", said: "", paths: ["src/menu"], known: false },
+      "A check for new tasks in src/menu",
+    ],
+    [{ type: "stopped", silent: 2, stuck: 0, last: null }, "Long builds and tests in parts"],
+    [{ type: "waiting", role: "tester", count: 2, days: 2, most: 3 }, "Three Testers"],
+  ] satisfies [HealthAbout, string][])("that was suggested has a whole name: %#", async (about, name) => {
+    await open([rule("agreed", { source: "change", about, name: null, group: null, text: null })]);
+    expect(row(name)).toBeInTheDocument();
+    if (about.type === "sameFailure") expect(row(name)).toHaveTextContent(about.check);
+    expect(document.body).not.toHaveTextContent("…");
+  });
+
   it("is asked about from its button and with the key that writes to the Lead", async () => {
     await open([guest, lint]);
     await press(`Ask the Lead About It: ${guest.name}`);
@@ -267,6 +290,10 @@ describe("other words", () => {
     await open([guest]);
     await choose(guest.name!, "Change the Wording…");
     write(WORDS);
+    ask.mockResolvedValueOnce({ button: "cancel", checked: false });
+    await key({ key: "Escape" });
+    expect(field()).toHaveValue(WORDS);
+    ask.mockResolvedValueOnce({ button: "discard", checked: false });
     await key({ key: "Escape" });
     expect(screen.queryByRole("textbox", { name: "Wording of the rule" })).toBeNull();
     expect(button(`More: ${guest.name}`)).toHaveFocus();

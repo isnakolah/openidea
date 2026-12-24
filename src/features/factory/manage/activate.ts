@@ -200,6 +200,8 @@ export function activateManage(): () => void {
       factoryAction({
         id: "factory.manage.open",
         title: "Manage the Factory",
+        // Where "factory" leads in a project that has one.
+        rank: 1,
         keywords: ["settings", "limits", "versions", "skills"],
         run: ({ arg }) =>
           field(arg, "section") === undefined

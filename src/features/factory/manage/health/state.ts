@@ -35,12 +35,6 @@ export const HEALTH_BOX = "factory-health-box";
 /** The name a row moves by. A suggestion that was agreed to is found again as the rule with `rowName(rule.id)`. */
 export const rowName = (id: string): string => `hl:${id}`;
 
-/** Puts it in the box under Health and focuses the box, once a menu it was chosen in has closed. */
-export function askAbout(id: string, name: string): void {
-  useHealthPage.setState({ about: { id, name } });
-  setTimeout(() => document.getElementById(HEALTH_BOX)?.focus());
-}
-
 /** A notice, with Undo when `undo` puts everything back. */
 export function say(text: string, undo?: () => void): void {
   notifications().notify({

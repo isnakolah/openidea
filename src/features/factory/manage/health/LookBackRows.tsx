@@ -8,7 +8,8 @@ import { withNames } from "../../shared/names";
 import { LinkedText } from "../../shared/ui";
 import { useOnce } from "../once";
 import { answerProposal } from "./retros";
-import { askAbout, say } from "./state";
+import { askAbout } from "./ask";
+import { say } from "./state";
 import { FoldRow, RowMeta } from "./SuggestionRow";
 import styles from "./row.module.css";
 
@@ -18,8 +19,10 @@ function LookBackRow({ proposal: p, fixed }: { proposal: RetroProposal; fixed: b
   const title = withNames(wordedAs("proposal", p.title));
   const answer = (approve: boolean) =>
     void once(async () => {
-      if (await answerProposal(p.id, approve))
-        say(approve ? tx("Approved. The Lead is told.") : tx("Declined. The Lead is told."));
+      if (!(await answerProposal(p.id, approve))) return;
+      // Nothing was changed by a no, and the factory has no way to ask it again.
+      if (!approve) return say(tx("Declined. The Lead is told."));
+      say(tx("Approved. The Lead is told."), () => void answerProposal(p.id, false));
     });
   const ask = () => askAbout(p.id, title);
   const menu = (): MenuItem[] => [

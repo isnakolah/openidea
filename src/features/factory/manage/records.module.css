@@ -16,11 +16,12 @@
 .bar > span {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   color: var(--fg-muted);
   font-size: var(--fs-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.bar > button {
+  flex: none;
 }
 
 .find {
@@ -39,12 +40,9 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
   color: var(--fg-strong);
   font-size: var(--fs-ui);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .records p {
@@ -154,17 +152,16 @@ div.entry div.detail > [role="cell"] {
 .request {
   max-width: 100%;
   padding: 0;
-  overflow: hidden;
   border: 0;
   border-radius: var(--radius-small);
   background: none;
   color: var(--fg);
   font: inherit;
   text-align: start;
-  text-overflow: ellipsis;
   vertical-align: middle;
-  white-space: nowrap;
   cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .task > span,
@@ -209,9 +206,8 @@ div.entry div.detail > [role="cell"] {
 .line > .words {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .line > svg.warn {
@@ -222,9 +218,8 @@ div.entry div.detail > [role="cell"] {
 .what {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .faces {
@@ -272,11 +267,8 @@ div.entry div.detail > [role="cell"] {
 .question .about {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   color: var(--fg-muted);
   font-size: var(--fs-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .files {
@@ -393,7 +385,28 @@ div.entry div.detail > [role="cell"] {
     display: none;
   }
 
+  /* What it reads is under the name of the source. */
   .sources {
-    --columns: 116px minmax(0, 1fr) 72px 24px 20px;
+    --columns: minmax(0, 1fr) 80px 24px 20px;
+  }
+
+  .sources [role="columnheader"]:nth-child(2) {
+    display: none;
+  }
+
+  .sources [role="cell"]:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    padding: 0 0 6px 24px;
+  }
+
+  .sources [role="cell"]:nth-child(2) > .what {
+    flex: 0 1 auto;
+    white-space: normal;
+  }
+
+  .sources [role="cell"]:nth-child(2):has(> .what:empty:only-child) {
+    display: none;
   }
 }

@@ -42,8 +42,12 @@
   border-radius: 8px;
 }
 
+/* Names, numbers and notes stay in line where one of them needs two lines. */
 .tiles > div {
   --tone: var(--info);
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
   min-width: 0;
   padding: 6px 10px 7px;
 }
@@ -84,7 +88,11 @@
   --icon-color: currentColor;
 }
 
-.tiles dt > span,
+.tiles dt > span {
+  min-width: 0;
+  line-height: 16px;
+}
+
 .tiles b {
   min-width: 0;
   overflow: hidden;
@@ -135,12 +143,9 @@
 }
 
 .note {
-  overflow: hidden;
   color: var(--fg-secondary);
   font-size: var(--fs-small);
   line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @container factory-page (max-width: 640px) {
@@ -238,5 +243,26 @@
 @container factory-page (max-width: 480px) {
   .bars {
     display: none;
+  }
+
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tiles > div:nth-child(n) {
+    border-top: 1px solid var(--border-content);
+    border-left: 1px solid var(--border-content);
+  }
+
+  .tiles > div:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  .tiles > div:nth-child(2n + 1) {
+    border-left: 0;
+  }
+
+  .tiles > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }

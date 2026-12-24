@@ -22,7 +22,8 @@ import { useFactory } from "../../store";
 import { waited, weekday, type HealthTone } from "../healthNumbers";
 import { causeOf, changeOf, frequency, LOOKS, noteOf, titleOf, wordsOf, YES } from "../healthWords";
 import { keyTip, useRowKeys } from "../rowKeys";
-import { askAbout, rowName, useHealthPage } from "./state";
+import { askAbout } from "./ask";
+import { rowName, useHealthPage } from "./state";
 import styles from "./row.module.css";
 
 /** The action whose shortcut asks the Lead about the row that has the focus. */
@@ -170,6 +171,7 @@ export function FoldRow({
               <IconButton
                 icon="toolwindow-comments"
                 title="Ask the Lead About It"
+                data-tooltip-focus=""
                 shortcut={shortcutLabel(ASK)}
                 aria-label={name ? tx`Ask the Lead About It: ${name}` : undefined}
                 onClick={onAsk}
@@ -181,6 +183,7 @@ export function FoldRow({
                   ref={more}
                   icon="more"
                   title="More"
+                  data-tooltip-focus=""
                   aria-label={name ? tx`More: ${name}` : undefined}
                   aria-haspopup="menu"
                   aria-expanded={choosing}

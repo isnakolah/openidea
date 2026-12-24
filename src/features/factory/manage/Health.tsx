@@ -200,10 +200,10 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
         say(agreedTo(s), made ? undo({ type: "undoChange", change: made }) : undefined);
       }
     });
-  const stop = (lesson: string) =>
+  const stop = (lesson: string, name: string) =>
     void once(async () => {
       if (await change({ type: "forgetLesson", lesson }))
-        say(tx("Stopped. Nobody is told this any more."), undo({ type: "putBack", rule: lesson }));
+        say(tx`Stopped: ${name}. Nobody is told this any more.`, undo({ type: "putBack", rule: lesson }));
     });
 
   const page = () => {

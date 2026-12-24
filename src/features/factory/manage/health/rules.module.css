@@ -2,6 +2,7 @@
 
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-height: 28px;
@@ -27,12 +28,34 @@
 }
 
 .fact {
+  flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
   color: var(--fg-muted);
   font-size: var(--fs-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 16px;
+}
+
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+.headActions:empty {
+  display: none;
+}
+
+.headActions > button {
+  flex: none;
+}
+
+@container factory-page (max-width: 700px) {
+  .fact:has(+ .headActions:not(:empty)) {
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 
 .grow {
@@ -167,14 +190,7 @@ button.file:hover {
 }
 
 .line h4 > button {
-  overflow: hidden;
   text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rule[data-open] > .line h4 > button {
-  white-space: normal;
   overflow-wrap: anywhere;
 }
 
@@ -210,6 +226,33 @@ button.file:hover {
   color: var(--fg-muted);
   font-size: var(--fs-small);
   white-space: nowrap;
+}
+
+/* Beside its name there is room for a letter or two: the words have a line of their own. */
+@container factory-page (max-width: 640px) {
+  .line {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: 4px;
+  }
+
+  /* All but the buttons; what is left beside them is less than the words ask for. */
+  .line h4 {
+    flex: 1 1 calc(100% - 90px);
+  }
+
+  .start {
+    flex: 1 1 60px;
+    order: 1;
+  }
+
+  .date {
+    order: 1;
+  }
+
+  .start:empty {
+    display: none;
+  }
 }
 
 .actions {
@@ -401,12 +444,9 @@ button.file:hover {
 /* Proposals */
 
 .from {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
+  flex: none;
   color: var(--fg-muted);
   font-size: var(--fs-small);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -432,10 +472,14 @@ button.file:hover {
 }
 
 .words {
-  flex: 1 1 250px;
   min-width: 0;
   padding-inline-start: 10px;
   border-inline-start: 2px solid var(--border-strong);
+}
+
+/* Beside the other one. By itself it is in a column, where this would be its height. */
+.two > .words {
+  flex: 1 1 250px;
 }
 
 .words[data-new] {
@@ -476,7 +520,7 @@ ins.changed {
     flex-direction: column;
   }
 
-  .words {
+  .two > .words {
     flex-basis: auto;
   }
 }
@@ -574,9 +618,7 @@ ins.changed {
 .times > li > span:first-child {
   flex: none;
   width: 128px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 17px;
 }
 
 .times > li > span:last-child {
@@ -634,7 +676,10 @@ ins.changed {
 }
 
 .models > div > span:nth-child(2) {
+  padding-block: 3px;
   color: var(--fg-secondary);
+  line-height: 18px;
+  white-space: normal;
 }
 
 .models > div:first-child > span {

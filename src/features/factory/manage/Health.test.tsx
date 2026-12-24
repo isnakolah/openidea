@@ -582,7 +582,7 @@ describe("fixed by itself", () => {
     expect(stops).toHaveLength(1);
     await reactAct(async () => fireEvent.click(stops[0]!));
     expect(acted()).toEqual([{ type: "forgetLesson", lesson: "lesson-db" }]);
-    expect(said().title).toBe("Stopped. Nobody is told this any more.");
+    expect(said().title).toBe("Stopped: The Tester could not run the flows. Nobody is told this any more.");
     await undo();
     expect(acted()[1]).toEqual({ type: "putBack", rule: "lesson-db" });
     expect(screen.getByRole("button", { name: "Stop Doing That" })).toBeTruthy();
@@ -815,6 +815,10 @@ describe("what a look-back proposes", () => {
     expect(screen.queryByRole("button", { name: title })).toBeNull();
     expect(within(plan.container).getAllByText("Approved")).toHaveLength(2);
     expect(screen.getByText(/Nothing to suggest right now/)).toBeInTheDocument();
+    expect(said().title).toBe("Approved. The Lead is told.");
+    await undo();
+    expect(acted()[1]).toEqual({ type: "answerProposal", proposal: "propose-order", approve: false });
+    expect(within(plan.container).getAllByText("Approved")).toHaveLength(1);
   });
 
   it("can be declined, and stays when the factory refuses", async () => {
