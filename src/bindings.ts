@@ -803,9 +803,10 @@ export const commands = {
 	browserNetworkBody: (view: number, id: number) => typedError<NetworkBody, IdeError>(__TAURI_INVOKE("browser_network_body", { view, id })),
 	/**
 	 *  Opens a browser view in the calling window (hidden until `browser_set_frame` shows it), at
-	 *  `url` when given; `color` is Claude's pointer colour (sRGB, 0–1). Answers the view's id.
+	 *  `url` when given; `color` is Claude's pointer colour (sRGB, 0–1). With `resume` it goes on where
+	 *  that sleeping view was, its history included. Answers the view's id.
 	 */
-	browserOpen: (url: string | null, color: (number | null)[] | null, events: Channel<BrowserEvent>) => typedError<number, IdeError>(__TAURI_INVOKE("browser_open", { url, color, events })),
+	browserOpen: (url: string | null, color: (number | null)[] | null, resume: number | null, events: Channel<BrowserEvent>) => typedError<number, IdeError>(__TAURI_INVOKE("browser_open", { url, color, resume, events })),
 	browserOpenInspector: (view: number) => typedError<null, IdeError>(__TAURI_INVOKE("browser_open_inspector", { view })),
 	browserRead: (view: number) => typedError<BrowserRead, IdeError>(__TAURI_INVOKE("browser_read", { view })),
 	/**
@@ -831,6 +832,8 @@ export const commands = {
 	browserSiteAccess: (url: string) => typedError<Access, IdeError>(__TAURI_INVOKE("browser_site_access", { url })),
 	/**  What each site keeps for the calling window's project (cookies, storage, caches). */
 	browserSiteData: () => typedError<SiteDataRecord[], IdeError>(__TAURI_INVOKE("browser_site_data")),
+	/**  Ends the view's page to free its memory; `browser_open` can go on where it was. */
+	browserSleep: (view: number) => typedError<null, IdeError>(__TAURI_INVOKE("browser_sleep", { view })),
 	/**
 	 *  The page as shown, as base64 JPEG: full size for the pane's still frame, or at most 1280
 	 *  pixels wide for Claude.
@@ -1640,6 +1643,11 @@ export const commands = {
 	factoryTask: (task: number) => typedError<TaskDetail_Serialize, IdeError>(__TAURI_INVOKE("factory_task", { task })),
 	/**  The sessions of a task as an OpenTelemetry trace (the JSON of OTLP). */
 	factoryTaskTrace: (task: number) => typedError<string, IdeError>(__TAURI_INVOKE("factory_task_trace", { task })),
+	/**
+	 *  The commits and pull requests for Jira ticket `ticket` with when each thing happened, however old.
+	 *  `again` reads also what is settled anew. It asks the repository's host with the person's sign-in, as `ado_pr_threads`.
+	 */
+	factoryTicketWorkHistory: (ticket: string, again: boolean) => typedError<TicketWorkHistory, IdeError>(__TAURI_INVOKE("factory_ticket_work_history", { ticket, again })),
 	/**  Stops the members at a saved step and turns the factory off. Its files and record stay. */
 	factoryTurnOff: () => typedError<null, IdeError>(__TAURI_INVOKE("factory_turn_off")),
 	/**  Turns the factory on again with its record; `fresh` sets that aside for a new setup. */
@@ -2108,7 +2116,7 @@ export const commands = {
 	 */
 	jiraDossier: (baseUrl: string | null, key: string) => typedError<JiraDossier, IdeError>(__TAURI_INVOKE("jira_dossier", { baseUrl, key })),
 	/**
-	 *  Copies the token kept in keychain item `item` (by default `jira-ra-pat`) into the IDE's own
+	 *  Copies the token kept in keychain item `item` (by default `openidea-jira-pat`) into the IDE's own
 	 *  store for the site, once; afterwards only the IDE's copy is read. The token is checked first.
 	 */
 	jiraImportKeychainPat: (baseUrl: string, item: string | null) => typedError<JiraUser, IdeError>(__TAURI_INVOKE("jira_import_keychain_pat", { baseUrl, item })),
@@ -26340,8 +26348,6 @@ export type SetupLook = {
 	/**  The machine the project is on, when it is not this one. */
 	host: string | null,
 	canOpenPullRequests: boolean,
-	/**  An earlier setup or factory is kept. */
-	kept: boolean,
 };
 
 export type SetupQuestion = {
@@ -28937,6 +28943,16 @@ export type TicketTouches = {
 /**  Work on a Jira ticket that nobody on the team did. */
 export type TicketWork = TicketWork_Serialize | TicketWork_Deserialize;
 
+export type TicketWorkHistory = {
+	/**  Newest first, each piece of work once. */
+	commits: WorkCommit[],
+	pullRequests: WorkPullRequest[],
+	/**  How the host of the repository shows the person. */
+	me: string | null,
+	/**  Why the pull requests, or some of them, could not be read. */
+	missing: string | null,
+};
+
 export type TicketWorkKind = "conversation" | "branch" | "commits" | "pullRequest";
 
 /**  A conversation is at work, waits for an answer or rests; a pull request is one of the others. */
@@ -30490,6 +30506,37 @@ export type WindowTab_Serialize = {
 	current: boolean,
 	remoteHost?: string | null,
 	dormant?: boolean,
+};
+
+export type WorkCommit = {
+	commit: string,
+	subject: string,
+	who: string,
+	/**  It is the person's own. */
+	own: boolean,
+	atMs: number,
+	/**  Where it was made, as far as that is still known. */
+	branch: string | null,
+};
+
+export type WorkHost = "azureDevOps" | "gitHub";
+
+export type WorkPullRequest = {
+	host: WorkHost,
+	/**  GitHub's in the same shape. */
+	pr: AdoPrSummary,
+	/**  Who merged it, where the host says so. */
+	mergedBy: string | null,
+	votes: WorkVote[],
+	/**  What people wrote on it. */
+	threads: AdoThread[],
+};
+
+/**  10 approved, 5 approved with suggestions, 0 taken back, -5 waits for the author, -10 rejected. */
+export type WorkVote = {
+	who: string,
+	vote: number,
+	atMs: number,
 };
 
 /**  A workbench event delivered to plugins. */

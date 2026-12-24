@@ -258,6 +258,7 @@ browser_set_pinned                           always             desktop      bin
 browser_set_project_ports                    always             desktop      bindings sync
 browser_site_access                          always             desktop      bindings sync
 browser_site_data                            always             desktop      bindings async
+browser_sleep                                always             desktop      bindings async
 browser_snapshot                             always             desktop      bindings async
 browser_type                                 always             desktop      bindings async
 build_compile_file                           trusted            project_host bindings async
@@ -538,6 +539,7 @@ factory_standup                              always             project_host bin
 factory_start_now                            trusted            project_host bindings async
 factory_task                                 always             project_host bindings async
 factory_task_trace                           always             project_host bindings async
+factory_ticket_work_history                  trusted            project_host bindings async
 factory_turn_off                             trusted            project_host bindings async
 factory_turn_on                              trusted            project_host bindings async
 factory_undo_start                           trusted            project_host bindings async
