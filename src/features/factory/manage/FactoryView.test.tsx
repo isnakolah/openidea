@@ -7,12 +7,15 @@ import { AgentsBarProvider } from "@/workbench/AgentsBar";
 import { setView, viewOf } from "../board/view";
 import { openWorkView, registerWorkView } from "../board/workViews";
 import { workScenes } from "../sample/board";
+import { offer, OLDER_ONLY } from "../sample/models";
+import { useModels } from "../shared/models";
 import { useFactory } from "../store";
 import { dropDrafts } from "./drafts";
 import { FactoryView, registerSection, SectionFoot } from "./FactoryView";
 import { ManageTab } from "./ManageTab";
 import { GridTable, PageHead } from "./parts";
 import { titleOfSection } from "./sections";
+import { registerTeam } from "./TeamPage";
 import {
   editInDialog,
   editNow,
@@ -304,4 +307,17 @@ describe("the page", () => {
     expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Task", "Version"]);
     expect(table.getAllByRole("cell").map((c) => c.textContent)).toEqual(["Book a table", "6"]);
   });
+});
+
+it("marks the team's entry when the account does not have a model of it", async () => {
+  registerTeam();
+  const team = factory.team.map((r) => ({ ...r, model: "claude-opus-5-5" }));
+  team[0] = { ...team[0]!, model: "claude-opus-5-6" };
+  useModels.setState({ offers: [offer(OLDER_ONLY)], asking: false, failed: false });
+  useFactory.setState({ factory: { ...factory, team, modelTrouble: [] } });
+  await act(async () => void render(<FactoryView />));
+  // The page asks for itself; what is known counts until then.
+  act(() => useModels.setState({ offers: [offer(OLDER_ONLY)], asking: false, failed: false }));
+  expect(button("team")).toHaveTextContent("1");
+  expect(button("team")).toHaveAccessibleDescription("Lead: Opus 5.6 is not available for your account.");
 });

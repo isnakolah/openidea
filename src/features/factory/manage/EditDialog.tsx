@@ -9,7 +9,8 @@ import { useFactory } from "../store";
 import { consequences, draftOf, readLimits, type LimitsDraft } from "./limits";
 import { Lines, Problem, Section } from "./parts";
 import { useManage, type EditRequest } from "./state";
-import { choicesFor, EFFORTS, effortOf, effortWord, modelsOf, readTeam, roleDraft, ROLES } from "./team";
+import { useModels } from "../shared/models";
+import { choicesFor, EFFORTS, effortOf, effortWord, modelsFor, modelsOf, readTeam, roleDraft, ROLES } from "./team";
 import styles from "./manage.module.css";
 
 const close = () => useManage.setState({ edit: null });
@@ -113,6 +114,7 @@ function LimitsForm({ value, host, save }: Extract<EditRequest, { what: "limits"
 function TeamForm({ value, save }: Extract<EditRequest, { what: "team" }>) {
   const tx = useTx();
   const list = useId();
+  const offers = useModels((s) => s.offers);
   const [drafts, setDrafts] = useState(() => value.map(roleDraft));
   const { team, errors } = readTeam(drafts, value);
   const set = (i: number, over: Partial<(typeof drafts)[number]>) =>
@@ -120,12 +122,12 @@ function TeamForm({ value, save }: Extract<EditRequest, { what: "team" }>) {
   return (
     <FormDialog<RoleSetup[]> title="Team and models" width={820} value={team} save={save}>
       <datalist id={list}>
-        {modelsOf(value).map((m) => (
+        {[...new Set([...modelsFor(value, "claude", offers), ...modelsOf(value)])].map((m) => (
           <option key={m} value={m} />
         ))}
       </datalist>
       <datalist id={`${list}-committer`}>
-        {choicesFor(value, { role: "committer", provider: "claude" }).map((m) => (
+        {choicesFor(value, { role: "committer", provider: "claude" }, offers).map((m) => (
           <option key={m} value={m} />
         ))}
       </datalist>

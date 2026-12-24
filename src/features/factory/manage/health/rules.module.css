@@ -525,11 +525,14 @@ ins.changed {
   color: var(--fg);
 }
 
-.reading {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1-5);
+/* Without an answer beside them the words have the row. */
+.exchange[data-waits] > .said {
+  display: block;
+  max-width: none;
+}
+
+.waits {
+  margin-bottom: 4px;
 }
 
 .held {
@@ -541,7 +544,7 @@ ins.changed {
 }
 
 @container (max-width: 640px) {
-  .exchange > .said {
+  .exchange:not([data-waits]) > .said {
     display: none;
   }
 }

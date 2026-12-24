@@ -2,11 +2,11 @@
 import { tx, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, Grant } from "@/platform/ipc";
 import { Button, Icon, T } from "@/ui";
-import { day, dollars, useStamp } from "../shared/format";
-import { worded } from "../shared/hostWords";
-import { LinkedText } from "../shared/ui";
+import { ToldDecision } from "../shared/DecisionLine";
+import { day, dollars } from "../shared/format";
 import { act } from "../store";
 import { Protected } from "./EditDialog";
+import { readOnly } from "./healthNumbers";
 import { Facts, Lines, LinkButton, Section } from "./parts";
 import { openSection, useManage } from "./state";
 import { roleCount } from "./team";
@@ -33,7 +33,6 @@ function limitsLine({ limits, usage }: FactorySnapshot): string {
 
 export function DelegationView({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
-  const stamp = useStamp();
   // The Settings window has no Factory view to go to.
   const views = useManage((s) => s.overlays);
   const { delegation: d, limits, plan } = factory;
@@ -125,49 +124,13 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
             <T>The Lead has not used this yet.</T>
           </p>
         ) : (
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>{tx("When")}</th>
-                <th>{tx("What")}</th>
-                <th>{tx("Reason")}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {recent.map((c) => (
-                <tr key={c.id}>
-                  <td className={styles.nowrap}>{stamp(c.atMs)}</td>
-                  <td>
-                    <LinkedText>{c.what}</LinkedText>
-                    {c.before && c.after && (
-                      <span className={styles.before}>
-                        {worded(c.before)} → {worded(c.after)}
-                      </span>
-                    )}
-                  </td>
-                  <td className={styles.muted}>
-                    <LinkedText>{c.why}</LinkedText>
-                  </td>
-                  <td data-end="">
-                    {c.undone ? (
-                      <span className={styles.muted}>{tx("Undone")}</span>
-                    ) : (
-                      c.undoable && (
-                        <Button
-                          size="small"
-                          variant="ghost"
-                          onClick={() => void act({ type: "undoChange", change: c.id })}
-                        >
-                          Undo
-                        </Button>
-                      )
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className={styles.lately} aria-label={tx("Recent uses")}>
+            {recent.map((c) => (
+              <li key={c.id}>
+                <ToldDecision change={c} fixed={readOnly(factory)} mute={!views} />
+              </li>
+            ))}
+          </ul>
         )}
       </Section>
     </div>

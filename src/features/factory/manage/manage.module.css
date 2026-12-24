@@ -284,10 +284,6 @@
   padding-left: 0;
 }
 
-.table .nowrap {
-  white-space: nowrap;
-}
-
 .receipt {
   display: flex;
   flex-direction: column;
@@ -690,12 +686,6 @@
   }
 }
 
-.before {
-  display: block;
-  color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
-}
-
 .exchange {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -736,4 +726,10 @@
   font-size: var(--fs-tiny);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.lately {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
