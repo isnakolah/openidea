@@ -57,6 +57,13 @@ pub enum EffectKind {
     EndTurn {
         member: String,
     },
+    /// The person stops the turn that reads `deliveries`, or takes them out of what waits for one.
+    /// With `whole` any turn that is not on something newer of theirs ends: it said nothing for too long.
+    StopTurn {
+        member: String,
+        deliveries: Vec<String>,
+        whole: bool,
+    },
     /// Take a member off: stop its session, end its access, keep its worktree.
     Release {
         member: String,

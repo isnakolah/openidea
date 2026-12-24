@@ -468,10 +468,7 @@ mod tests {
         w.check(CheckState::Failed);
         w.change(&Actor::Host, |_| Ok(())).unwrap();
         assert_eq!((w.woken(), w.notes()), (None, 0), "nobody is woken for it");
-        let tell = |c: &mut Change<'_>| {
-            talk::tell_lead(c, None, "Look at the board.");
-            Ok(())
-        };
+        let tell = |c: &mut Change<'_>| talk::ask_lead(c, "Look at the board.", None, vec![]);
         w.change(&Actor::Host, tell).unwrap();
         assert_eq!((w.woken(), w.notes()), (Some(2), 1));
         w.change(&Actor::Host, tell).unwrap();
