@@ -9,7 +9,7 @@ import { executeAction } from "@/platform/actions";
 import { call, commands } from "@/platform/ipc";
 import { useTx } from "@/platform/i18n";
 import { basename, useProject } from "@/platform/project";
-import { Icon, IconButton, showContextMenu, T, tooltipAttrs } from "@/ui";
+import { Icon, IconButton, showContextMenu, T, tooltipAttrs, StatusMark } from "@/ui";
 import { editorService, notifications, SessionHeaderItems } from "@/workbench/contributions";
 import clsx from "clsx";
 import { AgentBranchPicker } from "../AgentBranchPicker";
@@ -210,7 +210,7 @@ function AwaitingFact({ task }: { task: AgentTask }) {
         {...tooltipAttrs(tx("Waiting for you · press Commit in the Commit window"))}
         onClick={() => void executeAction("vcs.commit")}
       >
-        <Icon name="warning" size={12} />
+        <StatusMark kind="needsYou" size={12} />
         <span className={styles.worktreeText}>
           <T>Needs you: Commit</T>
         </span>
@@ -223,7 +223,7 @@ function AwaitingFact({ task }: { task: AgentTask }) {
       role="status"
       {...tooltipAttrs(tx("Waiting for you · press Push in the Push dialog"))}
     >
-      <Icon name="warning" size={12} />
+      <StatusMark kind="needsYou" size={12} />
       <span className={styles.factText}>
         <T>Needs you: Push</T>
       </span>

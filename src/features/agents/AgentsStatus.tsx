@@ -1,7 +1,7 @@
 /** Status bar widget: tasks waiting for the user / running (opens Sessions at the first), plus the scheduler host popover. */
 import { useRef, useState } from "react";
 import { useTx } from "@/platform/i18n";
-import { Button, Icon, Popup, Spinner, T } from "@/ui";
+import { Button, Icon, Popup, Spinner, T, StatusMark } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import {
   defaultAutomationsBackend,
@@ -50,7 +50,7 @@ export function AgentsStatus() {
         <button type="button" className={styles.statusItem} onClick={() => openSessions(target?.id ?? null)}>
           {input.length > 0 && (
             <span className={styles.statusPart}>
-              <Icon name="warning" size={13} />
+              <StatusMark kind="needsYou" size={14} />
               {input.length} <T>needs input</T>
             </span>
           )}

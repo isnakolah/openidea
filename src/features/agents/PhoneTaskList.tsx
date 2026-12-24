@@ -17,6 +17,7 @@ import {
   Spinner,
   T,
   type MenuItem,
+  StatusMark,
 } from "@/ui";
 import { canSend } from "./composerModel";
 import { isBusy, isInterrupted, taskStatusLabel, type TaskListState } from "./model";
@@ -525,7 +526,7 @@ function TaskRow({
               {(showStatusLabel || unread) && (
                 <span>
                   {request ? (
-                    <Icon name="warning" size={14} />
+                    <StatusMark kind="needsYou" />
                   ) : (
                     <span aria-hidden="true">
                       <TaskStatusMark task={task.id} />

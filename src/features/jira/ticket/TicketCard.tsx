@@ -9,10 +9,11 @@ import type { TicketWorktreeNames } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
+import { jiraStage } from "@/platform/jiraStatus";
 import { openExternalUrl } from "@/platform/openUrl";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { withoutName } from "@/platform/titles";
-import { Checkbox, NumberedChoices } from "@/ui";
+import { Checkbox, NumberedChoices, StatusMark } from "@/ui";
 import { ChatCardFrame, useKept, type ChatCardButton } from "@/workbench/ChatCard";
 import { editorService, type ChatCardProps } from "@/workbench/contributions";
 import { browseUrl } from "../site";
@@ -160,7 +161,15 @@ export function TicketCard(props: ChatCardProps) {
     <ChatCardFrame
       props={props}
       title={`${ticket.key} ${title}`.trim()}
-      figure={ticket.status}
+      figure={
+        ticket.status && (
+          <StatusMark
+            kind={jiraStage({ name: ticket.status })}
+            label={ticket.status}
+            tip={t`${ticket.status} in Jira`}
+          />
+        )
+      }
       icon="issue-open"
       buttons={[
         read,

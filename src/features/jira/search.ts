@@ -14,7 +14,13 @@ export const jiraTicketSearch: TicketSearchProvider = {
     signal.addEventListener("abort", abort, { once: true });
     try {
       const result = await call(commands.jiraSearch(null, request, searchJql(query, workflowProject()), 0, LIMIT));
-      return result.issues.map((i) => ({ key: i.key, summary: i.summary, status: i.status?.name ?? null, url: i.url }));
+      return result.issues.map((i) => ({
+        key: i.key,
+        summary: i.summary,
+        status: i.status?.name ?? null,
+        category: i.status?.category ?? null,
+        url: i.url,
+      }));
     } catch {
       return [];
     } finally {

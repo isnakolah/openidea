@@ -22,6 +22,7 @@ import {
   showContextMenu,
   type SelectOption,
   type TabItem,
+  StatusMark,
 } from "@/ui";
 import { editorService, notifications, usePaneShown, type EditorInput } from "@/workbench/contributions";
 import { confirm, confirmChecked } from "@/workbench/messages";
@@ -628,7 +629,7 @@ function ParallelComparisonBody({ batchId, fallbackTitle }: { batchId: string; f
         <div className={styles.headerRight}>
           {counts.needsInput > 0 && (
             <button type="button" className={styles.attentionBtn} onClick={jumpToNeedsInput}>
-              <Icon name="warning" size={13} />
+              <StatusMark kind="needsYou" size={14} />
               <span>{tx`${counts.needsInput} needs input`}</span>
             </button>
           )}
