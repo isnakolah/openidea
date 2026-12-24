@@ -76,6 +76,30 @@ describe("Dialog chrome", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("a busy default button keeps the focus and does nothing", () => {
+    const run = vi.fn();
+    const at = (busy: boolean) => (
+      <Dialog
+        open
+        onClose={vi.fn()}
+        title="New"
+        buttons={[{ id: "go", label: busy ? "Creating…" : "Create", role: "default", busy, onClick: run }]}
+      >
+        <p>Text</p>
+      </Dialog>
+    );
+    const { rerender } = render(at(false));
+    const button = screen.getByRole("button", { name: "Create" });
+    button.focus();
+    rerender(at(true));
+    expect(document.activeElement).toBe(button);
+    expect(button.textContent).toBe("Creating…");
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    fireEvent.click(button);
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it("Windows / Linux: title then a close button, default leftmost", () => {
     const onClose = vi.fn();
     show("other", onClose);
