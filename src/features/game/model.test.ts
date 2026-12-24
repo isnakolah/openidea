@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isGameFile, outputText, stepsOf, timeOf, whenBuildFails, withLine, type OutputLine } from "./model";
+import { ASSETS, isGameFile, outputText, stepsOf, timeOf, whenBuildFails, withLine, type OutputLine } from "./model";
 
 describe("the live game view's model", () => {
   it("reads Claude's key steps and says what is wrong with others", () => {
@@ -52,6 +53,15 @@ describe("the live game view's model", () => {
       "/g/.godot/imported/coin.tres",
     ])
       expect(isGameFile(path), path).toBe(false);
+  });
+
+  it("builds again for every file the importer knows", () => {
+    const build = readFileSync("crates/ide-game/src/build.rs", "utf8");
+    const list = /const ASSETS: &\[&str\] = &\[([^\]]+)\]/.exec(build)![1]!;
+    const imported = [...list.matchAll(/"(\w+)"/g)].map((m) => m[1]!);
+    expect(imported.length).toBeGreaterThan(20);
+    expect([...ASSETS].sort()).toEqual(imported.sort());
+    for (const kind of imported) expect(isGameFile(`/g/art/ship.${kind}`), kind).toBe(true);
   });
 
   it("says times as a clip's clock", () => {

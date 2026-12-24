@@ -451,3 +451,23 @@ fn another_scene_and_what_it_set_in_an_autoload_go_on_too() {
     assert_eq!(told(&next, now), json!(["Level", 3, 12, 25]));
     games().stop(next.id);
 }
+
+#[test]
+#[ignore = "needs Godot"]
+fn a_file_godot_could_not_import_is_told_and_the_game_runs() {
+    let mut files = small_files();
+    files.push(("ship.png", "not a picture"));
+    let dir = small_game(&files);
+    let run = || {
+        let (session, _) =
+            Session::start(&build::godot(dir.path()).unwrap(), dir.path(), &Run::default(), |_| {}).unwrap();
+        let errors: Vec<_> = session.log(50).into_iter().filter(|l| l.error).map(|l| l.text).collect();
+        session.stop();
+        errors
+    };
+    let errors = run();
+    assert_eq!(errors.first().map(String::as_str), Some("Godot could not import ship.png"), "{errors:?}");
+    std::fs::remove_file(dir.path().join("ship.png")).unwrap();
+    build::import(&build::godot(dir.path()).unwrap(), dir.path()).unwrap();
+    assert_eq!(run(), Vec::<String>::new());
+}

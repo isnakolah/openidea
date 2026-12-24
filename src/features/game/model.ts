@@ -131,13 +131,15 @@ export function whenBuildFails(by: RunBy): "keep" | "stop" {
   return by === "user" ? "stop" : "keep";
 }
 
+/** Files Godot imports before a game can load them: the same as `ASSETS` in `crates/ide-game/src/build.rs`. */
+export const ASSETS =
+  "png jpg jpeg svg webp bmp tga exr hdr wav ogg mp3 glb gltf fbx obj dae blend ttf otf woff woff2 csv po".split(" ");
+const SOURCES = "cs csproj gd tscn scn tres res gdshader gdshaderinc".split(" ");
+const GAME_FILE = new RegExp(`\\.(${[...SOURCES, ...ASSETS].join("|")})$|[\\\\/]project\\.godot$`, "i");
+
 /** Files a running game is made of; Godot's and .NET's own output is not. */
-export function isGameFile(path: string): boolean {
-  if (/[\\/](\.godot|\.mono|bin|obj|\.git)[\\/]/.test(path)) return false;
-  return /\.(cs|csproj|gd|tscn|scn|tres|res|gdshader|gdshaderinc|png|svg|jpe?g|webp|wav|ogg|mp3|glb|gltf|ttf|otf)$|[\\/]project\.godot$/i.test(
-    path,
-  );
-}
+export const isGameFile = (path: string): boolean =>
+  !/[\\/](\.godot|\.mono|bin|obj|\.git)[\\/]/.test(path) && GAME_FILE.test(path);
 
 /** What a new version took over from the one before, or a game that went back in time. */
 export interface Kept {
