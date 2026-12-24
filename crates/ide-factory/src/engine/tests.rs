@@ -88,6 +88,7 @@ pub(crate) fn landing(commit: &str, at_ms: f64) -> Landing {
         suite_passed: None,
         suite_total: None,
         unsteady: vec![],
+        unchecked: vec![],
         recovery_kept: true,
     }
 }
@@ -3373,6 +3374,25 @@ fn a_goal_is_reached_by_pull_requests_and_its_last_trial_needs_no_ticket() {
     w.prepared();
     w.answer("keep", None).unwrap();
     assert!(w.state.plan.met.is_some());
+}
+
+#[test]
+fn a_check_that_did_not_run_on_the_merged_result_is_told_to_the_lead() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    w.report(id, &[]).unwrap();
+    let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
+    let why = "There is no picture to compare with yet.".to_owned();
+    let unchecked = vec![Unchecked { what: "Three coins: #3 c1".into(), why }];
+    let landing = Landing { unchecked: unchecked.clone(), ..landing("c9", w.now) };
+    w.end(&e, EffectOutcome::Integrated { landing });
+    let told = "“Three coins: #3 c1” was not checked after the merge, so nothing says that it still holds: There is no \
+                picture to compare with yet.";
+    assert_eq!((w.is(id), told_lead(&w, told)), (TaskState::Done, 1));
+    assert_eq!(w.task(id).landing.as_ref().unwrap().unchecked, unchecked);
 }
 
 #[test]

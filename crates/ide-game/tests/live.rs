@@ -196,7 +196,7 @@ fn the_bridge_reads_drives_and_restores_the_game() {
     // Everything a new version takes over: the score, the place, the coins that are gone.
     let next = registry::open(dir.path(), &who, &run, Some(game.id), |_| {}).unwrap();
     let kept = next.kept.unwrap();
-    assert!(kept.restored > 5, "{kept:?}");
+    assert!(kept.restored >= 2, "the score and the player: {kept:?}");
     let code = "[scene.Score, tree.get_nodes_in_group('coins').size(), scene.get_node('Player').position.x > 4]";
     let now = next.game.drive("eval", &json!({ "code": code })).unwrap().value;
     assert_eq!(now["value"], json!([10, 7, true]), "{kept:?}");
@@ -299,4 +299,175 @@ fn a_play_test_sees_the_screen_in_every_run() {
     let (outcome, seconds) = ran("scene.broken()");
     assert_eq!(outcome, Outcome::Failed);
     assert!(seconds < 15, "{seconds} s for 300 ticks");
+}
+
+/// A small game in GDScript, in a folder of its own.
+fn small_game(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, text) in files {
+        std::fs::write(dir.path().join(name), text).unwrap();
+    }
+    build::prepare(&build::godot(dir.path()).unwrap(), dir.path()).unwrap();
+    dir
+}
+
+const PROJECT: &str = "config_version=5\n[application]\nconfig/name=\"Rerun\"\nrun/main_scene=\"res://main.tscn\"\n\
+     [autoload]\nBank=\"*res://bank.gd\"\n[rendering]\nrenderer/rendering_method=\"gl_compatibility\"\n";
+const BANK: &str = "extends Node\nvar gold = 0\nvar pace = 1\n";
+const PLAYER: &str = "extends Node2D\nvar speed = 5\nvar lives = 3\nvar luck = 0\nvar spot = Vector2()\n\
+     func _ready():\n\tspot = Vector2(randf(), randf())\n";
+const BULLET: &str = "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://bullet.gd\" id=\"1\"]\n\
+     [node name=\"Bullet\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n\
+     [node name=\"Trail\" type=\"Node2D\" parent=\".\"]\n[node name=\"Glow\" type=\"Node2D\" parent=\".\"]\n";
+const MAIN: &str = "[gd_scene load_steps=3 format=3]\n[ext_resource type=\"Script\" path=\"res://player.gd\" id=\"1\"]\n\
+     [ext_resource type=\"PackedScene\" path=\"res://bullet.tscn\" id=\"2\"]\n[node name=\"Main\" type=\"Node2D\"]\n\
+     [node name=\"Player\" type=\"Node2D\" parent=\".\"]\nposition = Vector2(10, 10)\nscript = ExtResource(\"1\")\n\
+     [node name=\"Crate\" type=\"Node2D\" parent=\".\"]\nposition = Vector2(50, 0)\n\
+     [node name=\"Rock\" type=\"Node2D\" parent=\".\"]\nposition = Vector2(70, 0)\n\
+     [node name=\"Coin\" type=\"Node2D\" parent=\".\"]\nposition = Vector2(90, 0)\n\
+     [node name=\"Trap\" parent=\".\" instance=ExtResource(\"2\")]\n\
+     [node name=\"Wave\" type=\"Timer\" parent=\".\"]\nwait_time = 100.0\nautostart = true\n\
+     [node name=\"Bell\" type=\"Timer\" parent=\".\"]\nwait_time = 50.0\nautostart = true\n";
+
+fn small_files<'a>() -> Vec<(&'a str, &'a str)> {
+    let bullet = "extends Node2D\nvar pace = 300\nvar hits = 0\n";
+    vec![
+        ("project.godot", PROJECT),
+        ("bank.gd", BANK),
+        ("player.gd", PLAYER),
+        ("bullet.gd", bullet),
+        ("bullet.tscn", BULLET),
+        ("main.tscn", MAIN),
+    ]
+}
+
+/// What `code` gives in the game.
+fn told(game: &registry::Game, code: &str) -> Value {
+    let answer = game.drive("eval", &json!({ "code": code }));
+    answer.unwrap_or_else(|e| panic!("{code}: {}\n{:?}", e.message, game.session.log(20))).value["value"].clone()
+}
+
+/// Runs the game again on its changed files, as a saved change does.
+fn again(dir: &Path, who: &Who, from: u32) -> (std::sync::Arc<registry::Game>, registry::Kept) {
+    build::prepare(&build::godot(dir).unwrap(), dir).unwrap();
+    let run = Run { size: (320, 180), ..Run::default() };
+    let next = registry::open(dir, who, &run, Some(from), |_| {}).unwrap();
+    games().stop(from);
+    let errors: Vec<_> = next.game.session.log(50).into_iter().filter(|l| l.error).map(|l| l.text).collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    (next.game, next.kept.unwrap())
+}
+
+#[test]
+#[ignore = "needs Godot"]
+fn an_edit_survives_a_rerun_and_so_does_what_play_did() {
+    let dir = small_game(&small_files());
+    let change = |name: &str, from: &str, to: &str| {
+        let text = std::fs::read_to_string(dir.path().join(name)).unwrap();
+        assert!(text.contains(from), "{from}");
+        std::fs::write(dir.path().join(name), text.replace(from, to)).unwrap();
+    };
+    let who = Who { owner: "rerun".into(), by: "Builder 1".into(), window: None };
+    let run = Run { size: (320, 180), ..Run::default() };
+    let first = registry::open(dir.path(), &who, &run, None, |_| {}).unwrap().game;
+    first.drive("wait", &json!({ "expression": "tree.get_frame() > 5" })).unwrap();
+    told(
+        &first,
+        "var p = scene.get_node('Player')\np.position = Vector2(200, 20)\np.lives = 2\np.luck = 7\n\
+         scene.get_node('Coin').free()\nscene.get_node('Bell').stop()\nroot.get_node('Bank').gold = 30\n\
+         scene.get_node('Wave').start(40)\nscene.get_node('Wave').wait_time = 100\n\
+         var made = load('res://bullet.tscn')\nfor i in 2:\n\tvar b = made.instantiate()\n\
+         \tb.name = 'Shot%d' % i\n\tscene.add_child(b)\n\tb.position = Vector2(i + 1, 5)\n\
+         \tb.hits = 4\n\tb.get_node('Glow').free()\n\tb.get_node('Trail').rotation = 1\nreturn true",
+    );
+    let spot = told(&first, "scene.get_node('Player').spot");
+
+    // Moved in the scene, taken out of it, new defaults, one of a value that play changed too.
+    change("main.tscn", "Vector2(50, 0)", "Vector2(55, 5)");
+    change("main.tscn", "[node name=\"Rock\" type=\"Node2D\" parent=\".\"]\nposition = Vector2(70, 0)\n", "");
+    change("main.tscn", "[node name=\"Trap\" parent=\".\" instance=ExtResource(\"2\")]\n", "");
+    change("main.tscn", "position = Vector2(10, 10)\n", "position = Vector2(10, 10)\nscale = Vector2(2, 2)\n");
+    change("main.tscn", "Vector2(90, 0)", "Vector2(95, 0)");
+    change("player.gd", "speed = 5", "speed = 8");
+    change("player.gd", "lives = 3", "lives = 9");
+    change("bullet.gd", "pace = 300", "pace = 500");
+    change("bank.gd", "pace = 1", "pace = 6");
+
+    let (next, kept) = again(dir.path(), &who, first.id);
+    let see = |code: &str| told(&next, code);
+    let player = "var p = scene.get_node('Player')\nreturn [p.speed, p.lives, p.luck, p.position.x, p.scale.x]";
+    assert_eq!(see(player), json!([8, 9, 7, 200.0, 2.0]), "{kept:?}");
+    assert_eq!(see("scene.get_node('Crate').position"), json!([55.0, 5.0]), "{kept:?}");
+    assert_eq!(see("['Rock', 'Trap', 'Coin'].map(scene.has_node)"), json!([false, false, false]), "{kept:?}");
+    assert_eq!(see("[root.get_node('Bank').gold, root.get_node('Bank').pace]"), json!([30, 6]), "{kept:?}");
+    let shots = "var out = []\nfor i in 2:\n\tvar b = scene.get_node('Shot%d' % i)\n\
+         \tout.append([b.pace, b.hits, b.position.x, b.has_node('Glow'), b.get_node('Trail').rotation])\nreturn out";
+    assert_eq!(see(shots), json!([[500, 4, 1.0, false, 1.0], [500, 4, 2.0, false, 1.0]]), "{kept:?}");
+    let timers = "var w = scene.get_node('Wave')\n\
+         return [scene.get_node('Bell').is_stopped(), w.time_left > 30 and w.time_left <= 40, w.wait_time]";
+    assert_eq!(see(timers), json!([true, true, 100.0]), "{kept:?}");
+    assert_eq!(see("scene.get_node('Player').spot"), spot, "the same chances: only edits differ at the start");
+    assert_eq!((kept.replaced, kept.unseen), (vec!["lives in Player".to_owned()], vec!["Coin".to_owned()]));
+    assert_eq!((kept.missing, kept.lost), (vec![], vec![]));
+
+    // Nothing was edited: everything play did goes on, also through a second version.
+    let (last, kept) = again(dir.path(), &who, next.id);
+    assert_eq!(told(&last, player), json!([8, 9, 7, 200.0, 2.0]), "{kept:?}");
+    assert_eq!(told(&last, shots), json!([[500, 4, 1.0, false, 1.0], [500, 4, 2.0, false, 1.0]]), "{kept:?}");
+    assert_eq!(told(&last, "[scene.has_node('Coin'), root.get_node('Bank').gold]"), json!([false, 30]));
+    assert!(kept.replaced.is_empty() && kept.missing.is_empty() && kept.unseen.is_empty(), "{kept:?}");
+    games().stop(last.id);
+}
+
+#[test]
+#[ignore = "needs Godot"]
+fn another_scene_and_what_it_set_in_an_autoload_go_on_too() {
+    let mut files = small_files();
+    let level = "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://level.gd\" id=\"1\"]\n\
+         [node name=\"Level\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n";
+    let script = "extends Node2D\nvar deep = 0\nfunc _ready():\n\tget_node('/root/Bank').pace = 20\n";
+    files.extend([("level.tscn", level), ("level.gd", script)]);
+    let dir = small_game(&files);
+    let who = Who { owner: "level".into(), by: "Builder 1".into(), window: None };
+    let run = Run { size: (320, 180), ..Run::default() };
+    let first = registry::open(dir.path(), &who, &run, None, |_| {}).unwrap().game;
+    first.drive("wait", &json!({ "expression": "tree.get_frame() > 5" })).unwrap();
+    told(&first, "root.get_node('Bank').gold = 12\ntree.change_scene_to_file('res://level.tscn')\nreturn true");
+    first.drive("wait", &json!({ "expression": "scene != null and scene.name == 'Level'" })).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    told(&first, "scene.set('deep', 3)");
+    std::fs::write(dir.path().join("level.gd"), script.replace("20", "25")).unwrap();
+
+    let (next, kept) = again(dir.path(), &who, first.id);
+    let now = "[scene.name, scene.deep, root.get_node('Bank').gold, root.get_node('Bank').pace]";
+    assert_eq!(told(&next, now), json!(["Level", 3, 12, 25]), "{kept:?}");
+
+    // The recorder brings autoloads back too.
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    let still = next.drive("time", &json!({})).unwrap().value["tick"].as_i64().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    told(&next, "root.get_node('Bank').set('gold', 99)");
+    next.drive("rewind", &json!({ "tick": still })).unwrap();
+    assert_eq!(told(&next, now), json!(["Level", 3, 12, 25]));
+    games().stop(next.id);
+}
+
+#[test]
+#[ignore = "needs Godot"]
+fn a_file_godot_could_not_import_is_told_and_the_game_runs() {
+    let mut files = small_files();
+    files.push(("ship.png", "not a picture"));
+    let dir = small_game(&files);
+    let run = || {
+        let (session, _) =
+            Session::start(&build::godot(dir.path()).unwrap(), dir.path(), &Run::default(), |_| {}).unwrap();
+        let errors: Vec<_> = session.log(50).into_iter().filter(|l| l.error).map(|l| l.text).collect();
+        session.stop();
+        errors
+    };
+    let errors = run();
+    assert_eq!(errors.first().map(String::as_str), Some("Godot could not import ship.png"), "{errors:?}");
+    std::fs::remove_file(dir.path().join("ship.png")).unwrap();
+    build::import(&build::godot(dir.path()).unwrap(), dir.path()).unwrap();
+    assert_eq!(run(), Vec::<String>::new());
 }

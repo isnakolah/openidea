@@ -169,7 +169,9 @@ run again on it. A failure that was there before is not held against the task. I
 because a port was in use, the check is tried again and the work does not go back.
 
 A check that did not run is never counted as passed. If this computer has no way to run it, the task stays in Testing
-and says what is missing.
+and says what is missing. The same holds for the play tests of a game after the merge: a check that ran before and can't run
+on the merged result sends the task back, and if this computer can't play the game at all, the merge waits. A check that
+could not run before either is listed on the task as **Not checked after the merge**, with the reason, and the Lead is told.
 
 ## Commits
 

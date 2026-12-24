@@ -141,7 +141,8 @@ export function PlayView({ versions }: { versions?: boolean }) {
       ? factory.cards.filter((c) => c.state === "building" || c.state === "testing")
       : null;
   const gameMs = flight?.gameMs ?? null;
-  const looking = flight?.tick ?? null;
+  // Not the tick to go back to: the first pictures have none.
+  const looking = flight?.looking ?? null;
   const pin = useCallback(
     (place: Place) => {
       if (game === null) return;
@@ -155,6 +156,11 @@ export function PlayView({ versions }: { versions?: boolean }) {
         still: null,
       });
       const { x, y } = middleOf(place);
+      if (task !== null)
+        gameNative.still(game, looking).then(
+          (digest) => changeDraft(id, { still: digest }),
+          () => {},
+        );
       // Only the present can be asked what is where; an earlier picture is only a picture.
       if (looking !== null) return;
       ask(game, "pick", { x, y }).then(
@@ -164,11 +170,6 @@ export function PlayView({ versions }: { versions?: boolean }) {
         },
         () => {},
       );
-      if (task !== null)
-        gameNative.still(game).then(
-          (digest) => changeDraft(id, { still: digest }),
-          () => {},
-        );
     },
     [game, gameMs, version, looking, task, trial],
   );
@@ -293,7 +294,9 @@ export function PlayView({ versions }: { versions?: boolean }) {
       {kept && <KeptNote />}
       {game !== null && pictures && !paused && (
         <p className={styles.remark}>
-          {tx("Shown as pictures, a few each second: the live picture needs macOS and a game on this computer.")}
+          {tx(
+            "Shown as pictures, a few each second, without sound: the live picture needs macOS and a game on this computer.",
+          )}
         </p>
       )}
       <div ref={setStage} className={styles.stage}>
@@ -379,9 +382,17 @@ export function PlayView({ versions }: { versions?: boolean }) {
           playTitle=""
           onSeek={flight.seek}
         >
+          {flight.backMs !== null && timeOf(flight.backMs) !== timeOf(flight.gameMs) && (
+            <span className={styles.time}>{tx`Kept at ${timeOf(flight.backMs)}`}</span>
+          )}
           <Button
             size="small"
             disabled={flight.tick === null}
+            title={
+              flight.backMs === null
+                ? undefined
+                : tx`The game goes back to ${timeOf(flight.backMs)}, the last moment it was kept at up to here`
+            }
             onClick={() => {
               if (flight.tick !== null)
                 rewind(flight.tick).then(() => setSteps((n) => n + 1), complain(tx("The game did not go back")));
@@ -417,14 +428,25 @@ export function PlayView({ versions }: { versions?: boolean }) {
 function KeptNote() {
   const tx = useTx();
   const kept = useGame((s) => s.kept);
-  const gone = useMemo(() => [...(kept?.missing ?? []), ...(kept?.lost ?? [])], [kept]);
+  // Nodes that were not read at all stand for more than any other line, so they come first.
+  const gone = useMemo(() => {
+    const cut = (kept?.lost ?? []).flatMap((line) => /^Nodes after the first (\d+)$/.exec(line)?.[1] ?? []);
+    const others = (kept?.lost ?? []).filter((line) => !/^Nodes after the first \d+$/.test(line));
+    return [...cut.map((n) => tx`everything after the first ${n} nodes`), ...(kept?.missing ?? []), ...others];
+  }, [kept, tx]);
   if (!kept) return null;
   const names = gone.slice(0, 4).join(", ");
+  const some = (list: string[]) => list.slice(0, 4).join(", ") + (list.length > 4 ? "…" : "");
+  const { replaced = [], unseen = [] } = kept;
   return (
     <div className={styles.kept} role="status">
       <span>
         {tx("The game goes on where it was. Timers in code, tweens, sounds and random numbers start again.")}
         {gone.length > 0 && ` ${gone.length > 4 ? tx`Not kept: ${names} and more` : tx`Not kept: ${names}`}`}
+        {replaced.length > 0 &&
+          ` ${tx`Changed in this version and by playing, so this version counts: ${some(replaced)}.`}`}
+        {unseen.length > 0 &&
+          ` ${tx`Changed in this version, but gone in this play: ${some(unseen)}. Stop the game and run it again to see it.`}`}
       </span>
       <IconButton size="small" icon="close" title={tx("Close")} onClick={() => useGame.setState({ kept: null })} />
     </div>
