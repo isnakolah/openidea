@@ -327,6 +327,26 @@ fn a_new_project_gets_starter_files_and_a_first_commit() {
 }
 
 #[test]
+fn a_new_project_has_its_first_commit_before_it_is_opened() {
+    let around = tempfile::tempdir().unwrap();
+    ide_vcs::init(around.path()).unwrap();
+    let root = around.path().join("shop");
+    std::fs::create_dir(&root).unwrap();
+    begin_empty(&root).unwrap();
+    assert!(root.join(".git").is_dir(), "a repository of its own, also inside another one");
+    let first = git::commit_of(&root, "refs/heads/main").unwrap().expect("a first commit");
+    begin_empty(&root).unwrap();
+    assert_eq!(git::commit_of(&root, "HEAD").unwrap(), Some(first.clone()), "asked again it changes nothing");
+
+    // The start still adds the starter files, on the branch the person chose.
+    std::fs::create_dir(root.join(ide_core::project_dir::DIR)).unwrap();
+    begin_at(&root, Some("html"), "trunk").unwrap();
+    assert_eq!(git::text(&root, &["symbolic-ref", "--short", "HEAD"]).unwrap(), "trunk");
+    assert_eq!(git::commit_of(&root, "HEAD^").unwrap(), Some(first));
+    assert!(git::text(&root, &["ls-files"]).unwrap().lines().any(|f| f.ends_with(".html")));
+}
+
+#[test]
 fn what_the_person_put_in_a_new_folder_stays_theirs() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("notes.txt"), "mine").unwrap();

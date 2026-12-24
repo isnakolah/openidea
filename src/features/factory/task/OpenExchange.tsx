@@ -12,6 +12,7 @@ import { RoleFace } from "@/ui/RoleFace";
 import { authorOf, refOf } from "../shared/comments";
 import { now, useStamp } from "../shared/format";
 import { worded } from "../shared/hostWords";
+import { LeadAnswer } from "../shared/LeadAnswer";
 import { calledIn } from "../shared/mentions";
 import { ProofTag } from "../shared/Message";
 import { oneLine } from "../shared/message-blocks";
@@ -146,6 +147,7 @@ export function OpenExchange({
           <Heard
             key={t.id.startsWith("soon:") ? i : t.id}
             told={t}
+            question={exchange.question}
             place={`wr:${turn}:${i}`}
             name={called(t.who)}
             role={roleOf(t.who, members)}
@@ -173,6 +175,7 @@ export function OpenExchange({
 /** One of those who were asked: writing, stopped with the reason, or with the answer. */
 function Heard({
   told: { stage, reason, answer },
+  question,
   place,
   name,
   role,
@@ -181,6 +184,8 @@ function Heard({
   onPutBack,
 }: {
   told: Told;
+  /** `null` while it is on its way. */
+  question: Message | null;
   place: string;
   name: string;
   role: Role;
@@ -205,6 +210,17 @@ function Heard({
           <div className={styles.text} data-mo-read="">
             <MessageBody text={answer.text} />
           </div>
+          {under}
+        </div>
+      </div>
+    );
+  const isWithLead = role === "lead" && !(stage === "answered" || stage === "passedOn");
+  if (isWithLead && (stage !== "blocked" || reason === "You stopped it."))
+    return (
+      <div className={styles.row} {...mo(place, "fade")}>
+        <RoleFace role={role} size={20} title={name} />
+        <div className={styles.body}>
+          <LeadAnswer message={question} soon={question === null} />
           {under}
         </div>
       </div>

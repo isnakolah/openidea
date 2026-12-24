@@ -53,6 +53,7 @@ pub(crate) fn add_client_options(spec: &crate::provider::ProviderSpec, config: &
                 cost_category: None,
                 usage_multiplier: None,
                 pricing: None,
+                resolved: None,
             },
             AgentConfigValue {
                 value: "bypass".into(),
@@ -61,6 +62,7 @@ pub(crate) fn add_client_options(spec: &crate::provider::ProviderSpec, config: &
                 cost_category: None,
                 usage_multiplier: None,
                 pricing: None,
+                resolved: None,
             },
         ],
     });
@@ -701,6 +703,7 @@ pub(crate) fn unlisted_model(id: &str) -> AgentConfigValue {
         cost_category: None,
         usage_multiplier: None,
         pricing: None,
+        resolved: None,
     }
 }
 
@@ -850,6 +853,7 @@ fn legacy(
                 cost_category: None,
                 usage_multiplier: None,
                 pricing: pricing_of(m),
+                resolved: None,
                 value,
             })
         })
@@ -893,6 +897,7 @@ fn value_of(v: &Value) -> Option<AgentConfigValue> {
         cost_category,
         usage_multiplier,
         pricing: pricing_of(v),
+        resolved: str_of(v, "resolved"),
         value,
     })
 }

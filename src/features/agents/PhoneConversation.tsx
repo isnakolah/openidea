@@ -13,7 +13,7 @@ import type { AgentChange, AgentEntry, AgentTask } from "@/bindings";
 import { usePhoneRecovery } from "@/phone/session";
 import { useTx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
-import { Button, fileIconName, Icon, T } from "@/ui";
+import { Button, fileIconName, Icon, T, StatusMark } from "@/ui";
 import { usePaneShown } from "@/workbench/contributions";
 import { RemoteKindTag } from "@/workbench/ProjectBadge";
 import { FormCard } from "./FormCard";
@@ -130,7 +130,7 @@ function SwitchNotice({ id }: { id: string }) {
   if (!count) return null;
   return (
     <div className={styles.notice}>
-      <Icon name="warning" size={16} />
+      <StatusMark kind="needsYou" size={16} />
       <div role="status">{count === 1 ? tx("1 other task needs input") : tx`${count} other tasks need input`}</div>
       <Button variant="ghost" aria-haspopup="dialog" onClick={pick}>
         Switch

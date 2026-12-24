@@ -23,6 +23,7 @@ mod landing;
 mod looks;
 mod made;
 pub(crate) mod mirror;
+pub mod models;
 mod notify;
 pub(crate) mod on_word;
 mod permit;

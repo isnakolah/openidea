@@ -8,6 +8,7 @@ import type {
   FactoryCoverage,
   FactoryFlowRun,
   FactoryHost,
+  FactoryModels,
   FactoryProject,
   FactoryRestorePreview,
   FactorySnapshot,
@@ -20,6 +21,7 @@ import type {
   Standup,
   TaskDetail,
 } from "@/platform/ipc";
+import type { SessionNow } from "@/workbench/contributions";
 import type { FactoryClient } from "../client";
 
 export interface Scene {
@@ -41,6 +43,8 @@ export interface Scene {
   skills?: Skill[];
   retros?: Retro[];
   health?: Health;
+  /** What the account has; without it every model the team may name. */
+  models?: FactoryModels[];
   /** Of today and, after it, of earlier days. */
   standups?: Standup[];
   hits?: MemoryHit[];
@@ -65,6 +69,8 @@ export interface Scene {
    * answer the message stays as it is while the Lead reads it.
    */
   replies?: (asked: { task: number | null; text: string }) => string | null;
+  /** What the Lead's session does while a message waits for its answer. */
+  leadNow?: SessionNow;
   dark?: boolean;
   /** Shown in the light theme, whatever the window has. */
   light?: boolean;

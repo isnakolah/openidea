@@ -4,7 +4,7 @@ import { executeAction } from "@/platform/actions";
 import type { AgentTask } from "@/bindings";
 import { formatMessage, useTx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
-import { Button, EmptyState, Icon, IconButton, T } from "@/ui";
+import { Button, EmptyState, Icon, IconButton, T, StatusMark } from "@/ui";
 import { ReportContentContext } from "@/workbench/ChatCard";
 import { usePaneShown, type EditorInput } from "@/workbench/contributions";
 import clsx from "clsx";
@@ -429,7 +429,7 @@ function AutomationProvenanceBanner({ task }: { task: AgentTask }) {
         ) : null}
         {task.status === "needsInput" && (
           <span className={clsx(autoStyles.tag, autoStyles.tagWarn)}>
-            <Icon name="warning" size={11} />
+            <StatusMark kind="needsYou" size={12} />
             <T>Waiting for approval</T>
           </span>
         )}

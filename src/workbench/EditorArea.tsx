@@ -7,6 +7,7 @@ import { useProject } from "@/platform/project";
 import { T } from "@/ui";
 import { useWorkbenchSlots } from "./contributions";
 import { ErrorBoundary, Slot } from "./ErrorBoundary";
+import { pageFailure } from "./PageFailure";
 import { useEffectiveVisible, useToolWindows } from "./toolwindows/ToolWindows";
 import styles from "./EditorArea.module.css";
 
@@ -79,7 +80,7 @@ export function EditorArea() {
       tabIndex={-1}
     >
       {Provided ? (
-        <ErrorBoundary name="editor area" fallback={<EmptyEditor />}>
+        <ErrorBoundary name="editor area" fallback={pageFailure}>
           <Slot component={Provided} />
         </ErrorBoundary>
       ) : (

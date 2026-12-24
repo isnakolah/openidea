@@ -23,6 +23,7 @@ pub mod limits;
 pub mod line;
 pub mod memory;
 pub mod model;
+pub mod models;
 pub mod policy;
 pub mod retro;
 pub mod secrets;

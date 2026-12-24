@@ -4,14 +4,16 @@
  */
 import { tx } from "@/platform/i18n";
 import { lazyComponent } from "@/ui";
-import { provideSessionLive, registerEditorKind, type EditorInput } from "@/workbench/contributions";
+import { provideSessionLive, provideSessionNow, registerEditorKind, type EditorInput } from "@/workbench/contributions";
 import { agentIcon, useAgents } from "../store";
 import { LIVE_KIND, type LiveData } from "./model";
+import { sessionWatch } from "./now";
 
 const taskOf = (input: EditorInput) => useAgents.getState().tasks.get((input.data as LiveData).session);
 
 export function activateLive(): () => void {
   const disposers = [
+    provideSessionNow(sessionWatch),
     provideSessionLive({
       Live: lazyComponent(() => import("./Live").then((m) => m.Live)),
       Tile: lazyComponent(() => import("./Tile").then((m) => m.Tile)),

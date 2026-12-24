@@ -3,13 +3,15 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { tx as txNow, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, Health, Message, TalkAbout } from "@/platform/ipc";
 import { tooltipAttrs } from "@/ui";
-import { Dots, mo, MotionGroup } from "@/ui/motion";
+import { mo, MotionGroup } from "@/ui/motion";
 import { RoleFace } from "@/ui/RoleFace";
-import { leadAway } from "../../board/model";
 import { openBox } from "../../place/context";
 import { ContextChip, ContextLine, ContextTag } from "../../shared/ContextChip";
+import { LeadAnswer } from "../../shared/LeadAnswer";
+import { useSending, whileSent } from "../../shared/answering";
 import { oneLine } from "../../shared/message-blocks";
 import { withNames } from "../../shared/names";
+import { PausedMark } from "../../shared/PausedMark";
 import { inOneVoice } from "../../shared/voice";
 import { WriteBox } from "../../shared/WriteBox";
 import { act, useFactory } from "../../store";
@@ -46,11 +48,10 @@ const aboutHealth = (health: Health | null, about: About): TalkAbout => ({
 interface Exchange {
   asked: Message;
   answer: Message | undefined;
-  state: "answered" | "reading" | "held" | "sent";
 }
 
 /** The last thing written from Health, and what became of it. */
-function lastExchange(factory: Pick<FactorySnapshot, "leadTalk" | "members">): Exchange | null {
+function lastExchange(factory: Pick<FactorySnapshot, "leadTalk">): Exchange | null {
   const { leadTalk } = factory;
   const asked = leadTalk.findLast((m) => m.author === "You" && m.about?.place === "health");
   if (!asked) return null;
@@ -58,50 +59,49 @@ function lastExchange(factory: Pick<FactorySnapshot, "leadTalk" | "members">): E
   const answer = leadTalk.findLast(
     (m) => m.author !== "You" && m.author !== "Factory" && (m.replyTo === asked.id || answers.has(m.id)),
   );
-  if (answer) return { asked, answer, state: "answered" };
-  const is = (...states: string[]) => asked.deliveries.some((d) => states.includes(d.state));
-  const held = is("notDelivered") || (leadAway(factory) && is("queued"));
-  return { asked, answer, state: held ? "held" : is("queued", "pickedUp") ? "reading" : "sent" };
+  return { asked, answer };
 }
 
-function LastExchange({ exchange: { asked, answer, state } }: { exchange: Exchange }) {
+function LastExchange({ exchange: { asked, answer }, connected }: { exchange: Exchange; connected: boolean }) {
   const tx = useTx();
   const you = tx`You: ${oneLine(withNames(asked.text))}`;
   const said = answer && oneLine(inOneVoice(answer.text));
   return (
-    <div className={styles.exchange} {...mo(`hy:${asked.id}`, "row", { from: BOX })}>
-      <span
-        className={styles.said}
-        data-mo-words=""
-        {...tooltipAttrs(said ? `${you}\n${tx`Lead: ${said}`}` : you, undefined, true)}
+    <>
+      <div
+        className={styles.exchange}
+        data-waits={!answer || undefined}
+        {...mo(`hy:${asked.id}`, "row", { from: BOX })}
       >
-        {you}
-      </span>
-      {state !== "sent" && <RoleFace role="lead" size={16} />}
-      {answer && said && (
         <span
-          className={styles.answer}
-          data-mo-read=""
-          {...tooltipAttrs(`${you}\n${tx`Lead: ${said}`}`, undefined, true)}
-          {...mo(`ha:${answer.id}`, "say")}
+          className={styles.said}
+          data-mo-words=""
+          {...tooltipAttrs(said ? `${you}\n${tx`Lead: ${said}`}` : you, undefined, true)}
         >
-          {said}
+          {you}
         </span>
+        {answer && <RoleFace role="lead" size={16} />}
+        {answer && said && (
+          <span
+            className={styles.answer}
+            data-mo-read=""
+            {...tooltipAttrs(`${you}\n${tx`Lead: ${said}`}`, undefined, true)}
+            {...mo(`ha:${answer.id}`, "say")}
+          >
+            {said}
+          </span>
+        )}
+        <span className={styles.grow} />
+        <button type="button" className={styles.link} onClick={() => openBox()}>
+          {tx("Open the Conversation")}
+        </button>
+      </div>
+      {!answer && connected && (
+        <div className={styles.waits}>
+          <LeadAnswer message={asked} />
+        </div>
       )}
-      {state === "reading" && (
-        <span className={styles.reading} data-mo-late="">
-          {tx("Lead is reading it")}
-          <Dots />
-        </span>
-      )}
-      {state === "held" && (
-        <span className={styles.held}>{tx("Not delivered yet. It is sent when the Lead answers again.")}</span>
-      )}
-      <span className={styles.grow} />
-      <button type="button" className={styles.link} onClick={() => openBox()}>
-        {tx("Open the Conversation")}
-      </button>
-    </div>
+    </>
   );
 }
 
@@ -119,6 +119,7 @@ function Box({ factory }: { factory: FactorySnapshot }) {
   const [sending, setSending] = useState(false);
   const { connected } = factory.host;
   const exchange = lastExchange(factory);
+  const isSending = useSending((s) => s[BOX] ?? false);
   const ready = connected && draft.trim() !== "" && !sending;
 
   const drop = () => {
@@ -128,7 +129,9 @@ function Box({ factory }: { factory: FactorySnapshot }) {
   const send = async () => {
     if (!ready) return;
     setSending(true);
-    const sent = await act({ type: "askLead", text: draft.trim(), about: aboutHealth(health, about), proof: [] });
+    const sent = await whileSent(BOX, () =>
+      act({ type: "askLead", text: draft.trim(), about: aboutHealth(health, about), proof: [] }),
+    );
     setSending(false);
     if (!sent) return;
     // What was written or chosen meanwhile is the next message.
@@ -146,12 +149,18 @@ function Box({ factory }: { factory: FactorySnapshot }) {
   };
   return (
     <div className={styles.talk}>
-      <MotionGroup when={[exchange?.asked.id, exchange?.answer?.id, exchange?.state, about?.id]}>
+      <MotionGroup when={[exchange?.asked.id, exchange?.answer?.id, isSending, about?.id]}>
         <div className={styles.box} {...mo("hbox", undefined, { size: true })}>
-          <div role="status">
-            {exchange && <LastExchange exchange={exchange} />}
+          <div>
+            {isSending ? (
+              <div className={styles.waits}>
+                <LeadAnswer message={null} soon />
+              </div>
+            ) : (
+              exchange && <LastExchange exchange={exchange} connected={connected} />
+            )}
             {!connected && (
-              <p className={styles.exchange}>
+              <p className={styles.exchange} role="status">
                 <span className={styles.held}>{tx("The factory can't be reached. Your words stay here")}</span>
               </p>
             )}
@@ -175,6 +184,7 @@ function Box({ factory }: { factory: FactorySnapshot }) {
             canSend={ready}
             onSend={() => void send()}
             moName={BOX}
+            start={<PausedMark />}
             top={
               <ContextLine>
                 <ContextTag

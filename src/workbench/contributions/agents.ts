@@ -9,6 +9,7 @@
 import { useMemo, useSyncExternalStore, type ComponentType, type ReactNode, type RefCallback } from "react";
 import { create } from "zustand";
 import type { MenuItem } from "@/ui/Menu";
+import type { StatusKind } from "@/ui/StatusMark";
 import type { EditorInput } from "./editor";
 import { maybeEditorService, toolWindowService } from "./shellServices";
 
@@ -50,6 +51,8 @@ export interface AgentRow {
   badge?: ReactNode;
   /** At the right: how it stands, or since when. */
   end?: string;
+  /** Where the task of the row is, drawn before `end`. `mark` is how its agent is. */
+  state?: { kind: StatusKind; word: string; /** More than the word: that a check failed. */ about?: string };
 }
 
 export interface AgentView {

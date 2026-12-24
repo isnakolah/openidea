@@ -283,36 +283,9 @@
   opacity: 0;
 }
 
-.rows > .changed {
-  margin: 6px 0;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-}
-
-.change {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 6px 8px;
-  border-top: 1px solid var(--border-content);
-  background: var(--bg-feedback-success);
-}
-
-.changed .change {
-  border-radius: 0 0 7px 7px;
-}
-
-.apart {
-  border: 1px solid var(--border-content);
-  border-radius: 8px;
-  margin-bottom: 6px;
-  background: none;
-}
-
-.change > p {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
+/* What the Lead changed, under its task. */
+.decided {
+  padding: 0 8px 4px;
 }
 
 .page b {

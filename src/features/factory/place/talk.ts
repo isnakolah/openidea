@@ -83,9 +83,3 @@ export function passedBy(said: readonly Said[]): ReadonlyMap<string, readonly Pa
   }
   return out;
 }
-
-/** The Lead still has an answer to give. */
-export const awaited = (said: readonly Said[]): boolean =>
-  said.some(
-    (l) => l.kind === "you" && l.message.deliveries.some((d) => d.state === "queued" || d.state === "pickedUp"),
-  );

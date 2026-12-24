@@ -8,6 +8,7 @@ import type {
   FactoryFlowRun,
   FactoryHost,
   FactoryKind,
+  FactoryModels,
   FactoryProject,
   FactoryProofData,
   FactoryReceipt,
@@ -80,6 +81,8 @@ export interface FactoryClient {
   retroMake(fromMs: number | null): Promise<Retro>;
   /** What keeps going wrong and what is done about it; the numbers for each part between two `edges`. */
   health(edges: number[]): Promise<Health>;
+  /** The models the team's agents have with this account; `again` asks the agents anew. */
+  models(again: boolean): Promise<FactoryModels[]>;
   proof(digest: string): Promise<FactoryProofData>;
   /** A recorded run of an API flow, with everything its steps sent and got. */
   flowRun(digest: string): Promise<FactoryFlowRun>;
@@ -194,6 +197,8 @@ const hostClient: FactoryClient = {
   retros: () => call(commands.factoryRetros()),
   retroMake: (fromMs) => call(commands.factoryRetroMake(fromMs)),
   health: (edges) => call(commands.factoryHealth(edges)),
+  models: (again) =>
+    orBefore(call(commands.factoryModels(again)), () => [{ provider: "claude", models: [], failed: true }]),
   proof: (digest) => call(commands.factoryProof(digest)),
   flowRun: (digest) => call(commands.factoryFlowRun(digest)),
   candidateDiff: (task, letter, against) => call(commands.factoryCandidateDiff(task, letter, against)),

@@ -19,6 +19,7 @@ import {
   ToolbarGroupDivider,
   ToolbarGroupName,
   toolbarGroupChevron,
+  StatusMark,
 } from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
 import {
@@ -101,7 +102,7 @@ function Control() {
             aria-label={tx`${needs.length} need you`}
             onClick={() => go(next(needs, picked))}
           >
-            <Icon name="warning" size={14} />
+            <StatusMark kind="needsYou" />
           </button>
         </>
       )}

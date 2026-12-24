@@ -150,7 +150,7 @@ export async function loadTicketFacts(key: string): Promise<void> {
   factsAsked.add(k);
   try {
     const issue = await call(commands.jiraIssue(null, k));
-    setTicketFacts(k, { type: issue.type, status: issue.status?.name ?? null });
+    setTicketFacts(k, { type: issue.type, status: issue.status?.name ?? null, category: issue.status?.category });
   } catch {
     // No site or token, or offline: the details show what else they know.
   }

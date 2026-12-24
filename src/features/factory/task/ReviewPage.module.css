@@ -585,7 +585,7 @@ button.tag:hover {
   box-sizing: border-box;
   width: 10px;
   height: 10px;
-  border: 1.5px dashed var(--warning);
+  border: 1.5px solid var(--warning);
   border-radius: 50%;
 }
 

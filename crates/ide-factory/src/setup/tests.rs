@@ -380,6 +380,28 @@ fn a_half_done_review_continues_after_a_restart() {
 }
 
 #[test]
+fn a_new_team_keeps_to_the_models_of_the_account_and_the_person_has_the_last_word() {
+    let kinds = kinds();
+    let mut r = review(Evidence::default());
+    assert!(!r.know_models(vec![]), "nobody knows");
+    assert!(r.know_models(vec!["claude-opus-5-5".into(), "claude-sonnet-5-5".into()]));
+    r.conclude(&Rules { kinds: &kinds, files: &files });
+    let model = |r: &Review, role: Role| r.setup.team.iter().find(|t| t.role == role).unwrap().model.clone().unwrap();
+    assert_eq!(
+        (model(&r, Role::Lead).as_str(), model(&r, Role::Tester).as_str()),
+        ("claude-opus-5-5", "claude-sonnet-5-5")
+    );
+    let pick = r.setup.model_picks.iter().find(|p| p.role == Role::Lead).unwrap();
+    assert_eq!((pick.wanted.as_str(), pick.why), ("claude-opus-5-6", ModelPickReason::Family));
+
+    let mut team = r.setup.team.clone();
+    team[0].model = Some("claude-sonnet-5-5".into());
+    edit(&mut r, SetupEdit::SetTeam { team });
+    assert_eq!(model(&r, Role::Lead), "claude-sonnet-5-5");
+    assert!(!r.know_models(vec!["claude-opus-5-5".into(), "claude-sonnet-5-5".into()]), "no news");
+}
+
+#[test]
 fn a_skipped_source_leaves_nothing_behind() {
     let mut r = review(Evidence {
         commits: vec![commit("a1", "One", 1.0, &["a/b.ts"])],

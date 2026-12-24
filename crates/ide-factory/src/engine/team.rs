@@ -4,11 +4,14 @@ use super::{Undo, decide, talk, work};
 use crate::change::Change;
 use crate::design;
 use crate::model::*;
+use crate::models;
 use crate::policy::{denied, word};
 use crate::setup::{FIRST_MODELS, SECOND_MODELS, TEAM_EDITION, default_team};
 use crate::state::{EffectKind, State, TaskRecord};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 const ROLES: [Role; 8] = [
     Role::Lead,
@@ -150,11 +153,12 @@ pub(super) fn strong_for(c: &mut Change<'_>, member: &str, task: u32) {
     if lead.provider != tester.provider || lead.model.is_none() {
         return;
     }
-    let (model, effort, usual) = (lead.model.clone(), lead.effort.clone(), tester.model.clone());
-    let Some(m) = c.state.member_mut(member).filter(|m| m.model_reason.is_none()) else { return };
-    m.model = model;
+    let Some(model) = allowed(c.state, lead) else { return };
+    let (effort, before) = (lead.effort.clone(), tester.model.clone());
+    let Some(m) = c.state.member_mut(member).filter(|m| usual(m)) else { return };
+    m.model = Some(model);
     m.effort = effort;
-    m.usual_model = usual;
+    m.usual_model = before;
     m.model_reason = Some("It tries the whole product.".into());
     c.state.book.model_for.insert(member.to_owned(), task);
 }
@@ -200,14 +204,16 @@ pub(super) fn sync(c: &mut Change<'_>) {
             m.tools.clone_from(&setup.tools);
         }
         // A reason is only kept for a model that was chosen for this member.
-        if m.model_reason.is_none() {
+        if usual(m) {
             m.model.clone_from(&setup.model);
             m.effort = effort;
             m.usual_model = None;
+            m.model_reason = None;
         } else {
             m.usual_model.clone_from(&setup.model);
         }
     }
+    keep_to_allowed(c.state);
 }
 
 fn has_requests(state: &State, member: &str) -> bool {
@@ -258,7 +264,20 @@ pub(super) fn set(c: &mut Change<'_>, team: Vec<RoleSetup>) -> IdeResult<()> {
     if setup(&team, Role::Committer).is_some_and(|r| r.count > 1) {
         return Err(IdeError::invalid("There is one Committer: every hand-over goes through it"));
     }
-    c.state.team = team;
+    let waited = waiting_for_model(c.state);
+    // What the person names anew is tried, also when it was refused before.
+    let before = std::mem::replace(&mut c.state.team, team);
+    let names = |r: &RoleSetup, model: &str| r.model.iter().chain(&r.fallback).any(|m| models::same(m, model));
+    let anew = |refused: &RefusedModel| {
+        c.state.team.iter().filter(|r| r.provider == refused.provider && names(r, &refused.model)).any(|r| {
+            let was = setup(&before, r.role).filter(|b| b.provider == r.provider);
+            was.is_none_or(|b| !names(b, &refused.model))
+        })
+    };
+    let kept = c.state.book.refused_models.iter().filter(|r| !anew(r)).cloned().collect();
+    c.state.book.refused_models = kept;
+    sync(c);
+    models_changed(c, waited);
     c.next = Some("Whoever is at work finishes first. New sessions use the new settings.".into());
     Ok(())
 }
@@ -387,6 +406,17 @@ pub(super) fn set_model(
         None => return Err(IdeError::not_found(format!("Nobody is called {member}"))),
     };
     let lead = c.is_lead();
+    let provider = c.state.member(&name).and_then(|m| runs_by(&c.state.team, m.role)).map(|r| r.provider.clone());
+    if let Some(provider) = provider.filter(|p| is_refused(c.state, p, model)) {
+        if lead {
+            return Err(IdeError::unavailable(format!(
+                "{model} is not available for this account. Name another model"
+            )));
+        }
+        let waited = waiting_for_model(c.state);
+        c.state.book.refused_models.retain(|r| r.provider != provider || !models::same(&r.model, model));
+        models_changed(c, waited);
+    }
     let usual = c.state.member(&name).and_then(|m| setup(&c.state.team, m.role)).and_then(|s| s.model.clone());
     let Some(m) = c.state.member_mut(&name) else { return Ok(()) };
     let silent = m.role == Role::Lead && m.state == MemberState::NotAnswering;
@@ -414,6 +444,8 @@ pub(super) fn set_model(
     }
     if silent {
         talk::start_lead_again(c);
+    } else if c.state.member(&name).is_some_and(|m| m.role == Role::Lead) {
+        talk::ask_unanswered(c);
     }
     if lead {
         let now = c.state.member(&name).and_then(|m| m.effort.clone());
@@ -455,6 +487,214 @@ pub(super) fn undo_model(
         again(c, task, member);
         c.touch(task);
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Models the account does not allow
+
+/// Why somebody runs on another model than its role's. Kept as long as the account refuses that one.
+const NOT_ALLOWED: &str = "The usual model is not available for your account.";
+
+/// Whether nobody chose the model of this member: it has its role's, or what stands in for it.
+fn usual(m: &Member) -> bool {
+    m.model_reason.as_deref().is_none_or(|why| why == NOT_ALLOWED)
+}
+
+/// A model an agent was not allowed to use here.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RefusedModel {
+    pub provider: String,
+    pub model: String,
+    pub at_ms: f64,
+}
+
+/// The setup a role runs by: a specialist without one of its own runs like a Builder.
+fn runs_by(team: &[RoleSetup], role: Role) -> Option<&RoleSetup> {
+    let like = || setup(team, Role::Builder).filter(|_| role == Role::Specialist);
+    setup(team, role).or_else(like)
+}
+
+fn refusal<'a>(state: &'a State, provider: &str, model: &str) -> Option<&'a RefusedModel> {
+    state.book.refused_models.iter().find(|r| r.provider == provider && models::same(&r.model, model))
+}
+
+/// Whether the account was refused this model.
+pub fn is_refused(state: &State, provider: &str, model: &str) -> bool {
+    refusal(state, provider, model).is_some()
+}
+
+/// The first model of a role that was not refused.
+fn allowed(state: &State, r: &RoleSetup) -> Option<String> {
+    r.model.iter().chain(&r.fallback).find(|m| !is_refused(state, &r.provider, m)).cloned()
+}
+
+/// A role as the team has it, without the models the account was refused.
+pub fn allowed_setup(state: &State, role: Role) -> Option<RoleSetup> {
+    let mut r = setup(&state.team, role)?.clone();
+    r.model = r.model.filter(|m| !is_refused(state, &r.provider, m));
+    r.fallback.retain(|m| !is_refused(state, &r.provider, m));
+    Some(r)
+}
+
+/// The model `member` waits for: the account was refused every model its role may use. The Committer
+/// never waits: it has the agent's own choice left.
+pub fn waits_for_model(state: &State, member: &str) -> Option<String> {
+    let m = state.member(member).filter(|m| m.state != MemberState::Gone && m.role != Role::Committer)?;
+    let r = runs_by(&state.team, m.role)?;
+    m.model.clone().filter(|model| is_refused(state, &r.provider, model) && allowed(state, r).is_none())
+}
+
+/// Whether nobody of `role` can work before the person chooses another model.
+pub(super) fn role_waits(state: &State, role: Role) -> bool {
+    setup(&state.team, role).is_some_and(|r| {
+        r.model.as_ref().is_some_and(|m| is_refused(state, &r.provider, m)) && allowed(state, r).is_none()
+    })
+}
+
+/// What a start says that did not happen for lack of a model.
+pub fn no_model(model: &str) -> String {
+    format!("Waits for another model: {model} is not available for your account")
+}
+
+/// The roles whose own model was refused, for the board and the Lead's window.
+pub(super) fn model_trouble(state: &State) -> Vec<ModelTrouble> {
+    let there = state.team.iter().filter(|r| r.count > 0);
+    there
+        .filter_map(|r| {
+            let model = r.model.as_ref()?;
+            let since_ms = refusal(state, &r.provider, model)?.at_ms;
+            let own = || (r.role == Role::Committer).then(|| "sonnet".to_owned());
+            Some(ModelTrouble { role: r.role, model: model.clone(), instead: allowed(state, r).or_else(own), since_ms })
+        })
+        .collect()
+}
+
+/// The agent and the model of `member` that `error` says the account may not use. `ran`: the model
+/// its session had, for an error that names none.
+pub fn refused_in(state: &State, member: &str, ran: Option<&str>, error: &str) -> Option<(String, String)> {
+    let m = state.member(member)?;
+    let r = runs_by(&state.team, m.role)?;
+    let ours = m.model.iter().chain(&r.model).chain(&r.fallback).map(String::as_str);
+    let known: Vec<&str> = ran.into_iter().chain(ours).collect();
+    Some((r.provider.clone(), models::refused(error, &known)?))
+}
+
+/// Moves everybody off a model that was refused, and back once it no longer is. Who has no other
+/// model keeps the one of its role and waits.
+fn keep_to_allowed(state: &mut State) {
+    let mut to: BTreeMap<String, (Option<String>, bool)> = BTreeMap::new();
+    for m in state.members.iter().filter(|m| m.state != MemberState::Gone) {
+        let Some(r) = runs_by(&state.team, m.role) else { continue };
+        let moved = m.model_reason.as_deref() == Some(NOT_ALLOWED);
+        let refused = |model: &Option<String>| model.as_ref().is_some_and(|m| is_refused(state, &r.provider, m));
+        if !moved && !refused(&m.model) {
+            continue;
+        }
+        let model = if refused(&r.model) { allowed(state, r).or_else(|| r.model.clone()) } else { r.model.clone() };
+        let other = model != r.model;
+        to.insert(m.name.clone(), (model, other));
+    }
+    for (name, (model, other)) in to {
+        let usual = state.member(&name).and_then(|m| runs_by(&state.team, m.role)).and_then(|r| r.model.clone());
+        let Some(m) = state.member_mut(&name) else { continue };
+        m.model = model;
+        m.usual_model = if other { usual } else { None };
+        m.model_reason = other.then(|| NOT_ALLOWED.to_owned());
+    }
+}
+
+/// Everybody who waits for a model, with the task it has.
+fn waiting_for_model(state: &State) -> Vec<(String, Option<u32>)> {
+    let waits = state.members.iter().filter(|m| waits_for_model(state, &m.name).is_some());
+    waits.map(|m| (m.name.clone(), m.task)).collect()
+}
+
+/// The cards of those who wait for a model say so.
+pub(super) fn note_waiting(c: &mut Change<'_>) {
+    for (name, task) in waiting_for_model(c.state) {
+        if let (Some(task), Some(model)) = (task, waits_for_model(c.state, &name)) {
+            c.state.book.trouble.insert(task, no_model(&model));
+            c.touch(task);
+        }
+    }
+}
+
+/// The account does not allow `model`, as the agent of `member` was told. Nobody is started with it
+/// again. Returns whether `member` has another one; with `go_on` its task then goes on with that.
+/// When somebody is left without any, the person is told once, for the whole team.
+pub fn model_refused(c: &mut Change<'_>, member: &str, model: &str, go_on: bool) -> bool {
+    let provider = c.state.member(member).and_then(|m| runs_by(&c.state.team, m.role)).map(|r| r.provider.clone());
+    let Some(provider) = provider else { return false };
+    let waited = !waiting_for_model(c.state).is_empty();
+    if !is_refused(c.state, &provider, model) {
+        let at_ms = c.now_ms;
+        c.state.book.refused_models.push(RefusedModel { provider, model: model.into(), at_ms });
+    }
+    keep_to_allowed(c.state);
+    note_waiting(c);
+    let waiting = waiting_for_model(c.state);
+    if !waited && let Some((name, _)) = waiting.iter().find(|(name, _)| name == member).or(waiting.first()) {
+        let model = waits_for_model(c.state, name).unwrap_or_default();
+        let role = c.state.member(name).map_or("Lead", |m| word(m.role));
+        c.effect(
+            None,
+            EffectKind::Notify {
+                title: "The team needs another model".into(),
+                text: format!(
+                    "{role}: {model} is not available for your account. Choose another one in Factory › Team."
+                ),
+                decision: None,
+                in_window: true,
+            },
+        );
+    }
+    let left = waits_for_model(c.state, member).is_none();
+    let (role, task) = c.state.member(member).map_or((Role::Lead, None), |m| (m.role, m.task));
+    if !left && task.is_none() {
+        super::not_answering(c, member, &no_model(model));
+    }
+    if left
+        && go_on
+        && role != Role::Lead
+        && let Some(task) = task
+    {
+        again(c, task, member);
+    }
+    left
+}
+
+/// Those who waited for a model and have one now go on where they were.
+fn models_changed(c: &mut Change<'_>, waited: Vec<(String, Option<u32>)>) {
+    keep_to_allowed(c.state);
+    for (name, _) in waited {
+        if waits_for_model(c.state, &name).is_some() {
+            continue;
+        }
+        let Some(m) = c.state.member(&name).filter(|m| m.state != MemberState::Gone) else { continue };
+        let (role, task, silent) = (m.role, m.task, m.state == MemberState::NotAnswering);
+        if let Some(task) = task {
+            c.state.book.trouble.remove(&task);
+            c.touch(task);
+            again(c, task, &name);
+        }
+        if silent && role == Role::Lead {
+            talk::start_lead_again(c);
+        } else if role == Role::Lead {
+            talk::ask_unanswered(c);
+        } else if silent && let Some(m) = c.state.member_mut(&name) {
+            m.state = MemberState::Idle;
+        }
+    }
+    note_waiting(c);
+}
+
+/// The person had the account's models read again: `available` may be tried anew.
+pub fn models_allowed(c: &mut Change<'_>, provider: &str, available: &[String]) {
+    let waited = waiting_for_model(c.state);
+    let there = |r: &RefusedModel| r.provider == provider && available.iter().any(|a| models::same(a, &r.model));
+    c.state.book.refused_models.retain(|r| !there(r));
+    models_changed(c, waited);
 }
 
 /// The task a model was chosen for is over.

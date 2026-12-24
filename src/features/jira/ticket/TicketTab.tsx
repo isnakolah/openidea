@@ -27,11 +27,12 @@ import { executeAction } from "@/platform/actions";
 import { formatPrettyDay } from "@/platform/dateFormat";
 import { tx, useTx } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
+import { jiraStage } from "@/platform/jiraStatus";
 import { openExternalUrl } from "@/platform/openUrl";
 import { reviewerVoteText } from "@/platform/prVotes";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { withoutName } from "@/platform/titles";
-import { Button, IconButton, selectableText } from "@/ui";
+import { Button, IconButton, selectableText, StatusMark } from "@/ui";
 import {
   notifications,
   RenderedDocumentLayers,
@@ -43,7 +44,7 @@ import {
   type EditorInput,
   type TicketSession,
 } from "@/workbench/contributions";
-import { isIssueKey, keyed, OPEN_TICKET_ACTION, statusTone } from "./ticketData";
+import { isIssueKey, keyed, OPEN_TICKET_ACTION } from "./ticketData";
 import {
   blockTexts,
   changedBlocks,
@@ -109,7 +110,11 @@ function useTicketFile(key: string | null) {
       show(f.text);
       setError(null);
       setTicketSummary(key, f.issue.summary);
-      setTicketFacts(key, { type: f.issue.type, status: f.issue.status?.name ?? null });
+      setTicketFacts(key, {
+        type: f.issue.type,
+        status: f.issue.status?.name ?? null,
+        category: f.issue.status?.category,
+      });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -510,10 +515,15 @@ export function TicketTab({ input }: { input: EditorInput }) {
                 {lane.map((s) => (
                   <li
                     key={s.name}
-                    className={clsx(styles.laneStep, s.current && styles.laneCurrent, styles[statusTone(s.name)])}
+                    className={clsx(styles.laneStep, s.current && styles.laneCurrent)}
                     aria-current={s.current ? "step" : undefined}
                   >
-                    {s.name}
+                    <StatusMark
+                      kind={jiraStage(s.current && issue.status ? issue.status : { name: s.name })}
+                      label={s.name}
+                      tip={t`${s.name} in Jira`}
+                      look={s.current ? undefined : "past"}
+                    />
                   </li>
                 ))}
               </ol>

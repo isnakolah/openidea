@@ -1,0 +1,68 @@
+/* A row for what happens and a row for the words that come: its height is the same in every state. */
+.answer {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  height: 24px;
+  --icon-color: var(--warning);
+}
+
+.line > svg {
+  flex: none;
+}
+
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line > time {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-0-5);
+  margin-inline-start: auto;
+  --icon-color: currentColor;
+}
+
+.more {
+  height: 18px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more[data-tone="why"] {
+  color: var(--fg-secondary);
+}
+
+/* Beside a message box while the factory is paused */
+.paused {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  height: 24px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}

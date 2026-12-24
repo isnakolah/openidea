@@ -91,6 +91,7 @@ const {
   installHibernationGuard,
   installLaunchHandling,
   openFiles,
+  openMadeProject,
   openPaths,
   openLightEditFileAsProject,
   openProjectWithPolicy,
@@ -180,6 +181,50 @@ beforeEach(() => {
   diffs.length = 0;
   activePath = null;
   useProject.setState({ project: null, lightEdit: false, settings: null, opening: false, openingPath: null } as never);
+});
+
+describe("openMadeProject", () => {
+  it("opens in a window without a project, and says why when it can't", async () => {
+    windowOpenProject.mockResolvedValue(ok({ kind: "current" }));
+    await openMadeProject("/p/new");
+    expect(openProject).toHaveBeenCalledWith("/p/new");
+    expect(ask).not.toHaveBeenCalled();
+    useProject.setState({ project: null } as never);
+    openProject.mockRejectedValueOnce(new Error("The disk is gone"));
+    await expect(openMadeProject("/p/new")).rejects.toThrow("The disk is gone");
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("asks where to open beside a project, without attaching, and is cancelled there", async () => {
+    useProject.setState(projectState("/p/orders") as never);
+    vi.mocked(ask).mockResolvedValueOnce({ button: "cancel", checked: false });
+    await expect(openMadeProject("/p/new")).rejects.toMatchObject({ kind: "cancelled" });
+    const ids = vi.mocked(ask).mock.calls[0]![0].buttons!.map((b) => b.id);
+    expect(ids).toEqual(["cancel", "tab", "new", "same"]);
+    vi.mocked(ask).mockResolvedValueOnce({ button: "new", checked: false });
+    windowOpenProject.mockResolvedValue(ok({ kind: "opened", label: "project-1" }));
+    await openMadeProject("/p/new");
+    expect(windowOpenProject).toHaveBeenCalledWith("/p/new", true, [], false);
+    expect(openProject).not.toHaveBeenCalled();
+  });
+});
+
+describe("openMadeProject on a server", () => {
+  it("connects this window to the folder, or opens a window there, never attaching", async () => {
+    const target = { kind: "ssh", config: "build" } as const;
+    useProject.setState(projectState("/srv/orders") as never);
+    windowOpenRemote.mockReset().mockResolvedValue(ok({ kind: "current" }));
+    vi.mocked(ask).mockResolvedValueOnce({ button: "same", checked: false });
+    await openMadeProject("/srv/new", target);
+    expect(vi.mocked(ask).mock.calls[0]![0].buttons!.map((b) => b.id)).toEqual(["cancel", "tab", "new", "same"]);
+    expect(connectRemote).toHaveBeenCalledWith(target, "/srv/new");
+    vi.mocked(ask).mockResolvedValueOnce({ button: "new", checked: false });
+    await openMadeProject("/srv/new", target);
+    expect(windowOpenRemote).toHaveBeenLastCalledWith(target, "/srv/new", true, false);
+    vi.mocked(ask).mockResolvedValueOnce({ button: "cancel", checked: false });
+    await expect(openMadeProject("/srv/new", target)).rejects.toMatchObject({ kind: "cancelled" });
+    expect(windowOpenProject).not.toHaveBeenCalled();
+  });
 });
 
 describe("openProjectInWindow", () => {

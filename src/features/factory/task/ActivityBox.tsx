@@ -26,6 +26,7 @@ import { authorOf, postDraft, postNow, refOf } from "../shared/comments";
 import { now } from "../shared/format";
 import { calledIn, mentionsOf } from "../shared/mentions";
 import { nameOf, taskTitle } from "../shared/names";
+import { PausedMark } from "../shared/PausedMark";
 import { uncover } from "../shared/reveal";
 import { useSendKey } from "../shared/sendKey";
 import { ticketOf } from "../shared/ticketSummary";
@@ -625,9 +626,12 @@ function Box({
           moName="chat"
           top={attached && <AttachedRow what={attached} onDrop={drop} />}
           start={
-            places.length > 1 && (
-              <Pills to={to} all={places} ticket={ref} onPick={(next) => setActivity(key, { to: next })} />
-            )
+            <>
+              {places.length > 1 && (
+                <Pills to={to} all={places} ticket={ref} onPick={(next) => setActivity(key, { to: next })} />
+              )}
+              {team && <PausedMark />}
+            </>
           }
           area={{
             "aria-autocomplete": "list",

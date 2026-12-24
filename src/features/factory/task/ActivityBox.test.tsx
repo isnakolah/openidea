@@ -203,7 +203,7 @@ describe("asking the team", () => {
     expect(box()).toHaveValue("");
     expect(chat()).toHaveTextContent("Can we?");
     expect(chat()).toHaveTextContent("Ida Holm: Can the message tell guests when the shop opens again?");
-    expect(chat()).toHaveTextContent("Leadis writing");
+    expect(chat()).toHaveTextContent("The Lead is reading…");
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "askInTask",
@@ -218,7 +218,7 @@ describe("asking the team", () => {
       }),
     );
     await waitFor(() => expect(chat()).toHaveTextContent("Yes, in the refusal itself."));
-    expect(chat()).not.toHaveTextContent("is writing");
+    expect(chat()).not.toHaveTextContent("The Lead is reading…");
     await click(button("Close"));
     expect(screen.queryByRole("log")).toBeNull();
     expect(box()).toHaveFocus();

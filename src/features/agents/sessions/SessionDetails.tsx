@@ -6,17 +6,25 @@
  */
 import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
 import type { AgentConfigOption, AgentEntry, AgentProvider, AgentTask, AgentWorkStatus, PrRef } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { useT, useTx, type tx as Tx } from "@/platform/i18n";
+import { jiraStage } from "@/platform/jiraStatus";
 import { formatBinding, hostBinding } from "@/platform/keymap";
 import { openExternalUrl } from "@/platform/openUrl";
 import { reviewerVoteText } from "@/platform/prVotes";
 import { basename, useProject } from "@/platform/project";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { withoutName } from "@/platform/titles";
-import { Button, Spinner } from "@/ui";
-import { LOAD_TICKET_FACTS_ACTION, prReplyDraftKey, usePrReplyDrafts, useTicketFacts } from "@/workbench/contributions";
+import { Button, Spinner, StatusMark } from "@/ui";
+import {
+  LOAD_TICKET_FACTS_ACTION,
+  prReplyDraftKey,
+  usePrReplyDrafts,
+  useTicketFacts,
+  type TicketFacts,
+} from "@/workbench/contributions";
 import { currentStep, turnStartedMs } from "../agentWidget";
 import { emptyDraft } from "../composerModel";
 import { Markdown } from "../Markdown";
@@ -36,7 +44,6 @@ import {
   stageProgress,
   stageTone,
   ticketCardFacts,
-  ticketFactsText,
   ticketOf,
   ticketUrl,
 } from "./workflowModel";
@@ -478,20 +485,17 @@ function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null 
   const key = ticketOf(task) ?? fromItem?.key ?? null;
   const url = key ? (fromItem?.url ?? ticketUrl(baseUrl, key)) : null;
   // `Story · Jira: Review`: from the session's ticket card, else what the Jira feature read.
-  const cardFacts = useAgents((s) => {
-    const f = ticketCardFacts(s.entries.get(task.id), key);
-    return f ? ticketFactsText(f) : null;
-  });
+  const cardFacts = useAgents(useShallow((s) => ticketCardFacts(s.entries.get(task.id), key)));
   const cachedFacts = useTicketFacts((s) => (key ? s.byKey.get(key) : undefined));
-  const factsText = cardFacts || (cachedFacts ? ticketFactsText(cachedFacts) : null);
-  const known = !!cardFacts || !!cachedFacts;
+  const facts: TicketFacts | undefined = cardFacts ?? cachedFacts;
+  const known = !!facts;
   useEffect(() => {
     // Read from Jira once, only when nothing the IDE has names the type and status.
     if (key && !known) void executeAction(LOAD_TICKET_FACTS_ACTION, { key });
   }, [key, known]);
-  const about = factsText
-    ? [factsText]
-    : fromItem && [withoutName(fromItem.key, fromItem.title), fromItem.state].filter(Boolean);
+  const named = !!(facts?.type || facts?.status);
+  const about = named ? facts?.type : fromItem && withoutName(fromItem.key, fromItem.title);
+  const status = named ? facts?.status : fromItem?.state;
   const pr = task.workflow?.pr ?? null;
   const threads = usePrThreadsOf(pr);
   const votes = usePrVotesOf(pr);
@@ -519,7 +523,18 @@ function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null 
         ) : (
           tx("None")
         )}
-        {about && about.length > 0 && <span className={styles.factMuted}> · {about.join(" · ")}</span>}
+        {about && <span className={styles.factMuted}> · {about}</span>}
+        {status && (
+          <span className={styles.factMuted}>
+            {" · "}
+            <StatusMark
+              kind={jiraStage({ name: status, category: named ? facts?.category : null })}
+              label={named ? tx`Jira: ${status}` : status}
+              size={12}
+              className={styles.factStatus}
+            />
+          </span>
+        )}
       </span>
       {pr && (
         <>

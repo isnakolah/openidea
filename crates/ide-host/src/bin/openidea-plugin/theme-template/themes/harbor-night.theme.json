@@ -65,6 +65,8 @@
     "--db-connected": "#2fe02f",
     "--db-connected-ring": "#1d6b1d",
     "--info": "#4fb0d0",
+    "--status-testing": "#3bb0ba",
+    "--status-review": "#b78cf2",
 
     // Vcs
     "--vcs-modified": "#82ede6",

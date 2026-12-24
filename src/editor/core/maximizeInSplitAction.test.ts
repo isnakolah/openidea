@@ -102,6 +102,8 @@ describe("Window › Editor Tabs › Maximize Editor / Normalize Splits", () => 
   it("grows the group in every split around it and normalizes all of them, three-way splits included", async () => {
     useTabs.setState({
       ...initialTabsState(),
+      panes: Object.fromEntries(["a", "b", "c", "d"].map((id) => [id, { id, tabs: [], active: null, mru: [] }])),
+      activePane: "a",
       layout: {
         kind: "split",
         id: "outer",

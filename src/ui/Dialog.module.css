@@ -232,6 +232,12 @@
   gap: var(--space-3);
   margin-left: auto;
 }
+.busy {
+  display: inline-flex;
+}
+.busy svg {
+  color: currentColor;
+}
 /* macOS round help button. */
 .help {
   flex: none;

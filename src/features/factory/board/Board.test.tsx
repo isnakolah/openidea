@@ -254,8 +254,10 @@ it("tells the number of comments and the status of a ticket apart in Chinese", a
     const at = within(card(62).parentElement!);
     const { mirror } = main.cards.find((c) => c.id === 62)!;
     expect(at.getByRole("button", { name: "Jira 中有 1 条评论" })).toBeTruthy();
-    expect(at.getByText(mirror!.status).parentElement!.dataset.tooltip).toContain(mirror!.status);
-    expect(at.getByText(mirror!.status).parentElement!.dataset.tooltip).not.toContain("评论");
+    expect(at.getByText(mirror!.status).closest<HTMLElement>("[data-tooltip]")!.dataset.tooltip).toContain(
+      mirror!.status,
+    );
+    expect(at.getByText(mirror!.status).closest<HTMLElement>("[data-tooltip]")!.dataset.tooltip).not.toContain("评论");
   } finally {
     await setLocale("en");
   }

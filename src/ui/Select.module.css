@@ -145,6 +145,12 @@
   white-space: nowrap;
   color: var(--fg-muted);
 }
+/* A long summary is cut before the status, which keeps the right edge. */
+.status {
+  flex: none;
+  max-width: 40%;
+  margin-inline-start: auto;
+}
 /* Reserve the same space for each label; cap long labels on narrow popups. */
 .alignedLabel {
   flex: 0 0 min(var(--select-label-width, 0px), 70%);

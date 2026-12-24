@@ -28,7 +28,7 @@ import { memberWord } from "../shared/mentions";
 import { withNames, withoutName } from "../shared/names";
 import { NeedsBadge } from "../shared/NeedsBadge";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
-import { StatusGlyph } from "../shared/StatusChip";
+import { TaskStatus } from "../shared/TaskStatus";
 import { WriteBox } from "../shared/WriteBox";
 import { LinkedText } from "../shared/ui";
 import { act, useFactory } from "../store";
@@ -399,9 +399,12 @@ function Item({
   const about = toggle && <AskAbout name={name} asked={asked} className={styles.spark} onClick={toggle} />;
   return (
     <li data-task={task} className={clsx(styles.item, asked && styles.asked)}>
-      <span className={clsx(styles.glyph, waits ? styles.waits : item.place === "sentBack" && styles.failed)}>
-        <StatusGlyph state={item.state} size={12} />
-      </span>
+      <TaskStatus
+        state={waits ? "needsYou" : item.state}
+        failed={!waits && item.place === "sentBack"}
+        iconOnly
+        className={styles.glyph}
+      />
       <div className={styles.body}>
         <div className={styles.line}>
           <button

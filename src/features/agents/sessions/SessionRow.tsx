@@ -9,7 +9,7 @@ import type { PrRef, SessionTag } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { withoutName } from "@/platform/titles";
-import { Icon, Spinner, tooltipAttrs } from "@/ui";
+import { Icon, Spinner, tooltipAttrs, StatusMark } from "@/ui";
 import { useBrowserActivity, type BrowserActivity } from "@/workbench/contributions";
 import { age, taskAttentionTone, taskStatusLabel } from "../model";
 import type { RowKind, SessionRow } from "./sessionsModel";
@@ -37,9 +37,10 @@ const CHIP_LABEL = {
 } as const;
 
 export function StateMark({ kind }: { kind: RowKind }) {
+  const tx = useTx();
   switch (kind) {
     case "waiting":
-      return <span className={styles.markWaiting} aria-hidden="true" />;
+      return <StatusMark kind="needsYou" label={tx("Needs you")} iconOnly />;
     case "failed":
       return <Icon name="error" size={14} />;
     case "running":

@@ -2,10 +2,10 @@ import clsx from "clsx";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import type { Decision, TaskCard } from "@/platform/ipc";
-import { Icon, registerDropTarget, tooltipAttrs } from "@/ui";
+import { Icon, registerDropTarget, StatusMark, tooltipAttrs } from "@/ui";
 import { CountText, mo } from "@/ui/motion";
 import type { CardMark } from "../setup/plan/foundCard";
-import { StatusGlyph } from "../shared/StatusChip";
+import { kindOf } from "../shared/TaskStatus";
 import { Card } from "./Card";
 import { dropIndex, isMovable, isNewlyDone, type Holder, type Lane as LaneModel } from "./model";
 import { keepScroll, keptScroll } from "./view";
@@ -128,7 +128,7 @@ export function Lane(props: LaneProps) {
   return (
     <section className={styles.lane} aria-labelledby={heading} data-lane={state}>
       <header className={styles.laneHead}>
-        <StatusGlyph state={state} />
+        <StatusMark kind={kindOf(state)} />
         <h2 id={heading}>{title}</h2>
         {count !== null && (
           <span

@@ -374,8 +374,17 @@ impl World {
         let places = bench.places.clone();
         drop(bench);
         let paths = FactoryPaths { root: places.root.clone(), data: places.data.clone() };
-        let factory = Factory::open(paths).await.unwrap().expect("the record is on the disk");
-        assert!(factory.is_writer().await, "nobody holds the old one any more");
+        // The loops of a host that was shut hold the old one until they notice.
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let factory = loop {
+            let factory = Factory::open(paths.clone()).await.unwrap().expect("the record is on the disk");
+            if factory.is_writer().await {
+                break factory;
+            }
+            assert!(std::time::Instant::now() < until, "nobody holds the old one any more");
+            drop(factory);
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        };
         let whose = whose(&by_hand, &known);
         let bench = Bench { factory, places, ask: ask.clone(), whose, watch: Arc::new(|_| Ok(())) };
         Self { _dir, bench, ask, at, task, by_hand, known }

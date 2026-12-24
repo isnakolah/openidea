@@ -608,6 +608,29 @@ export function removePane(s: TabsState, paneId: string): TabsState {
   return { ...s, layout, panes, activePane };
 }
 
+/**
+ * `s` with a layout that shows its groups and an active one among them: whatever went wrong, tabs have
+ * a place to open in. The same object where that is so already.
+ */
+export function withGroup(s: TabsState): TabsState {
+  const ids = paneIds(s);
+  const there = ids.filter((id) => s.panes[id]);
+  if (there.length === ids.length && there.includes(s.activePane)) return s;
+  if (!there.length) {
+    // Tabs of groups the layout lost come back in one.
+    const tabs = Object.values(s.panes).flatMap((p) => p.tabs);
+    const empty = initialTabsState();
+    const active = tabs[0]?.id ?? null;
+    return {
+      ...empty,
+      panes: { [empty.activePane]: { id: empty.activePane, tabs, active, mru: tabs.map((t) => t.id) } },
+      closed: s.closed,
+    };
+  }
+  const layout = mapLayout(s.layout, (n) => (n.kind === "pane" && !s.panes[n.paneId] ? null : n))!;
+  return { ...s, layout, activePane: there.includes(s.activePane) ? s.activePane : there[0]! };
+}
+
 /** Flips the split that directly holds `paneId` between side by side and stacked. */
 export function changeSplitOrientation(s: TabsState, paneId: string): TabsState {
   let changed = false;

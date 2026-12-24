@@ -30,6 +30,7 @@ import {
   isPopupOpen,
   lockDragCursor,
   selectableText,
+  StatusMark,
 } from "@/ui";
 import {
   describeTrigger,
@@ -49,11 +50,12 @@ export const MIN_DRAWER_WIDTH = 380;
 export const MAX_DRAWER_WIDTH = 720;
 
 export function RunStatusGlyph({ status }: { status: AutomationRun_Serialize["status"] }) {
+  const tx = useTx();
   switch (status) {
     case "running":
       return <Spinner size={13} />;
     case "needsInput":
-      return <Icon name="warning" size={14} label="Needs input" />;
+      return <StatusMark kind="needsYou" label={tx("Needs input")} iconOnly />;
     case "completed":
       return <Icon name="check" size={14} label="Completed" />;
     case "failed":

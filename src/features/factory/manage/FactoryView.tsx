@@ -3,6 +3,7 @@ import clsx from "clsx";
 import {
   createContext,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -14,6 +15,7 @@ import { create } from "zustand";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { CountText, Icon, IconButton, mo, MotionGroup, tooltipAttrs } from "@/ui";
+import { refusedIn, useModels, wantModels } from "../shared/models";
 import { FactoryRow } from "../shared/ui";
 import { useFactory } from "../store";
 import { changedSections, useDrafts } from "./drafts";
@@ -69,6 +71,8 @@ function useRail() {
 function SectionList({ factory, section, rail }: { factory: FactorySnapshot; section: SectionId; rail: boolean }) {
   const tx = useTx();
   const views = useViews();
+  // The team's entry warns by it.
+  useModels();
   const list = useRef<HTMLElement>(null);
   const changed = useDrafts((drafts) => changedSections(drafts).join());
   const move = (e: KeyboardEvent) => {
@@ -133,6 +137,11 @@ function Sections({ factory }: { factory: FactorySnapshot }) {
   const [view, rail] = useRail();
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const runsHere = factory.external !== "inspect";
+  const refused = refusedIn(factory);
+  useEffect(() => {
+    if (runsHere) wantModels(refused);
+  }, [runsHere, refused]);
   useLayoutEffect(() => {
     // A section that was asked for one of its parts goes there by itself.
     if (scroller.current && !useSection.getState().part) scroller.current.scrollTop = 0;

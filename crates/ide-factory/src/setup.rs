@@ -14,6 +14,7 @@ pub use board::REPAIR;
 pub use evidence::*;
 
 use crate::model::*;
+use crate::models;
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
 use serde::{Deserialize, Serialize};
@@ -60,6 +61,9 @@ pub struct Review {
     /// Followed files the person left out, kept whole.
     #[serde(default)]
     unfollowed: Vec<FollowedFile>,
+    /// The models of the default team's agent this account has; empty while nobody knows.
+    #[serde(default)]
+    models: Vec<String>,
     #[serde(default)]
     edition: u32,
 }
@@ -189,6 +193,7 @@ impl Review {
                 accepted_ms: None,
                 progress: None,
                 share: None,
+                model_picks: Vec::new(),
             },
             evidence: Evidence::default(),
             edits,
@@ -198,6 +203,7 @@ impl Review {
             planned: Vec::new(),
             aliases: BTreeMap::new(),
             unfollowed: Vec::new(),
+            models: Vec::new(),
             edition: EDITION,
         })
     }
@@ -274,6 +280,16 @@ impl Review {
         std::fs::rename(&next, file).map_err(io)
     }
 
+    /// Takes note of the models the account has; the default team keeps to them once it is concluded
+    /// again. What the person set themselves stays. Returns whether that is news.
+    pub fn know_models(&mut self, models: Vec<String>) -> bool {
+        let news = !models.is_empty() && self.models != models;
+        if news {
+            self.models = models;
+        }
+        news
+    }
+
     pub fn source(&mut self, id: &str) -> Option<&mut Source> {
         self.setup.sources.iter_mut().find(|s| s.id == id)
     }
@@ -335,6 +351,7 @@ impl Review {
         setup.delegation = default_delegation("", branch, &e.project);
         setup.limits = default_limits(&self.machine);
         setup.team = default_team();
+        setup.model_picks = models::fit(&mut setup.team, TEAM_AGENT, &self.models);
 
         if let Some(facts) = &mut setup.facts {
             if !e.commits.is_empty() {
@@ -1060,7 +1077,10 @@ pub(crate) const FIRST_MODELS: [(Role, &str); 3] =
 /// What changed with the second edition: the Reviewer got the strongest model.
 pub(crate) const SECOND_MODELS: [(Role, &str); 1] = [(Role::Reviewer, "claude-sonnet-5-6")];
 
-/// The team a new factory starts with.
+/// The agent everybody in [`default_team`] is.
+pub const TEAM_AGENT: &str = "claude";
+
+/// The team a new factory starts with, as far as the account has its models: see [`models::fit`].
 pub fn default_team() -> Vec<RoleSetup> {
     let role = |role,
                 count,
@@ -1071,7 +1091,7 @@ pub fn default_team() -> Vec<RoleSetup> {
                 tools: &[&str]| RoleSetup {
         role,
         count,
-        provider: "claude".into(),
+        provider: TEAM_AGENT.into(),
         model: Some(model.into()),
         effort: effort.map(Into::into),
         fallback: fallback.iter().map(|f| (*f).into()).collect(),

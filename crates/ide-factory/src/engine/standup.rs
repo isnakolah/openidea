@@ -61,7 +61,7 @@ pub(super) fn refresh(c: &mut Change<'_>, range: StandupRange) -> IdeResult<()> 
     if writing {
         return Ok(());
     }
-    let message = talk::tell_lead(c, None, "The person wants the standup written again.");
+    let message = talk::wish(c, None, "The person wants the standup written again.");
     standup::today(c.state, now, None).asked.push(Asked { message, task: None, section: None, question: None });
     Ok(())
 }

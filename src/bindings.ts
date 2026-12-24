@@ -327,7 +327,7 @@ export const commands = {
 	 */
 	agentPrepareSwitch: () => typedError<null, IdeError>(__TAURI_INVOKE("agent_prepare_switch")),
 	/**  Probes Copilot's model catalog for a staged GitHub account without persisting until Apply. */
-	agentPreviewCopilotModels: (account: string, model: string | null) => typedError<AgentModelCatalog, IdeError>(__TAURI_INVOKE("agent_preview_copilot_models", { account, model })),
+	agentPreviewCopilotModels: (account: string, model: string | null) => typedError<AgentModelCatalog_Serialize, IdeError>(__TAURI_INVOKE("agent_preview_copilot_models", { account, model })),
 	/**
 	 *  What the agent reports about itself when it starts (no session: no MCP servers, hooks
 	 *  or sign-in run). Remembered until `refresh`.
@@ -352,7 +352,7 @@ export const commands = {
 	 *  Reads provider config and resolves the agent executable on PATH, so it runs on the
 	 *  blocking pool.
 	 */
-	agentRefreshModels: (provider: string, force: boolean, model: string | null) => typedError<AgentModelCatalog, IdeError>(__TAURI_INVOKE("agent_refresh_models", { provider, force, model })),
+	agentRefreshModels: (provider: string, force: boolean, model: string | null) => typedError<AgentModelCatalog_Serialize, IdeError>(__TAURI_INVOKE("agent_refresh_models", { provider, force, model })),
 	/**  Refresh the subscription windows of a connected agent session. */
 	agentRefreshUsageLimits: (task: string) => typedError<null, IdeError>(__TAURI_INVOKE("agent_refresh_usage_limits", { task })),
 	/**
@@ -1484,6 +1484,16 @@ export const commands = {
 	/**  Whether a factory that was turned off can go on here. */
 	factoryKept: () => typedError<boolean, IdeError>(__TAURI_INVOKE("factory_kept")),
 	factoryKinds: () => typedError<FactoryKind[], IdeError>(__TAURI_INVOKE("factory_kinds")),
+	/**
+	 *  The models the agents of the team offer with this account, by what the agents say themselves: one that was not asked
+	 *  lately is started once without a prompt. `again` asks anew.
+	 */
+	factoryModels: (again: boolean) => typedError<FactoryModels[], IdeError>(__TAURI_INVOKE("factory_models", { again })),
+	/**
+	 *  Makes the folder of a new project a repository with an empty first commit, before a window opens it. Asked again it
+	 *  changes nothing.
+	 */
+	factoryNewRepository: (root: string) => typedError<null, IdeError>(__TAURI_INVOKE("factory_new_repository", { root })),
 	factoryProjects: () => typedError<FactoryProject[], IdeError>(__TAURI_INVOKE("factory_projects")),
 	factoryProof: (digest: string) => typedError<FactoryProofData, IdeError>(__TAURI_INVOKE("factory_proof", { digest })),
 	/**
@@ -1552,6 +1562,8 @@ export const commands = {
 	progress?: string | null,
 	/**  0–1 of the reading. */
 	share?: number | null,
+	/**  Roles that got another model than usual, as far as the account's models are known. */
+	modelPicks?: ModelPick[],
 } | null, IdeError>(__TAURI_INVOKE("factory_setup")),
 	/**
 	 *  Says something to the Lead about the plan. Answers at once; what the Lead says arrives with the
@@ -1635,6 +1647,8 @@ export const commands = {
 	startedMs: number | null,
 	/**  Nothing is finished and nothing left the project yet. */
 	startCanBeUndone: boolean,
+	/**  Roles whose model the account does not allow, in the team's order. */
+	modelTrouble: ModelTrouble[],
 } | null, IdeError>(__TAURI_INVOKE("factory_snapshot")),
 	/**  The standup of today, or of an earlier day (`2026-12-22`) as it last was. */
 	factoryStandup: (range: StandupRange, day: string | null) => typedError<Standup, IdeError>(__TAURI_INVOKE("factory_standup", { range, day })),
@@ -5595,7 +5609,10 @@ export type AgentConfigChoice = {
 };
 
 /**  A session setting: an ACP select or boolean config option, or the older `modes` / `models`. */
-export type AgentConfigOption = {
+export type AgentConfigOption = AgentConfigOption_Serialize | AgentConfigOption_Deserialize;
+
+/**  A session setting: an ACP select or boolean config option, or the older `modes` / `models`. */
+export type AgentConfigOption_Deserialize = {
 	id: string,
 	name: string,
 	description: string | null,
@@ -5604,7 +5621,26 @@ export type AgentConfigOption = {
 	current: string | null,
 	/**  Initial default value reported by the agent, preserved across session updates for Reset. */
 	defaultValue?: string | null,
-	values: AgentConfigValue[],
+	values: AgentConfigValue_Deserialize[],
+	via: AgentConfigVia,
+	/**
+	 *  An ACP `type: "boolean"` option: `values` are its two states (`"false"`, `"true"`) and
+	 *  the setter sends a JSON bool rather than a string.
+	 */
+	boolean?: boolean | null,
+};
+
+/**  A session setting: an ACP select or boolean config option, or the older `modes` / `models`. */
+export type AgentConfigOption_Serialize = {
+	id: string,
+	name: string,
+	description: string | null,
+	/**  ACP category: `model`, `mode`, `thought_level`, or agent-specific. */
+	category: string | null,
+	current: string | null,
+	/**  Initial default value reported by the agent, preserved across session updates for Reset. */
+	defaultValue?: string | null,
+	values: AgentConfigValue_Serialize[],
 	via: AgentConfigVia,
 	/**
 	 *  An ACP `type: "boolean"` option: `values` are its two states (`"false"`, `"true"`) and
@@ -5614,7 +5650,10 @@ export type AgentConfigOption = {
 };
 
 /**  One value of a select-type session setting. */
-export type AgentConfigValue = {
+export type AgentConfigValue = AgentConfigValue_Serialize | AgentConfigValue_Deserialize;
+
+/**  One value of a select-type session setting. */
+export type AgentConfigValue_Deserialize = {
 	value: string,
 	name: string,
 	description: string | null,
@@ -5624,6 +5663,23 @@ export type AgentConfigValue = {
 	usageMultiplier?: string | null,
 	/**  Detailed per-tier token pricing from `_meta.pricing` when available. */
 	pricing?: AgentModelPricing | null,
+	/**  The full id of the model a short name such as `opus` stands for, when the agent says it. */
+	resolved?: string | null,
+};
+
+/**  One value of a select-type session setting. */
+export type AgentConfigValue_Serialize = {
+	value: string,
+	name: string,
+	description: string | null,
+	/**  Relative cost category from ACP `_meta` (`copilotPriceCategory`, e.g. `low`, `medium`, `high`, `very_high`). */
+	costCategory?: string | null,
+	/**  Usage multiplier from ACP `_meta` (`copilotUsage`, e.g. `1x`, `0x`, `3x`). */
+	usageMultiplier?: string | null,
+	/**  Detailed per-tier token pricing from `_meta.pricing` when available. */
+	pricing?: AgentModelPricing | null,
+	/**  The full id of the model a short name such as `opus` stands for, when the agent says it. */
+	resolved?: string | null,
 };
 
 /**  How a setting is changed. */
@@ -5813,7 +5869,7 @@ export type AgentEvent_Deserialize = ({ type: "taskOrganization"; revision: numb
 /**  An agent reported the usage limits of its account (shared by every task of `provider`). */
 ({ type: "limits"; provider: string; task?: string | null; model?: string | null; limits: AgentLimit[]; plan?: string | null }) & { catalog?: never; description?: never; entry?: never; eventId?: never; from?: never; id?: never; index?: never; length?: never; organization?: never; post?: never; reason?: never; revision?: never; session?: never; severity?: never; stats?: never; subagent?: never; swarm?: never; text?: never; title?: never } | 
 /**  A model lookup started or completed, including unsuccessful lookups. */
-({ type: "modelCatalog"; catalog: AgentModelCatalog }) & { description?: never; entry?: never; eventId?: never; from?: never; id?: never; index?: never; length?: never; limits?: never; model?: never; organization?: never; plan?: never; post?: never; provider?: never; reason?: never; revision?: never; session?: never; severity?: never; stats?: never; subagent?: never; swarm?: never; task?: never; text?: never; title?: never } | 
+({ type: "modelCatalog"; catalog: AgentModelCatalog_Deserialize }) & { description?: never; entry?: never; eventId?: never; from?: never; id?: never; index?: never; length?: never; limits?: never; model?: never; organization?: never; plan?: never; post?: never; provider?: never; reason?: never; revision?: never; session?: never; severity?: never; stats?: never; subagent?: never; swarm?: never; task?: never; text?: never; title?: never } | 
 /**  The installed or configured agent providers changed. */
 ({ type: "providers" }) & { catalog?: never; description?: never; entry?: never; eventId?: never; from?: never; id?: never; index?: never; length?: never; limits?: never; model?: never; organization?: never; plan?: never; post?: never; provider?: never; reason?: never; revision?: never; session?: never; severity?: never; stats?: never; subagent?: never; swarm?: never; task?: never; text?: never; title?: never } | 
 /**  A swarm was created or its roster, plan or state changed. */
@@ -5855,7 +5911,7 @@ export type AgentEvent_Serialize = ({ type: "taskOrganization"; revision: number
 /**  An agent reported the usage limits of its account (shared by every task of `provider`). */
 ({ type: "limits"; provider: string; task?: string | null; model?: string | null; limits: AgentLimit[]; plan?: string | null }) & { catalog?: never; description?: never; entry?: never; eventId?: never; from?: never; id?: never; index?: never; length?: never; organization?: never; post?: never; reason?: never; revision?: never; session?: never; severity?: never; stats?: never; subagent?: never; swarm?: never; text?: never; title?: never } | 
 /**  A model lookup started or completed, including unsuccessful lookups. */
-({ type: "modelCatalog"; catalog: AgentModelCatalog }) & { description?: never; entry?: never; eventId?: never; from?: never; id?: never; index?: never; length?: never; limits?: never; model?: never; organization?: never; plan?: never; post?: never; provider?: never; reason?: never; revision?: never; session?: never; severity?: never; stats?: never; subagent?: never; swarm?: never; task?: never; text?: never; title?: never } | 
+({ type: "modelCatalog"; catalog: AgentModelCatalog_Serialize }) & { description?: never; entry?: never; eventId?: never; from?: never; id?: never; index?: never; length?: never; limits?: never; model?: never; organization?: never; plan?: never; post?: never; provider?: never; reason?: never; revision?: never; session?: never; severity?: never; stats?: never; subagent?: never; swarm?: never; task?: never; text?: never; title?: never } | 
 /**  The installed or configured agent providers changed. */
 ({ type: "providers" }) & { catalog?: never; description?: never; entry?: never; eventId?: never; from?: never; id?: never; index?: never; length?: never; limits?: never; model?: never; organization?: never; plan?: never; post?: never; provider?: never; reason?: never; revision?: never; session?: never; severity?: never; stats?: never; subagent?: never; swarm?: never; task?: never; text?: never; title?: never } | 
 /**  A swarm was created or its roster, plan or state changed. */
@@ -6376,10 +6432,24 @@ branchDeleted: boolean } |
 { kind: "conflicts"; files: string[]; inMain: boolean };
 
 /**  Authoritative choices for new tasks, independent of any running session's settings. */
-export type AgentModelCatalog = {
+export type AgentModelCatalog = AgentModelCatalog_Serialize | AgentModelCatalog_Deserialize;
+
+/**  Authoritative choices for new tasks, independent of any running session's settings. */
+export type AgentModelCatalog_Deserialize = {
 	provider: string,
-	config: AgentConfigOption[],
-	thoughtLevels: { [key in string]: AgentConfigOption[] },
+	config: AgentConfigOption_Deserialize[],
+	thoughtLevels: { [key in string]: AgentConfigOption_Deserialize[] },
+	refreshing: boolean,
+	refreshedAtMs: number | null,
+	retryAtMs: number | null,
+	error: string | null,
+};
+
+/**  Authoritative choices for new tasks, independent of any running session's settings. */
+export type AgentModelCatalog_Serialize = {
+	provider: string,
+	config: AgentConfigOption_Serialize[],
+	thoughtLevels: { [key in string]: AgentConfigOption_Serialize[] },
 	refreshing: boolean,
 	refreshedAtMs: number | null,
 	retryAtMs: number | null,
@@ -6936,9 +7006,9 @@ export type AgentProvider_Deserialize = {
 	/**  Environment variables it starts with (from its agent file). */
 	env: { [key in string]: string },
 	/**  Settings (models, modes…) the agent offered last time it ran; empty before its first session. */
-	config: AgentConfigOption[],
+	config: AgentConfigOption_Deserialize[],
 	/**  Thinking-level options by model value; absent models have not reported their levels. */
-	thoughtLevels?: { [key in string]: AgentConfigOption[] },
+	thoughtLevels?: { [key in string]: AgentConfigOption_Deserialize[] },
 	/**  Slash commands it offered last time. */
 	commands: AgentCommand[],
 	source: AgentSource,
@@ -6979,9 +7049,9 @@ export type AgentProvider_Serialize = {
 	/**  Environment variables it starts with (from its agent file). */
 	env: { [key in string]: string },
 	/**  Settings (models, modes…) the agent offered last time it ran; empty before its first session. */
-	config: AgentConfigOption[],
+	config: AgentConfigOption_Serialize[],
 	/**  Thinking-level options by model value; absent models have not reported their levels. */
-	thoughtLevels: { [key in string]: AgentConfigOption[] },
+	thoughtLevels: { [key in string]: AgentConfigOption_Serialize[] },
 	/**  Slash commands it offered last time. */
 	commands: AgentCommand[],
 	source: AgentSource,
@@ -7791,7 +7861,7 @@ export type AgentTask_Deserialize = {
 	 *  The session's settings (model, mode, thinking effort…) as last reported, with the
 	 *  user's choices applied.
 	 */
-	config: AgentConfigOption[],
+	config: AgentConfigOption_Deserialize[],
 	/**  Slash commands the agent offers. */
 	commands: AgentCommand[],
 	/**  Context window use, when the agent reports it. */
@@ -7884,7 +7954,7 @@ export type AgentTask_Serialize = {
 	 *  The session's settings (model, mode, thinking effort…) as last reported, with the
 	 *  user's choices applied.
 	 */
-	config: AgentConfigOption[],
+	config: AgentConfigOption_Serialize[],
 	/**  Slash commands the agent offers. */
 	commands: AgentCommand[],
 	/**  Context window use, when the agent reports it. */
@@ -14423,6 +14493,10 @@ oldSaved?: boolean } | { type: "post"; task: number | null; text: string; replyT
 { type: "askLead"; text: string; about: TalkAbout | null; proof: Proof[] } | 
 /**  The person asks in the conversation of a task: the Lead, unless the text names a member. */
 { type: "askInTask"; task: number; text: string; about: TalkAbout | null; proof: Proof[] } | 
+/**  The person asks the Lead `message` once more: it could not answer, or said nothing for a while. */
+{ type: "askAgain"; message: string } | 
+/**  The person ends the Lead's turn on `message`, or takes it back while it waits. */
+{ type: "stopAnswer"; message: string } | 
 /**  The person wants the overview of a task in other words: `text`, `tone` or both. */
 { type: "overviewAsk"; task: number; text: string; tone: OverviewTone | null } | 
 /**  The Lead's words for it. */
@@ -14627,6 +14701,20 @@ export type FactoryKind = {
 	runners: string[],
 };
 
+export type FactoryModel = {
+	id: string,
+	name: string,
+};
+
+/**  The models one agent offers with the account it is signed in with. */
+export type FactoryModels = {
+	provider: string,
+	/**  Empty while nobody knows. Without those a start was refused. */
+	models: FactoryModel[],
+	/**  Asking the agent did not work this time; `models` may still be from an earlier answer. */
+	failed: boolean,
+};
+
 /**  A factory of this host, for Welcome. */
 export type FactoryProject = {
 	root: IpcPath,
@@ -14758,6 +14846,8 @@ export type FactorySnapshot_Deserialize = {
 	startedMs?: number | null,
 	/**  Nothing is finished and nothing left the project yet. */
 	startCanBeUndone?: boolean,
+	/**  Roles whose model the account does not allow, in the team's order. */
+	modelTrouble?: ModelTrouble[],
 };
 
 /**  The whole factory as the window shows it; read again after `IdeEvent::FactoryChanged`. */
@@ -14812,6 +14902,8 @@ export type FactorySnapshot_Serialize = {
 	startedMs: number | null,
 	/**  Nothing is finished and nothing left the project yet. */
 	startCanBeUndone: boolean,
+	/**  Roles whose model the account does not allow, in the team's order. */
+	modelTrouble: ModelTrouble[],
 };
 
 /**  The work in a task's worktree before it is handed over. */
@@ -21154,6 +21246,27 @@ export type MobileSettings = {
 	relayUrls?: string,
 };
 
+/**  A role of a new team that got another model because the account does not have the usual one. */
+export type ModelPick = {
+	role: Role,
+	wanted: string,
+	model: string,
+	why: ModelPickReason,
+};
+
+/**  `Family`: the newest of the same family there is. `Fallback`: the role's own next model. */
+export type ModelPickReason = "family" | "fallback" | "newest";
+
+/**  A role whose model this account is not allowed to use, as a start of it has shown. */
+export type ModelTrouble = {
+	role: Role,
+	/**  As the team names it. */
+	model: string,
+	/**  What the role works on meanwhile; `None` when it has no other model, and it waits for one. */
+	instead: string | null,
+	sinceMs: number,
+};
+
 export type Modifiers = {
 	shift?: boolean,
 	ctrl?: boolean,
@@ -26263,6 +26376,8 @@ export type Setup = {
 	progress?: string | null,
 	/**  0–1 of the reading. */
 	share?: number | null,
+	/**  Roles that got another model than usual, as far as the account's models are known. */
+	modelPicks?: ModelPick[],
 };
 
 export type SetupCommand = "build" | "tests";

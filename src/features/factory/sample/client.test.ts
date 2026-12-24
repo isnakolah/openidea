@@ -456,6 +456,7 @@ it("answers every call, or says what the scene does not have", async () => {
     design: () => c.design(),
     skills: () => c.skills(),
     search: () => c.search({ text: "", task: null, person: null, sinceMs: null, untilMs: null, version: null }),
+    models: () => c.models(false),
     retros: () => c.retros(),
     retroMake: () => c.retroMake(null),
     health: () => c.health([0, 1]),

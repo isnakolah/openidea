@@ -15,6 +15,7 @@ import clsx from "clsx";
 import { usePlatform } from "@/platform/platformInfo";
 import { Icon } from "./icons";
 import { Button, IconButton } from "./Button";
+import { Spinner } from "./Spinner";
 import {
   FOCUSABLE,
   dismissPopups,
@@ -47,6 +48,10 @@ export interface DialogButton {
   onClick?: () => void;
   role?: DialogButtonRole;
   disabled?: boolean;
+  /** Its work goes on: a spinner before the label. The button keeps the focus and `onClick` is not called. */
+  busy?: boolean;
+  /** Stays the same button, with its focus, when the label changes. Defaults to the label. */
+  id?: string;
   /** Initial focus instead of the first field of the content. */
   autoFocus?: boolean;
   /** Tooltip (e.g. why the button is disabled). */
@@ -118,14 +123,21 @@ export function DialogButtons({
     >
       {orderDialogButtons(buttons, platform).map((b) => (
         <Button
-          key={b.label}
+          key={b.id ?? b.label}
           variant={b.role === "default" ? "primary" : "secondary"}
           disabled={b.disabled}
+          aria-disabled={b.busy || undefined}
+          aria-busy={b.busy || undefined}
           title={given(b.title)}
           data-autofocus={b.autoFocus ? "" : undefined}
           data-dialog-default={b.role === "default" ? "" : undefined}
-          onClick={b.onClick ?? (b.role === "cancel" ? onCancel : undefined)}
+          onClick={b.busy ? undefined : (b.onClick ?? (b.role === "cancel" ? onCancel : undefined))}
         >
+          {b.busy && (
+            <span className={styles.busy} aria-hidden="true">
+              <Spinner />
+            </span>
+          )}
           {given(b.label)}
         </Button>
       ))}
@@ -200,7 +212,7 @@ function SheetHeader({
           type="button"
           className={clsx(styles.sheetRound, styles.sheetDone)}
           aria-label={given(done.label)}
-          disabled={done.disabled}
+          disabled={done.disabled || done.busy}
           data-dialog-default=""
           onClick={() => done.onClick && dismiss(done.onClick)}
         >
@@ -632,7 +644,7 @@ function DialogInner({
         if (t && t !== document.body && !ref.current.contains(t)) return;
         if (!mod && t?.closest(ENTER_OWNERS)) return;
         const def = buttonsRef.current?.find((b) => b.role === "default");
-        if (!def || def.disabled || !def.onClick) return;
+        if (!def || def.disabled || def.busy || !def.onClick) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         // A held shortcut must not accept a second confirmation opened by the default action.

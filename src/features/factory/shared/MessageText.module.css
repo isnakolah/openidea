@@ -252,14 +252,6 @@
   color: var(--danger);
 }
 
-.going {
-  color: var(--link);
-}
-
-.waits {
-  color: var(--warning);
-}
-
 .unfold {
   display: flex;
   align-items: center;

@@ -111,6 +111,18 @@ struct Seated {
     in_tool: bool,
     /// Told to stop because it hung.
     stopped_at: Option<Instant>,
+    /// Somebody waits for it to begin on a message, and hears by that when it fails.
+    asked: bool,
+    /// Its failure was heard that way.
+    heard_failing: bool,
+}
+
+/// What came of a model the account does not allow.
+struct Refused {
+    /// The member has another one now.
+    left: bool,
+    /// Nobody knew it before.
+    news: bool,
 }
 
 impl Seated {
@@ -130,6 +142,8 @@ impl Seated {
             heard: Instant::now(),
             in_tool: false,
             stopped_at: None,
+            asked: false,
+            heard_failing: false,
         }
     }
 
@@ -219,6 +233,8 @@ pub struct Running {
     /// This process has the record and its factory something to do.
     busy: AtomicBool,
     measuring: AtomicBool,
+    /// Looks for edits and running results now, beside the loop.
+    looking: AtomicBool,
     /// When the leases of those in line were last renewed.
     line_renewed: Mutex<BTreeMap<String, Instant>>,
 }
@@ -259,6 +275,7 @@ impl Running {
             comments_at: Mutex::new(Instant::now() + READ_AGAIN),
             busy: AtomicBool::new(false),
             measuring: AtomicBool::new(false),
+            looking: AtomicBool::new(false),
             line_renewed: Mutex::default(),
         });
         if works {
@@ -601,7 +618,7 @@ impl Running {
                     erase(self.tick()).await;
                     if measured.elapsed() >= MEASURE {
                         measured = Instant::now();
-                        erase(self.note_addresses()).await;
+                        self.look(false);
                         if let Err(e) = erase(self.close_leftovers()).await {
                             tracing::warn!("factory: closing earlier sessions: {}", e.message);
                         }
@@ -613,15 +630,36 @@ impl Running {
                     self.read_reviews();
                     self.read_jira();
                     self.read_comments();
-                    if looked.elapsed() >= LOOK_FOR_EDITS {
+                    if looked.elapsed() >= LOOK_FOR_EDITS && self.look(true) {
                         looked = Instant::now();
-                        if let Err(e) = erase(self.look_for_edits()).await {
-                            tracing::warn!("factory: looking for edits: {}", e.message);
-                        }
                     }
                 }
             }
         }
+    }
+
+    /// Looks beside the loop for what runs, and for what was edited with `edits`: both go through every
+    /// workspace, and a message to the Lead must not wait for that. `false`: it is still at the last look.
+    fn look(self: &Arc<Self>, edits: bool) -> bool {
+        if self.looking.swap(true, Ordering::AcqRel) {
+            return false;
+        }
+        let running = self.clone();
+        super::spawn(&self.runtime, async move {
+            tokio::select! {
+                _ = running.stop.cancelled() => {}
+                () = erase(async {
+                    if !edits {
+                        return running.note_addresses().await;
+                    }
+                    if let Err(e) = running.look_for_edits().await {
+                        tracing::warn!("factory: looking for edits: {}", e.message);
+                    }
+                }) => {}
+            }
+            running.looking.store(false, Ordering::Release);
+        });
+        true
     }
 
     /// Measures beside the loop: looking through large folders takes a while.
@@ -1106,8 +1144,16 @@ impl Running {
             _ => None,
         };
         let done: IdeResult<EffectOutcome> = match &effect.kind {
-            EffectKind::StartWork { member } => Ok(erase(self.start_work(effect, member)).await?),
-            EffectKind::Wake { member, deliveries } => erase(self.wake(effect, member, deliveries)).await,
+            EffectKind::StartWork { member } | EffectKind::Wake { member, .. } => {
+                let done = erase(self.with_a_model(effect, member)).await;
+                if let (EffectKind::Wake { .. }, Err(e)) = (&effect.kind, &done) {
+                    self.lead_failed(member, &e.message).await;
+                }
+                Ok(done?)
+            }
+            EffectKind::StopTurn { member, deliveries, whole } => {
+                erase(self.stop_turn(member, deliveries, *whole)).await
+            }
             EffectKind::EndTurn { member } => {
                 if let Some(session) = self.holder(member) {
                     let agents = self.agents()?;
@@ -1448,6 +1494,66 @@ impl Running {
     // -----------------------------------------------------------------------------------------
     // Members at work
 
+    /// Starts or wakes `name`. A model the account does not allow is not tried again: the next one of
+    /// its role is, at once, and without any left it waits for the person.
+    async fn with_a_model(self: &Arc<Self>, effect: &Effect, name: &str) -> Result<EffectOutcome, Stopped> {
+        let mut effect = effect.clone();
+        let id = effect.id.clone();
+        let mut times = 0;
+        loop {
+            let read = |s: &State| (engine::waits_for_model(s, name), s.member(name).and_then(|m| m.model.clone()));
+            let (waits, model) = self.factory.read(read).await?;
+            if let Some(model) = waits {
+                return Err(Stopped::because(engine::no_model(&model)));
+            }
+            let done = match &effect.kind {
+                EffectKind::Wake { deliveries, .. } => {
+                    erase(self.wake(&effect, name, deliveries)).await.map_err(Stopped::from)
+                }
+                _ => erase(self.start_work(&effect, name)).await,
+            };
+            let e = match done {
+                Ok(done) => return Ok(done),
+                Err(e) => e,
+            };
+            match self.note_refused(name, model.as_deref(), &e.message, false).await? {
+                Some(refused) if refused.news => {}
+                // Without news the same would happen again at once.
+                Some(refused) if !refused.left => continue,
+                _ => return Err(e),
+            }
+            // The message that failed is in the conversation: what follows it needs a mark of its own.
+            times += 1;
+            effect.id = format!("{id}-model{times}");
+            effect.interrupted = true;
+        }
+    }
+
+    /// Takes note when `error` says that the account may not use the model of `name`. `None`: it says
+    /// something else.
+    async fn note_refused(
+        &self,
+        name: &str,
+        ran: Option<&str>,
+        error: &str,
+        go_on: bool,
+    ) -> IdeResult<Option<Refused>> {
+        let read = |s: &State| {
+            let (provider, model) = engine::refused_in(s, name, ran, error)?;
+            let news = !engine::is_refused(s, &provider, &model);
+            Some((provider, model, news))
+        };
+        let Some((provider, model, news)) = self.factory.read(read).await? else { return Ok(None) };
+        if news {
+            tracing::warn!("factory: {name} may not use {model} with this account");
+            if let Ok(agents) = self.agents_now() {
+                agents.forget_models(&provider);
+            }
+        }
+        let left = self.factory.record(|c| Ok(engine::model_refused(c, name, &model, go_on && news))).await?;
+        Ok(Some(Refused { left, news }))
+    }
+
     async fn start_work(self: &Arc<Self>, effect: &Effect, name: &str) -> Result<EffectOutcome, Stopped> {
         let task = effect.task.ok_or_else(|| IdeError::internal("work without a task"))?;
         // Paused meanwhile, it starts with everybody else when the factory goes on.
@@ -1629,6 +1735,8 @@ impl Running {
         // The usual model first, then what the person set for when it is not available.
         let mut models = vec![member.model.clone()];
         models.extend(setup.map(|r| r.fallback.clone()).unwrap_or_default().into_iter().map(Some));
+        let refused = |m: &Option<String>| m.as_ref().is_some_and(|m| engine::is_refused(state, &provider, m));
+        models.retain(|m| !refused(m));
         let mut why = IdeError::unavailable("The agent could not be started");
         for (tried, model) in models.into_iter().enumerate() {
             let request = NewAgentTask {
@@ -1659,7 +1767,9 @@ impl Running {
                             if let Some(task) = task {
                                 ide_factory::skills::used(&mut c.state.skills, &pins, task, &name, c.now_ms);
                             }
-                            if let (Some((model, why)), Some(m)) = (other, c.state.member_mut(&name)) {
+                            if let (Some((model, why)), Some(m)) = (other, c.state.member_mut(&name))
+                                && m.model != model
+                            {
                                 m.usual_model = m.usual_model.take().or(m.model.take());
                                 m.model = model;
                                 m.model_reason = Some(format!("The usual model was not available: {why}"));
@@ -1669,7 +1779,10 @@ impl Running {
                         .await?;
                     return Ok(made);
                 }
-                Err(e) => why = e,
+                Err(e) => {
+                    self.note_refused(&member.name, model.as_deref(), &e.message, false).await?;
+                    why = e;
+                }
             }
         }
         Err(why)
@@ -1695,16 +1808,38 @@ impl Running {
         mark: &str,
         text: String,
     ) -> IdeResult<()> {
-        if agents.message_reached(session, &prompts::marker(mark))?.is_none() {
-            let now = agents.task_snapshot(session);
-            let as_is = |t: &&AgentTask| AgentManager::works_as(t, member.model.as_deref(), member.effort.as_deref());
-            if let Some(task) = now.as_ref().filter(|t| !as_is(t)) {
-                for choice in agents.member_choices(&task.provider, member.model.as_deref(), member.effort.as_deref()) {
-                    if let Err(e) = agents.set_config(session, &choice.id, choice.value.clone()).await {
-                        tracing::warn!("factory: {} keeps its model: {}", member.label, e.message);
-                    }
-                }
+        if let Some(seat) = self.seats.lock().get_mut(&member.name) {
+            (seat.asked, seat.heard_failing) = (true, false);
+        }
+        let said = self.say_and_wait(agents, member, session, mark, text).await;
+        if let Some(seat) = self.seats.lock().get_mut(&member.name) {
+            (seat.asked, seat.heard_failing) = (false, said.is_err());
+        }
+        said
+    }
+
+    /// Gives a session the member's model and effort, as far as it takes them.
+    async fn give_model(&self, agents: &AgentManager, member: &Member, session: &str) {
+        let now = agents.task_snapshot(session);
+        let as_is = |t: &&AgentTask| AgentManager::works_as(t, member.model.as_deref(), member.effort.as_deref());
+        let Some(task) = now.as_ref().filter(|t| !as_is(t)) else { return };
+        for choice in agents.member_choices(&task.provider, member.model.as_deref(), member.effort.as_deref()) {
+            if let Err(e) = agents.set_config(session, &choice.id, choice.value.clone()).await {
+                tracing::warn!("factory: {} keeps its model: {}", member.label, e.message);
             }
+        }
+    }
+
+    async fn say_and_wait(
+        &self,
+        agents: &AgentManager,
+        member: &Member,
+        session: &str,
+        mark: &str,
+        text: String,
+    ) -> IdeResult<()> {
+        if agents.message_reached(session, &prompts::marker(mark))?.is_none() {
+            self.give_model(agents, member, session).await;
             if let Some(seat) = self.seats.lock().get_mut(&member.name) {
                 seat.stopping = false;
                 seat.reminders = 0;
@@ -1765,16 +1900,19 @@ impl Running {
             return Ok(EffectOutcome::Done);
         };
         let agents = self.agents()?;
+        let lead = member.role == Role::Lead;
         // What is still to be said; the rest was settled in the meantime.
         let open: Vec<String> = deliveries
             .iter()
             .filter(|id| {
                 state.messages.iter().flat_map(|m| &m.deliveries).any(|d| {
-                    d.id == **id
-                        && matches!(
-                            d.state,
-                            DeliveryState::Queued | DeliveryState::PickedUp | DeliveryState::ForInformation
-                        )
+                    let wanted = match d.state {
+                        DeliveryState::Queued | DeliveryState::PickedUp | DeliveryState::ForInformation => true,
+                        // An earlier try failed, and this is the next one.
+                        DeliveryState::NotDelivered => lead,
+                        _ => false,
+                    };
+                    d.id == **id && wanted
                 })
             })
             .cloned()
@@ -1819,6 +1957,9 @@ impl Running {
             self.leave_others(&agents, name, &session);
         }
         self.sit(name, &session);
+        if lead && open.iter().any(|id| engine::is_persons(&state, id)) {
+            self.person_first(&agents, &session).await?;
+        }
         let mut left = Vec::new();
         for id in &open {
             if agents.message_reached(&session, &prompts::marker(id))?.is_none() {
@@ -1831,6 +1972,7 @@ impl Running {
             all.any(|d| d.id == *id && d.state == DeliveryState::PickedUp)
         };
         let again: Vec<String> = open.iter().filter(|id| !left.contains(id) && edited(id)).cloned().collect();
+        let mut said = left.clone();
         if let Some(first) = left.first().cloned() {
             left.extend(again);
             let mut text = prompts::wake(&state, member, &left);
@@ -1848,16 +1990,152 @@ impl Running {
                 prompts::wake(&state, member, &open),
                 prompts::go_on("You were cut off while you answered this.", &mark)
             );
+            said.clone_from(&open);
             self.say(&agents, member, &session, &mark, text).await?;
         }
+        let limited = agents.task_snapshot(&session).filter(|t| lead && t.status == AgentStatus::Limited);
+        if let Some(task) = &limited {
+            self.lead_failed(name, &limit_reached(&task.provider)).await;
+        }
+        // What failed meanwhile is not on its way, and the person is told so.
+        let failed: BTreeSet<String> = self
+            .factory
+            .read(|s| {
+                let all = s.messages.iter().flat_map(|m| &m.deliveries);
+                all.filter(|d| d.state == DeliveryState::NotDelivered).map(|d| d.id.clone()).collect()
+            })
+            .await?;
         let actor = Actor::Member { name: name.to_owned(), role: member.role };
         for delivery in open {
-            let request =
-                FactoryRequest { id: format!("pickup-{delivery}"), action: FactoryAction::PickUp { delivery } };
+            if failed.contains(&delivery) && (limited.is_some() || !said.contains(&delivery)) {
+                continue;
+            }
+            // One that was taken back is picked up once more, so the id is this try's own.
+            let request = FactoryRequest {
+                id: format!("pickup-{delivery}-{}-{}", effect.id, effect.attempts),
+                action: FactoryAction::PickUp { delivery },
+            };
             // Someone may have settled it while the session began.
             if let Err(e) = self.factory.act(actor.clone(), request).await {
                 tracing::debug!("factory: picking up for {name}: {}", e.message);
             }
+        }
+        Ok(EffectOutcome::Done)
+    }
+
+    /// Whoever wrote to the Lead hears at once that it can't answer now, and why.
+    async fn lead_failed(&self, name: &str, why: &str) {
+        let leads = self.factory.read(|s| s.member(name).is_some_and(|m| m.role == Role::Lead));
+        if !leads.await.unwrap_or_default() {
+            return;
+        }
+        let noted = self.factory.record(|c| {
+            engine::lead_failed(c, why);
+            Ok(())
+        });
+        if let Err(e) = noted.await {
+            tracing::warn!("factory: that the Lead failed: {}", e.message);
+        }
+    }
+
+    /// Takes the factory's own messages out of the Lead's queue. They come after what the person wrote,
+    /// and during a pause not at all.
+    async fn person_first(&self, agents: &AgentManager, session: &str) -> IdeResult<()> {
+        let queue: Vec<(String, Vec<String>)> = agents
+            .task_snapshot(session)
+            .map(|t| t.queue.iter().map(|q| (q.id.clone(), prompts::marked(&q.prompt.text))).collect())
+            .unwrap_or_default();
+        if queue.is_empty() {
+            return Ok(());
+        }
+        let ours = self.factory.read(|s| {
+            let known = |id: &String| s.messages.iter().flat_map(|m| &m.deliveries).any(|d| d.id == *id);
+            let ours = |ids: &Vec<String>| ids.iter().any(known) && !ids.iter().any(|id| engine::is_persons(s, id));
+            queue.into_iter().filter(|(_, ids)| ours(ids)).collect::<Vec<_>>()
+        });
+        let mut back = Vec::new();
+        for (queued, ids) in ours.await? {
+            // Its turn may have begun just now.
+            if agents.unqueue(session, &queued).is_ok() {
+                back.extend(ids);
+            }
+        }
+        self.hold_back(back).await
+    }
+
+    async fn hold_back(&self, deliveries: Vec<String>) -> IdeResult<()> {
+        if deliveries.is_empty() {
+            return Ok(());
+        }
+        self.factory
+            .record(|c| {
+                engine::hold_back(c, &deliveries);
+                Ok(())
+            })
+            .await
+    }
+
+    /// The person stops an answer: see [`EffectKind::StopTurn`].
+    async fn stop_turn(self: &Arc<Self>, name: &str, deliveries: &[String], whole: bool) -> IdeResult<EffectOutcome> {
+        let Some(session) = self.holder(name) else { return Ok(EffectOutcome::Done) };
+        let agents = self.agents()?;
+        let Some(task) = agents.task_snapshot(&session) else { return Ok(EffectOutcome::Done) };
+        let has = |text: &str, id: &String| text.contains(&prompts::marker(id));
+        // What only waits is taken out of the queue. Whatever else was in the same message is said again.
+        let mut rest = Vec::new();
+        let mut waited = false;
+        for q in task.queue.iter().filter(|q| deliveries.iter().any(|d| has(&q.prompt.text, d))) {
+            if agents.unqueue(&session, &q.id).is_ok() {
+                waited = true;
+                rest.extend(prompts::marked(&q.prompt.text).into_iter().filter(|id| !deliveries.contains(id)));
+            }
+        }
+        self.hold_back(rest).await?;
+        let busy = || {
+            agents.task_snapshot(&session).is_some_and(|t| {
+                matches!(t.status, AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput)
+            })
+        };
+        if !busy() || waited && !whole {
+            return Ok(EffectOutcome::Done);
+        }
+        let last = agents.read_entries(&session, None, |entries| {
+            entries.iter().rev().find_map(|e| match e {
+                AgentEntry::User { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+        })?;
+        let last = last.unwrap_or_default();
+        let mut on_it = deliveries.iter().any(|d| has(&last, d));
+        for id in deliveries {
+            // Begun, and not in the conversation yet.
+            on_it |= agents.message_reached(&session, &prompts::marker(id))? == Some(false);
+        }
+        let newer = self.factory.read(|s| {
+            let of = s.messages.iter().filter(|m| m.author == "You").flat_map(|m| &m.deliveries);
+            let open = of.filter(|d| matches!(d.state, DeliveryState::Queued | DeliveryState::PickedUp));
+            open.filter(|d| !deliveries.contains(&d.id)).any(|d| has(&last, &d.id))
+        });
+        if !on_it && (!whole || newer.await?) {
+            return Ok(EffectOutcome::Done);
+        }
+        if let Some(seat) = self.seats.lock().get_mut(name) {
+            (seat.stopping, seat.stopped_at) = (true, Some(Instant::now()));
+        }
+        agents.cancel(&session, None)?;
+        let until = Instant::now() + CANCELLED;
+        while Instant::now() < until && busy() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        if let Some(seat) = self.seats.lock().get_mut(name) {
+            seat.stopping = false;
+        }
+        // Nothing sends the queue after a turn that was cancelled.
+        let next = agents.task_snapshot(&session).filter(|t| t.status == AgentStatus::Ready);
+        if let Some(next) = next.and_then(|t| t.queue.first().map(|q| q.id.clone()))
+            && let Err(e) = agents.send_queued_now(&session, &next).await
+        {
+            tracing::debug!("factory: {name} goes on after a stop: {}", e.message);
         }
         Ok(EffectOutcome::Done)
     }
@@ -2030,6 +2308,10 @@ impl Running {
         let seats = self.seats.lock().clone();
         let (names, sessions): (Vec<String>, Vec<String>) =
             seats.into_iter().filter(|(name, _)| !leads.contains(name)).map(|(name, s)| (name, s.session)).unzip();
+        // The Lead goes on answering the person. What the factory still wanted from it waits.
+        for lead in leads.iter().filter_map(|name| self.holder(name)) {
+            self.person_first(&agents, &lead).await?;
+        }
         let ends = self.end_turns(&agents, &sessions).await;
         self.note_stopped(&ends).await?;
         self.off_the_canvas(&names).await?;
@@ -2099,7 +2381,8 @@ impl Running {
     async fn from_last_step(self: &Arc<Self>, state: &State, member: &Member, why: &str, mark: &str) -> IdeResult<()> {
         let agents = self.agents()?;
         let Some(record) = member.task.and_then(|t| state.tasks.get(&t)) else { return Ok(()) };
-        if record.holder() != Some(&member.name) {
+        // Whoever waits for a model goes on when there is one.
+        if record.holder() != Some(&member.name) || engine::waits_for_model(state, &member.name).is_some() {
             return Ok(());
         }
         let seat = self.holder(&member.name);
@@ -2108,7 +2391,13 @@ impl Running {
             known.and_then(|t| t.factory).is_some_and(|f| f.task == member.task)
         });
         if let Some(session) = session {
-            return self.say(&agents, member, &session, mark, prompts::go_on(why, mark)).await;
+            let said = self.say(&agents, member, &session, mark, prompts::go_on(why, mark)).await;
+            let Err(e) = said else { return Ok(()) };
+            // With another model it is started anew.
+            return match self.note_refused(&member.name, member.model.as_deref(), &e.message, true).await? {
+                Some(refused) if refused.news || !refused.left => Ok(()),
+                _ => Err(e),
+            };
         }
         // Its session ended with the host: it starts like after a crash.
         let effect = Effect {
@@ -2121,7 +2410,7 @@ impl Running {
             interrupted: true,
             due_ms: 0.0,
         };
-        let started = erase(self.start_work(&effect, &member.name)).await;
+        let started = erase(self.with_a_model(&effect, &member.name)).await;
         started.map(drop).map_err(|e| IdeError::unavailable(e.message))
     }
 
@@ -2207,6 +2496,7 @@ impl Running {
             AgentStatus::Ready if task.queue.is_empty() => erase(self.turn_ended(&name, &task)).await,
             AgentStatus::Limited => {
                 let provider = task.provider.clone();
+                self.lead_failed(&name, &limit_reached(&provider)).await;
                 self.factory
                     .record(|c| {
                         engine::renew(c, &name, Some(format!("Waits for the usage limit of {provider} to end")));
@@ -2481,8 +2771,11 @@ impl Running {
                 Ok(())
             })
             .await?;
+        self.take_up(name, &task.id).await?;
         let state = self.factory.read(State::clone).await?;
-        let Some(member) = state.member(name).filter(|_| !state.paused && !engine::held(&state, name)) else {
+        // The Lead still owes the person an answer during a pause.
+        let works = |m: &&Member| (!state.paused || m.role == Role::Lead) && !engine::held(&state, name);
+        let Some(member) = state.member(name).filter(works) else {
             return Ok(());
         };
         let agents = self.agents()?;
@@ -2532,6 +2825,7 @@ impl Running {
         let asked = |m: &Message| {
             // The factory itself asks only for a review of somebody else's pull request.
             (m.author != "Factory" || m.task.and_then(|t| state.tasks.get(&t)).is_some_and(TaskRecord::is_review))
+                && (!state.paused || m.author == "You")
                 && m.deliveries.iter().any(|d| d.member.as_deref() == Some(name) && d.state == DeliveryState::PickedUp)
         };
         let open: Vec<&Message> = state.messages.iter().filter(|m| asked(m)).collect();
@@ -2546,6 +2840,32 @@ impl Running {
             if d.member.as_deref() == Some(name) && d.state == DeliveryState::PickedUp {
                 let reason = format!("{} ended its turn three times without an answer", member.label);
                 self.act(actor.clone(), FactoryAction::BlockDelivery { delivery: d.id.clone(), reason }).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The Lead's agent came back and read what had failed before: that is in its hands again.
+    async fn take_up(&self, name: &str, session: &str) -> IdeResult<()> {
+        let failed: Vec<String> = self
+            .factory
+            .read(|s| {
+                let lead = s.member(name).is_some_and(|m| m.role == Role::Lead);
+                let all = s.messages.iter().flat_map(|m| &m.deliveries);
+                let theirs = |d: &&ide_factory::Delivery| {
+                    d.member.as_deref() == Some(name) && d.state == DeliveryState::NotDelivered
+                };
+                all.filter(theirs).filter(|_| lead).map(|d| d.id.clone()).collect()
+            })
+            .await?;
+        if failed.is_empty() {
+            return Ok(());
+        }
+        let agents = self.agents_now()?;
+        let actor = Actor::Member { name: name.to_owned(), role: Role::Lead };
+        for delivery in failed {
+            if agents.message_reached(session, &prompts::marker(&delivery))? == Some(true) {
+                self.act(actor.clone(), FactoryAction::PickUp { delivery }).await?;
             }
         }
         Ok(())
@@ -2566,6 +2886,33 @@ impl Running {
     /// The agent itself failed: it goes on after a wait that grows with every failure in a row.
     async fn session_failed(self: &Arc<Self>, name: &str, task: &AgentTask) -> IdeResult<()> {
         let why = task.error.clone().unwrap_or_else(|| "it gave no reason".into());
+        let ran = task.model.as_deref();
+        if self.factory.read(|s| engine::refused_in(s, name, ran, &why).is_some()).await? {
+            let known = self.seats.lock().get(name).is_none_or(|s| s.asked || s.heard_failing);
+            let failed = |t: AgentTask| t.status == AgentStatus::Failed;
+            // Whoever asked it hears this too, or it already runs on another one.
+            if known || !self.agents()?.task_snapshot(&task.id).is_some_and(failed) {
+                return Ok(());
+            }
+            match self.note_refused(name, ran, &why, true).await? {
+                Some(refused) if !refused.left => {
+                    self.lead_failed(name, &why).await;
+                    return Ok(());
+                }
+                Some(refused) if refused.news => {
+                    let works = |s: &State| s.member(name).is_some_and(|m| m.task.is_some() && m.role != Role::Lead);
+                    // One with a task is started anew by the record.
+                    if self.factory.read(works).await? {
+                        return Ok(());
+                    }
+                    let why = "Your model is not available here. You go on with another one.";
+                    if erase(self.go_on(name, &task.id, why)).await.is_ok() {
+                        return Ok(());
+                    }
+                }
+                _ => {}
+            }
+        }
         self.try_later(name, &why).await
     }
 
@@ -2590,6 +2937,9 @@ impl Running {
             })
             .await?;
         let (Some((role, task)), leads) = known else { return Ok(()) };
+        if role == Role::Lead {
+            self.lead_failed(name, why).await;
+        }
         let lead_fails = leads.iter().any(|l| self.seats.lock().get(l).is_some_and(|s| s.failing.is_some()));
         if tries < PATIENCE {
             if task.is_none() {
@@ -2667,8 +3017,10 @@ impl Running {
         let read = |s: &State| -> BTreeSet<String> {
             let open = s.messages.iter().flat_map(|m| &m.deliveries).filter(|d| d.state == DeliveryState::PickedUp);
             let names: BTreeSet<&String> = open.filter_map(|d| d.member.as_ref()).collect();
-            let there = |n: &&String| s.member(n).is_some_and(|m| m.state != MemberState::Gone);
-            if s.paused { BTreeSet::new() } else { names.into_iter().filter(there).cloned().collect() }
+            let there = |n: &&String| {
+                s.member(n).is_some_and(|m| m.state != MemberState::Gone && (!s.paused || m.role == Role::Lead))
+            };
+            names.into_iter().filter(there).cloned().collect()
         };
         for name in self.factory.read(read).await.unwrap_or_default() {
             let there = self.holder(&name).is_some_and(|session| agents.task_snapshot(&session).is_some());
@@ -2704,9 +3056,21 @@ impl Running {
         if !idle {
             return Ok(());
         }
+        let theirs = |m: &Message| m.deliveries.iter().any(|d| prompts::told_again(&state, member, d));
+        if state.paused && !state.messages.iter().any(theirs) {
+            // Nothing of the person's is open: the rest waits for the resume.
+            if let Some(seat) = self.seats.lock().get_mut(name) {
+                seat.again = Some((Instant::now() + AGAIN[1], why.to_owned()));
+            }
+            return Ok(());
+        }
         let mark = uuid::Uuid::new_v4().simple().to_string();
         let text = prompts::again(&state, member, why, &mark);
         tracing::debug!("factory: {} goes on", member.label);
+        self.give_model(&agents, member, session).await;
+        if let Some(seat) = self.seats.lock().get_mut(name) {
+            seat.heard_failing = false;
+        }
         agents.prompt(session, AgentPrompt { text, ..Default::default() }, false).await
     }
 
@@ -2896,6 +3260,10 @@ impl Running {
     }
 }
 
+fn limit_reached(provider: &str) -> String {
+    format!("The usage limit of {provider} is reached")
+}
+
 fn in_words(wait: Duration) -> String {
     match wait.as_secs() {
         s @ ..60 => format!("in {s} seconds"),
@@ -2998,6 +3366,8 @@ fn has_more(root: &Path, branch: &str, handed_over: &[String]) -> IdeResult<bool
 /// Effects of one lane happen one after another, in the order they were made.
 fn lane_of(effect: &Effect) -> String {
     match &effect.kind {
+        // Beside the member's own steps: one of them may be what is stopped.
+        EffectKind::StopTurn { member, .. } => format!("stop {member}"),
         EffectKind::StartWork { member }
         | EffectKind::Wake { member, .. }
         | EffectKind::EndTurn { member }
@@ -3375,6 +3745,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_lead_that_fails_is_said_under_the_persons_message_at_once() {
+        let shop = Shop::new().await;
+        let (running, builder) = (&shop.running, shop.builder.as_str());
+        let lead = running.factory.read(|s| s.members.iter().find(|m| m.role == Role::Lead).unwrap().name.clone());
+        let lead = lead.await.unwrap();
+        let ask = FactoryAction::AskLead { text: "How far is it?".into(), about: None, proof: vec![] };
+        running.act(Actor::Person, ask).await.unwrap();
+        let state = async || {
+            let read = |s: &State| {
+                let asked = s.messages.iter().rev().find(|m| m.author == "You").unwrap();
+                (asked.deliveries[0].state, asked.deliveries[0].reason.clone())
+            };
+            running.factory.read(read).await.unwrap()
+        };
+        running.lead_failed(builder, "No network").await;
+        assert_eq!(state().await.0, DeliveryState::Queued, "that is no failure of the Lead");
+        running.lead_failed(&lead, "No network").await;
+        assert_eq!(state().await, (DeliveryState::NotDelivered, Some("No network".into())));
+    }
+
+    #[test]
+    fn a_stop_does_not_wait_for_the_step_it_stops() {
+        let member = || "Lead".to_owned();
+        let stop = EffectKind::StopTurn { member: member(), deliveries: vec!["d1".into()], whole: false };
+        let wake = EffectKind::Wake { member: member(), deliveries: vec!["d2".into()] };
+        assert_ne!(lane_of(&Shop::effect(stop, 1, false)), lane_of(&Shop::effect(wake, 1, false)));
+    }
+
+    #[tokio::test]
     async fn a_change_of_commits_that_was_cut_off_always_ends() {
         let shop = Shop::new().await;
         let again =
@@ -3715,6 +4114,38 @@ mod tests {
         let now = shop.running.factory.read(|s| s.tasks[&2].card.own.clone().unwrap()).await.unwrap();
         assert_eq!((now.commit, now.commits), (Some(newest), 2));
         assert!(now.uncommitted > 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_model_the_account_does_not_allow_is_noted_once_and_then_nobody_starts() {
+        let shop = Shop::new().await;
+        let (running, builder) = (&shop.running, shop.builder.as_str());
+        running
+            .factory
+            .record(|c| {
+                for r in c.state.team.iter_mut().filter(|r| r.role == Role::Builder) {
+                    r.model = Some("claude-opus-5-6".into());
+                    r.fallback = vec!["claude-opus-5-5".into()];
+                }
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let error = |model: &str| format!("The agent stopped: Model \"{model}\" is restricted by your organization.");
+        assert!(running.note_refused(builder, None, "No network", false).await.unwrap().is_none());
+        let first = running.note_refused(builder, None, &error("claude-opus-5-6"), false).await.unwrap().unwrap();
+        assert!(first.left && first.news);
+        let model = running.factory.read(|s| s.member(builder).unwrap().model.clone()).await.unwrap();
+        assert_eq!(model.as_deref(), Some("claude-opus-5-5"));
+        let again = running.note_refused(builder, None, &error("claude-opus-5-6"), false).await.unwrap().unwrap();
+        assert!(again.left && !again.news);
+
+        let last = running.note_refused(builder, None, &error("claude-opus-5-5"), false).await.unwrap().unwrap();
+        assert!(!last.left && last.news);
+        let start = Shop::effect(EffectKind::StartWork { member: builder.into() }, 1, false);
+        let stopped = erase(running.perform(&start)).await.unwrap_err();
+        assert!(stopped.for_good, "it is not put off for another try");
+        assert_eq!(stopped.message, "Waits for another model: claude-opus-5-6 is not available for your account");
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

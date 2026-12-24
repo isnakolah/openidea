@@ -513,6 +513,8 @@ factory_hosts                                always             project_host bin
 factory_keep_running                         trusted            project_host bindings async
 factory_kept                                 always             project_host bindings async
 factory_kinds                                always             project_host bindings async
+factory_models                               trusted            project_host bindings async
+factory_new_repository                       outside_project    project_host bindings async
 factory_projects                             always             project_host bindings async
 factory_proof                                always             project_host bindings async
 factory_push_check                           trusted            project_host bindings async

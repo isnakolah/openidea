@@ -3,11 +3,12 @@ import { useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { LinkKind, TaskDetail, TaskLink } from "@/platform/ipc";
-import { Button, Icon, Input, Menu, Select, type MenuItem } from "@/ui";
+import { Button, Icon, IconButton, Input, Menu, Select, type MenuItem } from "@/ui";
 import { MessageText } from "../shared/Message";
 import { clock } from "../shared/format";
 import { taskName, taskTitle, useTaskName } from "../shared/names";
-import { SizeTag, StateTag, Tag, TaskRef } from "../shared/ui";
+import { TaskStatus } from "../shared/TaskStatus";
+import { SizeTag, Tag, TaskRef } from "../shared/ui";
 import { act, useFactory } from "../store";
 import styles from "./task.module.css";
 
@@ -48,7 +49,8 @@ function LinkCard({ link }: { link: TaskLink }) {
           </>
         ) : (
           <>
-            {name} {card && <SizeTag size={card.size} />} {card && <StateTag state={card.state} />}
+            {name} {card && <SizeTag size={card.size} />}{" "}
+            {card && <TaskStatus state={card.state} size={12} tip={null} />}
           </>
         )}
       </span>
@@ -127,9 +129,12 @@ function Middle({ detail, merged }: { detail: TaskDetail; merged: TaskLink[] }) 
               {l.title}
             </b>
             {l.note && <p>{l.note}</p>}
-            <Button size="small" onClick={() => void act({ type: "unlink", task: detail.card.id, link: l.id })}>
-              Undo the Merge
-            </Button>
+            <IconButton
+              icon="undo"
+              iconSize={14}
+              title="Undo the Merge"
+              onClick={() => void act({ type: "unlink", task: detail.card.id, link: l.id })}
+            />
           </div>
         ))}
       </div>

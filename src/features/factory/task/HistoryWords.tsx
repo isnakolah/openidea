@@ -2,10 +2,10 @@
 import type { ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import { worded } from "../shared/hostWords";
+import { StatusMark } from "@/ui";
 import { calledIn, piecesOf } from "../shared/mentions";
-import { useMembers } from "../shared/MessageText";
+import { useMembers } from "../shared/people";
 import { taskName } from "../shared/names";
-import { StatusGlyph } from "../shared/StatusChip";
 import { useFactory } from "../store";
 import type { HistoryLine } from "./historyLines";
 import styles from "./HistoryWords.module.css";
@@ -19,7 +19,7 @@ function marked(text: string): ReactNode[] {
   for (const found of text.matchAll(MARKED)) {
     if (found.index > from) out.push(text.slice(from, found.index));
     const [whole, name, code] = found;
-    out.push(name ? <b key={found.index}>{name}</b> : <code key={found.index}>{code}</code>);
+    out.push(name ? <b key={found.index}>{name.replaceAll("`", "")}</b> : <code key={found.index}>{code}</code>);
     from = found.index + whole.length;
   }
   if (from < text.length) out.push(text.slice(from));
@@ -37,7 +37,7 @@ function Recorded({ text }: { text: string }) {
     switch (p.type) {
       case "bold":
         // oxlint-disable-next-line react/no-array-index-key -- the pieces of one line never change places
-        return <b key={i}>{p.text}</b>;
+        return <b key={i}>{p.text.replaceAll("`", "")}</b>;
       case "code":
         // oxlint-disable-next-line react/no-array-index-key -- as above
         return <code key={i}>{p.text}</code>;
@@ -58,11 +58,22 @@ export function HistoryWords({ line }: { line: Pick<HistoryLine, "text" | "chang
     <span className={styles.words}>
       {change ? (
         <>
-          {change.what} {change.from && `${change.from} → `}
-          <span className={styles.now}>
-            {change.mark && <StatusGlyph state={change.mark.state} failed={change.mark.failed} size={10} />}
+          {change.what}{" "}
+          {change.from && (
+            <>
+              {change.was ? (
+                <StatusMark kind={change.was} label={change.from} tip={null} size={12} look="past" />
+              ) : (
+                change.from
+              )}
+              {" → "}
+            </>
+          )}
+          {change.mark ? (
+            <StatusMark kind={change.mark} label={change.to} tip={null} size={12} className={styles.now} />
+          ) : (
             <b>{change.to}</b>
-          </span>
+          )}
           {change.after && (
             <>
               {" "}

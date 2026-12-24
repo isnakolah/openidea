@@ -10,7 +10,7 @@
 import { executeAction, type Action } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
 import { t, tx } from "@/platform/i18n";
-import { call, commands, isCancelled, isTauri, onIdeEvent } from "@/platform/ipc";
+import { call, commands, IpcError, isCancelled, isTauri, onIdeEvent, type RemoteTarget } from "@/platform/ipc";
 import { ipcPath } from "@/platform/paths";
 import { isWebMode } from "@/platform/webBridge";
 import {
@@ -264,6 +264,30 @@ export async function openProjectWithPolicy(
   } catch {
     if (await openHere(path, failed)) await openInEditor(files);
   }
+}
+
+/**
+ * Opens project `path`, which was just made for a factory: here when this window has none, else following "Open
+ * project in". Attaching is not offered, since a factory belongs to a window's own project. Rejects with why it did
+ * not open, as cancelled when the person chose not to. `target`: the server the folder is on.
+ */
+export async function openMadeProject(path: string, target: RemoteTarget | null = null): Promise<void> {
+  const cancelled = () => new IpcError({ kind: "cancelled", message: "Project opening cancelled" });
+  if (target) {
+    if (!(await openRemoteProject(target, path, undefined, null, false))) throw cancelled();
+    return;
+  }
+  const mode = await chooseProjectWindow(basename(path), false);
+  if (!mode) throw cancelled();
+  const refused: unknown[] = [];
+  const failed = (_: string, e: unknown) => void refused.push(e);
+  if (mode === "tab") await openProjectTab(path, [], failed);
+  else if (mode === "new") await openProjectInWindow(path, true, [], failed);
+  else {
+    const outcome = await openProjectWindow(path, false);
+    if (outcome.kind === "current" && !(await openHere(path, failed)) && !refused.length) throw cancelled();
+  }
+  if (refused.length) throw refused[0];
 }
 
 /** What the recent lists pass to `file.openRecentProject`: the path, plus the window a modifier key picked. */
@@ -789,6 +813,17 @@ export function windowActions(): Action[] {
       hidden: true,
       run: async (c) => {
         if (Array.isArray(c.arg)) await openPaths(c.arg.filter((p): p is string => typeof p === "string"));
+      },
+    },
+    {
+      // The folder of New Factory Project, which tells itself why it did not open.
+      id: "file.openMadeProject",
+      title: "Open the New Project",
+      category: t("app.category.file"),
+      hidden: true,
+      run: async (c) => {
+        const made = c.arg as { path?: unknown; target?: RemoteTarget | null } | undefined;
+        if (typeof made?.path === "string") await openMadeProject(made.path, made.target);
       },
     },
     {

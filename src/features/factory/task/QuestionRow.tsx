@@ -10,7 +10,8 @@ import { answerDecision, answerWord, inOrder, wantsWords } from "../shared/decid
 import { clock, useStamp } from "../shared/format";
 import { wordedAll } from "../shared/hostWords";
 import { calledIn } from "../shared/mentions";
-import { MessageText, useMembers } from "../shared/MessageText";
+import { MessageText } from "../shared/MessageText";
+import { useMembers } from "../shared/people";
 import { openNeed } from "../shared/NeedsBadge";
 import { roleOf } from "../shared/ui";
 import styles from "./Activity.module.css";

@@ -133,6 +133,9 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
             format!("#{id} is a Jira ticket the person keeps. Only they hand it to the team.")
         }));
     }
+    if state.paused && lead && waits_for_resume(state, action) {
+        return Err(IdeError::unavailable(PAUSED));
+    }
     match action {
         // Everyone on the team talks, picks up and reports what blocks them.
         A::Post { .. }
@@ -258,6 +261,8 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::Resume
         | A::AskLead { .. }
         | A::AskInTask { .. }
+        | A::AskAgain { .. }
+        | A::StopAnswer { .. }
         | A::OverviewAsk { .. }
         | A::OverviewUndo { .. }
         | A::OverviewFirst { .. }
@@ -327,6 +332,60 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::SendReview { .. } => {
             Err(denied("Only the person writes on somebody else's pull request, and chooses what they send."))
         }
+    }
+}
+
+/// What the Lead is told when it would change the board or start work during a pause.
+pub const PAUSED: &str = "The factory is paused: this happens when you resume.";
+
+/// While paused the Lead reads and answers. Whatever moves work or changes what the team goes by waits.
+fn waits_for_resume(state: &State, action: &FactoryAction) -> bool {
+    use FactoryAction as A;
+    match action {
+        // Room is made while a full disk is the reason for the pause.
+        A::CleanUp { .. } => !state.book.limit_pause,
+        A::Link { kind, .. } => !matches!(
+            kind,
+            LinkKind::Related | LinkKind::Duplicate | LinkKind::DiscoveredDuring | LinkKind::RegressionOf
+        ),
+        A::AddTask { .. }
+        | A::EditTask { .. }
+        | A::OrderPlanned { .. }
+        | A::SetAside { .. }
+        | A::TakeBack { .. }
+        | A::MarkDone { .. }
+        | A::Reopen { .. }
+        | A::Restart { .. }
+        | A::Unlink { .. }
+        | A::Assign { .. }
+        | A::Land { .. }
+        | A::AssignEdit { .. }
+        | A::RecreateWorkspace { .. }
+        | A::AnswerAccess { .. }
+        | A::PassToTeam { .. }
+        | A::ReplaceMember { .. }
+        | A::SetModel { .. }
+        | A::SendPins { .. }
+        | A::ResolvePin { .. }
+        | A::FinishGoal { .. }
+        | A::Remember { .. }
+        | A::ForgetLesson { .. }
+        | A::LinkTicket { .. }
+        | A::NoTicket { .. }
+        | A::AddSpecialist { .. }
+        | A::AddCriterion { .. }
+        | A::SetSkill { .. }
+        | A::RollBackSkill { .. }
+        | A::DesignFrameSave { .. }
+        | A::DesignFrameMove { .. }
+        | A::DesignFrameRemove { .. }
+        | A::DesignPageAdd { .. }
+        | A::DesignOffer { .. }
+        | A::DesignEntrySave { .. }
+        | A::DesignAdd { .. }
+        | A::DesignChoose { .. }
+        | A::DesignMix { .. } => true,
+        _ => false,
     }
 }
 

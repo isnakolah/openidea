@@ -74,6 +74,7 @@ fn setup(found: Vec<FoundTask>) -> Setup {
         accepted_ms: None,
         progress: None,
         share: None,
+        model_picks: vec![],
     }
 }
 

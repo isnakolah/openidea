@@ -448,18 +448,25 @@ kbd.key {
 
 /* A new project */
 
+/* Near the top, as the IDE's dialogs open: it grows downwards when the questions come. */
+div.newProject:not([data-phone-sheet]) {
+  align-self: flex-start;
+  max-height: calc(100% - 10vh + 24px);
+  margin-top: calc(10vh - 24px);
+}
+
 .dialog {
   display: flex;
   gap: 24px;
   align-items: flex-start;
-  padding: 6px 20px 12px;
+  padding: var(--space-1) var(--space-4);
 }
 
 .dialog > div {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -588,10 +595,58 @@ button.assume:hover {
   color: var(--fg-secondary);
 }
 
-.folder {
-  display: grid;
-  grid-template-columns: 180px minmax(0, 1fr) max-content;
+.place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+}
+
+/* The beginning gives way first, so that the last folder and the name are always read. */
+.path {
+  display: flex;
+  min-width: 0;
+  color: var(--fg-secondary);
+}
+
+.path > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.path > :first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.path > :nth-child(2) {
+  flex: none;
+  max-width: 85%;
+}
+
+.name {
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+.wrong {
+  color: var(--danger);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+
+.problem {
+  display: flex;
   gap: var(--space-2);
+  align-items: flex-start;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.problem > svg {
+  flex: none;
+  margin-top: 1px;
 }
 
 .statusItem {
@@ -608,4 +663,26 @@ button.assume:hover {
 
 .statusItem:hover {
   background: var(--bg-hover);
+}
+
+/* A model of the team that is not the usual one, or not there. */
+.picked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.picked > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.picked[data-missing] > svg {
+  color: var(--warning);
+}
+
+.modelsMissing {
+  margin: var(--space-1) 0 0;
+  color: var(--warning);
+  font-size: var(--fs-small);
 }

@@ -28,8 +28,8 @@ use ide_agent::{AgentConfigChoice, AgentEntry, AgentPrompt, AgentStatus, Isolati
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeEvent, IdeResult};
 use ide_factory::setup::{
-    ADDED, DocFact, Evidence, FIRST_QUESTION, LEFT_OUT, Machine, NoteFact, Review, Rules, TicketFact, added_path,
-    is_secret_file, source, ticket_changes, understand, understanding_prompt,
+    ADDED, DocFact, Evidence, FIRST_QUESTION, LEFT_OUT, Machine, NoteFact, Review, Rules, TEAM_AGENT, TicketFact,
+    added_path, is_secret_file, source, ticket_changes, understand, understanding_prompt,
 };
 use ide_factory::{
     BriefLine, ExternalMode, Factory, FactoryHost, FactoryKind, FactoryPaths, FactorySnapshot, FollowedFile, GitState,
@@ -344,6 +344,31 @@ fn read_again(sources: &mut [Source], external: ExternalMode, now_ms: f64) {
     }
 }
 
+/// Has the team of the review keep to the models the account has, once that is known.
+fn fit_models(host: &Arc<Host>, project: &Arc<Project>, open: Arc<Open>) {
+    let (agents, sink) = (project.agents.clone(), project.sink.clone());
+    super::spawn(&host.runtime.clone(), async move {
+        let offer = super::models::offered(&agents, TEAM_AGENT, false).await;
+        let ids = offer.models.into_iter().map(|m| m.id).collect();
+        if open.unaccepted().is_err() {
+            return;
+        }
+        let fitted = open.change(|r, rules| {
+            let news = r.know_models(ids);
+            if news {
+                r.conclude(rules);
+                talk::write(r);
+            }
+            Ok(news)
+        });
+        match fitted {
+            Ok(true) => told(&sink),
+            Ok(false) => {}
+            Err(e) => tracing::warn!("the models of the team: {}", e.message),
+        }
+    });
+}
+
 impl Discovery {
     pub fn new(kinds: fn() -> Vec<FactoryKind>, files: fn(&Path, &Setup) -> Vec<SetupFile>) -> Self {
         Self { kinds, files, open: Mutex::default(), boards: tokio::sync::Mutex::default() }
@@ -419,6 +444,9 @@ impl Discovery {
             Ok(())
         })?;
         let setup = open.setup().ok_or_else(|| IdeError::internal("the setup is gone"))?;
+        if setup.external == ExternalMode::None {
+            fit_models(host, &project, open.clone());
+        }
         if setup.reading {
             let cancel = CancellationToken::new();
             *open.reading.lock() = Some(cancel.clone());
@@ -1852,11 +1880,41 @@ async fn begin(host: &Arc<Host>, paths: &FactoryPaths, setup: &Setup) -> IdeResu
     host.blocking(move || begin_at(&root, generator, &branch)).await
 }
 
+/// The repository and the first commit of a new project, made before a window has it open. One that
+/// has a commit stays as it is, so it can be asked again after a failure.
+pub(crate) async fn begin_new(host: &Arc<Host>, root: PathBuf) -> IdeResult<()> {
+    let at = host.clone();
+    host.blocking(move || {
+        // `scaffold_create` trusts the folder it makes.
+        if !super::trusted(&at, &root) {
+            return Err(IdeError::new(ErrorKind::PermissionDenied, "The folder is not trusted"));
+        }
+        begin_empty(&root)
+    })
+    .await
+}
+
+fn begin_empty(root: &Path) -> IdeResult<()> {
+    // A repository around the folder is not the project's own.
+    if root.join(".git").symlink_metadata().is_err() {
+        ide_vcs::init(root)?;
+    }
+    begin_at(root, None, "main")
+}
+
+/// Whether all the history there is, is the empty commit of [`begin_empty`].
+fn only_begun(root: &Path) -> IdeResult<bool> {
+    Ok(root.join(".git").is_dir()
+        && git::text(root, &["ls-tree", "HEAD"])?.is_empty()
+        && git::text(root, &["rev-list", "--count", "HEAD"])? == "1")
+}
+
 fn begin_at(root: &Path, generator: Option<&str>, branch: &str) -> IdeResult<()> {
     if ide_vcs::Repo::discover(root)?.is_none() {
         ide_vcs::init(root)?;
     }
-    if git::commit_of(root, "HEAD")?.is_some() {
+    let begun = git::commit_of(root, "HEAD")?.is_some();
+    if begun && !only_begun(root)? {
         return Ok(());
     }
     // The project may be a folder in a repository that isn't its own.
@@ -1865,7 +1923,10 @@ fn begin_at(root: &Path, generator: Option<&str>, branch: &str) -> IdeResult<()>
         return Ok(());
     }
     let mut starter: Vec<String> = Vec::new();
-    let empty = std::fs::read_dir(root)?.flatten().all(|e| e.file_name() == ".git");
+    // The IDE's own folder is there as soon as a window has the project open.
+    let empty = std::fs::read_dir(root)?
+        .flatten()
+        .all(|e| e.file_name() == ".git" || e.file_name() == ide_core::project_dir::DIR);
     if let Some(generator) = generator.filter(|_| empty) {
         let request = ide_scaffold::CreateRequest {
             generator: generator.into(),
@@ -1882,7 +1943,17 @@ fn begin_at(root: &Path, generator: Option<&str>, branch: &str) -> IdeResult<()>
         }
         std::fs::remove_dir(&made)?;
     }
-    git::text(root, &["symbolic-ref", "HEAD", &git::branch_ref(branch)])?;
+    if !begun {
+        git::text(root, &["symbolic-ref", "HEAD", &git::branch_ref(branch)])?;
+    } else {
+        // The person may have named another branch in the review.
+        if git::commit_of(root, &git::branch_ref(branch))?.is_none() {
+            git::text(root, &["branch", "-m", branch])?;
+        }
+        if starter.is_empty() {
+            return Ok(());
+        }
+    }
     if !starter.is_empty() {
         let names = starter.iter().map(String::as_str);
         git::text(root, &["add", "--"].into_iter().chain(names).collect::<Vec<_>>())?;
