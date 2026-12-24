@@ -17,7 +17,7 @@
       "item": {
         "objectId": "E0AB68CF2BD360CFDF89878BD526FAD3F4851D52",
         "originalObjectId": "0E83AD087B28966B91B9AB89F79A7C33597B122C",
-        "path": "/source/backend/api/Acme.Orders.Api.Business/Extensions/ScopeExtensions.cs"
+        "path": "/source/backend/api/Acme.Orders.Api.Business/Extensions/OrderExtensions.cs"
       }
     },
     {
@@ -37,7 +37,7 @@
       "item": {
         "objectId": "A0763440E0BA20193C69272D7CBD8CA6E7F6FD36",
         "originalObjectId": "B8FD32D9A3C078213CE4F3B566C59F6471D41CFB",
-        "path": "/source/backend/api/Acme.Orders.Api.Business/Mappings/ScopeMappingExtensions.cs"
+        "path": "/source/backend/api/Acme.Orders.Api.Business/Mappings/OrderMappingExtensions.cs"
       }
     },
     {
@@ -47,7 +47,7 @@
       "item": {
         "objectId": "3505F89DF8555C5A927DE7513B6822BB53DC08CD",
         "originalObjectId": "CB64D4AE040FF29ACA6E78F4360853BB0A9E14E4",
-        "path": "/source/backend/api/Acme.Orders.Api.Business/Interfaces/IScopeRepository.cs"
+        "path": "/source/backend/api/Acme.Orders.Api.Business/Interfaces/IOrderRepository.cs"
       }
     },
     {
@@ -56,7 +56,7 @@
       "changeType": "add",
       "item": {
         "objectId": "7BCA641D5BE6AB88740DB9489C77D923A5624F73",
-        "path": "/source/backend/api/Acme.Orders.Api.Business/Interfaces/ICertificationRoundService.cs"
+        "path": "/source/backend/api/Acme.Orders.Api.Business/Interfaces/IDeliveryRoundService.cs"
       }
     },
     {

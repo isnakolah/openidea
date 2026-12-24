@@ -293,7 +293,7 @@ function hopLookup(root: string, routes: readonly MinimalApiRoute[]): HopLookup 
   return {
     routes,
     projectOf: (path) => projectOf(root, path),
-    // `ICreateScopeUseCase` lives in `CreateScopeUseCase.cs` by convention; else search for it.
+    // `ICreateOrderUseCase` lives in `CreateOrderUseCase.cs` by convention; else search for it.
     implementations: (iface) =>
       filesMatching(`impl:${iface}`, async () => {
         const named = await namedFiles(`${iface.replace(/^I(?=[A-Z])/, "")}.cs`);

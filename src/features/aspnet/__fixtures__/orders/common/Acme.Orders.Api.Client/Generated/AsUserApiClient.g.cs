@@ -14,22 +14,22 @@ namespace Acme.Orders.Api.Client
     public partial class OrdersApiAsUserClient : DownstreamApiClientBase, IOrdersApiAsUserClient
     {
         /// <exception cref="OrdersApiException">A server side error occurred.</exception>
-        public virtual System.Threading.Tasks.Task<CreateScopeResponse> CreateOrganizationScopeV1Async(System.Guid organizationId, CreateScopeRequest createScopeRequest)
+        public virtual System.Threading.Tasks.Task<CreateOrderResponse> CreateShopOrderV1Async(System.Guid shopId, CreateOrderRequest createOrderRequest)
         {
-            return CreateOrganizationScopeV1Async(organizationId, createScopeRequest, System.Threading.CancellationToken.None);
+            return CreateShopOrderV1Async(shopId, createOrderRequest, System.Threading.CancellationToken.None);
         }
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <exception cref="OrdersApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<CreateScopeResponse> CreateOrganizationScopeV1Async(System.Guid organizationId, CreateScopeRequest createScopeRequest, System.Threading.CancellationToken cancellationToken)
+        public virtual async System.Threading.Tasks.Task<CreateOrderResponse> CreateShopOrderV1Async(System.Guid shopId, CreateOrderRequest createOrderRequest, System.Threading.CancellationToken cancellationToken)
         {
-            if (organizationId == null)
-                throw new System.ArgumentNullException("organizationId");
+            if (shopId == null)
+                throw new System.ArgumentNullException("shopId");
 
             var client_ = await CreateHttpClientAsync(cancellationToken).ConfigureAwait(false);
             using (var request_ = new System.Net.Http.HttpRequestMessage())
             {
-                var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(createScopeRequest, JsonSerializerSettings);
+                var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(createOrderRequest, JsonSerializerSettings);
                 var content_ = new System.Net.Http.ByteArrayContent(json_);
                 content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
                 request_.Content = content_;
@@ -38,13 +38,13 @@ namespace Acme.Orders.Api.Client
 
                 var urlBuilder_ = new System.Text.StringBuilder();
 
-                // Operation Path: "api/v1/organizations/{organizationId}/scopes"
-                urlBuilder_.Append("api/v1/organizations/");
-                urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(organizationId, System.Globalization.CultureInfo.InvariantCulture)));
-                urlBuilder_.Append("/scopes");
+                // Operation Path: "api/v1/shops/{shopId}/orders"
+                urlBuilder_.Append("api/v1/shops/");
+                urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(shopId, System.Globalization.CultureInfo.InvariantCulture)));
+                urlBuilder_.Append("/orders");
 
                 var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-                return await ReadAsync<CreateScopeResponse>(response_, cancellationToken).ConfigureAwait(false);
+                return await ReadAsync<CreateOrderResponse>(response_, cancellationToken).ConfigureAwait(false);
             }
         }
     }

@@ -234,7 +234,7 @@
             {
               "matchKind": "Exact",
               "refName": "refs/heads/main",
-              "repositoryId": "a0000000-0000-4000-8000-000000000001"
+              "repositoryId": "6f1c2a7e-0000-4000-8000-0000000000aa"
             }
           ],
           "statusGenre": "SonarCloud",

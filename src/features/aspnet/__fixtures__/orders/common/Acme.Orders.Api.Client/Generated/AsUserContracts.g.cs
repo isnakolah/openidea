@@ -13,10 +13,10 @@ namespace Acme.Orders.Api.Client
     public partial interface IOrdersApiAsUserClient
     {
         /// <exception cref="OrdersApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<CreateScopeResponse> CreateOrganizationScopeV1Async(System.Guid organizationId, CreateScopeRequest createScopeRequest);
+        System.Threading.Tasks.Task<CreateOrderResponse> CreateShopOrderV1Async(System.Guid shopId, CreateOrderRequest createOrderRequest);
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <exception cref="OrdersApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<CreateScopeResponse> CreateOrganizationScopeV1Async(System.Guid organizationId, CreateScopeRequest createScopeRequest, System.Threading.CancellationToken cancellationToken);
+        System.Threading.Tasks.Task<CreateOrderResponse> CreateShopOrderV1Async(System.Guid shopId, CreateOrderRequest createOrderRequest, System.Threading.CancellationToken cancellationToken);
     }
 }

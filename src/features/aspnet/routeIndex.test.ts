@@ -168,7 +168,7 @@ describe("Hop logs", () => {
     bff: [
       "info: Microsoft.AspNetCore.Hosting.Diagnostics[1]",
       `      => SpanId:aa, TraceId:${traceId}, ParentId:00`,
-      "      Request starting HTTP/1.1 POST http://localhost:5500/api/v1/scopes",
+      "      Request starting HTTP/1.1 POST http://localhost:5500/api/v1/orders",
     ],
     api: [`fail: Acme.Orders.Api[0] => TraceId:${traceId} => boom`],
     other: ["Now listening on: http://localhost:5173"],
