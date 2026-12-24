@@ -171,6 +171,7 @@ impl Settings {
                 "options": self.models.iter().map(|m| {
                     let mut o = json!({ "value": m.value, "name": m.name });
                     if let Some(d) = &m.description { o["description"] = json!(d); }
+                    if let Some(id) = &m.resolved { o["resolved"] = json!(id); }
                     o
                 }).collect::<Vec<_>>(),
             }));
@@ -323,6 +324,18 @@ mod tests {
         assert_eq!(s.options().as_array().unwrap().len(), 2, "no effort option without levels");
         let cmds = commands(init().get("commands"), &["doctor".into()]);
         assert_eq!(cmds, vec![json!({"name": "review", "description": "Review", "input": {"hint": "[pr]"}})]);
+    }
+
+    #[test]
+    fn a_short_name_says_which_model_it_stands_for() {
+        let init = json!({ "models": [
+            { "value": "opus", "resolvedModel": "claude-opus-5-5", "displayName": "Opus" },
+            { "value": "claude-haiku-4-5", "displayName": "Haiku 4.5" },
+        ] });
+        let options = Settings::from_cli(&init, &json!({})).options();
+        let models = options.as_array().unwrap().iter().find(|o| o["id"] == MODEL).unwrap();
+        assert_eq!(models["options"][0]["resolved"], "claude-opus-5-5");
+        assert!(models["options"][1].get("resolved").is_none());
     }
 
     #[test]
