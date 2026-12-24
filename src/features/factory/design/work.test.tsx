@@ -169,6 +169,17 @@ describe("two options", () => {
     expect(screen.getByText("From CRT-733")).toBeInTheDocument();
   });
 
+  it("have a brief that says the goal without the names of the members", async () => {
+    await show("options");
+    act(() =>
+      useFactory.setState((s) => ({
+        details: new Map(s.details).set(52, { ...s.details.get(52)!, goal: "Tester-1 found #52 open." }),
+      })),
+    );
+    await press("Brief");
+    expect(screen.getByText("The team found CRT-733 open.")).toBeInTheDocument();
+  });
+
   it("name the ticket once when the task's card is not on the board", async () => {
     await show("options");
     const cards = factory.cards.filter((c) => c.id !== 52);

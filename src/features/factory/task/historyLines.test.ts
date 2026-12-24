@@ -48,39 +48,49 @@ afterEach(() => {
 
 describe("what Jira tells", () => {
   it("says every kind of change with who made it", () => {
-    expect(said(event("created", "09:14"))).toEqual(["Ida Holm", "**Ida Holm** created the ticket"]);
+    expect(said(event("created", "09:14"))).toEqual(["Ida Holm", "Ticket created"]);
     expect(said(event("priority", "09:15", { from: "Medium", to: "High", author: "Noor Bakr" }))).toEqual([
       "Noor Bakr",
-      "Priority **Medium** → **High**, by Noor Bakr",
+      "Priority Medium → High",
     ]);
-    expect(said(event("assignee", "09:16", { to: "Sam Okoro" }))![1]).toBe("Assigned to **Sam Okoro**, by Ida Holm");
-    expect(said(event("assignee", "09:16", { from: "Sam Okoro" }))![1]).toBe("Assigned to nobody, by Ida Holm");
+    expect(said(event("assignee", "09:16", { to: "Sam Okoro" }))![1]).toBe("Assigned to **Sam Okoro**");
+    expect(said(event("assignee", "09:16", { from: "Sam Okoro" }))![1]).toBe("Assigned to nobody");
     expect(said(event("status", "09:17", { from: "To Do", to: "In Progress" }))).toEqual([
       "Ida Holm",
-      "Jira **To Do** → **In Progress**",
+      "Jira To Do → In Progress",
     ]);
-    expect(said(event("sprint", "09:18", { to: "Sprint 31" }))![1]).toBe(
-      "Sprint **None** → **Sprint 31**, by Ida Holm",
-    );
-    expect(said(event("fixVersion", "09:19", { to: "2.4" }))![1]).toBe("Fix version **None** → **2.4**, by Ida Holm");
-    expect(said(event("description", "09:20"))![1]).toBe("Description changed, by Ida Holm");
-    expect(said(event("criteria", "09:21"))![1]).toBe("Acceptance criteria changed, by Ida Holm");
-    expect(said(event("attachment", "09:22", { to: "hours.png" }))![1]).toBe("Attached **hours.png**, by Ida Holm");
-    expect(said(event("attachment", "09:22", { from: "hours.png" }))![1]).toBe(
-      "Removed the file **hours.png**, by Ida Holm",
-    );
-    expect(said(event("link", "09:23", { to: "CRT-806" }))![1]).toBe("Linked to **CRT-806**, by Ida Holm");
-    expect(said(event("link", "09:23", { from: "CRT-806" }))![1]).toBe("No longer linked to **CRT-806**, by Ida Holm");
+    expect(said(event("sprint", "09:18", { to: "Sprint 31" }))![1]).toBe("Added to **Sprint 31**");
+    expect(said(event("fixVersion", "09:19", { to: "2.4" }))![1]).toBe("Fix version **2.4** set");
+    expect(said(event("description", "09:20"))![1]).toBe("Description changed");
+    expect(said(event("criteria", "09:21"))![1]).toBe("Acceptance criteria changed");
+    expect(said(event("attachment", "09:22", { to: "hours.png" }))![1]).toBe("Attached **hours.png**");
+    expect(said(event("attachment", "09:22", { from: "hours.png" }))![1]).toBe("Removed the file **hours.png**");
+    expect(said(event("link", "09:23", { to: "CRT-806" }))![1]).toBe("Linked to **CRT-806**");
+    expect(said(event("link", "09:23", { from: "CRT-806" }))![1]).toBe("No longer linked to **CRT-806**");
+  });
+
+  it("says what happened to the sprint, not every sprint it was ever in", () => {
+    const sprint = (from: string | null, to: string | null) => said(event("sprint", "09:18", { from, to }))?.[1];
+    expect(sprint("Sprint 8, Sprint 9", "Sprint 8, Sprint 9, Sprint 10")).toBe("Added to **Sprint 10**");
+    expect(sprint("Sprint 8, Sprint 9", "Sprint 8, Sprint 10")).toBe("Moved from **Sprint 9** to **Sprint 10**");
+    expect(sprint("Sprint 8, Sprint 9", "Sprint 8")).toBe("Taken out of **Sprint 9**");
+    expect(sprint("Sprint 9", "Sprint 9")).toBeUndefined();
+  });
+
+  it("marks only what it is now, with the colour of its column", () => {
+    const [line] = historyLines(task(), [event("status", "09:17", { from: "To Do", to: "In Progress" })]);
+    expect(line!.change).toMatchObject({ what: "Jira", from: "To Do", to: "In Progress", mark: { state: "building" } });
+    expect(historyLines(task(), [event("priority", "09:17", { to: "High" })])[0]!.change?.mark).toBeUndefined();
   });
 
   it("speaks to the person of what they did, and of nobody where Jira does not say who", () => {
-    expect(said(event("created", "09:14", { author: YOU }))).toEqual(["You", "You created the ticket"]);
-    expect(said(event("assignee", "09:15", { to: YOU }))![1]).toBe("Assigned to **you**, by Ida Holm");
-    expect(said(event("description", "09:16", { author: YOU }))![1]).toBe("Description changed, by you");
-    expect(said(event("created", "09:14", { author: null }))).toEqual(["", "The ticket was created"]);
+    expect(said(event("created", "09:14", { author: YOU }))).toEqual(["You", "Ticket created"]);
+    expect(said(event("assignee", "09:15", { to: YOU }))![1]).toBe("Assigned to **you**");
+    expect(said(event("description", "09:16", { author: YOU }))![1]).toBe("Description changed");
+    expect(said(event("created", "09:14", { author: null }))).toEqual(["", "Ticket created"]);
     expect(said(event("priority", "09:15", { from: "Low", to: "High", author: null }))).toEqual([
       "",
-      "Priority **Low** → **High**",
+      "Priority Low → High",
     ]);
   });
 
@@ -102,15 +112,15 @@ describe("a move of the ticket", () => {
   it("is told once when the record and Jira both know it", () => {
     const lines = historyLines(task({ ticketMoves: [moved("14:06", "In progress")] }), [inJira("14:07")]);
     expect(lines.map((l) => [l.who, l.text, l.atMs])).toEqual([
-      ["You", "Jira **To Do** → **In progress**, from here", at("14:06")],
+      ["You", "Jira To Do → In progress from here", at("14:06")],
     ]);
   });
 
   it("is told twice when it was made twice", () => {
     const again = [inJira("14:06"), inJira("14:10")];
     expect(told({ ticketMoves: [moved("14:06", "In Progress")] }, again)).toEqual([
-      ["Ida Holm", "Jira **To Do** → **In Progress**"],
-      ["You", "Jira **To Do** → **In Progress**, from here"],
+      ["Ida Holm", "Jira To Do → In Progress"],
+      ["You", "Jira To Do → In Progress from here"],
     ]);
   });
 
@@ -118,9 +128,7 @@ describe("a move of the ticket", () => {
     const lines = historyLines(task({ ticketMoves: [moved("15:00", "In Progress", { by: "outside" })] }), [
       inJira("14:06"),
     ]);
-    expect(lines.map((l) => [l.who, l.text, l.atMs])).toEqual([
-      ["Ida Holm", "Jira **To Do** → **In Progress**", at("14:06")],
-    ]);
+    expect(lines.map((l) => [l.who, l.text, l.atMs])).toEqual([["Ida Holm", "Jira To Do → In Progress", at("14:06")]]);
   });
 
   it("says what is known without Jira, and names nobody it does not know", () => {
@@ -132,8 +140,8 @@ describe("a move of the ticket", () => {
         ],
       }),
     ).toEqual([
-      ["Lead", "Jira **In Progress** → **In Review**"],
-      ["", "Jira **In Progress**"],
+      ["Lead", "Jira In Progress → In Review"],
+      ["", "Jira In Progress"],
     ]);
   });
 
@@ -141,7 +149,7 @@ describe("a move of the ticket", () => {
     const step = leadChange("move", at("14:06"), "Moved CRT-733", "It is being built.", {
       ticket: { key: "CRT-733", from: "To Do", to: "In Progress" },
     });
-    expect(told({ changes: [step] })).toEqual([["Lead", "Jira **To Do** → **In Progress**"]]);
+    expect(told({ changes: [step] })).toEqual([["Lead", "Jira To Do → In Progress"]]);
     expect(told({ changes: [step], ticketMoves: [moved("14:06", "In Progress", { by: "lead" })] })).toHaveLength(1);
   });
 });
@@ -173,11 +181,11 @@ describe("what the record tells", () => {
     const landing = { version: 8, commit: "9ab10c2", branch: "main", atMs: at("15:31") } as TaskDetail["landing"];
     const candidates = [candidate("A", 1, "2b90f3c", "Builder-1", "14:31", 3, 26, 1)];
     expect(told({ moves, landing, candidates })).toEqual([
-      ["", "Status **In review** → **Done**, version 8"],
+      ["", "Status In review → Done version 8"],
       ["", "Merged into `main`"],
-      ["", "Status **Testing** → **In review**"],
-      ["Builder", "Status **Building** → **Testing**"],
-      ["", "Status **Planned** → **Building**"],
+      ["", "Status Testing → In review"],
+      ["Builder", "Status Building → Testing"],
+      ["", "Status Planned → Building"],
     ]);
   });
 
@@ -259,10 +267,10 @@ describe("what the record tells", () => {
     });
     expect(lines.map(([, text]) => text)).toEqual([
       "Sent back to the Builder, 2 times",
-      "Status **Building** → **Testing**",
+      "Status Building → Testing",
       "Sent back to the Builder, once",
-      "Status **Building** → **Testing**",
-      "Status **Building**",
+      "Status Building → Testing",
+      "Status Building",
     ]);
   });
 
@@ -275,11 +283,11 @@ describe("what the record tells", () => {
     const pr = { ...pullRequest, state: "merged" as const };
     const landing = { version: 8, commit: "9ab10c2", branch: "main", atMs: at("15:31") } as TaskDetail["landing"];
     expect(told({ landing }, [], { pullRequest: pr })).toEqual([
-      ["", "Pull request **8768** merged into `main`"],
-      ["Lead", "Pull request **8768** opened"],
+      ["", "Pull request 8768 Merged into `main`"],
+      ["Lead", "Pull request 8768 Opened"],
     ]);
     // Merged outside, and nothing says when.
-    expect(told({}, [], { pullRequest: pr })).toEqual([["Lead", "Pull request **8768** opened"]]);
+    expect(told({}, [], { pullRequest: pr })).toEqual([["Lead", "Pull request 8768 Opened"]]);
   });
 
   it("repeats what the person answered, by the words of the option", () => {
@@ -293,8 +301,8 @@ describe("what the record tells", () => {
     const own = { ...asked, id: "own", answer: "Only for shops\nthat close late", answeredMs: at("15:12") };
     const waits = { ...asked, id: "waits", state: "waiting" as const, answer: null, answeredMs: null };
     expect(told({ decisions: [asked, own, waits] })).toEqual([
-      ["You", "You answered **Only for shops**"],
-      ["You", "You answered **Add It**"],
+      ["You", "Answered **Only for shops**"],
+      ["You", "Answered **Add It**"],
     ]);
   });
 
@@ -306,8 +314,8 @@ describe("what the record tells", () => {
     ];
     const lines = told({ moves }, [], { pullRequest: { ...pullRequest, openedMs: moment } });
     expect(lines.slice(0, 2).map(([, text]) => text)).toEqual([
-      "Status **Testing** → **In review**",
-      "Pull request **8768** opened",
+      "Status Testing → In review",
+      "Pull request 8768 Opened",
     ]);
   });
 });
@@ -317,10 +325,9 @@ describe("the page of a ticket", () => {
   const page = { kind: "ticket" as const, key: "CRT-806", card: null, dossier };
 
   it("says when the ticket was made, and who only when Jira's history does", () => {
-    expect(historyLines(page, []).map((l) => [l.who, l.text])).toEqual([["", "The ticket was created"]]);
-    expect(historyLines(page, [event("created", "09:14")]).map((l) => l.text)).toEqual([
-      "**Ida Holm** created the ticket",
-    ]);
+    expect(historyLines(page, []).map((l) => [l.who, l.text])).toEqual([["", "Ticket created"]]);
+    expect(historyLines(page, [event("created", "09:14")]).map((l) => l.text)).toEqual(["Ticket created"]);
+    expect(historyLines(page, [event("created", "09:14")])[0]!.who).toBe("Ida Holm");
   });
 
   it("is empty when nothing is known", () => {

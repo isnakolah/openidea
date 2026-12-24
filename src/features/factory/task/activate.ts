@@ -59,7 +59,7 @@ function titleOf(input: EditorInput): string {
   if (!task) return proof ? worded(proofName(proof)) : tx("Proof");
   const { details, factory } = useFactory.getState();
   const card = details.get(task)?.card ?? factory?.cards.find((c) => c.id === task);
-  return card ? taskTitle(card, factory) : taskName(task, factory);
+  return card ? taskTitle(card) : taskName(task, factory);
 }
 
 const ChecksPage = lazyComponent(() => import("./ChecksPage").then((m) => m.ChecksPage));

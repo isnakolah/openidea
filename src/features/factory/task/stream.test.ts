@@ -6,6 +6,7 @@ import { event, say } from "../sample/task-parts";
 import type { HistoryKind, HistoryLine } from "./historyLines";
 import type { PageOf } from "./pageOf";
 import {
+  inRuns,
   dayOf,
   foldedOf,
   isUnread,
@@ -235,4 +236,36 @@ it("knows what waits and what is new", () => {
   // What happened is not something to read: only words are marked.
   expect(rows.some((r) => r.type === "history" && isUnread(r, 1))).toBe(false);
   expect(rows.some((r) => isUnread(r, null))).toBe(false);
+});
+
+describe("many events in a row", () => {
+  const history = (id: string, time: string, days = -3): StreamRow => ({
+    type: "history",
+    id,
+    atMs: at(time, days),
+    who: "",
+    line: { ...LINES[0]!, id, atMs: at(time, days) },
+  });
+  const run = (n: number, days?: number) => Array.from({ length: n }, (_, i) => history(`e${i}`, `1${i}:00`, days));
+  const said = read(lateOrders())
+    .filter((r) => r.type === "message")
+    .slice(0, 1);
+  const shape = (rows: StreamRow[], since = at("16:00")) =>
+    inRuns(rows, since).map((i) => (i.type === "changes" ? i.rows.length : i.row.id));
+
+  it("are counted between what people wrote, a day at a time", () => {
+    expect(shape([...run(6), ...said])).toEqual([6, said[0]!.id]);
+    expect(shape([...run(5), ...said])).toHaveLength(6);
+    expect(shape([...run(4, -4), ...run(4, -3), ...said])).toHaveLength(9);
+  });
+
+  it("stay where there is nothing else, and where they are news", () => {
+    expect(shape(run(8))).toHaveLength(8);
+    expect(shape([...run(6), ...said], at("00:00", -4))).toHaveLength(7);
+  });
+
+  it("stay when one can be taken back", () => {
+    const [first, ...rest] = run(6);
+    expect(shape([{ ...first!, undo: {} } as StreamRow, ...rest, ...said])).toHaveLength(7);
+  });
 });

@@ -1,0 +1,14 @@
+.cut {
+  display: flex;
+  min-width: 0;
+}
+.cut > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.cut > :last-child {
+  flex: none;
+  white-space: pre;
+}

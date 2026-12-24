@@ -19,9 +19,10 @@ import { useFactory } from "../store";
 import { useKnownTicket } from "../task/jira";
 import { worded, wordedRow } from "./hostWords";
 import { memberWord } from "./mentions";
-import { refsOf, type Span } from "./message-blocks";
+
 import { useTaskName, withNames } from "./names";
 import { codeName } from "./proof-name";
+import { refsOf, type Span } from "./refs";
 import { RoleFace } from "./RoleFace";
 import { cardOfTicket, taskOfTicket, ticketOf } from "./ticketSummary";
 import { inOneVoice } from "./voice";
@@ -328,31 +329,108 @@ export function refOf(span: Span): ReactNode {
   }
 }
 
-const STOPS = /^[.,;:!?)]+/;
+/** What belongs to the reference after it: "CRT-733's", "CRT-733).", also in Chinese. */
+const AFTER = /^(?:['’]\p{L}{1,3}(?!\p{L})|(?![\p{Ps}\p{Pi}])[\p{P}\p{S}])+/u;
+const BEFORE = /[\p{Ps}\p{Pi}"']+$/u;
 
-/** Spans one after the other. A stop or a bracket after a link stays on its line. */
-export function inLine(spans: readonly Span[], view: (span: Span) => ReactNode): ReactNode[] {
-  const out: ReactNode[] = [];
-  for (let i = 0; i < spans.length; i++) {
-    const span = spans[i]!;
-    const next = spans[i + 1];
-    const stop = next?.type === "text" && refOf(span) !== undefined && STOPS.exec(next.text);
-    if (!stop) {
-      out.push(<Fragment key={i}>{view(span)}</Fragment>);
-      continue;
-    }
-    out.push(
-      <Fragment key={i}>
-        <span className={styles.whole}>
-          {view(span)}
-          {stop[0]}
-        </span>
-        {next.text.slice(stop[0].length)}
-      </Fragment>,
-    );
-    i++;
+/** Nothing but such signs. */
+const STICKS = /^[\p{P}\p{S}]+$/u;
+
+/** Drawn as a control of its own, which a line breaks around whatever stands beside it. */
+function standsAlone(span: Span): boolean {
+  switch (span.type) {
+    case "task":
+    case "ticket":
+    case "message":
+    case "file":
+      return true;
+    case "link":
+      return span.text.length <= 24 && /\/browse\/[A-Z][A-Z0-9_]+-\d+\/?$/.test(span.href);
+    case "bold":
+    case "em":
+    case "strike":
+      return (
+        span.spans.filter(standsAlone).length === 1 &&
+        span.spans.every((s) => standsAlone(s) || (s.type === "text" && STICKS.test(s.text)))
+      );
+    default:
+      return false;
   }
-  return out;
+}
+
+/** "**Only CRT-733**" as "**Only **" and "**CRT-733**": what stands beside the reference stays with it. */
+function apartAtEdges(span: Span): Span[] {
+  if (span.type !== "bold" && span.type !== "em" && span.type !== "strike") return [span];
+  const inner = span.spans.flatMap(apartAtEdges);
+  if (inner.length < 2) return [{ ...span, spans: inner }];
+  const text = (s: Span | undefined) => (s?.type === "text" ? s.text : "");
+  const first: Span[] = [];
+  const last: Span[] = [];
+  if (standsAlone(inner[0]!)) {
+    first.push(inner.shift()!);
+    const after = AFTER.exec(text(inner[0]))?.[0];
+    if (after) {
+      first.push({ type: "text", text: after });
+      inner[0] = { type: "text", text: text(inner[0]).slice(after.length) };
+    }
+  }
+  if (inner.length > 0 && standsAlone(inner.at(-1)!)) {
+    last.push(inner.pop()!);
+    const before = BEFORE.exec(text(inner.at(-1)))?.[0];
+    if (before) {
+      last.unshift({ type: "text", text: before });
+      inner.push({ type: "text", text: text(inner.pop()).slice(0, -before.length) });
+    }
+  }
+  return [first, inner, last].filter((part) => part.length > 0).map((spans) => ({ type: span.type, spans }));
+}
+
+/**
+ * Spans one after the other. A reference is on one line with the bracket or quote before it and the stops after it:
+ * lines break between the items of "CRT-716, CRT-717", never inside one.
+ */
+export function inLine(spans: readonly Span[], view: (span: Span) => ReactNode): ReactNode[] {
+  const parts = spans.flatMap(apartAtEdges);
+  const texts = parts.map((span) => (span.type === "text" ? span.text : ""));
+  return parts.map((span, i) => {
+    if (span.type === "text") {
+      // The next one takes its bracket from here, unless this is all there is between two references.
+      const next = parts[i + 1];
+      const own = texts[i]!;
+      // oxlint-disable-next-line react/no-array-index-key -- spans repeat; position in the text is the identity
+      return <Fragment key={i}>{next && standsAlone(next) ? own.replace(BEFORE, "") : own}</Fragment>;
+    }
+    const before = (standsAlone(span) && i > 0 && BEFORE.exec(texts[i - 1]!)?.[0]) || "";
+    const after = (standsAlone(span) && AFTER.exec(texts[i + 1] ?? "")?.[0]) || "";
+    if (after) texts[i + 1] = texts[i + 1]!.slice(after.length);
+    return (
+      // oxlint-disable-next-line react/no-array-index-key -- as above
+      <Fragment key={i}>
+        {before || after ? (
+          <span className={styles.unit}>
+            {before}
+            {view(span)}
+            {after}
+          </span>
+        ) : (
+          view(span)
+        )}
+      </Fragment>
+    );
+  });
+}
+
+/** "CRT-716, CRT-717": tasks by their names, each with its comma. */
+export function TaskRefs({ ids }: { ids: readonly number[] }) {
+  return ids.map((id, i) => (
+    <Fragment key={id}>
+      {i > 0 && " "}
+      <span className={styles.unit}>
+        <TaskRef id={id} />
+        {i < ids.length - 1 && ","}
+      </span>
+    </Fragment>
+  ));
 }
 
 /** The tooltip of code that is shown by its name. */

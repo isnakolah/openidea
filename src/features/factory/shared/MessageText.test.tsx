@@ -188,15 +188,110 @@ describe("what a text refers to", () => {
   });
 });
 
-it("folds a long comment, says what else it holds, and opens it in place", () => {
-  render(<WrittenText text={TICKET} people={PEOPLE} />);
-  const more = screen.getByRole("button", { name: "Show All" });
-  expect(more.parentElement).toHaveTextContent("and a table, 2 steps, 1 point, a quote, code and 2 files");
-  expect(screen.queryByRole("table")).toBeNull();
-  fireEvent.click(more);
-  expect(screen.getByRole("table")).toBeInTheDocument();
-  expect(more).toHaveAttribute("aria-expanded", "true");
-  expect(more).toHaveTextContent("Show Less");
-  fireEvent.click(more);
-  expect(screen.queryByRole("table")).toBeNull();
+describe("a comment between others", () => {
+  /** What the words take, as the page would measure it. */
+  const high = (px: number) => vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(px);
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is whole and without a control while it is not long", () => {
+    high(260);
+    render(<WrittenText text={TICKET} people={PEOPLE} />);
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
+  });
+
+  it("shows its start when it is long, and all of it on demand", () => {
+    high(900);
+    const { container } = render(<WrittenText text={TICKET} people={PEOPLE} />);
+    const cut = () => container.querySelector<HTMLElement>("[style*=max-height]");
+    const more = screen.getByRole("button", { name: "Show All" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(more.parentElement).not.toHaveTextContent("and more text");
+    expect(cut()!.style.maxHeight).toBe("200px");
+    fireEvent.click(more);
+    expect(more).toHaveTextContent("Show Less");
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(cut()).toBeNull();
+    fireEvent.click(more);
+    expect(cut()).not.toBeNull();
+  });
+
+  it("opens when the keyboard goes to something under the cut", () => {
+    high(900);
+    const { container } = render(<WrittenText text="See [it](https://example.test/a)." />);
+    const link = screen.getByRole("link");
+    const at = (el: Element, bottom: number) =>
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue({ bottom } as DOMRect);
+    at(container.querySelector("[style*=max-height]")!, 200);
+    at(link, 180);
+    fireEvent.focus(link);
+    expect(screen.getByRole("button", { name: "Show All" })).toBeInTheDocument();
+    at(link, 600);
+    fireEvent.focus(link);
+    expect(screen.getByRole("button", { name: "Show Less" })).toBeInTheDocument();
+  });
+
+  it("takes escaped tags as text and never as HTML", () => {
+    const { container } = render(<WrittenText text={"Use \\<details\\> or <b>bold</b>, not `\\<x\\>`."} />);
+    expect(container).toHaveTextContent("Use <details> or <b>bold</b>, not \\<x\\>.");
+    expect(container.querySelector("details, b")).toBeNull();
+  });
+
+  it("reads Jira's own marks only where the text is from Jira", () => {
+    const text = "Closed.\\\\ Wait for [Noor](~noor.bakr).";
+    const { container, rerender } = render(<WrittenText text={text} people={PEOPLE} format="jira" />);
+    expect(container.querySelector("p")!.textContent).toBe("Closed.\nWait for @Noor Bakr.");
+    rerender(<WrittenText text={text} people={PEOPLE} />);
+    expect(container.querySelector("p")!.textContent).not.toContain("\n");
+  });
+});
+
+it("mentions somebody whose login is an e-mail address, whole", () => {
+  const people = new Map([["jdoe@example.org", "Jo Doe"]]);
+  const { container } = doc("Ask @jdoe@example.org. Mail noor@example.org.", { people });
+  expect(container).toHaveTextContent("Ask @Jo Doe. Mail noor@example.org.");
+  expect(screen.getByText("@Jo Doe")).toBeInTheDocument();
+});
+
+it("names nobody by the id of Azure DevOps", () => {
+  const id = "6a5f1c2e-0b1d-4c3a-9e8f-001122334455";
+  const { container, rerender } = render(<WrittenText text={`@<${id}>, look.`} />);
+  expect(container).toHaveTextContent("@somebody, look.");
+  rerender(<WrittenText text={`@<${id}>, look.`} people={new Map([[id, "Noor Bakr"]])} />);
+  expect(container).toHaveTextContent("@Noor Bakr, look.");
+});
+
+describe("a reference at the end of a line", () => {
+  /** What no line break can come into. */
+  const units = (text: string) => {
+    const { container, unmount } = render(<WrittenText text={text} />);
+    const found = [...container.querySelectorAll("[class*=unit]")].map((u) => u.textContent);
+    const all = container.textContent;
+    unmount();
+    return [found, all];
+  };
+
+  it("keeps its brackets, its quotes and its stops", () => {
+    expect(units("After (CRT-733), “CRT-741”; see CRT-733's own and CRT-741.")[0]).toEqual([
+      "(CRT-733),",
+      "“CRT-741”;",
+      "CRT-733's",
+      "CRT-741.",
+    ]);
+    expect(units("见（CRT-733）、CRT-741。")[0]).toEqual(["（CRT-733）、", "CRT-741。"]);
+    expect(units("CRT-733 (later)")[0]).toEqual([]);
+  });
+
+  it("lets a list wrap between its items alone", () => {
+    const text = "CRT-733, CRT-741, CRT-719 and (CRT-733).";
+    expect(units(text)).toEqual([["CRT-733,", "CRT-741,", "(CRT-733)."], text]);
+  });
+
+  it("does so inside marks and across their ends", () => {
+    const text = "(**CRT-733**), **see CRT-741**. ~~CRT-733, CRT-741~~!";
+    expect(units(text)).toEqual([
+      ["(CRT-733),", "CRT-741.", "CRT-733,", "CRT-741!"],
+      "(CRT-733), see CRT-741. CRT-733, CRT-741!",
+    ]);
+  });
 });

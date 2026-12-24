@@ -9,6 +9,7 @@ import { notifications, type WorkPlace } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { calledIn } from "../shared/mentions";
 import { worded } from "../shared/hostWords";
+import { isPassable } from "../shared/passable";
 import { taskName, withNames } from "../shared/names";
 import { roleOf } from "../shared/ui";
 import { loadTask, refreshFactory, refused, useFactory } from "../store";
@@ -16,6 +17,7 @@ import { loadTask, refreshFactory, refused, useFactory } from "../store";
 /** What the Run feature reads as `WaitingRun`. */
 interface Start {
   id: string | null;
+  passable: boolean;
   name: string;
   yours: boolean;
   task: number | null;
@@ -67,6 +69,7 @@ function toldOf(factory: FactorySnapshot | null | undefined): Told {
       const task = taskOfStart(s);
       return {
         id: s.id ?? null,
+        passable: isPassable(s.reason),
         name: nameOfStart(s),
         yours: !!s.yours,
         task,

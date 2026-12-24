@@ -90,7 +90,7 @@ async function debugTest(task: number, path: string, line: number): Promise<void
     { action: "factory.checks.debugHere", arg: { task, from, path, line } },
   );
   if (shown === false)
-    notifications().notify({ level: "warning", title: tx`The files of ${taskName(task)} could not be opened here` });
+    notifications().notify({ level: "warning", title: tx`The files of ${taskName(task)} could not be opened here.` });
 }
 
 const CATEGORY = "Software Factory";

@@ -116,6 +116,10 @@ export function sheetLine(sheet: CommitSheet | null | undefined): { text: string
 export const secretLines = (secrets: readonly SecretFound[]): number[] =>
   [...new Set(secrets.filter((s) => s.kind !== "fileName").map((s) => s.line + 1))].sort((a, b) => a - b);
 
+/** A file with a secret stays in the folder, whatever the host allows: it may hold the only copy of the value. */
+export const mayDiscard = (left: LeftFile | null): boolean =>
+  !!left?.canDiscard && left.reason !== "secret" && left.secrets.length === 0;
+
 /** Where a file holds a secret and what kind it is. Never the secret, not even its first letters. */
 export function secretText({ secrets }: LeftFile): string {
   const lines = secretLines(secrets);

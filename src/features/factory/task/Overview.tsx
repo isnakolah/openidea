@@ -9,9 +9,9 @@ import { Chat } from "./ActivityBox";
 import { showQuestion } from "./activityState";
 import { CheckList } from "./CheckList";
 import { OverviewText } from "./OverviewText";
+import { holdOnClick } from "./holdPlace";
 import { cardOf, type PageOf } from "./pageOf";
 import { TicketCard } from "./TicketCard";
-import { TicketPullRequests } from "./TicketPullRequests";
 import styles from "./Overview.module.css";
 
 /** What was agreed about the task besides its checks, in a line each. */
@@ -36,7 +36,7 @@ export function Overview({ page, trouble }: { page: PageOf; trouble: ReactNode }
   const card = cardOf(page);
   return (
     <div className={styles.column}>
-      <div className={styles.main} data-task-scroll="" tabIndex={-1}>
+      <div className={styles.main} data-task-scroll="" tabIndex={-1} onClickCapture={holdOnClick}>
         <article>
           {trouble}
           <OverviewText
@@ -54,7 +54,6 @@ export function Overview({ page, trouble }: { page: PageOf; trouble: ReactNode }
               <MessageText text={detail.findings} />
             </section>
           )}
-          {card?.mirror && <TicketPullRequests prs={card.mirror.pullRequests} />}
           <Activity page={page} />
         </article>
       </div>

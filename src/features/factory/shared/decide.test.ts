@@ -1,9 +1,12 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/platform/i18n";
+import { provideNotificationService, type NotificationService } from "@/workbench/contributions";
+import { sampleClient } from "../sample/client";
+import { setScene } from "../sample/scene";
 import type { DecisionOption } from "@/platform/ipc";
 import { tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
-import { answerWord, inOrder } from "./decide";
+import { answerDecision, answerWord, inOrder } from "./decide";
 import { worded } from "./hostWords";
 import { withNames } from "./names";
 
@@ -76,4 +79,20 @@ describe("the answers of a question", () => {
     expect(answerWord("Take the blue one")).toBe("Take the blue one");
     expect(answerWord("Round to the cent")).toBe("Round to the cent");
   });
+});
+
+it("names the task by its ticket when an answer was not recorded", async () => {
+  const f = tableForTwo();
+  const [first, ...others] = f.cards;
+  const factory = { ...f, cards: [{ ...first!, ticket: "CRT-733" }, ...others] };
+  const decision = factory.decisions.find((d) => d.state === "waiting")!;
+  setScene({ factory });
+  useFactory.setState({ factory });
+  const notify = vi.fn<NotificationService["notify"]>();
+  provideNotificationService({ notify } as never);
+  const act = vi.spyOn(sampleClient, "act").mockRejectedValue(new Error(`Nobody works on #${first!.id} now.`));
+  expect(await answerDecision(decision, "allow")).toBe("failed");
+  expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: "Nobody works on CRT-733 now." }));
+  act.mockRestore();
+  setScene(null);
 });

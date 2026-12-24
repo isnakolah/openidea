@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { JiraActivity, JiraDossier } from "@/platform/ipc";
 import { usePaneShown } from "@/ui/paneShown";
 import { factoryClient } from "../client";
+import { onReadAgain } from "./jira";
 
 /** What is older is read again, while it is on the screen. */
 const KEPT_MS = 2 * 60_000;
@@ -28,9 +29,9 @@ const useHistories = create<{ reads: Readonly<Record<string, Read>>; me: string 
 const NONE: readonly JiraActivity[] = [];
 const reading = new Set<string>();
 
-async function refresh(key: string): Promise<void> {
+async function refresh(key: string, again = false): Promise<void> {
   const last = useHistories.getState().reads[key];
-  if (reading.has(key) || (last && Date.now() - last.atMs < KEPT_MS)) return;
+  if (reading.has(key) || (!again && last && Date.now() - last.atMs < KEPT_MS)) return;
   reading.add(key);
   let read: Read;
   try {
@@ -42,6 +43,9 @@ async function refresh(key: string): Promise<void> {
   reading.delete(key);
   useHistories.setState((s) => ({ reads: { ...s.reads, [key]: read } }));
 }
+
+// Only what somebody has looked at.
+onReadAgain((key) => void (useHistories.getState().reads[key] && refresh(key, true)));
 
 /** What was done to ticket `key`, with the person as `YOU`. Empty while it is read and when Jira can't be read. */
 export function useJiraHistory(key: string | null): readonly JiraActivity[] {

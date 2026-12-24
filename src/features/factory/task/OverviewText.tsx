@@ -8,6 +8,7 @@ import type { FactorySnapshot, OverviewMark, OverviewTone, TaskCard, TaskDetail 
 import { Button, Dots, Icon, IconButton, Menu, mo, MotionGroup, tooltipAttrs, type MenuItem } from "@/ui";
 import { isFixed, lead } from "../board/model";
 import { withNames } from "../shared/names";
+import { inOneVoice } from "../shared/voice";
 import { useSendKey, useSendKeyName } from "../shared/sendKey";
 import { CodeText, LinkedText, voiceOf } from "../shared/ui";
 import { act, setDraft, useFactory } from "../store";
@@ -306,7 +307,7 @@ function useWords(detail: TaskDetail | null, lines: readonly ShownLine[], factor
     });
 
   const copy = () => {
-    const text = [detail.goal, ...lines.map((l) => l.text)].filter(Boolean).join("\n");
+    const text = [detail.goal && inOneVoice(detail.goal), ...lines.map((l) => l.text)].filter(Boolean).join("\n");
     void writeClipboardText(withNames(text, factory));
   };
   const items: MenuItem[] = [

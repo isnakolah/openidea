@@ -20,7 +20,7 @@ import { isOpenHere, switchCheckout } from "@/workbench/switchCheckout";
 import { landsByPullRequest } from "../board/model";
 import { LEAD_ROW, taskRow } from "../place/rows";
 import { worded } from "../shared/hostWords";
-import { taskName } from "../shared/names";
+import { taskName, withNames } from "../shared/names";
 import { loadTask, refreshFactory, useFactory } from "../store";
 import { TASK_KIND, TICKET_KIND, tabKey, taskInput, type TaskTab } from "./places";
 
@@ -65,7 +65,7 @@ const refusedOpen = (id: number, error: unknown) =>
   notifications().notify({
     level: "error",
     title: tx`Can't open ${taskName(id)}`,
-    body: worded(error instanceof Error ? error.message : String(error)),
+    body: withNames(worded(error instanceof Error ? error.message : String(error))),
   });
 
 let opening = 0;
@@ -144,7 +144,7 @@ export async function editThere(task: number, { merge, file }: There = {}): Prom
     },
   );
   if (shown === false)
-    notifications().notify({ level: "warning", title: tx`The files of ${taskName(task)} could not be opened here` });
+    notifications().notify({ level: "warning", title: tx`The files of ${taskName(task)} could not be opened here.` });
 }
 
 /** From a task to the whole work, with the keyboard. */

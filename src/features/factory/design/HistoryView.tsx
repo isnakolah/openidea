@@ -3,18 +3,9 @@ import { useTx } from "@/platform/i18n";
 import type { DesignBook } from "@/platform/ipc";
 import { EmptyState } from "@/ui";
 import { clock, day } from "../shared/format";
-import { taskName } from "../shared/names";
+import { namesTask } from "../shared/names";
 import { LinkedText, TaskRef } from "../shared/ui";
 import styles from "./Book.module.css";
-
-/** Whether the line names the task itself; "#5" is not in "#52". */
-const names = (text: string, task: number) =>
-  [`#${task}`, taskName(task)].some((ref) =>
-    text
-      .split(ref)
-      .slice(1)
-      .some((rest) => !/^\d/.test(rest)),
-  );
 
 export function HistoryView({ book }: { book: DesignBook }) {
   const tx = useTx();
@@ -36,7 +27,7 @@ export function HistoryView({ book }: { book: DesignBook }) {
                 <span>
                   <LinkedText>{l.text}</LinkedText>
                 </span>
-                {l.task !== null && !names(l.text, l.task) && <TaskRef id={l.task} />}
+                {l.task !== null && !namesTask(l.text, l.task) && <TaskRef id={l.task} />}
               </li>
             ))}
           </ol>

@@ -210,6 +210,7 @@ describe("asking the team", () => {
         task: 52,
         text: "Can we?",
         about: expect.objectContaining({
+          label: "CRT-733 Refuse orders after closing",
           place: "comment",
           of: fromIda.id,
           quote: { label: "Ida Holm", text: fromIda.text, task: 52 },

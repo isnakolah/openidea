@@ -4,6 +4,7 @@ import * as actions from "@/platform/actions";
 import type { FactoryAction, FactorySnapshot, OwnWork, TaskCard } from "@/platform/ipc";
 import * as contributions from "@/workbench/contributions";
 import { pickAgent, pickedAgent, useAgentPlace } from "@/workbench/contributions";
+import { activatePlace } from "../place/source";
 import { sampleClient } from "../sample/client";
 import { at } from "../sample/people";
 import { currentScene, setScene } from "../sample/scene";
@@ -20,6 +21,7 @@ import { TicketTabPage } from "./TicketPage";
 
 let notify: ReturnType<typeof vi.fn>;
 let closeInput: ReturnType<typeof vi.fn>;
+let leavePlace: () => void;
 /** Presses Undo of what was said last. */
 const undo = () =>
   act(async () => {
@@ -36,10 +38,12 @@ beforeEach(() => {
   const editors = { openInput: vi.fn(async () => {}), closeInput } as never;
   vi.spyOn(contributions, "editorService").mockReturnValue(editors);
   vi.spyOn(contributions, "maybeEditorService").mockReturnValue(editors);
+  leavePlace = activatePlace();
   useAgentPlace.setState({ picked: null });
 });
 afterEach(() => {
   cleanup();
+  leavePlace();
   vi.restoreAllMocks();
   setNow(null);
   setScene(null);
@@ -183,6 +187,7 @@ describe("taking a hand-over back", () => {
     };
     const mine = { ...scene.factory!.cards.find((c) => c.id === 57)!, id: 70, mirror: null, external: null, own };
     scene.factory = { ...scene.factory!, cards: [...scene.factory!.cards, mine] };
+    scene.tasks![70] = { ...scene.tasks![57]!, card: mine };
     setScene(scene);
     useFactory.setState({ factory: scene.factory });
     engine({
@@ -203,7 +208,10 @@ it("is the team's own page for a ticket they work on, and never sends the person
   expect(screen.queryByText(/The team works on it as/)).toBeNull();
   expect(screen.queryByRole("button", { name: /^Open (#52|CRT-733)$/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Hand to Team" })).toBeNull();
-  expect(header().getByRole("button", { name: "CRT-733" })).toBeEnabled();
+  // Its key, not the worktree that is named after it.
+  const [key] = header().getAllByRole("button", { name: "CRT-733" });
+  expect(key!.dataset.tooltip).toBe("A Jira issue, linked automatically. Opens CRT-733 in Jira");
+  expect(key).toBeEnabled();
 });
 
 it("keeps the page of a ticket the person stops following, and puts it back with Undo", async () => {
@@ -234,11 +242,12 @@ it("offers a followed ticket to the team from its menu", async () => {
   expect(names).toEqual(["Hand to Team", "Open in Jira", "Copy Key", "Copy Name", "Read Again from Jira"]);
 });
 
-it("lists the pull requests that name it, with what people wrote on them", async () => {
+it("has what people wrote on its pull requests in the activity, and says each request once", async () => {
+  const scene = ticketScenes.TicketFollow!();
   await show("TicketFollow", 58, "CRT-806");
-  const requests = within(screen.getByRole("region", { name: "Pull requests" }));
-  expect(requests.getByRole("button", { name: "8812 [CRT-806] Refund report for shops" })).toBeVisible();
-  expect(requests.getByRole("button", { name: "Hide the Threads" })).toHaveAttribute("aria-expanded", "true");
+  expect(scene.tickets).toBeDefined();
+  expect(screen.queryByRole("region", { name: "Pull requests" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Pull request 8812" })).toHaveLength(1);
 });
 
 it("moves the ticket: the header and its card say so at once, and Undo moves it back", async () => {
@@ -314,7 +323,7 @@ describe("the tab of a ticket without a card", () => {
     expect(header().getByText("CRT-820")).toBeVisible();
     expect(screen.getByRole("region", { name: "Acceptance criteria" })).toBeVisible();
     expect(closeInput).not.toHaveBeenCalled();
-    expect(pickedAgent()).toBeNull();
+    expect(useAgentPlace.getState().picked).toBeNull();
   });
 
   it("gives way to the page of its card once it gets one", async () => {

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
 import * as contributions from "@/workbench/contributions";
 import { pickedAgent, useAgentPlace } from "@/workbench/contributions";
+import { activatePlace } from "../place/source";
 import { task47 } from "../sample/task-others";
 import { ticketScenes } from "../sample/ticket";
 import { useFactory } from "../store";
@@ -60,12 +61,16 @@ describe("what a card's page is", () => {
 
 describe("opening a ticket by its key", () => {
   const openInput = vi.fn(async (_input: contributions.EditorInput) => {});
+  let off: () => void;
   beforeEach(() => {
+    // Only a row somebody answers for can be picked.
+    off = activatePlace();
     vi.spyOn(contributions, "editorService").mockReturnValue({ openInput } as never);
     useAgentPlace.setState({ picked: null });
     useFactory.setState({ factory });
   });
   afterEach(() => {
+    off();
     vi.restoreAllMocks();
     openInput.mockClear();
     useFactory.setState(useFactory.getInitialState(), true);
@@ -83,7 +88,7 @@ describe("opening a ticket by its key", () => {
 
   it("gives one that has no card a tab of its own", async () => {
     await openTicket("CRT-999");
-    expect(pickedAgent()).toBeNull();
+    expect(useAgentPlace.getState().picked).toBeNull();
     expect(openInput).toHaveBeenCalledWith({
       kind: "factory.ticket",
       key: "factory.ticket:CRT-999",

@@ -210,6 +210,14 @@ it("says why nothing can be asked without a Lead, and still copies", async () =>
   expect(copied).toHaveBeenCalledWith(expect.stringContaining(`${FIRST}\nThe refusal says why.\n${ASKS}`));
 });
 
+it("copies the goal as it is read: without the names of the members, with the ticket for the number", async () => {
+  const copied = vi.spyOn(clipboard, "writeClipboardText").mockResolvedValue(undefined as never);
+  show({ ...lateOrders(), goal: "Tester-1 found #52 open.", overview: written() });
+  const items = menu();
+  await act(async () => void fireEvent.click(items.getByRole("menuitem", { name: "Copy" })));
+  expect(copied).toHaveBeenCalledWith(expect.stringMatching(/^The team found CRT-733 open\.\n/));
+});
+
 it("offers a ticket to the team, or to stop following it, and has nothing to reword", () => {
   const mirror = {
     kind: "assigned" as const,

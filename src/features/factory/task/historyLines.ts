@@ -4,63 +4,124 @@
  */
 import { createElement, type ReactNode } from "react";
 import { t, tx } from "@/platform/i18n";
-import type { JiraActivity, LeadChange, TaskDetail, TaskState, TicketMove } from "@/platform/ipc";
+import type { JiraActivity, JiraIssue, LeadChange, TaskDetail, TaskState, TicketMove } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Icon, type IconName } from "@/ui";
 import { worded } from "../shared/hostWords";
 import { withNames } from "../shared/names";
 import { RoleFace } from "../shared/RoleFace";
-import { StatusGlyph } from "../shared/StatusChip";
 import { stateWord } from "../shared/ui";
 import { inOneVoice } from "../shared/voice";
+import { knownTicket } from "./jira";
 import { YOU } from "./jiraHistory";
-import type { PageOf } from "./pageOf";
+import { keyOf, type PageOf } from "./pageOf";
 import { ROLE_WORDS, roleOf } from "./standing";
 import { openTaskSubView } from "./taskViews";
-import { jiraTime } from "./ticketModel";
+import { columnOf, jiraTime } from "./ticketModel";
 
 export type HistoryKind = "status" | "jira" | "pullRequest" | "code" | "decision";
+
+/** What became of one thing. Only what it is now has a mark: where it came from is over. */
+export interface Change {
+  what: string;
+  from: string | null;
+  to: string;
+  /** Where `to` stands, for the mark every view of the board gives it. */
+  mark?: { state: TaskState; failed?: boolean };
+  /** What is said behind it. */
+  after?: string;
+}
+
+/** One of the things a line counts. */
+export interface HistoryPart {
+  id: string;
+  atMs: number;
+  text: string;
+  detail?: string;
+  open?: () => void;
+}
 
 export interface HistoryLine {
   id: string;
   atMs: number;
   kind: HistoryKind;
-  /** In the person's language; "" when nobody knows. */
+  /** In the person's language; "" when nobody knows. It has a place of its own: the text never says it. */
   who: string;
   icon: ReactNode;
   /** Words with `**names**` and `` `code` ``. */
   text: string;
+  /** The same in its parts, where it is a change of one thing. */
+  change?: Change;
+  /** What it counts, for whoever wants to see each. */
+  parts?: readonly HistoryPart[];
   /** What else is known, for a tooltip. */
   detail?: string;
   open?: () => void;
-  /** The text names who did it already. */
-  named?: boolean;
+  /** The factory's own words as its record keeps them, in English and with the names of its members. */
+  recorded?: boolean;
 }
 
 /** `rank` orders what happened at the same moment, the cause first. */
-type Ranked = HistoryLine & { rank: number };
+export type Ranked = HistoryLine & { rank: number };
 
 /** Two sources tell of one move at about the same time. */
 const SAME_MOVE_MS = 2 * 60_000;
 const near = (a: number, b: number) => Math.abs(a - b) <= SAME_MOVE_MS;
 const LONGEST_ANSWER = 80;
 
-const icon = (name: IconName) => createElement(Icon, { name, size: 14 });
+export const icon = (name: IconName) => createElement(Icon, { name, size: 14 });
 
-const code = (text: string) => `\`${text}\``;
+export const code = (text: string) => `\`${text}\``;
 
-/** "Priority **Medium** → **High**"; a side that is empty says so. */
-function change(what: string, from: string | null, to: string | null): string {
-  const none = tx("None");
-  return tx`${what} **${from || none}** → **${to || none}**`;
+type Said = Pick<HistoryLine, "text" | "change">;
+
+/** "Priority Medium → High". What was not set before has no beginning to tell. */
+export function changed(
+  what: string,
+  from: string | null,
+  to: string | null,
+  { mark, after }: Pick<Change, "mark" | "after"> = {},
+): Said {
+  const now = to || tx("None");
+  const moved = from ? `${what} ${from} → ${now}` : `${what} ${now}`;
+  return {
+    text: after ? `${moved} ${after}` : moved,
+    change: { what, from: from || null, to: now, ...(mark && { mark }), ...(after && { after }) },
+  };
 }
 
-function by(text: string, who: string | null): string {
-  if (!who) return text;
-  return who === YOU ? tx`${text}, by you` : tx`${text}, by ${who}`;
+/** The mark of a Jira status. Its history has names alone: the ticket knows the category of those near it. */
+function markOf(status: string, issue: JiraIssue | null | undefined): Change["mark"] {
+  const near = [issue?.status, ...(issue?.transitions.map((t) => t.to) ?? [])];
+  const known = near.find((s) => same(s?.name ?? null, status))?.category;
+  const guess = /\b(done|closed|resolved|released|completed?|cancell?ed|rejected)\b/i.test(status)
+    ? "done"
+    : /\b(to do|todo|open|reopened|new|backlog|selected|ready)\b/i.test(status)
+      ? "new"
+      : "indeterminate";
+  return { state: columnOf({ name: status, category: known ?? guess }) };
 }
 
-const nameOf = (who: string | null) => (who === YOU ? tx(YOU) : (who ?? ""));
+const listed = (names: string | null) => (names ?? "").split(/,\s*/).filter(Boolean);
+
+/** Jira writes every sprint a ticket was ever in, before and after: only what differs happened. */
+function sprintMove(from: string | null, to: string | null): string | null {
+  const [before, after] = [listed(from), listed(to)];
+  const comma = t("factory.comma");
+  const added = after.filter((s) => !before.includes(s)).join(comma);
+  const left = before.filter((s) => !after.includes(s)).join(comma);
+  if (added && left) return tx`Moved from **${left}** to **${added}**`;
+  if (added) return tx`Added to **${added}**`;
+  return left ? tx`Taken out of **${left}**` : null;
+}
+
+function versionMove(from: string | null, to: string | null): Said | null {
+  if (from && to) return changed(tx("Fix version"), from, to);
+  if (to) return { text: tx`Fix version **${to}** set` };
+  return from ? { text: tx`Fix version **${from}** taken off` } : null;
+}
+
+export const nameOf = (who: string | null) => (who === YOU ? tx(YOU) : (who ?? ""));
 
 function priorityIcon(priority: string | null): IconName {
   if (/high|major|critical|blocker|urgent/i.test(priority ?? "")) return "arrow-up";
@@ -68,34 +129,38 @@ function priorityIcon(priority: string | null): IconName {
 }
 
 /** Everything Jira tells but its comments, which have their own place, and its moves, which the record knows too. */
-function toldByJira({ kind, author, from, to, text }: JiraActivity): [text: string, icon: IconName] | null {
+function toldByJira({ kind, from, to, text }: JiraActivity): [said: Said, icon: IconName] | null {
   switch (kind) {
     case "created":
-      if (!author) return [tx("The ticket was created"), "ticket"];
-      return [author === YOU ? tx("You created the ticket") : tx`**${author}** created the ticket`, "ticket"];
+      return [{ text: tx("Ticket created") }, "ticket"];
     case "priority":
-      return [by(change(tx("Priority"), from, to), author), priorityIcon(to)];
-    case "assignee": {
-      const now = !to ? tx("Assigned to nobody") : to === YOU ? tx("Assigned to **you**") : tx`Assigned to **${to}**`;
-      return [by(now, author), "api-person"];
+      return [changed(tx("Priority"), from, to), priorityIcon(to)];
+    case "assignee":
+      return [
+        { text: !to ? tx("Assigned to nobody") : to === YOU ? tx("Assigned to **you**") : tx`Assigned to **${to}**` },
+        "api-person",
+      ];
+    case "sprint": {
+      const moved = sprintMove(from, to);
+      return moved === null ? null : [{ text: moved }, "ticket-sprint"];
     }
-    case "sprint":
-      return [by(change(tx("Sprint"), from, to), author), "ticket-sprint"];
-    case "fixVersion":
-      return [by(change(tx("Fix version"), from, to), author), "tag"];
+    case "fixVersion": {
+      const moved = versionMove(from, to);
+      return moved && [moved, "tag"];
+    }
     case "description":
-      return [by(tx("Description changed"), author), "edit"];
+      return [{ text: tx("Description changed") }, "edit"];
     case "criteria":
-      return [by(tx("Acceptance criteria changed"), author), "edit"];
+      return [{ text: tx("Acceptance criteria changed") }, "edit"];
     case "attachment": {
       const file = to ?? from ?? text;
       if (!file) return null;
-      return [by(to || !from ? tx`Attached **${file}**` : tx`Removed the file **${file}**`, author), "paperclip"];
+      return [{ text: to || !from ? tx`Attached **${file}**` : tx`Removed the file **${file}**` }, "paperclip"];
     }
     case "link": {
       const other = to ?? from;
-      if (!other) return text ? [by(text, author), "code-link"] : null;
-      return [by(to ? tx`Linked to **${other}**` : tx`No longer linked to **${other}**`, author), "code-link"];
+      if (!other) return text ? [{ text }, "code-link"] : null;
+      return [{ text: to ? tx`Linked to **${other}**` : tx`No longer linked to **${other}**` }, "code-link"];
     }
     default:
       return null;
@@ -114,10 +179,9 @@ function jiraLines(events: readonly JiraActivity[]): Ranked[] {
         kind: "jira",
         who: nameOf(e.author),
         icon: icon(told[1]),
-        text: told[0],
+        ...told[0],
         ...(e.kind === "link" && e.text && { detail: e.text }),
         open: () => void openExternalUrl(e.url),
-        named: true,
         rank: 3,
       },
     ];
@@ -144,7 +208,13 @@ interface Told {
 }
 
 /** Each move of the ticket once, whether the record, Jira or both know of it. */
-function ticketLines(detail: TaskDetail | null, events: readonly JiraActivity[]): Ranked[] {
+function ticketLines(
+  detail: TaskDetail | null,
+  events: readonly JiraActivity[],
+  issue: JiraIssue | null | undefined,
+): Ranked[] {
+  // Beside the team's board, whose moves are the task's status, Jira's are named after it.
+  const what = detail ? "Jira" : tx("Status");
   const left: Told[] = events.flatMap((event) => {
     const atMs = event.kind === "status" ? jiraTime(event.at) : null;
     return atMs === null ? [] : [{ event, atMs }];
@@ -174,14 +244,16 @@ function ticketLines(detail: TaskDetail | null, events: readonly JiraActivity[])
           )
         : undefined);
     const from = m.from ?? told?.event.from ?? null;
-    const moved = from ? change("Jira", from, m.to) : tx`Jira **${m.to}**`;
     return {
       id: `ticket:${m.atMs}:${m.to}`,
       atMs: m.by === "outside" && told ? told.atMs : m.atMs,
       kind: "jira",
       who: m.by === "you" ? tx(YOU) : m.by === "lead" ? tx("Lead") : nameOf(m.who ?? told?.event.author ?? null),
       icon: icon("ticket"),
-      text: m.by === "you" ? tx`${moved}, from here` : moved,
+      ...changed(what, from, m.to, {
+        mark: markOf(m.to, issue),
+        ...(m.by === "you" && { after: tx("from here") }),
+      }),
       ...(told && { open: () => void openExternalUrl(told.event.url) }),
       rank: 3,
     };
@@ -192,7 +264,7 @@ function ticketLines(detail: TaskDetail | null, events: readonly JiraActivity[])
     kind: "jira",
     who: nameOf(e.author),
     icon: icon("ticket"),
-    text: change("Jira", e.from, e.to),
+    ...changed(what, e.from, e.to, e.to ? { mark: markOf(e.to, issue) } : {}),
     open: () => void openExternalUrl(e.url),
     rank: 3,
   }));
@@ -265,8 +337,6 @@ function statusLines(detail: TaskDetail, back: readonly Ranked[]): Ranked[] {
     // Everything begins planned, and what was sent back says so itself.
     if (from === null && state === "planned") continue;
     if (state === "building" && back.some((b) => near(b.atMs, atMs))) continue;
-    const [status, word] = [tx("Status"), tx(stateWord(state))];
-    const moved = from ? change(status, tx(stateWord(from)), word) : tx`${status} **${word}**`;
     const { landing } = detail;
     const version = state === "done" && landing && near(landing.atMs, atMs) ? landing.version : null;
     const made = state === "testing" && detail.candidates.find((c) => near(c.atMs, atMs));
@@ -276,8 +346,11 @@ function statusLines(detail: TaskDetail, back: readonly Ranked[]): Ranked[] {
       atMs,
       kind: "status",
       who: role === null ? "" : tx(role === "person" ? YOU : ROLE_WORDS[role]),
-      icon: createElement(StatusGlyph, { state, size: 12 }),
-      text: version === null ? moved : tx`${moved}, version ${version}`,
+      icon: icon("arrow-right"),
+      ...changed(tx("Status"), from && tx(stateWord(from)), tx(stateWord(state)), {
+        mark: { state },
+        ...(version !== null && { after: tx`version ${version}` }),
+      }),
       rank: state === "building" ? 1 : 8,
     });
   }
@@ -322,14 +395,49 @@ function commitLine({ sheet, card }: TaskDetail): Ranked[] {
   ];
 }
 
+export type RequestStep =
+  | "opened"
+  | "draft"
+  | "approved"
+  | "approvedWithNotes"
+  | "changesAsked"
+  | "rejected"
+  | "voteTakenBack"
+  | "merged"
+  | "abandoned"
+  | "closed";
+
+const STEP: Record<RequestStep, [word: string, mark: Change["mark"]]> = {
+  opened: ["Opened", { state: "review" }],
+  draft: ["Opened as a draft", { state: "building" }],
+  approved: ["Approved", { state: "done" }],
+  approvedWithNotes: ["Approved with suggestions", { state: "done" }],
+  changesAsked: ["Changes asked for", { state: "review", failed: true }],
+  rejected: ["Rejected", { state: "review", failed: true }],
+  voteTakenBack: ["Vote taken back", { state: "review" }],
+  merged: ["Merged", { state: "done" }],
+  abandoned: ["Abandoned", { state: "planned" }],
+  // GitHub has no other word for one that was given up.
+  closed: ["Closed", { state: "planned" }],
+};
+
+/** "Pull request 8768 Approved", with the mark of what it is now. */
+export function requestIs(id: number | string, step: RequestStep, into?: string): Said {
+  const [word, mark] = STEP[step];
+  return changed(tx`Pull request ${id}`, null, tx(word), {
+    mark,
+    ...(into && { after: tx`into ${code(into)}` }),
+  });
+}
+
 function pullRequestLines({ card, landing, moves }: TaskDetail): Ranked[] {
   const pr = card.pullRequest;
   const doneMs = landing?.atMs ?? moves?.findLast((m) => m.state === "done")?.atMs;
-  const merged = (text: string): Ranked[] =>
+  const merged = (said: Said): Ranked[] =>
     doneMs === undefined
       ? []
-      : [{ id: "merged", atMs: doneMs, kind: "pullRequest", who: "", icon: icon("git-merge"), text, rank: 7 }];
-  if (!pr) return landing ? merged(tx`Merged into ${code(landing.branch)}`) : [];
+      : [{ id: "merged", atMs: doneMs, kind: "pullRequest", who: "", icon: icon("git-merge"), ...said, rank: 7 }];
+  if (!pr) return landing ? merged({ text: tx`Merged into ${code(landing.branch)}` }) : [];
   const open = pr.url ? { open: () => void openExternalUrl(pr.url!) } : {};
   const opened: Ranked = {
     id: "opened",
@@ -338,16 +446,14 @@ function pullRequestLines({ card, landing, moves }: TaskDetail): Ranked[] {
     // The factory opens it for a try of the team's.
     who: pr.candidate ? tx("Lead") : "",
     icon: icon("toolwindow-pull-requests"),
-    text: tx`Pull request **${pr.id}** opened`,
+    ...requestIs(pr.id, "opened"),
     detail: pr.title,
     ...open,
     rank: 6,
   };
   return [
     ...(pr.openedMs > 0 ? [opened] : []),
-    ...(pr.state === "merged"
-      ? merged(tx`Pull request **${pr.id}** merged into ${code(pr.target)}`).map((l) => ({ ...l, ...open }))
-      : []),
+    ...(pr.state === "merged" ? merged(requestIs(pr.id, "merged", pr.target)).map((l) => ({ ...l, ...open })) : []),
   ];
 }
 
@@ -365,20 +471,24 @@ function decisionLines({ decisions }: TaskDetail): Ranked[] {
         kind: "decision",
         who: tx(YOU),
         icon: createElement(RoleFace, { role: "person", size: 14 }),
-        text: tx`You answered **${answer}**`,
+        text: tx`Answered **${answer}**`,
         detail: withNames(inOneVoice(d.question)),
-        named: true,
         rank: 9,
       },
     ];
   });
 }
 
-/** Newest first. `jira` is what `useJiraHistory` read of the page's ticket. */
-export function historyLines(page: PageOf, jira: readonly JiraActivity[]): HistoryLine[] {
+/**
+ * Newest first. `jira` is what `useJiraHistory` read of the page's ticket; `work` is what is known of the work on
+ * it from Git, the host of the repository and the conversations.
+ */
+export function historyLines(page: PageOf, jira: readonly JiraActivity[], work: readonly Ranked[] = []): HistoryLine[] {
   const detail = page.kind === "ticket" ? null : page.detail;
   const issue = page.kind === "ticket" ? page.dossier?.issue : undefined;
-  const lines = [...jiraLines(jira), ...ticketLines(detail, jira)];
+  const key = keyOf(page);
+  const known = issue ?? (key ? knownTicket(key) : null);
+  const lines = [...jiraLines(jira), ...ticketLines(detail, jira, known), ...work];
   // The ticket says when it was made, and not who made it: its reporter can be somebody else.
   const createdMs = jira.some((e) => e.kind === "created") ? null : jiraTime(issue?.created);
   if (createdMs !== null)
@@ -388,8 +498,7 @@ export function historyLines(page: PageOf, jira: readonly JiraActivity[]): Histo
       kind: "jira",
       who: "",
       icon: icon("ticket"),
-      text: tx("The ticket was created"),
-      named: true,
+      text: tx("Ticket created"),
       rank: 0,
     });
   if (detail) {

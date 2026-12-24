@@ -43,6 +43,16 @@ const cards = (dossier: Partial<JiraDossier>, of: TaskDetail | null = null) =>
     },
   );
 
+it("gives its comments the names of the people in the ticket, the same map each time", () => {
+  const dossier = { ...cancel, comments: [comment("1", "ida.holm"), comment("2", "noor.bakr")] };
+  const tools = { ticket: "CRT-820", task: null, openJira: () => {}, copy: () => {} };
+  const [first, second] = commentCards(dossier, tools);
+  expect(first!.people!.get("noor.bakr")).toBe("noor.bakr");
+  expect(second!.people).toBe(first!.people);
+  expect(commentCards(dossier, tools)[0]!.people).toBe(first!.people);
+  expect(first!.files).toBe(dossier.attachments);
+});
+
 it("reads Jira's times, whose zone has no colon", () => {
   expect(jiraTime("2026-12-22T09:49:35.000+0000")).toBe(Date.UTC(2026, 11, 22, 9, 49, 35));
   expect(jiraTime("2026-12-22T09:49:35.000-0530")).toBe(Date.UTC(2026, 11, 22, 15, 19, 35));
@@ -168,7 +178,13 @@ describe("a pull request's threads", () => {
       publishedAt: "2026-12-22T09:00:00Z",
       webUrl: `https://dev.example.test/t/${id}`,
       comments: [
-        { id: 1, kind: "text", content: "Why?", publishedAt: "2026-12-22T09:00:00Z", author: { displayName: "Ida" } },
+        {
+          id: 1,
+          kind: "text",
+          content: "Why?",
+          publishedAt: "2026-12-22T09:00:00Z",
+          author: { id: "u-1", displayName: "Ida" },
+        },
         { id: 2, kind: "text", content: "Fixed.", publishedAt: null, author: { displayName: "Dana" } },
       ],
       ...over,
@@ -182,15 +198,11 @@ describe("a pull request's threads", () => {
   it("show the file at the line people count from 1", () => {
     const right = { line: 41, col: 0, endLine: 41, endCol: 4 };
     const anchor = { path: "src/hold.ts", right, left: null };
-    const pr = { id: 8801 } as Parameters<typeof threadCard>[1];
-    const view = threadCard(
-      thread(1, "fixed", { anchor } as Partial<AdoThread>),
-      pr,
-      () => {},
-      () => {},
-    );
+    const view = threadCard(thread(1, "fixed", { anchor } as Partial<AdoThread>), 8801, "Dana", () => {});
     expect(view.file).toMatchObject({ path: "src/hold.ts", line: 42 });
     expect(view.thread).toEqual({ status: "Resolved", closed: true });
-    expect(view.replies.map((r) => r.body)).toEqual(["Fixed."]);
+    expect(view.replies.map((r) => [r.author, r.body])).toEqual([["You", "Fixed."]]);
+    expect(view.id).toBe("pr:8801:1");
+    expect(view.people!.get("u-1")).toBe("Ida");
   });
 });

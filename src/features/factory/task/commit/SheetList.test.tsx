@@ -1,6 +1,7 @@
 /** The sorted files beside the diff, as the Changes view shows them. The diff is a plain patch here. */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { provideVcsServices } from "@/features/vcs/services";
 import { useVcs } from "@/features/vcs/store";
 import { executeAction, getAction, isActionEnabled } from "@/platform/actions";
 import { getContext, setContext } from "@/platform/context";
@@ -20,7 +21,7 @@ import { activateChanges } from "../activateChanges";
 import { ChangesPage } from "../ChangesPage";
 import { forgetPlaces, type ChangesAt } from "../changesView";
 import { forgetLeaving } from "./moves";
-import { API_TEST, ENV, left, MAPPER, secretAt, SETTINGS, sheetOf } from "./testSheet";
+import { API_TEST, ENV, left, MAPPER, secretAt, SETTINGS, sheetOf } from "./__tests__/testSheet";
 
 const world = vi.hoisted(() => ({ at: null as object | null, notify: vi.fn() }));
 vi.mock("../taskViews", async (load) => ({ ...(await load<object>()), useTaskSubViewAt: () => world.at }));
@@ -59,7 +60,7 @@ beforeEach(() => {
   send = vi.spyOn(sampleClient, "act");
   useProject.setState({ project: { root: ROOT } as never });
   setContext("projectOpen", true);
-  off = [activateChanges(), installKeyboardDispatcher(window)];
+  off = [provideVcsServices(), activateChanges(), installKeyboardDispatcher(window)];
 });
 afterEach(() => {
   cleanup();
@@ -263,13 +264,14 @@ describe("a project that is a folder of its repository", () => {
     useProject.setState({ project: { root: `${TOP}/shop` } as never });
   });
 
-  it.each([
+  it.each<[string, string[], string, string[]?]>([
     ["the repository above it", [TOP], TOP],
     ["its own repository inside another", [TOP, `${TOP}/shop`], `${TOP}/shop`],
     ["its own folder until the repositories are known", [], `${TOP}/shop`],
-  ])("reads the files of a commit from %s", async (_, roots, top) => {
+    ["the repository above it while Git works in a worktree", [], TOP, [TOP]],
+  ])("reads the files of a commit from %s", async (_, roots, top, elsewhere = []) => {
     read.mockImplementation((path, rev) => orderFileAt(path.slice(top.length + 1), rev));
-    useVcs.setState({ roots });
+    useVcs.setState((s) => ({ roots, elsewhere: { ...s.elsewhere, roots: elsewhere } }));
     show();
     const commit = task52().candidates.at(-1)!.commit;
     await waitFor(() => expect(read).toHaveBeenCalledWith(`${top}/${ORDER_SERVICE}`, commit), { timeout: 5_000 });
@@ -306,6 +308,21 @@ describe("a secret", () => {
     );
     // Space never takes a secret in.
     expect(within(list()).queryByRole("button", { name: "Include .env.test" })).toBeNull();
+  });
+
+  it.each([true, false])("is never discarded, also when the host says canDiscard: %s", (canDiscard) => {
+    const env = left(ENV, { reason: "secret", why: "Holds a key", secrets: [secretAt(1)], canDiscard });
+    show(sheetOf({ left: [left(MAPPER), env] }));
+    const can = () => isActionEnabled(getAction("factory.changes.discard")!);
+    fireEvent.click(row("OrderMapper.cs"));
+    expect(can()).toBe(true);
+    fireEvent.click(row(".env.test"));
+    expect(can()).toBe(false);
+    expect(
+      within(screen.getByRole("group", { name: "A secret" }))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Not a Secret"]);
   });
 
   it("is said to be none through the action, for a file with a secret alone", async () => {

@@ -1,0 +1,24 @@
+/* What it is now reads first by its colour alone; nothing in a line of the history is heavy. */
+.words b {
+  color: var(--fg);
+  font-weight: 400;
+}
+
+.words code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+
+.now {
+  white-space: nowrap;
+}
+
+.now > :first-child:not(b) {
+  display: inline-block;
+  margin-inline-end: 5px;
+  vertical-align: -1px;
+}

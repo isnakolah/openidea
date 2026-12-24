@@ -1,15 +1,17 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { registerActions } from "@/platform/actions";
-import type { TaskDetail } from "@/platform/ipc";
+import type { TaskDetail, TicketWorkHistory } from "@/platform/ipc";
 import { deposits, lateOrders, lateOrdersFailed, orders } from "../sample/activity";
 import { orderPatches } from "../sample/changes";
 import { sampleClient } from "../sample/client";
 import { at } from "../sample/people";
 import { setScene } from "../sample/scene";
+import { jiraAnswers } from "../sample/story";
 import { say } from "../sample/task-parts";
 import { setNow } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { useFactory } from "../store";
 import { Activity } from "./Activity";
 import {
@@ -26,13 +28,29 @@ import { closeExchange, showExchange, useStanding } from "./exchange";
 import type { HistoryLine } from "./historyLines";
 import { usePlace } from "./open";
 
-const world = vi.hoisted(() => ({ notify: vi.fn(), lines: [] as unknown[], jira: [], jiraState: "read" }));
+const world = vi.hoisted(() => ({
+  notify: vi.fn(),
+  lines: [] as unknown[],
+  jira: [],
+  jiraState: "read",
+  work: [] as unknown[],
+  known: null as unknown,
+}));
 vi.mock("./historyLines", () => ({ historyLines: () => world.lines }));
 vi.mock("./jiraHistory", async (load) => ({
   ...(await load<object>()),
   useJiraHistory: () => world.jira,
   useJiraHistoryState: () => world.jiraState,
 }));
+vi.mock("./workHistory", async (load) => ({
+  ...(await load<object>()),
+  useWorkLines: () => world.work,
+  useWorkHistory: () => world.known,
+}));
+vi.mock("../shared/hostWords", async (load) => {
+  const real = await load<typeof import("../shared/hostWords")>();
+  return { ...real, worded: vi.fn(real.worded) };
+});
 vi.mock("@/editor/lineTokens", () => ({ previewColors: async () => null }));
 vi.mock("@/workbench/contributions", async (load) => ({
   ...(await load<object>()),
@@ -50,11 +68,11 @@ const line = (id: string, atMs: number, kind: HistoryLine["kind"], who: string, 
 });
 /** Newest first. */
 const LINES = [
-  line("review", at("14:52"), "status", "Lead", "Status **Testing** → **In review**"),
-  line("opened", at("14:52"), "pullRequest", "Lead", "Pull request **8768** opened"),
-  line("assigned", at("08:50") - DAY, "jira", "Ida Holm", "Assigned to **you**, by Ida Holm"),
-  line("created", at("09:14") - 13 * DAY, "jira", "Ida Holm", "**Ida Holm** created the ticket"),
-].map((l) => ({ ...l, named: l.kind === "jira" }));
+  line("review", at("14:52"), "status", "Lead", "Status Testing → In review"),
+  line("opened", at("14:52"), "pullRequest", "Lead", "Pull request 8768 Opened"),
+  line("assigned", at("08:50") - DAY, "jira", "Ida Holm", "Assigned to **you**"),
+  line("created", at("09:14") - 13 * DAY, "jira", "Ida Holm", "Ticket created"),
+];
 
 const fresh = useFactory.getInitialState();
 let send: MockInstance<typeof sampleClient.act>;
@@ -64,6 +82,7 @@ beforeEach(() => {
   localStorage.clear();
   world.lines = LINES;
   world.jiraState = "read";
+  world.known = null;
   setNow(at("15:07"));
   useActivity.setState(useActivity.getInitialState(), true);
   useStanding.setState({ pages: {} });
@@ -119,6 +138,13 @@ const tab = (name: RegExp) => screen.getByRole("tab", { name });
 const rows = () => [...document.querySelectorAll<HTMLElement>("[data-row]")];
 const ids = () => rows().map((el) => el.dataset.row);
 const row = (id: string) => rows().find((el) => el.dataset.row === id)!;
+
+/** What the sample knows of the work for CRT-806. */
+let known: TicketWorkHistory | null = null;
+const ticketWork = () => known!;
+beforeAll(async () => {
+  known = await jiraAnswers.ticketWorkHistory!("CRT-806", false);
+});
 
 describe("the tabs", () => {
   it("say how much there is of each, and show it", async () => {
@@ -250,6 +276,7 @@ describe("a question", () => {
 
 describe("where the person reads", () => {
   const HIGH = 30;
+  const HEAD = 30;
   /** `above`: what stands over the list on the page. */
   function layout(above: number) {
     const page = screen.getByTestId("page");
@@ -257,6 +284,8 @@ describe("where the person reads", () => {
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
       if (this === page) return box(0, 600);
       const start = above - page.scrollTop;
+      if (this.tagName === "SECTION") return box(start - HEAD, HEAD + rows().length * HIGH);
+      if (this.tagName === "HEADER") return box(Math.max(start - HEAD, 0), HEAD);
       const at = rows().indexOf(this as HTMLElement);
       return at < 0 ? box(start, rows().length * HIGH) : box(start + at * HIGH, HIGH);
     });
@@ -270,6 +299,38 @@ describe("where the person reads", () => {
     arrive(52, "new-1", "Added `opensAt` to the refusal.");
     expect(ids()).toContain("new-1");
     expect(page.scrollTop).toBe(300 + HIGH);
+  });
+
+  it("keeps the header where it is when the tab changes, though the list gets shorter", async () => {
+    await open(lateOrders());
+    const page = layout(400);
+    page.scrollTop = 200;
+    const top = () => document.querySelector("[data-activity] header")!.getBoundingClientRect().top;
+    const was = top();
+    vi.spyOn(page, "clientHeight", "get").mockReturnValue(600);
+    const press = async (name: RegExp) => {
+      // The browser scrolls a page back that is too short for where it is.
+      fireEvent.click(tab(name));
+      page.scrollTop = Math.min(page.scrollTop, 200);
+      await settle(() => {});
+      expect(top()).toBe(was);
+      expect(page.style.getPropertyValue("--room")).toBe("600px");
+    };
+    await press(/^Comments/);
+    await press(/^History/);
+    await press(/^All/);
+  });
+
+  it("begins another list at its top, and comes back to where the person was", async () => {
+    await open(lateOrders());
+    const page = layout(100);
+    page.scrollTop = 250;
+    const read = () => rows().find((el) => el.getBoundingClientRect().bottom > HEAD)!;
+    const [was, top] = [read().dataset.key, read().getBoundingClientRect().top];
+    await click(tab(/^Comments/));
+    expect(read()).toBe(rows()[0]);
+    await click(tab(/^All/));
+    expect([read().dataset.key, read().getBoundingClientRect().top]).toEqual([was, top]);
   });
 
   it("shows what arrives while the top of the list is in view", async () => {
@@ -333,11 +394,58 @@ describe("a long activity", () => {
   });
 });
 
+describe("between what people wrote", () => {
+  const many = Array.from({ length: 7 }, (_, i) =>
+    line(`many-${i}`, at("09:00") - DAY - i * 60_000, "jira", i ? "Noor Bakr" : "Ida Holm", `Label ${i} set`),
+  );
+
+  it("many changes of one day are counted, and open where they are", async () => {
+    world.lines = [...LINES.slice(0, 2), ...many];
+    await open(lateOrders());
+    const counted = button("7 changes");
+    expect(counted).toHaveAttribute("aria-expanded", "false");
+    expect(counted.closest("li")).toHaveTextContent("7 changesIda Holm, Noor Bakr09:00");
+    expect(ids()).not.toContain("many-3");
+    await click(counted);
+    expect(button("7 changes")).toHaveAttribute("aria-expanded", "true");
+    expect(ids()).toContain("many-3");
+    await click(tab(/^History/));
+    expect(screen.queryByRole("button", { name: "7 changes" })).toBeNull();
+    expect(ids()).toContain("many-3");
+  });
+
+  it("a counted change that somebody asks for is shown", async () => {
+    world.lines = [...LINES.slice(0, 2), ...many];
+    await open(lateOrders());
+    await act(async () => usePlace.setState({ show: { message: "many-3", turn: 1 } }));
+    expect(row("many-3")).toBeInTheDocument();
+    await click(button("7 changes"));
+    expect(ids()).not.toContain("many-3");
+  });
+
+  it("has what people wrote on the ticket's pull requests, and answers it there", async () => {
+    const scene = ticketWork();
+    world.known = scene;
+    await open(lateOrders());
+    const note = row("pr:8655:31");
+    expect(note).toHaveTextContent("Can reason be empty?");
+    expect(note).toHaveTextContent("Yes, it is empty");
+    await click(button(/Reply on the Pull Request/, note));
+    const box = within(note).getByRole("textbox", { name: "Reply in the thread" });
+    expect(box).toHaveFocus();
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(60);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(20);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(20);
+    fireEvent.change(box, { target: { value: "One\ntwo\nthree" } });
+    expect(box.style.height).toBe("60px");
+  });
+});
+
 describe("what happened", () => {
   it("says who did it once", async () => {
     await open(lateOrders());
-    expect(row("opened")).toHaveTextContent(/^Pull request 8768 openedLead14:52$/);
-    expect(row("created")).toHaveTextContent(/^Ida Holm created the ticket09:14$/);
+    expect(row("opened")).toHaveTextContent(/^Pull request 8768 OpenedLead14:52$/);
+    expect(row("created")).toHaveTextContent(/^Ticket createdIda Holm09:14$/);
   });
 
   it("is taken back by its name, and the keyboard stays on its line", async () => {
@@ -369,13 +477,16 @@ it("says who is at work, and lets the person watch", async () => {
 
 it("keeps what it has when Jira can't be read, and tries again", async () => {
   const read = vi.spyOn(sampleClient, "readComments");
+  // A sentence of the host is said in the language of the window.
+  vi.mocked(worded).mockImplementation((text) => (text === "You are signed out." ? "Signed out, in words" : text));
   read.mockResolvedValueOnce({ jira: "You are signed out.", pullRequest: null });
   await open(lateOrders());
-  expect(screen.getByText(/Jira can't be read now: You are signed out\./)).toBeInTheDocument();
+  expect(screen.getByText(/Jira can't be read now: Signed out, in words/)).toBeInTheDocument();
   expect(row("jira:90210")).toBeInTheDocument();
   await click(button("Try Again"));
   expect(read).toHaveBeenCalledTimes(2);
   expect(screen.queryByText(/Jira can't be read now/)).toBeNull();
+  vi.mocked(worded).mockReset();
 });
 
 describe("when Jira's part of the history is missing", () => {

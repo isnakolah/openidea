@@ -7,7 +7,7 @@ import { placeItems, useContributions } from "@/workbench/contributions";
 import { sampleClient } from "../sample/client";
 import { flowScenes } from "../sample/flows";
 import { currentScene, setScene } from "../sample/scene";
-import { taskPageScenes } from "../sample/scenes/taskPage";
+import { lateInReview } from "../sample/scenes/taskPage";
 import { proof } from "../sample/task-parts";
 import { useFactory } from "../store";
 import { activateTask } from "./activate";
@@ -29,7 +29,7 @@ it("moves the ticket of a task as the ticket's page does: the board is read agai
   vi.spyOn(contributions, "notifications").mockReturnValue({ notify } as never);
   stop = activateTask();
   setContext("projectOpen", true);
-  setScene(taskPageScenes.Task!());
+  setScene(lateInReview());
   const { factory, tasks } = currentScene()!;
   useFactory.setState({ factory, openTask: 52, details: new Map([[52, tasks![52]!]]) });
   const status = () => currentScene()!.tickets!["CRT-733"]!.issue.status?.name;

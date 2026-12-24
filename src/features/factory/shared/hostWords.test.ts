@@ -7,8 +7,10 @@ import enMessages from "@/platform/locales/en.json";
 import enTexts from "@/platform/locales/text/en.json";
 import zhTexts from "@/platform/locales/text/zh.json";
 import zhMessages from "@/platform/locales/zh.json";
+import { card } from "../sample/table";
 import { SENTENCES, WORDS, type Rule } from "./hostSentences";
 import { worded, wordedAll, wordedAs, wordedRow } from "./hostWords";
+import { withNames } from "./names";
 import { inOneVoice } from "./voice";
 
 const RULES: readonly Rule[] = [...SENTENCES, ...Object.values(WORDS).flat()];
@@ -909,6 +911,347 @@ describe("in Chinese", () => {
     expect(inOneVoice("Builder 1 finishes a step on #4 first.")).toBe("团队先完成 #4 的一个步骤。");
   });
 
+  it("says why a hand-over, a discard or a commit is refused", () =>
+    says({
+      "#4 is done already.": "#4 已完成。",
+      "keys.ts holds a secret, so no copy of it is kept. The factory discards nothing without a copy.":
+        "keys.ts 包含机密信息，因此不会保留它的副本。没有副本时，工厂不会放弃任何更改。",
+      "menu.mov is too large to keep a copy of. The factory discards nothing without a copy.":
+        "menu.mov 过大，无法保留副本。没有副本时，工厂不会放弃任何更改。",
+      "menu.mov is too large to be moved to another task.": "menu.mov 过大，无法移到另一个任务。",
+      "The factory can't tell now whether you changed menu.ts yourself, so it is not discarded. It can again once an agent has finished a turn in this task's folder.":
+        "工厂现在无法判断 menu.ts 是否由你自己更改，因此没有放弃它。等智能体在此任务的文件夹中完成一轮工作后，就能再次判断。",
+      "The message of a commit got a secret while it was committed. Nothing was committed.":
+        "提交时，有一条提交消息中出现了机密信息。没有提交任何内容。",
+      "The message of a commit got a secret while it was committed.": "提交时，有一条提交消息中出现了机密信息。",
+      "src/pay.ts got a secret while it was committed.": "提交 src/pay.ts 时出现了机密信息。",
+      "#4 is done already. #5 is on its way to its pull request. Try again in a minute.":
+        "#4 已完成。#5 正在提交到其拉取请求。请一分钟后重试。",
+    }));
+
+  it("says why a setup does not start", () =>
+    says({
+      "The reading was stopped. Go on with it, or read again, before starting.":
+        "读取已停止。请先继续读取或重新读取，然后再开始。",
+      "The factory lives where the project is. Open the project on build-box to set it up there.":
+        "工厂与项目位于同一台计算机上。请在 build-box 上打开项目，在那里设置工厂。",
+      "The project is not in Git yet. Create a repository first.": "项目尚未使用 Git。请先创建仓库。",
+      "Nothing is committed yet. Make the first commit first.": "尚未提交任何内容。请先创建第一个提交。",
+      "The folder could not be read: Permission denied": "无法读取文件夹：Permission denied",
+      "docs/old could not be read: Permission denied": "无法读取 docs/old：Permission denied",
+      "menu has a name Git can't take from here": "menu 的名称无法从这里交给 Git",
+    }));
+
+  it("says what a pause did to the members at work", () =>
+    says({
+      "Members at work have up to 20 seconds to end their turn, then they are stopped. The files they changed stay in their workspaces, and work goes on from the last step on record.":
+        "正在工作的成员最多有 20 秒来结束当前一轮，之后会被停止。他们更改的文件保留在各自的工作区中，工作会从最近记录的步骤继续。",
+      "Builder 1 did not end its turn in time after the pause and was stopped. The files it changed are still in its workspace. What it was in the middle of is cut off. The last step on record is “Write the form. Then test it”.":
+        "暂停后，构建者 1 没有及时结束当前一轮，已被停止。它更改的文件仍在其工作区中。它正在做的事已中断。最近记录的步骤是“Write the form. Then test it”。",
+      "Tester 1 did not end its turn in time after the pause and was stopped. The files it changed are still in its workspace. What it was in the middle of is cut off, and no step is on record yet.":
+        "暂停后，测试者 1 没有及时结束当前一轮，已被停止。它更改的文件仍在其工作区中。它正在做的事已中断，且尚无步骤记录。",
+      "Builder 1 was told to stop after the pause, but its turn has not ended yet. The files it changed are still in its workspace.":
+        "暂停后已要求构建者 1 停止，但它的当前一轮尚未结束。它更改的文件仍在其工作区中。",
+    }));
+
+  it("says what a look back proposes and what became of it", () =>
+    says({
+      "Only the person answers what a look back proposes. It waits in Health.":
+        "回顾提出的建议只由你答复。它在“健康”中等待。",
+      "A look back at 18 to 24 December proposes:\n- Build with high effort: 3 of 4 finished tasks were sent back. More effort costs more for each task.\n- Look for this before handing over: Total: wrong: It sent #4 back. It would be looked for before trying it out. Fixing it took 1 h 5 min.\n\nEach waits in Health for the person to approve or decline. Carry out none of it before they approve it.":
+        "回顾 12 月 18 日至 24 日后提出以下建议：\n- 以高思考强度构建：4 项已完成的任务中有 3 项被退回。思考强度越高，每项任务的花费越多。\n- 交接前检查这一点：Total: wrong：它使 #4 被退回。以后会在试用之前先检查这一点。修正用了 1 小时 5 分钟。\n\n每一条都在“健康”中等待你批准或拒绝。在你批准之前不会执行。",
+      "Approved: Build with high effort. What is built from now on is built with high effort":
+        "已批准：以高思考强度构建。今后以高思考强度构建",
+      "No longer in effect: Let the team edit src/menu without asking": "不再生效：允许团队无需询问即可编辑 src/menu",
+      "Declined: Try out more at once: 3 instead of 2": "已拒绝：同时试用更多：3 项，而不是 2 项",
+      "It sent #4 back. It would be looked for before trying it out. Fixing it took 2 days.":
+        "它使 #4 被退回。以后会在试用之前先检查这一点。修正用了 2 天。",
+      "#4 was accepted without it, and #7 had to repair it.": "#4 在没有此检查的情况下被接受，之后由 #7 修复。",
+      "#4, #5 and #7 waited 3 h to be tried out.": "#4、#5、#7 等待试用共 3 小时。",
+      "#4 and #5 waited less than a minute to be tried out. It is more than you allowed.":
+        "#4、#5 等待试用共不到一分钟。这超出了你允许的数量。",
+      "3 of 4 finished tasks were sent back. More effort costs more for each task.":
+        "4 项已完成的任务中有 3 项被退回。思考强度越高，每项任务的花费越多。",
+      "The limit was reached twice and new work waited.": "已达到限制两次，新工作因此等待。",
+      "#4 and #5 asked for it and got it.": "#4、#5 请求过此权限并已获得。",
+      "#4 Card deposits was accepted. #7 The total is wrong was found 2 days later":
+        "#4 Card deposits 已被接受。2 天后发现了 #7 The total is wrong",
+      "#4 Card deposits: candidate B failed on The total is right":
+        "#4 Card deposits：候选 B 未通过：The total is right",
+      "#4 Card deposits: The total is wrong. 3 h until it was right.":
+        "#4 Card deposits：The total is wrong。3 小时后修正完成。",
+      "What this proposal is about is no longer in the record": "此建议所涉及的内容已不在记录中",
+      "There is no such proposal": "没有这条建议",
+      "The team has no such role": "团队中没有这个角色",
+      "Nothing was worked on in this time, so there is nothing to look back on":
+        "这段时间没有进行任何工作，因此没有可回顾的内容",
+      "Approved: Look for this before handing over: The total is wrong. It is late. Added to what every Builder is told":
+        "已批准：交接前检查这一点：The total is wrong. It is late。已加入每名构建者收到的说明",
+      "Approved: Raise spend from $10 to $20. Changed spend from $10 to $20":
+        "已批准：将花费从 $10 提高到 $20。已更改：花费从 $10 改为 $20",
+      "Approved: Check on every task like #4: The total is right. Added to new tasks and to 2 planned":
+        "已批准：对每项类似 #4 的任务进行检查：The total is right。已加入新任务和 2 项已计划的任务",
+      "Approved: Try out more at once: 3 instead of 2. 3 tasks tried out at once instead of 2":
+        "已批准：同时试用更多：3 项，而不是 2 项。同时试用 3 项任务，而不是 2 项",
+      "Approved: Let the team edit src/menu without asking. src/menu is now part of what the team may change":
+        "已批准：允许团队无需询问即可编辑 src/menu。src/menu 现已属于团队可更改的范围",
+      "A look back at 28 November to 3 December proposes:\n- Raise memory from 8 GB to 16 GB: The limit was reached 3 times and new work waited.\n- Let the team edit src/menu without asking: #4 and #5 asked for it and got it.\n\nEach waits in Health for the person to approve or decline. Carry out none of it before they approve it.":
+        "回顾 11 月 28 日至 12 月 3 日后提出以下建议：\n- 将内存从 8 GB 提高到 16 GB：已达到限制 3 次，新工作因此等待。\n- 允许团队无需询问即可编辑 src/menu：#4、#5 请求过此权限并已获得。\n\n每一条都在“健康”中等待你批准或拒绝。在你批准之前不会执行。",
+    }));
+
+  it("says why the record of a factory can't be opened", () =>
+    says({
+      "The factory can't go on, because its record can't be brought up to date (Task #4 can't be stored: key must be a string). Nothing was changed, and the project's files open as usual.":
+        "工厂无法继续：无法将其记录更新到最新格式（无法保存任务 #4：key must be a string）。没有做任何更改，项目文件可以照常打开。",
+      "This change can't be stored: missing field `card`": "无法保存此更改：missing field `card`",
+      "Task #4 can't be stored: missing field `card`": "无法保存任务 #4：missing field `card`",
+      "The factory can't go on, because a copy of its record has to be kept first and can't be written in /data/orders (its path is not valid text). Nothing was changed, and the project's files open as usual.":
+        "工厂无法继续：需要先保留一份记录的副本，但无法写入 /data/orders（其路径不是有效的文本）。没有做任何更改，项目文件可以照常打开。",
+      "The factory's record /data/orders/factory.sqlite3 can't be read (file is not a database). It was left as it is; restore it from a backup.":
+        "无法读取工厂的记录 /data/orders/factory.sqlite3（file is not a database）。它保持原样；请从备份恢复。",
+      "This factory was last run by a newer OpenIDEA (record format 3, this one reads 2). Update OpenIDEA to open it. Nothing was changed.":
+        "此工厂上次由更新版本的 OpenIDEA 运行（记录格式 3，当前版本可读取 2）。请更新 OpenIDEA 后再打开。没有更改任何内容。",
+      "The list of what the factory made can't be read: expected value": "无法读取工厂所创建内容的清单：expected value",
+      "The list of what is removed can't be read: expected value": "无法读取待移除内容的清单：expected value",
+    }));
+
+  it("says what a task goes on from", () =>
+    says({
+      "Jira ticket CRT-733: Card deposits. Read it with jira_read_issue; it is the source of what to build.":
+        "Jira 工单 CRT-733：Card deposits。请用 jira_read_issue 阅读；要构建的内容以它为准。",
+      "The branch feature/deposits has work on it already. Your copy starts with it: look at that first.":
+        "分支 feature/deposits 上已有工作。你的副本从它开始：请先查看这部分。",
+      "PR 12 has work on it already.": "PR 12 中已有工作。",
+      "It was begun in the conversation “Card deposits, first try”.": "它始于对话“Card deposits, first try”。",
+      "Your copy starts with it: look at that first.": "你的副本从它开始：请先查看这部分。",
+      "Card deposits. The branch feature/deposits has work on it already. Your copy starts with it: look at that first.":
+        "Card deposits。分支 feature/deposits 上已有工作。你的副本从它开始：请先查看这部分。",
+      "Card deposits. PR 12 has work on it already.": "Card deposits。PR 12 中已有工作。",
+      "Card deposits. It was begun in the conversation “Deposits”.": "Card deposits。它始于对话“Deposits”。",
+      "feature/deposits is checked out in /work/orders two. Finish or remove that worktree first.":
+        "feature/deposits 已在 /work/orders two 中检出。请先完成或移除该工作树。",
+      "git status: the answer can't be read": "git status：无法读取其输出",
+      "git cat-file: the answer is not complete": "git cat-file：输出不完整",
+      "Jira ticket CRT-733: Card deposits. Read it with jira_read_issue; it is the source of what to build. PR 12 has work on it already. Your copy starts with it: look at that first.":
+        "Jira 工单 CRT-733：Card deposits。请用 jira_read_issue 阅读；要构建的内容以它为准。PR 12 中已有工作。你的副本从它开始：请先查看这部分。",
+    }));
+
+  it("says what others did on a ticket the team got, after the ticket's own text", async () => {
+    const factory = { cards: [card(4, { ticket: "CRT-733" })], setAside: [] };
+    const named = (text: string) => withNames(worded(text), factory);
+    const jira =
+      "Jira ticket CRT-733: Card deposits. Read it with jira_read_issue; it is the source of what to build. There is work on it already: the conversation “Deposits, fees and refunds”, the branch `mine/CRT-733`, pull request 12 and 3 commits. Look at that first.";
+    expect(named(jira)).toBe(
+      "Jira 工单 CRT-733：Card deposits。请用 jira_read_issue 阅读；要构建的内容以它为准。已有相关工作：对话“Deposits, fees and refunds”、分支 `mine/CRT-733`、拉取请求 12、3 个提交。请先查看这些工作。",
+    );
+    // Somebody's own words before it stay.
+    const own =
+      "Guests pay a deposit.\nAsk Noor Bakr first. There is work on it already: the commit “Finish #4”. Look at that first.";
+    expect(named(own)).toBe(
+      "Guests pay a deposit.\nAsk Noor Bakr first. 已有相关工作：提交“Finish CRT-733”。请先查看这些工作。",
+    );
+    const other = "There is work on it already: a page in the wiki. Look at that first.";
+    expect(named(other)).toBe(other);
+    await setLocale("en");
+    expect(named(jira)).toBe(jira);
+    expect(named(own)).toBe(own.replace("#4", "CRT-733"));
+  });
+
+  it("says the other refusals of what the person does", () =>
+    says({
+      "There is no such request": "没有这个请求",
+      "This request has changed since you read it (revision 3, you have 2).":
+        "此请求在你阅读之后已更改（当前修订版 3，你的是 2）。",
+      "This request already has its answer.": "此请求已有答复。",
+      "Begin the note with the smaller target": "请在备注开头写明更小的范围",
+      "src/pay is not a part of src/menu. Begin the note with the smaller target.":
+        "src/pay 不属于 src/menu。请在备注开头写明更小的范围。",
+      "Say why, and what to do instead": "请说明原因，以及应改为怎么做",
+      "It is already yours to answer.": "它已经在等你答复。",
+      "This access is not open.": "此权限未开放。",
+      "This access is over. Ask again.": "此权限已结束。请重新请求。",
+      "There is nothing to post under this comment.": "此评论下没有可发布的内容。",
+      "The comment is empty": "评论为空",
+      "#4 is not linked to a Jira ticket.": "#4 未链接到 Jira 工单。",
+      "This ticket is yours. Hand it to the team first.": "此工单由你负责。请先将它交给团队。",
+      "This comment is the team's or yours already.": "此评论已由团队或你处理。",
+      "The team has no Lead now.": "团队目前没有负责人。",
+      "A comment in Jira has no status.": "Jira 中的评论没有状态。",
+      "src/old.ts is not a file of the project.": "src/old.ts 不是此项目的文件。",
+      "Only its author can change a comment.": "只有作者能更改评论。",
+      "There is no such question": "没有这个问题",
+      "This question already has its answer.": "此问题已有回答。",
+      "This question no longer needs an answer.": "此问题不再需要回答。",
+      "“Maybe” is not one of the answers: Yes, No": "“Maybe”不是可选的回答：Yes, No",
+      "Say what you want instead": "请说明你想要什么",
+      "There is no such record": "没有这条记录",
+      "This can't be undone by itself. Tell the Lead what you want instead.":
+        "无法单独撤销此操作。请告诉负责人你想要什么。",
+      "There is no Lead to take it back": "没有负责人可以将它收回",
+      "There is no such defect": "没有这个缺陷",
+      "Nothing like this was put off": "没有推迟过这样的内容",
+      "The record has moved on, and this is not suggested any more. Look at what is suggested now.":
+        "记录已有新的内容，不再建议这一项。请查看现在的建议。",
+      "The team has as many of them already": "团队中已有这么多",
+      "There is nothing like this to put back": "没有可以这样恢复的内容",
+      "This skill is not in the project any more": "此技能已不在项目中",
+      "Say what to remember and why": "请说明要记住什么以及原因",
+      "There is no such lesson": "没有这条经验",
+      "The team works on CRT-733 already.": "团队已在处理 CRT-733。",
+      "#4 is the person's review of a pull request and ends there.": "#4 是你对拉取请求的审查，在那里结束。",
+      "CRT-733 is a Jira ticket: it is done here when it is done in Jira, so move it there.":
+        "CRT-733 是 Jira 工单：在 Jira 中完成后，这里才算完成，因此请在 Jira 中移动它。",
+      "#4 is the factory's own look at the product, not work to close.":
+        "#4 是工厂自己对产品的试用，不是可以关闭的工作。",
+      "#4 is on its way to its pull request. Try again in a minute.": "#4 正在提交到其拉取请求。请一分钟后重试。",
+      "#4 is not closed on the person's word.": "#4 不是按你的意思关闭的。",
+      "#4 started on the ticket's branch already. Set it aside instead.": "#4 已在该工单的分支上开始。请改为将其搁置。",
+      "#4 started already. Its branch has its name.": "#4 已开始。它的分支已有名称。",
+      "There is a ticket for it already: CRT-733.": "它已有工单：CRT-733。",
+      "Write the checks of #4 from its ticket: it can't start without them.":
+        "请根据工单编写 #4 的检查项：没有检查项就无法启动。",
+      "#4 is not a review of a pull request": "#4 不是对拉取请求的审查",
+      "src/old.ts is not a file of the repository": "src/old.ts 不是此仓库的文件",
+      "#4 is not in this standup": "#4 不在此站会中",
+      "There is no Lead to write it. What the board knows is up to date.": "没有负责人来撰写。看板上的内容是最新的。",
+      "This note is no longer in the standup": "此备注已不在站会中",
+      "The standup of this day is not kept any more": "这一天的站会记录已不再保留",
+      "Builder is in the team twice": "团队中有两个构建者",
+      "The team needs a Tester": "团队需要一名测试者",
+      "There is one Lead: two would decide against each other": "只能有一名负责人：两名会做出相互冲突的决定",
+      "A specialist needs a name": "专家需要名称",
+      "Say what the specialist is responsible for": "请说明专家负责什么",
+      "Somebody is already called Payments": "已有成员使用名称 Payments",
+      "Nobody on the team is called Payments": "团队中没有名为 Payments 的成员",
+      "A specialist is one of a kind. Add another one instead.": "每名专家都是独一无二的。请改为再添加一名。",
+      "Builder 1 works on nothing now": "构建者 1 现在没有工作",
+      "#4 is set aside.": "#4 已搁置。",
+      "#4 is done. Start a new round or add a task.": "#4 已完成。请开始新的一轮或添加任务。",
+      "Builder 1 already has #4.": "构建者 1 已在处理 #4。",
+      "Only the record of a factory that was turned off is set aside": "只有已停用工厂的记录才能移到一边",
+      "The factory is still open": "工厂仍处于打开状态",
+      "Another OpenIDEA runs this factory and records its proof.": "另一个 OpenIDEA 正在运行此工厂并记录其证明。",
+      ".openidea/factory was written by a newer OpenIDEA (format 3). Update OpenIDEA to use it.":
+        ".openidea/factory 由更新版本的 OpenIDEA 写入（格式 3）。请更新 OpenIDEA 后再使用。",
+      "A limit can't be more than this machine has: 16 GB": "限制不能超过这台计算机的配置：16 GB",
+      "CPU needs at least one core": "CPU 至少需要一个核心",
+      "A factory needs at least one Builder and one Tester": "工厂至少需要一名构建者和一名测试者",
+      "That is not one of the answers": "这不是可选的回答",
+      "Another tool runs this project. The board can show its work, but no factory is started here.":
+        "此项目由其他工具运行。看板可以显示其工作，但不会在这里启动工厂。",
+      "Jira tickets is still being read": "仍在读取：Jira 工单",
+      "Needs your answer first: Phone first or desktop first?": "需要你先回答：手机优先还是桌面优先？",
+      "Pick at least two cards to merge": "请至少选择两张要合并的卡片",
+      "Pick one card to split": "请选择一张要拆分的卡片",
+      "Name each new piece on its own line": "请将每个新部分的名称各写一行",
+      "Several skills are named release-notes. Pick the one to use first.":
+        "有多个技能名为 release-notes。请先选择要使用的一个。",
+      "release-notes has no update waiting": "release-notes 没有待处理的更新",
+      "release-notes already uses that version": "release-notes 已在使用该版本",
+      "The kept copy of this skill version is missing or was changed": "此技能版本的保留副本缺失或已被更改",
+      "openidea carries the board's own tools, so it stays on.": "openidea 提供看板自身的工具，因此保持启用。",
+      "Nothing is recorded of the work on #4 yet.": "尚无 #4 的工作记录。",
+      "This computer's sandbox stopped working": "此计算机的沙盒已停止工作",
+      "It is posted, but the thread is still open: timed out": "已发布，但该讨论仍未解决：timed out",
+      "The team's own notes are not posted anywhere.": "团队自己的备注不会发布到任何地方。",
+      "Jira tickets is only read while the factory is set up": "仅在设置工厂时读取：Jira 工单",
+      "Quipu's board could not be read from GitHub: timed out": "无法从 GitHub 读取 Quipu 的看板：timed out",
+      "The project has no commit yet": "项目还没有提交",
+      "The project has no repository": "项目没有仓库",
+      "CRT-733 is in Done now, so it was not moved back to To Do.": "CRT-733 现在处于 Done，因此没有移回 To Do。",
+      "CRT-733 is moved in Jira, but not on the record: disk full": "CRT-733 已在 Jira 中移动，但未写入记录：disk full",
+      "CRT-733 was not moved to In Review in Jira: timed out": "未能在 Jira 中将 CRT-733 移至 In Review：timed out",
+    }));
+
+  it("says the design book", () =>
+    says({
+      "Designer 1 is drawing Menu. Leave a comment on it instead.": "设计师 1 正在绘制 Menu。请改为在上面留下评论。",
+      "The drawing is over 2 MB. Make its pictures smaller.": "绘图超过 2 MB。请缩小其中的图片。",
+      "That frame is on another page": "该画框位于另一页",
+      "A comment needs a place": "评论需要一个位置",
+      "A choice needs at least two designs": "至少需要两个设计才能选择",
+      "Two designs are called Menu": "有两个设计名为 Menu",
+      "Recommend one design at most": "最多推荐一个设计",
+      "There is nothing to choose on this page": "此页没有可选择的内容",
+      "No files were given": "未提供文件",
+      "The design book was written by a newer OpenIDEA": "设计手册由更新版本的 OpenIDEA 写入",
+      "That is not a version of a design": "这不是某个设计的版本",
+    }));
+
+  it("says when a member or a step gives way", () =>
+    says({
+      "Version 3 could not be restored: timed out": "无法恢复版本 3：timed out",
+      "It is not clear whether merging candidate B happened: timed out. #4 went on meanwhile.":
+        "无法确定合并候选 B 是否已完成：timed out。#4 在此期间已继续。",
+      "The agent did not begin within three minutes. Work that needs no decision goes on; nothing new starts.":
+        "智能体在三分钟内没有开始。无需决定的工作会继续；不会开始新的工作。",
+      "Builder 1 is not answering: The session is gone. Its requests wait for you.":
+        "构建者 1 没有响应：会话已不存在。它的请求正在等待你处理。",
+      "Its turn broke off.": "它的当前一轮中断了。",
+      "Builder 1 has no task and gave no sign of life for 30 minutes. It was stopped and is free again.":
+        "构建者 1 没有任务，且已有 30 分钟没有动静。它已被停止，现在空闲。",
+      "Its turn ended three times with the task still open, and it gave no reason.":
+        "它的一轮工作三次结束时任务仍未完成，且没有说明原因。",
+      "Builder 1 ended its turn three times without an answer": "构建者 1 三次结束一轮工作都没有回答",
+      "Its agent stopped (it gave no reason) and is tried again in 30 seconds":
+        "它的智能体已停止（它没有说明原因），将在 30 秒后重试",
+      "Its agent stopped (overloaded) and is tried again in 5 minutes":
+        "它的智能体已停止（overloaded），将在 5 分钟后重试",
+      "Its agent failed 5 times in a row: overloaded": "它的智能体连续失败 5 次：overloaded",
+      "it gave no reason": "它没有说明原因",
+      "The usual model was not available: overloaded": "常用模型不可用：overloaded",
+      "This session has ended": "此会话已结束",
+      "The session is gone": "会话已不存在",
+      "The agent stopped: it gave no reason": "智能体已停止：它没有说明原因",
+      "The session was archived": "会话已归档",
+      "The agent did not begin within three minutes": "智能体在三分钟内没有开始",
+      "this step broke off inside OpenIDEA": "此步骤在 OpenIDEA 内部中断",
+      "The goal is met: Orders can be paid by card\nTried twice": "目标已达成：Orders can be paid by card\nTried twice",
+      "It sent #4 Card deposits back.": "它使 #4 Card deposits 被退回。",
+    }));
+
+  it("says on the last line what is left of commits that failed", () =>
+    says({
+      "The project's pre-commit hook refused the commit:\nmenu.ts: no tabs\n1 commit stays on the branch.":
+        "项目的 pre-commit 钩子拒绝了提交：\nmenu.ts: no tabs\n1 个提交保留在分支上。",
+      "The message of a commit got a secret while it was committed.\n2 commits stay on the branch. What was staged before could not be staged again.":
+        "提交时，有一条提交消息中出现了机密信息。\n2 个提交保留在分支上。之前暂存的内容无法重新暂存。",
+      "src/pay.ts got a secret while it was committed.\n1 commit stays on the branch.":
+        "提交 src/pay.ts 时出现了机密信息。\n1 个提交保留在分支上。",
+      "The agent took too long\nWhat was staged before could not be staged again.":
+        "智能体用时过长\n之前暂存的内容无法重新暂存。",
+      "The commit could not be made:\nfatal: no space left\n3 commits stay on the branch.":
+        "无法创建提交：\nfatal: no space left\n3 个提交保留在分支上。",
+    }));
+
+  it("says the title of a proposal of a look back where it is known to be one", () => {
+    const titles = {
+      "Look for this before handing over: The total is wrong": "交接前检查这一点：The total is wrong",
+      "Check on every task like #4: The total is right": "对每项类似 #4 的任务进行检查：The total is right",
+      "Try out more at once: 3 instead of 2": "同时试用更多：3 项，而不是 2 项",
+      "Build with xhigh effort": "以极高思考强度构建",
+      "Raise CPU from 4 cores to 8 cores": "将处理器从 4 个核心提高到 8 个核心",
+      "Let the team edit src/menu without asking": "允许团队无需询问即可编辑 src/menu",
+    };
+    for (const [title, said] of Object.entries(titles)) expect(wordedAs("proposal", title)).toBe(said);
+    expect(worded("Build with high effort")).toBe("Build with high effort");
+  });
+
+  it("says the day of a conversation", () =>
+    says({ "Conversation “Card deposits”, 12 December": "对话“Card deposits”，12 月 12 日" }));
+
+  it("calls a Jira issue by its key", () => {
+    const factory = { cards: [card(4, { ticket: "CRT-733" })], setAside: [] };
+    const named = (text: string) => withNames(worded(text), factory);
+    expect(named("#4 is done already.")).toBe("CRT-733 已完成。");
+    expect(named("#4 is on its way to its pull request. Try again in a minute.")).toBe(
+      "CRT-733 正在提交到其拉取请求。请一分钟后重试。",
+    );
+    expect(named("It sent #4 back. It would be looked for before trying it out. Fixing it took 2 days.")).toBe(
+      "它使 CRT-733 被退回。以后会在试用之前先检查这一点。修正用了 2 天。",
+    );
+  });
+
   it("leaves what somebody wrote", () => {
     for (const text of [
       "The rules are written. Nothing new starts until you answer one.",
@@ -930,6 +1273,14 @@ describe("in Chinese", () => {
       "3 commits, and no transcript of the talk",
       "The menu failed, no transcript",
       "The tests passed after 3.2 s",
+      "Approved: the new menu. Go on with it",
+      "Declined: the new menu",
+      "The menu is still being read",
+      "Raise the price from 2 to 3",
+      "Changed the colours",
+      "It took 3 days",
+      "Nothing is left\n1 commit stays on the branch of the menu.",
+      "12 December",
     ])
       expect(worded(text)).toBe(text);
   });

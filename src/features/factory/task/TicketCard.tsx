@@ -213,7 +213,13 @@ function Card({ page, ticket }: { page: PageOf; ticket: string }) {
       </header>
       {!open && text && (
         <div className={styles.start} onClick={toggle}>
-          <DocText id={ticket} text={text} lines={2} />
+          <DocText
+            id={ticket}
+            text={text}
+            lines={2}
+            people={dossier ? peopleOf(dossier) : undefined}
+            files={dossier?.attachments}
+          />
         </div>
       )}
       <Fold open={open} id={id} className={styles.body}>

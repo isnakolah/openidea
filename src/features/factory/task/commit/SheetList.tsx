@@ -160,7 +160,9 @@ export function SheetList(props: SheetListProps) {
                     if (subject) onMessage(c, subject);
                   }}
                 />
-                <div role="list">{of("commit", c.commit)}</div>
+                <div role="list" aria-label={c.subject}>
+                  {of("commit", c.commit)}
+                </div>
               </div>
             ))}
           </>
@@ -216,6 +218,7 @@ function Row({ name, row, sheet, shown, onShow, onKeyDown, onLeaveOut, onInclude
       <button
         type="button"
         data-row=""
+        data-tooltip-focus=""
         aria-current={shown}
         tabIndex={shown ? 0 : -1}
         // The keys act on the shown file, so the one with the keyboard is always that.

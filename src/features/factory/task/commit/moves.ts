@@ -95,7 +95,7 @@ function tellMoved(task: number, made: number | null, name: string) {
   tell(
     task,
     card
-      ? tx`${taskTitle(card, factory)} is on the board, with this change.`
+      ? tx`${taskTitle(card)} is on the board, with this change.`
       : tx`${name} is on the board as a task of its own.`,
   );
 }

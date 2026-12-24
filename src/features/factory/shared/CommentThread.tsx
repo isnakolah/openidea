@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from "react";
 import { useTx } from "@/platform/i18n";
-import type { TaskComment, TaskCommentDraft, TaskDetail } from "@/platform/ipc";
+import type { JiraAttachment, TaskComment, TaskCommentDraft, TaskDetail } from "@/platform/ipc";
 import { Button, Icon, IconButton, Menu, Spinner } from "@/ui";
 import { mo } from "@/ui/motion";
 import { isFixed } from "../board/model";
@@ -44,6 +44,7 @@ import { useMembers, WrittenText } from "./MessageText";
 import { reveal } from "./reveal";
 import { RoleFace } from "./RoleFace";
 import { useSendKey } from "./sendKey";
+import { useGrow } from "./useGrow";
 import { roleOf } from "./ui";
 
 /** The key that sends in every box sends here too; Escape leaves. */
@@ -79,6 +80,10 @@ interface BoxProps {
 interface CommentThreadProps extends BoxProps {
   /** How the comment is drawn, where that is neither a row nor, in a review, a card. */
   draw?: (view: CommentCardView, under: ReactNode) => ReactNode;
+  /** Names of the people who are mentioned, by their login. */
+  people?: ReadonlyMap<string, string>;
+  /** The files of the ticket, for the sizes of those a comment names. */
+  files?: readonly JiraAttachment[];
 }
 
 function ReplyBox({ detail, comment: c, mode }: BoxProps & { mode: "reply" | "team" }) {
@@ -89,6 +94,7 @@ function ReplyBox({ detail, comment: c, mode }: BoxProps & { mode: "reply" | "te
   const text = useFactory((s) => s.drafts[place] ?? "");
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
+  useGrow(field, text);
   useOpened(field, mode);
   const team = mode === "team";
   /** A comment of the person's own that is not there yet. */
@@ -169,6 +175,7 @@ function EditBox({ detail, comment: c, reply }: BoxProps & { reply: string | nul
   const [text, setText] = useState(before);
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
+  useGrow(field, text);
   useOpened(field, "edit");
   const close = () => setCommentBox(task, null);
   const save = async () => {
@@ -431,7 +438,7 @@ function useKept(open: unknown) {
   return root;
 }
 
-export function CommentThread({ detail, comment: c, draw }: CommentThreadProps) {
+export function CommentThread({ detail, comment: c, draw, people, files }: CommentThreadProps) {
   // What `viewOf` writes follows the language.
   useTx();
   const members = useMembers();
@@ -448,7 +455,11 @@ export function CommentThread({ detail, comment: c, draw }: CommentThreadProps) 
   // Only a page with its activity has a box below.
   else if (draft && !reading)
     under = <Pending detail={detail} comment={c} draft={draft} boxBelow={!draw && !detail.review} />;
-  const view = viewOf(detail, c, members, box !== null, reading);
+  const view: CommentCardView = {
+    ...viewOf(detail, c, members, box !== null, reading),
+    people,
+    files: c.source === "jira" ? files : undefined,
+  };
   const shown = () => {
     if (draw) return draw(view, under);
     // A review has no box below that a comment could be brought to.
@@ -461,7 +472,7 @@ export function CommentThread({ detail, comment: c, draw }: CommentThreadProps) 
     );
   };
   return (
-    <div ref={root} className={styles.thread}>
+    <div ref={root} className={styles.thread} data-comment-thread>
       {!c.text && draft ? <Fresh detail={detail} comment={c} draft={draft} box={box} /> : shown()}
     </div>
   );

@@ -36,6 +36,10 @@ const setRead = (key: string, change: Partial<TicketRead>) =>
 /** The last reading asked for a ticket: one that was overtaken says nothing. */
 const asked = new Map<string, number>();
 
+/** The ticket as it was read by whoever shows it; reads nothing itself. */
+export const useKnownDossier = (key: string | null): JiraDossier | null =>
+  useTickets((s) => (key === null ? null : (s.reads[key]?.dossier ?? null)));
+
 /** Jira may be out of reach or not set up: `null` then, and the page says why. */
 export async function readTicket(key: string): Promise<JiraIssue | null> {
   const turn = (asked.get(key) ?? 0) + 1;
@@ -53,9 +57,15 @@ export async function readTicket(key: string): Promise<JiraIssue | null> {
   }
 }
 
+const withIt = new Set<(key: string) => void>();
+
+/** What else is known of a ticket is read again together with it. */
+export const onReadAgain = (read: (key: string) => void) => void withIt.add(read);
+
 /** Reads the ticket because the person asked for it: the page says that it reads. */
 export function readAgain(key: string): void {
   setRead(key, { reading: true });
+  for (const read of withIt) read(key);
   void readTicket(key);
 }
 

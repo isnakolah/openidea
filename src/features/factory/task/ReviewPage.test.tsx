@@ -92,6 +92,17 @@ describe("before it is sent", () => {
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   });
 
+  it("has a box as high as the words in it", () => {
+    // Three lines of 20 px where one fits.
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(60);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(20);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(20);
+    show(draftedReview());
+    fireEvent.click(screen.getAllByRole("button", { name: "Change" })[0]!);
+    expect(screen.getByRole("textbox", { name: "Comment" }).style.height).toBe("60px");
+    vi.restoreAllMocks();
+  });
+
   it("changes the words in place, and Escape leaves them", async () => {
     show(draftedReview());
     const change = () => screen.getAllByRole("button", { name: "Change" })[0]!;

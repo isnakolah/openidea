@@ -4,7 +4,7 @@ import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import { editorService, notifications, searchEndpoints } from "@/workbench/contributions";
 import { factoryClient } from "../client";
-import { nameOf } from "../shared/names";
+import { nameOf, withoutName } from "../shared/names";
 import { act, refreshFactory, refused, useFactory } from "../store";
 import { knownTicket, readTicket, rememberTicket } from "./jira";
 import { openTask, showTab } from "./open";
@@ -16,7 +16,7 @@ export { TICKET_KIND, type TicketTab } from "./places";
 /** What a tab with a ticket is called: "CRT-820 Guests can cancel an order", once its title is known. */
 export function ticketTitle(key: string, title?: string): string {
   const known = title ?? knownTicket(key)?.summary;
-  return known ? `${key} ${known}` : key;
+  return `${key} ${withoutName(key, known ?? "")}`.trim();
 }
 
 /** The one page of ticket `key`: its card's when it has one, else a tab of its own. */

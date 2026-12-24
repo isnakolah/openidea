@@ -8,6 +8,7 @@ import { Button, Icon, Input, tooltipAttrs } from "@/ui";
 import { askLeadAbout } from "../board/leadAsk";
 import { clock, day, now } from "../shared/format";
 import { taskName, withNames } from "../shared/names";
+import { inOneVoice } from "../shared/voice";
 import { setDraft, useFactory } from "../store";
 import { mediaSource, useProof } from "../task/proof";
 import { Composer } from "./Composer";
@@ -270,7 +271,7 @@ export function BriefStage({
       words={
         <>
           <h3>{tx("Brief")}</h3>
-          {detail?.goal && <p>{withNames(detail.goal)}</p>}
+          {detail?.goal && <p>{withNames(inOneVoice(detail.goal))}</p>}
           {lines.length > 0 && (
             <ul>
               {lines.map((line) => (

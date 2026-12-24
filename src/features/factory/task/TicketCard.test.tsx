@@ -42,6 +42,8 @@ const toggle = (name: string) => region().getByRole("button", { name });
 /** The card on the page of the team's task for CRT-733. */
 async function onTask(now = scene()) {
   setScene(now);
+  // The scene has a time of its own.
+  setNow(at("15:07"));
   useFactory.setState({ factory: now.factory });
   const page: PageOf = { kind: "task", detail: now.tasks![52]! };
   render(<TicketCard page={page} />);
@@ -103,7 +105,9 @@ it("leaves its pages and what it touches to the details of a ticket alone, which
 });
 
 it("offers to look in the code while nobody did, and says while the Lead looks", async () => {
-  const asked = vi.spyOn(sampleClient, "act").mockResolvedValue(undefined as never);
+  const receipt = { revision: 1, task: null, message: null, made: null, next: null, repeated: false };
+  const asked = vi.spyOn(sampleClient, "act").mockResolvedValue(receipt);
+  vi.spyOn(sampleClient, "snapshot").mockImplementation(async () => useFactory.getState().factory ?? null);
   await alone("CRT-820");
   const notes = (change: Partial<TicketNotes>) =>
     act(() =>
@@ -192,4 +196,26 @@ it("does not take a change elsewhere for one in Jira", async () => {
     })),
   );
   expect(region().queryByText(/^Changed/)).toBeNull();
+});
+
+it("names people and files in the folded lines as in the whole ticket", async () => {
+  const { issue } = scene().tickets!["CRT-820"]!;
+  const url = "https://jira.example.test/secure/attachment/9/slip.pdf";
+  const slip = { id: "9", filename: "slip.pdf", mimeType: null, size: 900, url, created: null, author: null };
+  await alone("CRT-820", {
+    issue: {
+      ...issue,
+      description: `Ask @noor.bakr, who made ![](slip.pdf).`,
+      reporter: { ...issue.reporter!, name: "noor.bakr", displayName: "Noor Bakr" },
+    },
+    attachments: [slip],
+  });
+  const text = () => screen.getByRole("region", { name: "Jira ticket" }).textContent;
+  fireEvent.click(region().getByRole("button", { name: /slip\.pdf/ }));
+  expect(world.url).toHaveBeenCalledWith(url);
+  expect(text()).toContain("Noor Bakr");
+  fireEvent.click(toggle("Fold the Ticket"));
+  // Two lines have the name of a file and no button in them.
+  expect(text()).toContain("Ask @Noor Bakr, who made slip.pdf.");
+  expect(region().queryByRole("button", { name: /slip\.pdf/ })).toBeNull();
 });

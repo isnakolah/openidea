@@ -1,6 +1,6 @@
 /** Where the paths of a change start. */
-import { repoOf, useVcs } from "@/features/vcs/store";
 import type { TaskDetail } from "@/platform/ipc";
+import { useRepositoryHolding } from "@/workbench/contributions";
 import { filesOf } from "../checksModel";
 
 /**
@@ -9,7 +9,7 @@ import { filesOf } from "../checksModel";
  */
 export function useTops(detail: TaskDetail, project: string | null): { root: string | null; checkout: string | null } {
   // The repository that holds the project's files, which can also be the project's own folder.
-  const root = useVcs((s) => (project === null ? null : (repoOf(`${project}/.`, s.roots) ?? project)));
+  const root = useRepositoryHolding(project === null ? null : `${project}/.`) ?? project;
   const isThere = detail.workspace.state === "ready" && detail.workspace.path !== null;
   if (project === null || root === null || !isThere) return { root, checkout: null };
   return { root, checkout: filesOf(detail, project, project.slice(root.length + 1)).top };

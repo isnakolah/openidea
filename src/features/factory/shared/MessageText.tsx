@@ -3,13 +3,24 @@
  * (`DocText`, `WrittenText`), a message of the team with its shape found (`MessageBody`, `MessageText`).
  */
 import clsx from "clsx";
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FocusEvent,
+  type RefObject,
+} from "react";
 import { highlightInto } from "@/editor/lsp/markdown";
-import { t, useTx } from "@/platform/i18n";
+import { useTx } from "@/platform/i18n";
 import type { JiraAttachment, Member, TaskState } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Icon, selectableText, tooltipAttrs } from "@/ui";
-import { Fold } from "@/ui/motion";
 import { useFactory } from "../store";
 import { DocTable } from "./DocTable";
 import { bytes } from "./format";
@@ -17,8 +28,6 @@ import {
   blocksOf,
   firstWords,
   folded,
-  holdsOf,
-  opening,
   plainOf,
   shaped,
   spansOf,
@@ -26,13 +35,14 @@ import {
   writtenBlocksOf,
   writtenSpansOf,
   type Block,
+  type Format,
   type Item,
-  type Span,
 } from "./message-blocks";
 import { worded } from "./hostWords";
 import { calledIn, memberWord } from "./mentions";
 import styles from "./MessageText.module.css";
 import { codeName } from "./proof-name";
+import type { Span } from "./refs";
 import { inOneVoice } from "./voice";
 import { codeInFull, inLine, personLabel, refOf, stateWord, TicketRef, useKnowsTicket } from "./ui";
 
@@ -90,6 +100,9 @@ function Person({ name }: { name: string }) {
   );
 }
 
+/** Azure DevOps names people by an id, which says nothing to anybody. */
+const BY_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
 /**
  * "@Builder-1" as people say it: "@Builder", or "@Builder 1" when there are more. Somebody outside
  * goes by their name where it is known, else by what was written.
@@ -99,7 +112,7 @@ function Mention({ name }: { name: string }) {
   const members = useMembers();
   const written = useContext(Written);
   const called = () => {
-    const person = written?.people?.get(name);
+    const person = written?.people?.get(name) ?? (BY_ID.test(name) && tx("somebody"));
     if (person) return person;
     if (name === "You") return tx("You");
     if (members.some((m) => m.name === name)) return calledIn(name, members);
@@ -447,24 +460,6 @@ export function MessageBody({ text, own }: { text: string; own?: boolean }) {
   );
 }
 
-/** "and a table, 3 steps, a quote, code and 2 files". */
-function useHeld(blocks: readonly Block[] | undefined): string {
-  const tx = useTx();
-  if (!blocks) return "";
-  const { tables, steps, points, quotes, code, files } = holdsOf(blocks);
-  const parts = [
-    tables === 1 ? tx("a table") : tables > 1 && tx`${tables} tables`,
-    steps === 1 ? tx("1 step") : steps > 1 && tx`${steps} steps`,
-    points === 1 ? tx("1 point") : points > 1 && tx`${points} points`,
-    quotes === 1 ? tx("a quote") : quotes > 1 && tx`${quotes} quotes`,
-    code > 0 && tx("code"),
-    files === 1 ? tx("1 file") : files > 1 && tx`${files} files`,
-  ].filter((p) => p !== false);
-  const last = parts.pop();
-  if (last === undefined) return tx("and more text");
-  return parts.length ? tx`and ${parts.join(t("factory.listComma"))} and ${last}` : tx`and ${last}`;
-}
-
 interface DocTextProps {
   text: string;
   /** Names of the people by their login: `noor.bakr` → Noor Bakr. */
@@ -476,13 +471,15 @@ interface DocTextProps {
   id: string;
   /** Only so many lines of the first paragraph. */
   lines?: number;
+  /** What the text is written in. */
+  format?: Format;
 }
 
 const LINE = 20;
 
 /** A ticket or a comment, all of it and as it was written: nothing is reshaped, folded or left out. */
-export function DocText({ text, people, files, onFile, id, lines }: DocTextProps) {
-  const blocks = useMemo(() => writtenBlocksOf(text), [text]);
+export function DocText({ text, people, files, onFile, id, lines, format = "jira" }: DocTextProps) {
+  const blocks = useMemo(() => writtenBlocksOf(text, format), [text, format]);
   const short = lines !== undefined;
   const source = useMemo(() => ({ people, files, onFile, short }), [people, files, onFile, short]);
   return (
@@ -500,46 +497,70 @@ export function DocText({ text, people, files, onFile, id, lines }: DocTextProps
   );
 }
 
-/**
- * `DocText` for a place with other texts around it: a long one shows its first words and says what
- * else it holds.
- */
+/** Up to here a text is whole. A longer one shows its first ten lines, so that opening it is worth it. */
+const WHOLE = 280;
+const FIRST = 10 * LINE;
+
+function useIsLong(words: RefObject<HTMLElement | null>): boolean {
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = words.current!;
+    const measure = () => setLong(el.scrollHeight > WHOLE);
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [words]);
+  return long;
+}
+
+/** `DocText` for a place with other texts around it: a long one shows its start until it is opened. */
 export function WrittenText({
   text,
   onFile,
   people,
   files,
   id,
-}: Pick<DocTextProps, "text" | "onFile" | "people" | "files"> & { id?: string }) {
+  format = "markdown",
+}: Pick<DocTextProps, "text" | "onFile" | "people" | "files" | "format"> & { id?: string }) {
   const tx = useTx();
   const [open, setOpen] = useState(false);
   const made = useId();
-  const at = id ?? made;
-  const { all, first } = useMemo(() => {
-    const all = writtenBlocksOf(text);
-    return { all, first: opening(all) };
-  }, [text]);
+  const blocks = useMemo(() => writtenBlocksOf(text, format), [text, format]);
   const source = useMemo(() => ({ people, files, onFile }), [people, files, onFile]);
-  const held = useHeld(first?.rest);
-  const look = clsx(styles.blocks, styles.reading, styles.doc);
+  const shown = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const long = useIsLong(words);
+  const cut = long && !open;
+  /** The keyboard went to something under the cut. */
+  const onFocus = (e: FocusEvent) => {
+    const box = shown.current!;
+    if (!cut || e.target.getBoundingClientRect().bottom <= box.getBoundingClientRect().bottom) return;
+    box.scrollTop = 0;
+    setOpen(true);
+  };
+  const turn = () => {
+    setOpen(!open);
+    // The start of a long text can be far above its end.
+    if (open) requestAnimationFrame(() => shown.current?.scrollIntoView({ block: "nearest" }));
+  };
   return (
     <Written.Provider value={source}>
-      <div className={clsx(look, selectableText)}>
-        <Blocks blocks={first ? first.start : all} at={at} />
-        {first && (
-          <>
-            <Fold open={open}>
-              <div className={clsx(look, styles.rest, first.rest[0]!.type === "heading" && styles.fromHeading)}>
-                <Blocks blocks={first.rest} at={`${at}.rest`} />
-              </div>
-            </Fold>
-            <div className={styles.held}>
-              <button type="button" className={styles.link} aria-expanded={open} onClick={() => setOpen(!open)}>
-                {open ? tx("Show Less") : tx("Show All")}
-              </button>
-              {!open && <span>{held}</span>}
-            </div>
-          </>
+      <div className={styles.written}>
+        <div
+          ref={shown}
+          className={clsx(cut && styles.cut)}
+          style={cut ? { maxHeight: FIRST } : undefined}
+          onFocus={onFocus}
+        >
+          <div ref={words} className={clsx(styles.blocks, styles.reading, styles.doc, selectableText)}>
+            <Blocks blocks={blocks} at={id ?? made} />
+          </div>
+        </div>
+        {long && (
+          <button type="button" className={clsx(styles.link, styles.all)} aria-expanded={open} onClick={turn}>
+            {open ? tx("Show Less") : tx("Show All")}
+          </button>
         )}
       </div>
     </Written.Provider>

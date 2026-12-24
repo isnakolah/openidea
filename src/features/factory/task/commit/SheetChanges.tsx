@@ -1,6 +1,5 @@
 /** What a hand-over changed, as the Committer sorted it: the files in groups beside the diff of the one that is shown. */
 import { Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadSide, type DiffData, type DiffSide } from "@/features/vcs/diffInput";
 import { useTx } from "@/platform/i18n";
 import {
   isTauri,
@@ -14,6 +13,7 @@ import {
 import { basename, useProject } from "@/platform/project";
 import { hasInvokeRoute } from "@/platform/tauriCore";
 import { usePaneShown } from "@/ui/paneShown";
+import { useDiffViewer, type DiffData, type DiffSide } from "@/workbench/contributions";
 import { isFixed } from "../../board/model";
 import { factoryClient } from "../../client";
 import { useSaySeen } from "../../place/seen";
@@ -33,7 +33,17 @@ import { diffOf, ItemsDiff, Reading, useNarrow, type Side } from "./FilesDiff";
 import * as moves from "./moves";
 import { ReasonBar, type BarAct } from "./ReasonBar";
 import { longWhy, reasonOf, tooLargeText } from "./reasons";
-import { askedFile, counterOf, fileOf, leavingOf, nextOf, rowsOf, withoutLeaving, type SheetRow } from "./sheet";
+import {
+  askedFile,
+  counterOf,
+  fileOf,
+  leavingOf,
+  mayDiscard,
+  nextOf,
+  rowsOf,
+  withoutLeaving,
+  type SheetRow,
+} from "./sheet";
 import { SheetList } from "./SheetList";
 import { useShownFile } from "./shownFile";
 import { mayReadBefore, textsOf, type Texts } from "./texts";
@@ -79,6 +89,7 @@ async function readUncommitted(
   before: readonly string[],
   secret: ReadonlySet<string>,
 ): Promise<ReadonlyMap<string, Uncommitted>> {
+  const readSide = useDiffViewer.getState().viewer?.readSide;
   const files = parsePatch(await factoryClient().sheetDiff(task, null));
   const read = async (file: PatchFile): Promise<[string, Uncommitted]> => {
     const plain = textsOf(file);
@@ -86,7 +97,7 @@ async function readUncommitted(
       const path = `${root}/${file.from ?? file.path}`;
       for (const rev of before) {
         // oxlint-disable-next-line no-await-in-loop -- the nearest earlier revision that differs wins; later ones are not read
-        const texts = textsOf(file, await loadSide(path, { type: "rev", rev, path }).catch(() => null));
+        const texts = textsOf(file, (await readSide?.(path, { type: "rev", rev, path }).catch(() => null)) ?? null);
         if (texts.right !== plain.right) return [file.path, { file, texts }];
       }
     }
@@ -161,7 +172,7 @@ export function SheetChanges({ detail, sheet: newest, place, go, options }: Shee
   const canInclude = (r: SheetRow) => r.group === "left" && isStill(r) && r.left?.reason !== "secret";
   const canMoveToTask = (r: SheetRow) =>
     (r.group === "waits" || r.group === "left") && isStill(r) && !isPushed(r) && r.left?.reason !== "secret";
-  const canDiscard = (r: SheetRow) => r.group === "left" && isStill(r) && !isPushed(r) && !!r.left?.canDiscard;
+  const canDiscard = (r: SheetRow) => r.group === "left" && isStill(r) && !isPushed(r) && mayDiscard(r.left);
   const canSayNotSecret = (r: SheetRow) =>
     (r.group === "waits" || r.group === "left") && isStill(r) && r.left?.reason === "secret";
   const canEdit = (c: SheetCommit) => !locked && !sheet.pushed && !c.pushed;
@@ -316,7 +327,7 @@ function Why({ detail, row, question, canMove, pushed, busy, onMove }: WhyProps)
     if (isSecret) acts.push(act(tx("Not a Secret"), () => moves.notSecret(task, left)));
     else acts.push(act(waits ? tx("Include It") : tx("Include"), (r) => moves.include(task, r)));
     if (!pushed && !isSecret) acts.push(act(tx("Move to Its Own Task"), (r) => moves.moveToTask(task, r)));
-    if (!pushed && !waits && left.canDiscard) acts.push(act(tx("Discard"), (r) => moves.discard(detail, r)));
+    if (!pushed && !waits && mayDiscard(left)) acts.push(act(tx("Discard"), (r) => moves.discard(detail, r)));
   }
   return (
     <ReasonBar

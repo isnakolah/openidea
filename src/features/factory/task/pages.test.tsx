@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DiffData } from "@/features/vcs/diffInput";
+import { provideVcsServices } from "@/features/vcs/services";
 import type { FactorySnapshot, JiraIssue, TaskDetail } from "@/platform/ipc";
 import { pickedAgent, type EditorInput } from "@/workbench/contributions";
 import { keepSeen, useLooked } from "../board/updates";
+import { activatePlace } from "../place/source";
 import { at } from "../sample/people";
 import { lateOrdersFailed } from "../sample/activity";
 import { decision, tableForTwo } from "../sample/table";
@@ -73,6 +75,7 @@ vi.mock("../client", () => ({
 const show = (detail: TaskDetail) =>
   useFactory.setState({ factory: tableForTwo(), openTask: 42, details: new Map([[42, detail]]) });
 
+beforeEach(() => provideVcsServices());
 beforeEach(() => {
   vi.clearAllMocks();
   world.place = false;
@@ -543,6 +546,8 @@ describe("a narrow page", () => {
   });
 
   it("closes them with Escape before it leaves the page", () => {
+    // Only a row somebody answers for can be picked.
+    onTestFinished(activatePlace());
     wide(600);
     const { container } = open(task42("10:24"));
     fireEvent.click(button());
@@ -554,9 +559,11 @@ describe("a narrow page", () => {
     expect(pickedAgent()).toBe("lead");
   });
 
-  it("has none while one of its views is open", () => {
+  it("has none while one of its views is open", async () => {
     wide(600);
     open(task42("10:24"), {}, "links");
+    // The page of the links loads with its first use.
+    await screen.findByRole("heading", { level: 1 });
     expect(header().queryByRole("button", { name: "Details" })).toBeNull();
   });
 });

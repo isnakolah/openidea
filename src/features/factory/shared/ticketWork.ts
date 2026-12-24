@@ -5,17 +5,12 @@ import type { FactorySnapshot, TicketWork } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { notifications } from "@/workbench/contributions";
 import { act } from "../store";
-import { capital, whenShort } from "./format";
 
 const NONE: readonly TicketWork[] = [];
 
 /** What is linked to ticket `key`: conversations, branches, commits, pull requests, each the newest first. */
 export const workOn = (factory: FactorySnapshot | null | undefined, key: string): readonly TicketWork[] =>
   factory?.tickets?.find((n) => n.key === key)?.work ?? NONE;
-
-/** What a row about it is called, however much there is of it. */
-export const rowOfWork = (kind: TicketWork["kind"]): string =>
-  kind === "commits" ? tx("Commits") : kindOf({ kind, count: 0 });
 
 function kindOf({ kind, count }: Pick<TicketWork, "kind" | "count">): string {
   switch (kind) {
@@ -45,32 +40,6 @@ export function openWork({ kind, target, outside, url }: TicketWork): void {
   else if (kind === "branch") void executeAction("vcs.showLog", { branch: target });
   else if (kind === "commits") void executeAction("vcs.showCommit", target);
   else if (url) void openExternalUrl(url);
-}
-
-/** What it is and, under that, who did it and when, as far as the host found out. */
-export function detailsOfWork(work: TicketWork): { text: string; sub: string } {
-  const { kind, target, title, who, outside, state, atMs } = work;
-  const time = whenShort(atMs);
-  const by = who ? tx`${who}, ${time}` : capital(time);
-  switch (kind) {
-    case "conversation":
-      return { text: title, sub: who && outside ? tx`${who} outside the IDE, ${time}` : by };
-    case "branch":
-      return { text: title, sub: by };
-    case "commits":
-      return { text: kindOf(work), sub: tx`Newest: ${title}` };
-    case "pullRequest": {
-      const word =
-        state === "draft"
-          ? tx("Draft")
-          : state === "merged"
-            ? tx("Merged")
-            : state === "abandoned"
-              ? tx("Abandoned")
-              : capital(t("factory.pullRequest.open"));
-      return { text: target, sub: who ? tx`${word}, by ${who}` : word };
-    }
-  }
 }
 
 /** "Take the branch off CRT-806". */

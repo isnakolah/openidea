@@ -1,6 +1,6 @@
 /** A sheet of CRT-733 for the tests: two commits, and one file for each reason to leave one out. */
 import type { CommitSheet, LeftFile, SecretFound, SheetFile } from "@/platform/ipc";
-import { ORDER_FLOW, ORDER_SERVICE, ORDER_TESTS } from "../../sample/changes";
+import { ORDER_FLOW, ORDER_SERVICE, ORDER_TESTS } from "../../../sample/changes";
 
 export const file = (path: string, over: Partial<SheetFile> = {}): SheetFile => ({
   path,

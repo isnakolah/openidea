@@ -1,19 +1,15 @@
 /** The IDE's diff viewer as the Changes view of a task uses it, for the files of a try and for those of a sheet. */
-import { lazy, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { diffInput, diffInputAtCaret, withChain, type DiffData, type DiffSide } from "@/features/vcs/diffInput";
-import { loadDiffOptions } from "@/features/vcs/diffOptions";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { tx, useTx } from "@/platform/i18n";
 import type { TaskDetail } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Icon, IconButton, Spinner, tooltipAttrs } from "@/ui";
-import { useLineCoverage } from "@/workbench/contributions";
+import { useDiffViewer, useLineCoverage, type DiffData, type DiffSide } from "@/workbench/contributions";
 import styles from "../changes.module.css";
 import { changesThreads } from "../changesThreads";
 import { toggleComments, toggleCoverage, useChangesView, type ChangesPlace } from "../changesView";
 import type { PatchFile } from "../patch";
 import page from "../task.module.css";
-
-const DiffEditor = lazy(() => import("@/features/vcs/DiffEditor").then((m) => ({ default: m.DiffEditor })));
 
 /** One side of a comparison: a candidate, the commit the work started from, or the files as they are now. */
 export interface Side {
@@ -100,31 +96,20 @@ interface ItemsDiffProps {
 export function ItemsDiff(props: ItemsDiffProps) {
   const { detail, letter, items, index, files, file, checkout, place, onShow, narrow, options, counter } = props;
   const { line, reveal, turn, back } = place;
-  const input = useMemo(() => {
-    const data = {
-      ...withChain(items, index),
-      // The choice of two panes is kept for when they fit.
-      mode: narrow ? "unified" : loadDiffOptions().mode,
-    } satisfies DiffData;
-    if (back) return diffInputAtCaret(diffInput(data));
-    // `reveal` beside a line also puts the keyboard there.
-    return diffInput(line ? { ...data, line: line - 1, reveal: "first" } : { ...data, reveal });
-  }, [items, index, reveal, line, back, narrow]);
-
+  const Items = useDiffViewer((s) => s.viewer?.Items);
+  if (!Items) return <Reading />;
   return (
-    <DiffEditor
+    // oxlint-disable-next-line react/static-components -- the version control feature registers one viewer
+    <Items
       key={turn}
-      input={input}
-      // A file that was only renamed, or that is no text, is a part of the change too.
-      skipUnchangedFiles={false}
+      items={items}
+      index={index}
+      onShow={onShow}
+      line={line ? line - 1 : undefined}
+      reveal={reveal}
+      back={back}
+      narrow={narrow}
       counterText={counter}
-      onNeighbour={(next) => {
-        const to = diffInput(next).key;
-        onShow(
-          items.findIndex((d) => diffInput(d).key === to),
-          next.reveal,
-        );
-      }}
       toolbarOptions={<LineToggles detail={detail} letter={letter} files={files} file={file} checkout={checkout} />}
       toolbarStatus={<PullRequestChip detail={detail} />}
       toolbarActions={options}

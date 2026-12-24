@@ -7,7 +7,6 @@ import type {
   JiraDossier,
   JiraIssue,
   JiraStatus,
-  MirrorPullRequest,
   TaskDetail,
   TaskState,
 } from "@/platform/ipc";
@@ -73,10 +72,18 @@ function withFiles(text: string, { attachments }: JiraDossier): string {
 
 export const descriptionOf = (dossier: JiraDossier) => withFiles(withoutCriteria(dossier.issue), dossier);
 
+/** The texts of one reading share one map: what is drawn from it is kept as long as that. */
+const peoples = new WeakMap<JiraDossier | AdoThread, ReadonlyMap<string, string>>();
+
 /** The people around a ticket by their login, for the mentions in its texts. */
-export function peopleOf({ issue, comments }: JiraDossier): ReadonlyMap<string, string> {
+export function peopleOf(dossier: JiraDossier): ReadonlyMap<string, string> {
+  const kept = peoples.get(dossier);
+  if (kept) return kept;
+  const { issue, comments } = dossier;
   const people = [issue.assignee, issue.reporter, ...comments.map((c) => c.author)];
-  return new Map(people.flatMap((p) => (p?.name ? [[p.name, p.displayName] as const] : [])));
+  const names = new Map(people.flatMap((p) => (p?.name ? [[p.name, p.displayName] as const] : [])));
+  peoples.set(dossier, names);
+  return names;
 }
 
 interface Criterion {
@@ -176,6 +183,8 @@ export function commentCards(dossier: JiraDossier, tools: CommentTools): Comment
       ref: { label: tools.ticket, tip: tx`Written in Jira, on ${tools.ticket}`, open: () => tools.openJira(c.url) },
       tag: asksMe && !mine(c) ? { label: tx("Mentions you"), tone: "info" } : null,
       body: withFiles(c.markdown, dossier),
+      people: peopleOf(dossier),
+      files: dossier.attachments,
       replies: [],
       state,
       reply: tools.reply && !mine(c) ? () => tools.reply!(c) : undefined,
@@ -204,32 +213,51 @@ export const peoplesThreads = (threads: readonly AdoThread[]): AdoThread[] =>
     .filter((t) => !t.system && t.comments.some((c) => c.kind === "text"))
     .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)));
 
+/** Azure DevOps mentions somebody by an id. */
+function writersOf(thread: AdoThread): ReadonlyMap<string, string> {
+  const kept = peoples.get(thread);
+  if (kept) return kept;
+  const names = new Map(thread.comments.map((c) => [c.author.id, c.author.displayName] as const));
+  peoples.set(thread, names);
+  return names;
+}
+
+/** `me`: how the host of the repository shows the person. */
 export function threadCard(
   thread: AdoThread,
-  pr: MirrorPullRequest,
+  pr: number,
+  me: string | null,
   open: (url: string) => void,
-  reply: () => void,
+  reply?: () => void,
 ): CommentCardView {
+  const nameOf = (name: string) => (name === me ? tx("You") : name);
   const [first, ...rest] = thread.comments.filter((c) => c.kind === "text");
   const label = thread.status === "active" ? t("factory.thread.active") : tx(THREAD[thread.status]);
   const { anchor } = thread;
+  // GitHub: a comment on the whole pull request is neither open nor resolved.
+  const plain = thread.status === "unknown";
   const at = anchor?.right ?? anchor?.left;
   return {
-    id: String(thread.id),
+    id: `pr:${pr}:${thread.id}`,
     source: "pullRequest",
-    author: first!.author.displayName,
+    author: nameOf(first!.author.displayName),
     whenMs: jiraTime(first!.publishedAt),
-    ref: { label: String(pr.id), open: () => open(thread.webUrl) },
+    ref: { label: String(pr), open: () => open(thread.webUrl) },
     file: anchor && { path: anchor.path, line: at ? at.line + 1 : null, open: () => open(thread.webUrl) },
-    thread: { status: label, closed: !isOpen(thread) },
+    thread: plain ? null : { status: label, closed: !isOpen(thread) },
     body: first!.content,
+    people: writersOf(thread),
     replies: rest.map((c) => ({
       id: String(c.id),
-      author: c.author.displayName,
+      author: nameOf(c.author.displayName),
       whenMs: jiraTime(c.publishedAt),
       body: c.content,
     })),
-    state: isOpen(thread) ? { label, tone: "info" } : { label, tone: "ok" },
+    state: plain
+      ? { label: "", tone: "muted", mark: null }
+      : isOpen(thread)
+        ? { label, tone: "info" }
+        : { label, tone: "ok" },
     reply,
     more: [{ id: "open", label: tx("Open on the Pull Request"), run: () => open(thread.webUrl) }],
   };

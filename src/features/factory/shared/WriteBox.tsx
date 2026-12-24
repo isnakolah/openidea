@@ -6,7 +6,6 @@
 import clsx from "clsx";
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -22,11 +21,9 @@ import { mo } from "@/ui/motion";
 import { notifications } from "@/workbench/contributions";
 import { refused, setDraft } from "../store";
 import { improve, MOST_TO_IMPROVE } from "./improve";
-import { useSendKey } from "./sendKey";
+import { useSendKey, useSendKeyName } from "./sendKey";
+import { useGrow } from "./useGrow";
 import styles from "./WriteBox.module.css";
-
-/** The box grows with its words up to here, then it scrolls. */
-const HIGHEST = 160;
 
 export interface Improving {
   busy: boolean;
@@ -180,16 +177,17 @@ interface WriteBoxProps extends Omit<ComponentProps<"form">, "onSubmit" | "child
   fieldRef: RefObject<HTMLTextAreaElement | null>;
   text: string;
   placeholder: string;
-  hint: string;
+  hint?: string;
   /** What the text area needs besides; its keys come before the box's own. */
   area: Omit<ComponentProps<"textarea">, "onKeyDown"> & { onKeyDown?: (e: KeyboardEvent) => boolean };
-  added: readonly Added[];
-  onAdd: () => void;
+  added?: readonly Added[];
+  /** Without it no files go with the words. */
+  onAdd?: () => void;
   /** Why no files can be added. */
   addOff?: string | null;
-  improving: Improving;
+  improving?: Improving;
   /** Without it the box has no Improve. */
-  improves: boolean;
+  improves?: boolean;
   sending: boolean;
   canSend: boolean;
   onSend: () => void;
@@ -209,13 +207,15 @@ interface WriteBoxProps extends Omit<ComponentProps<"form">, "onSubmit" | "child
   moName?: string;
 }
 
+const NOTHING_ADDED: readonly never[] = [];
+
 export function WriteBox({
   fieldRef,
   text,
   placeholder,
   hint,
   area: { onKeyDown, ...area },
-  added,
+  added = NOTHING_ADDED,
   onAdd,
   addOff,
   improving,
@@ -235,19 +235,15 @@ export function WriteBox({
 }: WriteBoxProps) {
   const tx = useTx();
   const sends = useSendKey();
-  const { busy } = improving;
-  useLayoutEffect(() => {
-    const el = fieldRef.current;
-    if (!el) return;
-    el.style.height = "";
-    if (el.scrollHeight > el.clientHeight) el.style.height = `${Math.min(el.scrollHeight, HIGHEST)}px`;
-  }, [fieldRef, text]);
+  const sendKey = useSendKeyName();
+  const busy = improving?.busy ?? false;
+  useGrow(fieldRef, text);
   const onKey = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing || onKeyDown?.(e)) return;
     if (e.key === "Escape" && busy) {
       e.preventDefault();
       e.stopPropagation();
-      improving.stop();
+      improving?.stop();
     } else if (sends(e)) {
       e.preventDefault();
       onSend();
@@ -255,13 +251,15 @@ export function WriteBox({
   };
   const adding = (
     <>
-      <IconButton
-        icon="plus"
-        title="Add Files"
-        disabled={!!addOff}
-        onClick={onAdd}
-        {...(addOff ? tooltipAttrs(addOff) : {})}
-      />
+      {onAdd && (
+        <IconButton
+          icon="plus"
+          title="Add Files"
+          disabled={!!addOff}
+          onClick={onAdd}
+          {...(addOff ? tooltipAttrs(addOff) : {})}
+        />
+      )}
       {tools}
     </>
   );
@@ -303,11 +301,11 @@ export function WriteBox({
         <span className={styles.hint} role="status" {...tooltipAttrs(hintTip, undefined, true)}>
           {hint}
         </span>
-        {improving.own !== null && !busy && (
+        {improving && improving.own !== null && !busy && (
           <WordButton label="Undo Improve" tip="Put your own words back" onClick={improving.putBack} />
         )}
         {docked && adding}
-        {improves && (
+        {improves && improving && (
           <IconButton
             icon={busy ? "stop" : "optimize-prompt"}
             title={busy ? "Stop Improving" : "Improve With Claude"}
@@ -323,7 +321,7 @@ export function WriteBox({
           className={styles.send}
           disabled={!canSend}
           aria-label={tx("Send")}
-          {...tooltipAttrs("Send")}
+          {...tooltipAttrs("Send", sendKey)}
         >
           <Icon name="arrow-up" size={14} />
         </button>

@@ -5,20 +5,18 @@ import {
   blocksOf,
   firstWords,
   folded,
-  holdsOf,
   oneLine,
-  opening,
   plainOf,
-  refsOf,
   sentencesOf,
   shaped,
   spansOf,
   statusIn,
   writtenBlocksOf,
+  writtenLine,
   writtenSpansOf,
   type Block,
-  type Span,
 } from "./message-blocks";
+import { refsOf, type Span } from "./refs";
 
 const spans = (text: string) =>
   spansOf(text).map((s: Span) => ("spans" in s ? [s.type, oneLine(text)] : [s.type, s.text]));
@@ -250,17 +248,6 @@ describe("a comment from outside", () => {
       { type: "file", text: "late.png" },
     ]);
   });
-
-  it("stands whole while it is short, and opens with its first words when it is long", () => {
-    expect(opening(blocksOf("Please add a case.\n\n- one\n- two"))).toBeNull();
-    const steps = Array.from({ length: 12 }, (_, i) => `${i + 1}. Step`).join("\n");
-    const { start, rest } = opening(blocksOf(`## Refunds\n\nThis is what we agreed.\n\n${steps}\n\n> Ask first`))!;
-    expect(start.map((b) => b.type)).toEqual(["heading", "line"]);
-    expect(holdsOf(rest)).toEqual({ tables: 0, steps: 12, points: 0, quotes: 1, code: 0, files: 0 });
-    // Files count where they are attached, also in a step.
-    const pictures = blocksOf("Look:\n\n1. ![before.png](https://jira.example.com/1)\n2. Then **[^after.png]**");
-    expect(holdsOf(pictures)).toMatchObject({ steps: 2, files: 2 });
-  });
 });
 
 describe("what a text says about its parts", () => {
@@ -316,6 +303,10 @@ describe("what a person wrote in Jira or on a pull request", () => {
       ["task", "44"],
       ["message", "#42/message-a1"],
     ]);
+    expect(found("@jdoe@example.org, (@ida+x@mail.example.org).")).toEqual([
+      ["mention", "jdoe@example.org"],
+      ["mention", "ida+x@mail.example.org"],
+    ]);
     expect(found("noor@example.org, UTF-8, fix/CRT-733-refuse, PR #1044, src/a.ts, Tester-1")).toEqual([]);
   });
 
@@ -324,6 +315,160 @@ describe("what a person wrote in Jira or on a pull request", () => {
     expect(firstWords(writtenBlocksOf("## Why\n\n- one\n- two"))).toBe("one");
     expect(firstWords(writtenBlocksOf("## Why"))).toBe("Why");
     expect(firstWords([])).toBe("");
+  });
+});
+
+describe("a comment in Markdown", () => {
+  /** Spans in short: a text as it is, anything else with its kind. */
+  const short = (spans: readonly Span[]): unknown[] =>
+    spans.map((s) =>
+      "spans" in s
+        ? { [s.type]: short(s.spans) }
+        : s.type === "text"
+          ? s.text
+          : s.type === "link" || (s.type === "file" && s.href)
+            ? [s.type, s.text, s.href]
+            : [s.type, s.text],
+    );
+  const line = (text: string) => short(writtenSpansOf(text));
+
+  it("takes the backslash of an escaped sign away", () => {
+    expect(line(String.raw`Use \<details\>, \<fieldset\> or \<address\> here.`)).toEqual([
+      "Use <details>, <fieldset> or <address> here.",
+    ]);
+    expect(line(String.raw`order\_id is 2 \* 3, \[not a link\](x), \#52 and \@noor.bakr`)).toEqual([
+      "order_id is 2 * 3, [not a link](x), ",
+      "#",
+      "52 and ",
+      "@",
+      "noor.bakr",
+    ]);
+    expect(line(String.raw`Ask @noor\_bakr`)).toEqual(["Ask ", ["mention", "noor_bakr"]]);
+  });
+
+  it("keeps a backslash in code and before a letter", () => {
+    expect(line("Run `C:\\orders\\_old \\<b\\>` in C:\\orders\\new.")).toEqual([
+      "Run ",
+      ["code", String.raw`C:\orders\_old \<b\>`],
+      String.raw` in C:\orders\new.`,
+    ]);
+    expect(writtenBlocksOf("```\na\\_b <br> &lt;\n```")).toEqual([{ type: "code", text: "a\\_b <br> &lt;" }]);
+    expect(line("``a`b``")).toEqual([["code", "a`b"]]);
+  });
+
+  it("shows a tag as text and a sign by its name as the sign", () => {
+    expect(line("<b>Late</b> &lt;details&gt; &amp; &#39;x&#39; R&D &unknown;")).toEqual([
+      "<b>Late</b> <details> & 'x' R&D &unknown;",
+    ]);
+    expect(writtenBlocksOf("<details>\n<summary>Why</summary>\n</details>")).toEqual([
+      { type: "line", label: "", text: "<details>\n<summary>Why</summary>\n</details>" },
+    ]);
+    expect(writtenBlocksOf("<!-- made by a tool -->\n\nSeen.")).toEqual([{ type: "line", label: "", text: "Seen." }]);
+  });
+
+  it("reads links by their words, their address and from somewhere else in the text", () => {
+    expect(line("([orders:S12](https://example.test/r?id=1&amp;x=2))")).toEqual([
+      "(",
+      ["link", "orders:S12", "https://example.test/r?id=1&x=2"],
+      ")",
+    ]);
+    expect(line("[the [late] order](https://example.test/a_(b))")).toEqual([
+      ["link", "the [late] order", "https://example.test/a_(b)"],
+    ]);
+    expect(line("See https://example.test/a_b_c. Or <https://example.test/d>.")).toEqual([
+      "See ",
+      ["link", "example.test/a_b_c", "https://example.test/a_b_c"],
+      ". Or ",
+      ["link", "example.test/d", "https://example.test/d"],
+      ".",
+    ]);
+    const [first, ...more] = writtenBlocksOf("See [the rule][r1] and [r1].\n\n[r1]: https://example.test/rule");
+    expect(more).toEqual([]);
+    expect(first?.type === "line" && line(first.text)).toEqual([
+      "See ",
+      ["link", "the rule", "https://example.test/rule"],
+      " and ",
+      ["link", "r1", "https://example.test/rule"],
+      ".",
+    ]);
+  });
+
+  it("opens nothing but the web, and keeps the words", () => {
+    expect(writtenSpansOf("[x](javascript:alert) and [y](src/a.ts)")).toEqual([
+      { type: "name", text: "x", full: "javascript:alert" },
+      { type: "text", text: " and " },
+      { type: "name", text: "y", full: "src/a.ts" },
+    ]);
+  });
+
+  it("has pictures and attachments as files, and no footnote", () => {
+    expect(line("![late order](https://example.test/late.png) ![](shots/a.png) [^receipt.pdf] [^1]")).toEqual([
+      ["file", "late order", "https://example.test/late.png"],
+      " ",
+      ["file", "a.png"],
+      " ",
+      ["file", "receipt.pdf"],
+      " [^1]",
+    ]);
+  });
+
+  it("stresses what is marked, also around a reference", () => {
+    expect(line("**Not *yet*:** ~~CRT-733~~ is ~5 of ~10")).toEqual([
+      { bold: ["Not ", { em: ["yet"] }, ":"] },
+      " ",
+      { strike: [["ticket", "CRT-733"]] },
+      " is ~5 of ~10",
+    ]);
+  });
+
+  it("knows whom Azure DevOps means by an id", () => {
+    const id = "6a5f1c2e-0b1d-4c3a-9e8f-001122334455";
+    for (const one of [id, `f${id.slice(1)}`, id.toUpperCase()])
+      expect(line(`@<${one}>, please look.`)).toEqual([["mention", one], ", please look."]);
+  });
+
+  it("nests lists, reads a table and does not care how lines end", () => {
+    const text =
+      "Two things:\r\n\r\n- one\r\n  - deeper\r\n    1. deepest\r\n- two\r\n\r\n| A | B |\r\n| --- | --- |\r\n| x \\| y | `z` |";
+    expect(outline(writtenBlocksOf(text))).toEqual([
+      "Two things:",
+      { dots: [["one", { dots: [["deeper", { "from 1": [["deepest"]] }]] }], ["two"]] },
+      "table",
+    ]);
+    expect(writtenBlocksOf(text).at(-1)).toMatchObject({ header: ["A", "B"], rows: [["x | y", "`z`"]] });
+    expect(writtenBlocksOf("one\r\ntwo<br>three\\\r\nfour")).toEqual([
+      { type: "line", label: "", text: "one\ntwo\nthree\\\nfour" },
+    ]);
+    expect(line("one\ntwo\nthree\\\nfour  \nfive")).toEqual(["one\ntwo\nthree\nfour\nfive"]);
+  });
+
+  it("is said on one line without its marks", () => {
+    expect(writtenLine("## Why\n\n- Use \\<details\\>\n- **now**, see [it](https://example.test)\n\n> `a`")).toBe(
+      "Why Use <details> now, see it a",
+    );
+  });
+});
+
+describe("a text from Jira", () => {
+  const plain = (text: string) =>
+    writtenBlocksOf(text, "jira").map((b) => (b.type === "line" ? plainOf(writtenSpansOf(b.text)) : b.type));
+
+  it("breaks a line at two backslashes and keeps the path of a shared folder", () => {
+    expect(plain(String.raw`Closed.\\ Open \\server\orders and ${"`a\\\\b`"}.`)).toEqual([
+      String.raw`Closed.` + "\n" + String.raw`Open \\server\orders and a\\b.`,
+    ]);
+    expect(plain(String.raw`\*not bold\* and \[CRT-1\]`)).toEqual(["*not bold* and [CRT-1]"]);
+  });
+
+  it("takes a line of signs for a rule, never for a heading", () => {
+    expect(plain("Closed\n---\nOpen")).toEqual(["Closed", "rule", "Open"]);
+    expect(writtenBlocksOf("Closed\n---\nOpen").map((b) => b.type)).toEqual(["heading", "line"]);
+  });
+
+  it("reads files and people whose links have words", () => {
+    expect(writtenBlocksOf("[the receipt](^late order.pdf) from [Noor](~noor.bakr)", "jira")).toEqual([
+      { type: "line", label: "", text: "[^late order.pdf] from @noor.bakr" },
+    ]);
   });
 });
 

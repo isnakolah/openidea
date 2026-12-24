@@ -304,6 +304,21 @@
   }
 }
 
+/* The answers go under the words before those are squeezed, also beside the list. */
+@container sheet-diff (max-width: 640px) {
+  .bar {
+    flex-wrap: wrap;
+  }
+
+  .said {
+    flex-basis: 100%;
+  }
+
+  .acts {
+    margin-left: 22px;
+  }
+}
+
 @container sheet-diff (max-width: 580px) {
   /* Synchronized scrolling, which follows the two pickers and the folding of unchanged lines. */
   .view [role="toolbar"] > [aria-haspopup="listbox"] + [aria-haspopup="listbox"] + button + button,
@@ -330,17 +345,5 @@
     max-height: 196px;
     border-right: 0;
     border-bottom: 1px solid var(--border-content);
-  }
-
-  .bar {
-    flex-wrap: wrap;
-  }
-
-  .said {
-    flex-basis: 100%;
-  }
-
-  .acts {
-    margin-left: 22px;
   }
 }

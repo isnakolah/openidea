@@ -105,7 +105,7 @@ export function ActivityFilter({ page, view, inTab }: FilterProps) {
       <button
         ref={anchor}
         type="button"
-        className={clsx(styles.tool, on > 0 && styles.on)}
+        className={clsx(styles.tool, styles.filter, on > 0 && styles.on)}
         aria-label={tx("Filter the activity")}
         aria-description={on ? tip : undefined}
         aria-haspopup="menu"
@@ -114,7 +114,7 @@ export function ActivityFilter({ page, view, inTab }: FilterProps) {
         {...tooltipAttrs(tip, undefined, true)}
       >
         <Icon name="filter" size={14} />
-        {on > 0 && <span>{on}</span>}
+        <span>{on > 0 && on}</span>
       </button>
       <Menu
         open={open}
@@ -144,7 +144,9 @@ export function ActivityOrder({ page }: { page: PageKey }) {
         true,
       )}
     >
-      <span>{oldestFirst ? tx("Oldest First") : tx("Newest First")}</span>
+      <span className={styles.either} data-other={oldestFirst ? tx("Newest First") : tx("Oldest First")}>
+        {oldestFirst ? tx("Oldest First") : tx("Newest First")}
+      </span>
       <Icon name="arrow-down" size={12} className={clsx(oldestFirst && styles.turned)} />
     </button>
   );

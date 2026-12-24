@@ -8,6 +8,7 @@ import { filesOfPatch, LATE, lateOrders, orderCoverageOf, orderRun, WORKTREE } f
 import { tableForTwo } from "../sample/table";
 import { proof } from "../sample/task-parts";
 import { useFactory } from "../store";
+import { forgetLeft } from "../shared/left";
 import { useChecksView } from "./checksActions";
 import { ChecksPage } from "./ChecksPage";
 import { usePickedProof } from "./proof";
@@ -67,6 +68,7 @@ const ranAs = (text: string, detail = lateOrders()): TaskDetail => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  forgetLeft();
   world.at = null;
   world.coverage = orderCoverageOf(true) satisfies FactoryCoverage;
   world.texts = { "orders-run": orderRun(true) };
@@ -97,6 +99,18 @@ describe("the tests of a task", () => {
     expect(screen.getByText("List_the_oldest_order_first")).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByText("10 more"));
     expect(heading()).toHaveTextContent("Refuses_an_order_at_closing_time");
+  });
+
+  it("come back at the row that was picked, not at the check that once led here", async () => {
+    world.at = { check: "check-1" };
+    const { unmount } = show();
+    fireEvent.mouseDown(await screen.findByText("Accepts_an_order_when_open"));
+    const picked = () => rows().find((r) => r.getAttribute("aria-selected") === "true");
+    expect(picked()).toHaveTextContent("Accepts_an_order_when_open");
+    unmount();
+    show();
+    await screen.findByRole("tree", { name: "Tests" });
+    expect(picked()).toHaveTextContent("Accepts_an_order_when_open");
   });
 
   it("show the failure: both values, the line, the code and what the runner said", async () => {

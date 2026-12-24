@@ -121,6 +121,7 @@ describe("the starts that wait", () => {
     start({ id: "w1", yours: true, config: "Orders API", place: "orders" }),
     start({ id: "w2", kind: "check", task: 52, member: "Tester-1", what: "Order Tests" }),
     start({ kind: "task", task: 53 }),
+    start({ id: "w3", kind: "build", task: 52, reason: "spend" }),
   ];
   const full = () => {
     const limited = { ...factory, ...inUse(factory, true) };
@@ -139,7 +140,9 @@ describe("the starts that wait", () => {
     expect(changed).toHaveBeenCalledTimes(1);
     const { why, starts } = changed.mock.calls[0]![0] as { why: string; starts: Record<string, unknown>[] };
     expect(why).toBe("Memory is at its limit, 4 of 4 GB");
-    expect(starts).toHaveLength(2);
+    expect(starts).toHaveLength(3);
+    // Memory can be passed once, money is answered first.
+    expect(starts.map((s) => s.passable)).toEqual([true, true, false]);
     expect(starts[0]).toMatchObject({ id: "w1", name: "Orders API", yours: true, task: null, role: null });
     expect(starts[1]).toMatchObject({ id: "w2", name: "Order Tests", yours: false, task: 52, role: "tester" });
   });
