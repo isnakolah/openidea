@@ -1,12 +1,11 @@
 /** The board's own controls: search, what needs the person, what changed outside, and the filter. */
-import clsx from "clsx";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskPriority, TaskSize } from "@/platform/ipc";
 import { formatBinding, isMacHost } from "@/platform/keymap";
-import { IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
+import { Icon, IconButton, Menu, StatusMark, tooltipAttrs, type MenuItem } from "@/ui";
 import { CountText } from "@/ui/motion";
-import { askingCards, filterCount, NO_FILTER, updatesOf, type BoardFilter, type OnlyCards } from "./model";
+import { filterCount, needYou, needYouText, NO_FILTER, updatesOf, type BoardFilter, type OnlyCards } from "./model";
 import { SyncButton } from "./Sync";
 import { setFilter, setView, type BoardView } from "./view";
 import styles from "./work.module.css";
@@ -120,7 +119,9 @@ export function BoardTools({
     else onLeaveSearch();
   };
   const chosen = filterCount(filter);
-  const needs = askingCards(factory).size;
+  const needs = needYou(factory);
+  // A question about the whole project has no card to show.
+  const cardless = needs.count > needs.cards.size;
   const updates = updatesOf(factory);
   const only = (key: "needsYou" | "updates", count: number, text: string, tip: string) =>
     (count > 0 || filter[key]) && (
@@ -129,10 +130,16 @@ export function BoardTools({
         className={styles.only}
         aria-pressed={filter[key]}
         aria-label={text}
+        data-tooltip-focus=""
         onClick={() => setFilter(projectId, { [key]: !filter[key] } satisfies Partial<BoardFilter>)}
         {...tooltipAttrs(tip, undefined, true)}
       >
-        <i aria-hidden="true" className={clsx(styles.dot, key === "updates" && styles.info)} />
+        {/* A shape of its own each, so that the bare numbers of a narrow bar are told apart. */}
+        {key === "needsYou" ? (
+          <StatusMark kind="needsYou" />
+        ) : (
+          <Icon name="vcs-incoming" size={14} className={styles.updates} />
+        )}
         <span className={styles.long}>
           <CountText value={text} />
         </span>
@@ -169,9 +176,11 @@ export function BoardTools({
       )}
       {only(
         "needsYou",
-        needs,
-        needs === 1 ? tx("1 needs you") : tx`${needs} need you`,
-        tx("Show only the cards that wait for you"),
+        needs.count,
+        needYouText(tx, needs.count),
+        cardless
+          ? tx("Show only the cards that wait for you. What is about the whole project is with the Lead")
+          : tx("Show only the cards that wait for you"),
       )}
       {only(
         "updates",
@@ -184,6 +193,7 @@ export function BoardTools({
         ref={searchButton}
         icon="search"
         title="Search Cards"
+        data-tooltip-focus=""
         shortcut={formatBinding(isMacHost() ? "Meta+F" : "Ctrl+F")}
         aria-expanded={searching}
         onClick={() => {
@@ -203,6 +213,7 @@ export function BoardTools({
               : tx`Filter Cards: ${chosen} choices`
         }
         pressed={chosen > 0}
+        data-tooltip-focus=""
         aria-haspopup="menu"
         aria-expanded={filtering}
         onClick={() => setFiltering(!filtering)}

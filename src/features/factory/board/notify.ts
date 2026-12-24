@@ -9,7 +9,7 @@ import { leadNeedsModel } from "../shared/models";
 import { lead, leadAway, waitingDecisions } from "./model";
 import { agentsShown } from "./panels";
 import { worded } from "../shared/hostWords";
-import { aboutTask, taskName, withNames } from "../shared/names";
+import { aboutTask, plainNames, taskName } from "../shared/names";
 import { askedFor, ticketStep } from "../shared/onWord";
 
 const STORE = "factory.told";
@@ -152,12 +152,12 @@ export function announce(factory: FactorySnapshot, before: FactorySnapshot | nul
   for (const d of waiting) {
     // A new revision is a new question.
     if (!first(keyOf(projectId, `${d.id}:${d.revision}`))) continue;
-    const question = withNames(worded(d.question), factory);
+    const question = plainNames(worded(d.question), factory);
     notifications().notify({
       level: "warning",
       key: balloon(d),
       title: d.task === null ? question : aboutTask(taskName(d.task, factory), question),
-      body: withNames(worded(d.why ?? d.recommendation ?? ""), factory) || undefined,
+      body: plainNames(worded(d.why ?? d.recommendation ?? ""), factory) || undefined,
       verbatim: true,
       balloon: !agentsShown(),
       actions: [

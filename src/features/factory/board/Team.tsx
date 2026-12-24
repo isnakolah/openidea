@@ -8,7 +8,7 @@ import { Button, Icon, IconButton, MotionGroup, Popup, showContextMenu, type Men
 import { worded, wordedAll } from "../shared/hostWords";
 import { ToldDecision } from "../shared/DecisionLine";
 import { clock, duration, useNow, when } from "../shared/format";
-import { taskName, titleBeside, withNames } from "../shared/names";
+import { plainNames, taskName, titleBeside } from "../shared/names";
 import { Avatar, FactoryRow, LinkedText, personLabel, TaskRef, Tag } from "../shared/ui";
 import { act, loadTask, useFactory } from "../store";
 import { writeToLead } from "../place/Conversation";
@@ -130,11 +130,18 @@ function Everyone({ factory }: { factory: FactorySnapshot }) {
   const busy = members.filter((m) => m.state === "working" || m.state === "waiting" || m.state === "notAnswering");
   const free = members.filter((m) => m.state === "idle" || m.state === "paused");
   const gone = members.filter((m) => m.state === "gone");
-  // Someone the Lead brought in: its reason, and the way back.
-  const joined = factory.plan.changes.filter(
-    (c) =>
-      !c.undone && c.undoable && members.some((m) => m.addedByLead && m.state !== "gone" && c.what.includes(m.label)),
-  );
+  // Someone the Lead brought in: its reason, and the way back. One that is taken back here stays until the page is
+  // left, struck, so the keyboard keeps its place; whoever it brought in is gone by then.
+  const [before] = useState(() => ({
+    undone: new Set(factory.plan.changes.filter((c) => c.undone).map((c) => c.id)),
+    added: members.filter((m) => m.addedByLead).map((m) => m.label),
+  }));
+  const brought = (c: LeadChange) =>
+    c.undone
+      ? !before.undone.has(c.id) &&
+        [...before.added, ...members.filter((m) => m.addedByLead).map((m) => m.label)].some((l) => c.what.includes(l))
+      : c.undoable && members.some((m) => m.addedByLead && m.state !== "gone" && c.what.includes(m.label));
+  const joined = factory.plan.changes.filter(brought);
   return (
     <div className={styles.team}>
       <div className={styles.list}>
@@ -209,7 +216,7 @@ const titleOf = ({ cards, setAside }: FactorySnapshot, task: number | null) => {
 };
 
 /** What the member says it does, with the tasks by their names. */
-const activityOf = (m: Member) => m.activity && withNames(worded(m.activity));
+const activityOf = (m: Member) => m.activity && plainNames(worded(m.activity));
 
 const quiet = (m: Member) => m.role !== "specialist" && m.label.toLowerCase().startsWith(m.role);
 
@@ -386,12 +393,16 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
   const limits = useActions((s) => s.actions.has("factory.limits.open"));
   useEffect(() => {
     if (task === null || !factory.host.connected) return;
-    loadTask(task).catch((e: unknown) => setFailed(withNames(worded(e instanceof Error ? e.message : String(e)))));
+    loadTask(task).catch((e: unknown) => setFailed(plainNames(worded(e instanceof Error ? e.message : String(e)))));
   }, [task, factory.host.connected]);
   const title = titleOf(factory, task);
   const label = personLabel(m.name, m);
   const events = detail ? eventsOf(detail.messages, detail.changes) : [];
-  const last = detail?.changes.findLast((c) => c.undoable && !c.undone);
+  // As on the page of everyone: the one that is taken back here stays, struck.
+  const [read, setRead] = useState<{ task: number | null; undone: ReadonlySet<string> } | null>(null);
+  if (detail && read?.task !== task)
+    setRead({ task, undone: new Set(detail.changes.filter((c) => c.undone).map((c) => c.id)) });
+  const last = detail?.changes.findLast((c) => (c.undone ? read?.task === task && !read.undone.has(c.id) : c.undoable));
   return (
     <div className={styles.page}>
       <nav className={styles.crumbs} aria-label={tx("Team")}>
@@ -449,7 +460,7 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
           {m.modelReason && (
             <div>
               <dt>{tx("Why this one")}</dt>
-              <dd>{withNames(worded(m.modelReason))}</dd>
+              <dd>{plainNames(worded(m.modelReason))}</dd>
             </div>
           )}
           {m.branch && (

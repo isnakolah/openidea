@@ -6,7 +6,7 @@ import type { TaskCard } from "@/platform/ipc";
 import { Button, Popup, StatusMark } from "@/ui";
 import { act } from "../store";
 import { worded } from "../shared/hostWords";
-import { taskTitle, withNames } from "../shared/names";
+import { plainNames, taskTitle } from "../shared/names";
 import { focusCard } from "./menu";
 import styles from "./board.module.css";
 
@@ -63,7 +63,7 @@ export function SetAside({ cards, fixed }: { cards: readonly TaskCard[]; fixed: 
                 }}
               >
                 <b>{taskTitle(c)}</b>
-                <span>{withNames(worded(c.hold?.text || c.line))}</span>
+                <span>{plainNames(worded(c.hold?.text || c.line))}</span>
               </button>
               <Button size="small" data-take-back="" disabled={fixed} onClick={() => void takeBack(c.id, i)}>
                 Take Back

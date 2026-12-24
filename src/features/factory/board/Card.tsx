@@ -1,14 +1,23 @@
 import clsx from "clsx";
 import { memo, useId, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { t, useTx, type tx as TxFn } from "@/platform/i18n";
-import type { CardUpdate, Decision, Member, PullRequest, ReviewCard, TaskCard, TaskSize } from "@/platform/ipc";
+import type {
+  CardUpdate,
+  Decision,
+  FactorySnapshot,
+  Member,
+  PullRequest,
+  ReviewCard,
+  TaskCard,
+  TaskSize,
+} from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Icon, IconButton, tooltipAttrs, type IconName } from "@/ui";
 import { CountText, mo } from "@/ui/motion";
 import { age, clockOrDay, duration, when } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { NeedsBadge } from "../shared/NeedsBadge";
-import { nameOf, titleBeside, withNames } from "../shared/names";
+import { nameOf, plainNames, titleBeside } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
 import { RoleFace } from "../shared/RoleFace";
 import { JiraStatus, TaskStatus } from "../shared/TaskStatus";
@@ -16,10 +25,10 @@ import { calledIn } from "../shared/mentions";
 import type { CardMark } from "../setup/plan/foundCard";
 import { ticketOf } from "../shared/ticketSummary";
 import { aboutWork, nameOfWork, workInShort, workOn } from "../shared/ticketWork";
-import { CodeText } from "../shared/ui";
+import { CodeText, LinkedText } from "../shared/ui";
 import { useFactory } from "../store";
 import { openComments } from "./menu";
-import { columnOf, commentCount, isHeld, isOutside, type Holder } from "./model";
+import { buildersBusy, columnOf, commentCount, isHeld, isOutside, type Holder } from "./model";
 import styles from "./card.module.css";
 
 type Tx = typeof TxFn;
@@ -75,6 +84,8 @@ export const Card = memo(function Card(props: CardProps) {
   const asks = !outside && (!!ask || card.state === "needsYou");
   const failed = !done && card.checksFailed > 0;
   const running = !done && !outside && card.state !== "planned";
+  const isStill = !!still && !asks && !outside && !review && !done;
+  const busy = useFactory((s) => (card.next && card.state === "planned" && s.factory ? busyLine(s.factory) : ""));
   // What came back says why, which is more than what its Builder does about it.
   const line = (running && !failed && doing(card, who)) || card.line;
   // Of what the team does not have, how long it lies there; a change since the person looked says its own time.
@@ -84,9 +95,13 @@ export const Card = memo(function Card(props: CardProps) {
       className={clsx(styles.line, one && styles.one, failed && styles.bad)}
       {...mo(`line:${card.id}`, undefined, { value: line })}
     >
-      {done && card.version !== null
-        ? tx`Version ${card.version}`
-        : line !== card.title && line !== title && <CodeText>{line}</CodeText>}
+      {done && card.version !== null ? (
+        tx`Version ${card.version}`
+      ) : busy ? (
+        <LinkedText>{tx`Builders busy: ${busy}`}</LinkedText>
+      ) : (
+        line !== card.title && line !== title && <CodeText>{line}</CodeText>
+      )}
     </span>
   );
   return (
@@ -96,7 +111,7 @@ export const Card = memo(function Card(props: CardProps) {
         // Somebody else's work, which the team does not build: a ticket in Jira, a colleague's pull request.
         outside || (review && !asks) ? styles.mirror : asks ? styles.asks : failed ? styles.failed : undefined,
         done && styles.done,
-        still && !asks && !outside && !card.review && !done && styles.still,
+        isStill && styles.still,
       )}
       {...mo(`card:${card.id}`, "card", {
         trace: true,
@@ -188,7 +203,13 @@ export const Card = memo(function Card(props: CardProps) {
             <CardTag card={card} unsized={unsized} stuck={stuck} />
           )}
           <span className={styles.grow} />
-          {running && !stale && isKnown(card.sinceMs) && (
+          {isStill && running && (
+            <span className={clsx(styles.age, styles.paused)} {...tooltipAttrs("Paused")}>
+              <Icon name="pause" size={12} />
+              <span>{tx("Paused")}</span>
+            </span>
+          )}
+          {running && !isStill && !stale && isKnown(card.sinceMs) && (
             <span className={styles.age}>{duration(now - card.sinceMs)}</span>
           )}
           {changed !== null && !stale && (
@@ -202,6 +223,16 @@ export const Card = memo(function Card(props: CardProps) {
     </div>
   );
 });
+
+/** More than these find no room in the two lines of a card. */
+const MOST_NAMED = 4;
+
+/** "#49, #50, #44": the tasks the next one waits for, as links; empty while a Builder is free. */
+function busyLine(factory: FactorySnapshot): string {
+  const on = buildersBusy(factory);
+  const named = on.slice(0, MOST_NAMED).map((id) => `#${id}`);
+  return named.join(", ") + (on.length > MOST_NAMED ? ` +${on.length - MOST_NAMED}` : "");
+}
 
 /** A time somebody wrote down; 0 stands for none. */
 const isKnown = (ms: number) => ms > 0;
@@ -472,12 +503,12 @@ function Changed({ update, now, done }: { update: CardUpdate; now: number; done:
     <span
       className={styles.changed}
       data-update={update.kind}
-      {...tooltipAttrs(`${source}: ${who ? `${who}: ` : ""}${withNames(text)}`, undefined, true)}
+      {...tooltipAttrs(`${source}: ${who ? `${who}: ` : ""}${plainNames(text)}`, undefined, true)}
     >
       <Icon name={CHANGED[update.kind]} size={12} />
       <span>
         {who && <b>{who} </b>}
-        {landed ? tx("Merged, moved here by itself") : withNames(text)}
+        {landed ? tx("Merged, moved here by itself") : plainNames(text)}
       </span>
       {!landed && isKnown(update.atMs) && <span className={styles.age}>{age(now - update.atMs)}</span>}
     </span>
@@ -496,7 +527,7 @@ function CardTag({ card, unsized, stuck }: Pick<CardProps, "card" | "unsized" | 
   if (card.own) return null;
   if (mirror) return mirror.kind === "following" ? tag(tx("Following")) : null;
   if (card.review) return card.review.stage === "sent" ? tag(tx("Reviewed")) : null;
-  if (isHeld(card)) return tag(tx("Held"), styles.high, withNames(worded(hold!.text)));
+  if (isHeld(card)) return tag(tx("Held"), styles.high, plainNames(worded(hold!.text)));
   if (stuck) return tag(tx("Stuck"), styles.high);
   // Its colour and its ring say already that a check failed.
   if (returns > 0) return tag(tx`Sent back ${returns}×`, styles.high, tx("It did not work yet when it was tried"));

@@ -42,13 +42,15 @@ export type Asked = "comment" | "step" | "design";
 interface BoxState {
   quote: TalkQuote | null;
   asked: Asked | null;
+  /** What of the page it is, by the id it has there. */
+  of?: string | null;
   /** The task the person chose to write about, in place of the page's. */
   task: number | null;
   /** The page the person left out, until they go to another one. */
   dropped: string | null;
 }
 
-const EMPTY: BoxState = { quote: null, asked: null, task: null, dropped: null };
+const EMPTY: BoxState = { quote: null, asked: null, of: null, task: null, dropped: null };
 export const useBox = create<BoxState>(() => EMPTY);
 
 /** The message was sent: the next one starts with the page alone. */
@@ -59,7 +61,7 @@ function leaveOut(what: Partial<BoxState>) {
   useBox.setState(what);
   writeInTalk(talkId());
 }
-export const dropQuote = () => leaveOut({ quote: null, asked: null });
+export const dropQuote = () => leaveOut({ quote: null, asked: null, of: null });
 export const dropPage = (page: Page) => leaveOut({ task: null, dropped: page.place });
 
 type Known = Pick<FactorySnapshot, "cards" | "setAside" | "members">;
@@ -201,10 +203,10 @@ export function usePage(factory: FactorySnapshot, root: string): Page | null {
   }, [factory, task, page, place, dropped, quote, tx]);
 }
 
-export function aboutOf(page: Page | null, quote: TalkQuote | null): TalkAbout | null {
+export function aboutOf(page: Page | null, quote: TalkQuote | null, of: string | null = null): TalkAbout | null {
   if (!page && !quote) return null;
   const { label = "", task = null, ticket = null, file = null, part } = page ?? {};
-  return { label, task, ticket, file, quote, ...(part && { place: part }) };
+  return { label, task, ticket, file, quote, ...(part && { place: part }), ...(part && of && { of }) };
 }
 
 /** Shows the Lead's conversation with the caret in its box, after `words` when they are not there yet. */

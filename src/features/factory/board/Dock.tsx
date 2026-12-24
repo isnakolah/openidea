@@ -1,21 +1,22 @@
 /** What waits for the person, on top of the Lead's message box: one open at a time, answered here. */
 import clsx from "clsx";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import { registerKeyClaim } from "@/platform/keymap";
 import type { Decision, FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
-import { Button, Icon, tooltipAttrs } from "@/ui";
+import { Button, Icon, StatusMark, tooltipAttrs } from "@/ui";
 import { mo, MotionGroup } from "@/ui/motion";
 import { notifications, writeInTalk } from "@/workbench/contributions";
 import { talkId } from "../place/context";
 import { answerDecision, inOrder, wantsWords } from "../shared/decide";
-import { aboutTask, taskName, withNames } from "../shared/names";
+import { goesOn } from "../shared/goesOn";
+import { aboutTask, plainNames, taskName, withNames } from "../shared/names";
 import { useSendKey } from "../shared/sendKey";
 import { CodeText, LinkedText } from "../shared/ui";
 import { useGrow } from "../shared/useGrow";
 import { loadTask, setDraft, useFactory } from "../store";
 import { openTask } from "../task/open";
-import { holdsNothing, isFixed } from "./model";
+import { holdsNothing, isFixed, needYou, needYouText } from "./model";
 import { isPutOff, laterIn, putOff, showWait, useWaits, waitsOf, type Wait } from "./waits";
 import styles from "./dock.module.css";
 
@@ -46,6 +47,10 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
   const putAside = all.filter((w) => isPutOff(w, off));
   const shown = waits.find((w) => w.key === open) ?? waits[0];
   const section = useRef<HTMLElement>(null);
+  const frame = useCallback((el: HTMLElement | null) => {
+    section.current = el;
+    return goesOn(el?.querySelector("ul") ?? null);
+  }, []);
   // The button that was pressed goes with its question: the keyboard goes on to the next one, and
   // to the question rather than to an answer, so that a key still held answers nothing.
   const moving = useRef(false);
@@ -57,15 +62,22 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
     else writeInTalk(talkId());
   }, [at]);
   if (!all.length) return null;
-  const blocking = waits.filter((w) => w.blocking).length;
-  const others = waits.length - blocking;
+  const needs = needYou(factory);
+  // Words to post and comments to answer: nobody of the team waits for them, so the number does not count them.
+  const more = waits.filter((w) => !w.decision && w.task !== null && !needs.cards.has(w.task)).length;
   const move = () => void (moving.current = true);
   return (
-    <section ref={section} className={styles.dock} aria-label={tx("Waits for you")} data-lead-dock="">
+    <section ref={frame} className={styles.dock} aria-label={tx("Needs you")} data-lead-dock="">
       <header>
-        <h4>{tx("Waits for you")}</h4>
-        {blocking > 0 && <span className={styles.blocking}>{tx`${blocking} blocking`}</span>}
-        {others > 0 && <span className={styles.other}>{tx`${others} not blocking`}</span>}
+        <h4>
+          <StatusMark kind="needsYou" size={12} />
+          {needs.count > 0 ? needYouText(tx, needs.count) : tx("Needs you")}
+        </h4>
+        {more > 0 && (
+          <span className={styles.other}>
+            {more === 1 ? tx("1 comment to see to") : tx`${more} comments to see to`}
+          </span>
+        )}
         {putAside.length > 0 && (
           <button
             type="button"
@@ -98,7 +110,7 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
                   move();
                   useWaits.setState({ open: w.key });
                 }}
-                {...tooltipAttrs(withNames(w.question, factory), undefined, true)}
+                {...tooltipAttrs(plainNames(w.question, factory), undefined, true)}
               >
                 <i aria-hidden="true" />
                 {w.ref !== null && !names(w.ref, withNames(w.question, factory)) && <code>{w.ref}</code>}
@@ -291,11 +303,11 @@ function Answers({ decision, later, onLeave, onStay }: AnswersProps) {
           data-answer={o.id}
           size="small"
           variant={i === 0 ? "primary" : "secondary"}
-          title={o.detail ?? undefined}
+          title={o.detail ? plainNames(o.detail) : undefined}
           disabled={busy}
           onClick={() => (wantsWords(o) ? setWriting(o.id) : void answer(o.id, null))}
         >
-          {o.label}
+          {plainNames(o.label)}
         </Button>
       ))}
       {!only && !options.some(wantsWords) && (

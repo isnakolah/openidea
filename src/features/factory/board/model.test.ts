@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { setLocale } from "@/platform/i18n";
-import type { Member, OwnWork } from "@/platform/ipc";
+import type { Member, OwnWork, TaskCard } from "@/platform/ipc";
 import { boardScenes } from "../sample/scenes/board";
 import { workScenes } from "../sample/board";
-import { card as makeCard, tableForTwo } from "../sample/table";
+import { at } from "../sample/people";
+import { card as makeCard, decision, tableForTwo } from "../sample/table";
 import { nameOf } from "../shared/names";
 import {
   askingCards,
   besideGone,
+  buildersBusy,
   columnOf,
   dropIndex,
   filterCount,
@@ -18,6 +20,7 @@ import {
   matches,
   isMovable,
   moveFrom,
+  needYou,
   NO_FILTER,
   outsideCounts,
   reorder,
@@ -377,4 +380,40 @@ it("does not take a task done on the person's word for one delivered before the 
   expect(isEarlier(card)).toBe(true);
   const closed = { ...card, closed: { atMs: 1, asked: null, change: null } };
   expect(isEarlier(closed)).toBe(false);
+});
+
+describe("what waits for the person", () => {
+  const plain = (id: number, over: Partial<TaskCard> = {}) => makeCard(id, { state: "building", ...over });
+  const asks = (id: string, task: number | null) => decision(id, "Go on?", at("15:00"), { task, blocks: [] });
+
+  it("counts a task once, however many questions it has, and a question about the project", () => {
+    const cards = [plain(1), plain(2, { state: "needsYou" }), plain(3)];
+    const needs = needYou({ cards, decisions: [asks("a", 1), asks("b", 1), asks("c", null)] });
+    expect([needs.count, [...needs.cards]]).toEqual([3, [1, 2]]);
+  });
+});
+
+describe("the tasks that hold the Builders", () => {
+  const base = tableForTwo();
+  const limits = { ...base.limits, builders: 2 };
+  const building = (id: number, over: Partial<TaskCard> = {}) => makeCard(id, { state: "building", ...over });
+  const busy = (cards: TaskCard[], members = base.members.filter((m) => m.role === "lead"), paused = false) =>
+    buildersBusy({ cards, members, limits, paused });
+
+  it("are those in Building once every place is taken", () => {
+    expect(busy([building(1)])).toEqual([]);
+    expect(busy([building(1), building(2), makeCard(3)])).toEqual([1, 2]);
+  });
+
+  it("are not the ones that are held, which leave their place", () => {
+    const hold = { reason: "decision", text: "Waits for you" } as TaskCard["hold"];
+    expect(busy([building(1), building(2, { hold })])).toEqual([]);
+  });
+
+  it("are the ones the Builders are on when those stand elsewhere, and none while paused", () => {
+    const builder = base.members.find((m) => m.role === "builder")!;
+    const members = [7, 8].map((task) => ({ ...builder, name: `Builder-${task}`, state: "working" as const, task }));
+    expect(busy([makeCard(7, { state: "testing" })], members)).toEqual([7, 8]);
+    expect(busy([building(1), building(2)], members, true)).toEqual([]);
+  });
 });

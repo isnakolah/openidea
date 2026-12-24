@@ -18,7 +18,7 @@ import { notifications } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
 import { answerDecision, inOrder, wantsWords } from "../shared/decide";
 import { worded } from "../shared/hostWords";
-import { nameOf, taskTitle, withNames } from "../shared/names";
+import { nameOf, plainNames, taskName, taskTitle } from "../shared/names";
 import { closedOnWord, reopening } from "../shared/onWord";
 import { ticketOf } from "../shared/ticketSummary";
 import { act, useFactory } from "../store";
@@ -73,6 +73,8 @@ export interface CardMenuContext {
   fixed: boolean;
   /** The question the card waits with. */
   ask?: Decision;
+  /** The tasks that hold the Builders this one waits for. */
+  busy?: readonly number[];
 }
 
 /** Says what was just done, in one sentence. */
@@ -135,13 +137,13 @@ function placeOf(task: number): HTMLElement | null {
 function answers(ask: Decision, open: ItemRow): MenuItem[] {
   return [
     { kind: "separator" },
-    { kind: "header", label: withNames(worded(ask.question)), verbatim: true },
+    { kind: "header", label: plainNames(worded(ask.question)), verbatim: true },
     ...inOrder(ask.options)
       .filter((option) => !wantsWords(option))
       .map((option): MenuItem => ({
-        label: withNames(option.label),
+        label: plainNames(option.label),
         verbatim: true,
-        hint: option.detail ?? undefined,
+        hint: option.detail ? plainNames(option.detail) : undefined,
         run: () => void answer(ask, option),
       })),
     { label: "Answer on Its Page", disabled: open.disabled, run: open.run },
@@ -155,7 +157,7 @@ async function answer(ask: Decision, option: DecisionOption): Promise<void> {
   else if (outcome === "stale") tell(tx("The question changed in the meantime. Read it again."));
 }
 
-export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardMenuContext): MenuItem[] {
+export function cardMenu(card: TaskCard, { planned, offline, fixed, ask, busy = [] }: CardMenuContext): MenuItem[] {
   const open: ItemRow = {
     label: "Open",
     shortcut: formatBinding("Enter"),
@@ -222,8 +224,15 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
           },
           { kind: "separator" },
         ];
+  const holders = busy.map((task): MenuItem => ({
+    label: tx`Open ${taskName(task)}, which holds a Builder`,
+    verbatim: true,
+    disabled: offline,
+    run: () => void executeAction("factory.task.open", { task }),
+  }));
   return [
     open,
+    ...holders,
     ...(ask && !fixed ? answers(ask, open) : []),
     talk,
     ...elsewhere,

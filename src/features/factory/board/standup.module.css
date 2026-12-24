@@ -50,6 +50,15 @@
   font-size: var(--fs-small);
   color: var(--fg-muted);
 }
+/* How far it reaches, with the button that brings it up to now. */
+.until {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  font-size: var(--fs-small);
+  color: var(--fg-secondary);
+  white-space: nowrap;
+}
 .menuButton {
   display: flex;
   align-items: center;
@@ -244,7 +253,7 @@
 }
 .mono {
   flex: none;
-  /* A branch can be the name. */
+  /* A branch can be the name: its middle goes. */
   max-width: 45%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -256,9 +265,8 @@
   min-width: 0;
   padding: 0;
   border-radius: var(--radius-small);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* What a task does is read in full. */
+  white-space: normal;
   font-size: var(--fs-ui);
   font-weight: 600;
   text-align: left;
@@ -274,10 +282,10 @@ button.title:hover {
 }
 .where {
   flex: none;
+  /* "After" a branch can be long. */
+  max-width: 45%;
   font-size: var(--fs-small);
-  white-space: nowrap;
-}
-.muted {
+  text-align: right;
   color: var(--fg-secondary);
 }
 .ok {
@@ -285,9 +293,6 @@ button.title:hover {
 }
 .bad {
   color: var(--danger);
-}
-.warn {
-  color: var(--warning);
 }
 .request {
   color: var(--syn-property);
@@ -434,6 +439,9 @@ button.title:hover {
   background: var(--bg-button);
   font-size: var(--fs-small);
   color: var(--fg-secondary);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .chip:hover {
@@ -454,13 +462,14 @@ button.title:hover {
   .column {
     padding-inline: 16px;
   }
-  /* What a task does is worth a second line; where it is goes below it. */
+  /* Where a task is goes below what it does. */
   .line {
     flex-wrap: wrap;
     row-gap: 0;
   }
-  .title {
-    white-space: normal;
+  .where {
+    max-width: 100%;
+    text-align: left;
   }
   .line > .grow {
     display: none;

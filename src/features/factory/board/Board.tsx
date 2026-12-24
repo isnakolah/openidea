@@ -1,5 +1,4 @@
 /** The Work tab: its views, and the board with every task as a card in one of five columns. */
-import clsx from "clsx";
 import {
   useCallback,
   useEffect,
@@ -13,24 +12,28 @@ import {
 } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
+import { macStroke, strokeOf } from "@/platform/keymap";
 import type { FactorySnapshot, TaskCard } from "@/platform/ipc";
 import { Button, IconButton, showContextMenu, startPointerDrag } from "@/ui";
-import { MotionGroup } from "@/ui/motion";
 import { AgentsBarProvider } from "@/workbench/AgentsBar";
 import { usePaneShown } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
 import { SetupPage, StartedStrip } from "../setup/page/SetupPage";
 import { useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
-import { taskName, taskTitle, withNames } from "../shared/names";
+import { plainNames, taskName, taskTitle } from "../shared/names";
+import { useKeyboardFromTab } from "../shared/pageFocus";
 import { FactoryRow, Note, stateWord } from "../shared/ui";
 import { Unread } from "../shared/Unread";
 import { useFactory } from "../store";
 import { useKept } from "./kept";
+import { GoingHome } from "./GoingHome";
 import { CARD_DRAG, DoneRail, Lane } from "./Lane";
+import { Lanes } from "./Lanes";
 import { cardMenu, handToTeam, orderPlanned } from "./menu";
 import {
   besideGone,
+  buildersBusy,
   COLUMNS,
   decisionsByTask,
   filterCount,
@@ -60,6 +63,7 @@ import { ResumePage } from "./Resume";
 import { SetAside } from "./SetAside";
 import { BoardTools } from "./Tools";
 import { TurnedOff } from "./TurnedOff";
+import { undoOnBoard } from "./undo";
 import { setView, useBoardView } from "./view";
 import { WorkBar } from "./WorkBar";
 import { useWorkEntries, useWorkView } from "./workViews";
@@ -98,29 +102,31 @@ function Coming() {
         {tx("Reading the factory…")}
       </span>
       <div className={styles.space} />
-      <div className={styles.lanes} aria-busy="true">
-        {COLUMNS.filter((state) => state !== "done").map((state) => (
-          <Lane
-            key={state}
-            project=""
-            lane={{ state, total: 0, cards: [], asking: NO_CARDS, limit: null, held: null }}
-            title={tx(stateWord(state))}
-            count={null}
-            ghosts={GHOSTS[state]}
-            now={0}
-            selected={null}
-            tabbable={null}
-            stale={false}
-            unsized={false}
-            still={false}
-            holders={NOBODY}
-            asks={NOBODY}
-            stuck={NO_CARDS}
-            onOpen={nothing}
-            onSelect={nothing}
-            onMenu={nothing}
-          />
-        ))}
+      <div className={styles.frame} aria-busy="true">
+        <div className={styles.lanes}>
+          {COLUMNS.filter((state) => state !== "done").map((state) => (
+            <Lane
+              key={state}
+              project=""
+              lane={{ state, total: 0, cards: [], asking: NO_CARDS, limit: null, held: null }}
+              title={tx(stateWord(state))}
+              count={null}
+              ghosts={GHOSTS[state]}
+              now={0}
+              selected={null}
+              tabbable={null}
+              stale={false}
+              unsized={false}
+              still={false}
+              holders={NOBODY}
+              asks={NOBODY}
+              stuck={NO_CARDS}
+              onOpen={nothing}
+              onSelect={nothing}
+              onMenu={nothing}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -216,6 +222,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
   );
   const asks = useMemo(() => decisionsByTask(factory), [factory]);
   const holders = useMemo(() => new Map(factory.cards.map((c) => [c.id, whoHas(factory, c)])), [factory]);
+  const busy = useMemo(() => buildersBusy(factory), [factory]);
   const stuck = useMemo(() => new Set(factory.flow.stuck), [factory.flow.stuck]);
 
   const chosen = useFactory((s) => s.selected) ?? view.selected;
@@ -290,12 +297,13 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
   const menu = useCallback(
     (card: TaskCard, at: { x: number; y: number }) => {
       select(card.id);
-      showContextMenu(at, cardMenu(card, { planned, offline, fixed, ask: asks.get(card.id) }), {
+      const waitsFor = card.next ? busy : [];
+      showContextMenu(at, cardMenu(card, { planned, offline, fixed, ask: asks.get(card.id), busy: waitsFor }), {
         owner: root.current,
         title: taskTitle(card),
       });
     },
-    [planned, offline, fixed, asks, select],
+    [planned, offline, fixed, asks, busy, select],
   );
 
   const hand = useCallback((card: TaskCard) => void handToTeam(card), []);
@@ -339,6 +347,13 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     }
     // Keys of a menu or of the tools come by here too, though they are drawn elsewhere.
     const target = e.target as HTMLElement;
+    const stroke = strokeOf(e.nativeEvent);
+    if (stroke && macStroke(stroke) === "Meta+Z") {
+      if (!undoOnBoard(target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const onCard = root.current?.contains(target) ? target.closest<HTMLElement>("[data-card]") : null;
     if (!onCard) return;
     const id = Number(onCard.dataset.card);
@@ -374,6 +389,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     }
   };
 
+  useKeyboardFromTab(root);
   // The keyboard goes on from the card that was left when the tab is shown again.
   useEffect(() => {
     if (shown && document.activeElement === document.body) focusCard(tabbable, false);
@@ -431,6 +447,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
           icon="plus"
           size="small"
           title="New Task"
+          data-tooltip-focus=""
           aria-haspopup="dialog"
           aria-expanded={view.adding}
           onClick={() => setView(project, { adding: true })}
@@ -464,11 +481,13 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     if (l.held && !fixed && !leadAway(factory))
       return (
         <p className={styles.held}>
-          <b>{tx("Held.")}</b> {withNames(worded(l.held))}
+          <b>{tx("Held.")}</b> {plainNames(worded(l.held))}
         </p>
       );
     return null;
   };
+
+  const countOf = (l: LaneModel) => (bare || first ? null : filtering ? l.cards.length : l.total);
 
   const lane = (l: LaneModel) => (
     <Lane
@@ -476,7 +495,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
       project={project}
       lane={l}
       title={tx(stateWord(l.state))}
-      count={bare || first ? null : filtering ? l.cards.length : l.total}
+      count={countOf(l)}
       note={note(l.state)}
       empty={empty(l.state)}
       ghosts={first ? GHOSTS[l.state] : 0}
@@ -530,7 +549,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
       }}
     >
       <FactoryRow
-        left={null}
+        left={<GoingHome factory={factory} />}
         right={
           <BoardTools
             factory={factory}
@@ -541,10 +560,13 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
         }
       />
       <StartedStrip />
-      <MotionGroup
+      <Lanes
+        names={visible
+          .filter((l) => l.state !== "done" || doneOpen)
+          .map((l) => ({ state: l.state, title: tx(stateWord(l.state)), count: countOf(l) }))}
         when={factory.revision}
         off={visible.reduce((sum, l) => sum + l.cards.length, 0) > MOST_MOVING}
-        className={clsx(styles.lanes, doneOpen && styles.withDone)}
+        doneOpen={doneOpen}
       >
         {visible.filter((l) => l.state !== "done" || doneOpen).map(lane)}
         {!doneOpen && (
@@ -556,7 +578,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
             onBack={() => goTo(startCard(visible, selected))}
           />
         )}
-      </MotionGroup>
+      </Lanes>
       <span className={styles.said} role="status">
         {said}
       </span>

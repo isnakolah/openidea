@@ -24,15 +24,14 @@
 }
 
 .dock h4 {
+  display: flex;
   flex: 1 0 auto;
+  align-items: center;
+  gap: var(--space-1-5);
   margin: 0;
   color: var(--fg-strong);
   font: inherit;
   font-weight: 600;
-}
-
-.blocking {
-  color: var(--warning);
 }
 
 .other {
@@ -58,6 +57,12 @@
   padding: 0;
   overflow-y: auto;
   list-style: none;
+}
+
+/* More questions follow under the fold. */
+.list[data-more-below] {
+  -webkit-mask-image: linear-gradient(to top, transparent, var(--fg-strong) 24px);
+  mask-image: linear-gradient(to top, transparent, var(--fg-strong) 24px);
 }
 
 .dock li {
@@ -163,6 +168,16 @@
   align-items: center;
   gap: var(--space-1-5);
   margin-top: 6px;
+}
+
+/* A long answer takes a second line rather than the frame's edge. */
+.answers > button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--h-control);
+  padding-block: 3px;
+  line-height: 1.3;
+  white-space: normal;
 }
 
 .words {

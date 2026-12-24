@@ -241,3 +241,12 @@ it("leaves a Lead without a model to the host's own notice", async () => {
   announce({ ...away, modelTrouble: [] }, null);
   expect(notify).toHaveBeenCalledTimes(1);
 });
+
+it("tells a question in plain words, without the marks of code", async () => {
+  const { announce } = await import("./notify");
+  const asks = { ...question, question: "Add `opensAt`?", why: "It adds a field to `POST /orders`." };
+  announce({ ...factory, decisions: [asks] }, null);
+  const { title, body } = notify.mock.lastCall![0];
+  expect(title).toMatch(/Add opensAt\?$/);
+  expect(body).toBe("It adds a field to POST /orders.");
+});
