@@ -6,6 +6,7 @@ import { isFixed, isHeld, lead, leadAway, waitingDecisions } from "../board/mode
 import { clock, duration, now } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { taskTitle, withNames } from "../shared/names";
+import { kindOf } from "../shared/TaskStatus";
 import { stateWord } from "../shared/ui";
 import { LEAD_ROW } from "./leadRow";
 
@@ -30,6 +31,14 @@ export function holderOf(factory: Pick<FactorySnapshot, "members">, card: TaskCa
 
 /** The team is at it; a ticket that only shows how it stands in Jira is somebody else's work. */
 export const isRunning = (card: TaskCard) => !card.mirror && (card.state === "building" || card.state === "testing");
+
+/** Where the task is, as the board shows it. */
+function stateOf(card: TaskCard): NonNullable<AgentRow["state"]> {
+  const word = tx(stateWord(card.state));
+  if (card.state !== "done" && card.checksFailed > 0)
+    return { kind: "failed", word, about: tx`${word}, a check failed` };
+  return { kind: kindOf(card.state), word };
+}
 
 /** Its person is with it now, so it moves; else it waits for its turn, for room or for an answer. */
 const isMoving = (factory: FactorySnapshot, card: TaskCard): boolean => {
@@ -116,6 +125,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       mark,
       title: taskTitle(card),
       end: mark === "waiting" ? tx("Waiting") : tx(stateWord(card.state)),
+      state: stateOf(card),
     });
   }
   // Waiting for the person without a question of its own: a result to look at.
@@ -136,6 +146,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       mark: card.fresh ? "unread" : "done",
       title: taskTitle(card),
       end: card.version === null ? tx("Done") : tx`Version ${card.version}`,
+      state: stateOf(card),
     });
   return rows;
 }

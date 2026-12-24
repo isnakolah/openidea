@@ -2,9 +2,7 @@
 import clsx from "clsx";
 import { useState, type ReactNode } from "react";
 import { t, tx, useTx } from "@/platform/i18n";
-import type { TaskState } from "@/platform/ipc";
-import { Icon, IconButton, mo, Popup, tooltipAttrs, type IconName } from "@/ui";
-import { StatusGlyph } from "../shared/StatusChip";
+import { Icon, IconButton, mo, Popup, StatusMark, tooltipAttrs, type IconName, type StatusKind } from "@/ui";
 import { MiddleCut } from "./MiddleCut";
 import styles from "./FoundWork.module.css";
 
@@ -17,7 +15,7 @@ export interface FoundItem {
   /** What its line says when it is the only one; a branch says its name. */
   alone?: string;
   /** How it stands, with the mark of that. */
-  state?: { word: string; mark: TaskState } | undefined;
+  state?: { word: string; mark: StatusKind } | undefined;
   /** Everything known of it. */
   tip: string;
   /** Who and when, in the list. */
@@ -52,10 +50,7 @@ function countOf(kind: FoundKind, items: readonly FoundItem[]): string {
 }
 
 const State = ({ state }: { state: NonNullable<FoundItem["state"]> }) => (
-  <span className={styles.state}>
-    <StatusGlyph state={state.mark} size={10} />
-    {state.word}
-  </span>
+  <StatusMark kind={state.mark} label={state.word} size={12} look="quiet" className={styles.state} />
 );
 
 function Opens({ item, tip = item.tip, children }: { item: FoundItem; tip?: string; children: ReactNode }) {

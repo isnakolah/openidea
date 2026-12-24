@@ -26,7 +26,7 @@ import type { DesignComment, DesignPresence } from "@/platform/ipc";
 import { showStatusInfo } from "@/workbench/contributions";
 import { Icon, Spinner, tooltipAttrs } from "@/ui";
 import { calledIn } from "../shared/mentions";
-import { useMembers } from "../shared/MessageText";
+import { useMembers } from "../shared/people";
 import { anchorAt, pinOnScreen, type Anchor } from "./anchor";
 import { Composer } from "./Composer";
 import { stepComment } from "./model";

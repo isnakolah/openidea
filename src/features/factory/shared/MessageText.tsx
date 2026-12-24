@@ -18,7 +18,7 @@ import {
 } from "react";
 import { highlightInto } from "@/editor/lsp/markdown";
 import { useTx } from "@/platform/i18n";
-import type { JiraAttachment, Member, TaskState } from "@/platform/ipc";
+import type { JiraAttachment, Member } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Icon, selectableText, tooltipAttrs } from "@/ui";
 import { useFactory } from "../store";
@@ -41,15 +41,13 @@ import {
 import { worded } from "./hostWords";
 import { calledIn, memberWord } from "./mentions";
 import styles from "./MessageText.module.css";
+import { People, useMembers } from "./people";
 import { codeName } from "./proof-name";
 import type { Span } from "./refs";
 import { inOneVoice } from "./voice";
-import { codeInFull, inLine, personLabel, refOf, stateWord, TicketRef, useKnowsTicket } from "./ui";
+import { TaskStatus } from "./TaskStatus";
+import { codeInFull, inLine, personLabel, refOf, TicketRef, useKnowsTicket } from "./ui";
 
-const NO_MEMBERS: readonly Member[] = [];
-
-/** The people of the conversation around a part, for their names. */
-export const People = createContext<readonly Member[]>(NO_MEMBERS);
 /** When the words were written: a task is marked with its state only if it was in it by then. */
 export const WrittenAt = createContext(-Infinity);
 /**
@@ -74,13 +72,6 @@ const Written = createContext<Source | null>(null);
 
 export function useVoice(): (text: string) => string {
   return useContext(Named) ? worded : inOneVoice;
-}
-
-/** The project's team, or who is in the conversation when it has none yet. */
-export function useMembers(): readonly Member[] {
-  const here = useContext(People);
-  const all = useFactory((s) => s.factory?.members ?? NO_MEMBERS);
-  return all.length ? all : here;
 }
 
 function useMember(name: string): Member | undefined {
@@ -242,14 +233,6 @@ function Told({ text, whole }: { text: string; whole?: boolean }) {
   );
 }
 
-const MARKS: Partial<Record<TaskState, { icon: string; look?: string }>> = {
-  building: { icon: "step-active", look: styles.going },
-  testing: { icon: "step-active", look: styles.going },
-  review: { icon: "step-active", look: styles.going },
-  needsYou: { icon: "warning", look: styles.waits },
-  done: { icon: "check", look: styles.good },
-};
-
 /** In front of an item: whether it is ticked, or how the task it is about stood by then. */
 function Marker({ item }: { item: Item }) {
   const tx = useTx();
@@ -265,19 +248,9 @@ function Marker({ item }: { item: Item }) {
         {item.checked && <Icon name="check" size={12} />}
       </span>
     );
-  const mark = state && MARKS[state];
-  if (!mark) return null;
-  const word = tx(stateWord(state));
-  return (
-    <span
-      className={clsx(styles.marker, mark.look)}
-      role="img"
-      aria-label={word}
-      {...tooltipAttrs(word, undefined, true)}
-    >
-      <Icon name={mark.icon} size={12} />
-    </span>
-  );
+  return state && state !== "planned" ? (
+    <TaskStatus state={state} iconOnly size={12} className={styles.marker} />
+  ) : null;
 }
 
 /** Numbers stand under each other by their stops. */

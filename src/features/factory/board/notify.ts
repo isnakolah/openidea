@@ -5,6 +5,7 @@ import type { Decision, FactorySnapshot, LeadChange, WaitingStart } from "@/plat
 import { notifications } from "@/workbench/contributions";
 import { useNotifications } from "@/workbench/notificationStore";
 import { act, useFactory } from "../store";
+import { leadNeedsModel } from "../shared/models";
 import { lead, leadAway, waitingDecisions } from "./model";
 import { agentsShown } from "./panels";
 import { worded } from "../shared/hostWords";
@@ -176,7 +177,8 @@ export function announce(factory: FactorySnapshot, before: FactorySnapshot | nul
       if (!waiting.some((w) => w.id === d.id)) notifications().expire?.(balloon(d));
 
   const awayKey = "factory.leadAway";
-  if (!leadAway(factory)) {
+  // Without a model of the account it waits for the person: the host and the board say that.
+  if (!leadAway(factory) || leadNeedsModel(factory)) {
     if (before && leadAway(before)) notifications().expire?.(awayKey);
   } else if (first(keyOf(projectId, `away:${lead(factory)?.sinceMs ?? 0}`)))
     notifications().notify({

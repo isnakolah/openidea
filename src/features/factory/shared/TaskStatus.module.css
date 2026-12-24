@@ -1,0 +1,13 @@
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 22px;
+  color: var(--fg);
+  font-size: var(--fs-small);
+}
+
+/* A status in Jira can be a long one. */
+.mark {
+  max-width: 180px;
+}

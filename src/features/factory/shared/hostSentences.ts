@@ -39,8 +39,15 @@ export const SENTENCES: readonly Rule[] = [
   "{n} places are free. Nothing new starts while {m} decisions wait.",
   // Why a card waits
   "The factory is paused.",
+  // Of a message to the Lead
+  "The factory is paused: this happens when you resume.",
+  "You stopped it.",
+  "There is no Lead to answer it.",
+  "Only what the person wrote is asked again",
+  "The usage limit of {name} is reached",
   "Waits until you answer one decision.",
   "Ready. Starts when the Lead is back.",
+  "Ready. Starts when the Builder has a model of your account.",
   "Ready. Starts when the Lead has read what you wrote.",
   "Waits until Testing has room for what is already built.",
   ["factory.host.after", "After {tasks}."],
@@ -1418,6 +1425,11 @@ export const SENTENCES: readonly Rule[] = [
   "Its agent failed {n} times in a row: {why}",
   ["factory.host.noReason", "it gave no reason"],
   "The usual model was not available: {why}",
+  // A model the account does not allow
+  "The usual model is not available for your account.",
+  "Waits for another model: {model} is not available for your account.",
+  "The team needs another model",
+  "{who}: {model} is not available for your account. Choose another one in Factory › Team.",
   "This session has ended",
   "The session is gone",
   "The agent stopped: {why}",

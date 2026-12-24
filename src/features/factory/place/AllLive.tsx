@@ -4,13 +4,14 @@ import { createElement } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskCard } from "@/platform/ipc";
-import { Button, Icon, Spinner } from "@/ui";
+import { Button, Icon, Spinner, StatusMark } from "@/ui";
 import { pickAgent, useAgentPlace } from "@/workbench/contributions";
 import { waitingDecisions } from "../board/model";
 import { duration, useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { taskTitle, withNames } from "../shared/names";
-import { CodeText, FactoryRow, stateWord } from "../shared/ui";
+import { TaskStatus } from "../shared/TaskStatus";
+import { CodeText, FactoryRow } from "../shared/ui";
 import { useFactory } from "../store";
 import { holderOf, isRunning, taskRow } from "./rows";
 import { liveOf } from "./views";
@@ -33,7 +34,13 @@ function LiveTile({ card, factory }: { card: TaskCard; factory: FactorySnapshot 
       onClick={() => pickAgent(taskRow(card.id), { view: session ? "live" : "overview" })}
     >
       <header>
-        {!asks && session ? <Spinner size={12} /> : <Icon name={asks ? "warning" : "hourglass"} size={14} />}
+        {!asks && session ? (
+          <Spinner size={12} />
+        ) : asks ? (
+          <StatusMark kind="needsYou" />
+        ) : (
+          <Icon name="hourglass" size={14} />
+        )}
         <b>{taskTitle(card)}</b>
       </header>
       <span className={styles.body}>
@@ -51,7 +58,7 @@ function LiveTile({ card, factory }: { card: TaskCard; factory: FactorySnapshot 
         )}
       </span>
       <footer className={live ? styles.joined : undefined}>
-        {!live && <span>{asks ? tx`Waiting ${age} for you` : tx(stateWord(card.state))}</span>}
+        {!live && (asks ? <span>{tx`Waiting ${age} for you`}</span> : <TaskStatus state={card.state} look="quiet" />)}
         <small>
           {!asks && holder?.branch ? (
             <>

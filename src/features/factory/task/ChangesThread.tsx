@@ -5,7 +5,7 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
-import { Button, Icon, IconButton, showContextMenu, tooltipAttrs, type MenuItem } from "@/ui";
+import { Icon, IconButton, showContextMenu, tooltipAttrs, type MenuItem } from "@/ui";
 import { AuthorFace, REPLY, type CommentCardView, type CommentMark, type CommentReply } from "../shared/CommentCard";
 import { useStamp } from "../shared/format";
 import { MessageText, WrittenText } from "../shared/MessageText";
@@ -166,9 +166,14 @@ export function ChangesThreadCard({ view, undo, children }: ChangesThreadCardPro
             <IconButton icon="check" size="small" iconSize={14} title="Resolve" onClick={view.resolve} />
           )}
           {view.reopen && (
-            <Button ref={back} size="small" variant="ghost" onClick={view.reopen}>
-              {undo ? "Undo" : "Reopen"}
-            </Button>
+            <IconButton
+              ref={back}
+              icon="undo"
+              size="small"
+              iconSize={14}
+              title={undo ? "Undo" : "Reopen"}
+              onClick={view.reopen}
+            />
           )}
           {elsewhere && (
             <IconButton

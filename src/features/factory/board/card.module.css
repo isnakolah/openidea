@@ -213,7 +213,6 @@ button.chip:hover:enabled {
   color: var(--danger);
 }
 
-.waits,
 .ticket {
   display: flex;
   align-items: center;
@@ -224,12 +223,7 @@ button.chip:hover:enabled {
 }
 
 .waits {
-  color: var(--warning);
-  font-weight: 600;
-}
-
-.going {
-  color: var(--info);
+  height: 15px;
 }
 
 .owner {

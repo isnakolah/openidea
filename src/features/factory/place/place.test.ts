@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Decision, Message, Setup, TaskCard, TaskDetail } from "@/platform/ipc";
 import { decision, tableForTwo } from "../sample/table";
 import { task41, task47 } from "../sample/task-others";
-import { delivery, say } from "../sample/task-parts";
+import { say } from "../sample/task-parts";
 import { task42 } from "../sample/task42";
 import { at, lead } from "../sample/people";
 import { setNow } from "../shared/format";
@@ -14,7 +14,7 @@ import { useFactory } from "../store";
 import { registerTaskSubView } from "../task/taskViews";
 import { rowsOf } from "./rows";
 import { factorySource } from "./source";
-import { awaited, passedBy, talkOf } from "./talk";
+import { passedBy, talkOf } from "./talk";
 import { leadViews, taskViews } from "./views";
 
 vi.mock("@/platform/actions", async (load) => ({
@@ -37,6 +37,23 @@ describe("the list", () => {
       .map((c) => `task:${c.id}`);
     expect(rows.filter((r) => r.group === "needs").map((r) => r.key)).toEqual(expect.arrayContaining(asking));
     for (const r of rows) expect(`${r.title} ${r.note ?? ""} ${r.end ?? ""}`).not.toMatch(NAMES);
+  });
+
+  it("says where each task is with the state the board has, beside what its agent does", () => {
+    const f = tableForTwo();
+    const cards = f.cards.map((c) => (c.state === "testing" ? { ...c, checksFailed: 1 } : c));
+    const rows = rowsOf({ ...f, cards });
+    const kinds = { building: "progress", testing: "failed", done: "done" } as const;
+    let seen = 0;
+    for (const card of cards) {
+      const row = rows.find((r) => r.key === `task:${card.id}`);
+      if (row?.group === "needs" || !row) continue;
+      seen++;
+      expect(row.state?.kind).toBe(kinds[card.state as keyof typeof kinds]);
+    }
+    expect(seen).toBeGreaterThan(1);
+    // The Lead and what asks you are no state of a task: their own marks say it.
+    expect(rows.filter((r) => (r.group === "needs" || r.key === "lead") && r.state)).toEqual([]);
   });
 
   it("leaves out tickets that only show how they stand in Jira", () => {
@@ -190,12 +207,5 @@ describe("the conversation", () => {
     const answer = say("b", "Lead", "10:01", "I did.", { ...whole, replyTo: "a" });
     expect([...passedBy(talk([asked]))]).toEqual([["a", passed]]);
     expect([...passedBy(talk([asked, answer]))]).toEqual([["b", passed]]);
-  });
-
-  it("waits for the Lead only while a message of the person is open with it", () => {
-    const asked = (state: "queued" | "answered") =>
-      say("a", "You", "10:00", "Is it done?", { ...whole, deliveries: [delivery("Lead", "Lead", state, "10:00")] });
-    expect(awaited(talk([asked("queued")]))).toBe(true);
-    expect(awaited(talk([asked("answered")]))).toBe(false);
   });
 });
