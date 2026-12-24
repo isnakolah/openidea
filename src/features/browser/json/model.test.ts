@@ -19,10 +19,10 @@ import {
   type JsonTree,
 } from "./model";
 
-const FARMS = JSON.stringify({
-  farms: [
+const DISHES = JSON.stringify({
+  dishes: [
     {
-      farmId: "4b30135d-90f9-445a-9e55-0002162e4e2c",
+      dishId: "6f1c2a7e-0000-4000-8000-000000000021",
       uniqueId: "aaa-63912",
       crops: [
         { id: { value: 1 }, code: "CF", displayName: "Coffee" },
@@ -44,18 +44,18 @@ function tree(text: string): JsonTree {
 
 describe("parseJsonTree", () => {
   it("keeps paths, kinds, values, offsets and pretty-printed lines", () => {
-    const t = tree(FARMS);
-    const code = nodeAt(t, "$.farms[0].crops[1].code")!;
+    const t = tree(DISHES);
+    const code = nodeAt(t, "$.dishes[0].crops[1].code")!;
     expect(code.kind).toBe("string");
     expect(code.value).toBe("CO");
-    expect(FARMS.slice(code.start, code.end)).toBe('"CO"');
+    expect(DISHES.slice(code.start, code.end)).toBe('"CO"');
     expect(t.root.line).toBe(1);
     expect(t.root.endLine).toBe(t.lineCount);
     expect(t.lineCount).toBe(printNode(t.root).split("\n").length);
     // Each node's line is where it appears in the pretty-printed text.
     const lines = printNode(t.root).split("\n");
     expect(lines[code.line - 1]!.trim()).toBe('"code": "CO",');
-    const crops = nodeAt(t, "$.farms[0].crops")!;
+    const crops = nodeAt(t, "$.dishes[0].crops")!;
     expect(lines[crops.endLine - 1]!.trim()).toBe("]");
     expect(crops.children).toHaveLength(2);
     expect(nodeAt(t, "$.totalPages")!.value).toBe(65001);
@@ -81,7 +81,7 @@ describe("parseJsonTree", () => {
   });
 
   it("quotes keys that aren't identifiers", () => {
-    expect(childPath("$", "farms")).toBe("$.farms");
+    expect(childPath("$", "dishes")).toBe("$.dishes");
     expect(childPath("$", "a-b")).toBe("$['a-b']");
     expect(childPath("$", "it's")).toBe("$['it\\'s']");
     expect(childPath("$.x", 3)).toBe("$.x[3]");
@@ -105,8 +105,8 @@ describe("printing", () => {
 
 describe("previews and folding", () => {
   it("previews primitives with values and nested members by key", () => {
-    const t = tree(FARMS);
-    expect(previewText(nodeAt(t, "$.farms[0].crops[0]")!)).toBe('{ id, "code": "CF", "displayName": "Coffee" }');
+    const t = tree(DISHES);
+    expect(previewText(nodeAt(t, "$.dishes[0].crops[0]")!)).toBe('{ id, "code": "CF", "displayName": "Coffee" }');
     expect(previewText(tree("[1,[2],{}]").root)).toBe("[ 1, […], {…} ]");
     const long = previewText(tree(JSON.stringify({ a: "x".repeat(50), b: "y".repeat(50), c: 1 })).root);
     expect(long.length).toBeLessThanOrEqual(90);
@@ -114,14 +114,14 @@ describe("previews and folding", () => {
   });
 
   it("folds small objects in arrays by default, as the mockup shows", () => {
-    const t = tree(FARMS);
+    const t = tree(DISHES);
     const collapsed = defaultCollapsed(t);
-    expect(collapsed.has("$.farms[0].crops[0]")).toBe(true);
-    expect(collapsed.has("$.farms[0]")).toBe(false);
+    expect(collapsed.has("$.dishes[0].crops[0]")).toBe(true);
+    expect(collapsed.has("$.dishes[0]")).toBe(false);
     const rows = flattenVisible(t, collapsed);
     const shown = rows.map((r) => `${r.kind}:${r.node.path}`);
-    expect(shown).toContain("folded:$.farms[0].crops[0]");
-    expect(shown).not.toContain("leaf:$.farms[0].crops[0].code");
+    expect(shown).toContain("folded:$.dishes[0].crops[0]");
+    expect(shown).not.toContain("leaf:$.dishes[0].crops[0].code");
     expect(rows[0]).toMatchObject({ kind: "open", line: 1 });
     expect(rows.at(-1)).toMatchObject({ kind: "close", line: t.lineCount });
     // The last member has no comma; the others do.
@@ -131,7 +131,7 @@ describe("previews and folding", () => {
   });
 
   it("shows every line when nothing is folded and only the root when all are", () => {
-    const t = tree(FARMS);
+    const t = tree(DISHES);
     expect(flattenVisible(t, new Set())).toHaveLength(t.lineCount);
     const folded = flattenVisible(t, allContainers(t));
     expect(folded.map((r) => r.kind)).toEqual(["open", "folded", "leaf", "leaf", "leaf", "leaf", "close"]);
@@ -140,40 +140,40 @@ describe("previews and folding", () => {
 
 describe("filterTree", () => {
   it("keeps matches with their ancestors and opens them", () => {
-    const t = tree(FARMS);
+    const t = tree(DISHES);
     const f = filterTree(t, "cocoa")!;
-    expect([...f.matches].map((n) => n.path)).toEqual(["$.farms[0].crops[1].displayName"]);
+    expect([...f.matches].map((n) => n.path)).toEqual(["$.dishes[0].crops[1].displayName"]);
     const rows = flattenVisible(t, defaultCollapsed(t), { visible: f.visible });
     const paths = rows.filter((r) => r.kind !== "close").map((r) => r.node.path);
     expect(paths).toEqual([
       "$",
-      "$.farms",
-      "$.farms[0]",
-      "$.farms[0].crops",
-      "$.farms[0].crops[1]",
-      "$.farms[0].crops[1].displayName",
+      "$.dishes",
+      "$.dishes[0]",
+      "$.dishes[0].crops",
+      "$.dishes[0].crops[1]",
+      "$.dishes[0].crops[1].displayName",
     ]);
     expect(filterTree(t, "  ")).toBeNull();
   });
 
   it("matches keys and shows a matched container's members", () => {
-    const t = tree(FARMS);
+    const t = tree(DISHES);
     const f = filterTree(t, "CROPS")!;
-    expect(f.visible.has(nodeAt(t, "$.farms[0].crops[0].code")!)).toBe(true);
+    expect(f.visible.has(nodeAt(t, "$.dishes[0].crops[0].code")!)).toBe(true);
     expect(f.visible.has(nodeAt(t, "$.page")!)).toBe(false);
   });
 });
 
 describe("paging", () => {
   it("finds page, size and total pages, and the next page's URL", () => {
-    const t = tree(FARMS);
+    const t = tree(DISHES);
     const p = pagingOf(t)!;
     expect(p).toMatchObject({ page: 1, pageSize: 1, totalPages: 65001 });
     expect(p.totalNode.path).toBe("$.totalPages");
-    expect(nextPageUrl("https://localhost:5500/api/v1/scopes/x/farms?page=1&pageSize=1", p)).toBe(
-      "https://localhost:5500/api/v1/scopes/x/farms?page=2&pageSize=1",
+    expect(nextPageUrl("https://localhost:5500/api/v1/orders/x/dishes?page=1&pageSize=1", p)).toBe(
+      "https://localhost:5500/api/v1/orders/x/dishes?page=2&pageSize=1",
     );
-    expect(nextPageUrl("http://localhost/farms", p)).toBe("http://localhost/farms?page=2");
+    expect(nextPageUrl("http://localhost/dishes", p)).toBe("http://localhost/dishes?page=2");
     expect(nextPageUrl("not a url", p)).toBeNull();
   });
 
@@ -198,13 +198,13 @@ describe("isJsonContentType", () => {
 });
 
 describe("linkTargetOf", () => {
-  const base = "https://localhost:5500/api/v1/scopes?page=1";
+  const base = "https://localhost:5500/api/v1/orders?page=1";
   it("links absolute web addresses and paths, resolved against the document", () => {
     expect(linkTargetOf("https://example.com/x?y=1", null)).toBe("https://example.com/x?y=1");
-    expect(linkTargetOf("/api/v1/scopes/9b0d", base)).toBe("https://localhost:5500/api/v1/scopes/9b0d");
+    expect(linkTargetOf("/api/v1/orders/9b0d", base)).toBe("https://localhost:5500/api/v1/orders/9b0d");
   });
   it("leaves ids, words, protocol-relative and other schemes alone", () => {
-    expect(linkTargetOf("4b30135d-90f9-445a-9e55-0002162e4e2c", base)).toBeNull();
+    expect(linkTargetOf("6f1c2a7e-0000-4000-8000-000000000021", base)).toBeNull();
     expect(linkTargetOf("Coffee", base)).toBeNull();
     expect(linkTargetOf("//evil.example/x", base)).toBeNull();
     expect(linkTargetOf("javascript:alert(1)", base)).toBeNull();

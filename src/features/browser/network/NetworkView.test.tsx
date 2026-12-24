@@ -12,7 +12,7 @@ import { useNetworkUi } from "./state";
 const entry = (patch: Partial<NetworkEntry>): NetworkEntry => ({
   id: 1,
   method: "GET",
-  url: "http://localhost:5173/api/v1/scopes",
+  url: "http://localhost:5173/api/v1/orders",
   status: 200,
   startedMs: 0,
   durationMs: 142,
@@ -36,28 +36,28 @@ const ENTRIES = [
 
 const HOPS: NetworkHandlerLink = {
   kind: "handler",
-  label: "CreateScopeUseCase",
+  label: "CreateOrderUseCase",
   hops: [
     {
       label: "BFF",
-      project: "Ra.CertificationManager.Web",
+      project: "Acme.Orders.Web",
       method: "POST",
-      template: "/api/v{version:apiVersion}/scopes",
-      route: { path: "/repo/bff/BffScopeEndpoints.cs", line: 180, symbol: "MapPost" },
-      useCase: { path: "/repo/bff/CreateScopeUseCase.cs", line: 7, symbol: "CreateScopeUseCase.ExecuteAsync" },
+      template: "/api/v{version:apiVersion}/orders",
+      route: { path: "/repo/bff/BffOrderEndpoints.cs", line: 180, symbol: "MapPost" },
+      useCase: { path: "/repo/bff/CreateOrderUseCase.cs", line: 7, symbol: "CreateOrderUseCase.ExecuteAsync" },
       calls: {
-        path: "/repo/bff/CreateScopeUseCase.cs",
+        path: "/repo/bff/CreateOrderUseCase.cs",
         line: 21,
-        symbol: "ICertificationManagerApiAsUserClient.CreateOrganizationScopeV1Async",
+        symbol: "IOrdersApiAsUserClient.CreateShopOrderV1Async",
       },
-      authorization: "AuthPolicy.CertificationScope.Write",
+      authorization: "AuthPolicy.Orders.Write",
     },
     {
       label: "API",
-      project: "Ra.CertificationManager.Api",
+      project: "Acme.Orders.Api",
       method: "POST",
-      template: "/api/v{version:apiVersion}/organizations/{organizationId}/scopes",
-      route: { path: "/repo/api/RestfulScopeEndpoints.cs", line: 21, symbol: "MapPost" },
+      template: "/api/v{version:apiVersion}/shops/{shopId}/orders",
+      route: { path: "/repo/api/RestfulOrderEndpoints.cs", line: 21, symbol: "MapPost" },
     },
   ],
 };
@@ -65,8 +65,8 @@ const HOPS: NetworkHandlerLink = {
 function page(network: NetworkEntry[]): BrowserTab {
   return {
     ...blankTab("browser"),
-    url: "http://localhost:5173/organizations/1/scopes/new",
-    title: "create scope",
+    url: "http://localhost:5173/shops/1/orders/new",
+    title: "create order",
     network,
   };
 }
@@ -96,8 +96,8 @@ describe("Network tool window", () => {
     const grid = screen.getByRole("grid", { name: "Requests" });
     const rows = within(grid).getAllByRole("row").slice(1);
     expect(rows.map((r) => r.textContent)).toEqual([
-      expect.stringContaining("GET/api/v1/scopes200142 ms"),
-      expect.stringContaining("POST/api/v1/scopes5001.21 s"),
+      expect.stringContaining("GET/api/v1/orders200142 ms"),
+      expect.stringContaining("POST/api/v1/orders5001.21 s"),
       expect.stringContaining("dc.services.visualstudio.com/v2/track"),
     ]);
     expect(rows[2]).toHaveTextContent("App Insights");
@@ -110,9 +110,9 @@ describe("Network tool window", () => {
     const grid = screen.getByRole("grid", { name: "Requests" });
     fireEvent.click(within(grid).getAllByRole("row")[2]!);
     expect(await screen.findByText("Handled by · BFF, then API")).toBeInTheDocument();
-    expect(screen.getByText("BffScopeEndpoints.cs:181")).toBeInTheDocument();
-    expect(screen.getByText("ICertificationManagerApiAsUserClient.CreateOrganizationScopeV1Async")).toBeInTheDocument();
-    expect(screen.getByText("AuthPolicy.CertificationScope.Write")).toBeInTheDocument();
+    expect(screen.getByText("BffOrderEndpoints.cs:181")).toBeInTheDocument();
+    expect(screen.getByText("IOrdersApiAsUserClient.CreateShopOrderV1Async")).toBeInTheDocument();
+    expect(screen.getByText("AuthPolicy.Orders.Write")).toBeInTheDocument();
     expect(screen.getByText("· failed here, 500", { exact: false })).toBeInTheDocument();
     act(() => useNetworkUi.setState((s) => ({ filter: { ...s.filter, hideTelemetry: true } })));
     expect(within(grid).getAllByRole("row")).toHaveLength(3);
@@ -121,7 +121,7 @@ describe("Network tool window", () => {
   it("names a policy every hop shares once, saying so", async () => {
     const shared = {
       ...HOPS,
-      hops: HOPS.hops!.map((h) => ({ ...h, authorization: "AuthPolicy.CertificationScope.Write" })),
+      hops: HOPS.hops!.map((h) => ({ ...h, authorization: "AuthPolicy.Orders.Write" })),
     };
     const key = requestKey(ENTRIES[1]!);
     const before = useNetworkLinks.getState().handlers[key];
@@ -129,7 +129,7 @@ describe("Network tool window", () => {
     render(<NetworkView />);
     fireEvent.click(within(screen.getByRole("grid", { name: "Requests" })).getAllByRole("row")[2]!);
     expect(await screen.findByText("· on both hops", { exact: false })).toBeInTheDocument();
-    expect(screen.getAllByText("AuthPolicy.CertificationScope.Write")).toHaveLength(1);
+    expect(screen.getAllByText("AuthPolicy.Orders.Write")).toHaveLength(1);
     useNetworkLinks.setState((s) => ({ handlers: { ...s.handlers, [key]: before } }));
   });
 
@@ -138,7 +138,7 @@ describe("Network tool window", () => {
       entry({
         id,
         method: "POST",
-        url: `https://identity.ciam-np.ra.org/identity.ciam-np.ra.org/B2C_1A_signin_and_migrate/${path}`,
+        url: `https://login.example.test/login.example.test/B2C_1A_signin_and_migrate/${path}`,
         startedMs,
         durationMs,
         contentType: null,
@@ -162,7 +162,7 @@ describe("Network tool window", () => {
       }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Compare with the other B2C call" }));
-    expect(useNetworkUi.getState().filter.query).toBe("identity.ciam-np.ra.org");
+    expect(useNetworkUi.getState().filter.query).toBe("login.example.test");
   });
 
   it("selects with the keyboard", () => {

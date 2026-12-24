@@ -3,12 +3,12 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { NetworkHop } from "@/workbench/contributions";
 import { JsonView } from "./JsonView";
 
-const FARMS = JSON.stringify({
-  farms: [
+const DISHES = JSON.stringify({
+  dishes: [
     {
-      farmId: "4b30135d-90f9-445a-9e55-0002162e4e2c",
+      dishId: "6f1c2a7e-0000-4000-8000-000000000021",
       uniqueId: "aaa-63912",
-      crops: [
+      drinks: [
         { id: { value: 1 }, code: "CF", displayName: "Coffee" },
         { id: { value: 2 }, code: "CO", displayName: "Cocoa" },
       ],
@@ -20,7 +20,7 @@ const FARMS = JSON.stringify({
   totalPages: 65001,
 });
 
-const URL = "https://localhost:5500/api/v1/scopes/9b0d/farms?page=1&pageSize=1";
+const URL = "https://localhost:5500/api/v1/orders/9b0d/dishes?page=1&pageSize=1";
 
 const tree = () => screen.getByRole("tree");
 const item = (text: string) =>
@@ -30,16 +30,16 @@ const item = (text: string) =>
 
 describe("JsonView", () => {
   it("shows the document as a tree with counts, previews, status and size", () => {
-    render(<JsonView text={FARMS} url={URL} status={200} contentType="application/json; charset=utf-8" size={312} />);
+    render(<JsonView text={DISHES} url={URL} status={200} contentType="application/json; charset=utf-8" size={312} />);
     expect(screen.getByText("200 · application/json · 312 B")).toBeInTheDocument();
-    expect(item('"farms"')).toHaveTextContent("1 item");
-    expect(item('"crops"')).toHaveTextContent("2 items");
+    expect(item('"dishes"')).toHaveTextContent("1 item");
+    expect(item('"drinks"')).toHaveTextContent("2 items");
     expect(item('"Coffee"')).toHaveTextContent('{ id, "code": "CF", "displayName": "Coffee" }');
     expect(item('"Coffee"')).toHaveAttribute("aria-expanded", "false");
   });
 
   it("expands and collapses with the fold buttons and Collapse all", () => {
-    render(<JsonView text={FARMS} />);
+    render(<JsonView text={DISHES} />);
     fireEvent.click(within(item('"Coffee"')).getByRole("button", { name: "Expand" }));
     expect(item('"code": "CF"')).toHaveAttribute("aria-level", "6");
     fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
@@ -49,7 +49,7 @@ describe("JsonView", () => {
   });
 
   it("filters keys and values", () => {
-    render(<JsonView text={FARMS} />);
+    render(<JsonView text={DISHES} />);
     fireEvent.change(screen.getByRole("textbox", { name: "Filter JSON" }), { target: { value: "cocoa" } });
     const rows = within(tree()).getAllByRole("treeitem");
     expect(rows.some((r) => r.textContent?.includes('"displayName": "Cocoa"'))).toBe(true);
@@ -58,7 +58,7 @@ describe("JsonView", () => {
   });
 
   it("shows the selected value's path, moving with the keyboard", () => {
-    render(<JsonView text={FARMS} />);
+    render(<JsonView text={DISHES} />);
     fireEvent.click(item('"pageSize"'));
     const side = screen.getByRole("complementary", { name: "Selected value" });
     expect(side).toHaveTextContent("$.pageSize");
@@ -72,10 +72,10 @@ describe("JsonView", () => {
 
   it("offers the next page of a paged response", () => {
     const onNavigate = vi.fn();
-    render(<JsonView text={FARMS} url={URL} onNavigate={onNavigate} />);
+    render(<JsonView text={DISHES} url={URL} onNavigate={onNavigate} />);
     expect(item('"totalPages"')).toHaveTextContent("Paged");
     fireEvent.click(screen.getByRole("button", { name: "Next page ›" }));
-    expect(onNavigate).toHaveBeenCalledWith("https://localhost:5500/api/v1/scopes/9b0d/farms?page=2&pageSize=1");
+    expect(onNavigate).toHaveBeenCalledWith("https://localhost:5500/api/v1/orders/9b0d/dishes?page=2&pageSize=1");
   });
 
   it("links what served it", () => {
@@ -83,25 +83,25 @@ describe("JsonView", () => {
     const hops: NetworkHop[] = [
       {
         label: "BFF",
-        project: "Ra.CertificationManager.Web",
+        project: "Acme.Orders.Web",
         method: "GET",
-        template: "/api/v{version:apiVersion}/scopes/{scopeId}/farms",
-        route: { path: "/repo/bff/BffScopeEndpoints.cs", line: 157, symbol: "MapGet" },
-        responseType: "GetScopeFarmsViewModel",
+        template: "/api/v{version:apiVersion}/orders/{orderId}/dishes",
+        route: { path: "/repo/bff/BffOrderEndpoints.cs", line: 157, symbol: "MapGet" },
+        responseType: "GetOrderDishesViewModel",
       },
     ];
-    render(<JsonView text={FARMS} servedBy={hops} onOpenSource={onOpenSource} />);
-    fireEvent.click(screen.getByRole("button", { name: "BffScopeEndpoints.cs:158" }));
-    expect(onOpenSource).toHaveBeenCalledWith({ path: "/repo/bff/BffScopeEndpoints.cs", line: 157 });
-    expect(screen.getByText("GetScopeFarmsViewModel")).toBeInTheDocument();
+    render(<JsonView text={DISHES} servedBy={hops} onOpenSource={onOpenSource} />);
+    fireEvent.click(screen.getByRole("button", { name: "BffOrderEndpoints.cs:158" }));
+    expect(onOpenSource).toHaveBeenCalledWith({ path: "/repo/bff/BffOrderEndpoints.cs", line: 157 });
+    expect(screen.getByText("GetOrderDishesViewModel")).toBeInTheDocument();
   });
 
   it("links string values that are web addresses, by click and by Enter", () => {
     const onNavigate = vi.fn();
-    const text = JSON.stringify({ self: "/api/v1/scopes/9b0d", docs: "https://example.com/a", code: "CF" });
+    const text = JSON.stringify({ self: "/api/v1/orders/9b0d", docs: "https://example.com/a", code: "CF" });
     render(<JsonView text={text} url={URL} onNavigate={onNavigate} />);
-    fireEvent.click(within(item('"self"')).getByRole("button", { name: '"/api/v1/scopes/9b0d"' }));
-    expect(onNavigate).toHaveBeenCalledWith("https://localhost:5500/api/v1/scopes/9b0d");
+    fireEvent.click(within(item('"self"')).getByRole("button", { name: '"/api/v1/orders/9b0d"' }));
+    expect(onNavigate).toHaveBeenCalledWith("https://localhost:5500/api/v1/orders/9b0d");
     expect(within(item('"code"')).queryByRole("button")).toBeNull();
     fireEvent.click(item('"docs"'));
     fireEvent.keyDown(tree(), { key: "Enter" });
@@ -109,9 +109,9 @@ describe("JsonView", () => {
   });
 
   it("switches to Raw and Headers", () => {
-    render(<JsonView text={FARMS} headersUnavailableReason="Page headers are not available here" />);
+    render(<JsonView text={DISHES} headersUnavailableReason="Page headers are not available here" />);
     fireEvent.click(screen.getByRole("radio", { name: "Raw" }));
-    expect(screen.getByLabelText("Raw").textContent).toContain('  "farms": [');
+    expect(screen.getByLabelText("Raw").textContent).toContain('  "dishes": [');
     fireEvent.click(screen.getByRole("radio", { name: "Headers" }));
     expect(screen.getByText("Page headers are not available here")).toBeInTheDocument();
   });

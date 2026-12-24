@@ -32,7 +32,8 @@ fn project(state: &AppState, browser: &BrowserState, window: &str) -> std::sync:
 }
 
 /// Opens a browser view in the calling window (hidden until `browser_set_frame` shows it), at
-/// `url` when given; `color` is Claude's pointer colour (sRGB, 0–1). Answers the view's id.
+/// `url` when given; `color` is Claude's pointer colour (sRGB, 0–1). With `resume` it goes on where
+/// that sleeping view was, its history included. Answers the view's id.
 #[desktop_command(trust = always)]
 #[tauri::command]
 #[specta::specta]
@@ -42,6 +43,7 @@ pub async fn browser_open(
     browser: State<'_, BrowserState>,
     url: Option<String>,
     color: Option<Vec<f64>>,
+    resume: Option<u32>,
     events: Channel<BrowserEvent>,
 ) -> IdeResult<u32> {
     let url = match url {
@@ -56,9 +58,12 @@ pub async fn browser_open(
     };
     let view = browser.add_view(window.label(), project(&state, &browser, window.label()), events);
     let id = view.id;
-    if let Err(error) = native::open(&window, view, url, color).await {
+    if let Err(error) = native::open(&window, view, url, color, resume).await {
         browser.remove_view(id);
         return Err(error);
+    }
+    if let Some(asleep) = resume {
+        browser.remove_view(asleep);
     }
     Ok(id)
 }
@@ -69,6 +74,15 @@ pub async fn browser_open(
 pub async fn browser_close(app: AppHandle, browser: State<'_, BrowserState>, view: u32) -> IdeResult<()> {
     browser.remove_view(view);
     native::close(&app, view).await
+}
+
+/// Ends the view's page to free its memory; `browser_open` can go on where it was.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub async fn browser_sleep(app: AppHandle, browser: State<'_, BrowserState>, view: u32) -> IdeResult<()> {
+    browser.put_to_sleep(view)?;
+    native::sleep(&app, view).await
 }
 
 /// Lays the view over its placeholder (CSS pixels of the IDE's page), or hides it.
@@ -581,6 +595,7 @@ ide_command::desktop_domain!(
     browser_set_project_ports,
     browser_site_access,
     browser_site_data,
+    browser_sleep,
     browser_snapshot,
     browser_type
 );

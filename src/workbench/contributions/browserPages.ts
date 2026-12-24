@@ -45,8 +45,10 @@ export interface EmbeddedPageProps {
 export interface BrowserPagesService {
   /** The page agent session `session` works in. */
   pageOf(session: string): string | null;
-  /** A page at the origin of `url`: one that is open there, else a new one behind the others. */
-  open(url: string): string;
+  /** A page at the origin of `url`: one that is open there and none of `except`, else a new one behind the others. */
+  open(url: string, except?: readonly string[]): string;
+  /** How many pages the Browser tab has. */
+  count(): number;
   get(page: string): EmbeddedPageState | null;
   subscribe(listener: () => void): () => void;
   /** Changes with every page, for `useSyncExternalStore`. */

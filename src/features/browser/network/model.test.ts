@@ -21,7 +21,7 @@ import {
 const entry = (patch: Partial<NetworkEntry> = {}): NetworkEntry => ({
   id: 1,
   method: "POST",
-  url: "http://localhost:5173/api/v1/scopes",
+  url: "http://localhost:5173/api/v1/orders",
   status: 500,
   startedMs: 0,
   durationMs: 1210,
@@ -42,9 +42,9 @@ const entry = (patch: Partial<NetworkEntry> = {}): NetworkEntry => ({
   ...patch,
 });
 
-const PAGE = "http://localhost:5173/organizations/1/scopes/new";
+const PAGE = "http://localhost:5173/shops/1/orders/new";
 const B2C =
-  "https://identity.ciam-np.ra.org/identity.ciam-np.ra.org/B2C_1A_signin_and_migrate/SelfAsserted/DisplayControlAction/vbeta/emailVerificationControl/SendCode?tx=StateProperties=eyJUSUQiOiJhYmMifQ&p=B2C_1A_signin_and_migrate";
+  "https://login.example.test/login.example.test/B2C_1A_signin_and_migrate/SelfAsserted/DisplayControlAction/vbeta/emailVerificationControl/SendCode?tx=StateProperties=eyJUSUQiOiJhYmMifQ&p=B2C_1A_signin_and_migrate";
 
 describe("network model", () => {
   it("classifies local, telemetry, B2C and other requests", () => {
@@ -64,8 +64,8 @@ describe("network model", () => {
   it("reads a B2C request's tenant, policy, step and tx", () => {
     const info = b2cInfo(B2C)!;
     expect(info).toMatchObject({
-      host: "identity.ciam-np.ra.org",
-      tenant: "identity.ciam-np.ra.org",
+      host: "login.example.test",
+      tenant: "login.example.test",
       customDomain: true,
       policy: "B2C_1A_signin_and_migrate",
       step: "SelfAsserted → emailVerificationControl · SendCode",
@@ -79,7 +79,7 @@ describe("network model", () => {
   });
 
   it("shows paths of the page's own origin and hosts of others", () => {
-    expect(displayPath("http://localhost:5173/api/v1/scopes?x=1", PAGE)).toBe("/api/v1/scopes?x=1");
+    expect(displayPath("http://localhost:5173/api/v1/orders?x=1", PAGE)).toBe("/api/v1/orders?x=1");
     expect(displayPath("https://dc.services.visualstudio.com/v2/track", PAGE)).toBe(
       "dc.services.visualstudio.com/v2/track",
     );
@@ -94,11 +94,11 @@ describe("network model", () => {
     expect(curl).not.toContain("eyJsecret");
     expect(curl).toContain(`--data-raw '{"name":"it'\\''s"}'`);
     expect(curlOf(entry({ method: "GET", requestHeaders: [] }), null)).toBe(
-      "curl \\\n  'http://localhost:5173/api/v1/scopes'",
+      "curl \\\n  'http://localhost:5173/api/v1/orders'",
     );
-    const http = httpFileOf(entry(), "{}", "POST /api/v1/scopes");
+    const http = httpFileOf(entry(), "{}", "POST /api/v1/orders");
     expect(http).toBe(
-      "### POST /api/v1/scopes\nPOST http://localhost:5173/api/v1/scopes\nContent-Type: application/json\nAuthorization: <redacted>\nCookie: <redacted>\n\n{}\n",
+      "### POST /api/v1/orders\nPOST http://localhost:5173/api/v1/orders\nContent-Type: application/json\nAuthorization: <redacted>\nCookie: <redacted>\n\n{}\n",
     );
     expect(replayHeaders(entry().requestHeaders).map(([n]) => n)).toEqual(["Content-Type", "Authorization"]);
   });
@@ -115,31 +115,31 @@ describe("network model", () => {
     expect(ids({ query: "", kind: "fetch", hideTelemetry: false })).toEqual([1, 2]);
     expect(ids({ query: "", kind: "document", hideTelemetry: false })).toEqual([3]);
     expect(ids({ query: "500", kind: "all", hideTelemetry: false })).toEqual([1]);
-    expect(ids({ query: "scopes", kind: "all", hideTelemetry: false })).toEqual([1]);
+    expect(ids({ query: "orders", kind: "all", hideTelemetry: false })).toEqual([1]);
     expect(ids({ query: "4bf92f35", kind: "all", hideTelemetry: false })).toEqual([1]);
   });
 
   it("reads SQL commands, errors and times from server logs", () => {
     const api = [
       "info: Microsoft.EntityFrameworkCore.Database.Command[20101] TraceId:4bf92f35 Executed DbCommand (12ms) [Parameters=[@p0='?'], CommandType='Text', CommandTimeout='30']",
-      "      INSERT INTO [Scopes] ([Id])",
+      "      INSERT INTO [Orders] ([Id])",
       "      VALUES (@p0);",
       "info: Microsoft.EntityFrameworkCore.Database.Command[20101] Executed DbCommand (3.5ms) [Parameters=[]]",
       "      SELECT 1",
       "fail: Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware[1] TraceId:4bf92f35 An unhandled exception has occurred.",
-      "      System.InvalidOperationException: The scope has no round",
-      "         at Ra.Scopes.ScopeExtensions.ToRound(Scope scope) in /src/api/ScopeExtensions.cs:line 492",
-      "         at Ra.CreateOrganizationScopeUseCase.ExecuteAsync(RaGuid id) in /src/api/CreateOrganizationScopeUseCase.cs:line 40",
-      "info: Microsoft.AspNetCore.Hosting.Diagnostics[2] Request finished HTTP/1.1 POST http://localhost:5501/api/v1/organizations/1/scopes - 500 - 1180.2ms",
+      "      System.InvalidOperationException: The order has no round",
+      "         at Acme.Orders.OrderExtensions.ToRound(Order order) in /src/api/OrderExtensions.cs:line 492",
+      "         at Acme.CreateShopOrderUseCase.ExecuteAsync(EntityGuid id) in /src/api/CreateShopOrderUseCase.cs:line 40",
+      "info: Microsoft.AspNetCore.Hosting.Diagnostics[2] Request finished HTTP/1.1 POST http://localhost:5501/api/v1/shops/1/orders - 500 - 1180.2ms",
     ];
     const sql = sqlCommands(api);
     expect(sql.map((c) => c.ms)).toEqual([12, 3.5]);
-    expect(sql[0]!.text).toContain("INSERT INTO [Scopes] ([Id])\nVALUES (@p0);");
+    expect(sql[0]!.text).toContain("INSERT INTO [Orders] ([Id])\nVALUES (@p0);");
     const error = logError(api)!;
-    expect(error.message).toContain("System.InvalidOperationException: The scope has no round");
+    expect(error.message).toContain("System.InvalidOperationException: The order has no round");
     expect(error.frames[0]).toEqual({
-      symbol: "Ra.Scopes.ScopeExtensions.ToRound",
-      path: "/src/api/ScopeExtensions.cs",
+      symbol: "Acme.Orders.OrderExtensions.ToRound",
+      path: "/src/api/OrderExtensions.cs",
       line: 492,
     });
     expect(error.frames).toHaveLength(2);
@@ -165,10 +165,10 @@ describe("network model", () => {
   });
 
   it("names the files that configure a host", () => {
-    expect(new RegExp(hostPattern("identity.ciam-np.ra.org")).test("https://identity.ciam-np.ra.org/x")).toBe(true);
+    expect(new RegExp(hostPattern("login.example.test")).test("https://login.example.test/x")).toBe(true);
     expect(new RegExp(hostPattern("a.b")).test("axb")).toBe(false);
-    expect(configRole("source/backend/api/Ra.CertificationManager.Api/appsettings.Development.json")).toBe("API");
-    expect(configRole("source/backend/bff/Ra.CertificationManager.Web/appsettings.Development.json")).toBe("BFF");
+    expect(configRole("source/backend/api/Acme.Orders.Api/appsettings.Development.json")).toBe("API");
+    expect(configRole("source/backend/bff/Acme.Orders.Web/appsettings.Development.json")).toBe("BFF");
     expect(configRole("variables/nonprod/container-app.tfvars")).toBe("Nonprod deploy");
     expect(configRole("deploy/main.tfvars")).toBe("Deploy");
   });
@@ -177,30 +177,30 @@ describe("network model", () => {
     const text = agentDraft(entry(), {
       payload: '{"a":1}',
       response: '{"title":"boom"}',
-      handledBy: ["BFF: BffScopeEndpoints.cs:182"],
+      handledBy: ["BFF: BffOrderEndpoints.cs:182"],
       logs: ["fail: boom"],
       question: "Why does this request fail?",
     });
     expect(text.split("\n\n")[0]).toBe("Why does this request fail?");
-    expect(text).toContain("POST http://localhost:5173/api/v1/scopes → 500 · 1210 ms · trace 4bf92f35");
+    expect(text).toContain("POST http://localhost:5173/api/v1/orders → 500 · 1210 ms · trace 4bf92f35");
     expect(text).toContain('```\n{"a":1}\n```');
-    expect(text).toContain("BFF: BffScopeEndpoints.cs:182");
+    expect(text).toContain("BFF: BffOrderEndpoints.cs:182");
   });
 });
 
 describe("slowRemote", () => {
-  const page = "https://identity.ciam-np.ra.org/identity.ciam-np.ra.org/B2C_1A_signin/x";
+  const page = "https://login.example.test/login.example.test/B2C_1A_signin/x";
   const b2c = (id: number, startedMs: number, durationMs: number) =>
     entry({
       id,
-      url: `https://identity.ciam-np.ra.org/identity.ciam-np.ra.org/B2C_1A_signin/SelfAsserted?n=${id}`,
+      url: `https://login.example.test/login.example.test/B2C_1A_signin/SelfAsserted?n=${id}`,
       startedMs,
       durationMs,
     });
   it("says the time went to the remote host and counts its other calls", () => {
     const slow = b2c(1, 1000, 21_000);
     const list = [b2c(2, 0, 500), slow, b2c(3, 30_000, 800)];
-    expect(slowRemote(slow, list, page)).toEqual({ ms: 21_000, host: "identity.ciam-np.ra.org", local: 0, others: 2 });
+    expect(slowRemote(slow, list, page)).toEqual({ ms: 21_000, host: "login.example.test", local: 0, others: 2 });
   });
   it("counts requests to your own app made while it waited", () => {
     const slow = b2c(1, 1000, 5000);

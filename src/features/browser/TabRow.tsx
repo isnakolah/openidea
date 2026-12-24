@@ -39,11 +39,12 @@ function TabMark({ tab }: { tab: BrowserTab }) {
   const tx = useTx();
   if (isBusy(tab)) return <Spinner size={14} label={tx("Loading")} className={styles.mark} />;
   if (tab.error || tab.crashed)
-    return <Icon name="warning" size={14} className={styles.markWarning} aria-label={tx("The page didn't load")} />;
+    return <Icon name="warning" size={14} className={styles.markWarning} label={tx("The page didn't load")} />;
   const tile = tileOf(tab.url, tab.title);
+  const asleep = tab.asleep && styles.asleep;
   if (!tile.letter) return <Icon name="web" size={14} className={styles.mark} aria-hidden="true" />;
   return (
-    <span className={clsx(styles.tile, TONES[tile.tone])} aria-hidden="true">
+    <span className={clsx(styles.tile, TONES[tile.tone], asleep)} aria-hidden="true">
       {tile.letter}
     </span>
   );
@@ -54,20 +55,13 @@ function ClaudeMark({ tab }: { tab: BrowserTab }) {
   const tx = useTx();
   if (tab.request)
     return (
-      <Icon
-        name="agent-claude"
-        size={12}
-        className={styles.claudeAsks}
-        aria-label={tx("Claude asks to use this tab")}
-      />
+      <Icon name="agent-claude" size={12} className={styles.claudeAsks} label={tx("Claude asks to use this tab")} />
     );
   if (yours(tab)) return <span className={styles.yours}>{tx("Yours")}</span>;
   if (tab.stoppedByPin)
-    return <Icon name="pause" size={12} className={styles.claudeMark} aria-label={tx("Claude paused here")} />;
+    return <Icon name="pause" size={12} className={styles.claudeMark} label={tx("Claude paused here")} />;
   if (tab.agent)
-    return (
-      <Icon name="agent-claude" size={12} className={styles.claudeMark} aria-label={tx("Claude is using this tab")} />
-    );
+    return <Icon name="agent-claude" size={12} className={styles.claudeMark} label={tx("Claude is using this tab")} />;
   return null;
 }
 
@@ -84,6 +78,18 @@ function tabTip(tab: BrowserTab, tx: ReturnType<typeof useTx>): string {
           : tab.agent
             ? tx("Claude is using this tab")
             : "",
+    tab.asleep ? tx("Sleeping") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** What its marks say besides: read after the name, and shown in the tooltip. */
+function tabState(tab: BrowserTab, tx: ReturnType<typeof useTx>): string {
+  return [
+    tabTip(tab, tx),
+    !isBusy(tab) && (tab.error || tab.crashed) ? tx("The page didn't load") : "",
+    tab.changed ? tx("Changed while you were away") : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -109,7 +115,7 @@ function PinnedTab({ tab, selected }: { tab: BrowserTab; selected: boolean }) {
       role="tab"
       aria-selected={selected}
       aria-label={tabTip(tab, tx)}
-      title={tabTip(tab, tx)}
+      title={tabState(tab, tx)}
       className={clsx(styles.pin, selected && styles.pinSelected)}
       onClick={() => void executeAction("browser.selectTab", { tab: tab.key })}
       onContextMenu={(e) => tabMenu(e, tab)}
@@ -127,14 +133,23 @@ function PinnedTab({ tab, selected }: { tab: BrowserTab; selected: boolean }) {
 function OtherTab({ tab, icon }: { tab: BrowserTab; icon: boolean }) {
   const tx = useTx();
   const tip = tabTip(tab, tx);
+  // A tab's marks are no elements of their own to a screen reader: the tooltip says them after this name.
+  const name = [
+    isBusy(tab) ? tx("Loading") : "",
+    tabTitleOf(tab.key),
+    yours(tab) ? tx("Yours") : "",
+    tab.changed ? tx("Changed while you were away") : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className={clsx(styles.tab, icon && styles.tabIcon)} onContextMenu={(e) => tabMenu(e, tab)}>
       <button
         type="button"
         role="tab"
         aria-selected={false}
-        aria-label={icon ? tip : undefined}
-        title={tip}
+        aria-label={icon || tab.asleep ? tip : name}
+        title={tabState(tab, tx)}
         className={styles.tabButton}
         onClick={() => void executeAction("browser.selectTab", { tab: tab.key })}
         onAuxClick={(e) => e.button === 1 && void executeAction("browser.closeTab", { tab: tab.key })}
@@ -142,6 +157,8 @@ function OtherTab({ tab, icon }: { tab: BrowserTab; icon: boolean }) {
         <TabMark tab={tab} />
         {!icon && <span className={styles.tabTitle}>{tabTitleOf(tab.key)}</span>}
         {!icon && <ClaudeMark tab={tab} />}
+        {/* The mark a sleeping project has. The name of the tab says it. */}
+        {!icon && tab.asleep && <Icon name="moon" size={12} className={styles.mark} />}
         {tab.changed && <span className={styles.changed} role="img" aria-label={tx("Changed while you were away")} />}
       </button>
       {!icon && (
@@ -203,8 +220,11 @@ function ClaudeChip({ tab }: { tab: BrowserTab }) {
 function SelectedTab({ tab, only, narrow }: { tab: BrowserTab; only: boolean; narrow: boolean }) {
   const tx = useTx();
   const configs = useWebRunConfigs((s) => s.configs);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  // What was typed stays when the user goes elsewhere; once the page has moved on it no longer applies.
+  const draft = tab.draft && (writing || tab.draft.at === tab.url) ? tab.draft.text : null;
+  const setDraft = (text: string | null) => updateTab(tab.key, { draft: text === null ? null : { text, at: tab.url } });
   const badge = securityBadge(tab.url);
   const hint = tab.pinned
     ? tx("Pinned · other sites open in a new tab")
@@ -238,9 +258,9 @@ function SelectedTab({ tab, only, narrow }: { tab: BrowserTab; only: boolean; na
       {isBusy(tab) ? (
         <Spinner size={14} label={tx("Loading")} className={styles.mark} />
       ) : badge === "secure" ? (
-        <Icon name="lock" size={12} className={styles.markSecure} aria-label={tx("Secure connection")} />
+        <Icon name="lock" size={12} className={styles.markSecure} label={tx("Secure connection")} />
       ) : badge === "insecure" ? (
-        <Icon name="unlock" size={12} className={styles.mark} aria-label={tx("Not secure")} />
+        <Icon name="unlock" size={12} className={styles.mark} label={tx("Not secure")} />
       ) : (
         tab.url && <TabMark tab={tab} />
       )}
@@ -266,7 +286,11 @@ function SelectedTab({ tab, only, narrow }: { tab: BrowserTab; only: boolean; na
             setInvalid(false);
           }
         }}
-        onBlur={() => setDraft(null)}
+        onFocus={() => setWriting(true)}
+        onBlur={() => {
+          setWriting(false);
+          if (draft !== null) setDraft(draft.trim() && draft !== displayUrl(tab.url) ? draft : null);
+        }}
       />
       {badge === "devCert" && (
         <span className={styles.devCert} title={tx("The local development certificate")}>

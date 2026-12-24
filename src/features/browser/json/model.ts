@@ -14,7 +14,7 @@ export interface JsonNode {
   raw: string;
   /** The decoded value of a primitive. */
   value: string | number | boolean | null;
-  /** `$.farms[0].crops[1].code`. */
+  /** `$.dishes[0].crops[1].code`. */
   path: string;
   depth: number;
   children: JsonNode[];
@@ -524,7 +524,7 @@ export function nextPageUrl(url: string, paging: Paging): string | null {
 
 /**
  * The web address a string value names, for a link in the tree: an absolute `http(s)` URL, or a
- * path (`/api/v1/scopes/9b0d`) resolved against the document's own address.
+ * path (`/api/v1/orders/9b0d`) resolved against the document's own address.
  */
 export function linkTargetOf(value: string, base: string | null | undefined): string | null {
   if (value.length > 2048 || /\s/.test(value)) return null;

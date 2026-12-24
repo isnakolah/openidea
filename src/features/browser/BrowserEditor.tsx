@@ -155,11 +155,11 @@ export function BrowserEditor(_props: { input: EditorInput }) {
   const [placeholder, setPlaceholder] = useState<HTMLDivElement | null>(null);
   const [paneSize, setPaneSize] = useState<{ width: number; height: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const covered = useCovered(pane);
   const view = tab?.view ?? null;
   // Another view shows this page now; there is one of it.
   const elsewhere = useBrowser((s) => s.selected !== null && s.embedded === s.selected);
   const framed = elsewhere ? null : view;
+  const covered = useCovered(pane, framed);
   const hasPage = !!tab?.url && tab.url !== "about:blank";
   const overlay = !!tab?.stopped || !!tab?.crashed || (!!tab?.error && !tab.loading);
   // A JSON document shows in the JSON viewer, with the native page hidden behind it.
@@ -173,10 +173,18 @@ export function BrowserEditor(_props: { input: EditorInput }) {
     if (key === null) openTab();
   }, [key]);
 
-  // A tab's page opens when the tab is first shown (a restored tab is an address until then).
+  // A tab's page opens when the tab is first shown (a restored tab is an address until then), and
+  // again when it went to sleep meanwhile.
+  const asleep = !!tab?.asleep;
   useEffect(() => {
     if (key !== null && shown) void ensureView(key).catch(() => {});
-  }, [key, shown]);
+  }, [key, shown, asleep]);
+  const woke = !!tab?.woke;
+  useEffect(() => {
+    if (key !== null && !shown && woke) updateTab(key, { woke: false });
+    // Said while the user looked; coming back once more is no news.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on leaving, not when a hidden page wakes.
+  }, [shown]);
 
   // What changed in the tab on screen has been seen.
   const changed = !!tab?.changed;

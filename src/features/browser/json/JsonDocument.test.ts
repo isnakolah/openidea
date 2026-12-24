@@ -6,7 +6,7 @@ import { jsonDocumentOf } from "./JsonDocument";
 const doc = (patch: Partial<NetworkEntry>): NetworkEntry => ({
   id: 1,
   method: "GET",
-  url: "https://localhost:5500/api/v1/farms?page=1",
+  url: "https://localhost:5500/api/v1/dishes?page=1",
   status: 200,
   startedMs: 0,
   durationMs: 10,
@@ -23,7 +23,7 @@ const doc = (patch: Partial<NetworkEntry>): NetworkEntry => ({
 });
 
 const tab = (network: NetworkEntry[], patch: Partial<BrowserTab> = {}) =>
-  ({ url: "https://localhost:5500/api/v1/farms?page=1", loading: false, network, ...patch }) as BrowserTab;
+  ({ url: "https://localhost:5500/api/v1/dishes?page=1", loading: false, network, ...patch }) as BrowserTab;
 
 describe("jsonDocumentOf", () => {
   it("is the page's own JSON document load", () => {
