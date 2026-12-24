@@ -12,9 +12,9 @@ use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult, RequestId};
 use ide_factory::engine::mirror::MirroredTicket;
 use ide_factory::setup::{TicketFact, closes, refs, scrub, short};
-use ide_factory::{Mirror, MirrorKind, Setup, SetupFile, TaskState};
+use ide_factory::{MirrorKind, Setup, SetupFile, TaskState};
 use ide_github::{GhApiRequest, GhAvailability};
-use ide_jira::{JiraClient, JiraIssueSummary, JiraSite, is_issue_key};
+use ide_jira::{JiraClient, JiraSite, is_issue_key};
 use ide_workspace::workflow::{self, Workflow};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,13 +24,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 const PAGES: u32 = 5;
 const MOST_ADO_ITEMS: usize = 40;
-/// The two lists of the board (`mirror::read`), for a project that names no Jira site yet.
-const ASSIGNED: &str = "assignee = currentUser() ORDER BY updated DESC";
-const FOLLOWING: &str = "(watcher = currentUser() OR reporter = currentUser()) AND (assignee != currentUser() OR \
-                         assignee is EMPTY) AND statusCategory != Done AND updated >= -30d ORDER BY updated DESC";
-const MOST_JIRA: u32 = 200;
 /// The person's own open pull requests whose comments are read.
-const MOST_OWN_PULLS: usize = 20;
+pub(in crate::factory) const MOST_OWN_PULLS: usize = 20;
 
 /// How reading a tracker ended.
 #[derive(Debug, PartialEq)]
@@ -262,15 +257,16 @@ pub(super) async fn jira(
 /// The board's lists from the site of the person's settings, without the tickets of other work.
 async fn own_site(client: &JiraClient, keys: &[String], cancel: &CancellationToken) -> IdeResult<Read> {
     let projects: BTreeSet<&str> = keys.iter().filter_map(|k| project_of(k)).collect();
-    let assigned = ide_jira::api::search_commented(client, ASSIGNED, MOST_JIRA, cancel).await?;
+    let assigned = ide_jira::api::search_commented(client, mirror::ASSIGNED, mirror::MOST, cancel).await?;
     // As on the board, a site that refuses this one still shows the person's own.
-    let following = ide_jira::api::search_commented(client, FOLLOWING, MOST_JIRA, cancel).await.unwrap_or_default();
+    let following =
+        ide_jira::api::search_commented(client, mirror::FOLLOWING, mirror::MOST, cancel).await.unwrap_or_default();
     let mut tickets: Vec<TicketFact> = Vec::new();
     for (issues, kind) in [(assigned, MirrorKind::Assigned), (following, MirrorKind::Following)] {
         for issue in issues {
             let here = project_of(&issue.key).is_some_and(|p| projects.contains(p));
             if here && !tickets.iter().any(|t| t.label == issue.key) {
-                tickets.push(jira_ticket(&on_board(issue, kind)));
+                tickets.push(jira_ticket(&mirror::ticket(&issue, kind, None, &[])));
             }
         }
     }
@@ -337,29 +333,6 @@ async fn open_in_project(client: &JiraClient, project: &str, cancel: &Cancellati
     }
     let jql = format!("project = \"{project}\" AND statusCategory != Done");
     ide_jira::api::search(client, &jql, 0, 1, cancel).await.ok().map(|found| found.total)
-}
-
-/// An issue as the board has it before the project says what its statuses mean.
-fn on_board(issue: JiraIssueSummary, kind: MirrorKind) -> MirroredTicket {
-    let (status, category) = issue.status.map_or_else(|| ("Unknown".to_owned(), None), |s| (s.name, s.category));
-    MirroredTicket {
-        title: issue.summary,
-        url: issue.url,
-        state: mirror::column(&status, category.as_deref(), None),
-        mirror: Mirror {
-            kind,
-            key: issue.key,
-            status,
-            category,
-            issue_type: issue.issue_type,
-            assignee: issue.assignee,
-            updated: issue.updated,
-            pull_requests: Vec::new(),
-            comments: issue.comments,
-            gone: false,
-        },
-        last_comment: issue.last_comment.map(|c| (c.author, c.text)),
-    }
 }
 
 /// A ticket of the board as setup keeps it.
@@ -488,7 +461,7 @@ async fn own_pulls(
 }
 
 /// Open threads in which somebody else spoke last.
-fn unanswered(threads: &[AdoThread], me: &str) -> u32 {
+pub(in crate::factory) fn unanswered(threads: &[AdoThread], me: &str) -> u32 {
     let waits = |t: &&AdoThread| {
         let open = matches!(t.status, AdoThreadStatus::Active | AdoThreadStatus::Pending | AdoThreadStatus::Unknown);
         let last = t.comments.iter().rfind(|c| c.kind == AdoCommentKind::Text);
@@ -534,6 +507,7 @@ mod tests {
     use super::*;
     use crate::HostConfig;
     use ide_azure_devops::{AdoIdentity, AdoReviewer};
+    use ide_factory::Mirror;
     use serde_json::json;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 

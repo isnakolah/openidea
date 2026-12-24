@@ -813,6 +813,20 @@ fn card(title: &str, whose: &str) -> serde_json::Value {
     })
 }
 
+/// The person's Jira ticket CRT-733, which they work on.
+fn ticket() -> serde_json::Value {
+    let mut ticket = card("Refuse orders after closing", "you");
+    let more = json!({
+        "number": 2, "key": "CRT-733", "status": "In Progress", "assignee": "Ida Holm", "column": "building", "checks": [],
+        "sources": [{
+            "provider": "Jira", "label": "CRT-733", "url": "https://jira.example.test/browse/CRT-733",
+            "state": "In Progress", "pending": null
+        }]
+    });
+    ticket.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    ticket
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_team_without_a_card_is_not_started() {
     use ide_host::ops::factory as ops;
@@ -832,6 +846,9 @@ async fn a_team_without_a_card_is_not_started() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn undoing_the_start_leaves_the_project_as_it_was() {
     use ide_host::ops::factory as ops;
+    use ide_workspace::workflow;
+    // The board asks whether there is a sign-in for the ticket's site.
+    ide_ssh::secrets::testing::use_memory_store();
     let dir = tempfile::tempdir().unwrap();
     let shop = Shop::new(dir.path());
     std::fs::write(shop.hold(), "").unwrap();
@@ -843,10 +860,19 @@ async fn undoing_the_start_leaves_the_project_as_it_was() {
     let before = git(&shop.root, &["for-each-ref"]);
 
     let app = shop.host().await;
-    shop.review(&app, json!([card("write src/a.txt good", "team")]));
+    shop.review(&app, json!([card("write src/a.txt good", "team"), ticket()]));
     app.automations.start(&app);
     ops::factory_activate(&app, "main", 1).await.unwrap();
     let factory = app.factory.required(&app, "main").await.unwrap();
+    // The ticket is on the board as the person's, and the board knows where to read it again.
+    let theirs = factory.read(|s| s.tasks[&2].card.clone()).await.unwrap();
+    let mirror = theirs.mirror.expect("it stays with the person");
+    assert_eq!((mirror.kind, mirror.key.as_str()), (ide_factory::MirrorKind::Assigned, "CRT-733"));
+    assert_eq!((mirror.status.as_str(), mirror.assignee.as_deref()), ("In Progress", Some("Ida Holm")));
+    assert_eq!(theirs.state, TaskState::Building);
+    assert!(factory.read(|s| s.tasks[&1].card.mirror.is_none()).await.unwrap(), "the team has the other one");
+    let site = workflow::Workflow::load(&shop.root).unwrap().expect("the start wrote it").jira.unwrap();
+    assert_eq!((site.base_url.as_str(), site.project.as_str()), ("https://jira.example.test", "CRT"));
     let state = until(&shop, &factory, "the workspace", |s| s.tasks[&1].workspace.path.is_some()).await;
     drop(factory);
     let at = state.tasks[&1].workspace.path.clone().unwrap().0;
@@ -876,6 +902,7 @@ async fn undoing_the_start_leaves_the_project_as_it_was() {
     assert_eq!(std::fs::read_to_string(&plan).unwrap(), "# My plan\n");
     let left: Vec<_> = std::fs::read_dir(plan.parent().unwrap()).unwrap().map(|e| e.unwrap().file_name()).collect();
     assert_eq!(left, ["plan.md"]);
+    assert!(!shop.root.join(workflow::FILE).exists(), "the site goes with the start");
     let sessions = app.project("main").unwrap().agents.factory_members();
     assert!(sessions.iter().all(|t| t.status == ide_agent::AgentStatus::Archived));
     let setup = ops::factory_setup(&app, "main").await.unwrap().expect("what was found is kept");

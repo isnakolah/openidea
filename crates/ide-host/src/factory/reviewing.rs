@@ -307,7 +307,7 @@ fn check_out(
     }
     let workspace = Workspace {
         state: WorkspaceState::Ready,
-        path: Some(IpcPath(at.join(git::project_folder(root)?))),
+        path: Some(IpcPath(git::in_checkout(&at, &git::project_folder(root)?))),
         branch: Some(source.to_owned()),
         note,
         running: None,

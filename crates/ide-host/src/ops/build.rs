@@ -2316,12 +2316,16 @@ pub(crate) async fn build_order(
         let _ = on_event.send(BuildEvent::Progress { message: "Preparing build…".into(), fraction: None });
         let plan = if let Some(id) = cmake {
             launch_caches.push(cache.clone());
-            let configs = super::run::cmake_configs(&root, &settings, &config_dir)?;
-            match cmake_plan(&root, kind, &configs, &id, &settings) {
+            let plan = |configs: &[ide_run::RunConfig]| {
+                if !own {
+                    check_cmake_outputs(&root, configs, &id)?;
+                }
+                cmake_plan(&root, kind, configs, &id, &settings)
+            };
+            match plan(&super::run::cmake_configs(&root, &settings, &config_dir)?) {
                 Ok(plan) => plan,
                 Err(e) if e.kind == ide_core::error::ErrorKind::NotFound => {
-                    let configs = super::run::project_configs(&root, &settings, &config_dir)?;
-                    cmake_plan(&root, kind, &configs, &id, &settings)?
+                    plan(&super::run::project_configs(&root, &settings, &config_dir)?)?
                 }
                 Err(e) => return Err(e),
             }
@@ -2375,7 +2379,7 @@ pub(crate) async fn build_order(
                 Err(e) if e.kind == ide_core::error::ErrorKind::NotFound => {
                     let (ps, roots, jdk) = structure_inputs(&root, &settings, &detected);
                     if !own {
-                        check_outputs(&root, &ps)?;
+                        check_outputs(&root, &ps, &roots.javac_options)?;
                     }
                     let javac = || {
                         compile::structure_plan(
@@ -2518,6 +2522,10 @@ pub(super) fn worktree_scope(host: &Host, project: &Project, root: PathBuf) -> w
     for folder in std::iter::once(&mut structure.compiler_output).chain(modules).chain(artifacts) {
         *folder = worktree_output(&project.root, &root, folder);
     }
+    for profile in settings.cmake.profiles.iter_mut().flatten() {
+        profile.build_dir = worktree_output(&project.root, &root, &profile.build_dir);
+    }
+    settings.build.javac_options = worktree_javac_options(&project.root, &root, &settings.build.javac_options);
     workspace::Scope { cache: record::cache_of(host, &root), settings, root }
 }
 
@@ -2538,14 +2546,86 @@ fn worktree_output(project_root: &Path, root: &Path, configured: &str) -> String
     }
 }
 
-/// Refuses a build of the worktree `root` that would write outside it, through a link.
-fn check_outputs(root: &Path, ps: &ide_core::settings::ProjectStructureSettings) -> IdeResult<()> {
-    let own = ide_core::real_path::resolve_real(root);
+/// The options of javac that name a folder it writes to: classes, generated sources, C headers.
+const JAVAC_FOLDERS: [&str; 3] = ["-d", "-s", "-h"];
+
+/// The extra javac options `line` of the project as the worktree `root` uses them: with its own
+/// output folders, and without those that are outside the project.
+fn worktree_javac_options(project_root: &Path, root: &Path, line: &str) -> String {
+    let options = ide_run::import::split_args(line);
+    let mut kept = Vec::with_capacity(options.len());
+    let mut rest = options.iter();
+    while let Some(option) = rest.next() {
+        let folder = if JAVAC_FOLDERS.contains(&option.as_str()) { rest.next() } else { None };
+        let Some(folder) = folder else {
+            kept.push(option.clone());
+            continue;
+        };
+        let folder = worktree_output(project_root, root, folder);
+        if !folder.is_empty() {
+            kept.extend([option.clone(), folder]);
+        }
+    }
+    if kept == options {
+        return line.to_owned();
+    }
+    let quoted = kept.iter().map(|option| format!("'{}'", option.replace('\'', r"'\''")));
+    quoted.collect::<Vec<_>>().join(" ")
+}
+
+/// The output folders among `options` of javac, which runs in `root`, and in the argument files they name.
+fn javac_folders(root: &Path, options: &[String]) -> Vec<PathBuf> {
+    let read = |option: &String| {
+        let file = ide_core::project_roots::resolve(root, Path::new(option.strip_prefix('@')?));
+        std::fs::read_to_string(file).ok()
+    };
+    let named: Vec<_> = options.iter().filter_map(read).map(|text| ide_run::import::split_args(&text)).collect();
+    std::iter::once(options)
+        .chain(named.iter().map(Vec::as_slice))
+        .flat_map(|options| options.windows(2))
+        .filter(|pair| JAVAC_FOLDERS.contains(&pair[0].as_str()))
+        .map(|pair| PathBuf::from(&pair[1]))
+        .collect()
+}
+
+/// Refuses a CMake build of the worktree `root` that would write outside it: a preset, a saved
+/// configuration or an extra option names its build folder.
+fn check_cmake_outputs(root: &Path, configs: &[ide_run::RunConfig], id: &str) -> IdeResult<()> {
+    let param = |config: &ide_run::RunConfig, key: &str| config.extras.params.get(key).cloned();
+    let mut folders = Vec::new();
+    for config in ide_run::cmake_build_configs(configs, id)? {
+        let cwd = ide_core::project_roots::resolve(root, config.cwd.as_deref().unwrap_or(Path::new("")));
+        // A build preset takes the folder of the profile's configure step.
+        let profile = param(&config, "cmakeProfile");
+        let configured = configs.iter().filter(|c| {
+            c.id == config.id || (profile.is_some() && c.cwd == config.cwd && param(c, "cmakeProfile") == profile)
+        });
+        let named = config.args.iter().enumerate().filter_map(|(at, arg)| match arg.as_str() {
+            "-B" | "--build" => config.args.get(at + 1).filter(|value| !value.starts_with("--")).cloned(),
+            _ => arg.strip_prefix("-B").map(str::to_owned),
+        });
+        folders.extend(configured.filter_map(|c| param(c, "buildDir")).chain(named).map(|dir| cwd.join(dir)));
+    }
+    inside(root, folders)
+}
+
+/// Refuses a build of the worktree `root` that would write outside it, through a link or an
+/// argument file of javac.
+fn check_outputs(
+    root: &Path,
+    ps: &ide_core::settings::ProjectStructureSettings,
+    javac_options: &[String],
+) -> IdeResult<()> {
     let (main, tests) = compile::structure_outputs(root, ps);
     let artifacts = ps.artifacts.iter().map(|artifact| compile::artifact_output(root, artifact));
-    match [main, tests]
+    inside(root, [main, tests].into_iter().chain(artifacts).chain(javac_folders(root, javac_options)))
+}
+
+/// Refuses the output folders of a worktree that are not in it.
+fn inside(root: &Path, folders: impl IntoIterator<Item = PathBuf>) -> IdeResult<()> {
+    let own = ide_core::real_path::resolve_real(root);
+    match folders
         .into_iter()
-        .chain(artifacts)
         .find(|out| !ide_core::real_path::resolve_real(&ide_core::project_roots::resolve(root, out)).starts_with(&own))
     {
         Some(out) => Err(IdeError::invalid(format!(
@@ -3958,9 +4038,91 @@ mod worktree_output_tests {
         std::fs::create_dir_all(project.join("out")).unwrap();
         std::fs::create_dir_all(&root).unwrap();
         let structure = ide_core::settings::ProjectStructureSettings::default();
-        check_outputs(&root, &structure).unwrap();
+        check_outputs(&root, &structure, &[]).unwrap();
         std::os::unix::fs::symlink(project.join("out"), root.join("out")).unwrap();
-        assert!(check_outputs(&root, &structure).unwrap_err().message.contains("leads out of the worktree"));
+        assert!(check_outputs(&root, &structure, &[]).unwrap_err().message.contains("leads out of the worktree"));
+    }
+
+    #[test]
+    fn the_extra_javac_options_of_a_worktree_name_its_own_folders() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = ide_core::canonicalize(temp.path()).unwrap();
+        let (project, root) = (base.join("orders"), base.join("orders.worktrees/it's 49"));
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(&root).unwrap();
+        let text = |path: PathBuf| path.to_string_lossy().into_owned();
+        let options = |line: &str| ide_run::import::split_args(&worktree_javac_options(&project, &root, line));
+
+        // Nothing to map: as it was typed.
+        let plain = "-Xlint:all  -h build/headers";
+        assert_eq!(worktree_javac_options(&project, &root, plain), plain);
+        let line = format!(
+            "-Xlint:all -d '{}' -s \"{}\" -h '{}' -parameters",
+            text(project.join("out")),
+            text(project.join("gen src")),
+            text(base.join("shared")),
+        );
+        let (out, generated) = (text(root.join("out")), text(root.join("gen src")));
+        assert_eq!(options(&line), ["-Xlint:all", "-d", out.as_str(), "-s", generated.as_str(), "-parameters"]);
+
+        // What an argument file says is not rewritten.
+        let structure = ide_core::settings::ProjectStructureSettings::default();
+        let check = || check_outputs(&root, &structure, &["@javac.args".to_owned()]);
+        write(&root.join("javac.args"), "-h build/headers\n");
+        check().unwrap();
+        write(&root.join("javac.args"), &format!("-h '{}'\n", text(project.join("headers"))));
+        assert!(check().unwrap_err().message.contains("leads out of the worktree"));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_cmake_build_of_a_worktree_never_uses_the_projects_build_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = ide_core::canonicalize(temp.path()).unwrap();
+        let (root, worktree) = (base.join("orders"), base.join("orders.worktrees").join("49"));
+        write(&root.join("CMakeLists.txt"), "cmake_minimum_required(VERSION 3.16)\nproject(orders)\n");
+        git(&root, &["init", "-q"]);
+        git(&root, &["add", "."]);
+        git(&root, &["commit", "-q", "-m", "Orders"]);
+        git(&root, &["worktree", "add", "-q", "-b", "task-49", &worktree.to_string_lossy()]);
+        let host = Host::new(HostConfig::for_test(&base));
+        host.trust.decide(&root, true, false).unwrap();
+        let project = host.open_project("main", &root).unwrap();
+        let output = root.join("out");
+        let set = |key: &str, value| project.settings.set(SettingsScope::Project, key, value).unwrap();
+        let profile = |dir: &Path, args: &[&str]| json!([{ "name": "Debug", "buildDir": dir, "cmakeArgs": args }]);
+        let id = "cmake:profile:build";
+        let check = || {
+            let scope = worktree_scope(&host, &project, worktree.clone());
+            let configs = super::super::run::cmake_configs(&scope.root, &scope.settings, &base).unwrap();
+            let dir = configs.iter().find_map(|c| c.extras.params.get("buildDir").cloned()).unwrap();
+            check_cmake_outputs(&scope.root, &configs, id).map(|()| PathBuf::from(dir))
+        };
+
+        set("cmake.profiles", profile(&output, &[]));
+        assert_eq!(check().unwrap(), worktree.join("out"));
+        // Outside the project: the folder CMake builds get by default.
+        set("cmake.profiles", profile(&base.join("shared"), &[]));
+        assert_eq!(check().unwrap(), Path::new("cmake-build-debug"));
+
+        // An extra option names the project's folder: nothing is built, and nothing is written.
+        set("cmake.profiles", profile(Path::new(""), &["-B", &output.to_string_lossy()]));
+        let place = Some(worktree.clone());
+        let events = Channel::new(|_| {});
+        let built =
+            build_run(&host, "main", BuildKind::Build, None, Some(id.into()), place, RequestId::next(), vec![], events);
+        let refused = built.await.unwrap_err().message;
+        assert!(refused.contains("leads out of the worktree"), "{refused}");
+        assert!(!output.exists() && !worktree.join("cmake-build-debug").exists());
+
+        // So does a preset, whose build step names no folder at all.
+        let preset = json!({ "version": 3,
+            "configurePresets": [{ "name": "dev", "generator": "Ninja", "binaryDir": output }],
+            "buildPresets": [{ "name": "dev", "configurePreset": "dev" }] });
+        write(&worktree.join("CMakePresets.json"), &preset.to_string());
+        set("cmake.profiles", json!([]));
+        set("cmake.enabledPresets", json!(["dev"]));
+        assert!(check().unwrap_err().message.contains("leads out of the worktree"));
+        host.shutdown().await;
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

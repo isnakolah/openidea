@@ -806,7 +806,8 @@ mod tests {
             String::from_utf8_lossy(&out.stdout).trim().to_owned()
         }
 
-        fn session(workbench: bool) -> ide_agent::McpCallerSession {
+        /// The agent's session, which works in the project's folder `cwd`.
+        fn session(cwd: &Path) -> ide_agent::McpCallerSession {
             ide_agent::McpCallerSession {
                 is_automation_session: false,
                 task_automation_id: None,
@@ -816,8 +817,8 @@ mod tests {
                 title: "Fix".into(),
                 provider: "Claude Code".into(),
                 branch: None,
-                cwd: Path::new("/").into(),
-                workbench,
+                cwd: cwd.into(),
+                workbench: true,
                 factory: false,
             }
         }
@@ -906,12 +907,13 @@ mod tests {
             }
 
             fn call(&self, tool: &str, args: Value) -> Call {
+                let project = self.host.project("main").unwrap();
                 Call {
                     client: "claude-code".into(),
-                    caller_session: Some(session(true)),
+                    caller_session: Some(session(&project.root)),
                     tool: tool.into(),
                     host: self.host.clone(),
-                    project: self.host.project("main").unwrap(),
+                    project,
                     window: "main".into(),
                     args,
                     cancel: CancellationToken::new(),

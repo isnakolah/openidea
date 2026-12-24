@@ -23,6 +23,8 @@ use std::sync::Arc;
 
 /// Files compared one by one to see that one was renamed.
 const COMPARED: usize = 200;
+/// The end of a refusal that comes after a commit was made. [`ended`] knows whether it is true.
+const NOTHING: &str = " Nothing was committed.";
 
 /// The sentence is for people; the page goes by `why`.
 fn refused(why: CommitRefusal, file: Option<&str>, message: impl Into<String>) -> IdeError {
@@ -229,10 +231,7 @@ pub async fn create(
         project.require_trust()?;
         let cancel = cancel.clone();
         blocking(move || {
-            let on = |r: &Repo| {
-                r.head().is_ok_and(|(b, h)| b.as_ref() == Some(&plan.branch) && h.as_ref() == Some(&plan.head))
-            };
-            let root = repo_where(&project, on)?.ok_or_else(stale)?;
+            let root = repo_where(&project, |r| is_at(r, &plan))?.ok_or_else(stale)?;
             let _held = project.lsp.hold_watched_files();
             let encoding = |path: &Path| project.vcs_encoding(path, None);
             project.with_repo_recorded(Some(&root), None, |repo| create_in(repo, &plan, &encoding, &cancel))
@@ -244,8 +243,17 @@ pub async fn create(
 
 fn repo_where(project: &Project, is: impl Fn(&Repo) -> bool) -> IdeResult<Option<PathBuf>> {
     let repos = project.known_repos();
-    let mut found = repos.all().iter().filter(|r| is(r));
-    let first = found.next().map(|r| r.root().to_path_buf());
+    Ok(only(repos.all().iter().map(|r| &**r), is)?.map(|r| r.root().to_path_buf()))
+}
+
+fn is_at(repo: &Repo, plan: &OwnCommitPlan) -> bool {
+    repo.head().is_ok_and(|(b, h)| b.as_ref() == Some(&plan.branch) && h.as_ref() == Some(&plan.head))
+}
+
+/// The one repository that `is` it. A plan does not say in which it was made.
+fn only<'a>(repos: impl Iterator<Item = &'a Repo>, is: impl Fn(&Repo) -> bool) -> IdeResult<Option<&'a Repo>> {
+    let mut found = repos.filter(|r| is(r));
+    let first = found.next();
     if found.next().is_some() {
         let message = "Two repositories of this project are at the same commit. Commit by hand here.";
         return Err(refused(CommitRefusal::TwoRepositories, None, message));
@@ -296,8 +304,7 @@ fn create_in(
     let done =
         plan.commits.iter().try_for_each(|c| commit_one(repo, &top, plan, c, &no_secret, encoding, cancel, &mut made));
     if let Err(e) = done {
-        take_back(repo, &top, &made, index.as_deref())?;
-        return Err(e);
+        return Err(ended(e, take_back(repo, &top, plan, &made, index.as_deref())));
     }
     Ok(OwnCommitDone { branch: plan.branch.clone(), commits: made, note: None })
 }
@@ -356,9 +363,17 @@ fn commit_one(
     // It may have been made although something after it went wrong.
     let head = git::head(top)?;
     if head != before {
-        made.push(head.clone());
+        // A hook can have made one more.
+        let new = git::text(top, &["rev-list", "--first-parent", "--reverse", &head, "--not", &before])?;
+        made.extend(new.lines().map(str::to_owned));
     }
     done?;
+    if !secrets::scan("message", &git::text(top, &["log", "--format=%B", &head, "--not", &before])?).is_empty() {
+        // Not by its reason: the page would ask for another message, and this one was good.
+        return Err(IdeError::invalid(format!(
+            "The message of a commit got a secret while it was committed.{NOTHING}"
+        )));
+    }
     // A hook may have changed what goes in.
     for d in git::differences(top, &["--no-renames", &before, &head, "--"], None)? {
         let read = |entry: &git::Entry| -> IdeResult<Option<Vec<u8>>> {
@@ -367,22 +382,68 @@ fn commit_one(
         };
         let Some(new) = read(&d.new)? else { continue };
         if !snapshot::new_secrets(&d.path, read(&d.old)?.as_deref(), &new, said_of(no_secret, &d.path)).is_empty() {
-            let message = format!("{} got a secret while it was committed. Nothing was committed.", d.path);
+            let message = format!("{} got a secret while it was committed.{NOTHING}", d.path);
             return Err(refused(CommitRefusal::SecretAdded, Some(&d.path), message));
         }
     }
     Ok(())
 }
 
-/// The commits so far are gone, and what was staged is staged as before.
-fn take_back(repo: &Repo, top: &Path, made: &[String], index: Option<&[u8]>) -> IdeResult<()> {
+/// What is left of a try that failed.
+struct Rest {
+    /// Commits that could not be taken back.
+    commits: usize,
+    /// What was staged is staged as before.
+    staged: bool,
+}
+
+/// Takes back the commits so far and stages what was staged before. One that fails does not keep the
+/// other from being tried.
+fn take_back(repo: &Repo, top: &Path, plan: &OwnCommitPlan, made: &[String], index: Option<&[u8]>) -> Rest {
+    let mut commits = made.len();
     for commit in made.iter().rev() {
-        repo.undo_commit(commit)?;
+        if let Err(e) = repo.undo_commit(commit) {
+            tracing::warn!("taking back a commit: {}", secrets::mask(&e.message));
+            break;
+        }
+        commits -= 1;
     }
-    if let Some(index) = index {
+    let stage = || -> IdeResult<()> {
+        let Some(index) = index else { return Ok(()) };
         folder::put_index(top, index)?;
+        if commits == 0 {
+            return Ok(());
+        }
+        // Of a file in a commit that stays, the old entry would stage taking the change back again.
+        let stay = git::differences(top, &["--no-renames", &plan.head, "HEAD", "--"], None)?;
+        for some in stay.chunks(COMPARED) {
+            let mut args = vec!["--literal-pathspecs", "reset", "-q", "--"];
+            args.extend(some.iter().map(|d| d.path.as_str()));
+            git::text(top, &args)?;
+        }
+        Ok(())
+    };
+    let staged = stage().map_err(|e| tracing::warn!("staging again: {}", secrets::mask(&e.message))).is_ok();
+    Rest { commits, staged }
+}
+
+/// Why it failed, and what is left of it.
+fn ended(e: IdeError, rest: Rest) -> IdeError {
+    if rest.commits == 0 && rest.staged {
+        return e;
     }
-    Ok(())
+    let commits = match rest.commits {
+        0 => None,
+        1 => Some("1 commit stays on the branch.".to_owned()),
+        n => Some(format!("{n} commits stay on the branch.")),
+    };
+    let staged = (!rest.staged).then(|| "What was staged before could not be staged again.".to_owned());
+    let said: Vec<String> = commits.into_iter().chain(staged).collect();
+    // Nobody may take it for a try that left nothing behind: not by its reason, nor as one they stopped.
+    let kind = if e.kind == ErrorKind::Cancelled { ErrorKind::Unavailable } else { e.kind };
+    let why = e.message.trim_end();
+    let why = if rest.commits > 0 { why.strip_suffix(NOTHING).unwrap_or(why) } else { why };
+    IdeError::new(kind, format!("{why}\n{}", said.join(" ")))
 }
 
 /// Takes back commits [`create`] made, given oldest first. The files stay as they are.
@@ -473,6 +534,8 @@ mod tests {
 
     fn make(top: &Path, plan: &OwnCommitPlan) -> IdeResult<OwnCommitDone> {
         let repo = Repo::discover(top)?.unwrap();
+        // As a trusted project has it. Without this Git runs no hook at all.
+        repo.set_execution_allowed(true);
         let encoding = |_: &Path| -> IdeResult<ide_vcs::TextEncoding> { Ok(encoding_rs::UTF_8.into()) };
         create_in(&repo, plan, &encoding, &CancellationToken::new())
     }
@@ -748,9 +811,118 @@ mod tests {
             make(&top, &plan).unwrap_err();
             assert_eq!(git_in(&top, &["rev-parse", "HEAD"]), plan.head);
         }
+        // As in the Commit window, only the hooks that can refuse are left out.
+        super::super::tests::hook(&top.join(".git/hooks"), "post-commit", "echo ran >> .git/after");
         plan.run_hooks = Some(false);
         assert_eq!(make(&top, &plan).unwrap().commits.len(), 2);
         assert_eq!(git_in(&top, &["status", "--porcelain"]), "");
+        assert_eq!(std::fs::read_to_string(top.join(".git/after")).unwrap(), "ran\nran\n");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn every_hook_runs_once_for_each_commit() {
+        let (_dir, top) = checkout();
+        write(&top, "src/order.ts", "ONE\n");
+        write(&top, "src/menu.ts", "salad\n");
+        let plan = planned(&top, &["src/order.ts", "src/menu.ts"], &[TWO]).await.unwrap();
+        let names = ["pre-commit", "commit-msg", "post-commit"];
+        for name in names {
+            super::super::tests::hook(&top.join(".git/hooks"), name, &format!("echo {name} >> .git/after"));
+        }
+        make(&top, &plan).unwrap();
+        let ran = std::fs::read_to_string(top.join(".git/after")).unwrap();
+        assert_eq!(ran.lines().collect::<Vec<_>>(), [names, names].concat());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_hook_cannot_add_a_secret_to_a_message() {
+        let (_dir, top) = checkout();
+        write(&top, "src/order.ts", "ONE\n");
+        write(&top, "src/menu.ts", "salad\n");
+        let plan = planned(&top, &["src/order.ts", "src/menu.ts"], &[TWO]).await.unwrap();
+        let add = format!("echo '{}' >> \"$1\"", line_with(&fake_key()).trim());
+        super::super::tests::hook(&top.join(".git/hooks"), "commit-msg", &add);
+        let error = told(make(&top, &plan).unwrap_err());
+        assert_eq!(
+            error.message,
+            "The message of a commit got a secret while it was committed. Nothing was committed."
+        );
+        assert!(error.data.is_none());
+        assert!(!serde_json::to_string(&error).unwrap().contains(&fake_key()));
+        assert_eq!(git_in(&top, &["rev-parse", "HEAD"]), plan.head);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_commit_that_cannot_be_taken_back_is_told_with_the_reason_of_the_failure() {
+        let (_dir, top) = checkout();
+        for (path, text) in [("src/order.ts", "ONE\n"), ("src/menu.ts", "salad\n"), ("src/card.ts", "cash\n")] {
+            write(&top, path, text);
+        }
+        write(&top, "notes.txt", "mine\n");
+        git_in(&top, &["add", "notes.txt"]);
+        let three = r#"{ "commits": [
+            { "subject": "Count the orders", "files": ["src/order.ts"] },
+            { "subject": "Offer a salad", "files": ["src/menu.ts"] },
+            { "subject": "Take cash", "files": ["src/card.ts"] } ] }"#;
+        let plan = planned(&top, &["src/order.ts", "src/menu.ts", "src/card.ts"], &[three]).await.unwrap();
+        assert_eq!(plan.commits.len(), 3);
+        let hooks = top.join(".git/hooks");
+        let refuse = "if grep -q cash \"$1\"; then echo 'No cash today'; exit 1; fi";
+        super::super::tests::hook(&hooks, "commit-msg", refuse);
+        // The last commit goes back, and the one before it can't.
+        let stay = format!(
+            "[ \"$1\" = prepared ] || exit 0\nwhile read old new ref; do [ \"$new\" != {} ] || exit 1; done\nexit 0",
+            plan.head
+        );
+        super::super::tests::hook(&hooks, "reference-transaction", &stay);
+
+        let error = told(make(&top, &plan).unwrap_err());
+        assert!(error.message.contains("No cash today"), "{error}");
+        assert!(error.message.ends_with("\n1 commit stays on the branch."), "{error}");
+        assert!(error.data.is_none());
+        assert_eq!(git_in(&top, &["log", "--format=%s"]), "Count the orders\nStart the orders");
+        assert_eq!(git_in(&top, &["diff", "--cached", "--name-only"]), "notes.txt", "it is staged as before");
+        assert_eq!(std::fs::read_to_string(top.join("src/menu.ts")).unwrap(), "salad\n");
+    }
+
+    #[test]
+    fn what_is_left_of_a_try_is_said() {
+        let message = format!("src/order.ts got a secret.{NOTHING}");
+        let secret = || refused(CommitRefusal::SecretAdded, Some("src/order.ts"), message.clone());
+        let none = ended(secret(), Rest { commits: 0, staged: true });
+        assert_eq!(none.message, "src/order.ts got a secret. Nothing was committed.");
+        assert_eq!(why(&none).0, CommitRefusal::SecretAdded);
+        let some = ended(secret(), Rest { commits: 2, staged: true });
+        assert_eq!(some.message, "src/order.ts got a secret.\n2 commits stay on the branch.");
+        assert!(some.data.is_none(), "the page has no sentence of its own for this");
+        let stopped = ended(IdeError::cancelled(), Rest { commits: 0, staged: false });
+        assert_ne!(stopped.kind, ErrorKind::Cancelled);
+        assert!(stopped.message.ends_with("\nWhat was staged before could not be staged again."));
+        assert_eq!(ended(IdeError::cancelled(), Rest { commits: 0, staged: true }).kind, ErrorKind::Cancelled);
+    }
+
+    #[tokio::test]
+    async fn two_repositories_at_the_same_commit_are_refused() {
+        let (_dir, top) = checkout();
+        write(&top, "src/order.ts", "ONE\n");
+        let plan = planned(&top, &["src/order.ts"], &[]).await.unwrap();
+        let place = tempfile::tempdir().unwrap();
+        let other = ide_core::canonicalize(place.path()).unwrap().join("orders");
+        git_in(&top, &["clone", "-q", ".", other.to_str().unwrap()]);
+        let repos = [&top, &other].map(|at| Repo::discover(at).unwrap().unwrap());
+        let find = || only(repos.iter(), |r| is_at(r, &plan));
+
+        let error = find().map(|r| r.map(|r| r.root().to_path_buf())).unwrap_err();
+        assert_eq!((error.kind, why(&error)), (ErrorKind::InvalidInput, (CommitRefusal::TwoRepositories, None)));
+
+        // On another branch it is another place, also at the same commit.
+        git_in(&other, &["switch", "-q", "-c", "late-orders"]);
+        assert_eq!(find().unwrap().map(Repo::root), Some(repos[0].root()));
+        git_in(&top, &["switch", "-q", "-c", "early-orders"]);
+        assert!(find().unwrap().is_none());
     }
 
     #[tokio::test]

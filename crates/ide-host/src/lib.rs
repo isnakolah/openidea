@@ -539,12 +539,22 @@ impl Host {
             return Err(IdeError::invalid("expected a retained project"));
         }
         let Ok(project) = self.project(holder) else { return Ok(()) };
-        self.blocking(move || {
-            for doc in project.documents.open_documents() {
-                if project.documents.is_dirty(doc)? {
-                    project.documents.autosave(doc)?;
+        let at = project.clone();
+        let saved = self
+            .blocking(move || {
+                let mut saved = Vec::new();
+                for doc in project.documents.open_documents() {
+                    let files = ops::doc::unsaved(&project, &[doc]);
+                    if project.documents.is_dirty(doc)? && project.documents.autosave(doc)? {
+                        saved.extend(files);
+                    }
                 }
-            }
+                Ok(saved)
+            })
+            .await?;
+        self.factory.person_saved(&at, saved).await;
+        let project = at;
+        self.blocking(move || {
             if project.documents.has_unsaved_changes() {
                 return Err(IdeError::unavailable(format!("{} has unsaved changes", project.root.display())));
             }

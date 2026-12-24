@@ -16,6 +16,8 @@ mod tests;
 mod trackers;
 pub(crate) mod trying;
 
+pub(super) use trackers::{MOST_OWN_PULLS, unanswered};
+
 use super::made::{self, Made, MadeSite};
 use super::resources::Places;
 use super::{blocking, git};
@@ -30,8 +32,9 @@ use ide_factory::setup::{
     is_secret_file, source, ticket_changes, understand, understanding_prompt,
 };
 use ide_factory::{
-    BriefLine, ExternalMode, Factory, FactoryHost, FactoryKind, FactoryPaths, FactorySnapshot, FollowedFile, HostKind,
-    Message, MessageKind, Setup, SetupCommand, SetupEdit, SetupFile, SetupStart, SkillSource, Source, SourceState,
+    BriefLine, ExternalMode, Factory, FactoryHost, FactoryKind, FactoryPaths, FactorySnapshot, FollowedFile, GitState,
+    HostKind, Message, MessageKind, Setup, SetupCommand, SetupEdit, SetupFile, SetupStart, SkillSource, Source,
+    SourceState,
 };
 use ide_workspace::workflow;
 use parking_lot::Mutex;
@@ -71,6 +74,8 @@ struct Open {
     files: fn(&Path, &Setup) -> Vec<SetupFile>,
     review: Mutex<Option<Review>>,
     reading: Mutex<Option<CancellationToken>>,
+    /// Held while a reading is begun: a second start then finds the first one's.
+    starting: tokio::sync::Mutex<()>,
     /// Stops the build and the tests that run on their own, not as part of a reading.
     trying: Mutex<CancellationToken>,
     /// Held while the copy of the project is there: there is one at a time.
@@ -121,6 +126,7 @@ impl Open {
             kinds,
             files: discovery.files,
             reading: Mutex::new(None),
+            starting: tokio::sync::Mutex::default(),
             trying: Mutex::default(),
             copy: tokio::sync::Mutex::default(),
             answering: Mutex::default(),
@@ -307,12 +313,32 @@ pub fn of_project(host: &Host, root: &Path) -> FactoryHost {
     }
 }
 
-/// What the project itself says may have changed since a review was left, so it is read again.
-/// Slow and paid sources keep what they gave, and what the person left out stays out.
-fn read_again(sources: &mut [Source], now_ms: f64) {
-    const OWN: [&str; 5] = [source::COMMITS, source::WORKTREES, source::DOCS, source::CHECKS, source::NOTES];
-    for s in sources.iter_mut().filter(|s| s.state == SourceState::Done && OWN.contains(&s.id.as_str())) {
-        if s.last_ms.is_none_or(|read| now_ms - read > FRESH_MS) {
+/// What the project and its trackers say may have changed since a review was left, so it is read
+/// again. What could not be used then (no tracker, no Git, no agent) may be there now. The
+/// conversations and the agent's answer stay as they are, and what the person left out stays out.
+fn read_again(sources: &mut [Source], external: ExternalMode, now_ms: f64) {
+    const CHANGES: [&str; 8] = [
+        source::COMMITS,
+        source::WORKTREES,
+        source::DOCS,
+        source::CHECKS,
+        source::NOTES,
+        source::GITHUB,
+        source::JIRA,
+        source::AZURE,
+    ];
+    if external != ExternalMode::None {
+        return;
+    }
+    for s in sources {
+        let again = match s.state {
+            SourceState::Done => {
+                CHANGES.contains(&s.id.as_str()) && s.last_ms.is_none_or(|read| now_ms - read > FRESH_MS)
+            }
+            SourceState::Skipped => s.detail != LEFT_OUT,
+            _ => false,
+        };
+        if again {
             s.state = SourceState::Waiting;
         }
     }
@@ -347,8 +373,18 @@ impl Discovery {
         start: SetupStart,
     ) -> IdeResult<Setup> {
         let project = host.project(window)?;
+        let elsewhere = start.host.as_deref().map(str::trim).filter(|h| !h.is_empty() && *h != this_host(host).name);
+        if let Some(name) = elsewhere {
+            return Err(IdeError::unavailable(format!(
+                "The factory lives where the project is. Open the project on {name} to set it up there."
+            )));
+        }
         let machine = machine(host, window).await;
         let open = self.open(paths)?;
+        let _one = open.starting.lock().await;
+        if open.reading.lock().as_ref().is_some_and(|reading| reading.is_cancelled()) {
+            look::until_free(|| open.reading.lock().is_some()).await?;
+        }
         if open.reading.lock().is_some()
             && let Some(setup) = open.setup()
         {
@@ -376,7 +412,7 @@ impl Discovery {
             r.setup.reading = r.setup.external == ExternalMode::None && (r.setup.idea.is_none() || asks);
             r.setup.stopped = false;
             if goes_on {
-                read_again(&mut r.setup.sources, now_ms());
+                read_again(&mut r.setup.sources, r.setup.external, now_ms());
             }
             r.conclude(rules);
             talk::write(r);
@@ -386,7 +422,7 @@ impl Discovery {
         if setup.reading {
             let cancel = CancellationToken::new();
             *open.reading.lock() = Some(cancel.clone());
-            let (host, window) = (host.clone(), window.to_owned());
+            let (host, window, open) = (host.clone(), window.to_owned(), open.clone());
             let sink = project.sink.clone();
             super::spawn(&host.runtime.clone(), async move {
                 let ended = read(&host, &window, &project, &open, &cancel).await;
@@ -431,9 +467,21 @@ impl Discovery {
         open.setup().ok_or_else(|| IdeError::not_found("No setup is open for this project"))
     }
 
-    /// Stops reading, building and testing. What was read stays for the next time.
+    /// Stops reading, building and testing. What was read stays for the next time. The review says
+    /// so at once; what was under way may take a moment to end.
     pub fn cancel(&self, paths: &FactoryPaths) -> IdeResult<()> {
-        self.open(paths)?.stop();
+        let open = self.open(paths)?;
+        open.stop();
+        open.show(|r| {
+            // One that has just ended is whole.
+            if r.setup.reading {
+                r.setup.reading = false;
+                r.setup.stopped = r.setup.idea.is_none();
+                r.setup.progress = None;
+                r.setup.share = None;
+                talk::write(r);
+            }
+        });
         Ok(())
     }
 
@@ -467,10 +515,15 @@ impl Discovery {
             review.acceptable(revision)?;
             review.clone()
         };
+        // An idea gets its repository from the start itself.
+        if review.setup.idea.is_none() {
+            let root = paths.root.clone();
+            host.blocking(move || can_be_copied(&root)).await?;
+        }
         // From here on the team builds and answers.
         open.stop();
         // The copy and the folder made for it are gone before the start notes what is there. One that
-        // takes longer doesn't hold up the start.
+        // takes longer doesn't hold up the start, which then takes over the folder ([`note_start`]).
         let _copy = tokio::time::timeout(look::STOPPING, open.copy.lock()).await.ok();
         nothing_goes_on(&mut review);
         if review.setup.idea.is_some() {
@@ -786,17 +839,33 @@ impl Open {
             for s in r.setup.sources.iter_mut().filter(|s| s.state == SourceState::Reading) {
                 s.state = SourceState::Waiting;
             }
-            if let Err(e) = ended {
-                // Half of it is no plan to start from.
-                r.setup.stopped = r.setup.idea.is_none();
-                if e.kind != ErrorKind::Cancelled {
-                    r.setup.error = Some(e.message);
+            match ended {
+                // Also when the person stopped it too late.
+                Ok(()) => r.setup.stopped = false,
+                Err(e) => {
+                    // Half of it is no plan to start from.
+                    r.setup.stopped = r.setup.idea.is_none();
+                    if e.kind != ErrorKind::Cancelled {
+                        r.setup.error = Some(e.message);
+                    }
                 }
             }
             r.conclude(rules);
             talk::write(r);
             Ok(())
         })
+    }
+}
+
+/// Every task begins with a copy of a commit, so without one the team could not begin.
+fn can_be_copied(root: &Path) -> IdeResult<()> {
+    let commit = history::main_branch(root, None, &CancellationToken::new())?.is_some();
+    match look::git_state(root, commit) {
+        GitState::Ready => Ok(()),
+        GitState::NoRepository => {
+            Err(IdeError::unavailable("The project is not in Git yet. Create a repository first."))
+        }
+        GitState::NoCommit => Err(IdeError::unavailable("Nothing is committed yet. Make the first commit first.")),
     }
 }
 
@@ -888,6 +957,10 @@ fn note_start(places: &Places, site: Option<MadeSite>) -> IdeResult<Held> {
     std::fs::create_dir_all(&places.data)?;
     let held = note_site(&places.data, site)?;
     made::begin(places)?;
+    // The setup's copy that is still there made the folder of the copies: it goes with an undo.
+    if trying::made_folder(&places.data) {
+        write_list(&places.data, &Made { folder: true, ..made::read(&places.data)? })?;
+    }
     Ok(held)
 }
 
@@ -903,13 +976,16 @@ fn note_site(data: &Path, site: Option<MadeSite>) -> IdeResult<Held> {
     let waits = site.is_some();
     if waits || held.list.is_some() {
         // The start begins a new list, whatever an earlier factory left.
-        let made = Made { site, ..made::read(data).unwrap_or_default() };
-        let text = serde_json::to_vec_pretty(&made).map_err(|e| IdeError::internal(e.to_string()))?;
         std::fs::create_dir_all(data)?;
-        ide_vfs::write_atomic_private(&list, &text)?;
+        write_list(data, &Made { site, ..made::read(data).unwrap_or_default() })?;
     }
     site_waits(data, waits)?;
     Ok(held)
+}
+
+fn write_list(data: &Path, made: &Made) -> IdeResult<()> {
+    let text = serde_json::to_vec_pretty(made).map_err(|e| IdeError::internal(e.to_string()))?;
+    ide_vfs::write_atomic_private(&data.join(made::FILE), &text).map(drop)
 }
 
 fn put_back(data: &Path, held: Held) -> IdeResult<()> {
@@ -1258,7 +1334,7 @@ async fn understanding(project: &Arc<Project>, open: &Arc<Open>, cancel: &Cancel
         Err(e) if e.kind == ErrorKind::Cancelled => Err(e),
         Err(e) => open.end(
             source::AGENT,
-            // A failure is tried again with the next start; a missing agent is not.
+            // Both are tried again with the next start.
             if e.kind == ErrorKind::NotFound { SourceState::Skipped } else { SourceState::Failed },
             format!(
                 "{}. {}",

@@ -172,7 +172,7 @@ let a defect be. What somebody only read in the code and nobody ran into is an e
 how the person starts the product. The factory then has the whole product tried by itself and gives it to the person to try. \
 Add no task for that, and don't tell the person it is ready: they are told.
 - When the work taught something the next one should know, keep it with board_lead remember: one sentence, and where it applies. \
-Forget what turned out wrong. Answer what a look back proposes with answerProposal.
+Forget what turned out wrong. What a look back proposes waits in Health for the person: carry out none of it before they approve it.
 - What the person wants from now on (“always”, “never”, “keep it shorter”) is a rule, and only they put it in effect: propose it \
 with board_rule, never with remember. A question about a rule gets an answer and no proposal. Then tell them in one sentence what you \
 wrote and that it waits in Health.
@@ -524,6 +524,56 @@ pub(super) fn numbered(state: &State, id: u32) -> String {
         Some(key) => format!("#{id} {key}"),
         None => format!("#{id}"),
     }
+}
+
+/// `text` for a notice outside the windows: `#52` of a task with a ticket is said by the key, as the
+/// windows say it.
+pub(super) fn with_keys(state: &State, text: &str) -> String {
+    // Then it is the number of another tracker.
+    const FOREIGN: [&str; 6] = ["pr ", "pull request ", "merge request ", "issue ", "github ", "gitlab "];
+    let is_word = |c: char| c.is_alphanumeric() || c == '_' || c == '/';
+    let (mut out, mut rest) = (String::with_capacity(text.len()), text);
+    while let Some(at) = rest.find('#') {
+        out.push_str(&rest[..at]);
+        let digits = rest[at + 1..].bytes().take_while(u8::is_ascii_digit).count();
+        let (number, after) = rest[at..].split_at(1 + digits);
+        let said = out.to_ascii_lowercase();
+        let other = out.ends_with(|c: char| is_word(c) || "#&-".contains(c))
+            || after.starts_with(is_word)
+            || FOREIGN.iter().any(|word| said.ends_with(word));
+        let known =
+            number[1..].parse::<u32>().ok().filter(|_| !other).and_then(|id| state.tasks.get(&id)).and_then(key);
+        rest = after;
+        let Some(key) = known else {
+            out.push_str(number);
+            continue;
+        };
+        // "CRT-733 #52" and "#52 CRT-733" have it already.
+        if out.ends_with(&format!("{key} ")) {
+            out.pop();
+            continue;
+        }
+        out.push_str(key);
+        let ends = |end: &&str| !end.starts_with(|c: char| is_word(c) || c == '-');
+        for again in [format!(" ({key})"), format!(" {key}")] {
+            if let Some(end) = after.strip_prefix(&again).filter(ends) {
+                rest = end;
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// What the agent session of a task is called: by its ticket, else by its number.
+pub(super) fn session_title(record: &TaskRecord) -> String {
+    let title = record.card.title.trim();
+    let Some(key) = key(record) else { return format!("#{} {title}", record.card.id) };
+    // Many a title begins with the key: "CRT-733: Refuse late orders".
+    let rest = title.strip_prefix(key).filter(|rest| !rest.starts_with(|c: char| c.is_alphanumeric() || c == '-'));
+    let rest = rest.map_or(title, |rest| rest.trim_start_matches([':', '-', '–', '—', ' ']));
+    format!("{key} {rest}").trim_end().to_owned()
 }
 
 /// The tasks each ticket stands for: those of the team that are for it, else the ticket on the
@@ -918,6 +968,30 @@ pub fn marker(id: &str) -> String {
 mod tests {
     use super::*;
     use ide_factory::{Actor, Change, FactoryAction, LandingMode, RuleGroup, TalkQuote, Ticket};
+
+    #[test]
+    fn a_task_with_a_ticket_is_called_by_its_key() {
+        let mut state = State::new("p", "Orders", "web");
+        for (id, title) in [(5, "Round the bill"), (52, "CRT-733: Refuse late orders"), (53, "CRT-7330 is not it")] {
+            let mut record = TaskRecord::new(id, title, 0.0);
+            let key = "CRT-733".to_owned();
+            record.ticket = (id != 5).then(|| Ticket { key, title: title.into(), kind: None, url: None });
+            state.tasks.insert(id, record);
+        }
+        for (text, said) in [
+            ("#52 waits for you", "CRT-733 waits for you"),
+            ("Merge #52, then #5 and #9.", "Merge CRT-733, then #5 and #9."),
+            ("#52 CRT-733 is done (#52)", "CRT-733 is done (CRT-733)"),
+            ("CRT-733 #52: which clock?", "CRT-733: which clock?"),
+            ("#52 (CRT-733) and #52 CRT-7330", "CRT-733 and CRT-733 CRT-7330"),
+            ("Pull request #52, a#52, #52a, ##52, # and #", "Pull request #52, a#52, #52a, ##52, # and #"),
+            ("Größe #52", "Größe CRT-733"),
+        ] {
+            assert_eq!(with_keys(&state, text), said);
+        }
+        let titles = [5, 52, 53].map(|id| session_title(&state.tasks[&id]));
+        assert_eq!(titles, ["#5 Round the bill", "CRT-733 Refuse late orders", "CRT-733 CRT-7330 is not it"]);
+    }
 
     #[test]
     fn work_that_goes_out_by_pull_request_says_so_and_nothing_else_changes() {

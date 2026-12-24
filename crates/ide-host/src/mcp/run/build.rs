@@ -334,7 +334,7 @@ mod tests {
             git(&root, &["add", "."]);
             git(&root, &["commit", "-q", "-m", "Orders"]);
             git(&root, &["worktree", "add", "-q", "-b", "task-49", &worktree.to_string_lossy()]);
-            let host = Arc::new(Host::new(HostConfig::for_test(&base)));
+            let host = Host::new(HostConfig::for_test(&base)).shared();
             host.trust.decide(&root, true, false).unwrap();
             host.open_project("main", &root).unwrap();
             Self { _temp: temp, root, worktree, host }
@@ -402,6 +402,76 @@ mod tests {
         // An agent in the project's own folder builds that.
         assert_eq!(orders.build(&orders.root, args).await["isSuccess"], true);
         assert_eq!(orders.mark(&orders.root).await.unwrap().result, Some(BuildResultKind::Passed));
+        orders.host.shutdown().await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_member_marks_the_worktree_it_builds_and_leaves_the_projects_mark_alone() {
+        use crate::factory::testing;
+        let orders = Orders::new();
+        let args = json!({ "timeout": 120_000 });
+        assert_eq!(orders.build(&orders.root, args.clone()).await["isSuccess"], true);
+        let before = orders.mark(&orders.root).await.unwrap();
+
+        let running = testing::running(&orders.host, &orders.root).await;
+        let member = testing::at_work(&running, "unused", 49).await;
+        let session = testing::seated(&orders.host, &running, &member, 49, &orders.worktree).await;
+        let label = running.factory.read(move |s| s.label(&member)).await.unwrap();
+        let call = |args| {
+            let mut call = orders.call(&orders.worktree, args);
+            call.caller_session.as_mut().unwrap().task_id = session.clone();
+            call
+        };
+        let theirs = |mark: &BuildMark| {
+            let by = mark.by.clone().unwrap();
+            assert_eq!((by.kind, by.role.as_deref(), by.task), (RunOwnerKind::Member, Some("builder"), Some(49)));
+            assert_eq!(by.name, label);
+        };
+        let built = (build_project().handler)(call(args)).await.map_err(|e| e.message).unwrap();
+        assert!(built.0.contains("\"isSuccess\":true"), "{}", built.0);
+        let mark = orders.mark(&orders.worktree).await.unwrap();
+        assert_eq!(mark.result, Some(BuildResultKind::Passed));
+        theirs(&mark);
+
+        // A build command it types runs in the IDE, and its exit code is what the build came to.
+        let ends_badly = ide_run::RunConfig {
+            id: "orders-build".into(),
+            name: "Build Orders".into(),
+            kind: "shell".into(),
+            command: "/bin/sh".into(),
+            args: vec!["-c".into(), "exit 1".into()],
+            cwd: Some(orders.worktree.clone().into()),
+            env: Default::default(),
+            detected: false,
+            is_test: false,
+            debug_adapter: None,
+            allow_parallel: false,
+            extras: Default::default(),
+        };
+        let member_call = call(json!({}));
+        let starter = starter_of(&member_call, Some(orders.worktree.clone())).await;
+        let output = crate::ops::Channel::new(|_| {});
+        let run = crate::ops::run::start_for_agent(&orders.host, "main", ends_badly, output, starter).await.unwrap();
+        let routed = Output::json(json!({ "routed": true, "kind": "configuration", "runId": run.id.0 }));
+        let argv = ["cargo".to_owned(), "build".to_owned()];
+        follow(&member_call, &argv, &orders.worktree, routed).await.unwrap();
+        let failed = async {
+            loop {
+                let mark = orders.mark(&orders.worktree).await.unwrap();
+                if !mark.running {
+                    break mark;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        let mark = tokio::time::timeout(Duration::from_secs(20), failed).await.expect("the build ends");
+        assert_eq!((mark.result, mark.problems.len()), (Some(BuildResultKind::Failed), 0));
+        theirs(&mark);
+
+        let after = orders.mark(&orders.root).await.unwrap();
+        assert_eq!((after.result, after.ended_ms, after.by), (before.result, before.ended_ms, before.by));
+        running.halt();
         orders.host.shutdown().await;
     }
 

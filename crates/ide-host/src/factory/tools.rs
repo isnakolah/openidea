@@ -20,7 +20,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Component, Path};
 use std::sync::{Arc, Weak};
 use std::time::{Duration, SystemTime};
 
@@ -69,7 +69,6 @@ const LEAD_ACTIONS: &[&str] = &[
     "noteTouches",
     "linkTicket",
     "noTicket",
-    "answerProposal",
 ];
 
 pub struct Seats(pub(super) Weak<Running>);
@@ -517,8 +516,7 @@ fn list() -> Vec<Tool> {
              the person starts it (the factory then has the whole product tried by itself); remember {text, why, paths} for what the next one should know; forgetLesson {lesson}; \
              draftComment {ticket, text} for a comment the person posts on a Jira ticket; noteTouches {ticket, endpoints: [{method, path, \
              flows}], files} for where a ticket is in the code, `flows` being how many API flows call it if you looked; linkTicket {task, ticket, \
-             why} for the Jira ticket a task is about, `why` in a few words; noTicket {task, why} when none is about it; answerProposal \
-             {proposal, approve}.",
+             why} for the Jira ticket a task is about, `why` in a few words; noTicket {task, why} when none is about it.",
             true,
             json!({
                 "action": {
@@ -909,6 +907,9 @@ async fn call(
             }
             let facts = super::erase(committer::hand_over(running, session, seat, task, &cancel)).await;
             let facts = facts.map_err(stopped)?;
+            if role == Role::Builder {
+                super::erase(tests_committed(running, session, task, &facts.commit, &tests)).await?;
+            }
             let (commit, action) = (facts.commit.clone(), FactoryAction::Handover { task, note, tests, person });
             let receipt = super::erase(running.factory.hand_over(actor.clone(), request(action), facts)).await?;
             running.acted(&seat.member);
@@ -1009,7 +1010,14 @@ async fn call(
             }
         }
         "board_take" => FactoryAction::Take { task: args::<OfTask>(arguments)?.task },
-        "board_ask" => ask(role, seat, args(arguments)?)?,
+        "board_ask" => {
+            let mut asked: Ask = args(arguments)?;
+            if let Some(diff) = asked.diff.take() {
+                let root = running.places.root.clone();
+                asked.diff = Some(super::blocking(move || committer::masked_proposal(&root, &diff)).await?);
+            }
+            ask(role, seat, asked)?
+        }
         "board_access" => {
             let AccessTo { task, action, target, why } = args(arguments)?;
             FactoryAction::AskAccess { task: task.map_or_else(own, Ok)?, action, target, why }
@@ -1186,7 +1194,7 @@ fn ask(role: Role, seat: &AgentTaskFactory, a: Ask) -> IdeResult<FactoryAction> 
             why: a.why,
             impact: a.impact,
             options,
-            diff: a.diff.map(|diff| secrets::mask_diff(&diff)),
+            diff: a.diff,
             blocks: a.blocks,
         },
     })
@@ -1301,9 +1309,7 @@ async fn tested(running: &Arc<Running>, session: &str, task: u32, tests: &[Check
         for test in &named {
             // "tests/a.test.js › adds", "tests/test_a.py::test_b", "src/lib.rs (adds)", "a.js:12"
             let file = flow_runs::file_of(test);
-            let there = |f: &str| !f.is_empty() && (dir.join(f).is_file() || root.join(f).is_file());
-            let line = file.rsplit_once(':').map(|(f, _)| f);
-            if !there(file) && !line.is_some_and(there) {
+            if !files_of(test).any(|f| dir.join(f).is_file() || root.join(f).is_file()) {
                 return Err(IdeError::invalid(format!("There is no test file {file} in your workspace.")));
             }
         }
@@ -1319,6 +1325,94 @@ async fn tested(running: &Arc<Running>, session: &str, task: u32, tests: &[Check
         Ok(())
     })
     .await
+}
+
+/// The files a named test may mean: "a.js:12" is a place in "a.js".
+fn files_of(test: &str) -> impl Iterator<Item = &str> {
+    let file = flow_runs::file_of(test);
+    let place = file.rsplit_once(':').map(|(file, _)| file);
+    std::iter::once(file).chain(place).filter(|f| !f.is_empty())
+}
+
+/// The Committer may have left out a test that [`tested`] found in the workspace.
+async fn tests_committed(
+    running: &Arc<Running>,
+    session: &str,
+    task: u32,
+    commit: &str,
+    tests: &[CheckTest],
+) -> IdeResult<()> {
+    let (finds, left) = running
+        .factory
+        .read(|s| {
+            let record = s.tasks.get(&task);
+            let sheet = record.and_then(|t| t.sheet.as_ref());
+            (record.is_some_and(|t| t.finds), sheet.map(|s| s.left.clone()).unwrap_or_default())
+        })
+        .await?;
+    if finds {
+        return Ok(());
+    }
+    let root = running.ground(session)?.worktree;
+    let (project, commit, tests) = (running.places.root.clone(), commit.to_owned(), tests.to_vec());
+    super::blocking(move || in_commit(&root, &git::project_folder(&project)?, &commit, &left, &tests)).await
+}
+
+/// Refuses `tests` whose file is not in `commit`, with the reason. `folder`: the project's in its repository.
+fn in_commit(root: &Path, folder: &str, commit: &str, left: &[LeftFile], tests: &[CheckTest]) -> IdeResult<()> {
+    let top = git::top(root)?;
+    let mut missing = Vec::new();
+    for t in tests {
+        let Some(test) = t.test.as_deref().filter(|test| !test.trim().is_empty()) else { continue };
+        let paths: Vec<String> = files_of(test).flat_map(|f| from_top(&top, folder, f)).collect();
+        let mut there = false;
+        for path in &paths {
+            let kind = git::run(&top, &["cat-file", "-t", &format!("{commit}:{path}")])?;
+            there |= kind.ok && kind.stdout.trim() == "blob";
+        }
+        if there {
+            continue;
+        }
+        let why = left.iter().find(|f| paths.contains(&f.file.path)).map_or_else(
+            || format!("{}: Git ignores it, or knows it by another name", flow_runs::file_of(test)),
+            left_out,
+        );
+        missing.push(format!("{} ({why})", t.check));
+    }
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(IdeError::invalid(format!(
+        "The commits don't have the test of: {}. Nothing was handed over, because the Tester gets only what is \
+         committed. Change what keeps the file out, or ask with board_ask to have it taken in, and call board_built \
+         again. If the project can't have the test, give `why` instead of `test`.",
+        missing.join("; ")
+    )))
+}
+
+/// `file` from the top of the repository, as written in the project's `folder` and as written at the top.
+fn from_top(top: &Path, folder: &str, file: &str) -> Vec<String> {
+    let plain = |path: &Path| {
+        let mut parts: Vec<&str> = Vec::new();
+        for part in path.components() {
+            match part {
+                Component::Normal(name) => parts.push(name.to_str()?),
+                Component::ParentDir => {
+                    parts.pop()?;
+                }
+                Component::CurDir => {}
+                Component::RootDir | Component::Prefix(_) => return None,
+            }
+        }
+        (!parts.is_empty()).then(|| parts.join("/"))
+    };
+    let file = Path::new(file);
+    if file.is_absolute() {
+        let real = |path: &Path| ide_core::canonicalize(path).ok();
+        let (Some(file), Some(top)) = (real(file), real(top)) else { return Vec::new() };
+        return file.strip_prefix(top).ok().and_then(plain).into_iter().collect();
+    }
+    [plain(&Path::new(folder).join(file)), plain(file)].into_iter().flatten().collect()
 }
 
 pub(super) fn kind_of(mime: &str) -> ProofKind {
@@ -1637,7 +1731,8 @@ async fn evidence(running: &Arc<Running>, OfProof { proof }: OfProof) -> IdeResu
     let text = super::blocking(move || Ok(std::fs::read(&path)?)).await?;
     let text = String::from_utf8_lossy(&text);
     if text.starts_with("diff --git ") || text.contains("\ndiff --git ") {
-        return Ok(ending(&secrets::mask_diff(&text)));
+        let (root, text) = (running.places.root.clone(), text.into_owned());
+        return Ok(ending(&super::blocking(move || committer::masked_diff(&root, &text)).await?));
     }
     Ok(flow_runs::proof_text(&text).unwrap_or_else(|| ending(&text)))
 }
@@ -1964,8 +2059,12 @@ fn record(out: &mut String, s: &State) {
                 writeln!(out, "{} with {}: {} done, {} came back{cost}", m.work, m.model, m.tasks.len(), m.sent_back);
         }
     }
-    for p in s.retros.last().iter().flat_map(|r| &r.proposals).filter(|p| p.approved.is_none()) {
-        let _ = writeln!(out, "Proposed {}: {}. {}", p.id, p.title, p.why);
+    for p in ide_factory::retro::open(s) {
+        let _ = writeln!(
+            out,
+            "Proposed by a look back, not to be carried out before the person approves it: {}. {}",
+            p.title, p.why
+        );
     }
     in_health(out, s);
     let rules = engine::rules::for_role(s, Role::Lead);
@@ -2510,6 +2609,185 @@ mod tests {
         assert!(exact(at, &renamed).unwrap_err().message.contains("a.txt"));
         commit(&["-a", "-m", "second"]);
         assert!(exact(at, &first).unwrap_err().message.contains("no longer at"));
+    }
+
+    #[test]
+    fn a_test_that_is_in_no_commit_is_refused_by_name() {
+        use super::super::versions::tests::{commit, project};
+        let p = project();
+        let shop = p.root.join("apps/shop");
+        std::fs::create_dir_all(shop.join("tests")).unwrap();
+        std::fs::write(shop.join("tests/late.test.ts"), "late\n").unwrap();
+        let tip = commit(&p.root, "Refuse late orders");
+        // In the workspace, and in no commit.
+        std::fs::write(shop.join("tests/key.test.ts"), "key\n").unwrap();
+        let left = LeftFile {
+            file: ide_factory::SheetFile {
+                path: "apps/shop/tests/key.test.ts".into(),
+                from: None,
+                state: ide_factory::CommitFileState::Added,
+                added: 1,
+                removed: 0,
+            },
+            reason: ide_factory::LeftReason::Secret,
+            why: "It holds a key.".into(),
+            by: None,
+            secrets: Vec::new(),
+            decision: None,
+            can_discard: true,
+            moved_to: None,
+        };
+        let named = |check: &str, test: &str| CheckTest { check: check.into(), test: Some(test.into()), why: None };
+        let look = |tests: &[CheckTest]| {
+            in_commit(&p.root, "apps/shop", &tip, std::slice::from_ref(&left), tests).map_err(|e| e.message)
+        };
+
+        let whole = shop.join("tests/late.test.ts");
+        for test in [
+            "tests/late.test.ts",
+            "./tests/late.test.ts:12",
+            "tests/late.test.ts › refuses",
+            "apps/shop/tests/late.test.ts",
+            "tests/../tests/late.test.ts (refuses)",
+            whole.to_str().unwrap(),
+        ] {
+            assert_eq!(look(&[named("c1", test)]), Ok(()), "{test}");
+        }
+
+        for test in ["tests/key.test.ts › reads", "apps/shop/tests/key.test.ts:3"] {
+            let refused = look(&[named("c1", "tests/late.test.ts"), named("c2", test)]).unwrap_err();
+            assert!(refused.contains("c2 (apps/shop/tests/key.test.ts: It holds a key)"), "{refused}");
+            assert!(refused.contains("`why` instead of `test`") && !refused.contains("c1"), "{refused}");
+        }
+        // A folder is no test, and a file nobody left out is named as it was written.
+        for test in ["tests", "tests/Late.test.ts"] {
+            let refused = look(&[named("c1", test)]).unwrap_err();
+            assert!(refused.contains(&format!("c1 ({test}: Git ignores it")), "{refused}");
+        }
+
+        let why = CheckTest { check: "c2".into(), test: None, why: Some("It needs a real key.".into()) };
+        assert_eq!(look(&[named("c1", "tests/late.test.ts"), why]), Ok(()));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_granted_push_goes_out_and_never_with_a_secret() {
+        use super::super::versions::tests::{commit, git_in, project};
+        use ide_factory::state::{Lease, TaskRecord};
+        struct Stop(Arc<Running>);
+        impl Drop for Stop {
+            fn drop(&mut self) {
+                self.0.halt();
+            }
+        }
+        const PUSH: &str = "git push origin factory/1";
+
+        let mut p = project();
+        let at = p.worktree(1);
+        let remote = p.dir.path().join("origin.git");
+        let origin = remote.to_str().unwrap();
+        git_in(&p.root, &["init", "-q", "--bare", origin]);
+        git_in(&p.root, &["remote", "add", "origin", origin]);
+        git_in(&p.root, &["push", "-q", "origin", "main"]);
+        let there = || git_in(&remote, &["for-each-ref", "--format=%(refname) %(objectname)"]);
+        let step = |text: &str, message: &str| {
+            std::fs::write(at.join("order.ts"), text).unwrap();
+            commit(&at, message)
+        };
+
+        let base = p.dir.path().join("host");
+        std::fs::create_dir_all(&base).unwrap();
+        let host = crate::Host::new(crate::HostConfig::for_test(&base)).shared();
+        let places = super::super::resources::Places {
+            root: p.root.clone(),
+            data: p.dir.path().join("data"),
+            worktrees: p.worktrees.clone(),
+        };
+        let paths = ide_factory::FactoryPaths { root: places.root.clone(), data: places.data.clone() };
+        let factory = ide_factory::Factory::activate(paths, super::super::on_word::tests::setup()).await.unwrap();
+        let builder = factory
+            .record(|c| {
+                let member = c.state.members.iter_mut().find(|m| m.role == Role::Builder).unwrap();
+                member.task = Some(1);
+                let name = member.name.clone();
+                let mut task = TaskRecord::new(1, "Refuse late orders", c.now_ms);
+                task.card.state = TaskState::Building;
+                task.lease = Some(Lease { member: name.clone(), generation: 1, until_ms: c.now_ms + 3_600_000.0 });
+                c.state.tasks.insert(1, task);
+                c.touch(1);
+                Ok(name)
+            })
+            .await
+            .unwrap();
+        let running = Running::start(&host, factory, places, "orders".into(), false);
+        let _stop = Stop(running.clone());
+
+        // A session in the task's workspace. It is idle, so no agent starts.
+        let agents = host.automations.factory_agents(&host, &p.root).unwrap();
+        agents.attach_factory(Arc::new(Seats(Arc::downgrade(&running))));
+        let seat = AgentTaskFactory {
+            project: "orders".into(),
+            member: builder.clone(),
+            role: "builder".into(),
+            task: Some(1),
+            candidate: None,
+            rules: None,
+        };
+        let request = ide_agent::NewAgentTask {
+            project_root: Some(ide_core::IpcPath(at.clone())),
+            prompt: ide_agent::AgentPrompt { text: "Refuse late orders".into(), ..Default::default() },
+            provider: "claude".into(),
+            isolation: ide_agent::Isolation::Local,
+            idle: true,
+            ..Default::default()
+        };
+        let made = agents.create_member(request, "Builder".into(), seat.clone(), String::new()).await.unwrap();
+        let push = || {
+            let args = json!({ "command": PUSH });
+            super::super::erase(call(&running, &made.id, &seat, "board_push", args, CancellationToken::new()))
+        };
+
+        let clean = step("export const late = true;\n", "Refuse late orders");
+        let before = there();
+        assert!(push().await.is_err(), "nobody granted it");
+        assert_eq!(there(), before);
+
+        running
+            .factory
+            .record(|c| {
+                c.state.grants.push(ide_factory::Grant {
+                    id: "g1".into(),
+                    task: 1,
+                    by: builder.clone(),
+                    action: "Run".into(),
+                    target: PUSH.into(),
+                    why: String::new(),
+                    until: "until handoff".into(),
+                    state: GrantState::Active,
+                    asked_ms: c.now_ms,
+                    answered_ms: Some(c.now_ms),
+                    ended_ms: None,
+                    answered_by: Some("You".into()),
+                    note: None,
+                    used: None,
+                    revision: 1,
+                });
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let said = push().await.unwrap();
+        assert!(said.contains("factory/1") && said.contains(&clean[..10]), "{said}");
+        let sent = there();
+        assert!(sent.contains(&format!("refs/heads/factory/1 {clean}")), "{sent}");
+
+        // The next commit takes the secret out again; it would go out with the branch all the same.
+        let secret = ["f2Lm9Pz4", "Rt8Wn3Vb"].concat();
+        step(&format!("const token: string = \"{secret}\";\n"), "Try the token");
+        step("export const token = () => process.env.TOKEN;\n", "Read it from outside");
+        let refused = push().await.unwrap_err().message;
+        assert!(refused.contains("holds a secret in order.ts, line 1"), "{refused}");
+        assert!(!refused.contains(&secret));
+        assert_eq!(there(), sent);
     }
 
     #[test]

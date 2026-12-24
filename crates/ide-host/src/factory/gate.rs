@@ -452,6 +452,117 @@ mod tests {
         assert!(room.is_none());
     }
 
+    /// The factory of `orders` at a full limit, with an agent's start in line.
+    struct Full {
+        host: Arc<Host>,
+        root: std::path::PathBuf,
+        running: Arc<Running>,
+        /// The place of the agent's start.
+        agents: String,
+        _temp: tempfile::TempDir,
+    }
+
+    impl Drop for Full {
+        fn drop(&mut self) {
+            self.running.halt();
+        }
+    }
+
+    type Asked = tokio::task::JoinHandle<IdeResult<Option<Room>>>;
+
+    impl Full {
+        async fn new() -> Self {
+            let temp = tempfile::tempdir().unwrap();
+            let base = ide_core::canonicalize(temp.path()).unwrap();
+            let root = base.join("orders");
+            std::fs::create_dir(&root).unwrap();
+            let host = Host::new(crate::HostConfig::for_test(&base)).shared();
+            let running = super::super::testing::running(&host, &root).await;
+            super::super::testing::fill(&running).await;
+            let what = Some("cargo test".to_owned());
+            let start = Start { kind: StartKind::Build, task: None, member: None, what };
+            let agents = running.gate.with(|line| (line.join(start, super::super::now_ms()), true)).to_string();
+            Self { host, root, running, agents, _temp: temp }
+        }
+
+        /// The person starts `Orders API`. It is in line when this returns.
+        async fn start(&self, cancel: &CancellationToken) -> Asked {
+            let (host, root, cancel) = (self.host.clone(), self.root.clone(), cancel.clone());
+            let wanted = PersonStart { config: "Orders API".into(), task: None };
+            let asked =
+                super::super::spawn(
+                    &self.host.runtime,
+                    async move { person_start(&host, &root, wanted, &cancel).await },
+                );
+            let until = Instant::now() + SOON;
+            while self.queue().await.len() < 2 {
+                assert!(!asked.is_finished() && Instant::now() < until, "it never waited");
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            asked
+        }
+
+        async fn queue(&self) -> Vec<ide_factory::WaitingStart> {
+            super::super::testing::queue(&self.running).await
+        }
+
+        /// Only the agent's start is in line, where it was.
+        async fn only_the_agents_waits(&self) {
+            let queue = self.queue().await;
+            let left: Vec<_> = queue.iter().map(|w| (w.id.as_deref(), w.yours)).collect();
+            assert_eq!(left, [(Some(self.agents.as_str()), false)]);
+        }
+    }
+
+    const SOON: Duration = Duration::from_secs(20);
+
+    async fn answer(asked: Asked) -> IdeResult<Option<Room>> {
+        tokio::time::timeout(SOON, asked).await.expect("it still waits").unwrap()
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_start_of_the_person_stands_first_and_goes_when_they_say_so() {
+        let full = Full::new().await;
+        let asked = full.start(&CancellationToken::new()).await;
+        let queue = full.queue().await;
+        let first = &queue[0];
+        assert_eq!((first.yours, first.kind), (true, StartKind::Server));
+        assert_eq!((first.config.as_deref(), first.place.as_deref()), (Some("Orders API"), Some("orders")));
+        assert_eq!(first.reason, ide_factory::HoldReason::Capacity, "{}", first.text);
+        assert_eq!((queue[1].id.as_deref(), queue[1].yours), (Some(full.agents.as_str()), false));
+
+        start_now(&full.running, first.id.as_deref().unwrap()).await.unwrap();
+        let room = answer(asked).await.unwrap().expect("it has its room");
+        full.only_the_agents_waits().await;
+        assert!(start_now(&full.running, first.id.as_deref().unwrap()).await.is_ok(), "said twice");
+        drop(room);
+        full.only_the_agents_waits().await;
+        assert!(start_now(&full.running, first.id.as_deref().unwrap()).await.is_err(), "it is over");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_start_the_person_gives_up_leaves_the_line() {
+        let full = Full::new().await;
+        let cancel = CancellationToken::new();
+        let asked = full.start(&cancel).await;
+        cancel.cancel();
+        assert_eq!(answer(asked).await.unwrap_err().kind, ide_core::error::ErrorKind::Cancelled);
+        full.only_the_agents_waits().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_factory_that_is_paused_meanwhile_holds_the_person_no_longer() {
+        let full = Full::new().await;
+        let asked = full.start(&CancellationToken::new()).await;
+        let paused = full.running.factory.record(|c| {
+            c.state.paused = true;
+            Ok(())
+        });
+        paused.await.unwrap();
+        assert!(answer(asked).await.unwrap().is_none(), "it starts as without a factory");
+        full.only_the_agents_waits().await;
+    }
+
     #[test]
     fn room_is_given_back_when_it_is_dropped() {
         let gate = Arc::new(Gate::default());

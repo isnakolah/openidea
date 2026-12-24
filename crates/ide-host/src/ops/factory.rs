@@ -3,6 +3,7 @@
 use crate::Host;
 use crate::factory::flow_runs::{self, FactoryFlowRun};
 use crate::factory::push_check::{self, FactoryPushHold, FactoryPushTags};
+use crate::factory::work_history::{self, TicketWorkHistory};
 use crate::factory::{committer, coverage, discovery, gate, reviewing, undo_start, versions};
 use base64::Engine as _;
 use ide_command::command;
@@ -194,10 +195,18 @@ pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest
         let root = host.factory.paths(host, window)?.root;
         reviewing::reviewable(host, &root, *pull_request).await?;
     }
+    if let FactoryAction::HandToTeam { task } = &request.action
+        && let Some(running) = host.factory.running(&host.factory.paths(host, window)?.root)
+        && let Err(e) = running.look_before_hand_over(*task).await
+    {
+        // It goes on from the commit the card has.
+        tracing::info!("factory: reading the branch of #{task}: {}", e.message);
+    }
     let own_files = match &request.action {
         FactoryAction::SetDelegation { delegation } => Some(delegation.own_files),
         _ => None,
     };
+    committer::check(&factory, &request.action).await?;
     let receipt = factory.act(Actor::Person, request).await?;
     // The choice is stored by now, whatever becomes of this.
     if let Some(own) = own_files
@@ -374,15 +383,7 @@ pub async fn factory_retros(host: &Arc<Host>, window: &str) -> IdeResult<Vec<Ret
 #[command(trust = trusted)]
 pub async fn factory_retro_make(host: &Arc<Host>, window: &str, from_ms: Option<f64>) -> IdeResult<Retro> {
     let factory: Factory = host.factory.required(host, window).await?;
-    let now = crate::factory::now_ms();
-    factory
-        .record(|c| {
-            let from = from_ms.or_else(|| c.state.retros.iter().map(|r| r.to_ms).reduce(f64::max)).unwrap_or(0.0);
-            let retro = ide_factory::retro::make(c.state, from, now)?;
-            c.state.retros.push(retro.clone());
-            Ok(retro)
-        })
-        .await
+    factory.record(|c| ide_factory::engine::goal::look_back_now(c, from_ms)).await
 }
 
 /// What keeps going wrong in the project and what is done about it. `edges`: the borders of the
@@ -434,7 +435,8 @@ pub async fn factory_candidate_diff(
     against: Option<String>,
 ) -> IdeResult<String> {
     from_git(host, window, move |root, state| {
-        versions::candidate_diff(root, state, task, &letter, against.as_deref()).map(|diff| secrets::mask_diff(&diff))
+        let diff = versions::candidate_diff(root, state, task, &letter, against.as_deref())?;
+        committer::masked_diff(root, &diff)
     })
     .await
 }
@@ -507,7 +509,8 @@ pub async fn factory_push_check(
 pub async fn factory_work_diff(host: &Arc<Host>, window: &str, task: u32) -> IdeResult<FactoryWorkDiff> {
     from_git(host, window, move |root, state| {
         let work = versions::work_diff(root, state, task)?;
-        Ok(FactoryWorkDiff { diff: secrets::mask_diff(&work.diff), ..work })
+        let at = state.tasks.get(&task).and_then(|t| t.workspace.path.as_ref()).map_or(root, |p| &p.0);
+        Ok(FactoryWorkDiff { diff: committer::masked_diff(at, &work.diff)?, ..work })
     })
     .await
 }
@@ -624,6 +627,20 @@ pub async fn factory_task_trace(host: &Arc<Host>, window: &str, task: u32) -> Id
         .await?
 }
 
+/// The commits and pull requests for Jira ticket `ticket` with when each thing happened, however old.
+/// `again` reads also what is settled anew. It asks the repository's host with the person's sign-in, as `ado_pr_threads`.
+#[command(trust = trusted)]
+pub async fn factory_ticket_work_history(
+    host: &Arc<Host>,
+    window: &str,
+    ticket: String,
+    again: bool,
+) -> IdeResult<TicketWorkHistory> {
+    let root = host.factory.paths(host, window)?.root;
+    let state = host.factory.required(host, window).await?.read(State::clone).await?;
+    work_history::read(host, &root, state, ticket, again).await
+}
+
 /// What cleaning up would remove and leave. Changes nothing.
 #[command(trust = always)]
 pub async fn factory_cleanup_preview(host: &Arc<Host>, window: &str) -> IdeResult<CleanupReceipt> {
@@ -641,7 +658,9 @@ pub async fn factory_design_version(host: &Arc<Host>, window: &str, digest: Stri
 #[command(trust = always)]
 pub async fn factory_edit_diff(host: &Arc<Host>, window: &str, edit: String) -> IdeResult<String> {
     from_git(host, window, move |root, state| {
-        versions::edit_diff(root, state, &edit).map(|diff| secrets::mask_diff(&diff))
+        let diff = versions::edit_diff(root, state, &edit)?;
+        let at = state.edits.iter().find(|e| e.id == edit).map_or(root, |e| &e.worktree.0);
+        committer::masked_diff(at, &diff)
     })
     .await
 }
@@ -694,6 +713,7 @@ ide_command::domain!(
     factory_upgraded,
     factory_turn_on,
     factory_attach,
+    factory_ticket_work_history,
     factory_cleanup_preview,
     factory_edit_diff,
     factory_design_version,

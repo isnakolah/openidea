@@ -5,6 +5,7 @@
 //! One process works on a factory: the one that holds its record. Others follow it and take over
 //! when it ends; a scheduler without windows gives it up when an app with windows wants it.
 
+mod by_hand;
 mod checks;
 pub mod cli;
 pub(crate) mod comments;
@@ -19,6 +20,7 @@ pub mod game;
 pub(crate) mod gate;
 mod git;
 mod landing;
+mod looks;
 mod made;
 pub(crate) mod mirror;
 mod notify;
@@ -37,6 +39,7 @@ mod tools;
 pub(crate) mod undo_start;
 mod usage;
 pub mod versions;
+pub mod work_history;
 mod worked;
 mod workspace;
 
@@ -308,7 +311,7 @@ impl FactoryService {
         let (running, _) = self.candidate(host, window, task, letter).await?;
         let root = running.places.root.clone();
         let folder = blocking(move || git::project_folder(&root)).await?;
-        Ok(running.places.worktrees.join(trial_folder(task, letter)).join(folder))
+        Ok(git::in_checkout(&running.places.worktrees.join(trial_folder(task, letter)), &folder))
     }
 
     /// Checks a candidate's exact commit out to be tried. Copies of others that `in_use` doesn't
@@ -387,11 +390,20 @@ impl FactoryService {
         self.live.lock().get(root).filter(|r| !r.is_stopped()).cloned()
     }
 
-    /// Lets a start that waits at a limit go past it, this once.
-    pub async fn start_now(&self, host: &Host, window: &str, id: &str) -> IdeResult<()> {
-        let paths = self.paths(host, window)?;
-        let running = self.running(&paths.root).ok_or_else(|| IdeError::unavailable("This project has no factory"))?;
-        gate::start_now(&running, id).await
+    /// The person saved these files in a window on `project`. A save has worked whatever becomes of this.
+    pub(crate) async fn person_saved(&self, project: &Arc<Project>, paths: Vec<PathBuf>) {
+        if paths.is_empty() || project.light || self.live.lock().is_empty() {
+            return;
+        }
+        let at = project.clone();
+        let Ok(root) = blocking(move || Ok(home(&at))).await else { return };
+        let Some(running) = self.running(&root) else { return };
+        // A buffer without a file has nothing to note.
+        for path in paths.into_iter().filter(|p| p.is_file()) {
+            if let Err(e) = running.person_saved(&path).await {
+                tracing::warn!("factory: noting that the person saved {}: {}", path.display(), e.message);
+            }
+        }
     }
 
     async fn open(&self, host: &Host, paths: FactoryPaths) -> IdeResult<Option<Arc<Running>>> {
@@ -721,6 +733,8 @@ impl FactoryService {
         let (root, data) = (paths.root.clone(), paths.data.clone());
         host.blocking(move || {
             versions::set_aside(&root, now_ms() as u64)?;
+            by_hand::forget(&data)?;
+            looks::forget(&data)?;
             // The next factory makes its own.
             match std::fs::remove_file(data.join(made::FILE)) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
@@ -840,6 +854,95 @@ pub(crate) async fn own_files_changed(paths: &FactoryPaths, own: OwnFiles) {
     }
 }
 
+/// A running factory for tests of what is around it.
+#[cfg(test)]
+#[cfg_attr(not(unix), allow(dead_code))]
+pub(crate) mod testing {
+    use super::*;
+    use ide_factory::state::{Lease, TaskRecord};
+    use ide_factory::{MemberState, Role, WaitingStart};
+
+    /// Gives the project at `root` a factory that runs in `host`, which is [`Host::shared`]. It
+    /// answers and records, and starts nothing by itself.
+    pub(crate) async fn running(host: &Host, root: &Path) -> Arc<Running> {
+        let paths = paths_of(host, root);
+        let factory = Factory::activate(paths.clone(), on_word::tests::setup()).await.unwrap();
+        host.factory.adopt(host, paths, factory).unwrap()
+    }
+
+    /// The machine was looked at, and all the cores the limits allow are in use.
+    pub(crate) async fn fill(running: &Running) {
+        let filled = running.factory.record(|c| {
+            c.state.limits.cpu_cores = Some(1);
+            c.state.usage.cpu_cores.used = 4.0;
+            Ok(())
+        });
+        filled.await.unwrap();
+        running.gate.looked(running.gate.look());
+    }
+
+    /// The starts that wait, as the window shows them.
+    pub(crate) async fn queue(running: &Running) -> Vec<WaitingStart> {
+        running.factory.read(|s| s.usage.queue.clone()).await.unwrap()
+    }
+
+    /// Has the Builder work on `task` in the agent session `session`, and on nothing else. Answers
+    /// with its name.
+    pub(crate) async fn at_work(running: &Running, session: &str, task: u32) -> String {
+        let session = session.to_owned();
+        let at_work = running.factory.record(move |c| {
+            let builder = c.state.members.iter_mut().find(|m| m.role == Role::Builder).unwrap();
+            (builder.session, builder.task) = (Some(session), Some(task));
+            let name = builder.name.clone();
+            for left in c.state.tasks.values_mut() {
+                (left.lease, left.card.state) = (None, TaskState::NeedsYou);
+            }
+            let mut record = TaskRecord::new(task, "Refuse late orders", c.now_ms);
+            record.card.state = TaskState::Building;
+            let until_ms = c.now_ms + 3_600_000.0;
+            record.lease = Some(Lease { member: name.clone(), generation: 1, until_ms });
+            c.state.tasks.insert(task, record);
+            c.touch(task);
+            Ok(name)
+        });
+        at_work.await.unwrap()
+    }
+
+    /// An agent session of `member` that works on `task` in `folder`. It is idle: no agent starts.
+    /// Answers with its id.
+    pub(crate) async fn seated(host: &Host, running: &Arc<Running>, member: &str, task: u32, folder: &Path) -> String {
+        let agents = host.automations.factory_agents(host, &running.places.root).unwrap();
+        agents.attach_factory(Arc::new(tools::Seats(Arc::downgrade(running))));
+        let seat = ide_agent::AgentTaskFactory {
+            project: "orders".into(),
+            member: member.to_owned(),
+            role: "builder".into(),
+            task: Some(task),
+            candidate: None,
+            rules: None,
+        };
+        let request = ide_agent::NewAgentTask {
+            project_root: Some(ide_core::IpcPath(folder.to_path_buf())),
+            prompt: ide_agent::AgentPrompt { text: "Refuse late orders".into(), ..Default::default() },
+            provider: "claude".into(),
+            isolation: ide_agent::Isolation::Local,
+            idle: true,
+            ..Default::default()
+        };
+        agents.create_member(request, "Builder".into(), seat, String::new()).await.unwrap().id
+    }
+
+    /// `member` is not on the team any more.
+    pub(crate) async fn gone(running: &Running, member: &str) {
+        let member = member.to_owned();
+        let left = running.factory.record(move |c| {
+            c.state.members.iter_mut().find(|m| m.name == member).unwrap().state = MemberState::Gone;
+            Ok(())
+        });
+        left.await.unwrap();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -909,6 +1012,152 @@ mod tests {
         std::fs::write(&file, own).unwrap();
         assert_eq!(open_and_close().await, own);
         assert_eq!(made::read(&paths.data).unwrap(), noted, "opening begins no new list");
+    }
+
+    /// A window on the project, which has a factory with task 1 and the workspaces beside it.
+    async fn opened(p: &versions::tests::Project) -> (Arc<Host>, Arc<Running>) {
+        let base = p.dir.path().join("host");
+        std::fs::create_dir_all(&base).unwrap();
+        let host = Host::new(crate::HostConfig::for_test(&base)).shared();
+        host.open_project("main", &p.root).unwrap();
+        let paths = host.factory.paths(&host, "main").unwrap();
+        let factory = Factory::activate(paths.clone(), on_word::tests::setup()).await.unwrap();
+        let task = ide_factory::state::TaskRecord::new(1, "Refuse late orders", 0.0);
+        let added = factory.record(move |c| {
+            c.state.tasks.insert(1, task);
+            Ok(())
+        });
+        added.await.unwrap();
+        let places = Places { root: paths.root.clone(), data: paths.data, worktrees: p.worktrees.clone() };
+        let running = Running::start(&host, factory, places, "orders".into(), false);
+        host.factory.live.lock().insert(paths.root, running.clone());
+        (host, running)
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn what_the_person_changed_while_they_tried_a_candidate_is_saved_as_theirs() {
+        let p = versions::tests::project();
+        let first = versions::tests::git_in(&p.root, &["rev-parse", "HEAD"]);
+        std::fs::write(p.root.join("a.txt"), "two\n").unwrap();
+        let second = versions::tests::commit(&p.root, "Refuse late orders");
+        let (host, running) = opened(&p).await;
+        let candidates: Vec<ide_factory::Candidate> = [("A", first), ("B", second)]
+            .into_iter()
+            .map(|(letter, commit)| ide_factory::Candidate {
+                letter: letter.into(),
+                round: 1,
+                commit,
+                base: "main".into(),
+                branch: "factory/1".into(),
+                by: "Builder".into(),
+                at_ms: 1.0,
+                files: 1,
+                added: 1,
+                removed: 0,
+                state: ide_factory::CandidateState::Passed,
+                note: None,
+            })
+            .collect();
+        let added = running.factory.record(move |c| {
+            c.state.tasks.get_mut(&1).unwrap().candidates = candidates;
+            Ok(())
+        });
+        added.await.unwrap();
+
+        host.factory.try_candidate(&host, "main", 1, "A", |_| false).await.unwrap();
+        let tried = host.factory.trial(&host, "main", 1, "A").await.unwrap();
+        assert_eq!(std::fs::read_to_string(tried.join("a.txt")).unwrap(), "one\n");
+        std::fs::write(tried.join("a.txt"), "mine\n").unwrap();
+        std::fs::write(tried.join("notes.txt"), "mine too\n").unwrap();
+        host.factory.try_candidate(&host, "main", 1, "B", |_| false).await.unwrap();
+        assert!(!tried.exists(), "one copy is left at most");
+        let next = host.factory.trial(&host, "main", 1, "B").await.unwrap();
+        assert_eq!(std::fs::read_to_string(next.join("a.txt")).unwrap(), "two\n");
+
+        let saved: Vec<PathBuf> = std::fs::read_dir(running.places.data.join(saved::FOLDER))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|folder| !folder.file_name().unwrap().to_string_lossy().starts_with('.'))
+            .collect();
+        assert_eq!(saved.len(), 1, "{saved:?}");
+        assert_eq!(saved::Kind::of(&saved[0]), Some(saved::Kind::Task), "no clean-up takes it by itself");
+        for (file, text) in [("a.txt", "mine\n"), ("notes.txt", "mine too\n")] {
+            assert_eq!(std::fs::read_to_string(saved[0].join("files").join(file)).unwrap(), text);
+        }
+        running.halt();
+        host.close_project("main");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_save_in_the_editor_makes_the_file_the_persons() {
+        use crate::ops::doc;
+        let p = versions::tests::project();
+        let at = p.worktrees.join("factory-1");
+        versions::tests::git_in(&p.root, &["worktree", "add", "-q", "-b", "factory/1", at.to_str().unwrap(), "main"]);
+        let (host, running) = opened(&p).await;
+        let folder = at.clone();
+        let has = running.factory.record(move |c| {
+            c.state.tasks.get_mut(&1).unwrap().workspace.path = Some(ide_core::IpcPath(folder));
+            Ok(())
+        });
+        has.await.unwrap();
+        let theirs = async || {
+            let running = running.clone();
+            blocking(move || Ok(versions::by_hand(&running, 1))).await.unwrap().into_iter().collect::<Vec<_>>()
+        };
+        let edit = async |file: &str| {
+            let info = doc::doc_open(&host, "main", at.join(file)).await.unwrap();
+            let change = ide_core::TextChange { from: 0, to: 0, insert: "mine ".into() };
+            let changes = ide_core::ChangeSet { changes: vec![change] };
+            doc::doc_edit(&host, "main", info.id, info.version, changes).await.unwrap();
+            info.id
+        };
+
+        // Saving what the person did not change says nothing about whose it is.
+        let opened = doc::doc_open(&host, "main", at.join("own.txt")).await.unwrap();
+        doc::doc_save(&host, "main", opened.id).await.unwrap();
+        assert!(theirs().await.is_empty());
+
+        let id = edit("a.txt").await;
+        assert!(theirs().await.is_empty(), "it is not saved yet");
+        doc::doc_save(&host, "main", id).await.unwrap();
+        assert_eq!(theirs().await, ["a.txt"]);
+        let id = edit("own.txt").await;
+        assert!(doc::doc_autosave(&host, "main", id).await.unwrap());
+        assert_eq!(theirs().await, ["a.txt", "own.txt"]);
+        running.halt();
+        host.close_project("main");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn turning_on_writes_the_site_a_cut_off_start_noted() {
+        let p = versions::tests::project();
+        let base = p.dir.path().join("host");
+        std::fs::create_dir_all(&base).unwrap();
+        let host = Host::new(crate::HostConfig::for_test(&base)).shared();
+        host.open_project("main", &p.root).unwrap();
+        let paths = host.factory.paths(&host, "main").unwrap();
+        let file = p.root.join(ide_workspace::workflow::FILE);
+        let own = "# Ours\nversion = 1\n";
+        let wanted = format!("{own}\n[jira]\nbase_url = \"https://jira.example.org\"\nproject = \"CRT\"\n");
+        std::fs::write(&file, own).unwrap();
+
+        // The start was cut off after it began the record, and then the factory was turned off.
+        std::fs::create_dir_all(&paths.data).unwrap();
+        made::tests::note(&paths.data, Some(own), &wanted);
+        let waits = paths.data.join("site-waits");
+        std::fs::write(&waits, "").unwrap();
+        Factory::activate(paths.clone(), on_word::tests::setup()).await.unwrap().close().await.unwrap();
+        Factory::turn_off(paths.clone()).await.unwrap();
+        assert!(host.factory.of(&host, "main").await.unwrap().is_none());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), own, "one that is off writes nothing");
+
+        host.factory.turn_on(&host, "main", false).await.unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), wanted);
+        assert!(!waits.exists());
+        let running = host.factory.running(&paths.root).expect("it runs");
+        running.shut().await;
+        host.close_project("main");
     }
 
     #[tokio::test]

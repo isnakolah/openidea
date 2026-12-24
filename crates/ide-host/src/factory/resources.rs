@@ -40,14 +40,14 @@ const OLD_TRANSCRIPT: Duration = Duration::from_secs(30 * 24 * 3600);
 /// In a folder of [`saved::FOLDER`]: the kind of checkout it was saved from.
 const CAME_FROM: &str = "from";
 /// The factory's own short-lived copies. What was saved from anything else may be a person's work.
-const TEMPORARY: &[&str] = &["land", "try", "check", "pr", "commit", "setup"];
+const TEMPORARY: &[&str] = &["land", "check", "pr", "commit", "setup"];
 const OLD_TEMPORARY: Duration = Duration::from_secs(14 * 24 * 3600);
 const OLD_SAVED: Duration = Duration::from_secs(30 * 24 * 3600);
 const TEMPORARY_GOES: &str = "Mostly build and test output, saved more than 14 days ago";
 const DISK_EVERY: Duration = Duration::from_secs(600);
 const LIST_EVERY: Duration = Duration::from_secs(60);
 /// Ignored folders that a build or an install makes again.
-const OUTPUT: &[&str] = &[
+pub(super) const OUTPUT: &[&str] = &[
     "node_modules",
     "target",
     "dist",
@@ -1726,8 +1726,11 @@ mod tests {
             // Its name alone says nothing.
             saved_copy(&places, "land-9", None, 400),
             saved_copy(&places, "check-3", Some("check"), 13),
+            // The person tried a candidate in it: what they changed there is theirs.
+            saved_copy(&places, "try-2", Some("try"), 400),
         ];
-        let go = [saved_copy(&places, "land-1", Some("land\n"), 14), saved_copy(&places, "try-2", Some("try"), 90)];
+        let go =
+            [saved_copy(&places, "land-1", Some("land\n"), 14), saved_copy(&places, "commit-2", Some("commit"), 90)];
         let writing = saved_copy(&places, ".land-4.part", Some("land"), 90);
         let folder = places.data.join(saved::FOLDER).display().to_string();
 

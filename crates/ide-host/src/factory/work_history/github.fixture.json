@@ -1,0 +1,192 @@
+{
+  "viewer": { "login": "noor-bakr", "name": "Noor Bakr" },
+  "search": {
+    "nodes": [
+      {
+        "number": 36,
+        "title": "CRT-733: Refuse late orders",
+        "body": "Orders after closing are refused.",
+        "url": "https://github.com/example/orders/pull/36",
+        "state": "MERGED",
+        "isDraft": false,
+        "createdAt": "2024-03-04T10:00:00Z",
+        "closedAt": "2024-03-06T09:00:00Z",
+        "headRefName": "feature/CRT-733-late",
+        "baseRefName": "main",
+        "author": { "login": "ida-holm", "name": "Ida Holm" },
+        "mergedBy": { "login": "noor-bakr", "name": "Noor Bakr" },
+        "comments": {
+          "nodes": [
+            {
+              "databaseId": 401,
+              "url": "https://github.com/example/orders/pull/36#issuecomment-401",
+              "body": "Is the time the shop's own?",
+              "createdAt": "2024-03-04T11:00:00Z",
+              "updatedAt": "2024-03-04T11:00:00Z",
+              "author": { "login": "noor-bakr", "name": "Noor Bakr" }
+            }
+          ]
+        },
+        "reviews": {
+          "nodes": [
+            {
+              "databaseId": 301,
+              "url": "https://github.com/example/orders/pull/36#pullrequestreview-301",
+              "body": "Two things to change.",
+              "state": "DISMISSED",
+              "submittedAt": "2024-03-05T09:00:00Z",
+              "author": { "login": "noor-bakr", "name": "Noor Bakr" }
+            },
+            {
+              "databaseId": 302,
+              "url": "https://github.com/example/orders/pull/36#pullrequestreview-302",
+              "body": "",
+              "state": "APPROVED",
+              "submittedAt": "2024-03-06T08:00:00Z",
+              "author": { "login": "noor-bakr", "name": "Noor Bakr" }
+            },
+            {
+              "databaseId": 303,
+              "url": "https://github.com/example/orders/pull/36#pullrequestreview-303",
+              "body": "Not sent yet",
+              "state": "PENDING",
+              "submittedAt": null,
+              "author": { "login": "noor-bakr", "name": "Noor Bakr" }
+            }
+          ]
+        },
+        "reviewThreads": {
+          "nodes": [
+            {
+              "isResolved": true,
+              "path": "src/orders.ts",
+              "diffSide": "RIGHT",
+              "line": null,
+              "originalLine": 42,
+              "startLine": null,
+              "originalStartLine": null,
+              "comments": {
+                "nodes": [
+                  {
+                    "databaseId": 501,
+                    "url": "https://github.com/example/orders/pull/36#discussion_r501",
+                    "body": "Name the hour.",
+                    "state": "SUBMITTED",
+                    "createdAt": "2024-03-05T08:55:00Z",
+                    "updatedAt": "2024-03-05T08:55:00Z",
+                    "author": { "login": "noor-bakr", "name": "Noor Bakr" }
+                  },
+                  {
+                    "databaseId": 502,
+                    "url": "https://github.com/example/orders/pull/36#discussion_r502",
+                    "body": "Done.",
+                    "state": "SUBMITTED",
+                    "createdAt": "2024-03-05T12:00:00Z",
+                    "updatedAt": "2024-03-05T12:00:00Z",
+                    "author": null
+                  }
+                ]
+              }
+            },
+            {
+              "isResolved": false,
+              "path": "src/hours.ts",
+              "diffSide": "LEFT",
+              "line": 7,
+              "originalLine": 7,
+              "startLine": null,
+              "originalStartLine": null,
+              "comments": {
+                "nodes": [
+                  {
+                    "databaseId": 503,
+                    "url": "https://github.com/example/orders/pull/36#discussion_r503",
+                    "body": "Why was this taken out?",
+                    "state": "SUBMITTED",
+                    "createdAt": "2024-03-05T08:58:00Z",
+                    "updatedAt": "2024-03-05T08:58:00Z",
+                    "author": { "login": "noor-bakr", "name": "Noor Bakr" }
+                  }
+                ]
+              }
+            },
+            {
+              "isResolved": false,
+              "path": "src/hours.ts",
+              "diffSide": "RIGHT",
+              "line": 9,
+              "originalLine": 9,
+              "startLine": null,
+              "originalStartLine": null,
+              "comments": {
+                "nodes": [
+                  {
+                    "databaseId": 504,
+                    "url": "https://github.com/example/orders/pull/36#discussion_r504",
+                    "body": "A draft",
+                    "state": "PENDING",
+                    "createdAt": "2024-03-06T10:00:00Z",
+                    "updatedAt": "2024-03-06T10:00:00Z",
+                    "author": { "login": "noor-bakr", "name": "Noor Bakr" }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "oid": "2b90f3c",
+                "messageHeadline": "Refuse late orders",
+                "authoredDate": "2024-03-04T09:30:00Z",
+                "author": { "name": "Ida Holm", "email": "ida@example.test" }
+              }
+            }
+          ]
+        },
+        "timelineItems": {
+          "nodes": [
+            {
+              "createdAt": "2024-03-05T15:00:00Z",
+              "previousReviewState": "CHANGES_REQUESTED",
+              "review": {
+                "submittedAt": "2024-03-05T09:00:00Z",
+                "author": { "login": "noor-bakr", "name": "Noor Bakr" }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "number": 41,
+        "title": "CRT-740: Show the opening hours",
+        "body": "Comes after CRT-733.",
+        "url": "https://github.com/example/orders/pull/41",
+        "state": "OPEN",
+        "headRefName": "feature/hours"
+      }
+    ]
+  },
+  "repository": {
+    "id": "R_1",
+    "b0": {
+      "nodes": [
+        {
+          "number": 38,
+          "title": "First look",
+          "body": "",
+          "url": "https://github.com/example/orders/pull/38",
+          "state": "CLOSED",
+          "isDraft": false,
+          "createdAt": "2024-03-02T10:00:00Z",
+          "closedAt": "2024-03-03T10:00:00Z",
+          "headRefName": "late",
+          "baseRefName": "main",
+          "author": { "login": "ida-holm", "name": null }
+        }
+      ]
+    }
+  }
+}

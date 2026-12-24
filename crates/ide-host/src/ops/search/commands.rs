@@ -6,7 +6,11 @@ use ide_search::{ReplaceEvent, ReplaceHost, ReplacePreview, ReplaceTarget, Searc
 use ide_workspace::Documents;
 use std::path::{Path, PathBuf};
 
-struct DocumentsHost<'a>(&'a Documents);
+struct DocumentsHost<'a> {
+    documents: &'a Documents,
+    /// The files that were written.
+    saved: parking_lot::Mutex<Vec<PathBuf>>,
+}
 
 impl ReplaceHost for DocumentsHost<'_> {
     fn edit_file(
@@ -14,7 +18,7 @@ impl ReplaceHost for DocumentsHost<'_> {
         path: &Path,
         compute: &mut dyn FnMut(&str) -> IdeResult<Vec<TextEdit>>,
     ) -> IdeResult<(u32, bool)> {
-        let docs = self.0;
+        let docs = self.documents;
         let (doc, transient) = match docs.by_path(path) {
             Some(doc) => (doc, false),
             None => (docs.open(path)?.id, true),
@@ -43,6 +47,9 @@ impl ReplaceHost for DocumentsHost<'_> {
                 } else {
                     save && !docs.autosave(doc)?
                 };
+                if save && !disk_conflict {
+                    self.saved.lock().push(path.to_path_buf());
+                }
                 return Ok((edits.len() as u32, disk_conflict));
             }
             Err(ide_core::IdeError::unavailable("the file kept changing during Replace"))
@@ -84,11 +91,12 @@ pub async fn replace_in_files(
     let cancel = host.begin_request(request);
     let events = on_event.clone();
     let syntax = host.syntax();
-    let summary = tokio::task::spawn_blocking(move || {
+    let at = project.clone();
+    let done = tokio::task::spawn_blocking(move || {
         let targets = if all_in_scope { scope_targets(&project, &syntax, &query, targets, &cancel)? } else { targets };
-        let host = DocumentsHost(&project.documents);
+        let host = DocumentsHost { documents: &project.documents, saved: Default::default() };
         let literals = |path: &Path, text: &str| super::literals_of(&project, &syntax, path, text);
-        ide_search::replace_files_in_context(
+        let summary = ide_search::replace_files_in_context(
             &host,
             &query,
             &replacement,
@@ -99,12 +107,15 @@ pub async fn replace_in_files(
             &|e| {
                 let _ = events.send(e);
             },
-        )
+        );
+        Ok::<_, ide_core::IdeError>((summary, host.saved.into_inner()))
     })
     .await
     .map_err(|e| ide_core::IdeError::internal(e.to_string()));
     host.end_request(request);
-    let summary = summary??;
+    let (summary, saved) = done??;
+    host.factory.person_saved(&at, saved).await;
+    let summary = summary?;
     let _ = on_event.send(ReplaceEvent::Done { summary });
     Ok(())
 }

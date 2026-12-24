@@ -24,6 +24,7 @@
 
     // Lines
     "--border": "#1f252e",
+    "--border-content": "#2a333f",
     "--border-popup": "#2a333f",
     "--border-strong": "#36414f",
     "--border-window": "#36414f",

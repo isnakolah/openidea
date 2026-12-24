@@ -8,9 +8,10 @@ use super::runner::Running;
 use super::{committer, confine, gate, git};
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
+use ide_factory::engine::comments;
 use ide_factory::line::Start;
 use ide_factory::state::EffectOutcome;
-use ide_factory::{Candidate, Landing, OwnFiles, Proof, ProofKind, StartKind, State, secrets};
+use ide_factory::{Candidate, Landing, OwnFiles, Proof, ProofKind, StartKind, State, TaskRecord, secrets};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -58,7 +59,7 @@ pub async fn integrate(
     letter: &str,
     cancel: &CancellationToken,
 ) -> IdeResult<EffectOutcome> {
-    let (title, candidate, branch, kind, tests, made_in, own_files, not_secret) = running
+    let (name, candidate, branch, kind, tests, made_in, own_files, not_secret) = running
         .factory
         .read(|s| {
             let record = s.tasks.get(&task)?;
@@ -68,7 +69,7 @@ pub async fn integrate(
             let made_in = record.workspace.path.as_ref().map(|p| p.0.clone());
             let (branch, own_files) = (s.delegation.branch.clone(), s.delegation.own_files);
             let not_secret = record.not_secret.clone();
-            Some((record.card.title.clone(), candidate, branch, s.kind.clone(), tests, made_in, own_files, not_secret))
+            Some((name_of(record), candidate, branch, s.kind.clone(), tests, made_in, own_files, not_secret))
         })
         .await?
         .ok_or_else(|| IdeError::not_found(format!("#{task} has no candidate {letter}")))?;
@@ -110,7 +111,7 @@ pub async fn integrate(
 
     let stage = stage(&places.worktrees, task);
     let (there, copy, from, with) = (places.clone(), stage.clone(), head.clone(), candidate.clone());
-    let message = format!("{title} (#{task})\n\n{mark}\n");
+    let message = format!("{name}\n\n{mark}\n");
     let (build, merged) = super::blocking(move || {
         let root = &there.root;
         rescue(&there, &copy)?;
@@ -232,6 +233,16 @@ pub async fn integrate(
     })
     .await?;
     Ok(landed(found))
+}
+
+/// What the merge of a task is called in the history: with its ticket, never with the factory's own
+/// number, which reads as the number of a pull request there.
+fn name_of(record: &TaskRecord) -> String {
+    let title = record.card.title.trim();
+    match comments::ticket_of(record).filter(|key| !title.contains(key.as_str())) {
+        Some(key) => format!("{title} ({key})"),
+        None => title.to_owned(),
+    }
 }
 
 fn stage(worktrees: &Path, task: u32) -> PathBuf {
@@ -949,7 +960,7 @@ mod tests {
         }
         fn merged(&self, candidate: &Candidate) -> (String, String) {
             let head = git::head(&self.root).unwrap();
-            match merge(&self.root, &self.stage, &head, candidate, "Work (#1)\n\nFactory-Landing: #1A x\n").unwrap() {
+            match merge(&self.root, &self.stage, &head, candidate, "Work\n\nFactory-Landing: #1A x\n").unwrap() {
                 Merge::Made(commit) => (head, commit),
                 Merge::Conflict { files, .. } => panic!("{files:?}"),
             }
@@ -1354,6 +1365,86 @@ mod tests {
 
         let error = look(&"0".repeat(40), &[]).unwrap_err();
         assert_ne!(error.kind, ErrorKind::InvalidInput, "who can't look blames nobody");
+    }
+
+    fn ticket(key: &str) -> ide_factory::Ticket {
+        ide_factory::Ticket { key: key.into(), title: "Late orders".into(), kind: None, url: None }
+    }
+
+    #[test]
+    fn a_merge_is_named_by_its_ticket_and_never_by_the_factorys_number() {
+        let mut record = TaskRecord::new(52, "Refuse late orders", 0.0);
+        assert_eq!(name_of(&record), "Refuse late orders");
+        record.ticket = Some(ticket("CRT-733"));
+        assert_eq!(name_of(&record), "Refuse late orders (CRT-733)");
+        record.card.title = "CRT-733 Refuse late orders".into();
+        assert_eq!(name_of(&record), "CRT-733 Refuse late orders", "the key stands once");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_secret_in_a_step_is_refused_before_anything_is_merged_and_a_clean_candidate_lands() {
+        use ide_factory::{Factory, FactoryPaths, TaskState};
+        let shop = shop();
+        let clean = Candidate { letter: "B".into(), ..shop.candidate("a.txt", "two\n") };
+        shop.git(&["checkout", "-q", "work"]);
+        for text in [with_token(&fake(1)), "export const token = read();\n".to_owned()] {
+            shop.write("step.ts", &text);
+            git::commit_all(&shop.root, "A step").unwrap();
+        }
+        let secret = Candidate { letter: "A".into(), commit: git::head(&shop.root).unwrap(), ..clean.clone() };
+        shop.git(&["checkout", "-q", "main"]);
+        let before = git::head(&shop.root).unwrap();
+
+        let places = shop.places();
+        let base = shop.root.parent().unwrap().join("host");
+        std::fs::create_dir_all(&base).unwrap();
+        let host = crate::Host::new(crate::HostConfig::for_test(&base)).shared();
+        let paths = FactoryPaths { root: places.root.clone(), data: places.data.clone() };
+        let factory = Factory::activate(paths, super::super::on_word::tests::setup()).await.unwrap();
+        let landed = clean.commit.clone();
+        let known = factory.record(move |c| {
+            let mut record = TaskRecord::new(1, "Refuse late orders", c.now_ms);
+            record.card.state = TaskState::NeedsYou;
+            record.ticket = Some(ticket("CRT-733"));
+            record.candidates = vec![secret, clean];
+            c.state.tasks.insert(1, record);
+            c.touch(1);
+            Ok(())
+        });
+        known.await.unwrap();
+        let running = Running::start(&host, factory, places, "shop".into(), false);
+        let cancel = CancellationToken::new();
+
+        // The build would fail and say so. It is never asked, and neither are the tests.
+        let agreement = shop.root.join(ide_factory::policy::AGREEMENT).join("factory.toml");
+        let agreed = std::fs::read(&agreement).ok();
+        std::fs::create_dir_all(agreement.parent().unwrap()).unwrap();
+        std::fs::write(&agreement, "build = \"exit 1\"\ntests = \"exit 1\"\n").unwrap();
+        let outcome = integrate(&running, 1, "A", &cancel).await.unwrap();
+        let EffectOutcome::Rejected { reason, proof, conflict, files } = outcome else { panic!("{outcome:?}") };
+        assert!(reason.starts_with("An earlier commit on this branch holds a secret in step.ts, line 1."), "{reason}");
+        assert!(!reason.contains(&fake(1)) && proof.is_empty() && !conflict && files.is_empty());
+        assert!(!shop.stage.exists(), "nothing was merged, so nothing was built or tested");
+        assert_eq!(git::commit_of(&shop.root, "refs/heads/main").unwrap(), Some(before));
+
+        match agreed {
+            Some(text) => std::fs::write(&agreement, text).unwrap(),
+            None => std::fs::remove_file(&agreement).unwrap(),
+        }
+        let outcome = integrate(&running, 1, "B", &cancel).await.unwrap();
+        let EffectOutcome::Integrated { landing } = outcome else { panic!("{outcome:?}") };
+        assert_eq!(git::commit_of(&shop.root, "refs/heads/main").unwrap().as_ref(), Some(&landing.commit));
+        assert_eq!(shop.read("a.txt"), "two\n");
+        assert_eq!(
+            shop.git(&["log", "-1", "--format=%B", "main"]).trim_end(),
+            format!("Refuse late orders (CRT-733)\n\nFactory-Landing: #1B {landed}")
+        );
+        // The mark is what a landing that was cut off is found by.
+        let EffectOutcome::Integrated { landing: again } = integrate(&running, 1, "B", &cancel).await.unwrap() else {
+            panic!("it landed")
+        };
+        assert_eq!(again.commit, landing.commit);
+        running.halt();
     }
 
     /// The conflict of a file that both sides changed after `base`.

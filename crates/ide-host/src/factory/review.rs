@@ -2,7 +2,7 @@
 //! its pull request in Azure DevOps, moves the ticket in Jira and reads the pull request until it
 //! is merged or abandoned. Only the host pushes; the agents still can't.
 
-use super::{git, reviewing};
+use super::{committer, git, reviewing};
 use crate::Host;
 use ide_azure_devops::{
     AdoCheckState, AdoClient, AdoCommentKind, AdoPolicyCheck, AdoPrStatus, AdoPrSummary, AdoRepoRef, AdoThreadStatus,
@@ -67,7 +67,7 @@ pub fn base_ref(root: &Path, pull_request: bool, branch: &str, fetch: bool) -> S
 /// it may hold a secret: it is masked before the text is cut, or half of one could stay.
 pub fn describe(root: &Path, base: &str, commit: &str) -> IdeResult<String> {
     let stat = secrets::mask(&git::text(root, &["diff", "--stat", base, commit])?);
-    let mut diff = secrets::mask_diff(&git::text(root, &["diff", "--no-ext-diff", "-M", base, commit])?);
+    let mut diff = committer::masked_diff(root, &git::text(root, &["diff", "--no-ext-diff", "-M", base, commit])?)?;
     if diff.len() > MAX_DIFF {
         let mut end = MAX_DIFF;
         while !diff.is_char_boundary(end) {
@@ -396,7 +396,7 @@ mod tests {
     fn ticket() -> Ticket {
         Ticket {
             key: "CRT-719".into(),
-            title: "Store the certification round table".into(),
+            title: "Store the delivery round table".into(),
             kind: Some("Bug".into()),
             url: None,
         }
@@ -407,7 +407,7 @@ mod tests {
         let c = clone();
         assert_eq!(
             names(&c.root, &ticket()).unwrap(),
-            ("fix/CRT-719-store-certification-round-table".into(), "CRT-719".into())
+            ("fix/CRT-719-store-delivery-round-table".into(), "CRT-719".into())
         );
         std::fs::create_dir_all(c.root.join(".openidea")).unwrap();
         std::fs::write(
@@ -417,7 +417,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             names(&c.root, &ticket()).unwrap(),
-            ("CRT-719/store-certification-round-table".into(), "CRT-719-fix".into())
+            ("CRT-719/store-delivery-round-table".into(), "CRT-719-fix".into())
         );
     }
 

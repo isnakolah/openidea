@@ -3,7 +3,7 @@
 
 use super::super::git::{self, Difference, Entry};
 use ide_core::{IdeError, IdeResult};
-use ide_factory::commits::Changed;
+use ide_factory::commits::{Changed, LARGEST_COPY};
 use ide_factory::secrets;
 use ide_factory::{CommitFileState, LeftDecision, SecretFound, SecretKind, SheetFile};
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,9 +11,6 @@ use std::path::{Path, PathBuf};
 
 const WORK: &str = "refs/openidea/factory/work";
 const STEPS: &str = "refs/openidea/factory/steps";
-/// Files above this are not read, so nobody knows whether they hold a secret: they are not saved
-/// either and stay in the folder.
-const LARGEST: u64 = 32 << 20;
 /// Files read at once.
 const TOGETHER: usize = 64;
 /// As many findings [`secrets::scan`] lists for a file; the last one then stands for more.
@@ -181,6 +178,11 @@ pub(super) fn on_disk(top: &Path, path: &str) -> OnDisk {
     OnDisk::Gone
 }
 
+/// Whether a copy of the file at `path` can be kept, as far as its size goes.
+pub(super) fn has_copy(top: &Path, path: &str) -> bool {
+    !matches!(on_disk(top, path), OnDisk::File(size) if size > LARGEST_COPY)
+}
+
 fn read(top: &Path, path: &str) -> IdeResult<Vec<u8>> {
     Ok(match on_disk(top, path) {
         OnDisk::Gone => Vec::new(),
@@ -296,7 +298,7 @@ fn look(top: &Path, from: &str, asked: &Asked<'_>, only: Option<&BTreeSet<String
         for ((path, _), old) in some.iter().zip(before(top, some)?) {
             let by_hand = asked.by_hand.contains(path);
             if let OnDisk::File(size) = on_disk(top, path)
-                && size > LARGEST
+                && size > LARGEST_COPY
                 && asked.decided.get(path) != Some(&LeftDecision::Included)
             {
                 let mut file = measured(path, old.as_deref(), &[], Vec::new(), by_hand);

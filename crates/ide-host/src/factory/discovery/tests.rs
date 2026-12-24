@@ -112,6 +112,27 @@ pub(super) fn opened(d: &Discovery, repo: &Repo) -> Arc<Open> {
     open
 }
 
+/// A host with `repo` open in the window `main`.
+fn hosted(repo: &Repo) -> Arc<Host> {
+    ide_ssh::secrets::testing::use_memory_store();
+    let base = repo.dir.path().join("host");
+    std::fs::create_dir(&base).unwrap();
+    let host = Arc::new(Host::new(crate::HostConfig {
+        local_data_dir: base.join("local"),
+        ..crate::HostConfig::for_test(&base)
+    }));
+    host.open_project("main", &repo.root()).unwrap();
+    host
+}
+
+async fn until(what: &str, done: impl Fn() -> bool) {
+    let end = tokio::time::Instant::now() + Duration::from_secs(60);
+    while !done() {
+        assert!(tokio::time::Instant::now() < end, "{what} did not happen");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 /// What the project's own folder says.
 fn read_local(open: &Open, cancel: &CancellationToken, tell: &dyn Fn()) -> IdeResult<()> {
     read_branches(open, None, cancel, tell)?;
@@ -329,14 +350,54 @@ fn a_review_that_was_left_reads_the_project_again_but_not_what_was_left_out() {
     let mut sources = [
         of(source::COMMITS, SourceState::Done, 0.0),
         of(source::DOCS, SourceState::Done, 100_000.0),
-        of(source::NOTES, SourceState::Skipped, 0.0),
+        Source { detail: LEFT_OUT.into(), ..of(source::NOTES, SourceState::Skipped, 0.0) },
+        of(source::JIRA, SourceState::Done, 0.0),
+        of(source::GITHUB, SourceState::Done, 100_000.0),
+        of(source::SESSIONS, SourceState::Done, 0.0),
         of(source::AGENT, SourceState::Done, 0.0),
     ];
-    read_again(&mut sources, 120_000.0);
-    assert_eq!(
-        sources.map(|s| s.state),
-        [SourceState::Waiting, SourceState::Done, SourceState::Skipped, SourceState::Done]
-    );
+    let before = sources.clone();
+    read_again(&mut sources, ExternalMode::Inspect, 120_000.0);
+    assert_eq!(sources, before, "another tool runs the project");
+    read_again(&mut sources, ExternalMode::None, 120_000.0);
+    let (waits, done) = (SourceState::Waiting, SourceState::Done);
+    assert_eq!(sources.map(|s| s.state), [waits, done, SourceState::Skipped, waits, done, done, done]);
+}
+
+#[test]
+fn what_could_not_be_used_is_read_once_it_is_there() {
+    let repo = Repo::new();
+    let d = discovery();
+    let open = opened(&d, &repo);
+    let left_out = SetupEdit::Skip { source: source::DOCS.into() };
+    d.edit(&repo.paths(), open.setup().unwrap().revision, left_out).unwrap();
+    read_all(&open);
+    took(&open, source::JIRA, Ok(Read::NotUsed("No Jira site is set for this project".into()))).unwrap();
+    let no_agent = "No agent that can read this without tools is installed here".to_owned();
+    open.end(source::AGENT, SourceState::Skipped, no_agent, 0, |_| {}).unwrap();
+    let state = |id: &str| open.setup().unwrap().sources.into_iter().find(|s| s.id == id).unwrap().state;
+    assert_eq!(state(source::COMMITS), SourceState::Skipped);
+    assert!(!open.wanted(source::JIRA) && !open.wanted(source::AGENT));
+
+    // A repository with a commit, a tracker and an agent are there now.
+    repo.commit("README.md", "Orders");
+    let again = || {
+        open.change(|r, _| {
+            read_again(&mut r.setup.sources, r.setup.external, now_ms());
+            Ok(())
+        })
+        .unwrap();
+    };
+    again();
+    assert!(open.wanted(source::JIRA) && open.wanted(source::AGENT));
+    assert!(!open.wanted(source::DOCS), "the person left it out");
+    read_all(&open);
+    assert_eq!(state(source::COMMITS), SourceState::Done);
+    assert_eq!(open.review.lock().as_ref().unwrap().evidence.commits.len(), 1);
+
+    open.end(source::AGENT, SourceState::Done, "It read the findings".into(), 0, |_| {}).unwrap();
+    again();
+    assert!(!open.wanted(source::AGENT), "its answer is not asked for again");
 }
 
 /// Gives the review a build and a test command, as the project's files would, and lets it be read.
@@ -819,4 +880,177 @@ fn what_was_read_names_the_projects_tickets() {
         ..Default::default()
     });
     assert_eq!(named, ["CRT-806", "CRT-815"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_setup_for_another_machine_is_refused_and_the_kept_one_stays() {
+    let repo = Repo::sample();
+    let host = hosted(&repo);
+    let d = discovery();
+    let open = opened(&d, &repo);
+    read_all(&open);
+    let (paths, before) = (repo.paths(), open.setup());
+    let kept = std::fs::read(paths.data.join(REVIEW)).unwrap();
+    for idea in [None, Some("A menu for the kitchen".to_owned())] {
+        let start = SetupStart { idea, kind: None, sources: None, host: Some("kitchen.example.test".into()) };
+        let refused = d.start(&host, "main", &paths, start).await.unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::Unavailable);
+        assert_eq!(
+            refused.message,
+            "The factory lives where the project is. Open the project on kitchen.example.test to set it up there."
+        );
+        assert_eq!(d.current(&paths).unwrap(), before);
+        assert_eq!(std::fs::read(paths.data.join(REVIEW)).unwrap(), kept);
+    }
+    assert!(open.reading.lock().is_none());
+    host.close_project("main");
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reading_that_is_just_being_stopped_goes_on_when_asked() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    let host = hosted(&repo);
+    let d = discovery();
+    let paths = repo.paths();
+    // Neither the conversations nor the agent of this computer.
+    let start = |name: Option<String>| SetupStart {
+        idea: None,
+        kind: None,
+        sources: Some(vec![source::COMMITS.into(), source::CHECKS.into()]),
+        host: name,
+    };
+    let open = d.open(&paths).unwrap();
+    *open.review.lock() = Some(Review::new(&start(None), host_info(), Machine::default(), &open.kinds).unwrap());
+    let command = |which: SetupCommand, line: &str| {
+        d.edit(&paths, 0, SetupEdit::Command { which, line: line.into() }).unwrap();
+    };
+    command(SetupCommand::Build, "touch begun && sleep 60");
+    command(SetupCommand::Tests, THREE_PASS);
+    // The name of this machine is no other machine.
+    let first = d.start(&host, "main", &paths, start(Some(this_host(&host).name))).await.unwrap();
+    assert!(first.reading && !first.stopped);
+    let begun = repo.places().worktrees.join("setup-main").join("begun");
+    until("the build", || begun.exists()).await;
+    command(SetupCommand::Build, "echo built");
+
+    d.cancel(&paths).unwrap();
+    let stopped = d.current(&paths).unwrap().unwrap();
+    assert!(stopped.stopped && !stopped.reading && stopped.progress.is_none(), "a reload says the same as the page");
+    let again = d.start(&host, "main", &paths, start(None)).await.unwrap();
+    assert!(again.reading && !again.stopped);
+    until("the end of the reading", || open.reading.lock().is_none()).await;
+    let setup = open.setup().unwrap();
+    assert!(!setup.reading && !setup.stopped && setup.error.is_none(), "{:?}", setup.error);
+    assert_eq!(states(&open), (TryState::Passed, TryState::Passed));
+    host.close_project("main");
+}
+
+#[test]
+fn a_stop_that_came_too_late_leaves_a_whole_plan() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    let d = discovery();
+    let open = opened(&d, &repo);
+    commands(&open, "echo built", THREE_PASS);
+    d.cancel(&repo.paths()).unwrap();
+    assert!(open.setup().unwrap().stopped);
+    open.ended(Ok(())).unwrap();
+    assert!(!open.setup().unwrap().stopped);
+    d.cancel(&repo.paths()).unwrap();
+    assert!(!open.setup().unwrap().stopped, "nothing was read any more");
+}
+
+/// A review of `repo` that can be started: the team has the ticket CRT-733.
+fn ready(d: &Discovery, repo: &Repo) -> (Arc<Open>, u32) {
+    with_a_ticket(d, repo);
+    let open = d.open(&repo.paths()).unwrap();
+    open.ended(Ok(())).unwrap();
+    let revision = open.setup().unwrap().revision;
+    open.review.lock().as_ref().unwrap().acceptable(revision).unwrap();
+    (open, revision)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_starts_without_a_repository_or_a_first_commit() {
+    let no_repository = "The project is not in Git yet. Create a repository first.";
+    for (git, why) in [(false, no_repository), (true, "Nothing is committed yet. Make the first commit first.")] {
+        let repo = Repo::new();
+        repo.write("index.html", "<h1>Orders</h1>");
+        if !git {
+            std::fs::remove_dir_all(repo.root().join(".git")).unwrap();
+        }
+        let host = hosted(&repo);
+        let d = discovery();
+        let (open, revision) = ready(&d, &repo);
+        let paths = repo.paths();
+        let before = (open.setup(), files(&paths.root), files(&paths.data));
+        let refused = d.accept(&host, "main", &paths, revision).await.err().unwrap();
+        assert_eq!((refused.kind, refused.message.as_str()), (ErrorKind::Unavailable, why));
+        assert_eq!((open.setup(), files(&paths.root), files(&paths.data)), before, "nothing is written");
+        assert!(!repo.places().worktrees.exists());
+        host.close_project("main");
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_build_that_does_not_stop_ends_later_and_changes_nothing_of_the_start() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    let host = hosted(&repo);
+    let d = discovery();
+    let (open, _) = ready(&d, &repo);
+    commands(&open, "touch begun && until [ -e go ]; do sleep 0.05; done", THREE_PASS);
+    open.ended(Ok(())).unwrap();
+    // Nobody can stop this one.
+    let late = {
+        let open = open.clone();
+        tokio::spawn(async move { trying::while_reading(&open, &CancellationToken::new(), &|| {}).await })
+    };
+    let (paths, places) = (repo.paths(), repo.places());
+    let copy = places.worktrees.join("setup-main");
+    until("the build", || copy.join("begun").exists()).await;
+
+    let revision = open.setup().unwrap().revision;
+    let factory = d.accept(&host, "main", &paths, revision).await.unwrap();
+    assert!(copy.exists() && !late.is_finished(), "the start did not wait for it");
+    let made = made::read(&places.data).unwrap();
+    assert!(made.folder, "the folder was made for the copy, so an undo takes it out");
+    assert!(made.site.is_some());
+    // The team's first copy, beside the one that is still there.
+    let own = places.worktrees.join("check-1");
+    made::copy(&places.data, &own, false).unwrap();
+    git::detached(&places.root, &own, &git::head(&places.root).unwrap()).unwrap();
+    let list = std::fs::read(places.data.join(made::FILE)).unwrap();
+    let (setup, state) = (open.setup(), factory.read(ide_factory::State::clone).await.unwrap());
+
+    std::fs::write(copy.join("go"), "").unwrap();
+    tokio::time::timeout(Duration::from_secs(60), late).await.unwrap().unwrap().unwrap();
+    assert!(!copy.exists() && !places.data.join("setup-copy").exists());
+    assert_eq!(std::fs::read(places.data.join(made::FILE)).unwrap(), list);
+    assert_eq!(open.setup(), setup, "its result is no news for a plan that was started");
+    let now = factory.read(ide_factory::State::clone).await.unwrap();
+    assert_eq!((now.revision, now.messages.len()), (state.revision, state.messages.len()));
+    assert!(own.join("README.md").exists());
+    assert_eq!(git::head(&own).unwrap(), git::head(&places.root).unwrap());
+    drop(factory);
+    host.close_project("main");
+}
+
+#[test]
+fn a_folder_the_start_took_over_stays_when_the_copy_goes() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    let places = repo.places();
+    let (copy, head) = (places.worktrees.join("setup-main"), git::head(&repo.root()).unwrap());
+    git::detached(&repo.root(), &copy, &head).unwrap();
+    std::fs::create_dir_all(&places.data).unwrap();
+    std::fs::write(places.data.join("setup-copy"), format!("0 {head} folder")).unwrap();
+    note_start(&places, None).unwrap();
+    discovery().open(&repo.paths()).unwrap();
+    assert!(!copy.exists() && !places.data.join("setup-copy").exists());
+    assert!(places.worktrees.exists(), "the team may be about to make its first copy in it");
+    assert!(made::read(&places.data).unwrap().folder);
 }

@@ -27,6 +27,7 @@ pub fn history_put_label(host: &Host, window: &str, label: String) -> IdeResult<
 #[command(trust = always)]
 pub async fn history_restore(host: &Host, window: &str, path: PathBuf, id: String) -> IdeResult<()> {
     let project = host.project(window)?;
+    let (at, saved) = (project.clone(), path.clone());
     blocking(move || {
         let text = project.history.content(&id)?;
         if let Some(doc) = project.documents.by_path(&path) {
@@ -49,7 +50,9 @@ pub async fn history_restore(host: &Host, window: &str, path: PathBuf, id: Strin
         project.documents.close(doc);
         result
     })
-    .await
+    .await?;
+    host.factory.person_saved(&at, vec![saved]).await;
+    Ok(())
 }
 
 ide_command::domain!(history: history_list_dir, history_put_label, history_restore);

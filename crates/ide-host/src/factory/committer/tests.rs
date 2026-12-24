@@ -9,6 +9,7 @@ use ide_factory::{
 };
 use serde_json::json;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// Made up, and put together only here.
 pub(super) fn fake_key() -> String {
@@ -128,7 +129,28 @@ struct World {
     /// The task's folder.
     at: PathBuf,
     task: u32,
-    by_hand: BTreeSet<String>,
+    /// What the person changed by hand, and whether anybody can tell. A test that gives it a
+    /// [`Running`] asks that one.
+    by_hand: Arc<Mutex<BTreeSet<String>>>,
+    known: Arc<AtomicBool>,
+}
+
+fn whose(by_hand: &Arc<Mutex<BTreeSet<String>>>, known: &Arc<AtomicBool>) -> Whose {
+    let (by_hand, known) = (by_hand.clone(), known.clone());
+    Whose { own: Arc::new(move |_| by_hand.lock().clone()), is_known: Arc::new(move |_| known.load(Ordering::SeqCst)) }
+}
+
+/// A running factory whose own loop does nothing.
+struct Runs {
+    running: Arc<Running>,
+    /// `running` only knows it weakly.
+    _host: Arc<crate::Host>,
+}
+
+impl Drop for Runs {
+    fn drop(&mut self) {
+        self.running.halt();
+    }
 }
 
 const START: &[(&str, &str)] = &[
@@ -216,8 +238,35 @@ impl World {
 
         let ask = Arc::new(Scripted::new(answers));
         let places = Places { root, data, worktrees };
-        let bench = Bench { factory, places, ask: ask.clone(), watch: Arc::new(|_| Ok(())) };
-        Self { _dir: dir, bench, ask, at, task, by_hand: BTreeSet::new() }
+        let (by_hand, known) = (Arc::default(), Arc::new(AtomicBool::new(true)));
+        let whose = whose(&by_hand, &known);
+        let bench = Bench { factory, places, ask: ask.clone(), whose, watch: Arc::new(|_| Ok(())) };
+        Self { _dir: dir, bench, ask, at, task, by_hand, known }
+    }
+
+    /// Has a real [`Running`] say whose the files are. No turn has ended in it.
+    fn run(&mut self) -> Runs {
+        let base = self._dir.path().join("host");
+        std::fs::create_dir_all(&base).unwrap();
+        let host = crate::Host::new(crate::HostConfig::for_test(&base)).shared();
+        let (factory, places) = (self.bench.factory.clone(), self.bench.places.clone());
+        let running = Running::start(&host, factory, places, "orders".into(), false);
+        self.bench.whose = Whose::of(&running);
+        Runs { running, _host: host }
+    }
+
+    async fn save(&self, runs: &Runs, path: &str, text: &str) {
+        write(&self.at, path, text);
+        runs.running.person_saved(&self.at.join(path)).await.unwrap();
+    }
+
+    /// The project has this too, from before the task.
+    fn had(&self, path: &str, text: &str) {
+        let root = &self.bench.places.root;
+        write(root, path, text);
+        git_in(root, &["add", "-A"]);
+        git_in(root, &["commit", "-q", "-m", "Add what was there"]);
+        git_in(&self.at, &["merge", "-q", "--ff-only", "main"]);
     }
 
     fn answers(&self, answers: &[&str]) {
@@ -227,7 +276,7 @@ impl World {
     /// What `hand_over` does once it knows the folder.
     async fn sort(&self) -> IdeResult<CandidateFacts> {
         let cancel = CancellationToken::new();
-        let work = self.bench.hand_over(self.at.clone(), self.task, "Builder", self.by_hand.clone(), &cancel);
+        let work = self.bench.hand_over(self.at.clone(), self.task, "Builder", &cancel);
         work.await.map_err(told)
     }
 
@@ -277,7 +326,7 @@ impl World {
     }
 
     async fn recommit(&self, id: &str) -> IdeResult<()> {
-        self.bench.recommit(self.task, id, self.by_hand.clone(), &CancellationToken::new()).await
+        self.bench.recommit(self.task, id, &CancellationToken::new()).await
     }
 
     /// Does what the runner does with the effect of a move.
@@ -321,14 +370,15 @@ impl World {
 
     /// The same project in an IDE that was just started.
     async fn restart(self) -> Self {
-        let Self { _dir, bench, ask, at, task, by_hand } = self;
+        let Self { _dir, bench, ask, at, task, by_hand, known } = self;
         let places = bench.places.clone();
         drop(bench);
         let paths = FactoryPaths { root: places.root.clone(), data: places.data.clone() };
         let factory = Factory::open(paths).await.unwrap().expect("the record is on the disk");
         assert!(factory.is_writer().await, "nobody holds the old one any more");
-        let bench = Bench { factory, places, ask: ask.clone(), watch: Arc::new(|_| Ok(())) };
-        Self { _dir, bench, ask, at, task, by_hand }
+        let whose = whose(&by_hand, &known);
+        let bench = Bench { factory, places, ask: ask.clone(), whose, watch: Arc::new(|_| Ok(())) };
+        Self { _dir, bench, ask, at, task, by_hand, known }
     }
 
     /// The files of all commits of the task, each as often as it is in one.
@@ -427,6 +477,10 @@ fn a_secret_reaches_nothing_that_is_kept() {
     let to = log.clone();
     let all = tracing_subscriber::fmt().with_ansi(false).with_max_level(tracing::Level::TRACE);
     let dispatch = tracing::Dispatch::new(all.with_writer(move || to.clone()).finish());
+    // While the process has one dispatcher only, `tracing` lets the thread that first reaches a line
+    // decide for all of them whether it is wanted. Another test's thread has none and turns it off.
+    let second = tracing::Dispatch::new(tracing_subscriber::fmt().with_writer(std::io::sink).finish());
+    tracing::callsite::rebuild_interest_cache();
     let each = dispatch.clone();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -485,7 +539,7 @@ fn a_secret_reaches_nothing_that_is_kept() {
             assert!(w.sheet().await.note.unwrap().contains("Earlier commits hold a secret"));
         });
     });
-    drop(runtime);
+    drop((runtime, second));
     let log = String::from_utf8_lossy(&log.0.lock()).into_owned();
     assert!(log.contains("the Committer's question"), "the log was read: {log}");
     assert!(!log.contains(&fake_key()));
@@ -519,6 +573,69 @@ async fn a_large_or_binary_file_is_read_before_it_goes_in() {
     w.sort().await.unwrap();
     assert_eq!(w.left("src/data.bin").await.reason, LeftReason::Secret);
     assert!(!w.history_holds(&fake_key()));
+}
+
+/// Made up like [`fake_key`], long enough that a change in its middle shows neither end.
+fn long_key(changed: Option<usize>) -> (String, Vec<String>) {
+    let line = |n: usize| {
+        let end = if changed == Some(n) { "Jd5x7Kq2Lm9" } else { "Pz4Rt8Wn3Vb" };
+        format!("{}{n:02}{}{end}", "x7Kq2Lm9Pz4Rt8Wn3Vbc6Yh1", "Td8Yh2Jk6Qs5Fg7Hj9Kl3Mn4")
+    };
+    let lines: Vec<String> = (0..40).map(line).collect();
+    let mark = |word: &str| format!("-----{word} {}-----", ["PRIVATE", "KEY"].join(" "));
+    (format!("{}\n{}\n{}\n", mark("BEGIN"), lines.join("\n"), mark("END")), lines)
+}
+
+#[tokio::test]
+async fn a_private_key_changed_in_its_middle_is_in_no_diff() {
+    let (old, before) = long_key(None);
+    let (new, after) = long_key(Some(20));
+    let holds = |text: &str| before.iter().chain(&after).any(|line| text.contains(line.as_str()));
+    let two = answer(&[("Refuse late orders", &["src/order.ts", "docs/set up.txt"])], &[]);
+    let w = World::new(&[&two]).await;
+    w.had("docs/set up.txt", &old);
+    write(&w.at, "docs/set up.txt", &new);
+    write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+    w.sort().await.unwrap_err();
+    {
+        let asked = w.ask.asked.lock();
+        assert!(asked.iter().any(|p| p.contains("+ONE")) && !asked.iter().any(|p| holds(p)));
+    }
+    let shown = w.bench.sheet_diff(w.task, None).await.unwrap();
+    assert!(shown.contains("set up.txt") && shown.contains("@@") && !holds(&shown), "{shown}");
+
+    // The page's other diffs: what is in the folder, and what is in commits only.
+    let folder = git_in(&w.at, &["diff", "main"]);
+    let shown = masked_diff(&w.at, &folder).unwrap();
+    git_in(&w.at, &["commit", "-q", "-a", "-m", "Turn the key"]);
+    let commits = git_in(&w.at, &["diff", "main", "HEAD"]);
+    write(&w.at, "docs/set up.txt", "empty\n");
+    let candidate = masked_diff(&w.bench.places.root, &commits).unwrap();
+    for (raw, shown) in [(&folder, shown), (&commits, candidate)] {
+        assert!(holds(raw) && !raw.contains("BEGIN"), "the hunk alone does not tell");
+        assert!(shown.contains("+ONE") && !holds(&shown), "{shown}");
+        assert_eq!(shown.lines().count(), raw.lines().count());
+    }
+}
+
+/// Such a diff names no objects, and its numbers may be wrong.
+#[tokio::test]
+async fn a_private_key_changed_in_a_proposal_is_not_in_what_the_person_reads() {
+    let (old, before) = long_key(None);
+    let (_, after) = long_key(Some(20));
+    let w = World::new(&[]).await;
+    write(&w.at, "docs/key.txt", &old);
+    let around = |lines: &[String]| lines.iter().map(|l| format!(" {l}\n")).collect::<String>();
+    let hunk = format!("{}-{}\n+{}\n{}", around(&before[17..20]), before[20], after[20], around(&before[21..24]));
+    let shown = |diff: &str| masked_proposal(&w.at, diff).unwrap();
+    for start in ["", "diff --git a/docs/key.txt b/docs/key.txt\n"] {
+        let diff = format!("{start}--- a/docs/key.txt\n+++ b/docs/key.txt\n@@ -1,7 +1,7 @@\n{hunk}");
+        let shown = shown(&diff);
+        assert!(!before.iter().chain(&after).any(|line| shown.contains(line.as_str())), "{shown}");
+        assert_eq!(shown.lines().count(), diff.lines().count());
+    }
+    let plain = "--- a/src/order.ts\n+++ b/src/order.ts\n@@ -1,1 +1,1 @@\n-one\n+two\n";
+    assert_eq!(shown(plain), plain);
 }
 
 /// What the runner does before a push, against a remote that is a folder.
@@ -794,14 +911,240 @@ async fn a_discarded_file_comes_back_with_undo() {
 
 #[tokio::test]
 async fn an_edit_by_hand_is_never_discarded() {
-    let mut w = with_left_out().await;
+    let w = with_left_out().await;
     let task = w.task;
     w.change(move |c| record::discard(c, task, vec!["src/menu.ts".into()])).await;
-    w.by_hand.insert("src/menu.ts".into());
+    w.by_hand.lock().insert("src/menu.ts".into());
     let id = w.last_move().await;
     w.carry_out(&id).await.unwrap();
     assert_eq!(w.text("src/menu.ts"), "soup\nsalad\n");
     assert!(w.sheet().await.note.unwrap().contains("The factory never discards that"));
+}
+
+/// Asks to discard the file that was left out, and answers with the move.
+async fn discards(w: &World) -> String {
+    let task = w.task;
+    w.change(move |c| record::discard(c, task, vec!["src/menu.ts".into()])).await;
+    w.last_move().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_person_saves_during_a_turn_is_theirs_at_the_hand_over() {
+    for restarts in [false, true] {
+        let mut w = World::new(&[]).await;
+        let mut runs = w.run();
+        write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+        w.save(&runs, "src/menu.ts", "soup\nbread\n").await;
+        if restarts {
+            runs.running.settle().await;
+            runs.running.shut().await;
+            drop(runs);
+            w = w.restart().await;
+            runs = w.run();
+        }
+        w.sort().await.unwrap();
+        assert_eq!(w.committed_files(), ["src/order.ts"], "after a restart: {restarts}");
+        let file = w.left("src/menu.ts").await;
+        assert_eq!((file.reason, file.by.as_deref(), file.can_discard), (LeftReason::Yours, Some("You"), false));
+        assert_eq!(w.text("src/menu.ts"), "soup\nbread\n");
+
+        let task = w.task;
+        let asked = w.bench.factory.record(move |c| record::discard(c, task, vec!["src/menu.ts".into()])).await;
+        assert!(asked.unwrap_err().message.contains("never discards that"));
+        assert!(w.read(move |s| s.tasks[&task].moves_wanted.is_empty()).await);
+        drop(runs);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_saved_a_moment_ago_is_not_discarded() {
+    let mut w = with_left_out().await;
+    let runs = w.run();
+    let id = discards(&w).await;
+    w.save(&runs, "src/menu.ts", "soup\nsalad\nbread\n").await;
+    w.carry_out(&id).await.unwrap();
+    assert_eq!(w.text("src/menu.ts"), "soup\nsalad\nbread\n");
+    assert!(w.sheet().await.note.unwrap().contains("You changed menu.ts yourself"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_discarded_while_nobody_can_tell_whose_it_is() {
+    let mut w = with_left_out().await;
+    let runs = w.run();
+    runs.running.settle().await;
+    assert!(!runs.running.knows_whose(&w.at), "no turn that ended is on record");
+    let id = discards(&w).await;
+    w.carry_out(&id).await.unwrap();
+    assert_eq!(w.text("src/menu.ts"), "soup\nsalad\n");
+    assert!(w.sheet().await.note.unwrap().contains("can't tell now whether you changed menu.ts yourself"));
+    assert!(snapshot::saved_before(&w.at, w.task, &id).unwrap().is_none());
+}
+
+/// The Builder's turn ends with `runs`, and the host goes down and comes back.
+async fn ends_and_restarts(mut w: World, while_down: impl FnOnce(&World)) -> (World, Runs) {
+    let runs = w.run();
+    runs.running.settle().await;
+    runs.running.note_left(&w.at, "Builder").await.unwrap();
+    runs.running.shut().await;
+    drop(runs);
+    let mut w = w.restart().await;
+    while_down(&w);
+    let runs = w.run();
+    runs.running.settle().await;
+    assert!(runs.running.knows_whose(&w.at));
+    (w, runs)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_is_discarded_right_after_a_restart() {
+    let (w, runs) = ends_and_restarts(with_left_out().await, |_| {}).await;
+    assert!(versions::by_hand(&runs.running, w.task).is_empty());
+    let id = discards(&w).await;
+    w.carry_out(&id).await.unwrap();
+    assert_eq!(w.text("src/menu.ts"), "soup\n");
+    assert_eq!(w.left("src/menu.ts").await.decision, Some(LeftDecision::Discarded));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_changed_while_the_host_was_down_is_the_persons() {
+    let w = World::new(&[]).await;
+    write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+    write(&w.at, "src/menu.ts", "soup\nsalad\n");
+    write(&w.at, "src/old.ts", "a\n");
+    w.answers(&[&answer(&[("Refuse late orders", &["src/order.ts"])], &["src/menu.ts", "src/old.ts"])]);
+    w.hand_over().await;
+    let (w, runs) = ends_and_restarts(w, |w| write(&w.at, "src/old.ts", "a\nmine\n")).await;
+    assert_eq!(versions::by_hand(&runs.running, w.task), BTreeSet::from(["src/old.ts".to_owned()]));
+
+    let id = discards(&w).await;
+    w.carry_out(&id).await.unwrap();
+    assert_eq!(w.text("src/menu.ts"), "soup\n");
+    let task = w.task;
+    w.change(move |c| record::discard(c, task, vec!["src/old.ts".into()])).await;
+    let id = w.last_move().await;
+    w.carry_out(&id).await.unwrap();
+    assert_eq!(w.text("src/old.ts"), "a\nmine\n");
+    assert!(w.sheet().await.note.unwrap().contains("You changed old.ts yourself"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_taken_out_of_a_commit_does_not_become_the_persons() {
+    for restarts in [false, true] {
+        let two = answer(&[("Refuse late orders", &["src/order.ts"]), ("Offer a salad", &["src/menu.ts"])], &[]);
+        let mut w = World::new(&[&two]).await;
+        write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+        write(&w.at, "src/menu.ts", "soup\nsalad\n");
+        w.hand_over().await;
+        let mut runs = w.run();
+        runs.running.settle().await;
+        // Both are in commits when the turn ends.
+        runs.running.note_left(&w.at, "Builder").await.unwrap();
+        let task = w.task;
+        w.change(move |c| record::leave_out(c, task, vec!["src/menu.ts".into()])).await;
+        let id = w.last_move().await;
+        w.carry_out(&id).await.unwrap();
+        assert_eq!((w.committed_files(), w.text("src/menu.ts")), (vec!["src/order.ts".into()], "soup\nsalad\n".into()));
+
+        if restarts {
+            runs.running.shut().await;
+            drop(runs);
+            w = w.restart().await;
+            runs = w.run();
+            runs.running.settle().await;
+        }
+        // Long enough ago to count as an edit that is over.
+        let then = std::time::SystemTime::now() - versions::QUIET * 2;
+        let file = std::fs::File::options().write(true).open(w.at.join("src/menu.ts")).unwrap();
+        file.set_modified(then).unwrap();
+        runs.running.look_for_edits().await.unwrap();
+        assert!(w.read(|s| s.edits.is_empty()).await, "after a restart: {restarts}");
+        assert!(versions::by_hand(&runs.running, task).is_empty());
+
+        let id = discards(&w).await;
+        w.carry_out(&id).await.unwrap();
+        assert_eq!(w.text("src/menu.ts"), "soup\n", "after a restart: {restarts}");
+        drop(runs);
+    }
+}
+
+/// [`Whose`] that says from its second answer on that the file is the person's.
+fn theirs_from_the_second_look(path: &'static str) -> Whose {
+    let looks = AtomicUsize::new(0);
+    let own = move |_| match looks.fetch_add(1, Ordering::SeqCst) {
+        0 => BTreeSet::new(),
+        _ => BTreeSet::from([path.to_owned()]),
+    };
+    Whose { own: Arc::new(own), is_known: Arc::new(|_| true) }
+}
+
+#[tokio::test]
+async fn whose_a_file_is_is_asked_again_before_it_counts() {
+    let mut w = with_left_out().await;
+    let id = discards(&w).await;
+    w.bench.whose = theirs_from_the_second_look("src/menu.ts");
+    w.carry_out(&id).await.unwrap();
+    assert_eq!(w.text("src/menu.ts"), "soup\nsalad\n", "saved after the move began");
+
+    let mut w = World::new(&[]).await;
+    write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+    write(&w.at, "src/menu.ts", "soup\nbread\n");
+    w.bench.whose = theirs_from_the_second_look("src/menu.ts");
+    w.sort().await.unwrap();
+    assert_eq!(w.committed_files(), ["src/order.ts"]);
+    assert_eq!(w.left("src/menu.ts").await.reason, LeftReason::Yours, "saved while the copy was made");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_discard_that_was_cut_off_ends_after_a_restart() {
+    for step in [Step::Saved, Step::Kept, Step::Written] {
+        // It was known when it began. After the restart no turn has ended yet.
+        let w = with_left_out().await;
+        let id = discards(&w).await;
+        let w = w.cut_off(step, Some(&id)).await;
+        w.known.store(false, Ordering::SeqCst);
+        w.carry_out(&id).await.unwrap();
+        assert_eq!(w.text("src/menu.ts"), "soup\n", "{step:?}");
+        assert_eq!(w.left("src/menu.ts").await.decision, Some(LeftDecision::Discarded), "{step:?}");
+
+        // It turns out to be theirs: what is gone already comes back.
+        let w = with_left_out().await;
+        let id = discards(&w).await;
+        let w = w.cut_off(step, Some(&id)).await;
+        w.by_hand.lock().insert("src/menu.ts".into());
+        w.carry_out(&id).await.unwrap();
+        assert_eq!(w.text("src/menu.ts"), "soup\nsalad\n", "{step:?}");
+    }
+}
+
+#[tokio::test]
+async fn what_has_no_copy_is_neither_discarded_nor_moved() {
+    let w = World::new(&[]).await;
+    write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+    write(&w.at, ".env.local", &format!("TOKEN={}\n", fake_key()));
+    for path in ["src/tour.bin", "src/film.bin"] {
+        std::fs::File::create(w.at.join(path)).unwrap().set_len(33 << 20).unwrap();
+    }
+    w.by_hand.lock().insert("src/film.bin".into());
+    w.sort().await.unwrap();
+    let task = w.task;
+    for path in [".env.local", "src/tour.bin", "src/film.bin"] {
+        assert!(!w.left(path).await.can_discard, "{path}");
+        let asked = w.bench.factory.record(move |c| record::discard(c, task, vec![path.into()])).await;
+        assert!(asked.is_err(), "{path}");
+    }
+    let moved = |path: &str| FactoryAction::CommitMoveToTask { task, paths: vec![path.into()] };
+    for path in ["src/tour.bin", "src/film.bin"] {
+        let error = check(&w.bench.factory, &moved(path)).await.unwrap_err();
+        assert!(error.message.ends_with("is too large to be moved to another task."), "{error}");
+    }
+    check(&w.bench.factory, &moved("src/order.ts")).await.unwrap();
+    assert!(w.read(move |s| s.tasks[&task].moves_wanted.is_empty()).await, "nothing is recorded");
+
+    // One that was in a commit until the person took it out.
+    let file = w.left("src/tour.bin").await.file;
+    assert!(!sheet::taken_out(&file, false, snapshot::has_copy(&w.at, &file.path)).can_discard);
+    assert!(sheet::taken_out(&file, false, true).can_discard);
+    assert!(!sheet::taken_out(&file, true, true).can_discard);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1092,6 +1435,36 @@ async fn what_a_hook_formats_is_in_the_commit_and_in_the_folder() {
     assert_eq!(facts.uncommitted, ["src/menu.ts"]);
 }
 
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn an_included_file_gets_what_a_hook_made_of_it_after_an_interruption() {
+    let format = "f=src/menu.ts; tr a-z A-Z < $f > $f.new && cat $f.new > $f && rm $f.new";
+    for step in [Step::Committed, Step::Moved, Step::Indexed, Step::Written] {
+        for edited in [false, true] {
+            let w = with_left_out().await;
+            hook(&w.bench.places.root.join(".git/hooks"), "pre-commit", format);
+            let task = w.task;
+            w.change(move |c| record::include(c, task, vec!["src/menu.ts".into()])).await;
+            let id = w.last_move().await;
+            let w = w.cut_off(step, Some(&id)).await;
+            if step != Step::Written {
+                assert_eq!(w.text("src/menu.ts"), "soup\nsalad\n", "{step:?}");
+            }
+            // Before the branch has moved the include begins again, with the file as it is then.
+            let edited = edited && step != Step::Committed;
+            if edited {
+                write(&w.at, "src/menu.ts", "soup\nbread\n");
+            }
+            w.carry_out(&id).await.unwrap();
+            assert_eq!(w.subjects(), ["Change menu.ts", "Refuse late orders"], "one commit: {step:?}");
+            assert_eq!(git_in(&w.at, &["show", "HEAD:src/menu.ts"]), "SOUP\nSALAD", "{step:?}");
+            let (text, status) = if edited { ("soup\nbread\n", " M src/menu.ts") } else { ("SOUP\nSALAD\n", "") };
+            assert_eq!(w.text("src/menu.ts"), text, "{step:?}");
+            assert_eq!(git_in(&w.at, &["status", "--porcelain"]), status, "{step:?}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn an_edit_made_meanwhile_is_still_there() {
     for step in STEPS {
@@ -1209,6 +1582,7 @@ async fn a_folder_a_crash_left_is_moved_and_the_hand_over_goes_on() {
     let moved = w.bench.places.data.join(saved::FOLDER).join(&name);
     assert_eq!(std::fs::read_to_string(moved.join("notes.txt")).unwrap(), "mine\n");
     assert!(moved.join("src/order.ts").is_file(), "all of it is there");
+    assert_eq!(saved::Kind::of(&moved), Some(saved::Kind::Commit), "a clean-up knows what it is");
     assert!(!copy.exists());
     assert!(!git_in(&w.bench.places.root, &["worktree", "list"]).contains(&name));
     let said = w.notices().await;
@@ -1260,6 +1634,7 @@ async fn a_copy_that_cannot_be_saved_does_not_stop_its_commits() {
     assert_eq!(w.committed_files(), ["src/menu.ts"]);
     let kept = w.bench.places.data.join(saved::FOLDER).join(&name);
     assert_eq!(std::fs::read_to_string(kept.join("src/order.ts")).unwrap(), "mine\n");
+    assert_eq!(saved::Kind::of(&kept), Some(saved::Kind::Commit));
 }
 
 #[tokio::test]
