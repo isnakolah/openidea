@@ -129,6 +129,21 @@ test("nothing is cut off the toolbar in a narrow window", async ({ page }) => {
   done();
 });
 
+test("the address stays readable beside the Lead's window, and the buttons lose their words first", async ({
+  page,
+}) => {
+  const done = await open(page, "BrowserLight");
+  const address = bar(page).getByRole("textbox", { name: "Address" });
+  for (const size of [1100, 900, 760, 600]) {
+    await page.setViewportSize({ width: size, height: 700 });
+    await expect
+      .poll(() => address.evaluate((el) => el.scrollWidth - el.clientWidth), { message: `${size}px` })
+      .toBeLessThanOrEqual(1);
+    await expect(bar(page).getByRole("button", { name: "Take Over", exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  done();
+});
+
 test("with nothing running there is one thing to press, and the keyboard stays in the view", async ({ page }) => {
   const done = await open(page, "BrowserEmpty");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

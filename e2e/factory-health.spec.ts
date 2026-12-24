@@ -125,12 +125,15 @@ test("what is put off waits at the end and comes back", async ({ page }) => {
 
 test("the key that writes to the Lead asks about the row", async ({ page }) => {
   const done = await open(page, "Factory");
+  const lead = page.locator("[data-toolwindow=agents]");
   await heading(page, EDGE).focus();
   await page.keyboard.press("ControlOrMeta+l");
-  await expect(page.locator("#factory-health-box")).toBeFocused();
+  await expect(lead.getByRole("textbox", { name: "Message", exact: true })).toBeFocused();
+  await expect(lead).toContainText(EDGE);
   await page.getByRole("button", { name: `More: ${PERMISSION}` }).click();
   await page.getByRole("menuitem", { name: /^Ask the Lead About It/ }).click();
-  await expect(page.locator("#factory-health-box")).toBeFocused();
+  await expect(lead.getByRole("textbox", { name: "Message", exact: true })).toBeFocused();
+  await expect(lead).toContainText(PERMISSION);
   done();
 });
 
@@ -149,7 +152,7 @@ test("what it does by itself is stopped and started again", async ({ page }) => 
   await expect(stop).toHaveCount(1);
   await stop.press("Enter");
   await expect(stop).toHaveCount(0);
-  await runFromNews(page, "Stopped. Nobody is told this any more.", "Undo");
+  await runFromNews(page, /^Stopped: .+\. Nobody is told this any more\./, "Undo");
   await expect(stop).toHaveCount(1);
   done();
 });

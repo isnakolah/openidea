@@ -340,6 +340,7 @@ test("a full limit says in its row what waits, in amber", async ({ page }) => {
     return [getComputedStyle(el).color, colour];
   });
   expect(shown).toBe(amber);
+  await expect(page.getByRole("status").filter({ hasText: "go on by themselves" })).toBeVisible();
   done();
 });
 
@@ -374,11 +375,12 @@ test("what a narrow page or popup cuts is whole in its tooltip and for a screen 
   const content = page.getByRole("heading", { level: 1, name: "Limits and use" }).locator("xpath=../..");
   await readCut(page, content);
 
-  // Narrower than any window makes it, so that the note is cut in every font.
+  // Narrower than any window makes it: what waits goes to a line of its own and is whole.
   await table(page).evaluate((el) => (el.parentElement!.style.width = "300px"));
   const note = row(page, "memoryGb").locator("[data-note]");
   const text = (await note.textContent())!;
-  expect(await readCut(page, table(page))).toContain(text);
+  expect(await readCut(page, table(page))).not.toContain(text);
+  expect(await note.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await expect(row(page, "memoryGb").getByRole("cell").first()).toHaveAccessibleName(new RegExp(`${text}$`));
 
   // With room for it, only the numbers of the row are told.

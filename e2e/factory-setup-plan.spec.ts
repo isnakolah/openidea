@@ -115,7 +115,10 @@ test("a card is corrected while the project is still read", async ({ page }) => 
   const done = await open(page, "SetupReading");
   await expect(board(page).getByRole("button", { name: "Hand to Team" })).toHaveCount(0);
   await card(page, "Card deposits").press("Shift+F10");
-  await page.getByRole("menuitem", { name: /^Take Off the Board/ }).press("Enter");
+  // The last row: a menu goes round.
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitem", { name: /^Take Off the Board/ })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(card(page, "Card deposits")).toHaveCount(0);
   await expect(page.getByText("Card deposits is off the board. Nothing else changed.").first()).toBeVisible();
   done();

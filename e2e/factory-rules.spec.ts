@@ -64,7 +64,9 @@ for (const screen of SCENES)
     test(`${screen} fits ${width} pixels`, async ({ page }) => {
       const done = await open(page, screen, width);
       expect(await wide(page)).toEqual([]);
-      await expect(box(page)).toBeInViewport();
+      // One box to the Lead: the page's own, or the one of the Lead's window.
+      if (await page.locator("[data-toolwindow=agents]").isVisible()) await expect(box(page)).toHaveCount(0);
+      else await expect(box(page)).toBeInViewport();
       done();
     });
 
@@ -117,7 +119,15 @@ test("a rule is reworded from the keyboard and gets its old words back", async (
 test("the wording that is being changed is left with Escape", async ({ page }) => {
   const done = await open(page, "FactoryReword", 900);
   await expect(wording(page)).toBeVisible();
+  const words = await wording(page).inputValue();
   await wording(page).press("Escape");
+  const asks = page.getByRole("dialog", { name: "Discard your changes?" });
+  await expect(asks.getByRole("button", { name: "Keep Editing" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(asks).toHaveCount(0);
+  await expect(wording(page)).toHaveValue(words);
+  await wording(page).press("Escape");
+  await asks.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(wording(page)).toHaveCount(0);
   done();
 });
@@ -143,6 +153,19 @@ test("what is asked about stands in the box, and Backspace drops it", async ({ p
   await page.getByRole("button", { name: `Ask the Lead About It: ${GUEST}`, exact: true }).click();
   await expect(about(page)).toContainText(GUEST);
   await expect(box(page)).toBeFocused();
+  done();
+});
+
+test("beside the Lead's window there is one box, the Lead's, and what is asked about goes into it", async ({
+  page,
+}) => {
+  const done = await open(page, "FactoryRules");
+  await expect(box(page)).toHaveCount(0);
+  await rule(page, GUEST).hover();
+  await page.getByRole("button", { name: `Ask the Lead About It: ${GUEST}`, exact: true }).click();
+  const lead = page.locator("[data-toolwindow=agents]");
+  await expect(lead).toContainText(GUEST);
+  await expect(box(page)).toHaveCount(0);
   done();
 });
 
@@ -192,7 +215,8 @@ test("what is written leaves the box, and what the Lead makes of it opens in the
   await box(page).press("Enter");
   await expect(box(page)).toHaveValue("");
   await expect(about(page)).toHaveCount(0);
-  await expect(page.getByText(`You: ${words}`)).toBeVisible();
+  // What leaves is drawn once more, over the page.
+  await expect(page.getByText(`You: ${words}`).first()).toBeVisible();
   await expect(heading(page, PROPOSED)).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByText("Lead is reading it")).toHaveCount(0);
   await expect(proposal(page)).toBeInViewport();

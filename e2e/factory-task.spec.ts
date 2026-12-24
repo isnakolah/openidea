@@ -305,6 +305,30 @@ test("at 900 beside the Lead the name is readable, and Details and More are on t
   done();
 });
 
+for (const [screen, width] of [
+  ["TaskFailedNarrow", 1100],
+  ["TaskLight", 1000],
+  ["CommentsLong", 900],
+  ["TicketNarrow", 900],
+  ["TaskFailed", 720],
+] as const)
+  test(`the header of ${screen} at ${width} keeps everything it shows on the page`, async ({ page }) => {
+    const done = await open(page, screen, width, 700);
+    const whole = page.locator("[data-factory-task], [data-ticket]").first();
+    const head = whole.locator("header").first();
+    const edge = await head.evaluate((el) => el.getBoundingClientRect().right);
+    const over = await head.evaluate(
+      (el, right) =>
+        [...el.querySelectorAll<HTMLElement>("button, h1, [data-chip]")]
+          .filter((at) => at.checkVisibility() && at.getBoundingClientRect().right > right + 0.5)
+          .map((at) => at.textContent),
+      edge,
+    );
+    expect(over).toEqual([]);
+    await expect(head.getByRole("button", { name: /^More About This/ })).toBeInViewport({ ratio: 1 });
+    done();
+  });
+
 test("Escape closes the menu, then the details, then the page", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const done = await open(page, "TaskNarrow", 900, 600);
