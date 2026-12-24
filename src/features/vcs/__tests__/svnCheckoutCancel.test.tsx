@@ -38,8 +38,9 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
 vi.mock("@/platform/dialog", () => ({ open: async () => "/work" }));
 
 import { emitLocalIdeEvent } from "@/platform/ipc";
-import { CloneDialog, installCloneFinishedEvents } from "../clone";
+import { installCloneFinishedEvents } from "../clone";
 import { resetSvnLocationsForTests } from "../svnLocations";
+import { RepositoryForm } from "./repositoryForm";
 
 beforeEach(() => {
   resetSvnLocationsForTests();
@@ -58,17 +59,15 @@ afterEach(() => {
 
 /** Picks the saved location, then Check Out › SVN Checkout Options › OK. */
 async function startCheckout() {
-  fireEvent.click(screen.getByLabelText("Version control"));
-  fireEvent.click(await screen.findByRole("option", { name: "Subversion" }));
   fireEvent.click(await screen.findByText("https://svn.example.com/repos/weather/trunk"));
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Check Out" })));
   const options = screen.getByRole("dialog", { name: "SVN Checkout Options" });
   await act(async () => fireEvent.click(within(options).getByRole("button", { name: "OK" })));
 }
 
-describe("Get from Version Control › Subversion", () => {
-  it("checks out under a request its Cancel stops, with svn's progress lines", async () => {
-    render(<CloneDialog onClose={() => {}} initialUrl="" />);
+describe("New Project › Subversion", () => {
+  it("checks out under a request its Stop stops, with svn's progress lines", async () => {
+    render(<RepositoryForm kind="subversion" />);
     await startCheckout();
     const checkout = desktop.mock.calls.find(([command]) => command === "svn_checkout");
     expect(checkout?.[1]).toMatchObject({ request: 4242, url: "https://svn.example.com/repos/weather/trunk" });
@@ -77,13 +76,13 @@ describe("Get from Version Control › Subversion", () => {
     act(() => checkout?.[1].onOutput.onmessage("A weather/README.txt\n"));
     expect(await screen.findByText("A weather/README.txt")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     expect(desktop).toHaveBeenCalledWith("cancel_request", { id: 4242 });
   });
 
   it("moves checkout to the background without cancelling on Run in Background or closing", async () => {
     const onClose = vi.fn();
-    const first = render(<CloneDialog onClose={onClose} initialUrl="" />);
+    const first = render(<RepositoryForm kind="subversion" onClose={onClose} />);
     await startCheckout();
 
     fireEvent.click(screen.getByRole("button", { name: "Run in Background" }));
@@ -95,10 +94,10 @@ describe("Get from Version Control › Subversion", () => {
     // Closing with X / Escape also backgrounds instead of cancelling.
     desktop.mockClear();
     onClose.mockClear();
-    render(<CloneDialog onClose={onClose} initialUrl="" />);
+    render(<RepositoryForm kind="subversion" onClose={onClose} />);
     await startCheckout();
 
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "Clone Repository" }), { key: "Escape" });
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "New Project" }), { key: "Escape" });
     expect(desktop).toHaveBeenCalledWith("vcs_clone_background", { request: 4242 });
     expect(desktop).not.toHaveBeenCalledWith("cancel_request", expect.anything());
     expect(onClose).toHaveBeenCalledTimes(1);

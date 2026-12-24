@@ -50,9 +50,10 @@ vi.mock("../dialogs", async (importOriginal) => ({
   confirmDialog: (...args: unknown[]) => mocks.confirmDialog(...args),
 }));
 
-import { CloneDialog } from "../clone";
+import { forgetPlace } from "@/workbench/newProject/place";
 import { VcsDialogHost } from "../dialogs";
 import { checkoutRelativePath, checkoutTargets } from "../svnCheckout";
+import { RepositoryForm } from "./repositoryForm";
 import { LEGACY_LOCATIONS_KEY, loadSvnLocations, resetSvnLocationsForTests, useSvnLocations } from "../svnLocations";
 
 const REPO = "https://svn.example.com/repos";
@@ -69,6 +70,7 @@ const dir = (name: string): SvnRemoteEntry => ({
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("openidea.vcs.cloneParent", "/work");
+  forgetPlace();
   resetSvnLocationsForTests();
   mocks.global = { checkoutUrls: [APP], typedUrls: [] };
   mocks.settingsSet.mockResolvedValue({ status: "ok", data: {} });
@@ -93,11 +95,11 @@ const saved = (key: string): unknown => {
   return call ? JSON.parse(call[2] as string) : undefined;
 };
 
-function openGetFromVcs() {
+function openSubversion() {
   render(
     <>
       <VcsDialogHost />
-      <CloneDialog onClose={() => {}} initialUrl="" initialSystem="subversion" />
+      <RepositoryForm kind="subversion" />
     </>,
   );
 }
@@ -106,7 +108,7 @@ const tree = () => screen.getByRole("tree", { name: "Repositories" });
 const options = () => screen.getByRole("dialog", { name: "SVN Checkout Options" });
 
 async function checkOutTrunk() {
-  openGetFromVcs();
+  openSubversion();
   fireEvent.doubleClick(await within(tree()).findByText(APP));
   fireEvent.click(await within(tree()).findByText("trunk"));
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Check Out" })));
@@ -149,12 +151,12 @@ describe("SVN Checkout Options' destinations (IntelliJ's checkout strategies)", 
   });
 });
 
-describe("Get from VCS › Subversion", () => {
+describe("New Project › Subversion", () => {
   it("picks from the repository locations instead of a URL field", async () => {
-    openGetFromVcs();
+    openSubversion();
     expect(await within(tree()).findByText(APP)).toBeInTheDocument();
     expect(screen.queryByLabelText("URL:")).toBeNull();
-    expect(screen.queryByLabelText("Directory:")).toBeNull();
+    expect(screen.queryByLabelText("Location:")).toBeNull();
     expect(screen.getByRole("button", { name: "Check Out" })).toBeDisabled();
     // Folders only: a file cannot be checked out.
     fireEvent.doubleClick(within(tree()).getByText(APP));
@@ -231,7 +233,7 @@ describe("Get from VCS › Subversion", () => {
 
   it("stops when the destination directory or the options are cancelled", async () => {
     mocks.chooseFolder.mockResolvedValueOnce(null);
-    openGetFromVcs();
+    openSubversion();
     fireEvent.click(await within(tree()).findByText(APP));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Check Out" })));
     expect(screen.queryByRole("dialog", { name: "SVN Checkout Options" })).toBeNull();
@@ -251,7 +253,7 @@ describe("Get from VCS › Subversion", () => {
 
 describe("Repository locations", () => {
   it("adds, edits and discards locations in the global settings, with the typed URL history", async () => {
-    openGetFromVcs();
+    openSubversion();
     await within(tree()).findByText(APP);
 
     fireEvent.click(screen.getByRole("button", { name: "Add Repository Location" }));
@@ -284,7 +286,7 @@ describe("Repository locations", () => {
 
   it("shows how to add a location when there is none", async () => {
     mocks.global = { checkoutUrls: [], typedUrls: [] };
-    openGetFromVcs();
+    openSubversion();
     expect(await screen.findByText("No repository locations added.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add repository location" }));
     expect(await screen.findByRole("dialog", { name: "New Repository Location" })).toBeInTheDocument();
