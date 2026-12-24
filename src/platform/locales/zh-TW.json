@@ -22,7 +22,6 @@
   "factory.new": "新",
   "factory.grant.active": "生效中",
   "factory.now": "現在",
-  "factory.pullRequest.open": "進行中",
   "factory.from": "來自",
   "factory.health.since": "變更後",
   "factory.check.failedCount": "{count} 個失敗",
