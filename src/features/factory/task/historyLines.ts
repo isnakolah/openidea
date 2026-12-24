@@ -14,6 +14,7 @@ import { RoleFace } from "../shared/RoleFace";
 import { kindOf } from "../shared/TaskStatus";
 import { stateWord } from "../shared/ui";
 import { inOneVoice } from "../shared/voice";
+import { filesIn, leftOutIn } from "./commit/sheet";
 import { knownTicket } from "./jira";
 import { YOU } from "./jiraHistory";
 import { keyOf, type PageOf } from "./pageOf";
@@ -41,6 +42,8 @@ export interface HistoryPart {
   atMs: number;
   text: string;
   detail?: string;
+  /** Who made it, where not all of them are of one person. */
+  who?: string;
   open?: () => void;
 }
 
@@ -50,9 +53,13 @@ export interface HistoryLine {
   kind: HistoryKind;
   /** In the person's language; "" when nobody knows. It has a place of its own: the text never says it. */
   who: string;
+  /** Each of them, where `who` names several. */
+  by?: readonly string[];
   icon: ReactNode;
   /** Words with `**names**` and `` `code` ``. */
   text: string;
+  /** Less of it, for where there is little room and the rest stands beside it. */
+  brief?: string;
   /** The same in its parts, where it is a change of one thing. */
   change?: Change;
   /** What it counts, for whoever wants to see each. */
@@ -76,7 +83,7 @@ export const icon = (name: IconName) => createElement(Icon, { name, size: 14 });
 
 export const code = (text: string) => `\`${text}\``;
 
-type Said = Pick<HistoryLine, "text" | "change">;
+type Said = Pick<HistoryLine, "text" | "change" | "detail">;
 
 /** "Priority Medium → High". What was not set before has no beginning to tell. */
 export function changed(
@@ -109,14 +116,17 @@ function markOf(status: string, issue: JiraIssue | null | undefined): StatusKind
 const listed = (names: string | null) => (names ?? "").split(/,\s*/).filter(Boolean);
 
 /** Jira writes every sprint a ticket was ever in, before and after: only what differs happened. */
-function sprintMove(from: string | null, to: string | null): string | null {
+function sprintMove(from: string | null, to: string | null): Said | null {
   const [before, after] = [listed(from), listed(to)];
   const comma = t("factory.comma");
   const added = after.filter((s) => !before.includes(s)).join(comma);
-  const left = before.filter((s) => !after.includes(s)).join(comma);
-  if (added && left) return tx`Moved from **${left}** to **${added}**`;
-  if (added) return tx`Added to **${added}**`;
-  return left ? tx`Taken out of **${left}**` : null;
+  const gone = before.filter((s) => !after.includes(s));
+  const left = gone.join(comma);
+  // It went from sprint to sprint; where it is now is what counts.
+  if (added && gone.length > 1) return { text: tx`Carried over to **${added}**`, detail: tx`Before: ${left}` };
+  if (added && left) return { text: tx`Moved from **${left}** to **${added}**` };
+  if (added) return { text: tx`Added to **${added}**` };
+  return left ? { text: tx`Taken out of **${left}**` } : null;
 }
 
 function versionMove(from: string | null, to: string | null): Said | null {
@@ -146,7 +156,7 @@ function toldByJira({ kind, from, to, text }: JiraActivity): [said: Said, icon: 
       ];
     case "sprint": {
       const moved = sprintMove(from, to);
-      return moved === null ? null : [{ text: moved }, "ticket-sprint"];
+      return moved && [moved, "ticket-sprint"];
     }
     case "fixVersion": {
       const moved = versionMove(from, to);
@@ -382,12 +392,9 @@ function workspaceLine({ workspaceMs, workspace }: TaskDetail): Ranked[] {
 function commitLine({ sheet, card }: TaskDetail): Ranked[] {
   if (!sheet?.commits.length) return [];
   const commits = t("factory.history.commits", { count: sheet.commits.length });
-  const paths = new Set(sheet.commits.flatMap((c) => c.files.map((f) => f.path)));
-  const files = t("factory.details.files", { count: paths.size });
+  const files = t("factory.details.files", { count: filesIn(sheet) });
   // What still waits for the person is not left out yet.
-  const out = sheet.left.filter((l) =>
-    l.decision ? l.decision !== "included" : l.reason !== "eitherWay" && l.reason !== "secret",
-  ).length;
+  const out = leftOutIn(sheet);
   const made = tx`${commits}, ${files}`;
   return [
     {

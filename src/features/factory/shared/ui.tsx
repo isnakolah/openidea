@@ -20,7 +20,7 @@ import { useKnownTicket } from "../task/jira";
 import { worded, wordedRow } from "./hostWords";
 import { memberWord } from "./mentions";
 
-import { useTaskName, withNames } from "./names";
+import { namedOnce, useTaskName, withNames } from "./names";
 import { codeName } from "./proof-name";
 import { refsOf, type Span } from "./refs";
 import { RoleFace } from "./RoleFace";
@@ -456,7 +456,7 @@ export function CodeText({ children: text }: { children: string }) {
 export function LinkedText({ children: text, names }: { children: string; names?: boolean }) {
   // "The team" and the factory's own words follow the language.
   useTx();
-  const children = names ? worded(text) : inOneVoice(text);
+  const children = namedOnce(names ? worded(text) : inOneVoice(text));
   if (!children.includes("`")) return <Links>{children}</Links>;
   return children.split(/(`[^`\n]+`)/).map((part, i) => {
     const Part = i % 2 === 0 ? Links : CodeText;

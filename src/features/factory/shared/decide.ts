@@ -6,7 +6,7 @@ import { factoryClient } from "../client";
 import { loadTask, refreshFactory, useFactory } from "../store";
 import { notifications } from "@/workbench/contributions";
 import { worded } from "./hostWords";
-import { taskName, withNames } from "./names";
+import { plainNames, taskName } from "./names";
 
 /** `stale`: the question changed or was settled before the answer arrived, and nothing was decided. */
 export type AnswerOutcome = "done" | "stale" | "failed";
@@ -37,7 +37,7 @@ export async function answerDecision(
     notifications().notify({
       level: "error",
       title: tx("Your answer was not recorded"),
-      body: withNames(worded(error instanceof Error ? error.message : String(error))),
+      body: plainNames(worded(error instanceof Error ? error.message : String(error))),
     });
     return "failed";
   }

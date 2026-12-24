@@ -15,7 +15,7 @@ import type { JiraAttachment, TaskComment, TaskCommentDraft, TaskDetail } from "
 import { Button, Icon, IconButton, Menu, Spinner } from "@/ui";
 import { mo } from "@/ui/motion";
 import { isFixed } from "../board/model";
-import { setDraft, useFactory } from "../store";
+import { dropDraft, setDraft, useFactory } from "../store";
 import { attach, focusBox, rewrite, sourceOf } from "../task/activityState";
 import {
   answeredIn,
@@ -173,7 +173,8 @@ function EditBox({ detail, comment: c, reply }: BoxProps & { reply: string | nul
   const tx = useTx();
   const task = detail.card.id;
   const before = reply === null ? c.text : (c.replies.find((r) => r.id === reply)?.text ?? "");
-  const [text, setText] = useState(before);
+  const place = `edit:${c.id}:${reply ?? ""}`;
+  const text = useFactory((s) => s.drafts[place] ?? before);
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   useGrow(field, text);
@@ -182,9 +183,12 @@ function EditBox({ detail, comment: c, reply }: BoxProps & { reply: string | nul
   const save = async () => {
     const next = text.trim();
     if (busy || !next) return;
-    if (next === before.trim()) return close();
+    if (next === before.trim()) {
+      dropDraft(place);
+      return close();
+    }
     setBusy(true);
-    await saveEdit(task, c, reply, next);
+    if (await saveEdit(task, c, reply, next)) dropDraft(place);
     setBusy(false);
   };
   const onKeyDown = useBoxKeys(() => void save(), close);
@@ -202,7 +206,7 @@ function EditBox({ detail, comment: c, reply }: BoxProps & { reply: string | nul
         rows={4}
         value={text}
         aria-label={tx("Edit your comment")}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => setDraft(place, e.target.value)}
         onKeyDown={onKeyDown}
       />
       <div className={styles.end}>

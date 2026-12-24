@@ -208,6 +208,23 @@ function stageLines(detail: TaskDetail, issue: JiraIssue | null, asks: boolean, 
 const lastWith = (lines: readonly ShownLine[], mark: OverviewLine["mark"]) =>
   lines.findLastIndex((l) => l.mark === mark);
 
+/**
+ * What the Lead wrote, while it still fits. An answer of the person's makes it old, as it does for the host; until the
+ * wording they asked for is there, only what no longer waits for them goes.
+ */
+function writtenOf(
+  { overview, card, decisions }: TaskDetail,
+  asked: number,
+  all: readonly Decision[],
+): readonly OverviewLine[] {
+  if (!overview) return [];
+  const isSettled = (d: Decision) => d.task === card.id && d.answeredMs !== null && d.answeredMs > overview.atMs;
+  if (![...decisions, ...all].some(isSettled)) return overview.lines;
+  if (!overview.pending) return [];
+  let left = asked;
+  return overview.lines.filter((l) => l.mark !== "you" || left-- > 0);
+}
+
 /** What the overview of `page` says. `issue`: its Jira ticket, when that was read. */
 export function overviewLines(page: PageOf, factory: Known | null, issue: JiraIssue | null): ShownLine[] {
   if (page.kind === "ticket") return [ticketLine(page.card, page.dossier?.issue ?? issue)];
@@ -215,7 +232,7 @@ export function overviewLines(page: PageOf, factory: Known | null, issue: JiraIs
   const asked = askedOf(detail, factory?.decisions ?? []);
   // The strip has room for one thing: with the factory out of reach or a merge to make, it does not say the hold.
   const held = !!factory && troubleOf(detail, factory)?.kind === "held";
-  const written = detail.overview?.lines ?? [];
+  const written = writtenOf(detail, asked.length, factory?.decisions ?? []);
   const base = written.length ? written : stageLines(detail, issue, asked.length > 0, held);
   const lines: ShownLine[] = base.map((l) => ({ ...l }));
 
@@ -247,6 +264,12 @@ export interface Said {
   /** The Lead has the message before it and has not answered yet. */
   writing?: boolean;
 }
+
+/** So many of the last messages about the overview stand under it; the others are in the activity. */
+const TALK_SHOWN = 4;
+
+/** What stands under the overview, and nowhere else on the page. */
+export const shownTalk = (detail: TaskDetail): Said[] => talkOf(detail).slice(-TALK_SHOWN);
 
 /** What the person asked about the overview, each followed by its answer. */
 export function talkOf(detail: TaskDetail): Said[] {

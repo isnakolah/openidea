@@ -97,12 +97,14 @@ function commitLines(commits: readonly WorkCommit[]): Ranked[] {
   }
   return [...groups].map(([at, all]): Ranked => {
     const [newest] = all;
-    const names = new Set(all.map((c) => (c.own ? tx(YOU) : c.who)));
+    const nameOfCommit = (c: WorkCommit) => (c.own ? tx(YOU) : c.who);
+    const names = [...new Set(all.map(nameOfCommit).filter(Boolean))];
     const line = {
       id: `commits:${at}`,
       atMs: newest!.atMs,
       kind: "code" as const,
-      who: [...names].join(t("factory.comma")),
+      who: names.join(t("factory.comma")),
+      ...(names.length > 1 && { by: names }),
       icon: icon("toolwindow-commit"),
       rank: 4,
     };
@@ -118,10 +120,11 @@ function commitLines(commits: readonly WorkCommit[]): Ranked[] {
       id: c.commit,
       atMs: c.atMs,
       text: `**${c.subject}** ${code(c.commit.slice(0, 7))}`,
-      ...(names.size > 1 && { detail: c.own ? tx(YOU) : c.who }),
+      ...(names.length > 1 && { who: nameOfCommit(c) }),
       open: showCommit(c.commit),
     }));
-    return { ...line, text: newest!.branch ? tx`${count} on ${code(newest!.branch)}` : count, parts };
+    const { branch } = newest!;
+    return { ...line, ...(branch ? { text: tx`${count} on ${code(branch)}`, brief: count } : { text: count }), parts };
   });
 }
 
@@ -154,7 +157,7 @@ function requestLines({ pr, votes, host, mergedBy }: WorkPullRequest, me: string
         ];
   const closed = jiraTime(pr.closedAt);
   return [
-    ...(told ? [] : line("opened", jiraTime(pr.createdAt), name(pr.author.displayName))),
+    ...(told ? [] : line(pr.isDraft ? "draft" : "opened", jiraTime(pr.createdAt), name(pr.author.displayName))),
     ...votes.flatMap((v) => (VOTES[v.vote] ? line(VOTES[v.vote]!, v.atMs, name(v.who)) : [])),
     ...(told || pr.status !== "completed"
       ? []

@@ -51,6 +51,7 @@ const said = (title: string, undo?: () => void) =>
     level: "info",
     title,
     userInitiated: true,
+    system: false,
     ...(undo ? { actions: [{ label: tx("Undo"), undo: true, run: undo }] } : {}),
   });
 
@@ -106,7 +107,8 @@ export async function postOnPullRequest(task: number, text: string): Promise<boo
 }
 
 /**
- * Posts the person's words at once and offers to take them back. `replyTo`: the comment they answer.
+ * Posts the person's words at once and offers to take them back. `replyTo`: the comment they answer. `putBack`
+ * runs once the comment is gone again, for the words to come back where they were written.
  * The receipt's `made` is the new comment.
  */
 export async function postNow(
@@ -114,6 +116,7 @@ export async function postNow(
   source: TaskCommentSource,
   text: string,
   replyTo: string | null = null,
+  putBack?: () => void,
 ): Promise<FactoryReceipt | null> {
   const receipt = await change(task, { type: "commentPostNow", task, source, text, replyTo });
   if (!receipt) return null;
@@ -121,6 +124,7 @@ export async function postNow(
   const jira = source === "jira";
   const undo = async () => {
     if (!made || !(await change(task, { type: "commentDelete", task, comment: made, reply: null }))) return;
+    putBack?.();
     said(jira ? tx("Deleted in Jira.") : tx("Deleted on the pull request."));
   };
   said(

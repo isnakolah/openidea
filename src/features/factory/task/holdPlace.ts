@@ -114,9 +114,13 @@ export function letGo(el: Element): void {
 
 /**
  * On a page: whatever opens or closes a part of it stays under the pointer. A list that goes on at its end
- * (`data-goes-on`) is let grow.
+ * (`data-goes-on`) is let grow. A text with its button at the end (`data-unfolds` around both) opens downwards: its
+ * start stays, so that the reading goes on where it stopped.
  */
 export function holdOnClick(e: MouseEvent<HTMLElement>): void {
   const button = (e.target as Element).closest("button[aria-expanded]:not([aria-haspopup])");
-  if (button && e.currentTarget.contains(button) && !button.hasAttribute("data-goes-on")) holdPlace(button);
+  if (!button || !e.currentTarget.contains(button) || button.hasAttribute("data-goes-on")) return;
+  const text = button.parentElement!;
+  const opens = text.hasAttribute("data-unfolds") && button.getAttribute("aria-expanded") === "false";
+  holdPlace(opens ? text : button);
 }

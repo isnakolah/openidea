@@ -8,6 +8,8 @@ import { candidate, detailOf } from "../sample/task-parts";
 import { ticketScenes } from "../sample/ticket";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
+import { sheetOf } from "./commit/__tests__/testSheet";
+import { leftOutIn } from "./commit/sheet";
 import { historyLines } from "./historyLines";
 import { YOU } from "./jiraHistory";
 import * as views from "./taskViews";
@@ -75,6 +77,12 @@ describe("what Jira tells", () => {
     expect(sprint("Sprint 8, Sprint 9", "Sprint 8, Sprint 10")).toBe("Moved from **Sprint 9** to **Sprint 10**");
     expect(sprint("Sprint 8, Sprint 9", "Sprint 8")).toBe("Taken out of **Sprint 9**");
     expect(sprint("Sprint 9", "Sprint 9")).toBeUndefined();
+    // Where it came through several, the last one counts; the others are in the tooltip.
+    const carried = event("sprint", "09:18", { from: "Sprint 29, Sprint 30", to: "Sprint 31" });
+    expect(historyLines(task(), [carried])[0]).toMatchObject({
+      text: "Carried over to **Sprint 31**",
+      detail: "Before: Sprint 29, Sprint 30",
+    });
   });
 
   it("marks what it was and what it is now", () => {
@@ -250,6 +258,9 @@ describe("what the record tells", () => {
     // What waits for an answer is neither in nor out.
     expect(told({ sheet: { ...sheet, left: [left("eitherWay")] } })[0]![1]).toBe("**2 commits**, 3 files");
     expect(told({ sheet: { ...sheet, commits: [] } })).toEqual([]);
+    // A secret nobody decided about stands with what is left out, and is counted there.
+    const sample = sheetOf();
+    expect(told({ sheet: sample })[0]![1]).toContain(`${leftOutIn(sample)} left out`);
   });
 
   it("says how often it was sent back, in place of the way back on the board", () => {

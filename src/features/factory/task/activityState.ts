@@ -4,6 +4,7 @@ import type { TalkPlace, TaskComment, TaskDetail } from "@/platform/ipc";
 import { refOf } from "../shared/comments";
 import { setDraft, useFactory } from "../store";
 import type { HistoryKind } from "./historyLines";
+import { cardOf, type PageOf } from "./pageOf";
 
 /** Where the box writes to. */
 export type Destination = "team" | "jira" | "pullRequest";
@@ -126,14 +127,20 @@ export function focusBox(task: PageKey): boolean {
   return true;
 }
 
-/** Puts the words of a comment that was not posted back where they were written. */
-export function rewrite(task: number, to: Destination, words: string): void {
+/** The box writes to Jira, with the keyboard in it. */
+export function writeToJira(task: PageKey): void {
+  setActivity(task, { to: "jira" });
+  focusBox(task);
+}
+
+/** Puts the words of a comment that was not posted, or was taken back, where they were written, with what they answered. */
+export function rewrite(task: PageKey, to: Destination, words: string, attached?: Attached | null): void {
   const { details, drafts } = useFactory.getState();
   // A pull request under review has a box of its own.
-  const place = details.get(task)?.review ? `review:${task}` : boxPlace(task);
+  const place = typeof task === "number" && details.get(task)?.review ? `review:${task}` : boxPlace(task);
   const had = drafts[place]?.trim();
   setDraft(place, had ? `${words}\n\n${had}` : words);
-  setActivity(task, { to });
+  setActivity(task, { to, ...(attached && { attached }) });
   focusBox(task);
 }
 
@@ -144,6 +151,13 @@ export const sourceOf = ({ source }: TaskComment): Destination => (source === "t
 export function destinationsOf(detail: TaskDetail): Destination[] {
   const outside = (["jira", "pullRequest"] as const).filter((source) => refOf(detail, source) !== null);
   return ["team", ...outside];
+}
+
+/** Where can be written from this page, the team first. A ticket the team does not have is written on in Jira only. */
+export function placesOf(page: PageOf, detail: TaskDetail | undefined): Destination[] {
+  const card = cardOf(page);
+  if (!card || card.mirror?.kind === "following") return ["jira"];
+  return detail ? destinationsOf(detail) : ["team", "jira"];
 }
 
 // ------------------------------------------------------------------------------------- read until

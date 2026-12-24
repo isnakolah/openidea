@@ -206,6 +206,8 @@ describe("a comment between others", () => {
     const cut = () => container.querySelector<HTMLElement>("[style*=max-height]");
     const more = screen.getByRole("button", { name: "Show All" });
     expect(more).toHaveAttribute("aria-expanded", "false");
+    // By it the page keeps the start in place when it opens (`holdOnClick`).
+    expect(more.parentElement).toHaveAttribute("data-unfolds");
     expect(more.parentElement).not.toHaveTextContent("and more text");
     expect(cut()!.style.maxHeight).toBe("200px");
     fireEvent.click(more);
@@ -294,4 +296,25 @@ describe("a reference at the end of a line", () => {
       "(CRT-733), see CRT-741. CRT-733, CRT-741!",
     ]);
   });
+});
+
+it("names a ticket once when the sentence has its key and its task", () => {
+  const said = `Ida Holm commented on CRT-733; it is on #${tableForTwo().cards[0]!.id}.`;
+  const { container } = render(
+    <>
+      <MessageText text={said} />
+      <p>
+        <LinkedText>{said}</LinkedText>
+      </p>
+    </>,
+  );
+  expect(container.textContent).toBe("Ida Holm commented on CRT-733.".repeat(2));
+});
+
+it("says that a line of code goes on to the right", () => {
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+  const { container } = render(<MessageText text={"Run this:\n```\na long line\n```"} />);
+  expect(container.querySelector("pre")).toHaveAttribute("data-more-right");
+  vi.restoreAllMocks();
+  run.mockResolvedValue(true);
 });

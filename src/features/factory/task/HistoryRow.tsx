@@ -31,6 +31,7 @@ function Parts({ parts }: { parts: readonly HistoryPart[] }) {
               <Marked text={p.text} />
             </span>
           )}
+          {p.who && <span className={styles.by}>{p.who}</span>}
           <time>{clock(p.atMs)}</time>
         </li>
       ))}

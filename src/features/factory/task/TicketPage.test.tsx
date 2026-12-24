@@ -228,6 +228,48 @@ it("keeps the page of a ticket the person stops following, and puts it back with
   expect(card(58)?.state).toBe("building");
 });
 
+it("keeps the keyboard on one button that stops following and follows again", async () => {
+  await show("TicketFollow", 58, "CRT-806");
+  const step = (name: string) => screen.findByRole("button", { name });
+  const stop = await step("Stop Following");
+  act(() => stop.focus());
+  fireEvent.click(stop);
+  const again = await step("Follow Again");
+  expect(again).toHaveFocus();
+  fireEvent.click(again);
+  expect(await step("Stop Following")).toHaveFocus();
+  expect(card(58)?.state).toBe("building");
+  // Undo is in the notice, which goes: the keyboard comes back here.
+  fireEvent.click(await step("Stop Following"));
+  const left = await step("Follow Again");
+  act(() => left.blur());
+  await undo();
+  expect(await step("Stop Following")).toHaveFocus();
+});
+
+it("has the key in its head, and not once more in the ticket under it", async () => {
+  await show("Ticket", 57, "CRT-820");
+  const ticket = within(screen.getByRole("region", { name: "Jira ticket" }));
+  expect(header().getByRole("button", { name: "CRT-820" })).toBeVisible();
+  expect(ticket.queryByRole("button", { name: "CRT-820" })).toBeNull();
+});
+
+it("has the key before the name, as the page of a task has", async () => {
+  await show("Ticket", 57, "CRT-820");
+  const key = header().getByRole("button", { name: "CRT-820" });
+  const name = screen.getByRole("heading", { level: 1 });
+  expect(key.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // It never has to go.
+  expect(key).not.toHaveAttribute("data-folds");
+});
+
+it("says the day it was read once that is long ago", async () => {
+  const dossier = { ...ticketScenes.Ticket!().tickets!["CRT-820"]!, readMs: at("14:58", -1), offline: null };
+  vi.spyOn(sampleClient, "ticket").mockResolvedValue(dossier);
+  await show("Ticket", 57, "CRT-820");
+  expect(header().getByRole("button", { name: /^read/ })).toHaveTextContent(/^read yesterday$/);
+});
+
 it("puts a ticket that is followed again back where it was", async () => {
   await show("TicketFollow", 58, "CRT-806");
   await act(() => stopFollowing("CRT-806", 58));
