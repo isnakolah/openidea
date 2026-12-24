@@ -264,12 +264,19 @@ pub fn merged_commit(root: &Path, target: &str, merge: Option<&str>) -> IdeResul
         .ok_or_else(|| IdeError::unavailable(format!("{REMOTE}/{target} can't be read after the merge")))
 }
 
-/// Deletes the local branch of a merged task once no worktree has it.
-pub fn forget_branch(root: &Path, branch: &str) -> IdeResult<()> {
-    if git::checkout_of(root, branch)?.is_some() || git::commit_of(root, &git::branch_ref(branch))?.is_none() {
+/// Deletes the local branch of a merged task once no worktree has it, also none that can't be reached
+/// now. `tip` is what was looked at: a branch that has moved since stays, with an error.
+pub fn forget_branch(root: &Path, branch: &str, tip: &str) -> IdeResult<()> {
+    let name = git::branch_ref(branch);
+    let used = format!("branch {name}");
+    if git::text(root, &["worktree", "list", "--porcelain"])?.lines().any(|l| l == used)
+        || git::commit_of(root, &name)?.is_none()
+    {
         return Ok(());
     }
-    git::text(root, &["branch", "-D", branch]).map(drop)
+    git::text(root, &["update-ref", "-d", &name, tip])?;
+    // Its settings, when it had any.
+    git::run(root, &["config", "--local", "--remove-section", &format!("branch.{branch}")]).map(drop)
 }
 
 /// A Jira client for the project's site: the workflow's, else the one a token is saved for.
@@ -480,12 +487,16 @@ mod tests {
         assert_eq!(merged_commit(&c.root, "main", Some(&merged)).unwrap(), merged);
 
         // Checked out, it stays.
-        forget_branch(&c.root, "fix/CRT-719-x").unwrap();
+        forget_branch(&c.root, "fix/CRT-719-x", &merged).unwrap();
         assert!(git::commit_of(&c.root, "refs/heads/fix/CRT-719-x").unwrap().is_some());
         c.git(&["checkout", "-q", "main"]);
-        forget_branch(&c.root, "fix/CRT-719-x").unwrap();
+        // Somebody committed to it after it was looked at.
+        let earlier = c.git(&["rev-parse", "fix/CRT-719-x^"]).trim().to_owned();
+        assert!(forget_branch(&c.root, "fix/CRT-719-x", &earlier).is_err());
+        assert_eq!(git::commit_of(&c.root, "refs/heads/fix/CRT-719-x").unwrap().as_ref(), Some(&merged));
+        forget_branch(&c.root, "fix/CRT-719-x", &merged).unwrap();
         assert!(git::commit_of(&c.root, "refs/heads/fix/CRT-719-x").unwrap().is_none());
-        forget_branch(&c.root, "fix/CRT-719-x").unwrap();
+        forget_branch(&c.root, "fix/CRT-719-x", &merged).unwrap();
     }
 
     #[test]
