@@ -39,7 +39,8 @@ If both a repository and the agent are missing, one press does both. **Not Now**
   later.
 - **Another agent.** **Another Agent…** opens the settings of the agents.
 - **Over SSH.** The page says **On build.example.test over SSH**, with the name of your host. The factory lives there and
-  goes on while this computer sleeps. A missing agent is installed on that host.
+  goes on while this computer sleeps. A missing agent is installed on that host. A factory is always set up on the machine
+  that has the project: for another machine, open the project there.
 
 ## While it reads
 
@@ -58,8 +59,9 @@ If Claude Code is installed, it names the cards and says why each is on the boar
 agent's provider, as in any agent task. Without it the cards show plain facts. Files that hold secrets are not opened, and
 text that looks like a secret is removed.
 
-**Stop** ends the reading, and what was read is kept. **Go On** continues. If reading fails, the page says why and offers
-**Try Again**.
+**Stop** ends the reading, and what was read is kept. **Go On** continues. Right after a stop it can take a few seconds,
+because the stopped reading has to end first; the page then says **Waiting for the stopped reading to end**. If reading
+fails, the page says why and offers **Try Again**.
 
 <Note>
   Your Jira site comes from `.openidea/workflow.toml` or, if that names none, from Settings. In the second case only
@@ -103,8 +105,8 @@ The three dots of a card have:
 - **Show Where It Came From**: the ticket, branch, commits and conversations behind it. Remove a row that is not part of it.
 - **Take Off the Board**
 
-When you hand over work of your own, the team starts from your last commit, on a new branch and in its own copy. Your branch
-is never moved. Files you did not commit are not taken along, and the notice says so.
+When you hand over work of your own, the team starts from your last commit, also one you made a moment ago, on a new branch
+and in its own copy. Your branch is never moved. Files you did not commit are not taken along, and the notice says so.
 
 ### A tool is missing
 
@@ -125,13 +127,21 @@ tests on the way.
 
 ### More Actions
 
-The three dots beside the main button have **Read Again**, **Show the Files It Adds…** and **Forget What Was Found…**, which
-removes the cards and your corrections and changes nothing else.
+The three dots beside the main button have:
+
+- **Read Again**, which also reads what was not there before: a tracker you signed in to since, a new repository or first
+  commit, an agent you installed. What you left out stays out.
+- **Show the Files It Adds…**
+- **Forget What Was Found…**, which removes the cards and your corrections and changes nothing else.
 
 ## Start
 
 **Start on 6 Tasks** starts the team; the number is that of the team's cards. If the button is off, its tooltip says what
 is missing, for example that no card is the team's.
+
+The team can't start without a repository and a first commit. If one of them is missing, the line above the plan says so and
+has **Create a Repository and Continue** or **Make the First Commit and Continue** in place of the start button. The project
+is then read again.
 
 Starting adds one folder to the project, `.openidea/factory`. If your Jira site was only in Settings, it is also written to
 `.openidea/workflow.toml`, and **Show the Files It Adds…** lists it. Your files and branches stay as they are.
@@ -172,8 +182,8 @@ sentence is the goal. Meanwhile the tab says **The Lead is thinking it through**
 - **Files to add** lists what will be written. **Preview** shows the text.
 - There are no cards yet. The Lead writes the first ones from your goal.
 
-**Save and Decide Later** closes the review; open it again from the status bar. It is still there after a
-restart. If it changed since you last read it, accepting is refused and you see the new version.
+**Save and Decide Later** closes the review; open it again from the status bar or with **Open the Review** in Find Action. It
+is still there after a restart. If it changed since you last read it, accepting is refused and you see the new version.
 
 Accepting also makes the first commit, because every task works in its own worktree. For a web app that commit holds a
 small HTML starter. Other kinds start empty, and the first task sets the project up.

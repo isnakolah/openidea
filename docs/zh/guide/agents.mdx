@@ -347,7 +347,9 @@ Swarm 把一个较大的任务分给几个同时工作的智能体。你启动�
 
 agent 用只读工具读取工单并发布卡片，从不自行修改 Jira。对 Jira 的修改（例如把工单移到 In Progress）只在你点击按钮时发生。
 
-在 **Settings › Version Control › Jira** 中设置 Jira 个人访问令牌：直接输入，或用**从钥匙串项导入**一次性复制已保存在钥匙串中的令牌。
+在 **Settings › Version Control › Jira** 中设置 Jira 个人访问令牌：直接输入，或用**从钥匙串项 openidea-jira-pat 导入**一次性复制已保存在钥匙串中的令牌。如果令牌保存在其他名称的项中，请重命名该项，或直接粘贴令牌。
+
+拉取请求中和卡片上的工单键会链接到项目的 Jira 站点，即 `.openidea/workflow.toml` 中 `[jira]` 下的 `base_url`。如果项目没有指定，则链接到你保存过令牌的站点。两者都没有时，工单键是纯文本。
 
 ```toml
 version = 1
