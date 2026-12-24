@@ -1,4 +1,4 @@
-namespace Ra.CertificationManager.Api.Endpoints;
+namespace Acme.Orders.Api.Endpoints;
 
 internal static class WebAppExtensions
 {

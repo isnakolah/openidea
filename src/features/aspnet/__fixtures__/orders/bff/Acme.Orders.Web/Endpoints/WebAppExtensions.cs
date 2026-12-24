@@ -1,4 +1,4 @@
-namespace Ra.CertificationManager.Web.Endpoints;
+namespace Acme.Orders.Web.Endpoints;
 
 internal static class WebAppExtensions
 {
@@ -19,11 +19,11 @@ internal static class WebAppExtensions
             .MapV1Endpoints(versionSet, env);
 
         // A second group over the same prefix, not a duplicate: ASP.NET *combines* group and endpoint
-        // policies, so anything mapped above always carries the default policy's organizational
-        // requirements. Support endpoints are reached before an organization is selected, so they need
-        // a group whose only policy is Organizations.Read.All.
+        // policies, so anything mapped above always carries the default policy's shop
+        // requirements. Support endpoints are reached before a shop is selected, so they need
+        // a group whose only policy is Shops.Read.All.
         app.MapGroup(VersionedApiPrefix)
-            .RequireAuthorization(AuthPolicy.Organizations.ReadAll)
+            .RequireAuthorization(AuthPolicy.Shops.ReadAll)
             .WithFeatureGate<IsAppEnabled>()
             .MapV1SupportEndpoints(versionSet);
 

@@ -6,7 +6,7 @@
 
 /** A `.csproj` and its folder (absolute, `/`-separated). */
 export interface ProjectRef {
-  /** The file name without `.csproj`: `Ra.CertificationManager.Web`. */
+  /** The file name without `.csproj`: `Acme.Orders.Web`. */
   name: string;
   csproj: string;
   dir: string;

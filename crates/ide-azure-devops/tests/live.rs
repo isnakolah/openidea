@@ -1,7 +1,6 @@
-//! Against the real organization of IntegrationCertmngr's remote, with the machine's `az`
-//! sign-in or `AZURE_DEVOPS_EXT_PAT`. Read-only. Run with
-//! `cargo test -p ide-azure-devops --test live -- --ignored --nocapture`;
-//! `OPENIDEA_ADO_LIVE_REPO` names another checkout.
+//! Against the real organization of a checkout's remote, with the machine's `az` sign-in or
+//! `AZURE_DEVOPS_EXT_PAT`. Read-only. Run with `OPENIDEA_ADO_LIVE_REPO=<checkout>
+//! cargo test -p ide-azure-devops --test live -- --ignored --nocapture`.
 
 use ide_azure_devops::api;
 use ide_azure_devops::{AdoClient, AdoPrQuery, AdoPrScope, Auth, parse_remote};
@@ -11,8 +10,7 @@ use std::process::Command;
 #[tokio::test]
 #[ignore = "needs network and an Azure DevOps sign-in"]
 async fn connects_and_lists_pull_requests() {
-    let dir = std::env::var("OPENIDEA_ADO_LIVE_REPO")
-        .unwrap_or_else(|_| format!("{}/dev/CertMngr/IntegrationCertmngr", std::env::var("HOME").unwrap_or_default()));
+    let dir = std::env::var("OPENIDEA_ADO_LIVE_REPO").expect("OPENIDEA_ADO_LIVE_REPO names the checkout to use");
     let out = Command::new("git").args(["-C", &dir, "remote", "get-url", "origin"]).output().expect("git");
     let url = String::from_utf8_lossy(&out.stdout).trim().to_owned();
     let repo = parse_remote(&url).unwrap_or_else(|| panic!("not an Azure DevOps remote: {url:?}"));

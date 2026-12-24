@@ -12,9 +12,9 @@ import type { ProjectRef } from "./projects";
 export interface HopLookup {
   routes: readonly MinimalApiRoute[];
   projectOf(path: string): Promise<ProjectRef | null>;
-  /** C# files that may declare a class implementing `iface` (`ICreateScopeUseCase`). */
+  /** C# files that may declare a class implementing `iface` (`ICreateOrderUseCase`). */
   implementations(iface: string): Promise<CSharpSource[]>;
-  /** C# files that may declare the client method `method` (`CreateOrganizationScopeV1Async`). */
+  /** C# files that may declare the client method `method` (`CreateShopOrderV1Async`). */
   clientMethods(method: string): Promise<CSharpSource[]>;
   /** The loopback ports a project serves on, when known. */
   portsOf?(project: ProjectRef): Promise<readonly number[]>;
@@ -79,7 +79,7 @@ export function clientOperation(text: string, method: string): { method: string;
   return null;
 }
 
-/** `CreateOrganizationScopeV1Async` and an operation name `CreateOrganizationScopeV1` name the same endpoint. */
+/** `CreateShopOrderV1Async` and an operation name `CreateShopOrderV1` name the same endpoint. */
 export function sameOperation(clientMethod: string, operation: string): "exact" | "unversioned" | null {
   const op = (s: string) => s.replace(/Async$/, "").toLowerCase();
   const bare = (s: string) => op(s).replace(/v\d+$/, "");

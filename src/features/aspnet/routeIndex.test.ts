@@ -155,8 +155,8 @@ describe("Server log", () => {
 
 describe("Hop logs", () => {
   const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
-  const bff = projectRef("/src/bff/Ra.CertificationManager.Web/Ra.CertificationManager.Web.csproj");
-  const api = projectRef("/src/api/Ra.CertificationManager.Api/Ra.CertificationManager.Api.csproj");
+  const bff = projectRef("/src/bff/Acme.Orders.Web/Acme.Orders.Web.csproj");
+  const api = projectRef("/src/api/Acme.Orders.Api/Acme.Orders.Api.csproj");
   const hop = (label: string, project: string) => ({
     label,
     project,
@@ -168,9 +168,9 @@ describe("Hop logs", () => {
     bff: [
       "info: Microsoft.AspNetCore.Hosting.Diagnostics[1]",
       `      => SpanId:aa, TraceId:${traceId}, ParentId:00`,
-      "      Request starting HTTP/1.1 POST http://localhost:5500/api/v1/scopes",
+      "      Request starting HTTP/1.1 POST http://localhost:5500/api/v1/orders",
     ],
-    api: [`fail: Ra.CertificationManager.Api[0] => TraceId:${traceId} => boom`],
+    api: [`fail: Acme.Orders.Api[0] => TraceId:${traceId} => boom`],
     other: ["Now listening on: http://localhost:5173"],
   };
 
@@ -186,7 +186,7 @@ describe("Hop logs", () => {
           configId: "bff",
           name: "BFF",
           cwd: "/src",
-          args: ["run", "--project", "bff/Ra.CertificationManager.Web"],
+          args: ["run", "--project", "bff/Acme.Orders.Web"],
           lines: lines("bff", matches),
         },
         { configId: "vite", name: "npm run dev", cwd: "/src/frontend", args: [], lines: lines("other", matches) },

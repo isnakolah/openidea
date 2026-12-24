@@ -34,7 +34,7 @@ export interface MinimalApiRoute {
   authorization: string | null;
   /** The type of `.WithCommon…ApiResponses<T>()` / `.Produces<T>()`. */
   responseType: string | null;
-  /** The use case or handler interface the handler lambda takes (`ICreateScopeUseCase`). */
+  /** The use case or handler interface the handler lambda takes (`ICreateOrderUseCase`). */
   useCaseType: string | null;
 }
 

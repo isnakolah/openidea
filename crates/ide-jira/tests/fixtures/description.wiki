@@ -1,13 +1,13 @@
 h2. What and why
 
-As a developer building farms in certification (CRT-586), I want the certification round to be its own record, so that farms can build on a round instead of on a month string.
+As a developer building menus for orders (CRT-586), I want the delivery round to be its own record, so that menus can build on a round instead of on a month string.
 
-Today the round is called "cycle". It is stored as a {{yyyy-MM}} string in the {{scopes.cycle}} column, and this grouping controls:
- * which scope a certificate holder sees (the latest scope in each cycle),
+Today the round is called "cycle". It is stored as a {{yyyy-MM}} string in the {{orders.cycle}} column, and this grouping controls:
+ * which order a customer sees (the latest order in each cycle),
  * the renewal date.
 
 h2. Acceptance criteria
- # Given an organization with scopes before the release, when the migration runs, then it has one round for each cycle value its scopes held.
+ # Given a shop with orders before the release, when the migration runs, then it has one round for each cycle value its orders held.
  # Given case 2, when it runs, then it works as before.
  # Given case 3, when it runs, then it works as before.
  # Given case 4, when it runs, then it works as before.
@@ -25,10 +25,10 @@ h2. Out of scope
  * Changes to the user interface.
 
 h2. Dependencies
- * API contracts: Open question: should the {{Cycle}} field be renamed to {{CertificationRound}} in this story?
+ * API contracts: Open question: should the {{Cycle}} field be renamed to {{DeliveryRound}} in this story?
 
 h2. Release approach
- * Schema change: expand. Open question: drop {{scopes.cycle}} in this story, or after one release?
+ * Schema change: expand. Open question: drop {{orders.cycle}} in this story, or after one release?
 
 ----
 _Created by a script._

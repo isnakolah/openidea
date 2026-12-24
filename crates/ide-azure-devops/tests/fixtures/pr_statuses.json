@@ -17,7 +17,7 @@
       "id": 1,
       "iterationId": 1,
       "state": "succeeded",
-      "targetUrl": "https://sonarcloud.io/dashboard?id=RALandingZone_IntegrationCertmngr&pullRequest=8768",
+      "targetUrl": "https://sonarcloud.io/dashboard?id=Acme_Orders&pullRequest=8768",
       "updatedDate": "2026-12-07T11:23:13.2492683Z"
     },
     {
@@ -35,7 +35,7 @@
       "id": 2,
       "iterationId": 2,
       "state": "succeeded",
-      "targetUrl": "https://sonarcloud.io/dashboard?id=RALandingZone_IntegrationCertmngr&pullRequest=8768",
+      "targetUrl": "https://sonarcloud.io/dashboard?id=Acme_Orders&pullRequest=8768",
       "updatedDate": "2026-12-08T12:26:16.6891295Z"
     }
   ]

@@ -4,7 +4,7 @@ use ide_azure_devops::api::parse_pr_list;
 use ide_azure_devops::model::wire;
 use ide_azure_devops::{AdoIdentity, AdoPrStatus};
 
-const REPO_WEB_URL: &str = "https://dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr";
+const REPO_WEB_URL: &str = "https://dev.azure.com/Acme/Orders/_git/Orders";
 
 #[test]
 fn parses_a_pull_request_list() {
@@ -14,9 +14,9 @@ fn parses_a_pull_request_list() {
 
     let first = &prs[0];
     assert_eq!(first.id, 8183);
-    assert_eq!(first.title, "[BE] CRT-511 Add pagination to the scope list");
+    assert_eq!(first.title, "[BE] CRT-511 Add pagination to the order list");
     assert_eq!(first.author.display_name, "Author One");
-    assert_eq!(first.source_branch, "feature/CRT-511-scope-pagination");
+    assert_eq!(first.source_branch, "feature/CRT-511-order-pagination");
     assert_eq!(first.target_branch, "main");
     assert_eq!(first.status, AdoPrStatus::Active);
     assert!(!first.is_draft);
@@ -59,14 +59,13 @@ fn parses_the_signed_in_user_from_connection_data() {
 #[test]
 fn parses_a_repository() {
     let r: wire::Repository = serde_json::from_str(include_str!("fixtures/repository.json")).unwrap();
-    assert_eq!(r.name, "IntegrationCertmngr");
-    assert_eq!(r.project.name, "IntegrationCertmngr");
+    assert_eq!(r.name, "Orders");
+    assert_eq!(r.project.name, "Orders");
     assert_eq!(r.default_branch.as_deref(), Some("refs/heads/main"));
     assert_eq!(r.web_url.as_deref(), Some(REPO_WEB_URL));
 }
 
-const PR_WEB_URL: &str =
-    "https://dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr/pullrequest/8768";
+const PR_WEB_URL: &str = "https://dev.azure.com/Acme/Orders/_git/Orders/pullrequest/8768";
 
 #[test]
 fn parses_a_pull_request_with_its_commits() {
@@ -75,7 +74,7 @@ fn parses_a_pull_request_with_its_commits() {
     let pr = AdoPrDetails::from_wire(w, REPO_WEB_URL);
     assert_eq!(pr.pr.id, 8768);
     assert_eq!(pr.pr.web_url, PR_WEB_URL);
-    assert_eq!(pr.pr.source_branch, "feature/CRT-719-certification-round-table");
+    assert_eq!(pr.pr.source_branch, "feature/CRT-719-delivery-round-table");
     assert!(pr.description.contains("How to verify"));
     assert_eq!(pr.source_commit.as_deref(), Some("216a37c53ecee2c8104d55a34898f84cd3043785"));
     assert_eq!(pr.merge_commit.as_deref(), Some("045d9b2f6e8553a62792f120d30c19ab79bb3b0b"));
@@ -96,7 +95,7 @@ fn parses_threads_with_0_based_lines_and_links() {
     let open = threads.iter().find(|t| t.id == 66944).unwrap();
     assert_eq!(open.status, AdoThreadStatus::Active);
     let anchor = open.anchor.as_ref().unwrap();
-    assert_eq!(anchor.path, "source/backend/api/Ra.CertificationManager.Api.Business/Extensions/ScopeExtensions.cs");
+    assert_eq!(anchor.path, "source/backend/api/Acme.Orders.Api.Business/Extensions/OrderExtensions.cs");
     let right = anchor.right.unwrap();
     assert_eq!((right.line, right.col, right.end_line, right.end_col), (491, 0, 491, 118));
     assert!(anchor.left.is_none());
@@ -156,7 +155,7 @@ fn parses_iterations_and_changes() {
     assert_eq!(renamed.kind, AdoChangeKind::Renamed);
     assert_eq!(
         renamed.original_path.as_deref(),
-        Some("source/backend/api/Ra.CertificationManager.Api.Business/Services/CycleService.cs")
+        Some("source/backend/api/Acme.Orders.Api.Business/Services/CycleService.cs")
     );
     assert_eq!(changes[7].kind, AdoChangeKind::Deleted);
 }
@@ -182,10 +181,10 @@ fn picks_the_active_pull_request_of_a_branch() {
 fn lists_linked_work_items_in_order_with_what_was_read() {
     use ide_azure_devops::{AdoAuthSource, AdoConnection, api::work_items};
     let c = AdoConnection {
-        org: "RALandingZone".into(),
-        project: "IntegrationCertmngr".into(),
+        org: "Acme".into(),
+        project: "Orders".into(),
         project_id: "p".into(),
-        repo: "IntegrationCertmngr".into(),
+        repo: "Orders".into(),
         repo_id: "r".into(),
         web_url: REPO_WEB_URL.into(),
         default_branch: Some("main".into()),
@@ -200,7 +199,7 @@ fn lists_linked_work_items_in_order_with_what_was_read() {
     assert_eq!(items.iter().map(|w| w.id).collect::<Vec<_>>(), vec![9, 7]);
     assert_eq!((items[1].title.as_str(), items[1].kind.as_str()), ("Store the round", "User Story"));
     assert!(items[0].title.is_empty(), "an item that couldn't be read keeps its link");
-    assert_eq!(items[0].web_url, "https://dev.azure.com/RALandingZone/IntegrationCertmngr/_workitems/edit/9");
+    assert_eq!(items[0].web_url, "https://dev.azure.com/Acme/Orders/_workitems/edit/9");
 }
 
 #[test]
@@ -208,4 +207,17 @@ fn reads_a_file_item() {
     let item: wire::Item =
         serde_json::from_str(r#"{"commitId":"216a","content":"a\nb","gitObjectType":"blob","path":"/x.md"}"#).unwrap();
     assert_eq!((item.content.as_deref(), item.git_object_type.as_str()), (Some("a\nb"), "blob"));
+}
+
+#[test]
+fn parses_the_commits_of_a_pull_request() {
+    let list: wire::List<wire::PrCommit> = serde_json::from_value(serde_json::json!({ "count": 1, "value": [{
+        "commitId": "7c1e04d", "comment": "Refuse late orders\n\nThey are kept for the next day.",
+        "author": { "name": "Noor Bakr", "email": "noor@example.test", "date": "2026-01-02T10:00:00Z" },
+        "url": "https://example.test"
+    }] }))
+    .unwrap();
+    let commit = list.value.into_iter().map(ide_azure_devops::AdoPrCommit::from_wire).next().unwrap();
+    assert_eq!((commit.id.as_str(), commit.subject.as_str()), ("7c1e04d", "Refuse late orders"));
+    assert_eq!((commit.author.as_str(), commit.at.as_str()), ("Noor Bakr", "2026-01-02T10:00:00Z"));
 }

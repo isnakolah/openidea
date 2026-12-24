@@ -377,11 +377,11 @@ paths = ["**/*.Tests/**", "**/*Tests/**"]
                 "Repo",
                 "CRT-719",
                 Some("Story"),
-                "Store the certification round in its own table instead of a scope column",
+                "Store the delivery round in its own table instead of an order column",
             )
             .unwrap();
         assert_eq!(names.folder, "CRT-719");
-        assert_eq!(names.branch, "feature/CRT-719-store-certification-round-table");
+        assert_eq!(names.branch, "feature/CRT-719-store-delivery-round-table");
         assert_eq!(names.base, "origin/main");
         let bug = WorkflowWorktree::default().names("Repo", "CRT-2", Some("Bug"), "  ").unwrap();
         assert_eq!(bug.branch, "fix/CRT-2-work");
@@ -390,7 +390,7 @@ paths = ["**/*.Tests/**", "**/*Tests/**"]
         let bad = WorkflowWorktree { branch: "{type} {key}".into(), ..Default::default() };
         assert!(bad.names("Repo", "CRT-4", None, "x").is_err());
         assert_eq!(branch_type(Some("Documentation")), "docs");
-        assert_eq!(slug("Add pagination to the scope list"), "add-pagination-scope-list");
+        assert_eq!(slug("Add pagination to the order list"), "add-pagination-order-list");
     }
 
     #[test]
