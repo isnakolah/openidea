@@ -130,6 +130,38 @@ describe("Popup", () => {
     }
   });
 
+  it("keeps Escape from the form it was opened in, with the dialog and the popup inside it", () => {
+    const form = vi.fn();
+    const closed = vi.fn();
+    const ui = (dialog: boolean, inner: boolean) => (
+      <div onKeyDown={form}>
+        <Popup open anchor={{ x: 0, y: 0 }} onClose={() => closed("popup")} aria-label="Outer">
+          <button>in the popup</button>
+          <Dialog open={dialog} title="Dialog" onClose={() => closed("dialog")}>
+            <button>in the dialog</button>
+            <Popup open={inner} anchor={{ x: 0, y: 0 }} onClose={() => closed("inner")} aria-label="Inner">
+              <button>in the inner popup</button>
+            </Popup>
+          </Dialog>
+        </Popup>
+      </div>
+    );
+    const { rerender } = render(ui(false, false));
+    rerender(ui(true, false));
+    rerender(ui(true, true));
+    for (const [dialog, inner, at, layer] of [
+      [true, true, "in the inner popup", "inner"],
+      [true, false, "in the dialog", "dialog"],
+      [false, false, "in the popup", "popup"],
+    ] as const) {
+      rerender(ui(dialog, inner));
+      closed.mockClear();
+      expect(fireEvent.keyDown(screen.getByText(at), { key: "Escape" })).toBe(false);
+      expect(closed.mock.calls).toEqual([[layer]]);
+    }
+    expect(form).not.toHaveBeenCalled();
+  });
+
   it("only the top-most layer handles Escape", () => {
     const outer = vi.fn();
     const inner = vi.fn();

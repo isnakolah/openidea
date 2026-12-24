@@ -90,6 +90,8 @@ export type MenuItem =
       keepOpen?: boolean;
       /** Tooltip of the whole row (the label's own tooltip shows a truncated label). */
       hint?: string;
+      /** Why it is disabled. The row can then be gone to with the keyboard, and says so there and under the pointer. */
+      why?: string;
       /** The pointer or the keyboard made it the active item (not on opening the menu). */
       onActive?: () => void;
       submenu?: MenuItem[];
@@ -124,6 +126,7 @@ interface Resolved {
   runWithModifier?: () => void;
   keepOpen?: boolean;
   hint?: string;
+  why?: string;
   onActive?: () => void;
   submenu?: MenuItem[];
   submenuIcon?: "chevron" | "more";
@@ -190,6 +193,9 @@ export function resolveMenuItems(items: MenuItem[]): Resolved[] {
 }
 
 const selectable = (r: Resolved | undefined) => !!r && r.kind === "item" && !r.disabled;
+
+/** A disabled row that says why is gone to like any other; it only does nothing. */
+const reachable = (r: Resolved | undefined) => selectable(r) || (r?.kind === "item" && !!r.why);
 
 /** Moves focus into a menu's rows from outside them (a field above the rows). */
 export interface MenuListControl {
@@ -454,7 +460,7 @@ export function MenuList({
     let i = from;
     for (let step = 0; step < n; step++) {
       i = (i + delta + n) % n;
-      if (selectable(visible[i])) {
+      if (reachable(visible[i])) {
         focusItem(i);
         return;
       }
@@ -547,7 +553,7 @@ export function MenuList({
 
   const hover = (i: number, point: MenuPointer) => {
     const item = visible[i];
-    if (phone || !selectable(item) || hovered.current === i) return;
+    if (phone || !reachable(item) || hovered.current === i) return;
     hovered.current = i;
     recordPointer(point);
     if (openSub !== null && openSub !== i && aiming()) deferHover(i);
@@ -717,8 +723,11 @@ export function MenuList({
                 activate(i, e, openChild);
               }}
               // A native title over the dots would show beside their tooltip.
-              title={more ? undefined : r.hint}
+              title={more || (r.disabled && r.why) ? undefined : r.hint}
               {...(more ? tooltipAttrs(r.hint, undefined, true) : {})}
+              {...(r.disabled && r.why
+                ? { ...tooltipAttrs(r.why, undefined, true), "data-tooltip-focus": "", "aria-description": r.why }
+                : {})}
             >
               {numbers && (
                 <span className={styles.mnemonic} data-menu-number={numbersOf[i]} aria-hidden={true}>
@@ -730,7 +739,10 @@ export function MenuList({
                   {r.checked ? <Icon name="check" size={13} /> : r.icon ? <Icon name={r.icon} size={14} /> : null}
                 </span>
               )}
-              <span className={clsx(styles.label, split > 0 && styles.splitLabel)} title={r.hint ? undefined : r.label}>
+              <span
+                className={clsx(styles.label, split > 0 && styles.splitLabel)}
+                title={r.hint || r.why ? undefined : r.label}
+              >
                 <MenuLabelText label={r.label} split={split} matches={labelMatches} />
               </span>
               {r.shortcut && (

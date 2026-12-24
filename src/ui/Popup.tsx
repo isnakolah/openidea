@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
@@ -31,7 +32,7 @@ import {
 } from "@floating-ui/react-dom";
 import { screenInsets } from "./screenInsets";
 import { lockDragCursor } from "./dragCursor";
-import { FOCUSABLE, onWindowDeactivate, openLayer, trapTab } from "./popupState";
+import { FOCUSABLE, onWindowDeactivate, openLayer, trapTab, type LayerHandle } from "./popupState";
 import { tx } from "@/platform/i18n";
 import styles from "./Popup.module.css";
 import { PopupDocument } from "./popupDocument";
@@ -306,6 +307,7 @@ function PopupInner({
   // Read while rendering: content such as a menu focuses itself before any effect here runs.
   const [previous] = useState(() => document.activeElement as HTMLElement | null);
   const layerId = useRef<number | null>(null);
+  const layerRef = useRef<LayerHandle | null>(null);
   const outer = useContext(PopupAncestry);
   const ancestry = useMemo(() => [...outer, layerId], [outer]);
   const [size, setSize] = useState(() => (resizable && initialSize) || null);
@@ -328,6 +330,7 @@ function PopupInner({
   useEffect(() => {
     const layer = openLayer(() => elRef.current, closeOnDeactivate ? () => onCloseRef.current("outside") : undefined);
     layerId.current = layer.id;
+    layerRef.current = layer;
 
     const onKey = (e: KeyboardEvent) => {
       if (!layer.isTop()) return;
@@ -392,6 +395,15 @@ function PopupInner({
     (touch && target.matches(TEXT_FIELD) ? el : target).focus({ preventScroll: true });
     if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
   }, [autoFocus, document]);
+
+  // React hands a key on to what rendered the popup (a form with its own Escape) before the document
+  // has it: the popup that takes it lets it go no further.
+  const onEscape = (e: ReactKeyboardEvent) => {
+    if (e.key !== "Escape" || !layerRef.current?.isTop()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onCloseRef.current("escape");
+  };
 
   const drag = (e: ReactPointerEvent<HTMLDivElement>) => {
     const el = elRef.current;
@@ -511,6 +523,7 @@ function PopupInner({
       aria-label={aria["aria-label"]}
       aria-describedby={aria["aria-describedby"]}
       tabIndex={-1}
+      onKeyDown={onEscape}
       onPointerDown={draggable ? drag : undefined}
       className={clsx(styles.popup, centered && styles.centered, !unstyled && styles.surface, className)}
       data-positioned={centered || isPositioned || undefined}
