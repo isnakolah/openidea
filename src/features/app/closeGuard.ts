@@ -46,6 +46,7 @@ import {
 import { workflowSettings } from "@/platform/workflowSettings";
 import {
   beforeClose,
+  hasUnsavedEdits,
   maybeAgentsService,
   maybeEditorService,
   notifications,
@@ -53,6 +54,7 @@ import {
   runningProcesses as liveProcesses,
   sessionWorkOf,
   setAgentAutoResumeOnce,
+  settleUnsavedEdits,
   stopRunningProcesses,
   type EditorCloseSession,
   type EditorService,
@@ -98,7 +100,7 @@ export function dirtyCount(): number {
 export function hasUnsavedChanges(): boolean {
   if (dirtyDocumentIds().size > 0) return true;
   if ((maybeEditorService()?.dirtyCustomDocumentCount?.() ?? 0) > 0) return true;
-  if (hasReviewDrafts()) return true;
+  if (hasReviewDrafts() || hasUnsavedEdits()) return true;
   const ctx = getContext();
   return (
     ctx.unsavedAutomationPrompt === true || ctx.unsavedGitHubReviewComment === true || ctx.unsentAgentImages === true
@@ -197,6 +199,8 @@ export interface CloseDeps {
   onSaveFailed: (e: unknown) => void;
   confirmDiscardAutomationPrompt?: () => Promise<boolean>;
   confirmReviewDrafts?: () => Promise<boolean>;
+  /** Fields of a feature that are not saved: Work › Factory. */
+  settleUnsavedEdits?: () => Promise<boolean>;
   /** Stops custom document edits/execution before reading their final dirty state. */
   prepareClose?: () => Promise<EditorCloseSession | undefined>;
   /** Applies a Don't Save decision when the document host outlives the window. */
@@ -376,6 +380,7 @@ async function confirmClose(input: CloseInput, deps: CloseDeps): Promise<boolean
   try {
     if ((await deps.confirmDiscardAutomationPrompt?.()) === false) return false;
     if ((await deps.confirmReviewDrafts?.()) === false) return false;
+    if ((await deps.settleUnsavedEdits?.()) === false) return false;
     session = await deps.prepareClose?.();
     const dirty = input.dirty + (session?.dirty ?? 0);
     let save = input.saveConfirmed;
@@ -427,6 +432,7 @@ const defaultDeps: CloseDeps = {
   },
   confirmDiscardAutomationPrompt: async () => maybeAgentsService()?.confirmDiscardAutomationPrompt?.() ?? true,
   confirmReviewDrafts: async () => !hasReviewDrafts() || confirmDiscardComments(),
+  settleUnsavedEdits,
   prepareClose: async () => maybeEditorService()?.prepareClose?.(),
   disableConfirmExit: async () => {
     const r = await commands.settingsSet("global", "general.confirmExit", "false");
@@ -806,6 +812,8 @@ export async function confirmLeave(
   };
   const closeDeps: CloseDeps = {
     ...deps,
+    // Fields that are not saved stay with the project, which a switch to another checkout does not leave.
+    settleUnsavedEdits: switching ? undefined : deps.settleUnsavedEdits,
     discardChanges: deps.discardChanges ?? (shared ? discardSharedProjectChanges : undefined),
   };
   // A switch keeps the other checkouts going; another project ends them.
@@ -843,6 +851,7 @@ async function confirmQuit(deps: CloseDeps): Promise<boolean> {
         prepareClose: undefined,
         confirmDiscardAutomationPrompt: undefined,
         confirmReviewDrafts: undefined,
+        settleUnsavedEdits: undefined,
       },
     );
   }

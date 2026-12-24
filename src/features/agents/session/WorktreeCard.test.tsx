@@ -31,7 +31,7 @@ describe("worktree card", () => {
           branch: "feature/CRT-7-round",
           base: "origin/main",
           ticketKey: "CRT-7",
-          mainBranch: "feature/CRT-6-farms",
+          mainBranch: "feature/CRT-6-dishes",
         })}
       />,
     );
@@ -39,7 +39,7 @@ describe("worktree card", () => {
     expect(line).toHaveTextContent("Moved to a worktreeCRT-7");
     fireEvent.click(line);
     expect(screen.getByText("../Repo.worktrees/CRT-7, on feature/CRT-7-round from origin/main.")).toBeTruthy();
-    expect(screen.getByText(/Your main checkout on feature\/CRT-6-farms is untouched\./)).toBeTruthy();
+    expect(screen.getByText(/Your main checkout on feature\/CRT-6-dishes is untouched\./)).toBeTruthy();
     const opened = vi.fn();
     const off = registerAction({ id: "workflow.card.worktree.openWindow", title: "Open", run: opened });
     fireEvent.click(screen.getByRole("button", { name: "Open in new window" }));

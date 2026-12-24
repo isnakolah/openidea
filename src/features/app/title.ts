@@ -10,9 +10,8 @@ import { t, useI18n } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { basename, useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
-import { shownPlace } from "@/features/vcs/activeRepository";
 import { useVcs } from "@/features/vcs/store";
-import { useWorkPlaces } from "@/workbench/contributions";
+import { shownPlace, useWorkPlaces } from "@/workbench/contributions";
 import type { Worktree } from "@/bindings";
 
 export function windowTitle(

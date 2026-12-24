@@ -23,6 +23,7 @@ import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import type { ChatCardProps } from "@/workbench/contributions";
 import { jiraActions, startTask } from "../actions";
 import { TicketCard } from "./TicketCard";
+import { setTicketSummary, ticketTabTitle } from "./ticketTitle";
 
 const card: WorkflowCard = {
   id: "ticket-CRT-719",
@@ -38,7 +39,7 @@ const card: WorkflowCard = {
     components: [".NET BE API"],
     labels: ["GoLive"],
     assignee: "Dana",
-    description: "So that farms (CRT-586) can build on a round. Today it is `scopes.cycle`.",
+    description: "So that menus (CRT-586) can build on a round. Today it is `orders.cycle`.",
     acceptance: ["one", "two", "three", "four"],
     questions: ["Drop the column now?"],
   },
@@ -73,9 +74,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const show = (surface: ChatCardProps["surface"]) => {
+const show = (surface: ChatCardProps["surface"], shown = card) => {
   const runAction = vi.fn();
-  const props: ChatCardProps = { task: "t1", cwd: "/p", card, surface, runAction, fallback: <p>plain</p> };
+  const props: ChatCardProps = { task: "t1", cwd: "/p", card: shown, surface, runAction, fallback: <p>plain</p> };
   render(<TicketCard {...props} />);
   return runAction;
 };
@@ -95,6 +96,16 @@ describe("ticket card", () => {
     expect(screen.getByText("four")).toBeTruthy();
     expect(screen.getByText("Drop the column now?")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Start task" })).toBeNull();
+  });
+
+  it("says the key once when the ticket's title begins with it", () => {
+    show("chat", { ...card, data: { ...(card.data as object), summary: "CRT-719: Store the round" } });
+    expect(document.querySelector("summary")).toHaveTextContent("CRT-719 Store the roundTo Do");
+    const input = { kind: "jira.ticket", key: "CRT-719", data: { key: "CRT-719" } };
+    setTicketSummary("CRT-719", "[CRT-719] Store the round");
+    expect(ticketTabTitle(input)).toBe("CRT-719 · Store the round");
+    setTicketSummary("CRT-719", "CRT-719");
+    expect(ticketTabTitle(input)).toBe("CRT-719");
   });
 
   it("asks how to work on it and starts with the choices on click only", async () => {

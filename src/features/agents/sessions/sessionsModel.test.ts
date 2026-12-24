@@ -196,16 +196,25 @@ describe("sessionGroups by ticket", () => {
     ]);
   });
 
+  it("says the ticket's key once in a group whose title begins with it", () => {
+    const tasks = [task("late", { branch: "feature/CRT-719-round", updatedMs: 2 })];
+    const titled = (title: string) => items(tasks).map((i) => ({ ...i, title }));
+    const ticket = (title: string) =>
+      sessionGroups(input(tasks, { items: titled(title), grouping: "ticket" }))[0]!.ticket;
+    expect(ticket("CRT-719: Store the round")).toEqual({ key: "CRT-719", title: "Store the round" });
+    expect(ticket("[CRT-719]")).toEqual({ key: "CRT-719", title: null });
+  });
+
   it("lists review sessions without a ticket under the workflow's review group", () => {
     const tasks = [
       task("rev", { branch: "pr-8800", isolation: "local", workflow: { tag: "review" }, updatedMs: 3 }),
       task("loose", { branch: "main", isolation: "local", updatedMs: 1 }),
     ];
     const grouped = sessionGroups(
-      input(tasks, { items: items(tasks), grouping: "ticket", reviewGroup: "CertMng PR Reviews" }),
+      input(tasks, { items: items(tasks), grouping: "ticket", reviewGroup: "Orders PR Reviews" }),
     );
     expect(grouped.map((g) => [g.group, g.name ?? null, g.rows.map((r) => r.id)])).toEqual([
-      ["reviewGroup", "CertMng PR Reviews", ["rev"]],
+      ["reviewGroup", "Orders PR Reviews", ["rev"]],
       ["noTicket", null, ["loose"]],
     ]);
     const plain = sessionGroups(input(tasks, { items: items(tasks), grouping: "ticket" }));

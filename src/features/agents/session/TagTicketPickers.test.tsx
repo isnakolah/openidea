@@ -17,7 +17,7 @@ const task = (patch: Partial<AgentTask> = {}) =>
     id: "t1",
     title: "t1",
     status: "ready",
-    branch: "feature/CRT-636-farms",
+    branch: "feature/CRT-636-dishes",
     workflow: null,
     ...patch,
   }) as AgentTask;
@@ -76,13 +76,13 @@ describe("Tag and Ticket pickers", () => {
         azureDevops: null,
         worktree: {} as never,
         stages: [],
-        review: { stages: [], group: "CertMng PR Reviews" },
+        review: { stages: [], group: "Orders PR Reviews" },
         layers: [],
       },
       error: null,
     });
     render(<TagTicketPickers task={task({ branch: "pr-8800", workflow: { tag: "review" } })} />);
-    expect(screen.getByRole("button", { name: "Ticket" })).toHaveTextContent("CertMng PR Reviews");
+    expect(screen.getByRole("button", { name: "Ticket" })).toHaveTextContent("Orders PR Reviews");
   });
 
   it("take a typed key, and refuse text that isn't one", () => {

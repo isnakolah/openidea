@@ -17,7 +17,6 @@ import { formatPrettyDay } from "@/platform/dateFormat";
 import { tx, useTx } from "@/platform/i18n";
 import { call, commands, nextRequestId } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
-import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import {
   Button,
   EmptyState,
@@ -30,7 +29,7 @@ import {
   showContextMenu,
   type MenuItem,
 } from "@/ui";
-import { notifications, type EditorInput } from "@/workbench/contributions";
+import { notifications, ticketAddress, useTicketSite, type EditorInput } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
 import { headOf } from "../data/branchPr";
 import { connectedRoot, useAdoConnection } from "../data/connection";
@@ -67,8 +66,6 @@ import { openPrFileDiff, openPrLocation, usePrFocus, type PrFocusRequest } from 
 import { setPrTitle } from "./title";
 import styles from "./PrTab.module.css";
 
-const DEFAULT_JIRA = "https://jira.ra.org";
-
 const day = (iso: string | null | undefined) => {
   const ms = Date.parse(iso ?? "");
   return Number.isNaN(ms) ? "" : formatPrettyDay(ms);
@@ -84,12 +81,14 @@ async function loadSnippet(key: string): Promise<string> {
 }
 
 function Title({ text }: { text: string }) {
-  const base = useProjectWorkflow((s) => s.workflow?.jira?.baseUrl) || DEFAULT_JIRA;
+  const site = useTicketSite();
   return (
     <>
       {splitIssueKeys(text).map((part, i) => {
         if (typeof part === "string") return part;
-        const url = `${base.replace(/\/+$/, "")}/browse/${encodeURIComponent(part.key)}`;
+        const url = ticketAddress(site, part.key);
+        // oxlint-disable-next-line react/no-array-index-key -- keys can repeat; position is the identity
+        if (!url) return <span key={i}>{part.key}</span>;
         return (
           <a
             // oxlint-disable-next-line react/no-array-index-key -- keys can repeat; position is the identity

@@ -113,6 +113,15 @@ describe("workflowTitle", () => {
     );
   });
 
+  it("says the key once in the title the factory gives its sessions", () => {
+    expect(workflowTitle("CRT-719 Store the round", "CRT-719", six, { stage: "plan" })).toBe(
+      "[CRT-719] 2/6 Store the round",
+    );
+    expect(workflowTitle("CRT-7190 comes first", "CRT-719", six, { stage: "plan" })).toBe(
+      "[CRT-719] 2/6 CRT-7190 comes first",
+    );
+  });
+
   it("leaves other sessions' titles alone", () => {
     expect(workflowTitle("Fix the build", null, six, { stage: "build" })).toBe("Fix the build");
     expect(workflowTitle("CRT-719 notes", "CRT-719", [], { stage: "build" })).toBe("CRT-719 notes");

@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import type { PrRef, SessionTag } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
+import { withoutName } from "@/platform/titles";
 import { Icon, Spinner, tooltipAttrs } from "@/ui";
 import { useBrowserActivity, type BrowserActivity } from "@/workbench/contributions";
 import { age, taskAttentionTone, taskStatusLabel } from "../model";
@@ -173,6 +174,8 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
   const dotLabel = tx(outcome ?? "Unread");
   const when = stamp ? age(stamp) : null;
   const flow = useRowWorkflow(row);
+  // The issue stands in the line below, unless the stage does.
+  const said = flow?.progress ? row.title : withoutName(row.issue ?? "", row.title);
   const browser = useBrowserActivity((s) => (row.task ? s.byTask.get(row.task.id) : undefined));
   return (
     <span className={styles.rowBody}>
@@ -181,7 +184,7 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
       </span>
       <span className={styles.rowName}>
         <span className={clsx(styles.rowTitle, row.kind === "removed" && styles.rowTitleDim)}>
-          {title ?? row.title}
+          {title ?? (said || row.title)}
         </span>
         {row.tag && <span className={styles.rowTag}>{tx(row.tag)}</span>}
         {dot && <span className={styles.rowDot} role="img" aria-label={dotLabel} title={dotLabel} />}

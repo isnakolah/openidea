@@ -12,6 +12,7 @@ vi.mock("@/platform/ipc", async (original) => {
 });
 
 import { useVcs, type VcsPlace } from "@/features/vcs/store";
+import { provideVcsServices } from "@/features/vcs/services";
 import { reloadBranchPr, useBranchPr } from "./branchPr";
 import { connect, connectedRoot, currentOrg, useAdoConnection } from "./connection";
 
@@ -39,6 +40,9 @@ beforeEach(() => {
   useAdoConnection.setState({ remotes: [remote(project, "table"), remote(kitchen, "stove")], detected: true });
 });
 
+let off: () => void;
+beforeEach(() => void (off = provideVcsServices()));
+afterEach(() => off());
 afterEach(() => useVcs.setState(useVcs.getInitialState(), true));
 
 it("works in the project, and in a worktree of it while that is shown", async () => {

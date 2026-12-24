@@ -11,6 +11,7 @@ import { useTx } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
+import { withoutName } from "@/platform/titles";
 import { Checkbox, NumberedChoices } from "@/ui";
 import { ChatCardFrame, useKept, type ChatCardButton } from "@/workbench/ChatCard";
 import { editorService, type ChatCardProps } from "@/workbench/contributions";
@@ -97,6 +98,7 @@ export function TicketCard(props: ChatCardProps) {
     kind: "link",
     run: () => void executeAction(OPEN_TICKET_ACTION, { key: ticket.key, url }),
   };
+  const title = withoutName(ticket.key, ticket.summary);
   const criteria = ticket.acceptance.length;
   const questions = ticket.questions.length;
 
@@ -124,7 +126,7 @@ export function TicketCard(props: ChatCardProps) {
       >
         <p className={styles.text}>
           {[
-            ticket.summary,
+            title,
             criteria === 1 ? t("1 acceptance criterion") : criteria > 1 ? t`${criteria} acceptance criteria` : null,
             questions === 1 ? t("1 open question") : questions > 1 ? t`${questions} open questions` : null,
           ]
@@ -157,7 +159,7 @@ export function TicketCard(props: ChatCardProps) {
   return (
     <ChatCardFrame
       props={props}
-      title={`${ticket.key} ${ticket.summary}`}
+      title={`${ticket.key} ${title}`.trim()}
       figure={ticket.status}
       icon="issue-open"
       buttons={[
@@ -175,7 +177,7 @@ export function TicketCard(props: ChatCardProps) {
       ]}
     >
       <div className={styles.details}>
-        <span className={styles.summary}>{ticket.summary}</span>
+        <span className={styles.summary}>{title || ticket.summary}</span>
         {(meta || ticket.parent) && (
           <span className={styles.meta}>
             {meta}

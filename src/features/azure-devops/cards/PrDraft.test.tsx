@@ -33,8 +33,8 @@ vi.mock("@/platform/ipc", async (original) => {
       ...real.commands,
       vcsMergeBase: async () => "base123",
       vcsDiffWithWorktree: async () => [
-        { path: "src/Application/ScopeFactoryService.cs", kind: "modified", oldPath: null },
-        { path: "src/Domain/CertificationRound.cs", kind: "added", oldPath: null },
+        { path: "src/Application/OrderFactoryService.cs", kind: "modified", oldPath: null },
+        { path: "src/Domain/DeliveryRound.cs", kind: "added", oldPath: null },
       ],
       vcsStatus: async () => [],
       adoPrCreate: (...a: unknown[]) => api.prCreate(...a),
@@ -50,10 +50,10 @@ import { CREATE_ACTION, createChoice, linkIssueKeys, prDraftInput, prDraftTabTit
 import { useCardEdits } from "./state";
 
 const DATA = {
-  title: "[CRT-719] Store the certification round in its own table",
+  title: "[CRT-719] Store the delivery round in its own table",
   target: "main",
   sections: [
-    { heading: "Why", text: "CRT-719 gives each certification round its own row." },
+    { heading: "Why", text: "CRT-719 gives each delivery round its own row." },
     { heading: "What changed", text: "| Table | Key |\n| --- | --- |\n| rounds | NOT NULL |" },
     { heading: "How to verify", text: "Run the API tests against Postgres." },
   ],
@@ -78,8 +78,8 @@ const COMMITS: WorkflowCard = {
   state: "active",
   data: {
     commits: [
-      { subject: "Store the certification round in its own table", files: ["a.cs", "b.cs"] },
-      { sha: "0123456789abcdef", subject: "Check the round in the scope tests", files: 3 },
+      { subject: "Store the delivery round in its own table", files: ["a.cs", "b.cs"] },
+      { sha: "0123456789abcdef", subject: "Check the round in the order tests", files: 3 },
     ],
   },
 };
@@ -127,8 +127,8 @@ beforeEach(() => {
       {
         root: "/repo",
         remote: "origin",
-        url: "https://dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr",
-        repo: { org: "RALandingZone", project: "IntegrationCertmngr", repo: "IntegrationCertmngr" },
+        url: "https://dev.azure.com/Acme/Orders/_git/Orders",
+        repo: { org: "Acme", project: "Orders", repo: "Orders" },
       },
     ],
     detected: true,
@@ -179,7 +179,7 @@ describe("PrDraftCard", () => {
     showCard();
     expect(screen.getByLabelText("Title")).toHaveValue(DATA.title);
     expect(screen.getByText("into main")).toBeInTheDocument();
-    expect(await screen.findByText(/gives each certification round its own row/)).toBeInTheDocument();
+    expect(await screen.findByText(/gives each delivery round its own row/)).toBeInTheDocument();
     expect(document.querySelector("textarea")).toBeNull();
     expect(screen.getByRole("checkbox", { name: "Move CRT-719 to Review once the PR exists" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Edit in editor" })).toBeInTheDocument();
@@ -220,17 +220,17 @@ describe("PrDraftTab", () => {
     fireEvent.click(within(why).getByRole("radio", { name: "Preview" }));
     expect(within(why).queryByRole("textbox")).toBeNull();
 
-    expect(screen.getByText("Store the certification round in its own table")).toBeInTheDocument();
+    expect(screen.getByText("Store the delivery round in its own table")).toBeInTheDocument();
     expect(screen.getByText("planned")).toBeInTheDocument();
     expect(screen.getByText("01234567")).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: /2 changed files/ }));
-    fireEvent.click(screen.getByRole("button", { name: /ScopeFactoryService\.cs/ }));
+    fireEvent.click(screen.getByRole("button", { name: /OrderFactoryService\.cs/ }));
     expect(shown.at(-1)).toEqual({
       root: "/repo",
       base: "origin/main",
       task: "t1",
       focus: true,
-      reveal: "/repo/src/Application/ScopeFactoryService.cs",
+      reveal: "/repo/src/Application/OrderFactoryService.cs",
     });
     expect(prDraftTabTitle(prDraftInput("t1", "pr-draft"))).toBe(`PR draft · ${DATA.title}`);
   });

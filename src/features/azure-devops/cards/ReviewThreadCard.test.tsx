@@ -54,11 +54,11 @@ const SENT = {
   author: "Tim Rodham",
   file: {
     line: 492,
-    path: "source/backend/api/Ra.CertificationManager.Api.Business/Extensions/ScopeExtensions.cs",
+    path: "source/backend/api/Acme.Orders.Api.Business/Extensions/OrderExtensions.cs",
   },
   text: "Have all paths been tested to make sure this never fires?",
   threadId: "66944",
-  url: "https://dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr/pullrequest/8768?discussionId=66944",
+  url: "https://dev.azure.com/Acme/Orders/_git/Orders/pullrequest/8768?discussionId=66944",
 };
 
 function card(data: unknown, patch: Partial<WorkflowCard> = {}): WorkflowCard {
@@ -105,8 +105,8 @@ beforeEach(() => {
       {
         root: "/repo",
         remote: "origin",
-        url: "https://dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr",
-        repo: { org: "RALandingZone", project: "IntegrationCertmngr", repo: "IntegrationCertmngr" },
+        url: "https://dev.azure.com/Acme/Orders/_git/Orders",
+        repo: { org: "Acme", project: "Orders", repo: "Orders" },
       },
     ],
     detected: true,
@@ -193,7 +193,7 @@ describe("ReviewThreadCard", () => {
     // Without a reply to post there is nothing to answer.
     expect(screen.queryByLabelText("Reply")).toBeNull();
     expect(screen.queryByText("Post reply")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Open .*ScopeExtensions\.cs at line 492$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Open .*OrderExtensions\.cs at line 492$/ }));
     expect(nav.located.at(-1)).toEqual(where);
     cleanup();
     nav.located.length = 0;
@@ -273,7 +273,7 @@ describe("ReviewThreadCard", () => {
     expect(screen.getByText("Resolved")).toBeTruthy();
     expect(screen.getByText("Live comment")).toBeTruthy();
     expect(screen.getByText("1 reply")).toBeTruthy();
-    expect(screen.getAllByText("ScopeExtensions.cs:492").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("OrderExtensions.cs:492").length).toBeGreaterThan(0);
     // A resolved thread doesn't open the editor on its own.
     expect(nav.located).toEqual([]);
   });

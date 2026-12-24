@@ -11,10 +11,9 @@ import type { CardSection, ChangedFile, WorkflowCard } from "@/platform/ipc";
 import { tx, useTx } from "@/platform/i18n";
 import { call, commands, isTauri, onIdeEvent } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
-import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Button, Checkbox, Icon, SegmentedControl, Spinner } from "@/ui";
 import { ChatCardUpdated } from "@/workbench/ChatCardUpdated";
-import { maybeAgentsService, type EditorInput } from "@/workbench/contributions";
+import { maybeAgentsService, ticketAddress, useTicketSite, type EditorInput } from "@/workbench/contributions";
 import { DraftMarkdown } from "./DraftMarkdown";
 import {
   CREATE_ACTION,
@@ -224,7 +223,7 @@ export function PrDraftTab({ input }: { input: EditorInput }) {
   const edits = useCardEdits((s) => s.drafts.get(key));
   const busy = useCardEdits((s) => s.busy.has(key));
   const titleId = useId();
-  const jiraBase = useProjectWorkflow((s) => s.workflow?.jira?.baseUrl?.replace(/\/+$/, "") ?? null);
+  const jiraSite = useTicketSite();
   const data = (card?.data ?? {}) as PrDraftData;
   const current: DraftEdits = edits ?? { title: data.title ?? "", sections: data.sections ?? [], moveToReview: true };
 
@@ -253,7 +252,7 @@ export function PrDraftTab({ input }: { input: EditorInput }) {
   const active = card.state === "active";
   const editable = active && !busy;
   const target = targetName(data.target);
-  const ticketUrl = ticketKey && jiraBase ? `${jiraBase}/browse/${ticketKey}` : null;
+  const ticketUrl = ticketKey ? ticketAddress(jiraSite, ticketKey) : null;
   const create = () =>
     void maybeAgentsService()?.runCardAction?.(ref.task, card, CREATE_ACTION, createChoice(ticketKey));
 

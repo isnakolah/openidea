@@ -18,6 +18,21 @@ const row = {
   task,
 } as unknown as SessionRow;
 
+describe("a session's title beside its issue", () => {
+  const named = { ...row, title: "CRT-733 Refuse late orders" } as SessionRow;
+
+  it("leaves the key to the issue below it", () => {
+    render(<SessionRowBody row={{ ...named, issue: "CRT-733" }} />);
+    expect(screen.getByText("Refuse late orders")).toBeTruthy();
+    expect(screen.getAllByText(/CRT-733/)).toHaveLength(1);
+  });
+
+  it("keeps the key where no issue is shown", () => {
+    render(<SessionRowBody row={named} />);
+    expect(screen.getByText("CRT-733 Refuse late orders")).toBeTruthy();
+  });
+});
+
 describe("a session's browser activity on its row", () => {
   afterEach(() => publishBrowserActivity(new Map()));
 

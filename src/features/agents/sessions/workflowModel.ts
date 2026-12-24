@@ -16,6 +16,7 @@ import type {
 import { branchIssueKey } from "@/platform/agentWorkItem";
 import { tx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
+import { withoutName } from "@/platform/titles";
 import { notifications } from "@/workbench/contributions";
 
 export const SESSION_TAGS: readonly SessionTag[] = ["task", "review", "research"];
@@ -51,7 +52,7 @@ export const tagOf = (task: Pick<AgentTask, "workflow"> | null | undefined): Ses
 export const ticketOf = (task: Pick<AgentTask, "workflow"> | null | undefined): string | null =>
   task?.workflow?.ticketKey ?? null;
 
-/** The ticket the session's branch names (`feature/CRT-636-farms` → `CRT-636`). */
+/** The ticket the session's branch names (`feature/CRT-636-dishes` → `CRT-636`). */
 export function branchTicket(task: Pick<AgentTask, "branch"> | null | undefined): string | null {
   return ticketKeyOf(branchIssueKey(task?.branch ?? null));
 }
@@ -221,7 +222,7 @@ export function workflowTitle(
   done = false,
 ): string {
   if (!ticketKey || !stages.length) return title;
-  const summary = title.replace(TITLE_PREFIX, "").trim() || title.trim();
+  const summary = withoutName(ticketKey, title).replace(TITLE_PREFIX, "").trim() || title.trim();
   const progress = stageProgress(workflow, stages);
   const place = done
     ? `${tx("Done")} ·`

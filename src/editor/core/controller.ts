@@ -529,7 +529,10 @@ export class EditorController implements SlotHost {
     );
     tabOptions.activateOnClose = editorPrefs().tabs.activateOnClose as typeof tabOptions.activateOnClose;
     placeOptions.of = (input) => placeOf(input)?.id;
-    placeOptions.holds = (input) => inputDirty(input, useContributions.getState().editorKinds) === true;
+    placeOptions.holds = (input) => {
+      const kinds = useContributions.getState().editorKinds;
+      return !!kinds.get(input.kind)?.keepsState || inputDirty(input, kinds) === true;
+    };
     let prevSettings = useProject.getState().settings;
     let prevScope = projectLocation(useProject.getState().project?.root);
     let prevLight = useProject.getState().lightEdit;
@@ -2011,7 +2014,10 @@ export class EditorController implements SlotHost {
       const prefs = editorPrefs().tabs;
       // A tab whose kind reports a running process is never evicted: that would end it unasked.
       const protect = (tab: Tab) =>
-        busy.has(tab.input.key) || inputDirty(tab.input, kinds) === true || !!liveKeys?.has(tab.input.key);
+        inputsOf(tab).some((input) => kinds.get(input.kind)?.keepsState) ||
+        busy.has(tab.input.key) ||
+        inputDirty(tab.input, kinds) === true ||
+        !!liveKeys?.has(tab.input.key);
       return this.removeGuarded(
         (current) =>
           current.panes[paneId]

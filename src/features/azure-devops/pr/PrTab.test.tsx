@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AdoPrDetails, AdoThread } from "@/platform/ipc";
 import type { DiffData } from "@/features/vcs/diffInput";
 import { registerAction } from "@/platform/actions";
+import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { provideEditorService, type EditorInput } from "@/workbench/contributions";
 
 const api = vi.hoisted(() => ({
@@ -65,7 +66,7 @@ function thread(id: number, extra: Partial<AdoThread>): AdoThread {
 const THREADS: AdoThread[] = [
   thread(66944, {
     anchor: {
-      path: "src/Extensions/ScopeExtensions.cs",
+      path: "src/Extensions/OrderExtensions.cs",
       right: { line: 3, col: 0, endLine: 3, endCol: 5 },
       left: null,
     },
@@ -78,9 +79,9 @@ const THREADS: AdoThread[] = [
 const DETAILS: AdoPrDetails = {
   pr: {
     id: 8768,
-    title: "[CRT-719] Store the certification round in its own table",
-    author: person("Daniel Nakolah"),
-    sourceBranch: "feature/CRT-719-certification-round-table",
+    title: "[CRT-719] Store the delivery round in its own table",
+    author: person("Ida Holm"),
+    sourceBranch: "feature/CRT-719-delivery-round-table",
     targetBranch: "main",
     status: "active",
     isDraft: false,
@@ -123,7 +124,7 @@ beforeEach(() => {
           {
             id: 3,
             description: "",
-            author: person("Daniel Nakolah"),
+            author: person("Ida Holm"),
             createdAt: "2026-12-08T12:00:00Z",
             sourceCommit: DETAILS.sourceCommit,
             targetCommit: "bbbbbbbb",
@@ -134,7 +135,7 @@ beforeEach(() => {
         threads: THREADS,
         checks: { policies: [], statuses: [] },
         changes: [
-          { path: "src/Extensions/ScopeExtensions.cs", originalPath: null, kind: "modified", changeTrackingId: 1 },
+          { path: "src/Extensions/OrderExtensions.cs", originalPath: null, kind: "modified", changeTrackingId: 1 },
         ],
         workItems: [],
         loading: false,
@@ -160,22 +161,34 @@ afterEach(() => {
 describe("PrTab", () => {
   it("shows the header and the overview with the description and reviewers", () => {
     render(<PrTab input={prInput(8768)} />);
-    expect(screen.getByRole("link", { name: "CRT-719" })).toBeTruthy();
-    expect(screen.getByText(/feature\/CRT-719-certification-round-table → main/)).toBeTruthy();
+    expect(screen.getByText(/feature\/CRT-719-delivery-round-table → main/)).toBeTruthy();
     expect(screen.getByText(/The round lived only as a text column/)).toBeTruthy();
     expect(screen.getByText(/Approved with suggestions/)).toBeTruthy();
+  });
+
+  it("links the ticket key of its title to the project's Jira, and leaves it as text without one", () => {
+    render(<PrTab input={prInput(8768)} />);
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent("[CRT-719] Store the delivery round in its own table");
+    expect(within(heading).queryByRole("link")).toBeNull();
+    act(() => useProjectWorkflow.setState({ workflow: { jira: { baseUrl: "https://jira.example.test/" } } as never }));
+    expect(within(heading).getByRole("link", { name: "CRT-719" })).toHaveAttribute(
+      "href",
+      "https://jira.example.test/browse/CRT-719",
+    );
+    act(() => useProjectWorkflow.setState({ workflow: null }));
   });
 
   it("lists the open threads with their file, comments and code, and All shows the resolved ones", async () => {
     render(<PrTab input={prInput(8768)} />);
     fireEvent.click(screen.getByRole("tab", { name: /Threads/ }));
-    expect(screen.getByText("ScopeExtensions.cs:4")).toBeTruthy();
+    expect(screen.getByText("OrderExtensions.cs:4")).toBeTruthy();
     expect(screen.getByText("Have all paths been tested?")).toBeTruthy();
     expect(screen.getByText("Yes, all three.")).toBeTruthy();
     expect(screen.getByText("General question")).toBeTruthy();
     expect(screen.queryByText("Old resolved note")).toBeNull();
     await waitFor(() => expect(screen.getByText("return round;")).toBeTruthy());
-    expect(api.file).toHaveBeenCalledWith("/repo", 8768, "src/Extensions/ScopeExtensions.cs", DETAILS.sourceCommit);
+    expect(api.file).toHaveBeenCalledWith("/repo", 8768, "src/Extensions/OrderExtensions.cs", DETAILS.sourceCommit);
     fireEvent.click(screen.getByRole("radio", { name: "All" }));
     expect(screen.getByText("Old resolved note")).toBeTruthy();
   });
@@ -209,7 +222,7 @@ describe("PrTab", () => {
   it("lists the changed files with their open thread count", () => {
     render(<PrTab input={prInput(8768)} />);
     fireEvent.click(screen.getByRole("tab", { name: /Files/ }));
-    expect(screen.getByText("ScopeExtensions.cs")).toBeTruthy();
+    expect(screen.getByText("OrderExtensions.cs")).toBeTruthy();
     expect(screen.getByLabelText("1 open thread")).toBeTruthy();
   });
 
@@ -223,15 +236,15 @@ describe("PrTab", () => {
     try {
       render(<PrTab input={prInput(8768)} />);
       fireEvent.click(screen.getByRole("tab", { name: /Files/ }));
-      fireEvent.click(screen.getByText("ScopeExtensions.cs"));
+      fireEvent.click(screen.getByText("OrderExtensions.cs"));
       await waitFor(() => expect(diffs).toHaveLength(1));
-      expect(diffs[0]!.title).toBe("ScopeExtensions.cs @ PR 8768");
+      expect(diffs[0]!.title).toBe("OrderExtensions.cs @ PR 8768");
       expect(diffs[0]!.context).toEqual({
         kind: "azureDevOps.pullRequest",
         id: 8768,
-        path: "src/Extensions/ScopeExtensions.cs",
+        path: "src/Extensions/OrderExtensions.cs",
       });
-      expect(api.file).toHaveBeenCalledWith("/repo", 8768, "src/Extensions/ScopeExtensions.cs", "cccccccc");
+      expect(api.file).toHaveBeenCalledWith("/repo", 8768, "src/Extensions/OrderExtensions.cs", "cccccccc");
     } finally {
       off();
     }
@@ -243,14 +256,14 @@ describe("PrTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open File at the Pull Request's Version" }));
     await waitFor(() => expect(opened.some((o) => o.path?.startsWith("ado-pr:"))).toBe(true));
     const file = opened.find((o) => o.path?.startsWith("ado-pr:"))!;
-    expect(file.path).toMatch(/\/ScopeExtensions\.cs$/);
+    expect(file.path).toMatch(/\/OrderExtensions\.cs$/);
     expect(file.line).toBe(3);
   });
 
   it("groups the threads under their file", () => {
     render(<PrTab input={prInput(8768)} />);
     fireEvent.click(screen.getByRole("tab", { name: /Threads/ }));
-    expect(screen.getByRole("region", { name: "src/Extensions/ScopeExtensions.cs" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "src/Extensions/OrderExtensions.cs" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "General comments" })).toBeTruthy();
   });
 

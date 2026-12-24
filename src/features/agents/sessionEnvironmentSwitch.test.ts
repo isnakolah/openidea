@@ -48,7 +48,7 @@ vi.mock("@/platform/ipc", async (original) => ({
       cwd: "/r/C.worktrees/CRT-719",
       branch: "feature/CRT-719-round",
       base: "origin/feature/CRT-719-round",
-      mainBranch: "feature/CRT-636-farms",
+      mainBranch: "feature/CRT-636-dishes",
       reused: false,
     })),
   },
@@ -83,17 +83,17 @@ vi.mock("./store", async (original) => ({
   openTask: vi.fn(),
 }));
 
-const MAIN = { path: "/r/C", branch: "feature/CRT-636-farms", main: true };
+const MAIN = { path: "/r/C", branch: "feature/CRT-636-dishes", main: true };
 
 function task(patch: Partial<AgentTask> = {}): AgentTask {
   return {
     id: "t1",
-    title: "[CRT-719] Store the certification round in its own table",
+    title: "[CRT-719] Store the delivery round in its own table",
     status: "ready",
     isolation: "local",
     toolProfile: "workbench",
     cwd: "/r/C",
-    branch: "feature/CRT-636-farms",
+    branch: "feature/CRT-636-dishes",
     workflow: { ticketKey: "CRT-719", pr: { provider: "azureDevOps", id: "8768", url: "u" } },
     createdMs: 0,
     updatedMs: 0,
@@ -130,7 +130,7 @@ beforeEach(() => {
       cwd: "/r/C.worktrees/CRT-719",
       branch: "feature/CRT-719-round",
       base: "origin/feature/CRT-719-round",
-      mainBranch: "feature/CRT-636-farms",
+      mainBranch: "feature/CRT-636-dishes",
       reused: false,
     };
   }) as never);
@@ -253,7 +253,7 @@ describe("a session whose checkout the window shows", () => {
 describe("following the docked session", () => {
   it("files the docked session under its ticket when it has none", () => {
     const stop = followSessions();
-    setTask(task({ workflow: null, title: "Farms", branch: "feature/CRT-636-farms" }));
+    setTask(task({ workflow: null, title: "Dishes", branch: "feature/CRT-636-dishes" }));
     expect(commands.agentSetWorkflow).toHaveBeenCalledWith("t1", { ticketKey: "CRT-636" });
     stop();
   });

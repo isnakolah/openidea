@@ -58,13 +58,13 @@ describe("the pull request tab's input", () => {
 });
 
 describe("pull request links", () => {
-  const url = "https://dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr/pullrequest/8768";
+  const url = "https://dev.azure.com/Acme/Orders/_git/Orders/pullrequest/8768";
 
   it("reads the organization, project, repository, id and thread", () => {
     expect(parsePrUrl(`${url}?discussionId=66944`)).toEqual({
-      org: "RALandingZone",
-      project: "IntegrationCertmngr",
-      repo: "IntegrationCertmngr",
+      org: "Acme",
+      project: "Orders",
+      repo: "Orders",
       id: 8768,
       thread: 66944,
     });
@@ -75,10 +75,8 @@ describe("pull request links", () => {
 
   it("matches the project's repository without case", () => {
     const link = parsePrUrl(url)!;
-    expect(
-      isPrOfRepo(link, { org: "ralandingzone", project: "IntegrationCertmngr", repo: "integrationcertmngr" }),
-    ).toBe(true);
-    expect(isPrOfRepo(link, { org: "RALandingZone", project: "IntegrationCertmngr", repo: "Other" })).toBe(false);
+    expect(isPrOfRepo(link, { org: "acme", project: "Orders", repo: "orders" })).toBe(true);
+    expect(isPrOfRepo(link, { org: "Acme", project: "Orders", repo: "Other" })).toBe(false);
   });
 
   it("takes the open action's argument in every shape", () => {
@@ -98,14 +96,14 @@ describe("pull request links", () => {
 
 describe("a file at the pull request's revision", () => {
   it("round-trips through its document URI, which ends with the file name", () => {
-    const target = { repo: "/work/app", pr: 8768, commit: "216a37c53ecee2c8", path: "src/Ext/Scope Extensions.cs" };
+    const target = { repo: "/work/app", pr: 8768, commit: "216a37c53ecee2c8", path: "src/Ext/Order Extensions.cs" };
     const uri = prFileUri(target);
     expect(uri.startsWith("ado-pr:")).toBe(true);
-    expect(uri.endsWith("/Scope%20Extensions.cs")).toBe(true);
+    expect(uri.endsWith("/Order%20Extensions.cs")).toBe(true);
     expect(prFileOf(uri)).toEqual(target);
     expect(prFileOf("git-revision:00/a.cs")).toBeNull();
     expect(prFileOf("ado-pr:zz/a.cs")).toBeNull();
-    expect(prFileTitle(target)).toBe("Scope Extensions.cs @ PR 8768");
+    expect(prFileTitle(target)).toBe("Order Extensions.cs @ PR 8768");
   });
 });
 

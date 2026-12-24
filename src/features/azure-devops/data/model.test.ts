@@ -52,7 +52,7 @@ describe("scopes", () => {
 
 describe("search", () => {
   const items = [
-    pr(8183, { title: "[BE] CRT-511 Add pagination to the scope list", sourceBranch: "feature/CRT-511-pagination" }),
+    pr(8183, { title: "[BE] CRT-511 Add pagination to the order list", sourceBranch: "feature/CRT-511-pagination" }),
     pr(8170, {
       title: "Lock the data protection name",
       author: { id: "b", displayName: "Reviewer Two", uniqueName: "" },

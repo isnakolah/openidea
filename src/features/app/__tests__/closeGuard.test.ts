@@ -48,6 +48,17 @@ describe("decideClose", () => {
     expect(d.prepareClose).not.toHaveBeenCalled();
   });
 
+  it("keeps the project open when fields that are not saved stay so", async () => {
+    const { d } = deps([]);
+    d.settleUnsavedEdits = vi.fn(async () => false);
+    d.prepareClose = vi.fn(async () => undefined);
+    await expect(decideClose(base, d)).resolves.toBe(false);
+    expect(d.settleUnsavedEdits).toHaveBeenCalledOnce();
+    expect(d.prepareClose).not.toHaveBeenCalled();
+    d.settleUnsavedEdits = async () => true;
+    await expect(decideClose(base, d)).resolves.toBe(true);
+  });
+
   it("keeps an unsaved automation prompt when leaving the project is cancelled", async () => {
     const { d } = deps([]);
     d.confirmDiscardAutomationPrompt = async () => false;
@@ -523,7 +534,7 @@ describe("a quit with several windows", () => {
 
   const quitting: CloseInput = { ...base, quitting: true, windows: 3, confirmTerminateAgents: true };
   const reports: QuitReport[] = [
-    { window: "main", project: "CertMngr", agents: ["Fix login"], processes: [] },
+    { window: "main", project: "Orders", agents: ["Fix login"], processes: [] },
     { window: "project-1", project: "CRT-799", agents: ["Add tests", "Tidy up"], processes: [] },
     { window: "project-2", project: "CRT-670", agents: [], processes: [] },
   ];
@@ -538,7 +549,7 @@ describe("a quit with several windows", () => {
     );
     expect(first.asked).toHaveLength(1);
     expect(String(first.asked[0]!.body)).toContain("Add tests · CRT-799");
-    expect(String(first.asked[0]!.body)).toContain("Fix login · CertMngr");
+    expect(String(first.asked[0]!.body)).toContain("Fix login · Orders");
 
     const second = deps([]);
     second.d.sharedQuit = shared;
@@ -554,7 +565,7 @@ describe("a quit with several windows", () => {
 
   it("asks about every window's running processes once", async () => {
     const { shared } = round([
-      { window: "main", project: "CertMngr", agents: [], processes: ["AppHost"] },
+      { window: "main", project: "Orders", agents: [], processes: ["AppHost"] },
       { window: "project-1", project: "CRT-799", agents: [], processes: ["npm dev"] },
     ]);
     const first = deps([{ button: "terminate", checked: false }]);
