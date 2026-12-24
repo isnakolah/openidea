@@ -175,7 +175,7 @@ test("what is left out of every commit goes into .gitignore", async ({ page }) =
 test("the numbers are read for today", async ({ page }) => {
   const done = await open(page, "Factory");
   await page.getByRole("button", { name: "Last 7 days" }).press("Enter");
-  await page.getByRole("menuitemcheckbox", { name: "Today" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Today", exact: true }).click();
   await expect(page.getByRole("button", { name: "Today", exact: true })).toBeVisible();
   done();
 });

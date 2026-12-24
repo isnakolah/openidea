@@ -38,8 +38,15 @@ const tooWide = (page: Page) =>
   list(page).evaluate((nav) => {
     const content = nav.parentElement!.nextElementSibling!;
     const edge = content.getBoundingClientRect().right;
+    /** A line that ends in an ellipsis: what is past it is not drawn. */
+    const cut = (el: Element) => {
+      for (let of = el.parentElement; of && of !== content; of = of.parentElement)
+        if (getComputedStyle(of).textOverflow === "ellipsis") return true;
+      return false;
+    };
     return [content, ...content.querySelectorAll<HTMLElement>("*")]
       .filter((el) => {
+        if (cut(el)) return false;
         const { width, right } = el.getBoundingClientRect();
         const scrolls = /auto|scroll/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1;
         return width > 1 && (right > edge + 1 || (scrolls && !el.matches("pre, textarea, [role=group]")));
@@ -82,6 +89,13 @@ for (const width of WIDTHS)
     expect(box.height).toBe(16);
     await tab(page).hover();
     await expect(page.getByRole("tooltip")).toHaveText("Health: 3 suggestions");
+    // The keyboard's focus says it too.
+    await page.mouse.move(width / 2, 600);
+    await expect(page.getByRole("tooltip").filter({ hasText: "Health: 3 suggestions" })).toHaveCount(0);
+    await views(page).getByRole("button", { name: "Board" }).focus();
+    await page.keyboard.press("Tab");
+    while (!(await tab(page).evaluate((el) => el === document.activeElement))) await page.keyboard.press("Tab");
+    await expect(page.getByRole("tooltip")).toHaveText("Health: 3 suggestions");
     await page.getByRole("button", { name: "More Pages" }).click();
     await expect(page.getByRole("menuitem", { name: /^Factory/ })).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -109,8 +123,38 @@ test("a narrow view shows its sections as icons that say their names", async ({ 
   expect((await list(page).boundingBox())!.width).toBe(44);
   await section(page, "Skills").hover();
   await expect(page.getByRole("tooltip")).toContainText("Skills");
+  // The keyboard gets the name too, and so does each entry it goes to.
+  await page.mouse.move(600, 500);
+  await section(page, "Limits and use").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(section(page, "Team and delegation")).toBeFocused();
+  await expect(page.getByRole("tooltip")).toContainText("Team and delegation");
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect.poll(async () => (await list(page).boundingBox())!.width).toBe(212);
+  done();
+});
+
+for (const [screen, width] of [
+  ["FactoryUnsaved", 1440],
+  ["FactoryUnsavedNarrow", 900],
+] as const)
+  test(`limits that were left unsaved are marked and come back, ${width}`, async ({ page }) => {
+    const done = await open(page, screen, width);
+    const limits = section(page, "Limits and use");
+    await expect(limits.getByRole("img", { name: "Unsaved changes" })).toBeInViewport();
+    await limits.click();
+    await expect(page.getByLabel(/^Limit of memory/)).toHaveValue("6");
+    await page.getByRole("button", { name: "Discard", exact: true }).click();
+    await expect(limits.getByRole("img", { name: "Unsaved changes" })).toHaveCount(0);
+    done();
+  });
+
+test("Health says in its tooltip what waits and how many rules hold", async ({ page }) => {
+  const done = await open(page, "Factory");
+  await expect(section(page, "Health")).toHaveAttribute(
+    "data-tooltip",
+    /^(Nothing to suggest|\d+ suggestions? waits?), \d+ rules? in effect$/,
+  );
   done();
 });
 

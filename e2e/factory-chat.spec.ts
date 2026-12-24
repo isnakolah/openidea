@@ -99,7 +99,7 @@ test.describe("at rest", () => {
     await expect(box(page)).toHaveValue("");
     await expect(box(page)).toBeEditable();
     // It is no row of the activity meanwhile.
-    await expect(activity(page).getByText(QUESTION)).toHaveCount(0);
+    await expect(activity(page).getByText(QUESTION, { exact: true })).toHaveCount(0);
     done();
   });
 
@@ -127,7 +127,7 @@ test.describe("at rest", () => {
     await expect(fromIda(page)).toContainText("More today.");
     // What was asked goes up into the activity.
     await expect(exchange(page)).toHaveCount(0);
-    await expect(activity(page).getByText(QUESTION)).toBeVisible();
+    await expect(activity(page).getByText(QUESTION, { exact: true })).toBeVisible();
     done();
   });
 
@@ -157,7 +157,7 @@ test.describe("at rest", () => {
     const done = await open(page, "TaskChatAnswer");
     await exchange(page).getByRole("button", { name: "Close" }).press("Enter");
     await expect(exchange(page)).toHaveCount(0);
-    await expect(activity(page).getByText(QUESTION)).toBeVisible();
+    await expect(activity(page).getByText(QUESTION, { exact: true })).toBeVisible();
     await expect(box(page)).toBeFocused();
     done();
   });

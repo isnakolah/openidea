@@ -1,6 +1,9 @@
 import type { Page } from "@playwright/test";
 import { expect, openFromTree, test } from "./fixtures";
 
+// The caret glides and blinks here.
+test.use({ reducedMotion: "no-preference" });
+
 /** Settings › Editor › General › Appearance › Use smooth caret movement, in the plain-browser store. */
 async function enableSmoothCaret(page: Page) {
   await page.evaluate(async () => {

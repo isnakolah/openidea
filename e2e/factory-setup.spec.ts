@@ -32,7 +32,19 @@ async function nothingCut(page: Page) {
 
 test("the command is found under the name of the project", async ({ page }) => {
   const done = await open(page, "SetupFind");
-  await expect(page.getByText("Make orders a Factory").first()).toBeVisible();
+  const search = page.getByRole("dialog", { name: "Search Everywhere", exact: true });
+  const [make, fresh] = ["Make orders a Factory", "New Factory Project…"].map((title) =>
+    search.locator(`[title="${title}"]`),
+  );
+  await expect(make!).toBeVisible();
+  await expect(fresh!).toBeVisible();
+  // The open project comes before a new one.
+  expect((await make!.boundingBox())!.y).toBeLessThan((await fresh!.boundingBox())!.y);
+  await search.getByRole("combobox", { name: "Search query" }).press("Enter");
+  await expect(page.getByRole("region", { name: "Make orders a factory" })).toBeVisible();
+  await expect(button(page, /^Make It a Factory/)).toBeFocused();
+  // Nothing is read before the person says so.
+  await expect(page.locator("[data-setup=start]")).toBeVisible();
   done();
 });
 
@@ -61,7 +73,7 @@ test("the reading shows how far it is, stops and goes on", async ({ page }) => {
   const done = await open(page, "SetupReading");
   await expect(page.getByRole("region", { name: "Reading orders" })).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Reading orders" })).toBeAttached();
-  await button(page, "Stop").click();
+  await page.getByRole("region", { name: "Reading orders" }).getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Stopped" })).toBeVisible();
   await expect(button(page, "Go On")).toBeFocused();
   done();
@@ -157,6 +169,17 @@ test("a project without Git gets a repository first", async ({ page }) => {
   done();
 });
 
+test("a plan without a repository offers one in place of Start", async ({ page }) => {
+  const done = await open(page, "SetupPlanNoGit", 900);
+  const head = page.getByRole("region", { name: "Not in Git" });
+  await expect(head).toContainText("The first commit takes 214 files, without bin, obj and .env.");
+  await expect(button(page, /^Start/)).toHaveCount(0);
+  await nothingCut(page);
+  await head.getByRole("button", { name: /^Create a Repository and Continue/ }).click();
+  await expect(page.getByRole("region", { name: "Reading orders" })).toBeVisible();
+  done();
+});
+
 test("on another computer the missing agent is installed there", async ({ page }) => {
   const done = await open(page, "SetupRemote");
   await expect(button(page, /^Install Claude Code and Continue/)).toBeVisible();
@@ -180,5 +203,7 @@ for (const width of [1440, 1000, 900])
     await expect(work(page)).toBeVisible();
     await nothingCut(page);
     await expect(button(page, /^Start on \d+ Tasks?/)).toBeInViewport({ ratio: 1 });
+    const sentence = work(page).getByRole("status");
+    expect(await sentence.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     done();
   });

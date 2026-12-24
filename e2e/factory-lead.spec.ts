@@ -26,7 +26,7 @@ const asked = (page: Page) =>
     return { text: last.text as string, about: last.about };
   });
 
-for (const screen of ["Lead", "LeadLight", "LeadTask", "LeadWorktree", "LeadHandover", "LeadDown"])
+for (const screen of ["Lead", "LeadLight", "LeadTask", "LeadWorktree", "LeadHandover", "LeadDown", "LeadList"])
   test(`${screen} opens with the same dock`, async ({ page }) => {
     const done = await open(page, screen);
     await expect(dock(page)).toContainText("3 blocking");
@@ -139,7 +139,7 @@ test("the conversations open with a click, and the arrows only move over them", 
   await expect(page.locator("[data-lane=planned]")).toBeVisible();
   await list.getByText("#50 Card deposits").click();
   await expect(list).toHaveCount(0);
-  await expect(page.getByRole("complementary", { name: "Properties" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Details", exact: true })).toBeVisible();
   done();
 });
 
@@ -178,7 +178,7 @@ test("a file in a task's worktree is named with the worktree", async ({ page }) 
   const bar = page.getByRole("note").filter({ hasText: "fix/CRT-733-refuse-late-orders" });
   await expect(bar).toContainText("the worktree of CRT-733, read only until you choose Edit There");
   await bar.getByRole("button", { name: "Back to CRT-733" }).click();
-  await expect(page.getByRole("complementary", { name: "Properties" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Details", exact: true })).toBeVisible();
   done();
 });
 
@@ -213,14 +213,14 @@ test("a file in a task's worktree takes no typing before Edit There, and does af
 
   await readOnly.getByRole("button", { name: "Edit There" }).press("Enter");
   await expect(readOnly).toHaveCount(0);
-  await expect(page.getByText("These are the files of #52.")).toBeVisible();
+  await expect(page.getByText("These are the files of CRT-733.")).toBeVisible();
   await expect(text).toBeFocused();
   // It goes on where the caret was.
   await page.keyboard.type(" // mine");
   await expect(line).toHaveText(/clock\.Now; \/\/ mine$/);
 
   await page.getByRole("button", { name: "Back to Your Files" }).click();
-  await expect(page.getByText("These are the files of #52.")).toHaveCount(0);
+  await expect(page.getByText("These are the files of CRT-733.")).toHaveCount(0);
   done();
 });
 

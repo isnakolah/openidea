@@ -1,6 +1,8 @@
 import { expect, finger, hitSize, stubDesktop, test } from "./fixtures";
 
 test.use({
+  // Swipes and sheets are looked at while they move.
+  reducedMotion: "no-preference",
   hasTouch: true,
   isMobile: true,
   viewport: { width: 402, height: 874 },

@@ -100,6 +100,21 @@ test("every control of the toolbar is reached from the keyboard, past the addres
   done();
 });
 
+test("a typed address stays when another view of Work is looked at, and Escape takes it back", async ({ page }) => {
+  const done = await open(page, "Browser");
+  const address = bar(page).getByRole("textbox", { name: "Address" });
+  await address.fill("localhost:5173/orders");
+  await page.locator('[data-work-view="board"]').click();
+  await expect(product(page)).toHaveCount(0);
+  await page.locator('[data-work-view="browser"]').click();
+  await expect(product(page)).toBeVisible();
+  await expect(address).toHaveValue("localhost:5173/orders");
+  await address.focus();
+  await page.keyboard.press("Escape");
+  await expect(address).toHaveValue("localhost:5173/checkout");
+  done();
+});
+
 test("nothing is cut off the toolbar in a narrow window", async ({ page }) => {
   const done = await open(page, "Browser");
   for (const size of [

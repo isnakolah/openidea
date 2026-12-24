@@ -237,7 +237,7 @@ test("work others did stands with the ticket, on its card and beside it", async 
   const linked = ticket(page, "CRT-806")
     .getByRole("complementary", { name: "Details", exact: true })
     .locator("[data-work]");
-  const conversation = ticket(page, "CRT-806").locator("[data-work^='conversation']").getByRole("button").first();
+  const conversation = ticket(page, "CRT-806").locator("[data-work='conversation']").getByRole("button").first();
   await expect(linked.first()).toBeVisible();
   // Why it is there is in the tooltip.
   await expect(conversation).toHaveAttribute("data-tooltip", /Linked because its worktree is named after it/);

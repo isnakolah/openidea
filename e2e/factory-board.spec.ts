@@ -175,8 +175,30 @@ test("the same views are over every page of the Work tab, and Board is the board
   done();
 });
 
+test("a view of the bar comes back on the page that was left there, and More Pages has the view itself", async ({
+  page,
+}) => {
+  const done = await open(page, "DesignBook");
+  const book = page.getByRole("toolbar", { name: "Design book" });
+  const entry = page.getByRole("complementary", { name: "Checkout" });
+  const current = views(page).locator("[aria-current=page]");
+  await expect(entry).toBeVisible();
+  await expect(current).toHaveText("Design");
+  await views(page).getByRole("button", { name: "Board" }).click();
+  await expect(current).toHaveText("Board");
+  await expect(book).toBeHidden();
+  await views(page).getByRole("button", { name: "Design" }).press("Enter");
+  await expect(entry).toBeVisible();
+  await expect(current).toHaveText("Design");
+  await page.getByRole("button", { name: "More Pages" }).click();
+  await page.getByRole("menuitem", { name: "Choose Designs" }).click();
+  await expect(book).toBeHidden();
+  await expect(current).toHaveText("Design");
+  done();
+});
+
 test("views that find no room are under More Pages, and the Factory never is", async ({ page }) => {
-  await page.setViewportSize({ width: 700, height: 700 });
+  await page.setViewportSize({ width: 900, height: 700 });
   const done = await open(page, "Main");
   await expect(views(page).getByRole("button", { name: "Browser" })).toBeHidden();
   await expect(views(page).getByRole("button", { name: /^Factory/ })).toBeInViewport({ ratio: 1 });
@@ -200,11 +222,16 @@ for (const screen of ["Main", "FactoryBoard", "CommitAsk"])
     const sync = tools.locator("button[aria-haspopup=menu]").first();
     await expect(sync.locator("svg").first()).toBeVisible();
     expect((await sync.innerText()).trim()).toBe("");
-    const tops = await tools.locator("button").evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top));
-    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+    const middles = await tools.locator("button").evaluateAll((all) =>
+      all.map((b) => {
+        const { top, height } = b.getBoundingClientRect();
+        return top + height / 2;
+      }),
+    );
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(1);
     await expect(tools.getByRole("button", { name: "Filter Cards" })).toBeInViewport({ ratio: 1 });
     const nav = (await views(page).boundingBox())!;
-    expect(Math.abs(nav.y + nav.height / 2 - (tops[0]! + 14))).toBeLessThanOrEqual(2);
+    expect(Math.abs(nav.y + nav.height / 2 - middles[0]!)).toBeLessThanOrEqual(2);
     await expect(page.locator("body")).not.toContainText("#CRT");
     done();
   });
@@ -229,7 +256,8 @@ test("a card is called by its ticket, and found by it", async ({ page }) => {
   done();
 });
 
-const withKey = (page: Page, key: string) => page.locator("[data-card]", { hasText: key });
+const withKey = (page: Page, key: string) =>
+  page.locator("[data-card]").filter({ has: page.getByText(key, { exact: true }) });
 const laneOf = (page: Page, key: string) =>
   withKey(page, key).evaluate((el) => el.closest<HTMLElement>("[data-lane]")!.dataset.lane);
 

@@ -132,6 +132,7 @@ test("the count opens the list of what runs by keyboard, and Escape shuts it", a
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
   await expect(dialog.getByRole("option").first()).toContainText("CRT-733");
+  await expect(dialog.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   done();

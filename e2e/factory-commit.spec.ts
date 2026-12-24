@@ -29,7 +29,7 @@ const undo = (page: Page) => page.getByRole("button", { name: "Undo" }).last();
 
 test("the task's details lead to its commits", async ({ page }) => {
   const done = await open(page, "CommitTask");
-  await page.getByRole("button", { name: "2 commits" }).click();
+  await page.getByRole("button", { name: "2 commits", exact: true }).click();
   await expect(list(page).getByRole("heading")).toHaveText(["Commits", "Left out"]);
   await expect(list(page).getByRole("listitem")).toHaveCount(8);
   await expect(toolbar(page)).toContainText("Kept, 1/3 files");

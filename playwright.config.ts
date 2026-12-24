@@ -20,6 +20,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 1400, height: 900 },
+    // What leaves is still drawn for a moment and is found twice. A spec about the motion itself sets "no-preference".
+    reducedMotion: "reduce",
     trace: "retain-on-failure",
     // The workbench keeps indeterminate progress animations running; screenshots
     // are taken explicitly with `animations: "disabled"` instead.

@@ -39,7 +39,7 @@ for (const { screen, stage, count, worktree } of STAGES)
     expect(said).toContain(stage);
     await expect(checks(page)).toContainText(count);
     // The key of the ticket is never cut.
-    const key = header(page).getByRole("button", { name: "CRT-733", exact: true });
+    const key = header(page).locator("button[data-tooltip$='Opens CRT-733 in Jira']");
     await expect(key).toBeVisible();
     expect(await key.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     // Its files have a place of their own while it is worked on.
