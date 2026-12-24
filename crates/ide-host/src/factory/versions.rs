@@ -250,7 +250,7 @@ fn changed_files(root: &Path, from: &str, to: &str) -> IdeResult<Vec<String>> {
     Ok(files)
 }
 
-fn is_agreement(path: &str) -> bool {
+pub(super) fn is_agreement(path: &str) -> bool {
     let under = |folder| path.strip_prefix(folder).is_some_and(|rest: &str| rest.is_empty() || rest.starts_with('/'));
     under(AGREEMENT) || under(super::design::FOLDER)
 }
@@ -472,7 +472,7 @@ fn ready(main: &Repo, checkout: &Path, folder: &str, branch: Option<String>, not
     if let Err(e) = main.copy_worktree_config(checkout, ide_vcs::copy_worktree_dependencies_enabled()) {
         tracing::warn!("preparing {}: {}", checkout.display(), e.message);
     }
-    let path = if folder.is_empty() { checkout.to_path_buf() } else { checkout.join(folder) };
+    let path = git::in_checkout(checkout, folder);
     let mut notes: Vec<String> = note.into_iter().collect();
     if path.join("package.json").is_file() && !path.join("node_modules").exists() {
         notes.push(
@@ -666,10 +666,13 @@ pub fn find_edits(state: &State, checkouts: &[Checkout]) -> IdeResult<Vec<Manual
     Ok(found)
 }
 
-/// The files of the task's workspace the person edited by hand, as paths in the project. It is what
-/// the last look found ([`find_edits`]), so an edit of the last minutes may be missing.
+/// The files of the task's workspace the person edited by hand, as paths in the project: what the
+/// last look found ([`find_edits`]), what they saved through the IDE since, and what was changed while
+/// the host was down. An edit of the last minutes in another editor may be missing.
 pub(crate) fn by_hand(running: &super::runner::Running, task: u32) -> BTreeSet<String> {
-    running.edited_in(task)
+    let mut all = running.edited_in(task);
+    all.extend(super::by_hand::of_task(&running.places.data, task));
+    all
 }
 
 /// The unified diff of one group of hand edits, as the files are now.

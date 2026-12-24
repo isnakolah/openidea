@@ -1,9 +1,17 @@
 use super::blocking;
 use crate::Host;
+use crate::project::Project;
 use ide_command::command;
 use ide_core::{ChangeSet, DocId, IdeResult};
 use ide_workspace::DocumentInfo;
 use std::path::PathBuf;
+
+/// The files of `docs` a save would write now: a clean one is not written.
+pub(crate) fn unsaved(project: &Project, docs: &[DocId]) -> Vec<PathBuf> {
+    let documents = &project.documents;
+    let dirty = docs.iter().filter(|doc| documents.is_dirty(**doc).unwrap_or(false));
+    dirty.filter_map(|doc| documents.identity(*doc).ok()).map(|(path, _)| path).collect()
+}
 
 /// Opens a document. Async: reading and decoding a large file must not block
 /// the main thread (synchronous commands run on it).
@@ -47,28 +55,38 @@ pub async fn doc_open_untitled(host: &Host, window: &str, name: Option<String>) 
 pub async fn doc_save_as(host: &Host, window: &str, doc: DocId, path: PathBuf) -> IdeResult<DocumentInfo> {
     // LightEdit windows start watching the saved file's folder.
     let project = host.project(window)?;
-    host.blocking(move || {
-        let info = project.documents.save_as(doc, &path)?;
-        if let Some(dir) = path.parent().filter(|_| project.light) {
-            project.watch_light_dir(dir);
-        }
-        Ok(info)
-    })
-    .await
+    let (at, saved) = (project.clone(), path.clone());
+    let info = host
+        .blocking(move || {
+            let info = project.documents.save_as(doc, &path)?;
+            if let Some(dir) = path.parent().filter(|_| project.light) {
+                project.watch_light_dir(dir);
+            }
+            Ok(info)
+        })
+        .await?;
+    host.factory.person_saved(&at, vec![saved]).await;
+    Ok(info)
 }
 
 /// Copies the current buffer, including unsaved edits, without changing the source; false for the source itself.
 #[command(trust = always)]
 pub async fn doc_copy_as(host: &Host, window: &str, doc: DocId, path: PathBuf) -> IdeResult<bool> {
     let project = host.project(window)?;
-    host.blocking(move || {
-        let copied = project.documents.copy_as(doc, &path)?;
-        if let Some(dir) = path.parent().filter(|_| project.light) {
-            project.watch_light_dir(dir);
-        }
-        Ok(copied)
-    })
-    .await
+    let (at, saved) = (project.clone(), path.clone());
+    let copied = host
+        .blocking(move || {
+            let copied = project.documents.copy_as(doc, &path)?;
+            if let Some(dir) = path.parent().filter(|_| project.light) {
+                project.watch_light_dir(dir);
+            }
+            Ok(copied)
+        })
+        .await?;
+    if copied {
+        host.factory.person_saved(&at, vec![saved]).await;
+    }
+    Ok(copied)
 }
 
 /// Applies a CodeMirror change set; returns the new version. Rejects with
@@ -93,12 +111,16 @@ pub async fn doc_edit(host: &Host, window: &str, doc: DocId, base_version: u32, 
 #[command(trust = always)]
 pub async fn doc_save(host: &Host, window: &str, doc: DocId) -> IdeResult<()> {
     let project = host.project(window)?;
-    host.blocking(move || {
-        project.documents.save(doc)?;
-        remember_saved_encodings(&project);
-        Ok(())
-    })
-    .await?;
+    let at = project.clone();
+    let saved = host
+        .blocking(move || {
+            let saved = unsaved(&project, &[doc]);
+            project.documents.save(doc)?;
+            remember_saved_encodings(&project);
+            Ok(saved)
+        })
+        .await?;
+    host.factory.person_saved(&at, saved).await;
     host.debugger.refresh_source_mirrors(host.owner_window(window)).await
 }
 
@@ -114,14 +136,17 @@ pub async fn doc_reload_from_disk(host: &Host, window: &str, doc: DocId) -> IdeR
 #[command(trust = always)]
 pub async fn doc_autosave(host: &Host, window: &str, doc: DocId) -> IdeResult<bool> {
     let project = host.project(window)?;
-    let saved = host
+    let at = project.clone();
+    let (saved, files) = host
         .blocking(move || {
+            let files = unsaved(&project, &[doc]);
             let saved = project.documents.autosave(doc)?;
             remember_saved_encodings(&project);
-            Ok(saved)
+            Ok((saved, files))
         })
         .await?;
     if saved {
+        host.factory.person_saved(&at, files).await;
         host.debugger.refresh_source_mirrors(host.owner_window(window)).await?;
     }
     Ok(saved)

@@ -1988,6 +1988,69 @@ mod ownership_tests {
 
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_run_goes_back_to_a_member_only_while_it_works_on_the_task() {
+        use crate::factory::testing;
+        let orders = Orders::new();
+        let running = testing::running(&orders.host, &orders.root).await;
+        let member = testing::at_work(&running, "builds-43", 43).await;
+        let mut starter = orders.starter(Some(&orders.trees[0]));
+        (starter.owner.name, starter.owner.role) = (member.clone(), Some("builder".into()));
+        starter.session = Some("builds-43".into());
+        let run = start_for_agent(&orders.host, "main", api(), Channel::new(|_| {}), starter).await.unwrap();
+        let taken = || run_take_over(&orders.host, "main", run.id).unwrap();
+        let refused = format!("{member} does not work on this any more");
+
+        taken();
+        let back = run_hand_back(&orders.host, "main", run.id).await.unwrap();
+        assert_eq!(back.owner, run.owner);
+
+        taken();
+        testing::at_work(&running, "builds-43", 44).await;
+        assert_eq!(run_hand_back(&orders.host, "main", run.id).await.unwrap_err().message, refused);
+        let owner = info(&orders.host, run.id).unwrap().owner.unwrap();
+        assert!(owner.taken, "it stays with the person");
+
+        // Another session of the same member knows nothing of this run.
+        testing::at_work(&running, "another", 43).await;
+        assert_eq!(run_hand_back(&orders.host, "main", run.id).await.unwrap_err().message, refused);
+
+        testing::at_work(&running, "builds-43", 43).await;
+        testing::gone(&running, &member).await;
+        assert_eq!(run_hand_back(&orders.host, "main", run.id).await.unwrap_err().message, refused);
+        running.halt();
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn stopping_a_start_that_waits_for_room_gives_it_up() {
+        use crate::factory::testing;
+        let orders = Orders::new();
+        let running = testing::running(&orders.host, &orders.root).await;
+        testing::fill(&running).await;
+        let stop = async {
+            // It is among the runs and on record before it is stopped.
+            let id = loop {
+                let listed = orders.listed().await;
+                if let (Some(id), false) = (listed.first(), testing::queue(&running).await.is_empty()) {
+                    break *id;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            };
+            let queue = testing::queue(&running).await;
+            let line: Vec<_> = queue.iter().map(|w| (w.yours, w.config.as_deref())).collect();
+            assert_eq!(line, [(true, Some("Orders API"))]);
+            run_stop(&orders.host, "main", id).unwrap();
+        };
+        let both = async { tokio::join!(orders.run(api(), None), stop) };
+        let (ran, ()) = tokio::time::timeout(Duration::from_secs(20), both).await.expect("it ends");
+        assert_eq!(ran.unwrap_err().kind, ide_core::error::ErrorKind::Cancelled);
+        assert!(testing::queue(&running).await.is_empty(), "nothing is left in line");
+        assert!(orders.listed().await.is_empty());
+        running.halt();
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_worktree_refuses_what_would_run_the_projects_code() {
         let orders = Orders::new();
         let place = Some(orders.trees[0].as_path());

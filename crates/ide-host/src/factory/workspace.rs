@@ -47,7 +47,7 @@ pub fn of_task(places: &Places, wanted: &Wanted) -> Result<PathBuf, Stopped> {
 
     if let Some(name) = &wanted.branch {
         let ours = noted.iter().find(|b| b.name == *name);
-        return again(places, &repo, wanted, name, ours).map(|top| top.join(folder));
+        return again(places, &repo, wanted, name, ours).map(|top| git::in_checkout(&top, &folder));
     }
     // Begun by an attempt that was cut off before the record had it.
     for begun in noted.iter().rev() {
@@ -55,10 +55,10 @@ pub fn of_task(places: &Places, wanted: &Wanted) -> Result<PathBuf, Stopped> {
         let there = git::checkout_of(root, &begun.name)?;
         match (tip, there) {
             (Some(_), Some(at)) if versions::same(&at, &begun.path) => {
-                return finish(places, &repo, wanted, begun.clone()).map(|top| top.join(folder));
+                return finish(places, &repo, wanted, begun.clone()).map(|top| git::in_checkout(&top, &folder));
             }
             (None, None) if std::fs::symlink_metadata(&begun.path).is_err() => {
-                return make(places, &repo, wanted, begun.clone()).map(|top| top.join(folder));
+                return make(places, &repo, wanted, begun.clone()).map(|top| git::in_checkout(&top, &folder));
             }
             // Somebody has the name or the folder now.
             _ => {}
@@ -72,7 +72,7 @@ pub fn of_task(places: &Places, wanted: &Wanted) -> Result<PathBuf, Stopped> {
     let start = start_of(root, wanted)?;
     let (name, path) = free(root, &repo, &name, &places.worktrees.join(dir))?;
     let branch = MadeBranch { task: wanted.task, name, start, path, ready: false };
-    make(places, &repo, wanted, branch).map(|top| top.join(folder))
+    make(places, &repo, wanted, branch).map(|top| git::in_checkout(&top, &folder))
 }
 
 /// A workspace the record knows, whose folder is gone or was moved.
@@ -243,6 +243,8 @@ mod tests {
 
         let at = of_task(&places, &Wanted { start: Some(mine.clone()), ..wanted(2) }).unwrap();
         assert_eq!((on(&at).as_str(), git_in(&at, &["rev-parse", "HEAD"])), ("factory/2", mine.clone()));
+        let noted = made::read(&places.data).unwrap().branches[0].path.clone();
+        assert_eq!(at.as_os_str(), noted.as_os_str(), "the record and the list write it the same way");
         assert_eq!(std::fs::read_to_string(at.join("own.txt")).unwrap(), "own\n");
         assert!(!at.join("notes.txt").exists());
         std::fs::write(at.join("export.txt"), "whole\n").unwrap();

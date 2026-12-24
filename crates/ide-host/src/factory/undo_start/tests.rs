@@ -482,6 +482,19 @@ fn what_changes_after_it_was_decided_stays() {
 }
 
 #[test]
+fn what_the_person_saved_beside_an_agent_at_work_keeps_the_copy() {
+    let mut s = Started::new();
+    s.hand_over();
+    let working = Look { wrote: BTreeMap::from([(1, Wrote::Everything)]), open: Vec::new() };
+    std::fs::write(s.at.join("b.txt"), "in work\n").unwrap();
+    assert!(s.plan(&working).kept.is_empty(), "all of it is the Builder's");
+    std::fs::write(s.at.join("clock.ts"), "mine\n").unwrap();
+    by_hand::note(&s.places.data, &[(1, s.at.clone())], &s.at.join("clock.ts")).unwrap();
+    assert!(s.run(&working).contains(&s.at.display().to_string()));
+    assert_eq!(std::fs::read_to_string(s.at.join("clock.ts")).unwrap(), "mine\n");
+}
+
+#[test]
 fn a_copy_nobody_noted_stays_and_is_named() {
     let s = Started::new();
     let copy = s.places.worktrees.join("commit-1");

@@ -14,11 +14,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 /// Every ticket of the person's, the finished ones too.
-const ASSIGNED: &str = "assignee = currentUser() ORDER BY updated DESC";
+pub(super) const ASSIGNED: &str = "assignee = currentUser() ORDER BY updated DESC";
 /// Tickets the person watches or reported that are someone else's and still open.
-const FOLLOWING: &str = "(watcher = currentUser() OR reporter = currentUser()) AND (assignee != currentUser() OR \
-                         assignee is EMPTY) AND statusCategory != Done AND updated >= -30d ORDER BY updated DESC";
-const MOST: u32 = 200;
+pub(super) const FOLLOWING: &str = "(watcher = currentUser() OR reporter = currentUser()) AND (assignee != currentUser() OR assignee is EMPTY) \
+     AND statusCategory != Done AND updated >= -30d ORDER BY updated DESC";
+/// Tickets read of each list.
+pub(super) const MOST: u32 = 200;
 /// Pull requests read per state; older ones are not matched.
 const PULL_REQUESTS: u32 = 200;
 /// Tickets whose history is read at once to see who moved them.
@@ -40,7 +41,7 @@ pub async fn read(
     for (issues, kind) in [(assigned, MirrorKind::Assigned), (following, MirrorKind::Following)] {
         for issue in issues {
             if !out.iter().any(|t| t.mirror.key == issue.key) {
-                out.push(ticket(&issue, kind, &workflow, prs));
+                out.push(ticket(&issue, kind, Some(&workflow), prs));
             }
         }
     }
@@ -127,14 +128,20 @@ pub async fn pull_requests(host: &Arc<Host>, root: &Path, cancel: &CancellationT
     Some(out)
 }
 
-fn ticket(issue: &JiraIssueSummary, kind: MirrorKind, workflow: &Workflow, prs: &[AdoPrSummary]) -> MirroredTicket {
+/// An issue as the board has it. Without a `workflow` nothing says what the project means by its statuses.
+pub(super) fn ticket(
+    issue: &JiraIssueSummary,
+    kind: MirrorKind,
+    workflow: Option<&Workflow>,
+    prs: &[AdoPrSummary],
+) -> MirroredTicket {
     let status = issue.status.as_ref();
     let name = status.map_or_else(|| "Unknown".to_owned(), |s| s.name.clone());
     let category = status.and_then(|s| s.category.clone());
     MirroredTicket {
         title: issue.summary.clone(),
         url: issue.url.clone(),
-        state: column(&name, category.as_deref(), Some(workflow)),
+        state: column(&name, category.as_deref(), workflow),
         mirror: Mirror {
             kind,
             key: issue.key.clone(),

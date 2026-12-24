@@ -6,7 +6,7 @@ use super::super::resources::Places;
 use super::super::{blocking, checks, confine, saved};
 use super::*;
 use crate::project::{agent_worktrees_dir, project_key};
-use ide_factory::{GitState, MissingTool, TryState};
+use ide_factory::{MissingTool, TryState};
 use ide_sdk::dotnet::DotnetStatus;
 use std::collections::BTreeSet;
 
@@ -41,9 +41,9 @@ pub(super) fn clear_left_over(paths: &FactoryPaths) {
     }
 }
 
-fn made_folder(paths: &FactoryPaths) -> bool {
-    std::fs::read_to_string(paths.data.join(MADE))
-        .is_ok_and(|made| made.split_whitespace().skip(2).any(|w| w == FOLDER))
+/// Whether the folder of the copies was made for a copy that is still there.
+pub(super) fn made_folder(data: &Path) -> bool {
+    std::fs::read_to_string(data.join(MADE)).is_ok_and(|made| made.split_whitespace().skip(2).any(|w| w == FOLDER))
 }
 
 /// Keeps what somebody wrote into the copy, which is about to be removed or reset. After an error
@@ -63,8 +63,10 @@ fn remove(paths: &FactoryPaths, copy: &Path) {
     let removed = save(paths, copy)
         .and_then(|()| git::drop_checkout(&paths.root, copy))
         .map(|()| {
-            // Only an empty folder can be removed like this. The start notes the one it makes itself.
-            if made_folder(paths) {
+            // Only an empty folder can be removed like this. One that a start took over is the
+            // team's, which may be about to make its first copy there.
+            let taken_over = made::read(&paths.data).is_ok_and(|made| made.folder);
+            if made_folder(&paths.data) && !taken_over {
                 let _ = copy.parent().map(std::fs::remove_dir);
             }
         })
@@ -192,10 +194,10 @@ async fn in_copy(
             save(&paths, &copy)?;
             git::drop_checkout(&paths.root, &copy)?;
             let missing = copy.parent().is_some_and(|folder| std::fs::symlink_metadata(folder).is_err());
-            let folder = if missing || made_folder(&paths) { FOLDER } else { "" };
+            let folder = if missing || made_folder(&paths.data) { FOLDER } else { "" };
             std::fs::write(paths.data.join(MADE), format!("{} {commit} {folder}", std::process::id()))?;
             git::detached(&paths.root, &copy, &commit)?;
-            Ok(copy.join(git::project_folder(&paths.root)?))
+            Ok(git::in_checkout(&copy, &git::project_folder(&paths.root)?))
         })
         .await?
     };

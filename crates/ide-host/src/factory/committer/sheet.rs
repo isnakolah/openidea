@@ -67,20 +67,20 @@ pub(super) fn holds(file: &Changed) -> LeftFile {
         Some(SecretKind::Password) => "Holds a password",
         Some(_) => "Holds a key",
     };
-    LeftFile { secrets: file.secrets.clone(), ..left(&file.file, LeftReason::Secret, why, file.by_hand) }
+    LeftFile { secrets: file.secrets.clone(), ..left(&file.file, LeftReason::Secret, why, file.by_hand, false) }
 }
 
-/// A file that was in a commit until the person took it out.
-pub(super) fn taken_out(file: &SheetFile, by_hand: bool) -> LeftFile {
+/// A file that was in a commit until the person took it out. `has_copy`: one can be kept of it.
+pub(super) fn taken_out(file: &SheetFile, by_hand: bool, has_copy: bool) -> LeftFile {
     let (reason, why) = if by_hand {
         (LeftReason::Yours, "You changed it yourself")
     } else {
         (LeftReason::NotPartOfTask, "You left it out")
     };
-    LeftFile { decision: Some(LeftDecision::LeftOut), ..left(file, reason, why, by_hand) }
+    LeftFile { decision: Some(LeftDecision::LeftOut), ..left(file, reason, why, by_hand, has_copy) }
 }
 
-fn left(file: &SheetFile, reason: LeftReason, why: &str, by_hand: bool) -> LeftFile {
+fn left(file: &SheetFile, reason: LeftReason, why: &str, by_hand: bool, has_copy: bool) -> LeftFile {
     LeftFile {
         file: file.clone(),
         reason,
@@ -88,7 +88,8 @@ fn left(file: &SheetFile, reason: LeftReason, why: &str, by_hand: bool) -> LeftF
         by: by_hand.then(|| "You".to_owned()),
         secrets: Vec::new(),
         decision: None,
-        can_discard: !by_hand,
+        // Nothing leaves the folder without a copy, and none is kept of a secret.
+        can_discard: !by_hand && has_copy,
         moved_to: None,
     }
 }

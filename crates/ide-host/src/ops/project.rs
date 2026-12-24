@@ -181,19 +181,27 @@ pub async fn project_background_work(host: &Arc<Host>, window: &str) -> IdeResul
 /// Saves the unsaved documents of the checkouts the window keeps in the background.
 #[command(trust = always)]
 pub async fn project_save_parked(host: &Arc<Host>, window: &str) -> IdeResult<()> {
-    let (host, window) = (host.clone(), window.to_owned());
-    super::blocking(move || {
-        let mut first_err = None;
-        for root in host.parked_roots(&window) {
-            if let Some((project, _)) = host.parked_project(&window, &root)
-                && let Err(e) = project.documents.save_all()
-            {
-                first_err.get_or_insert(e);
+    let (at, window) = (host.clone(), window.to_owned());
+    let (saved, first_err) = super::blocking(move || {
+        let (mut saved, mut first_err) = (Vec::new(), None);
+        for root in at.parked_roots(&window) {
+            if let Some((project, _)) = at.parked_project(&window, &root) {
+                let files = super::doc::unsaved(&project, &project.documents.open_documents());
+                if let Err(e) = project.documents.save_all() {
+                    first_err.get_or_insert(e);
+                }
+                let still = super::doc::unsaved(&project, &project.documents.open_documents());
+                let written: Vec<PathBuf> = files.into_iter().filter(|f| !still.contains(f)).collect();
+                saved.push((project, written));
             }
         }
-        first_err.map_or(Ok(()), Err)
+        Ok((saved, first_err))
     })
-    .await
+    .await?;
+    for (project, files) in saved {
+        host.factory.person_saved(&project, files).await;
+    }
+    first_err.map_or(Ok(()), Err)
 }
 
 #[command(trust = always, desktop_body = async)]

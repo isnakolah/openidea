@@ -7,7 +7,7 @@
 use super::super::{blocking, git};
 use super::snapshot::{self, Place};
 use super::stage::{Hooked, Planned};
-use super::{Bench, Case, Check, Step, Style, Watch, advance, facts_of, folder, folder_of, sheet};
+use super::{Bench, Case, Check, Step, Style, Watch, Whose, advance, bring, facts_of, folder, folder_of, sheet};
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::commits::{self, Grouped};
@@ -18,6 +18,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 const UNDO: &str = "undo-";
+/// Names the copy that is made before a file goes in. The one [`put_away`] makes has the plain id.
+const INCLUDE: &str = "include-";
 
 enum Way {
     /// Git is as it should be.
@@ -77,7 +79,7 @@ pub(super) async fn carry_out(
         })
         .collect();
 
-    let (c, places, watch) = (case.clone(), bench.places.clone(), bench.watch.clone());
+    let (c, places, watch, whose) = (case.clone(), bench.places.clone(), bench.watch.clone(), bench.whose.clone());
     let old = sheet.clone();
     let (place, way, named) = blocking(move || {
         let place = c.place(&places, &folder_of(&c.record)?)?;
@@ -85,7 +87,7 @@ pub(super) async fn carry_out(
         let way = if let Some(at) = worded {
             reword(&place, &old, at)?
         } else if matches!(decision, LeftDecision::Discarded | LeftDecision::Moved) {
-            put_away(&place, &c, &id, &named, &places.data, &watch)?;
+            put_away(&place, &c, &id, &named, &places.data, &watch, &whose)?;
             Way::Stay
         } else if decision == LeftDecision::LeftOut
             && let Some(undone) = undone
@@ -96,7 +98,7 @@ pub(super) async fn carry_out(
         } else {
             match undone.and(before).map(|b| back_to(&place, &b, &named)).transpose()?.flatten() {
                 Some(commit) => Way::Back(commit),
-                None if decision == LeftDecision::Included => include(&place, &c, &named)?,
+                None if decision == LeftDecision::Included => include(&place, &c, &id, &named)?,
                 None => leave_out(&place, &named)?,
             }
         };
@@ -143,7 +145,8 @@ fn finish(case: &Case, place: &Place, old: CommitSheet, named: &[Named]) -> IdeR
     let by_hand = case.by_hand(place);
     for one in named.iter().filter(|n| n.decision == LeftDecision::LeftOut && !is_in(&n.file.path)) {
         if !left.iter().any(|f| f.file.path == one.file.path) {
-            left.push(sheet::taken_out(&one.file, one.paths().any(|p| by_hand.contains(p))));
+            let own = one.paths().any(|p| by_hand.contains(p));
+            left.push(sheet::taken_out(&one.file, own, snapshot::has_copy(&place.top, &one.file.path)));
         }
     }
     let sheet = sheet::of(old.state, commits, left, place);
@@ -253,10 +256,36 @@ fn leave_out(place: &Place, named: &[Named]) -> IdeResult<Way> {
     }
 }
 
+/// Whether the commit of this move is there already. It stopped before the folder had what a hook
+/// made of its files, so they are written now, each over exactly the version that was handed in.
+fn is_included(place: &Place, case: &Case, copy: &str, named: &[Named]) -> IdeResult<bool> {
+    let (top, head) = (&place.top, &place.head);
+    let Some(last) = case.record.candidates.last().filter(|k| k.commit != *head) else { return Ok(false) };
+    let parent = git::commit_of(top, &format!("{head}^"))?;
+    if parent.as_ref() != Some(&last.commit) {
+        return Ok(false);
+    }
+    let paths: BTreeSet<&String> = named.iter().flat_map(Named::paths).collect();
+    let made = git::differences(top, &["--no-renames", &last.commit, head, "--"], None)?;
+    if made.is_empty() || !made.iter().all(|d| paths.contains(&d.path)) {
+        return Ok(false);
+    }
+    for d in &made {
+        bring(top, &d.path, &snapshot::entry_at(top, copy, &d.path)?, &d.new)?;
+    }
+    Ok(true)
+}
+
 /// One more commit with files of the folder.
-fn include(place: &Place, case: &Case, named: &[Named]) -> IdeResult<Way> {
+fn include(place: &Place, case: &Case, id: &str, named: &[Named]) -> IdeResult<Way> {
+    let id = format!("{INCLUDE}{id}");
+    if let Some(copy) = snapshot::saved_before(&place.top, case.task, &id)?
+        && is_included(place, case, &copy, named)?
+    {
+        return Ok(Way::Stay);
+    }
     let by_hand = case.by_hand(place);
-    let taken = snapshot::take(place, &case.asked(&by_hand, None))?;
+    let taken = snapshot::take(place, &case.asked(&by_hand, Some(&id)))?;
     let mut entries = BTreeMap::new();
     for one in named {
         let path = &one.file.path;
@@ -321,19 +350,45 @@ fn back_to(place: &Place, before: &CommitSheet, named: &[Named]) -> IdeResult<Op
 // The folder
 
 /// Takes files out of the folder. Nothing of them is touched before their copy is there.
-fn put_away(place: &Place, case: &Case, id: &str, named: &[Named], data: &Path, watch: &Watch) -> IdeResult<()> {
+fn put_away(
+    place: &Place,
+    case: &Case,
+    id: &str,
+    named: &[Named],
+    data: &Path,
+    watch: &Watch,
+    whose: &Whose,
+) -> IdeResult<()> {
     let top = &place.top;
-    let by_hand = case.by_hand(place);
+    // Not what the move began with: they may have saved a file since.
+    let by_hand = whose.own_in(place, case.task);
     let own = |n: &Named| n.paths().any(|p| by_hand.contains(p));
     let moved = named.iter().any(|n| n.decision == LeftDecision::Moved);
+    // One that is there is from before an interruption. The folder may be half done by now.
+    let before = snapshot::saved_before(top, case.task, id)?;
     if let Some(n) = named.iter().find(|n| !moved && own(n)) {
+        if let Some(copy) = &before {
+            for path in named.iter().flat_map(Named::paths) {
+                // One that was changed since stays as it is now.
+                if folder::is(top, path, &snapshot::entry_at(top, &format!("{copy}^"), path)?)? {
+                    folder::write(top, path, &snapshot::entry_at(top, copy, path)?)?;
+                }
+            }
+        }
         return Err(IdeError::invalid(format!(
             "You changed {} yourself. The factory never discards that.",
             name(&n.file.path)
         )));
     }
-    // A copy that is there is from before an interruption. The folder may be half done by now.
-    let copy = match snapshot::saved_before(top, case.task, id)? {
+    // It was known when that copy was made, and only what the copy has is taken away.
+    if !moved && before.is_none() && !(whose.is_known)(&folder_of(&case.record)?) {
+        let name = named.first().map(|n| name(&n.file.path)).unwrap_or_default();
+        return Err(IdeError::invalid(format!(
+            "The factory can't tell now whether you changed {name} yourself, so it is not discarded. \
+             It can again once an agent has finished a turn in this task's folder."
+        )));
+    }
+    let copy = match before {
         Some(copy) => copy,
         None => snapshot::take(place, &case.asked(&by_hand, Some(id)))?.commit,
     };

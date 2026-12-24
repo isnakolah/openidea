@@ -7,10 +7,12 @@
 //! project is saved ([`saved`]) before the copy goes, whoever wrote it.
 
 use super::made::{self, Made, MadeSite, SiteNow};
-use super::resources::{BUILDS, CACHES, Places, TRANSCRIPTS};
+use super::resources::{BUILDS, CACHES, OUTPUT, Places, TRANSCRIPTS};
 use super::runner::Running;
 use super::saved::{self, Kind, Saved};
-use super::{FactoryService, LISTED, Owner, WANTED, blocking, design, erase, git, home, landing, versions};
+use super::{
+    FactoryService, LISTED, Owner, WANTED, blocking, by_hand, design, erase, git, home, landing, looks, versions,
+};
 use crate::Host;
 use crate::project::project_key;
 use ide_core::event::{IdeEvent, NotifyLevel};
@@ -38,28 +40,8 @@ const TO_LET_GO: Duration = Duration::from_secs(10);
 const LARGEST: u64 = 16 << 20;
 /// How the names of the factory's copies begin.
 const COPIES: [&str; 5] = ["check-", "commit-", "land-", "pr-", "try"];
-/// Ignored folders a build or an install makes.
-const OUTPUT: &[&str] = &[
-    "node_modules",
-    "target",
-    "dist",
-    "build",
-    "out",
-    "bin",
-    "obj",
-    "coverage",
-    "test-results",
-    "playwright-report",
-    "__pycache__",
-    ".next",
-    ".nuxt",
-    ".turbo",
-    ".vite",
-    ".cache",
-    ".gradle",
-    ".pytest_cache",
-    ".venv",
-];
+/// Made by an install like the folders of [`OUTPUT`]. A clean-up leaves it where it is.
+const PYTHON: &str = ".venv";
 
 /// Whose the uncommitted files in the workspace of a task are.
 #[derive(Clone, Debug, PartialEq)]
@@ -251,6 +233,10 @@ fn plan(
             .iter()
             .filter(|e| versions::same(&versions::checkout_root(&e.worktree.0, &folder), &b.path))
             .flat_map(|e| e.files.iter().cloned())
+            // Also what they saved while an agent was at work, which no look has seen yet.
+            .chain(by_hand::of_task(&places.data, b.task))
+            // And what they changed in another editor after an agent had left it.
+            .chain(looks::changed_since(&places.data, &git::in_checkout(&b.path, &folder)))
             .collect();
         let whose = Whose::Task { wrote: look.wrote.get(&b.task).unwrap_or(&Wrote::Unknown), edits: &edits };
         let gone = going(&b.path, Some(&b.name), &whose, &mut out);
@@ -395,8 +381,9 @@ fn has_own_ignored(root: &Path, path: &Path) -> IdeResult<bool> {
     let top = git::top(root)?;
     let args = ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"];
     Ok(versions::listing(path, &args)?.into_iter().any(|rel| {
-        let made =
-            rel.split('/').any(|part| OUTPUT.contains(&part)) || rel.ends_with(".log") || git::says_nothing(&rel);
+        let made = rel.split('/').any(|part| OUTPUT.contains(&part) || part == PYTHON)
+            || rel.ends_with(".log")
+            || git::says_nothing(&rel);
         !made && !is_same(&top.join(&rel), &path.join(&rel))
     }))
 }
@@ -680,7 +667,8 @@ fn clear_data(data: &Path) -> IdeResult<()> {
         let landing = name.starts_with("landing-") && name.ends_with(".json");
         let ours =
             ["sources.json", "runs.jsonl", "flow-runs.jsonl", "suites.json", "cleanup.json", "site-waits", made::FILE];
-        if landing || ours.contains(&name.as_str()) || [WANTED, super::STANDBY, super::KEEP].contains(&name.as_str()) {
+        let ours = ours.contains(&name.as_str()) || [by_hand::FILE, looks::FILE].contains(&name.as_str());
+        if landing || ours || [WANTED, super::STANDBY, super::KEEP].contains(&name.as_str()) {
             ok(std::fs::remove_file(data.join(name)))?;
         }
     }

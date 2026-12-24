@@ -1,7 +1,7 @@
 //! A quick look at a project before anything is read, and forgetting what was read.
 
 use super::*;
-use ide_factory::{GitState, SetupLook};
+use ide_factory::SetupLook;
 use std::io::ErrorKind as Io;
 
 /// Each part of a look has this long. One that takes longer is left out.
@@ -53,11 +53,7 @@ pub(crate) async fn look(host: &Arc<Host>, window: &str) -> IdeResult<SetupLook>
         let read = host.blocking(move || Ok(agents.providers().into_iter().find(|p| p.id == "claude")));
         tokio::time::timeout(PATIENCE, read).await.ok().and_then(Result::ok).flatten()
     };
-    let kept = async {
-        let open = host.factory.discovery().open(&paths)?;
-        Ok::<_, IdeError>(open.unaccepted().is_ok() || Factory::kept(&paths).await?.is_some())
-    };
-    let (git, stacks, connected, agent, kept) = tokio::join!(git, stacks, connected, agent, kept);
+    let (git, stacks, connected, agent) = tokio::join!(git, stacks, connected, agent);
     // What is still counting has nobody to tell.
     cancel.cancel();
     let (git, branches, first) = match git {
@@ -87,7 +83,6 @@ pub(crate) async fn look(host: &Arc<Host>, window: &str) -> IdeResult<SetupLook>
         first_commit_files,
         left_out,
         host: (!host.local_desktop).then(|| this_host(host).name),
-        kept: kept?,
     })
 }
 
@@ -216,20 +211,26 @@ pub(crate) async fn forget(host: &Arc<Host>, window: &str) -> IdeResult<()> {
     Ok(())
 }
 
-pub(super) async fn forget_review(open: &Open) -> IdeResult<()> {
-    if open.setup().is_none() {
-        return Ok(());
-    }
-    open.unaccepted()?;
-    open.stop();
+/// Waits for what was stopped to end.
+pub(super) async fn until_free(busy: impl Fn() -> bool) -> IdeResult<()> {
     let until = tokio::time::Instant::now() + STOPPING;
-    let busy = || open.reading.lock().is_some() || open.copy.try_lock().is_err() || open.answer.try_lock().is_err();
     while busy() {
         if tokio::time::Instant::now() > until {
             return Err(IdeError::unavailable("The reading is still being stopped. Try again in a moment"));
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+    Ok(())
+}
+
+pub(super) async fn forget_review(open: &Open) -> IdeResult<()> {
+    if open.setup().is_none() {
+        return Ok(());
+    }
+    open.unaccepted()?;
+    open.stop();
+    until_free(|| open.reading.lock().is_some() || open.copy.try_lock().is_err() || open.answer.try_lock().is_err())
+        .await?;
     let mut slot = open.review.lock();
     if slot.as_ref().is_some_and(|r| r.accepted_ms.is_some()) {
         return Err(IdeError::new(ErrorKind::OutOfSync, "The factory has started already"));

@@ -297,7 +297,7 @@ async fn answer(
             Ok((json!({ "active": true, "working": service }), text))
         }
         Command::Status => {
-            let snapshot = snapshot(call).await?;
+            let snapshot = snapshot(cli, call).await?;
             Ok((value(&snapshot), status(&snapshot, service)))
         }
         Command::TaskShow { task } => {
@@ -317,18 +317,18 @@ async fn answer(
             done(receipt, format!("Written to #{task}.{next}\n"))
         }
         Command::Decisions => {
-            let snapshot = snapshot(call).await?;
+            let snapshot = snapshot(cli, call).await?;
             let waiting: Vec<&Decision> =
                 snapshot.decisions.iter().filter(|d| d.state == DecisionState::Waiting).collect();
             Ok((value(&waiting), decisions(&waiting, now_ms())))
         }
         Command::DecisionShow { id } => {
-            let snapshot = snapshot(call).await?;
+            let snapshot = snapshot(cli, call).await?;
             let decision = find(&snapshot, id)?;
             Ok((value(decision), decision_text(decision)))
         }
         Command::Decide { id, approve, revision, option, note } => {
-            let snapshot = snapshot(call).await?;
+            let snapshot = snapshot(cli, call).await?;
             let decision = find(&snapshot, id)?;
             // A repeated request must reach the record, which knows its first answer.
             if decision.revision != *revision && cli.request_id.is_none() {
@@ -378,10 +378,20 @@ async fn answer(
     }
 }
 
-async fn snapshot(call: Call<'_>) -> IdeResult<FactorySnapshot> {
-    ask::<Option<FactorySnapshot>>(call, "factory_snapshot", json!({}))
+async fn snapshot(cli: &Cli, call: Call<'_>) -> IdeResult<FactorySnapshot> {
+    let mut snapshot = ask::<Option<FactorySnapshot>>(call, "factory_snapshot", json!({}))
         .await?
-        .ok_or_else(|| IdeError::not_found("This project has no factory. Start one: factory init"))
+        .ok_or_else(|| IdeError::not_found("This project has no factory. Start one: factory init"))?;
+    // An earlier version kept proposed changes with less masked.
+    for diff in snapshot.decisions.iter_mut().filter_map(|d| d.diff.as_mut()) {
+        let (folder, raw) = (project_folder(cli)?, diff.clone());
+        let masked = move || {
+            let whole = super::committer::masked_proposal(&folder, &raw);
+            Ok(whole.unwrap_or_else(|_| ide_factory::secrets::mask_diff(&raw)))
+        };
+        *diff = super::blocking(masked).await?;
+    }
+    Ok(snapshot)
 }
 
 /// A decision by its id, or by the start of it when only one fits.
@@ -641,7 +651,7 @@ fn decision_text(d: &Decision) -> String {
         }
     }
     if let Some(diff) = &d.diff {
-        let _ = writeln!(out, "\nNot applied yet:\n{}", plain(&ide_factory::secrets::mask_diff(diff)));
+        let _ = writeln!(out, "\nNot applied yet:\n{}", plain(diff));
     }
     match (d.state, &d.answer) {
         (DecisionState::Waiting, _) => {

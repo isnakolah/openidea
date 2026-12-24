@@ -283,7 +283,7 @@ pub async fn jira_clear_pat(host: &Host, base_url: String) -> IdeResult<()> {
     .await
 }
 
-/// Copies the token kept in keychain item `item` (by default `jira-ra-pat`) into the IDE's own
+/// Copies the token kept in keychain item `item` (by default `openidea-jira-pat`) into the IDE's own
 /// store for the site, once; afterwards only the IDE's copy is read. The token is checked first.
 #[command(trust = outside_restricted)]
 pub async fn jira_import_keychain_pat(host: &Host, base_url: String, item: Option<String>) -> IdeResult<JiraUser> {

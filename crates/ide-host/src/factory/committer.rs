@@ -14,7 +14,8 @@
 //! 7. The branch moves, if it is still where it was. (The index is behind; nothing reads it before
 //!    it is set.)
 //! 8. The index follows. From here the hand-over is done in Git.
-//! 9. What a hook changed is written into the folder, where the file is still as it was saved.
+//! 9. What a hook changed is written into the folder, where the file is still as it was saved. (The
+//!    folder has the version from before the hook. A hand-over begins again; an include does it then.)
 //! 10. The record gets the sheet.
 //!
 //! An error up to 8 puts the branch and the index back. Files of the folder are written in 9 only.
@@ -39,6 +40,7 @@ use super::resources::Places;
 use super::runner::Running;
 use super::{blocking, erase, git, review, versions};
 use ask::{Agents, Ask};
+pub(crate) use diff::{masked as masked_diff, masked_proposal};
 use futures::future::BoxFuture;
 use ide_agent::AgentTaskFactory;
 use ide_core::error::ErrorKind;
@@ -46,8 +48,8 @@ use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::commits::{self, Changed, Grouped, Scope};
 use ide_factory::engine::{commits as record, rules};
 use ide_factory::{
-    CandidateFacts, CommitFallback, CommitGroup, CommitRules, CommitSheet, CommitState, Factory, LeftDecision,
-    LeftReason, Message, MessageKind, Role, RoleSetup, State, TaskRecord, TaskState, secrets, usage,
+    CandidateFacts, CommitFallback, CommitGroup, CommitRules, CommitSheet, CommitState, Factory, FactoryAction,
+    LeftDecision, LeftReason, Message, MessageKind, Role, RoleSetup, State, TaskRecord, TaskState, secrets, usage,
 };
 use parking_lot::Mutex;
 use snapshot::{Asked, Past, Place, Taken};
@@ -80,12 +82,42 @@ enum Step {
 
 type Watch = Arc<dyn Fn(Step) -> IdeResult<()> + Send + Sync>;
 
+/// Whose the changes in a task's folder are. Asked again whenever something depends on it, because
+/// the person may edit at any time. It reads files and blocks.
+#[derive(Clone)]
+struct Whose {
+    /// The person's own edits in the folder of a task, from the project's folder.
+    own: Arc<dyn Fn(u32) -> BTreeSet<String> + Send + Sync>,
+    /// Whether it can be known in this folder at all.
+    is_known: Arc<dyn Fn(&Path) -> bool + Send + Sync>,
+}
+
+impl Whose {
+    fn of(running: &Arc<Running>) -> Self {
+        let (own, known) = (running.clone(), running.clone());
+        Self {
+            own: Arc::new(move |task| versions::by_hand(&own, task)),
+            is_known: Arc::new(move |folder| known.knows_whose(folder)),
+        }
+    }
+
+    /// [`Self::own`] from the top of the repository.
+    fn own_in(&self, place: &Place, task: u32) -> BTreeSet<String> {
+        from_top(&(self.own)(task), place)
+    }
+}
+
+fn from_top(paths: &BTreeSet<String>, place: &Place) -> BTreeSet<String> {
+    paths.iter().map(|p| git::in_repository(p, &place.project)).collect()
+}
+
 /// All the work needs of a running factory.
 #[derive(Clone)]
 struct Bench {
     factory: Factory,
     places: Places,
     ask: Arc<dyn Ask>,
+    whose: Whose,
     watch: Watch,
 }
 
@@ -121,7 +153,7 @@ impl Case {
     }
 
     fn by_hand(&self, place: &Place) -> BTreeSet<String> {
-        self.by_hand.iter().map(|p| git::in_repository(p, &place.project)).collect()
+        from_top(&self.by_hand, place)
     }
 
     fn asked<'a>(&'a self, by_hand: &'a BTreeSet<String>, before: Option<&'a str>) -> Asked<'a> {
@@ -201,11 +233,6 @@ fn told(mut e: IdeError) -> IdeError {
     e
 }
 
-async fn by_hand(running: &Arc<Running>, task: u32) -> IdeResult<BTreeSet<String>> {
-    let running = running.clone();
-    blocking(move || Ok(versions::by_hand(&running, task))).await
-}
-
 /// Commits what the member of `session` built, and says what there is to test.
 pub async fn hand_over(
     running: &Arc<Running>,
@@ -217,8 +244,7 @@ pub async fn hand_over(
     let _stop = running.stop_with(cancel);
     let work = async {
         let folder = running.ground(session)?.worktree;
-        let by_hand = by_hand(running, task).await?;
-        Bench::of(running, task).await?.hand_over(folder, task, &seat.member, by_hand, cancel).await
+        Bench::of(running, task).await?.hand_over(folder, task, &seat.member, cancel).await
     };
     erase(work).await.map_err(told)
 }
@@ -227,10 +253,7 @@ pub async fn hand_over(
 /// an answer too; an error means that it can be tried again.
 pub async fn recommit(running: &Arc<Running>, task: u32, move_id: &str, cancel: &CancellationToken) -> IdeResult<()> {
     let _stop = running.stop_with(cancel);
-    let work = async {
-        let by_hand = by_hand(running, task).await?;
-        Bench::of(running, task).await?.recommit(task, move_id, by_hand, cancel).await
-    };
+    let work = async { Bench::of(running, task).await?.recommit(task, move_id, cancel).await };
     erase(work).await.map_err(told)
 }
 
@@ -262,6 +285,27 @@ pub fn may_leave(
     }
 }
 
+/// Refuses a move of the person that the folder does not allow and the record can't know about. Asked
+/// before anything is recorded: the record has no size of a file.
+pub async fn check(factory: &Factory, action: &FactoryAction) -> IdeResult<()> {
+    let FactoryAction::CommitMoveToTask { task, paths } = action else { return Ok(()) };
+    let folder = factory.read(|s| s.tasks.get(task).and_then(|t| folder_of(t).ok())).await?;
+    // Without its folder nothing is moved: that is said when it is carried out.
+    let Some(folder) = folder else { return Ok(()) };
+    let paths = paths.clone();
+    blocking(move || {
+        let top = git::top(&folder)?;
+        match paths.iter().find(|p| !snapshot::has_copy(&top, p)) {
+            Some(path) => Err(IdeError::invalid(format!(
+                "{} is too large to be moved to another task.",
+                secrets::mask(path.rsplit('/').next().unwrap_or(path))
+            ))),
+            None => Ok(()),
+        }
+    })
+    .await
+}
+
 /// Where the secret is that [`may_leave`] refuses `commit` for: a file with its line, or
 /// [`IN_MESSAGE`].
 pub fn secret_on_the_way(
@@ -276,6 +320,11 @@ pub fn secret_on_the_way(
         snapshot::secret_in(&git::top(root)?, &[&base, "--remotes"], commit, not_secret)
     };
     Ok(look().map_err(told)?.map(|place| secrets::mask(&place)))
+}
+
+/// Whether the file at `path` in the checkout at `top` is exactly `entry`.
+pub(super) fn has_exactly(top: &Path, path: &str, entry: &git::Entry) -> IdeResult<bool> {
+    folder::is(top, path, entry)
 }
 
 /// Removes what was kept of a task's folder, once the folder is cleaned up.
@@ -297,6 +346,7 @@ impl Bench {
             factory: running.factory.clone(),
             places: running.places.clone(),
             ask: Arc::new(Agents { host, agents: None, root, setup, task: Some(task) }),
+            whose: Whose::of(running),
             watch: Arc::new(|_| Ok(())),
         })
     }
@@ -304,6 +354,11 @@ impl Bench {
     async fn saw(&self, step: Step) -> IdeResult<()> {
         let watch = self.watch.clone();
         blocking(move || watch(step)).await
+    }
+
+    async fn own(&self, task: u32) -> IdeResult<BTreeSet<String>> {
+        let whose = self.whose.clone();
+        blocking(move || Ok((whose.own)(task))).await
     }
 
     async fn case(&self, task: u32, author: Option<&str>, by_hand: BTreeSet<String>) -> IdeResult<Arc<Case>> {
@@ -335,14 +390,13 @@ impl Bench {
         folder: PathBuf,
         task: u32,
         member: &str,
-        by_hand: BTreeSet<String>,
         cancel: &CancellationToken,
     ) -> IdeResult<CandidateFacts> {
         let turn = turn_of(&self.places.root, task);
         let _turn = turn.lock().await;
-        let case = self.case(task, Some(member), by_hand).await?;
-        let (places, c, at) = (self.places.clone(), case.clone(), folder.clone());
-        let read = blocking(move || read(&places, &c, &at)).await?;
+        let case = self.case(task, Some(member), self.own(task).await?).await?;
+        let (places, c, at, whose) = (self.places.clone(), case.clone(), folder.clone(), self.whose.clone());
+        let read = blocking(move || read(&places, &c, &at, &whose)).await?;
         self.saw(Step::Saved).await?;
         if read.same {
             // The sheet stands as it is.
@@ -598,16 +652,10 @@ impl Bench {
         .await
     }
 
-    async fn recommit(
-        &self,
-        task: u32,
-        move_id: &str,
-        by_hand: BTreeSet<String>,
-        cancel: &CancellationToken,
-    ) -> IdeResult<()> {
+    async fn recommit(&self, task: u32, move_id: &str, cancel: &CancellationToken) -> IdeResult<()> {
         let turn = turn_of(&self.places.root, task);
         let _turn = turn.lock().await;
-        let case = self.case(task, None, by_hand).await?;
+        let case = self.case(task, None, self.own(task).await?).await?;
         let wanted: Vec<_> = case.record.moves_wanted.iter().filter(|m| m.id == move_id).cloned().collect();
         if wanted.is_empty() {
             // It was taken back, or carried out before the computer stopped.
@@ -738,7 +786,7 @@ fn folder_of(record: &TaskRecord) -> IdeResult<PathBuf> {
     path.ok_or_else(|| IdeError::not_found(format!("The folder of #{} is gone.", record.card.id)))
 }
 
-fn read(places: &Places, case: &Case, folder: &Path) -> IdeResult<Read> {
+fn read(places: &Places, case: &Case, folder: &Path, whose: &Whose) -> IdeResult<Read> {
     if versions::same(folder, &places.root) {
         return Err(IdeError::invalid("This session has no workspace of its own, so there is nothing to hand over."));
     }
@@ -747,7 +795,12 @@ fn read(places: &Places, case: &Case, folder: &Path) -> IdeResult<Read> {
         return Err(IdeError::invalid("This session has no workspace of its own, so there is nothing to hand over."));
     }
     let by_hand = case.by_hand(&place);
-    let taken = snapshot::take(&place, &case.asked(&by_hand, None))?;
+    let mut taken = snapshot::take(&place, &case.asked(&by_hand, None))?;
+    // The person may have saved a file while the copy was made, and then it has their version.
+    let since = whose.own_in(&place, case.task);
+    for one in &mut taken.changed {
+        one.by_hand |= since.contains(&one.file.path) || one.file.from.as_ref().is_some_and(|f| since.contains(f));
+    }
     let style = Style::read(&place.top, &place.base)?;
     let ignore = ignore::Ignore::read(&place.top, &taken, case)?;
     let same = is_same(case, &place, &taken, &ignore)?;

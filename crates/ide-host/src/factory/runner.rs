@@ -10,10 +10,11 @@ use super::gate::{self, Gate};
 use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
-    FactoryService, Listed, comments, committer, design, erase, git, landing, made, mirror, now_ms, prompts, review,
-    reviewing, saved, serving, skills, tools, undo_start, usage, versions, worked, workspace,
+    FactoryService, Listed, by_hand, comments, committer, design, erase, git, landing, looks, made, mirror, now_ms,
+    prompts, review, reviewing, saved, serving, skills, tools, undo_start, usage, versions, worked, workspace,
 };
 use crate::Host;
+use crate::project::Project;
 use futures::FutureExt as _;
 use ide_agent::{
     AgentEntry, AgentEvent, AgentManager, AgentPrompt, AgentStatus, AgentTask, AgentTaskFactory, FactoryCall,
@@ -201,6 +202,8 @@ pub struct Running {
     pids: Mutex<BTreeMap<String, u32>>,
     /// What was in no commit when a turn ended in a workspace: work of agents, not of the person.
     left: Mutex<HashMap<PathBuf, BTreeSet<String>>>,
+    /// Whether [`Self::settle`] has looked since this process has the record.
+    settled: tokio::sync::Mutex<bool>,
     /// What the person edited by hand in the workspace of each task, as the record has it.
     edited: Mutex<BTreeMap<u32, BTreeSet<String>>>,
     /// Held while the commits of a task are changed, merged or pushed, or its workspace is made.
@@ -246,6 +249,7 @@ impl Running {
             env: Mutex::default(),
             pids: Mutex::default(),
             left: Mutex::default(),
+            settled: Default::default(),
             edited: Mutex::default(),
             commits: Mutex::default(),
             read_at: Mutex::new(Instant::now() + READ_AGAIN),
@@ -288,6 +292,13 @@ impl Running {
         if let Some(agents) = agents {
             agents.unsubscribe(&self.subscriber());
             let ends = self.end_turns(&agents, &sessions).await;
+            // Nobody listens to the sessions any more, and the next host has to know what they left.
+            for (session, _) in ends.iter().filter(|(_, end)| *end != TurnEnd::StillRuns) {
+                let (Some(name), Some(task)) = (self.name_of(session), agents.task_snapshot(session)) else { continue };
+                if let Err(e) = erase(self.note_left(&task.cwd.0, &name)).await {
+                    tracing::warn!("factory: what {name} left: {}", e.message);
+                }
+            }
             // Turning off pauses first, and this may have ended that pause's own wait.
             if self.factory.read(|s| s.paused).await.unwrap_or_default()
                 && let Err(e) = self.note_stopped(&ends).await
@@ -469,8 +480,20 @@ impl Running {
         told && !host.automations.is_headless_worker()
     }
 
+    /// Whether a window on this computer shows the project.
+    fn has_window(&self) -> bool {
+        self.host().is_ok_and(|host| {
+            let shows = |p: &Arc<Project>| !p.light && versions::same(&super::home(p), &self.places.root);
+            !host.automations.is_headless_worker() && host.projects().iter().any(shows)
+        })
+    }
+
     /// News for the person: in a window of the project, else as a notification of the system.
-    async fn announce(&self, title: &str, text: &str) {
+    /// `in_window`: an open window says it by itself, so it hears nothing more.
+    async fn announce(&self, title: &str, text: &str, in_window: bool) {
+        if in_window && self.has_window() {
+            return;
+        }
         let event = IdeEvent::Notify {
             level: NotifyLevel::Info,
             title: title.to_owned(),
@@ -480,8 +503,11 @@ impl Running {
         if self.tell(&event) || !here {
             return;
         }
-        let project = self.factory.read(|s| s.title.clone()).await.unwrap_or_default();
-        let (title, text) = (format!("{project}: {title}"), text.to_owned());
+        let worded = self.factory.read(|s| {
+            let named = |text| prompts::with_keys(s, text);
+            (format!("{}: {}", s.title, named(title)), named(text))
+        });
+        let (title, text) = worded.await.unwrap_or_else(|_| (title.to_owned(), text.to_owned()));
         if let Err(e) = super::blocking(move || super::notify::show(&title, &text)).await {
             tracing::warn!("factory: telling the person: {}", e.message);
         }
@@ -497,6 +523,14 @@ impl Running {
         let (mut measured, mut looked) = (Instant::now(), Instant::now());
         let mut writes = false;
         loop {
+            // Before anything is handed out: no agent runs yet.
+            if self.factory.is_writer().await {
+                erase(self.settle()).await;
+            } else {
+                // The agents of another process may be at work.
+                *self.settled.lock().await = false;
+                self.left.lock().clear();
+            }
             if self.may_work() {
                 match self.factory.take_effects().await {
                     Ok(effects) => effects.into_iter().for_each(|effect| self.queue(effect)),
@@ -793,7 +827,9 @@ impl Running {
         let named = super::blocking(move || Ok(review::workflow(&root).is_some_and(|w| w.jira.is_some()))).await?;
         if !named {
             *self.outside.lock() = None;
-            return Ok(());
+            // The person's own work is followed all the same.
+            let prs = mirror::pull_requests(&host, &self.places.root, &self.stop).await;
+            return erase(self.follow_work(&host, prs)).await;
         }
         let first = {
             let mut outside = self.outside.lock();
@@ -836,12 +872,36 @@ impl Running {
         let prs = mirror::pull_requests(host, root, &self.stop).await;
         let mirrored = erase(self.mirror_with(host, prs.as_deref().unwrap_or_default())).await;
         // What was done on the tickets the board has is found without Jira, too.
-        let seen = Arc::new(worked::read(root, self.agents_now(), prs).await?);
+        self.follow_work(host, prs).await?;
+        mirrored
+    }
+
+    async fn follow_work(&self, host: &Arc<Host>, prs: Option<Vec<ide_azure_devops::AdoPrSummary>>) -> IdeResult<()> {
+        let root = &self.places.root;
+        let own = self.factory.read(|s| worked::Own::of(s, None)).await?;
+        let threads = worked::threads(host, root, prs.as_deref().unwrap_or_default(), &own, &self.stop);
+        let threads = erase(threads).await;
+        self.note_work(worked::read(root, self.agents_now(), prs, threads, own).await?).await
+    }
+
+    async fn note_work(&self, seen: engine::worked::Seen) -> IdeResult<()> {
+        let seen = Arc::new(seen);
         let same = seen.clone();
         if self.factory.read(move |s| engine::worked::changes(s, &same)).await? {
             self.factory.record(move |c| engine::worked::found(c, &seen)).await?;
         }
-        mirrored
+        Ok(())
+    }
+
+    /// Reads the branch of the person's own work `task` before the team gets it, so that a commit of
+    /// a minute ago goes with it.
+    pub(crate) async fn look_before_hand_over(&self, task: u32) -> IdeResult<()> {
+        let own = self.factory.read(move |s| worked::Own::of(s, Some(task))).await?;
+        if !own.has_branches() {
+            return Ok(());
+        }
+        let root = self.places.root.clone();
+        self.note_work(super::blocking(move || Ok(worked::only_branches(&root, &own))).await?).await
     }
 
     async fn mirror_with(&self, host: &Arc<Host>, prs: &[ide_azure_devops::AdoPrSummary]) -> IdeResult<()> {
@@ -1151,7 +1211,7 @@ impl Running {
                     let kept = saved::keep(&data, &at, &known, saved::Kind::Task)
                         .map_err(Stopped::when(&[ErrorKind::InvalidInput]))?;
                     git::moved(&root, &at, &commit, false)?;
-                    Ok((at.join(git::project_folder(&root)?), kept))
+                    Ok((git::in_checkout(&at, &git::project_folder(&root)?), kept))
                 });
                 let (folder, kept) = prepared.await?;
                 if let (Some(kept), Ok(host)) = (kept, self.host()) {
@@ -1171,8 +1231,9 @@ impl Running {
                 }
                 Ok(EffectOutcome::Cleaned { receipt })
             }
-            EffectKind::Notify { title, text, .. } => {
-                self.announce(title, text).await;
+            EffectKind::Notify { title, text, decision, in_window } => {
+                // Questions from before the flag name only their decision.
+                self.announce(title, text, *in_window || decision.is_some()).await;
                 Ok(EffectOutcome::Done)
             }
             EffectKind::RefreshSources => {
@@ -1435,15 +1496,8 @@ impl Running {
         let session = match known {
             Some(known) => known,
             None => {
-                self.open_session(
-                    &agents,
-                    &state,
-                    member,
-                    seat,
-                    Some(&workspace),
-                    format!("#{task} {}", record.card.title),
-                )
-                .await?
+                self.open_session(&agents, &state, member, seat, Some(&workspace), prompts::session_title(record))
+                    .await?
             }
         };
         self.leave_others(&agents, name, &session.id);
@@ -1491,7 +1545,7 @@ impl Running {
                     tracing::info!("factory: {}", kept.said());
                 }
                 git::moved(&root, &at, &commit, true)?;
-                Ok(at.join(git::project_folder(&root)?))
+                Ok(git::in_checkout(&at, &git::project_folder(&root)?))
             })
             .await;
         }
@@ -2130,13 +2184,20 @@ impl Running {
         if before == task.status {
             return Ok(());
         }
-        let worked = matches!(before, AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput);
+        let works = |s| matches!(s, AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput);
+        let worked = works(before);
+        if !worked
+            && works(task.status)
+            && let Err(e) = erase(self.note_began(&task.cwd.0, &name)).await
+        {
+            tracing::warn!("factory: that {name} is at work: {}", e.message);
+        }
         let ended = matches!(task.status, AgentStatus::Ready | AgentStatus::Failed | AgentStatus::Limited);
         if !(worked && ended) {
             return Ok(());
         }
         erase(self.settle_cost(&name, &task)).await?;
-        if let Err(e) = erase(self.note_left(&task.cwd.0)).await {
+        if let Err(e) = erase(self.note_left(&task.cwd.0, &name)).await {
             tracing::debug!("factory: what {name} left: {}", e.message);
         }
         if stopping {
@@ -2216,6 +2277,26 @@ impl Running {
         self.edited.lock().get(&task).cloned().unwrap_or_default()
     }
 
+    /// The person saved the file at the absolute `path` through the IDE. In a workspace it is theirs
+    /// from now on, also while an agent is at work there and after a restart.
+    pub(crate) async fn person_saved(self: &Arc<Self>, path: &Path) -> IdeResult<()> {
+        let of = |t: &TaskRecord| Some((t.card.id, t.workspace.path.as_ref()?.0.clone()));
+        let mut workspaces: Vec<(u32, PathBuf)> =
+            self.factory.read(|s| s.tasks.values().filter_map(of).collect()).await?;
+        let (places, path) = (self.places.clone(), path.to_path_buf());
+        super::blocking(move || {
+            workspaces.retain(|(_, at)| !versions::same(at, &places.root));
+            by_hand::note(&places.data, &workspaces, &path)
+        })
+        .await
+    }
+
+    /// Whether it can be told whose the open files in `folder` are: it was settled when this host
+    /// started, or a turn has ended there since.
+    pub(super) fn knows_whose(&self, folder: &Path) -> bool {
+        self.left_in(folder).is_some()
+    }
+
     /// Whether an agent is at work in the workspace of `record` now.
     fn is_written(&self, record: &TaskRecord) -> bool {
         record
@@ -2242,21 +2323,74 @@ impl Running {
         state.tasks.values().map(of).collect()
     }
 
-    async fn note_left(&self, at: &Path) -> IdeResult<()> {
+    /// What is new in the workspace at `at` from now on may be the work of `member`.
+    pub(super) async fn note_began(&self, at: &Path, member: &str) -> IdeResult<()> {
         if versions::same(at, &self.places.root) {
             return Ok(());
         }
-        let known = self
-            .factory
-            .read(|s| {
-                let here = s.edits.iter().filter(|e| versions::same(&e.worktree.0, at));
-                here.flat_map(|e| e.files.iter().cloned()).collect::<BTreeSet<_>>()
-            })
-            .await?;
-        let dir = at.to_path_buf();
-        let files = super::blocking(move || git::uncommitted(&dir, &git::project_folder(&dir)?)).await?;
-        self.left.lock().insert(at.to_path_buf(), files.into_iter().filter(|f| !known.contains(f)).collect());
+        let (dir, data, member) = (at.to_path_buf(), self.places.data.clone(), member.to_owned());
+        super::blocking(move || looks::began(&data, &dir, &member)).await
+    }
+
+    /// The turn of `member` at `at` has ended: what is open there and not the person's is of agents.
+    pub(super) async fn note_left(&self, at: &Path, member: &str) -> IdeResult<()> {
+        if versions::same(at, &self.places.root) {
+            return Ok(());
+        }
+        let mut known = self.factory.read(|s| looks::edited_in(s, at)).await?;
+        let (dir, data, member) = (at.to_path_buf(), self.places.data.clone(), member.to_owned());
+        let left = super::blocking(move || {
+            known.extend(by_hand::in_folder(&data, &dir));
+            let files = git::uncommitted(&dir, &git::project_folder(&dir)?)?;
+            let left = files.into_iter().filter(|f| !known.contains(f)).collect();
+            looks::ended(&data, &dir, &member, &left)?;
+            Ok(left)
+        });
+        let left = left.await?;
+        self.set_left(at, left);
         Ok(())
+    }
+
+    /// A session may write the path of a workspace in another way than the record does.
+    fn set_left(&self, at: &Path, files: BTreeSet<String>) {
+        let mut left = self.left.lock();
+        left.retain(|known, _| !versions::same(known, at));
+        left.insert(at.to_path_buf(), files);
+    }
+
+    /// The workspaces of open tasks, where no agent is at work.
+    fn quiet(&self, state: &State) -> Vec<looks::Workspace> {
+        let open = state.tasks.values().filter(|t| t.card.state != TaskState::Done && !self.is_written(t));
+        open.filter_map(|t| looks::Workspace::of(state, t))
+            .filter(|w| w.folder.is_dir() && !versions::same(&w.folder, &self.places.root))
+            .collect()
+    }
+
+    /// Looks once at the workspaces after a start, before an agent runs: what differs from what agents
+    /// left is the person's.
+    pub(super) async fn settle(&self) {
+        let mut settled = self.settled.lock().await;
+        if std::mem::replace(&mut *settled, true) {
+            return;
+        }
+        let Ok(workspaces) = self.factory.read(|s| self.quiet(s)).await else { return };
+        let data = self.places.data.clone();
+        let look = super::blocking(move || {
+            let mut found = Vec::new();
+            for at in workspaces {
+                match looks::settle(&data, &at) {
+                    Ok(Some(left)) => found.push((at.folder, left)),
+                    Ok(None) => tracing::info!("factory: whose the files of #{} are can't be told yet", at.task),
+                    Err(e) => tracing::warn!("factory: whose the files of #{} are: {}", at.task, e.message),
+                }
+            }
+            Ok(found)
+        });
+        if let Ok(found) = look.await {
+            for (at, left) in found {
+                self.set_left(&at, left);
+            }
+        }
     }
 
     async fn settle_cost(self: &Arc<Self>, name: &str, task: &AgentTask) -> IdeResult<()> {
@@ -2713,22 +2847,37 @@ impl Running {
     }
 
     /// What the person changed by hand in the project's own checkout, and in the workspaces where
-    /// no agent is writing now. Where no turn has ended since this host started, nobody can tell
-    /// whose a change is, and nothing is said.
-    async fn look_for_edits(&self) -> IdeResult<()> {
+    /// no agent is writing now. Where nobody can tell whose a change is, nothing is said.
+    pub(super) async fn look_for_edits(&self) -> IdeResult<()> {
         let state = self.factory.read(State::clone).await?;
         let root = self.places.root.clone();
         let before = state.edits.clone();
         let mut checkouts = vec![versions::Checkout { path: root, task: None, by_agents: BTreeSet::new() }];
-        for record in state.tasks.values().filter(|t| !matches!(t.card.state, TaskState::Done)) {
-            let Some(path) = record.workspace.path.as_ref().map(|p| p.0.clone()).filter(|p| p.is_dir()) else {
-                continue;
-            };
-            if let Some(by_agents) = self.left_in(&path).filter(|_| !self.is_written(record)) {
-                checkouts.push(versions::Checkout { path, task: Some(record.card.id), by_agents });
+        let quiet = self.quiet(&state).into_iter().filter_map(|w| Some((self.left_in(&w.folder)?, w)));
+        let quiet: Vec<_> = quiet.collect();
+        let data = self.places.data.clone();
+        let (found, more) = super::blocking(move || {
+            let mut more = Vec::new();
+            for (mut by_agents, at) in quiet {
+                let also = looks::also_by_agents(&data, &at, &by_agents)?;
+                by_agents.extend(also.iter().cloned());
+                more.push((at.folder.clone(), also));
+                checkouts.push(versions::Checkout { path: at.folder, task: Some(at.task), by_agents });
+            }
+            let found = versions::find_edits(&state, &checkouts)?;
+            for edit in &found {
+                if let Some(task) = edit.task {
+                    by_hand::add(&data, task, &edit.worktree.0, &edit.files.iter().cloned().collect())?;
+                }
+            }
+            Ok((found, more))
+        })
+        .await?;
+        for (folder, also) in more.into_iter().filter(|(_, also)| !also.is_empty()) {
+            if let Some(left) = self.left_in(&folder) {
+                self.set_left(&folder, left.into_iter().chain(also).collect());
             }
         }
-        let found = super::blocking(move || versions::find_edits(&state, &checkouts)).await?;
         let known = |f: &ide_factory::ManualEdit| {
             before.iter().any(|e| {
                 e.id == f.id && (&e.files, e.added, e.removed, e.at_ms) == (&f.files, f.added, f.removed, f.at_ms)
@@ -3044,10 +3193,15 @@ mod tests {
 
     impl Shop {
         async fn new() -> Self {
+            Self::heard_by(Box::new(|_| Arc::new(ide_core::NullSink))).await
+        }
+
+        /// `sink_for`: what the windows of its host hear.
+        async fn heard_by(sink_for: crate::SinkFactory) -> Self {
             let p = super::super::versions::tests::project();
             let base = p.dir.path().join("host");
             std::fs::create_dir_all(&base).unwrap();
-            let host = Host::new(crate::HostConfig::for_test(&base)).shared();
+            let host = Host::new(crate::HostConfig { sink_for, ..crate::HostConfig::for_test(&base) }).shared();
             let places =
                 Places { root: p.root.clone(), data: p.dir.path().join("data"), worktrees: p.worktrees.clone() };
             let paths = FactoryPaths { root: places.root.clone(), data: places.data.clone() };
@@ -3417,6 +3571,153 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_window_says_a_question_by_itself_and_hears_other_news() {
+        let heard: Arc<Mutex<Vec<String>>> = Arc::default();
+        let into = heard.clone();
+        let shop = Shop::heard_by(Box::new(move |_| {
+            let into = into.clone();
+            let sink: ide_core::SharedSink = Arc::new(move |event: IdeEvent| {
+                if let IdeEvent::Notify { title, .. } = event {
+                    into.lock().push(title);
+                }
+            });
+            sink
+        }))
+        .await;
+        let notify = async |title: &str, decision: Option<&str>, in_window| {
+            let (title, decision) = (title.to_owned(), decision.map(str::to_owned));
+            let kind = EffectKind::Notify { title, text: "Which clock counts?".into(), decision, in_window };
+            let outcome = erase(shop.running.perform(&Shop::effect(kind, 1, false))).await.unwrap();
+            assert_eq!(outcome, EffectOutcome::Done);
+        };
+        assert!(!shop.running.has_window());
+        shop._host.open_project("main", &shop.p.root).unwrap();
+        assert!(shop.running.has_window());
+        notify("Needs you", Some("d1"), true).await;
+        // As a record from before the flag has it.
+        notify("Needs you", Some("d2"), false).await;
+        notify("The Lead is not answering", None, true).await;
+        notify("Version 4", None, false).await;
+        let ours = ["Needs you", "The Lead is not answering", "Version 4"];
+        let said: Vec<String> = heard.lock().iter().filter(|t| ours.contains(&t.as_str())).cloned().collect();
+        assert_eq!(said, ["Version 4"]);
+        shop._host.close_project("main");
+        assert!(!shop.running.has_window());
+    }
+
+    #[test]
+    fn a_notice_from_before_the_flag_is_read() {
+        let (title, text) = ("Version 4".to_owned(), "It is ready".to_owned());
+        let now = EffectKind::Notify { title, text, decision: None, in_window: false };
+        let mut before = serde_json::to_value(&now).unwrap();
+        assert!(before.as_object_mut().unwrap().remove("inWindow").is_some());
+        assert_eq!(serde_json::from_value::<EffectKind>(before).unwrap(), now);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn what_the_person_saves_beside_an_agent_is_theirs_also_after_a_restart() {
+        use super::super::versions::tests::git_in;
+        let shop = Shop::new().await;
+        shop.running.settle().await;
+        let at = shop.p.worktrees.join("factory-1");
+        git_in(&shop.p.root, &["worktree", "add", "-q", "-b", "factory/1", at.to_str().unwrap(), "main"]);
+        let folder = at.clone();
+        let has = shop.running.factory.record(move |c| {
+            c.state.tasks.get_mut(&1).unwrap().workspace.path = Some(IpcPath(folder));
+            Ok(())
+        });
+        has.await.unwrap();
+        let mut seat = Seated::new("s1".into());
+        seat.status = AgentStatus::Running;
+        shop.running.seats.lock().insert(shop.builder.clone(), seat);
+        let theirs = async |running: &Arc<Running>| {
+            let running = running.clone();
+            let read = super::super::blocking(move || Ok(versions::by_hand(&running, 1)));
+            read.await.unwrap().into_iter().collect::<Vec<_>>()
+        };
+
+        // The Builder is at work and has changed one file; the person saves another.
+        std::fs::write(at.join("a.txt"), "two\n").unwrap();
+        std::fs::write(at.join("clock.ts"), "mine\n").unwrap();
+        shop.running.person_saved(&at.join("clock.ts")).await.unwrap();
+        assert_eq!(theirs(&shop.running).await, ["clock.ts"]);
+        assert!(!shop.running.knows_whose(&at), "no turn has ended there");
+        // One in the project's own folder belongs to no task.
+        std::fs::write(shop.p.root.join("own.txt"), "mine\n").unwrap();
+        shop.running.person_saved(&shop.p.root.join("own.txt")).await.unwrap();
+        assert_eq!(theirs(&shop.running).await, ["clock.ts"]);
+
+        // When the turn ends, only the Builder's file counts as an agent's.
+        let builder = shop.builder.clone();
+        shop.running.note_left(&at, &builder).await.unwrap();
+        assert!(shop.running.knows_whose(&at));
+        assert_eq!(shop.running.left_in(&at), Some(BTreeSet::from(["a.txt".to_owned()])));
+
+        // The host starts anew and knows nothing but what is written down.
+        let (factory, places) = (shop.running.factory.clone(), shop.running.places.clone());
+        shop.running.halt();
+        let again = Running::start(&shop._host, factory, places, "orders".into(), false);
+        again.settle().await;
+        assert_eq!(again.left_in(&at), Some(BTreeSet::from(["a.txt".to_owned()])));
+        assert_eq!(theirs(&again).await, ["clock.ts"]);
+        // An agent went on in it: it is not only the person's any more.
+        std::fs::write(at.join("clock.ts"), "mine and more\n").unwrap();
+        assert!(theirs(&again).await.is_empty());
+
+        // That turn never ends: the next host can't tell who wrote it.
+        again.note_began(&at, &builder).await.unwrap();
+        again.halt();
+        let (factory, places) = (again.factory.clone(), again.places.clone());
+        let last = Running::start(&shop._host, factory, places, "orders".into(), false);
+        last.settle().await;
+        assert!(!last.knows_whose(&at) && theirs(&last).await.is_empty());
+        last.note_left(&at, &builder).await.unwrap();
+        assert!(last.knows_whose(&at));
+        last.halt();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_commit_of_a_minute_ago_is_handed_over_too() {
+        use super::super::versions::tests::{commit, git_in};
+        let shop = Shop::new().await;
+        let root = &shop.p.root;
+        git_in(root, &["switch", "-q", "-c", "csv-export"]);
+        std::fs::write(root.join("export.ts"), "half\n").unwrap();
+        let known = commit(root, "Begin the export");
+        let own = ide_factory::OwnWork {
+            kind: ide_factory::OwnWorkKind::Branch,
+            label: "csv-export".into(),
+            branch: Some("csv-export".into()),
+            commit: Some(known),
+            commits: 1,
+            uncommitted: 0,
+            last_ms: None,
+            session: None,
+            agent: None,
+            pull_request: None,
+            url: None,
+            threads: 0,
+            author: None,
+            asks_review: false,
+        };
+        let has = shop.running.factory.record(move |c| {
+            c.state.tasks.get_mut(&2).unwrap().card.own = Some(own);
+            Ok(())
+        });
+        has.await.unwrap();
+        std::fs::write(root.join("export.ts"), "whole\n").unwrap();
+        let newest = commit(root, "Finish the export");
+        std::fs::write(root.join("notes.txt"), "open\n").unwrap();
+
+        // A task that is no work of theirs has nothing to read.
+        shop.running.look_before_hand_over(1).await.unwrap();
+        shop.running.look_before_hand_over(2).await.unwrap();
+        let now = shop.running.factory.read(|s| s.tasks[&2].card.own.clone().unwrap()).await.unwrap();
+        assert_eq!((now.commit, now.commits), (Some(newest), 2));
+        assert!(now.uncommitted > 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn what_can_never_work_is_not_tried_again() {
         use super::super::versions::tests::{commit, git_in};
         let shop = Shop::new().await;
@@ -3475,7 +3776,7 @@ mod tests {
 
         // The copy it is merged in has a commit that somebody made there.
         let copy = shop.p.worktrees.join(landing_folder(1));
-        git::detached(root, &copy, "main").unwrap();
+        git::detached(root, &copy, &git::head(root).unwrap()).unwrap();
         std::fs::write(copy.join("own.txt"), "mine\n").unwrap();
         commit(&copy, "My own fix");
         let why = refused(EffectKind::Integrate { candidate: letter() }, 1).await;

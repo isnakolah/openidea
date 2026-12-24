@@ -101,7 +101,8 @@ pub fn contents(dir: &Path, objects: &[&str]) -> IdeResult<Vec<Option<Vec<u8>>>>
         let end = out[at..].iter().position(|b| *b == b'\n').ok_or_else(broken)? + at;
         let head = String::from_utf8_lossy(&out[at..end]).into_owned();
         at = end + 1;
-        if head.ends_with(" missing") {
+        // A short name can mean two objects.
+        if head.ends_with(" missing") || head.ends_with(" ambiguous") {
             found.push(None);
             continue;
         }
@@ -394,6 +395,11 @@ pub fn counted(out: &str) -> Vec<(FileChange, bool)> {
 /// The folder of the repository `root` is in: "" at its top.
 pub fn project_folder(root: &Path) -> IdeResult<String> {
     Ok(text(root, &["rev-parse", "--show-prefix"])?.trim_end_matches('/').to_owned())
+}
+
+/// The project's folder `project` in the checkout at `top`. Joining "" would end the path with a `/`.
+pub fn in_checkout(top: &Path, project: &str) -> PathBuf {
+    if project.is_empty() { top.to_path_buf() } else { top.join(project) }
 }
 
 /// The checkout that has `branch` checked out.
