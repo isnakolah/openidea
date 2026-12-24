@@ -3,6 +3,7 @@
 //! where the copy began. What the person has open and not committed is never touched.
 
 use super::checks;
+use super::game::{Played, Playing};
 use super::resources::Places;
 use super::runner::Running;
 use super::{committer, confine, gate, git};
@@ -11,7 +12,9 @@ use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::engine::comments;
 use ide_factory::line::Start;
 use ide_factory::state::EffectOutcome;
-use ide_factory::{Candidate, Landing, OwnFiles, Proof, ProofKind, StartKind, State, TaskRecord, secrets};
+use ide_factory::{
+    Candidate, Landing, OwnFiles, Proof, ProofKind, StartKind, State, TaskCheck, TaskRecord, Unchecked, secrets,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -34,6 +37,8 @@ struct Found {
     suite: Option<(u32, u32)>,
     #[serde(default)]
     unsteady: Vec<String>,
+    #[serde(default)]
+    unchecked: Vec<Unchecked>,
 }
 
 /// How the project's own tests ended on a commit of the branch.
@@ -65,7 +70,7 @@ pub async fn integrate(
             let record = s.tasks.get(&task)?;
             let candidate = record.candidates.iter().find(|k| k.letter == letter)?.clone();
             // Checks with a test in the project are run again with it.
-            let tests = record.checks.iter().filter(|k| k.test.is_some()).count() as u32;
+            let tests: Vec<TaskCheck> = record.checks.iter().filter(|k| k.test.is_some()).cloned().collect();
             let made_in = record.workspace.path.as_ref().map(|p| p.0.clone());
             let (branch, own_files) = (s.delegation.branch.clone(), s.delegation.own_files);
             let not_secret = record.not_secret.clone();
@@ -87,6 +92,7 @@ pub async fn integrate(
             // The commit is kept as a version; a copy that runs without a build is not made.
             recovery_kept: false,
             unsteady: found.unsteady,
+            unchecked: found.unchecked,
         },
     };
 
@@ -149,7 +155,7 @@ pub async fn integrate(
     // about the merge that they don't.
     let project = stage.join(git_folder(&places.root).await?);
     let mut unsteady = Vec::new();
-    let mut again = false;
+    let mut played = Held::default();
     let plays = kind == super::game::kind().id;
     let (root, merged) = (places.root.clone(), project.clone());
     let line = super::blocking(move || Ok(suite_line(&root, &merged))).await?;
@@ -163,10 +169,12 @@ pub async fn integrate(
         None
     };
     if plays {
-        match play(running, &places, &project, (&stage, &head, &commit), cancel, &mut unsteady).await? {
-            Plays::Held => again = true,
-            Plays::NotHere => {}
-            Plays::Broke { reason, proof } => {
+        let at = At { stage: &stage, project: &project, before: &head, merged: &commit, candidate: &candidate.commit };
+        match play(&places, at, &branch, cancel, &mut unsteady).await? {
+            Plays::Held(held) => played = held,
+            Plays::NotNow(reason) => return Ok(EffectOutcome::Failed { reason }),
+            Plays::Broke { reason, log } => {
+                let proof = plays_log(running, log).await?;
                 return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false, files: vec![] });
             }
         }
@@ -186,7 +194,6 @@ pub async fn integrate(
     match merged.check(build.as_deref(), line.as_deref(), cancel, &mut unsteady).await? {
         Checked::Held(None) => {}
         Checked::Held(Some(now)) => {
-            again = true;
             suite = now.counts;
             tested = Some(now);
         }
@@ -216,11 +223,12 @@ pub async fn integrate(
         with_own_files(root, &copy.join(folder))
     })
     .await?;
+    let rechecked = played.rechecked(task, &tests, tested.is_some());
     if let Some(now) = tested {
         remember_suite(&places.data, &Suite { commit: commit.clone(), ..now });
     }
 
-    let found = Found { commit: commit.clone(), rechecked: if again { tests } else { 0 }, suite, unsteady };
+    let found = Found { commit: commit.clone(), rechecked, suite, unsteady, unchecked: played.told() };
     let (copy, target, saved) = (stage, branch.clone(), found.clone());
     super::blocking(move || {
         let text = serde_json::to_vec(&saved).map_err(|e| IdeError::internal(e.to_string()))?;
@@ -504,62 +512,264 @@ async fn log(running: &Arc<Running>, line: &str, commit: &str, ran: &checks::Ran
     })
 }
 
+/// What the play tests proved of the merged result.
+#[derive(Debug, Default, PartialEq)]
+struct Held {
+    /// Checks that held, as the play tests name them.
+    held: Vec<String>,
+    /// Checks that did not run: the play test, the check and why.
+    unchecked: Vec<(String, String, String)>,
+}
+
+impl Held {
+    /// How many of the task's checks ran again: with the project's own tests (`suite`) all of them, else
+    /// those a play test proved. One that did not run counts for nothing.
+    fn rechecked(&self, task: u32, checks: &[TaskCheck], suite: bool) -> u32 {
+        let named = |check: &TaskCheck, said: &str| super::game::names(check, task, said);
+        let ran = |k: &&TaskCheck| {
+            !self.unchecked.iter().any(|(_, said, _)| named(k, said))
+                && (suite || self.held.iter().any(|said| named(k, said)))
+        };
+        checks.iter().filter(ran).count() as u32
+    }
+
+    fn told(self) -> Vec<Unchecked> {
+        let told = |(test, check, why): (String, String, String)| Unchecked { what: format!("{test}: {check}"), why };
+        self.unchecked.into_iter().map(told).collect()
+    }
+}
+
+#[derive(Debug, PartialEq)]
 enum Plays {
-    Held,
-    /// This computer can't run the game.
-    NotHere,
+    /// Nothing speaks against the candidate.
+    Held(Held),
+    /// Nothing can be said about it now, and that is not its fault: tried again later.
+    NotNow(String),
     Broke {
         reason: String,
-        proof: Proof,
+        log: String,
     },
 }
 
-/// Plays all of the game's play tests on the merged result. One that fails is played once more, and
-/// then on what was there before: only what this candidate broke is its fault.
+/// The copy a merge is made in, and the commits it is played at.
+#[derive(Clone, Copy)]
+struct At<'a> {
+    stage: &'a Path,
+    project: &'a Path,
+    before: &'a str,
+    merged: &'a str,
+    candidate: &'a str,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Which {
+    Merged,
+    /// The branch without this candidate.
+    Before,
+    /// The candidate by itself.
+    Candidate,
+}
+
+/// Runs of the play tests, of those named in `only` or all.
+trait Player: Send {
+    fn play(&mut self, which: Which, only: Option<Vec<String>>) -> impl Future<Output = IdeResult<Playing>> + Send;
+}
+
+/// Plays in the copy a merge is made in, which it moves to what is asked for.
+struct Stage<'a> {
+    places: &'a Places,
+    at: At<'a>,
+    now: Which,
+    cancel: &'a CancellationToken,
+}
+
+impl Stage<'_> {
+    async fn go(&mut self, to: Which) -> IdeResult<()> {
+        if self.now == to {
+            return Ok(());
+        }
+        let commit = match to {
+            Which::Merged => self.at.merged,
+            Which::Before => self.at.before,
+            Which::Candidate => self.at.candidate,
+        };
+        let (places, copy, commit) = (self.places.clone(), self.at.stage.to_path_buf(), commit.to_owned());
+        super::blocking(move || renew(&places, &copy, &commit)).await?;
+        self.now = to;
+        Ok(())
+    }
+}
+
+impl Player for Stage<'_> {
+    async fn play(&mut self, which: Which, only: Option<Vec<String>>) -> IdeResult<Playing> {
+        self.go(which).await?;
+        super::game::play_suite(self.at.project, only.as_deref(), self.cancel).await
+    }
+}
+
+/// Plays all of the game's play tests on the merged result, and leaves the copy at it.
 async fn play(
-    running: &Arc<Running>,
     places: &Places,
-    project: &Path,
-    (stage, before, merged): (&Path, &str, &str),
+    at: At<'_>,
+    branch: &str,
     cancel: &CancellationToken,
     unsteady: &mut Vec<String>,
 ) -> IdeResult<Plays> {
-    let failed = |played: &[super::game::Played]| -> Vec<(String, String)> {
-        played.iter().filter_map(|p| Some((p.name.clone(), p.wrong.clone()?))).collect()
-    };
-    let Some(first) = super::game::play_suite(project, None, cancel).await? else { return Ok(Plays::NotHere) };
-    let mut wrong = failed(&first);
-    if wrong.is_empty() {
-        return Ok(Plays::Held);
+    let mut stage = Stage { places, at, now: Which::Merged, cancel };
+    let ended = weigh(branch, unsteady, &mut stage).await;
+    stage.go(Which::Merged).await?;
+    ended
+}
+
+/// What the play tests say about a candidate. One that fails is played once more, and then on what was
+/// there before: only what this candidate broke is its fault. One that could not run proves nothing: it
+/// is told, and it is the candidate's fault when it ran before the merge.
+async fn weigh(branch: &str, unsteady: &mut Vec<String>, player: &mut impl Player) -> IdeResult<Plays> {
+    let not_here = |why: String| Ok(Plays::NotNow(format!("the game's play tests could not be run here: {why}")));
+    let mut first = player.play(Which::Merged, None).await?;
+    if matches!(first, Playing::Broken(_)) {
+        let second = player.play(Which::Merged, None).await?;
+        if matches!(second, Playing::Ran(_)) {
+            unsteady.push("The game".into());
+            first = second;
+        }
     }
-    let names = |wrong: &[(String, String)]| wrong.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>();
-    let Some(second) = super::game::play_suite(project, Some(&names(&wrong)), cancel).await? else {
-        return Ok(Plays::NotHere);
+    let mut tests = match first {
+        Playing::Ran(tests) => tests,
+        Playing::NoRunner(why) => return not_here(why),
+        Playing::NoGame => {
+            return Ok(match player.play(Which::Before, Some(Vec::new())).await? {
+                Playing::NoGame => Plays::Held(Held::default()),
+                _ => {
+                    let reason = "the game is gone with it: there is no project.godot any more".to_owned();
+                    Plays::Broke { log: reason.clone(), reason }
+                }
+            });
+        }
+        Playing::Broken(why) => {
+            return match player.play(Which::Before, None).await? {
+                Playing::NoRunner(why) => not_here(why),
+                Playing::Broken(before) => Ok(Plays::NotNow(format!(
+                    "the game on {branch} does not run by itself ({}), so nothing can be merged into it. The task is not \
+                     the cause",
+                    line(&before)
+                ))),
+                Playing::Ran(_) | Playing::NoGame => {
+                    Ok(Plays::Broke { reason: format!("the game does not run with it ({})", line(&why)), log: why })
+                }
+            };
+        }
     };
-    let still = failed(&second);
-    let (keep, passed): (Vec<_>, Vec<_>) =
-        wrong.into_iter().partition(|(name, _)| still.iter().any(|(n, _)| n == name));
-    unsteady.extend(passed.into_iter().map(|(name, _)| name));
-    wrong = keep;
-    if wrong.is_empty() {
-        return Ok(Plays::Held);
+
+    let failed: Vec<String> = tests.iter().filter(|t| t.wrong.is_some()).map(|t| t.name.clone()).collect();
+    if !failed.is_empty() {
+        match player.play(Which::Merged, Some(failed)).await? {
+            Playing::Ran(again) => {
+                for second in again {
+                    let Some(test) = tests.iter_mut().find(|t| t.name == second.name) else { continue };
+                    // Only what ran again and held has passed.
+                    let passed = test.wrong.as_ref().is_some_and(|(check, _)| second.held.contains(check));
+                    if passed && second.wrong.is_none() {
+                        unsteady.push(second.name.clone());
+                        *test = second;
+                    }
+                }
+            }
+            Playing::NoRunner(why) => return not_here(why),
+            Playing::Broken(_) | Playing::NoGame => {}
+        }
     }
-    let at = |commit: &str| {
-        let (places, copy, commit) = (places.clone(), stage.to_path_buf(), commit.to_owned());
-        super::blocking(move || renew(&places, &copy, &commit))
+    let mut wrong: Vec<(String, String, String)> = Vec::new();
+    for test in &tests {
+        wrong.extend(test.wrong.iter().map(|(check, why)| (test.name.clone(), check.clone(), why.clone())));
+    }
+
+    let mut held = Held::default();
+    for test in &tests {
+        held.held.extend(test.held.iter().cloned());
+        held.unchecked
+            .extend(test.unchecked.iter().map(|(check, why)| (test.name.clone(), check.clone(), why.clone())));
+    }
+    let asked: Vec<String> = wrong.iter().chain(&held.unchecked).map(|(name, ..)| name.clone()).collect();
+    if asked.is_empty() {
+        return Ok(Plays::Held(held));
+    }
+    let broke = |wrong: &[(String, String, String)]| {
+        wrong.first().map(|(name, check, why)| Plays::Broke {
+            reason: format!("“{name}” does not hold any more ({check}: {why}){}", more(wrong.len())),
+            log: listed(wrong),
+        })
     };
-    at(before).await?;
-    let old = super::game::play_suite(project, Some(&names(&wrong)), cancel).await;
-    at(merged).await?;
-    let old = failed(&old?.unwrap_or_default());
-    wrong.retain(|(name, _)| !old.iter().any(|(n, _)| n == name));
-    if wrong.is_empty() {
-        return Ok(Plays::Held);
+    let mut ran_before: Vec<Played> = Vec::new();
+    // What fails now while the game did not run before.
+    let mut unclear = Vec::new();
+    match player.play(Which::Before, Some(asked)).await? {
+        Playing::Ran(before) => {
+            wrong.retain(|(name, ..)| !before.iter().any(|t| t.name == *name && t.wrong.is_some()));
+            ran_before = before;
+        }
+        Playing::NoRunner(why) => return not_here(why),
+        Playing::Broken(_) => unclear = std::mem::take(&mut wrong),
+        Playing::NoGame => {}
     }
-    let text = wrong.iter().map(|(name, why)| format!("{name}\n{why}\n")).collect::<Vec<_>>().join("\n");
+    if let Some(broke) = broke(&wrong) {
+        return Ok(broke);
+    }
+
+    // What the branch can't tell, the candidate by itself may: its own checks ran there, if anywhere.
+    let mut lost = held_there(&held.unchecked, &ran_before);
+    let new: Vec<String> = held
+        .unchecked
+        .iter()
+        .chain(&unclear)
+        .filter(|(name, ..)| !ran_before.iter().any(|t| t.name == *name))
+        .map(|(name, ..)| name.clone())
+        .collect();
+    if lost.is_empty()
+        && !new.is_empty()
+        && let Playing::Ran(alone) = player.play(Which::Candidate, Some(new)).await?
+    {
+        if let Some(broke) = broke(&held_there(&unclear, &alone)) {
+            return Ok(broke);
+        }
+        lost = held_there(&held.unchecked, &alone);
+    }
+    if let Some((name, check, why)) = lost.first() {
+        let why = why.trim_end_matches('.');
+        let reason = format!("“{name}: {check}” ran before and can't be checked any more ({why}){}", more(lost.len()));
+        return Ok(Plays::Broke { reason, log: listed(&lost) });
+    }
+    // Who repairs the game is not blamed for what nobody could see before; it is told.
+    held.unchecked.extend(unclear.into_iter().map(|(name, check, why)| {
+        let why = format!("The game did not run before, so nobody can tell since when it fails ({why})");
+        (name, check, why)
+    }));
+    Ok(Plays::Held(held))
+}
+
+fn listed(checks: &[(String, String, String)]) -> String {
+    checks.iter().map(|(name, check, why)| format!("{name}\n{check}: {why}\n")).collect::<Vec<_>>().join("\n")
+}
+
+fn more(all: usize) -> String {
+    if all > 1 { format!(", and {} more", all - 1) } else { String::new() }
+}
+
+/// The first line of an error: the log has the rest.
+fn line(text: &str) -> &str {
+    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().trim_end_matches(['.', ':'])
+}
+
+/// Those of `checks` that held `there`.
+fn held_there(checks: &[(String, String, String)], there: &[Played]) -> Vec<(String, String, String)> {
+    let held = |name: &str, check: &str| there.iter().any(|t| t.name == name && t.held.iter().any(|c| c == check));
+    checks.iter().filter(|(name, check, _)| held(name, check)).cloned().collect()
+}
+
+async fn plays_log(running: &Arc<Running>, text: String) -> IdeResult<Proof> {
     let bytes = text.len() as f64;
     let digest = running.factory.keep_proof(text.into_bytes(), "text/plain").await?;
-    let proof = Proof {
+    Ok(Proof {
         digest,
         kind: ProofKind::Log,
         title: "Play tests on the merged result".into(),
@@ -567,10 +777,7 @@ async fn play(
         moment_ms: None,
         bytes,
         available: true,
-    };
-    let (name, why) = &wrong[0];
-    let more = if wrong.len() > 1 { format!(", and {} more", wrong.len() - 1) } else { String::new() };
-    Ok(Plays::Broke { reason: format!("“{name}” does not hold any more ({why}){more}"), proof })
+    })
 }
 
 /// Whether tests that passed before fail now. Without counts only a red suite over a green one
@@ -1023,6 +1230,158 @@ mod tests {
         assert!(!worse(&suite(false, Some((40, 42))), &suite(false, Some((41, 43)))));
         assert!(worse(&suite(false, Some((40, 42))), &suite(false, Some((39, 42)))));
         assert!(!worse(&suite(false, None), &suite(false, None)));
+    }
+
+    /// What each run of the play tests gives, in the order they are asked for.
+    struct Script(std::vec::IntoIter<(Which, Playing)>);
+
+    impl Player for Script {
+        async fn play(&mut self, which: Which, _: Option<Vec<String>>) -> IdeResult<Playing> {
+            let (expected, gives) = self.0.next().unwrap_or_else(|| panic!("nobody expected a run of {which:?}"));
+            assert_eq!(which, expected);
+            Ok(gives)
+        }
+    }
+
+    async fn weighed(runs: Vec<(Which, Playing)>) -> (Plays, Vec<String>) {
+        let (mut script, mut unsteady) = (Script(runs.into_iter()), Vec::new());
+        let ended = weigh("main", &mut unsteady, &mut script).await.unwrap();
+        assert!(script.0.next().is_none(), "fewer runs than expected");
+        (ended, unsteady)
+    }
+
+    const NO_PICTURE: &str = "There is no picture to compare with yet.";
+
+    fn held(name: &str, check: &str) -> Played {
+        Played { name: name.into(), held: vec![check.into()], ..Played::default() }
+    }
+
+    fn failed(name: &str, why: &str) -> Played {
+        Played { name: name.into(), wrong: Some(("score".into(), why.into())), ..Played::default() }
+    }
+
+    fn unchecked(name: &str, check: &str) -> Played {
+        Played { name: name.into(), unchecked: vec![(check.into(), NO_PICTURE.into())], ..Played::default() }
+    }
+
+    fn task_check(id: &str) -> TaskCheck {
+        TaskCheck {
+            id: id.into(),
+            text: format!("What {id} asks for"),
+            state: ide_factory::CheckState::Passed,
+            note: None,
+            expected: None,
+            candidate: None,
+            proof: Vec::new(),
+            from_comment: false,
+            test: Some("playtests/coins.play.json".into()),
+            untested: None,
+            cause: None,
+            by: None,
+            at_ms: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_play_test_check_that_did_not_run_is_told_and_never_counted() {
+        use Playing::Ran;
+        use Which::{Before, Candidate, Merged};
+        let mut both = held("Coins", "#3 c1");
+        both.unchecked = unchecked("", "#3 c2").unchecked;
+        // Neither the branch nor the candidate could check it here.
+        let runs = vec![(Merged, Ran(vec![both.clone()])), (Before, Ran(vec![])), (Candidate, Ran(vec![both.clone()]))];
+        let (Plays::Held(found), _) = weighed(runs).await else { panic!("nobody broke anything") };
+        let checks = ["c1", "c2", "c3"].map(task_check);
+        assert_eq!(found.rechecked(3, &checks, false), 1, "c2 did not run, and nothing plays c3");
+        assert_eq!(found.rechecked(3, &checks, true), 2, "the project's own tests ran as well");
+        assert_eq!(found.told(), [Unchecked { what: "Coins: #3 c2".into(), why: NO_PICTURE.into() }]);
+        assert_eq!(Held::default().rechecked(3, &checks, false), 0);
+    }
+
+    #[tokio::test]
+    async fn a_check_that_ran_before_the_merge_and_can_not_run_after_it_goes_back() {
+        use Playing::Ran;
+        use Which::{Before, Candidate, Merged};
+        let gone = || (Merged, Ran(vec![unchecked("Coins", "glow")]));
+        let on_the_branch = vec![gone(), (Before, Ran(vec![held("Coins", "glow")]))];
+        let came_with_it = vec![gone(), (Before, Ran(vec![])), (Candidate, Ran(vec![held("Coins", "glow")]))];
+        for runs in [on_the_branch, came_with_it] {
+            let (Plays::Broke { reason, .. }, _) = weighed(runs).await else { panic!("the check is lost") };
+            assert_eq!(
+                reason,
+                "“Coins: glow” ran before and can't be checked any more (There is no picture to compare with yet)"
+            );
+        }
+        let never = vec![gone(), (Before, Ran(vec![unchecked("Coins", "glow")]))];
+        assert!(matches!(weighed(never).await.0, Plays::Held(held) if held.unchecked.len() == 1));
+    }
+
+    #[tokio::test]
+    async fn a_game_this_computer_can_not_run_waits() {
+        use Which::{Before, Merged};
+        let no = || Playing::NoRunner("Godot was not found".into());
+        let (Plays::NotNow(reason), _) = weighed(vec![(Merged, no())]).await else { panic!("nothing was played") };
+        assert_eq!(reason, "the game's play tests could not be run here: Godot was not found");
+
+        let broken = || Playing::Broken("The game's C# doesn't build:\nMain.cs(1,1): error".into());
+        let runs = vec![(Merged, broken()), (Merged, broken()), (Before, broken())];
+        let (Plays::NotNow(reason), _) = weighed(runs).await else { panic!("the branch is broken") };
+        assert_eq!(
+            reason,
+            "the game on main does not run by itself (The game's C# doesn't build), so nothing can be merged into it. The \
+             task is not the cause"
+        );
+        let runs = vec![(Merged, broken()), (Merged, broken()), (Before, Playing::Ran(vec![]))];
+        let (Plays::Broke { reason, log }, _) = weighed(runs).await else { panic!("it broke the game") };
+        assert_eq!(reason, "the game does not run with it (The game's C# doesn't build)");
+        assert!(log.contains("Main.cs(1,1)"));
+
+        // The first tasks of a game may come before there is one.
+        let runs = vec![(Merged, Playing::NoGame), (Before, Playing::NoGame)];
+        assert_eq!(weighed(runs).await.0, Plays::Held(Held::default()));
+        let runs = vec![(Merged, Playing::NoGame), (Before, Playing::Ran(vec![]))];
+        assert!(matches!(weighed(runs).await.0, Plays::Broke { .. }));
+    }
+
+    #[tokio::test]
+    async fn only_a_play_test_the_candidate_broke_speaks_against_it() {
+        use Playing::Ran;
+        use Which::{Before, Candidate, Merged};
+        let now = || Ran(vec![failed("Coins", "12, expected 30"), held("Jump", "height")]);
+        let bad = |why: &str| Ran(vec![failed("Coins", why)]);
+        let runs = vec![(Merged, now()), (Merged, bad("12")), (Before, Ran(vec![held("Coins", "score")]))];
+        let (Plays::Broke { reason, .. }, _) = weighed(runs).await else { panic!("it worked before") };
+        assert_eq!(reason, "“Coins” does not hold any more (score: 12, expected 30)");
+
+        let runs = vec![(Merged, now()), (Merged, bad("12")), (Before, bad("12"))];
+        assert!(matches!(weighed(runs).await.0, Plays::Held(held) if held.unchecked.is_empty()));
+        let (ended, unsteady) = weighed(vec![(Merged, now()), (Merged, Ran(vec![held("Coins", "score")]))]).await;
+        assert!(matches!(ended, Plays::Held(_)));
+        assert_eq!(unsteady, ["Coins"]);
+
+        // A second run that could not check it says nothing for it.
+        let runs = vec![
+            (Merged, now()),
+            (Merged, Ran(vec![unchecked("Coins", "score")])),
+            (Before, Ran(vec![held("Coins", "score")])),
+        ];
+        let (ended, unsteady) = weighed(runs).await;
+        assert!(matches!(ended, Plays::Broke { .. }) && unsteady.is_empty());
+
+        // It makes a game run that did not: what it did not break itself is told, not held against it.
+        let repaired = |alone| {
+            vec![(Merged, now()), (Merged, bad("12")), (Before, Playing::Broken("No".into())), (Candidate, Ran(alone))]
+        };
+        assert!(matches!(weighed(repaired(vec![held("Coins", "score")])).await.0, Plays::Broke { .. }));
+        let runs = repaired(vec![failed("Coins", "12, expected 30")]);
+        let (Plays::Held(held), _) = weighed(runs).await else { panic!("it repaired the game") };
+        assert_eq!(
+            held.told(),
+            [Unchecked {
+                what: "Coins: score".into(),
+                why: "The game did not run before, so nobody can tell since when it fails (12, expected 30)".into()
+            }]
+        );
     }
 
     #[test]

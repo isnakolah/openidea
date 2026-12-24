@@ -879,6 +879,7 @@ pub(super) mod tests {
             suite_passed: None,
             suite_total: None,
             unsteady: vec![],
+            unchecked: vec![],
             recovery_kept: true,
         });
         commit

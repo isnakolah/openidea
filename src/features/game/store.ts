@@ -7,6 +7,7 @@ import { isRemoteWindow } from "@/platform/remote";
 import { maybeEditorService, type EditorInput } from "@/workbench/contributions";
 import {
   isGameFile,
+  keptText,
   keyInput,
   outputText,
   stepsOf,
@@ -322,17 +323,6 @@ async function press(value: unknown): Promise<string> {
     // oxlint-enable no-await-in-loop
   }
   return "Done. Look at the result with game_screenshot.";
-}
-
-/** What `game_run` answers about the state the new version took over. */
-function keptText(kept: Kept | null): string {
-  if (!kept) return "The game is running in the Game tab.";
-  const lost = [...kept.missing, ...kept.lost];
-  return [
-    `The new version is running in the Game tab and goes on where the last one was (${kept.restored} nodes).`,
-    ...(lost.length ? [`Started again: ${lost.join(", ")}.`] : []),
-    "Tweens, sounds and random numbers always start again.",
-  ].join(" ");
 }
 
 /** One of Claude's game tools; answers text, or JSON with the picture. */
