@@ -1979,6 +1979,26 @@ ipc! {
         tools: Vec<String>,
     }
 }
+ipc! {
+    /// A role whose model this account is not allowed to use, as a start of it has shown.
+    struct ModelTrouble {
+        role: Role,
+        /// As the team names it.
+        model: String,
+        /// What the role works on meanwhile; `None` when it has no other model, and it waits for one.
+        instead: Option<String>,
+        #[specta(type = Num)]
+        since_ms: f64,
+    }
+}
+ipc! {
+    /// `Family`: the newest of the same family there is. `Fallback`: the role's own next model.
+    enum ModelPickReason { Family, Fallback, Newest }
+}
+ipc! {
+    /// A role of a new team that got another model because the account does not have the usual one.
+    struct ModelPick { role: Role, wanted: String, model: String, why: ModelPickReason }
+}
 ipc! { enum StageState { Done, Now, Later } }
 ipc! { struct Stage { id: String, title: String, state: StageState } }
 
@@ -2088,6 +2108,9 @@ ipc! {
         /// Nothing is finished and nothing left the project yet.
         #[serde(default)]
         start_can_be_undone: bool,
+        /// Roles whose model the account does not allow, in the team's order.
+        #[serde(default)]
+        model_trouble: Vec<ModelTrouble>,
     }
 }
 ipc! {
@@ -2498,6 +2521,9 @@ ipc! {
         #[serde(default)]
         #[specta(type = Option<Num>)]
         share: Option<f64>,
+        /// Roles that got another model than usual, as far as the account's models are known.
+        #[serde(default)]
+        model_picks: Vec<ModelPick>,
     }
 }
 
@@ -3125,6 +3151,14 @@ pub enum FactoryAction {
         text: String,
         about: Option<TalkAbout>,
         proof: Vec<Proof>,
+    },
+    /// The person asks the Lead `message` once more: it could not answer, or said nothing for a while.
+    AskAgain {
+        message: String,
+    },
+    /// The person ends the Lead's turn on `message`, or takes it back while it waits.
+    StopAnswer {
+        message: String,
     },
     /// The person wants the overview of a task in other words: `text`, `tone` or both.
     OverviewAsk {

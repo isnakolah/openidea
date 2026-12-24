@@ -427,7 +427,8 @@ fn ask_lead(c: &mut Change<'_>, task: u32, text: &str) -> Option<String> {
     if c.state.tasks.get(&task).is_none_or(TaskRecord::is_mirror) {
         return None;
     }
-    Some(talk::tell_lead(c, Some(task), text))
+    // The person waits for it before their comment goes out.
+    Some(if c.is_person() { talk::wish(c, Some(task), text) } else { talk::tell_lead(c, Some(task), text) })
 }
 
 /// The person's words wait under `comment`, and the Lead reads them against the work.

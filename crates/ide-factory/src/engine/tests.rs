@@ -4463,6 +4463,89 @@ fn a_silent_lead_is_started_again_at_once() {
     assert!(woken(&w), "on the same model too");
 }
 
+fn refuse(w: &mut World, member: &str, model: &str) -> bool {
+    w.change(&Actor::Host, None, |c| Ok(team::model_refused(c, member, model, false))).unwrap()
+}
+
+fn needs_a_model(w: &World) -> usize {
+    let told =
+        |k: &EffectKind| matches!(k, EffectKind::Notify { title, .. } if title == "The team needs another model");
+    w.effects.iter().filter(|e| told(&e.kind)).count()
+}
+
+#[test]
+fn a_model_the_account_does_not_allow_gives_way_to_the_next_one_of_the_role() {
+    let mut w = World::new(2, 1);
+    let model = |w: &World, name: &str| w.state.member(name).unwrap().model.clone().unwrap();
+    assert!(refuse(&mut w, "Builder-1", "claude-opus-5-6"));
+    assert_eq!(
+        (model(&w, "Builder-1"), model(&w, "Builder-2")),
+        ("claude-sonnet-5-6".into(), "claude-sonnet-5-6".into())
+    );
+    assert_eq!(w.state.member("Builder-2").unwrap().usual_model.as_deref(), Some("claude-opus-5-6"));
+    assert_eq!(model(&w, "Lead"), "claude-fable-5-2");
+    let trouble = team::model_trouble(&w.state);
+    assert_eq!(trouble.iter().map(|t| t.role).collect::<Vec<_>>(), [Role::Lead, Role::Builder]);
+    assert_eq!(trouble[1].instead.as_deref(), Some("claude-sonnet-5-6"));
+    assert_eq!(needs_a_model(&w), 0, "nobody has to do anything");
+    let again = FactoryAction::SetModel {
+        member: "Builder-1".into(),
+        model: "claude-opus-5-6".into(),
+        effort: None,
+        reason: "Hard".into(),
+    };
+    assert!(w.by("Lead", again).is_err(), "the Lead does not choose it either");
+}
+
+#[test]
+fn a_team_without_a_model_waits_and_the_person_hears_of_it_once() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    let start = w.take(|k| matches!(k, EffectKind::StartWork { .. })).unwrap();
+    assert!(refuse(&mut w, "Builder-1", "claude-opus-5-6"));
+    assert!(!refuse(&mut w, "Builder-1", "claude-sonnet-5-6"));
+    let next = w.add(new_task("Sign out"));
+    w.end(&start, EffectOutcome::Failed { reason: "Waits for another model".into() });
+    refuse(&mut w, "Builder-1", "claude-sonnet-5-6");
+    assert_eq!(needs_a_model(&w), 1);
+    assert_eq!(w.state.waiting().count(), 0, "the task asks nothing of its own");
+    assert_eq!(w.is(id), TaskState::Building);
+    assert_eq!(w.is(next), TaskState::Planned);
+    let starts = |w: &World| w.effects.iter().filter(|e| matches!(e.kind, EffectKind::StartWork { .. })).count();
+    w.tick(LEASE_MS + 1.0);
+    assert_eq!(starts(&w), 0, "nothing is tried while there is no model");
+
+    let mut team = w.state.team.clone();
+    team.iter_mut().find(|r| r.role == Role::Builder).unwrap().model = Some("claude-opus-5-5".into());
+    w.you(FactoryAction::SetTeam { team }).unwrap();
+    assert_eq!(w.state.member("Builder-1").unwrap().model.as_deref(), Some("claude-opus-5-5"));
+    assert_eq!(starts(&w), 1, "it goes on by itself");
+    assert!(!w.state.book.trouble.contains_key(&id));
+}
+
+#[test]
+fn a_lead_without_a_model_answers_again_when_its_model_is_allowed() {
+    let mut w = World::new(1, 1);
+    assert!(refuse(&mut w, "Lead", "claude-opus-5-6"));
+    assert!(refuse(&mut w, "Lead", "claude-fable-5-2"));
+    assert!(!refuse(&mut w, "Lead", "claude-sonnet-5-6"));
+    assert_eq!(w.state.member("Lead").unwrap().state, MemberState::NotAnswering);
+    assert_eq!(needs_a_model(&w), 1);
+    let notices = w.effects.iter().filter(|e| matches!(e.kind, EffectKind::Notify { .. })).count();
+    assert_eq!(notices, 1, "and not also that the Lead is silent");
+    let lead = team::model_trouble(&w.state).into_iter().find(|t| t.role == Role::Lead).unwrap();
+    assert_eq!((lead.model.as_str(), lead.instead), ("claude-opus-5-6", None));
+
+    w.effects.clear();
+    w.change(&Actor::Host, None, |c| {
+        team::models_allowed(c, "claude", &["claude-opus-5-6".into()]);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(w.state.member("Lead").unwrap().model.as_deref(), Some("claude-opus-5-6"));
+    assert!(w.effects.iter().any(|e| matches!(&e.kind, EffectKind::Wake { member, .. } if member == "Lead")));
+}
+
 #[test]
 fn a_message_from_an_earlier_version_still_opens() {
     let mut w = World::new(1, 1);
@@ -4473,4 +4556,203 @@ fn a_message_from_an_earlier_version_still_opens() {
     }
     let old: Message = serde_json::from_value(json).unwrap();
     assert!(old.about.is_none() && old.passed.is_empty() && old.through.is_none());
+}
+
+// ---------------------------------------------------------------------------------------------
+// The person's words come first
+
+fn woken(w: &World, member: &str) -> Vec<Vec<String>> {
+    let of = |e: &Effect| match &e.kind {
+        EffectKind::Wake { member: m, deliveries } if m == member => Some(deliveries.clone()),
+        _ => None,
+    };
+    w.effects.iter().filter_map(of).collect()
+}
+
+/// The person's last message, with its request to the Lead.
+fn asked(w: &World) -> (Message, Delivery) {
+    let m = w.state.messages.iter().rev().find(|m| m.author == "You").unwrap().clone();
+    let d = m.deliveries.iter().find(|d| d.member.as_deref() == Some("Lead")).unwrap().clone();
+    (m, d)
+}
+
+fn notice(w: &mut World, text: &str) -> String {
+    w.change(&Actor::Host, None, |c| {
+        let id = talk::tell_lead(c, None, text);
+        Ok(c.state.message(&id).unwrap().deliveries[0].id.clone())
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_paused_factory_answers_the_person_and_nobody_starts() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    let next = w.add(new_task("Search"));
+    w.start_all();
+    w.you(FactoryAction::Pause { reason: None }).unwrap();
+    w.effects.clear();
+    let in_health = {
+        let FactoryAction::AskLead { about, .. } = to_lead("", Some(id), None) else { unreachable!() };
+        let about = about.map(|a| TalkAbout { place: Some(TalkPlace::Health), ..a });
+        FactoryAction::AskLead { text: "Why does this come back?".into(), about, proof: vec![] }
+    };
+    let in_task = FactoryAction::AskInTask { task: id, text: "How far is it?".into(), about: None, proof: vec![] };
+    for ask in [to_lead("What is left?", None, None), in_task, in_health] {
+        w.effects.clear();
+        w.you(ask).unwrap();
+        let (message, delivery) = asked(&w);
+        assert_eq!(woken(&w, "Lead"), [vec![delivery.id.clone()]]);
+        assert_eq!(w.effects.len(), 1, "nobody else is started: {:?}", w.effects);
+        w.by("Lead", FactoryAction::PickUp { delivery: delivery.id }).unwrap();
+        let answer = FactoryAction::Post {
+            task: message.task,
+            text: "One task is left.".into(),
+            reply_to: Some(message.id.clone()),
+            proof: vec![],
+            pin: None,
+        };
+        w.by("Lead", answer).unwrap();
+        assert_eq!(w.state.message(&message.id).unwrap().deliveries[0].state, DeliveryState::Answered);
+    }
+    // What would move work is refused in the same words, whatever it is.
+    let set_aside = FactoryAction::SetAside { task: next, reason: "Later".into() };
+    for held in [
+        FactoryAction::AddTask { task: new_task("Bills") },
+        FactoryAction::Assign { task: next, member: "Builder-1".into() },
+        FactoryAction::Restart { task: id },
+        set_aside.clone(),
+    ] {
+        assert_eq!(w.by("Lead", held).unwrap_err().message, policy::PAUSED);
+    }
+    assert!(!w.task(next).is_aside());
+    w.you(FactoryAction::Resume).unwrap();
+    w.by("Lead", set_aside).unwrap();
+}
+
+#[test]
+fn a_message_nobody_picked_up_is_asked_again_while_paused() {
+    let mut w = World::new(1, 1);
+    w.you(FactoryAction::Pause { reason: None }).unwrap();
+    w.you(to_lead("How far?", None, None)).unwrap();
+    w.effects.clear();
+    w.tick(PICKUP_MS + 1.0);
+    assert_eq!(woken(&w, "Lead"), [vec![asked(&w).1.id]]);
+}
+
+#[test]
+fn what_the_factory_tells_the_lead_waits_for_the_person_and_for_the_resume() {
+    let mut w = World::new(1, 1);
+    w.you(to_lead("How far?", None, None)).unwrap();
+    let person = asked(&w).1.id;
+    let first = notice(&mut w, "Look at the board.");
+    assert_eq!(woken(&w, "Lead"), [vec![person.clone()]], "the notice has no turn of its own yet");
+    w.by("Lead", FactoryAction::PickUp { delivery: person.clone() }).unwrap();
+    assert_eq!(woken(&w, "Lead"), [vec![person], vec![first.clone()]], "it comes right after");
+
+    // One the host had already queued is taken back, and comes after the person's as well.
+    w.by("Lead", FactoryAction::PickUp { delivery: first.clone() }).unwrap();
+    w.effects.clear();
+    w.you(to_lead("And the menu?", None, None)).unwrap();
+    let back = first.clone();
+    w.change(&Actor::Host, None, |c| {
+        hold_back(c, &[back]);
+        Ok(())
+    })
+    .unwrap();
+    let person = asked(&w).1.id;
+    assert_eq!(woken(&w, "Lead"), [vec![person.clone()]]);
+    w.by("Lead", FactoryAction::PickUp { delivery: person }).unwrap();
+    assert_eq!(woken(&w, "Lead").last().unwrap(), &vec![first]);
+
+    // During a pause nothing of it goes out; afterwards all of it does.
+    w.you(FactoryAction::Pause { reason: None }).unwrap();
+    w.effects.clear();
+    let second = notice(&mut w, "Look once more.");
+    w.tick(PICKUP_MS + 1.0);
+    assert!(woken(&w, "Lead").is_empty());
+    w.you(FactoryAction::Resume).unwrap();
+    assert!(woken(&w, "Lead").concat().contains(&second));
+
+    // A Lead that never reads the person keeps the rest waiting for a while only.
+    w.you(to_lead("Hello?", None, None)).unwrap();
+    let third = notice(&mut w, "And again.");
+    assert!(!woken(&w, "Lead").concat().contains(&third));
+    w.tick(HEARD_MS);
+    assert!(woken(&w, "Lead").concat().contains(&third));
+}
+
+#[test]
+fn a_lead_that_fails_is_said_at_once_and_asked_again_on_request() {
+    let mut w = World::new(1, 1);
+    w.you(to_lead("How far?", None, None)).unwrap();
+    let (message, first) = asked(&w);
+    w.by("Lead", FactoryAction::PickUp { delivery: first.id.clone() }).unwrap();
+    let told = notice(&mut w, "Look at the board.");
+    let fail = |w: &mut World| {
+        w.change(&Actor::Host, None, |c| {
+            lead_failed(c, "The agent stopped: the connection was closed");
+            Ok(())
+        })
+        .unwrap();
+    };
+    fail(&mut w);
+    let failed = asked(&w).1;
+    assert_eq!((failed.state, failed.attempts), (DeliveryState::NotDelivered, 1));
+    assert_eq!(failed.reason.as_deref(), Some("The agent stopped: the connection was closed"));
+    let (m, d) = talk::find(&w.state, &told).unwrap();
+    assert_eq!(w.state.messages[m].deliveries[d].state, DeliveryState::Queued, "only the person is told");
+
+    w.effects.clear();
+    let again = || FactoryAction::AskAgain { message: message.id.clone() };
+    assert!(w.by("Lead", again()).is_err());
+    w.you(again()).unwrap();
+    let second = asked(&w).1;
+    assert_ne!(second.id, first.id, "the session takes the old one for something it has read");
+    assert_eq!((second.state, second.reason.clone()), (DeliveryState::Queued, None));
+    assert_eq!(woken(&w, "Lead"), [vec![second.id.clone()]]);
+    w.you(again()).unwrap();
+    assert_eq!(asked(&w).1.id, second.id, "a second press changes nothing");
+    assert_eq!(asked(&w).0.text, "How far?");
+
+    // It says nothing: whatever runs ends, and it is asked anew.
+    w.by("Lead", FactoryAction::PickUp { delivery: second.id.clone() }).unwrap();
+    w.effects.clear();
+    w.tick(60_000.0);
+    w.you(again()).unwrap();
+    let third = asked(&w).1.id;
+    let stops = EffectKind::StopTurn { member: "Lead".into(), deliveries: vec![second.id], whole: true };
+    assert!(w.effects.iter().any(|e| e.kind == stops));
+    assert!(woken(&w, "Lead").concat().contains(&third));
+
+    // Another model answers what the first one could not.
+    fail(&mut w);
+    w.effects.clear();
+    let model = FactoryAction::SetModel {
+        member: "Lead".into(),
+        model: "claude-sonnet-5-6".into(),
+        effort: None,
+        reason: "The other one failed".into(),
+    };
+    w.you(model).unwrap();
+    assert_eq!(asked(&w).1.state, DeliveryState::Queued);
+    assert_eq!(woken(&w, "Lead").concat(), [asked(&w).1.id]);
+}
+
+#[test]
+fn the_person_stops_an_answer_and_may_ask_again() {
+    let mut w = World::new(1, 1);
+    w.you(to_lead("How far?", None, None)).unwrap();
+    let (message, delivery) = asked(&w);
+    w.effects.clear();
+    let stop = || FactoryAction::StopAnswer { message: message.id.clone() };
+    assert!(w.by("Lead", stop()).is_err());
+    w.you(stop()).unwrap();
+    assert_eq!((asked(&w).1.state, asked(&w).1.reason.as_deref()), (DeliveryState::Blocked, Some("You stopped it.")));
+    let stops = EffectKind::StopTurn { member: "Lead".into(), deliveries: vec![delivery.id], whole: false };
+    assert_eq!(w.effects.iter().map(|e| &e.kind).collect::<Vec<_>>(), [&stops]);
+    w.you(stop()).unwrap();
+    assert_eq!(w.effects.len(), 1, "once is enough");
+    w.you(FactoryAction::AskAgain { message: message.id.clone() }).unwrap();
+    assert_eq!(asked(&w).1.state, DeliveryState::Queued);
 }

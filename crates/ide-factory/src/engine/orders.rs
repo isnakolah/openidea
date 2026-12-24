@@ -166,6 +166,8 @@ mod tests {
         }
         assert!(state.tasks.values().all(|t| t.card.state == TaskState::Planned));
         let message = said(&mut state, "Those are done.", None);
+        assert_eq!(act(&mut state, &lead(), 1e12 + 1000.0, done(message.clone())).unwrap_err().message, policy::PAUSED);
+        state.paused = false;
         act(&mut state, &lead(), 1e12 + 1000.0, done(message)).unwrap();
         assert!(state.tasks.values().all(|t| t.card.state == TaskState::Done));
     }

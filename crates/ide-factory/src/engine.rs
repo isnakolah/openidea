@@ -49,7 +49,10 @@ pub(crate) use access::THIS_TASK;
 pub use access::use_access;
 pub use review::{seen as review_seen, text as pull_request_text};
 pub(crate) use start::{activated, adopt, begin, edited_by_hand, say_once};
-pub use team::{held, members_of};
+pub use talk::{hold_back, is_persons, lead_failed};
+pub use team::{
+    allowed_setup, held, is_refused, members_of, model_refused, models_allowed, no_model, refused_in, waits_for_model,
+};
 pub use work::manual_edit;
 pub(crate) use work::{ASKED, faultless};
 pub use work::{claim_version, comes_again};
@@ -126,6 +129,11 @@ pub struct Book {
     pub no_fault: BTreeMap<u32, u32>,
     /// What the Lead was only told, by delivery: it reads it with the next thing that needs it.
     pub untold: Vec<String>,
+    /// What the factory told the Lead and holds back, by delivery: the person's words go first, and
+    /// nothing goes while paused.
+    pub behind: Vec<String>,
+    /// Messages of the factory the person asked for with a button, while the Lead has them.
+    pub wished: BTreeSet<String>,
     /// What keeps going wrong and what was agreed about it ([`crate::health`]).
     pub health: crate::health::Kept,
     /// The standups of the last days, with what the Lead wrote for them.
@@ -134,6 +142,8 @@ pub struct Book {
     pub held: BTreeMap<String, u32>,
     /// What the person handed to the team, as it was before ([`handed`]).
     pub handed: BTreeMap<u32, handed::HandedOver>,
+    /// Models this account was refused, until the person changes the team or looks again.
+    pub refused_models: Vec<team::RefusedModel>,
 }
 
 /// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
@@ -292,6 +302,8 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::OverviewWrite { task, lines } => overview::write(c, task, lines),
         A::OverviewUndo { task } => overview::undo(c, task),
         A::OverviewFirst { task } => overview::first(c, task),
+        A::AskAgain { message } => talk::ask_again(c, &message),
+        A::StopAnswer { message } => talk::stop_answer(c, &message),
         A::PassToTeam { task, text, message } => talk::pass_to_team(c, task, &text, &message),
         A::EditMessage { message, text } => talk::edit(c, &message, &text),
         A::SendPins { task, pins } => work::send_pins(c, task, pins),
@@ -594,6 +606,9 @@ pub fn starts_held(state: &State) -> Option<(HoldReason, String)> {
     if state.members.iter().any(|m| m.role == Role::Lead && m.state == MemberState::NotAnswering) {
         return Some((HoldReason::Blocked, "Ready. Starts when the Lead is back.".into()));
     }
+    if team::role_waits(state, Role::Builder) {
+        return Some((HoldReason::Blocked, "Ready. Starts when the Builder has a model of your account.".into()));
+    }
     if talk::unheard(state) {
         return Some((HoldReason::Blocked, "Ready. Starts when the Lead has read what you wrote.".into()));
     }
@@ -646,6 +661,7 @@ pub fn settle(c: &mut Change<'_>) {
         }
     }
     heal::watch(c);
+    talk::catch_up(c);
     crate::briefing::keep(c.state, c.now_ms);
     crate::standup::keep(c.state, c.now_ms);
 }
@@ -660,7 +676,12 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
     if let Some(task) = effect.task {
         c.touch(task);
     }
-    if let Some(task) = effect.task {
+    // Nobody can help it but the person, who was told once for the whole team.
+    let waits = match &effect.kind {
+        K::StartWork { member } | K::Wake { member, .. } => team::waits_for_model(c.state, member).is_some(),
+        _ => false,
+    };
+    if let Some(task) = effect.task.filter(|_| !waits || !matches!(outcome, O::Failed { .. })) {
         let tried = matches!(effect.kind, K::StartWork { .. } | K::Integrate { .. });
         if let O::Failed { reason } = &outcome
             && tried
@@ -698,6 +719,7 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
             }
         }
         (K::StartWork { member }, O::Done) => work::started(c, effect.task, member, None, None, None),
+        (K::StartWork { .. }, O::Failed { .. }) if waits => team::note_waiting(c),
         (K::StartWork { member }, O::Failed { reason }) => {
             if gave_up && let Some(task) = effect.task {
                 tracing::warn!(member, reason, "a member could not be started");
@@ -885,6 +907,9 @@ fn not_answering(c: &mut Change<'_>, name: &str, why: &str) {
     let (label, role) = (m.label.clone(), m.role);
     if role == Role::Lead {
         // Its requests stay queued in their order; nobody decides in its place.
+        if team::waits_for_model(c.state, name).is_some() {
+            return;
+        }
         c.effect(
             None,
             EffectKind::Notify {
@@ -936,6 +961,8 @@ pub fn tick(c: &mut Change<'_>) {
         let _ = pause(c, Some(why), true);
     }
     if c.state.paused {
+        // The Lead still answers the person.
+        overdue(c);
         return;
     }
     let lost: Vec<(u32, String)> = c
@@ -946,7 +973,7 @@ pub fn tick(c: &mut Change<'_>) {
         .filter(|(t, l)| l.until_ms <= now && !work::is_held(t))
         // Only the one being worked on can fall silent; the member's others wait for it.
         .filter(|(t, l)| c.state.member(&l.member).is_some_and(|m| m.task == Some(t.card.id)))
-        .filter(|(_, l)| !team::held(c.state, &l.member))
+        .filter(|(_, l)| !team::held(c.state, &l.member) && team::waits_for_model(c.state, &l.member).is_none())
         .map(|(t, l)| (t.card.id, l.member.clone()))
         .collect();
     for (task, member) in lost {
@@ -1010,9 +1037,16 @@ pub fn unreachable(c: &mut Change<'_>, member: &str, why: &str) {
 fn overdue(c: &mut Change<'_>) {
     let now = c.now_ms;
     let mut late: Vec<(usize, usize, String, String)> = Vec::new();
+    let lead = talk::lead_name(c.state);
     for (m, message) in c.state.messages.iter().enumerate() {
+        if c.state.paused && !talk::from_person(c.state, message) {
+            continue;
+        }
         for (d, delivery) in message.deliveries.iter().enumerate() {
             let (DeliveryState::Queued, Some(member)) = (delivery.state, &delivery.member) else { continue };
+            if c.state.paused && lead.as_ref() != Some(member) || c.state.book.behind.contains(&delivery.id) {
+                continue;
+            }
             let since = c.state.book.woken.get(&delivery.id).copied().unwrap_or(delivery.at_ms).max(delivery.at_ms);
             // A busy member finishes its step first; that is no silence.
             let busy = c.state.member(member).is_some_and(|m| m.task.is_some() && m.task != message.task);
@@ -1047,6 +1081,9 @@ fn overdue(c: &mut Change<'_>) {
         .map(|d| &d.id)
         .collect();
     c.state.book.woken.retain(|id, _| queued.contains(id));
+    let open = |m: &&Message| m.deliveries.iter().any(|d| talk::is_open(d.state));
+    let open: BTreeSet<&String> = c.state.messages.iter().filter(open).map(|m| &m.id).collect();
+    c.state.book.wished.retain(|id| open.contains(id));
 }
 
 /// Runs once when the writer opens the factory: nobody's session survived, so everyone who was
@@ -1073,6 +1110,8 @@ pub fn resume(c: &mut Change<'_>, closed: bool) {
         .filter(|t| !work::is_held(t))
         .filter_map(|t| Some((t.card.id, t.holder()?.to_owned())))
         .filter(|(id, m)| c.state.member(m).is_some_and(|m| m.task == Some(*id)))
+        // Whoever waits for a model goes on when there is one.
+        .filter(|(_, m)| team::waits_for_model(c.state, m).is_none())
         .collect();
     let mut report = ResumeReport {
         down_ms: down,
