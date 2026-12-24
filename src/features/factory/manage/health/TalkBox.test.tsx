@@ -25,7 +25,7 @@ const NOW = new Date(2026, 11, 23, 15, 12).getTime();
 const NOTHING = { hits: 0, of: 0, ms: null };
 const FREE = "Tell the Lead a rule, or ask why something keeps happening";
 const ABOUT = "What should change, or what do you want to know?";
-const HELD = "Not delivered yet. It is sent when the Lead answers again.";
+const HELD = "Not delivered yet. It is sent when the Lead answers again";
 
 const GUEST = { id: "guest", name: "Start with what the guest notices" };
 const GUEST_WORDS = "Start every finished task with what changes for the guest or the kitchen.";
@@ -214,9 +214,9 @@ describe("the last exchange", () => {
   });
 
   it("waits while the Lead reads it", async () => {
-    await open({ leadTalk: [asked({ deliveries: [delivery("Lead", "Lead", "pickedUp", "15:12")] })] });
+    await open({ leadTalk: [asked({ deliveries: [delivery("Lead", "Lead", "pickedUp", "15:12", { atMs: NOW })] })] });
     expect(screen.getByText("You: Too long, keep it short.")).toBeInTheDocument();
-    expect(screen.getByText("Lead is reading it")).toBeInTheDocument();
+    expect(screen.getByText("The Lead is reading…")).toBeInTheDocument();
     expect(screen.queryByText(HELD)).toBeNull();
   });
 
@@ -228,15 +228,25 @@ describe("the last exchange", () => {
       ],
     });
     expect(screen.getByText("Two sentences now, skipped checks first.")).toBeInTheDocument();
-    expect(screen.queryByText("Lead is reading it")).toBeNull();
+    expect(screen.queryByText("The Lead is reading…")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open the Conversation" }));
     expect(openBox).toHaveBeenCalledOnce();
   });
 
-  it("says when it was not delivered", async () => {
-    await open({ leadTalk: [asked({ deliveries: [delivery("Lead", "Lead", "notDelivered", "15:12")] })] });
-    expect(screen.getByText(HELD)).toBeInTheDocument();
-    expect(screen.queryByText("Lead is reading it")).toBeNull();
+  it("says when it failed, and asks again", async () => {
+    const reason = "The usage limit of Claude is reached";
+    await open({ leadTalk: [asked({ deliveries: [delivery("Lead", "Lead", "notDelivered", "15:12", { reason })] })] });
+    expect(screen.getByText("Not answered")).toBeInTheDocument();
+    expect(screen.getByText("The usage limit is reached")).toBeInTheDocument();
+    expect(screen.queryByText("The Lead is reading…")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(client.act).toHaveBeenCalledWith({ type: "askAgain", message: "asked" });
+  });
+
+  it("has the mark of a pause at its box", async () => {
+    await open({ paused: true });
+    expect(screen.getByText("Paused")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resume the Factory" })).toBeInTheDocument();
   });
 
   it("is held while the Lead does not answer", async () => {
