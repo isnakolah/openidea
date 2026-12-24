@@ -22,6 +22,7 @@
 }
 
 .root {
+  container: run-session / inline-size;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -745,7 +746,7 @@
 }
 .ownerSaid {
   flex: 1 1 0;
-  min-width: 0;
+  min-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--fg-muted);
@@ -753,6 +754,24 @@
 }
 .owner > button {
   flex: none;
+}
+/* Too narrow for one line: who runs it and since when get the second one. */
+@container run-session (max-width: 520px) {
+  .owner {
+    flex-wrap: wrap;
+    row-gap: 0;
+    height: auto;
+    padding-block: var(--space-1);
+  }
+  .owner > button {
+    margin-inline-start: auto;
+  }
+  .ownerSaid {
+    order: 1;
+    flex: 1 0 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 }
 
 .badge {

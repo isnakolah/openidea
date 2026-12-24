@@ -175,6 +175,13 @@ it("goes back to the repository that was selected in the project", async () => {
   expect(currentRepo()).toBe(kitchen);
 });
 
+it("has the project's branch at once when the window began in a worktree", async () => {
+  show("task:52");
+  await refreshNow();
+  show("project");
+  expect(useVcs.getState().branch?.head).toBe("main");
+});
+
 it("stays in the worktree that is kept, whichever tab is open", async () => {
   await refreshNow();
   show("task:52");

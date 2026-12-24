@@ -9,7 +9,7 @@ import { basename, samePath } from "@/platform/project";
 import { fuzzyMatch } from "@/ui";
 import { placeOfRoot, type WorkPlace } from "@/workbench/contributions";
 import { ownerOf, type Placed, type PlacedSession } from "./owner";
-import { worktreeAt } from "./places";
+import { placeName, projectRoot, worktreeAt, type Place } from "./places";
 import type { RunProcess } from "./processes";
 
 /** A start that waits at a limit, as `factory.starts.follow` tells it. */
@@ -58,6 +58,12 @@ export interface PlacedRun {
 
 /** A place in a word; the project goes by its branch, as its name is in the title bar already. */
 export const refOf = (place: WorkPlace): string => (place.isProject ? (place.branch ?? place.ref) : place.ref);
+
+/** The same for a worktree; `null` is the project. */
+export function refOfPlace(place: Place): string {
+  const known = placeOfRoot(place ?? projectRoot());
+  return known ? refOf(known) : placeName(place);
+}
 
 const placedOf = (process: RunProcess): Placed & { owner: RunOwner } => {
   const own = process as RunProcess & Placed;
