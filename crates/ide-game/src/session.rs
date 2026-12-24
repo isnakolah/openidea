@@ -395,6 +395,12 @@ impl Session {
         });
         let (context, shared) = mpsc::channel();
         let (hello, ready) = mpsc::channel();
+        // The game runs without them, and nothing else says why something is not there.
+        for text in crate::build::not_imported(game) {
+            let event = GameEvent::Output { text, error: true };
+            session.keep(&event);
+            on_event(event);
+        }
         let game = session.clone();
         let started = Instant::now();
         std::thread::spawn(move || {
