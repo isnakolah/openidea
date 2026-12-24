@@ -23,6 +23,7 @@ pub mod docker;
 pub mod env;
 pub mod factory;
 pub mod flutter;
+pub mod front;
 pub mod fs;
 pub mod github;
 pub mod heap;
@@ -119,6 +120,7 @@ ide_command::domains!(
     factory: crate::ops::factory,
     game: crate::mcp::game::commands,
     flutter: crate::ops::flutter,
+    front: crate::ops::front,
     fs: crate::ops::fs,
     github: crate::ops::github,
     heap: crate::ops::heap,

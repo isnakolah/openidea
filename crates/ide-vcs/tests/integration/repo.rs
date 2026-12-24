@@ -125,6 +125,25 @@ fn discover_sha256_repository() {
 }
 
 #[test]
+fn last_commits_are_the_newest_of_head() {
+    let fx = Fixture::new();
+    let token = CancellationToken::new();
+    assert!(fx.repo().last_commits(3, &token).unwrap().is_empty());
+    for n in 1..=4 {
+        fx.write("orders.txt", &format!("{n}\n"));
+        fx.commit_all(&format!("CRT-73{n}: orders\n\nWhy it is so."));
+    }
+    // As a project that nobody trusted yet is read.
+    let repo = Repo::discover(&fx.dir).unwrap().unwrap();
+    let last = repo.last_commits(3, &token).unwrap();
+    let log = fx.git(&["log", "-3", "--format=%H %s"]);
+    assert_eq!(last.iter().map(|c| format!("{} {}", c.id, c.summary)).collect::<Vec<_>>().join("\n"), log);
+    assert!(last.iter().all(|c| c.time_ms > 0.0 && !c.author.is_empty() && c.message.is_empty()));
+    token.cancel();
+    assert_eq!(repo.last_commits(3, &token).unwrap_err().kind, ide_core::error::ErrorKind::Cancelled);
+}
+
+#[test]
 fn repository_without_commits() {
     let fx = Fixture::new();
     fx.write("new.txt", "hello\n");
