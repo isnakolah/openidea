@@ -1,5 +1,6 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { useVcs } from "@/features/vcs/store";
+import { provideVcsServices } from "@/features/vcs/services";
 import { connectedRemotes, connectedRoot, resetConnection, useGhRepository, type GHConnection } from "./repository";
 
 const project = "/dev/orders";
@@ -24,7 +25,10 @@ const show = (of: string | null, refused: string | null = null) =>
     elsewhere: { roots: of ? [project, kitchen] : [], status: [], operations: {}, statusLoaded: true },
   });
 
+let off: () => void;
+beforeEach(() => void (off = provideVcsServices()));
 afterEach(() => {
+  off();
   resetConnection();
   useVcs.setState(useVcs.getInitialState(), true);
 });

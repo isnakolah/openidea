@@ -10,10 +10,10 @@ import { planCommits, type PlannedCommit } from "@/platform/plannedCommits";
 import {
   notifications,
   PUSH_CURRENT_BRANCH_ACTION,
+  readStatusOf,
   type ChatCardActionArgs,
   type PushCurrentBranchArgs,
 } from "@/workbench/contributions";
-import { readStatusOf } from "@/features/vcs/store";
 import { confirm } from "@/workbench/messages";
 import styles from "./WorkflowCards.module.css";
 

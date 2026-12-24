@@ -128,6 +128,12 @@ export interface EditorKindContribution {
    * async; both the close confirmation and the eviction await the answer.
    */
   isBusy?(input: EditorInput): boolean | Promise<boolean>;
+  /**
+   * It holds something live that showing it again would not bring back (a web page with a half-filled
+   * form, a running game): only closing it ends it. The tab limit and a place's limit of views behind
+   * the shown one skip it.
+   */
+  keepsState?: boolean;
   /** Use the editor's own confirmation when closing a busy input would discard work rather than end a process. */
   confirmBusyClose?(input: EditorInput): Promise<boolean>;
   /**

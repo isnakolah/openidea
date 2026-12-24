@@ -74,9 +74,13 @@ async function reasonOf(repo: string | null, op: RemoteOp): Promise<string | nul
   }
 }
 
+/** Whether these have to be looked at first: nothing else waits before it starts. */
+export const needsPushCheck = (targets: readonly { op: RemoteOp }[]): boolean =>
+  useWorkPlaces.getState().factory && targets.some(({ op }) => pushed(op) !== null);
+
 /** Whether these may be pushed: nothing holds them back, or the person pushes them all the same. */
 export async function mayPush(targets: readonly { repo: string | null; op: RemoteOp }[]): Promise<boolean> {
-  if (!useWorkPlaces.getState().factory) return true;
+  if (!needsPushCheck(targets)) return true;
   const found = await Promise.all(targets.map(({ repo, op }) => reasonOf(repo, op)));
   const reasons = [...new Set(found.filter((reason) => reason !== null))];
   if (!reasons.length) return true;

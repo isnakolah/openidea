@@ -141,6 +141,9 @@
   color: var(--fg-muted);
 }
 /* What can be pressed stands a little apart from what is said. */
-.news :is(.main, .place) + :is(.button, .dismiss) {
+.news .main + .button,
+.news .main + .dismiss,
+.news .place + .button,
+.news .place + .dismiss {
   margin-inline-start: var(--space-2);
 }

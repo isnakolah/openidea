@@ -43,6 +43,10 @@
   font-size: var(--fs-tiny);
   color: var(--fg-muted);
 }
+.ticketKey {
+  -webkit-user-select: text;
+  user-select: text;
+}
 .srOnly {
   position: absolute;
   width: 1px;

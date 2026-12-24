@@ -15,6 +15,7 @@ import {
   notifications,
   projectViewContextLead,
   projectViewSelection,
+  shownPlace,
   toolWindowService,
   type WorktreeReview,
 } from "@/workbench/contributions";
@@ -117,7 +118,7 @@ import {
   showRebaseDialog,
   type DefineRemoteTarget,
 } from "./gitMenuDialogs";
-import { activeRepository, shownPlace } from "./activeRepository";
+import { activeRepository } from "./activeRepository";
 import { showNewWorktree } from "./NewWorktreeDialog";
 import { OPEN_WORKTREE_REVIEW } from "./worktreeReviews";
 import {

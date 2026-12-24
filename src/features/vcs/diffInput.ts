@@ -6,120 +6,23 @@ import { call, commands, isTauri, type LineEnding } from "@/platform/ipc";
 import { tx } from "@/platform/i18n";
 import { DIFF_REVIEW_KIND } from "@/workbench/review/diffSession";
 import { workflowSettings } from "@/platform/workflowSettings";
-import { editorService, type EditorInput } from "@/workbench/contributions";
+import {
+  editorService,
+  type DiffAnnotation,
+  type DiffData,
+  type DiffSide,
+  type EditorInput,
+  type StagingRange,
+} from "@/workbench/contributions";
 import { baseName, effectiveKind } from "./model";
 import { readWorkingText } from "./ops";
-import {
-  changeFileNodes,
-  groupFileNodes,
-  renamedFromPath,
-  stagingSide,
-  type ChainTag,
-  type ChangeNode,
-} from "./changes";
+import { changeFileNodes, groupFileNodes, renamedFromPath, stagingSide, type ChangeNode } from "./changes";
 import { currentRepoRoot, repoOf, statusOf, vcsKindOf } from "./store";
 import { repositoryPath } from "./repositoryPaths";
 import { stagingAreaOn } from "./staging";
 import { stagingVersions } from "./stagingVersions";
-import type { StagingRange } from "./stagingRange";
 
-type GitDiffSide =
-  /** File content at a git revision (`HEAD`, `:0` = index, a commit id, `<id>^`). */
-  | {
-      type: "rev";
-      rev: string;
-      path?: string;
-      label?: string;
-      /** Marks the side in its title ("worktree"); the unified title then names the file too. */
-      badge?: string;
-      svn?: { repo: string; path: string };
-    }
-  /** The working file (unsaved editor buffer included). */
-  | { type: "worktree"; label?: string; labelDetail?: string };
-
-export type DiffSide =
-  | GitDiffSide
-  /** Another file (Compare With…, Compare Files); editable like the working file. */
-  | { type: "file"; path: string; label?: string }
-  /**
-   * `absent`: the file doesn't exist on this side (added / deleted), as IDEA's EmptyContent.
-   * `editable`: a scratch text the user edits in the diff (Open Blank Diff Window).
-   */
-  | {
-      type: "text";
-      text: string;
-      label: string;
-      labelDetail?: string;
-      absent?: boolean;
-      editable?: boolean;
-      gitlinkSource?: GitDiffSide;
-    }
-  /** The file at the start of an agent task, read when this diff is displayed. */
-  | { type: "agentBase"; task: string; label: string; beforeTask?: boolean }
-  /** A Local History revision. */
-  | { type: "history"; id: string; label: string };
-
-/** A note attached below a line of one side (pull request review comments). */
-export interface DiffAnnotation {
-  side: "left" | "right";
-  /** 0-based line of that side. */
-  line: number;
-  author: string;
-  body: string;
-  /** ISO date. */
-  date?: string;
-}
-
-export interface DiffData {
-  /** Absolute path of the file (the right side's path). */
-  path: string;
-  left: DiffSide;
-  /** The index side of a three-version staging area diff. */
-  middle?: DiffSide;
-  /** The editor's selected change and its coordinates in the three Git versions. */
-  stagingRange?: StagingRange;
-  right: DiffSide;
-  /** Reveal this 0-based line (of the right side, unless `lineSide` says otherwise). */
-  line?: number;
-  /** The side `line` is on. */
-  lineSide?: "left" | "middle" | "right";
-  /** UTF-16 column on `line` for the caret (the line start when absent). */
-  col?: number;
-  /** The working file of a diff of revisions, where that is not `path` (another worktree's checkout). */
-  source?: string;
-  /** Tab title instead of the default "name (left ↔ right)". */
-  title?: string;
-  /** Notes shown under lines (unified mode shows the right side's only). */
-  annotations?: DiffAnnotation[];
-  /**
-   * The files of the change this diff belongs to (IDEA's diff request chain): F7 / Shift+F7
-   * past the last / first difference move to the next / previous one. Entries carry no chain.
-   */
-  chain?: DiffData[];
-  /** The change-tree group the file was listed under, which the chain's files popup groups by. */
-  tag?: ChainTag;
-  /** Lines added and removed, shown beside the file in the chain's files popup. */
-  stat?: { added: number; removed: number };
-  /** Select the first or last difference once shown (moving along the chain). */
-  reveal?: "first" | "last";
-  /**
-   * What the diff shows, for diff viewer providers (`registerDiffViewerProvider`), e.g. a
-   * pull request's file: `{ kind: "github.pullRequest", number: 12, path: "src/a.ts" }`. Plain JSON.
-   */
-  context?: { kind: string; [key: string]: unknown };
-  /** Shown inside another view (deployment comparison), not as an editor tab: no tab controls. */
-  embedded?: boolean;
-  /** Nothing around the diff names its file: the titles do, in every layout, and what it was called before. */
-  namesFile?: boolean;
-  /** A picture with a `context` is compared as a picture: what the context adds is for lines of text. */
-  pictures?: boolean;
-  /** Annotate the left (previous) side with Git Blame when the diff opens. */
-  annotateLeft?: boolean;
-  /** Show the sides this way at first instead of the saved mode, which it leaves unchanged. */
-  mode?: "split" | "unified";
-  /** The user picked both sides (Compare Files, with Clipboard, blank diff): they can be swapped. */
-  swappable?: boolean;
-}
+export type { DiffAnnotation, DiffData, DiffSide };
 
 export const DIFF_KIND = "diff";
 

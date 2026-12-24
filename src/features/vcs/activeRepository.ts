@@ -1,14 +1,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { BranchInfo } from "@/bindings";
 import { call, commands, onIdeEvent } from "@/platform/ipc";
-import { samePath, useProject } from "@/platform/project";
-import {
-  maybeEditorService,
-  placeOfRoot,
-  useWorkPlace,
-  useWorkPlaces,
-  type WorkPlace,
-} from "@/workbench/contributions";
+import { samePath } from "@/platform/project";
+import { maybeEditorService, shownPlace, useWorkPlace, useWorkPlaces, type WorkPlace } from "@/workbench/contributions";
 import { currentRepoFor } from "./repoBranches";
 import { knownRoots, showPlace, useVcs, type VcsPlace, type VcsState } from "./store";
 
@@ -47,15 +41,6 @@ function repositoryOf(
     roots: left,
     outside: place.isProject ? null : place,
   };
-}
-
-/** The place that is shown; `null` without a factory. */
-export function shownPlace(): WorkPlace | null {
-  const { factory, places, kept, tab } = useWorkPlaces.getState();
-  if (!factory) return null;
-  const at = (id: string | null) => places.find((p) => p.id === id);
-  const shown = kept === null ? at(tab) : (at(kept) ?? at(tab));
-  return placeOfRoot(shown?.root ?? useProject.getState().project?.root);
 }
 
 /** The repository Git acts on: that of the shown place, also while it can't work there. */

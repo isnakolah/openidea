@@ -6,14 +6,14 @@
  */
 import { useState } from "react";
 import { runRemote } from "@/features/vcs/ops";
-import { discoverRoots, readStatusOf } from "@/features/vcs/store";
+import { discoverRoots } from "@/features/vcs/store";
 import { tx } from "@/platform/i18n";
 import { call, commands, nextRequestId, type Commit_Serialize, type Remote } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { basename, useProject } from "@/platform/project";
 import { Checkbox, Dialog, Input, T } from "@/ui";
 import { FilePickFields, useFilePick, type PickedFiles } from "@/ui/FilePickDialog";
-import { notifications } from "@/workbench/contributions";
+import { notifications, readStatusOf } from "@/workbench/contributions";
 import { errorMessage, rest } from "../api/client";
 import { refreshConnection, useGhRepository } from "../data/repository";
 import { openDialog } from "../ui/dialogs";

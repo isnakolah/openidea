@@ -35,6 +35,10 @@ vi.mock("@/platform/trash", async (original) => ({
   ...(await original<typeof import("@/platform/trash")>()),
   hostTrash: async () => "trash",
 }));
+vi.mock("@tauri-apps/api/core", async (original) => ({
+  ...(await original<typeof import("@tauri-apps/api/core")>()),
+  Channel: class {},
+}));
 
 import { useProject } from "@/platform/project";
 import { provideAgentsAtWork } from "@/workbench/agentsAtWork";

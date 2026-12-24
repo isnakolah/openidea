@@ -154,6 +154,15 @@ export function placeOfRoot(root: string | null | undefined): WorkPlace | null {
   return found ?? (samePath(project.root, root) ? placeOfProject(project) : null);
 }
 
+/** The place that is shown; `null` without a factory. */
+export function shownPlace(): WorkPlace | null {
+  const { factory, places, kept, tab } = useWorkPlaces.getState();
+  if (!factory) return null;
+  const at = (id: string | null) => places.find((p) => p.id === id);
+  const shown = kept === null ? at(tab) : (at(kept) ?? at(tab));
+  return placeOfRoot(shown?.root ?? useProject.getState().project?.root);
+}
+
 export interface PlaceItem {
   id: string;
   icon: ReactNode;

@@ -2,9 +2,8 @@
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import { samePath } from "@/platform/project";
-import { useWorkPlace, useWorkPlaces } from "@/workbench/contributions";
+import { shownPlace, useWorkPlace, useWorkPlaces } from "@/workbench/contributions";
 import { placeFolder } from "@/workbench/PlaceItem";
-import { shownPlace } from "./activeRepository";
 import { repoName, useVcs } from "./store";
 import styles from "./PlaceLine.module.css";
 

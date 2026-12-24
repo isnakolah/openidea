@@ -3,17 +3,9 @@ import { ChangeSet, type ChangeDesc, type Text } from "@codemirror/state";
 import type { EditorHunk } from "./gutter";
 import { currentHunkText } from "./hunks";
 import type { ThreePanes } from "./ThreePaneDiff";
+import type { StagingRange } from "@/workbench/contributions";
 
-interface HunkLines {
-  start: number;
-  lines: number;
-  text: string;
-}
-
-export interface StagingRange {
-  indexVersion: string;
-  panes: ThreePanes<HunkLines>;
-}
+export type { StagingRange };
 
 export interface DiffRange {
   from: number;
