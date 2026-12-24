@@ -252,6 +252,7 @@ test("each step of a new project shows that it works, what failed, and goes on f
     await expect.poll(async () => (await ipcCalls(page, command)).length).toBe(1);
     await answer(error);
     await expect(dialog.getByRole("alert")).toHaveText(says);
+    await expect(dialog.getByRole("textbox", { name: "What do you want built?" })).toHaveValue("An orders page");
     await again.click();
     await expect.poll(async () => (await ipcCalls(page, command)).length).toBe(2);
     await answer();
