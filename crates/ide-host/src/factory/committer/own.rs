@@ -12,6 +12,7 @@ use ide_core::error::ErrorKind;
 use ide_core::error::{CommitRefusal, ErrorData};
 use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath};
 use ide_factory::commits::{self, Changed, Grouped, Scope};
+use ide_factory::engine;
 use ide_factory::{
     CommitFileState, CommitRules, LeftDecision, OwnCommitDone, OwnCommitPlan, PlannedCommit, Role, RoleSetup,
     SheetFile, secrets,
@@ -47,15 +48,16 @@ pub async fn plan(
     let work = async {
         let project = host.project(window)?;
         project.require_trust()?;
-        let (mut rules, mut setup) = (CommitRules::default(), None::<RoleSetup>);
+        let (mut rules, mut setup, mut known) = (CommitRules::default(), None::<RoleSetup>, None);
         // Without a factory the usual rules hold.
         if let Ok(factory) = host.factory.required(host, window).await {
-            let read = factory
-                .read(|s| (s.delegation.commit.clone(), s.team.iter().find(|r| r.role == Role::Committer).cloned()));
+            let read = factory.read(|s| (s.delegation.commit.clone(), engine::allowed_setup(s, Role::Committer)));
             (rules, setup) = read.await?;
+            known = Some(factory);
         }
         let root = project.repository_root().to_path_buf();
-        let ask = Agents { host: host.clone(), agents: Some(project.agents.clone()), root, setup, task: None };
+        let agents = Some(project.agents.clone());
+        let ask = Agents { host: host.clone(), agents, root, setup, task: None, factory: known };
         let p = project.clone();
         let (top, paths) = blocking(move || chosen(&p, &paths)).await?;
         plan_at(&ask, top, paths, rules, cancel).await

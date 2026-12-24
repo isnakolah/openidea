@@ -5,8 +5,8 @@ use super::craft;
 use ide_factory::engine::{self, learn};
 use ide_factory::state::TaskRecord;
 use ide_factory::{
-    CandidateState, CheckState, DeliveryState, HealthAbout, HealthSuggestion, Member, MemberState, Message,
-    MessageKind, PullRequestReview, Role, Skill, State, TalkAbout, TalkPlace, health, skills,
+    CandidateState, CheckState, Delivery, DeliveryState, HealthAbout, HealthSuggestion, Member, MemberState, Message,
+    MessageKind, PullRequestReview, Role, Skill, State, TalkAbout, TalkPlace, health, policy, skills,
 };
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -890,6 +890,14 @@ pub fn wake(state: &State, member: &Member, deliveries: &[String]) -> String {
                  leave out names, other ids and code.",
             );
         }
+        if state.paused {
+            let _ = write!(
+                out,
+                "\n\nThe person paused the factory. Read and answer now. A tool that changes the board or starts work \
+                 answers “{}”: “you” is the person. Then tell them what will happen once they resume.",
+                policy::PAUSED
+            );
+        }
         // Its session began with the rules of that time.
         if told.iter().any(|m| m.task.is_none() && (m.kind == MessageKind::Notice || m.change.is_some())) {
             let agreed = engine::rules::for_role(state, member.role);
@@ -908,6 +916,15 @@ pub fn wake(state: &State, member: &Member, deliveries: &[String]) -> String {
     out
 }
 
+/// Whether `member` is told this once more after its agent failed. A failure of the Lead is said under
+/// each message of the person, and those are its to answer all the same.
+pub fn told_again(state: &State, member: &Member, d: &Delivery) -> bool {
+    let failed = d.state == DeliveryState::NotDelivered && member.role == Role::Lead;
+    d.member.as_deref() == Some(&member.name)
+        && (d.state == DeliveryState::PickedUp || failed)
+        && (!state.paused || engine::is_persons(state, &d.id))
+}
+
 /// Goes on after its agent failed or was held up. Whether it took in what it was told last is
 /// not known, so it is told again.
 pub fn again(state: &State, member: &Member, why: &str, mark: &str) -> String {
@@ -916,7 +933,7 @@ pub fn again(state: &State, member: &Member, why: &str, mark: &str) -> String {
         return format!("{why}\n\n{}", work(state, member, record, true, mark));
     }
     let open: Vec<String> = (state.messages.iter().flat_map(|m| &m.deliveries))
-        .filter(|d| d.member.as_deref() == Some(&member.name) && d.state == DeliveryState::PickedUp)
+        .filter(|d| told_again(state, member, d))
         .map(|d| d.id.clone())
         .collect();
     let rest = go_on(why, mark);
@@ -959,6 +976,11 @@ pub fn unanswered(messages: &[&Message]) -> String {
     out
 }
 
+/// The ids of the [`marker`]s in a message.
+pub fn marked(text: &str) -> Vec<String> {
+    text.split("[board ").skip(1).filter_map(|rest| rest.split_once(']')).map(|(id, _)| id.to_owned()).collect()
+}
+
 /// Finds a message again in the conversation of a session.
 pub fn marker(id: &str) -> String {
     format!("[board {id}]")
@@ -991,6 +1013,37 @@ mod tests {
         }
         let titles = [5, 52, 53].map(|id| session_title(&state.tasks[&id]));
         assert_eq!(titles, ["#5 Round the bill", "CRT-733 Refuse late orders", "CRT-733 CRT-7330 is not it"]);
+    }
+
+    #[test]
+    fn the_marks_of_a_message_are_found_again() {
+        let text = format!("New for you:\n{}\nand\n{}", marker("a1"), marker("b2"));
+        assert_eq!(marked(&text), ["a1", "b2"]);
+        assert!(marked("Look at the [board] and [board ").is_empty());
+    }
+
+    #[test]
+    fn a_paused_lead_answers_the_person_and_says_what_waits() {
+        let mut state = State::new("p", "Orders", "web");
+        state.team = ide_factory::setup::default_team();
+        state.members = ide_factory::engine::members_of(&state.team, &state.limits);
+        let lead = state.members.iter().find(|m| m.role == Role::Lead).unwrap().clone();
+        let ask = |state: &mut State| {
+            let mut c = Change::new(state, &Actor::Person, 1000.0);
+            let ask = FactoryAction::AskLead { text: "How far is it?".into(), about: None, proof: vec![] };
+            engine::apply(&mut c, ask).unwrap();
+            let id = c.message.clone().unwrap();
+            state.message(&id).unwrap().deliveries[0].id.clone()
+        };
+        let id = ask(&mut state);
+        assert!(!wake(&state, &lead, std::slice::from_ref(&id)).contains(policy::PAUSED));
+        state.paused = true;
+        assert!(wake(&state, &lead, std::slice::from_ref(&id)).contains(policy::PAUSED));
+        // What failed is said again when its agent is back.
+        let mut c = Change::new(&mut state, &Actor::Host, 2000.0);
+        engine::lead_failed(&mut c, "No network");
+        let said = again(&state, &lead, "Your agent stopped.", "m1");
+        assert!(said.contains(&marker(&id)) && said.contains("How far is it?"), "{said}");
     }
 
     #[test]

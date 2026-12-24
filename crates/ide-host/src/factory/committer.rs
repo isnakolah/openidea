@@ -46,7 +46,7 @@ use ide_agent::AgentTaskFactory;
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::commits::{self, Changed, Grouped, Scope};
-use ide_factory::engine::{commits as record, rules};
+use ide_factory::engine::{self, commits as record, rules};
 use ide_factory::{
     CandidateFacts, CommitFallback, CommitGroup, CommitRules, CommitSheet, CommitState, Factory, FactoryAction,
     LeftDecision, LeftReason, Message, MessageKind, Role, RoleSetup, State, TaskRecord, TaskState, secrets, usage,
@@ -339,13 +339,20 @@ pub fn forget(places: &Places, task: u32) -> IdeResult<()> {
 
 impl Bench {
     async fn of(running: &Arc<Running>, task: u32) -> IdeResult<Self> {
-        let role = |s: &ide_factory::State| s.team.iter().find(|r| r.role == Role::Committer).cloned();
+        let role = |s: &ide_factory::State| engine::allowed_setup(s, Role::Committer);
         let setup: Option<RoleSetup> = running.factory.read(role).await?;
         let (host, root) = (running.host()?, running.places.root.clone());
         Ok(Self {
             factory: running.factory.clone(),
             places: running.places.clone(),
-            ask: Arc::new(Agents { host, agents: None, root, setup, task: Some(task) }),
+            ask: Arc::new(Agents {
+                host,
+                agents: None,
+                root,
+                setup,
+                task: Some(task),
+                factory: Some(running.factory.clone()),
+            }),
             whose: Whose::of(running),
             watch: Arc::new(|_| Ok(())),
         })
