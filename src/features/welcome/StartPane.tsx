@@ -1,4 +1,5 @@
 /** Starting a project: say what to build, take a template, or bring something. All there is on the first day. */
+import clsx from "clsx";
 import { useEffect, useId, useState } from "react";
 import { executeAction, useActions } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
@@ -55,32 +56,32 @@ export function StartPane({ first }: { first: boolean }) {
   const [idea, setIdea] = useState("");
   const say = () => void executeAction("factory.setup.new", { idea: idea.trim() });
   return (
-    <div className={styles.body}>
+    <div className={clsx(styles.body, styles.start)}>
       <h2 className={styles.title}>{first ? <T>Start your first project</T> : <T>New Project</T>}</h2>
       {actions.has("factory.setup.new") && (
         <section>
           <label htmlFor={id} className={styles.label}>
             <T>Say what you want built</T>
           </label>
-          <textarea
-            id={id}
-            className={styles.wish}
-            value={idea}
-            placeholder={tx("A team of agents plans, builds and tests it.")}
-            onChange={(e) => setIdea(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-              e.preventDefault();
-              if (idea.trim()) say();
-            }}
-          />
-          {idea.trim() && (
-            <div className={styles.wishFoot}>
+          <div className={styles.wishBox}>
+            <textarea
+              id={id}
+              className={styles.wish}
+              value={idea}
+              placeholder={tx("A team of agents plans, builds and tests it.")}
+              onChange={(e) => setIdea(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                if (idea.trim()) say();
+              }}
+            />
+            {idea.trim() && (
               <Button variant="primary" onClick={say}>
                 Continue
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </section>
       )}
       {actions.has("file.newProject") && (

@@ -134,15 +134,13 @@ export function ProjectRows({
         </SectionRows>
       ))}
       {list.sections.length === 0 &&
-        (list.query.trim() ? (
-          !list.looking && (
-            <div className={styles.none} role="status">
-              {list.typed.kind === "path" ? txNow("There is no file or folder here.") : txNow("Nothing matches")}
-            </div>
-          )
-        ) : (
-          empty
-        ))}
+        (list.query.trim()
+          ? !list.looking && (
+              <div className={styles.none} role="status">
+                {list.typed.kind === "path" ? txNow("There is no file or folder here.") : txNow("Nothing matches")}
+              </div>
+            )
+          : empty)}
     </div>
   );
 }

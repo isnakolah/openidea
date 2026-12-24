@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RecentProject } from "@/platform/ipc";
+import type { FrontFactory, FrontQuestion, ProjectFront, RecentProject } from "@/platform/ipc";
 
-const callDesktop = vi.fn();
+/** Commands with their arguments, as the host gets them. */
+const sent = vi.fn();
 const cancelRequest = vi.fn(async (_id: number) => {});
 const trust = vi.fn(async (_path: string) => ({ status: "ok", data: { trusted: true } }));
 vi.mock("@/platform/ipc", async (importOriginal) => {
@@ -10,9 +11,16 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
   return {
     ...real,
     isTauri: () => true,
-    callDesktop: (...a: unknown[]) => callDesktop(...a),
     commands: {
       ...real.commands,
+      projectFront: async (path: string, request: number, open: string[]) => ({
+        status: "ok",
+        data: await sent("project_front", { path, request, open }),
+      }),
+      projectFactoryAct: async (path: string, act: unknown) => ({
+        status: "ok",
+        data: await sent("project_factory_act", { path, act }),
+      }),
       cancelRequest: (id: number) => cancelRequest(id),
       projectTrustStatus: (path: string) => trust(path),
     },
@@ -29,7 +37,6 @@ import { storeSession } from "@/editor/core/model/session";
 import { IpcError } from "@/platform/ipc";
 import { provideProjectFactories } from "@/workbench/contributions";
 import { forgetFronts, REST_MS } from "./front";
-import type { FrontFactory, FrontQuestion, ProjectFront } from "./frontClient";
 import { FrontPage } from "./FrontPage";
 import { filterRecent } from "./recent";
 import type { ProjectEntry } from "./rows";
@@ -91,7 +98,7 @@ beforeEach(() => {
   forgetFronts();
   front = async () => empty;
   answer = async () => ({ ...factory, needsYou: 0, question: null });
-  callDesktop.mockReset().mockImplementation((command: string) => (command === "project_front" ? front() : answer()));
+  sent.mockReset().mockImplementation((command: string) => (command === "project_front" ? front() : answer()));
   cancelRequest.mockClear();
   openAndRun.mockClear();
   openAtFile.mockClear();
@@ -151,7 +158,7 @@ describe("FrontPage", () => {
       files: {},
     });
     await show();
-    expect(callDesktop).toHaveBeenCalledExactlyOnceWith(
+    expect(sent).toHaveBeenCalledExactlyOnceWith(
       "project_front",
       expect.objectContaining({ path: "/w/orders", open: ["/w/orders/a.ts"] }),
     );
@@ -162,8 +169,8 @@ describe("FrontPage", () => {
     const view = render(<FrontPage entry={entry()} />);
     view.rerender(<FrontPage entry={entry({ ...orders, name: "billing", path: "/w/billing" })} />);
     await settle();
-    expect(callDesktop.mock.calls.map(([, args]) => (args as { path: string }).path)).toEqual(["/w/billing"]);
-    const { request } = callDesktop.mock.calls[0]![1] as { request: number };
+    expect(sent.mock.calls.map(([, args]) => (args as { path: string }).path)).toEqual(["/w/billing"]);
+    const { request } = sent.mock.calls[0]![1] as { request: number };
     view.unmount();
     expect(cancelRequest).toHaveBeenCalledExactlyOnceWith(request);
   });
@@ -183,7 +190,7 @@ describe("FrontPage", () => {
 
   it("offers to take a project off the list when its folder is gone", async () => {
     await show({ ...orders, missing: true });
-    expect(callDesktop).not.toHaveBeenCalled();
+    expect(sent).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
     expect(screen.getByRole("button", { name: "Remove from Recent Projects" })).toBeTruthy();
   });
@@ -215,7 +222,7 @@ describe("FrontPage › question", () => {
     await show();
     fireEvent.click(asked().getByRole("button", { name: "Keep them" }));
     await act(async () => {});
-    expect(callDesktop).toHaveBeenLastCalledWith("project_factory_act", {
+    expect(sent).toHaveBeenLastCalledWith("project_factory_act", {
       path: "/w/orders",
       act: { type: "decide", decision: "d1", revision: 3, option: "keep" },
     });
@@ -230,7 +237,7 @@ describe("FrontPage › question", () => {
     expect(button).toHaveAttribute("title", "Opens the project at this question");
     fireEvent.click(button);
     expect(openAndRun).toHaveBeenCalledWith(orders, "factory.task.open", { task: 7 });
-    expect(callDesktop).toHaveBeenCalledTimes(1);
+    expect(sent).toHaveBeenCalledTimes(1);
   });
 
   it("only shows the question of a project that is not trusted", async () => {

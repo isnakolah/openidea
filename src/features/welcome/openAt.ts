@@ -15,10 +15,12 @@ async function whenReady(id: string, arg?: unknown): Promise<void> {
   for (let waited = 0; waited < GIVE_UP_MS; waited += STEP_MS) {
     if (useProject.getState().project?.root !== root) return;
     const action = getAction(id);
-    if (action && isActionEnabled(action, getContext(), arg)) return void (await executeAction(id, arg));
+    if (action && isActionEnabled(action, getContext(), arg)) break;
     // oxlint-disable-next-line no-await-in-loop -- waits for the project to load
     await new Promise((done) => setTimeout(done, STEP_MS));
   }
+  const action = getAction(id);
+  if (action && isActionEnabled(action, getContext(), arg)) await executeAction(id, arg);
 }
 
 /** Whether this window shows the project now; one that is open elsewhere came to the front there. */

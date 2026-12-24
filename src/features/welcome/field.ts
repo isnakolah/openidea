@@ -119,9 +119,7 @@ export function offersFor(typed: Typed, found: "dir" | "file" | null, has: (acti
     case "empty":
       return [];
     case "url":
-      return has("vcs.clone")
-        ? [{ ...commandOffer("clone", "vcs.clone"), detail: typed.url, arg: typed.url }]
-        : [];
+      return has("vcs.clone") ? [{ ...commandOffer("clone", "vcs.clone"), detail: typed.url, arg: typed.url }] : [];
     case "path":
       if (found === "dir")
         return [{ ...commandOffer("folder", ""), detail: typed.path, action: null, arg: typed.path }];
