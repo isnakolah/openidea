@@ -426,7 +426,7 @@ export function TitleBar({
   const [bar, setBar] = useState<HTMLElement | null>(null);
   useNativeTitlebar(bar);
   const toolbar = !minimal && !lightEdit && !compact && !bare;
-  useToolbarLabelWidth(toolbar ? bar : null);
+  useToolbarLabelWidth(toolbar ? bar : null, true);
   const centered = toolbar && !menuExpanded && !minimal && shown.center.length > 0;
   useToolbarCenter(bar, centered);
   useProjectGradientAnchor(bar, toolbar);

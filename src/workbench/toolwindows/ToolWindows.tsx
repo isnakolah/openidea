@@ -54,6 +54,7 @@ import {
   isDetachedMode,
   MAX_SPLIT,
   MIN_SPLIT,
+  minSizeOf,
   moveToolWindow,
   openInActionId,
   openInEnabled,
@@ -67,6 +68,7 @@ import {
   setToolWindowSize,
   setToolWindowSplit,
   showToolWindow,
+  sizeOfSide,
   SLOTS,
   slotAnchor,
   slotOf,
@@ -1102,7 +1104,6 @@ export function ToolWindowView({ tw, hidden }: { tw: ToolWindowContribution; hid
   );
 }
 
-const MIN: Record<ToolWindowAnchor, number> = { left: 140, right: 160, bottom: 90 };
 /** The editor keeps at least this much room when a tool window is resized (see the grid template). */
 const EDITOR_MIN = { width: 200, height: 60 };
 /** Smallest area when a side is split: stacked (left / right) and side by side (bottom). */
@@ -1195,19 +1196,21 @@ function SplitHandle({ anchor, hidden }: { anchor: ToolWindowAnchor; hidden: boo
 function UndockEdge({ anchor }: { anchor: ToolWindowAnchor }) {
   const vertical = anchor !== "bottom";
   const sign = anchor === "left" ? 1 : -1;
+  const least = () => minSizeOf(anchor, visibleOn(useToolWindowLayout.getState().visible, anchor));
   const measure = (el: HTMLElement) => {
     const area = el.parentElement;
     // The grid: undocked areas are positioned against it.
     const grid = area?.offsetParent as HTMLElement | null;
     if (!area || !grid) return null;
     const room = vertical ? grid.clientWidth - EDITOR_MIN.width : grid.clientHeight - EDITOR_MIN.height;
-    return { area, size: vertical ? area.offsetWidth : area.offsetHeight, max: Math.max(MIN[anchor], room) };
+    return { area, size: vertical ? area.offsetWidth : area.offsetHeight, max: Math.max(least(), room) };
   };
-  const clamp = (raw: number, max: number) => Math.min(max, Math.max(MIN[anchor], Math.round(raw)));
+  const clamp = (raw: number, max: number) => Math.min(max, Math.max(least(), Math.round(raw)));
   const commit = (area: HTMLElement, px: number) => {
     setToolWindowSize(anchor, px);
     // Back to the store's value when it did not change (a clamped or too small size).
-    area.style.setProperty("--undock-size", `${useToolWindowLayout.getState().sizes[anchor]}px`);
+    const s = useToolWindowLayout.getState();
+    area.style.setProperty("--undock-size", `${sizeOfSide(anchor, s.visible, s.sizes[anchor])}px`);
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -1287,7 +1290,7 @@ function SidePanel({
   const detached = useToolWindowLayout((s) => s.detached);
   const viewModes = useToolWindowLayout((s) => s.viewModes);
   const peek = usePeek((s) => s.id);
-  const size = useToolWindowLayout((s) => s.sizes[anchor]);
+  const size = useToolWindowLayout((s) => sizeOfSide(anchor, visible, s.sizes[anchor]));
   const maximized = useEffectiveMaximized(windows) === anchor;
   const frame = useStage((s) => s.frame);
   const panelSlot = usePanelSlot();
@@ -1372,7 +1375,7 @@ function syncTracks(grid: HTMLElement, visible: SlotRecord) {
   const s = useToolWindowLayout.getState();
   for (const a of ["left", "right", "bottom"] as const) {
     const shown = sideVisible(visible, a);
-    const size = shown ? `${s.sizes[a]}px` : "0px";
+    const size = shown ? `${sizeOfSide(a, visible, s.sizes[a])}px` : "0px";
     grid.style.setProperty(`--tw-${a}`, size);
     grid.style.setProperty(`--gap-${a}`, shown ? "var(--island-gap)" : "0px");
   }
@@ -1408,7 +1411,8 @@ function GapHandle({
     const spare = vertical ? editor.offsetWidth - EDITOR_MIN.width : editor.offsetHeight - EDITOR_MIN.height;
     return { size, max: size + Math.max(0, spare) };
   };
-  const clamp = (raw: number, max: number) => Math.min(max, Math.max(MIN[anchor], raw));
+  const least = minSizeOf(anchor, visibleIds);
+  const clamp = (raw: number, max: number) => Math.min(max, Math.max(least, raw));
   const commit = (px: number) => {
     const s = useToolWindowLayout.getState();
     if (visibleIds[0] && s.maximized === anchor) toggleMaximizeToolWindow(visibleIds[0]);
@@ -1431,7 +1435,7 @@ function GapHandle({
       if (!(ev.buttons & 1)) return end();
       const raw = m.size + sign * ((vertical ? ev.clientX : ev.clientY) - origin);
       // Dragged past half the minimum: collapse, as IDEA does.
-      next = raw < MIN[anchor] / 2 ? 0 : clamp(raw, m.max);
+      next = raw < least / 2 ? 0 : clamp(raw, m.max);
       grid.style.setProperty(`--tw-${anchor}`, `${next}px`);
     };
     const end = () => {

@@ -115,6 +115,8 @@ it("works from the keyboard", async () => {
   await userEvent.keyboard("{Enter}{ArrowDown}{Enter}");
   expect(useWorkPlaces.getState().kept).toBe("project");
   expect(button()).toHaveAccessibleName("Build and run in orders itself, on main, kept");
+  // The pin alone would not say of what.
+  expect(button()).toHaveTextContent("orders");
 });
 
 it("moves the one highlight with the pointer", () => {
