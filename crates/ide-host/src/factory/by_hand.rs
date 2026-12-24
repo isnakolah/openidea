@@ -30,7 +30,8 @@ struct Save {
 
 impl Save {
     fn stands(&self) -> bool {
-        hash_of(&self.folder.join(&self.file)).is_ok_and(|now| now == self.hash)
+        // One that can't be read may still be as they left it.
+        !hash_of(&self.folder.join(&self.file)).is_ok_and(|now| now != self.hash)
     }
 }
 
@@ -58,6 +59,57 @@ fn read(data: &Path) -> IdeResult<Vec<Save>> {
     }
 }
 
+/// When the list with this file name was set aside, in ms; `None` for any other file.
+fn set_aside_at(name: &str) -> Option<u64> {
+    name.strip_prefix("by-hand.unreadable-")?.strip_suffix(".json")?.parse().ok()
+}
+
+/// Whether a file of this name is a list that could not be read.
+pub fn is_set_aside(name: &str) -> bool {
+    set_aside_at(name).is_some()
+}
+
+/// The lists that could not be read, each with the moment it was set aside.
+fn set_aside(data: &Path) -> IdeResult<Vec<(u64, PathBuf)>> {
+    let entries = match std::fs::read_dir(data) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        read => read?,
+    };
+    let mut all = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        if let Some(at) = set_aside_at(&entry.file_name().to_string_lossy()) {
+            all.push((at, entry.path()));
+        }
+    }
+    Ok(all)
+}
+
+/// Keeps a list that can't be read beside the new one.
+fn put_aside(data: &Path) -> IdeResult<()> {
+    let mut at = super::now_ms() as u64;
+    let to = loop {
+        let to = data.join(format!("by-hand.unreadable-{at}.json"));
+        if !to.exists() {
+            break to;
+        }
+        at += 1;
+    };
+    Ok(std::fs::rename(data.join(FILE), to)?)
+}
+
+/// Whether nobody can tell whose one of `paths` is, because a list was damaged. A file that changed
+/// after its list was set aside is known again: the person's saves are noted since.
+pub fn unsure(data: &Path, paths: impl IntoIterator<Item = PathBuf>) -> bool {
+    let (Ok(_), Ok(aside)) = (read(data), set_aside(data)) else { return true };
+    let Some(newest) = aside.into_iter().map(|(at, _)| at).max() else { return false };
+    let changed_at = |path: &Path| {
+        let changed = std::fs::symlink_metadata(path).and_then(|m| m.modified()).ok()?;
+        Some(changed.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis())
+    };
+    paths.into_iter().any(|path| changed_at(&path).is_none_or(|at| at <= u128::from(newest)))
+}
+
 /// Notes the file at `path`, which the person has just saved, when it is in one of the `workspaces`.
 pub fn note(data: &Path, workspaces: &[(u32, PathBuf)], path: &Path) -> IdeResult<()> {
     let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else { return Ok(()) };
@@ -83,10 +135,14 @@ pub fn add(data: &Path, task: u32, folder: &Path, files: &BTreeSet<String>) -> I
 
 fn keep(data: &Path, saves: Vec<Save>) -> IdeResult<()> {
     let _one = WRITING.lock();
-    let mut all = read(data).unwrap_or_else(|e| {
-        tracing::warn!("factory: reading what the person saved: {}", e.message);
-        Vec::new()
-    });
+    let mut all = match read(data) {
+        Ok(all) => all,
+        Err(e) => {
+            tracing::warn!("factory: reading what the person saved: {}", e.message);
+            put_aside(data)?;
+            Vec::new()
+        }
+    };
     if saves.iter().all(|s| all.contains(s)) {
         return Ok(());
     }
@@ -121,10 +177,14 @@ pub fn in_folder(data: &Path, folder: &Path) -> BTreeSet<String> {
 
 /// A new factory counts its tasks from one again.
 pub fn forget(data: &Path) -> IdeResult<()> {
-    match std::fs::remove_file(data.join(FILE)) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
-        _ => Ok(()),
+    let aside = set_aside(data)?.into_iter().map(|(_, path)| path);
+    for path in std::iter::once(data.join(FILE)).chain(aside) {
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -189,6 +249,55 @@ mod tests {
         assert_eq!(of_task(&data, 4), set(&["src/clock.ts"]));
         std::fs::write(&clock, "by an agent\n").unwrap();
         assert!(of_task(&data, 4).is_empty());
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_stays_the_persons() {
+        let (_dir, data, folder) = workspace();
+        let clock = folder.join("src/clock.ts");
+        std::fs::write(&clock, "mine\n").unwrap();
+        add(&data, 4, &folder, &set(&["src/clock.ts"])).unwrap();
+        // A folder has no bytes to read.
+        std::fs::remove_file(&clock).unwrap();
+        std::fs::create_dir(&clock).unwrap();
+        assert!(hash_of(&clock).is_err());
+        assert_eq!(of_task(&data, 4), set(&["src/clock.ts"]));
+    }
+
+    #[test]
+    fn a_damaged_list_is_set_aside_and_files_from_before_are_unsure() {
+        use std::time::{Duration, UNIX_EPOCH};
+        let (_dir, data, folder) = workspace();
+        let (clock, menu) = (folder.join("src/clock.ts"), folder.join("src/menu.ts"));
+        for path in [&clock, &menu] {
+            std::fs::write(path, "mine\n").unwrap();
+        }
+        let unsure_of = |path: &Path| unsure(&data, [path.to_path_buf()]);
+        assert!(!unsure_of(&clock));
+        let damaged = b"[{\"task\":4,\"fold\xff";
+        std::fs::write(data.join(FILE), damaged).unwrap();
+        assert!(unsure_of(&clock));
+
+        add(&data, 4, &folder, &set(&["src/menu.ts"])).unwrap();
+        assert_eq!(of_task(&data, 4), set(&["src/menu.ts"]));
+        let aside = set_aside(&data).unwrap();
+        assert_eq!(aside.len(), 1);
+        assert_eq!(std::fs::read(&aside[0].1).unwrap(), damaged);
+
+        let changed = |ms: u64| {
+            let file = std::fs::File::options().write(true).open(&clock).unwrap();
+            file.set_modified(UNIX_EPOCH + Duration::from_millis(ms)).unwrap();
+        };
+        changed(aside[0].0);
+        assert!(unsure_of(&clock));
+        changed(aside[0].0 + 1000);
+        assert!(!unsure_of(&clock));
+        std::fs::remove_file(&clock).unwrap();
+        assert!(unsure_of(&clock));
+
+        forget(&data).unwrap();
+        assert!(set_aside(&data).unwrap().is_empty() && !data.join(FILE).exists());
+        assert!(!unsure_of(&clock));
     }
 
     #[test]
