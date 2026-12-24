@@ -1,5 +1,6 @@
 /** Work › Factory › Team and delegation: who works on what model, and what is decided without the person. */
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { tx as translate, txTemplate, useTx } from "@/platform/i18n";
 import type { Delegation, FactorySnapshot, RoleSetup } from "@/platform/ipc";
@@ -20,13 +21,15 @@ import { registerSection } from "./FactoryView";
 import { useHealth } from "./health/state";
 import { readOnly } from "./healthNumbers";
 import { ruleTitle } from "./healthWords";
+import { land } from "./land";
+import { placesTaken } from "./limits";
 import { mergeTeam, teamWithTheirs } from "./merge";
 import { ModelField } from "./ModelField";
 import { GridTable, LinkButton, PageHead, Problem } from "./parts";
 import { keyTip, useRowKeys } from "./rowKeys";
-import { discardTeam, saveTeam } from "./saving";
+import { discardTeam, leaveTeam, saveTeam } from "./saving";
 import { standingIn } from "./standing";
-import { editNow, openSection, useSection } from "./state";
+import { openSection, useSection } from "./state";
 import {
   choicesFor,
   EFFORTS,
@@ -49,7 +52,7 @@ import styles from "./TeamPage.module.css";
 
 // The team
 
-const COLUMNS = "110px 52px 116px 92px 140px minmax(0, 1fr)";
+const COLUMNS = "104px 52px 128px 96px 148px minmax(0, 1fr)";
 const MOST = 20;
 
 const typed = (text: string): SelectOption => ({ value: text, label: text, verbatim: true });
@@ -69,6 +72,14 @@ function ModelShown({ models, missing, none }: { models: string; missing: boolea
   );
 }
 
+const Tasks = ({ ids }: { ids: readonly number[] }) =>
+  ids.map((id, i) => (
+    <span key={id}>
+      {i > 0 && " "}
+      <TaskRef id={id} />
+    </span>
+  ));
+
 interface RoleRowProps {
   role: RoleSetup;
   /** Models of the role that a start was refused. */
@@ -76,11 +87,13 @@ interface RoleRowProps {
   at: number;
   terms: Terms;
   tasks: readonly number[];
+  /** Tasks they keep that take no place now: these wait for the person. */
+  waiting: readonly number[];
   edit: Editing | null;
   keys: ReturnType<ReturnType<typeof useRowKeys>>;
 }
 
-function RoleRow({ role: r, trouble, at, terms, tasks, edit, keys }: RoleRowProps) {
+function RoleRow({ role: r, trouble, at, terms, tasks, waiting, edit, keys }: RoleRowProps) {
   const tx = useTx();
   const role = tx(ROLES[r.role]);
   const draft = edit?.draft.roles[at];
@@ -185,13 +198,16 @@ function RoleRow({ role: r, trouble, at, terms, tasks, edit, keys }: RoleRowProp
           tx("The whole board")
         ) : r.role === "committer" ? (
           tx("Every hand-over")
-        ) : tasks.length > 0 ? (
-          tasks.map((id, i) => (
-            <span key={id}>
-              {i > 0 && " "}
-              <TaskRef id={id} />
-            </span>
-          ))
+        ) : tasks.length + waiting.length > 0 ? (
+          <>
+            <Tasks ids={tasks} />
+            {waiting.length > 0 && (
+              <span className={styles.muted} data-waiting="">
+                {tasks.length > 0 && ", "}
+                {tx("waiting:")} <Tasks ids={waiting} />
+              </span>
+            )}
+          </>
         ) : (
           <span className={styles.muted}>{worded(r.when)}</span>
         )}
@@ -203,6 +219,13 @@ function RoleRow({ role: r, trouble, at, terms, tasks, edit, keys }: RoleRowProp
 function Team({ factory, terms, edit }: { factory: FactorySnapshot; terms: Terms; edit: Editing | null }) {
   const tx = useTx();
   const keys = useRowKeys(terms.team.map((r, i) => `${r.role}${i}`));
+  // As the limits count them: "At once 3" never stands beside four tasks at work.
+  const taken: Partial<Record<RoleSetup["role"], number[]>> = placesTaken(factory);
+  const work = (role: RoleSetup["role"]) => {
+    const all = tasksOf(factory, role);
+    const tasks = taken[role] ?? all;
+    return { tasks, waiting: all.filter((id) => !tasks.includes(id)) };
+  };
   return (
     <>
       <GridTable
@@ -219,7 +242,7 @@ function Team({ factory, terms, edit }: { factory: FactorySnapshot; terms: Terms
             trouble={(factory.modelTrouble ?? []).filter((t) => t.role === r.role).map((t) => t.model)}
             at={i}
             terms={terms}
-            tasks={tasksOf(factory, r.role)}
+            {...work(r.role)}
             edit={edit}
             keys={keys(`${r.role}${i}`)}
           />
@@ -249,6 +272,7 @@ function SetAll({ edit, terms }: { edit: Editing; terms: Terms }) {
         ref={anchor}
         icon="sliders"
         title="Set All To…"
+        data-tooltip-focus=""
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -277,6 +301,7 @@ function CheckModels({ failed }: { failed?: boolean }) {
     <IconButton
       icon="refresh"
       title={failed ? "Try Again" : "Check Which Models Your Account Has"}
+      data-tooltip-focus=""
       aria-busy={asking || undefined}
       onClick={() => !asking && void askModels(true)}
     />
@@ -344,7 +369,7 @@ function FinishedFact({ delegation: d, edit }: { delegation: Delegation; edit: E
     );
   return (
     <Fact name={tx("Finished work")}>
-      <span className={styles.value}>
+      <span className={clsx(styles.value, styles.picked)}>
         {!asPull
           ? tx`Merge into ${d.branch} here`
           : target
@@ -544,8 +569,7 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
     const page = root.current;
     if (editing) {
       // Who only came back to the section goes on from its entry in the list.
-      if (useSection.getState().editing === "team")
-        page?.querySelector<HTMLElement>("[role=table] button")?.focus({ preventScroll: true });
+      if (useSection.getState().editing === "team") land(page?.querySelector<HTMLElement>("[role=table] button"));
     }
     // Save and Cancel are gone, and the focus with them.
     else if (wasEditing.current && document.activeElement === document.body)
@@ -579,11 +603,11 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
     if (!read?.terms || form.both.length > 0) toProblem(root.current);
     else await saveTeam();
   };
-  const onKeyDown = (e: KeyboardEvent) => {
-    // A menu that is open takes its own keys.
-    if (!edit || e.defaultPrevented || e.nativeEvent.isComposing) return;
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // Keys of an open menu bubble here too, though it stands elsewhere in the document.
+    if (!edit || e.defaultPrevented || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
     const inText = e.target instanceof HTMLInputElement && e.target.type !== "checkbox";
-    if (e.key === "Escape") discardTeam();
+    if (e.key === "Escape") void leaveTeam();
     else if (e.key === "Enter" && (e.metaKey || e.ctrlKey || inText)) void save();
     else return;
     e.preventDefault();
@@ -601,10 +625,9 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
       data-editing={edit ? "" : undefined}
       onKeyDown={onKeyDown}
     >
-      <PageHead title="Team and delegation">
+      <PageHead title="Team and delegation" fact="Work that runs finishes on the model it started with">
         {edit ? (
           <>
-            <Note>{tx("Work that runs finishes on the model it started with")}</Note>
             {terms.team.some((r) => r.provider === "claude") && <SetAll edit={edit} terms={terms} />}
             {!failed && <CheckModels />}
             <Button
@@ -633,6 +656,7 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
             <IconButton
               icon="people"
               title="Show Who Is at Work"
+              data-tooltip-focus=""
               onClick={() => void executeAction("factory.team.open")}
             />
             <Button
@@ -640,7 +664,7 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
               title="Change the team and what the Lead may decide, here"
               data-edit=""
               disabled={fixed}
-              onClick={() => editNow("team")}
+              onClick={() => useSection.setState({ editing: "team" })}
             >
               Edit
             </Button>

@@ -69,6 +69,27 @@ export function patternsIn(text: string): string[] {
 export const leavesProject = (pattern: string): boolean =>
   /^(?:[/\\~]|[A-Za-z]:)/.test(pattern) || pattern.split(/[/\\]/).includes("..");
 
+/** A `[` or `{` in it is not closed, or a `}` closes nothing: the factory could not read it. */
+export function isBroken(pattern: string): boolean {
+  let open = 0;
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === "\\") i++;
+    else if (c === "{") open++;
+    else if (c === "}" && --open < 0) return true;
+    else if (c === "[") {
+      // The first one after `[` or `[!` stands for itself.
+      const from = i + (/[!^]/.test(pattern[i + 1] ?? "") ? 3 : 2);
+      i = pattern.indexOf("]", from);
+      if (i < 0) return true;
+    }
+  }
+  return open > 0;
+}
+
+/** `*`, `**`, `**` + `/*`: every file there is. */
+const takesAll = (pattern: string) => /^\*[*/]*$/.test(pattern);
+
 // The fields
 
 export type ListField = "mayChange" | "byRequest" | "protected" | "never";
@@ -146,7 +167,11 @@ export function readDraft(draft: TeamDraft, base: Terms, nowMs: number, host: Fa
     if (draft.lists[field] === before.lists[field]) return had;
     const typed = patternsIn(draft.lists[field]);
     const wrong = typed.filter((p) => !had.includes(p) && leavesProject(p)).join(", ");
+    const broken = typed.filter((p) => !had.includes(p) && isBroken(p)).join(", ");
+    const all = field === "never" ? typed.find((p) => !had.includes(p) && takesAll(p)) : undefined;
     if (wrong) errors[field] = tx`Not inside the project: ${wrong}. Write it from the project's folder, like tests/**`;
+    else if (broken) errors[field] = tx`A bracket is not closed: ${broken}`;
+    else if (all) errors[field] = tx`${all} is every file, so nothing could be committed`;
     return typed;
   };
   const [mayChange, byRequest, guarded, never] = [

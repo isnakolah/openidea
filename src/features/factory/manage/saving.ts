@@ -1,6 +1,7 @@
 /** Saves or discards what was typed in the Factory view, from its page or when the tab or the project closes. */
 import { tx } from "@/platform/i18n";
 import type { FactorySnapshot, HealthRule, Limits } from "@/platform/ipc";
+import { ask } from "@/workbench/messages";
 import { now } from "../shared/format";
 import { act, refused, useFactory } from "../store";
 import { changeLimitsAndTell } from "./changeLimits";
@@ -132,6 +133,39 @@ export function discardWording(rule: string): void {
   const form = draftsOf().wording[rule];
   keepWording(rule, null);
   if (form && wordingChanged(form)) tellDiscarded("health", () => keepWording(rule, form));
+}
+
+/** Esc closes fields nobody touched. What was typed goes only after a yes. */
+async function leave(changed: boolean, discard: () => void): Promise<void> {
+  if (changed) {
+    const { button } = await ask({
+      title: tx("Discard your changes?"),
+      body: tx("What you typed here is not saved."),
+      buttons: [
+        { id: "cancel", label: "Keep Editing" },
+        { id: "discard", label: "Discard" },
+      ],
+      focusCancel: true,
+      icon: "warning",
+    });
+    if (button !== "discard") return;
+  }
+  discard();
+}
+
+export function leaveLimits(): Promise<void> {
+  const form = draftsOf().limits;
+  return leave(!!form && limitsChanged(form), discardLimits);
+}
+
+export function leaveTeam(): Promise<void> {
+  const form = draftsOf().team;
+  return leave(!!form && teamChanged(form), discardTeam);
+}
+
+export function leaveWording(rule: string): Promise<void> {
+  const form = draftsOf().wording[rule];
+  return leave(!!form && wordingChanged(form), () => discardWording(rule));
 }
 
 function tellDiscarded(section: SectionId, bringBack: () => void): void {

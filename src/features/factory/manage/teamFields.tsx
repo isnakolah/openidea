@@ -171,7 +171,7 @@ export function PickFact<V extends string>({ name, value, choices, edit, onPick,
       {edit ? (
         <Select id={id} className={styles.pick} aria-label={name} value={value} options={options} onChange={onPick} />
       ) : (
-        <span className={styles.value}>{picked?.name ?? value}</span>
+        <span className={clsx(styles.value, styles.picked)}>{picked?.name ?? value}</span>
       )}
       {children}
       {picked?.note && <Note mono={picked.mono}>{picked.note}</Note>}

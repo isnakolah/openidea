@@ -24,8 +24,7 @@ export function Part({
         {/* The focus lands here when the last row is gone. */}
         <h2 tabIndex={-1}>{tx(title)}</h2>
         {fact && <span className={styles.fact}>{fact}</span>}
-        <span className={styles.grow} />
-        {actions}
+        <span className={styles.headActions}>{actions}</span>
       </header>
       {children}
     </section>

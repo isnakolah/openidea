@@ -3,7 +3,7 @@ import { useState, type MouseEvent } from "react";
 import { executeAction } from "@/platform/actions";
 import { t, useTx } from "@/platform/i18n";
 import type { BriefLine, FactorySnapshot, Retro, RetroProposal } from "@/platform/ipc";
-import { Button, EmptyState, Select, Spinner, T } from "@/ui";
+import { Button, EmptyState, Select, Spinner, T, tooltipAttrs } from "@/ui";
 import { day, duration } from "../shared/format";
 import { wordedAs } from "../shared/hostWords";
 import { withNames } from "../shared/names";
@@ -14,6 +14,7 @@ import { useOnce } from "./once";
 import { onwards } from "./onwards";
 import { Problem, Section } from "./parts";
 import { keyTip } from "./rowKeys";
+import { modelName } from "./team";
 import styles from "./manage.module.css";
 
 function Brief({ lines, none }: { lines: readonly BriefLine[]; none: string }) {
@@ -135,7 +136,7 @@ function Review({
                 return (
                   <tr key={`${m.work}:${m.model}`}>
                     <td>{sizeOf(m)}</td>
-                    <td>{m.model}</td>
+                    <td {...tooltipAttrs(m.model, undefined, true)}>{modelName(m.model)}</td>
                     <td>
                       <TaskRefs ids={m.tasks} />
                     </td>

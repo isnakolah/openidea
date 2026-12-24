@@ -152,7 +152,14 @@ function Sections({ factory }: { factory: FactorySnapshot }) {
       <div className={styles.content}>
         <FactoryRow
           left={null}
-          right={<IconButton icon="search" title="Search the History" onClick={() => showPopup("memory")} />}
+          right={
+            <IconButton
+              icon="search"
+              title="Search the History"
+              data-tooltip-focus=""
+              onClick={() => showPopup("memory")}
+            />
+          }
         />
         <div ref={scroller} className={styles.scroller}>
           <MotionGroup when={section} page={section} className={styles.page}>

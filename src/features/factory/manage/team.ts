@@ -50,9 +50,9 @@ export const choicesFor = (
   offers: readonly FactoryModels[] | null = null,
 ) => modelsFor(team, role === "committer" ? "claude" : provider, offers);
 
-/** "Chosen by the model" for the Committer, whose effort nobody sets. */
+/** "By the model" for the Committer, whose effort nobody sets. */
 export const effortOf = ({ role, effort }: Pick<RoleSetup, "role" | "effort">): string =>
-  role === "committer" ? tx("Chosen by the model") : effortWord(effort);
+  role === "committer" ? tx("By the model") : effortWord(effort);
 
 /** "claude-opus-5-6" → "Opus 5.6"; any other name as it is written. */
 export function modelName(model: string): string {

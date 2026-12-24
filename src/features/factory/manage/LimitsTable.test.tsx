@@ -1,12 +1,16 @@
 import { act as reactAct, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FactoryAction, FactorySnapshot, Usage, UsageRecord } from "@/platform/ipc";
+import { registerAction } from "@/platform/actions";
 import { provideNotificationService, type NotificationService } from "@/workbench/contributions";
 import { orders } from "../sample/board";
+import { ordersFactory } from "../sample/factory";
+import { noHealth } from "../sample/health";
 import { inUse } from "../sample/limits";
 import { at } from "../sample/people";
 import { meter, tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
+import { taskName } from "../shared/names";
 import { useFactory } from "../store";
 import { dropDrafts } from "./drafts";
 import { FactoryView } from "./FactoryView";
@@ -16,6 +20,11 @@ import { registerLimits } from "./Usage";
 
 const client = vi.hoisted(() => ({ snapshot: vi.fn(), act: vi.fn(), cleanupPreview: vi.fn() }));
 vi.mock("../client", () => ({ factoryClient: () => client }));
+const ask = vi.hoisted(() => vi.fn());
+vi.mock("@/workbench/messages", async (original) => ({
+  ...(await original<typeof import("@/workbench/messages")>()),
+  ask,
+}));
 
 const NOW = at("15:06");
 const notify = vi.fn<NotificationService["notify"]>();
@@ -30,6 +39,7 @@ beforeEach(() => {
   dropDrafts();
   setNow(NOW);
   notify.mockReset();
+  ask.mockReset();
   for (const f of Object.values(client)) f.mockReset();
   client.act.mockResolvedValue({ revision: 1, task: null, message: null, made: null, next: null, repeated: false });
   client.cleanupPreview.mockResolvedValue(null);
@@ -112,12 +122,54 @@ describe("the limits table", () => {
     await show(base(true));
     expect(limit("memoryGb").textContent).toContain("2 starts wait");
     expect(limit("memoryGb").dataset.tone).toBe("full");
+    // Which ones is under the table, as in the popup.
+    expect(screen.getByRole("status").textContent).toBe(
+      `Memory is at its limit. 2 starts wait and go on by themselves: ${taskName(53)} Staff view of the day and the tests of ${taskName(45)}.`,
+    );
     expect(limit("diskGb").querySelector("[data-note]")).toBeNull();
     const { limits } = base();
     reactAct(() => hold({ ...base(), limits: { ...limits, builders: 1 } }));
     expect(limit("builders").textContent).toContain("#53 waits for one");
     reactAct(() => hold(using({ memoryGb: meter(4, 4) })));
     expect(limit("memoryGb").textContent).toContain("new starts wait");
+  });
+
+  it("lets the person start or give up their own from the page, which keeps the focus", async () => {
+    const full = base(true);
+    const own = { ...full.usage.queue![0]!, task: null, id: "s1", yours: true, config: "Orders API", place: "orders" };
+    const started = vi.fn(async () => reactAct(() => hold(full)));
+    const off = registerAction({ id: "factory.starts.now", title: "Start Now", run: started });
+    try {
+      await show(using({ queue: [own, ...full.usage.queue!] }, true));
+      expect(screen.getByRole("status")).toHaveTextContent("3 starts wait");
+      expect(screen.getByRole("button", { name: "Do Not Start" })).toBeInTheDocument();
+      const start = screen.getByRole("button", { name: "Start Now" });
+      reactAct(() => start.focus());
+      await click(start);
+      expect(started).toHaveBeenCalledWith(expect.objectContaining({ arg: { id: "s1", name: "Orders API" } }));
+      expect(screen.queryByRole("button", { name: "Start Now" })).toBeNull();
+      await waitFor(() => expect(screen.getByRole("heading", { name: "Limits and use" })).toHaveFocus());
+    } finally {
+      off();
+    }
+  });
+
+  it("names the model of each role under what the tasks cost, and leads to where they are chosen", async () => {
+    const factory = ordersFactory(noHealth([]));
+    await show(factory);
+    const cost = screen.getByRole("region", { name: "Finished tasks" });
+    expect(cost).toHaveTextContent("Builder: Opus 5.6");
+    expect(cost).toHaveTextContent("Committer: Sonnet 5.6");
+    await click(within(cost).getByRole("button", { name: "Choose the Models" }));
+    expect(useSection.getState().section).toBe("team");
+  });
+
+  it("calls the processor by one name, also in the record", async () => {
+    const text = "CPU passed 80 % of its limit: 3.9 of 4";
+    await show(using({ record: [{ atMs: NOW, kind: "peak", text, task: null, bytes: null }] }));
+    const record = screen.getByRole("region", { name: "Record" });
+    expect(record).toHaveTextContent("Processor passed 80 % of its limit");
+    expect(record).not.toHaveTextContent("CPU");
   });
 
   it("counts no start that is only looked at, and says under the table what no row can say", async () => {
@@ -214,6 +266,10 @@ describe("the limits as fields", () => {
     await show(base());
     await click(edit());
     fireEvent.change(field(/^Limit of the disk/), { target: { value: "5" } });
+    ask.mockResolvedValueOnce({ button: "cancel", checked: false });
+    await press(field(/^Limit of the disk/), "Escape");
+    expect(field(/^Limit of the disk/)).toHaveProperty("value", "5");
+    ask.mockResolvedValueOnce({ button: "discard", checked: false });
     await press(field(/^Limit of the disk/), "Escape");
     expect(client.act).not.toHaveBeenCalled();
     expect(useSection.getState()).toMatchObject({ section: "limits", editing: null });

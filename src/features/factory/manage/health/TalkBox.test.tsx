@@ -1,11 +1,16 @@
-import { act as reactAct, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act as reactAct, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FactoryAction, FactorySnapshot, Health, Message, RuleProposal, TalkAbout } from "@/platform/ipc";
 import { orders } from "../../sample/board";
 import { message } from "../../sample/table";
 import { delivery } from "../../sample/task-parts";
 import { setNow } from "../../shared/format";
 import { useFactory } from "../../store";
+import { AGENTS_WINDOW, provideTalk, registerAgentSource, registerToolWindow } from "@/workbench/contributions";
+import { useToolWindowLayout } from "@/workbench/toolwindows/store";
+import { aboutOf, useBox } from "../../place/context";
+import { LEAD_ROW } from "../../place/leadRow";
+import { askAbout } from "./ask";
 import { HEALTH_BOX, useHealthPage } from "./state";
 import { TalkBox } from "./TalkBox";
 
@@ -271,5 +276,63 @@ describe("where nobody can be reached", () => {
   it("is not there when another tool runs the factory", async () => {
     await open({ external: "inspect" });
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});
+
+describe("beside the Lead's window", () => {
+  const write = vi.fn();
+  let off: () => void;
+  const leadWindow = (shown: boolean) =>
+    reactAct(() =>
+      useToolWindowLayout.setState((s) => ({ visible: { ...s.visible, right: shown ? AGENTS_WINDOW : null } })),
+    );
+  beforeEach(() => {
+    write.mockReset();
+    useBox.setState(useBox.getInitialState(), true);
+    const views = [
+      registerToolWindow({
+        id: AGENTS_WINDOW,
+        title: "Agents",
+        icon: "folder",
+        anchor: "right",
+        component: () => null,
+      }),
+      provideTalk({ Talk: () => null, write }),
+      registerAgentSource({ id: "t", owns: (key: string) => key === LEAD_ROW, home: () => LEAD_ROW } as never),
+    ];
+    off = () => views.forEach((dispose) => dispose());
+  });
+  afterEach(() => {
+    leadWindow(false);
+    off();
+  });
+
+  it("there is one box: what was begun here goes on in the Lead's", async () => {
+    await open();
+    write.mockReset();
+    reactAct(() => useHealthPage.setState({ about: GUEST, draft: "Too long." }));
+    expect(field()).toHaveValue("Too long.");
+    leadWindow(true);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(write).toHaveBeenCalledWith(`factory:${factory.projectId}:lead`, "Too long.");
+    expect(useBox.getState()).toMatchObject({ of: "guest", quote: { label: GUEST.name, text: GUEST_WORDS } });
+    expect(useHealthPage.getState()).toMatchObject({ about: null, draft: "" });
+    leadWindow(false);
+    expect(field()).toHaveValue("");
+  });
+
+  it("asking about a row goes to the Lead's box", async () => {
+    await open();
+    leadWindow(true);
+    askAbout(GUEST.id, GUEST.name);
+    await waitFor(() => expect(write).toHaveBeenCalled());
+    expect(useBox.getState()).toMatchObject({ of: "guest", quote: { label: GUEST.name } });
+  });
+
+  it("the Lead is told which one it is", () => {
+    const page = { place: "work:health:health", label: "Health", task: null, ticket: null, file: null };
+    const quote = { label: GUEST.name, text: GUEST_WORDS, task: null };
+    expect(aboutOf({ ...page, part: "health" }, quote, "guest")).toEqual(place({ quote, of: "guest" }));
+    expect(aboutOf({ ...page, part: "health" }, null)).not.toHaveProperty("of");
   });
 });

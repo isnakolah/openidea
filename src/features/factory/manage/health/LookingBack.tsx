@@ -13,6 +13,7 @@ import { readOnly } from "../healthNumbers";
 import { Problem } from "../parts";
 import { keyTip, useRowKeys } from "../rowKeys";
 import { useSection } from "../state";
+import { modelName } from "../team";
 import { Part } from "./Part";
 import { costOf, sizeOf, spentIn, useRetros } from "./retros";
 import { saidWhen } from "./ruleWords";
@@ -83,7 +84,7 @@ function Models({ retro }: { retro: Retro }) {
             {...keyTip([m.model, tasks, cost.tip].filter(Boolean).join("\n"))}
           >
             <span role="cell">{sizeOf(m)}</span>
-            <span role="cell">{m.model}</span>
+            <span role="cell">{modelName(m.model)}</span>
             <span role="cell" data-end="" {...tooltipAttrs(tasks || undefined, undefined, true)}>
               {m.tasks.length}
             </span>

@@ -22,12 +22,9 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
   color: var(--fg-strong);
   font-size: var(--fs-ui);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .secondary {
@@ -73,8 +70,9 @@
 .shown {
   display: block;
   padding-left: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 17px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .missing {
@@ -117,6 +115,10 @@
   font-size: var(--fs-small);
 }
 
+.shown .missing > span {
+  overflow: visible;
+}
+
 /* The ring of a field with the focus is around it. */
 .team [role="cell"]:has(> button, > input, .typed) {
   overflow: visible;
@@ -124,6 +126,13 @@
 
 .team [role="cell"] > button {
   width: 100%;
+}
+
+/* Every task is named: they take a second line. */
+.team > [role="row"] > [role="cell"]:nth-child(6) {
+  padding-block: 3px;
+  line-height: 17px;
+  white-space: normal;
 }
 
 .lead {
@@ -166,13 +175,18 @@
   overflow-wrap: anywhere;
 }
 
+/* As wide as the field it becomes, so that the note beside it stays where it is. */
+.picked {
+  flex: none;
+  min-width: 170px;
+}
+
+/* What it says is read whole: a field beside it gives way first, then it takes a second line. */
 .note {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
   color: var(--fg-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .note.mono {
@@ -185,7 +199,8 @@
 }
 
 .facts .text {
-  flex: 0 1 460px;
+  flex: 0 100000 460px;
+  min-width: 140px;
 }
 
 .facts .text.mono {
@@ -203,7 +218,8 @@
 }
 
 .facts .branch {
-  flex: 0 1 282px;
+  flex: 0 100000 282px;
+  min-width: 90px;
 }
 
 .facts dd.wrong {
@@ -316,11 +332,21 @@
   font-size: var(--fs-small);
 }
 
+/* What they gave and what for is read whole, on as many lines as that takes. */
+.grants [role="cell"]:nth-child(2),
+.grants [role="cell"]:nth-child(3),
+.grants [role="cell"]:nth-child(4) {
+  padding-block: 6px;
+  line-height: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Less room: the columns come closer, then what is needed least goes under the rest of its row. */
 
 @container (max-width: 700px) {
   .team {
-    --columns: 96px 48px minmax(90px, 1fr) 82px minmax(100px, 1fr) minmax(56px, 0.8fr);
+    --columns: 96px 48px minmax(90px, 1fr) 88px minmax(100px, 1fr) minmax(56px, 0.8fr);
   }
 
   .team > [role="row"] {
@@ -350,7 +376,7 @@
   .grants [role="cell"]:nth-child(4) {
     grid-row: 2;
     grid-column: 2 / -1;
-    padding-bottom: 6px;
+    padding-top: 0;
   }
 
   .grants [role="cell"]:nth-child(4):empty {
@@ -359,8 +385,27 @@
 }
 
 @container (max-width: 560px) {
+  /* No room beside a value or its field: the note is under it. */
+  .facts dd {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .facts .note {
+    flex-basis: 100%;
+    padding-bottom: 2px;
+  }
+
+  .facts .text {
+    flex: 1 1 100%;
+  }
+
   .team {
-    --columns: minmax(96px, 1fr) 48px minmax(96px, 1.2fr) 82px;
+    --columns: 96px 48px minmax(100px, 1fr) minmax(88px, 0.6fr);
+  }
+
+  .team > [role="row"] {
+    column-gap: var(--space-1-5);
   }
 
   .team > [role="row"] > :nth-child(6),
@@ -411,6 +456,7 @@
   .grants [role="cell"]:nth-child(3) {
     grid-row: 2;
     grid-column: 2 / -1;
+    padding-top: 0;
   }
 
   .grants [role="cell"]:nth-child(3):empty {
