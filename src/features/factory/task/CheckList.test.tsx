@@ -143,6 +143,15 @@ it("says what works once it is done, the whole suite last", () => {
   );
 });
 
+it("names what could not be checked after the merge, and why", () => {
+  const detail = lateOrders();
+  const unchecked = [{ what: "Three coins: #3 c1", why: "There is no picture to compare with yet." }];
+  const landing = { version: 8, candidate: "B", suitePassed: null, suiteTotal: null, unchecked } as never;
+  show({ ...detail, card: { ...detail.card, state: "done", version: 8 }, landing });
+  const line = region("What works now").getByText(/^Not checked after the merge: Three coins: #3 c1/);
+  expect(line).toHaveTextContent("There is no picture to compare with yet.");
+});
+
 it("is nothing without criteria", () => {
   const { container } = show({ ...lateOrders(), checks: [] });
   expect(container).toBeEmptyDOMElement();

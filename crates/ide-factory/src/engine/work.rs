@@ -2899,6 +2899,13 @@ fn after_landing(before: Option<u32>, landing: &Landing) -> String {
              a task that makes it steady."
         ));
     }
+    for Unchecked { what, why } in &landing.unchecked {
+        let why = why.trim_end_matches('.');
+        out.push(format!(
+            "“{what}” was not checked after the merge, so nothing says that it still holds: {why}. Have it checked another \
+             way, or add a task that makes it possible."
+        ));
+    }
     out.join("\n")
 }
 

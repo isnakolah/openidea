@@ -481,6 +481,7 @@ pub fn seen(c: &mut Change<'_>, id: u32, update: ReviewUpdate) -> IdeResult<()> 
                 suite_total: None,
                 recovery_kept: false,
                 unsteady: Vec::new(),
+                unchecked: Vec::new(),
             };
             work::landed(c, id, &candidate, landing)?;
             if let Some(note) = &update.note {

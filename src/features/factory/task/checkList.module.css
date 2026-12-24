@@ -25,6 +25,14 @@
   color: var(--fg-secondary);
   font-size: var(--fs-small);
 }
+.checks > .unchecked {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.unchecked small {
+  display: block;
+}
 .list,
 .did {
   margin: 0;
