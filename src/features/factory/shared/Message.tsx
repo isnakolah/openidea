@@ -14,7 +14,6 @@ import {
   type DeliveryState,
   type Grant,
   type GrantState,
-  type LeadChange,
   type Member,
   type Message,
   type Proof,
@@ -29,19 +28,20 @@ import { attach } from "../task/activityState";
 import { Checked, checkedIn, failedIn, LeftOut, leftOutIn, Made, madeBy } from "../task/Brought";
 import { NoteRow, type RowState } from "./CommentCard";
 import { answerWord } from "./decide";
+import { ToldDecision } from "./DecisionLine";
 import { clock, duration, useStamp } from "./format";
 import { worded } from "./hostWords";
 import { proofFailed, proofInFull, proofName, proofResult } from "./proof-name";
 import { calledIn, linkTo, mentionsOf } from "./mentions";
 import styles from "./Message.module.css";
 import { oneLine } from "./message-blocks";
-import { MessageBody, MessageText, Named, People, useMembers, useVoice, WrittenAt } from "./MessageText";
-import { nameOf, taskName, taskTitle, useTaskName, withNames } from "./names";
-import { askedFor } from "./onWord";
+import { MessageBody, MessageText, Named, useVoice, WrittenAt } from "./MessageText";
+import { People, useMembers } from "./people";
+import { taskName, useTaskName, withNames } from "./names";
 import { RoleFace } from "./RoleFace";
 import { useSendKey } from "./sendKey";
 import { useGrow } from "./useGrow";
-import { ChangeRows, roleOf, SizeTag, stateWord, Tag, TaskRefs, voiceOf, type Tone } from "./ui";
+import { roleOf, Tag, TaskRefs, voiceOf, type Tone } from "./ui";
 
 export { MessageText } from "./MessageText";
 
@@ -312,13 +312,12 @@ export function AccessRecord({ grant, compact }: { grant: Grant; compact?: boole
         <footer>
           <span>{grant.used ? withNames(worded(grant.used)) : tx("Nothing was given.")}</span>
           {grant.used && (
-            <button
-              type="button"
-              className={styles.link}
+            <IconButton
+              icon="diff"
+              iconSize={14}
+              title="Show Changes"
               onClick={() => void executeAction("factory.task.changes", { task: grant.task, grant: grant.id })}
-            >
-              {tx("Show Changes")}
-            </button>
+            />
           )}
         </footer>
       )}
@@ -341,88 +340,7 @@ function AccessLine({ grant }: { grant: Grant }) {
   );
 }
 
-// ------------------------------------------------------------------------------------- the Lead's records
-
-/** Something the Lead decided: what, why, and a way back. Never a question. */
-export function LeadRecord({ change, about }: { change: LeadChange; about?: number }) {
-  const tx = useTx();
-  const card = useFactory((s) =>
-    about === undefined
-      ? undefined
-      : [...(s.factory?.cards ?? []), ...(s.factory?.setAside ?? [])].find((c) => c.id === about),
-  );
-  const asked = askedFor(change);
-  const [busy, setBusy] = useState(false);
-  const undo = async () => {
-    setBusy(true);
-    await act({ type: "undoChange", change: change.id });
-    setBusy(false);
-  };
-  return (
-    <section
-      className={clsx(styles.record, change.undone && styles.undone)}
-      aria-label={asked ? tx("Done because you asked") : tx("Decided by the Lead")}
-    >
-      <header>
-        {card && <Icon name="code-link" size={14} />}
-        <b>{card ? taskTitle(card) : withNames(worded(change.what))}</b>
-      </header>
-      <ChangeRows change={change} />
-      <dl>
-        {card && (
-          <>
-            <dt>{tx("Where")}</dt>
-            <dd>
-              {tx(stateWord(card.state))}
-              {card.line && `, ${withNames(worded(card.line))}`}
-            </dd>
-            <dt>{tx("Size")}</dt>
-            <dd>
-              <SizeTag size={card.size} />
-            </dd>
-          </>
-        )}
-        {asked && (
-          <>
-            <dt>{tx("You asked")}</dt>
-            <dd>{asked.words}</dd>
-          </>
-        )}
-        {change.why && (
-          <>
-            <dt>{tx("Why")}</dt>
-            <dd>
-              <MessageText text={change.why} />
-            </dd>
-          </>
-        )}
-        {change.wouldAsk && (
-          <>
-            <dt>{tx("Reaches you")}</dt>
-            <dd>{withNames(worded(change.wouldAsk))}</dd>
-          </>
-        )}
-      </dl>
-      <footer>
-        {card && (
-          <Button size="small" onClick={() => void executeAction("factory.task.open", { task: card.id })}>
-            {tx`Open ${nameOf(card)}`}
-          </Button>
-        )}
-        {change.undone ? (
-          <span>{tx("Undone")}</span>
-        ) : (
-          change.undoable && (
-            <Button size="small" variant="ghost" disabled={busy} onClick={() => void undo()}>
-              Undo
-            </Button>
-          )
-        )}
-        {!asked && <small>{tx("Decided by the Lead. Say so here if you want it otherwise.")}</small>}
-      </footer>
-    </section>
-  );
-}
+// ------------------------------------------------------------------------------------- a question to the person
 
 /** The place in the conversation where a question went to the person. */
 function DecisionRecord({ decision }: { decision: Decision }) {
@@ -622,14 +540,17 @@ function MessageMenu({ message, onEdit }: { message: Message; onEdit: () => void
 }
 
 function Earlier({ message }: { message: Message }) {
-  const tx = useTx();
   const [open, setOpen] = useState(false);
   if (!message.earlier.length) return null;
   return (
     <div className={styles.earlier}>
-      <button type="button" className={styles.link} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? tx("Hide Earlier Wording") : tx("Show Earlier Wording")}
-      </button>
+      <IconButton
+        icon="history"
+        iconSize={14}
+        title={open ? "Hide Earlier Wording" : "Show Earlier Wording"}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      />
       {open && message.earlier.map((text) => <p key={text}>{text}</p>)}
     </div>
   );
@@ -664,28 +585,39 @@ function Proofs({ proof }: { proof: readonly Proof[] }) {
   );
 }
 
-/** The access it is about and what the Lead decided with it. */
-function Records({ message, detail }: { message: Message; detail: TaskDetail | undefined }) {
+/** The access it is about. */
+function GrantRecord({ message, detail }: { message: Message; detail: TaskDetail | undefined }) {
   const grant = useFactory((s) =>
     message.grant === null
       ? undefined
       : (detail?.grants.find((g) => g.id === message.grant) ?? s.factory?.grants.find((g) => g.id === message.grant)),
   );
-  const change = useFactory((s) =>
+  return (
+    grant &&
+    (message.author === grant.by ? (
+      <AccessRecord grant={grant} compact={grant.state === "revoked"} />
+    ) : (
+      <AccessLine grant={grant} />
+    ))
+  );
+}
+
+/** What was decided with the message. */
+const useChange = (message: Message, detail: TaskDetail | undefined) =>
+  useFactory((s) =>
     message.change === null
       ? undefined
       : (detail?.changes.find((c) => c.id === message.change) ??
         s.factory?.plan.changes.find((c) => c.id === message.change)),
   );
+
+/** The access it is about and what the Lead decided with it. */
+function Records({ message, detail }: { message: Message; detail: TaskDetail | undefined }) {
+  const change = useChange(message, detail);
   return (
     <>
-      {grant &&
-        (message.author === grant.by ? (
-          <AccessRecord grant={grant} compact={grant.state === "revoked"} />
-        ) : (
-          <AccessLine grant={grant} />
-        ))}
-      {change && <LeadRecord change={change} about={message.links[0]} />}
+      <GrantRecord message={message} detail={detail} />
+      {change && <ToldDecision change={change} message={message.id} />}
     </>
   );
 }
@@ -829,6 +761,8 @@ export const MessageView = memo(function MessageView({ message, members, above, 
   const [editing, setEditing] = useState(false);
   const detail = useFactory((s) => (message.task === null ? undefined : s.details.get(message.task)));
   const answered = useAnswered(message);
+  // The line of the decision says it already.
+  const isTold = useChange(message, detail)?.what === message.text;
   if (isEvent(message)) return <EventLine message={message} />;
   const member = members.find((m) => m.name === message.author);
   const you = message.author === "You";
@@ -844,7 +778,7 @@ export const MessageView = memo(function MessageView({ message, members, above, 
         message={message.id}
       >
         {answered && answered.id !== above && <Answered message={answered} />}
-        <Words message={message} editing={editing} onDone={() => setEditing(false)} />
+        {!isTold && <Words message={message} editing={editing} onDone={() => setEditing(false)} />}
         <Earlier message={message} />
         <Carried message={message} detail={detail}>
           {children}
@@ -1089,7 +1023,8 @@ function RowOfMessage({ message, detail, answered, unread }: MessageRowProps) {
       </div>
       <Earlier message={message} />
       <Brought message={message} detail={detail} />
-      <Records message={message} detail={detail} />
+      {/* What was decided with it has its own line in the activity. */}
+      <GrantRecord message={message} detail={detail} />
       {message.deliveries
         .filter((d) => !ARRIVED.has(d.state))
         .map((d) => (

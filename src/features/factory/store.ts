@@ -8,6 +8,7 @@ import {
   type FactorySnapshot,
   type TaskDetail,
 } from "@/platform/ipc";
+import { isolateListeners } from "@/platform/isolateListeners";
 import { useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 import { notifications } from "@/workbench/contributions";
@@ -32,15 +33,18 @@ interface FactoryState {
   unread: string | null;
 }
 
-export const useFactory = create<FactoryState>(() => ({
-  factory: undefined,
-  details: new Map(),
-  selected: null,
-  openTask: null,
-  drafts: {},
-  lostAt: null,
-  unread: null,
-}));
+export const useFactory = isolateListeners(
+  "the factory",
+  create<FactoryState>(() => ({
+    factory: undefined,
+    details: new Map(),
+    selected: null,
+    openTask: null,
+    drafts: {},
+    lostAt: null,
+    unread: null,
+  })),
+);
 
 export const setDraft = (place: string, text: string) =>
   useFactory.setState((s) => ({ drafts: { ...s.drafts, [place]: text } }));

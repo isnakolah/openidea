@@ -77,9 +77,15 @@ describe("what Jira tells", () => {
     expect(sprint("Sprint 9", "Sprint 9")).toBeUndefined();
   });
 
-  it("marks only what it is now, with the colour of its column", () => {
+  it("marks what it was and what it is now", () => {
     const [line] = historyLines(task(), [event("status", "09:17", { from: "To Do", to: "In Progress" })]);
-    expect(line!.change).toMatchObject({ what: "Jira", from: "To Do", to: "In Progress", mark: { state: "building" } });
+    expect(line!.change).toMatchObject({
+      what: "Jira",
+      from: "To Do",
+      to: "In Progress",
+      was: "todo",
+      mark: "progress",
+    });
     expect(historyLines(task(), [event("priority", "09:17", { to: "High" })])[0]!.change?.mark).toBeUndefined();
   });
 

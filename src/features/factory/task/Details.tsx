@@ -13,13 +13,25 @@ import type {
   OwnWork,
   TaskCard,
   TaskDetail,
-  TaskState,
   TicketWork,
   WorkHost,
   WorkPullRequest,
 } from "@/platform/ipc";
+import { jiraStage } from "@/platform/jiraStatus";
 import { openExternalUrl } from "@/platform/openUrl";
-import { CountText, Icon, Menu, MotionGroup, Popup, mo, tooltipAttrs, type IconName } from "@/ui";
+import {
+  CountText,
+  Icon,
+  IconButton,
+  Menu,
+  MotionGroup,
+  Popup,
+  mo,
+  STATUS_ICONS,
+  tooltipAttrs,
+  type IconName,
+  type StatusKind,
+} from "@/ui";
 import { isFixed } from "../board/model";
 import { holderOf, isRunning } from "../place/rows";
 import { liveOf } from "../place/views";
@@ -29,10 +41,10 @@ import { NeedsYou } from "../shared/NeedsYou";
 import { needsOf, type Need } from "../shared/needs";
 import { approvalsMissing, buildOf, buildWords, pullRequestLine, pullRequestState } from "../shared/pullRequest";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
-import { StatusGlyph } from "../shared/StatusChip";
+import { JiraStatus as JiraStatusMark, TaskStatus } from "../shared/TaskStatus";
 import { taskOfTicket } from "../shared/ticketSummary";
 import { nameOfWork, openWork, takeOff, takeOffLabel, workOn } from "../shared/ticketWork";
-import { stateWord, TaskRef } from "../shared/ui";
+import { TaskRef } from "../shared/ui";
 import { useFactory } from "../store";
 import { showTab as showActivity } from "./activityState";
 import { sheetLine } from "./commit/sheet";
@@ -52,7 +64,7 @@ import { ROLE_WORDS, stageOf, worksOf } from "./standing";
 import { historyOf } from "./stream";
 import { openTaskSubView, useTaskSubViews, type TaskSubView, type TaskSubViewAt } from "./taskViews";
 import { moveTicketTo, openEndpoint, openProjectFile, openTicket, ticketTitle } from "./ticket";
-import { ago, columnOf, jiraTime, relationOf } from "./ticketModel";
+import { ago, jiraTime, relationOf } from "./ticketModel";
 import { short, tokensOf, turnsOf } from "./usage";
 import { sizeOf, useWork } from "./workSoFar";
 import { readWorkAgain, useWorkHistory, useWorkLines } from "./workHistory";
@@ -233,12 +245,7 @@ function Standing({
   return (
     <dl className={styles.group}>
       <Row label={tx("Status")}>
-        <span className={styles.glyph}>
-          <StatusGlyph state={stage} failed={failed} />
-        </span>
-        <span>
-          <CountText value={tx(stateWord(stage))} />
-        </span>
+        <TaskStatus state={stage} failed={failed} rolls className={styles.status} />
         {needs.length > 1 && <Waiting needs={needs} />}
       </Row>
       <Row label={tx("Now with")}>
@@ -500,11 +507,11 @@ function TaskWork({ detail, needs }: { detail: TaskDetail; needs: readonly Need[
   );
 }
 
-const REQUEST: Partial<Record<NonNullable<TicketWork["state"]>, [word: string, mark: TaskState]>> = {
+const REQUEST: Partial<Record<NonNullable<TicketWork["state"]>, [word: string, mark: StatusKind]>> = {
   open: ["Open", "review"],
-  draft: ["Draft", "building"],
+  draft: ["Draft", "progress"],
   merged: ["Merged", "done"],
-  abandoned: ["Abandoned", "planned"],
+  abandoned: ["Abandoned", "neutral"],
 };
 
 type PullFacts = Pick<MirrorPullRequest, "source" | "target" | "approvals"> & { host?: WorkHost; atMs?: number };
@@ -524,7 +531,7 @@ function foundItem(w: TicketWork, tx: typeof Tx, pr?: PullFacts): FoundItem {
     state: request
       ? { word: closed ? tx("Closed") : tx(request[0]), mark: request[1] }
       : w.state === "working"
-        ? { word: tx("Working"), mark: "building" }
+        ? { word: tx("Working"), mark: "progress" }
         : undefined,
     tip: [
       nameOfWork(w),
@@ -645,7 +652,14 @@ function TicketFound({ ticket, card, factory }: { ticket: string; card: TaskCard
       <Heading>{tx("Where the work is")}</Heading>
       {linked && linked.id !== card?.id ? (
         <p className={styles.said}>
-          {tx("The team works on it.")} <Link run={() => void openTask(linked.id)}>{tx("Open Task")}</Link>
+          {tx("The team works on it.")}
+          <IconButton
+            icon="arrow-right"
+            iconSize={14}
+            className={styles.go}
+            title="Open Task"
+            onClick={() => void openTask(linked.id)}
+          />
         </p>
       ) : (
         <p className={styles.said}>
@@ -756,17 +770,12 @@ function JiraStatusRow({
   const [open, setOpen] = useState(false);
   const [moving, setMoving] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const shown = (
-    <>
-      <span className={styles.glyph}>
-        <StatusGlyph state={columnOf(status)} />
-      </span>
-      <span>
-        <CountText value={status.name} />
-      </span>
-    </>
-  );
-  if (moves.length === 0) return <Row label={tx("Status")}>{shown}</Row>;
+  if (moves.length === 0)
+    return (
+      <Row label={tx("Status")}>
+        <JiraStatusMark status={status} rolls className={styles.status} />
+      </Row>
+    );
   const move = async (to: string) => {
     if (moving) return;
     setMoving(true);
@@ -787,7 +796,7 @@ function JiraStatusRow({
         onClick={() => setOpen(true)}
         {...tooltipAttrs("Move It in Jira")}
       >
-        {shown}
+        <JiraStatusMark status={status} tip={null} rolls className={styles.status} />
         <Icon name="chevron-down" size={12} />
       </button>
       <Menu
@@ -799,6 +808,7 @@ function JiraStatusRow({
           id: m.id,
           label: m.to?.name ?? m.name,
           verbatim: true,
+          icon: STATUS_ICONS[jiraStage(m.to ?? { name: m.name })],
           run: () => void move(m.id),
         }))}
       />
@@ -942,7 +952,7 @@ function Linked({ page, dossier, factory }: { page: PageOf; dossier: JiraDossier
           <span className={styles.relation}>{relationOf(l.relation)}</span>
           <span className={styles.glyph}>
             {l.status ? (
-              <StatusGlyph state={columnOf(l.status)} />
+              <JiraStatusMark status={l.status} iconOnly tip={null} />
             ) : (
               <Icon name="ticket" size={14} className={styles.faint} />
             )}
@@ -1153,12 +1163,13 @@ export function Details({ page, over, onClose }: { page: PageOf; over: boolean; 
   useEffect(() => rememberMe(dossier), [dossier]);
   const jira = useJiraHistory(key);
   const jiraState = useJiraHistoryState(key);
+  const plan = factory?.plan.changes;
   // `tx` changes with the language, which the lines are written in.
   const work = useWorkLines(page);
   const lines = useMemo(() => historyLines(page, jira, work), [page, jira, work, tx]);
   const count = useMemo(
-    () => (detail ? historyOf(detail, lines.toReversed(), tx).length : lines.length),
-    [detail, lines, tx],
+    () => (detail ? historyOf(detail, lines.toReversed(), tx, plan).length : lines.length),
+    [detail, lines, tx, plan],
   );
 
   // Over the page it takes the keyboard; whoever opened it gets it back in `onClose`.

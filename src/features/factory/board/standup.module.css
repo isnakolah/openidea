@@ -227,16 +227,7 @@
 }
 .glyph {
   flex: none;
-  display: flex;
-  align-items: center;
   height: 20px;
-}
-/* Whatever its column, amber waits for the person and red came back. */
-.waits > [data-state] {
-  --ring: var(--warning);
-}
-.failed > [data-state] {
-  --ring: var(--danger);
 }
 .body {
   flex: 1;

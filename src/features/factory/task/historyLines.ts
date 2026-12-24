@@ -5,11 +5,13 @@
 import { createElement, type ReactNode } from "react";
 import { t, tx } from "@/platform/i18n";
 import type { JiraActivity, JiraIssue, LeadChange, TaskDetail, TaskState, TicketMove } from "@/platform/ipc";
+import { jiraStage } from "@/platform/jiraStatus";
 import { openExternalUrl } from "@/platform/openUrl";
-import { Icon, type IconName } from "@/ui";
+import { Icon, type IconName, type StatusKind } from "@/ui";
 import { worded } from "../shared/hostWords";
 import { withNames } from "../shared/names";
 import { RoleFace } from "../shared/RoleFace";
+import { kindOf } from "../shared/TaskStatus";
 import { stateWord } from "../shared/ui";
 import { inOneVoice } from "../shared/voice";
 import { knownTicket } from "./jira";
@@ -17,17 +19,18 @@ import { YOU } from "./jiraHistory";
 import { keyOf, type PageOf } from "./pageOf";
 import { ROLE_WORDS, roleOf } from "./standing";
 import { openTaskSubView } from "./taskViews";
-import { columnOf, jiraTime } from "./ticketModel";
+import { jiraTime } from "./ticketModel";
 
 export type HistoryKind = "status" | "jira" | "pullRequest" | "code" | "decision";
 
-/** What became of one thing. Only what it is now has a mark: where it came from is over. */
+/** What became of one thing. A state has its mark on both sides, and only what it is now has the colour. */
 export interface Change {
   what: string;
   from: string | null;
   to: string;
-  /** Where `to` stands, for the mark every view of the board gives it. */
-  mark?: { state: TaskState; failed?: boolean };
+  /** The mark of `from`, and of `to`, where they are states. */
+  was?: StatusKind;
+  mark?: StatusKind;
   /** What is said behind it. */
   after?: string;
 }
@@ -80,26 +83,27 @@ export function changed(
   what: string,
   from: string | null,
   to: string | null,
-  { mark, after }: Pick<Change, "mark" | "after"> = {},
+  { was, mark, after }: Pick<Change, "was" | "mark" | "after"> = {},
 ): Said {
   const now = to || tx("None");
   const moved = from ? `${what} ${from} → ${now}` : `${what} ${now}`;
   return {
     text: after ? `${moved} ${after}` : moved,
-    change: { what, from: from || null, to: now, ...(mark && { mark }), ...(after && { after }) },
+    change: {
+      what,
+      from: from || null,
+      to: now,
+      ...(from && was && { was }),
+      ...(mark && { mark }),
+      ...(after && { after }),
+    },
   };
 }
 
 /** The mark of a Jira status. Its history has names alone: the ticket knows the category of those near it. */
-function markOf(status: string, issue: JiraIssue | null | undefined): Change["mark"] {
+function markOf(status: string, issue: JiraIssue | null | undefined): StatusKind {
   const near = [issue?.status, ...(issue?.transitions.map((t) => t.to) ?? [])];
-  const known = near.find((s) => same(s?.name ?? null, status))?.category;
-  const guess = /\b(done|closed|resolved|released|completed?|cancell?ed|rejected)\b/i.test(status)
-    ? "done"
-    : /\b(to do|todo|open|reopened|new|backlog|selected|ready)\b/i.test(status)
-      ? "new"
-      : "indeterminate";
-  return { state: columnOf({ name: status, category: known ?? guess }) };
+  return jiraStage({ name: status, category: near.find((s) => same(s?.name ?? null, status))?.category });
 }
 
 const listed = (names: string | null) => (names ?? "").split(/,\s*/).filter(Boolean);
@@ -251,6 +255,7 @@ function ticketLines(
       who: m.by === "you" ? tx(YOU) : m.by === "lead" ? tx("Lead") : nameOf(m.who ?? told?.event.author ?? null),
       icon: icon("ticket"),
       ...changed(what, from, m.to, {
+        ...(from && { was: markOf(from, issue) }),
         mark: markOf(m.to, issue),
         ...(m.by === "you" && { after: tx("from here") }),
       }),
@@ -264,7 +269,10 @@ function ticketLines(
     kind: "jira",
     who: nameOf(e.author),
     icon: icon("ticket"),
-    ...changed(what, e.from, e.to, e.to ? { mark: markOf(e.to, issue) } : {}),
+    ...changed(what, e.from, e.to, {
+      ...(e.from && { was: markOf(e.from, issue) }),
+      ...(e.to && { mark: markOf(e.to, issue) }),
+    }),
     open: () => void openExternalUrl(e.url),
     rank: 3,
   }));
@@ -348,7 +356,8 @@ function statusLines(detail: TaskDetail, back: readonly Ranked[]): Ranked[] {
       who: role === null ? "" : tx(role === "person" ? YOU : ROLE_WORDS[role]),
       icon: icon("arrow-right"),
       ...changed(tx("Status"), from && tx(stateWord(from)), tx(stateWord(state)), {
-        mark: { state },
+        ...(from && { was: kindOf(from) }),
+        mark: kindOf(state),
         ...(version !== null && { after: tx`version ${version}` }),
       }),
       rank: state === "building" ? 1 : 8,
@@ -407,18 +416,18 @@ export type RequestStep =
   | "abandoned"
   | "closed";
 
-const STEP: Record<RequestStep, [word: string, mark: Change["mark"]]> = {
-  opened: ["Opened", { state: "review" }],
-  draft: ["Opened as a draft", { state: "building" }],
-  approved: ["Approved", { state: "done" }],
-  approvedWithNotes: ["Approved with suggestions", { state: "done" }],
-  changesAsked: ["Changes asked for", { state: "review", failed: true }],
-  rejected: ["Rejected", { state: "review", failed: true }],
-  voteTakenBack: ["Vote taken back", { state: "review" }],
-  merged: ["Merged", { state: "done" }],
-  abandoned: ["Abandoned", { state: "planned" }],
+const STEP: Record<RequestStep, [word: string, mark: StatusKind]> = {
+  opened: ["Opened", "review"],
+  draft: ["Opened as a draft", "progress"],
+  approved: ["Approved", "done"],
+  approvedWithNotes: ["Approved with suggestions", "done"],
+  changesAsked: ["Changes asked for", "failed"],
+  rejected: ["Rejected", "failed"],
+  voteTakenBack: ["Vote taken back", "review"],
+  merged: ["Merged", "done"],
+  abandoned: ["Abandoned", "neutral"],
   // GitHub has no other word for one that was given up.
-  closed: ["Closed", { state: "planned" }],
+  closed: ["Closed", "neutral"],
 };
 
 /** "Pull request 8768 Approved", with the mark of what it is now. */

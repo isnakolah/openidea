@@ -6,7 +6,7 @@ import type { DesignComment } from "@/platform/ipc";
 import { Button, Icon } from "@/ui";
 import { clock, day } from "../shared/format";
 import { calledIn, piecesOf } from "../shared/mentions";
-import { useMembers } from "../shared/MessageText";
+import { useMembers } from "../shared/people";
 import { Tag, TaskRef } from "../shared/ui";
 import { setDraft, useFactory } from "../store";
 import { Composer } from "./Composer";

@@ -1,0 +1,172 @@
+/* One line: what was decided, why, and at its end what can be done about it. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+.row:focus {
+  outline: none;
+}
+.row:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.sign {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 20px;
+  color: var(--fg-muted);
+}
+.step {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.step {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+button.step:hover {
+  color: var(--fg-strong);
+}
+button.step:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.act {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+.words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.thing {
+  display: flex;
+  flex: 0 100 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  white-space: pre;
+}
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+button.thing {
+  color: var(--link);
+}
+button.thing:hover {
+  text-decoration: underline;
+}
+.thing.code {
+  padding: 0 4px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+.thing:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.of {
+  flex: none;
+}
+.row > time {
+  flex: none;
+  min-width: 34px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* It gives way before anything of what was done does; what is left says that there is one. */
+.reason {
+  flex: 0 10000 auto;
+  min-width: 14px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undone .act,
+.undone .thing {
+  color: var(--fg-muted);
+}
+.undone .reason {
+  flex-shrink: 0;
+}
+.undone .act > * {
+  text-decoration: line-through;
+}
+
+.why {
+  flex: none;
+  margin-inline: -6px;
+  color: var(--fg-muted);
+}
+
+/* Room for both buttons, whichever there are: nothing moves when they show, or when one goes. */
+.actions {
+  display: flex;
+  flex: none;
+  width: 48px;
+  margin-inline-start: auto;
+}
+.actions > button {
+  opacity: 0;
+}
+.row:is(:hover, :focus-within) .actions > button {
+  opacity: 1;
+}
+@media (hover: none) {
+  .actions > button {
+    opacity: 1;
+  }
+}
+
+.more {
+  padding: 0 13px 6px 41px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+/* In line with the message it stands under */
+.more.under {
+  padding-inline: 0;
+}
+.more p {
+  margin: 0;
+}

@@ -1,22 +1,23 @@
 /** A task's activity as rows: what was said, what people wrote outside, what waits, and what happened. */
 import { tx as txNow } from "@/platform/i18n";
 import type { Decision, LeadChange, Member, Message, TaskComment, TaskDetail } from "@/platform/ipc";
+import type { Decided } from "../shared/decisionWords";
 import type { CommentCardView } from "../shared/CommentCard";
 import { authorOf } from "../shared/comments";
 import { bytes, now } from "../shared/format";
 import { calledIn } from "../shared/mentions";
 import { isEvent } from "../shared/Message";
-import { askedFor } from "../shared/onWord";
 import type { ActivityTab } from "./activityState";
+import { decisionsOf, kindOfDecision } from "./decisions";
 import type { HistoryKind, HistoryLine } from "./historyLines";
 import type { PageOf } from "./pageOf";
 import type { ThreadOf } from "./ThreadRow";
 
 /** `who`: the name the row is found under, in the person's language; "" when nobody is known to have done it. */
 export type StreamRow = { id: string; atMs: number; who: string } &
-  /** `undo`: what the line tells can still be taken back. */
+  /** `decided`: the Lead's decision, or what the Factory did by itself. */
   (
-    | { type: "history"; line: HistoryLine; undo?: LeadChange }
+    | { type: "history"; line: HistoryLine; decided?: Decided }
     | { type: "message"; message: Message }
     | { type: "question"; decision: Decision }
     | { type: "comment"; comment: TaskComment }
@@ -83,40 +84,47 @@ const isOf = (line: HistoryLine, change: LeadChange) =>
 
 const SENT_BACK = /^\*\*Back to /;
 
-/** The history, with those lines of the factory's own that it does not tell already. */
-export function historyOf(detail: TaskDetail, lines: readonly HistoryLine[], tx: typeof txNow): StreamRow[] {
-  const open = (id: string | null) => detail.changes.find((c) => c.id === id && c.undoable && !c.undone);
-  const undo = new Map<HistoryLine, LeadChange>();
-  for (const change of detail.changes) {
-    const line = lines.find((l) => isOf(l, change));
-    if (line && open(change.id)) undo.set(line, change);
-  }
+const NO_CHANGES: readonly LeadChange[] = [];
+
+/**
+ * The history, with those lines of the factory's own that it does not tell already, and each decision once.
+ * `plan`: the project's changes, for a task that was added from this one.
+ */
+export function historyOf(
+  detail: TaskDetail,
+  all: readonly HistoryLine[],
+  tx: typeof txNow,
+  plan: readonly LeadChange[] = NO_CHANGES,
+): StreamRow[] {
+  const decisions = decisionsOf(detail, all, plan, isOf);
+  const lines = all.filter((l) => !decisions.lines.has(l));
+  const decided = decisions.made.map((d): StreamRow => {
+    const said = detail.messages.find((m) => m.id === d.message);
+    const line: HistoryLine = {
+      id: d.message ?? d.change!.id,
+      atMs: d.change?.atMs ?? said!.atMs,
+      kind: kindOfDecision(d),
+      who: d.by === "you" ? tx("You") : d.by === "factory" ? tx("Factory") : tx("Lead"),
+      icon: null,
+      text: d.what,
+      recorded: true,
+    };
+    return { type: "history", id: line.id, atMs: line.atMs, who: line.who, line, decided: d };
+  });
   const more: HistoryLine[] = [];
-  const add = (line: HistoryLine, change?: LeadChange) => {
-    more.push(line);
-    if (change) undo.set(line, change);
-  };
-  for (const m of detail.messages.filter(isEvent)) {
+  for (const m of detail.messages.filter((m) => isEvent(m) && !decisions.said.has(m.id))) {
     const kind = kindOf(m.text);
-    const known = lines.find(
+    const known = lines.some(
       (l) =>
         isAbout(l, m.id) ||
-        (m.change !== null && (isAbout(l, m.change) || (l.atMs === m.atMs && l.kind !== "status"))) ||
         (l.kind === kind && Math.abs(l.atMs - m.atMs) < SAME_MS) ||
         (SENT_BACK.test(m.text) && l.id.startsWith("back:") && isNear(l, m)),
     );
-    const change = open(m.change);
-    if (known) {
-      if (change) undo.set(known, change);
-      continue;
-    }
-    const asked = change && askedFor(change);
-    const words = asked ? { detail: tx`You asked: “${asked.words}”` } : {};
-    add({ id: m.id, atMs: m.atMs, kind, who: "", icon: null, text: m.text, recorded: true, ...words }, change);
+    if (!known) more.push({ id: m.id, atMs: m.atMs, kind, who: "", icon: null, text: m.text, recorded: true });
   }
   const { cleanup } = detail;
   if (cleanup && !lines.some((l) => l.kind === "code" && Math.abs(l.atMs - cleanup.atMs) < SAME_MS))
-    add({
+    more.push({
       id: "cleanup",
       atMs: cleanup.atMs,
       kind: "code",
@@ -124,16 +132,15 @@ export function historyOf(detail: TaskDetail, lines: readonly HistoryLine[], tx:
       icon: null,
       text: tx`Worktree removed, ${bytes(cleanup.freedBytes)} freed. The conversation and its proof are kept.`,
     });
-  return [...lines, ...more].map((line) => told(line, undo.get(line)));
+  return [...decided, ...[...lines, ...more].map(told)];
 }
 
-const told = (line: HistoryLine, undo?: LeadChange): StreamRow => ({
+const told = (line: HistoryLine): StreamRow => ({
   type: "history",
   id: line.id,
   atMs: line.atMs,
   who: line.who,
   line,
-  ...(undo && { undo }),
 });
 
 export interface StreamSources {
@@ -142,6 +149,8 @@ export interface StreamSources {
   /** What happened, as `historyLines` tells it. */
   lines: readonly HistoryLine[];
   members: readonly Member[];
+  /** The project's changes: a task that was added from this one is among them. */
+  plan?: readonly LeadChange[];
   /** The comments of a ticket without a task. */
   notes?: readonly CommentCardView[];
   /** What people wrote on the ticket's pull requests, but for the task's own. */
@@ -153,7 +162,7 @@ export interface StreamSources {
 /** Everything about the page's task or ticket, oldest first. */
 export function rowsOf(
   page: PageOf,
-  { decisions, lines, members, notes = [], threads = [], tx = txNow }: StreamSources,
+  { decisions, lines, members, plan = NO_CHANGES, notes = [], threads = [], tx = txNow }: StreamSources,
 ): StreamRow[] {
   const byTime = (rows: StreamRow[]) => rows.sort((a, b) => a.atMs - b.atMs || rank(a) - rank(b));
   const noted = (view: CommentCardView, thread?: ThreadOf): StreamRow => ({
@@ -172,11 +181,12 @@ export function rowsOf(
   const asked = new Map(questions.map((d) => [d.id, d]));
   const onCards = new Set(comments.flatMap((c) => c.requests));
   const nameOf = (name: string) => tx(calledIn(name, members));
+  const { said } = decisionsOf(detail, lines, plan, isOf);
   return byTime([
     ...written,
-    ...historyOf(detail, lines.toReversed(), tx),
+    ...historyOf(detail, lines.toReversed(), tx, plan),
     ...detail.messages
-      .filter((m) => !isEvent(m) && !onCards.has(m.id) && !repeatsAnswer(m, asked))
+      .filter((m) => !isEvent(m) && !said.has(m.id) && !onCards.has(m.id) && !repeatsAnswer(m, asked))
       .map((message): StreamRow => ({
         type: "message",
         id: message.id,
@@ -272,7 +282,8 @@ export type StreamItem = { type: "row"; row: StreamRow } | { type: "changes"; id
 
 /**
  * The rows with their long runs of events counted. Where nobody wrote anything the events are what one came for, and
- * they stay. So does one that can be taken back, and one from after `since`, when the page was opened.
+ * they stay. So does one from after `since`, when the page was opened. A decision counts like any other: its Undo is
+ * one click further away.
  */
 export function inRuns(rows: readonly StreamRow[], since: number): StreamItem[] {
   if (rows.every((r) => r.type === "history")) return rows.map((row) => ({ type: "row", row }));
@@ -286,7 +297,7 @@ export function inRuns(rows: readonly StreamRow[], since: number): StreamItem[] 
     run = [];
   };
   for (const row of rows) {
-    const counts = row.type === "history" && !row.undo && row.atMs <= since;
+    const counts = row.type === "history" && row.atMs <= since;
     if (run[0] && (!counts || dayOf(run[0]) !== dayOf(row))) end();
     if (counts) run.push(row);
     else items.push({ type: "row", row });

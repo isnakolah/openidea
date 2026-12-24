@@ -89,6 +89,19 @@ describe("in Chinese", () => {
       "Integrated on main · Version 3": "已集成到 main · 版本 3",
     }));
 
+  it("says that the account does not have a model", () =>
+    says({
+      "Ready. Starts when the Builder has a model of your account.": "已就绪。构建者有你账号可用的模型后开始。",
+      "The usual model is not available for your account.": "你的账号无法使用常用模型。",
+      "Waits for another model: claude-opus-5-6 is not available for your account":
+        "等待更换模型：你的账号无法使用 claude-opus-5-6",
+      "Lead is not answering: Waits for another model: claude-opus-5-6 is not available for your account. Its requests wait for you.":
+        "负责人没有响应：等待更换模型：你的账号无法使用 claude-opus-5-6。它的请求正在等待你处理。",
+      "The team needs another model": "团队需要更换模型",
+      "Builder: claude-opus-5-6 is not available for your account. Choose another one in Factory › Team.":
+        "构建者：你的账号无法使用 claude-opus-5-6。请在“工厂 › 团队”中选择其他模型。",
+    }));
+
   it("says what was done on the person's word", () =>
     says({
       "Marked done by you. Its checks did not run.": "由你标记为完成。检查均未运行。",

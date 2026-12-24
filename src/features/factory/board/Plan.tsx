@@ -1,5 +1,4 @@
 /** The Plan tab: what was agreed, the stages, and the work in order. */
-import clsx from "clsx";
 import { useMemo, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { t, useTx } from "@/platform/i18n";
@@ -17,8 +16,10 @@ import { Button, Icon, IconButton, MotionGroup, Select } from "@/ui";
 import { RetroPane } from "../manage/Retro";
 import { makeTitle, useProjectName } from "../setup/page/names";
 import { day, when } from "../shared/format";
+import { ToldDecision } from "../shared/DecisionLine";
 import { nameOf, taskName, titleBeside, withNames } from "../shared/names";
-import { Avatar, ChangeRows, FactoryRow, LinkedText, PriorityTag, SizeTag, stateWord } from "../shared/ui";
+import { TaskStatus } from "../shared/TaskStatus";
+import { FactoryRow, LinkedText, PriorityTag, SizeTag } from "../shared/ui";
 import { Unread } from "../shared/Unread";
 import { act, useFactory } from "../store";
 import { writeToLead } from "../place/Conversation";
@@ -184,8 +185,10 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
   const done = cards.filter((c) => c.state === "done" && !isEarlier(c)).sort((a, b) => a.sinceMs - b.sinceMs);
   const earlier = cards.filter(isEarlier).length;
   const planned = rows.filter((c) => c.state === "planned").map((c) => c.id);
-  const changes = plan.changes.filter((c) => !c.undone).sort((a, b) => b.atMs - a.atMs);
-  const changed = changes[0];
+  // One that is taken back here stays until the page is left, struck, so the keyboard keeps its place.
+  const [longUndone] = useState(() => new Set(plan.changes.filter((c) => c.undone).map((c) => c.id)));
+  const changes = plan.changes.filter((c) => !longUndone.has(c.id)).sort((a, b) => b.atMs - a.atMs);
+  const changed = changes.find((c) => !c.undone);
   const general = changes.filter((c) => c.task === null || !rows.some((r) => r.id === c.task));
   const [editing, setEditing] = useState<number | null>(null);
   const writing = usePlanDraft((s) => s[factory.projectId]?.open ?? false) && !fixed;
@@ -308,7 +311,7 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
                 <ul className={styles.changes}>
                   {general.map((c) => (
                     <li key={c.id}>
-                      <Changed change={c} fixed={fixed} named />
+                      <ToldDecision change={c} fixed={fixed} />
                     </li>
                   ))}
                 </ul>
@@ -360,18 +363,19 @@ function PlanRow({
   const name = nameOf(c);
   const at = planned.indexOf(c.id);
   const move = (index: number) => void orderPlanned(reorder(planned, c.id, index));
+  /** Why it does not go on yet; else its state says enough. */
   const place =
     c.state !== "planned"
-      ? tx(stateWord(c.state))
+      ? null
       : c.after.length
         ? tx`After ${c.after.map((id) => taskName(id)).join(", ")}`
         : isHeld(c)
           ? tx("Held")
           : c.next
             ? t("factory.next")
-            : tx("Planned");
+            : null;
   return (
-    <li className={clsx(change && styles.changed)}>
+    <li>
       {editing ? (
         <EditRow card={c} number={number} onDone={() => onEdit(false)} />
       ) : (
@@ -404,7 +408,7 @@ function PlanRow({
             data-tooltip={tx("Show the links to other tasks")}
             onClick={() => void executeAction("factory.task.links", { task: c.id })}
           >
-            {place}
+            {place ?? <TaskStatus state={c.state} size={12} tip={null} />}
           </button>
           <span className={styles.tools}>
             {at >= 0 && !fixed && (
@@ -429,41 +433,12 @@ function PlanRow({
           </span>
         </div>
       )}
-      {change && <Changed change={change} fixed={fixed} />}
+      {change && (
+        <div className={styles.decided}>
+          <ToldDecision change={change} fixed={fixed} inRow />
+        </div>
+      )}
     </li>
-  );
-}
-
-/** What the Lead changed, and the way back. */
-function Changed({ change, fixed, named }: { change: LeadChange; fixed: boolean; named?: boolean }) {
-  const tx = useTx();
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className={clsx(named && styles.apart)}>
-      <ChangeRows change={change} />
-      <div className={styles.change}>
-        <Avatar name="Lead" size="small" />
-        <p>
-          <b>
-            <LinkedText>{change.what}</LinkedText>
-          </b>{" "}
-          <LinkedText>{change.why}</LinkedText> <small>{tx`Changed by the Lead ${when(change.atMs)}`}</small>
-        </p>
-        {change.undoable && !fixed && (
-          <Button
-            size="small"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              await act({ type: "undoChange", change: change.id });
-              setBusy(false);
-            }}
-          >
-            Undo
-          </Button>
-        )}
-      </div>
-    </div>
   );
 }
 

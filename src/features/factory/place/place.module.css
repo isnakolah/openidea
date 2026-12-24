@@ -14,13 +14,11 @@
   gap: var(--space-3);
 }
 
-.reading {
+/* Over the message box */
+.paused {
   display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-height: 20px;
-  color: var(--fg-secondary);
-  font-size: var(--fs-small);
+  flex: none;
+  padding: 4px 12px 0;
 }
 
 .waiting {

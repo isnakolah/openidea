@@ -194,22 +194,17 @@ export function Tag({ tone = "neutral", tooltip, children }: { tone?: Tone; tool
   );
 }
 
-const STATES: Record<TaskState, [string, Tone]> = {
-  planned: ["Planned", "neutral"],
-  building: ["Building", "accent"],
-  testing: ["Testing", "accent"],
-  review: ["In review", "accent"],
-  needsYou: ["Needs you", "warning"],
-  done: ["Done", "success"],
+const STATES: Record<TaskState, string> = {
+  planned: "Planned",
+  building: "Building",
+  testing: "Testing",
+  review: "In review",
+  needsYou: "Needs you",
+  done: "Done",
 };
 
-export const stateWord = (state: TaskState) => STATES[state][0];
-
-export function StateTag({ state }: { state: TaskState }) {
-  const tx = useTx();
-  const [word, tone] = STATES[state];
-  return <Tag tone={tone}>{tx(word)}</Tag>;
-}
+/** For a sentence and a column's name. Beside anything else a state is drawn by `TaskStatus`. */
+export const stateWord = (state: TaskState) => STATES[state];
 
 /** A thin bar of how much of a limit is used, 0–1. */
 export function MeterBar({ value, label }: { value: number; label: string }) {

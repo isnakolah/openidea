@@ -20,9 +20,9 @@ import {
 import { executeAction } from "@/platform/actions";
 import { writeClipboardText } from "@/platform/clipboard";
 import { t, useI18n, useTx } from "@/platform/i18n";
-import type { Decision, JiraDossier, Member, TaskDetail } from "@/platform/ipc";
+import type { Decision, JiraDossier, LeadChange, Member, TaskDetail } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
-import { Icon, tooltipAttrs } from "@/ui";
+import { Icon, IconButton, tooltipAttrs } from "@/ui";
 import { calm, Dots, mo, MotionGroup } from "@/ui/motion";
 import { RoleFace } from "@/ui/RoleFace";
 import { isFixed } from "../board/model";
@@ -33,7 +33,8 @@ import { clock, now, useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { calledIn } from "../shared/mentions";
 import { MessageRow } from "../shared/Message";
-import { Named, People } from "../shared/MessageText";
+import { Named } from "../shared/MessageText";
+import { People } from "../shared/people";
 import { reveal } from "../shared/reveal";
 import { useFactory } from "../store";
 import styles from "./Activity.module.css";
@@ -51,6 +52,7 @@ import {
   type Attached,
   type PageKey,
 } from "./activityState";
+import { DecisionRow } from "./DecisionRow";
 import { useShownInChat } from "./exchange";
 import { historyLines } from "./historyLines";
 import { HistoryRow } from "./HistoryRow";
@@ -98,7 +100,11 @@ interface RowProps {
 const Row = memo(function Row({ row, detail, answered, unread, reading, onAsk, onPosted, dossier }: RowProps) {
   switch (row.type) {
     case "history":
-      return <HistoryRow line={row.line} undo={reading ? undefined : row.undo} />;
+      return row.decided && detail ? (
+        <DecisionRow decided={row.decided} line={row.line} detail={detail} reading={reading} />
+      ) : (
+        <HistoryRow line={row.line} />
+      );
     case "question":
       return <QuestionRow decision={row.decision} reading={reading} />;
     case "note":
@@ -155,21 +161,20 @@ function Typing({ members, detail }: { members: readonly Member[]; detail: TaskD
   return members
     .filter((m) => m.name !== detail.silence?.member)
     .filter((m) => m.task === task && m.state === "working" && m.role !== "lead" && m.activity)
+    .map((m) => ({ ...m, called: tx(calledIn(m.name, members)) }))
     .map((m) => (
       <p key={m.name} className={styles.typing} data-typing={m.name}>
         <RoleFace role={m.role} size={16} />
-        <span {...tooltipAttrs(m.activity ?? undefined, undefined, true)}>
-          {doingNow(tx, tx(calledIn(m.name, members)), m.activity!)}
-        </span>
+        <span {...tooltipAttrs(m.activity ?? undefined, undefined, true)}>{doingNow(tx, m.called, m.activity!)}</span>
         <Dots />
         {m.session && (
-          <button
-            type="button"
-            className={styles.link}
+          <IconButton
+            icon="eye"
+            iconSize={14}
+            aria-label={tx`Follow ${m.called}`}
+            {...tooltipAttrs(tx`Follow ${m.called}`, undefined, true)}
             onClick={() => void executeAction("agents.followSession", m.session)}
-          >
-            {tx("Follow")}
-          </button>
+          />
         )}
       </p>
     ));
@@ -248,9 +253,14 @@ function Reading({ task, first }: { task: number; first: boolean }) {
       <span>
         {failed.join(" ")} {tx("What was read before stays here.")}
       </span>
-      <button type="button" className={styles.link} disabled={busy} onClick={again}>
-        {tx("Try Again")}
-      </button>
+      <IconButton
+        icon="refresh"
+        iconSize={14}
+        className={styles.again}
+        title="Try Again"
+        disabled={busy}
+        onClick={again}
+      />
     </div>
   );
 }
@@ -509,6 +519,7 @@ function Tabs({ page, tab, counts, panel }: TabsProps) {
 
 const NO_DECISIONS: readonly Decision[] = [];
 const NO_MEMBERS: readonly Member[] = [];
+const NO_CHANGES: readonly LeadChange[] = [];
 
 const rowKey = (row: StreamRow) => `${row.type}:${row.id}`;
 
@@ -518,12 +529,15 @@ const stateOf = (row: StreamRow) =>
     ? row.decision.state
     : row.type === "comment"
       ? `${row.comment.state}:${row.comment.replies.length}:${row.comment.draft?.id ?? ""}`
-      : "";
+      : row.type === "history" && row.decided?.change?.undone
+        ? "undone"
+        : "";
 
 /** Everything of a page as rows, oldest first, without what its open chat shows. */
 function useRows(page: PageOf, members: readonly Member[], inChat: ReadonlySet<string>): readonly StreamRow[] {
   const tx = useTx();
   const decisions = useFactory((s) => s.factory?.decisions ?? NO_DECISIONS);
+  const plan = useFactory((s) => s.factory?.plan.changes ?? NO_CHANGES);
   const jira = useJiraHistory(keyOf(page));
   const work = useWorkLines(page);
   const history = useWorkHistory(keyOf(page));
@@ -542,10 +556,13 @@ function useRows(page: PageOf, members: readonly Member[], inChat: ReadonlySet<s
       answer: (text: string) => answerThread(host, pr, thread, text),
       view: threadCard(thread, pr, history?.me ?? null, open),
     }));
-    return rowsOf(page, { decisions, lines: historyLines(page, jira, work), members, notes, threads, tx });
-  }, [page, decisions, jira, work, history, members, tx]);
+    return rowsOf(page, { decisions, lines: historyLines(page, jira, work), members, plan, notes, threads, tx });
+  }, [page, decisions, plan, jira, work, history, members, tx]);
   return useMemo(
-    () => (inChat.size ? all.filter((r) => r.type !== "message" || !inChat.has(r.id)) : all),
+    () =>
+      inChat.size
+        ? all.filter((r) => !(r.type === "message" || (r.type === "history" && r.decided)) || !inChat.has(r.id))
+        : all,
     [all, inChat],
   );
 }
@@ -750,12 +767,13 @@ function Stream({ page }: { page: PageOf }) {
                 <p {...mo("activity:missing", "fade")} className={styles.missing} role="status">
                   {[jiraMissing, workMissing].filter(Boolean).join(" ")}
                   {workMissing && (
-                    <>
-                      {" "}
-                      <button type="button" className={styles.link} onClick={onPosted}>
-                        {tx("Try Again")}
-                      </button>
-                    </>
+                    <IconButton
+                      icon="refresh"
+                      iconSize={14}
+                      className={styles.again}
+                      title="Try Again"
+                      onClick={onPosted}
+                    />
                   )}
                 </p>
               )}

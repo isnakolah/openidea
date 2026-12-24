@@ -81,6 +81,11 @@
   font: inherit;
   cursor: pointer;
 }
+/* In a line of words, as high as the line. */
+.undo {
+  height: 18px;
+  vertical-align: top;
+}
 .link:hover {
   color: var(--link-hover);
   text-decoration: underline;

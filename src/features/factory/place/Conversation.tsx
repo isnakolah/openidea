@@ -1,21 +1,23 @@
 /** The person's one conversation with the Lead, about any part of the work, in the agents' chat. */
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot, Message, PassedOn, Role } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { Button, Icon, Spinner, tooltipAttrs } from "@/ui";
-import { Dots, mo, MotionGroup } from "@/ui/motion";
-import { RoleFace } from "@/ui/RoleFace";
+import { mo, MotionGroup } from "@/ui/motion";
 import { pickAgent, useTalkView, type TalkLine, type TalkSent } from "@/workbench/contributions";
 import { Dock } from "../board/Dock";
 import { HealthLine } from "../board/HealthLine";
-import { lead, leadAway, waitingDecisions } from "../board/model";
+import { waitingDecisions } from "../board/model";
 import { useHealth, useHealthPage } from "../manage/health/state";
 import { openSection } from "../manage/state";
 import { recorded } from "../shared/attachments";
+import { LeadAnswer } from "../shared/LeadAnswer";
+import { useSending, whileSent } from "../shared/answering";
 import { MessageView, TeamLine } from "../shared/Message";
 import { namesTask, taskName } from "../shared/names";
+import { PausedMark } from "../shared/PausedMark";
 import { TaskRef } from "../shared/ui";
 import { act, refused } from "../store";
 import { ProofPicture } from "../task/parts";
@@ -34,7 +36,7 @@ import {
   type Page,
 } from "./context";
 import { LEAD_ROW, taskRow } from "./rows";
-import { awaited, passedBy, talkOf } from "./talk";
+import { passedBy, talkOf } from "./talk";
 import styles from "./place.module.css";
 
 type TalkNews = { atMs: number; node: ReactNode };
@@ -52,9 +54,9 @@ const ROLES: Record<Role, string> = {
   committer: "Committer",
 };
 
-/** The message box and the line that says the Lead has not answered yet: where words come from. */
+/** The message box and what stands in the place of an answer: where words come from. */
 const BOX = "lead-box";
-const READING = "lead-reading";
+const answerTo = (message: string) => `lead-answer:${message}`;
 
 /** The Lead's word about new suggestions: where the line about what waits in Health stands. */
 const isAboutHealth = (m: Message) => m.kind === "told" && m.change === "health";
@@ -96,7 +98,6 @@ function Under({
   message,
   asked,
   passed,
-  held,
   ready,
 }: {
   message: Message;
@@ -104,8 +105,6 @@ function Under({
   asked: Message | undefined;
   /** What was handed to a task out of it. */
   passed: readonly PassedOn[];
-  /** The Lead doesn't answer, so it was not delivered. */
-  held: boolean;
   /** The task it is about is done, and nothing was said since. */
   ready: boolean;
 }) {
@@ -155,9 +154,9 @@ function Under({
         );
       })}
       {asked && isFromHealth(asked) && <ShowInHealth asked={asked} />}
-      {held && (
-        <div role="status">
-          <TeamLine waits>{t("Not delivered yet. It is sent when the Lead answers again")}</TeamLine>
+      {message.author === "You" && (
+        <div {...mo(answerTo(message.id), "fade")}>
+          <LeadAnswer message={message} />
         </div>
       )}
     </>
@@ -171,20 +170,16 @@ const bare = (m: Message): Message => ({
   proof: m.proof.filter((p) => p.kind !== "screenshot"),
 });
 
-const isHeldBack = (m: Message) => m.deliveries.some((d) => d.state === "queued" || d.state === "notDelivered");
-
 interface Lines {
   lines: readonly TalkLine[];
   /** Changes when a line comes or goes. */
   shown: string;
-  open: boolean;
   /** What waits in Health has its line among them. */
   hasHealth: boolean;
 }
 
 function useLines(factory: FactorySnapshot): Lines {
   const { leadTalk, decisions, members, cards, healthWaiting = 0 } = factory;
-  const away = leadAway(factory);
   return useMemo(() => {
     const all = talkOf(leadTalk, decisions, members);
     const news = all.findLast((l) => l.kind !== "answered" && isAboutHealth(l.message));
@@ -209,7 +204,10 @@ function useLines(factory: FactorySnapshot): Lines {
             </div>
           ),
         };
-      const motion = kind === "you" ? mo(`say:${id}`, "row", { from: BOX }) : mo(`say:${id}`, "say", { from: READING });
+      const motion =
+        kind === "you"
+          ? mo(`say:${id}`, "row", { from: BOX })
+          : mo(`say:${id}`, "say", { from: answerTo(message.replyTo ?? "") });
       const done = cards.some((c) => c.id === message.task && c.state === "done");
       return {
         kind,
@@ -223,7 +221,6 @@ function useLines(factory: FactorySnapshot): Lines {
                 message={message}
                 asked={kind === "them" && message.replyTo !== null ? byId.get(message.replyTo) : undefined}
                 passed={passed.get(id) ?? NONE_PASSED}
-                held={away && kind === "you" && isHeldBack(message)}
                 ready={l === last && done}
               />
             </MessageView>
@@ -231,8 +228,8 @@ function useLines(factory: FactorySnapshot): Lines {
         ),
       };
     });
-    return { lines, shown: lines.map((l) => l.id).join(), open: awaited(said), hasHealth: news !== undefined };
-  }, [leadTalk, decisions, members, cards, healthWaiting, away]);
+    return { lines, shown: lines.map((l) => l.id).join(), hasHealth: news !== undefined };
+  }, [leadTalk, decisions, members, cards, healthWaiting]);
 }
 
 const ASK_ABOUT: Record<Asked, string> = {
@@ -265,7 +262,7 @@ async function ask({ text, files, images }: TalkSent, about: ReturnType<typeof a
     refused("The file could not be added", error);
     return false;
   }
-  return (await act({ type: "askLead", text, about, proof })) !== null;
+  return (await whileSent(talkId(), () => act({ type: "askLead", text, about, proof }))) !== null;
 }
 
 const Waiting = () => (
@@ -273,29 +270,6 @@ const Waiting = () => (
     <Spinner size={18} />
   </div>
 );
-
-/** So far from its end the conversation is being read further up. */
-const NEAR_END = 40;
-
-/** The person's message is with the Lead, and its answer will stand here. */
-function Reading() {
-  const t = useTx();
-  const row = useRef<HTMLDivElement>(null);
-  // It comes after the last line, where the conversation may just have come to rest.
-  useLayoutEffect(() => {
-    const list = row.current?.closest<HTMLElement>('[role="log"]');
-    if (!row.current || !list) return;
-    const below = list.scrollHeight - list.clientHeight - list.scrollTop;
-    if (below <= row.current.offsetHeight + NEAR_END) list.scrollTop = list.scrollHeight;
-  }, []);
-  return (
-    <div ref={row} className={styles.reading} role="status" {...mo(READING, "fade")}>
-      <RoleFace role="lead" />
-      <span>{t("Lead is reading it")}</span>
-      <Dots />
-    </div>
-  );
-}
 
 interface WorkTalkProps {
   factory: FactorySnapshot;
@@ -313,17 +287,17 @@ export function WorkTalk({ factory, news, after }: WorkTalkProps) {
   const quote = useBox((s) => s.quote);
   const page = usePage(factory, root);
   const placeholder = usePlaceholder(factory, page);
-  const { lines, shown, open, hasHealth } = useLines(factory);
+  const { lines, shown, hasHealth } = useLines(factory);
+  const isSending = useSending((s) => s[talkId()] ?? false);
   const { host, healthWaiting = 0 } = factory;
   // The Lead said it too long ago to be among the lines, or not again when a suggestion came back.
   const health = !hasHealth && healthWaiting > 0;
-  const isReading = host.connected && open && !!lead(factory) && !leadAway(factory);
   const waiting = waitingDecisions(factory)
     .map((d) => d.id)
     .join();
   if (!Talk) return <Waiting />;
   return (
-    <MotionGroup className={styles.talk} when={[shown, isReading, health, waiting]}>
+    <MotionGroup className={styles.talk} when={[shown, isSending, health, waiting]}>
       <div className={styles.talk} {...mo(BOX)}>
         {/* oxlint-disable-next-line react/static-components -- the agents feature registers one view */}
         <Talk
@@ -333,7 +307,7 @@ export function WorkTalk({ factory, news, after }: WorkTalkProps) {
           news={news}
           lines={lines}
           after={
-            (health || after || isReading) && (
+            (health || after || isSending) && (
               <div className={styles.after}>
                 {health && (
                   <div {...mo("lead-health", "row")}>
@@ -341,12 +315,21 @@ export function WorkTalk({ factory, news, after }: WorkTalkProps) {
                   </div>
                 )}
                 {after}
-                {isReading && <Reading />}
+                {isSending && <LeadAnswer message={null} soon />}
               </div>
             )
           }
           working={null}
-          dock={<Dock factory={factory} />}
+          dock={
+            <>
+              <Dock factory={factory} />
+              {factory.paused && (
+                <div className={styles.paused}>
+                  <PausedMark />
+                </div>
+              )}
+            </>
+          }
           above={<About page={page} quote={quote} />}
           placeholder={placeholder}
           off={host.connected ? null : t`${host.name} is not connected. You can write now and send it later.`}

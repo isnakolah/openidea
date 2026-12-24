@@ -6,7 +6,8 @@ import { useProject } from "@/platform/project";
 import { workScenes } from "../sample/board";
 import { sampleClient } from "../sample/client";
 import { currentScene, setScene } from "../sample/scene";
-import { tableForTwo } from "../sample/table";
+import { at } from "../sample/people";
+import { leadChange, tableForTwo } from "../sample/table";
 import { ChangeRows, movedIn } from "../shared/ui";
 import { useFactory } from "../store";
 import { changeOf, usePlanDraft } from "./PlanForm";
@@ -145,4 +146,44 @@ it("draws each changed line, and an order as what moved", () => {
   expect(container.querySelectorAll("del")).toHaveLength(1);
   expect(container.querySelectorAll("ins")).toHaveLength(1);
   expect(container.textContent).not.toContain("Priority");
+});
+
+it("has what the Lead changed as a quiet line in the row of its task, taken back with an icon", async () => {
+  const base = tableForTwo();
+  const { id } = base.cards.find((c) => c.state === "planned")!;
+  const changes = [
+    leadChange("c1", at("09:20"), `Changed #${id}: goal`, "The shops asked for it.", {
+      task: id,
+      before: "Old",
+      after: "New",
+    }),
+    leadChange("c2", at("09:10"), "Raised the memory limit", "Two builds run at once now, and both need room.", {
+      task: null,
+    }),
+    leadChange("c0", at("08:00"), "An older one", "", { task: null, undone: true }),
+  ];
+  const shown = { ...base, plan: { ...base.plan, changes } };
+  setScene({ factory: shown });
+  useFactory.setState({ factory: shown });
+  const send = vi.spyOn(sampleClient, "act");
+  render(<PlanEditor />);
+  const lines = () => [...document.querySelectorAll<HTMLElement>("[data-decided]")];
+  expect(lines()).toHaveLength(2);
+  const [own, general] = lines();
+  // The row it stands in says which task it is.
+  expect(own!.closest("li")).toHaveTextContent(`#${id}`);
+  expect(own).not.toHaveTextContent(`#${id}`);
+  expect(general).toHaveTextContent("Raised the memory limit");
+  const undo = within(own!).getByRole("button", { name: /^Undo: / });
+  expect(undo).toHaveAttribute("data-tooltip", "Undo");
+  expect(undo).toHaveTextContent("");
+  fireEvent.click(undo);
+  await waitFor(() => expect(send).toHaveBeenLastCalledWith({ type: "undoChange", change: "c1" }));
+  const undone = {
+    ...shown,
+    plan: { ...shown.plan, changes: changes.map((c) => ({ ...c, undone: c.undone || c.id === "c1" })) },
+  };
+  useFactory.setState({ factory: undone });
+  await waitFor(() => expect(lines()[0]).toHaveTextContent("Undone"));
+  await waitFor(() => expect(lines()[0]).toHaveFocus());
 });
