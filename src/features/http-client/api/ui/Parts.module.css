@@ -501,6 +501,41 @@ button.sectionHead,
     border-top: 1px solid var(--border);
   }
 }
+/* An answer in tabs: one part at a time, each with its own scrolling. */
+.tabbed {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.tabbed > .statusHead {
+  flex: none;
+  min-height: 44px;
+}
+.tabs {
+  flex: none;
+  padding: 0 12px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.tabBody {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.plainBody + .section,
+.plainBody + .check {
+  border-top: 1px solid var(--border);
+}
+.none {
+  padding: 16px 12px;
+}
+.dataLine {
+  padding: 10px 12px 4px;
+}
+.dataRows {
+  padding: 4px 12px 10px;
+}
 .linkButton {
   min-width: 0;
   padding: 0;

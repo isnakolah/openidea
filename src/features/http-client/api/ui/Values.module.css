@@ -1,0 +1,72 @@
+.value {
+  padding: 1px 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--fg);
+}
+.missing {
+  background: color-mix(in srgb, var(--warning) 20%, transparent);
+  color: var(--warning);
+}
+.url {
+  display: flex;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre;
+}
+.start,
+.end {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.start {
+  flex: 0 1 auto;
+  min-width: 2ch;
+}
+.end {
+  flex: 0 0 auto;
+  max-width: 70%;
+}
+.field {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.input {
+  width: 100%;
+}
+.covered:not(:focus) {
+  color: transparent;
+}
+.cover {
+  position: absolute;
+  inset: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  line-height: var(--h-field, 28px);
+  text-overflow: ellipsis;
+  white-space: pre;
+  pointer-events: none;
+}
+.chip {
+  min-width: 0;
+  max-width: 220px;
+  padding: 1px 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.none {
+  background: color-mix(in srgb, var(--warning) 20%, transparent);
+  color: var(--warning);
+}

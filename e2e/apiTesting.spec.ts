@@ -111,13 +111,78 @@ test("a failing flow says at which step, and goes on from there", async ({ workb
   await expect(endpoints.getByText("failed at step 2")).toBeVisible();
   await endpoints.getByText("Keep a todo").dblclick();
   await page.locator("[data-api-flow]").getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.getByTestId("steps").getByText("Failed at step 2")).toBeVisible();
+  await expect(page.locator("[data-api-flow]").getByText("Failed at Read it back")).toBeVisible();
   // It goes to the step that failed; its value comes from the one before.
   await expect(page.locator("[data-api-flow]").getByText("500 Internal Server Error").first()).toBeVisible();
   const before = (await sent(page)).length;
-  await page.getByRole("button", { name: "Rerun from Step 1" }).click();
+  await page.locator("[data-step-row='1']").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rerun from Step 1" }).click();
   await expect.poll(async () => (await sent(page)).length).toBe(before + 1);
 });
+
+/** Opens a flow's tab from the Endpoints window. */
+async function openFlow(page: Page, more: Parameters<typeof openApi>[1] = {}) {
+  const endpoints = await openApi(page, { flows: [KEEP], ...more });
+  await endpoints.getByText("Keep a todo").dblclick();
+  const tab = page.locator("[data-api-flow]");
+  await expect(tab.locator("[data-step-row='0']")).toBeVisible();
+  return tab;
+}
+
+test("a value of the answer becomes a check, and undo takes it back", async ({ workbench: page }) => {
+  const tab = await openFlow(page);
+  await tab.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(tab.getByText(/^2 passed/)).toBeVisible();
+  const answer = tab.getByRole("region", { name: "Answer" });
+  await answer.getByRole("button", { name: '"Write it"' }).click();
+  await answer.getByRole("button", { name: "Check This" }).click();
+  await expect(tab.getByRole("group", { name: "Checks" })).toContainText("title");
+  await answer.getByRole("button", { name: "Undo" }).click();
+  await expect(tab.getByRole("group", { name: "Checks" })).not.toContainText("title");
+});
+
+test("the steps are walked, opened and closed from the keyboard", async ({ workbench: page }) => {
+  const tab = await openFlow(page);
+  const [first, second] = [tab.locator("[data-step-row='0']"), tab.locator("[data-step-row='1']")];
+  await first.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(second).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(second).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await expect(second).toHaveAttribute("aria-expanded", "false");
+  await expect(second).toBeFocused();
+});
+
+test("Form and Source show the same text, and the choice is kept", async ({ workbench: page }) => {
+  const tab = await openFlow(page);
+  await expect(tab.getByRole("radio", { name: "Split" })).toHaveCount(0);
+  await tab.getByRole("textbox", { name: "Flow name" }).fill("Keep one todo");
+  await tab.getByRole("radio", { name: "Source" }).click();
+  await expect(tab.locator(".cm-content").first()).toContainText("# @flow Keep one todo");
+  await expect(tab.locator("[data-step-row='0']")).toBeHidden();
+});
+
+for (const theme of ["light", "dark"])
+  for (const width of [900, 1400])
+    test(`the editor of a flow cuts nothing off (${theme}, ${width})`, async ({ workbench: page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(async (to) => {
+        const { setTheme } = await import(/* @vite-ignore */ `/src/${"workbench/theme.ts"}`);
+        await setTheme(to);
+      }, theme);
+      const tab = await openFlow(page);
+      await tab.getByRole("button", { name: "Run", exact: true }).click();
+      await expect(tab.getByText(/^2 passed/)).toBeVisible();
+      const cut = await tab.evaluate((root) => {
+        const edge = root.getBoundingClientRect().right + 1;
+        return [...root.querySelectorAll<HTMLElement>("button, input")]
+          .filter((e) => e.offsetParent && e.getBoundingClientRect().right > edge)
+          .map((e) => e.innerText || e.getAttribute("aria-label"));
+      });
+      expect(cut).toEqual([]);
+    });
 
 test("a project without endpoints or flows offers what to do next", async ({ workbench: page }) => {
   const endpoints = await openApi(page, { none: true });

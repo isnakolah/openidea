@@ -1,0 +1,48 @@
+.json {
+  padding: 8px 12px 12px;
+  overflow-x: auto;
+  color: var(--fg-editor);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--openidea-editor-font-size, var(--fs-code));
+  line-height: 1.6;
+  user-select: text;
+}
+.line {
+  width: max-content;
+  min-width: 100%;
+  white-space: pre;
+}
+.key {
+  color: var(--syn-property);
+}
+.value {
+  padding: 0 2px;
+  margin: 0 -2px;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  font: inherit;
+  text-align: left;
+  white-space: pre;
+  cursor: pointer;
+  user-select: text;
+}
+.value:hover {
+  background: var(--bg-hover);
+}
+.value:focus-visible {
+  outline: 1px solid var(--focus-ring);
+}
+.picked,
+.picked:hover {
+  background: var(--bg-selected);
+}
+.text {
+  color: var(--syn-string);
+}
+.number {
+  color: var(--syn-number);
+}
+.word {
+  color: var(--syn-keyword);
+}

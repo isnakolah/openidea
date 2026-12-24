@@ -47,6 +47,47 @@ export function subjectsOf(body: unknown, at = "", depth = 0): string[] {
 
 const NONE: readonly string[] = [];
 
+export function CheckRow({
+  check: c,
+  subjects = NONE,
+  onChange,
+  onRemove,
+}: {
+  check: Check;
+  subjects?: readonly string[];
+  onChange: (check: Check) => void;
+  onRemove: () => void;
+}) {
+  const options = [...new Set(["status", ...subjects])].map((value) => ({ value, label: value, verbatim: true }));
+  return (
+    <div className={styles.checkRow}>
+      <EditableCombo
+        value={c.subject}
+        options={options}
+        aria-label="Field"
+        onChange={(subject) => onChange({ ...c, subject })}
+      />
+      <Select
+        value={c.op}
+        aria-label="Comparison"
+        options={CHECK_OPS.map((op) => ({ value: op, label: OPS[op] }))}
+        onChange={(op) => onChange({ ...c, op, value: opTakesValue(op) ? c.value || '""' : "" })}
+      />
+      {opTakesValue(c.op) ? (
+        <Input
+          mono
+          aria-label="Expected value"
+          value={plainOf(c.value)}
+          onChange={(e) => onChange({ ...c, value: literalOf(e.target.value) })}
+        />
+      ) : (
+        <span />
+      )}
+      <IconButton icon="close" size="small" title="Remove Check" onClick={onRemove} />
+    </div>
+  );
+}
+
 export function ChecksEditor({
   checks,
   onChange,
@@ -57,43 +98,17 @@ export function ChecksEditor({
   /** Fields of the last answer. */
   subjects?: readonly string[];
 }) {
-  const set = (at: number, change: Partial<Check>) =>
-    onChange(checks.map((c, i) => (i === at ? { ...c, ...change } : c)));
-  const options = [...new Set(["status", ...subjects])].map((value) => ({ value, label: value, verbatim: true }));
   return (
     <div className={styles.checks} role="group" aria-label={tx("Checks")}>
       {checks.map((c, i) => (
         // oxlint-disable-next-line react/no-array-index-key -- two checks may be equal while one is being typed
-        <div key={i} className={styles.checkRow}>
-          <EditableCombo
-            value={c.subject}
-            options={options}
-            aria-label="Field"
-            onChange={(subject) => set(i, { subject })}
-          />
-          <Select
-            value={c.op}
-            aria-label="Comparison"
-            options={CHECK_OPS.map((op) => ({ value: op, label: OPS[op] }))}
-            onChange={(op) => set(i, { op, value: opTakesValue(op) ? c.value || '""' : "" })}
-          />
-          {opTakesValue(c.op) ? (
-            <Input
-              mono
-              aria-label="Expected value"
-              value={plainOf(c.value)}
-              onChange={(e) => set(i, { value: literalOf(e.target.value) })}
-            />
-          ) : (
-            <span />
-          )}
-          <IconButton
-            icon="close"
-            size="small"
-            title="Remove Check"
-            onClick={() => onChange(checks.filter((_, at) => at !== i))}
-          />
-        </div>
+        <CheckRow
+          key={i}
+          check={c}
+          subjects={subjects}
+          onChange={(check) => onChange(checks.map((x, at) => (at === i ? check : x)))}
+          onRemove={() => onChange(checks.filter((_, at) => at !== i))}
+        />
       ))}
       <div>
         <Button
