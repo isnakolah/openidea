@@ -233,7 +233,7 @@ test("a narrow bar keeps the buttons: the branch is cut, then the port and the c
   const done = await open(page, "RunNarrow");
   await readGit(page);
   const run = bar(page).locator("[data-run-control]");
-  for (const width of [1440, 1000, 860, 480]) {
+  for (const width of [1440, 1000, 860, 600, 520, 480, 400]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => wrong(page), { message: `${width}px` }).toEqual([]);
     await expect(place(page)).toBeVisible();

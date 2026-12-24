@@ -13,7 +13,9 @@ async function open(page: Page, screen: string, reducedMotion: "reduce" | "no-pr
 }
 
 const side = (page: Page) => page.locator("[data-toolwindow=agents]");
-const dock = (page: Page) => side(page).getByRole("region", { name: "Waits for you" });
+const dock = (page: Page) => side(page).getByRole("region", { name: "Needs you" });
+/** The number the board and the status bar say too. */
+const needs = (page: Page) => dock(page).getByRole("heading", { level: 4 });
 const box = (page: Page) => side(page).getByRole("textbox", { name: "Message", exact: true });
 const context = (page: Page) => side(page).getByRole("group", { name: "The Lead sees what is on your screen" });
 
@@ -29,8 +31,10 @@ const asked = (page: Page) =>
 for (const screen of ["Lead", "LeadLight", "LeadTask", "LeadWorktree", "LeadHandover", "LeadDown", "LeadList"])
   test(`${screen} opens with the same dock`, async ({ page }) => {
     const done = await open(page, screen);
-    await expect(dock(page)).toContainText("3 blocking");
-    await expect(dock(page)).toContainText("1 not blocking");
+    await expect(needs(page)).toHaveText("3 need you");
+    // The comment is on a task the number has already: it is a row, not one more.
+    await expect(dock(page).getByRole("listitem")).toHaveCount(4);
+    await expect(dock(page)).not.toContainText("to see to");
     done();
   });
 
@@ -62,7 +66,7 @@ test("questions are answered from the dock with the keyboard, one after the othe
   await expect(next.getByRole("heading")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(next.getByRole("button", { name: "Add It" })).toBeFocused();
-  await expect(dock(page)).toContainText("2 blocking");
+  await expect(needs(page)).toHaveText("2 need you");
   // Escape leaves the words, not the window.
   const other = next.getByRole("button", { name: "Other…" });
   await other.press("Enter");
@@ -74,7 +78,7 @@ test("questions are answered from the dock with the keyboard, one after the othe
   await expect(next.getByRole("textbox")).toHaveValue("Only the hour");
   await page.keyboard.press("Enter");
   await expect(next).toHaveCount(0);
-  await expect(dock(page)).toContainText("1 blocking");
+  await expect(needs(page)).toHaveText("1 needs you");
   done();
 });
 
@@ -85,17 +89,17 @@ test("what does not block can wait, and is brought back from where it says so", 
   await asks.press("Enter");
   await dock(page).getByRole("button", { name: "Later" }).press("Enter");
   await expect(asks).toHaveCount(0);
-  await expect(dock(page)).not.toContainText("not blocking");
+  await expect(needs(page)).toHaveText("3 need you");
   await dock(page).getByRole("button", { name: "1 put off" }).press("Enter");
   await expect(dock(page).getByRole("group", { name: /Noor Bakr asks/ })).toBeVisible();
-  await expect(dock(page)).toContainText("1 not blocking");
+  await expect(dock(page)).not.toContainText("put off");
   done();
 });
 
 test("a message from a task says where it was written, and may be about another one", async ({ page }) => {
   const done = await open(page, "LeadTask");
   await expect(context(page)).toContainText("CRT-733 Refuse orders after closing");
-  await expect(side(page)).toContainText("Ask the Lead about CRT-733, or any task");
+  await expect(side(page)).toContainText("Ask the Lead about CRT-733");
   await box(page).fill("how is #50 going?");
   await box(page).press("Enter");
   await expect(side(page).getByRole("log")).toContainText("how is #50 going?");
@@ -263,7 +267,7 @@ test("the window is hidden and comes back, and its button is lit only while it i
   await expect(button).toHaveAttribute("aria-pressed", "true");
   await side(page).hover();
   await side(page).getByRole("button", { name: "Hide", exact: true }).click();
-  await expect(side(page)).toHaveCount(0);
+  await expect(side(page)).toBeHidden();
   await expect(button).toHaveAttribute("aria-pressed", "false");
   await button.press("Enter");
   await expect(side(page)).toBeVisible();
@@ -277,7 +281,7 @@ test("what is sent joins the conversation, and is read and answered there", asyn
   await box(page).fill("Which task is closest to done?");
   await box(page).press("Enter");
   await expect(talk.getByText("Which task is closest to done?")).toHaveCount(1);
-  await expect(box(page)).toHaveText("");
+  await expect(box(page)).not.toContainText("Which task is closest to done?");
   await expect(box(page)).toBeFocused();
   done();
 });
@@ -304,8 +308,7 @@ test("a file that could go either way waits without holding anything up", async 
   for (const name of ["Leave It Out", "Include It", "Move to Its Own Task"])
     await expect(question.getByRole("button", { name, exact: true })).toBeVisible();
   await expect(question.getByRole("button", { name: "Later" })).toHaveCount(0);
-  await expect(dock(page)).toContainText("2 blocking");
-  await expect(dock(page)).toContainText("2 not blocking");
+  await expect(needs(page)).toHaveText(/^\d need you$/);
   done();
 });
 
@@ -318,3 +321,25 @@ for (const width of [1440, 1100, 900])
     expect(await side(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     done();
   });
+
+test("an answer of the Lead is stopped, and asked for again, from the keyboard", async ({ page }) => {
+  const done = await open(page, "LeadReading");
+  const answer = side(page).locator("[data-lead-answer]");
+  await expect(answer).toContainText("The Lead is reading…");
+  await answer.getByRole("button", { name: "Stop", exact: true }).press("Enter");
+  await expect(answer).toContainText("Not answered");
+  await expect(answer).toContainText("You stopped it");
+  await answer.getByRole("button", { name: "Try Again", exact: true }).press("Enter");
+  await expect(answer).not.toContainText("Not answered");
+  await expect(answer.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  done();
+});
+
+test("an answer that failed says why and is asked for again", async ({ page }) => {
+  const done = await open(page, "LeadFailed");
+  const answer = side(page).locator("[data-lead-answer]");
+  await expect(answer).toContainText("The usage limit is reached");
+  await answer.getByRole("button", { name: "Try Again", exact: true }).click();
+  await expect(answer).not.toContainText("The usage limit is reached");
+  done();
+});

@@ -162,3 +162,18 @@ test("a small window keeps the vote and Send in reach", async ({ page }) => {
   await expect(send).toBeInViewport({ ratio: 1 });
   done();
 });
+
+test("a reply that is half written survives Escape, and its button says so", async ({ page }) => {
+  const done = await open(page, "ReviewSent");
+  const answered = page.locator("[data-thread='pr:8790:311:1']");
+  await answered.getByRole("button", { name: "Reply on the Pull Request" }).press("Enter");
+  const box = answered.getByRole("textbox", { name: "Reply to Noor" });
+  await box.fill("Thanks, that will");
+  await box.press("Escape");
+  await expect(box).toHaveCount(0);
+  await expect(answered).toBeVisible();
+  await expect(answered.locator("button:focus")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(box).toHaveValue("Thanks, that will");
+  done();
+});

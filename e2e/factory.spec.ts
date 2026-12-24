@@ -5,7 +5,7 @@ import { agentList, expect, test } from "./fixtures";
 const SCREENS = {
   board:
     "Main LightBoard BoardDone BoardUpdates Empty Loading NoMatch Paused Board BoardDark BoardEmpty BoardLong FirstBoard Briefing PlanTalk Morning TeamView Routing LeadOffline ModelMissing ModelMissingLight Decisions3 SessionCard Outside TurnedOff Closed Statuses StatusesLight",
-  lead: "LeadBehind LeadBehindLight LeadReading LeadReadingLight LeadStep LeadStepLight LeadStreaming LeadStreamingLight LeadNoModel LeadNoModelLight LeadStandIn LeadStandInLight LeadFailed LeadFailedLight LeadPaused LeadPausedLight",
+  lead: "LeadBehind LeadBehindLight LeadReading LeadReadingLight LeadStep LeadStepLight LeadStreaming LeadStreamingLight LeadNoModel LeadNoModelLight LeadStandIn LeadStandInLight LeadFailed LeadFailedLight LeadPaused LeadPausedLight LeadLong LeadLongLight LeadNarrow LeadNarrowLight",
   browser: "BrowserLight BrowserEmptyLight",
   task: "AllLive AllLiveDark TaskPlanned TaskBuilding TaskFailed Task TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone Permission Stuck Merge TicketHanded TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
   setup:
@@ -13,20 +13,20 @@ const SCREENS = {
   manage:
     "Sources MissingRunner Cli Resources Limits LimitsFull Usage Memory ManualEdits Restore Resume Reconnect Retro GoalMet GrantLedger Delegation SkillsView SkillUpdate KindsTwo",
   activity:
-    "ActivityFailedLight ActivityPermissionLight ActivityHandoverLight CommentsDark CommentsReplyLight CommentsSentDark CommentsWriteLight CommentsResolvedLight CommentsLongLight StandupTask",
+    "ActivityFailedLight ActivityPermissionLight ActivityHandoverLight CommentsDark CommentsReplyLight CommentsSentDark CommentsWriteLight CommentsResolvedLight CommentsLongLight StandupTask StandupWriting StandupLongName",
   design:
     "DesignStart DesignBook DesignBookDark DesignChange DesignChangeDark DesignChoose DesignChooseDark Design DesignChosen DesignChosenLight DesignBuilt DesignBuiltDark DesignDiffersDark",
   game: "CoinBoard CoinTask CoinReturn CoinPin CoinRound CoinRestore",
   onePage:
-    "TaskReword TaskChat TaskChatWriting TaskChatAnswer TaskChatJira TaskTicket TaskTable TaskComment TaskHistoryJira TaskDecisions TaskDecisionsLight TaskLight TaskNarrow TaskNarrowDetails TicketNew TicketFollowed TicketWork TicketWorkLight FactoryBoard Notice NoticeWarn NoticeError NoticeLight NoticeNarrow",
+    "TaskReword TaskChat TaskChatWriting TaskChatAnswer TaskChatJira TaskTicket TaskTable TaskComment TaskHistoryJira TaskDecisions TaskDecisionsLight TaskLight TaskNarrow TaskNarrowDetails TaskFailedNarrow TaskAnswered TaskAnsweredLight TicketNarrow TicketUnfollowed TicketUnfollowedLight TicketNew TicketFollowed TicketWork TicketWorkLight FactoryBoard Notice NoticeWarn NoticeError NoticeLight NoticeNarrow",
   commit:
     "CommitAsk CommitClean CommitLeft CommitLeftLight CommitOwn CommitOwnPlan CommitRules CommitSecret CommitTask CommitTeam CommitWork",
   motion: "MotionAsk MotionChat MotionAttach MotionStory MotionBoard MotionHand MotionTicket MotionLead",
   factory:
-    "Health Factory FactoryOpen FactoryLight FactoryApplied FactoryRules FactoryRulesLight FactoryManyRules FactoryAsk FactoryProposal FactoryProposalLight FactoryNewRule FactoryUnsaved FactoryUnsavedNarrow FactoryReword FactoryLimits FactoryLimitsNarrow FactoryLimitsEdit FactoryLimitsLight FactoryFull FactoryTeam FactoryTeamEdit FactoryModels FactoryModelsLight FactoryModelOther FactoryModelsUnknown FactoryModelsUnknownNarrow FactoryAccess FactoryCleanUp FactoryUpgraded CommitHealth MotionHealth MotionHealthAsk",
-  run: "RunBoard RunTask RunTaskLight RunPlaces RunNarrow RunOpen RunOpenLight RunTaken RunWaits BuildRunning BuildFailed BuildFailedLight MotionRun",
+    "Health Factory FactoryOpen FactoryLight FactoryApplied FactoryRules FactoryRulesLight FactoryManyRules FactoryAsk FactoryProposal FactoryProposalLight FactoryNewRule FactoryNarrow FactoryNarrowLight FactoryRulesNarrow FactoryLookBack FactoryUnsaved FactoryUnsavedNarrow FactoryReword FactoryLimits FactoryLimitsNarrow FactoryLimitsEdit FactoryLimitsLight FactoryFull FactoryFullNarrow FactoryTeam FactoryTeamEdit FactoryTeamNarrow FactoryTeamEditNarrow FactoryModels FactoryModelsLight FactoryModelOther FactoryModelsUnknown FactoryModelsUnknownNarrow FactoryAccess FactoryAccessNarrow FactorySourcesNarrow FactorySourcesNarrowLight FactoryCleanUp FactoryUpgraded CommitHealth MotionHealth MotionHealthAsk",
+  run: "RunBoard RunTask RunTaskLight RunPlaces RunNarrow RunOpen RunOpenLight RunTaken RunWaits RunExit RunExitLight RunFailed RunPaused RunPausedLight RunTwice RunElsewhere RunElsewhereLight RunElsewhereNarrow BuildRunning BuildFailed BuildFailedLight MotionRun",
   setupPage:
-    "SetupFind SetupSettings SetupStart SetupReading SetupReady SetupReadyLight SetupCard SetupStarted SetupStartedTwo SetupStartedTwoLight PageFailed PageFailedLight SetupUndoLight SetupNoGit SetupPlanNoGit SetupRemote SetupTool SetupFailing SetupNothing SetupNarrow",
+    "SetupFind SetupSettings SetupStart SetupReading SetupReady SetupReadyLight SetupMerge SetupMergeLight SetupNoTeam SetupNewIdea SetupCard SetupStarted SetupStartedTwo SetupStartedTwoLight PageFailed PageFailedLight SetupUndoLight SetupNoGit SetupPlanNoGit SetupRemote SetupTool SetupFailing SetupNothing SetupNarrow",
 };
 
 async function open(page: Page, screen: string) {
@@ -81,8 +81,36 @@ test("Jira tickets stand in their columns, apart from the team's work, until the
   expect(planned.indexOf(true)).toBe(planned.length - 1);
   await ticket("CRT-692").click({ button: "right" });
   await expect(page.getByRole("menuitem", { name: "Hand to Team" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Open in Jira" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Open CRT-692 in Jira" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Priority" })).toHaveCount(0);
+  done();
+});
+
+test("a long message to the Lead keeps Send in a low window, and covers nothing that was said", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 640 });
+  const done = await open(page, "LeadLong");
+  const lead = page.locator("[data-toolwindow=agents]");
+  await expect(lead.getByRole("textbox", { name: "Message", exact: true })).toContainText("Before the evening");
+  for (const name of ["Send", "Add Context"])
+    await expect(lead.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  const said = (await lead.getByRole("log").first().boundingBox())!;
+  const asks = (await lead.locator("[data-lead-dock]").boundingBox())!;
+  expect(said.height).toBeGreaterThan(40);
+  expect(said.y + said.height).toBeLessThanOrEqual(asks.y + 1);
+  done();
+});
+
+test("the Lead's window is never narrower than it reads", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  const done = await open(page, "LeadNarrow");
+  const lead = page.locator("[data-toolwindow=agents]");
+  await expect(lead).toBeVisible();
+  const frame = (await lead.boundingBox())!;
+  expect(frame.width).toBeGreaterThanOrEqual(276);
+  for (const answer of await lead.locator("[data-answer]").all()) {
+    const at = (await answer.boundingBox())!;
+    expect(at.x + at.width).toBeLessThan(frame.x + frame.width);
+  }
   done();
 });
 
@@ -99,7 +127,9 @@ test("back to the board, and a card opens its task from the keyboard", async ({ 
   await page.keyboard.press("Enter");
   await expect(card).toBeHidden();
   await expect(page.getByRole("heading", { name: "Finish mobile checkout", exact: true })).toBeVisible();
-  await expect(page.getByText("4 of 6 pass, 1 failed")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Acceptance criteria" }).getByText("4 of 6 pass, 1 failed"),
+  ).toBeVisible();
   // The one conversation stays, and the list behind its title has the task picked.
   await expect(conversation(page, "Lead")).toBeVisible();
   await page.locator("[data-toolwindow=agents]").getByRole("button", { name: /^Lead/ }).click();

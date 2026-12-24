@@ -22,13 +22,15 @@ test("every task stands in its section with where it is", async ({ page }) => {
   await expect(page.getByText("Written by the Lead, 09:12")).toBeVisible();
   for (const [name, count] of [
     ["Done", 2],
-    ["Moving", 4],
-    ["Held up", 3],
+    ["Moving", 3],
+    ["Held up", 4],
     ["Next", 2],
   ] as const)
     await expect(section(page, name).getByRole("listitem")).toHaveCount(count);
   await expect(item(page, 46)).toContainText("Released today, Version 7");
   await expect(item(page, 46)).toContainText("6 files, +212 −148");
+  await expect(item(page, 49)).toContainText("Building");
+  await expect(page.getByText("up to 15:06")).toBeVisible();
   await expect(item(page, 45)).toContainText("Ask Noor Bakr");
   await expect(item(page, 47)).toContainText("After CRT-733");
   await expect(item(page, 52).getByRole("button", { name: "CRT-733", exact: true })).toHaveCount(1);
@@ -67,7 +69,8 @@ test("a sentence puts its task into the question and takes it out again", async 
   await sentence.click();
   await expect(sentence).toHaveAttribute("aria-pressed", "true");
   await expect(context(page)).toContainText("#48 Narrow-screen fixes");
-  await expect(page.getByRole("button", { name: "About #48", exact: true })).toBeVisible();
+  // The chip names it; nothing else in the box does.
+  await expect(page.getByRole("button", { name: /^About / })).toHaveCount(0);
   await expect(box(page)).toHaveAttribute("placeholder", "Ask about it, or say what to change");
   await expect(box(page)).toBeFocused();
 
@@ -98,7 +101,7 @@ test("it is copied as text and as Markdown", async ({ page, context: browser }) 
   await browser.grantPermissions(["clipboard-read", "clipboard-write"]);
   const done = await open(page, "Standup");
   const copied = () => page.evaluate(() => navigator.clipboard.readText());
-  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await page.getByRole("button", { name: "Copy the Standup as Text", exact: true }).click();
   await expect
     .poll(copied)
     .toContain("- #46 Phone checkout takes three steps instead of five (Released today, Version 7)");
@@ -175,12 +178,25 @@ test("a narrow window cuts nothing off", async ({ page }) => {
         await item(page, 48)
           .getByRole("button", { name: /^Pages fit small phones/ })
           .click();
-      await expect(page.getByRole("button", { name: `About ${scope}`, exact: true })).toBeInViewport();
+      const about = page.getByRole("button", { name: "About Whole standup", exact: true });
+      await expect(scope === "#48" ? context(page) : about).toBeInViewport();
       await expect(send).toBeInViewport();
       expect((await box(page).boundingBox())!.width).toBeGreaterThanOrEqual(150);
     }
     await page.keyboard.press("Escape");
     await expect(context(page)).toHaveCount(0);
+  }
+  done();
+});
+
+test("a long branch name loses its middle, and nothing goes past the edge", async ({ page }) => {
+  const done = await open(page, "StandupLongName");
+  const name = item(page, 49).getByRole("button", { name: /^feature\/waiting-list.*frees-up$/ });
+  for (const width of [1440, 900, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(name).toBeVisible();
+    for (const row of [item(page, 49), item(page, 47), page.locator("form").filter({ has: box(page) })])
+      expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
   }
   done();
 });

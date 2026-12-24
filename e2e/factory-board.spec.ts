@@ -15,9 +15,15 @@ const card = (page: Page, id: number) => page.locator(`[data-card="${id}"]`);
 const named = (page: Page, id: number) => page.locator(`[data-card="${id}"] > button`);
 const lane = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 
+/** The counter over the board; the status bar says the same words. */
+const needYou = (page: Page, count: number) =>
+  page.locator("[data-work-tools]").getByRole("button", { name: `${count} need you`, exact: true });
+/** A box ends on a fraction of a pixel. */
+const WHOLE = 0.99;
+
 test("a card that needs you opens its question, and the answer moves it on", async ({ page }) => {
   const done = await open(page, "Main");
-  const needs = page.getByRole("button", { name: "3 need you" });
+  const needs = needYou(page, 3);
   await expect(needs).toBeVisible();
   await card(page, 50)
     .getByRole("button", { name: /Needs your/ })
@@ -28,13 +34,13 @@ test("a card that needs you opens its question, and the answer moves it on", asy
   await expect(question).toBeHidden();
   await expect(card(page, 50).getByRole("button", { name: /Needs your/ })).toHaveCount(0);
   await expect(card(page, 50)).toContainText("You answered: Allow for #50 Only");
-  await expect(page.getByRole("button", { name: "2 need you" })).toBeVisible();
+  await expect(needYou(page, 2)).toBeVisible();
   done();
 });
 
 test("the status bar opens the question that waits longest", async ({ page }) => {
   const done = await open(page, "Main");
-  await page.getByRole("button", { name: /3 decisions/ }).click();
+  await page.getByRole("contentinfo").getByRole("button", { name: "3 need you" }).click();
   await expect(page.getByRole("dialog").filter({ hasText: "Open its pull request?" })).toBeVisible();
   done();
 });
@@ -202,9 +208,9 @@ test("views that find no room are under More Pages, and the Factory never is", a
   const done = await open(page, "Main");
   await expect(views(page).getByRole("button", { name: "Browser" })).toBeHidden();
   await expect(views(page).getByRole("button", { name: /^Factory/ })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: "Filter Cards" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Filter Cards" })).toBeInViewport({ ratio: WHOLE });
   await page.getByRole("button", { name: "More Pages" }).click();
-  await page.getByRole("menuitem", { name: "Browser" }).click();
+  await page.getByRole("menuitem", { name: "Browser", exact: true }).click();
   await expect(views(page).locator("[aria-current=page]")).toHaveText("Browser");
   await expect(views(page).locator("[aria-current=page]")).toBeInViewport({ ratio: 1 });
   done();
@@ -229,7 +235,7 @@ for (const screen of ["Main", "FactoryBoard", "CommitAsk"])
       }),
     );
     expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(1);
-    await expect(tools.getByRole("button", { name: "Filter Cards" })).toBeInViewport({ ratio: 1 });
+    await expect(tools.getByRole("button", { name: "Filter Cards" })).toBeInViewport({ ratio: WHOLE });
     const nav = (await views(page).boundingBox())!;
     expect(Math.abs(nav.y + nav.height / 2 - middles[0]!)).toBeLessThanOrEqual(2);
     await expect(page.locator("body")).not.toContainText("#CRT");
@@ -263,7 +269,7 @@ const laneOf = (page: Page, key: string) =>
 
 test("a file that could go either way blocks nothing, and has its three answers", async ({ page }) => {
   const done = await open(page, "CommitAsk");
-  await expect(page.getByRole("button", { name: "3 need you" })).toBeVisible();
+  await expect(needYou(page, 3)).toBeVisible();
   const badge = withKey(page, "CRT-733").getByRole("button", { name: "Needs your decision" });
   await badge.click();
   const question = page.getByRole("dialog").filter({ hasText: "CRT-733" });
@@ -273,7 +279,7 @@ test("a file that could go either way blocks nothing, and has its three answers"
   await question.getByRole("button", { name: "Leave It Out" }).click();
   await expect(question).toBeHidden();
   await expect(badge).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "2 need you" })).toBeVisible();
+  await expect(needYou(page, 2)).toBeVisible();
   done();
 });
 
@@ -300,9 +306,12 @@ for (const screen of ["Board", "BoardDark"])
 test("an answered card goes on through the columns under the same name", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const done = await open(page, "MotionBoard");
-  const first = await laneOf(page, "CRT-733");
+  expect(await laneOf(page, "CRT-733")).toBe("review");
   await page.getByRole("button", { name: "Add It", exact: true }).first().click();
-  await expect.poll(() => laneOf(page, "CRT-733"), { timeout: 15_000 }).not.toBe(first);
+  // It goes through the last columns by itself, and Done is a strip.
+  await expect(withKey(page, "CRT-733")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Show Done/ }).click();
+  await expect.poll(() => laneOf(page, "CRT-733")).toBe("done");
   await expect(withKey(page, "CRT-733")).toHaveCount(1);
   done();
 });
@@ -356,5 +365,52 @@ test("a new task keeps its words when it is closed, and the search gives the key
   await expect(page.getByRole("textbox", { name: "Search cards" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(search).toBeFocused();
+  done();
+});
+
+test("the board shows whole columns in a narrow window, and names the ones out of sight", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  const done = await open(page, "FactoryBoard");
+  const away = page.getByRole("navigation", { name: "Columns out of view" });
+  await expect(away.getByRole("button", { name: "Show In review" })).toBeVisible();
+  const cut = () =>
+    page.locator("[data-factory-board] section[data-lane]").evaluateAll((lanes) => {
+      const box = lanes[0]!.parentElement!.getBoundingClientRect();
+      const end = box.right - (box.width - lanes[0]!.parentElement!.clientWidth) - 40;
+      return lanes.filter((l) => {
+        const { left, right } = l.getBoundingClientRect();
+        const seen = Math.min(right, end) - Math.max(left, box.left);
+        return seen > 2 && seen < right - left - 2;
+      }).length;
+    });
+  expect(await cut()).toBe(0);
+  await away.getByRole("button", { name: "Show In review" }).press("Enter");
+  await expect(page.locator("[data-lane=review]")).toBeInViewport({ ratio: 0.99 });
+  await expect.poll(cut).toBe(0);
+  done();
+});
+
+test("a paused board says what stopped, and its cards stay readable", async ({ page }) => {
+  const done = await open(page, "Paused");
+  await expect(page.getByText(/^The factory is paused\..*Stopped: \d+ agents?\./)).toBeVisible();
+  await expect(card(page, 49)).toContainText("Paused");
+  await expect(card(page, 49)).toHaveCSS("opacity", "1");
+  done();
+});
+
+test("⌘Z on the board takes back a card that was just set aside", async ({ page }) => {
+  const done = await open(page, "FactoryBoard");
+  await card(page, 53).getByRole("button").first().press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Set Aside" }).click();
+  await expect(card(page, 53)).toHaveCount(0);
+  // In a text field the stroke is about the words.
+  await page.getByRole("button", { name: "Search Cards" }).press("Enter");
+  await expect(page.getByRole("textbox", { name: "Search cards" })).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(card(page, 53)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await card(page, 49).getByRole("button").first().focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(card(page, 53)).toBeVisible();
   done();
 });

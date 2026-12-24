@@ -37,11 +37,13 @@ test("the command is found under the name of the project", async ({ page }) => {
     search.locator(`[title="${title}"]`),
   );
   await expect(make!).toBeVisible();
+  // The settings are in the list too by now, below it: Enter makes the factory.
+  await expect(search.getByText("Factory Skills", { exact: true })).toBeVisible();
   await expect(fresh!).toBeVisible();
   // The open project comes before a new one.
   expect((await make!.boundingBox())!.y).toBeLessThan((await fresh!.boundingBox())!.y);
   await search.getByRole("combobox", { name: "Search query" }).press("Enter");
-  await expect(page.getByRole("region", { name: "Make orders a factory" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Make orders a Factory" })).toBeVisible();
   await expect(button(page, /^Make It a Factory/)).toBeFocused();
   // Nothing is read before the person says so.
   await expect(page.locator("[data-setup=start]")).toBeVisible();
@@ -52,7 +54,7 @@ test("Settings lead to the start page", async ({ page }) => {
   const done = await open(page, "SetupSettings");
   await expect(page.getByText("Not a factory", { exact: true })).toBeVisible();
   await button(page, "Make It a Factory").click();
-  await expect(page.getByRole("region", { name: "Make orders a factory" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Make orders a Factory" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
   done();
 });
@@ -123,6 +125,8 @@ test("the whole way with the keyboard alone, and back", async ({ page }) => {
   await page.keyboard.press("Meta+Enter");
   const undo = button(page, "Undo the Start…");
   await expect(undo).toBeVisible();
+  // The arrows go on from the first card.
+  await expect(page.locator("[data-factory-board] [data-card] > button:focus")).toHaveCount(1);
   await undo.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Undo the start?" });
@@ -130,6 +134,8 @@ test("the whole way with the keyboard alone, and back", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(undo).toBeFocused();
   await page.keyboard.press("Enter");
+  // It is off until the dialog knows what would go.
+  await expect(dialog.getByRole("button", { name: "Undo the Start" })).toBeEnabled();
   await dialog.getByRole("button", { name: "Undo the Start" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Ready to start" })).toBeVisible();
@@ -197,6 +203,62 @@ test("where nothing is planned the Lead asks, and Start is off with the reason",
   done();
 });
 
+for (const [scene, first] of [
+  ["SetupStart", /^Make It a Factory/],
+  ["SetupNoGit", /^Create a Repository and Continue/],
+  ["SetupPlanNoGit", /^Create a Repository and Continue/],
+  ["SetupReady", /^Start on \d+ Tasks?/],
+  ["SetupNothing", /^Answer the Lead/],
+  ["SetupNewIdea", /^Open the Review/],
+] as const)
+  test(`${scene} opens with the keyboard on its first control`, async ({ page }) => {
+    const done = await open(page, scene);
+    await expect(button(page, first)).toBeFocused();
+    done();
+  });
+
+test("the stroke of the main button works after a press on empty space", async ({ page }) => {
+  const done = await open(page, "SetupStart");
+  await expect(button(page, /^Make It a Factory/)).toBeFocused();
+  const box = (await work(page).boundingBox())!;
+  await page.mouse.click(box.x + 20, box.y + box.height - 20);
+  await expect(button(page, /^Make It a Factory/)).not.toBeFocused();
+  await page.keyboard.press("Meta+Enter");
+  await expect(page.getByRole("region", { name: "Reading orders" })).toBeVisible();
+  done();
+});
+
+test("before the start it says what becomes of the person's branches", async ({ page }) => {
+  const done = await open(page, "SetupMerge", 900);
+  const say = work(page).getByRole("status");
+  await expect(say).toContainText("Each task works on a branch of its own. Finished work goes into main");
+  expect(await say.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+  await fact(page, "left").click();
+  await expect(fact(page, "left")).toContainText("3 folders of yours");
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByRole("listitem")
+      .filter({ hasText: /^orders/ }),
+  ).toHaveCount(3);
+  done();
+});
+
+test("a fact that is cut keeps the count of what it does not name", async ({ page }) => {
+  const done = await open(page, "SetupNarrow", 900);
+  for (const id of ["run", "follow"]) {
+    const [cell, rest] = await Promise.all([
+      fact(page, id).boundingBox(),
+      fact(page, id)
+        .getByText(/1 more|skills/)
+        .last()
+        .boundingBox(),
+    ]);
+    expect(rest!.x + rest!.width).toBeLessThanOrEqual(cell!.x + cell!.width);
+  }
+  done();
+});
+
 for (const width of [1440, 1000, 900])
   test(`nothing is cut at ${width} px`, async ({ page }) => {
     const done = await open(page, "SetupNarrow", width);
@@ -207,3 +269,99 @@ for (const width of [1440, 1000, 900])
     expect(await sentence.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     done();
   });
+
+test("a new project is made step by step, and goes on from the step that failed", async ({ page }) => {
+  const done = await open(page, "NewProjectFilled");
+  // The desktop's side of it: Git is missing the first time.
+  await page.evaluate(async () => {
+    const [ipc, actions, project] = ["ipc", "actions", "project"].map((name) => `/src/platform/${name}.ts`);
+    const [sample, setup] = ["scene", "setup"].map((name) => `/src/features/factory/sample/${name}.ts`);
+    const { commands } = await import(ipc!);
+    const { registerAction } = await import(actions!);
+    const { useProject } = await import(project!);
+    const { currentScene } = await import(sample!);
+    const { fromIdea } = await import(setup!);
+    const asked: string[] = [];
+    Object.assign(window, { asked });
+    Object.defineProperty(window, "__TAURI_INTERNALS__", {
+      configurable: true,
+      value: { transformCallback: () => 1, invoke: async () => null },
+    });
+    const ok = (data: unknown) => ({ status: "ok", data });
+    let made = false;
+    let hasGit = false;
+    commands.scaffoldTargetTaken = async () => ok(made);
+    commands.scaffoldCreate = async (r: { location: string; name: string }) => {
+      asked.push(`folder ${r.name}`);
+      made = true;
+      return ok(`${r.location}/${r.name}`);
+    };
+    commands.factoryNewRepository = async (root: string) => {
+      asked.push("repository");
+      if (hasGit) return ok(null);
+      hasGit = true;
+      return { status: "error", error: { kind: "internal", message: `git executable not found in ${root}` } };
+    };
+    registerAction({
+      id: "file.openMadeProject",
+      title: "Open the New Project",
+      hidden: true,
+      run: async ({ arg }: { arg: { path: string } }) => {
+        asked.push(`open ${arg.path}`);
+        // From here the sample's Lead answers.
+        currentScene().answers.setupStart = async () => {
+          asked.push("start");
+          return fromIdea();
+        };
+        Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
+        useProject.setState({ project: { root: arg.path, name: "platformer-game" } });
+      },
+    });
+  });
+  const asked = () => page.evaluate(() => (window as unknown as { asked: string[] }).asked);
+  const dialog = page.getByRole("dialog", { name: "New Factory Project" });
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Git is not installed. Install Git, then try again.");
+  expect(await asked()).toEqual(["folder platformer-game", "repository"]);
+  // What was typed is still there, and the folder is not made a second time.
+  await expect(dialog.getByRole("textbox", { name: "What do you want built?" })).toHaveValue(/^A simple platformer/);
+  await dialog.getByRole("button", { name: "Try Again", exact: true }).press("Enter");
+  await expect
+    .poll(asked)
+    .toEqual([
+      "folder platformer-game",
+      "repository",
+      "repository",
+      "open /Users/noor/projects/platformer-game",
+      "start",
+    ]);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Try Again", exact: true })).toHaveCount(0);
+  done();
+});
+
+test("a page that failed can be left, and shows again with Reload", async ({ page }) => {
+  await open(page, "PageFailed");
+  const failed = page.getByRole("alert").filter({ hasText: "This page could not be displayed" });
+  await expect(failed).toContainText("This page has no data to show");
+  // The rest of the window works: another tab, and back.
+  await page.getByRole("tab", { name: "Work" }).click();
+  await expect(failed).toHaveCount(0);
+  await expect(page.locator("[data-factory-board]")).toBeVisible();
+  await page.getByRole("tab", { name: "CRT-733", exact: true }).click();
+  await expect(failed).toBeVisible();
+  await page.evaluate(async () => {
+    const path = "/src/workbench/contributions.ts";
+    const { registerEditorKind } = await import(path);
+    registerEditorKind({
+      kind: "sample.fails",
+      component: () => "Here it is",
+      title: () => "CRT-733",
+      icon: () => "document",
+      singleton: true,
+    });
+  });
+  await failed.getByRole("button", { name: "Reload" }).press("Enter");
+  await expect(page.getByText("Here it is")).toBeVisible();
+  await expect(failed).toHaveCount(0);
+});

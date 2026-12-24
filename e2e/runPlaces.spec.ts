@@ -197,3 +197,39 @@ test("a test run says how many of its tests are done", async ({ page }) => {
   await expect(page.getByText(/^14 (?:of|\/) 61$/)).toBeVisible();
   done();
 });
+
+for (const width of [1440, 900, 600])
+  test(`a run of another place says which place it is of at ${width}`, async ({ page }) => {
+    const done = await open(page, "RunElsewhere", width);
+    await expect(control(page).locator("[data-run-elsewhere]")).toContainText("CRT-741");
+    await expect(control(page).locator("[data-run-elsewhere]")).toBeInViewport({ ratio: 1 });
+    done();
+  });
+
+test("choosing a running run again and again only shows it", async ({ page }) => {
+  const done = await open(page, "RunOpen");
+  const sessions = () =>
+    page.evaluate(async () => {
+      const path = "/src/features/run/store.ts";
+      const { useRun } = await import(/* @vite-ignore */ path);
+      return useRun.getState().sessions.length as number;
+    });
+  const before = await sessions();
+  const list = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  for (let i = 0; i < 6; i++) {
+    if (i > 0) await chooser(page).press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(list).toHaveCount(0);
+    expect(await sessions()).toBe(before);
+  }
+  done();
+});
+
+test("a run that ended, and one that is paused, say so", async ({ page }) => {
+  const ended = await open(page, "RunExit");
+  await expect(control(page)).toContainText("Exit 1");
+  ended();
+  const paused = await open(page, "RunPaused");
+  await expect(control(page)).toContainText("Paused");
+  paused();
+});

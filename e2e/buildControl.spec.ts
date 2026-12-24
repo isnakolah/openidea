@@ -58,6 +58,20 @@ for (const scene of ["BuildFailed", "BuildFailedLight"])
       done();
     });
 
+test("in a narrow window the messages stand over the output, and are not cut", async ({ page }) => {
+  const done = await open(page, "BuildFailed", 900);
+  const view = buildWindow(page);
+  const name = view.getByText("WaitingListController.cs", { exact: true }).first();
+  await expect(name).toBeVisible();
+  await expect.poll(() => name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const [tree, output] = [
+    (await view.getByRole("tree").boundingBox())!,
+    (await view.getByRole("log", { name: "Build output" }).boundingBox())!,
+  ];
+  expect(output.y).toBeGreaterThanOrEqual(tree.y + tree.height - 1);
+  done();
+});
+
 test("the menu works with the keyboard and gives the focus back to its arrow", async ({ page }) => {
   const done = await open(page, "BuildFailed");
   await hammer(page, "#49").focus();

@@ -13,7 +13,10 @@ async function open(page: Page, screen: string) {
 const ticket = (page: Page, key = "CRT-820") => page.locator(`[data-ticket="${key}"]`);
 const task = (page: Page, id: number) => page.locator(`[data-factory-task="${id}"]`);
 const chip = (page: Page) => page.locator("[data-factory-task] [data-chip]");
-const box = (page: Page) => page.getByRole("textbox", { name: "Write a Comment" });
+const box = (page: Page) => page.getByRole("form", { name: "Write a Comment" }).getByRole("textbox");
+/** The box writes to the team first. */
+const toJira = (page: Page) =>
+  page.getByRole("form", { name: "Write a Comment" }).getByRole("button", { name: "Jira", exact: true }).press("Enter");
 const overview = (page: Page) => page.getByRole("region", { name: "Overview", exact: true });
 
 for (const screen of "Ticket TicketLong TicketDraft TicketLinked TicketFollow TicketOffline TicketHanded TicketNew TicketFollowed".split(
@@ -23,7 +26,8 @@ for (const screen of "Ticket TicketLong TicketDraft TicketLinked TicketFollow Ti
 
 test("Hand to Team changes what the page says, and not the page", async ({ page }) => {
   const done = await open(page, "TicketNew");
-  const tabs = await page.getByRole("tab").count();
+  const tabs = page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab");
+  const before = await tabs.count();
   await expect(chip(page)).toHaveText("To Do");
   // The same elements are there afterwards.
   await page.evaluate(() => {
@@ -35,7 +39,7 @@ test("Hand to Team changes what the page says, and not the page", async ({ page 
   await expect(chip(page)).toHaveText("Planned");
   await expect(page.locator("[data-factory-task][data-same]")).toHaveCount(1);
   await expect(page.locator("[data-chip][data-same]")).toHaveCount(1);
-  await expect(page.getByRole("tab")).toHaveCount(tabs);
+  await expect(tabs).toHaveCount(before);
   // The keyboard is on the page, not nowhere.
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[data-factory-task]"))).toBe(true);
   await expect(page.locator("[data-status-news]").filter({ hasText: /is handed to the team\./ })).toBeVisible();
@@ -67,7 +71,8 @@ test("a ticket the team works on opens the task, with its question", async ({ pa
 
 test("a ticket and its task have one tab, whichever of them a link names", async ({ page }) => {
   const done = await open(page, "TicketLinked");
-  const tabs = await page.getByRole("tab").count();
+  const tabs = page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab");
+  const before = await tabs.count();
   await page.evaluate(async () => {
     const path = "/src/platform/actions.ts";
     const { executeAction } = await import(path);
@@ -75,7 +80,7 @@ test("a ticket and its task have one tab, whichever of them a link names", async
     await executeAction("factory.ticket.open", { key: "CRT-733" });
   });
   await expect(task(page, 52)).toBeVisible();
-  await expect(page.getByRole("tab")).toHaveCount(tabs);
+  await expect(tabs).toHaveCount(before);
   done();
 });
 
@@ -90,6 +95,7 @@ test("a long comment opens with its table, steps, quote and code", async ({ page
 
 test("the Lead drafts a comment and the person posts it", async ({ page }) => {
   const done = await open(page, "Ticket");
+  await toJira(page);
   await ticket(page).getByRole("button", { name: "Lead Drafts It" }).click();
   await expect(box(page)).toHaveValue(/^Summary so far/);
   // What the Lead wrote is not sent by the key that sends one's own words.
@@ -144,6 +150,8 @@ test("Undo of Stop Following puts the card back where it was", async ({ page }) 
   await expect(ticket(page, "CRT-806").getByRole("button", { name: "Stop Following" })).toHaveCount(0);
   // The page stays, and can still be read.
   await expect(ticket(page, "CRT-806").getByRole("heading", { level: 1 })).toBeVisible();
+  // So does the keyboard, on the way back.
+  await expect(ticket(page, "CRT-806").getByRole("button", { name: "Follow Again" })).toBeFocused();
   await runFromNews(page, "You no longer follow CRT-806.", "Undo");
   await expect(ticket(page, "CRT-806").getByRole("button", { name: "Stop Following" })).toBeVisible();
   await ticket(page, "CRT-806").getByRole("button", { name: "Back to the Board" }).click();
@@ -156,6 +164,7 @@ test("Undo of Stop Following puts the card back where it was", async ({ page }) 
 
 test("Lead Drafts It pressed twice keeps the draft, with the keyboard in it", async ({ page }) => {
   const done = await open(page, "Ticket");
+  await toJira(page);
   await ticket(page).getByRole("button", { name: "Lead Drafts It" }).focus();
   await page.keyboard.press("Enter");
   await expect(box(page)).toBeFocused();
@@ -171,11 +180,12 @@ test("the tab is named after the ticket", async ({ page }) => {
   await open(page, "Ticket");
   await expect(page.getByRole("tab", { name: "CRT-820 Guests can cancel an order" })).toBeVisible();
   await open(page, "TicketLinked");
-  await expect(page.getByRole("tab", { name: "CRT-733 Late orders are accepted after closing" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "CRT-733 Refuse orders after closing" })).toBeVisible();
 });
 
 test("a comment is posted from the keyboard", async ({ page }) => {
   const done = await open(page, "Ticket");
+  await toJira(page);
   await box(page).fill("I'll ask support for the numbers.");
   await box(page).press("Enter");
   await expect(box(page)).toHaveValue("");
@@ -247,7 +257,7 @@ test("work others did stands with the ticket, on its card and beside it", async 
   const inside = await card.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(inside).toBeLessThanOrEqual(1);
   await card.click({ button: "right" });
-  await expect(page.getByRole("menuitem", { name: "Open in Jira" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Open CRT-806 in Jira" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /link/i })).toHaveCount(0);
   done();
 });
@@ -280,5 +290,14 @@ test("a criterion with code and another ticket's key stays one sentence", async 
   await expect.poll(async () => (await indents()).length).toBeGreaterThan(1);
   for (const by of await indents()) expect(by).toBeLessThan(6);
   expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  done();
+});
+
+test("the ticket's panel leads to a comment in Jira", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const done = await open(page, "Task");
+  await page.getByRole("button", { name: "Comment on CRT-733 in Jira, as you" }).click();
+  await expect(page.locator("textarea:focus")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Jira", exact: true, pressed: true })).toHaveCount(1);
   done();
 });
