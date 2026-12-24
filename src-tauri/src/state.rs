@@ -332,7 +332,7 @@ fn system_ui_language() -> Option<String> {
 fn askpass_window(focused: &str) -> String {
     use crate::windows::AuxKind;
     match crate::windows::auxiliary(focused) {
-        Some((AuxKind::Settings | AuxKind::NewProject | AuxKind::Clone, _)) => focused.to_owned(),
+        Some((AuxKind::Settings | AuxKind::NewProject, _)) => focused.to_owned(),
         _ => AppState::owner_window(focused).to_owned(),
     }
 }
@@ -376,7 +376,6 @@ mod tests {
     fn credential_prompts_show_in_settings_and_new_project_windows() {
         assert_eq!(super::askpass_window("main"), "main");
         assert_eq!(super::askpass_window("settings-main"), "settings-main");
-        assert_eq!(super::askpass_window("clone-project-2"), "clone-project-2");
         assert_eq!(super::askpass_window("new-project-main"), "new-project-main");
     }
 }
