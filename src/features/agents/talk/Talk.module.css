@@ -8,6 +8,23 @@
   margin-top: auto;
   padding-right: var(--agent-chat-stream-padding);
 }
+/* A long message or a question under the talk leaves a few lines of it in view, and covers none. */
+.talk .streams {
+  min-height: 72px;
+  overflow: hidden;
+}
+/* The message box ends where its share of the window does: its text scrolls, its buttons stay whole. */
+.talk .area {
+  flex: none;
+  max-height: max(44%, 148px);
+}
+.talk .area:has([data-expanded]) {
+  max-height: 72%;
+}
+.talk .area .box.box {
+  flex: 0 1 auto;
+  min-height: 0;
+}
 .answered {
   display: flex;
   align-items: flex-start;

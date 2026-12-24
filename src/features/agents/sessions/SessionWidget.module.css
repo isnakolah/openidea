@@ -7,6 +7,17 @@
   );
   inline-size: var(--session-control-width);
 }
+/* A bar short of room: the box is as wide as what is in it, then the counts go (TitleBar.module.css). */
+:global([data-toolbar-fit~="1"]) .control {
+  inline-size: auto;
+}
+:global([data-toolbar-fit~="1"]) .control [data-toolbar-label] {
+  --toolbar-label-max: 160px;
+  inline-size: auto;
+}
+:global([data-toolbar-fit~="6"]) .slot {
+  display: none;
+}
 :global(:root[data-compact]) .control {
   --session-chevron-room: 0px;
 }
