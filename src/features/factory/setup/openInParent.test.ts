@@ -67,7 +67,10 @@ it("tells it in the project window when the form is gone", async () => {
   void openInParent("main", wish);
   await vi.waitFor(() => expect(bus.showError).toHaveBeenCalledOnce());
   // Not what the host said.
-  expect(bus.showError.mock.calls[0]).toEqual(["The new project could not be opened", "Its folder is /work/orders-page."]);
+  expect(bus.showError.mock.calls[0]).toEqual([
+    "The new project could not be opened",
+    "Its folder is /work/orders-page.",
+  ]);
 });
 
 it("goes on in a project window that has the project open", async () => {

@@ -11,7 +11,17 @@ import { holdDecision, task50 } from "../task-others";
 import { task42 } from "../task42";
 import { useGenerators } from "@/workbench/contributions";
 import { setPlace } from "@/workbench/newProject/place";
-import type { ExternalRef, FactoryKind, Field, GeneratorInfo, FactoryProject, Setup, Source, TaskCard, TaskDetail } from "@/platform/ipc";
+import type {
+  ExternalRef,
+  FactoryKind,
+  Field,
+  GeneratorInfo,
+  FactoryProject,
+  Setup,
+  Source,
+  TaskCard,
+  TaskDetail,
+} from "@/platform/ipc";
 
 const projects: FactoryProject[] = [
   { root: "/Users/dev/dev/table-for-two", title: "Table for Two", paused: false, running: 5, needsYou: 1 },
@@ -177,8 +187,8 @@ function starting(request: Record<string, string>, light = false, then: () => Pr
       leaveProject();
       useGenerators.setState({ list: templates, error: null, preset: true });
       await executeAction("file.newProject", request);
-      await then();
       setPlace({ location: "/Users/noor/projects" });
+      await then();
     },
   };
 }
