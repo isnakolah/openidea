@@ -62,14 +62,22 @@ function kindOf(id: string) {
     const [typed, setTyped] = useState("");
     useEffect(() => void mounted.push(id), []);
     usePaneFrame({
-      buttons: [{ label: "Cancel", role: "cancel" }, { label: `Go ${id}`, role: "default", onClick: () => show("other") }],
+      buttons: [
+        { label: "Cancel", role: "cancel" },
+        { label: `Go ${id}`, role: "default", onClick: () => show("other") },
+      ],
       note: `Note of ${id}`,
       unsaved: typed !== "",
       busy,
     });
     return (
       <PaneForm title={id}>
-        <textarea data-autofocus aria-label={`Text of ${id}`} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <textarea
+          data-autofocus
+          aria-label={`Text of ${id}`}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+        />
         <output>{text}</output>
         <PlaceFields
           name={place.name ?? "own"}
@@ -93,12 +101,46 @@ beforeEach(() => {
   mocks.openWindow.mockResolvedValue({ status: "ok", data: null });
   localStorage.clear();
   localStorage.setItem("openidea.newProject.location", "/work");
-  useGenerators.setState({ list: [template("empty", "Empty Project"), template("vite", "Vite")], error: null, preset: true });
+  useGenerators.setState({
+    list: [template("empty", "Empty Project"), template("vite", "Vite")],
+    error: null,
+    preset: true,
+  });
   offs = [
-    registerProjectKind({ id: "factory", group: "Software Factory", label: "Factory Project", icon: "hot-reload", order: 1, keywords: ["game"], component: kindOf("factory") }),
-    registerProjectKind({ id: "repository.url", group: "Repository", label: "Repository URL", icon: "branch", order: 2, component: kindOf("repository.url") }),
-    registerProjectKind({ id: "other", group: "Remote", label: "Other", icon: "remote", order: 3, component: kindOf("other") }),
-    registerProjectKind({ id: "absent", group: "Remote", label: "Absent", icon: "remote", order: 4, offered: () => false, component: kindOf("absent") }),
+    registerProjectKind({
+      id: "factory",
+      group: "Software Factory",
+      label: "Factory Project",
+      icon: "hot-reload",
+      order: 1,
+      keywords: ["game"],
+      component: kindOf("factory"),
+    }),
+    registerProjectKind({
+      id: "repository.url",
+      group: "Repository",
+      label: "Repository URL",
+      icon: "branch",
+      order: 2,
+      component: kindOf("repository.url"),
+    }),
+    registerProjectKind({
+      id: "other",
+      group: "Remote",
+      label: "Other",
+      icon: "remote",
+      order: 3,
+      component: kindOf("other"),
+    }),
+    registerProjectKind({
+      id: "absent",
+      group: "Remote",
+      label: "Absent",
+      icon: "remote",
+      order: 4,
+      offered: () => false,
+      component: kindOf("absent"),
+    }),
     registerActions(projectActions().filter((a) => a.id === "file.newProject")),
   ];
 });
@@ -247,7 +289,9 @@ describe("file.newProject", () => {
     mocks.tauri = true;
     await ask({ generator: "vite", text: "  " });
     expect(mocks.openWindow).toHaveBeenCalledOnce();
-    expect(mocks.emitTo).toHaveBeenCalledWith("new-project-main", "openidea://new-project/request", { generator: "vite" });
+    expect(mocks.emitTo).toHaveBeenCalledWith("new-project-main", "openidea://new-project/request", {
+      generator: "vite",
+    });
     expect(takeRequest("main")).toEqual({ generator: "vite" });
     expect(takeRequest("main")).toBeNull();
   });

@@ -128,7 +128,8 @@ export function PaneForm({
   const { heading, submit } = usePaneHost();
   const id = useId();
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" || e.defaultPrevented || isImeKey(e.nativeEvent) || !hasPrimaryModifier(e.nativeEvent)) return;
+    if (e.key !== "Enter" || e.defaultPrevented || isImeKey(e.nativeEvent) || !hasPrimaryModifier(e.nativeEvent))
+      return;
     e.preventDefault();
     if (!e.repeat) submit();
   };
@@ -175,10 +176,12 @@ export function PaneRow({ label, htmlFor, children }: { label?: string; htmlFor?
   );
 }
 
-/** What did not work and what to do about it. */
+/** What did not work and what to do about it. In a small window it stands below the fold, so it is brought in sight. */
 export function PaneProblem({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => void box.current?.scrollIntoView?.({ block: "nearest" }), [children]);
   return (
-    <div className={styles.problem} role="alert">
+    <div ref={box} className={styles.problem} role="alert">
       <Icon name="error" size={16} />
       <div>{children}</div>
     </div>
@@ -207,7 +210,19 @@ interface PlaceFieldsProps {
 
 /** Name and Location, with the whole path under them. */
 export function PlaceFields(props: PlaceFieldsProps) {
-  const { nameLabel = "Name:", name, typed, onName, location, onLocation, onBrowse, hint, error, disabled } = props;
+  const {
+    nameLabel = "Name:",
+    name,
+    typed,
+    onName,
+    location,
+    onLocation,
+    onBrowse,
+    hint,
+    error,
+    disabled,
+    nameRef,
+  } = props;
   const id = useId();
   /** The name when the field got the focus, for Escape. */
   const before = useRef({ name, typed });
@@ -216,7 +231,7 @@ export function PlaceFields(props: PlaceFieldsProps) {
     <>
       <PaneRow label={nameLabel} htmlFor={`${id}-name`}>
         <Input
-          ref={props.nameRef}
+          ref={nameRef}
           id={`${id}-name`}
           data-autofocus={props.autoFocus ? "" : undefined}
           value={name}

@@ -12,15 +12,7 @@ import { call, callDesktop, commands, isCancelled, isTauri, nextRequestId, onIde
 import { ipcPath, isAbsolutePath } from "@/platform/paths";
 import { openProject, useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
-import {
-  Button,
-  Checkbox,
-  IconButton,
-  Input,
-  ProgressBar,
-  T,
-  showContextMenu,
-} from "@/ui";
+import { Button, Checkbox, IconButton, Input, ProgressBar, T, showContextMenu } from "@/ui";
 import {
   notifications,
   REPOSITORY_KIND,
@@ -180,7 +172,10 @@ export function showCloneDialog(url = "") {
     });
     return;
   }
-  const kind = requestedKind({ text: url }, useProjectKinds.getState().kinds) === SUBVERSION_KIND ? SUBVERSION_KIND : REPOSITORY_KIND;
+  const kind =
+    requestedKind({ text: url }, useProjectKinds.getState().kinds) === SUBVERSION_KIND
+      ? SUBVERSION_KIND
+      : REPOSITORY_KIND;
   void executeAction("file.newProject", { kind, ...(url && { text: url }) });
 }
 
@@ -361,7 +356,8 @@ export function RepositoryPane({
     [dir, busy],
   );
   const depth = shallow ? parseCloneDepth(depthInput) : null;
-  const badName = name.trim() && /[/\\]|^\.\.?$/.test(name.trim()) ? "The name contains characters a folder name cannot have" : null;
+  const badName =
+    name.trim() && /[/\\]|^\.\.?$/.test(name.trim()) ? "The name contains characters a folder name cannot have" : null;
   const invalid =
     validateClone(url, dir) ??
     badName ??
@@ -486,7 +482,14 @@ export function RepositoryPane({
   const clone = async (picked?: string) => {
     const cloneUrl = picked ?? url;
     const target = joinPath(parent.trim(), (place.name ?? cloneDirName(cloneUrl)).trim());
-    if (validateClone(cloneUrl, target) || badName || (target === dir && isTaken) || (shallow && depth === null) || busy) return;
+    if (
+      validateClone(cloneUrl, target) ||
+      badName ||
+      (target === dir && isTaken) ||
+      (shallow && depth === null) ||
+      busy
+    )
+      return;
     await run(target, parentOf(target), async (id, onOutput) => {
       await callDesktop("vcs_clone", { request: id, url: cloneUrl.trim(), dest: target, depth, onOutput });
       rememberUrl(cloneUrl.trim());
@@ -544,7 +547,11 @@ export function RepositoryPane({
     unsaved: !busy && !svn && url.trim() !== "" && url !== text,
   });
 
-  const heading = svn ? SUBVERSION : Source ? { title: (kind as CloneSourceContribution).label, about: undefined } : BY_ADDRESS;
+  const heading = svn
+    ? SUBVERSION
+    : Source
+      ? { title: (kind as CloneSourceContribution).label, about: undefined }
+      : BY_ADDRESS;
   const about = Source && (kind as CloneSourceContribution).id === "github" ? ACCOUNT : heading.about;
   const wrongName = badName ?? (isTaken ? "A folder with this name already exists and is not empty" : null);
   const wrongPlace = parent.trim() && !isAbsolutePath(parent.trim()) ? "The directory must be an absolute path" : null;

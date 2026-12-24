@@ -203,7 +203,8 @@ export function NewProjectDialog({
     onCreatedRef.current = onCreated;
   });
   const created = useMemo(
-    () => (onCreated ? (dir: string, values?: Values) => onCreatedRef.current!(dir, ...(values ? [values] : [])) : undefined),
+    () =>
+      onCreated ? (dir: string, values?: Values) => onCreatedRef.current!(dir, ...(values ? [values] : [])) : undefined,
     // Only whether there is one matters: the ref has the newest.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
     [!onCreated],
@@ -271,13 +272,7 @@ export function NewProjectDialog({
         return (
           <div key={form} data-form={form} className={styles.pane} hidden={form !== shown}>
             {contributed ? (
-              <KindForm
-                kind={contributed}
-                text={texts[form] ?? ""}
-                onClose={onClose}
-                onShow={show}
-                onFrame={onFrame}
-              />
+              <KindForm kind={contributed} text={texts[form] ?? ""} onClose={onClose} onShow={show} onFrame={onFrame} />
             ) : (
               <TemplateForm
                 catalog={catalog}

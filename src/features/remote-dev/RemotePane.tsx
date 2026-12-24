@@ -391,18 +391,18 @@ export function RemotePane({ via: kind }: { via: Via }) {
         </>
       ) : (
         <PaneRow label="SSH configuration:">
-            <Select
-              className={paneStyles.grow}
-              value={ssh || null}
-              options={options}
-              placeholder={tx("No SSH configurations")}
-              onChange={(id) => {
-                setSsh(id);
-                resetBrowse();
-              }}
-              aria-label={tx("SSH configuration")}
-            />
-            <Button onClick={configure}>{tx("Configure…")}</Button>
+          <Select
+            className={paneStyles.grow}
+            value={ssh || null}
+            options={options}
+            placeholder={tx("No SSH configurations")}
+            onChange={(id) => {
+              setSsh(id);
+              resetBrowse();
+            }}
+            aria-label={tx("SSH configuration")}
+          />
+          <Button onClick={configure}>{tx("Configure…")}</Button>
         </PaneRow>
       )}
       <PaneRow label="Project directory:" htmlFor={pathId}>
@@ -444,12 +444,7 @@ export function RemotePane({ via: kind }: { via: Via }) {
         </p>
       )}
       {(browse || listing) && (
-        <ul
-          ref={folderList}
-          className={styles.folders}
-          aria-label={tx("Remote folders")}
-          aria-busy={listing !== null}
-        >
+        <ul ref={folderList} className={styles.folders} aria-label={tx("Remote folders")} aria-busy={listing !== null}>
           {listing ? (
             // The old rows give way until the listing arrives, so a stale folder can't be clicked.
             <li className={styles.listing}>
