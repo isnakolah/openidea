@@ -1865,10 +1865,11 @@ export const commands = {
 	letter: string,
 } | null, events: Channel<GameEvent>) => typedError<GameStarted, IdeError>(__TAURI_INVOKE("game_start", { width, height, from, candidate, events })),
 	/**
-	 *  Keeps the game's current picture for a comment pinned on it; answers its digest, or `None`
-	 *  in a project without a factory.
+	 *  Keeps the picture a comment is pinned on: the game's current one, or with `tick` the flight
+	 *  recorder's of that moment, which is gone a minute later. Answers its digest, or `None` in a
+	 *  project without a factory.
 	 */
-	gameStill: (game: number) => typedError<string | null, IdeError>(__TAURI_INVOKE("game_still", { game })),
+	gameStill: (game: number, tick: number | null) => typedError<string | null, IdeError>(__TAURI_INVOKE("game_still", { game, tick })),
 	gameStop: (game: number) => typedError<null, IdeError>(__TAURI_INVOKE("game_stop", { game })),
 	/**  The repositories of the account gh is signed in to ("Get from Version Control" › GitHub); needs no project. */
 	ghAccountRepos: () => typedError<GhAccountRepos, IdeError>(__TAURI_INVOKE("gh_account_repos")),
@@ -18893,12 +18894,16 @@ export type JvmValue = { kind: "null" } | { kind: "primitive"; typeName: string;
  *  a moment.
  */
 export type Kept = {
-	/**  Nodes that go on where they were. */
+	/**  Nodes that go on as play had left them. */
 	restored: number,
-	/**  Things that were there and could not be made again. */
+	/**  Things that were there and are not in this version, or could not be made again. */
 	missing: string[],
 	/**  Values that can't be read from the running game. */
 	lost: string[],
+	/**  Values that play had changed and this version begins with others: this version's count. */
+	replaced?: string[],
+	/**  Things this version changed that play had taken away before: they stay away until a new start. */
+	unseen?: string[],
 };
 
 /**  A kernel spec a Jupyter server offers. */
@@ -18920,6 +18925,8 @@ export type Landing = {
 	recoveryKept: boolean,
 	/**  Commands that failed first and passed when they ran again on the same result. */
 	unsteady?: string[],
+	/**  Checks that could not be run on the integrated result, and count for nothing. */
+	unchecked?: Unchecked[],
 };
 
 /**  How finished work lands. */
@@ -29869,6 +29876,12 @@ export type UiContribution = {
 	key: string,
 	/**  The validated declaration, shaped by the point. */
 	decl: unknown,
+};
+
+export type Unchecked = {
+	/**  The test, and what it checks. */
+	what: string,
+	why: string,
 };
 
 /**  What [`FileMoves::undo`] did. */

@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { useId, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import type { CheckState, FactorySnapshot, JiraIssue, Landing, TaskCheck, TaskDetail } from "@/platform/ipc";
+import type { CheckState, FactorySnapshot, JiraIssue, TaskCheck, TaskDetail } from "@/platform/ipc";
 import { CountText, Fold, Icon, mo, MotionGroup, Spinner, tooltipAttrs } from "@/ui";
 import { clock } from "../shared/format";
 import { worded } from "../shared/hostWords";
@@ -17,12 +17,6 @@ import { didFor, expectedOf, facesOf, worksOf, type Did } from "./standing";
 import { openTaskSubView, useTaskSubViews, type TaskSubView, type TaskSubViewEntry } from "./taskViews";
 import { criteriaOf } from "./ticketModel";
 import styles from "./checkList.module.css";
-
-/** What could not be run on the merged result. It counts for nothing, so it is never silent. */
-interface Unchecked {
-  what: string;
-  why: string;
-}
 
 const NOBODY: Pick<FactorySnapshot, "members"> = { members: [] };
 
@@ -249,8 +243,8 @@ function TaskCriteria({ detail, issue }: { detail: TaskDetail; issue: JiraIssue 
   const total = works.length;
   const passed = works.filter((w) => w.state === "passed").length;
   const failed = works.filter((w) => w.state === "failed").length;
-  const landing: (Landing & { unchecked?: Unchecked[] }) | null = detail.landing;
-  const unchecked = landing?.unchecked ?? [];
+  // What could not be run on the merged result. It counts for nothing, so it is never silent.
+  const unchecked = detail.landing?.unchecked ?? [];
   const again = detail.landing?.suitePassed ?? null;
   const all = detail.landing?.suiteTotal ?? again;
   const title = closedOnWord(detail.card)
