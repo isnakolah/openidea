@@ -24,8 +24,8 @@ export function SetupStatus() {
     <button
       type="button"
       className={styles.statusItem}
-      onClick={() => void executeAction("factory.setup.open")}
-      {...tooltipAttrs(setup.idea === null ? tx("Open the board") : tx("Open the Review"), undefined, true)}
+      onClick={() => void executeAction(setup.idea === null ? "factory.board.open" : "factory.setup.open")}
+      {...tooltipAttrs(setup.idea === null ? tx("Open the Board") : tx("Open the Review"), undefined, true)}
     >
       <Icon name="toolwindow-agents" size={14} />
       {words()}

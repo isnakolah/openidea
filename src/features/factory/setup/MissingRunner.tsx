@@ -6,7 +6,7 @@ import type { CheckState, FactoryHost, TaskCheck, TaskDetail } from "@/platform/
 import { Button, Dialog, EmptyState, Icon, Input, Spinner, T } from "@/ui";
 import type { EditorInput } from "@/workbench/contributions";
 import { worded } from "../shared/hostWords";
-import { taskName } from "../shared/names";
+import { taskName, titleBeside } from "../shared/names";
 import { CodeText, FactoryRow, Note, TaskRef } from "../shared/ui";
 import { act, loadTask, useFactory } from "../store";
 import { Section } from "./parts";
@@ -181,7 +181,7 @@ function Checks({ detail }: { detail: TaskDetail }) {
   };
   return (
     <div className={styles.tab}>
-      <FactoryRow left={<TaskRef id={card.id} title={card.title} />} />
+      <FactoryRow left={<TaskRef id={card.id} title={titleBeside(card)} />} />
       {open.length > 0 ? (
         <Note tone="warning">
           {open.length === 1

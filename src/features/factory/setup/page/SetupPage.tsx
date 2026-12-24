@@ -62,11 +62,13 @@ export function SetupPage() {
   const plan = mine?.idea === null ? mine : null;
   const id = plan?.id;
   useEffect(() => {
-    if (!id) return;
-    wantTab(id);
-    // The menus need to know what the project offers, also after a restart.
-    if (!useSetup.getState().look) void lookAtProject();
+    if (id) wantTab(id);
   }, [id]);
+  const reading = !!plan?.reading;
+  useEffect(() => {
+    // The menus need to know what the project offers, also after a restart; Start needs to know that it is in Git now.
+    if (id && (!reading || !useSetup.getState().look)) void lookAtProject();
+  }, [id, reading]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "Enter" || !hasPrimaryModifier(e.nativeEvent) || e.nativeEvent.isComposing) return;

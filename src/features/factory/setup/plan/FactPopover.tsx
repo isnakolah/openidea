@@ -7,7 +7,7 @@ import type { FollowedFile, Setup, SetupCommand, SetupFacts, TriedCommand } from
 import { notifications } from "@/workbench/contributions";
 import { worded } from "../../shared/hostWords";
 import { listed, seconds, useProjectName } from "../page/names";
-import { isUnaccepted, startSetup, teamCards, type FactId } from "../store";
+import { addsSite, isUnaccepted, startSetup, teamCards, type FactId } from "../store";
 import { askFirst, change, sentence, takeOff, tell, tryOut } from "./corrections";
 import { PlanPopover, type PlanAct, type PlanRow } from "./PlanPopover";
 
@@ -384,15 +384,15 @@ function Tickets({ setup, anchor, onClose }: FactProps) {
 }
 
 /** Also what was connected since; what the person corrected stays. One reading at a time. */
-const readAgain = async ({ idea, kind, host, reading }: Setup) => {
-  if (!reading)
-    await startSetup({ idea, kind: kind.id, sources: null, host: host.kind === "server" ? host.name : null });
+const readAgain = async ({ idea, kind, reading }: Setup) => {
+  if (!reading) await startSetup({ idea, kind: kind.id, sources: null, host: null });
 };
 
 function LeftAlone({ setup, anchor, onClose }: FactProps) {
   const tx = useTx();
   const project = useProjectName();
   const { left = [], oldBranches = 0 } = setup.facts ?? {};
+  const { uncontained } = setup.host;
   const rows: PlanRow[] = left.map(({ path, uncommitted, here }) => ({
     id: path,
     icon: "folder",
@@ -409,13 +409,24 @@ function LeftAlone({ setup, anchor, onClose }: FactProps) {
       text: t("factory.found.oldBranches", { count: oldBranches }),
       meta: tx("not on the board"),
     });
+  rows.push(
+    uncontained
+      ? { id: "sandbox", icon: "warning", tone: "warn", text: worded(uncontained) }
+      : { id: "sandbox", icon: "lock", text: tx("A sandbox of the system holds the team to this") },
+  );
   return (
     <PlanPopover
       title={tx("Left alone")}
       anchor={anchor}
-      say={tx(
-        "The team works in copies of its own and never writes in these folders. Starting adds one folder to the project, .openidea/factory.",
-      )}
+      say={
+        addsSite(setup)
+          ? tx(
+              "The team works in copies of its own and never writes in these folders. Starting adds .openidea/factory to the project, and your Jira site in .openidea/workflow.toml.",
+            )
+          : tx(
+              "The team works in copies of its own and never writes in these folders. Starting adds one folder to the project, .openidea/factory.",
+            )
+      }
       rows={rows}
       onClose={onClose}
     />

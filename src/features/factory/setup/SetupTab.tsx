@@ -29,7 +29,7 @@ function Elsewhere({ inSetup }: { inSetup: boolean }) {
     return (
       <EmptyState
         title="This project is set up on the Work tab"
-        actions={lead("factory.setup.open", tx("Open the Board"))}
+        actions={lead("factory.board.open", tx("Open the Board"))}
       />
     );
   return (

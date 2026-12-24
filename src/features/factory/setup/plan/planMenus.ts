@@ -3,6 +3,7 @@ import { formatBinding } from "@/platform/keymap";
 import { tx } from "@/platform/i18n";
 import type { FoundTask, Setup } from "@/platform/ipc";
 import { showContextMenu, type MenuItem } from "@/ui";
+import { withoutName } from "../../shared/names";
 import { isUnaccepted, teamCards } from "../store";
 import { doFirst, handToTeam, leaveAlone, makeOne, takeOff } from "./corrections";
 import { isFinished, isOthers, isTeams, planCards } from "./foundCard";
@@ -18,7 +19,7 @@ function pickSame(setup: Setup, found: FoundTask, at: At, owner: Element | null)
   showContextMenu(
     at,
     others.map(({ found: other }) => ({
-      label: other.key ? `${other.key} ${other.title}` : other.title,
+      label: other.key ? `${other.key} ${withoutName(other.key, other.title)}`.trim() : other.title,
       verbatim: true,
       run: () => void makeOne(found, other),
     })),

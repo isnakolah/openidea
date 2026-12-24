@@ -49,6 +49,8 @@ const action = (off: string | null): Action => ({
   category: "Software Factory",
   icon: "board-columns",
   keywords: ["software factory", "factory", "agents", "team", "set up", "enable"],
+  // The open project comes before a new one, however long its name is.
+  rank: 1,
   when: "projectOpen",
   enabled: () => whyOff() === null,
   run: enable,

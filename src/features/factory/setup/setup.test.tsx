@@ -196,7 +196,7 @@ describe("the tab of a project made from an idea", () => {
   let off = () => {};
   beforeEach(() => {
     run.mockReset();
-    const ids = ["factory.setup.open", "factory.setup.enable"];
+    const ids = ["factory.board.open", "factory.setup.enable"];
     off = registerActions(ids.map((id) => ({ id, title: id, run: () => run(id) })));
     useProject.setState({ project: { root: "/work/orders", name: "orders" } as never });
   });
@@ -224,7 +224,7 @@ describe("the tab of a project made from an idea", () => {
     await show(historyRead());
     expect(screen.queryByRole("heading", { name: "Review and start" })).toBeNull();
     await press("Open the Board");
-    expect(run).toHaveBeenCalledExactlyOnceWith("factory.setup.open");
+    expect(run).toHaveBeenCalledExactlyOnceWith("factory.board.open");
   });
 
   it("offers the one command where nothing is set up", async () => {

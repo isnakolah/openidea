@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundTask, Setup, SetupFacts, SetupLook, StartUndo, TriedCommand } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
+import { ContextMenuHost } from "@/ui";
 import { provideEditorService, provideNotificationService, type EditorService } from "@/workbench/contributions";
 import { useManage } from "../../manage/state";
 import { historyRead } from "../../sample/setup";
@@ -60,7 +61,6 @@ const look = (over: Partial<SetupLook> = {}): SetupLook => ({
   leftOut: [],
   host: null,
   canOpenPullRequests: true,
-  kept: false,
   ...over,
 });
 const tried = (over: Partial<TriedCommand> = {}): TriedCommand => ({
@@ -294,6 +294,15 @@ describe("the start page", () => {
     });
   });
 
+  it("asks which tracker to sign in to where the project names two", async () => {
+    client.setupLook.mockResolvedValue(look({ trackersSignedIn: false }));
+    render(<ContextMenuHost />);
+    await show(null);
+    await press("Sign In…");
+    await act(async () => fireEvent.click(item(/^Azure DevOps/)));
+    expect(executeAction).toHaveBeenCalledExactlyOnceWith("file.settings", "vcs.azureDevOps");
+  });
+
   it("begins nothing where another tool runs the project", async () => {
     await show(setup({ external: "inspect" }));
     expect(screen.getByText(/Another tool already runs this project\./)).toBeTruthy();
@@ -327,6 +336,58 @@ describe("the head of the plan", () => {
     expect(document.activeElement).toBe(button("Stop"));
   });
 
+  it("waits with Go On for the stopped reading to end, and starts once", async () => {
+    await show(setup({ stopped: true }));
+    let answer = (_: Setup) => {};
+    client.setupStart.mockReturnValue(new Promise<Setup>((done) => (answer = done)));
+    await press("Go On");
+    expect(document.activeElement).toBe(button("Go On"));
+    expect(button("Go On")).toHaveProperty("disabled", false);
+    expect(button("Go On").getAttribute("aria-disabled")).toBe("true");
+    expect(button("Go On").getAttribute("aria-busy")).toBe("true");
+    await press("Go On");
+    expect(client.setupStart).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Waiting for the stopped reading to end")).toBeTruthy();
+    await act(async () => answer(setup({ reading: true })));
+    expect(document.activeElement).toBe(button("Stop"));
+  });
+
+  it("says when the stopped reading takes too long, and Go On works again", async () => {
+    await show(setup({ stopped: true }));
+    client.setupStart.mockRejectedValue(new Error("The reading is still being stopped. Try again in a moment"));
+    await press("Go On");
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /^The reading is still being stopped\. Try again in a moment/,
+    );
+    expect(document.activeElement).toBe(button("Go On"));
+    expect(button("Go On").getAttribute("aria-disabled")).toBeNull();
+    await press("Go On");
+    expect(client.setupStart).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops the answer to Go On when another project is open by then", async () => {
+    await show(setup({ stopped: true }));
+    let answer = (_: Setup) => {};
+    client.setupStart.mockReturnValue(new Promise<Setup>((done) => (answer = done)));
+    await press("Go On");
+    client.setup.mockResolvedValue(null);
+    await act(async () => {
+      useProject.setState({ project: { root: "/work/menu", name: "menu" } as never });
+      useSetup.setState(fresh, true);
+      answer(setup({ reading: true }));
+    });
+    expect(useSetup.getState().setup?.reading).toBeUndefined();
+  });
+
+  it("offers a repository when the start is refused for the want of one", async () => {
+    await show(setup());
+    client.activate.mockRejectedValue(new Error("The project is not in Git yet. Create a repository first."));
+    client.setupLook.mockResolvedValue(look({ git: "noRepository", firstCommitFiles: 2 }));
+    await press(/^Start on 2 Tasks/);
+    expect(button(/^Create a Repository and Continue/)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("says why the reading failed and tries again", async () => {
     await show(setup({ stopped: true, error: "The disk is full" }));
     expect(screen.getByText("The disk is full")).toBeTruthy();
@@ -345,7 +406,8 @@ describe("the head of the plan", () => {
   });
 
   it("can't start without a card for the team, and says why", async () => {
-    await show(setup({ found: [] }));
+    const menu = found("menu", "Menu photos", { whose: "you", column: "building" });
+    await show(setup({ found: [menu] }));
     expect(screen.getByRole("heading", { name: "Nothing for the team" })).toBeTruthy();
     const off = (why: string) => {
       const start = button("Start");
@@ -355,11 +417,81 @@ describe("the head of the plan", () => {
       fireEvent.click(start);
     };
     off("Hand a card to the team to start.");
+    // There is none to hand over.
+    await act(async () => useSetup.setState({ setup: setup({ found: [] }) }));
+    off("Tell the Lead what should come first.");
     await act(async () => useSetup.setState({ setup: setup({ found: [], talk: [asked] }) }));
     expect(screen.getByRole("heading", { name: "One question left" })).toBeTruthy();
     off("Tell the Lead what should come first.");
     await go();
     expect(client.activate).not.toHaveBeenCalled();
+  });
+
+  it("names the workflow file where the start notes the Jira site in it", async () => {
+    const files = [".openidea/factory/plan.md", ".openidea/workflow.toml"].map((path) => ({
+      path,
+      text: "",
+      exists: false,
+    }));
+    await show(setup({ files }));
+    const adds = "Starting adds .openidea/factory and your Jira site in .openidea/workflow.toml.";
+    expect(screen.getByText(`Nothing is changed yet. ${adds}`)).toBeTruthy();
+    await act(async () => useSetup.setState({ repositoryMade: true }));
+    expect(screen.getByText(`The repository is made. ${adds}`)).toBeTruthy();
+  });
+
+  describe("in a project that is not in Git", () => {
+    const bare: Partial<SetupLook> = { git: "noRepository", firstCommitFiles: 2, leftOut: ["bin"] };
+    const file = (path: string) => ({ path, folder: false, wanted: true, why: null });
+    beforeEach(() => {
+      client.setupFirstCommit.mockResolvedValue([file("orders.sln"), file("README.md")]);
+    });
+
+    it("offers a repository in place of Start, then reads again", async () => {
+      client.setupLook.mockResolvedValueOnce(look(bare)).mockResolvedValue(look());
+      client.setupRepository.mockResolvedValue(undefined);
+      client.setupStart.mockResolvedValue(setup({ reading: true }));
+      await show(setup({ facts: facts({ git: "noRepository" }) }));
+      expect(screen.getByRole("heading", { name: "Not in Git" })).toBeTruthy();
+      expect(screen.getByText(/which need a repository\. The first commit takes 2 files, without bin\./)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /^Start/ })).toBeNull();
+      expect(document.activeElement).toBe(button(/^Create a Repository and Continue/));
+      await go();
+      expect(client.setupRepository).toHaveBeenCalledExactlyOnceWith(["orders.sln", "README.md"], "Initial commit");
+      expect(client.setupStart).toHaveBeenCalledTimes(1);
+      expect(client.activate).not.toHaveBeenCalled();
+      expect(screen.getByRole("heading", { name: "Reading orders" })).toBeTruthy();
+    });
+
+    it("knows it from what was read when the look fails, and says why nothing was made", async () => {
+      client.setupLook.mockRejectedValue(new Error("Busy"));
+      client.setupRepository.mockRejectedValue(new Error("The disk is full"));
+      await show(setup({ facts: facts({ git: "noCommit" }) }));
+      expect(screen.getByRole("heading", { name: "Nothing is committed yet" })).toBeTruthy();
+      expect(screen.getByText("The team works in copies, which start from a commit.")).toBeTruthy();
+      await press(/^Make the First Commit and Continue/);
+      expect(screen.getByRole("alert").textContent).toBe("The disk is full");
+      expect(client.setupStart).not.toHaveBeenCalled();
+      expect(button(/^Make the First Commit and Continue/)).toBeTruthy();
+    });
+
+    it("can be started once it was put into Git elsewhere", async () => {
+      client.setupLook.mockResolvedValueOnce(look(bare)).mockResolvedValue(look());
+      await show(setup({ facts: facts({ git: "noRepository" }) }));
+      expect(screen.queryByRole("button", { name: /^Start/ })).toBeNull();
+      await act(async () => void window.dispatchEvent(new Event("focus")));
+      expect(button(/^Start on 2 Tasks/)).toBeTruthy();
+    });
+
+    it("commits the files the person chose", async () => {
+      client.setupLook.mockResolvedValue(look(bare));
+      await show(setup());
+      await press("Choose Files…");
+      const dialog = screen.getByRole("dialog", { name: "First commit" });
+      fireEvent.click(within(dialog).getByRole("checkbox", { name: /^README/ }));
+      await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Use These Files" })));
+      expect(screen.getByText(/The first commit takes 1 file\./)).toBeTruthy();
+    });
   });
 
   it("forgets what was found only after it was confirmed", async () => {
@@ -430,6 +562,13 @@ describe("the facts", () => {
         facts: facts({ build: tried({ command: "dotnet build", state: "canNotRun", missing }), tests: failing }),
       }),
     ).toMatchObject({ build: "Build: dotnet build, .NET 9 is missing", tests: "Tests: dotnet test, 2 of 311 fail" });
+  });
+
+  it("names the server the limits hold on", () => {
+    const { host, limits } = setup();
+    const on = { host: { ...host, kind: "server", name: "shop-server" } as const };
+    const of = { ...limits, builders: 1, testers: 1, spendUsd: 15 };
+    expect(says({ ...on, limits: of }).limits).toBe("Limits: 1 Builder, 1 Tester, $15, on the server shop-server");
   });
 
   it("names a protected place as people do", () => {

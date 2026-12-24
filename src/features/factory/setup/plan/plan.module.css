@@ -29,20 +29,23 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 24px;
+  min-height: 24px;
   margin-right: -4px;
+}
+
+.head > button {
+  align-self: flex-start;
 }
 
 .head > h3 {
   flex: 1;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
   color: var(--fg-strong);
   font-size: var(--fs-ui);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 
 .say {
@@ -70,12 +73,20 @@
   list-style: none;
 }
 
+.rows:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
 .row {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--space-2);
   min-height: 26px;
+  box-sizing: border-box;
+  padding: 4px 0;
+  line-height: 18px;
 }
 
 .row > svg {
@@ -96,12 +107,11 @@
   color: var(--warning);
 }
 
+/* Long names and paths are read whole: a tooltip would keep them from the keyboard. */
 .words {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-width: 80px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .code {
@@ -110,24 +120,19 @@
 }
 
 .meta {
-  flex: 0 2 auto;
+  flex: 0 1 auto;
   min-width: 0;
-  margin-left: auto;
-  overflow: hidden;
+  max-width: 50%;
   color: var(--fg-secondary);
   font-size: var(--fs-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: end;
 }
 
 .off {
   flex: none;
   width: 20px;
   height: 20px;
-}
-
-.words + .off {
-  margin-left: auto;
 }
 
 .log {
@@ -167,8 +172,18 @@
   cursor: pointer;
 }
 
+.words > .link {
+  overflow: visible;
+  white-space: normal;
+}
+
 .link:hover {
   text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 /* The talk with the Lead */

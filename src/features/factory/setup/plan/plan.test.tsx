@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { useLayoutEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundTask, Setup, SetupEdit, SetupFacts, SetupLine, SetupLook, TriedCommand } from "@/platform/ipc";
+import { useContextMenuStore } from "@/ui";
 import { provideNotificationService, provideTalk, type TalkProps } from "@/workbench/contributions";
 import { historyRead } from "../../sample/setup";
 import { teamCards, useSetup, type FactId } from "../store";
@@ -16,6 +17,7 @@ import { planMenu } from "./planMenus";
 const client = vi.hoisted(() => ({
   setup: vi.fn(),
   setupEdit: vi.fn(),
+  setupStart: vi.fn(),
   setupTry: vi.fn(),
   setupAsk: vi.fn(),
   setupLook: vi.fn(),
@@ -217,12 +219,10 @@ describe("the board before the start", () => {
     expect([shapes("planned"), shapes("building"), shapes("review")]).toEqual([0, 0, 0]);
   });
 
-  it("says what to do when nothing is planned", () => {
+  it("says that nothing is planned; what to do about it stands beside Start", () => {
     host(plan({ found: [] }));
     render(<Board />);
-    expect(screen.getByText("Nothing is planned. Tell the Lead what should come first.")).toBeInTheDocument();
-    act(() => useSetup.setState({ setup: plan({ found: [deposits] }) }));
-    expect(screen.getByText("Hand a card to the team to start.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing is planned.")).toBeInTheDocument();
   });
 
   it("lists the newest finished work and the rest when asked", async () => {
@@ -479,6 +479,49 @@ describe("where a card came from", () => {
   });
 });
 
+describe("a title that has the key of its ticket", () => {
+  const keyed = { ...hours, title: "CRT-733: Opening hours" };
+
+  it("does not repeat it in the popover, which is called like the card", async () => {
+    host(plan({ found: [keyed] }));
+    render(<Board />);
+    fireEvent.click(card("Opening hours"));
+    expect(await screen.findByRole("dialog", { name: "Opening hours" })).toBeInTheDocument();
+  });
+
+  it("says it once in the choice of the same work", () => {
+    host(plan({ found: [basket, keyed, { ...hours, id: "bare", title: "CRT-733" }] }));
+    const same = planMenu(useSetup.getState().setup!, basket, { x: 0, y: 0 }, null, () => {}).find(
+      (i) => "label" in i && i.label === "Same as Another Card…",
+    );
+    if (same && "run" in same) same.run?.();
+    const { items } = useContextMenuStore.getState().menu!;
+    expect(items.flatMap((i) => ("run" in i ? [i.label] : []))).toEqual(["CRT-733 Opening hours", "CRT-733"]);
+    useContextMenuStore.setState({ menu: null });
+  });
+
+  it("leaves it out of the tooltip of a link with that key", () => {
+    host(plan({ found: [keyed], talk: [] }));
+    const said: SetupLine = {
+      id: "a",
+      who: "Lead",
+      text: "CRT-733 first.",
+      atMs: 1,
+      options: [],
+      question: null,
+      answered: false,
+      pending: false,
+    };
+    const off = provideTalk({
+      Talk: ({ lines }: TalkProps) => lines.map((l) => "node" in l && l.node),
+      write: vi.fn(),
+    });
+    render(<PlanLead setup={plan({ found: [keyed], talk: [said] })} />);
+    expect(screen.getByRole("button", { name: "CRT-733" })).toHaveAttribute("data-tooltip", "Opening hours");
+    off();
+  });
+});
+
 describe("facts", () => {
   const open = (fact: FactId, over: Partial<Setup> = {}) => {
     const edits = host(plan(over));
@@ -549,6 +592,21 @@ describe("facts", () => {
     open("tickets");
     fireEvent.click(await screen.findByRole("button", { name: "Connect Jira…" }));
     expect(executeAction).toHaveBeenCalledWith("file.settings", "vcs.jira");
+  });
+
+  it("says what the start writes besides its own folder", () => {
+    const files = [{ path: ".openidea/workflow.toml", text: "", exists: false }];
+    open("left", { files });
+    expect(screen.getByText(/and your Jira site in \.openidea\/workflow\.toml\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/adds one folder/)).toBeNull();
+  });
+
+  it("names no machine when it reads again: the factory lives where the project is", async () => {
+    client.setupStart.mockResolvedValue(plan({ reading: true }));
+    const tickets = [{ tracker: "Jira", mine: 1, others: 0, pullRequests: 0, read: 1, total: 1 }];
+    open("tickets", { facts: facts({ tickets }), host: { ...plan().host, kind: "server", name: "shop-server" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Read Again" }));
+    await waitFor(() => expect(client.setupStart).toHaveBeenCalledWith(expect.objectContaining({ host: null })));
   });
 
   it("changes nothing once the team was started", async () => {

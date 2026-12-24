@@ -1,4 +1,5 @@
 /** The one review: everything the factory assumed, corrected here and accepted once. */
+import clsx from "clsx";
 import { useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { t, tx, useTx } from "@/platform/i18n";
@@ -187,13 +188,15 @@ export function Review({ setup }: { setup: Setup }) {
                   <T>Runs on</T>
                 </span>
                 <span>{setup.host.kind === "thisComputer" ? tx("This computer") : setup.host.name}</span>
-                <span className={styles.end}>
-                  <LinkButton onClick={() => void executeAction("factory.setup.host")}>
-                    {tx("Use another machine")}
-                  </LinkButton>
-                </span>
               </div>
             </div>
+            <p className={clsx(styles.muted, setup.host.uncontained && styles.warn)}>
+              {setup.host.uncontained ? (
+                worded(setup.host.uncontained)
+              ) : (
+                <T>Members write only in their own workspace. The system holds them to it.</T>
+              )}
+            </p>
             {before && limitRows(limits, before.limits).some((r) => r.was !== null) && (
               <LinkButton onClick={() => void editSetup({ type: "setLimits", limits: before.limits })}>
                 {tx("Undo your changes to the limits")}
@@ -345,6 +348,8 @@ export function FilesDialog({ setup, onClose }: { setup: Setup; onClose: () => v
   const tx = useTx();
   const [path, setPath] = useState(setup.files[0]?.path);
   const file = setup.files.find((f) => f.path === path);
+  // Two files in different folders can have one name.
+  const folder = commonFolder(setup.files.map((f) => f.path));
   return (
     <Dialog
       open
@@ -364,14 +369,17 @@ export function FilesDialog({ setup, onClose }: { setup: Setup; onClose: () => v
                 data-shown={f.path === path || undefined}
                 onClick={() => setPath(f.path)}
               >
-                <span className={styles.clip}>{f.path.slice(f.path.lastIndexOf("/") + 1)}</span>
+                <span>{f.path.slice(folder.length)}</span>
               </button>
             </li>
           ))}
         </ul>
-        <pre className={styles.preview} tabIndex={0} aria-label={file?.path ?? tx("File")}>
-          {file?.text}
-        </pre>
+        <div>
+          {file?.exists && <Tag tone="warning">{tx("Changes an existing file")}</Tag>}
+          <pre className={styles.preview} tabIndex={0} aria-label={file?.path ?? tx("File")}>
+            {file?.text}
+          </pre>
+        </div>
       </div>
     </Dialog>
   );

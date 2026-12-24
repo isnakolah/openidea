@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import { openExternalUrl } from "@/platform/openUrl";
-import { Button, Icon, IconButton, Input, Popup, tooltipAttrs, type IconName } from "@/ui";
+import { Button, Icon, IconButton, Input, Popup, type IconName } from "@/ui";
 import styles from "./plan.module.css";
 
 /** Its width with the gap to the card and to the edge of the window. */
@@ -56,7 +56,14 @@ export function PlanPopover(props: PlanPopoverProps) {
   const { title, anchor, beside, say, field, rows = [], acts = [], log, onClose } = props;
   const tx = useTx();
   const panel = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const inside = useRef(false);
+  const [scrolls, setScrolls] = useState(false);
+  useLayoutEffect(() => {
+    const { current } = list;
+    // oxlint-disable-next-line react/set-state-in-effect -- known only once the rows are laid out
+    setScrolls(!!current && current.scrollHeight > current.clientHeight);
+  }, [rows.length]);
   const [placement] = useState<"right-start" | "bottom-start">(() =>
     beside && anchor.getBoundingClientRect().right + ROOM_BESIDE <= window.innerWidth ? "right-start" : "bottom-start",
   );
@@ -106,7 +113,8 @@ export function PlanPopover(props: PlanPopoverProps) {
           />
         )}
         {rows.length > 0 && (
-          <ul className={styles.rows}>
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- where it scrolls, the keyboard has to reach it
+          <ul ref={list} className={styles.rows} aria-label={title} tabIndex={scrolls ? 0 : undefined}>
             {rows.map((row) => (
               <Row key={row.id} row={row} />
             ))}
@@ -151,14 +159,8 @@ function Row({ row }: { row: PlanRow }) {
   return (
     <li className={styles.row}>
       <Icon name={icon} size={14} className={tone && styles[tone]} />
-      <span className={clsx(styles.words, code && styles.code)} {...tooltipAttrs(text, undefined, true)}>
-        {words}
-      </span>
-      {meta && (
-        <span className={clsx(styles.meta, tone === "bad" && styles.bad)} {...tooltipAttrs(meta, undefined, true)}>
-          {meta}
-        </span>
-      )}
+      <span className={clsx(styles.words, code && styles.code)}>{words}</span>
+      {meta && <span className={clsx(styles.meta, tone === "bad" && styles.bad)}>{meta}</span>}
       {off && (
         <IconButton icon="close" size="small" iconSize={12} className={styles.off} title={off.tip} onClick={off.run} />
       )}
