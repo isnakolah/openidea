@@ -10,6 +10,7 @@ const { stopRun, waitForExit, getSession } = vi.hoisted(() => ({
   getSession: vi.fn(),
 }));
 vi.mock("./store", () => ({
+  placeOfSession: () => null,
   stopSession: stopRun,
   // The real predicate: a stopping run is still live.
   isLive: (s: RunSession) => s.status === "running" || s.status === "starting" || s.status === "stopping",
@@ -148,7 +149,8 @@ it("stops the owning Run before detaching shared roots so JDWP cannot trigger an
   );
   const targets = serviceSessions([run("maven", 0)], roots);
   const stopping = stopServiceSessions([...targets, ...targets]);
-  await vi.waitFor(() => expect(stopRun).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(waitForExit).toHaveBeenCalledOnce());
+  expect(stopRun).toHaveBeenCalledOnce();
   for (const root of roots) expect(root.stop).not.toHaveBeenCalled();
   exit();
   await stopping;

@@ -13,17 +13,10 @@ import {
 } from "@/ui";
 import { executeAction, getAction } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
-import { tx, useTx } from "@/platform/i18n";
-import type { RunOwner } from "@/platform/ipc";
+import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { basename, useProject } from "@/platform/project";
-import {
-  notifications,
-  placeOfRoot,
-  useDebugRunSessions,
-  useWebRunConfigs,
-  useWorkPlaces,
-} from "@/workbench/contributions";
+import { placeOfRoot, useDebugRunSessions, useWebRunConfigs, useWorkPlaces } from "@/workbench/contributions";
 import { kindLabel } from "./configs";
 import { startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
@@ -47,7 +40,15 @@ import { CURRENT_FILE, useRun, isLive, placeOfSession, stopWithoutTab, type RunS
 import { compoundTargets, selectedTarget } from "./sessionTargets";
 import { isDebugOnly } from "./types";
 import { openUrl } from "./navigate";
-import { doNotStart, isWaiting, showRunConsole, startedByText, usePendingLaunches, useRunProcesses } from "./processes";
+import {
+  doNotStart,
+  isWaiting,
+  sayStopped,
+  showRunConsole,
+  startedByText,
+  usePendingLaunches,
+  useRunProcesses,
+} from "./processes";
 import { markOf, PlaceMark, RunMark, type RunPhase } from "./RunMark";
 import { hostOf, portOf, useWebApps } from "./webApp";
 import { awayRuns, useShownRun } from "./top";
@@ -65,21 +66,6 @@ function openApp(url: string, place: Place) {
   const task = place === null ? null : (placeOfRoot(place)?.task ?? null);
   if (task !== null && getAction("factory.browser.open")) void executeAction("factory.browser.open", { task });
   else openInNewTab(url);
-}
-
-/** Stopping an agent's run is said once: whoever started it learns it was the person. */
-function sayStopped(name: string, where: string, owner: RunOwner, who: string) {
-  if (owner.kind === "you") return;
-  notifications().notify({
-    group: "run",
-    level: "info",
-    title: !who
-      ? tx`${name} in ${where} is stopped. The agent is told.`
-      : owner.role
-        ? tx`${name} in ${where} is stopped. The ${who} is told.`
-        : tx`${name} in ${where} is stopped. ${who} is told.`,
-    key: `run-stopped-${where}-${name}`,
-  });
 }
 
 /** The run `configId` ended with, when it ended badly; stopping it isn't a failure. */
@@ -111,12 +97,17 @@ export function RunWidget() {
   const label = useRemoteLabel();
   const configs = useRun((s) => s.configs);
   // What the control shows and acts on: the selection, or what started running after it was picked.
-  const { id: shownId, place } = useShownRun();
+  const { id: shownId, place, run: picked } = useShownRun();
   const factory = useWorkPlaces((s) => s.factory);
   useWorkPlaces((s) => s.places); // The name of the place.
   const where = placeName(place);
   const allSessions = useRun((s) => s.sessions);
-  const sessions = allSessions.filter((s) => placeOfSession(s) === place);
+  // Of several runs of the configuration, everything here is about the one that was picked.
+  const pickedRun = picked !== null && !picked.startsWith("debug:");
+  const isOther = (key: string) => pickedRun && key !== picked;
+  const sessions = allSessions.filter(
+    (s) => placeOfSession(s) === place && !(s.config.id === shownId && isOther(`run:${s.id}`)),
+  );
   const hosts = useHostRuns((s) => s.runs);
   const chooserOpen = useRun((s) => s.chooserOpen);
   const topTurn = useRun((s) => s.topTurn);
@@ -137,11 +128,14 @@ export function RunWidget() {
   // A Flutter configuration's target is its instance on the toolbar's device.
   useFlutterDevices((s) => (selected?.kind === "flutter" ? currentFlutterDevice(s)?.id : null));
   // A run of the host that no tab here shows: another window's, or an agent's from before this one opened.
-  const away = awayRuns(hosts, allSessions).find((r) => r.configId === shownId && worktreeAt(r.root) === place);
+  const away = awayRuns(hosts, allSessions).find(
+    (r) => r.configId === shownId && worktreeAt(r.root) === place && !isOther(`away:${r.id}`),
+  );
   const target =
-    selectedTarget(shownId, running, debug, selected) ??
+    (picked?.startsWith("away:") ? null : selectedTarget(shownId, running, debug, selected, picked)) ??
     (away && !compoundRunning.length
       ? {
+          key: `away:${away.id}`,
           name: away.name,
           startedAt: away.startedMs ?? 0,
           debug: false,
@@ -176,7 +170,9 @@ export function RunWidget() {
   const checkout = useProject((s) => (s.project ? basename(s.project.root) : ""));
   // A Run session's app is tracked until it answers; a debug session's is not.
   const apps = useWebApps((s) => s.apps);
-  const ownApps = Object.values(apps).filter((a) => a.configId === shownId && a.place === place);
+  const ownApps = Object.entries(apps)
+    .filter(([id, a]) => a.configId === shownId && a.place === place && !isOther(`run:${id}`))
+    .map(([, a]) => a);
   const answers = ownApps.length === 0 || ownApps.some((a) => a.answered);
   const failed = active || starting ? null : failedRun(sessions, shownId);
 
@@ -193,6 +189,8 @@ export function RunWidget() {
           : failed
             ? "failed"
             : "idle";
+  // Said beside the name, and with it where the title bar is too narrow for that.
+  const failure = failed && (failed.exitCode && !failed.config.isTest ? tx`Exit ${failed.exitCode}` : tx("Failed"));
   const name = selected
     ? label({ name: selectedName, target: selected.target })
     : tx(currentFile ? "Current File" : "Select Configuration");
@@ -210,6 +208,8 @@ export function RunWidget() {
             : tx`${selectedName} server, running on ${host}. Click to switch run configuration`,
     selected && !web && tx(kindLabel(selected.kind)),
     phase === "starting" ? (building ? tx("Building…") : tx("Starting…")) : phase === "stopping" && tx("Stopping…"),
+    phase === "paused" && tx("Paused"),
+    failure,
     agentSession && startedByText(agentSession),
   ]
     .filter(Boolean)
@@ -220,9 +220,11 @@ export function RunWidget() {
     if (!selected && !currentFile) return tx("Run/Debug Configurations");
     if (phase === "starting" && building) return tx`${name} in ${where}, starts when it is built`;
     if (phase === "waiting") return tx`${name} in ${where}, waits for memory`;
-    if ((phase === "running" || phase === "paused") && target)
-      return startedText(name, where, owner, who, agoText(Math.max(0, now - target.startedAt)));
-    const state = phase === "starting" ? tx("Starting…") : phase === "stopping" ? tx("Stopping…") : null;
+    if ((phase === "running" || phase === "paused") && target) {
+      const started = startedText(name, where, owner, who, agoText(Math.max(0, now - target.startedAt)));
+      return phase === "paused" ? `${started} · ${tx("Paused")}` : started;
+    }
+    const state = phase === "starting" ? tx("Starting…") : phase === "stopping" ? tx("Stopping…") : failure;
     return [inPlaceText(name, where), state].filter(Boolean).join(" · ");
   })();
   const tooltip = factory ? placeTooltip : plainTooltip;
@@ -233,7 +235,7 @@ export function RunWidget() {
         text: tx("Waits"),
         tone: "warning",
         tooltip: tx("Memory is at its limit. It starts by itself when there is room"),
-        onClick: () => void executeAction("run.chooseConfig", "select"),
+        onClick: () => void executeAction("run.chooseConfig", "runs"),
       };
     if (phase === "paused")
       return {
@@ -242,13 +244,11 @@ export function RunWidget() {
         tooltip: `${tx("Paused")} · ${tx("Show Execution Point")}`,
         onClick: () => void executeAction("debug.showExecutionPoint"),
       };
-    if (failed) {
-      const code = failed.exitCode;
-      const text = code && !failed.config.isTest ? tx`Exit ${code}` : tx("Failed");
+    if (failed && failure) {
       return {
-        text,
+        text: failure,
         tone: "danger",
-        tooltip: `${text} · ${tx("Show Log")}`,
+        tooltip: `${failure} · ${tx("Show Log")}`,
         onClick: () => showRunConsole(failed.id),
       };
     }
@@ -284,7 +284,7 @@ export function RunWidget() {
   const rerun = active && !locked && !selected?.allowParallel;
   const stopAll = () => {
     if (waiting && phase === "waiting") return doNotStart(waiting);
-    if (factory && active && phase !== "stopping") sayStopped(subject, where, owner, who);
+    if (active && phase !== "stopping") sayStopped(subject, place, owner);
     if (compoundRunning.length) compoundRunning.forEach((s) => s.stop());
     else if (target) target.stop();
     // Only the build the launch waits for exists so far.

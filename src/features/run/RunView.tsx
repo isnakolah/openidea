@@ -42,7 +42,7 @@ import {
   runtime,
   sendStdin,
   setPendingInput,
-  stopSession,
+  placeOfSession,
   updateSnapshots,
   useRun,
   writeTerminal,
@@ -52,6 +52,7 @@ import {
 } from "./store";
 import { toggleAutoRerun } from "./autoRerun";
 import { runWithExecutor } from "./executors";
+import { stopRun } from "./processes";
 import { rerunFailedConfigs } from "./testing/rerun";
 import { formatDuration, frameworkFor, nodeOutput } from "./testing";
 import { TestStatusBar, TestTreeView } from "./TestTreeView";
@@ -275,7 +276,7 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
       title={session.status === "stopping" ? tx`Stopping… (click to kill)` : "Stop"}
       tone={running ? "danger" : "default"}
       disabled={!running}
-      onClick={() => void stopSession(session.id)}
+      onClick={() => void stopRun(session)}
     />
   );
 
@@ -607,7 +608,9 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
                     session.id,
                     ids,
                     debug,
-                    executor ? (config, base) => runWithExecutor(config, executor, base) : undefined,
+                    executor
+                      ? (config, base) => runWithExecutor(config, executor, base, placeOfSession(session))
+                      : undefined,
                   )
                 }
                 rerunAutomatically={

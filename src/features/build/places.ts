@@ -19,7 +19,7 @@ import {
   type RunOwner,
 } from "@/platform/ipc";
 import { isAbsolutePath, isSameOrInside } from "@/platform/paths";
-import { basename, samePath, useProject } from "@/platform/project";
+import { basename, pathKey, samePath, useProject } from "@/platform/project";
 import { detectProjectTypes, hasDotnetMarker } from "@/ui/projectType";
 import { placeOfRoot, useWorkPlaces, type PlaceState, type WorkPlace } from "@/workbench/contributions";
 import type { BuildStatus } from "./model";
@@ -43,7 +43,7 @@ export function workPlaceNow(): WorkPlace | null {
 export function worktreeOfPath(path: string): string | null {
   const inside = useWorkPlaces
     .getState()
-    .places.filter((p) => !p.isProject && isSameOrInside(path, p.root) && placeOfRoot(p.root))
+    .places.filter((p) => !p.isProject && isSameOrInside(pathKey(path), pathKey(p.root)) && placeOfRoot(p.root))
     .sort((a, b) => b.root.length - a.root.length);
   return inside[0]?.root ?? null;
 }
@@ -82,6 +82,7 @@ interface Own {
   against: number | null;
 }
 
+/** By the `pathKey` of the folder. */
 const own = new Map<string, Own>();
 /** The host's last answer; `null` before the first. */
 let fromHost: readonly BuildMark[] | null = null;
@@ -134,7 +135,7 @@ export async function refreshMarks(): Promise<void> {
 
 /** This window builds `root` now. */
 export function beginMark(root: string, recorded: boolean) {
-  own.set(root, {
+  own.set(pathKey(root), {
     mark: { ...unknown(root), running: true, by: YOU, known: true },
     before: markOf(root),
     ended: false,
@@ -146,7 +147,7 @@ export function beginMark(root: string, recorded: boolean) {
 
 /** How far it is, 0 to 1, where its tool says so. */
 export function shareMark(root: string, share: number | null) {
-  const build = own.get(root);
+  const build = own.get(pathKey(root));
   if (!build || build.ended || share === null || build.mark.share === share) return;
   build.mark = { ...build.mark, share };
   show();
@@ -157,7 +158,7 @@ export function shareMark(root: string, share: number | null) {
  * when it fails; otherwise what was known before stands again.
  */
 export function endMark(root: string, result: BuildResultKind, messages: readonly BuildMessage[], whole: boolean) {
-  const build = own.get(root);
+  const build = own.get(pathKey(root));
   if (!build || build.ended) return;
   build.ended = true;
   if (!whole && result !== "failed") {
@@ -185,7 +186,8 @@ export function endMark(root: string, result: BuildResultKind, messages: readonl
   void refreshMarks();
 }
 
-const inRoot = (path: string, root: string) => (path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path);
+const inRoot = (path: string, root: string) =>
+  pathKey(path).startsWith(`${pathKey(root)}/`) ? path.slice(root.length + 1) : path;
 
 export function resetMarks() {
   own.clear();
@@ -212,7 +214,7 @@ export function watchMarks(): () => void {
   const plan = () => {
     clearTimeout(timer);
     if (over) return;
-    const theirs = useBuildMarks.getState().marks.some((m) => m.running && !own.has(m.root));
+    const theirs = useBuildMarks.getState().marks.some((m) => m.running && !own.has(pathKey(m.root)));
     const place = workPlaceNow();
     const every = theirs ? WHILE_BUILDING_MS : place && !place.isProject ? IN_WORKTREE_MS : 0;
     if (every) timer = setTimeout(() => void (document.hidden ? plan() : refreshMarks().then(plan)), every);
@@ -361,7 +363,8 @@ function builtWhen(ms: number): string {
 
 function beingBuilt(who: string, share: number | null): string {
   if (share === null) return tx`Being built by ${who}`;
-  const percent = Math.floor(share * 100);
+  // 0.57 * 100 is a little less than 57.
+  const percent = Math.floor(share * 100 + 1e-6);
   return tx`Being built by ${who}, ${percent}%`;
 }
 
@@ -382,19 +385,19 @@ export function buildSentence(mark: BuildMark | null): string {
   return tx`Up to date, built ${when} by ${who}`;
 }
 
-/** The same for the window's header, which also says where when there is more than one place. */
-export function windowSentence(
-  build: { status: BuildStatus; endedMs: number | null; by: RunOwner | null; share: number | null },
-  ref: string | null,
-): string | null {
+/** The same for the window's header, where the place stands before it. */
+export function windowSentence(build: {
+  status: BuildStatus;
+  endedMs: number | null;
+  by: RunOwner | null;
+  share: number | null;
+}): string | null {
   const who = builtBy(build.by);
   if (build.status === "running") return beingBuilt(who, build.share);
   if (build.status === "cancelled") return tx("Stopped");
   if (build.endedMs === null) return null;
   const when = builtWhen(build.endedMs);
-  if (build.status === "failed")
-    return ref ? tx`Failed ${when}, in ${ref}, built by ${who}` : tx`Failed ${when}, built by ${who}`;
-  return ref ? tx`Built ${when}, in ${ref}, by ${who}` : tx`Built ${when} by ${who}`;
+  return build.status === "failed" ? tx`Failed ${when}, built by ${who}` : tx`Built ${when} by ${who}`;
 }
 
 /** The sign on the hammer: what the last build says about the files as they are now. */

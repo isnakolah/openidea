@@ -1,9 +1,10 @@
 /** Whose a run is: who started it, whether the person took it over, and how it changes hands. */
-import { call, commands, type RunOwner } from "@/platform/ipc";
+import { call, commands, type RunId, type RunOwner } from "@/platform/ipc";
 import { tx } from "@/platform/i18n";
 import { notifications } from "@/workbench/contributions";
 import { runAgent } from "./agentRuns";
-import { isLive, useRun, type RunSession } from "./store";
+import { agoText } from "./places";
+import { attachRun, isLive, useRun, type RunSession } from "./store";
 
 /** What a run says of its place; an older host leaves it out. */
 export interface Placed {
@@ -29,15 +30,6 @@ export function starterOf(owner: RunOwner): string {
   const name = (owner.taken ? owner.startedBy : owner.name) ?? "";
   const [, role, number = ""] = ROLE_NAME.exec(name) ?? [];
   return role ? tx(role) + number : name;
-}
-
-const MINUTE = 60_000;
-
-function agoText(ms: number): string {
-  const minutes = Math.floor(ms / MINUTE);
-  if (minutes < 1) return tx("just now");
-  if (minutes < 60) return tx`${minutes} min ago`;
-  return tx`${Math.floor(minutes / 60)} h ago`;
 }
 
 /** "Started by the Tester 12 min ago", "Yours. The Tester started it 12 min ago". */
@@ -72,6 +64,15 @@ interface HandOver {
 export function handOverOf(session: PlacedSession): HandOver | null {
   const { owner, runId } = session;
   if (!owner || runId === null || !isLive(session)) return null;
+  return offer(owner, () => void (owner.taken ? handBack(session, owner) : takeOver(session, owner)));
+}
+
+/** The same for a run no tab of this window shows: it gets its tab first. */
+export function awayHandOver(id: RunId, owner: RunOwner): HandOver | null {
+  return offer(owner, () => void attachRun(id).then((session) => session && handOverOf(session)?.run()));
+}
+
+function offer(owner: RunOwner, run: () => void): HandOver | null {
   const who = starterOf(owner);
   if (owner.taken) {
     const back = !who ? tx("Hand Back") : owner.role ? tx`Hand Back to the ${who}` : tx`Hand Back to ${who}`;
@@ -80,14 +81,14 @@ export function handOverOf(session: PlacedSession): HandOver | null {
       : owner.role
         ? tx`The ${who} may restart and stop it again`
         : tx`${who} may restart and stop it again`;
-    return { label: "Hand Back", menuLabel: back, hint, run: () => void handBack(session, owner) };
+    return { label: "Hand Back", menuLabel: back, hint, run };
   }
   if (owner.kind === "you") return null;
   return {
     label: "Take Over",
     menuLabel: tx("Take Over"),
     hint: tx("It becomes yours: no agent restarts or stops it"),
-    run: () => void takeOver(session, owner),
+    run,
   };
 }
 

@@ -297,6 +297,7 @@ describe("Java debugging (java-debug through jdtls)", () => {
 
 it.each(["sibling", "/outside/modules"])("debugs from %s with the main class module", async (cwd) => {
   kotlinFiles = false;
+  debugAdapter = "java-debug";
   for (const module of ["api", undefined]) {
     invoked.length = 0;
     // oxlint-disable-next-line no-await-in-loop -- invoked is a shared call log reset each iteration; the assertions must follow the matching launch

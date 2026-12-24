@@ -10,12 +10,15 @@
 import type { RunConfig, RunInfo } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { useDebugRunSessions, useWorkPlaces, type DebugRunSession } from "@/workbench/contributions";
+import { useFlutterDevices } from "@/workbench/flutterDevices";
 import { startedByAgent } from "./agentConfig";
 import { compoundChildren } from "./configs";
 import { currentPlace, placeOfConfig, useHostRuns, worktreeAt, type Place } from "./places";
 import { isLive, placeOfSession, showPlace, useRun, type RunSession } from "./store";
 
 interface LiveRun {
+  /** That of its `RunProcess`: `run:<session>`, `debug:<session>`, `away:<id of the host>`. */
+  key: string;
   configId: string | null;
   startedAt: number;
   /** The worktree it runs in; unset or `null` for the project. */
@@ -52,6 +55,7 @@ export function liveRuns(
     ...sessions
       .filter((s) => isLive(s) && !s.backgroundCheck)
       .map((s) => ({
+        key: `run:${s.id}`,
         configId: s.config.id,
         startedAt: s.startedAt,
         place: placeOfSession(s),
@@ -59,8 +63,14 @@ export function liveRuns(
       })),
     ...debug
       .filter((s) => s.status !== "terminated")
-      .map((s) => ({ configId: s.configId, startedAt: s.startedAt, place: placeOfConfig(s.config) })),
+      .map((s) => ({
+        key: `debug:${s.id}`,
+        configId: s.configId,
+        startedAt: s.startedAt,
+        place: placeOfConfig(s.config),
+      })),
     ...awayRuns(hosts, sessions).map((r) => ({
+      key: `away:${r.id}`,
       configId: r.configId,
       startedAt: r.startedMs ?? 0,
       place: worktreeAt(r.root),
@@ -108,40 +118,59 @@ export function shownConfigId(
 export interface Shown {
   id: string | null;
   place: Place;
+  /** The run that was picked among several of the configuration, while it goes on; else the newest is meant. */
+  run: string | null;
+}
+
+/** The run the control is about, among `processes`; `null` when none of the configuration runs there. */
+export function shownKey(
+  processes: readonly { key: string; configId: string | null; startedAt: number | null; root?: string | null }[],
+  { id, place, run }: Shown,
+): string | null {
+  const own = processes.filter((p) => p.configId !== null && p.configId === id && worktreeAt(p.root) === place);
+  const picked = own.find((p) => p.key === run);
+  return (picked ?? own.toSorted((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0])?.key ?? null;
 }
 
 function shownRun(
   state: Pick<
     ReturnType<typeof useRun.getState>,
-    "topId" | "topPlace" | "place" | "selectedId" | "configs" | "sessions"
+    "topId" | "topPlace" | "topRun" | "place" | "selectedId" | "configs" | "sessions"
   >,
   debug: readonly DebugRunSession[],
   hosts: readonly RunInfo[],
 ): Shown {
-  const { topId, topPlace, place, selectedId, configs, sessions } = state;
+  const { topId, topPlace, topRun, place, selectedId, configs, sessions } = state;
   const live = liveRuns(sessions, debug, hosts);
   const failedIn = (at: Place) => failedRuns(sessions.filter((s) => placeOfSession(s) === at));
   const liveIn = (at: Place) => live.filter((r) => (r.place ?? null) === at);
+  // A run of the host that got its tab since it was picked is that tab.
+  const tab = sessions.find((s) => topRun === `away:${s.runId}`);
+  const key = tab ? `run:${tab.id}` : topRun;
+  const picked = (id: string | null, at: Place) =>
+    liveIn(at).some((r) => r.key === key && r.configId === id) ? key : null;
   // Started in another place: shown as long as it is there to be looked at, then this place again.
   const elsewhere = topPlace !== undefined && topPlace !== place;
   if (elsewhere && topId !== null) {
     const own = members(topId, configs);
     if (liveIn(topPlace).some((r) => r.configId !== null && own.has(r.configId)) || failedIn(topPlace).has(topId))
-      return { id: topId, place: topPlace };
+      return { id: topId, place: topPlace, run: picked(topId, topPlace) };
   }
-  return { id: shownConfigId(elsewhere ? null : topId, selectedId, configs, liveIn(place), failedIn(place)), place };
+  const id = shownConfigId(elsewhere ? null : topId, selectedId, configs, liveIn(place), failedIn(place));
+  return { id, place, run: picked(id, place) };
 }
 
 export function useShownRun(): Shown {
   const topId = useRun((s) => s.topId);
   const topPlace = useRun((s) => s.topPlace);
+  const topRun = useRun((s) => s.topRun);
   const place = useRun((s) => s.place);
   const selectedId = useRun((s) => s.selectedId);
   const configs = useRun((s) => s.configs);
   const sessions = useRun((s) => s.sessions);
   const debug = useDebugRunSessions((s) => s.sessions);
   const hosts = useHostRuns((s) => s.runs);
-  return shownRun({ topId, topPlace, place, selectedId, configs, sessions }, debug, hosts);
+  return shownRun({ topId, topPlace, topRun, place, selectedId, configs, sessions }, debug, hosts);
 }
 
 export const currentShownRun = (): Shown =>
@@ -150,17 +179,21 @@ export const currentShownRun = (): Shown =>
 export const useShownConfigId = (): string | null => useShownRun().id;
 
 /**
- * Puts a running configuration on top without restarting it (a pick in the chooser's Running list).
+ * Puts a running configuration on top without restarting it.
+ * `run`: the key of the one that was picked in the chooser's Running list, when several of it may run.
  * `flash`: something started on its own, and the control says so once when it changes.
  * `at`: where it runs; left out, the place Run works in, or the one it runs in when it doesn't run here.
  */
-export function putOnTop(configId: string, flash = false, at: Place | undefined = placeRunning(configId)) {
+export function putOnTop(
+  configId: string,
+  { run = null, flash = false, at = placeRunning(configId) }: { run?: string | null; flash?: boolean; at?: Place } = {},
+) {
   const before = currentShownRun();
-  // A child of the compound on top keeps the compound there.
+  // A child that starts keeps its compound on top; one that is picked comes there itself.
   const { configs, place } = useRun.getState();
-  if (before.place === at && before.id !== null && before.id !== configId && members(before.id, configs).has(configId))
-    return;
-  useRun.setState({ topId: configId, topPlace: at === place ? undefined : at });
+  const isChild = before.id !== null && before.id !== configId && members(before.id, configs).has(configId);
+  if (run === null && before.place === at && isChild) return;
+  useRun.setState({ topId: configId, topPlace: at === place ? undefined : at, topRun: run });
   const now = currentShownRun();
   if (flash && (now.id !== before.id || now.place !== before.place))
     useRun.setState((s) => ({ topTurn: s.topTurn + 1 }));
@@ -221,19 +254,24 @@ export function followRuns(): () => void {
       .map(([key]) => startOf(key))
       .filter((s) => s !== null && configs.some((c) => c.id === s.id))
       .at(-1);
-    if (start) putOnTop(start.id, true, start.place);
+    if (start) putOnTop(start.id, { flash: true, at: start.place });
   };
   previous = snapshot();
   const runs = useRun.subscribe((s, prev) => {
     // Selecting a configuration brings it back to the top, however it was selected.
     if (s.place === prev.place && s.selectedId !== prev.selectedId && s.topId !== null)
-      useRun.setState({ topId: null, topPlace: undefined });
+      useRun.setState({ topId: null, topPlace: undefined, topRun: null });
     if (s.sessions !== prev.sessions) check();
   });
   const debug = useDebugRunSessions.subscribe((s, prev) => {
     if (s.sessions !== prev.sessions) check();
   });
+  // Picking a device is about the run on it.
+  const devices = useFlutterDevices.subscribe((s, prev) => {
+    if (s.preferred !== prev.preferred) useRun.setState({ topRun: null });
+  });
   return () => {
+    devices();
     runs();
     debug();
   };

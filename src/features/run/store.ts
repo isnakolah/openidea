@@ -261,6 +261,8 @@ interface RunState {
   topId: string | null;
   /** Where the one on top runs, when that is another place than `place`. */
   topPlace: Place | undefined;
+  /** The run picked among several of the one on top (`top.ts`); null for the newest. */
+  topRun: string | null;
   /** The place `selectedId` and `topId` are of: the one Run works in (`showPlace`). */
   place: Place;
   /** Counts each time something that started came to the top, so the control flashes once. */
@@ -285,6 +287,8 @@ interface RunState {
    * `debug` it (⌃⌥R; holding Shift swaps the executor, as IDEA).
    */
   chooserMode: "select" | "run" | "debug";
+  /** The chooser opens on the first of the runs instead of the configuration that is shown. */
+  chooserAtRuns: boolean;
   editorOpen: boolean;
   /** Config to preselect when the edit dialog opens. */
   editTarget: string | null;
@@ -301,6 +305,7 @@ export const useRun = create<RunState>(() => ({
   selectedId: null,
   topId: null,
   topPlace: undefined,
+  topRun: null,
   place: null,
   topTurn: 0,
   temporary: [],
@@ -313,6 +318,7 @@ export const useRun = create<RunState>(() => ({
   versions: {},
   chooserOpen: false,
   chooserMode: "select",
+  chooserAtRuns: false,
   editorOpen: false,
   editTarget: null,
   editDirty: false,
@@ -354,36 +360,38 @@ function writeSelected(root: string, id: string | null) {
 }
 
 /** What the project itself shows, while a worktree is shown. */
-let ofProject: { selectedId: string | null; topId: string | null } | null = null;
+let ofProject: { selectedId: string | null; topId: string | null; topRun: string | null } | null = null;
 /** What came to the top in each worktree. */
-const topsIn = new Map<string, string>();
+const topsIn = new Map<string, { id: string; run: string | null }>();
 
 /**
  * Run works in `place` now: the control shows what was chosen or started there. A worktree without a
  * choice of its own goes along with the project's.
  */
 export function showPlace(place: Place) {
-  const { place: before, selectedId, topId, topPlace, configs, loaded } = useRun.getState();
+  const { place: before, selectedId, topId, topPlace, topRun, configs, loaded } = useRun.getState();
   if (place === before) return;
   const top = topPlace === undefined ? topId : null;
-  if (before === null) ofProject = { selectedId, topId: top };
+  if (before === null) ofProject = { selectedId, topId: top, topRun };
   else if (top === null) topsIn.delete(before);
-  else topsIn.set(before, top);
+  else topsIn.set(before, { id: top, run: topRun });
   const known = (id: string | null | undefined) =>
     id != null && (!loaded || id === CURRENT_FILE || configs.some((c) => c.id === id)) ? id : null;
   const root = useProject.getState().project?.root;
   // The worktree was shown before the project's configurations were there: then nothing was chosen yet.
   const project = known(ofProject?.selectedId) ?? (root ? known(readSelected(root)) : null) ?? selectedId;
   if (place === null) {
-    useRun.setState({ place, selectedId: project, topId: ofProject?.topId ?? null, topPlace: undefined });
+    const { topId: id = null, topRun: run = null } = ofProject ?? {};
+    useRun.setState({ place, selectedId: project, topId: id, topPlace: undefined, topRun: run });
     ofProject = null;
     return;
   }
   useRun.setState({
     place,
     selectedId: known(pickedIn(place)) ?? project,
-    topId: topsIn.get(place) ?? null,
+    topId: topsIn.get(place)?.id ?? null,
     topPlace: undefined,
+    topRun: topsIn.get(place)?.run ?? null,
   });
 }
 
@@ -394,7 +402,7 @@ export async function loadConfigs(): Promise<void> {
   const seq = ++loadConfigsSeq;
   const root = useProject.getState().project?.root;
   if (!root) {
-    useRun.setState({ configs: [], loaded: false, selectedId: null, topId: null, topPlace: undefined });
+    useRun.setState({ configs: [], loaded: false, selectedId: null, topId: null, topPlace: undefined, topRun: null });
     return;
   }
   if (!isTauri()) {
@@ -495,58 +503,86 @@ async function reattachRuns(root: string, knownConfigs: readonly RunConfig[]): P
   }
   if (useProject.getState().project?.root !== root) return;
   for (const info of live) {
-    if (!info.running) continue;
-    if (useRun.getState().sessions.some((s) => s.runId === info.id)) continue;
-    const sessionId = `run${++sessionSeq}`;
-    const channel = new Channel<OutputChunk>();
-    let generation = 0;
-    channel.onmessage = (chunk) => {
-      if (runtimes.get(sessionId)?.generation !== generation) return;
-      enqueue(sessionId, chunk);
+    if (useProject.getState().project?.root !== root) return;
+    // oxlint-disable-next-line no-await-in-loop -- attaches in turn: the tabs keep the order of the runs
+    if (info.running) await attachRun(info.id, knownConfigs);
+  }
+}
+
+/** Runs that are getting their tab: one asked for twice gets one. */
+const attaching = new Map<RunId, Promise<RunSession | null>>();
+
+/**
+ * The tab of the host's run `id`, which another window, an agent or the phone may have started. It is made
+ * when there is none, without bringing it to the front; `null` when the run is over.
+ */
+export function attachRun(
+  id: RunId,
+  knownConfigs: readonly RunConfig[] = useRun.getState().configs,
+): Promise<RunSession | null> {
+  const there = useRun.getState().sessions.find((s) => s.runId === id);
+  if (there) return Promise.resolve(there);
+  const under = attaching.get(id);
+  if (under) return under;
+  const task = attach(id, knownConfigs).finally(() => attaching.delete(id));
+  attaching.set(id, task);
+  return task;
+}
+
+async function attach(id: RunId, knownConfigs: readonly RunConfig[]): Promise<RunSession | null> {
+  const root = useProject.getState().project?.root;
+  const sessionId = `run${++sessionSeq}`;
+  const channel = new Channel<OutputChunk>();
+  let generation = 0;
+  channel.onmessage = (chunk) => {
+    if (runtimes.get(sessionId)?.generation !== generation) return;
+    enqueue(sessionId, chunk);
+  };
+  try {
+    const attached = await call(commands.runAttach(id, channel));
+    if (useProject.getState().project?.root !== root) return null;
+    // A start of this window may have learnt its id meanwhile.
+    const there = useRun.getState().sessions.find((s) => s.runId === id);
+    if (there) return there;
+    const { info: run } = attached;
+    const ownRoot = run.root ?? rootOfOldRun(attached.config.id, attached.config.cwd);
+    const known = knownConfigs.find((c) => c.id === plainId(attached.config.id).id);
+    const config = known ? shownIn(known, worktreeAt(ownRoot)) : attached.config;
+    const rt = newRuntime(config);
+    generation = rt.generation;
+    if (run.pty) rt.terminal = createTerminalOutput(rt);
+    rt.lineListeners.push((line) => noteStartedServer(sessionId, generation, line));
+    runtimes.set(sessionId, rt);
+    const session: RunSession = {
+      id: sessionId,
+      config,
+      runId: run.id,
+      status: run.running ? "running" : "finished",
+      exitCode: null,
+      // The clock of a remote host may be ahead.
+      startedAt: Math.min(run.startedMs ?? Date.now(), Date.now()),
+      endedAt: run.running ? null : Date.now(),
+      stdinClosed: !!config.stdinFile,
+      terminal: run.pty,
+      pinned: workflowSettings().run.pinTabs || undefined,
+      ...placedAt(run, ownRoot),
     };
-    try {
-      // oxlint-disable-next-line no-await-in-loop -- attaches in turn with a project guard, then adds the session to shared run state
-      const attached = await call(commands.runAttach(info.id, channel));
-      if (useProject.getState().project?.root !== root) return;
-      if (useRun.getState().sessions.some((s) => s.runId === info.id)) continue;
-      const { info: run } = attached;
-      const ownRoot = run.root ?? rootOfOldRun(attached.config.id, attached.config.cwd);
-      const known = knownConfigs.find((c) => c.id === plainId(attached.config.id).id);
-      const config = known ? shownIn(known, worktreeAt(ownRoot)) : attached.config;
-      const rt = newRuntime(config);
-      generation = rt.generation;
-      if (attached.info.pty) rt.terminal = createTerminalOutput(rt);
-      rt.lineListeners.push((line) => noteStartedServer(sessionId, generation, line));
-      runtimes.set(sessionId, rt);
-      const session: RunSession = {
-        id: sessionId,
-        config,
-        runId: attached.info.id,
-        status: attached.info.running ? "running" : "finished",
-        exitCode: null,
-        // The clock of a remote host may be ahead.
-        startedAt: Math.min(run.startedMs ?? Date.now(), Date.now()),
-        endedAt: attached.info.running ? null : Date.now(),
-        stdinClosed: !!config.stdinFile,
-        terminal: attached.info.pty,
-        pinned: workflowSettings().run.pinTabs || undefined,
-        ...placedAt(run, ownRoot),
-      };
-      useRun.setState((s) => ({
-        sessions: [...s.sessions, session],
-        activeSession: s.activeSession ?? sessionId,
-      }));
-      for (const chunk of attached.buffered) enqueue(sessionId, chunk);
-      flush(sessionId);
-      // It may have exited between the two answers, before there was a session to finish.
-      const exited = pendingExits.get(info.id);
-      if (exited !== undefined) {
-        pendingExits.delete(info.id);
-        finishSession(sessionId, exited);
-      }
-    } catch {
-      /* run exited before attach */
+    useRun.setState((s) => ({
+      sessions: [...s.sessions, session],
+      activeSession: s.activeSession ?? sessionId,
+    }));
+    for (const chunk of attached.buffered) enqueue(sessionId, chunk);
+    flush(sessionId);
+    // It may have exited between the two answers, before there was a session to finish.
+    const exited = pendingExits.get(id);
+    if (exited !== undefined) {
+      pendingExits.delete(id);
+      finishSession(sessionId, exited);
     }
+    return getSession(sessionId) ?? null;
+  } catch {
+    // It exited before it could be attached to.
+    return null;
   }
 }
 
@@ -571,7 +607,7 @@ export function defaultSelection(configs: readonly RunConfig[]): RunConfig | und
 
 export function selectConfig(id: string | null) {
   // A configuration picked for the next run is what the control shows, until something else starts.
-  useRun.setState({ selectedId: id, topId: null, topPlace: undefined });
+  useRun.setState({ selectedId: id, topId: null, topPlace: undefined, topRun: null });
   const root = useProject.getState().project?.root;
   const { place } = useRun.getState();
   if (place !== null) pickIn(place, id);
@@ -1543,7 +1579,8 @@ async function startRunIn(
     session ??= others.find((item) => !item.backgroundCheck);
   }
   const stopping = others.map((s) => s.id);
-  if (session && busy(session)) {
+  // Those above were asked to stop already: a second Stop would kill them.
+  if (session && busy(session) && !stopping.includes(session.id)) {
     await stopSession(session.id);
     stopping.push(session.id);
   }
@@ -1909,7 +1946,12 @@ async function resolveJvmApplication(sessionId: string, config: RunConfig): Prom
       request: request.id,
       signal: request.controller.signal,
       report: say,
-      build: followLaunchBuild(request.id, tx`Build before launch: ${config.name}`, say),
+      build: followLaunchBuild(
+        request.id,
+        tx`Build before launch: ${config.name}`,
+        say,
+        placeOfSession(getSession(sessionId)!),
+      ),
       saveAll: async () => {
         await maybeEditorService()?.saveAll();
       },
@@ -2336,8 +2378,11 @@ function runsWithoutTab(configId: string, place: Place): RunInfo[] {
 
 const GONE_MS = 10_000;
 
-/** Stops a run without a tab here, and waits until the host lists it no more. */
-export async function stopWithoutTab(id: RunId): Promise<void> {
+/**
+ * Stops a run without a tab here, or gives up a start that waits, and waits until the host lists it no
+ * more. False when the host refused, which was said.
+ */
+export async function stopWithoutTab(id: RunId): Promise<boolean> {
   try {
     await call(commands.runStop(id));
   } catch (e) {
@@ -2347,10 +2392,10 @@ export async function stopWithoutTab(id: RunId): Promise<void> {
       title: "Cannot stop process",
       body: e instanceof Error ? e.message : String(e),
     });
-    return;
+    return false;
   }
   const isThere = () => useHostRuns.getState().runs.some((r) => r.id === id && r.running);
-  if (!isThere()) return;
+  if (!isThere()) return true;
   await new Promise<void>((resolve) => {
     const done = () => {
       clearTimeout(timer);
@@ -2362,6 +2407,7 @@ export async function stopWithoutTab(id: RunId): Promise<void> {
       if (!isThere()) done();
     });
   });
+  return true;
 }
 
 /** The debugger's live sessions of the configuration `configId`; with `place` only those there. */
@@ -2818,6 +2864,7 @@ export function resetRuns(stopBackend = true) {
     selectedId: null,
     topId: null,
     topPlace: undefined,
+    topRun: null,
     place: null,
     topTurn: 0,
     temporary: [],

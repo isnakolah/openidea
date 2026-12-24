@@ -10,7 +10,7 @@ import { changeDraft, draftCount, removeDraft, sendDrafts, setReply, useComments
 import { timeOf } from "./model";
 import { clockOf, Tag } from "./parts";
 import { isOpen, pinned, type DraftPin, type PinnedMessage } from "./pins";
-import { lastRound } from "./place";
+import { lastRound, titleOfTask } from "./place";
 import { act, errorText, usePlace } from "./source";
 import styles from "./Pins.module.css";
 
@@ -48,7 +48,7 @@ export function PinsWindow() {
         {shown === "open" && detail && round && round.number > 1 && round.readyMs === null && (
           <section className={styles.round}>
             <h3>
-              <Icon name="restart" size={14} /> {tx`Round ${round.number} of #${detail.card.id} ${detail.card.title}`}
+              <Icon name="restart" size={14} /> {tx`Round ${round.number} of ${titleOfTask(detail)}`}
             </h3>
             <p>
               {tx`Your first comment started this round at ${clockOf(round.askedMs)}. What you send now joins it. No new task was made.`}

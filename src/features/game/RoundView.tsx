@@ -7,7 +7,7 @@ import { frameAt, sameMoves, telling } from "./clip";
 import { ClipTrack, usePlayer } from "./ClipView";
 import { Bar, CandidateChip, clockOf } from "./parts";
 import { Picture } from "./Picture";
-import { lastRound, pairOf, stepsOf, versionOf, type Step } from "./place";
+import { lastRound, nameOfTask, pairOf, stepsOf, versionOf, type Step } from "./place";
 import { act, errorText, usePlace } from "./source";
 import styles from "./Game.module.css";
 
@@ -57,7 +57,7 @@ export function RoundView() {
   };
   return (
     <>
-      <Bar state={tx`Round ${pair.after.candidate.round} of #${detail.card.id}`}>
+      <Bar state={tx`Round ${pair.after.candidate.round} of ${nameOfTask(detail.card.id, { detail, factory })}`}>
         <SegmentedControl<Side>
           aria-label="Compare"
           value={side}

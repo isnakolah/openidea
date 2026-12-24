@@ -642,7 +642,8 @@
 }
 .runPlace {
   flex: none;
-  width: 54px;
+  /* One column for all rows: `--run-place` is the length of the longest ticket key, about 0.62em a letter. */
+  width: clamp(54px, calc(var(--run-place, 0) * 0.62em), 120px);
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--fg-secondary);

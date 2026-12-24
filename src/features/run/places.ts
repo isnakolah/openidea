@@ -8,7 +8,7 @@ import { t, tx } from "@/platform/i18n";
 import { call, commands, isTauri, onIdeEvent, type RunConfig, type RunInfo, type RunOwner } from "@/platform/ipc";
 import { findJavaModule, isJvmApplication } from "@/platform/javaLaunch";
 import { isAbsolutePath, isSameOrInside } from "@/platform/paths";
-import { basename, samePath, useProject } from "@/platform/project";
+import { basename, pathKey, samePath, useProject } from "@/platform/project";
 import { placeOfRoot, useWorkPlaces } from "@/workbench/contributions";
 import { buildTask } from "./buildTask";
 import { buildCMake } from "./cmake";
@@ -54,11 +54,11 @@ export const placeOfConfig = (config: Pick<RunConfig, "params"> | undefined): Pl
   worktreeAt(config?.params?.[PLACE_PARAM]);
 
 /** The worktree `path` is in, among those of the factory. */
-function worktreeOfPath(path: string | null | undefined): Place {
+export function worktreeOfPath(path: string | null | undefined): Place {
   if (!path || !isAbsolutePath(path)) return null;
   const inside = useWorkPlaces
     .getState()
-    .places.filter((p) => !p.isProject && isSameOrInside(path, p.root) && placeOfRoot(p.root))
+    .places.filter((p) => !p.isProject && isSameOrInside(pathKey(path), pathKey(p.root)) && placeOfRoot(p.root))
     .sort((a, b) => b.root.length - a.root.length);
   return inside[0]?.root ?? null;
 }

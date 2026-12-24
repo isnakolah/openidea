@@ -35,7 +35,7 @@ function OwnerHeader({ session }: { session: PlacedSession }) {
       {place && (
         <span
           className={clsx(styles.ownerPlace, !place.isProject && styles.mono)}
-          {...tooltipAttrs(place.title, undefined, true)}
+          {...tooltipAttrs(place.isProject ? refOf(place) : `${place.ref} ${place.title}`, undefined, true)}
         >
           {refOf(place)}
         </span>

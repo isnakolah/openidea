@@ -225,7 +225,7 @@ describe("whose run it is", () => {
     expect(said(tester, 12)).toBe("Started by the Tester 12 min ago");
     expect(said(taken, 12)).toBe("Yours. The Tester started it 12 min ago");
     expect(said(you, 0)).toBe("Started by you just now");
-    expect(said(agent, 95)).toBe("Started by Claude Code 1 h ago");
+    expect(said(agent, 65)).toBe("Started by Claude Code 1 h 5 min ago");
     expect(said({ ...agent, name: "" }, 1)).toBe("Started by an agent 1 min ago");
   });
 

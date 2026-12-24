@@ -1,5 +1,5 @@
 /** "Running" in the chooser of a project with a factory: the runs of every place, and what waits for room. */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import clsx from "clsx";
 import { executeAction, getAction } from "@/platform/actions";
 import { useFormFactor } from "@/platform/formFactor";
@@ -7,22 +7,17 @@ import { tx, useT, useTx } from "@/platform/i18n";
 import type { RunConfig } from "@/platform/ipc";
 import { CountText, Icon, IconButton, mo, MotionGroup, T, tooltipAttrs, type MenuItem } from "@/ui";
 import { useRowHeight } from "@/ui/density";
-import { toolWindowService } from "@/workbench/contributions";
+import { notifications } from "@/workbench/contributions";
 import { cmakeDebugUnavailable } from "./cmake";
-import { handOverOf, ownerText, type PlacedSession } from "./owner";
+import { awayHandOver, handOverOf, ownerText, starterOf, type PlacedSession } from "./owner";
 import { yourRuns, type PlacedRun } from "./placed";
+import { stopText } from "./places";
 import { openApp, processMenu, useTestCounts } from "./ProcessRow";
-import { showRunConsole, type RunProcess } from "./processes";
+import { giveUp, showOutput } from "./processes";
 import { RunFace } from "./RunFace";
 import { debugSession } from "./store";
 import controlStyles from "./RunControl.module.css";
 import styles from "./Run.module.css";
-
-/** The output of a run, or the debugger of one that has no console of its own. */
-export function showOutput({ session, debug }: RunProcess) {
-  if (session) showRunConsole(session.id);
-  else if (debug) toolWindowService().show("debug", true);
-}
 
 const addressOf = ({ process, port }: PlacedRun): string | null =>
   process?.url && process.answered ? process.url : port !== null ? `http://localhost:${port}` : null;
@@ -36,6 +31,27 @@ function openInBrowser(run: PlacedRun, url: string) {
 
 const startNow = ({ waiting }: PlacedRun) =>
   void executeAction("factory.starts.now", { id: waiting?.id, name: waiting?.name });
+
+/** A start behind an older host has no id to pass the limit with. */
+const canStartNow = ({ waiting }: PlacedRun) => !!waiting?.id && waiting.passable;
+
+/** Stops a run or gives up a start that waits; `null` when that can not be done from here. */
+const stopOf = ({ process, giveUp: id, name }: PlacedRun): (() => void) | null =>
+  process ? process.stop : id !== null ? () => void giveUp(id, name) : null;
+
+/** Stops them, and says that only yours were: what the team runs goes on. */
+function stopYours(runs: readonly PlacedRun[]) {
+  const yours = yourRuns(runs);
+  const others = runs.some((r) => r.process && !r.waits && r.owner.kind !== "you");
+  yours.forEach((p) => p.stop());
+  const count = yours.length;
+  notifications().notify({
+    group: "run",
+    level: "info",
+    title: others ? tx`${count} of yours are stopped. The team's go on.` : tx`${count} of yours are stopped.`,
+    key: "run.stoppedYours",
+  });
+}
 
 /** The ⋯ menu of a run: what to do with it, whose it is, and what its configuration offers today. */
 export function placedMenu(
@@ -60,16 +76,17 @@ export function placedMenu(
         ]
       : [];
   if (run.waits) {
-    if (run.waiting?.id) items.push({ label: "Start Now", icon: "run", run: () => startNow(run) });
+    if (canStartNow(run)) items.push({ label: "Start Now", icon: "run", run: () => startNow(run) });
     items.push({ label: "Show Limits", run: leave(() => void executeAction("factory.limits.open")) }, ...goTo);
-    if (process) items.push({ kind: "separator" }, { label: "Do Not Start", icon: "stop", run: process.stop });
+    const stop = stopOf(run);
+    if (stop) items.push({ kind: "separator" }, { label: "Do Not Start", icon: "stop", run: stop });
     return items;
   }
   if (!process) return items;
-  const { session } = process;
+  const { session, away } = process;
   const url = addressOf(run);
   if (url) items.push({ label: "Open in Browser", icon: "web", run: leave(() => openInBrowser(run, url)) });
-  if (session || process.debug)
+  if (session || away !== undefined || process.debug)
     items.push({ label: "Show Console", icon: "text-lines", run: leave(() => showOutput(process)) });
   if (process.rerun)
     items.push({
@@ -81,7 +98,11 @@ export function placedMenu(
   if (process.debug) items.push({ label: "Debug", icon: "debug", checked: true, disabled: true });
   else if (session && !(config && cmakeDebugUnavailable(config)))
     items.push({ label: "Debug", icon: "debug", run: leave(() => debugSession(session.id)) });
-  const handOver = session ? handOverOf(session as PlacedSession) : null;
+  const handOver = session
+    ? handOverOf(session as PlacedSession)
+    : away !== undefined
+      ? awayHandOver(away, run.owner)
+      : null;
   if (handOver || goTo.length) items.push({ kind: "separator" });
   if (handOver) items.push({ label: handOver.menuLabel, hint: handOver.hint, run: handOver.run });
   items.push(...goTo, { kind: "separator" });
@@ -119,7 +140,7 @@ function Note({ run, onClose }: { run: PlacedRun; onClose: () => void }) {
   const url = addressOf(run);
   const session = run.process?.session;
   if (run.waits)
-    return run.waiting?.id ? (
+    return canStartNow(run) ? (
       <button
         type="button"
         className={styles.runLink}
@@ -169,6 +190,7 @@ interface RowProps {
 function RunRow({ run, now, shown, active, onClose, onMore }: RowProps) {
   const tx = useTx();
   const { process, place, waits } = run;
+  const stopNow = stopOf(run);
   const startedAt = process?.startedAt ?? null;
   const time = waits ? tx("waits") : startedAt === null ? "" : timeText(now - startedAt);
   const stop = waits
@@ -176,7 +198,7 @@ function RunRow({ run, now, shown, active, onClose, onMore }: RowProps) {
     : process?.status === "stopping"
       ? tx("Kill process")
       : run.ref
-        ? tx`Stop ${run.name} in ${run.ref}`
+        ? stopText(run.name, place?.ref ?? run.ref, run.owner, starterOf(run.owner))
         : tx`Stop '${run.name}'`;
   return (
     <>
@@ -201,7 +223,7 @@ function RunRow({ run, now, shown, active, onClose, onMore }: RowProps) {
         <CountText value={time} />
       </span>
       <span className={styles.runActions}>
-        {process ? (
+        {stopNow ? (
           <IconButton
             icon="stop"
             iconSize={14}
@@ -210,7 +232,7 @@ function RunRow({ run, now, shown, active, onClose, onMore }: RowProps) {
             tabIndex={-1}
             onClick={(e) => {
               e.stopPropagation();
-              process.stop();
+              stopNow();
             }}
           />
         ) : (
@@ -238,7 +260,8 @@ interface PlacedRunsProps {
   /** Why something waits; `null` while nothing does. */
   why: string | null;
   now: number;
-  shownId: string | null;
+  /** The run the title bar shows. */
+  shownKey: string | null;
   /** The row the keyboard is on; -1 when it is in the list below. */
   active: number;
   /** Before it is known what waits, nothing arrives. */
@@ -250,7 +273,7 @@ interface PlacedRunsProps {
 }
 
 export function PlacedRuns(props: PlacedRunsProps) {
-  const { runs, why, now, shownId, active, settled, onActive, onActivate, onMore, onClose } = props;
+  const { runs, why, now, shownKey, active, settled, onActive, onActivate, onMore, onClose } = props;
   const tx = useTx();
   const phone = useFormFactor((s) => s.formFactor === "phone");
   const rowHeight = useRowHeight(28);
@@ -262,12 +285,13 @@ export function PlacedRuns(props: PlacedRunsProps) {
   const yours = yourRuns(runs);
   const waits = runs.some((r) => r.waits);
   const title = waits ? tx("Running and waiting") : tx("Running");
+  const longest = Math.max(0, ...runs.map((r) => (r.place?.isProject ? 0 : r.ref.length)));
   return (
-    <div ref={list} className={styles.runs}>
+    <div ref={list} className={styles.runs} style={{ "--run-place": longest } as CSSProperties}>
       <div className={styles.runsHead}>
         <span>{title}</span>
         {yours.length > 1 && (
-          <button type="button" className={controlStyles.stopAll} onClick={() => yours.forEach((p) => p.stop())}>
+          <button type="button" className={controlStyles.stopAll} onClick={() => stopYours(runs)}>
             <T>Stop All of Yours</T>
           </button>
         )}
@@ -309,7 +333,7 @@ export function PlacedRuns(props: PlacedRunsProps) {
               <RunRow
                 run={run}
                 now={now}
-                shown={run.here && run.configId !== null && run.configId === shownId}
+                shown={run.key === shownKey}
                 active={i === active}
                 onClose={onClose}
                 onMore={onMore}

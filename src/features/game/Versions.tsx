@@ -5,6 +5,7 @@ import { useTx } from "@/platform/i18n";
 import type { Version } from "@/platform/ipc";
 import { Button } from "@/ui";
 import { clockOf, Tag } from "./parts";
+import { nameOfTask } from "./place";
 import { usePlace } from "./source";
 import styles from "./Game.module.css";
 
@@ -39,12 +40,14 @@ export function VersionsTable() {
   const tx = useTx();
   const versions = newestFirst(usePlace((s) => s.factory?.versions) ?? []);
   const detail = usePlace((s) => s.detail);
+  const factory = usePlace((s) => s.factory);
   const now = versions.find((v) => v.current);
   const from = (v: Version) => {
     if (v.restores !== null) return tx("Restored");
     if (v.task === null) return "";
     const round = v.task === detail?.card.id && detail.candidates.find((c) => c.commit === v.commit)?.round;
-    return round ? tx`#${v.task}, round ${round}` : `#${v.task}`;
+    const name = nameOfTask(v.task, { detail, factory });
+    return round ? tx`${name}, round ${round}` : name;
   };
   const today = new Date(versions[0]?.atMs ?? 0).setHours(0, 0, 0, 0);
   const when = (ms: number) =>

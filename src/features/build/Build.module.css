@@ -202,24 +202,10 @@
 }
 .progress > .unknown {
   inset-inline-end: auto;
-  width: 32%;
-  animation: build-sweep 1.1s linear infinite;
-}
-@keyframes build-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(320%);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .known {
     transition: none;
-  }
-  .progress > .unknown {
-    width: 100%;
-    animation: none;
   }
 }
 .treeHost {

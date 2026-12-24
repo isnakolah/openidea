@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BarButton, Icon, IconButton, ToolbarGroup } from "@/ui";
-import { MotionGroup, mo } from "@/ui/motion";
+import { MotionGroup, mo, Sweep } from "@/ui/motion";
 import { executeAction } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
 import { useTx } from "@/platform/i18n";
@@ -90,7 +90,7 @@ export function BuildTitleItem() {
       {running && (
         <span className={styles.progress} aria-hidden="true">
           {share === null ? (
-            <span className={styles.unknown} />
+            <Sweep className={styles.unknown} />
           ) : (
             <span className={styles.known} style={{ transform: `scaleX(${share})` }} />
           )}
