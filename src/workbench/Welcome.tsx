@@ -1,5 +1,4 @@
-import { useState, type ComponentType } from "react";
-import { create } from "zustand";
+import { useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { shortcutLabel } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
@@ -51,27 +50,24 @@ function WelcomeFallback() {
   );
 }
 
-const useBand = create<{ band?: ComponentType }>(() => ({}));
-
-/** Shows `band` above the welcome content (a feature's own projects and how to start one). */
-export function provideWelcomeBand(band: ComponentType): () => void {
-  useBand.setState({ band });
-  return () => useBand.setState((s) => (s.band === band ? { band: undefined } : s));
-}
-
 /** Shown while no project is open; a feature can replace the content via `provideWelcomeView`. */
 export function Welcome() {
   const Provided = useWorkbenchSlots((s) => s.welcome);
-  const Band = useBand((s) => s.band);
+  const Tools = useWorkbenchSlots((s) => s.welcomeTools);
   return (
     <div className={styles.root}>
-      <TitleBar minimal title="Welcome to OpenIDEA" />
+      <TitleBar
+        minimal
+        title="Welcome to OpenIDEA"
+        tools={
+          Tools && (
+            <ErrorBoundary name="welcome tools" fallback={null}>
+              <Slot component={Tools} />
+            </ErrorBoundary>
+          )
+        }
+      />
       <WindowGroupTabs />
-      {Band && (
-        <ErrorBoundary name="welcome band" fallback={null}>
-          <Slot component={Band} />
-        </ErrorBoundary>
-      )}
       <main className={styles.main}>
         {Provided ? (
           <ErrorBoundary name="welcome view" fallback={<WelcomeFallback />}>

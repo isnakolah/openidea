@@ -77,16 +77,13 @@ test("keeps local and remote projects flat in all recent-project lists without r
   await projectWidget.click();
   const projectPopup = page.getByRole("dialog", { name: "Projects" });
   await expect(projectPopup).toBeVisible();
-  await expect(projectPopup).toContainText("Open Projects");
-  await expect(projectPopup).toContainText("Recent Projects");
+  await expect(projectPopup).toContainText("Other projects");
+  await expect(projectPopup.getByText("open now", { exact: true })).toHaveCount(2);
   await expect(projectPopup).toContainText("dev-mbp1.local");
   await expect(projectPopup.getByText("Local", { exact: true })).toHaveCount(0);
   await expect(projectPopup).toContainText("Ubuntu-24.04");
-  // The two section headers and every project badge share the same left inset.
-  const headers = [
-    projectPopup.getByText("Open Projects", { exact: true }),
-    projectPopup.getByText("Recent Projects", { exact: true }),
-  ];
+  // The section header and every project badge share the same left inset.
+  const headers = [projectPopup.getByText("Other projects", { exact: true })];
   const headerMetrics = await Promise.all(
     headers.map((header) =>
       header.evaluate((el) => {
@@ -96,7 +93,6 @@ test("keeps local and remote projects flat in all recent-project lists without r
       }),
     ),
   );
-  expect(headerMetrics[1]).toEqual(headerMetrics[0]);
   const projectRows = projectPopup.getByRole("option").filter({ hasText: "/git/" });
   await expect(projectRows).toHaveCount(7);
   await expect(projectRows.locator("[data-remote-badge]")).toHaveCount(4);
@@ -109,7 +105,6 @@ test("keeps local and remote projects flat in all recent-project lists without r
   for (const row of rowMetrics) expect(row.x).toBeCloseTo(headerMetrics[0]!.x, 0);
   // Both open projects have no branch metadata and must have identical heights.
   expect(rowMetrics[0]!.height).toBeCloseTo(rowMetrics[1]!.height, 0);
-  await expect(projectPopup.getByRole("separator")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(projectPopup).toBeHidden();
 

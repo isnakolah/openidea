@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import type { OpenProject, RecentProject, RecentProjectGroup } from "@/platform/ipc";
+import type { FactoryProject, OpenProject, RecentProject, RecentProjectGroup } from "@/platform/ipc";
 import { remoteLocation } from "@/platform/remote";
 
 const writeClipboardText = vi.fn(async (_text: string) => {});
@@ -54,8 +54,10 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
 vi.mock("@tauri-apps/api/path", () => ({ homeDir: async () => "/Users/me" }));
 
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { registerActions } from "@/platform/actions";
 import { usePlatform } from "@/platform/platformInfo";
 import { ContextMenuHost, hideContextMenu } from "@/ui";
+import { provideProjectFactories } from "@/workbench/contributions";
 import { ProjectPopup } from "./ProjectPopup";
 
 const project = (name: string, at: number): RecentProject => ({
@@ -88,7 +90,7 @@ describe("ProjectPopup", () => {
       open = [{ name: "tauri", root: "/srv/tauri", current: false, remote: { kind: "ssh", config: "box" } }];
       recent = [...recent, { ...project("tauri", 2), path: "ssh://box/srv/tauri" }];
       await act(async () => refreshPhoneProjects?.());
-      await screen.findByText("Open Projects");
+      await screen.findByText("Other projects");
       expect(screen.getAllByText("tauri")).toHaveLength(1);
       const user = userEvent.setup();
       const list = screen.getByRole("listbox");
@@ -96,10 +98,10 @@ describe("ProjectPopup", () => {
       await user.tab();
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close Project" }));
       await user.tab({ shift: true });
-      expect(document.activeElement).toBe(list);
+      expect(document.activeElement).toBe(screen.getByRole("textbox"));
       open = [];
       await act(async () => refreshPhoneProjects?.());
-      expect(screen.queryByText("Open Projects")).toBeNull();
+      expect(screen.queryByText("open now")).toBeNull();
       fireEvent.click(await screen.findByText("tauri"));
       expect(openRecent).toHaveBeenCalledWith(recent[1], null);
     } finally {
@@ -108,7 +110,7 @@ describe("ProjectPopup", () => {
     }
   });
 
-  it("lists remote windows under Open Projects, not again under Recent Projects", async () => {
+  it("lists the open windows first, each once", async () => {
     open = [
       { name: "FastAPIProject", root: "/root/projetos/FastAPIProject", current: true, remote: wsl },
       { name: "datahub-front", root: "/root/projetos/datahub-front", current: false, remote: wsl },
@@ -130,12 +132,12 @@ describe("ProjectPopup", () => {
         <ProjectPopup anchor={anchor} onClose={() => {}} />
       </>,
     );
-    await screen.findByText("Open Projects");
+    await screen.findByText("Other projects");
     const list = screen.getByRole("listbox");
     const text = list.textContent ?? "";
-    expect(text.indexOf("Open Projects")).toBeLessThan(text.indexOf("FastAPIProject"));
-    expect(text.indexOf("datahub-front")).toBeLessThan(text.indexOf("Recent Projects"));
-    expect(text.indexOf("Recent Projects")).toBeLessThan(text.indexOf("other"));
+    expect(within(list).getAllByText("open now")).toHaveLength(2);
+    expect(text.indexOf("FastAPIProject")).toBeLessThan(text.indexOf("datahub-front"));
+    expect(text.indexOf("datahub-front")).toBeLessThan(text.indexOf(":/root/projetos/other"));
     expect(within(list).getAllByText("FastAPIProject")).toHaveLength(1);
     const remoteRow = within(list).getByText("FastAPIProject").closest('[role="option"]')!;
     expect(remoteRow.querySelector("[data-remote-badge]")).not.toBeNull();
@@ -156,7 +158,7 @@ describe("ProjectPopup", () => {
         <ProjectPopup anchor={anchor} onClose={() => {}} />
       </>,
     );
-    await screen.findByText("Open Projects");
+    await screen.findByText("Other projects");
     const rows = screen.getAllByRole("option").filter((r) => r.textContent?.includes("same-name"));
     expect(rows).toHaveLength(2);
     expect(rows[0]!.querySelector("[data-remote-badge]")).not.toBeNull();
@@ -178,13 +180,13 @@ describe("ProjectPopup", () => {
         <ProjectPopup anchor={anchor} onClose={() => {}} />
       </>,
     );
-    await screen.findByText("Open Projects");
-    await screen.findByText("Recent Projects");
+    await screen.findByText("Other projects");
+    await screen.findByText("Other projects");
     const text = screen.getByRole("listbox").textContent ?? "";
-    const order = ["Recent Projects", "example-web", "loose", "example-api"];
+    const order = ["current", "example-web", "loose", "example-api"];
     expect(order.map((t) => text.indexOf(t))).toEqual([...order.map((t) => text.indexOf(t))].sort((a, b) => a - b));
     expect(order.every((t) => text.includes(t))).toBe(true);
-    // The open project stays under Open Projects only.
+    // The open project stays once, first.
     expect(within(screen.getByRole("listbox")).getAllByText("current")).toHaveLength(1);
     expect(text).not.toContain("Frontend");
     expect(text).not.toContain("Backend");
@@ -201,7 +203,7 @@ describe("ProjectPopup", () => {
         <ProjectPopup anchor={anchor} onClose={() => {}} />
       </>,
     );
-    await screen.findByText("Recent Projects");
+    await screen.findByText("Other projects");
     const row = within(screen.getByRole("listbox")).getByText("example-web").closest('[role="option"]')!;
     const exampleWeb = expect.objectContaining({ path: "/w/example-web" });
     fireEvent.click(row, { shiftKey: true });
@@ -226,7 +228,7 @@ describe("ProjectPopup", () => {
         <ProjectPopup anchor={anchor} onClose={() => {}} />
       </>,
     );
-    await screen.findByText("Recent Projects");
+    await screen.findByText("Other projects");
     const list = screen.getByRole("listbox");
     fireEvent.mouseMove(within(list).getByText("example-web").closest('[role="option"]')!);
     const exampleWeb = expect.objectContaining({ path: "/w/example-web" });
@@ -257,12 +259,11 @@ describe("ProjectPopup", () => {
         <ProjectPopup anchor={anchor} onClose={() => {}} />
       </>,
     );
-    await screen.findByText("Recent Projects");
+    await screen.findByText("Other projects");
     const list = screen.getByRole("listbox");
     const text = list.textContent ?? "";
     const order = [
-      "Open Projects",
-      "Recent Projects",
+      "~/git/openidea_all",
       "devbox:/srv/openidea_all",
       "~/git/gocommon",
       "mbp:/Users/dev/gocommon",
@@ -285,6 +286,60 @@ describe("ProjectPopup", () => {
     }
   });
 
+  it("has the other ways to a project as buttons, and hands a typed address to Clone", async () => {
+    open = [];
+    recent = [project("orders", 1)];
+    groups = [];
+    const ran: unknown[] = [];
+    const ids = ["file.newProject", "file.openProject", "vcs.clone", "remote.connect"];
+    const dispose = registerActions(ids.map((id) => ({ id, title: id, run: (c) => void ran.push([id, c.arg]) })));
+    const onClose = vi.fn();
+    const anchor = createRef<HTMLButtonElement>();
+    render(
+      <>
+        <button ref={anchor} />
+        <ProjectPopup anchor={anchor} onClose={onClose} />
+      </>,
+    );
+    try {
+      await screen.findByText("orders");
+      const bar = within(screen.getByRole("group", { name: "Project actions" }));
+      const names = ["New Project…", "Open…", "Clone Repository…", "Remote Development…"];
+      expect(bar.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(names);
+      for (const name of names) fireEvent.click(bar.getByRole("button", { name }));
+      expect(ran).toEqual(ids.map((id) => [id, undefined]));
+      expect(onClose).toHaveBeenCalledTimes(4);
+      const field = screen.getByRole("textbox");
+      fireEvent.change(field, { target: { value: "git@example.test:orders/api.git" } });
+      fireEvent.keyDown(field, { key: "Enter" });
+      expect(ran.at(-1)).toEqual(["vcs.clone", "git@example.test:orders/api.git"]);
+    } finally {
+      act(() => dispose());
+    }
+  });
+
+  it("says what the factory of a listed project does", async () => {
+    open = [];
+    recent = [project("orders", 2), project("notes", 1)];
+    groups = [];
+    const orders = { root: "/w/orders", title: "orders", paused: false, running: 2, needsYou: 1 } as FactoryProject;
+    const dispose = provideProjectFactories({ list: async () => [orders], answers: () => [], stateWord: () => "" });
+    const anchor = createRef<HTMLButtonElement>();
+    render(
+      <>
+        <button ref={anchor} />
+        <ProjectPopup anchor={anchor} onClose={() => {}} />
+      </>,
+    );
+    try {
+      const section = await screen.findByRole("group", { name: "In the factory" });
+      expect(within(section).getByRole("option").textContent).toContain("1 needs you, 2 at work");
+      expect(within(screen.getByRole("group", { name: "Other projects" })).getByText("notes")).toBeTruthy();
+    } finally {
+      act(() => dispose());
+    }
+  });
+
   it("gives an open project's menu its folder actions, colour and icon", async () => {
     open = [{ name: "acme", root: "/w/acme", current: true, remote: null }];
     recent = [];
@@ -300,7 +355,7 @@ describe("ProjectPopup", () => {
       </>,
     );
     try {
-      await screen.findByText("Open Projects");
+      await screen.findByText("Other projects");
       const row = within(screen.getByRole("listbox")).getByText("acme").closest('[role="option"]')!;
       fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
       const menu = await screen.findByRole("menu");
@@ -335,7 +390,7 @@ describe("ProjectPopup", () => {
       </>,
     );
     try {
-      await screen.findByText("Open Projects");
+      await screen.findByText("Other projects");
       const row = within(screen.getByRole("listbox")).getByText("remote").closest('[role="option"]')!;
       fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
       const menu = await screen.findByRole("menu");

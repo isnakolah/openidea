@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { RecentProject } from "@/bindings";
 import { registerActions } from "@/platform/actions";
-import { groupMenu } from "./RecentList";
+import { groupMenu } from "./projectMenu";
 import { useRecent } from "./recent";
 
 const project = (path: string, missing = false) => ({ path, name: path.slice(1), missing }) as RecentProject;
