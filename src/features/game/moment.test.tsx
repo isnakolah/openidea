@@ -84,3 +84,18 @@ it("keeps the picture of an earlier moment, and never asks the present about it"
   expect(await pinHere()).toMatchObject({ target: null, still: "digest-60", momentMs: 1000 });
   expect(asked("pick")).toEqual([]);
 });
+
+it("says which moment it goes back to when that is an earlier one", async () => {
+  const back = () => screen.getByRole("button", { name: "Go Back to Here" });
+  // 0:05, where the last state is from 0:04.
+  answers.flight = { ...(answers.flight as object), now: 330 };
+  act(() => useGame.setState({ paused: false }));
+  await act(async () => useGame.setState({ paused: true }));
+  await press("End");
+  await press("ArrowLeft");
+  expect(screen.getByText("Kept at 0:04")).toBeVisible();
+  expect(back()).toBeEnabled();
+  // oxlint-disable-next-line no-await-in-loop -- each press goes on from the last one
+  for (let i = 0; i < 4; i++) await press("ArrowLeft");
+  expect(screen.queryByText(/^Kept at/)).toBeNull();
+});
