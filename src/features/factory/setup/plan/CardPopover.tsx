@@ -56,7 +56,15 @@ export function CardPopover({ setup, card, anchor, onClose }: CardPopoverProps) 
   const fixed = !isUnaccepted(setup) || isFinished(found);
   const others = isOthers(found);
   const why = sentence(worded((isTeams(found) && reason) || lineOf(found)));
-  const say = others && !found.work?.asksReview ? `${why} ${tx("The team leaves it alone.")}` : why;
+  // What handing it over does to the branch is said before it is done.
+  const canGoOn = !fixed && !isTeams(found) && !others && found.work?.kind === "branch" && !!found.work.branch;
+  const more =
+    others && !found.work?.asksReview
+      ? tx("The team leaves it alone.")
+      : canGoOn
+        ? tx("If you hand it over, the team goes on in a copy and your branch stays as it is.")
+        : null;
+  const say = more ? `${why} ${more}` : why;
   const rows = evidence.map((row, i) => evidenceRow(found, row, i === 0, fixed, tx("Not part of this")));
   // The card is still there for the focus to go back to.
   const and = (run: () => unknown) => () => {
