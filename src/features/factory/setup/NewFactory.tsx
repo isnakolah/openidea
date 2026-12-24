@@ -1,23 +1,38 @@
 /** "New Factory Project": one sentence, then the Lead's few questions, each already answered. */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { choosePath } from "@/platform/choosePath";
 import { useTx } from "@/platform/i18n";
 import type { FactoryHost, FactoryKind, Setup } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { Button, Dialog, Icon, Input, SegmentedControl, Select, Spinner, T, type DialogButton } from "@/ui";
+import { useRemote } from "@/platform/remote";
+import {
+  Button,
+  Dialog,
+  Icon,
+  IconButton,
+  Input,
+  SegmentedControl,
+  Select,
+  Spinner,
+  T,
+  tooltipAttrs,
+  type DialogButton,
+} from "@/ui";
 import { factoryClient } from "../client";
 import { day, dollars } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { Avatar } from "../shared/ui";
 import {
+  changeForm,
+  checkName,
+  chooseLocation,
   closeNewProject,
   connectServer,
-  continueWish,
+  createProject,
   locationError,
   nameError,
-  openProject,
-  suggestName,
+  shownName,
   useNewProject,
 } from "./newProject";
 import { roleLine } from "./Review";
@@ -30,11 +45,14 @@ export function NewFactoryOverlay() {
 }
 
 const LEAD_DECIDES = "";
+/** The typing stops for so long before the host is asked whether the folder is there. */
+const LOOK_AFTER_MS = 250;
 
 function NewFactory() {
   const form = useNewProject();
-  const { setup, busy, error } = useSetup();
-  const review = isUnaccepted(setup) && setup.idea !== null ? setup : null;
+  const { setup, busy: asking, error } = useSetup();
+  // While a project is being made, the window may still show the one before it.
+  const review = isUnaccepted(setup) && setup.idea !== null && !form.busy && !form.failed && !form.made ? setup : null;
   const [kinds, setKinds] = useState<FactoryKind[]>([]);
   const [hosts, setHosts] = useState<FactoryHost[]>([]);
   useEffect(() => {
@@ -49,56 +67,44 @@ function NewFactory() {
 
   const idea = form.idea.trim();
   const again = review !== null && idea !== review.idea;
-  // The folder is open, but the Lead could not be asked yet.
-  const waiting = !review && error !== null;
-  const name = form.name || suggestName(idea);
-  const here = form.server === null && !review && !waiting;
-  // Said only once there is a sentence: an empty form is not a mistake.
-  const wrong = here && idea ? (nameError(name) ?? locationError(form.location)) : null;
+  const working = form.busy !== null;
+  const noFolder = locationError(form.location) !== null || (form.name !== null && nameError(form.name) !== null);
 
   const main: DialogButton = review
     ? {
         label: "Review and start",
         role: "default",
-        disabled: busy || review.reading || again,
+        disabled: asking || review.reading || again,
         onClick: () => {
           closeNewProject();
           void executeAction("factory.setup.open");
         },
       }
-    : waiting
-      ? { label: "Try Again", role: "default", disabled: busy, onClick: () => void continueWish() }
-      : form.server !== null
-        ? { label: "Connect…", role: "default", disabled: !idea, onClick: () => void connectServer() }
-        : {
-            label: "Continue",
-            role: "default",
-            disabled: !idea || form.busy || wrong !== null,
-            onClick: () => void openProject(),
-          };
-  const problem = form.error ?? wrong ?? (review || waiting ? error : null);
+    : form.server !== null
+      ? { label: "Connect…", role: "default", disabled: !idea, onClick: () => void connectServer() }
+      : {
+          id: "create",
+          label: working ? "Creating…" : form.failed ? "Try Again" : "Create",
+          role: "default",
+          busy: working,
+          // A project that is open already needs no folder any more.
+          disabled: !idea || (!working && form.failed !== "start" && noFolder),
+          onClick: () => void createProject(),
+        };
+  const problem = review ? error : form.problem?.field ? null : form.problem?.text;
   return (
     <Dialog
       open
       title="New Factory Project"
-      width={review ? 920 : 680}
+      width={review ? 920 : 520}
+      className={styles.newProject}
       onClose={closeNewProject}
       primaryEnter
       buttons={[{ label: "Cancel", role: "cancel" }, main]}
       footerStart={
-        problem ? (
-          <span className={styles.error} role="alert">
-            {problem}
-          </span>
-        ) : (
+        review && (
           <span className={styles.muted}>
-            {review ? (
-              <T>Next is one review of the whole plan. Nothing is written until you accept it.</T>
-            ) : form.server !== null ? (
-              <T>Open an empty folder there. Your sentence is kept until then.</T>
-            ) : (
-              <T>An empty folder is made now. Nothing is written into it until you accept the review.</T>
-            )}
+            <T>Next is one review of the whole plan. Nothing is written until you accept it.</T>
           </span>
         )
       }
@@ -115,13 +121,14 @@ function NewFactory() {
               className={styles.idea}
               rows={3}
               value={form.idea}
-              onChange={(e) => useNewProject.setState({ idea: e.target.value })}
+              readOnly={working}
+              onChange={(e) => changeForm({ idea: e.target.value })}
             />
             {again && (
               <div className={styles.answers}>
                 <Button
                   size="small"
-                  disabled={busy || !idea}
+                  disabled={asking || !idea}
                   onClick={() => void startSetup({ idea, kind: review.kind.id, sources: null, host: null })}
                 >
                   Ask the Lead Again
@@ -132,7 +139,13 @@ function NewFactory() {
               </div>
             )}
           </div>
-          {review ? <Questions setup={review} /> : <Where hosts={hosts} kinds={kinds} name={name} />}
+          {review ? <Questions setup={review} /> : <Where hosts={hosts} kinds={kinds} />}
+          {problem && (
+            <div className={styles.problem} role="alert">
+              <Icon name="error" size={16} />
+              <span>{problem}</span>
+            </div>
+          )}
         </div>
         {review && <Assumes setup={review} kinds={kinds} />}
       </div>
@@ -140,18 +153,12 @@ function NewFactory() {
   );
 }
 
-function Where({ hosts, kinds, name }: { hosts: FactoryHost[]; kinds: FactoryKind[]; name: string }) {
-  const tx = useTx();
+function Where({ hosts, kinds }: { hosts: FactoryHost[]; kinds: FactoryKind[] }) {
   const form = useNewProject();
-  const servers = hosts.filter((h) => h.kind === "server");
-  const browse = async () => {
-    const location = await choosePath({
-      directory: true,
-      title: tx("Project Location"),
-      defaultPath: form.location || undefined,
-    });
-    if (location) useNewProject.setState({ location });
-  };
+  const working = form.busy !== null;
+  // A window on a server makes the project there.
+  const remote = useRemote((s) => s.session !== null);
+  const servers = remote ? [] : hosts.filter((h) => h.kind === "server");
   return (
     <>
       <div className={styles.field}>
@@ -161,16 +168,17 @@ function Where({ hosts, kinds, name }: { hosts: FactoryHost[]; kinds: FactoryKin
         <div>
           <Select
             aria-label="What kind of software is it?"
+            disabled={working}
             value={form.kind ?? LEAD_DECIDES}
             options={[
               { value: LEAD_DECIDES, label: "Let the Lead decide" },
               ...kinds.map((k) => ({ value: k.id, label: k.title })),
             ]}
-            onChange={(kind) => useNewProject.setState({ kind: kind || null })}
+            onChange={(kind) => changeForm({ kind: kind || null })}
           />
         </div>
       </div>
-      {servers.length > 0 && (
+      {servers.length > 0 && !form.made && (
         <div className={styles.field}>
           <b>
             <T>Where should it run?</T>
@@ -178,46 +186,156 @@ function Where({ hosts, kinds, name }: { hosts: FactoryHost[]; kinds: FactoryKin
           <div className={styles.answers}>
             <SegmentedControl
               aria-label="Where should it run?"
+              disabled={working}
               value={form.server ?? ""}
               options={[
                 { value: "", label: "This computer" },
                 ...servers.map((h) => ({ value: h.name, label: h.name })),
               ]}
-              onChange={(server) => useNewProject.setState({ server: server || null })}
+              onChange={(server) => changeForm({ server: server || null })}
             />
             <span className={styles.muted}>
               {form.server === null ? (
                 <T>Works only while this computer is awake.</T>
               ) : (
-                <T>Work goes on while this computer sleeps.</T>
+                <T>Open an empty folder there. Your sentence is kept until then.</T>
               )}
             </span>
           </div>
         </div>
       )}
-      {form.server === null && (
-        <div className={styles.field}>
-          <b>
-            <T>Folder</T>
-          </b>
-          <div className={styles.folder}>
-            <Input
-              aria-label="Name"
-              value={form.name || name}
-              onChange={(e) => useNewProject.setState({ name: e.target.value })}
-            />
-            <Input
-              aria-label="Location"
-              mono
-              value={form.location}
-              placeholder={tx("Choose where the folder goes")}
-              onChange={(e) => useNewProject.setState({ location: e.target.value })}
-            />
-            <Button onClick={() => void browse()}>Browse…</Button>
-          </div>
-        </div>
-      )}
+      {form.server === null && form.failed !== "start" && form.busy !== "start" && <Folder />}
     </>
+  );
+}
+
+/** Where the folder goes, in one line; the name follows the sentence until the person writes another. */
+function Folder() {
+  const tx = useTx();
+  const form = useNewProject();
+  const { busy, problem } = form;
+  /** Once it is ready to be opened, it stays where it is. */
+  const settled = busy !== null || form.failed === "open";
+  const location = form.location.trim();
+  const name = shownName(form);
+  const [renaming, setRenaming] = useState(false);
+  /** The name when the field was opened, for Escape. */
+  const before = useRef<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const pencil = useRef<HTMLButtonElement>(null);
+  const toPencil = useRef(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => void checkName(), LOOK_AFTER_MS);
+    return () => clearTimeout(timer);
+    // `name` is what the sentence, the kind or the person makes of it.
+  }, [name, location]);
+
+  const wrongName = form.name === null ? null : nameError(form.name);
+  const said = wrongName ?? (problem?.field ? problem.text : null);
+  const inField = renaming || wrongName !== null || problem?.field === "name";
+  // Only when making the folder was refused: a look while typing takes no focus.
+  const wasBusy = useRef(busy);
+  useEffect(() => {
+    if (wasBusy.current && !busy && problem?.field === "name") field.current?.focus();
+    wasBusy.current = busy;
+  }, [busy, problem]);
+  useEffect(() => {
+    if (renaming) field.current?.select();
+    else if (toPencil.current) pencil.current?.focus();
+    toPencil.current = false;
+  }, [renaming]);
+
+  const browse = async () => {
+    const chosen = await choosePath({
+      directory: true,
+      title: tx("Project Location"),
+      defaultPath: location || undefined,
+    });
+    if (chosen) chooseLocation(chosen);
+  };
+  const separator = location.includes("\\") && !location.includes("/") ? "\\" : "/";
+  const parent = location.replace(/[/\\]+$/, "");
+  const at = Math.max(parent.lastIndexOf("/"), parent.lastIndexOf("\\"));
+  const server = useRemote((s) => (s.session ? `${s.session.host}:` : ""));
+  const path = `${server}${parent}${separator}${name}`;
+  return (
+    <div className={styles.field}>
+      <b>
+        <T>Folder</T>
+      </b>
+      <div className={styles.place}>
+        {!location ? (
+          <span className={styles.path}>
+            <T>Choose where the folder goes</T>
+          </span>
+        ) : (
+          <span className={styles.path} {...tooltipAttrs(path, undefined, true)}>
+            <span>
+              {server}
+              {parent.slice(0, at)}
+            </span>
+            <span>
+              {parent.slice(at)}
+              {separator}
+              {!inField && name}
+            </span>
+          </span>
+        )}
+        {inField ? (
+          <Input
+            ref={field}
+            autoFocus={renaming}
+            aria-label="Folder name"
+            className={styles.name}
+            maxLength={100}
+            invalid={said !== null}
+            readOnly={settled}
+            value={form.name ?? name}
+            onChange={(e) => changeForm({ name: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape" || !renaming) return;
+              e.preventDefault();
+              e.stopPropagation();
+              changeForm({ name: before.current });
+              toPencil.current = true;
+              setRenaming(false);
+            }}
+            onBlur={() => {
+              // Left empty, the name follows the sentence again.
+              if (form.name !== null && !form.name.trim()) changeForm({ name: null });
+              setRenaming(false);
+            }}
+          />
+        ) : (
+          location && (
+            <IconButton
+              ref={pencil}
+              icon="edit"
+              title="Rename"
+              size="small"
+              disabled={settled}
+              onClick={() => {
+                before.current = form.name;
+                setRenaming(true);
+              }}
+            />
+          )
+        )}
+        <IconButton
+          icon="folder-open"
+          title="Choose Folder…"
+          size="small"
+          disabled={settled}
+          onClick={() => void browse()}
+        />
+      </div>
+      {said && (
+        <span className={styles.wrong} role="alert">
+          {said}
+        </span>
+      )}
+    </div>
   );
 }
 
