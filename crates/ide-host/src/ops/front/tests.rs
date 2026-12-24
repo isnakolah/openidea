@@ -56,12 +56,8 @@ impl Place {
 }
 
 fn question(id: &str, asked_ms: f64) -> Decision {
-    let option = |id: &str, label: &str| DecisionOption {
-        id: id.into(),
-        label: label.into(),
-        detail: None,
-        recommended: false,
-    };
+    let option =
+        |id: &str, label: &str| DecisionOption { id: id.into(), label: label.into(), detail: None, recommended: false };
     Decision {
         id: id.into(),
         kind: DecisionKind::Choice,
@@ -113,8 +109,18 @@ async fn the_files_of_the_session_come_back_when_they_are_still_there() {
     for n in 1..=7 {
         p.write(&format!("src/{n}.ts"), "");
     }
-    let named =
-        ["src/3.ts", "src/gone.ts", "src/3.ts", "../host", "src", "src/1.ts", "src/2.ts", "src/4.ts", "src/5.ts", "src/6.ts"];
+    let named = [
+        "src/3.ts",
+        "src/gone.ts",
+        "src/3.ts",
+        "../host",
+        "src",
+        "src/1.ts",
+        "src/2.ts",
+        "src/4.ts",
+        "src/5.ts",
+        "src/6.ts",
+    ];
     let front = p.front(&named).await;
     let files: Vec<&str> = front.files.iter().map(|f| f.rel_path.as_str()).collect();
     assert_eq!(files, ["src/3.ts", "src/1.ts", "src/2.ts", "src/4.ts", "src/5.ts"]);

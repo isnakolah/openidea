@@ -160,7 +160,11 @@ pub struct FrontProblem {
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ProjectFactoryAct {
     /// As `FactoryAction::Decide`, without words.
-    Decide { decision: String, revision: u32, option: String },
+    Decide {
+        decision: String,
+        revision: u32,
+        option: String,
+    },
     Resume,
 }
 
@@ -184,11 +188,7 @@ pub async fn project_front(
 /// recorded as from the project's own ([`super::factory::factory_act`]). The project has to be
 /// trusted. Answers with the factory as it is then.
 #[command(trust = outside_restricted)]
-pub async fn project_factory_act(
-    host: &Arc<Host>,
-    path: PathBuf,
-    act: ProjectFactoryAct,
-) -> IdeResult<FrontFactory> {
+pub async fn project_factory_act(host: &Arc<Host>, path: PathBuf, act: ProjectFactoryAct) -> IdeResult<FrontFactory> {
     let at = path.clone();
     let cancel = CancellationToken::new();
     let home = move |_: &CancellationToken| folder(&at).map(|root| crate::factory::main_checkout(&root));
@@ -198,9 +198,8 @@ pub async fn project_factory_act(
         ProjectFactoryAct::Resume => FactoryAction::Resume,
         ProjectFactoryAct::Decide { decision, revision, option } => {
             let (id, chosen) = (decision.clone(), option.clone());
-            let refused = factory
-                .read(move |s| s.decisions.iter().any(|d| d.id == id && needs_window(d, &chosen)))
-                .await?;
+            let refused =
+                factory.read(move |s| s.decisions.iter().any(|d| d.id == id && needs_window(d, &chosen))).await?;
             if refused {
                 return Err(IdeError::invalid("Open the project to give this answer"));
             }
@@ -359,12 +358,7 @@ fn folder(path: &Path) -> IdeResult<PathBuf> {
 }
 
 /// `open` without what is gone or not in the project. Looks at the named files only.
-fn still_there(
-    path: &Path,
-    root: &Path,
-    open: &[PathBuf],
-    cancel: &CancellationToken,
-) -> IdeResult<Vec<FrontFile>> {
+fn still_there(path: &Path, root: &Path, open: &[PathBuf], cancel: &CancellationToken) -> IdeResult<Vec<FrontFile>> {
     let mut files: Vec<FrontFile> = Vec::new();
     for file in open.iter().take(NAMED) {
         if cancel.is_cancelled() {
@@ -472,11 +466,7 @@ fn name_of(card: &TaskCard) -> String {
     };
     let jira = || card.external.as_ref().filter(|e| e.provider.eq_ignore_ascii_case("jira")).map(|e| e.label.clone());
     let mirrored = card.mirror.as_ref().map(|m| m.key.clone());
-    mirrored
-        .or_else(|| card.ticket.clone())
-        .or_else(jira)
-        .or_else(own)
-        .unwrap_or_else(|| format!("#{}", card.id))
+    mirrored.or_else(|| card.ticket.clone()).or_else(jira).or_else(own).unwrap_or_else(|| format!("#{}", card.id))
 }
 
 fn factory_front(s: &State) -> FrontFactory {
@@ -503,12 +493,8 @@ fn factory_front(s: &State) -> FrontFactory {
             .then(x.since_ms.total_cmp(&y.since_ms))
             .then(x.id.cmp(&y.id))
     });
-    let task = |card: &TaskCard| FrontTask {
-        id: card.id,
-        name: name_of(card),
-        title: card.title.clone(),
-        state: card.state,
-    };
+    let task =
+        |card: &TaskCard| FrontTask { id: card.id, name: name_of(card), title: card.title.clone(), state: card.state };
     let ended = |since: f64| {
         s.tasks.values().filter(|t| !t.is_mirror() && t.ended_ms().is_some_and(|at| at > since)).count() as u32
     };

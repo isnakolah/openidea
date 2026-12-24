@@ -492,11 +492,8 @@ impl Step<'_> {
         let env = self.env.map(str::to_owned);
         let (env_file, env_dir, env_mount) = self.env_from();
         let env_vars = blocking(move || {
-            let search = EnvSearch {
-                project_root: Some(&root),
-                mount_root: env_mount.as_deref(),
-                env_dir: env_dir.as_deref(),
-            };
+            let search =
+                EnvSearch { project_root: Some(&root), mount_root: env_mount.as_deref(), env_dir: env_dir.as_deref() };
             Ok(Environments::load_for(env_file.as_deref(), search)?.variables(env.as_deref()))
         })
         .await
