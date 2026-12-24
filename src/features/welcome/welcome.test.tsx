@@ -1,3 +1,5 @@
+import { registerProjectKind } from "@/workbench/contributions";
+import { PaneForm, usePaneFrame, usePaneHost } from "@/workbench/newProject/Pane";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { RecentProject, RemoteTarget, Settings } from "@/platform/ipc";
@@ -352,6 +354,39 @@ describe("Welcome › Projects", () => {
       expect(screen.getAllByRole("option")).toHaveLength(3);
     } finally {
       act(() => dispose());
+    }
+  });
+
+  it("shows the form of New Project beside the list, filled with what is typed; Enter presses its button", async () => {
+    const went = vi.fn();
+    function Form() {
+      const { text, heading } = usePaneHost();
+      usePaneFrame({ note: "Next", buttons: [{ label: "Go", role: "default", onClick: () => went(text) }, { label: "Cancel", role: "cancel" }] });
+      return <PaneForm title="Own title">{`${heading?.title}: ${text}`}</PaneForm>;
+    }
+    const run = vi.fn();
+    const disposers = [
+      registerActions(["vcs.clone", "factory.setup.new"].map((id) => ({ id, title: id, run }))),
+      ...["factory", "repository.url"].map((id, order) =>
+        registerProjectKind({ id, group: "", label: id, icon: "branch", order, component: Form }),
+      ),
+    ];
+    try {
+      await renderWelcome();
+      const field = screen.getByLabelText(FIELD);
+      const details = within(screen.getByRole("region", { name: "Details" }));
+      fireEvent.change(field, { target: { value: "https://example.test/orders/api.git" } });
+      expect(details.getByText("Clone Repository: https://example.test/orders/api.git")).toBeTruthy();
+      expect(details.getByRole("heading", { name: "Clone Repository" })).toBeTruthy();
+      // There is nothing to cancel on a page.
+      expect(details.queryByRole("button", { name: "Cancel" })).toBeNull();
+      fireEvent.change(field, { target: { value: "A page that lists open orders" } });
+      expect(details.getByText("New Factory Project: A page that lists open orders")).toBeTruthy();
+      fireEvent.keyDown(field, { key: "Enter" });
+      expect(went).toHaveBeenCalledExactlyOnceWith("A page that lists open orders");
+      expect(run).not.toHaveBeenCalled();
+    } finally {
+      act(() => disposers.forEach((off) => off()));
     }
   });
 
