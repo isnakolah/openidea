@@ -420,11 +420,17 @@ function KeptNote() {
   const gone = useMemo(() => [...(kept?.missing ?? []), ...(kept?.lost ?? [])], [kept]);
   if (!kept) return null;
   const names = gone.slice(0, 4).join(", ");
+  const some = (list: string[]) => list.slice(0, 4).join(", ") + (list.length > 4 ? "…" : "");
+  const { replaced = [], unseen = [] } = kept;
   return (
     <div className={styles.kept} role="status">
       <span>
         {tx("The game goes on where it was. Timers in code, tweens, sounds and random numbers start again.")}
         {gone.length > 0 && ` ${gone.length > 4 ? tx`Not kept: ${names} and more` : tx`Not kept: ${names}`}`}
+        {replaced.length > 0 &&
+          ` ${tx`Changed in this version and by playing, so this version counts: ${some(replaced)}.`}`}
+        {unseen.length > 0 &&
+          ` ${tx`Changed in this version, but gone in this play: ${some(unseen)}. Stop the game and run it again to see it.`}`}
       </span>
       <IconButton size="small" icon="close" title={tx("Close")} onClick={() => useGame.setState({ kept: null })} />
     </div>

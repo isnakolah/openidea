@@ -36,6 +36,22 @@ var birth_counts := {}
 var gone := {}
 var csharp_names := {}
 
+## The nodes the scene and the autoloads began with, by key, each with its values from before the
+## first tick, or `null` past MAX_NODES. What differs from them later is play's doing.
+var start := {}
+## The scene root `start` was read with, and its key.
+var begun := 0
+var begun_key := ""
+## The autoloads' values from just before a scene was loaded.
+var before_scene := {}
+## The scene the run opened by itself.
+var first_scene := ""
+## Scenes the game made nodes from, as they were then: the files may have changed since.
+var packed := {}
+## Seeds the scene that runs, so that the next version begins with the same random numbers.
+var scene_seed := 0
+var next_seed = null
+
 var inputs: Array = []
 var held := {}
 var plan := {}
@@ -64,6 +80,9 @@ func _initialize() -> void:
 	EngineDebugger.register_message_capture(NAME, _capture)
 	node_added.connect(_node_added)
 	node_removed.connect(_node_removed)
+	# Both come before the nodes' own processing.
+	process_frame.connect(_begin)
+	physics_frame.connect(_begin)
 	helper = Helper.new()
 	helper.name = "OpenIDEA"
 	helper.bridge = self
@@ -73,7 +92,8 @@ func _initialize() -> void:
 	scene_path = options.get("scene", "")
 	if scene_path == "":
 		scene_path = str(ProjectSettings.get_setting("application/run/main_scene", ""))
-	_start_scene(options.get("seed"))
+	first_scene = scene_path
+	_start_scene(options.get("seed", randi() if _keeps() else null))
 	var given := (get_script() as Script).resource_path.get_base_dir().path_join("play.json")
 	if FileAccess.file_exists(given):
 		var play: Dictionary = _given(JSON.parse_string(FileAccess.get_file_as_string(given)))
@@ -169,7 +189,8 @@ func _call(method: String, args: Dictionary):
 		"scene": return await _open_scene(args)
 		"record": return _record(args)
 		"inputs": return inputs.filter(func(i): return i.at >= args.get("from", 0))
-		"moment": return _state()
+		"moment": return _moment()
+		"begin": return await _begin_from(args)
 		"restore": return await _restore(args)
 		"flight": return _flight()
 		"flightFrame": return _flight_frame(args)
@@ -535,14 +556,12 @@ func _time(args: Dictionary) -> Dictionary:
 
 
 func _start_scene(with_seed) -> void:
-	births.clear()
-	birth_counts.clear()
-	gone.clear()
 	inputs.clear()
 	flight.clear()
 	moments.clear()
 	ticks = 0
 	paused = false
+	next_seed = with_seed
 	if with_seed != null:
 		seed(int(with_seed))
 	if scene_path != "":
@@ -869,6 +888,14 @@ func _node_added(node: Node) -> void:
 		births[node.get_instance_id()] = "%s:%d" % [kind, birth_counts[kind]]
 	else:
 		births[node.get_instance_id()] = above + "/" + name
+	# It may come back under its name.
+	gone.erase(_key(node))
+	if not _keeps():
+		return
+	if parent == root and (current_scene == null or current_scene == node) and not _is_autoload(node):
+		_scene_added()
+	elif node.scene_file_path != "" and _has_begun() and not packed.has(node.scene_file_path) and ResourceLoader.exists(node.scene_file_path):
+		packed[node.scene_file_path] = load(node.scene_file_path)
 
 
 func _node_removed(node: Node) -> void:
@@ -898,59 +925,291 @@ func _plain(value) -> bool:
 	return true
 
 
-## What can be put back: places, speeds, timers, animations, words and the scripts' own values.
+## The values of a node that can be put back: its place, speed, timer, animation, words and its
+## script's own. `parts` has the place in parts, so that a turn does not count as a move.
+func _values(node: Node, parts: bool, lost: Dictionary) -> Dictionary:
+	var values := {}
+	if node is Node3D:
+		if parts:
+			values["position"] = node.position
+			# Read from one matrix, they differ a little after every turn.
+			values["quaternion"] = _rounded(node.quaternion)
+			values["scale"] = node.scale.snapped(Vector3.ONE * 1e-4)
+		else:
+			values["transform"] = node.transform
+		values["visible"] = node.visible
+	elif node is Node2D:
+		if parts:
+			values["position"] = node.position
+			values["rotation"] = snappedf(node.rotation, 1e-5)
+			values["scale"] = node.scale.snapped(Vector2.ONE * 1e-4)
+			values["skew"] = snappedf(node.skew, 1e-5)
+		else:
+			values["transform"] = node.transform
+		values["visible"] = node.visible
+	elif node is Control:
+		values["visible"] = node.visible
+		if "text" in node:
+			values["text"] = node.text
+	if node is CharacterBody3D or node is CharacterBody2D:
+		values["velocity"] = node.velocity
+	elif node is RigidBody3D or node is RigidBody2D:
+		values["linear_velocity"] = node.linear_velocity
+		values["angular_velocity"] = node.angular_velocity
+	elif node is Timer:
+		values["wait_time"] = node.wait_time
+		values["$timer"] = null if node.is_stopped() else node.time_left
+	elif node is AnimationPlayer:
+		values["$animation"] = [String(node.current_animation), node.current_animation_position] if node.is_playing() else null
+	for name in _script_names(node):
+		var value = node.get(name)
+		if _plain(value):
+			values[name] = value
+		elif value != null and not value is Node and not value is Resource:
+			lost["%s in %s" % [name, node.get_script().resource_path.get_file()]] = true
+	return values
+
+
+func _rounded(q: Quaternion) -> Quaternion:
+	return Quaternion(snappedf(q.x, 1e-5), snappedf(q.y, 1e-5), snappedf(q.z, 1e-5), snappedf(q.w, 1e-5))
+
+
+## Every node of the game that has a key, in the tree's order.
+func _nodes() -> Array:
+	return root.find_children("*", "", true, false).filter(func(n): return _key(n) != "")
+
+
+func _scene_now() -> String:
+	return scene_path if current_scene == null or current_scene.scene_file_path == "" else current_scene.scene_file_path
+
+
+func _cut() -> String:
+	return "Nodes after the first %d" % MAX_NODES
+
+
+## Everything as it is now, for the flight recorder.
 func _state() -> Dictionary:
 	var nodes := {}
 	var lost := {}
 	var count := 0
-	for node in root.find_children("*", "", true, false):
-		if node == helper or helper.is_ancestor_of(node):
-			continue
+	for node in _nodes():
 		count += 1
 		if count > MAX_NODES:
-			lost["Nodes after the first %d" % MAX_NODES] = true
+			lost[_cut()] = true
 			break
-		var values := {}
-		if node is Node3D:
-			values["transform"] = node.transform
-			values["visible"] = node.visible
-		elif node is Node2D:
-			values["transform"] = node.transform
-			values["visible"] = node.visible
-		elif node is Control:
-			values["visible"] = node.visible
-			if "text" in node:
-				values["text"] = node.text
-		if node is CharacterBody3D or node is CharacterBody2D:
-			values["velocity"] = node.velocity
-		elif node is RigidBody3D or node is RigidBody2D:
-			values["linear_velocity"] = node.linear_velocity
-			values["angular_velocity"] = node.angular_velocity
-		elif node is Timer and not node.is_stopped():
-			values["$timer"] = [node.time_left, node.wait_time]
-		elif node is AnimationPlayer and node.is_playing():
-			values["$animation"] = [String(node.current_animation), node.current_animation_position]
-		for name in _script_names(node):
-			var value = node.get(name)
-			if _plain(value):
-				values[name] = value
-			elif value != null and not value is Node and not value is Resource:
-				lost["%s in %s" % [name, node.get_script().resource_path.get_file()]] = true
+		var values := _values(node, false, lost)
 		if not values.is_empty():
-			nodes[_key(node)] = {"values": var_to_str(values), "scene": node.scene_file_path, "parent": _key(node.get_parent())}
-	var opened := scene_path if current_scene == null or current_scene.scene_file_path == "" else current_scene.scene_file_path
-	return {"scene": opened, "tick": ticks, "nodes": nodes, "gone": gone.keys(), "lost": lost.keys()}
+			nodes[_key(node)] = {"values": var_to_str(values), "scene": node.scene_file_path, "parent": _key(node.get_parent()), "name": _called(node)}
+	return {"scene": _scene_now(), "tick": ticks, "seed": scene_seed, "nodes": nodes, "gone": gone.keys(), "lost": _cut_first(lost)}
+
+
+## The cut comes first: it stands for more than any other line.
+func _cut_first(lost: Dictionary) -> Array:
+	var out := lost.keys()
+	if lost.has(_cut()):
+		out.erase(_cut())
+		out.push_front(_cut())
+	return out
+
+
+## What a person calls a node.
+func _called(node: Node) -> String:
+	var name := String(node.name)
+	return node.get_class() if name.begins_with("@") else name
+
+
+# --- What play changed ---------------------------------------------------------------------------------
+
+## Whether this run can hand over to another one or go back in time.
+func _keeps() -> bool:
+	return options.get("flight", false)
+
+
+func _has_begun() -> bool:
+	return current_scene != null and current_scene.get_instance_id() == begun
+
+
+func _is_autoload(node: Node) -> bool:
+	return ProjectSettings.has_setting("autoload/" + String(node.name))
+
+
+func _in_scene(node: Node) -> bool:
+	return node == current_scene or current_scene.is_ancestor_of(node)
+
+
+## A scene is about to run its code: the random numbers it gets are known from here on.
+func _scene_added() -> void:
+	scene_seed = randi() if next_seed == null else int(next_seed)
+	next_seed = null
+	seed(scene_seed)
+	before_scene = {}
+	for key in start:
+		if start[key].values != null and not _under(key, begun_key):
+			before_scene[key] = null
+	for node in _nodes():
+		if before_scene.has(_key(node)):
+			before_scene[_key(node)] = _values(node, true, {}).duplicate(true)
+
+
+func _under(key: String, top: String) -> bool:
+	return top != "" and (key == top or key.begins_with(top + "/"))
+
+
+## Remembers what a scene begins with, once it is ready and before anything in it moves.
+func _begin() -> void:
+	if not _keeps() or current_scene == null or _has_begun() or not current_scene.is_node_ready():
+		return
+	var old := start
+	start = {}
+	for key in old:
+		if not _under(key, begun_key):
+			start[key] = old[key]
+	var count := 0
+	for node in _nodes():
+		var key := _key(node)
+		count += 1
+		if begun == 0 or _in_scene(node):
+			start[key] = {"values": null if count > MAX_NODES else _values(node, true, {}).duplicate(true)}
+		elif start.has(key) and before_scene.get(key) != null and start[key].values != null:
+			# What a scene sets in an autoload while it loads is a beginning too, unless play had
+			# changed that value before.
+			var now := _values(node, true, {})
+			for name in now:
+				if _text(before_scene[key], name) == _text(start[key].values, name):
+					start[key].values[name] = now[name].duplicate(true) if now[name] is Array or now[name] is Dictionary else now[name]
+	before_scene = {}
+	begun = current_scene.get_instance_id()
+	begun_key = _key(current_scene)
+
+
+## A value as text, `null` for one that is not there.
+func _text(values: Dictionary, name: String):
+	return var_to_str(values[name]) if values.has(name) else null
+
+
+func _texts(values) -> Variant:
+	if values == null:
+		return null
+	var out := {}
+	for name in values:
+		out[name] = var_to_str(values[name])
+	return out
+
+
+## The values each node of a scene has in its file, by its path in the scene.
+func _in_file(scene: PackedScene) -> Dictionary:
+	var out := {}
+	var top := scene.instantiate()
+	_read_file(top, "", out)
+	top.free()
+	return out
+
+
+func _read_file(node: Node, path: String, out: Dictionary) -> void:
+	out[path] = _values(node, true, {})
+	for child in node.get_children():
+		_read_file(child, path + "/" + String(child.name), out)
+
+
+## What play did since the scene began, for the next version of the game (`carry.rs`). Every value
+## comes with the one it began with.
+func _moment() -> Dictionary:
+	_begin()
+	if not _has_begun():
+		return _error("The game's scene is still loading")
+	var changed := []
+	var lost := {}
+	var files := {}
+	# The key of the instance a node came with, by the node's own key.
+	var tops := {}
+	var count := 0
+	for node in _nodes():
+		count += 1
+		if count > MAX_NODES:
+			lost[_cut()] = true
+			break
+		var key := _key(node)
+		var parent := _key(node.get_parent())
+		var line := {"key": key, "name": _called(node), "parent": parent, "scene": "", "made": not start.has(key), "of": "", "at": ""}
+		var from = null
+		if not line.made:
+			from = start[key].values
+			if from == null:
+				lost[_cut()] = true
+				continue
+		else:
+			if tops.has(parent) and files[tops[parent][0]].has(key.trim_prefix(tops[parent][1])):
+				tops[key] = tops[parent]
+			elif packed.has(node.scene_file_path):
+				line.scene = node.scene_file_path
+				tops[key] = [node.scene_file_path, key]
+				if not files.has(node.scene_file_path):
+					files[node.scene_file_path] = _in_file(packed[node.scene_file_path])
+			if tops.has(key):
+				line.of = tops[key][0]
+				line.at = key.trim_prefix(tops[key][1])
+				from = files[line.of].get(line.at)
+			if from == null:
+				from = {}
+		var now := _values(node, true, lost)
+		var values := {}
+		for name in now:
+			var was = _text(from, name)
+			var is_now := var_to_str(now[name])
+			if was != is_now:
+				values[name] = [was, is_now]
+		if line.made or not values.is_empty():
+			line["values"] = values
+			changed.append(line)
+	var removed := []
+	var gone_since := []
+	for key in gone:
+		if start.has(key):
+			removed.append({"key": key, "values": _texts(start[key].values)})
+			continue
+		# Of what play made and took away again only the parts of something that is still there count.
+		var above: String = key
+		while "/" in above:
+			above = above.left(above.rfind("/"))
+			if tops.has(above):
+				gone_since.append(key)
+				break
+	return {"scene": _scene_now(), "first": first_scene, "tick": ticks, "seed": scene_seed, "changed": changed, "removed": removed, "gone": gone_since, "lost": _cut_first(lost)}
+
+
+## Gets to the scene another version was in, and answers what this version begins it with.
+func _begin_from(args: Dictionary):
+	while current_scene == null or not current_scene.is_node_ready():
+		await process_frame
+	# A scene the other version only had because it starts with it is this one's to choose.
+	var chosen: bool = ResourceUID.ensure_path(args.scene) != ResourceUID.ensure_path(args.get("first", ""))
+	if chosen and current_scene.scene_file_path != ResourceUID.ensure_path(args.scene):
+		var opened = await _open_scene({"path": args.scene, "seed": args.get("seed")})
+		if opened is Dictionary and opened.has("$error"):
+			return opened
+	_begin()
+	var nodes := {}
+	for key in start:
+		nodes[key] = {"values": _texts(start[key].values)}
+	var files := {}
+	for path in args.get("files", []):
+		if ResourceLoader.exists(path) and load(path) is PackedScene:
+			var read := _in_file(load(path))
+			files[path] = {}
+			for at in read:
+				files[path][at] = _texts(read[at])
+	return {"nodes": nodes, "files": files, "cut": _cut()}
 
 
 func _by_key() -> Dictionary:
 	var out := {}
-	for node in root.find_children("*", "", true, false):
-		if _key(node) != "":
-			out[_key(node)] = node
+	for node in _nodes():
+		out[_key(node)] = node
 	return out
 
 
-## Puts a state back into a fresh start of its scene; `tick` takes it from the flight recorder.
+## Puts a state into the game: with `tick` the flight recorder's of that moment, into a fresh
+## start of its scene; else `state`, what play changed in the version before, into the scene as it is.
 func _restore(args: Dictionary):
 	var state: Dictionary = args.get("state", {})
 	if args.has("tick"):
@@ -959,47 +1218,85 @@ func _restore(args: Dictionary):
 				state = m.state
 		if state.is_empty():
 			return _error("The recorder has no state of that moment")
-	var kept_moments := moments
-	var kept_flight := flight
-	while current_scene == null or not current_scene.is_node_ready():
-		await process_frame
-	if args.get("restart", true) or current_scene.scene_file_path != ResourceUID.ensure_path(state.scene):
-		var opened = await _open_scene({"path": state.scene})
+		var kept_moments := moments
+		var kept_flight := flight
+		var opened = await _open_scene({"path": state.scene, "seed": state.seed})
 		if opened is Dictionary and opened.has("$error"):
 			return opened
 		moments = kept_moments
 		flight = kept_flight
+	_begin()
 	var here := _by_key()
+	var went := {}
 	for key in state.gone:
-		if here.has(key) and not state.nodes.has(key):
+		went[key] = true
+		if is_instance_valid(here.get(key)):
 			here[key].free()
-			here.erase(key)
+		here.erase(key)
 	var missing := []
 	var restored := 0
 	for key in state.nodes:
 		var saved: Dictionary = state.nodes[key]
-		var node: Node = here.get(key)
+		var node = here.get(key)
 		if not is_instance_valid(node):
-			if saved.scene != "" and here.has(saved.parent) and ResourceLoader.exists(saved.scene):
-				node = load(saved.scene).instantiate()
-				here[saved.parent].add_child(node)
-			else:
-				missing.append(key.get_file().get_slice("#", 0))
-				continue
-		_put(node, str_to_var(saved.values))
+			node = _make(key, saved, here, went)
+		if node == null:
+			missing.append(saved.name)
+			continue
+		var values = saved.values
+		if values is String:
+			values = str_to_var(values)
+		else:
+			values = {}
+			for name in saved.values:
+				values[name] = str_to_var(saved.values[name])
+		_put(node, values)
 		restored += 1
 	ticks = int(state.tick)
+	# From here on chance is chance again.
+	randomize()
 	return {"tick": ticks, "restored": restored, "missing": missing.slice(0, 20), "lost": state.lost}
+
+
+## Makes a node again that play had made from a scene, with its key and its children's in `here`.
+func _make(key: String, saved: Dictionary, here: Dictionary, went: Dictionary) -> Node:
+	if saved.scene == "" or not is_instance_valid(here.get(saved.parent)) or not ResourceLoader.exists(saved.scene):
+		return null
+	var scene: PackedScene = packed.get(saved.scene, load(saved.scene))
+	var node := scene.instantiate()
+	# One Godot named itself gets a new name of that kind.
+	if not "#" in key.trim_prefix(saved.parent):
+		node.name = saved.name
+	here[saved.parent].add_child(node)
+	var mine := _key(node)
+	here[key] = node
+	for child in node.find_children("*", "", true, false):
+		if not is_instance_valid(child) or _key(child) == "":
+			continue
+		var there := key + _key(child).trim_prefix(mine)
+		if went.has(there):
+			child.free()
+		else:
+			here[there] = child
+	return node
 
 
 func _put(node: Node, values: Dictionary) -> void:
 	for name in values:
 		match name:
 			"$timer":
-				node.start(values[name][0])
-				node.wait_time = values[name][1]
+				if values[name] == null:
+					node.stop()
+				else:
+					var wait: float = node.wait_time
+					# Zero would start it with its whole time.
+					node.start(maxf(values[name], 0.001))
+					node.wait_time = wait
 			"$animation":
-				if node.has_animation(values[name][0]):
+				if values[name] == null:
+					if node.is_playing():
+						node.stop(true)
+				elif node.has_animation(values[name][0]):
 					node.play(values[name][0])
 					node.seek(values[name][1], true)
 			_:

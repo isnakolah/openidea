@@ -6191,6 +6191,8 @@
   "Not its turn": "Not its turn",
   "Not kept: {0}": "Not kept: {0}",
   "Not kept: {0} and more": "Not kept: {0} and more",
+  "Changed in this version and by playing, so this version counts: {0}.": "Changed in this version and by playing, so this version counts: {0}.",
+  "Changed in this version, but gone in this play: {0}. Stop the game and run it again to see it.": "Changed in this version, but gone in this play: {0}. Stop the game and run it again to see it.",
   "Not listed in Search Everywhere or the Keymap": "Not listed in Search Everywhere or the Keymap",
   "Not loaded: this session uses only the servers set up in OpenIDEA ({source})": "Not loaded: this session uses only the servers set up in OpenIDEA ({source})",
   "Not measured yet": "Not measured yet",

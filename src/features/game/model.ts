@@ -141,9 +141,32 @@ export function isGameFile(path: string): boolean {
 
 /** What a new version took over from the one before, or a game that went back in time. */
 export interface Kept {
+  /** Nodes that go on as play had left them. */
   restored: number;
   missing: string[];
   lost: string[];
+  /** What both play and the new version changed: the new version's counts. */
+  replaced?: string[];
+  /** What the new version changed and play had taken away. */
+  unseen?: string[];
+}
+
+/** What `game_run` answers about the state the new version took over. */
+export function keptText(kept: Kept | null): string {
+  if (!kept) return "The game is running in the Game tab.";
+  const { restored, missing, lost, replaced = [], unseen = [] } = kept;
+  return [
+    `The new version is running in the Game tab and goes on where the last one was: what play had changed in ${restored} nodes came along, everything else is as in the files.`,
+    ...(replaced.length ? [`Play and the edit both changed these, and the edit counts: ${replaced.join(", ")}.`] : []),
+    ...(unseen.length
+      ? [
+          `These were changed, but play had taken them away, so they are not there: ${unseen.join(", ")}. Use game_stop and then game_run to see them.`,
+        ]
+      : []),
+    ...(missing.length ? [`Not in this version, or not made again: ${missing.join(", ")}.`] : []),
+    ...(lost.length ? [`Started again: ${lost.join(", ")}.`] : []),
+    "Tweens, sounds and random numbers always start again.",
+  ].join(" ");
 }
 
 /** "0:12" for a place in a clip or in the last minute. */

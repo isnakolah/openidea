@@ -9424,6 +9424,8 @@
   "Not its turn": "未轮到它",
   "Not kept: {0}": "未保留：{0}",
   "Not kept: {0} and more": "未保留：{0} 等",
+  "Changed in this version and by playing, so this version counts: {0}.": "此版本和游玩过程都改动了以下内容，以此版本为准：{0}。",
+  "Changed in this version, but gone in this play: {0}. Stop the game and run it again to see it.": "此版本中有改动，但在本次游玩中已消失：{0}。停止游戏并重新运行即可看到。",
   "Not listed in Search Everywhere or the Keymap": "不在随处搜索和键位映射中列出",
   "Not loaded: this session uses only the servers set up in OpenIDEA ({source})": "未加载：此会话仅使用在 OpenIDEA 中设置的服务器（{source}）",
   "Not logged in to GitHub": "未登录 GitHub",
