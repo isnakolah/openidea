@@ -9,7 +9,9 @@ import { fromIdea, IDEA } from "../setup";
 import { card, columns, landed, leadChange, message, tableForTwo } from "../table";
 import { holdDecision, task50 } from "../task-others";
 import { task42 } from "../task42";
-import type { ExternalRef, FactoryKind, FactoryProject, Setup, Source, TaskCard, TaskDetail } from "@/platform/ipc";
+import { useGenerators } from "@/workbench/contributions";
+import { setPlace } from "@/workbench/newProject/place";
+import type { ExternalRef, FactoryKind, Field, GeneratorInfo, FactoryProject, Setup, Source, TaskCard, TaskDetail } from "@/platform/ipc";
 
 const projects: FactoryProject[] = [
   { root: "/Users/dev/dev/table-for-two", title: "Table for Two", paused: false, running: 5, needsYou: 1 },
@@ -120,8 +122,50 @@ const kind = (id: string, title: string): FactoryKind => ({
   pins: true,
 });
 
-/** New Factory Project from the Welcome window, at one moment of it. */
-function creating(at: Partial<ReturnType<typeof useNewProjectType.getState>>, light = false): Scene {
+/** The languages of the list; no host reads the templates of a sample. */
+const template = (id: string, name: string, group: string, icon: string, over: Partial<GeneratorInfo> = {}) => ({
+  id,
+  name,
+  group,
+  icon,
+  order: 0,
+  description: "",
+  platforms: [],
+  section: "",
+  namePattern: null,
+  git: true,
+  fields: [],
+  directory: null,
+  dynamic: false,
+  ...over,
+});
+const picked = (id: string, label: string, options: string[]): Field => ({
+  id,
+  label,
+  kind: { type: "choice", options: options.map((o) => ({ value: o, label: o })), segmented: options.length < 4 },
+  default: options[0]!,
+  visible: {},
+  hint: "",
+  remember: false,
+});
+const templates: GeneratorInfo[] = [
+  template("empty", "Empty Project", "Project", "folder", { description: "An empty folder to add files to." }),
+  template("java", "Java", "Java", "project-java", {
+    description: "A Java application.",
+    fields: [picked("build", "Build system:", ["Maven", "Gradle"]), picked("package", "Package:", ["org.example"])],
+  }),
+  template("vite", "Vite", "JavaScript", "project-vite", {
+    description: "A web app with Vite.",
+    fields: [
+      picked("framework", "Framework:", ["React", "Vue", "Svelte"]),
+      picked("manager", "Package manager:", ["npm", "pnpm", "yarn"]),
+    ],
+  }),
+  template("python", "Python", "Python", "project-python", { description: "A Python project." }),
+];
+
+/** New Project on one of its kinds. The form is there first; `then` puts it at a moment of it. */
+function starting(request: Record<string, string>, light = false, then: () => Promise<void> = async () => {}): Scene {
   return {
     factory: null,
     projects,
@@ -131,16 +175,61 @@ function creating(at: Partial<ReturnType<typeof useNewProjectType.getState>>, li
     answers: { kinds: async () => [kind("web", "Web app"), kind("game", "Game"), kind("service", "Service")] },
     open: async () => {
       leaveProject();
-      const { useNewProject } = await import("../../setup/newProject");
-      useNewProject.setState({
-        ...useNewProject.getInitialState(),
-        open: true,
-        location: "/Users/noor/projects",
-        ...at,
-      });
+      useGenerators.setState({ list: templates, error: null, preset: true });
+      await executeAction("file.newProject", request);
+      await then();
+      setPlace({ location: "/Users/noor/projects" });
     },
   };
 }
+
+/** The factory's form at one moment of it. */
+function creating(at: Partial<ReturnType<typeof useNewProjectType.getState>>, light = false): Scene {
+  return starting({ kind: "factory" }, light, async () => {
+    const { useNewProject } = await import("../../setup/newProject");
+    if (!useNewProject.getState().hosted)
+      await new Promise<void>((shown) => {
+        const off = useNewProject.subscribe((s) => {
+          if (!s.hosted) return;
+          off();
+          shown();
+        });
+      });
+    useNewProject.setState({ location: "/Users/noor/projects", ...at });
+  });
+}
+
+/** The project is open and the Lead could not start: the form has a dialog of its own. */
+const notStarted = (light = false): Scene => ({
+  ...creating({}, light),
+  open: async () => {
+    leaveProject();
+    const { useNewProject } = await import("../../setup/newProject");
+    useNewProject.setState({
+      ...useNewProject.getInitialState(),
+      ...PLATFORMER,
+      open: true,
+      made,
+      failed: "start",
+      problem: { text: "The project is open, but the Lead could not start. Try again.", field: null },
+    });
+  },
+});
+
+const questions = (light = false): Scene => ({
+  factory: null,
+  projects,
+  setup: fromIdea(),
+  light,
+  dark: !light,
+  open: async () => {
+    leaveProject();
+    const { loadSetup } = await setupStore();
+    await loadSetup();
+    const { useNewProject } = await import("../../setup/newProject");
+    useNewProject.setState({ ...useNewProject.getInitialState(), open: true, idea: IDEA });
+  },
+});
 
 const PLATFORMER = { idea: "A simple platformer: a fox that jumps over ditches and collects coins.", kind: "game" };
 const made = {
@@ -165,6 +254,12 @@ const taken = {
   name: "fox",
   problem: { text: "fox is already there and not empty. Choose another name.", field: "name" as const },
 };
+const notOpened = {
+  ...failed,
+  failed: "open" as const,
+  problem: { text: "The folder platformer-game is made, but it could not be opened. Try again.", field: null },
+};
+const REPOSITORY = { kind: "repository.url", text: "https://example.test/noor/orders.git" };
 const deep = { ...PLATFORMER, location: "/Users/noor/Library/Mobile Documents/Documents/2026/experiments/small games" };
 
 /** The Lead got the newest its account has; the person chose a model for the Builder that is not there. */
@@ -193,18 +288,16 @@ export const setupScenes: Scenes = {
   NewProjectFailed: () => creating(failed),
   NewProjectFailedLight: () => creating(failed, true),
   Welcome: () => ({ factory: null, projects, open: leaveProject }),
-  NewFactory: () => ({
-    factory: null,
-    projects,
-    setup: fromIdea(),
-    open: async () => {
-      leaveProject();
-      const { loadSetup } = await setupStore();
-      await loadSetup();
-      const { useNewProject } = await import("../../setup/newProject");
-      useNewProject.setState({ open: true, idea: IDEA });
-    },
-  }),
+  NewProjectNotOpened: () => creating(notOpened),
+  NewProjectNotStarted: () => notStarted(),
+  NewProjectTemplate: () => starting({ generator: "vite" }),
+  NewProjectTemplateLight: () => starting({ generator: "vite" }, true),
+  NewProjectClone: () => starting(REPOSITORY),
+  NewProjectCloneLight: () => starting(REPOSITORY, true),
+  NewProjectRemote: () => starting({ kind: "remote.ssh" }),
+  NewProjectRemoteLight: () => starting({ kind: "remote.ssh" }, true),
+  NewFactory: () => questions(),
+  NewFactoryLight: () => questions(true),
   Activation: () => ({
     factory: null,
     setup: fromIdea(),
