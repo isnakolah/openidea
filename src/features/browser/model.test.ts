@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   tabAfterClose,
   tabToClose,
-  tabToReplace,
+  pageToRest,
   addressToUrl,
   pageRect,
   parseSavedTabs,
@@ -28,7 +28,7 @@ import {
   securityBadge,
   shortUrl,
   stepOf,
-  TAB_CAP,
+  PAGE_CAP,
   testClock,
 } from "./model";
 
@@ -286,12 +286,13 @@ describe("the tab row", () => {
 describe("tab rules", () => {
   const tab = (key: string, pinned = false, claudes = false) => ({ key, pinned, claudes });
 
-  it("past the cap, a new tab replaces the oldest that is neither pinned nor Claude's", () => {
-    const tabs = [tab("t1", true), tab("t2", false, true), tab("t3"), tab("t4")];
-    expect(tabToReplace(tabs, 4)).toBe("t3");
-    expect(tabToReplace(tabs, 5)).toBeNull();
-    expect(tabToReplace([tab("t1", true), tab("t2", false, true)], 2)).toBeNull();
-    expect(TAB_CAP).toBe(12);
+  it("sleep: what Claude is done with, then the page out of sight the longest, a pinned one last", () => {
+    const page = (key: string, seen: number, pinned = false, done = false) => ({ key, seen, pinned, done });
+    expect(pageToRest([page("t1", 1, true), page("t2", 3), page("t3", 2)])).toBe("t3");
+    expect(pageToRest([page("t2", 3), page("t4", 9, false, true)])).toBe("t4");
+    expect(pageToRest([page("t1", 1, true)])).toBe("t1");
+    expect(pageToRest([])).toBeNull();
+    expect(PAGE_CAP).toBe(12);
   });
 
   it("⌘W closes the selected tab, skipping pinned ones", () => {
@@ -335,6 +336,12 @@ describe("saved tabs", () => {
     ]);
     expect(saved.selected).toBe(1);
     expect(saved.recent).toHaveLength(1);
+  });
+
+  it("all come back, however many there are", () => {
+    const tabs = Array.from({ length: 30 }, (_, i) => ({ url: `http://localhost:${5000 + i}/`, title: "" }));
+    expect(parseSavedTabs(JSON.stringify({ tabs, selected: 20 }))).toMatchObject({ selected: 20 });
+    expect(parseSavedTabs(JSON.stringify({ tabs }))!.tabs).toHaveLength(30);
   });
 
   it("ignore what isn't a saved tab set", () => {

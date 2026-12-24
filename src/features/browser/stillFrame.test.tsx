@@ -124,7 +124,7 @@ function openPopup(parent: HTMLElement = document.body, box: Box = POPUP) {
 
 // What `BrowserEditor` does with these APIs: the native view follows the placeholder while the
 // pane isn't covered; while covered it shows the still frame from `snapshot`.
-function useNativeFrame(view: number, placeholder: HTMLElement | null, visible: boolean) {
+function useNativeFrame(view: number, placeholder: HTMLElement | null, visible: boolean, keepsSize = false) {
   useLayoutEffect(() => {
     if (!placeholder) return;
     let last = "";
@@ -138,9 +138,11 @@ function useNativeFrame(view: number, placeholder: HTMLElement | null, visible: 
         .catch(() => {});
     }
     return () => {
-      void browserNative.setFrame(view, { x: 0, y: 0, width: 0, height: 0, zoom: 1 }, false).catch(() => {});
+      // The pane leaves a page hidden at its size; here only where a test closes it after.
+      const [width, height] = keepsSize ? [r.width, r.height] : [0, 0];
+      void browserNative.setFrame(view, { x: r.left, y: r.top, width, height, zoom: 1 }, false).catch(() => {});
     };
-  }, [view, placeholder, visible]);
+  }, [view, placeholder, visible, keepsSize]);
 }
 
 function useStill(view: number, covered: boolean) {
@@ -160,11 +162,19 @@ function useStill(view: number, covered: boolean) {
 }
 
 /** `stopped`: "App stopped" shows over the page (the pane hides it). */
-function Pane({ view, tick = 0, stopped = false }: { view: number; tick?: number; stopped?: boolean }) {
+interface PaneProps {
+  view: number;
+  tick?: number;
+  stopped?: boolean;
+  /** Tells the still frame which view it is about, as the real panes do. */
+  says?: boolean;
+}
+
+function Pane({ view, tick = 0, stopped = false, says = false }: PaneProps) {
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const [placeholder, setPlaceholder] = useState<HTMLDivElement | null>(null);
-  const covered = useCovered(pane);
-  useNativeFrame(view, placeholder, !covered && !stopped);
+  const covered = useCovered(pane, says ? view : undefined);
+  useNativeFrame(view, placeholder, !covered && !stopped, says);
   const still = useStill(view, covered);
   useLayoutEffect(() => {
     log.push(covered ? "covered" : "live");
@@ -465,6 +475,90 @@ describe("still frame while an overlay covers the browser pane", () => {
     closed();
     await settle();
     expect(lastCovered()).toBe(false);
+  });
+});
+
+describe("after what covered the page is gone", () => {
+  const shownViews = (from: number) =>
+    ipc.callDesktop.mock.calls
+      .slice(from)
+      .filter(([command, args]) => command === "browser_set_frame" && (args as { visible: boolean }).visible)
+      .map(([, args]) => (args as { view: number }).view);
+  const focusCalls = () => ipc.callDesktop.mock.calls.filter(([command]) => command === "browser_focus");
+
+  it("a page whose tab went behind another meanwhile never flashes over that one", async () => {
+    const { container, rerender } = render(<Pane view={41} />);
+    await frames(2);
+    const close = openPopup();
+    await settle();
+    const from = ipc.callDesktop.mock.calls.length;
+    // A file was chosen in the popup.
+    (container.firstElementChild as HTMLElement).checkVisibility = () => false;
+    rerender(<Pane view={41} stopped />);
+    close();
+    await frames(3);
+    expect(lastCovered()).toBe(false);
+    expect(shownViews(from).filter((view) => view === 41)).toEqual([]);
+  });
+
+  it("only the browser tab chosen from the menu shows, not the one it was opened over", async () => {
+    const { rerender, unmount } = render(<Pane view={42} says />);
+    await frames(2);
+    const close = openPopup();
+    await settle();
+    const from = ipc.callDesktop.mock.calls.length;
+    rerender(<Pane view={43} says />);
+    await frames(2);
+    close();
+    await settle();
+    expect(lastCovered()).toBe(false);
+    expect(new Set(shownViews(from))).toEqual(new Set([43]));
+    unmount();
+    for (const view of [42, 43]) void browserNative.close(view);
+  });
+
+  /** A page that has the keyboard, under a popup. */
+  async function typingUnderPopup() {
+    let onEvent = (_: unknown) => {};
+    await act(async () => {
+      await browserNative.open("view:11", null, () => {});
+      onEvent = channels[channels.length - 1]!;
+    });
+    const view = render(<Pane view={11} />);
+    await frames(2);
+    onEvent({ type: "focus", focused: true });
+    const close = openPopup();
+    await settle();
+    // Hiding the page took it away.
+    onEvent({ type: "focus", focused: false });
+    ipc.callDesktop.mockClear();
+    return { ...view, close };
+  }
+
+  it("the page has the keyboard again when it had it before", async () => {
+    const { close } = await typingUnderPopup();
+    close();
+    await settle();
+    expect(focusCalls()).toEqual([["browser_focus", { view: 11, focused: true }]]);
+  });
+
+  it("the keyboard stays where the user went on", async () => {
+    const field = document.body.appendChild(document.createElement("input"));
+    field.setAttribute("data-test-overlay", "");
+    const root = document.body.appendChild(document.createElement("div"));
+    root.id = "root";
+    const { close } = await typingUnderPopup();
+    field.focus();
+    close();
+    await settle();
+    expect(focusCalls()).toEqual([]);
+    field.blur();
+
+    const again = await typingUnderPopup();
+    root.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    again.close();
+    await settle();
+    expect(focusCalls()).toEqual([]);
   });
 });
 

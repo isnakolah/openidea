@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import { Button, EmptyState } from "@/ui";
 import { usePaneShown, type EmbeddedPageProps } from "@/workbench/contributions";
-import { hostLabel } from "./model";
+import { hostLabel, WOKE } from "./model";
 import { browserNative } from "./native";
 import { useNativeFrame, useStill } from "./pageFrame";
 import { useCovered } from "./stillFrame";
@@ -22,9 +22,9 @@ export function EmbeddedPage({ page, size, className, onWidth }: EmbeddedPagePro
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const [placeholder, setPlaceholder] = useState<HTMLDivElement | null>(null);
   const [room, setRoom] = useState<{ width: number; height: number } | null>(null);
-  const covered = useCovered(pane);
   // The view is this pane's only once the Browser tab has let go of it: both would place it.
   const view = mine ? (tab?.view ?? null) : null;
+  const covered = useCovered(pane, view);
   const down = !!tab && (tab.stopped || tab.crashed || (!!tab.error && !tab.loading));
   const showing = !!tab?.url && !down && !tab.unavailable;
   useNativeFrame(view, placeholder, shown && !covered && showing);
@@ -78,6 +78,9 @@ export function EmbeddedPage({ page, size, className, onWidth }: EmbeddedPagePro
           <figcaption className={styles.stillLabel}>{tx("Still frame · live again when the popup closes")}</figcaption>
         </figure>
       )}
+      <p role="status" className={styles.woke} title={tab.woke && !down ? tx(WOKE) : undefined}>
+        {tab.woke && !down && tx("Loaded again")}
+      </p>
       {tab.unavailable ? (
         <EmptyState title={tx("The built-in browser isn't available on this platform")}>{tab.unavailable}</EmptyState>
       ) : tab.stopped ? (

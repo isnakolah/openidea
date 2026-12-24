@@ -48,7 +48,7 @@ describe("observer script", () => {
         headers: { "content-type": "application/json", "x-request-id": "r1" },
       });
     }) as typeof fetch);
-    const response = await window.fetch("/api/v1/scopes", {
+    const response = await window.fetch("/api/v1/orders", {
       method: "post",
       headers: { "Content-Type": "application/json", Authorization: "Bearer secret" },
       body: '{"name":"a"}',
@@ -146,7 +146,7 @@ describe("observer script", () => {
   it("reports the document's load with a JSON document's text", () => {
     install(nativeFetch);
     Object.defineProperty(document, "contentType", { value: "application/json", configurable: true });
-    document.body.innerText = '{"farms":[]}';
+    document.body.innerText = '{"dishes":[]}';
     document.dispatchEvent(new Event("DOMContentLoaded"));
     const doc = posted.find((m) => m.kind === "document")!;
     expect(doc).toMatchObject({ contentType: "application/json", url: window.location.href });

@@ -76,6 +76,8 @@ thread_local! {
     /// Each project's website data store, shared by its tabs.
     static STORES: RefCell<HashMap<String, Retained<WKWebsiteDataStore>>> = RefCell::new(HashMap::new());
     static MONITOR: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
+    /// Where each sleeping view was: WebKit's own record of its history and place, opaque to us.
+    static ASLEEP: RefCell<HashMap<u32, Retained<AnyObject>>> = RefCell::new(HashMap::new());
 }
 
 fn closed() -> IdeError {
@@ -768,13 +770,28 @@ fn on_user_event(event: &NSEvent) -> bool {
     }
 }
 
+/// Loads the page `asleep` was at, with its history. False when it left nothing to go back to.
+fn wake(web: &WKWebView, asleep: u32) -> bool {
+    let Some(left) = ASLEEP.with_borrow_mut(|views| views.remove(&asleep)) else { return false };
+    // SAFETY: the value is what `interactionState` of another `WKWebView` answered; the back-forward
+    // list and its current item are plain getters, on the main thread.
+    unsafe {
+        web.setInteractionState(Some(&left));
+        let list: Option<Retained<AnyObject>> = msg_send![web, backForwardList];
+        let item: Option<Retained<AnyObject>> = list.and_then(|list| msg_send![&*list, currentItem]);
+        item.is_some()
+    }
+}
+
 // --- What the commands call. ---
 
+/// Opens a view at `url`; with `resume`, where the sleeping view of that id was.
 pub async fn open(
     window: &WebviewWindow,
     view: Arc<ViewShared>,
     url: Option<String>,
     color: [f64; 3],
+    resume: Option<u32>,
 ) -> IdeResult<()> {
     let app = tauri::Manager::app_handle(window).clone();
     let window = window.clone();
@@ -844,7 +861,8 @@ pub async fn open(
             };
         }
         VIEWS.with_borrow_mut(|views| views.insert(view.id, Native { handles, delegate }));
-        if let Some(url) = url {
+        let resumed = resume.is_some_and(|asleep| wake(&web, asleep));
+        if let Some(url) = url.filter(|_| !resumed) {
             load(&web, &url)?;
         }
         Ok(())
@@ -853,6 +871,7 @@ pub async fn open(
 }
 
 fn close_now(id: u32) {
+    ASLEEP.with_borrow_mut(|views| drop(views.remove(&id)));
     let Some(native) = VIEWS.with_borrow_mut(|views| views.remove(&id)) else { return };
     let h = &native.handles;
     if has_keyboard(h) {
@@ -880,6 +899,22 @@ fn close_now(id: u32) {
 pub async fn close(app: &AppHandle, id: u32) -> IdeResult<()> {
     on_main(app, move |_| {
         close_now(id);
+        Ok(())
+    })
+    .await
+}
+
+/// Closes the view and its page, and remembers its history and place for `open` to resume.
+pub async fn sleep(app: &AppHandle, id: u32) -> IdeResult<()> {
+    on_main(app, move |_| {
+        let h = handles(id)?;
+        // Since macOS 12; before it, a view wakes at its address alone.
+        let remembers: bool = unsafe { msg_send![&*h.web, respondsToSelector: sel!(interactionState)] };
+        let left = if remembers { unsafe { h.web.interactionState() } } else { None };
+        close_now(id);
+        if let Some(left) = left {
+            ASLEEP.with_borrow_mut(|views| views.insert(id, left));
+        }
         Ok(())
     })
     .await

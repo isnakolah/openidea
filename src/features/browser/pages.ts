@@ -4,6 +4,7 @@ import type { BrowserPagesService, EmbeddedPageState } from "@/workbench/contrib
 import { addressToUrl, displayUrl, isBusy, sameOrigin, testClock } from "./model";
 import { browserNative } from "./native";
 import {
+  browserTabCount,
   claudeTabs,
   ensureView,
   hasTab,
@@ -57,9 +58,10 @@ export function createPages({ takeOver, handBack, openInspector }: TabActions): 
       const key = claudeTabs.get(session);
       return key && hasTab(key) ? key : null;
     },
-    open: (url) =>
-      orderedTabs().find((t) => !t.pinned && !t.claudes && !!t.url && sameOrigin(t.url, url))?.key ??
-      openTab({ url, select: false }),
+    open: (url, except = []) =>
+      orderedTabs().find((t) => !t.pinned && !t.claudes && !!t.url && sameOrigin(t.url, url) && !except.includes(t.key))
+        ?.key ?? openTab({ url, select: false }),
+    count: browserTabCount,
     get: (page) => (hasTab(page) ? stateOf(tabOf(page)) : null),
     subscribe: (listener) => useBrowser.subscribe(listener),
     snapshot: () => useBrowser.getState(),

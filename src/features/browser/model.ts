@@ -370,8 +370,11 @@ export function declinedMessage(site: string, reason: string | undefined): strin
     : `The user didn't allow opening ${site}. Don't try it again; ask them if you need it.`;
 }
 
-/** The most tabs a workspace keeps: past it a new tab takes the place of an old one. */
-export const TAB_CAP = 12;
+/** The most pages a workspace keeps loaded: past it one that is out of sight goes to sleep. */
+export const PAGE_CAP = 12;
+
+/** Said once of a page that slept, beside "Loaded again". */
+export const WOKE = "The page slept to save memory and was loaded again. Text typed in it is not kept.";
 
 /** What the tab row and the tab rules need to know of a tab. */
 export interface TabFacts {
@@ -381,13 +384,22 @@ export interface TabFacts {
   claudes: boolean;
 }
 
-/**
- * The tab a new one replaces once the workspace is at its cap: the oldest that is neither pinned
- * nor Claude's (`tabs` are in the order they were opened). None when every tab is one of those.
- */
-export function tabToReplace(tabs: readonly TabFacts[], cap = TAB_CAP): string | null {
-  if (tabs.length < cap) return null;
-  return tabs.find((t) => !t.pinned && !t.claudes)?.key ?? null;
+/** A loaded page that is out of sight, and that nobody works in. */
+export interface HiddenPage {
+  key: string;
+  pinned: boolean;
+  /** Claude opened it and is done with it. */
+  done: boolean;
+  /** When it was last looked at, in any unit that grows. */
+  seen: number;
+}
+
+/** The page to sleep first: one Claude is done with, else the one out of sight the longest; a pinned one last. */
+export function pageToRest(pages: readonly HiddenPage[]): string | null {
+  const [first] = [...pages].sort(
+    (a, b) => Number(b.done) - Number(a.done) || Number(a.pinned) - Number(b.pinned) || a.seen - b.seen,
+  );
+  return first?.key ?? null;
 }
 
 /** The tab ⌘W closes: the selected one, or (it is pinned) the next that is not. */
@@ -488,7 +500,6 @@ export function parseSavedTabs(raw: string | null): SavedTabs | null {
     if (!data || !Array.isArray(data.tabs)) return null;
     const tabs = data.tabs
       .filter((t): t is SavedTab => !!t && typeof t.url === "string")
-      .slice(0, TAB_CAP)
       .map((t) => ({
         url: t.url,
         title: typeof t.title === "string" ? t.title : "",

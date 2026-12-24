@@ -13,7 +13,7 @@ import { tx } from "@/platform/i18n";
 import { isTauri } from "@/platform/ipc";
 import { openInDefaultBrowser, setLinkOpener } from "@/platform/openUrl";
 import { guessOs } from "@/platform/osInfo";
-import { useProject } from "@/platform/project";
+import { projectIdentity, useProject } from "@/platform/project";
 import { isWebMode } from "@/platform/webBridge";
 import { claimYours, releaseYours } from "@/platform/yours";
 import { Badge, lazyComponent } from "@/ui";
@@ -92,6 +92,9 @@ const tabArg = (arg: unknown): string | null => {
 
 /** Puts the caret in the shown browser tab's address field. */
 function focusAddress() {
+  // Keys go to the native page while it has the keyboard, whatever the IDE's page has focused.
+  const { view, focused } = tabOf(selectedKey() ?? "");
+  if (view !== null && focused) void browserNative.focus(view, false).catch(() => {});
   requestAnimationFrame(() => {
     const field = [...document.querySelectorAll<HTMLInputElement>("[data-browser-address]")].find(
       (el) => el.offsetParent !== null,
@@ -394,6 +397,7 @@ export function activate() {
           : null,
       keepAlive: true,
       singleton: true,
+      keepsState: true,
       // Reopens with the project, pinned or not as it was left.
       restorable: true,
       pinnedByDefault: true,
@@ -730,7 +734,10 @@ export function activate() {
   disposers.push(useWebRunConfigs.subscribe(syncPorts));
 
   // Each checkout keeps its own tabs: they follow the folder this window shows.
-  const syncWorkspace = () => loadWorkspaceTabs(useProject.getState().project?.root ?? null);
+  const syncWorkspace = () => {
+    const { project } = useProject.getState();
+    loadWorkspaceTabs(project?.root ?? null, projectIdentity(project));
+  };
   syncWorkspace();
   disposers.push(useProject.subscribe(syncWorkspace));
 

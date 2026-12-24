@@ -487,7 +487,7 @@ mod tests {
         let entry = b.request_started(
             "f1",
             "POST",
-            "http://localhost:5173/api/v1/scopes",
+            "http://localhost:5173/api/v1/orders",
             None,
             "fetch",
             1.0,
@@ -561,15 +561,15 @@ mod tests {
             content_type: Some("application/json".into()),
             ..Default::default()
         };
-        let first = b.document("GET", "https://localhost:5500/api/v1/farms?page=1", 10.0, native, None);
+        let first = b.document("GET", "https://localhost:5500/api/v1/dishes?page=1", 10.0, native, None);
         assert_eq!((first.via.as_str(), first.status), ("document", Some(200)));
         let page = ResponseInfo { duration_ms: Some(42.0), size: Some(312), ..Default::default() };
         let merged =
-            b.document("GET", "https://localhost:5500/api/v1/farms?page=1", 900.0, page, Some("{\"farms\":[]}"));
+            b.document("GET", "https://localhost:5500/api/v1/dishes?page=1", 900.0, page, Some("{\"dishes\":[]}"));
         assert_eq!(merged.id, first.id);
         assert_eq!((merged.duration_ms, merged.size, merged.has_body), (Some(42.0), Some(312), true));
         assert_eq!(merged.response_headers.len(), 1);
-        assert_eq!(b.body(first.id).unwrap().response.as_deref(), Some("{\"farms\":[]}"));
+        assert_eq!(b.body(first.id).unwrap().response.as_deref(), Some("{\"dishes\":[]}"));
         let other = b.document("POST", "https://b2c.example/SelfAsserted", 1000.0, ResponseInfo::default(), None);
         assert_ne!(other.id, first.id);
         assert_eq!(b.network(10).len(), 2);

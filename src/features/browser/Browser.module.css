@@ -194,6 +194,17 @@
   margin: 0;
   pointer-events: none;
 }
+/* In the margin under the page: the native page covers everything inside its own frame. */
+.woke {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-1);
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .stillImage {
   display: block;
   width: 100%;
@@ -517,6 +528,9 @@ button.startRow:hover {
   font-size: 9px;
   font-weight: 700;
   line-height: 1;
+}
+.asleep {
+  opacity: 0.5;
 }
 .tone0 {
   --tile: var(--accent);

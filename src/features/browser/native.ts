@@ -128,6 +128,9 @@ const pageChanged = (view: number) => pageListeners.forEach((fn) => fn(view));
 /** Events after which the page may look different. */
 const CHANGES = new Set<BrowserEvent["type"]>(["navigation", "load", "loadFailed", "console", "network", "crashed"]);
 
+/** The page with the keyboard, and what the IDE's page had focused when it went there. */
+let keyboard: { view: number; from: Element | null } | null = null;
+
 /** For the still frame (`stillFrame.ts`): how each view shows, and when its page changes. */
 export const framePresenter = {
   setGate(next: FrameGate | null) {
@@ -147,6 +150,9 @@ export const framePresenter = {
   offerStill(view: number, data: string) {
     offered.set(view, { data, at: performance.now() });
   },
+  /** Where the IDE's focus was when `view` took the keyboard; undefined when it doesn't have it. */
+  keyboard: (view: number): Element | null | undefined => (keyboard?.view === view ? keyboard.from : undefined),
+  focus: (view: number) => browserNative.focus(view, true),
   onPageChange(fn: (view: number) => void): () => void {
     pageListeners.add(fn);
     return () => pageListeners.delete(fn);
@@ -158,21 +164,42 @@ function changes<T>(view: number, call: Promise<T>): Promise<T> {
   return call.finally(() => pageChanged(view));
 }
 
+/** Forgets what the pane wanted of `view`, which is going. */
+function letGo(view: number) {
+  wants.delete(view);
+  applied.delete(view);
+  offered.delete(view);
+  if (keyboard?.view === view) keyboard = null;
+  settle(view);
+}
+
 export const browserNative = {
-  open: (url: string | null, color: number[] | null, onEvent: (e: BrowserEvent) => void) => {
+  /** With `resume`, the new view goes on where that sleeping one was, its history included. */
+  open: (
+    url: string | null,
+    color: number[] | null,
+    onEvent: (e: BrowserEvent) => void,
+    resume: number | null = null,
+  ) => {
     let id: number | null = null;
     const events = new Channel<BrowserEvent>((e) => {
+      if (e.type === "focus" && id !== null) {
+        if (e.focused) keyboard = { view: id, from: document.activeElement };
+        else if (keyboard?.view === id) keyboard = null;
+      }
       onEvent(e);
       if (id !== null && CHANGES.has(e.type)) pageChanged(id);
     });
-    return callDesktop<number>("browser_open", { url, color, events }).then((view) => (id = view));
+    return callDesktop<number>("browser_open", { url, color, resume, events }).then((view) => (id = view));
   },
   close: (view: number) => {
-    wants.delete(view);
-    applied.delete(view);
-    offered.delete(view);
-    settle(view);
+    letGo(view);
     return callDesktop<void>("browser_close", { view });
+  },
+  /** Ends the view's page to free its memory; `open` can resume it. */
+  sleep: (view: number) => {
+    letGo(view);
+    return callDesktop<void>("browser_sleep", { view });
   },
   setFrame: (view: number, frame: Frame, visible: boolean) => {
     wants.set(view, { frame: { ...frame }, visible });

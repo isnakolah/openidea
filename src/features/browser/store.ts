@@ -14,16 +14,16 @@ import {
   cssColorToRgb,
   hostLabel,
   isBusy,
+  PAGE_CAP,
+  pageToRest,
   parseSavedTabs,
-  TAB_CAP,
   tabAfterClose,
-  tabToReplace,
   type ConsoleEntry,
   type LoadReport,
   type NetworkEntry,
   type SavedTabs,
 } from "./model";
-import { browserNative, type BrowserEvent } from "./native";
+import { browserNative, framePresenter, type BrowserEvent } from "./native";
 
 export const BROWSER_KIND = "browser";
 /** The key of the Browser editor tab: one per window, holding every browser tab of the workspace. */
@@ -54,8 +54,10 @@ export interface TabRequest {
 
 export interface BrowserTab {
   key: string;
-  /** When it was opened, among this window's tabs: the oldest goes first at the cap. */
+  /** When it was opened, among this window's tabs. */
   opened: number;
+  /** When it was last on screen, on the same clock as every other tab. */
+  seen: number;
   view: number | null;
   url: string;
   title: string;
@@ -96,8 +98,14 @@ export interface BrowserTab {
   ask: PaneAsk | null;
   /** A saved address not loaded yet: it loads when the tab is first shown. */
   pending: string | null;
+  /** Its page ended to free memory: the view it was in, which the next one goes on from. */
+  asleep: { view: number } | null;
+  /** It slept and was loaded again: said until the user leaves it or goes on to another page. */
+  woke: boolean;
   /** The page changed while the user was looking elsewhere. */
   changed: boolean;
+  /** What was typed in the address field and not opened, while the tab was at address `at`. */
+  draft: { text: string; at: string } | null;
 }
 
 export interface PaneAsk {
@@ -125,11 +133,31 @@ export const useBrowser = create<BrowserState>(() => ({
 }));
 
 let nextTab = 1;
+/** Counts what `BrowserTab.seen` is told in. */
+let clock = 0;
+
+/** Pages kept alive in checkouts the window left, all together. */
+const PARKED_PAGES = 6;
+
+interface Parked {
+  tabs: Record<string, BrowserTab>;
+  order: string[];
+  selected: string | null;
+}
+
+/** The tabs of the project's other checkouts seen in this window, by root, the one left last at the end. */
+const parked = new Map<string, Parked>();
+
+function parkedWith(key: string): Parked | undefined {
+  for (const left of parked.values()) if (key in left.tabs) return left;
+  return undefined;
+}
 
 /** A tab with nothing in it yet. */
 export const blankTab = (key: string): BrowserTab => ({
   key,
   opened: 0,
+  seen: 0,
   view: null,
   url: "",
   title: "",
@@ -156,7 +184,10 @@ export const blankTab = (key: string): BrowserTab => ({
   size: 0,
   ask: null,
   pending: null,
+  asleep: null,
+  woke: false,
   changed: false,
+  draft: null,
 });
 
 /** The tab `key`, or an empty stand-in once it has closed. */
@@ -164,16 +195,23 @@ export function tabOf(key: string): BrowserTab {
   return useBrowser.getState().tabs[key] ?? blankTab(key);
 }
 
+/** The same, in any checkout seen in this window. */
+const anyTab = (key: string): BrowserTab => parkedWith(key)?.tabs[key] ?? tabOf(key);
+
 export const hasTab = (key: string) => key in useBrowser.getState().tabs;
 export const selectedKey = () => useBrowser.getState().selected;
 
 /** Changes an open tab; a tab that has closed stays closed. */
 export function updateTab(key: string, patch: Partial<BrowserTab> | ((tab: BrowserTab) => Partial<BrowserTab>)) {
+  const change = (tab: BrowserTab) => ({ ...tab, ...(typeof patch === "function" ? patch(tab) : patch) });
+  const left = parkedWith(key);
+  if (left) {
+    left.tabs[key] = change(left.tabs[key]!);
+    return;
+  }
   useBrowser.setState((s) => {
     const tab = s.tabs[key];
-    if (!tab) return s;
-    const next = { ...tab, ...(typeof patch === "function" ? patch(tab) : patch) };
-    return { tabs: { ...s.tabs, [key]: next } };
+    return tab ? { tabs: { ...s.tabs, [key]: change(tab) } } : s;
   });
 }
 
@@ -222,18 +260,9 @@ export interface OpenTab {
   after?: string | null;
 }
 
-/** Adds a tab to the row. At the cap it takes the place of the oldest that is neither pinned nor Claude's. */
+/** Adds a tab to the row; no other tab closes for it (`makeRoom`). */
 export function openTab(options: OpenTab = {}): string {
-  const s = useBrowser.getState();
   const select = options.select ?? true;
-  if (s.order.length >= TAB_CAP) {
-    const oldestFirst = Object.values(s.tabs)
-      // A tab opened behind the one on screen never closes the one on screen.
-      .filter((t) => select || t.key !== s.selected)
-      .sort((a, b) => a.opened - b.opened);
-    const replaced = tabToReplace(oldestFirst, 0);
-    if (replaced) closeTab(replaced);
-  }
   const opened = nextTab++;
   const key = `t${opened}`;
   const url = options.url ?? null;
@@ -241,7 +270,14 @@ export function openTab(options: OpenTab = {}): string {
     const at = options.after && !now.tabs[options.after]?.pinned ? now.order.indexOf(options.after) : -1;
     const order = [...now.order];
     order.splice(at < 0 ? order.length : at + 1, 0, key);
-    const tab: BrowserTab = { ...blankTab(key), opened, url: url ?? "", pending: url, claudes: !!options.claudes };
+    const tab: BrowserTab = {
+      ...blankTab(key),
+      opened,
+      seen: ++clock,
+      url: url ?? "",
+      pending: url,
+      claudes: !!options.claudes,
+    };
     return { tabs: { ...now.tabs, [key]: tab }, order, selected: select || !now.selected ? key : now.selected };
   });
   return key;
@@ -265,7 +301,7 @@ export function closeTab(key: string) {
   });
   for (const [task, at] of claudeTabs) if (at === key) claudeTabs.delete(task);
   tabEvents.closed.forEach((fn) => fn(key));
-  if (tab.view !== null) void browserNative.close(tab.view).catch(() => {});
+  closePage(tab);
 }
 
 /**
@@ -303,6 +339,59 @@ export function setPinned(key: string, pinned: boolean) {
   if (pinned && (use || wasClaudes)) tabEvents.pinnedAway.forEach((fn) => fn(key, use));
 }
 
+/** Ends a tab's page for good, one that sleeps too. */
+function closePage(tab: BrowserTab) {
+  listening.delete(tab.key);
+  const view = tab.view ?? tab.asleep?.view;
+  if (view != null) void browserNative.close(view).catch(() => {});
+}
+
+const webAddress = (url: string) => (/^https?:/.test(url) ? url : null);
+
+/**
+ * `tab` with its page ended to free the memory. The tab keeps its place, address, title and history,
+ * and its page loads again when it is next shown; only what the page itself held is gone.
+ */
+function rested(tab: BrowserTab): BrowserTab {
+  const { view } = tab;
+  if (view === null) return tab;
+  const pending = webAddress(tab.url);
+  listening.delete(tab.key);
+  void (pending ? browserNative.sleep(view) : browserNative.close(view)).catch(() => {});
+  return {
+    ...tab,
+    view: null,
+    loading: false,
+    load: null,
+    progress: 0,
+    canGoBack: false,
+    canGoForward: false,
+    error: null,
+    crashed: false,
+    console: [],
+    network: [],
+    focused: false,
+    stopped: false,
+    pending,
+    asleep: pending ? { view } : null,
+    woke: false,
+  };
+}
+
+/** Before one more page loads: past the cap, one that is out of sight and unused goes to sleep. */
+function makeRoom() {
+  const { tabs, selected, embedded } = useBrowser.getState();
+  const all = Object.values(tabs);
+  const loaded = all.filter((t) => t.view !== null || opening.has(t.key)).length;
+  if (loaded < PAGE_CAP) return;
+  const key = pageToRest(
+    all
+      .filter((t) => t.view !== null && t.key !== selected && t.key !== embedded && !t.agent && !t.request && !t.ask)
+      .map((t) => ({ key: t.key, pinned: t.pinned, done: t.claudes && !t.handed, seen: t.seen })),
+  );
+  if (key) updateTab(key, rested);
+}
+
 /** Whether the user is looking at tab `key` now. */
 function onScreen(key: string): boolean {
   return useBrowser.getState().selected === key && document.hasFocus();
@@ -311,7 +400,7 @@ function onScreen(key: string): boolean {
 function onEvent(key: string, e: BrowserEvent) {
   switch (e.type) {
     case "navigation": {
-      const before = tabOf(key);
+      const before = anyTab(key);
       // A view with no page (its first load failed) has no address: the one asked for stands.
       const url = e.url || before.url;
       const moved = before.title !== e.title || before.url !== url;
@@ -332,8 +421,10 @@ function onEvent(key: string, e: BrowserEvent) {
     }
     case "load": {
       const { phase } = e.report;
+      const before = anyTab(key).load;
       updateTab(key, {
         load: e.report,
+        ...(before && before.startedMs !== e.report.startedMs ? { woke: false } : {}),
         ...(phase === "loading" ? { progress: 0, error: null, stopped: false, starting: null } : {}),
         ...(phase === "ready" && !onScreen(key) ? { changed: true } : {}),
       });
@@ -379,9 +470,14 @@ function onEvent(key: string, e: BrowserEvent) {
     case "newTab":
       void openFromPage(key, e.url, e.place);
       break;
-    case "crashed":
-      updateTab(key, { crashed: true, loading: false });
+    case "crashed": {
+      // The system ends pages out of sight for their memory: such a one sleeps. One that ends on
+      // screen, or again right after it was loaded again, says so.
+      const { view, woke } = anyTab(key);
+      if (view !== null && !woke && !framePresenter.wanted(view)?.visible) updateTab(key, rested);
+      else updateTab(key, { crashed: true, loading: false });
       break;
+    }
     case "blocked":
       break;
   }
@@ -412,30 +508,41 @@ async function openFromPage(from: string, url: string, place: "front" | "behind"
 }
 
 const opening = new Map<string, Promise<number>>();
+/** The page each tab listens to: one that was put to sleep still says that it ended. */
+const listening = new Map<string, object>();
 
 /** Claude's pointer is drawn natively, in the theme's Claude colour. */
 function pointerColor(): number[] | null {
   return cssColorToRgb(getComputedStyle(document.documentElement).getPropertyValue("--agent-claude"));
 }
 
-/** The tab's native view, opened on first use; a saved address loads with it. */
-export function ensureView(key: string, url: string | null = null): Promise<number> {
+/** The tab's native view, opened on first use: at its saved address, and where it was when it slept. */
+export function ensureView(key: string): Promise<number> {
   const tab = tabOf(key);
   if (tab.view !== null) return Promise.resolve(tab.view);
-  const pending = opening.get(key);
-  if (pending) return pending;
-  const first = url ?? tab.pending;
+  const already = opening.get(key);
+  if (already) return already;
+  const { pending: first, asleep } = tab;
+  makeRoom();
+  const page = {};
+  listening.set(key, page);
   // Set before it opens: a quick page is ready before `open` answers, and that must stand.
-  updateTab(key, { pending: null, loading: !!first, ...(first ? { url: first } : {}) });
+  updateTab(key, {
+    pending: null,
+    asleep: null,
+    woke: !!asleep,
+    loading: !!first,
+    ...(first ? { url: first } : {}),
+  });
   const open = browserNative
-    .open(first, pointerColor(), (e) => onEvent(key, e))
+    .open(first, pointerColor(), (e) => listening.get(key) === page && onEvent(key, e), asleep?.view ?? null)
     .then((id) => {
-      if (!hasTab(key)) {
+      if (!hasTab(key) && !parkedWith(key)) {
         void browserNative.close(id).catch(() => {});
         throw new Error(tx("This browser tab is closed"));
       }
-      updateTab(key, { view: id, unavailable: null });
-      const now = tabOf(key);
+      updateTab(key, { view: id, unavailable: null, pending: null });
+      const now = anyTab(key);
       if (now.pinned) void browserNative.setPinned(id, now.url).catch(() => {});
       return id;
     })
@@ -462,27 +569,14 @@ export async function showTab(key: string, focus: boolean): Promise<void> {
   await showBrowser(focus);
 }
 
-/**
- * The Browser editor tab closed: every page goes with it, and the tabs stay as addresses that
- * load again when the browser is next shown.
- */
+/** The Browser editor tab closed: every page sleeps, and loads again when its tab is next shown. */
 export function closeBrowser() {
   const s = useBrowser.getState();
   const tabs: Record<string, BrowserTab> = {};
   for (const tab of Object.values(s.tabs)) {
     tab.request?.answer("decline");
     tab.ask?.answer("decline");
-    if (tab.view !== null) void browserNative.close(tab.view).catch(() => {});
-    tabs[tab.key] = {
-      ...blankTab(tab.key),
-      opened: tab.opened,
-      url: tab.url,
-      title: tab.title,
-      pinned: tab.pinned,
-      claudes: tab.claudes && !tab.handed,
-      size: tab.size,
-      pending: /^https?:/.test(tab.url) ? tab.url : null,
-    };
+    tabs[tab.key] = rested(waiting(tab));
     tabEvents.closed.forEach((fn) => fn(tab.key));
   }
   claudeTabs.clear();
@@ -492,6 +586,8 @@ export function closeBrowser() {
 // --- The workspace's tabs, saved as addresses. ---
 
 let workspace: string | null = null;
+/** The project `workspace` is a checkout of. */
+let project: string | null = null;
 let saved = "";
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -521,21 +617,60 @@ function save() {
   }
 }
 
+/** The tab as it waits in a checkout the window left: its page lives on, and it is nobody's meanwhile. */
+const waiting = (tab: BrowserTab): BrowserTab => ({
+  ...tab,
+  claudes: tab.claudes && !tab.handed,
+  handed: false,
+  agent: null,
+  tookOver: false,
+  stoppedByPin: false,
+  request: null,
+  ask: null,
+  focused: false,
+  // One whose page was still opening starts again from its address.
+  pending: tab.view === null ? webAddress(tab.url) : tab.pending,
+});
+
+/** Past `keep` of them, the pages of the checkouts left longest ago go to sleep. */
+function trimParked(keep: number) {
+  let live = 0;
+  for (const left of [...parked.values()].reverse())
+    for (const tab of Object.values(left.tabs).sort((a, b) => b.seen - a.seen))
+      if (tab.view !== null && ++live > keep) left.tabs[tab.key] = rested(tab);
+}
+
 /**
- * Makes `root`'s saved tabs the window's (a checkout keeps its own): the pages of the workspace
- * left close, and every saved tab comes back as an address that loads when first shown.
+ * Makes `root`'s tabs the window's (a checkout keeps its own). Another checkout of the same project
+ * (`identity`) keeps the pages of the one left alive for coming back; leaving the project closes
+ * them. A workspace not seen in this run gets its saved tabs, as addresses that load when first shown.
  */
-export function loadWorkspaceTabs(root: string | null) {
+export function loadWorkspaceTabs(root: string | null, identity: string | null = null) {
   if (root === workspace) return;
   save();
-  for (const tab of Object.values(useBrowser.getState().tabs)) {
+  const stays = workspace !== null && identity !== null && identity === project;
+  const { tabs: left, order: leftOrder, selected: leftSelected } = useBrowser.getState();
+  const resting: Record<string, BrowserTab> = {};
+  for (const tab of Object.values(left)) {
     tab.request?.answer("decline");
     tab.ask?.answer("decline");
     tabEvents.closed.forEach((fn) => fn(tab.key));
-    if (tab.view !== null) void browserNative.close(tab.view).catch(() => {});
+    if (stays) {
+      if (tab.agent && tab.view !== null) void browserNative.setDriving(tab.view, false).catch(() => {});
+      resting[tab.key] = waiting(tab);
+    } else closePage(tab);
   }
+  if (stays) parked.set(workspace!, { tabs: resting, order: leftOrder, selected: leftSelected });
   claudeTabs.clear();
   workspace = root;
+  project = identity;
+  const back = root === null || !stays ? undefined : parked.get(root);
+  if (back) parked.delete(root!);
+  if (stays) trimParked(PARKED_PAGES);
+  else {
+    for (const other of parked.values()) Object.values(other.tabs).forEach(closePage);
+    parked.clear();
+  }
   let stored: string | null = null;
   try {
     stored = root === null ? null : localStorage.getItem(STORAGE_PREFIX + root);
@@ -544,6 +679,10 @@ export function loadWorkspaceTabs(root: string | null) {
   }
   const data = parseSavedTabs(stored);
   saved = stored ?? "";
+  if (back) {
+    useBrowser.setState({ ...back, recent: data?.recent ?? [] });
+    return;
+  }
   const tabs: Record<string, BrowserTab> = {};
   const order: string[] = [];
   for (const entry of data?.tabs ?? []) {
@@ -557,13 +696,19 @@ export function loadWorkspaceTabs(root: string | null) {
       title: entry.title,
       pinned: entry.pinned,
       claudes: entry.claudes,
-      pending: /^https?:/.test(entry.url) ? entry.url : null,
+      pending: webAddress(entry.url),
     };
   }
   useBrowser.setState({ tabs, order, selected: order[data?.selected ?? 0] ?? null, recent: data?.recent ?? [] });
 }
 
 useBrowser.subscribe((s, prev) => {
+  // Who leaves a page has seen it, and what it said of having slept.
+  for (const [key, now] of [
+    [prev.selected, s.selected],
+    [prev.embedded, s.embedded],
+  ])
+    if (key != null && key !== now) updateTab(key, { seen: ++clock, woke: false });
   if (s.order.length !== prev.order.length || claudeInBrowser() !== Object.values(prev.tabs).some((t) => t.agent))
     notifyTabTitlesChanged();
   if (workspace !== null && !saveTimer) saveTimer = setTimeout(save, SAVE_MS);

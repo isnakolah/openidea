@@ -9,7 +9,7 @@ import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { Button } from "@/ui";
 import { useWebRunConfigs } from "@/workbench/contributions";
-import { configFor, loadSeconds, pageStatus, shortUrl } from "./model";
+import { configFor, loadSeconds, pageStatus, shortUrl, WOKE } from "./model";
 import type { BrowserTab } from "./store";
 import styles from "./Browser.module.css";
 
@@ -49,6 +49,14 @@ export function PageStatusSlot({ tab }: { tab: BrowserTab }) {
       content = text(tx("Loading"), "…");
       break;
     case "ready": {
+      if (tab.woke) {
+        content = (
+          <span className={styles.statusText} title={tx(WOKE)}>
+            {tx("Loaded again")}
+          </span>
+        );
+        break;
+      }
       const seconds = loadSeconds(status.ms);
       content = text(status.live ? tx`Ready in ${seconds} s, live` : tx`Ready in ${seconds} s`, tx`${seconds} s`);
       break;

@@ -264,6 +264,8 @@ async fn watch(view: Weak<ViewShared>, generation: u64) {
 #[derive(Default)]
 pub struct BrowserState {
     views: Mutex<HashMap<u32, Arc<ViewShared>>>,
+    /// Sleeping views, with the window each belongs to: closed, and to be resumed by another.
+    asleep: Mutex<HashMap<u32, String>>,
     projects: Mutex<HashMap<String, Arc<ProjectBrowser>>>,
     next: AtomicU32,
 }
@@ -311,16 +313,31 @@ impl BrowserState {
     }
 
     pub fn remove_view(&self, id: u32) -> Option<Arc<ViewShared>> {
+        self.asleep.lock().remove(&id);
         self.views.lock().remove(&id)
     }
 
-    /// The views of `window`, removed.
+    /// The view is about to sleep: calls to it end, and its window still lets go of it.
+    pub fn put_to_sleep(&self, id: u32) -> IdeResult<()> {
+        let view = self.views.lock().remove(&id).ok_or_else(|| IdeError::not_found("this browser tab is closed"))?;
+        self.asleep.lock().insert(id, view.window.clone());
+        Ok(())
+    }
+
+    /// The views of `window`, sleeping ones included, removed.
     pub fn remove_window(&self, window: &str) -> Vec<u32> {
         let mut views = self.views.lock();
-        let ids: Vec<u32> = views.values().filter(|v| v.window == window).map(|v| v.id).collect();
+        let mut ids: Vec<u32> = views.values().filter(|v| v.window == window).map(|v| v.id).collect();
         for id in &ids {
             views.remove(id);
         }
+        self.asleep.lock().retain(|id, of| {
+            let stays = of != window;
+            if !stays {
+                ids.push(*id);
+            }
+            stays
+        });
         ids
     }
 }
@@ -379,8 +396,17 @@ pub mod unsupported {
         Err(IdeError::unavailable("The built-in browser is available on macOS only."))
     }
 
-    pub async fn open(_: &WebviewWindow, _: Arc<ViewShared>, _: Option<String>, _: [f64; 3]) -> IdeResult<()> {
+    pub async fn open(
+        _: &WebviewWindow,
+        _: Arc<ViewShared>,
+        _: Option<String>,
+        _: [f64; 3],
+        _: Option<u32>,
+    ) -> IdeResult<()> {
         unavailable()
+    }
+    pub async fn sleep(_: &AppHandle, _: u32) -> IdeResult<()> {
+        Ok(())
     }
     pub async fn close(_: &AppHandle, _: u32) -> IdeResult<()> {
         Ok(())
@@ -457,6 +483,23 @@ mod tests {
         assert!(state.remove_window("main").is_empty());
         // Ids aren't used again: a late call of the old page can't reach a new view.
         assert!(open("main") > second);
+    }
+
+    #[test]
+    fn a_sleeping_view_takes_no_calls_and_goes_with_its_window() {
+        let state = BrowserState::default();
+        let project = state.project("/p", std::path::Path::new("/nowhere"));
+        let open = |window: &str| state.add_view(window, project.clone(), Channel::new(|_| Ok(()))).id;
+        let (slept, woken, other) = (open("main"), open("main"), open("project-1"));
+        for id in [slept, woken, other] {
+            state.put_to_sleep(id).unwrap();
+            assert!(state.view(id).is_err());
+        }
+        assert!(state.put_to_sleep(slept).is_err());
+        // Resumed by another view, it is nobody's any more.
+        state.remove_view(woken);
+        assert_eq!(state.remove_window("main"), [slept]);
+        assert_eq!(state.remove_window("project-1"), [other]);
     }
 
     #[test]

@@ -11,7 +11,7 @@
  * it. While covered, the still frame follows the page's changes at a calm rate, taken from the
  * hidden page; the page never shows until the overlay has gone.
  */
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
 import { useContextKeys } from "@/platform/context";
 import { commands, isTauri } from "@/platform/ipc";
 import { floatingElements, layerElements, onFloatingChange } from "@/ui/popupState";
@@ -59,6 +59,8 @@ interface Watched {
   clearSince: number | null;
   /** The page showed when the cover began, so it shows again after. */
   liveShown: boolean;
+  /** The page had the keyboard when the cover began: what the IDE had focused then. Undefined: it hadn't. */
+  keyboard: Element | null | undefined;
   /** `covering`: the page stays shown until its still frame is on screen. */
   hold: boolean;
   /** `revealing`: the page shows again. */
@@ -75,6 +77,8 @@ interface Watched {
 }
 
 const panes = new Map<HTMLElement, Watched>();
+/** The view each pane is about now, for panes that say so: another tab may be chosen from a menu over the page. */
+const paneViews = new WeakMap<HTMLElement, number | null>();
 const subscribers = new Set<() => void>();
 /**
  * Views to evaluate again next frame: kept hidden because an overlay lies over where they would
@@ -226,6 +230,7 @@ function beginCover(pane: HTMLElement, w: Watched, view: number) {
   w.coveredAt = w.since;
   w.clearSince = null;
   w.liveShown = presenter.wanted(view)?.visible ?? false;
+  w.keyboard = presenter.keyboard(view);
   w.changedFirst = w.changedLast = null;
   recheck.delete(view);
   // Taken while the page still shows (a hidden page's picture may be stale).
@@ -250,18 +255,31 @@ function enterCovered(w: Watched) {
   if (w.view !== null) void presenter.apply(w.view);
 }
 
-function beginReveal(w: Watched) {
+/** The page of a pane that went away or shows another one meanwhile stays hidden. */
+const stillItsPage = (pane: HTMLElement, w: Watched) =>
+  paneShows(pane) && (!paneViews.has(pane) || paneViews.get(pane) === w.view);
+
+function beginReveal(pane: HTMLElement, w: Watched) {
   const token = enter(w, "revealing");
   const view = w.view;
-  w.reveal = view !== null && w.liveShown;
+  w.reveal = view !== null && w.liveShown && stillItsPage(pane, w);
   if (view === null || !w.reveal) return finishReveal(w);
   void presenter.apply(view).then(() => {
     if (w.token === token) w.readyAt = frameCount + PAINT_FRAMES;
   });
 }
 
+/** Hiding the page took the keyboard from it: it goes back, unless the user has gone on elsewhere. */
+function giveKeyboardBack(w: Watched, view: number) {
+  const { keyboard } = w;
+  if (keyboard === undefined) return;
+  const at = document.activeElement;
+  if (at === null || at === document.body || at === keyboard) void presenter.focus(view).catch(() => {});
+}
+
 function finishReveal(w: Watched) {
   const view = w.view;
+  if (view !== null && w.reveal) giveKeyboardBack(w, view);
   enter(w, "live");
   w.view = null;
   w.still = null;
@@ -360,7 +378,7 @@ function step(pane: HTMLElement, w: Watched, over: boolean, view: number | null,
     case "covered":
       if (!over) {
         w.clearSince ??= t;
-        if (t - w.clearSince >= UNCOVER_MS) beginReveal(w);
+        if (t - w.clearSince >= UNCOVER_MS || !paneShows(pane)) beginReveal(pane, w);
         return;
       }
       w.clearSince = null;
@@ -437,14 +455,21 @@ function start() {
   });
   offFloating = onFloatingChange(schedule);
   window.addEventListener("resize", schedule);
-  document.addEventListener("pointerdown", passFloating, true);
+  document.addEventListener("pointerdown", onPointerDown, true);
 }
 
-/** A click on a still frame means its page: what merely floats over it goes under. */
-function passFloating(e: PointerEvent) {
-  const target = e.target as Node;
+/**
+ * A click on a still frame means its page: what merely floats over it goes under, and the page gets
+ * the keyboard. A click anywhere else but in what covers the page takes the keyboard there for good.
+ */
+function onPointerDown(e: PointerEvent) {
+  const target = e.target as Element;
   for (const [pane, w] of panes) {
-    if (w.phase === "live" || !pane.contains(target)) continue;
+    if (w.phase === "live") continue;
+    if (stillIn(pane, w.still)?.contains(target)) w.keyboard = document.activeElement;
+    else if (!candidates().some((el) => el.contains(target) && overlaps(el, pane, rectOf(pane), 0)))
+      w.keyboard = undefined;
+    if (!pane.contains(target)) continue;
     const area = rectOf(pane);
     for (const el of floatingElements()) if (!el.contains(target) && overlaps(el, pane, area, 0)) passed.add(el);
     schedule();
@@ -459,7 +484,7 @@ function stop() {
   offFloating?.();
   offFloating = null;
   window.removeEventListener("resize", schedule);
-  document.removeEventListener("pointerdown", passFloating, true);
+  document.removeEventListener("pointerdown", onPointerDown, true);
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
 }
@@ -474,6 +499,7 @@ const fresh = (): Watched => ({
   coveredAt: null,
   clearSince: null,
   liveShown: false,
+  keyboard: undefined,
   hold: false,
   reveal: false,
   still: null,
@@ -505,8 +531,11 @@ function watch(pane: HTMLElement): () => void {
   };
 }
 
-/** Whether `pane` shows its still frame now, an IDE overlay covering its page. */
-export function useCovered(pane: HTMLElement | null): boolean {
+/** Whether `pane`, which is about `view`, shows its still frame now, an IDE overlay covering its page. */
+export function useCovered(pane: HTMLElement | null, view?: number | null): boolean {
+  useLayoutEffect(() => {
+    if (pane && view !== undefined) paneViews.set(pane, view);
+  }, [pane, view]);
   // Stable per pane: a new function would resubscribe on every render of the pane.
   const subscribe = useCallback(
     (notify: () => void) => {
