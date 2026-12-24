@@ -1311,6 +1311,16 @@ ipc! {
         /// Commands that failed first and passed when they ran again on the same result.
         #[serde(default)]
         unsteady: Vec<String>,
+        /// Checks that could not be run on the integrated result, and count for nothing.
+        #[serde(default)]
+        unchecked: Vec<Unchecked>,
+    }
+}
+ipc! {
+    struct Unchecked {
+        /// The test, and what it checks.
+        what: String,
+        why: String,
     }
 }
 

@@ -18,12 +18,17 @@ const keyOf = (rule: Rule) => (typeof rule === "string" ? rule : rule[0]);
 const patternOf = (rule: Rule) => (typeof rule === "string" ? rule : rule[1]);
 
 const CRATES = new URL("../../../../crates/", import.meta.url);
-/** The factory, and the runs and builds its agents start. */
-const sources = ["ide-factory/src/", "ide-host/src/factory/", "ide-host/src/ops/", "ide-host/src/mcp/run/"].flatMap(
-  (dir) =>
-    readdirSync(new URL(dir, CRATES), { recursive: true, encoding: "utf8" })
-      .filter((f) => f.endsWith(".rs"))
-      .map((f) => readFileSync(new URL(dir + f, CRATES), "utf8")),
+/** The factory, the runs and builds its agents start, and the games it plays. */
+const sources = [
+  "ide-factory/src/",
+  "ide-game/src/",
+  "ide-host/src/factory/",
+  "ide-host/src/ops/",
+  "ide-host/src/mcp/run/",
+].flatMap((dir) =>
+  readdirSync(new URL(dir, CRATES), { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".rs"))
+    .map((f) => readFileSync(new URL(dir + f, CRATES), "utf8")),
 );
 
 afterEach(() => setLocale("en"));
@@ -857,6 +862,10 @@ describe("in Chinese", () => {
         "main 本身无法构建（`dotnet build`：20 分钟后停止），因此无法向其中合并任何内容。原因不在此任务。正在重试。",
       "the project's build (`go build ./...`) could not be run here: exit code 127. It is tried again.":
         "无法在这里运行项目的构建（`go build ./...`）：退出代码 127。正在重试。",
+      "It worked alone and failed together with the rest of the product: “Three coins: #3 c1” ran before and can't be checked any more (There is no picture to compare with yet)":
+        "它单独运行正常，但与产品其余部分一起运行时失败：“Three coins: #3 c1”以前能运行，现在无法再检查（还没有可供比较的图片）",
+      "“Three coins: #3 c1” was not checked after the merge, so nothing says that it still holds: There is no picture to compare with yet. Have it checked another way, or add a task that makes it possible.":
+        "“Three coins: #3 c1”在合并后没有检查，因此无法说明它仍然成立：还没有可供比较的图片。请用其他方式检查，或添加任务使其可以检查。",
       "the project's build (`make build`) could not be run here: stopped":
         "无法在这里运行项目的构建（`make build`）：已停止",
     }));
