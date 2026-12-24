@@ -14,7 +14,7 @@ use std::sync::Arc;
 pub const SIGN_IN_HINT: &str = "Set a personal access token in Settings › Version Control › Jira";
 
 /// The keychain item the token is imported from by default (`security add-generic-password -s …`).
-pub const DEFAULT_KEYCHAIN_ITEM: &str = "jira-ra-pat";
+pub const DEFAULT_KEYCHAIN_ITEM: &str = "openidea-jira-pat";
 
 /// Looks up the PAT saved for a site ([`JiraSite::pat_key`]); may block on the OS keychain.
 pub type PatLookup = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
