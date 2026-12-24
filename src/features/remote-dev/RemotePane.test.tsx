@@ -3,8 +3,13 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { emitLocalIdeEvent, type IdeEvent, type RemoteEntry, type Settings } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { useRemoteProgress } from "@/platform/remote";
-import { ConnectDialog, ConnectHost } from "./ConnectDialog";
-import { closeConnectDialog, openConnectDialog, useConnectDialog } from "./model";
+import { useDialogWindow } from "@/workbench/dialogWindow";
+import { projectKindList, useProjectKinds } from "@/workbench/contributions";
+import { PaneDialog } from "@/workbench/newProject/holders";
+import { requestConnect } from "./connectHandoff";
+import { useConnectDialog } from "./model";
+import { registerRemoteKinds } from "./newProjectKinds";
+import { RemotePane } from "./RemotePane";
 
 const { list, distros, globalSettings, openRemote, executeAction, readDir, pickFolder } = vi.hoisted(() => ({
   list: vi.fn(),
@@ -30,11 +35,19 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
   };
 });
 vi.mock("@/workbench/projectWindow", () => ({ openRemoteProject: openRemote }));
+vi.mock("./connectHandoff", () => ({ requestConnect: vi.fn() }));
 vi.mock("@/platform/dialog", () => ({ open: pickFolder }));
 vi.mock("@/platform/actions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/platform/actions")>()),
   executeAction,
 }));
+
+const close = vi.fn();
+const Form = ({ via = "ssh" }: { via?: Parameters<typeof RemotePane>[0]["via"] }) => (
+  <PaneDialog onClose={close} onShow={() => {}}>
+    <RemotePane via={via} />
+  </PaneDialog>
+);
 
 const entry = (path: string, isDir = true): RemoteEntry => ({
   name: path.slice(path.lastIndexOf("/") + 1),
@@ -60,16 +73,15 @@ beforeEach(() => {
     },
   } as Settings);
   useRemoteProgress.setState({ progress: null, location: null });
-  openConnectDialog();
 });
 
-afterEach(() => closeConnectDialog());
+afterEach(() => useDialogWindow.setState({ parent: null }));
 
 it("browses the selected SSH host, navigates folders and opens one without a current project", async () => {
   let finish!: (result: { status: "ok"; data: RemoteEntry[] }) => void;
   list.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
   openRemote.mockResolvedValue(true);
-  render(<ConnectHost />);
+  render(<Form />);
   await waitFor(() => expect(screen.getByRole("button", { name: "Browse" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "SSH configuration" }));
   fireEvent.click(screen.getByRole("option", { name: /Selected host/ }));
@@ -104,7 +116,7 @@ it("browses the selected SSH host, navigates folders and opens one without a cur
   await waitFor(() =>
     expect(openRemote).toHaveBeenCalledWith({ kind: "ssh", config: "selected" }, "/home/dev/projects"),
   );
-  expect(useConnectDialog.getState().open).toBe(false);
+  expect(close).toHaveBeenCalledOnce();
   expect(useProject.getState().project).toBeNull();
 });
 
@@ -119,7 +131,7 @@ function pendingList() {
 }
 
 async function browseHome() {
-  render(<ConnectHost />);
+  render(<Form />);
   await waitFor(() => expect(screen.getByRole("button", { name: "Browse" })).toBeEnabled());
   list.mockResolvedValueOnce({ status: "ok", data: [entry("/home/dev/api"), entry("/home/dev/web")] });
   fireEvent.click(screen.getByRole("button", { name: "Browse" }));
@@ -147,7 +159,7 @@ it("cancels a listing back to the last one and ignores its late result", async (
   const finish = pendingList();
   fireEvent.click(within(folders).getByRole("button", { name: "web" }));
   fireEvent.click(within(screen.getByRole("list", { name: "Remote folders" })).getByRole("button", { name: "Cancel" }));
-  expect(useConnectDialog.getState().open).toBe(true);
+  expect(close).not.toHaveBeenCalled();
   expect(screen.queryByText(/^Loading /)).toBeNull();
   expect(screen.getByLabelText("Project directory:")).toHaveValue("/home/dev");
   expect(screen.getByRole("button", { name: "Browse" })).toBeEnabled();
@@ -201,7 +213,7 @@ it("moves keyboard focus from a clicked folder to Cancel and back to the new row
 });
 
 it("drops a listing of the previous host when the SSH configuration changes", async () => {
-  render(<ConnectHost />);
+  render(<Form />);
   await waitFor(() => expect(screen.getByRole("button", { name: "Browse" })).toBeEnabled());
   const finish = pendingList();
   fireEvent.click(screen.getByRole("button", { name: "Browse" }));
@@ -229,7 +241,7 @@ it("removes the loading state and shows the error when a folder cannot be listed
 
 it("shows a connection error and lets the welcome window retry Browse", async () => {
   list.mockRejectedValueOnce(new Error("Connection refused"));
-  render(<ConnectHost />);
+  render(<Form />);
   await waitFor(() => expect(screen.getByRole("button", { name: "Browse" })).toBeEnabled());
   fireEvent.change(screen.getByLabelText("Project directory:"), { target: { value: "  /srv/projects  " } });
   fireEvent.click(screen.getByRole("button", { name: "Browse" }));
@@ -245,7 +257,7 @@ it("shows a connection error and lets the welcome window retry Browse", async ()
 
 it("offers SSH configuration and disables Browse until one exists, then lists the new one", async () => {
   globalSettings.mockResolvedValue({ ssh: { configs: [] } } as unknown as Settings);
-  render(<ConnectHost />);
+  render(<Form />);
   await waitFor(() => expect(globalSettings).toHaveBeenCalled());
   expect(screen.getByRole("button", { name: "Browse" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Open" })).toBeDisabled();
@@ -261,16 +273,32 @@ it("offers SSH configuration and disables Browse until one exists, then lists th
   expect(screen.getByRole("button", { name: "SSH configuration" })).toHaveTextContent("dev");
 });
 
-it("hides the WSL choice when no distribution is installed", async () => {
-  render(<ConnectHost />);
-  await waitFor(() => expect(distros).toHaveBeenCalled());
-  fireEvent.click(screen.getByRole("button", { name: "Connect through" }));
-  expect(screen.queryByRole("option", { name: "WSL" })).toBeNull();
-  expect(screen.getByRole("option", { name: "Dev Container" })).toBeVisible();
+it("offers WSL only where a distribution is installed", async () => {
+  const off = registerRemoteKinds();
+  const wsl = useProjectKinds.getState().kinds.get("remote.wsl")!;
+  expect(await wsl.offered!()).toBe(false);
+  distros.mockResolvedValue({ status: "ok", data: ["Debian"] });
+  expect(await wsl.offered!()).toBe(true);
+  expect(projectKindList(useProjectKinds.getState().kinds).map((k) => k.id)).toEqual([
+    "remote.ssh",
+    "remote.iroh",
+    "remote.wsl",
+    "remote.devContainer",
+  ]);
+  off();
+  expect(useProjectKinds.getState().kinds.size).toBe(0);
+});
+
+it("counts as shown while it is open, so that the window behind shows no progress of its own", () => {
+  const { unmount } = render(<Form />);
+  expect(useConnectDialog.getState().forms).toBe(1);
+  unmount();
+  expect(useConnectDialog.getState().forms).toBe(0);
 });
 
 it("hands off the selected local dev container configuration from the Welcome window", async () => {
-  const connect = vi.fn().mockResolvedValue(true);
+  useDialogWindow.setState({ parent: "main" });
+  vi.mocked(requestConnect).mockResolvedValue(true);
   pickFolder.mockResolvedValue("C:\\dev\\app");
   const listings: Record<string, Array<{ name: string; path: string; kind: string }>> = {
     "C:/dev/app": [{ name: ".devcontainer", path: "C:/dev/app/.devcontainer", kind: "dir" }],
@@ -284,9 +312,7 @@ it("hands off the selected local dev container configuration from the Welcome wi
   };
   readDir.mockImplementation(async (path: string) => ({ status: "ok", data: listings[path] ?? [] }));
 
-  render(<ConnectDialog standalone onConnect={connect} onClose={() => {}} />);
-  fireEvent.click(screen.getByRole("button", { name: "Connect through" }));
-  fireEvent.click(screen.getByRole("option", { name: "Dev Container" }));
+  render(<Form via="devContainer" />);
   expect(screen.getByRole("button", { name: "Open" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Project directory:"), { target: { value: "/empty" } });
   await screen.findByText("No dev container configuration found in this folder.");
@@ -296,7 +322,8 @@ it("hands off the selected local dev container configuration from the Welcome wi
   fireEvent.click(screen.getByRole("option", { name: ".devcontainer/python/devcontainer.json" }));
   fireEvent.click(screen.getByRole("button", { name: "Open" }));
   await waitFor(() =>
-    expect(connect).toHaveBeenCalledWith(
+    expect(requestConnect).toHaveBeenCalledWith(
+      "main",
       { kind: "devContainer", folder: "C:/dev/app", config: ".devcontainer/python/devcontainer.json" },
       "C:/dev/app",
     ),
@@ -308,10 +335,9 @@ it("opens a folder of the chosen WSL distribution, without browsing over SFTP", 
   const installed = ["Ubuntu-24.04", "Debian"];
   distros.mockResolvedValue({ status: "ok", data: installed });
   openRemote.mockResolvedValue(true);
-  render(<ConnectHost />);
-  fireEvent.click(await screen.findByRole("button", { name: "Connect through" }));
-  fireEvent.click(screen.getByRole("option", { name: "WSL" }));
+  render(<Form via="wsl" />);
   expect(screen.queryByRole("button", { name: "Browse" })).toBeNull();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "WSL distribution" }));
   fireEvent.click(screen.getByRole("option", { name: installed[1] }));
   fireEvent.click(screen.getByRole("button", { name: "Open" }));
@@ -320,16 +346,15 @@ it("opens a folder of the chosen WSL distribution, without browsing over SFTP", 
 });
 
 it("in its own window, hands the connection to its project window and shows its failure", async () => {
-  const close = vi.fn();
-  const connect = vi.fn().mockRejectedValueOnce(new Error("Host key mismatch")).mockResolvedValueOnce(true);
-  render(<ConnectDialog standalone onClose={close} onConnect={connect} />);
-  expect(screen.queryByRole("dialog")).toBeNull();
+  useDialogWindow.setState({ parent: "main" });
+  vi.mocked(requestConnect).mockRejectedValueOnce(new Error("Host key mismatch")).mockResolvedValueOnce(true);
+  render(<Form />);
   await waitFor(() => expect(screen.getByRole("button", { name: "Open" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Open" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Host key mismatch");
   expect(close).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Open" }));
   await waitFor(() => expect(close).toHaveBeenCalled());
-  expect(connect).toHaveBeenLastCalledWith({ kind: "ssh", config: "first" }, "~");
+  expect(requestConnect).toHaveBeenLastCalledWith("main", { kind: "ssh", config: "first" }, "~");
   expect(openRemote).not.toHaveBeenCalled();
 });

@@ -1,8 +1,8 @@
 /**
- * Picks a remote project, then opens it in this or a new window.
- * In the desktop app it has its own window (`connectWindow.tsx`).
+ * Another machine among the kinds of New Project: picks a folder there (or a local one with a dev container) and
+ * opens it in this or a new window. In the New Project window its project window connects (`connectHandoff.ts`).
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { open } from "@/platform/dialog";
 import { useTx } from "@/platform/i18n";
@@ -16,28 +16,17 @@ import {
   type RemoteTarget,
 } from "@/platform/ipc";
 import { ipcPath } from "@/platform/paths";
-import { isRemoteWindow, localGlobalSettings, useRemoteProgress } from "@/platform/remote";
+import { localGlobalSettings, useRemoteProgress } from "@/platform/remote";
 import { sshLabel, type SshConfigValid, validateRemote } from "@/platform/remoteSettings";
-import { isWebMode } from "@/platform/webBridge";
-import { Button, Dialog, Icon, Input, ProgressBar, Select, Spinner, type DialogButton } from "@/ui";
+import { Button, Icon, IconButton, Input, ProgressBar, Select, Spinner } from "@/ui";
+import { useDialogWindow } from "@/workbench/dialogWindow";
+import { PaneForm, PaneRow, paneStyles, usePaneFrame, usePaneHost } from "@/workbench/newProject/Pane";
 import { openRemoteProject } from "@/workbench/projectWindow";
 import { windowBackgroundHex } from "@/workbench/theme";
-import { WindowDialogFrame } from "@/workbench/WindowDialogFrame";
 import { devContainerTargetConfig, findDevContainerConfigs, openDevContainer } from "./container";
-import {
-  browsableFolders,
-  closeConnectDialog,
-  listedDirectory,
-  remoteParent,
-  stageLabel,
-  useConnectDialog,
-} from "./model";
+import { requestConnect } from "./connectHandoff";
+import { browsableFolders, listedDirectory, remoteParent, shownConnectForm, stageLabel } from "./model";
 import styles from "./RemoteDev.module.css";
-
-export function ConnectHost() {
-  const open = useConnectDialog((s) => s.open);
-  return open ? <ConnectDialog /> : null;
-}
 
 const SSH_SETTINGS_PAGE = "tools.sshConfigurations";
 const absolutePath = (path: string) => path.startsWith("/") || /^[A-Za-z]:\//.test(path);
@@ -65,49 +54,23 @@ function useLocalSshConfigs(): SshConfigValid[] {
   return configs;
 }
 
-function Frame({
-  standalone,
-  onClose,
-  buttons,
-  children,
-}: {
-  standalone: boolean;
-  onClose: () => void;
-  buttons: readonly DialogButton[];
-  children: ReactNode;
-}) {
-  const tx = useTx();
-  if (standalone)
-    return (
-      <WindowDialogFrame title="Remote Development" buttons={buttons} onCancel={onClose}>
-        {children}
-      </WindowDialogFrame>
-    );
-  return (
-    <Dialog open title={tx("Remote Development")} onClose={onClose} width={560} buttons={buttons}>
-      {children}
-    </Dialog>
-  );
-}
+type Via = RemoteTarget["kind"];
 
-/**
- * `standalone`: fills the Remote Development window, whose project window connects
- * (`onConnect`: true once the project is open).
- */
-export function ConnectDialog({
-  standalone = false,
-  onClose = closeConnectDialog,
-  onConnect,
-}: {
-  standalone?: boolean;
-  onClose?: () => void;
-  onConnect?: (target: RemoteTarget, path: string) => Promise<boolean>;
-}) {
+const ABOUT: Record<Via, string> = {
+  ssh: "The project runs on the remote host; the IDE backend is installed there on first use.",
+  iroh: "Connects directly to a paired OpenIDEA server, without SSH or a VPN.",
+  wsl: "The project runs in the WSL distribution; the IDE backend is installed there on first use.",
+  devContainer: "Builds or starts the dev container of a local folder.",
+};
+const TITLE: Record<Via, string> = { ssh: "SSH", iroh: "P2P (iroh)", wsl: "WSL", devContainer: "Dev Container" };
+
+export function RemotePane({ via: kind }: { via: Via }) {
+  const { close } = usePaneHost();
+  const standalone = useDialogWindow((s) => s.parent !== null);
   const tx = useTx();
   const configs = useLocalSshConfigs();
   const [picked, setSsh] = useState("");
   const ssh = configs.some((c) => c.id === picked) ? picked : (configs[0]?.id ?? "");
-  const [kind, setKind] = useState<RemoteTarget["kind"]>("ssh");
   // Installed WSL distributions; none (or no WSL at all) hides the WSL choice.
   const [distros, setDistros] = useState<string[]>([]);
   const [distro, setDistro] = useState("");
@@ -135,17 +98,21 @@ export function ConnectDialog({
   // Keyboard focus was in the folder list when the last listing started: it moves to Cancel, then to the new rows.
   const refocusList = useRef(false);
 
+  // Its progress is shown here, not in the window behind.
+  useEffect(() => shownConnectForm(), []);
+
   useEffect(() => {
     let live = true;
     // Detection is a convenience: a failure leaves WSL unavailable.
-    void call(commands.wslDistros())
-      .then((found) => {
-        if (!live) return;
-        setDistros(found);
-        setDistro((d) => d || (found[0] ?? ""));
-      })
-      .catch(() => {});
-    if (!isWebMode()) {
+    if (kind === "wsl")
+      void call(commands.wslDistros())
+        .then((found) => {
+          if (!live) return;
+          setDistros(found);
+          setDistro((d) => d || (found[0] ?? ""));
+        })
+        .catch(() => {});
+    if (kind === "iroh") {
       void commands
         .irohHosts()
         .then((found) => {
@@ -156,13 +123,11 @@ export function ConnectDialog({
     return () => {
       live = false;
     };
-  }, []);
+  }, [kind]);
 
   const wsl = kind === "wsl";
   const container = kind === "devContainer";
   const iroh = kind === "iroh";
-  const canUseContainer = !isRemoteWindow() && !isWebMode();
-  const canUseIroh = !isWebMode();
   const folder = container ? ipcPath(localPath.trim()) : "";
   const scanned = containerFolder?.path === folder ? containerFolder : null;
   const containerConfigs = scanned?.configs ?? [];
@@ -312,12 +277,13 @@ export function ConnectDialog({
         container && config
           ? { kind: "devContainer", folder, config: devContainerTargetConfig(containerConfigs, config) }
           : target;
-      const opened = onConnect
-        ? await onConnect(destination, dir)
+      const { parent } = useDialogWindow.getState();
+      const opened = parent
+        ? await requestConnect(parent, destination, dir)
         : destination.kind === "devContainer"
           ? await openDevContainer(dir, destination.config)
           : await openRemoteProject(destination, dir);
-      if (opened) onClose();
+      if (opened) close();
       else setBusy(false);
     } catch (e) {
       if (!isCancelled(e)) setError(e instanceof Error ? e.message : String(e));
@@ -340,6 +306,7 @@ export function ConnectDialog({
     detail: `${h.id.slice(0, 12)}…`,
   }));
   const ready = !busy && !pairingBusy && (container ? Boolean(config) : Boolean(name && path.trim()));
+  const pathId = useId();
   const connecting = useRemoteProgress((s) => s.progress !== null);
 
   const configure = () =>
@@ -347,223 +314,180 @@ export function ConnectDialog({
       ? void call(commands.windowOpenSettings(SSH_SETTINGS_PAGE, false, windowBackgroundHex())).catch(() => {})
       : void executeAction("file.settings", SSH_SETTINGS_PAGE);
 
+  usePaneFrame({
+    buttons: [
+      { label: "Cancel", role: "cancel" },
+      {
+        id: "open",
+        label: connecting ? "Connecting…" : "Open",
+        role: "default",
+        disabled: !ready,
+        onClick: () => void connect(),
+      },
+    ],
+    unsaved: !busy && (container ? localPath.trim() !== "" : path.trim() !== "~" || pairTicket.trim() !== ""),
+  });
+
   return (
-    <Frame
-      standalone={standalone}
-      onClose={onClose}
-      buttons={[
-        {
-          label: connecting ? "Connecting…" : "Open",
-          role: "default",
-          disabled: !ready,
-          onClick: () => void connect(),
-        },
-        { label: "Cancel", role: "cancel" },
-      ]}
-    >
-      <form
-        className={standalone ? `${styles.form} ${styles.windowForm}` : styles.form}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (ready) void connect();
-        }}
-      >
-        <p className={styles.hint}>
-          {container
-            ? tx("Select a local project folder to build or start its dev container.")
-            : iroh
-              ? tx(
-                  "Connect directly to a paired OpenIDEA server over encrypted peer-to-peer QUIC without SSH or a VPN.",
-                )
-              : tx("The project runs on the remote host; the IDE backend is installed there on first use.")}
-        </p>
-        {(distros.length > 0 || canUseContainer || canUseIroh) && (
-          <>
-            <label className={styles.label}>{tx("Connect through:")}</label>
-            <Select
-              value={kind}
-              options={[
-                { value: "ssh", label: "SSH" },
-                ...(canUseIroh ? [{ value: "iroh", label: "P2P (iroh)" }] : []),
-                ...(distros.length ? [{ value: "wsl", label: "WSL" }] : []),
-                ...(canUseContainer ? [{ value: "devContainer", label: "Dev Container" }] : []),
-              ]}
-              onChange={(k) => {
-                setKind(k as RemoteTarget["kind"]);
-                resetBrowse();
-                setError(null);
-                setPairingOpen(false);
-              }}
-              aria-label={tx("Connect through")}
-            />
-          </>
-        )}
-        {container ? null : wsl ? (
-          <>
-            <label className={styles.label}>{tx("WSL distribution:")}</label>
-            <Select
-              value={distro || null}
-              options={distros.map((d) => ({ value: d, verbatim: true, label: d }))}
-              onChange={setDistro}
-              aria-label={tx("WSL distribution")}
-            />
-          </>
-        ) : iroh ? (
-          <>
-            <label className={styles.label}>{tx("Paired P2P host:")}</label>
-            <div className={styles.hostRow}>
-              <Select
-                className={styles.flexGrow}
-                value={irohHost || null}
-                options={irohOptions}
-                placeholder={tx("No paired P2P hosts")}
-                onChange={(id) => {
-                  setPickedIroh(id);
-                  resetBrowse();
-                }}
-                aria-label={tx("Paired P2P host")}
-              />
-              <Button onClick={() => setPairingOpen((v) => !v)} disabled={busy || pairingBusy}>
-                {tx("Pair Host…")}
-              </Button>
-              {irohHost && (
-                <Button onClick={() => void forgetHost()} disabled={busy || pairingBusy}>
-                  {tx("Forget")}
-                </Button>
-              )}
-            </div>
-            {(pairingOpen || irohHosts.length === 0) && (
-              <div className={styles.pairBox}>
-                <p className={styles.pairHint}>
-                  {tx(
-                    "Run `openidea-server pair` on the remote host and paste the pairing code below. Paired desktops get IDE access and TCP port forwarding to any address reachable from the remote host (like SSH).",
-                  )}
-                </p>
-                <div className={styles.pairRow}>
-                  <Input
-                    className={styles.flexGrow}
-                    value={pairTicket}
-                    spellCheck={false}
-                    placeholder="openidea-pair:…"
-                    aria-label={tx("Pairing code")}
-                    disabled={pairingBusy}
-                    onChange={(e) => setPairTicket(e.target.value)}
-                  />
-                  <Button disabled={pairingBusy || !pairTicket.trim()} onClick={() => void pairNewHost()}>
-                    {pairingBusy ? tx("Pairing…") : tx("Pair")}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <label className={styles.label}>{tx("SSH configuration:")}</label>
-            <div className={styles.row}>
-              <Select
-                className={styles.grow}
-                value={ssh || null}
-                options={options}
-                placeholder={tx("No SSH configurations")}
-                onChange={(id) => {
-                  setSsh(id);
-                  resetBrowse();
-                }}
-                aria-label={tx("SSH configuration")}
-              />
-              <Button onClick={configure}>{tx("Configure…")}</Button>
-            </div>
-          </>
-        )}
-        <label className={styles.label} htmlFor="remote-dev-path">
-          {tx("Project directory:")}
-        </label>
-        <div className={styles.row}>
-          <Input
-            id="remote-dev-path"
-            className={styles.grow}
-            data-autofocus
-            value={container ? localPath : path}
-            spellCheck={false}
-            disabled={container && busy}
-            onChange={(e) => (container ? changeFolder(e.target.value) : setPath(e.target.value))}
+    <PaneForm title={TITLE[kind]} about={ABOUT[kind]}>
+      {container ? null : wsl ? (
+        <PaneRow label="WSL distribution:">
+          <Select
+            value={distro || null}
+            options={distros.map((d) => ({ value: d, verbatim: true, label: d }))}
+            onChange={setDistro}
+            aria-label={tx("WSL distribution")}
           />
-          {/* Browsing lists over SFTP or P2P RPC; a WSL distribution has no such session before connecting. */}
-          {!wsl && (
-            <Button
-              disabled={busy || (!container && !name)}
-              onClick={() => void (container ? browseLocal() : list(path.trim() || "~"))}
-            >
-              {tx("Browse")}
-            </Button>
-          )}
-        </div>
-        {container && containerConfigs.length > 1 && (
-          <>
-            <label className={styles.label}>{tx("Dev container configuration:")}</label>
+        </PaneRow>
+      ) : iroh ? (
+        <>
+          <PaneRow label="Paired P2P host:">
             <Select
-              value={config ?? null}
-              options={containerConfigs.map((value) => ({ value, label: value, verbatim: true }))}
-              disabled={busy}
-              onChange={setPickedConfig}
-              aria-label={tx("Dev container configuration")}
+              className={paneStyles.grow}
+              value={irohHost || null}
+              options={irohOptions}
+              placeholder={tx("No paired P2P hosts")}
+              onChange={(id) => {
+                setPickedIroh(id);
+                resetBrowse();
+              }}
+              aria-label={tx("Paired P2P host")}
             />
-          </>
-        )}
-        {container && folder && !absolutePath(folder) && (
-          <p className={styles.hint}>{tx("Enter an absolute folder path.")}</p>
-        )}
-        {container && scanned && !scanned.error && !config && (
-          <p className={styles.hint} role="status">
-            {tx("No dev container configuration found in this folder.")}
-          </p>
-        )}
-        {(browse || listing) && (
-          <ul
-            ref={folderList}
-            className={styles.folders}
-            aria-label={tx("Remote folders")}
-            aria-busy={listing !== null}
-          >
-            {listing ? (
-              // The old rows give way until the listing arrives, so a stale folder can't be clicked.
-              <li className={styles.listing}>
-                <Spinner size={12} />
-                <span className={styles.flexGrow}>{tx`Loading ${listing.dir}…`}</span>
-                <Button size="small" onClick={cancelListing}>
-                  {tx("Cancel")}
-                </Button>
-              </li>
-            ) : browse ? (
-              <>
-                {browse.dir !== "/" && (
-                  <li>
-                    <button type="button" className={styles.folder} onClick={() => void list(remoteParent(browse.dir))}>
-                      <Icon name="folder" />
-                      ..
-                    </button>
-                  </li>
+            <Button onClick={() => setPairingOpen((v) => !v)} disabled={busy || pairingBusy}>
+              {tx("Pair Host…")}
+            </Button>
+            {irohHost && (
+              <IconButton
+                icon="trash"
+                title="Forget"
+                onClick={() => void forgetHost()}
+                disabled={busy || pairingBusy}
+              />
+            )}
+          </PaneRow>
+          {(pairingOpen || irohHosts.length === 0) && (
+            <div className={styles.pairBox}>
+              <p className={styles.pairHint}>
+                {tx(
+                  "Run `openidea-server pair` on the remote host and paste the pairing code below. Paired desktops get IDE access and TCP port forwarding to any address reachable from the remote host (like SSH).",
                 )}
-                {browse.folders.map((f) => (
-                  <li key={f.path}>
-                    <button type="button" className={styles.folder} onClick={() => void list(f.path)}>
-                      <Icon name="folder" />
-                      {f.name}
-                    </button>
-                  </li>
-                ))}
-              </>
-            ) : null}
-          </ul>
+              </p>
+              <div className={styles.pairRow}>
+                <Input
+                  className={styles.flexGrow}
+                  value={pairTicket}
+                  spellCheck={false}
+                  placeholder="openidea-pair:…"
+                  aria-label={tx("Pairing code")}
+                  disabled={pairingBusy}
+                  onChange={(e) => setPairTicket(e.target.value)}
+                />
+                <Button disabled={pairingBusy || !pairTicket.trim()} onClick={() => void pairNewHost()}>
+                  {pairingBusy ? tx("Pairing…") : tx("Pair")}
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <PaneRow label="SSH configuration:">
+            <Select
+              className={paneStyles.grow}
+              value={ssh || null}
+              options={options}
+              placeholder={tx("No SSH configurations")}
+              onChange={(id) => {
+                setSsh(id);
+                resetBrowse();
+              }}
+              aria-label={tx("SSH configuration")}
+            />
+            <Button onClick={configure}>{tx("Configure…")}</Button>
+        </PaneRow>
+      )}
+      <PaneRow label="Project directory:" htmlFor={pathId}>
+        <Input
+          id={pathId}
+          data-autofocus
+          value={container ? localPath : path}
+          spellCheck={false}
+          disabled={container && busy}
+          onChange={(e) => (container ? changeFolder(e.target.value) : setPath(e.target.value))}
+        />
+        {/* Browsing lists over SFTP or P2P RPC; a WSL distribution has no such session before connecting. */}
+        {!wsl && (
+          <IconButton
+            icon="folder-open"
+            title="Browse"
+            disabled={busy || (!container && !name)}
+            onClick={() => void (container ? browseLocal() : list(path.trim() || "~"))}
+          />
         )}
-        <ConnectProgress />
-        {(error || (container && scanned?.error)) && (
-          <div className={styles.error} role="alert">
-            {error || scanned?.error}
-          </div>
-        )}
-      </form>
-    </Frame>
+      </PaneRow>
+      {container && containerConfigs.length > 1 && (
+        <PaneRow label="Dev container configuration:">
+          <Select
+            value={config ?? null}
+            options={containerConfigs.map((value) => ({ value, label: value, verbatim: true }))}
+            disabled={busy}
+            onChange={setPickedConfig}
+            aria-label={tx("Dev container configuration")}
+          />
+        </PaneRow>
+      )}
+      {container && folder && !absolutePath(folder) && (
+        <p className={styles.hint}>{tx("Enter an absolute folder path.")}</p>
+      )}
+      {container && scanned && !scanned.error && !config && (
+        <p className={styles.hint} role="status">
+          {tx("No dev container configuration found in this folder.")}
+        </p>
+      )}
+      {(browse || listing) && (
+        <ul
+          ref={folderList}
+          className={styles.folders}
+          aria-label={tx("Remote folders")}
+          aria-busy={listing !== null}
+        >
+          {listing ? (
+            // The old rows give way until the listing arrives, so a stale folder can't be clicked.
+            <li className={styles.listing}>
+              <Spinner size={12} />
+              <span className={styles.flexGrow}>{tx`Loading ${listing.dir}…`}</span>
+              <Button size="small" onClick={cancelListing}>
+                {tx("Cancel")}
+              </Button>
+            </li>
+          ) : browse ? (
+            <>
+              {browse.dir !== "/" && (
+                <li>
+                  <button type="button" className={styles.folder} onClick={() => void list(remoteParent(browse.dir))}>
+                    <Icon name="folder" />
+                    ..
+                  </button>
+                </li>
+              )}
+              {browse.folders.map((f) => (
+                <li key={f.path}>
+                  <button type="button" className={styles.folder} onClick={() => void list(f.path)}>
+                    <Icon name="folder" />
+                    {f.name}
+                  </button>
+                </li>
+              ))}
+            </>
+          ) : null}
+        </ul>
+      )}
+      <ConnectProgress />
+      {(error || (container && scanned?.error)) && (
+        <div className={styles.error} role="alert">
+          {error || scanned?.error}
+        </div>
+      )}
+    </PaneForm>
   );
 }
 
