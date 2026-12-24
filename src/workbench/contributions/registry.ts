@@ -205,6 +205,8 @@ interface WorkbenchSlots {
   markdownDraftEditor?: ComponentType<MarkdownDraftEditorProps>;
   /** Shown instead of the workbench when no project is open (recent projects…). */
   welcome?: ComponentType;
+  /** Icon buttons at the end of the welcome window's title bar. */
+  welcomeTools?: ComponentType;
   /** The title bar project widget's popup (open / recent projects). */
   projectPopup?: ComponentType<ProjectPopupProps>;
 }
@@ -234,6 +236,7 @@ export const provideEditorArea = (component: ComponentType) => provideSlot("edit
 export const provideMarkdownDraftEditor = (component: ComponentType<MarkdownDraftEditorProps>) =>
   provideSlot("markdownDraftEditor", component);
 export const provideWelcomeView = (component: ComponentType) => provideSlot("welcome", component);
+export const provideWelcomeTools = (component: ComponentType) => provideSlot("welcomeTools", component);
 export const provideProjectPopup = (component: ComponentType<ProjectPopupProps>) =>
   provideSlot("projectPopup", component);
 
