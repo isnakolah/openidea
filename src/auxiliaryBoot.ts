@@ -42,15 +42,5 @@ export async function bootAuxiliaryWindow(aux: { kind: AuxKind; parent: string }
       mountWindowRoot(bootNewProjectWindow(aux.parent));
       return;
     }
-    case "connect": {
-      const { bootConnectWindow } = await import("./connectWindowBoot");
-      mountWindowRoot(bootConnectWindow(aux.parent));
-      return;
-    }
-    case "clone": {
-      const { bootCloneWindow } = await import("./cloneWindowBoot");
-      mountWindowRoot(bootCloneWindow(aux.parent));
-      return;
-    }
   }
 }

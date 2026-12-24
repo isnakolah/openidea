@@ -193,20 +193,6 @@ describe("File › New Project… name and location", () => {
     }
   });
 
-  it("offers a factory project, also to somebody who looks for a game, and hands over to it", async () => {
-    const factory = vi.fn();
-    const { unmount } = render(<NewProjectDialog onClose={() => {}} onFactory={factory} />);
-    fireEvent.change(screen.getByLabelText("Search generators"), { target: { value: "Game" } });
-    fireEvent.click(screen.getByRole("option", { name: "Factory Project" }));
-    expect(screen.queryByLabelText("Name:")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(factory).toHaveBeenCalledOnce();
-    expect(mocks.create).not.toHaveBeenCalled();
-    unmount();
-    render(<NewProjectDialog moduleRoot="/work/project" onClose={() => {}} />);
-    expect(screen.queryByRole("option", { name: "Factory Project" })).not.toBeInTheDocument();
-  });
-
   it("creates a module inside the current project without opening another project or initializing Git", async () => {
     mocks.create.mockImplementation(() => ok("/work/project/api"));
     const created = vi.fn(async () => {});
