@@ -404,6 +404,7 @@ export function TitleBar({
   maximize = false,
   lightEdit = false,
   title,
+  tools,
 }: {
   minimal?: boolean;
   bare?: boolean;
@@ -413,6 +414,8 @@ export function TitleBar({
   maximize?: boolean;
   lightEdit?: boolean;
   title?: string;
+  /** Icon buttons at the end of a `minimal` bar that lies on the window's frame (Welcome). */
+  tools?: ReactNode;
 }) {
   const overlay = usePlatform((s) => s.overlayTitleBar);
   const frameless = usePlatform((s) => s.framelessTitleBar);
@@ -508,7 +511,12 @@ export function TitleBar({
   const header = (
     <header
       ref={setBar}
-      className={clsx(className, minimal && styles.minimal, dialog && styles.dialogBar)}
+      className={clsx(
+        className,
+        minimal && styles.minimal,
+        minimal && tools && styles.onFrame,
+        dialog && styles.dialogBar,
+      )}
       {...windowDragRegion}
       onContextMenu={(e) => {
         if (!toolbar || e.defaultPrevented) return;
@@ -538,6 +546,7 @@ export function TitleBar({
           <div className={styles.drag} {...windowDragRegion} data-toolbar-spacer="" />
         </>
       )}
+      {minimal && tools && <div className={styles.tools}>{tools}</div>}
       {!minimal && (
         <>
           {toolbar && !menuExpanded && entries(shown.right)}

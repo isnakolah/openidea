@@ -54,14 +54,14 @@ test("phone checkout stays reachable after searching and reopening branch action
 test("project picker can be searched and cleared with the soft keyboard", async ({ page }) => {
   await page.goto("/");
   await page.locator("[data-mobile-shell] header").getByRole("button", { name: "acme-api" }).tap();
-  const search = page.getByRole("textbox", { name: "Search projects" });
+  const search = page.getByRole("textbox", { name: "Find a project, paste a URL, or say what to build" });
   await expect(search).toBeVisible();
   await expect(search).not.toBeFocused();
   await search.fill("not-a-project");
-  await expect(page.getByText("No matching projects")).toBeVisible();
+  await expect(page.getByText("Nothing matches")).toBeVisible();
   await page.getByRole("button", { name: "Clear", exact: true }).tap();
   await expect(search).toHaveValue("");
-  await expect(page.getByRole("option", { name: "Open…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open…", exact: true })).toBeVisible();
 });
 
 test("a long press on a project row opens its menu in a sheet without expanding the row", async ({ page }) => {
@@ -105,8 +105,7 @@ test("long open and recent project lists scroll without overlapping project deta
 
   await page.locator("[data-mobile-shell] header").getByRole("button", { name: "acme-api" }).tap();
   const list = page.getByRole("listbox", { name: "Projects" });
-  await expect(list.getByText("Open Projects")).toBeVisible();
-  await expect(list.getByText("Recent Projects")).toBeVisible();
+  await expect(list.getByText("Other projects")).toBeVisible();
   const projects = list.getByRole("option").filter({ hasText: "project-" });
   await expect(projects).toHaveCount(16);
   await expect(list.getByText(/^feature\//)).toHaveCount(10);
@@ -124,5 +123,5 @@ test("long open and recent project lists scroll without overlapping project deta
   expect(overflow).toEqual([]);
   await projects.last().tap({ trial: true });
   await expect(projects.last()).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("textbox", { name: "Search projects" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("textbox", { name: "Find a project, paste a URL, or say what to build" })).toBeInViewport({ ratio: 1 });
 });

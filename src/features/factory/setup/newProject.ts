@@ -109,9 +109,10 @@ export function suggestName(idea: string): string {
 
 const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"), 1));
 
-export function showNewProject() {
+/** `said`: the sentence typed elsewhere; without it the one kept from last time. */
+export function showNewProject(said?: string) {
   const { project, settings } = useProject.getState();
-  const wish = keptWish();
+  const wish = said ? { idea: said, kind: null } : keptWish();
   useNewProject.setState({
     ...FRESH,
     open: true,

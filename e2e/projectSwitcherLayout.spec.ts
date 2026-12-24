@@ -41,7 +41,7 @@ test("project switcher keeps names and metadata on separate lines and highlights
 
   await page.getByRole("button", { name: "acme-api", exact: true }).click();
   const popup = page.getByRole("dialog", { name: "Projects" });
-  await expect(popup.getByText("Recent Projects")).toBeVisible();
+  await expect(popup.getByText("Other projects")).toBeVisible();
   await expect(popup.getByText("Release Tools")).toHaveCount(0);
   const local = popup.getByRole("option", { name: new RegExp(NAME) });
   await expectBelow(local, NAME, PATH);

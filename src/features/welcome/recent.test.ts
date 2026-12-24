@@ -6,12 +6,12 @@ import {
   filterRecent,
   groupNameError,
   moveToGroup,
-  recentRows,
   removeGroup,
   renameGroup,
   tildify,
   useRecent,
 } from "./recent";
+import { sectionsOf } from "./rows";
 import { lastSessionProject, reopenEnabled, trackSession } from "./session";
 
 const p = (name: string, path: string, branch: string | null = null): RecentProject => ({
@@ -112,11 +112,22 @@ describe("session restore", () => {
 });
 
 describe("project groups", () => {
-  const formatRow = (r: ReturnType<typeof recentRows>[number]) => {
-    if (r.kind === "group") return `[${r.group.name} ${r.count}]`;
-    return `${r.group ? "  " : ""}${r.m.project.name}`;
-  };
-  const rows = (query = "") => recentRows(projects, useRecent.getState().groups, query, "/Users/me").map(formatRow);
+  const listed = (of: readonly RecentProject[], query = "") =>
+    sectionsOf({
+      projects: of,
+      factories: [],
+      groups: useRecent.getState().groups,
+      query,
+      home: "/Users/me",
+      offers: [],
+      offersFirst: false,
+    })
+      .flatMap((section) => section.entries)
+      .map((e) => {
+        if (e.kind === "group") return `[${e.group.name} ${e.count}]`;
+        return e.kind === "project" ? `${e.nested ? "  " : ""}${e.m.project.name}` : e.key;
+      });
+  const rows = (query = "") => listed(projects, query);
   afterEach(() => {
     useRecent.setState({ groups: [] });
     localStorage.clear();
@@ -164,7 +175,7 @@ describe("project groups", () => {
       { path: "ssh://devbox/srv/lib", name: "lib-remote", openedAtMs: 5, branch: null },
     ];
     await createGroup("Pinned", "/Users/me/dev/acme");
-    expect(recentRows(mixed, useRecent.getState().groups, "", "/Users/me").map(formatRow)).toEqual([
+    expect(listed(mixed)).toEqual([
       "[Pinned 1]",
       "  acme-api",
       "acme-remote",

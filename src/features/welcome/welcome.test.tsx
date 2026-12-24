@@ -38,15 +38,20 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { usePlatform } from "@/platform/platformInfo";
 import { useProject } from "@/platform/project";
 import { remoteLocation, useRemote } from "@/platform/remote";
-import { ContextMenuHost, resolveMenuItems } from "@/ui";
+import { ContextMenuHost, hideContextMenu, resolveMenuItems } from "@/ui";
 import { registerSettingsPage } from "@/workbench/contributions";
 import { MessagesHost } from "@/workbench/messages";
 import { projectInitials } from "@/workbench/projectColor";
-import { handleListKey } from "./ProjectsPage";
 import { customizeView } from "./CustomizePage";
-import { RecentList, recentMenu } from "./RecentList";
-import { filterRecent, useRecent } from "./recent";
+import { forgetFronts } from "./front";
+import { recentMenu } from "./projectMenu";
+import { RecentList } from "./RecentList";
+import { useRecent } from "./recent";
+import { WelcomeTools } from "./WelcomeTools";
+import { useWelcome } from "./welcomeStore";
 import { WelcomeView } from "./WelcomeView";
+
+const FIELD = "Find a project, paste a URL, or say what to build";
 
 const p = (name: string, path: string, branch: string | null = null): RecentProject => ({
   name,
@@ -58,6 +63,7 @@ const p = (name: string, path: string, branch: string | null = null): RecentProj
 async function renderWelcome() {
   const view = render(
     <>
+      <WelcomeTools />
       <WelcomeView />
       <ContextMenuHost />
       <MessagesHost />
@@ -71,7 +77,7 @@ const selectedName = () =>
   screen
     .getAllByRole("option")
     .find((o) => o.getAttribute("aria-selected") === "true")
-    ?.querySelector("span span")?.textContent;
+    ?.querySelector('[class*="name"]')?.textContent;
 
 beforeEach(() => {
   recent = [
@@ -82,6 +88,8 @@ beforeEach(() => {
   settingsSet.mockReset().mockImplementation(async () => ({ status: "ok", data: { appearance: {} } as Settings }));
   removeRecentProject.mockReset().mockResolvedValue({ status: "ok", data: null });
   openProject.mockReset().mockResolvedValue({});
+  forgetFronts();
+  useWelcome.setState({ page: "projects" });
   useRecent.setState({ projects: [], loaded: false, home: null, version: null, opening: null });
   useProject.setState({ project: null, settings: { appearance: { theme: "light" } } as Settings, opening: false });
 });
@@ -91,17 +99,16 @@ afterEach(() => {
 });
 
 describe("Welcome › Projects", () => {
-  it("shows brand, version and project rows with badges, ~ paths and branches", async () => {
+  it("shows the projects with their badges, and the first one's place and branch beside them", async () => {
     await renderWelcome();
-    expect(screen.getByText("OpenIDEA")).toBeTruthy();
-    expect(screen.getByText("1.2.3")).toBeTruthy();
     const rows = screen.getAllByRole("option");
     expect(rows).toHaveLength(3);
     expect(within(rows[0]!).getByText(projectInitials("acme-api"))).toBeTruthy();
-    expect(within(rows[0]!).getByText("~/repo/acme-api")).toBeTruthy();
-    expect(within(rows[0]!).getByText("dev")).toBeTruthy();
-    expect(within(rows[2]!).getByText("/tmp/py-demo")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open" })).toBeTruthy();
+    const front = within(screen.getByRole("region", { name: "Details" }));
+    expect(front.getByRole("heading", { name: "acme-api" })).toBeTruthy();
+    expect(front.getByText("~/repo/acme-api")).toBeTruthy();
+    expect(front.getByText("dev")).toBeTruthy();
+    expect(front.getByRole("button", { name: "Open" })).toBeTruthy();
   });
 
   it("creates or opens a workspace from More Actions", async () => {
@@ -136,7 +143,7 @@ describe("Welcome › Projects", () => {
 
   it("moves with arrows, filters by typing, opens with Enter and removes with Delete", async () => {
     await renderWelcome();
-    const search = screen.getByLabelText("Search projects") as HTMLInputElement;
+    const search = screen.getByLabelText(FIELD) as HTMLInputElement;
     expect(selectedName()).toBe("acme-api");
     fireEvent.keyDown(search, { key: "ArrowDown" });
     expect(selectedName()).toBe("delta");
@@ -159,23 +166,38 @@ describe("Welcome › Projects", () => {
 
   it("leaves Delete to the search text while the caret has text after it", async () => {
     await renderWelcome();
-    const search = screen.getByLabelText("Search projects") as HTMLInputElement;
+    const search = screen.getByLabelText(FIELD) as HTMLInputElement;
     fireEvent.change(search, { target: { value: "acme" } });
     search.setSelectionRange(1, 1);
     fireEvent.keyDown(search, { key: "Delete" });
     expect(screen.queryByRole("dialog", { name: "Remove Recent Project" })).toBeNull();
     search.setSelectionRange(4, 4);
     fireEvent.keyDown(search, { key: "Delete" });
-    expect(screen.getByRole("dialog", { name: "Remove Recent Project" })).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Remove Recent Project" })).getByRole("button", { name: "Cancel" }),
+    );
+    await act(async () => {});
+  });
+
+  it("highlights with a click and opens with a double click", async () => {
+    await renderWelcome();
+    fireEvent.click(screen.getAllByRole("option")[1]!);
+    await act(async () => {});
+    expect(openProject).not.toHaveBeenCalled();
+    expect(within(screen.getByRole("region", { name: "Details" })).getByRole("heading", { name: "delta" })).toBeTruthy();
+    fireEvent.doubleClick(screen.getAllByRole("option")[1]!);
+    await act(async () => {});
+    expect(openProject).toHaveBeenCalledWith("/Users/me/repo/delta");
   });
 
   it("offers Open in New Window in the row menu when the action exists", async () => {
     const dispose = registerActions([{ id: "file.openInNewWindow", title: "Open in New Window", run: () => {} }]);
     await renderWelcome();
-    fireEvent.click(within(screen.getAllByRole("option")[0]!).getByRole("button", { name: "Project actions" }));
+    fireEvent.contextMenu(screen.getAllByRole("option")[0]!);
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByText("Open in New Window")).toBeTruthy();
     expect(within(menu).getByText("Remove from Recent Projects…")).toBeTruthy();
+    act(() => hideContextMenu());
     dispose();
   });
 
@@ -187,7 +209,7 @@ describe("Welcome › Projects", () => {
     await renderWelcome();
     const acme = { path: "/Users/me/repo/acme-api" };
     const row = () => screen.getAllByRole("option")[0]!;
-    const search = screen.getByLabelText("Search projects");
+    const search = screen.getByLabelText(FIELD);
     for (const mod of [{ shiftKey: true }, { ctrlKey: true }]) {
       fireEvent.click(row(), mod);
       // oxlint-disable-next-line no-await-in-loop -- each modifier's result is asserted before the next one is exercised
@@ -214,7 +236,7 @@ describe("Welcome › Projects", () => {
       { id: "file.openRecentProject", title: "Open Recent Project", run: (c) => void chosen.push(c.arg) },
     ]);
     useRecent.setState({ projects: recent, loaded: true });
-    const view = render(<RecentList compact autoFocus />);
+    const view = render(<RecentList />);
     const delta = { path: "/Users/me/repo/delta" };
     const row = screen.getAllByRole("option")[1]!;
     // As with a real click, the press selects the row and the release opens it.
@@ -290,11 +312,70 @@ describe("Welcome › Projects", () => {
     }
   });
 
-  it("shows the landing page without recent projects", async () => {
+  it("shows how to start on the first day, with the field ready", async () => {
     recent = [];
-    await renderWelcome();
-    expect(screen.getByText("Welcome to OpenIDEA")).toBeTruthy();
-    expect(screen.queryByLabelText("Search projects")).toBeNull();
+    const said: unknown[] = [];
+    const dispose = registerActions([
+      { id: "factory.setup.new", title: "New Factory Project", run: (c) => void said.push(c.arg) },
+    ]);
+    try {
+      await renderWelcome();
+      expect(screen.getByRole("heading", { name: "Start your first project" })).toBeTruthy();
+      expect(screen.getByText(/Projects you open show up here/)).toBeTruthy();
+      expect(screen.getByLabelText(FIELD)).toHaveFocus();
+      const wish = screen.getByLabelText("Say what you want built");
+      fireEvent.keyDown(wish, { key: "Enter" });
+      expect(said).toEqual([]);
+      fireEvent.change(wish, { target: { value: "A page that lists open orders " } });
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(said).toEqual([{ idea: "A page that lists open orders" }]);
+    } finally {
+      act(() => dispose());
+    }
+  });
+
+  it("clones a typed address, with what will happen beside the list", async () => {
+    const urls: unknown[] = [];
+    const dispose = registerActions([
+      { id: "vcs.clone", title: "Clone Repository", run: (c) => void urls.push(c.arg) },
+    ]);
+    try {
+      await renderWelcome();
+      const field = screen.getByLabelText(FIELD);
+      fireEvent.change(field, { target: { value: "https://example.test/orders/api.git" } });
+      expect(screen.getAllByRole("option")).toHaveLength(1);
+      expect(within(screen.getByRole("region", { name: "Details" })).getByRole("heading", { name: "Clone Repository" })).toBeTruthy();
+      fireEvent.keyDown(field, { key: "Enter" });
+      fireEvent.click(within(screen.getByRole("region", { name: "Details" })).getByRole("button", { name: "Continue" }));
+      expect(urls).toEqual(["https://example.test/orders/api.git", "https://example.test/orders/api.git"]);
+      fireEvent.keyDown(field, { key: "Escape" });
+      expect(screen.getAllByRole("option")).toHaveLength(3);
+    } finally {
+      act(() => dispose());
+    }
+  });
+
+  it("gives the list the whole window when it is narrow, where a click opens", async () => {
+    const wide = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      ...wide(query),
+      matches: query.includes("max-width"),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as typeof window.matchMedia;
+    try {
+      await renderWelcome();
+      expect(screen.queryByRole("region", { name: "Details" })).toBeNull();
+      expect(within(screen.getAllByRole("option")[0]!).getByText("~/repo/acme-api")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Customize" }));
+      expect(screen.queryByRole("listbox")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      fireEvent.click(screen.getAllByRole("option")[1]!);
+      await act(async () => {});
+      expect(openProject).toHaveBeenCalledWith("/Users/me/repo/delta");
+    } finally {
+      window.matchMedia = wide;
+    }
   });
 
   it("shows local and remote projects in one MRU list, ignoring old collapsed hosts", async () => {
@@ -334,7 +415,7 @@ describe("Welcome › Projects", () => {
     const options = () => screen.getAllByRole("option");
     expect(options().map((o) => o.textContent)).toEqual([
       expect.stringContaining("openidea_allSSHdev@devbox:22:/home/coder/git/openidea_all"),
-      expect.stringContaining("gocommon~/git/gocommonmain"),
+      expect.stringContaining("gocommon~/git/gocommon"),
       expect.stringContaining("gocommonSSHdev@devbox:22:/home/coder/git/gocommon"),
       expect.stringContaining("openidea_all~/git/openidea_all"),
       expect.stringContaining("openidea_allWSLUbuntu:/home/me/git/openidea_all"),
@@ -342,7 +423,7 @@ describe("Welcome › Projects", () => {
     expect(options().map((o) => !!o.querySelector("[data-remote-badge]"))).toEqual([true, false, true, false, true]);
     expect(options().every((o) => !o.hasAttribute("aria-expanded"))).toBe(true);
 
-    const search = screen.getByLabelText("Search projects");
+    const search = screen.getByLabelText(FIELD);
     fireEvent.keyDown(search, { key: "ArrowDown" });
     expect(options()[1]!.getAttribute("aria-selected")).toBe("true");
     fireEvent.change(search, { target: { value: "devbox" } });
@@ -428,7 +509,7 @@ describe("Welcome › Projects", () => {
     expect(options[1]!.querySelector('[data-remote-badge][data-remote-kind="iroh"]')).not.toBeNull();
     expect(within(options[1]!).getByText("P2P")).toBeTruthy();
 
-    const search = screen.getByLabelText("Search projects");
+    const search = screen.getByLabelText(FIELD);
     fireEvent.change(search, { target: { value: "p2p" } });
     expect(screen.getAllByRole("option")).toHaveLength(1);
     expect(within(screen.getAllByRole("option")[0]!).getByText("P2P")).toBeTruthy();
@@ -444,24 +525,39 @@ describe("Welcome › navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Plugins" }));
     expect(screen.getByText("plugin page")).toBeTruthy();
     act(() => dispose());
-    expect(screen.getByRole("button", { name: "Projects" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByText("plugin page")).toBeNull();
+    expect(screen.getByRole("heading", { name: "acme-api" })).toBeTruthy();
   });
 
-  it("updates the navigation and selected page name when the language changes", async () => {
-    const dispose = registerSettingsPage({ id: "plugins", title: "Plugins", component: () => null });
+  it("goes back to the projects with the page's button, Close, typing or moving in the list", async () => {
+    await renderWelcome();
+    const tool = screen.getByRole("button", { name: "Customize" });
+    const field = screen.getByLabelText(FIELD);
+    const shown = () => screen.queryByRole("heading", { name: "Customize" }) !== null;
+    fireEvent.click(tool);
+    expect(shown()).toBe(true);
+    expect(tool).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(tool);
+    expect(shown()).toBe(false);
+    fireEvent.click(tool);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(shown()).toBe(false);
+    expect(field).toHaveFocus();
+    fireEvent.click(tool);
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    expect(shown()).toBe(false);
+    fireEvent.click(tool);
+    fireEvent.change(field, { target: { value: "py" } });
+    expect(shown()).toBe(false);
+  });
+
+  it("names its tools and pages in the chosen language", async () => {
     try {
       await renderWelcome();
-      const nav = screen.getByRole("navigation", { name: "Welcome" });
-      expect(within(nav).getByRole("button", { name: "Projects" })).toBeVisible();
       await act(() => setLocale("zh"));
-      for (const name of ["项目", "自定义", "插件"]) {
-        const button = within(nav).getByRole("button", { name });
-        fireEvent.click(button);
-        expect(button).toHaveAttribute("aria-current", "page");
-        expect(screen.getByRole("region", { name })).toBeVisible();
-      }
+      fireEvent.click(screen.getByRole("button", { name: "自定义" }));
+      expect(screen.getByRole("heading", { name: "自定义" })).toBeVisible();
     } finally {
-      act(() => dispose());
       await act(() => setLocale("en"));
     }
   });
@@ -478,28 +574,6 @@ describe("Welcome › navigation", () => {
 });
 
 describe("helpers", () => {
-  it("maps list keys", () => {
-    const items = filterRecent([p("a", "/a"), p("b", "/b")], "");
-    expect(
-      handleListKey({ key: "ArrowDown", metaKey: false, shiftKey: false }, { items, current: 0, caretAtEnd: true }),
-    ).toEqual({
-      kind: "move",
-      index: 1,
-    });
-    expect(
-      handleListKey({ key: "Delete", metaKey: false, shiftKey: false }, { items, current: 1, caretAtEnd: false }),
-    ).toBeNull();
-    expect(
-      handleListKey({ key: "Delete", metaKey: false, shiftKey: false }, { items, current: 1, caretAtEnd: true }),
-    ).toMatchObject({
-      kind: "remove",
-      match: { project: { path: "/b" } },
-    });
-    expect(
-      handleListKey({ key: "Enter", metaKey: false, shiftKey: false }, { items: [], current: 0, caretAtEnd: true }),
-    ).toBeNull();
-  });
-
   it("derives the Customize view from partial settings", () => {
     expect(customizeView(null)).toMatchObject({
       theme: "light",
