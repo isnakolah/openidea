@@ -137,7 +137,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-width: 32px;
+  /* A short name is never cut: the path gives way first. */
+  min-width: min(100%, 7em);
   max-width: 55%;
   --icon-color: var(--fg-muted);
 }

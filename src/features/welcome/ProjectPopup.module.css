@@ -32,10 +32,15 @@
 /* The buttons take a row of their own: a finger needs their full size. */
 :global(:root[data-form-factor="phone"]) .top {
   flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+}
+:global(:root[data-form-factor="phone"]) .top > :first-child {
+  flex-basis: 100%;
 }
 :global(:root[data-form-factor="phone"]) .list {
   flex: 1;
   max-height: none;
+  padding: 0 var(--space-1) var(--space-2);
 }
 :global(:root[data-form-factor="phone"]) .close,
 :global(:root[data-form-factor="phone"]) .actions > button {

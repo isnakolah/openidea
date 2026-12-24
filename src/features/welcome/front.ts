@@ -1,8 +1,17 @@
 /** The front page's content: read once the highlight rests on a project, given up when it moves on. */
 import { useCallback, useEffect, useState } from "react";
-import { call, commands, isCancelled, isErrorKind, nextRequestId, type RecentProject } from "@/platform/ipc";
+import {
+  call,
+  commands,
+  isCancelled,
+  isErrorKind,
+  nextRequestId,
+  type FrontFactory,
+  type ProjectFront,
+  type RecentProject,
+} from "@/platform/ipc";
 import { parseRemoteLocation } from "@/platform/remote";
-import { readProjectFront, type FrontFactory, type ProjectFront } from "./frontClient";
+import { readProjectFront } from "./frontClient";
 
 /** Moving through the list with the arrows reads nothing on the way. */
 export const REST_MS = 120;

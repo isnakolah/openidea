@@ -186,7 +186,9 @@ describe("Welcome › Projects", () => {
     fireEvent.click(screen.getAllByRole("option")[1]!);
     await act(async () => {});
     expect(openProject).not.toHaveBeenCalled();
-    expect(within(screen.getByRole("region", { name: "Details" })).getByRole("heading", { name: "delta" })).toBeTruthy();
+    expect(
+      within(screen.getByRole("region", { name: "Details" })).getByRole("heading", { name: "delta" }),
+    ).toBeTruthy();
     fireEvent.doubleClick(screen.getAllByRole("option")[1]!);
     await act(async () => {});
     expect(openProject).toHaveBeenCalledWith("/Users/me/repo/delta");
@@ -346,9 +348,13 @@ describe("Welcome › Projects", () => {
       const field = screen.getByLabelText(FIELD);
       fireEvent.change(field, { target: { value: "https://example.test/orders/api.git" } });
       expect(screen.getAllByRole("option")).toHaveLength(1);
-      expect(within(screen.getByRole("region", { name: "Details" })).getByRole("heading", { name: "Clone Repository" })).toBeTruthy();
+      expect(
+        within(screen.getByRole("region", { name: "Details" })).getByRole("heading", { name: "Clone Repository" }),
+      ).toBeTruthy();
       fireEvent.keyDown(field, { key: "Enter" });
-      fireEvent.click(within(screen.getByRole("region", { name: "Details" })).getByRole("button", { name: "Continue" }));
+      fireEvent.click(
+        within(screen.getByRole("region", { name: "Details" })).getByRole("button", { name: "Continue" }),
+      );
       expect(urls).toEqual(["https://example.test/orders/api.git", "https://example.test/orders/api.git"]);
       fireEvent.keyDown(field, { key: "Escape" });
       expect(screen.getAllByRole("option")).toHaveLength(3);
@@ -361,7 +367,13 @@ describe("Welcome › Projects", () => {
     const went = vi.fn();
     function Form() {
       const { text, heading } = usePaneHost();
-      usePaneFrame({ note: "Next", buttons: [{ label: "Go", role: "default", onClick: () => went(text) }, { label: "Cancel", role: "cancel" }] });
+      usePaneFrame({
+        note: "Next",
+        buttons: [
+          { label: "Go", role: "default", onClick: () => went(text) },
+          { label: "Cancel", role: "cancel" },
+        ],
+      });
       return <PaneForm title="Own title">{`${heading?.title}: ${text}`}</PaneForm>;
     }
     const run = vi.fn();

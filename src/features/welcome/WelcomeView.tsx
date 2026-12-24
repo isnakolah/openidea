@@ -240,7 +240,7 @@ function Projects({ dropping }: { dropping: boolean }) {
     <div className={styles.welcome}>
       {!(narrow && !alone) && (
         <section aria-label={tx("Projects")} className={styles.side} aria-busy={opening || undefined}>
-          <ProjectField ref={field} list={list} autoFocus={!isPopupOpen()} className={styles.field} />
+          <ProjectField ref={field} list={list} autoFocus={!isPopupOpen()} className={styles.search} />
           {loaded && (
             <ProjectRows
               list={list}

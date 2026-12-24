@@ -42,7 +42,8 @@ export function OfferPane({
   const tx = useTx();
   const kinds = useProjectKinds((s) => s.kinds);
   const text = wishOf(offer);
-  const id = text === null ? null : requestedKind({ text, ...(offer.id === "factory" && { kind: FACTORY_KIND }) }, kinds);
+  const id =
+    text === null ? null : requestedKind({ text, ...(offer.id === "factory" && { kind: FACTORY_KIND }) }, kinds);
   const kind = id === null ? undefined : kinds.get(id);
   if (kind && text !== null)
     return (

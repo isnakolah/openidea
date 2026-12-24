@@ -3,22 +3,22 @@ import { useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useActions } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import { IpcError } from "@/platform/ipc";
-import { useProject } from "@/platform/project";
-import { Button, fileIconName, Icon, IconButton, Menu, Spinner, T } from "@/ui";
-import { refreshProjectFactories, useFactorySource } from "@/workbench/contributions";
-import { RemoteKindTag } from "@/workbench/ProjectBadge";
-import { FactoryStatus } from "./FactoryStatus";
-import { useFront, useTrusted } from "./front";
 import {
-  actOnProjectFactory,
+  IpcError,
   type FrontFactory,
   type FrontFile,
   type FrontProblem,
   type FrontQuestion,
   type ProjectFactoryAct,
   type ProjectFront,
-} from "./frontClient";
+} from "@/platform/ipc";
+import { useProject } from "@/platform/project";
+import { Button, fileIconName, Icon, IconButton, Menu, Spinner, T } from "@/ui";
+import { refreshProjectFactories, useFactorySource } from "@/workbench/contributions";
+import { RemoteKindTag } from "@/workbench/ProjectBadge";
+import { FactoryStatus } from "./FactoryStatus";
+import { useFront, useTrusted } from "./front";
+import { actOnProjectFactory } from "./frontClient";
 import { openAndRun, openAtFile } from "./openAt";
 import styles from "./panes.module.css";
 import { askRemoveRecent, ProjectBadge, recentMenu } from "./projectMenu";
@@ -159,16 +159,14 @@ function Section({ title, extra, children }: { title: string; extra?: ReactNode;
   );
 }
 
-function Files({ files, open, changed }: { files: FrontFile[]; open: (file: FrontFile) => void; changed?: boolean }) {
+function Files({ files, open }: { files: FrontFile[]; open: (file: FrontFile) => void }) {
   return files.map((file) => {
     const at = file.relPath.lastIndexOf("/");
     const name = file.relPath.slice(at + 1);
     return (
       <button key={file.path} type="button" className={styles.item} title={file.relPath} onClick={() => open(file)}>
         <Icon name={fileIconName(name, file.path)} size={16} />
-        <span className={clsx(styles.itemName, changed && styles.changed, file.status === "deleted" && styles.deleted)}>
-          {name}
-        </span>
+        <span className={clsx(styles.itemName, file.status && styles[file.status])}>{name}</span>
         <span className={styles.itemPlace}>{at < 0 ? "" : file.relPath.slice(0, at)}</span>
       </button>
     );
@@ -237,7 +235,6 @@ function Content({
               </p>
             )}
             <Files
-              changed
               files={changes.files}
               open={(f) => (f.status === "deleted" ? openCommit() : void openAtFile(project, f.path))}
             />
@@ -455,19 +452,21 @@ function Work({
   const [failed, setFailed] = useState(false);
   return (
     <Section title="Factory" extra={<FactoryStatus factory={factory} />}>
-      {factory.work.map((w) => (
-        <button
-          key={w.id}
-          type="button"
-          className={styles.item}
-          title={w.title}
-          onClick={() => void openAndRun(project, "factory.task.open", { task: w.id })}
-        >
-          <span className={styles.taskName}>{w.name}</span>
-          <span className={styles.itemTitle}>{w.title}</span>
-          <span className={styles.state}>{source ? tx(source.stateWord(w.state)) : null}</span>
-        </button>
-      ))}
+      <div className={styles.tasks}>
+        {factory.work.map((w) => (
+          <button
+            key={w.id}
+            type="button"
+            className={styles.item}
+            title={w.title}
+            onClick={() => void openAndRun(project, "factory.task.open", { task: w.id })}
+          >
+            <span className={styles.taskName}>{w.name}</span>
+            <span className={styles.itemTitle}>{w.title}</span>
+            <span className={styles.state}>{source ? tx(source.stateWord(w.state)) : null}</span>
+          </button>
+        ))}
+      </div>
       <div className={styles.buttons}>
         {canOpen && <Button onClick={() => void openAndRun(project, "factory.board.open")}>Open Work</Button>}
         {factory.paused && trusted && (
