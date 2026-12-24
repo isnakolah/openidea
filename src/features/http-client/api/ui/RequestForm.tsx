@@ -13,11 +13,13 @@ import { useApi } from "../project";
 import { jsonOf } from "../results";
 import { useRuns } from "../runs";
 import { seenFields } from "../seen";
+import { whereFrom } from "../values";
 import { ChecksEditor, subjectsOf } from "./ChecksEditor";
 import { FieldRow, labelWidth } from "./FieldRow";
 import { jsonHeight, NestedField } from "./NestedField";
 import { useStateFor } from "./Parts";
 import { SourceEditor } from "./SourceEditor";
+import { ValueChip, type Known } from "./Values";
 import styles from "./Form.module.css";
 
 const NONE: Readonly<Record<string, string>> = {};
@@ -35,6 +37,7 @@ export function RequestForm({
   inFlow,
   rejected = NONE,
   lastBody,
+  known,
 }: {
   /** The endpoint, when the code has one for this request. */
   entry: EndpointEntry | null;
@@ -54,6 +57,8 @@ export function RequestForm({
   /** What the API said about each field, by lower-case name. */
   rejected?: Readonly<Record<string, string>>;
   lastBody?: string | null;
+  /** The values its `{{names}}` stand for. */
+  known?: Known;
 }) {
   const openapi = useApi((s) => s.openapi);
   const [editing, setEditing] = useState<"headers" | "checks" | null>(null);
@@ -103,10 +108,16 @@ export function RequestForm({
         field={f}
         value={fieldValue(step, route, f)}
         problem={rejected[f.name.toLowerCase()]}
+        known={known}
         onChange={(text) => onChange(setField(step, route, f, text))}
         onSubmit={onSubmit}
       />
     );
+  // Those with a field of their own say it there.
+  const told = new Set(shown.flatMap((f) => /^\{\{\s*([\w.-]+)\s*\}\}$/.exec(fieldValue(step, route, f))?.[1] ?? []));
+  const others = [...(known?.values.values() ?? [])].filter(
+    (v) => !told.has(v.name) && !/^(?:host|baseUrl)$/i.test(v.name),
+  );
   const inPath = shown.filter((f) => f.in === "path");
   return (
     <div className={clsx(styles.form, wide && styles.wide)} style={labelWidth(shown)} data-api-form>
@@ -141,6 +152,19 @@ export function RequestForm({
         </div>
       )}
       {shown.filter((f) => f.in !== "path" && f.in !== "body").map(row)}
+      {others.map((v) => (
+        <div key={v.name} className={styles.field}>
+          <span className={clsx(styles.label, styles.mono)} title={`{{${v.name}}}`}>
+            {v.name}
+          </span>
+          <span className={styles.stands}>
+            <ValueChip value={v} />
+            <span className={clsx(styles.label, styles.small)} title={whereFrom(v, known!.steps)}>
+              {whereFrom(v, known!.steps)}
+            </span>
+          </span>
+        </div>
+      ))}
       {needs.length > 0 && (
         <div className={styles.field}>
           <span className={styles.label}>

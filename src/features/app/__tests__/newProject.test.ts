@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { joinPath, projectNameError } from "../NewProject";
+import { joinPath, projectNameError } from "../TemplatePane";
 import { exportedStorage } from "../projectActions";
 
 describe("File › New Project…", () => {

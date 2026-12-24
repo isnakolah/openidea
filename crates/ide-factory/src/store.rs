@@ -339,20 +339,8 @@ impl Store {
             return Ok(None);
         }
         let mut store = Self::connect(&path, false).await?;
-        let version = store.number("PRAGMA user_version").await?;
-        let application = store.number("PRAGMA application_id").await?;
-        let tables = store.number("SELECT count(*) FROM sqlite_schema").await?;
-        if version == 0 && application == 0 && tables == 0 {
+        if !store.is_record().await? {
             return Ok(None);
-        }
-        if application != APPLICATION {
-            return Err(unreadable(&path, "it is not a factory's record"));
-        }
-        if version > SCHEMA {
-            return Err(IdeError::unavailable(format!(
-                "This factory was last run by a newer OpenIDEA (record format {version}, this one reads {SCHEMA}). \
-                 Update OpenIDEA to open it. Nothing was changed."
-            )));
         }
         let sound: String = sqlx::query("PRAGMA quick_check(1)")
             .fetch_one(&mut store.conn)
@@ -363,6 +351,47 @@ impl Store {
             return Err(unreadable(&path, &sound));
         }
         Ok(Some(store))
+    }
+
+    /// The record as it is now, for a glance at a project that is not open. The connection can't
+    /// write: nothing is upgraded, checked through or checkpointed, and the writer is not held up.
+    pub async fn look(data: &Path) -> IdeResult<Option<State>> {
+        let path = Self::path(data);
+        if !path.is_file() {
+            return Ok(None);
+        }
+        let options =
+            SqliteConnectOptions::new().filename(&path).read_only(true).busy_timeout(Duration::from_millis(500));
+        let conn = SqliteConnection::connect_with(&options).await.map_err(|e| db_error(&path, &e))?;
+        let mut store = Self { conn, path };
+        let state = match store.is_record().await {
+            Ok(true) => store.load().await.map(|loaded| Some(loaded.state)),
+            Ok(false) => Ok(None),
+            Err(e) => Err(e),
+        };
+        let _ = store.conn.close().await;
+        state
+    }
+
+    /// `false` for the empty file of an activation that never ended. What this build can't read is
+    /// an error.
+    async fn is_record(&mut self) -> IdeResult<bool> {
+        let version = self.number("PRAGMA user_version").await?;
+        let application = self.number("PRAGMA application_id").await?;
+        let tables = self.number("SELECT count(*) FROM sqlite_schema").await?;
+        if version == 0 && application == 0 && tables == 0 {
+            return Ok(false);
+        }
+        if application != APPLICATION {
+            return Err(unreadable(&self.path, "it is not a factory's record"));
+        }
+        if version > SCHEMA {
+            return Err(IdeError::unavailable(format!(
+                "This factory was last run by a newer OpenIDEA (record format {version}, this one reads {SCHEMA}). \
+                 Update OpenIDEA to open it. Nothing was changed."
+            )));
+        }
+        Ok(true)
     }
 
     /// Whether [`Self::migrate`] has something to do.
@@ -1057,6 +1086,9 @@ mod tests {
         reader.conn.close().await.unwrap();
         assert_eq!(format_of(&file).await, 1, "who only reads changes nothing");
         assert!(!dir.path().join(FORMAT_1).exists());
+        let bytes = std::fs::read(&file).unwrap();
+        assert_eq!(Store::look(dir.path()).await.unwrap(), Some(state.clone()));
+        assert_eq!(std::fs::read(&file).unwrap(), bytes, "a glance changes nothing");
 
         let mut writer = Store::open(dir.path()).await.unwrap().unwrap();
         writer.migrate().await.unwrap();

@@ -1353,6 +1353,12 @@ impl Repo {
         let message = repo::commit_text(commit.message_raw_sloppy(), encoding);
         Ok(Some(log_index::subject(message.as_bytes().as_bstr())))
     }
+    /// The newest `limit` commits of HEAD by commit time, read without walking further back than
+    /// they are; no refs, graph or message body. Empty before the first commit.
+    pub fn last_commits(&self, limit: usize, cancel: &CancellationToken) -> IdeResult<Vec<Commit>> {
+        let _scope = self.execution_scope();
+        history::last_commits(self, limit, cancel)
+    }
     /// git's own folders for this worktree: its git dir and the common one (they differ for a
     /// linked worktree, whose `.git` file points into the main repository).
     pub fn metadata_dirs(&self) -> IdeResult<[PathBuf; 2]> {

@@ -32,7 +32,7 @@ const SOURCES = [
   },
 ];
 
-test("environment file selector appears only with multiple sources and drives Run, Run All and Copy as cURL per file", async ({
+test("the environment menu offers files only with several of them, and drives Run, Run All and Copy as cURL per file", async ({
   workbench: page,
 }) => {
   await stubDesktop(page);
@@ -54,45 +54,12 @@ test("environment file selector appears only with multiple sources and drives Ru
         if (path === "/data/scratches/single/one.http") return [sources[1]];
         return sources;
       };
-      window.__ipc.handlers.http_execute = ({ path, env, envDir }) => {
-        state.execCalls.push({
-          path: (path as string | null) ?? null,
-          env: (env as string | null) ?? null,
-          envDir: (envDir as string | null) ?? null,
-        });
-        return {
-          entry: {
-            id: `ex-${state.execCalls.length}`,
-            timeMs: Date.now(),
-            name: "List orders",
-            method: "GET",
-            url: "https://example.invalid/orders",
-            status: 200,
-            totalMs: 5,
-            file: path,
-            error: null,
-          },
-          request: {
-            name: "List orders",
-            method: "GET",
-            url: "https://example.invalid/orders",
-            headers: [],
-            body: null,
-          },
-          response: {
-            status: 200,
-            statusText: "OK",
-            version: "HTTP/1.1",
-            headers: [],
-            contentType: "text/plain",
-            redirects: [],
-            body: "ok",
-            size: 2,
-            truncated: false,
-            ttfbMs: 2,
-            totalMs: 5,
-          },
-        };
+      window.__ipc.handlers.http_history = () => [];
+      window.__ipc.handlers.http_run = ({ run }) => {
+        const { path, env, envDir } = run as { path: string | null; env: string | null; envDir: string | null };
+        state.execCalls.push({ path, env, envDir });
+        const info = { id: `r${state.execCalls.length}`, title: "", file: path, only: null, startedMs: 1, agent: null };
+        return { run: { ...info, steps: [] }, results: [], passed: true, stopped: false, totalMs: 1 };
       };
       window.__ipc.handlers.http_curl = ({ path, env, envDir }) => {
         state.curlCalls.push({
@@ -112,92 +79,71 @@ test("environment file selector appears only with multiple sources and drives Ru
     { text: REQUEST_TEXT, blocks: REQUEST_BLOCKS, sources: SOURCES },
   );
 
-  // 1. Single source: file selector stays hidden.
-  const singlePanel = page.getByRole("tabpanel", { name: "one.http" });
-  await expect(singlePanel.locator(".cm-editor")).toBeVisible();
-  await expect(singlePanel.getByRole("button", { name: "Environment", exact: true })).toBeVisible();
-  await expect(singlePanel.getByRole("button", { name: "Environment file", exact: true })).toHaveCount(0);
+  const menuItem = (name: string) => page.getByRole("menuitemcheckbox", { name, exact: true });
+  const nearest = "requests/orders/http-client.env.json";
+  const parent = "requests/http-client.env.json";
 
-  // 2. Multiple sources: file selector appears with the nearest source as default.
+  // 1. Single source: its environments, and no choice of files.
+  const singlePanel = page.getByRole("tabpanel", { name: "one.http" });
+  await singlePanel.getByRole("button", { name: "Environment", exact: true }).click();
+  await expect(menuItem("shared-prod")).toBeVisible();
+  await expect(menuItem(parent)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // 2. Multiple sources: the nearest is the default.
   await page.evaluate(async () => {
     const c = "/src/workbench/contributions.ts";
     const { editorService } = await import(/* @vite-ignore */ c);
     await editorService().openFile("/data/scratches/requests/orders/list.http", { focus: true });
   });
-
   const listPanel = page.getByRole("tabpanel", { name: "list.http" });
-  const fileSelect = listPanel.getByRole("button", { name: "Environment file", exact: true });
-  const envSelect = listPanel.getByRole("button", { name: "Environment", exact: true });
-  await expect(fileSelect).toBeVisible();
-  await expect(fileSelect).toContainText("requests/orders/http-client.env.json");
+  const environment = listPanel.getByRole("button", { name: "Environment", exact: true });
+  await listPanel.getByRole("radio", { name: "Source" }).click();
+  await environment.click();
+  await expect(menuItem(nearest)).toHaveAttribute("aria-checked", "true");
+  await menuItem("orders-local").click();
+  await expect(environment).toContainText("orders-local");
+  const gutterRun = listPanel.locator(".cm-openidea-gutter-http button[title=\"Run 'List orders'\"]");
+  await gutterRun.click();
+  const calls = (of: "execCalls" | "curlCalls") =>
+    page.evaluate((key) => (window as unknown as { __httpEnvTest: Record<string, unknown[]> }).__httpEnvTest[key], of);
+  const list = "/data/scratches/requests/orders/list.http";
+  await expect.poll(() => calls("execCalls")).toEqual([{ path: list, env: "orders-local", envDir: null }]);
 
-  // Default run sends envDir = null (default source).
-  await envSelect.click();
-  await page.getByRole("option", { name: "orders-local", exact: true }).click();
-  await expect(envSelect).toContainText("orders-local");
-  await listPanel.locator(".cm-openidea-gutter-http button[title=\"Run 'List orders'\"]").click();
+  // Another file: `orders-local` is not in it, so no environment is chosen.
+  await environment.click();
+  await menuItem(parent).click();
+  await environment.click();
+  await expect(menuItem("orders-local")).toHaveCount(0);
+  await expect(menuItem("No Environment")).toHaveAttribute("aria-checked", "true");
+  await menuItem("dev").click();
+
+  // Run, Run and Copy as cURL all pass the chosen file's folder.
+  await gutterRun.click();
+  await expect.poll(async () => (await calls("execCalls"))?.length).toBe(2);
+  await listPanel.getByRole("button", { name: "Run", exact: true }).click();
+  await listPanel.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Convert to cURL and Copy" }).click();
+  const chosen = { path: list, env: "dev", envDir: "/data/scratches/requests" };
   await expect
-    .poll(() =>
-      page.evaluate(() => (window as unknown as { __httpEnvTest: { execCalls: unknown[] } }).__httpEnvTest.execCalls),
-    )
-    .toEqual([{ path: "/data/scratches/requests/orders/list.http", env: "orders-local", envDir: null }]);
+    .poll(() => calls("execCalls"))
+    .toEqual([{ path: list, env: "orders-local", envDir: null }, chosen, chosen]);
+  await expect.poll(() => calls("curlCalls")).toEqual([chosen]);
 
-  // Switch file via keyboard (ArrowDown + Enter) to the parent source `requests/http-client.env.json`.
-  await fileSelect.focus();
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Enter");
-  await expect(fileSelect).toContainText("requests/http-client.env.json");
-  // `orders-local` is not in the parent source, so the Environment dropdown resets to No Environment.
-  await expect(envSelect).toContainText("No Environment");
-
-  // Environment list now reflects the selected source only.
-  await envSelect.click();
-  await expect(page.getByRole("option", { name: "shared-prod", exact: true })).toBeVisible();
-  await expect(page.getByRole("option", { name: "orders-local", exact: true })).toHaveCount(0);
-  await page.getByRole("option", { name: "dev", exact: true }).click();
-  await expect(envSelect).toContainText("dev");
-
-  // Run, Run All, and Copy as cURL all pass the selected source directory.
-  await listPanel.locator(".cm-openidea-gutter-http button[title=\"Run 'List orders'\"]").click();
-  await listPanel.getByRole("button", { name: /Run All Requests in File/ }).click();
-  await listPanel.getByRole("button", { name: /Convert to cURL and Copy/ }).click();
-
-  await expect
-    .poll(() =>
-      page.evaluate(() => (window as unknown as { __httpEnvTest: { execCalls: unknown[] } }).__httpEnvTest.execCalls),
-    )
-    .toEqual([
-      { path: "/data/scratches/requests/orders/list.http", env: "orders-local", envDir: null },
-      { path: "/data/scratches/requests/orders/list.http", env: "dev", envDir: "/data/scratches/requests" },
-      { path: "/data/scratches/requests/orders/list.http", env: "dev", envDir: "/data/scratches/requests" },
-    ]);
-  await expect
-    .poll(() =>
-      page.evaluate(() => (window as unknown as { __httpEnvTest: { curlCalls: unknown[] } }).__httpEnvTest.curlCalls),
-    )
-    .toEqual([{ path: "/data/scratches/requests/orders/list.http", env: "dev", envDir: "/data/scratches/requests" }]);
-
-  // 3. Explicit selection is remembered per request file: a sibling file keeps its own default.
+  // 3. The choice is remembered per request file.
   await page.evaluate(async () => {
     const c = "/src/workbench/contributions.ts";
     const { editorService } = await import(/* @vite-ignore */ c);
     await editorService().openFile("/data/scratches/requests/orders/other.http", { focus: true });
   });
-  const otherPanel = page.getByRole("tabpanel", { name: "other.http" });
-  await expect(otherPanel.getByRole("button", { name: "Environment file", exact: true })).toContainText(
-    "requests/orders/http-client.env.json",
-  );
+  await page
+    .getByRole("tabpanel", { name: "other.http" })
+    .getByRole("button", { name: "Environment", exact: true })
+    .click();
+  await expect(menuItem(nearest)).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
 
-  // Switching back to list.http keeps its remembered selection.
-  await page.evaluate(async () => {
-    const c = "/src/workbench/contributions.ts";
-    const { editorService } = await import(/* @vite-ignore */ c);
-    await editorService().openFile("/data/scratches/requests/orders/list.http", { focus: true });
-  });
-  await expect(fileSelect).toContainText("requests/http-client.env.json");
-
-  // 4. Creating a second env file on disk reloads sources live in an already-open single-source editor.
+  // 4. A second env file on disk shows up in an editor that is already open.
   await page.evaluate(async (sources) => {
     const c = "/src/workbench/contributions.ts";
     const ipc = "/src/platform/ipc.ts";
@@ -212,5 +158,9 @@ test("environment file selector appears only with multiple sources and drives Ru
       removed: [],
     });
   }, SOURCES);
-  await expect(singlePanel.getByRole("button", { name: "Environment file", exact: true })).toBeVisible();
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await singlePanel.getByRole("button", { name: "Environment", exact: true }).click();
+    await expect(menuItem(nearest)).toBeVisible({ timeout: 500 });
+  }).toPass();
 });

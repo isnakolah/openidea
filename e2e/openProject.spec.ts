@@ -58,7 +58,7 @@ test("Close Project shows the Welcome screen; a recent project opens from it onc
   await expect(projects.getByRole("option", { name: /^billing/ })).toBeVisible();
   expect(await ipcCalls(page, "close_project")).toHaveLength(1);
 
-  await projects.getByRole("option", { name: /^billing/ }).click();
+  await projects.getByRole("option", { name: /^billing/ }).dblclick();
   // A project not yet trusted asks first.
   const trust = page.getByRole("dialog", { name: "Trust and Open Project?" });
   await expect(trust).toBeVisible();

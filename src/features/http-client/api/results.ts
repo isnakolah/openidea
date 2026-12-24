@@ -55,7 +55,7 @@ export function checkLines(
   exchange: HttpExchange | null,
 ): CheckLine[] {
   return result.checks.map((c) => {
-    const check = step?.checks.find((s) => checkLabel(s) === c.name) ?? null;
+    const check = step?.checks.find((s: Check & { name?: string }) => (s.name ?? checkLabel(s)) === c.name) ?? null;
     const label = check && step ? shownCheck(check, step) : c.name;
     if (!check || c.passed) return { label, passed: c.passed, message: c.message, check, expected: null, actual: null };
     const actual = valueAt(exchange, check.subject);

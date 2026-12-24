@@ -42,6 +42,7 @@ async function openApi(page: Page, { flows = [] as Saved[], none = false, failin
       const load = (path: string) => import(/* @vite-ignore */ `/src/${path}`);
       const project = await load("features/http-client/api/testProject.ts");
       const { registerEndpointProvider, toolWindowService } = await load("workbench/contributions.ts");
+      const { docBackend } = await load("editor/core/backend.ts");
       const back = project.fakeBackend((s: { method: string }) =>
         s.method === failing
           ? { status: 500, statusText: "Internal Server Error", state: "failed", body: { title: "Broken" } }
@@ -51,7 +52,11 @@ async function openApi(page: Page, { flows = [] as Saved[], none = false, failin
       );
       (window as unknown as { api: unknown }).api = back;
       const files = flows.map((f) => project.apiFile(f.path, f.text));
-      for (const f of files) back.files[f.path] = f.text;
+      // A flow opens in a file tab, which reads the editor's own backend.
+      for (const f of files) {
+        back.files[f.path] = f.text;
+        docBackend().files.set(f.path, f.text);
+      }
       project.openProject({ flows: files }, none ? [] : project.TODOS);
       // Opening the window scans again.
       if (!none) registerEndpointProvider({ id: "api-testing:test", endpoints: async () => project.TODOS });
@@ -110,14 +115,98 @@ test("a failing flow says at which step, and goes on from there", async ({ workb
   await endpoints.getByRole("button", { name: "Run All Flows" }).click();
   await expect(endpoints.getByText("failed at step 2")).toBeVisible();
   await endpoints.getByText("Keep a todo").dblclick();
-  await page.locator("[data-api-flow]").getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.getByTestId("steps").getByText("Failed at step 2")).toBeVisible();
+  await page.locator("[data-api-flow]").getByRole("button", { name: "Rerun" }).click();
+  await expect(page.locator("[data-api-flow]").getByText("Failed at Read it back")).toBeVisible();
   // It goes to the step that failed; its value comes from the one before.
-  await expect(page.locator("[data-api-flow]").getByText("500 Internal Server Error").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Answer" }).getByText("500 Internal Server Error")).toBeVisible();
   const before = (await sent(page)).length;
-  await page.getByRole("button", { name: "Rerun from Step 1" }).click();
+  await page.locator("[data-step-row='1']").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rerun from Step 1" }).click();
   await expect.poll(async () => (await sent(page)).length).toBe(before + 1);
 });
+
+/** Opens a flow's tab from the Endpoints window. */
+async function openFlow(page: Page, more: Parameters<typeof openApi>[1] = {}) {
+  const endpoints = await openApi(page, { flows: [KEEP], ...more });
+  await endpoints.getByText("Keep a todo").dblclick();
+  const tab = page.locator("[data-api-flow]");
+  await expect(tab.locator("[data-step-row='0']")).toBeVisible();
+  return tab;
+}
+
+test("a value of the answer becomes a check, and undo takes it back", async ({ workbench: page }) => {
+  const tab = await openFlow(page);
+  await tab.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(tab.getByText(/^2 passed/)).toBeVisible();
+  const answer = tab.getByRole("region", { name: "Answer" });
+  await answer.getByRole("button", { name: '"Write it"' }).click();
+  await answer.getByRole("button", { name: "Check This" }).click();
+  await expect(tab.getByRole("group", { name: "Checks" })).toContainText("title");
+  await answer.getByRole("button", { name: "Undo" }).click();
+  await expect(tab.getByRole("group", { name: "Checks" })).not.toContainText("title");
+});
+
+test("the steps are walked, opened and closed from the keyboard", async ({ workbench: page }) => {
+  const tab = await openFlow(page);
+  const [first, second] = [tab.locator("[data-step-row='0']"), tab.locator("[data-step-row='1']")];
+  await first.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(second).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(second).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await expect(second).toHaveAttribute("aria-expanded", "false");
+  await expect(second).toBeFocused();
+});
+
+test("Form and Source show the same text, and the choice is kept", async ({ workbench: page }) => {
+  const tab = await openFlow(page);
+  await expect(tab.getByRole("radio", { name: "Split" })).toHaveCount(0);
+  await tab.getByRole("textbox", { name: "Flow name" }).fill("Keep one todo");
+  await tab.getByRole("radio", { name: "Source" }).click();
+  await expect(tab.locator(".cm-content").first()).toContainText("# @flow Keep one todo");
+  await expect(tab.locator("[data-step-row='0']")).toBeHidden();
+});
+
+test("the primary Enter runs the open step, and everything when none is open", async ({ workbench: page }) => {
+  const tab = await openFlow(page);
+  const first = tab.locator("[data-step-row='0']");
+  await expect(first).toHaveAttribute("aria-expanded", "true");
+  await first.focus();
+  await page.keyboard.press("Meta+Enter");
+  await expect(tab.getByText("1 passed, 1 not run")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(first).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Meta+Enter");
+  await expect(tab.getByText(/^2 passed/)).toBeVisible();
+});
+
+test("a flow left in the split view of an earlier version opens in Form", async ({ workbench: page }) => {
+  await page.evaluate(() => localStorage.setItem("openidea.api.requestView.v1", "split"));
+  const tab = await openFlow(page);
+  await expect(tab.getByRole("radiogroup", { name: "View" }).getByRole("radio", { name: "Form" })).toBeChecked();
+});
+
+for (const theme of ["light", "dark"])
+  for (const width of [900, 1400])
+    test(`the editor of a flow cuts nothing off (${theme}, ${width})`, async ({ workbench: page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(async (to) => {
+        const { setTheme } = await import(/* @vite-ignore */ `/src/${"workbench/theme.ts"}`);
+        await setTheme(to);
+      }, theme);
+      const tab = await openFlow(page);
+      await tab.getByRole("button", { name: "Run", exact: true }).click();
+      await expect(tab.getByText(/^2 passed/)).toBeVisible();
+      const cut = await tab.evaluate((root) => {
+        const edge = root.getBoundingClientRect().right + 1;
+        return [...root.querySelectorAll<HTMLElement>("button, input")]
+          .filter((e) => e.offsetParent && e.getBoundingClientRect().right > edge)
+          .map((e) => e.innerText || e.getAttribute("aria-label"));
+      });
+      expect(cut).toEqual([]);
+    });
 
 test("a project without endpoints or flows offers what to do next", async ({ workbench: page }) => {
   const endpoints = await openApi(page, { none: true });

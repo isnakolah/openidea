@@ -5,7 +5,7 @@
  */
 import type { EndpointEntry } from "@/workbench/contributions";
 import { endpointOf, routeName, type Route } from "./cover";
-import { printBody, readBody } from "./form";
+import { readBody, withFields } from "./form";
 import { emptyStep, parseFlow, printStep, type Flow, type FlowStep, replaceStep } from "./flowFile";
 import {
   exampleOf,
@@ -249,7 +249,7 @@ function updated(step: FlowStep, made: FlowStep | undefined, e: Route, doc: Open
   const next = `${value}, v2`;
   return {
     ...step,
-    body: printBody({ ...readBody(step.body), [name]: next }),
+    body: withFields(step.body, { ...readBody(step.body), [name]: next }),
     checks: step.checks.map((c) => (c.subject === name ? { ...c, value: JSON.stringify(next) } : c)),
   };
 }

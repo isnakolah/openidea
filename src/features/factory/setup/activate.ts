@@ -6,22 +6,24 @@ import { taskName } from "../shared/names";
 import {
   maybeEditorService,
   notifications,
+  provideProjectFactories,
   registerEditorKind,
   registerOverlay,
   registerStatusItem,
 } from "@/workbench/contributions";
-import { provideWelcomeBand } from "@/workbench/Welcome";
 import { useFactory } from "../store";
 import { NewFactoryOverlay } from "./NewFactory";
-import { continueWish, showNewProject } from "./newProject";
+import { continueWish, keepWish, showNewProject } from "./newProject";
+import { installOpenForNewProject } from "./openInParent";
+import { registerFactoryKind } from "./kind";
 import { SetupStatus } from "./SetupStatus";
 import { MissingRunner, runnerTask } from "./MissingRunner";
+import { projectFactories } from "./projectFactories";
 import { followEnable } from "./page/enable";
 import { SetupTab } from "./SetupTab";
 import { isUnaccepted, startSetupStore, useSetup } from "./store";
 import { followTab, SETUP_TAB } from "./tabFollows";
 import { dropTab } from "./wanted";
-import { WelcomeFactories } from "./WelcomeFactories";
 
 const READY = "factory.setup.ready";
 
@@ -55,8 +57,10 @@ export function activateSetup(): () => void {
       icon: () => "warning",
     }),
     registerOverlay({ id: "factory.setup.new", component: NewFactoryOverlay }),
+    registerFactoryKind(),
+    installOpenForNewProject(keepWish, continueWish),
     registerStatusItem({ id: "factory.setup", align: "left", priority: 60, component: SetupStatus }),
-    provideWelcomeBand(WelcomeFactories),
+    provideProjectFactories(projectFactories),
     registerActions([
       {
         id: "factory.setup.new",
@@ -65,7 +69,8 @@ export function activateSetup(): () => void {
         category: "Software Factory",
         icon: "plus",
         keywords: ["software factory", "new project", "idea", "agents", "team"],
-        run: showNewProject,
+        // `{ idea }`: what was typed on Welcome or in the project dropdown.
+        run: ({ arg }) => showNewProject((arg as { idea?: string } | undefined)?.idea),
       },
       {
         id: "factory.setup.open",

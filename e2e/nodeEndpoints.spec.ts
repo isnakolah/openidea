@@ -99,12 +99,13 @@ test("Node.js routes feed Endpoints tool window, Search Everywhere, gutter icons
   await expect(endpoints.getByText("/billing/invoices/{id}", { exact: true })).toBeVisible();
   await expect(endpoints.getByText("/edge/ping", { exact: true })).toBeVisible();
 
-  // Selecting an Express mounted route shows the generated HTTP Client request with localhost:3000.
+  // Selecting an Express mounted route shows its request, sent to localhost:3000.
   await endpoints.getByText("/api/v1/users/{id}", { exact: true }).click();
-  await expect(endpoints).toContainText("GET http://localhost:3000/api/v1/users/{{id}}");
+  await expect(endpoints.getByTitle("http://localhost:3000", { exact: true })).toBeVisible();
+  await expect(endpoints.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
 
   // 2. Editor shows "Open in HTTP Client" gutter icons on route declarations and follows live edits.
-  const gutterIcons = page.locator('.cm-openidea-iconArea button[title="Open in HTTP Client"]');
+  const gutterIcons = page.locator('.cm-openidea-iconArea [data-icon-source="endpoint"]');
   await expect(gutterIcons).toHaveCount(2);
 
   await page.evaluate(async () => {
@@ -129,15 +130,17 @@ test("Node.js routes feed Endpoints tool window, Search Everywhere, gutter icons
     const c = "/src/workbench/contributions.ts";
     await (await import(/* @vite-ignore */ c)).editorService().openFile("/dev/acme-api/routes.http", { focus: true });
   });
-  const content = page.locator(".cm-content").last();
+  const requests = page.getByRole("tabpanel", { name: "routes.http" });
+  await requests.getByRole("radio", { name: "Source" }).click();
+  const content = requests.locator(".cm-content");
   await content.click();
   await page.keyboard.press("Meta+End");
   await page.keyboard.press("Control+Space");
   const popup = page.locator(".cm-tooltip-autocomplete");
-  await expect(popup.getByText("/api/v1/users/{{id}}", { exact: true })).toBeVisible();
+  await expect(popup.getByText("/api/v1/users/{{userId}}", { exact: true })).toBeVisible();
   await expect(popup.getByText("/internal/metrics", { exact: true })).toBeVisible();
-  await expect(popup.getByText("/orders/{{id}}", { exact: true })).toBeVisible();
-  await expect(popup.getByText("/billing/invoices/{{id}}", { exact: true })).toBeVisible();
+  await expect(popup.getByText("/orders/{{orderId}}", { exact: true })).toBeVisible();
+  await expect(popup.getByText("/billing/invoices/{{invoiceId}}", { exact: true })).toBeVisible();
   await expect(popup.getByText("/edge/ping", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 });

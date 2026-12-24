@@ -2,9 +2,9 @@
 import { create } from "zustand";
 import { editorService, toolWindowService, type EditorInput, type EndpointEntry } from "@/workbench/contributions";
 import { routeName } from "./cover";
+import type { View } from "./view";
 
 export const REQUEST_KIND = "api-request";
-export const FLOW_KIND = "api-flow";
 export const AGENT_KIND = "api-agent";
 export const SETUP_KIND = "api-setup";
 export const REVIEW_KIND = "api-review";
@@ -20,13 +20,19 @@ const open = (input: EditorInput, o: Focus = {}) => void editorService().openInp
 export const openRequest = (entry: EndpointEntry, o?: Focus) =>
   open({ kind: REQUEST_KIND, key: `${REQUEST_KIND}:${routeName(entry)}`, data: { route: routeName(entry) } }, o);
 
-/** The flow's tab; `step` (0-based) selects one, `view` the form, both or the source. */
-export const openFlow = (path: string, o: Focus & { step?: number; view?: "form" | "split" | "source" } = {}) => {
-  if (o.step !== undefined) useFlowStep.setState((s) => ({ byPath: { ...s.byPath, [path]: o.step! } }));
-  open(
-    { kind: FLOW_KIND, key: `${FLOW_KIND}:${path}`, data: { path, view: o.view } },
-    { focus: o.focus, preview: o.preview },
-  );
+/** The view a file was asked to open in, until its editor took it. */
+export const useAskedView = create<{ byPath: Readonly<Record<string, View>> }>(() => ({ byPath: {} }));
+export const tookView = (path: string) =>
+  useAskedView.setState((s) => {
+    const { [path]: _, ...byPath } = s.byPath;
+    return { byPath };
+  });
+
+/** The file's tab, a flow or not; `step` (0-based) selects one, `view` is the form or the source. */
+export const openFlow = (path: string, o: Focus & { step?: number; view?: View } = {}) => {
+  if (o.step !== undefined) selectStep(path, o.step);
+  if (o.view) useAskedView.setState((s) => ({ byPath: { ...s.byPath, [path]: o.view! } }));
+  void editorService().openFile(path, { focus: o.focus ?? true, preview: o.preview });
 };
 
 export const openAgentRequests = (o?: Focus) => open({ kind: AGENT_KIND, key: AGENT_KIND, data: {} }, o);

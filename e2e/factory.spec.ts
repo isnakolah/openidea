@@ -9,7 +9,7 @@ const SCREENS = {
   browser: "BrowserLight BrowserEmptyLight",
   task: "AllLive AllLiveDark TaskPlanned TaskBuilding TaskFailed Task TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone Permission Stuck Merge TicketHanded TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
   setup:
-    "Welcome NewProjectEmpty NewProjectEmptyLight NewProjectFilled NewProjectFilledLight NewProjectLongPath NewProjectTaken NewProjectWorking NewProjectWorkingLight NewProjectFailed NewProjectFailedLight NewFactory Activation ActivationModels QuipuLinked",
+    "Welcome NewProjectEmpty NewProjectEmptyLight NewProjectFilled NewProjectFilledLight NewProjectLongPath NewProjectTaken NewProjectWorking NewProjectWorkingLight NewProjectFailed NewProjectFailedLight NewProjectNotOpened NewProjectNotStarted NewProjectTemplate NewProjectTemplateLight NewProjectClone NewProjectCloneLight NewProjectRemote NewProjectRemoteLight NewFactory NewFactoryLight Activation ActivationModels QuipuLinked",
   manage:
     "Sources MissingRunner Cli Resources Limits LimitsFull Usage Memory ManualEdits Restore Resume Reconnect Retro GoalMet GrantLedger Delegation SkillsView SkillUpdate KindsTwo",
   activity:

@@ -1,0 +1,205 @@
+/* The rows shared by Welcome, the project dropdown and Open Recent. */
+.field {
+  flex: 1;
+  min-width: 0;
+}
+.recentList {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.recentList > .field {
+  flex: none;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+}
+.list:focus-visible .selected {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 10px 10px var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  --icon-color: var(--fg-muted);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-toolbar-button);
+  cursor: default;
+}
+.row:hover {
+  background: var(--bg-tree-hover);
+}
+.row.selected {
+  background: var(--bg-tree-selected);
+}
+.card {
+  min-height: 42px;
+  padding-block: 3px;
+}
+.offer {
+  gap: 14px;
+  min-height: 44px;
+  margin-top: var(--space-1);
+  padding-block: var(--space-1);
+}
+.offerIcon {
+  flex: none;
+}
+.group {
+  gap: var(--space-1-5);
+  min-height: 28px;
+  --icon-color: var(--fg-muted);
+}
+.nested {
+  padding-inline-start: 28px;
+}
+
+.badge.badge {
+  width: 24px;
+  height: 24px;
+  --remote-badge-ring: var(--bg-frame);
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 18px;
+}
+.oneLine {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+.oneLine > .top {
+  flex: 0 1 auto;
+}
+.oneLine > .meta {
+  flex: 1 1 0;
+}
+.top,
+.where {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.name,
+.meta,
+.branch > span,
+.groupName,
+.statusText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name,
+.groupName {
+  color: var(--fg-strong);
+}
+.groupName {
+  flex: 1;
+}
+.count {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.unavailable {
+  color: var(--fg-subtle);
+}
+.meta,
+.branch,
+.openNow,
+.status {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.branch {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  /* A short name is never cut: the path gives way first. */
+  min-width: min(100%, 7em);
+  max-width: 55%;
+  --icon-color: var(--fg-muted);
+}
+.branch > svg {
+  flex: none;
+}
+.openNow {
+  flex: none;
+}
+/* Muted text on the selection keeps its contrast. */
+.selected :is(.meta, .branch, .openNow, .status, .count) {
+  color: var(--fg-secondary);
+  --icon-color: var(--fg-secondary);
+}
+
+.status {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 14px;
+  max-width: 55%;
+  --icon-color: var(--fg-muted);
+}
+.status > svg {
+  flex: none;
+}
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.dotNeeds {
+  background: var(--warning);
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  gap: var(--space-0-5);
+  /* The width of both buttons on every row, so the statuses stand in one line. */
+  min-width: 42px;
+  justify-content: flex-end;
+}
+.action {
+  opacity: 0;
+}
+.row:hover .action,
+.selected .action,
+.action:focus-visible,
+.action[aria-expanded="true"] {
+  opacity: 1;
+}
+.none {
+  padding: var(--space-3) 10px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+:global(:root[data-form-factor="phone"]) .action {
+  opacity: 1;
+}

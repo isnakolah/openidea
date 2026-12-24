@@ -24,9 +24,11 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
   },
 }));
 
-import { CloneDialog } from "../clone";
+import { forgetPlace } from "@/workbench/newProject/place";
+import { RepositoryForm } from "./repositoryForm";
 
 beforeEach(() => {
+  forgetPlace();
   localStorage.setItem("openidea.vcs.cloneParent", "/work");
   desktop.mockResolvedValue(undefined);
 });
@@ -37,15 +39,16 @@ afterEach(() => {
   open.mockReset();
 });
 
-describe("CloneDialog directory", () => {
+describe("the location of a clone", () => {
   it("clones into a WSL share the Windows picker returns", async () => {
     open.mockResolvedValueOnce("\\\\wsl.localhost\\Ubuntu\\opt\\apps\\code");
-    render(<CloneDialog onClose={() => {}} initialUrl="https://example.org/team/repo.git" />);
+    render(<RepositoryForm text="https://example.org/team/repo.git" />);
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Browse…" })));
 
-    const directory = screen.getByLabelText("Directory:");
-    await waitFor(() => expect(directory).toHaveValue("//wsl.localhost/Ubuntu/opt/apps/code/repo"));
+    const location = screen.getByLabelText("Location:");
+    await waitFor(() => expect(location).toHaveValue("//wsl.localhost/Ubuntu/opt/apps/code"));
+    expect(screen.getByText("Cloned into //wsl.localhost/Ubuntu/opt/apps/code/repo")).toBeInTheDocument();
     expect(screen.queryByText(/absolute path/)).not.toBeInTheDocument();
 
     const cloneButton = screen.getByRole("button", { name: "Clone" });

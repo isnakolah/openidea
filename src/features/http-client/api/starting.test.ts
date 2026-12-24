@@ -30,7 +30,10 @@ beforeEach(() => {
     s.method === "POST" ? { status: 201, body: { id: "a1b2c3", title: "Write it" } } : { body: { id: "a1b2c3" } },
   );
   opened.length = told.length = 0;
-  provideEditorService({ openInput: async (i: unknown) => void opened.push(i), openFile: async () => {} } as never);
+  provideEditorService({
+    openInput: async (i: unknown) => void opened.push(i),
+    openFile: async (path: string) => void opened.push(path),
+  } as never);
   provideToolWindowService({ show: () => {} } as never);
   offs = [registerAction({ id: "agents.enqueue", title: "x", run: ({ arg }) => void told.push(arg as never) })];
   openProject();

@@ -311,6 +311,7 @@ async fn send(
     let history = Arc::new(History::new(data.join(HISTORY)));
     let runner = Runner {
         root,
+        env_mount: None,
         sessions: &sessions,
         history: history.clone(),
         globals: &globals,
