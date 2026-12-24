@@ -10,8 +10,9 @@ import { AGENTS_WINDOW, notifications, usePaneShown } from "@/workbench/contribu
 import { isToolWindowVisible, useToolWindowLayout } from "@/workbench/toolwindows/store";
 import { writeToLead } from "../../place/Conversation";
 import { worded } from "../../shared/hostWords";
+import { isNowhere, landOn } from "../../shared/pageFocus";
 import { FilesDialog } from "../Review";
-import { isFinished } from "../plan/foundCard";
+import { isFinished, isOthers } from "../plan/foundCard";
 import {
   acceptSetup,
   addsSite,
@@ -24,9 +25,11 @@ import {
   type SetupPhase,
 } from "../store";
 import { begin } from "./begun";
+import { branchesSaid } from "./factList";
 import { Facts } from "./Facts";
 import { gitLabel, gitMissing, gitSaid, saidBy, useFirstCommit } from "./firstCommit";
 import { useProjectName } from "./names";
+import { FIRST, GO } from "./PageFrame";
 import { readOn } from "./reading";
 import styles from "./page.module.css";
 
@@ -40,13 +43,14 @@ interface Said {
   title: string;
   sub: string;
   wrong?: boolean;
+  /** What the person has to know before the start: read whole, under the title and the buttons. */
+  whole?: boolean;
 }
 
 /** What puts a first card into the plan: there is one to hand over, or the Lead is told of one. */
-const howToPlan = ({ found }: Setup): string =>
-  found.some((f) => f.accepted && !isFinished(f))
-    ? tx("Hand a card to the team to start.")
-    : tx("Tell the Lead what should come first.");
+const canHand = ({ found }: Setup): boolean => found.some((f) => f.accepted && !isFinished(f) && !isOthers(f));
+const howToPlan = (setup: Setup): string =>
+  canHand(setup) ? tx("Hand a card to the team to start.") : tx("Tell the Lead what should come first.");
 
 function startAdds(setup: Setup, made: boolean): string {
   if (addsSite(setup))
@@ -65,7 +69,11 @@ function saidOf(setup: Setup, phase: SetupPhase, team: number, project: string, 
   if (phase === "stopped") return { title: tx("Stopped"), sub: tx("What was read is kept.") };
   if (phase === "question") return { title: tx("One question left"), sub: tx("The Lead asks what should come first.") };
   if (!team) return { title: tx("Nothing for the team"), sub: howToPlan(setup) };
-  return { title: tx("Ready to start"), sub: startAdds(setup, made) };
+  return {
+    title: tx("Ready to start"),
+    sub: `${startAdds(setup, made)} ${branchesSaid(setup.delegation)}`,
+    whole: true,
+  };
 }
 
 export function SetupHead({ setup }: { setup: Setup }) {
@@ -77,7 +85,7 @@ export function SetupHead({ setup }: { setup: Setup }) {
   const [more, setMore] = useState(false);
   const [dialog, setDialog] = useState<"files" | "forget" | null>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
-  const main = useRef<HTMLButtonElement>(null);
+  const head = useRef<HTMLElement>(null);
 
   const phase = setupPhase({ setup });
   const team = teamCards(setup).length;
@@ -93,17 +101,22 @@ export function SetupHead({ setup }: { setup: Setup }) {
     ? { title: lacks.text, sub: lacks.more, wrong: true }
     : saidOf(setup, phase, team, project, repositoryMade);
   const whyNot = phase === "question" ? tx("Tell the Lead what should come first.") : howToPlan(setup);
+  // Only words to the Lead go on from here.
+  const asksLead = !git && !failed && (phase === "question" || (phase === "ready" && !team && !canHand(setup)));
   const share = Math.min(1, Math.max(0, setup.share ?? 0));
 
   // The button that had the focus is another one now, or none.
   const was = useRef<string | null>(null);
   const state = failed ? "failed" : (git ?? phase);
   useLayoutEffect(() => {
-    if (was.current === state) return;
+    const before = was.current;
+    if (before === state) return;
     was.current = state;
-    if (!paneShown || document.activeElement !== document.body) return;
-    if (state === "question" && leadShown) writeToLead(null);
-    else (main.current ?? moreButton.current)?.focus({ preventScroll: true });
+    const page = head.current?.closest("[data-setup]");
+    if (!paneShown || !isNowhere(page)) return;
+    // On a page that just opened the keyboard stays on the page.
+    if (before !== null && state === "question" && leadShown) writeToLead(null);
+    else landOn(page);
   }, [state, paneShown, leadShown]);
   // A refusal belongs to what was pressed last.
   useEffect(() => () => useSetup.setState({ error: null, moved: false }), []);
@@ -190,7 +203,7 @@ export function SetupHead({ setup }: { setup: Setup }) {
     (error && worded(error)) ??
     (moved ? tx("The plan changed while you were looking at it. This is the newer one.") : null);
   return (
-    <section aria-label={said.title} className={styles.head} {...mo("setup:head")}>
+    <section ref={head} aria-label={said.title} className={styles.head} {...mo("setup:head")}>
       <header>
         {reading && <i aria-hidden="true" className={clsx(styles.dot, breathing)} />}
         <h1>
@@ -198,14 +211,20 @@ export function SetupHead({ setup }: { setup: Setup }) {
         </h1>
         <span
           role="status"
-          className={said.wrong ? styles.wrongSub : styles.sub}
-          {...tooltipAttrs(sub, undefined, true)}
+          className={said.wrong ? styles.wrongSub : clsx(styles.sub, said.whole && styles.wholeSub)}
+          {...(!said.whole && tooltipAttrs(sub, undefined, true))}
         >
           <CountText value={sub} />
         </span>
-        {!leadShown && (
-          <Button variant="ghost" icon="toolwindow-agents" onClick={() => writeToLead(null)}>
-            Ask the Lead
+        {(!leadShown || asksLead) && (
+          <Button
+            variant="ghost"
+            icon="toolwindow-agents"
+            onClick={() => writeToLead(null)}
+            {...(asksLead && { ...FIRST, ...GO })}
+          >
+            {phase === "question" ? tx("Answer the Lead") : tx("Ask the Lead")}
+            {asksLead && <Kbd binding="Meta+Enter" className={styles.keys} />}
           </Button>
         )}
         {!reading && (
@@ -222,7 +241,7 @@ export function SetupHead({ setup }: { setup: Setup }) {
         {reading ? (
           <Button
             key="stop"
-            ref={main}
+            {...FIRST}
             {...press(cancelReading)}
             {...tooltipAttrs(tx("What was read is kept"), undefined, true)}
           >
@@ -233,34 +252,28 @@ export function SetupHead({ setup }: { setup: Setup }) {
             <Button variant="ghost" onClick={first.choose}>
               Choose Files…
             </Button>
-            <Button
-              key="git"
-              ref={main}
-              variant="primary"
-              {...press(makeGit)}
-              data-setup-go=""
-              aria-keyshortcuts="Meta+Enter"
-            >
+            <Button key="git" variant="primary" {...FIRST} {...GO} {...press(makeGit)}>
               {gitLabel(git)}
               <Kbd binding="Meta+Enter" className={styles.keys} />
             </Button>
           </>
         ) : failed ? (
-          <Button key="again" ref={main} variant="primary" aria-busy={going || undefined} {...press(readAgain)}>
+          <Button key="again" variant="primary" {...FIRST} {...GO} aria-busy={going || undefined} {...press(readAgain)}>
             {spinner}
             {tx("Try Again")}
+            <Kbd binding="Meta+Enter" className={styles.keys} />
           </Button>
         ) : phase === "stopped" ? (
-          <Button key="on" ref={main} variant="primary" aria-busy={going || undefined} {...press(readAgain)}>
+          <Button key="on" variant="primary" {...FIRST} {...GO} aria-busy={going || undefined} {...press(readAgain)}>
             {spinner}
             {tx("Go On")}
+            <Kbd binding="Meta+Enter" className={styles.keys} />
           </Button>
         ) : (
           (phase === "ready" || phase === "question") &&
           (team === 0 ? (
             <Button
               key="none"
-              ref={main}
               variant="primary"
               className={styles.cant}
               // Not `disabled`: the keyboard reaches the reason too.
@@ -274,11 +287,10 @@ export function SetupHead({ setup }: { setup: Setup }) {
           ) : (
             <Button
               key="start"
-              ref={main}
               variant="primary"
+              {...FIRST}
+              {...GO}
               {...press(start)}
-              data-setup-go=""
-              aria-keyshortcuts="Meta+Enter"
               {...tooltipAttrs(tx("Start the team"), undefined, true)}
             >
               {t("factory.setup.start", { count: team })}

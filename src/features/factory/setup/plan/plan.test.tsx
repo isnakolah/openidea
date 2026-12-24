@@ -447,7 +447,9 @@ describe("where a card came from", () => {
     const off = within(popover).getByRole("button", { name: "Not part of this" });
     off.focus();
     fireEvent.click(off);
-    await waitFor(() => expect(told()).toEqual(["Taken off Table deposits. The Lead sorts it out."]));
+    await waitFor(() =>
+      expect(told()).toEqual(["Round the deposit is not part of Table deposits any more. The Lead sorts it out."]),
+    );
     expect(within(popover).queryByText("Round the deposit")).toBeNull();
     expect(popover).toContainElement(document.activeElement as HTMLElement);
     await undo();
@@ -464,6 +466,13 @@ describe("where a card came from", () => {
     fireEvent.click(within(popover).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(card("Menu page")).toBeInTheDocument();
+  });
+
+  it("says what handing it over does to the branch, before it is handed over", () => {
+    host(plan());
+    render(<Board />);
+    fireEvent.click(card("Table deposits"));
+    expect(screen.getByText(/the team goes on in a copy and your branch stays as it is\.$/)).toBeInTheDocument();
   });
 
   it("only shows it once the team was started", async () => {
@@ -599,6 +608,36 @@ describe("facts", () => {
     open("left", { files });
     expect(screen.getByText(/and your Jira site in \.openidea\/workflow\.toml\.$/)).toBeInTheDocument();
     expect(screen.queryByText(/adds one folder/)).toBeNull();
+  });
+
+  it("says before the start what becomes of the person's folders and branches", () => {
+    const { delegation } = plan();
+    const left = [{ path: "../orders-deposits", uncommitted: 4, here: false }];
+    open("left", {
+      facts: facts({ left }),
+      delegation: { ...delegation, branch: "main", landing: { type: "pullRequest", target: "main" } },
+    });
+    expect(screen.getByText(/never writes in these folders\. Each task works on a branch of its own; yours stay/));
+    expect(
+      screen
+        .getAllByRole("listitem")
+        .slice(0, 2)
+        .map((row) => row.textContent),
+    ).toEqual([expect.stringContaining("this folder"), expect.stringContaining("../orders-deposits")]);
+    cleanup();
+    open("left", { delegation: { ...delegation, branch: "main", landing: { type: "merge" } } });
+    expect(screen.queryByText(/never writes/)).toBeNull();
+    expect(
+      screen.getByText(/A folder on main gets finished work, and nothing else\. .* Finished work goes into main;/),
+    );
+  });
+
+  it("joins trackers with or where it says no", () => {
+    const of = (tracker: string) => ({ tracker, mine: 1, others: 0, pullRequests: 0, read: 1, total: 1 });
+    open("tickets", { facts: facts({ tickets: [of("Jira"), of("Azure DevOps")] }) });
+    expect(
+      screen.getByText(/Nothing is written to Jira or Azure DevOps before you hand a ticket over\./),
+    ).toBeVisible();
   });
 
   it("names no machine when it reads again: the factory lives where the project is", async () => {

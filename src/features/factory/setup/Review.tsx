@@ -12,6 +12,7 @@ import { worded } from "../shared/hostWords";
 import { troubleOf, useModels, wantModels } from "../shared/models";
 import { Tag } from "../shared/ui";
 import { Facts, Foot, Head, LinkButton, Section } from "./parts";
+import { FIRST, GO } from "./page/PageFrame";
 import { acceptSetup, blockers, editSetup, useSetup } from "./store";
 import styles from "./setup.module.css";
 
@@ -359,6 +360,8 @@ export function Review({ setup }: { setup: Setup }) {
               variant="primary"
               disabled={busy || stops.length > 0}
               title={stops.join(" ")}
+              {...FIRST}
+              {...GO}
               onClick={() => void start()}
             >
               Start the Factory

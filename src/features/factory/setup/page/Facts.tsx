@@ -71,6 +71,7 @@ function Value({ fact, still }: { fact: Fact; still: boolean }) {
       <span className={clsx(styles.value, fact.code && styles.code)} {...mo(`fact:${fact.id}`, "fade")}>
         {fact.value}
       </span>
+      {fact.rest && <span className={styles.rest}>{fact.rest}</span>}
       {fact.meta && (
         <span className={clsx(styles.meta, fact.mark === "wrong" && styles.wrong)}>
           {fact.mark === "ok" && <Icon name="check" size={12} className={styles.ok} />}

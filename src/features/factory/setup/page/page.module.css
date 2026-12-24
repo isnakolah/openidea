@@ -220,7 +220,17 @@
   white-space: normal;
 }
 
-.head h1:has(+ .wrongSub) {
+.wholeSub {
+  flex-basis: 100%;
+  order: 1;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  white-space: normal;
+}
+
+.head h1:has(+ .wrongSub),
+.head h1:has(+ .wholeSub) {
   margin-right: auto;
 }
 
@@ -345,6 +355,15 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* How many more there are is what a cut value would lose. */
+.rest {
+  flex: none;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 

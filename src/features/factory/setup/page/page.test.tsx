@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundTask, Setup, SetupFacts, SetupLook, StartUndo, TriedCommand } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { ContextMenuHost } from "@/ui";
-import { provideEditorService, provideNotificationService, type EditorService } from "@/workbench/contributions";
+import {
+  provideEditorService,
+  provideNotificationService,
+  provideToolWindowService,
+  type EditorService,
+} from "@/workbench/contributions";
 import { useManage } from "../../manage/state";
 import { historyRead } from "../../sample/setup";
 import { tableForTwo } from "../../sample/table";
@@ -11,10 +16,11 @@ import { useFactory } from "../../store";
 import { SetupStatus } from "../SetupStatus";
 import { useSetup, type SetupPhase } from "../store";
 import { begin, hasBegun } from "./begun";
-import { factGroups } from "./factList";
+import { factGroups, leftFolders } from "./factList";
 import { nameOfPath } from "./names";
 import { MakeFactory } from "./MakeFactory";
 import { SetupPage, StartedStrip } from "./SetupPage";
+import pageStyles from "./page.module.css";
 
 const client = vi.hoisted(() => ({
   setup: vi.fn(),
@@ -229,6 +235,9 @@ describe("the start page", () => {
     const dialog = screen.getByRole("dialog", { name: "First commit" });
     const box = (name: RegExp) => within(dialog).getByRole<HTMLInputElement>("checkbox", { name });
     expect([box(/^src/).checked, box(/^bin/).checked, box(/^vendor/).disabled]).toEqual([true, false, true]);
+    // What is left out stands first, with why.
+    const boxes = within(dialog).getAllByRole("checkbox");
+    expect(boxes.map((b) => (b as HTMLInputElement).checked)).toEqual([false, false, true, true]);
     fireEvent.click(box(/^src/));
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Use These Files" })));
     await press(/^Create a Repository and Continue/);
@@ -329,10 +338,10 @@ describe("the head of the plan", () => {
     await press("Stop");
     expect(screen.getByRole("heading", { name: "Stopped" })).toBeTruthy();
     expect(screen.getByText("What was read is kept.")).toBeTruthy();
-    expect(document.activeElement).toBe(button("Go On"));
+    expect(document.activeElement).toBe(button(/^Go On/));
 
     client.setupStart.mockResolvedValue(setup({ reading: true, share: 0.4 }));
-    await press("Go On");
+    await press(/^Go On/);
     expect(document.activeElement).toBe(button("Stop"));
   });
 
@@ -340,12 +349,13 @@ describe("the head of the plan", () => {
     await show(setup({ stopped: true }));
     let answer = (_: Setup) => {};
     client.setupStart.mockReturnValue(new Promise<Setup>((done) => (answer = done)));
-    await press("Go On");
-    expect(document.activeElement).toBe(button("Go On"));
-    expect(button("Go On")).toHaveProperty("disabled", false);
-    expect(button("Go On").getAttribute("aria-disabled")).toBe("true");
-    expect(button("Go On").getAttribute("aria-busy")).toBe("true");
-    await press("Go On");
+    await press(/^Go On/);
+    expect(document.activeElement).toBe(button(/^Go On/));
+    expect(button(/^Go On/)).toHaveAttribute("data-setup-go");
+    expect(button(/^Go On/)).toHaveProperty("disabled", false);
+    expect(button(/^Go On/).getAttribute("aria-disabled")).toBe("true");
+    expect(button(/^Go On/).getAttribute("aria-busy")).toBe("true");
+    await press(/^Go On/);
     expect(client.setupStart).toHaveBeenCalledTimes(1);
     expect(await screen.findByText("Waiting for the stopped reading to end")).toBeTruthy();
     await act(async () => answer(setup({ reading: true })));
@@ -355,13 +365,13 @@ describe("the head of the plan", () => {
   it("says when the stopped reading takes too long, and Go On works again", async () => {
     await show(setup({ stopped: true }));
     client.setupStart.mockRejectedValue(new Error("The reading is still being stopped. Try again in a moment"));
-    await press("Go On");
+    await press(/^Go On/);
     expect(screen.getByRole("alert").textContent).toMatch(
       /^The reading is still being stopped\. Try again in a moment/,
     );
-    expect(document.activeElement).toBe(button("Go On"));
-    expect(button("Go On").getAttribute("aria-disabled")).toBeNull();
-    await press("Go On");
+    expect(document.activeElement).toBe(button(/^Go On/));
+    expect(button(/^Go On/).getAttribute("aria-disabled")).toBeNull();
+    await press(/^Go On/);
     expect(client.setupStart).toHaveBeenCalledTimes(2);
   });
 
@@ -369,7 +379,7 @@ describe("the head of the plan", () => {
     await show(setup({ stopped: true }));
     let answer = (_: Setup) => {};
     client.setupStart.mockReturnValue(new Promise<Setup>((done) => (answer = done)));
-    await press("Go On");
+    await press(/^Go On/);
     client.setup.mockResolvedValue(null);
     await act(async () => {
       useProject.setState({ project: { root: "/work/menu", name: "menu" } as never });
@@ -392,13 +402,15 @@ describe("the head of the plan", () => {
     await show(setup({ stopped: true, error: "The disk is full" }));
     expect(screen.getByText("The disk is full")).toBeTruthy();
     client.setupStart.mockResolvedValue(setup({ reading: true }));
-    await press("Try Again");
+    await press(/^Try Again/);
     expect(client.setupStart).toHaveBeenCalledTimes(1);
   });
 
   it("starts the team on its cards, once", async () => {
     await show(setup({ revision: 7 }));
-    expect(screen.getByText("Nothing is changed yet. Starting adds one folder, .openidea/factory.")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toMatch(
+      /^Nothing is changed yet\. Starting adds one folder, \.openidea\/factory\. Each task works on a branch of its own/,
+    );
     expect(document.activeElement).toBe(button(/^Start on 2 Tasks/));
     client.activate.mockResolvedValue(undefined);
     await go();
@@ -423,8 +435,29 @@ describe("the head of the plan", () => {
     await act(async () => useSetup.setState({ setup: setup({ found: [], talk: [asked] }) }));
     expect(screen.getByRole("heading", { name: "One question left" })).toBeTruthy();
     off("Tell the Lead what should come first.");
+    // The stroke goes to the one thing that helps.
+    const open = vi.fn();
+    provideToolWindowService({ show: open } as never);
+    expect(button(/^Answer the Lead/)).toHaveAttribute("data-setup-go");
     await go();
+    expect(open).toHaveBeenCalled();
     expect(client.activate).not.toHaveBeenCalled();
+    provideToolWindowService(undefined as never);
+  });
+
+  it("asks for no card to be handed over where all of them are somebody else's", async () => {
+    await show(setup({ found: [found("refund", "Refund report", { whose: "other", column: "building" })] }));
+    expect(button("Start").getAttribute("aria-description")).toBe("Tell the Lead what should come first.");
+  });
+
+  it("says before the start what becomes of the person's branches", async () => {
+    const { delegation } = setup();
+    const ends = (landing: Setup["delegation"]["landing"]) => ({ ...delegation, branch: "main", landing });
+    await show(setup({ delegation: ends({ type: "pullRequest", target: "main" }) }));
+    const says = () => screen.getByRole("status").textContent;
+    expect(says()).toMatch(/Each task works on a branch of its own; yours stay as they are\.$/);
+    await act(async () => useSetup.setState({ setup: setup({ delegation: ends({ type: "merge" }) }) }));
+    expect(says()).toMatch(/Finished work goes into main; your other branches stay as they are\.$/);
   });
 
   it("names the workflow file where the start notes the Jira site in it", async () => {
@@ -435,9 +468,9 @@ describe("the head of the plan", () => {
     }));
     await show(setup({ files }));
     const adds = "Starting adds .openidea/factory and your Jira site in .openidea/workflow.toml.";
-    expect(screen.getByText(`Nothing is changed yet. ${adds}`)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain(`Nothing is changed yet. ${adds}`);
     await act(async () => useSetup.setState({ repositoryMade: true }));
-    expect(screen.getByText(`The repository is made. ${adds}`)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain(`The repository is made. ${adds}`);
   });
 
   describe("in a project that is not in Git", () => {
@@ -536,7 +569,7 @@ describe("the facts", () => {
       limits: "Limits: 3 Builders, 1 Tester, $40",
       follow: "Follows: CLAUDE.md, 1 skill",
       tickets: "Tickets: Jira, 5 of 31 for you",
-      left: "Left alone: 1 folder you changed",
+      left: "Left alone: 2 folders of yours",
     });
   });
 
@@ -577,6 +610,26 @@ describe("the facts", () => {
       "deploy",
       "app.config",
     ]);
+  });
+
+  it("counts the folders it lists, whether or not the host names the project's own", () => {
+    const folder = (path: string, here = false) => ({ path, uncommitted: 2, here });
+    const others = [folder("orders-deposits"), folder("orders-queue")];
+    for (const left of [others, [folder("orders", true), ...others]]) {
+      const now = setup({ facts: facts({ left }) });
+      expect(leftFolders(now, "orders").map((f) => f.path)).toEqual(["orders", "orders-deposits", "orders-queue"]);
+      expect(says({ facts: facts({ left }) }).left).toBe("Left alone: 3 folders of yours");
+    }
+  });
+
+  it("keeps the count apart from the names, which may be cut", async () => {
+    const follows = [
+      { path: "CLAUDE.md", lines: 42, items: null, skill: false },
+      { path: ".claude/skills/pr", lines: null, items: null, skill: true },
+    ];
+    await show(setup({ facts: facts({ runs: ["Orders API", "Web Shop", "Both"], follows }) }));
+    const rest = (id: string) => document.querySelector(`[data-fact="${id}"] .${pageStyles.rest}`)?.textContent;
+    expect([rest("run"), rest("follow"), rest("build")]).toEqual(["1 more", "1 skill", undefined]);
   });
 
   it("goes between the cells with the arrows, and from the last one to the cards", async () => {
@@ -648,6 +701,11 @@ describe("after the start", () => {
     render(<StartedStrip />);
     await act(async () => {});
   };
+
+  it("leaves the keyboard to the board", async () => {
+    await strip();
+    expect(document.activeElement).toBe(document.body);
+  });
 
   it("shows what was found, to be read only", async () => {
     await strip();

@@ -9,6 +9,7 @@ import { worded } from "../shared/hostWords";
 import { taskName, titleBeside } from "../shared/names";
 import { CodeText, FactoryRow, Note, TaskRef } from "../shared/ui";
 import { act, loadTask, useFactory } from "../store";
+import { FIRST, PageFrame } from "./page/PageFrame";
 import { Section } from "./parts";
 import styles from "./setup.module.css";
 
@@ -41,9 +42,9 @@ export function MissingRunner({ input }: { input: EditorInput }) {
   }, [id]);
   if (!detail)
     return (
-      <div className={styles.tab}>
+      <PageFrame className={styles.tab} moment="reading">
         <EmptyState title={error ?? "Reading the checks…"}>{!error && <Spinner size={14} />}</EmptyState>
-      </div>
+      </PageFrame>
     );
   return <Checks detail={detail} />;
 }
@@ -180,7 +181,7 @@ function Checks({ detail }: { detail: TaskDetail }) {
     if (sent) setAsked(true);
   };
   return (
-    <div className={styles.tab}>
+    <PageFrame className={styles.tab} moment="checks">
       <FactoryRow left={<TaskRef id={card.id} title={titleBeside(card)} />} />
       {open.length > 0 ? (
         <Note tone="warning">
@@ -235,6 +236,7 @@ function Checks({ detail }: { detail: TaskDetail }) {
                     <Button
                       size="small"
                       variant="primary"
+                      {...FIRST}
                       disabled={asked}
                       onClick={() => void ask(tx`Please run checks ${numbers} on my computer. I keep the IDE open.`)}
                     >
@@ -247,7 +249,7 @@ function Checks({ detail }: { detail: TaskDetail }) {
                 {tx`Install what is missing on ${place}, once. Later checks then run with the IDE closed.`}
               </p>
               <div className={styles.answers}>
-                <Button size="small" onClick={() => setInstalling(true)}>
+                <Button size="small" {...FIRST} onClick={() => setInstalling(true)}>
                   {tx`Install the Runner on ${place}…`}
                 </Button>
                 <Button
@@ -268,6 +270,6 @@ function Checks({ detail }: { detail: TaskDetail }) {
         )}
       </div>
       {installing && <InstallDialog checks={open} place={place} onClose={() => setInstalling(false)} />}
-    </div>
+    </PageFrame>
   );
 }

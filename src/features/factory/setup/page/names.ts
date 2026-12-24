@@ -18,10 +18,18 @@ export const listed = (parts: readonly string[]): string => parts.join(t("factor
 export const joined = (parts: readonly string[]): string =>
   new Intl.ListFormat(useI18n.getState().locale === "en" ? "en-GB" : useI18n.getState().locale).format(parts);
 
-/** The first ones by name and how many more: "Payments, deploy, 1 more". */
-export function firstOf(parts: readonly string[], shown = 2): string {
+/** "Jira or Azure DevOps", for a sentence that says no. */
+export const either = (parts: readonly string[]): string =>
+  new Intl.ListFormat(useI18n.getState().locale === "en" ? "en-GB" : useI18n.getState().locale, {
+    type: "disjunction",
+  }).format(parts);
+
+/** The first ones by name, and how many more there are: "Payments, deploy" and "1 more". */
+export function firstOf(parts: readonly string[], shown = 2): { value: string; rest?: string } {
   const more = parts.length - shown;
-  return listed(more > 0 ? [...parts.slice(0, shown), t("factory.setup.more", { count: more })] : parts);
+  return more > 0
+    ? { value: listed(parts.slice(0, shown)), rest: t("factory.setup.more", { count: more }) }
+    : { value: listed(parts) };
 }
 
 /** `src/Orders.Payments/**` → "Payments", `deploy/**` → "deploy". */
