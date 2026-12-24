@@ -29,6 +29,7 @@ export * from "./contributions/place";
 export * from "./contributions/workPlaces";
 export * from "./contributions/talk";
 export * from "./contributions/agents";
+export * from "./contributions/sessionNow";
 
 type NoticeWords = (text: string) => string;
 let words: NoticeWords | null = null;

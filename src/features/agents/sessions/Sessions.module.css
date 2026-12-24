@@ -248,16 +248,6 @@
 .tone_grey {
   color: var(--fg-muted);
 }
-.markWaiting {
-  display: inline-block;
-  box-sizing: border-box;
-  width: 13px;
-  height: 13px;
-  margin-top: 1px;
-  border: 1.6px solid var(--warning);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--warning) 0 2px, transparent 2.5px);
-}
 .markRemoved {
   display: inline-block;
   box-sizing: border-box;
@@ -361,6 +351,9 @@
 }
 .factMuted {
   color: var(--fg-muted);
+}
+.factStatus {
+  vertical-align: bottom;
 }
 .mono {
   font-family: var(--font-mono);

@@ -140,12 +140,6 @@ export function ticketCardFacts(
   return null;
 }
 
-/** `Story · Jira: Review`. */
-export function ticketFactsText(facts: { type: string | null; status: string | null }): string {
-  const status = facts.status;
-  return [facts.type, status ? tx`Jira: ${status}` : null].filter(Boolean).join(" · ");
-}
-
 /** `PR 8768`: the abbreviation reads the same in every language. */
 export const prLabel = (pr: Pick<PrRef, "id">) => `PR ${pr.id}`;
 

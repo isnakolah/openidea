@@ -435,7 +435,9 @@ describe("Sessions in a project with a workflow", () => {
     expect(screen.getByText(/Pawel: no vote/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Scope.cs:492" })).toBeInTheDocument();
     expect(screen.getByText(/reply drafted/)).toBeInTheDocument();
-    expect(screen.getByText(/Story · Jira: Review/)).toBeInTheDocument();
+    // The ticket's type, and its status with the mark it has everywhere.
+    expect(screen.getByText(/· Story$/)).toBeInTheDocument();
+    expect(screen.getByText("Jira: Review").closest("[data-status]")).toHaveAttribute("data-status", "review");
     usePrThreads.setState({ byPr: new Map(), votes: new Map() });
     usePrReplyDrafts.setState({ drafted: new Set() });
   });

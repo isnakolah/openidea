@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AgentTask } from "@/bindings";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 
@@ -9,6 +9,7 @@ vi.mock("@/platform/actions", async (original) => ({
   executeAction,
 }));
 
+import { registerTicketSearchProvider } from "@/workbench/contributions";
 import { useAgents } from "../store";
 import { TagTicketPickers } from "./TagTicketPickers";
 
@@ -66,6 +67,32 @@ describe("Tag and Ticket pickers", () => {
       task: "t1",
       key: "CRT-636",
     });
+  });
+
+  it("mark the status of the tickets a search finds, and find them by it", async () => {
+    enable();
+    const off = registerTicketSearchProvider({
+      id: "test",
+      search: async () => [
+        { key: "CRT-7", summary: "Print the menu", status: "Ready to ship", category: "indeterminate" },
+        { key: "CRT-8", summary: "Refund a deposit", status: "Code Review" },
+        { key: "CRT-9", summary: "Without a status" },
+      ],
+    });
+    render(<TagTicketPickers task={task({ branch: null })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Ticket" }));
+    const type = (value: string) => fireEvent.change(screen.getByRole("textbox"), { target: { value } });
+    const mark = (row: HTMLElement) => row.querySelector<HTMLElement>("[data-status]");
+    type("CRT");
+    const known = await screen.findByRole("option", { name: /CRT-7/ });
+    expect(mark(known)!.dataset.status).toBe("progress");
+    expect(within(known).getByText("Ready to ship")).toBeInTheDocument();
+    expect(mark(screen.getByRole("option", { name: /CRT-8/ }))!.dataset.status).toBe("review");
+    expect(mark(screen.getByRole("option", { name: /CRT-9/ }))).toBeNull();
+    type("code review");
+    expect(screen.getByRole("option", { name: /CRT-8/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /CRT-7/ })).toBeNull();
+    off();
   });
 
   it("name the workflow's review group for a review without a ticket", () => {

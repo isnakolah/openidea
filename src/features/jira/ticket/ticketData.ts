@@ -90,14 +90,6 @@ export function ticketView(card: WorkflowCard): TicketView | null {
 /** How many criteria the card shows before "Show all n criteria". */
 export const CRITERIA_SHOWN = 3;
 
-/** The status colour of a status name: to do, in progress or done. */
-export function statusTone(status: string | null): "todo" | "progress" | "done" {
-  const s = (status ?? "").toLowerCase();
-  if (/done|closed|resolved|complete|cancel/.test(s)) return "done";
-  if (/progress|review|testing|develop|doing/.test(s)) return "progress";
-  return "todo";
-}
-
 /** The `workflow.toml` stages a started task can enter: the stage after `ticket`, else `plan`. */
 export function startStage(stages: readonly { id: string }[] | null | undefined): string | null {
   if (!stages?.length) return "plan";
