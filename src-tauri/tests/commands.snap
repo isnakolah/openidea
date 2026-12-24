@@ -972,6 +972,8 @@ profiler_jfr_dump_before_stop                trusted            desktop      bin
 profiler_prepare                             trusted            desktop      bindings async
 project_background_work                      always             project_host bindings async
 project_current                              always             project_host bindings sync
+project_factory_act                          outside_restricted project_host bindings async
+project_front                                outside_restricted project_host bindings async
 project_prepare_checkout_switch              always             project_host bindings sync
 project_rename                               always             desktop      bindings sync
 project_roots                                always             project_host bindings spawn
@@ -1422,9 +1424,7 @@ window_group_select                          always             desktop      bin
 window_group_set_hibernation_blocked         always             desktop      bindings sync
 window_is_fullscreen                         always             desktop      bindings sync
 window_new                                   always             desktop      bindings async
-window_open_clone                            always             desktop      bindings async
 window_open_comparison                       always             desktop      bindings async
-window_open_connect                          always             desktop      bindings async
 window_open_deployment                       always             desktop      bindings async
 window_open_diff                             always             desktop      bindings async
 window_open_editor                           always             desktop      bindings async
