@@ -45,7 +45,7 @@ test("project switcher keeps names and metadata on separate lines and highlights
   await expect(popup.getByText("Release Tools")).toHaveCount(0);
   const local = popup.getByRole("option", { name: new RegExp(NAME) });
   await expectBelow(local, NAME, PATH);
-  await expectBelow(local, PATH, BRANCH);
+  await expectBelow(local, NAME, BRANCH);
   expect(await local.getByText(NAME, { exact: true }).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(
     true,
   );

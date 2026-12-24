@@ -2,7 +2,9 @@
 
 const REPO = "https://example.test/team/billing-service.git";
 
-test("Cloning in New Project keeps URL, location, and depth usable when the dialog narrows", async ({ workbench: page }) => {
+test("Cloning in New Project keeps URL, location, and depth usable when the dialog narrows", async ({
+  workbench: page,
+}) => {
   await stubDesktop(page);
   await page.setViewportSize({ width: 440, height: 620 });
   await page.evaluate(async (repo) => {

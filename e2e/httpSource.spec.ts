@@ -66,7 +66,7 @@ test("the whole file runs from its first line, and every line says what came bac
   const tab = await openSource(page);
   const lefts = () => tab.locator(".cm-line").evaluateAll((all) => all.map((l) => l.getBoundingClientRect().top));
   const before = await lefts();
-  await tab.getByRole("button", { name: "Run 'Keep an order'" }).click();
+  await tab.getByTitle("Run 'Keep an order'").click();
   const ends = tab.locator("[data-http-result]");
   await expect(ends).toHaveText([
     /^201 Created, /,
@@ -83,7 +83,7 @@ test("the whole file runs from its first line, and every line says what came bac
 
 test("an edit marks the results of its request as old", async ({ workbench: page }) => {
   const tab = await openSource(page);
-  await tab.getByRole("button", { name: "Run 'Keep an order'" }).click();
+  await tab.getByTitle("Run 'Keep an order'").click();
   await expect(tab.locator("[data-http-result]")).toHaveCount(5);
   await tab.locator(".cm-line", { hasText: "GET {{host}}/api/orders/" }).click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("End");
@@ -100,7 +100,7 @@ for (const theme of ["light", "dark"])
       await setTheme(to);
     }, theme);
     const tab = await openSource(page);
-    await tab.getByRole("button", { name: "Run 'Keep an order'" }).click();
+    await tab.getByTitle("Run 'Keep an order'").click();
     await expect(tab.locator("[data-http-result]")).toHaveCount(5);
     const cut = await tab.evaluate((root) => {
       const edge = root.getBoundingClientRect().right + 1;
@@ -110,3 +110,29 @@ for (const theme of ["light", "dark"])
     });
     expect(cut).toEqual([]);
   });
+
+test("one request runs from its own line", async ({ workbench: page }) => {
+  const tab = await openSource(page);
+  await tab.getByTitle("Run 'Create an order'").click();
+  await expect(tab.locator("[data-http-result]")).toHaveText([/^201 Created, /, "passed", '= "a1"']);
+});
+
+test("the request at the caret stays chosen in Form, and a change there touches only its own text", async ({
+  workbench: page,
+}) => {
+  const tab = await openSource(page);
+  const source = () => tab.locator(".cm-content").first().locator(".cm-line").allInnerTexts();
+  const before = await source();
+  await tab.locator(".cm-line", { hasText: "GET {{host}}/api/orders/" }).click({ position: { x: 5, y: 5 } });
+  await tab.getByRole("radio", { name: "Form" }).click();
+  await expect(tab.locator("[data-step-row='1']")).toHaveAttribute("aria-expanded", "true");
+
+  await tab.locator("[data-step-row='0']").click();
+  const ticket = tab.getByRole("textbox", { name: /^ticket/ });
+  await expect(ticket).toHaveValue("CRT-733");
+  await ticket.fill("CRT-740");
+  await tab.getByRole("radio", { name: "Source" }).click();
+  await expect
+    .poll(source)
+    .toEqual(before.map((line) => line.replace('{"ticket": "CRT-733"}', '{"ticket": "CRT-740"}')));
+});

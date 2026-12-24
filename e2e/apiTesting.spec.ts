@@ -42,6 +42,7 @@ async function openApi(page: Page, { flows = [] as Saved[], none = false, failin
       const load = (path: string) => import(/* @vite-ignore */ `/src/${path}`);
       const project = await load("features/http-client/api/testProject.ts");
       const { registerEndpointProvider, toolWindowService } = await load("workbench/contributions.ts");
+      const { docBackend } = await load("editor/core/backend.ts");
       const back = project.fakeBackend((s: { method: string }) =>
         s.method === failing
           ? { status: 500, statusText: "Internal Server Error", state: "failed", body: { title: "Broken" } }
@@ -51,7 +52,11 @@ async function openApi(page: Page, { flows = [] as Saved[], none = false, failin
       );
       (window as unknown as { api: unknown }).api = back;
       const files = flows.map((f) => project.apiFile(f.path, f.text));
-      for (const f of files) back.files[f.path] = f.text;
+      // A flow opens in a file tab, which reads the editor's own backend.
+      for (const f of files) {
+        back.files[f.path] = f.text;
+        docBackend().files.set(f.path, f.text);
+      }
       project.openProject({ flows: files }, none ? [] : project.TODOS);
       // Opening the window scans again.
       if (!none) registerEndpointProvider({ id: "api-testing:test", endpoints: async () => project.TODOS });
@@ -110,10 +115,10 @@ test("a failing flow says at which step, and goes on from there", async ({ workb
   await endpoints.getByRole("button", { name: "Run All Flows" }).click();
   await expect(endpoints.getByText("failed at step 2")).toBeVisible();
   await endpoints.getByText("Keep a todo").dblclick();
-  await page.locator("[data-api-flow]").getByRole("button", { name: "Run", exact: true }).click();
+  await page.locator("[data-api-flow]").getByRole("button", { name: "Rerun" }).click();
   await expect(page.locator("[data-api-flow]").getByText("Failed at Read it back")).toBeVisible();
   // It goes to the step that failed; its value comes from the one before.
-  await expect(page.locator("[data-api-flow]").getByText("500 Internal Server Error").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Answer" }).getByText("500 Internal Server Error")).toBeVisible();
   const before = (await sent(page)).length;
   await page.locator("[data-step-row='1']").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Rerun from Step 1" }).click();
@@ -162,6 +167,25 @@ test("Form and Source show the same text, and the choice is kept", async ({ work
   await tab.getByRole("radio", { name: "Source" }).click();
   await expect(tab.locator(".cm-content").first()).toContainText("# @flow Keep one todo");
   await expect(tab.locator("[data-step-row='0']")).toBeHidden();
+});
+
+test("the primary Enter runs the open step, and everything when none is open", async ({ workbench: page }) => {
+  const tab = await openFlow(page);
+  const first = tab.locator("[data-step-row='0']");
+  await expect(first).toHaveAttribute("aria-expanded", "true");
+  await first.focus();
+  await page.keyboard.press("Meta+Enter");
+  await expect(tab.getByText("1 passed, 1 not run")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(first).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Meta+Enter");
+  await expect(tab.getByText(/^2 passed/)).toBeVisible();
+});
+
+test("a flow left in the split view of an earlier version opens in Form", async ({ workbench: page }) => {
+  await page.evaluate(() => localStorage.setItem("openidea.api.requestView.v1", "split"));
+  const tab = await openFlow(page);
+  await expect(tab.getByRole("radiogroup", { name: "View" }).getByRole("radio", { name: "Form" })).toBeChecked();
 });
 
 for (const theme of ["light", "dark"])

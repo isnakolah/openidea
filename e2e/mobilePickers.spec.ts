@@ -123,5 +123,7 @@ test("long open and recent project lists scroll without overlapping project deta
   expect(overflow).toEqual([]);
   await projects.last().tap({ trial: true });
   await expect(projects.last()).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("textbox", { name: "Find a project, paste a URL, or say what to build" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("textbox", { name: "Find a project, paste a URL, or say what to build" })).toBeInViewport(
+    { ratio: 1 },
+  );
 });

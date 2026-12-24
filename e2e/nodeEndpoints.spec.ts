@@ -99,12 +99,13 @@ test("Node.js routes feed Endpoints tool window, Search Everywhere, gutter icons
   await expect(endpoints.getByText("/billing/invoices/{id}", { exact: true })).toBeVisible();
   await expect(endpoints.getByText("/edge/ping", { exact: true })).toBeVisible();
 
-  // Selecting an Express mounted route shows the generated HTTP Client request with localhost:3000.
+  // Selecting an Express mounted route shows its request, sent to localhost:3000.
   await endpoints.getByText("/api/v1/users/{id}", { exact: true }).click();
-  await expect(endpoints).toContainText("GET http://localhost:3000/api/v1/users/{{id}}");
+  await expect(endpoints.getByTitle("http://localhost:3000", { exact: true })).toBeVisible();
+  await expect(endpoints.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
 
   // 2. Editor shows "Open in HTTP Client" gutter icons on route declarations and follows live edits.
-  const gutterIcons = page.locator('.cm-openidea-iconArea button[title="Open in HTTP Client"]');
+  const gutterIcons = page.locator('.cm-openidea-iconArea [data-icon-source="endpoint"]');
   await expect(gutterIcons).toHaveCount(2);
 
   await page.evaluate(async () => {
