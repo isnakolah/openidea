@@ -1,5 +1,5 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import tokens from "@/styles/tokens.css?raw";
 import { change, measure } from "./engine";
 import { EASE, EASE_LEAVE, mo, TIME, type MotionOptions, type MotionKind } from "./names";
 
@@ -66,6 +66,8 @@ const of = (el: Element) => played.filter((p) => p.el === el);
 const transforms = () => played.flatMap((p) => p.frames.flatMap((f) => (f.transform ? [f.transform] : [])));
 
 it("has the durations and curves of the design tokens", () => {
+  // Vitest empties an imported stylesheet, "?raw" too.
+  const tokens = readFileSync("src/styles/tokens.css", "utf8");
   const token = (name: string) => new RegExp(`--${name}:\\s*([^;]+);`).exec(tokens)?.[1];
   expect({
     fast: token("dur-fast"),
