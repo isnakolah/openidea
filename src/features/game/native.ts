@@ -55,6 +55,9 @@ export const gameNative = {
   input: (game: number, input: GameInput) => callDesktop<void>("game_input", { game, input }),
   focus: (game: number, focused: boolean) => callDesktop<void>("game_focus", { game, focused }),
   screenshot: (game: number) => callDesktop<string>("game_screenshot", { game }),
-  /** Keeps the current picture for a pinned comment; its digest, or `null` without a factory. */
-  still: (game: number) => call(commands.gameStill(game)),
+  /**
+   * Keeps the picture a comment is pinned on: the current one, or the recorder's of an earlier
+   * tick. Its digest, or `null` without a factory.
+   */
+  still: (game: number, tick: number | null) => call(commands.gameStill(game, tick)),
 };

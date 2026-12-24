@@ -866,17 +866,27 @@ pub mod commands {
         Ok(GameAnswer { value: answer.value, picture })
     }
 
-    /// Keeps the game's current picture for a comment pinned on it; answers its digest, or `None`
-    /// in a project without a factory.
+    /// Keeps the picture a comment is pinned on: the game's current one, or with `tick` the flight
+    /// recorder's of that moment, which is gone a minute later. Answers its digest, or `None` in a
+    /// project without a factory.
     #[command(trust = trusted)]
-    pub async fn game_still(host: &Host, window: &str, game: u32) -> IdeResult<Option<String>> {
+    pub async fn game_still(host: &Host, window: &str, game: u32, tick: Option<i64>) -> IdeResult<Option<String>> {
         let Some(factory) = host.factory.of(host, window).await? else { return Ok(None) };
         let game = mine(host, window, game)?;
-        let answer = host.blocking(move || game.drive("shot", &json!({}))).await?;
-        let Some(png) = answer.picture else { return Ok(None) };
+        let (method, args, mime) = picture_at(tick);
+        let answer = host.blocking(move || game.drive(method, &args)).await?;
+        let Some(picture) = answer.picture else { return Ok(None) };
         let title = "What a comment was pinned on".to_owned();
-        let kept = crate::factory::game::keep(&factory, ProofKind::Screenshot, title, "image/png", png, None).await?;
+        let kept = crate::factory::game::keep(&factory, ProofKind::Screenshot, title, mime, picture, None).await?;
         Ok(Some(kept.digest))
+    }
+
+    /// What to ask the game for its picture of a moment, and the kind of picture that comes.
+    pub(super) fn picture_at(tick: Option<i64>) -> (&'static str, Value, &'static str) {
+        match tick {
+            Some(tick) => ("flightFrame", json!({ "tick": tick }), "image/jpeg"),
+            None => ("shot", json!({}), "image/png"),
+        }
     }
 
     /// Methods that change nothing in the game.
@@ -904,6 +914,12 @@ mod tests {
         assert!(
             steps_to_input(&json!([]), 60).is_err() && steps_to_input(&json!([{ "keys": [], "ms": 0 }]), 60).is_err()
         );
+    }
+
+    #[test]
+    fn a_comment_on_an_earlier_moment_keeps_the_picture_of_that_moment() {
+        assert_eq!(commands::picture_at(None), ("shot", json!({}), "image/png"));
+        assert_eq!(commands::picture_at(Some(240)), ("flightFrame", json!({ "tick": 240 }), "image/jpeg"));
     }
 
     #[test]

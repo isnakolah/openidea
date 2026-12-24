@@ -141,7 +141,8 @@ export function PlayView({ versions }: { versions?: boolean }) {
       ? factory.cards.filter((c) => c.state === "building" || c.state === "testing")
       : null;
   const gameMs = flight?.gameMs ?? null;
-  const looking = flight?.tick ?? null;
+  // Not the tick to go back to: the first pictures have none.
+  const looking = flight?.looking ?? null;
   const pin = useCallback(
     (place: Place) => {
       if (game === null) return;
@@ -155,6 +156,11 @@ export function PlayView({ versions }: { versions?: boolean }) {
         still: null,
       });
       const { x, y } = middleOf(place);
+      if (task !== null)
+        gameNative.still(game, looking).then(
+          (digest) => changeDraft(id, { still: digest }),
+          () => {},
+        );
       // Only the present can be asked what is where; an earlier picture is only a picture.
       if (looking !== null) return;
       ask(game, "pick", { x, y }).then(
@@ -164,11 +170,6 @@ export function PlayView({ versions }: { versions?: boolean }) {
         },
         () => {},
       );
-      if (task !== null)
-        gameNative.still(game).then(
-          (digest) => changeDraft(id, { still: digest }),
-          () => {},
-        );
     },
     [game, gameMs, version, looking, task, trial],
   );
