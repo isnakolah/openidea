@@ -59,7 +59,11 @@ test("Welcome offers to clone a pasted address", async ({ workbench: page }) => 
   await projects.getByRole("textbox", { name: FIELD }).fill("https://example.test/orders/api.git");
   await expect(projects.getByRole("option")).toHaveCount(1);
   await expect(projects.getByRole("option")).toContainText("Clone Repository");
-  await expect(page.getByRole("region", { name: "Details" }).getByText("https://example.test/orders/api.git")).toBeVisible();
+  // The form of New Project, filled in, stands beside the list.
+  const details = page.getByRole("region", { name: "Details" });
+  await expect(details.getByRole("textbox", { name: "URL:" })).toHaveValue("https://example.test/orders/api.git");
+  await expect(details.getByRole("textbox", { name: "Name:" })).toHaveValue("api");
+  await expect(details.getByRole("button", { name: "Clone", exact: true })).toBeInViewport({ ratio: 1 });
 });
 
 test("Welcome answers a question of a factory without opening its project", async ({ workbench: page }) => {
