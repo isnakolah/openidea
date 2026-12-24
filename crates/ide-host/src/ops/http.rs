@@ -648,6 +648,7 @@ pub async fn http_run(
     let root = root_for(&project.root, run.path.as_deref());
     let runner = ide_http::flow::Runner {
         root: &root,
+        env_mount: env_context(host, window, run.path.as_deref()).mount_root,
         sessions: &project.http_sessions,
         history: project.http_history.clone(),
         globals: &project.http_globals,

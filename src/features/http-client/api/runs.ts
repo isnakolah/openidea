@@ -32,6 +32,8 @@ export interface Run {
   passed: boolean;
   stopped: boolean;
   totalMs: number;
+  /** The text of its file as it was sent; not known of a run another window or an agent started. */
+  text?: string;
 }
 
 /** A flow's last run, kept between sessions. */
@@ -68,8 +70,12 @@ function readFlows(): Record<string, FlowResult> {
 
 export const useRuns = create<RunsState>(() => ({ runs: [], exchanges: {}, flows: readFlows(), sending: {} }));
 
+/** What was sent under a path, until the run says that it started. */
+const starting = new Map<string, string>();
+
 export const newRun = (info: HttpRunInfo): Run => ({
   info,
+  text: info.agent === null ? starting.get(info.file ?? "") : undefined,
   results: info.steps.map(() => null),
   current: null,
   traces: [],
@@ -204,6 +210,7 @@ export async function startRun(
   const id = nextRequestId();
   const hold = beforeLast ? `${key}#${id}` : null;
   if (beforeLast) holds.set(hold!, beforeLast);
+  if (request.path) starting.set(request.path, request.text);
   useRuns.setState((s) => ({ sending: { ...s.sending, [key]: id } }));
   try {
     return await call(
@@ -214,6 +221,7 @@ export async function startRun(
           only: null,
           from: null,
           env: null,
+          envDir: null,
           profile: null,
           overrides: [],
           address: null,
@@ -228,6 +236,7 @@ export async function startRun(
     );
   } finally {
     if (hold) holds.delete(hold);
+    if (request.path && starting.get(request.path) === request.text) starting.delete(request.path);
     useRuns.setState((s) => {
       if (s.sending[key] !== id) return s;
       const { [key]: _, ...sending } = s.sending;

@@ -80,7 +80,9 @@ test("flags invalid JSON bodies in .http editors and clears them once fixed", as
     await editorService().openFile(filePath, { focus: true });
   }, path);
 
-  const editor = page.getByRole("tabpanel", { name: "api.http" }).locator(".cm-editor");
+  const tab = page.getByRole("tabpanel", { name: "api.http" });
+  await tab.getByRole("radio", { name: "Source" }).click();
+  const editor = tab.locator(".cm-editor");
   await expect(editor).toBeVisible();
   // One error on `admin` (unquoted value) and one on `,` (trailing comma); text/plain is untouched.
   await expect(editor.locator(".cm-lintRange-error")).toHaveCount(2);
