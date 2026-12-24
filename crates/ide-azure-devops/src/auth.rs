@@ -524,8 +524,8 @@ mod tests {
     #[test]
     fn reads_the_cli_pat_of_the_organization_before_the_default() {
         assert_eq!(
-            cli_pat_services("RALandingZone"),
-            vec!["azdevops-cli: https://dev.azure.com/RALandingZone".to_owned(), "azdevops-cli: default".to_owned()]
+            cli_pat_services("Acme"),
+            vec!["azdevops-cli: https://dev.azure.com/Acme".to_owned(), "azdevops-cli: default".to_owned()]
         );
         assert_eq!(cli_pat_services(""), vec!["azdevops-cli: default".to_owned()]);
     }

@@ -551,7 +551,7 @@ mod tests {
         let issue = JiraIssue::from_json(&site(), &v).unwrap();
         assert_eq!(issue.key, "CRT-719");
         assert_eq!(issue.url, "https://jira.example.org/browse/CRT-719");
-        assert_eq!(issue.summary, "Store the certification round in its own table instead of a scope column");
+        assert_eq!(issue.summary, "Store the delivery round in its own table instead of an order column");
         assert_eq!(issue.issue_type.as_deref(), Some("Story"));
         assert_eq!(issue.status, Some(JiraStatus { name: "To Do".into(), category: Some("new".into()) }));
         assert_eq!(issue.priority.as_deref(), Some("Major"));
@@ -562,20 +562,16 @@ mod tests {
         assert_eq!(issue.epic.as_ref().map(|e| e.url.as_str()), Some("https://jira.example.org/browse/CRT-335"));
         assert!(issue.parent.is_none());
         assert!(
-            issue
-                .what_and_why
-                .as_deref()
-                .unwrap()
-                .starts_with("As a developer building farms in certification (CRT-586)")
+            issue.what_and_why.as_deref().unwrap().starts_with("As a developer building menus for orders (CRT-586)")
         );
         assert_eq!(issue.acceptance.len(), 13);
-        assert!(issue.acceptance[0].starts_with("Given an organization with scopes before the release"));
+        assert!(issue.acceptance[0].starts_with("Given a shop with orders before the release"));
         assert_eq!(issue.acceptance[12], "Deploy to production under v0.3.0");
         assert_eq!(
             issue.questions,
             [
-                "should the `Cycle` field be renamed to `CertificationRound` in this story?",
-                "drop `scopes.cycle` in this story, or after one release?",
+                "should the `Cycle` field be renamed to `DeliveryRound` in this story?",
+                "drop `orders.cycle` in this story, or after one release?",
             ]
         );
         let headings: Vec<&str> = issue.sections.iter().map(|s| s.heading.as_str()).collect();

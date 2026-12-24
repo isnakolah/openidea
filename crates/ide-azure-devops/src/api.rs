@@ -4,8 +4,8 @@ use crate::auth::AdoAuthSource;
 use crate::client::AdoClient;
 use crate::model::{
     AdoAvailability, AdoComment, AdoConnection, AdoIdentity, AdoIteration, AdoNewThread, AdoPolicyCheck, AdoPrChange,
-    AdoPrChecks, AdoPrDetails, AdoPrQuery, AdoPrScope, AdoPrSummary, AdoThread, AdoThreadStatus, AdoWorkItem, VOTES,
-    branch_name, latest_statuses, wire,
+    AdoPrChecks, AdoPrCommit, AdoPrDetails, AdoPrQuery, AdoPrScope, AdoPrSummary, AdoThread, AdoThreadStatus,
+    AdoWorkItem, VOTES, branch_name, latest_statuses, wire,
 };
 use crate::remote::AdoRepoRef;
 use ide_core::error::ErrorKind;
@@ -246,6 +246,20 @@ pub async fn pr_iterations(
     let (list, _): (wire::List<wire::Iteration>, _) =
         client.get(&pr_segments(&c, &n, &["iterations"]), &[], cancel).await?;
     Ok(list.value.into_iter().map(AdoIteration::from_wire).collect())
+}
+
+/// The commits of the pull request, newest first.
+pub async fn pr_commits(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    id: u32,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<AdoPrCommit>> {
+    let c = connection(client, repo, cancel).await?;
+    let n = id.to_string();
+    let (list, _): (wire::List<wire::PrCommit>, _) =
+        client.get(&pr_segments(&c, &n, &["commits"]), &[("$top", "200".to_owned())], cancel).await?;
+    Ok(list.value.into_iter().map(AdoPrCommit::from_wire).collect())
 }
 
 /// The files the pull request changes up to `iteration` (the latest when `None`), against its base.

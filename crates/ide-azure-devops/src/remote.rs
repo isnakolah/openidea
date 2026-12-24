@@ -116,12 +116,7 @@ mod tests {
 
     #[test]
     fn parses_dev_azure_com_https_with_and_without_user() {
-        assert_eq!(
-            parse_remote(
-                "https://RALandingZone@dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr"
-            ),
-            r("RALandingZone", "IntegrationCertmngr", "IntegrationCertmngr")
-        );
+        assert_eq!(parse_remote("https://Acme@dev.azure.com/Acme/Orders/_git/Orders"), r("Acme", "Orders", "Orders"));
         assert_eq!(parse_remote("https://dev.azure.com/acme/Web/_git/app"), r("acme", "Web", "app"));
         assert_eq!(parse_remote("https://user:pw@dev.azure.com/acme/Web/_git/app.git"), r("acme", "Web", "app"));
         assert_eq!(parse_remote("https://dev.azure.com/acme/_git/app"), r("acme", "app", "app"));

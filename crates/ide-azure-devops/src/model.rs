@@ -155,6 +155,28 @@ pub struct AdoPrDetails {
     pub merge_commit: Option<String>,
 }
 
+/// A commit of a pull request, which the server keeps when its branch is gone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdoPrCommit {
+    pub id: String,
+    pub author: String,
+    pub email: String,
+    pub at: String,
+    pub subject: String,
+}
+
+impl AdoPrCommit {
+    pub fn from_wire(w: wire::PrCommit) -> Self {
+        Self {
+            id: w.commit_id,
+            author: w.author.name,
+            email: w.author.email,
+            at: w.author.date,
+            subject: w.comment.lines().next().unwrap_or_default().trim().to_owned(),
+        }
+    }
+}
+
 /// The state of a policy or a status check, both mapped onto one scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -473,6 +495,23 @@ pub mod wire {
     #[serde(rename_all = "camelCase", default)]
     pub struct CommitRef {
         pub commit_id: String,
+    }
+
+    /// A commit as `GET pullrequests/{id}/commits` returns it.
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct PrCommit {
+        pub commit_id: String,
+        pub author: GitPerson,
+        pub comment: String,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct GitPerson {
+        pub name: String,
+        pub email: String,
+        pub date: String,
     }
 
     /// A pull request as `GET pullrequests/{id}` returns it.

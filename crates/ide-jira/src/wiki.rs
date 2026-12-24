@@ -680,6 +680,34 @@ fn mark_breaks(text: &str) -> String {
     out
 }
 
+/// Sets signs aside that a backslash takes the meaning from, each as `written` has it.
+fn set_escapes_aside(text: &str, stash: &mut Stash, written: impl Fn(char) -> Option<String>) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        let Some(&next) = chars.peek() else {
+            out.push(c);
+            break;
+        };
+        if let Some(sign) = written(next) {
+            chars.next();
+            out.push_str(&stash.put(sign));
+        } else {
+            out.push(c);
+            // The second of two is no escape of what follows.
+            if next == '\\' {
+                chars.next();
+                out.push(next);
+            }
+        }
+    }
+    out
+}
+
 /// Inline wiki markup as Markdown; line breaks stay [`BREAK`]s, for [`broken`].
 fn wiki_inline(text: &str, lossy: &mut Lossy) -> String {
     let mut stash = Stash(Vec::new());
@@ -765,6 +793,7 @@ fn wiki_inline(text: &str, lossy: &mut Lossy) -> String {
             plain.replace_range(at..at + end + 1, "");
         }
     }
+    let plain = set_escapes_aside(&plain, &mut stash, |c| "*_-~".contains(c).then(|| format!("\\{c}")));
     let bold = pairs(&plain, "*", &BOLD_OPEN.to_string(), &BOLD_CLOSE.to_string());
     let italic = pairs(&bold, "_", "*", "*");
     let struck = pairs(&italic, "-", "~~", "~~");
@@ -867,6 +896,10 @@ fn md_inline(text: &str, lossy: &mut Lossy) -> String {
         }
     }
     linked.push_str(rest);
+    // Both know `\*`; `\<` is only Markdown's.
+    let linked = set_escapes_aside(&linked, &mut stash, |c| {
+        if "*_-~".contains(c) { Some(format!("\\{c}")) } else { "<>.#()&:".contains(c).then(|| c.to_string()) }
+    });
     let bold = pairs(&linked, "**", &BOLD_OPEN.to_string(), &BOLD_CLOSE.to_string());
     let bold = pairs(&bold, "__", &BOLD_OPEN.to_string(), &BOLD_CLOSE.to_string());
     let italic = pairs(&bold, "*", "_", "_");
@@ -904,8 +937,8 @@ mod tests {
     #[test]
     fn converts_inline_formatting() {
         assert_eq!(
-            md("Use *bold*, _italic_, -gone- and {{scopes.cycle}} here."),
-            "Use **bold**, *italic*, ~~gone~~ and `scopes.cycle` here."
+            md("Use *bold*, _italic_, -gone- and {{orders.cycle}} here."),
+            "Use **bold**, *italic*, ~~gone~~ and `orders.cycle` here."
         );
         assert_eq!(
             md("snake_case_name stays, 5 * 3 * 2 too, CRT-586 and 2026-12-08 as well"),
@@ -917,6 +950,13 @@ mod tests {
             "*bold* and _italic_ and _also_ and -gone- and {{x_y}}"
         );
         round_trip("A *bold* claim, an _aside_, a -mistake- and {{code}}.");
+    }
+
+    #[test]
+    fn keeps_escaped_signs_as_signs() {
+        assert_eq!(md(r"\*not bold\*, *a\*b* and order\_id"), r"\*not bold\*, **a\*b** and order\_id");
+        assert_eq!(wiki(r"Use \<details\>, 1\. and \*this\*"), r"Use <details>, 1. and \*this\*");
+        round_trip(r"\*not bold\*, *a\*b* and \\server\files");
     }
 
     #[test]
@@ -1051,9 +1091,9 @@ mod tests {
         let out = wiki_to_markdown(source);
         assert!(out.lossy.is_empty(), "{:?}", out.lossy);
         assert!(out.text.starts_with("## What and why\n\nAs a developer"), "{}", out.text);
-        assert!(out.text.contains("stored as a `yyyy-MM` string in the `scopes.cycle` column"));
-        assert!(out.text.contains("\n- which scope a certificate holder sees"));
-        assert!(out.text.contains("\n## Acceptance criteria\n1. Given an organization"));
+        assert!(out.text.contains("stored as a `yyyy-MM` string in the `orders.cycle` column"));
+        assert!(out.text.contains("\n- which order a customer sees"));
+        assert!(out.text.contains("\n## Acceptance criteria\n1. Given a shop"));
         assert!(out.text.contains("\n13. Deploy to production"));
         assert!(out.text.contains("\n***\n*Created by a script.*\n***"));
     }
