@@ -126,7 +126,7 @@ export function Lane(props: LaneProps) {
 
   const heading = `factory-lane-${state}`;
   return (
-    <section className={styles.lane} aria-labelledby={heading} data-lane={state}>
+    <section className={styles.lane} aria-labelledby={heading} data-lane={state} tabIndex={-1}>
       <header className={styles.laneHead}>
         <StatusMark kind={kindOf(state)} />
         <h2 id={heading}>{title}</h2>

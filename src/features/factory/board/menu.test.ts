@@ -6,6 +6,7 @@ import type { MenuItem } from "@/ui";
 import { provideNotificationService, type notifications } from "@/workbench/contributions";
 import { workScenes } from "../sample/board";
 import { draftedReview } from "../sample/review";
+import { card as makeCard } from "../sample/table";
 import { currentScene, setScene } from "../sample/scene";
 import * as store from "../store";
 import { useFactory } from "../store";
@@ -193,4 +194,29 @@ it("opens a task again that was done on the person's word", () => {
   // Merged outside the factory: the Lead has no record of it.
   row(cardMenu({ ...closed, closed: { atMs: 1, asked: null, change: null } }, context), "Reopen").run!();
   expect(act).toHaveBeenLastCalledWith({ type: "reopen", tasks: [done.id], message: null });
+});
+
+it("shows the question and its answers in plain words, without the marks of code", () => {
+  const { cards, decisions } = workScenes.Main!().factory!;
+  const ask = {
+    ...decisions.find((d) => d.task === 52)!,
+    question: "Add `opensAt` to the refusal?",
+    options: [{ id: "add", label: "Add `opensAt`", detail: "A field of `POST /orders`", recommended: true }],
+  };
+  const menu = cardMenu(
+    cards.find((c) => c.id === 52)!,
+    { ...context, ask },
+  );
+  const header = menu.find((i) => i.kind === "header");
+  expect(header).toMatchObject({ label: "Add opensAt to the refusal?" });
+  expect(row(menu, "Add opensAt").hint).toBe("A field of POST /orders");
+});
+
+it("has the tasks that hold the Builders for the keyboard, and opens one", () => {
+  const run = vi.spyOn(actions, "executeAction").mockResolvedValue(true);
+  const menu = cardMenu(makeCard(53, { next: true }), { ...context, busy: [49, 48] });
+  expect(labels(menu).filter((l) => /holds a Builder$/.test(l!))).toHaveLength(2);
+  row(menu, "Open #49, which holds a Builder").run!();
+  expect(run).toHaveBeenCalledWith("factory.task.open", { task: 49 });
+  run.mockRestore();
 });

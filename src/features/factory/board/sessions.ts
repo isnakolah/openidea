@@ -5,7 +5,7 @@ import type { SessionQuestion, SessionWork, SessionWorkService } from "@/workben
 import { answerDecision, inOrder, wantsWords } from "../shared/decide";
 import { duration, now } from "../shared/format";
 import { worded, wordedAll } from "../shared/hostWords";
-import { taskTitle, withNames } from "../shared/names";
+import { plainNames, taskTitle } from "../shared/names";
 import { personLabel } from "../shared/ui";
 import { useFactory } from "../store";
 import { isFixed, waitingDecisions } from "./model";
@@ -22,8 +22,8 @@ export function proposedIn(diff: string | null): string | null {
 function questionOf(d: Decision, factory: FactorySnapshot): SessionQuestion {
   const options = inOrder(d.options);
   return {
-    question: withNames(worded(d.question), factory),
-    why: withNames(wordedAll(d.why, d.recommendation), factory) || null,
+    question: plainNames(worded(d.question), factory),
+    why: plainNames(wordedAll(d.why, d.recommendation), factory) || null,
     options,
     proposed: proposedIn(d.diff),
     waited: () => duration(now() - d.askedMs),
@@ -49,7 +49,7 @@ export function workOfMember(factory: FactorySnapshot, member: Member): SessionW
   const card = factory.cards.find((c) => c.id === task);
   return {
     title: card ? taskTitle(card) : personLabel(member.name, member),
-    line: withNames(worded(member.activity ?? card?.line ?? ""), factory),
+    line: plainNames(worded(member.activity ?? card?.line ?? ""), factory),
     question: decision ? questionOf(decision, factory) : null,
   };
 }

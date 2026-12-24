@@ -14,7 +14,7 @@ import { useRemote } from "@/platform/remote";
 import { notifications } from "@/workbench/contributions";
 import { factoryClient } from "./client";
 import { worded } from "./shared/hostWords";
-import { withNames } from "./shared/names";
+import { plainNames } from "./shared/names";
 
 interface FactoryState {
   /** `undefined` until it was read; `null` when the project has no factory. */
@@ -48,6 +48,10 @@ export const useFactory = isolateListeners(
 
 export const setDraft = (place: string, text: string) =>
   useFactory.setState((s) => ({ drafts: { ...s.drafts, [place]: text } }));
+
+/** For words that start from something else than nothing: `""` is what somebody emptied. */
+export const dropDraft = (place: string) =>
+  useFactory.setState(({ drafts: { [place]: _, ...drafts } }) => ({ drafts }));
 
 /** The project of the copy shown last: a task's own worktree is the same project. */
 let project: string | null = null;
@@ -135,7 +139,7 @@ export function refused(title: string, e: unknown) {
     title,
     // What the factory does not say itself, Git or Jira for one, may still be in the catalog.
     // Both know a sentence by its numbers, so the names come last.
-    body: withNames(said === why ? txTemplate(why) : said),
+    body: plainNames(said === why ? txTemplate(why) : said),
   });
 }
 

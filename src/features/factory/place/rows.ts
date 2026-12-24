@@ -5,7 +5,7 @@ import type { AgentMark, AgentRow } from "@/workbench/contributions";
 import { isFixed, isHeld, lead, leadAway, waitingDecisions } from "../board/model";
 import { clock, duration, now } from "../shared/format";
 import { worded } from "../shared/hostWords";
-import { taskTitle, withNames } from "../shared/names";
+import { plainNames, taskTitle } from "../shared/names";
 import { kindOf } from "../shared/TaskStatus";
 import { stateWord } from "../shared/ui";
 import { LEAD_ROW } from "./leadRow";
@@ -109,7 +109,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       key: card ? taskRow(card.id) : askRow(d.id),
       group: "needs",
       mark: "asks",
-      title: card ? taskTitle(card) : withNames(worded(d.question), factory),
+      title: card ? taskTitle(card) : plainNames(worded(d.question), factory),
       note: tx("asks you"),
       end: duration(now() - d.askedMs),
     });

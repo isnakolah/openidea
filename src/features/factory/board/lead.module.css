@@ -44,6 +44,7 @@
 }
 
 .plan {
+  container: lead-plan / inline-size;
   display: flex;
   flex: none;
   align-items: center;
@@ -79,6 +80,13 @@
   flex: none;
   color: var(--fg-muted);
   font-size: var(--fs-small);
+}
+
+/* In a narrow window the plan's own words have the room; its tooltip says the stage. */
+@container lead-plan (max-width: 340px) {
+  .plan > small[data-plan-stage] {
+    display: none;
+  }
 }
 
 .plan > svg {

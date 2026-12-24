@@ -9,6 +9,7 @@ import {
   registerEditorKind,
   registerOverlay,
   registerStatusItem,
+  registerUndoHandler,
   AGENTS_WINDOW,
   editorService,
   hasUnsavedEdits,
@@ -39,6 +40,7 @@ import { BOARD, keepTabs, openTab, PLAN } from "./tabs";
 import { TeamEditor } from "./Team";
 import { keepKept } from "./kept";
 import { useTeamView } from "./teamView";
+import { undoOnBoard } from "./undo";
 import { usePlanView } from "./planView";
 import { keepUpdatedSaid } from "./updated";
 import { keepSeen, markSeen, readOutside } from "./updates";
@@ -342,6 +344,8 @@ export function activateBoard(): () => void {
     ]),
     registerOverlay({ id: "factory.quit", component: QuitDialog }),
     resumeAfterQuit(),
+    // Edit › Undo; ⌘Z itself is the board's own.
+    registerUndoHandler((command, focused) => command === "undo" && undoOnBoard(focused)),
     keepContext(),
     keepTabs(),
     keepKept(),

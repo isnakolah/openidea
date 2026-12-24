@@ -187,6 +187,7 @@ export function WorkBar({
           ref={moreButton}
           icon="more"
           title="More Pages"
+          data-tooltip-focus=""
           aria-haspopup="menu"
           aria-expanded={more}
           onClick={() => setMore(!more)}

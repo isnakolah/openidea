@@ -17,7 +17,7 @@ import { RetroPane } from "../manage/Retro";
 import { makeTitle, useProjectName } from "../setup/page/names";
 import { day, when } from "../shared/format";
 import { ToldDecision } from "../shared/DecisionLine";
-import { nameOf, taskName, titleBeside, withNames } from "../shared/names";
+import { nameOf, plainNames, taskName, titleBeside } from "../shared/names";
 import { TaskStatus } from "../shared/TaskStatus";
 import { FactoryRow, LinkedText, PriorityTag, SizeTag } from "../shared/ui";
 import { Unread } from "../shared/Unread";
@@ -69,10 +69,10 @@ function Met({ met }: { met: GoalMet }) {
       <ul>
         {met.items.map((item) => (
           <li key={item.text}>
-            {withNames(item.text)}{" "}
+            {plainNames(item.text)}{" "}
             <small>
               <LinkedText>{item.tasks.map((id) => `#${id}`).join(", ")}</LinkedText>
-              {item.note && ` · ${withNames(item.note)}`}
+              {item.note && ` · ${plainNames(item.note)}`}
             </small>
           </li>
         ))}
@@ -93,7 +93,7 @@ function Lines({ plan, fixed }: { plan: FactorySnapshot["plan"]; fixed: boolean 
       <ol className={styles.lines}>
         {plan.inScope.map((line) => (
           <li key={line}>
-            {withNames(line)}
+            {plainNames(line)}
             {open
               .filter((d) => d.line === line)
               .map((d) => (
@@ -107,7 +107,7 @@ function Lines({ plan, fixed }: { plan: FactorySnapshot["plan"]; fixed: boolean 
           <h2>{tx("Also noticed, not part of the goal")}</h2>
           <ul className={styles.extras}>
             {extras.map((d) => (
-              <li key={d.id}>{withNames(d.what)}</li>
+              <li key={d.id}>{plainNames(d.what)}</li>
             ))}
           </ul>
         </>
@@ -123,7 +123,7 @@ function OpenDefect({ defect: d, fixed }: { defect: GoalDefect; fixed: boolean }
     <div className={styles.defect}>
       <Icon name="warning" size={12} />
       <p>
-        {withNames(d.what)}{" "}
+        {plainNames(d.what)}{" "}
         <small>
           {d.fix === null ? tx("Not repaired yet") : <LinkedText>{tx`Being repaired in ${`#${d.fix}`}`}</LinkedText>}
         </small>
@@ -246,8 +246,8 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
                     />
                   )}
                 </h2>
-                <h1>{withNames(plan.outcome)}</h1>
-                {plan.summary && <p className={styles.quiet}>{withNames(plan.summary)}</p>}
+                <h1>{plainNames(plan.outcome)}</h1>
+                {plan.summary && <p className={styles.quiet}>{plainNames(plan.summary)}</p>}
                 {plan.met && <Met met={plan.met} />}
                 <Lines plan={plan} fixed={fixed} />
               </>
@@ -550,11 +550,11 @@ function Agreement({ factory }: { factory: FactorySnapshot }) {
               .map(([name, lines]) => (
                 <div key={name}>
                   <dt>{name}</dt>
-                  <dd>{withNames(lines.join(" · "))}</dd>
+                  <dd>{plainNames(lines.join(" · "))}</dd>
                 </div>
               ))}
           </dl>
-          {plan.text && <p className={styles.text}>{withNames(plan.text)}</p>}
+          {plan.text && <p className={styles.text}>{plainNames(plan.text)}</p>}
           {!isFixed(factory) && (
             <p className={styles.offers}>
               <button type="button" className={styles.link} onClick={() => editPlan(factory.projectId, plan)}>

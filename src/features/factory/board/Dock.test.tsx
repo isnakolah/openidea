@@ -13,6 +13,7 @@ import { useCommentBox } from "../shared/comments";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
 import { Dock } from "./Dock";
+import { needYou } from "./model";
 import { useWaits } from "./waits";
 
 const world = vi.hoisted(() => ({ show: vi.fn(async () => undefined) }));
@@ -49,7 +50,7 @@ function show(...decisions: Decision[]) {
   useFactory.setState({ ...useFactory.getInitialState(), factory }, true);
   render(<Shown />);
 }
-const dock = () => screen.getByRole("region", { name: "Waits for you" });
+const dock = () => screen.getByRole("region", { name: "Needs you" });
 const open = (question: string) => within(dock()).getByRole("group", { name: question });
 const shut = () =>
   within(dock())
@@ -69,10 +70,11 @@ afterEach(() => {
 });
 
 describe("the dock", () => {
-  it("opens what is most urgent, has the rest in one line each, and counts both kinds", () => {
+  it("opens what is most urgent, has the rest in one line each, and counts as the board does", () => {
     show(photos, deposit, refusal);
-    expect(within(dock()).getByText("2 blocking")).toBeInTheDocument();
-    expect(within(dock()).getByText("1 not blocking")).toBeInTheDocument();
+    // The board's own number, in the board's own words.
+    expect(within(dock()).getByRole("heading", { level: 4 })).toHaveTextContent(/^3 need you$/);
+    expect(needYou(useFactory.getState().factory!).count).toBe(3);
     const first = open("Change the payment rule?");
     expect(first).toHaveTextContent("Blocks it");
     expect(shut()).toEqual(["#52Add the opening time?", "#53Keep the old photos?"]);
@@ -101,8 +103,7 @@ describe("the dock", () => {
         },
       })),
     );
-    expect(within(dock()).getByText("1 blocking")).toBeInTheDocument();
-    expect(within(dock()).getByText("1 not blocking")).toBeInTheDocument();
+    expect(within(dock()).getByText("2 need you")).toBeInTheDocument();
     expect(open("Change the payment rule?")).toHaveTextContent("Blocks it");
     expect(shut()).toEqual(["CRT-733Keep the fixed clock?"]);
     fireEvent.click(screen.getByRole("button", { name: /Keep the fixed clock/ }));
@@ -126,7 +127,7 @@ describe("the dock", () => {
 
   it("is not there when nothing waits", () => {
     show();
-    expect(screen.queryByRole("region", { name: "Waits for you" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
   });
 
   it("has who asks in Jira with Reply and Later, and a draft that waits with Open", () => {
@@ -138,7 +139,8 @@ describe("the dock", () => {
     });
     const read = detailOf(card(50, { state: "building", title: "Deposits" }), { comments: [asked, waits] });
     act(() => useFactory.setState({ details: new Map([[50, read]]) }));
-    expect(within(dock()).getByText("2 not blocking")).toBeInTheDocument();
+    expect(within(dock()).getByRole("heading", { level: 4 })).toHaveTextContent(/^Needs you$/);
+    expect(within(dock()).getByText("2 comments to see to")).toBeInTheDocument();
     const draft = open("Your reply to Ida Holm waits for your OK");
     expect(within(draft).getByRole("button", { name: "Open" })).toHaveAttribute("title", "Open it in #50");
     expect(within(draft).getByRole("button", { name: "Later" })).toBeInTheDocument();
@@ -149,7 +151,7 @@ describe("the dock", () => {
     expect(world.show).toHaveBeenLastCalledWith("jira:1", 50);
     fireEvent.click(within(question).getByRole("button", { name: "Later" }));
     expect(shut()).toEqual([]);
-    expect(within(dock()).getByText("1 not blocking")).toBeInTheDocument();
+    expect(within(dock()).getByText("1 comment to see to")).toBeInTheDocument();
   });
 
   it("opens another in place, and the keyboard goes to its question", () => {
@@ -217,7 +219,8 @@ describe("the dock", () => {
     fireEvent.click(screen.getByRole("button", { name: "Later" }));
     expect(shut()).toEqual([]);
     expect(open("Add the opening time?")).toBeInTheDocument();
-    expect(within(dock()).queryByText(/not blocking/)).toBeNull();
+    // Put off is not answered: the number stays the board's.
+    expect(within(dock()).getByText("2 need you")).toBeInTheDocument();
     fireEvent.click(within(dock()).getByRole("button", { name: "1 put off" }));
     expect(open("Keep the old photos?")).toBeInTheDocument();
     expect(within(dock()).queryByRole("button", { name: /put off/ })).toBeNull();
@@ -243,4 +246,20 @@ describe("the dock", () => {
     await waitFor(() => expect(task).toHaveBeenCalledTimes(1));
     expect(task).toHaveBeenCalledWith(50);
   });
+});
+
+it("says that more questions follow under the fold, and shows plain words on its buttons and in its tooltips", () => {
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+  show(
+    { ...deposit, options: [{ id: "add", label: "Add `opensAt`", detail: "In `POST /orders`", recommended: true }] },
+    { ...refusal, question: "Change `PaymentRule`?" },
+  );
+  expect(dock().querySelector("ul")).toHaveAttribute("data-more-below");
+  const answer = within(dock()).getByRole("button", { name: "Add opensAt" });
+  expect(answer).toHaveAttribute("title", "In POST /orders");
+  expect(within(dock()).getByRole("button", { expanded: false })).toHaveAttribute(
+    "data-tooltip",
+    "Change PaymentRule?",
+  );
+  vi.restoreAllMocks();
 });

@@ -6,7 +6,7 @@ import type { FactorySnapshot, Message, PassedOn, Role } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { Button, Icon, Spinner, tooltipAttrs } from "@/ui";
 import { mo, MotionGroup } from "@/ui/motion";
-import { pickAgent, useTalkView, type TalkLine, type TalkSent } from "@/workbench/contributions";
+import { pickAgent, useTalkView, type TalkLine, type TalkPerson, type TalkSent } from "@/workbench/contributions";
 import { Dock } from "../board/Dock";
 import { HealthLine } from "../board/HealthLine";
 import { waitingDecisions } from "../board/model";
@@ -16,6 +16,7 @@ import { recorded } from "../shared/attachments";
 import { LeadAnswer } from "../shared/LeadAnswer";
 import { useSending, whileSent } from "../shared/answering";
 import { MessageView, TeamLine } from "../shared/Message";
+import { calledIn, DOES } from "../shared/mentions";
 import { namesTask, taskName } from "../shared/names";
 import { PausedMark } from "../shared/PausedMark";
 import { TaskRef } from "../shared/ui";
@@ -253,6 +254,22 @@ function usePlaceholder(factory: FactorySnapshot, page: Page | null): string {
   return factory.cards.length ? t("Message the Lead") : t("What do you want built next?");
 }
 
+/** The team, for `@` in the box: the Lead reads whom the person means. */
+function usePeople({ members }: FactorySnapshot): readonly TalkPerson[] {
+  const t = useTx();
+  return useMemo(
+    () =>
+      members
+        .filter((m) => m.role !== "lead" && m.state !== "gone")
+        .map((m) => ({
+          name: m.name,
+          detail: t`${calledIn(m.name, members)}, ${t(DOES[m.role])}`,
+          icon: `role-${m.role}`,
+        })),
+    [members, t],
+  );
+}
+
 /** Sends to the Lead what `message` holds, with what it is about; false keeps the draft. */
 async function ask({ text, files, images }: TalkSent, about: ReturnType<typeof aboutOf>): Promise<boolean> {
   let proof;
@@ -285,8 +302,10 @@ export function WorkTalk({ factory, news, after }: WorkTalkProps) {
   const root = useProject((s) => s.project?.root) ?? "";
   const show = usePlace((s) => s.show);
   const quote = useBox((s) => s.quote);
+  const of = useBox((s) => s.of);
   const page = usePage(factory, root);
   const placeholder = usePlaceholder(factory, page);
+  const people = usePeople(factory);
   const { lines, shown, hasHealth } = useLines(factory);
   const isSending = useSending((s) => s[talkId()] ?? false);
   const { host, healthWaiting = 0 } = factory;
@@ -331,11 +350,12 @@ export function WorkTalk({ factory, news, after }: WorkTalkProps) {
             </>
           }
           above={<About page={page} quote={quote} />}
+          people={people}
           placeholder={placeholder}
           off={host.connected ? null : t`${host.name} is not connected. You can write now and send it later.`}
           show={show && { id: show.message, turn: show.turn }}
           send={async (message) => {
-            const sent = await ask(message, aboutOf(page, quote));
+            const sent = await ask(message, aboutOf(page, quote, of));
             if (sent) emptyBox();
             return sent;
           }}
