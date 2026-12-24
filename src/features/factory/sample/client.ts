@@ -40,6 +40,7 @@ import { comment, keepAnswer, onComment } from "./comments";
 import { applyDesign } from "./design";
 import { applyHealth, healthOf, noHealth } from "./health";
 import { followed, reviewed } from "./review";
+import { everyModelOf } from "./models";
 import { currentScene, type Scene } from "./scene";
 import { applyStandup, standupOf } from "./standup";
 import { card, decision, message } from "./table";
@@ -325,9 +326,10 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
       const linked = Object.values(currentScene()?.tasks ?? {}).find((d) =>
         d.changes.some((c) => c.id === action.change),
       );
+      const takes = linked && takesTicket(linked, action.change);
       return {
         next: {
-          ...(linked ? withCard(factory, linked.card.id, { ticket: null }) : factory),
+          ...(takes ? withCard(factory, linked.card.id, { ticket: null }) : factory),
           tickets: factory.tickets?.map((n) => ({ ...n, work: n.work?.filter((w) => w.change !== action.change) })),
           plan: {
             ...factory.plan,
@@ -755,6 +757,14 @@ function keepTaken(scene: Scene, factory: FactorySnapshot, change: string) {
     });
 }
 
+/** The change linked the ticket itself, not work on it. */
+const takesTicket = ({ changes }: TaskDetail, id: string): boolean =>
+  changes.some((c) => c.id === id && /^Linked [A-Z]+-\d+(?!\d| to )/.test(c.what));
+
+/** The change linked this work to the ticket of the page. */
+const isLinkOf = (factory: FactorySnapshot, page: TaskDetail, work: string, change: string): boolean =>
+  !!factory.tickets?.find((n) => n.key === page.ticket?.key)?.work?.some((w) => w.id === work && w.change === change);
+
 /** The ticket's work with what was taken off it, in its place. */
 function withWorkBack(scene: Scene, factory: FactorySnapshot, id: string): FactorySnapshot {
   const { taken } = beforeIn(scene);
@@ -1171,6 +1181,18 @@ const own: FactoryClient = {
             : c,
         ),
       };
+    } else if (action.type === "askAgain" || action.type === "stopAnswer") {
+      const { message: id } = action;
+      const change: Partial<Delivery> =
+        action.type === "stopAnswer"
+          ? { state: "blocked", reason: "You stopped it.", atMs: now() }
+          : { state: "pickedUp", reason: null, atMs: now() };
+      const settled = (messages: Message[]) =>
+        messages.map((m) => (m.id === id ? { ...m, deliveries: m.deliveries.map((d) => ({ ...d, ...change })) } : m));
+      const of = Object.values(scene.tasks ?? {}).find((d) => d.messages.some((m) => m.id === id));
+      said = id;
+      if (of) scene.tasks![(task = of.card.id)] = { ...of, messages: settled(of.messages) };
+      else next = { ...next, leadTalk: settled(next.leadTalk) };
     } else if (action.type === "pause") next = { ...next, paused: true, pausedReason: action.reason };
     else if (action.type === "resume") next = { ...next, paused: false, pausedReason: null };
     else if (action.type === "setModel")
@@ -1236,8 +1258,12 @@ const own: FactoryClient = {
       scene.tasks![page.card.id] = {
         ...page,
         ...(action.type === "undoChange" && {
-          ticket: null,
+          ...(takesTicket(page, action.change) && { ticket: null }),
           changes: page.changes.map((c) => (c.id === action.change ? { ...c, undone: true } : c)),
+        }),
+        // The host writes a record of its own for it; here the old one stands again.
+        ...(action.type === "putBackWork" && {
+          changes: page.changes.map((c) => (isLinkOf(next, page, action.work, c.id) ? { ...c, undone: false } : c)),
         }),
         card: fresh,
         decisions: page.decisions.map((d) => next.decisions.find((o) => o.id === d.id) ?? d),
@@ -1324,6 +1350,10 @@ const own: FactoryClient = {
   skills: async () => currentScene()?.skills ?? [],
   search: async () => currentScene()?.hits ?? [],
   retros: async () => currentScene()?.retros ?? [],
+  models: async () => {
+    const scene = currentScene();
+    return scene?.models ?? [everyModelOf(scene?.factory?.team ?? scene?.setup?.team ?? [])];
+  },
   health: async (edges) => {
     const scene = currentScene();
     return (scene && healthOf(scene)) ?? noHealth(edges);

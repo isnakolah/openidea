@@ -1,11 +1,12 @@
 /** The board, the Lead, the team and the plan, as the design's screens show them. */
 import { executeAction } from "@/platform/actions";
-import type { FactorySnapshot, Member, Message, Mirror, PullRequest, TaskState } from "@/platform/ipc";
+import type { FactorySnapshot, Member, Message, Mirror, ModelTrouble, PullRequest, TaskState } from "@/platform/ipc";
 import { AGENTS_WINDOW, toolWindowService } from "@/workbench/contributions";
 import { setNow } from "../../shared/format";
 import { useFactory } from "../../store";
 import { at, busy, member, team } from "../people";
 import type { Scene, Scenes } from "../current";
+import { offer, OLDER_ONLY } from "../models";
 import {
   card,
   coinCard,
@@ -38,6 +39,14 @@ function scene(now: string, factory: FactorySnapshot, over: Partial<Scene> & { s
     },
   };
 }
+
+const statuses = (light: boolean) =>
+  scene("10:10", tableForTwo(), {
+    side: null,
+    dark: !light,
+    light,
+    open: async () => (await import("../Statuses")).openStatuses(),
+  });
 
 const board = () =>
   scene("10:10", tableForTwo(), {
@@ -421,6 +430,21 @@ const asked = (id: string, author: string, time: string, task: number, text: str
       { id: `${id}-d`, to: "Lead", member: "Lead", state: "queued", atMs: HM(time), reason, answer: null, attempts: 1 },
     ],
   });
+
+/** The account has nothing of the newest generation; the Builder has no other model named, so its work waits. */
+function modelMissing(light: boolean): Scene {
+  const f = tableForTwo();
+  const named = f.team.map((r) => ({
+    ...r,
+    model: r.role === "builder" ? "claude-opus-5-6" : "claude-opus-5-5",
+    fallback: [],
+  }));
+  const modelTrouble: ModelTrouble[] = [
+    { role: "builder", model: "claude-opus-5-6", instead: null, sinceMs: HM("10:48") },
+  ];
+  const models = [offer(OLDER_ONLY)];
+  return scene("10:57", { ...f, team: named, modelTrouble }, { models, light, dark: !light });
+}
 
 function LeadOffline(): Scene {
   const f = tableForTwo();
@@ -1226,6 +1250,8 @@ export const boardScenes: Scenes = {
   TeamView,
   Routing,
   LeadOffline,
+  ModelMissing: () => modelMissing(false),
+  ModelMissingLight: () => modelMissing(true),
   Decisions3,
   PullRequests,
   JiraTickets,
@@ -1240,6 +1266,8 @@ export const boardScenes: Scenes = {
   CoinBoard: () => scene("14:17", coinRun(), { open: () => useFactory.setState({ selected: null }) }),
   KindsTwo: () =>
     scene("14:17", coinRun(), { side: null, open: async () => (await import("../KindsTwo")).openKinds() }),
+  Statuses: () => statuses(false),
+  StatusesLight: () => statuses(true),
   Resume,
   Reconnect,
 };

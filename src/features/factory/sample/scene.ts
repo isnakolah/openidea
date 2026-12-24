@@ -4,7 +4,7 @@
  */
 import { isTauri } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { toolWindowService } from "@/workbench/contributions";
+import { provideSessionNow, toolWindowService } from "@/workbench/contributions";
 import { workScenes } from "./board";
 import { checksScenes } from "./checks";
 import { currentScene, setScene, type Scenes } from "./current";
@@ -72,6 +72,10 @@ if (asked) setScene(scenes[asked]?.() ?? null);
 export function startScene(): () => void {
   const scene = currentScene();
   if (!scene) return () => {};
+  const { leadNow } = scene;
+  const stopWatch = leadNow
+    ? provideSessionNow({ read: () => leadNow, subscribe: () => () => {}, need: () => {} })
+    : () => {};
   // The project tree and the restored tabs come first; the scene opens over them.
   const timer = setTimeout(async () => {
     if (scene.dark || scene.light) document.documentElement.dataset.theme = scene.dark ? "dark" : "light";
@@ -84,5 +88,8 @@ export function startScene(): () => void {
     // Says to whoever takes a picture that the screen is up.
     document.documentElement.dataset.factoryScene = "open";
   }, 600);
-  return () => clearTimeout(timer);
+  return () => {
+    clearTimeout(timer);
+    stopWatch();
+  };
 }

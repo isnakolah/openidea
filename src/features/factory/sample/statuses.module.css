@@ -1,0 +1,58 @@
+.page {
+  height: 100%;
+  padding: 16px 20px;
+  overflow: auto;
+  background: var(--bg-island);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+
+.page th,
+.page td {
+  height: 28px;
+  padding: 0 12px;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.page th {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
+.elevated {
+  background: var(--bg-elev);
+}
+
+.selected {
+  align-self: stretch;
+  height: 284px;
+}
+
+.about {
+  color: var(--fg-secondary);
+}
+
+.places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: 20px;
+}
+
+.places > section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 170px;
+  max-width: 260px;
+}
+
+.places h2 {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}

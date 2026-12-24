@@ -5,7 +5,16 @@
  */
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
-import type { JiraDossier, Member, TaskCard, TaskDetail, TicketNotes, TicketWork } from "@/platform/ipc";
+import type {
+  JiraDossier,
+  LeadChange,
+  Member,
+  Message,
+  TaskCard,
+  TaskDetail,
+  TicketNotes,
+  TicketWork,
+} from "@/platform/ipc";
 import { reducedMotion } from "@/platform/motion";
 import { AGENTS_WINDOW, notifications, toolWindowService, useWebRunConfigs } from "@/workbench/contributions";
 import { frontNews, problemKey } from "@/workbench/newsModel";
@@ -43,6 +52,7 @@ import {
   withQuestion,
   type Moment,
 } from "../story";
+import { leadChange } from "../table";
 import { treeOf } from "../task-files";
 import { checksOf, delivery, detailOf, say } from "../task-parts";
 import { cancelHanded, CANCEL_CRITERIA } from "../ticket";
@@ -195,6 +205,120 @@ function reworded(): Scene {
       const tasks = currentScene()?.tasks;
       const now = tasks?.[TASK];
       if (now?.overview) tasks![TASK] = { ...now, overview: { ...now.overview, tone: "plainer", reworded: true } };
+      await scene.open!();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// What was decided for the task
+
+const BRANCH = "feature/CRT-733-refuse-orders-after-closing-time";
+const OTHER_BRANCH = "feature/CRT-733-opening-hours-on-the-shop-page";
+const NOTED = "decided-noted";
+
+/** A decision with the message that tells it. */
+const decided = (
+  id: string,
+  by: "Lead" | "Factory",
+  time: string,
+  what: string,
+  why: string,
+  over: Partial<LeadChange> = {},
+): { change: LeadChange; told: Message } => ({
+  change: leadChange(id, at(time), what, why, { task: TASK, ...over }),
+  told: { ...say(`${id}:told`, by, time, what, { kind: "change", change: id }), task: TASK },
+});
+
+const DECIDED = [
+  decided(
+    "decided-branch",
+    "Factory",
+    "14:07",
+    `Linked CRT-733 to the branch \`${BRANCH}\` (its name has the key)`,
+    `Ida Holm · ${BRANCH}`,
+  ),
+  decided(
+    "decided-model",
+    "Lead",
+    "14:12",
+    "Builder-1 uses claude-opus-5",
+    "The hours cross midnight for two shops, which needs more thought.",
+    {
+      before: "claude-sonnet-5, medium",
+      after: "claude-opus-5, high",
+    },
+  ),
+  decided(
+    "decided-talk",
+    "Factory",
+    "14:14",
+    "Linked CRT-733 to the conversation “Opening hours, first look” (its branch names it)",
+    "Claude Code · Opening hours, first look",
+  ),
+  decided(
+    "decided-commits",
+    "Factory",
+    "14:15",
+    "Linked CRT-733 to 2 commits (their messages name it)",
+    "Ida Holm · Read the hours of a shop",
+  ),
+  decided(
+    "decided-check",
+    "Lead",
+    "14:18",
+    "Added a check to #52: An order at 21:59 is still accepted",
+    "The minute before closing is easy to get wrong.",
+  ),
+  decided("decided-goal", "Lead", "14:20", "Changed #52: goal", "Ida Holm named the shops in the ticket.", {
+    before: "Refuse late orders.",
+    after: "Refuse late orders in every shop that has hours.",
+  }),
+  decided("decided-hand", "Lead", "14:22", "Builder-1 goes on with #52", "It knows the code."),
+  decided(
+    NOTED,
+    "Factory",
+    "14:33",
+    `Linked CRT-733 to the branch \`${OTHER_BRANCH}\` (its name has the key)`,
+    `Noor Bakr · ${OTHER_BRANCH}`,
+  ),
+];
+
+/** Decisions of every sort: a few alone, one taken back, and six in a row that are counted. */
+function decisionsScene(light: boolean): Scene {
+  const of = lateAt("review");
+  const step: LeadChange = leadChange(
+    "decided-step",
+    at("14:06"),
+    "Moved CRT-733 from To Do to In Progress in Jira",
+    "Work on it began.",
+    {
+      task: TASK,
+      ticket: { key: "CRT-733", from: "To Do", to: "In Progress" },
+    },
+  );
+  const began = {
+    ...say("decided:began", "Builder-1", "14:10", "I read where an order is placed and start there."),
+    task: TASK,
+  };
+  const detail: TaskDetail = {
+    ...of,
+    messages: [...of.messages, began, ...DECIDED.map((d) => d.told)].sort((a, b) => a.atMs - b.atMs),
+    changes: [...of.changes, step, ...DECIDED.map((d) => d.change)],
+    ticketMoves: of.ticketMoves?.map((m) => (m.to === "In Progress" ? { ...m, by: "lead" as const } : m)),
+  };
+  const scene = lateScene("review", { detail, light });
+  const work = [
+    found("branch", BRANCH, BRANCH, { branch: BRANCH, change: "decided-branch" }),
+    found("branch", OTHER_BRANCH, OTHER_BRANCH, { branch: OTHER_BRANCH, who: "Noor Bakr", change: NOTED }),
+  ];
+  return {
+    ...scene,
+    factory: { ...scene.factory!, tickets: [notes("CRT-733", work)] },
+    open: async () => {
+      setNow(at(TIMES.review));
+      // Taken back through the sample, which can then link it again.
+      await factoryClient().act({ type: "undoChange", change: NOTED });
       await scene.open!();
     },
   };
@@ -471,6 +595,8 @@ const scenes: Scenes = {
     }),
   TaskHistory: () => lateScene("review", {}, () => setActivity(TASK, { tab: "history" })),
   TaskHistoryJira: () => lateScene("review", {}, () => setActivity(TASK, { tab: "history", kinds: new Set(["jira"]) })),
+  TaskDecisions: () => decisionsScene(false),
+  TaskDecisionsLight: () => decisionsScene(true),
   TaskLight: () => lateScene("review", { light: true }, readTicket),
   TaskNarrow: () => lateScene("review", { over: { width: 900 } }),
   TaskNarrowDetails: () => lateScene("review", { over: { width: 900 } }, () => press(ON_PAGE, "Details")),

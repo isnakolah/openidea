@@ -120,6 +120,33 @@ const teamIn = (setup: Setup) =>
     .filter((f) => f.accepted && f.whose === "team" && f.column !== "done")
     .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
 
+/** Two tasks that began together, each in a worktree of its own. */
+export function twoAtWork(factory: FactorySnapshot): FactorySnapshot {
+  const first = factory.cards.find((c) => c.state === "building" && c.people.length > 0);
+  const second = factory.cards.find((c) => c.state === "planned" && !c.mirror && !c.own);
+  if (!first || !second) return factory;
+  const name = second.ticket ?? `#${second.id}`;
+  return {
+    ...factory,
+    cards: factory.cards.map((c) =>
+      c === second ? { ...second, state: "building", next: false, line: first.line, people: ["Builder-2"] } : c,
+    ),
+    members: factory.members.map((m) =>
+      m.name === "Builder-2"
+        ? {
+            ...m,
+            state: "working",
+            task: second.id,
+            activity: first.line,
+            sinceMs: first.sinceMs,
+            worktree: treeOf(second.ticket ?? `task-${second.id}`),
+            branch: `task/${name}`,
+          }
+        : m,
+    ),
+  };
+}
+
 /** The factory a moment after the start. */
 function started(setup: Setup): FactorySnapshot {
   const base = orders();

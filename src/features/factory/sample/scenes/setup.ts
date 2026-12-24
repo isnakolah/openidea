@@ -2,12 +2,14 @@ import { executeAction } from "@/platform/actions";
 import { useProject } from "@/platform/project";
 import { setNow } from "../../shared/format";
 import { at, member } from "../people";
-import type { Scenes } from "../current";
+import type { useNewProject as useNewProjectType } from "../../setup/newProject";
+import type { Scene, Scenes } from "../current";
+import { offer, OLDER_ONLY } from "../models";
 import { fromIdea, IDEA } from "../setup";
 import { card, columns, landed, leadChange, message, tableForTwo } from "../table";
 import { holdDecision, task50 } from "../task-others";
 import { task42 } from "../task42";
-import type { ExternalRef, FactoryProject, Source, TaskCard, TaskDetail } from "@/platform/ipc";
+import type { ExternalRef, FactoryKind, FactoryProject, Setup, Source, TaskCard, TaskDetail } from "@/platform/ipc";
 
 const projects: FactoryProject[] = [
   { root: "/Users/dev/dev/table-for-two", title: "Table for Two", paused: false, running: 5, needsYou: 1 },
@@ -105,7 +107,91 @@ function withoutBrowser(): TaskDetail {
   };
 }
 
+const kind = (id: string, title: string): FactoryKind => ({
+  id,
+  title,
+  surface: "browser",
+  surfaceTitle: "Browser",
+  productWord: "In the app",
+  testerWord: "Tester",
+  stages: [],
+  prover: "visit",
+  runners: ["browser"],
+  pins: true,
+});
+
+/** New Factory Project from the Welcome window, at one moment of it. */
+function creating(at: Partial<ReturnType<typeof useNewProjectType.getState>>, light = false): Scene {
+  return {
+    factory: null,
+    projects,
+    setup: null,
+    light,
+    dark: !light,
+    answers: { kinds: async () => [kind("web", "Web app"), kind("game", "Game"), kind("service", "Service")] },
+    open: async () => {
+      leaveProject();
+      const { useNewProject } = await import("../../setup/newProject");
+      useNewProject.setState({
+        ...useNewProject.getInitialState(),
+        open: true,
+        location: "/Users/noor/projects",
+        ...at,
+      });
+    },
+  };
+}
+
+const PLATFORMER = { idea: "A simple platformer: a fox that jumps over ditches and collects coins.", kind: "game" };
+const made = {
+  location: "/Users/noor/projects",
+  name: "platformer-game",
+  typed: false,
+  target: null,
+  root: "/Users/noor/projects/platformer-game",
+};
+const failed = {
+  ...PLATFORMER,
+  made,
+  name: made.name,
+  failed: "repository" as const,
+  problem: {
+    text: "The folder platformer-game is made, but Git is not installed. Install Git, then try again.",
+    field: null,
+  },
+};
+const taken = {
+  ...PLATFORMER,
+  name: "fox",
+  problem: { text: "fox is already there and not empty. Choose another name.", field: "name" as const },
+};
+const deep = { ...PLATFORMER, location: "/Users/noor/Library/Mobile Documents/Documents/2026/experiments/small games" };
+
+/** The Lead got the newest its account has; the person chose a model for the Builder that is not there. */
+function withOlderModels(): Setup {
+  const setup = fromIdea();
+  const team = setup.team.map((r) => ({
+    ...r,
+    model: r.role === "builder" ? "claude-opus-5-6" : r.role === "lead" ? "claude-opus-5-5" : "claude-sonnet-5-5",
+  }));
+  const modelPicks: Setup["modelPicks"] = [
+    { role: "lead", wanted: "claude-opus-5-6", model: "claude-opus-5-5", why: "family" },
+    { role: "tester", wanted: "claude-sonnet-5-6", model: "claude-sonnet-5-5", why: "family" },
+  ];
+  return { ...setup, team, modelPicks };
+}
+
 export const setupScenes: Scenes = {
+  NewProjectEmpty: () => creating({}),
+  NewProjectEmptyLight: () => creating({}, true),
+  NewProjectFilled: () => creating(PLATFORMER),
+  NewProjectFilledLight: () => creating(PLATFORMER, true),
+  NewProjectLongPath: () => creating(deep),
+  NewProjectTaken: () => creating(taken),
+  NewProjectWorking: () => creating({ ...PLATFORMER, made, name: made.name, busy: "repository" }),
+  NewProjectWorkingLight: () => creating({ ...PLATFORMER, made, name: made.name, busy: "repository" }, true),
+  NewProjectFailed: () => creating(failed),
+  NewProjectFailedLight: () => creating(failed, true),
   Welcome: () => ({ factory: null, projects, open: leaveProject }),
   NewFactory: () => ({
     factory: null,
@@ -127,6 +213,12 @@ export const setupScenes: Scenes = {
       const { useSetup } = await setupStore();
       useSetup.setState((s) => ({ before: s.before && { ...s.before, limits: { ...s.before.limits, spendUsd: 40 } } }));
     },
+  }),
+  ActivationModels: () => ({
+    factory: null,
+    setup: withOlderModels(),
+    models: [offer(OLDER_ONLY)],
+    open: openReview,
   }),
   QuipuLinked: () => ({
     factory: tableForTwo({

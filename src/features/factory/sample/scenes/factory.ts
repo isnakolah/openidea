@@ -27,6 +27,7 @@ import {
   TOO_LONG,
 } from "../rules";
 import { card, landed } from "../table";
+import { offer, OLDER_ONLY } from "../models";
 import { healthTalk } from "../talk";
 import { delivery, detailOf, say } from "../task-parts";
 
@@ -177,6 +178,19 @@ const cleaning = async () => {
   (await manage()).useManage.setState({ cleaning: true });
 };
 
+const older = () => ({ models: [offer(OLDER_ONLY)] });
+
+/** The menu of the Lead's model, or the field "Other…" puts in its place. */
+const leadsModel =
+  (other = false) =>
+  async () => {
+    await section("team", true)();
+    (await drawnAt("[role=table] [aria-label='Model of Lead']"))?.click();
+    if (!other) return;
+    const last = await drawn(() => [...document.querySelectorAll<HTMLElement>("[role=option]")].at(-1) ?? null);
+    last?.click();
+  };
+
 export const factoryScenes: Scenes = {
   Factory: () => scene({}),
   FactoryOpen: () => scene({}, openRow("edge")),
@@ -199,6 +213,11 @@ export const factoryScenes: Scenes = {
   FactoryFull: () => scene({ full: true }, section("limits")),
   FactoryTeam: () => scene({}, section("team")),
   FactoryTeamEdit: () => scene({}, section("team", true)),
+  FactoryModels: () => scene({ over: older() }, leadsModel()),
+  FactoryModelsLight: () => scene({ over: older(), light: true }, leadsModel()),
+  FactoryModelOther: () => scene({ over: older() }, leadsModel(true)),
+  FactoryModelsUnknown: () => scene({ over: { models: [offer([])] } }, section("team", true)),
+  FactoryModelsUnknownNarrow: () => scene({ over: { models: [offer([])], width: 900 } }, section("team", true)),
   FactoryAccess: () => scene({}, section("access")),
   FactoryCleanUp: () => scene({ over: { cleanup: cleanupWithSaved(), tasks: cleanedUp() } }, cleaning),
   CommitHealth: () =>

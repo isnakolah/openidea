@@ -5,13 +5,13 @@
  */
 import { executeAction } from "@/platform/actions";
 import { useProject } from "@/platform/project";
-import { AGENTS_WINDOW, toolWindowService } from "@/workbench/contributions";
+import { AGENTS_WINDOW, maybeEditorService, registerEditorKind, toolWindowService } from "@/workbench/contributions";
 import { useToolWindowLayout } from "@/workbench/toolwindows/store";
 import { setNow } from "../../shared/format";
 import type { Scene, Scenes } from "../current";
 import { at } from "../people";
 import { ALL_READ, lookOf, type SetupCase } from "../setupPlan";
-import { setupWay } from "../setupWay";
+import { setupWay, twoAtWork } from "../setupWay";
 
 const NOW = "14:02";
 /** The step that reads the conversations: the first cards are on the board. */
@@ -104,6 +104,27 @@ function planWithoutGit(): Scene {
   return shown;
 }
 
+function startedTwo(light = false): Scene {
+  const shown = onWork({ from: "started", light });
+  return { ...shown, factory: twoAtWork(shown.factory!) };
+}
+
+/** A page that cannot be drawn, beside Work, which still opens. */
+const pageFails = (light = false): Scene =>
+  onWork({ from: "started", light }, async () => {
+    const kind = "sample.fails";
+    registerEditorKind({
+      kind,
+      component: () => {
+        throw new Error("This page has no data to show");
+      },
+      title: () => "CRT-733",
+      icon: () => "document",
+      singleton: true,
+    });
+    await maybeEditorService()?.openInput({ kind, key: kind });
+  });
+
 const askToUndo = async () => {
   const button = await drawn(() =>
     [...document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')].find((b) =>
@@ -130,6 +151,10 @@ export const setupPageScenes: Scenes = {
   SetupReadyLight: () => onWork({ from: ALL_READ, light: true }),
   SetupCard: () => plan({}, { card: "deposits" }),
   SetupStarted: () => onWork({ from: "started" }),
+  SetupStartedTwo: () => startedTwo(),
+  SetupStartedTwoLight: () => startedTwo(true),
+  PageFailed: () => pageFails(),
+  PageFailedLight: () => pageFails(true),
   SetupUndoLight: () => onWork({ from: "started", light: true }, askToUndo),
   SetupNoGit: () => startPage("noGit"),
   SetupPlanNoGit: planWithoutGit,
