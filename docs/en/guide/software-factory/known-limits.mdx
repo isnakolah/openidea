@@ -28,6 +28,11 @@ description: "What the software factory can't do yet."
 - **After the first push** nothing in the commits can be changed or undone. Only new commits can be added.
 - **Only Claude sorts.** Without it, or without a usable answer, a hand-over is one commit, and the plan of **Sort and
   Commit…** is one commit too.
+- **Discard can wait after a crash.** If a crash cut an agent off, or no agent has ended a turn in the task's folder yet,
+  OpenIDEA can't tell whose a changed file is. **Discard** is then refused until an agent has ended a turn there. **Leave
+  Out** still works.
+- **Edits in another editor.** If you change a file there that an agent left uncommitted, it can still count as the agent's
+  until OpenIDEA starts again. **Discard** then takes your edit along; the copy and **Undo** have it.
 - **Files that Git ignores**, and commits made by hand inside one of the factory's temporary copies, are not saved when the
   copy is removed.
 
@@ -38,7 +43,18 @@ description: "What the software factory can't do yet."
 - **An overview can be behind.** While the Lead rewrites it, the page shows the old lines.
 - **Some history is missing.** Approvals have no line of their own, a merge doesn't say who merged, and older tasks lack what
   was not recorded then.
+- **Pull requests in the activity** come from Azure DevOps and from GitHub, at most 10 for each ticket. GitHub needs the
+  `gh` command, signed in. With GitLab a ticket shows its commits, but no reviews.
 - **A file named in a ticket** opens in Jira, not in OpenIDEA.
+
+## Drafts and web pages
+
+- **A crash loses what you had not saved in the Factory view.** Limits, team and wordings you were changing are kept in
+  memory only. The same goes for a forced quit.
+- **Text typed in a web page can be lost.** macOS can end a page that is out of sight, and OpenIDEA puts pages to sleep when
+  many are open. The page loads again, without what you typed. See
+  [The built-in browser](/en/guide/run#the-built-in-browser).
+- **Back and Forward of a page that slept** need macOS 12 or later. On macOS 11 the page only loads again at its address.
 
 ## Setup and reading
 
@@ -58,7 +74,11 @@ description: "What the software factory can't do yet."
   project's files. Running it works, and so does debugging a Maven or Gradle task. There **Evaluate Expression…** and conditions know the
   project's version of a class, not a member that exists only in the worktree.
 - **A run configuration** with an external tool or **Build Artifacts** before launch is refused.
-- For Tomcat and Java debugging, use the project or open the worktree as a project of its own.
+- **Coverage, the profiler and run options of plugins** work only in the project.
+- For all of these, use the project or open the worktree as a project of its own.
+- **Output folders.** A build in a worktree keeps the output of CMake and javac in that worktree, or is refused when a setting
+  leads out of it. Folders set in CMake cache options, such as `-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=…`, are not looked at: such a
+  build can write into the project's folder.
 - **Breakpoints** belong to one copy of a file. Method, field and exception breakpoints name a class and stop in every
   session. **Attach to Process** without a configuration gets all breakpoints, because nobody knows which copy it runs.
 - **Ports.** A server that ignores the address it is given, or is started by a script with several commands, keeps its own

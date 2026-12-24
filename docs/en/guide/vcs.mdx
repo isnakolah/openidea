@@ -96,7 +96,7 @@ In a project with a [software factory](/en/guide/software-factory), **Sort and C
 - **A file that holds what looks like a secret** stays out, and the value is hidden in its diff. **Not a Secret** above the diff puts that file in. The same value in another file needs its own answer.
 - **The files changed** after the plan was made: choose **Read Again**. Your edits to the plan are kept where they still fit.
 - **The plan is one commit** when Claude is not installed, is not signed in or gives no usable answer. A line at the top says which. Sort the files by hand, or sign in and choose **Read Again**.
-- The author, date, **Sign-off commit** and **Run Git hooks** from **Commit Options** apply. The other checks there, such as **Reformat code** and **Analyze code**, do not run. A line above the button, for example **Create 3 Commits**, names those you have turned on. To run them, use **Commit** instead.
+- The author, date, **Sign-off commit** and **Run Git hooks** from **Commit Options** apply. A line above the button says **Git hooks run with each commit.** or **Git hooks do not run.**, and **Commit Options** beside it changes that. Without **Run Git hooks** the hooks that can refuse a commit (pre-commit and commit-msg) are left out; a post-commit hook still runs. The other checks there, such as **Reformat code** and **Analyze code**, do not run; the same line names those you have turned on. To run them, use **Commit** instead.
 
 The button is off, with the reason in its tooltip, when only a part of a file is chosen, when **Amend** is on, when the files are in more than one repository or in another one than the title bar shows, and while a merge, rebase or conflict is open.
 

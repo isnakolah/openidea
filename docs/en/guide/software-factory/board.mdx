@@ -14,24 +14,33 @@ description: "Follow the work in five columns, open a task or its ticket on one 
 Done is a narrow strip with its count. Select it to see the finished cards.
 
 The row above the board leads to the other views, such as **Standup**, **Browser** and
-[**Factory**](/en/guide/software-factory#the-factory-view). The three dots beside them open **Plan**, **All Live** and
-**Team**, and the tabs that find no room in a narrow window.
+[**Factory**](/en/guide/software-factory#the-factory-view). The three dots beside them, **More Pages**, open **Plan**,
+**All Live** and **Team**, and the tabs that find no room in a narrow window.
+
+Each view comes back as you left it. **Browser** returns to the [web page](/en/guide/run#the-built-in-browser) you had open,
+and **Design** to the open design book. To see the view itself, choose **Watch the Product Run** or **Choose Designs** under
+**More Pages**.
+
+In a remote project the status bar names the machine before the project.
 
 ## Cards
 
-A task that has a Jira ticket is called by its key everywhere, for example `CRT-733`. A task without a ticket has a number,
-for example `#58`. If two tasks belong to the same ticket, the second also shows its number: `CRT-733 #57`.
+A task that has a Jira ticket is called by its key everywhere, for example `CRT-733`, also in the titles of its agent
+sessions. A task without a ticket has a number, for example `#58`. Two tasks of the same ticket have the same key; their
+titles tell them apart.
 
 A plain edge means that the team has the card. A dashed edge means that it does not: it is a Jira ticket, or unfinished
 work of your own such as a branch, a conversation with an agent or a pull request.
 
 A card that waits for you stays in its column, at the top, with an amber badge. Select the badge to read the question and
-what each answer leads to, and answer it there. **Show What It Changes** opens the change behind the question, when there is
-one. When three decisions wait for you, nothing new starts until you answer one. Work that is already running goes on.
+what each answer leads to, and answer it there. A notice confirms it, for example **CRT-733: Include It. The Lead has it.**
+**Show What It Changes** opens the change behind the question, when there is one. When three decisions wait for you, nothing
+new starts until you answer one. Work that is already running goes on.
 
 Everything else is behind the card's three dots: **Do First**, **Move Up** (`⌥↑`) and **Move Down** (`⌥↓`), **Priority**,
-**Size**, **Links to Other Tasks…**, **Copy Name**, **Ask the Lead About CRT-733** and **Open CRT-733 in Jira**.
-**Set Aside** takes a card off the board and keeps everything; **Undo** brings it back.
+**Size**, **Links to Other Tasks…**, **Copy Name**, **Ask the Lead About CRT-733**, **Open CRT-733 in Jira** and, when it has
+comments, **Show Comments**. **Set Aside** takes a card off the board and keeps everything; **Undo** brings it back. Cards of
+your own work have it too.
 
 ### Hand to Team
 
@@ -55,6 +64,10 @@ Everything as Seen**.
 
 When the pull request a task was found with is merged outside the factory, the task moves to Done as **Merged outside the
 factory**. Its checks stay as they were. Choose **Reopen** in its menu if there is more to do.
+
+A card of your own work follows its branch and its pull request, also in a project without Jira: the newest commit, the files
+you have not committed and the comments that wait for an answer. When its pull request is merged, the card closes in the same
+way.
 
 ## The page of a task
 
@@ -89,18 +102,29 @@ is being written, the old lines stay.
 
 **All**, **Comments**, **Team** and **History** show parts of the same list. The newest is on top; **Newest First** turns it
 around. The filter shows only some people or kinds of event. Comments include those on the Jira ticket and on the pull
-request, and the notes of the team's Reviewer.
+request, and the notes of the team's Reviewer. A long comment shows its beginning; **Show All** opens the rest and **Show
+Less** folds it again.
 
 **History** says who did what and when, also in Jira: who moved the ticket, changed a field or attached a file. If Jira can't
 be read, it says that this part is missing.
+
+A ticket's activity also has the work that was done for it, from before the factory too: commits that name it, conversations
+with agents and, from Azure DevOps or GitHub, its pull requests with their votes and review comments. You can answer a review comment
+there.
+
+More than five changes of one day in a row that you have seen already are one line in **All**, for example **6 changes**.
+Click it to open them. **History** lists each one.
 
 ### Details
 
 **Details** opens a panel beside the page:
 
 - **Where the work is**: branch, changes, commits, checks, flows, pull request, build and merge. Each line leads to its page.
+  A ticket the team does not have shows the branches, conversations and pull requests that were found. If there are several
+  of one kind, the line has their number and opens the list.
 - the status, who has it now, and the ticket's fields in Jira
 - linked work, with the reason for each link. You can take one off.
+- the newest five lines of the history. **Show All** with the number leads to **History**.
 
 ## Write to the team, or in Jira
 
@@ -121,6 +145,10 @@ press it.
 - On a ticket the team does not have, the Lead answers you, and the ticket stays yours.
 
 A question you ask and its answer stay above the box until you close them. They are in **Activity** too.
+
+The key that sends is the one you chose in **Settings › Agents › General › Send messages with**. It also counts for answers in
+the **Lead** window and on a card's badge. In **Standup**, `Escape`, or `Backspace` in an empty box, takes out the task your
+question is about.
 
 **Lead Drafts It** lets the Lead write the comment. The draft waits for you: **Post in CRT-733** posts it as it is, **Edit
 First** puts it into the box so that you can change it, and the three dots have **Discard** and, on a pull request, **Post
@@ -158,7 +186,8 @@ It decides only what goes into which commit. It never changes what is in a file.
 - files that Git ignores, and the factory's own files
 - files over the size limit, 1 MB unless you change it
 - files where only spaces changed
-- files you changed yourself
+- files you changed yourself. A file you save in OpenIDEA in a task's worktree is yours at once, also while an agent works
+  there. An edit from another editor is noticed a few minutes later.
 - everything that matches the list **Never goes in**: `.openidea/**`, `.env*`, `*.pem`, `*.key`, `test-results/**` and
   `tmp/**` at first
 
@@ -171,14 +200,19 @@ list, the size, one commit for each concern or for each hand-over, how messages 
 **Changes** on the task's page lists the commits and, under **Left out**, every other file with the reason. Select a file
 and use the buttons above the diff:
 
-| Button                   | What it does                                                                                          |
-| ------------------------ | ----------------------------------------------------------------------------------------------------- |
-| **Include**              | The file goes in. After a hand-over the Committer adds a commit, and the Tester starts again.         |
-| **Leave Out**            | The file leaves its commit and stays in the folder.                                                   |
-| **Discard**              | The change is undone in the task's folder, at once. A copy is kept. Not offered for your own changes. |
-| **Move to Its Own Task** | A new card starts with this change, for example **Reformat OrderMapper.cs**.                          |
-| **Edit Message**         | Changes the first line of a commit's message. The files are the same, so the checks go on.            |
-| **Not a Secret**         | The value is not asked about again, and the file goes in.                                             |
+| Button                   | What it does                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| **Include**              | The file goes in. After a hand-over the Committer adds a commit, and the Tester starts again. |
+| **Leave Out**            | The file leaves its commit and stays in the folder.                                           |
+| **Discard**              | The change is undone in the task's folder, at once. A copy is kept.                           |
+| **Move to Its Own Task** | A new card starts with this change, for example **Reformat OrderMapper.cs**.                  |
+| **Edit Message**         | Changes the first line of a commit's message. The files are the same, so the checks go on.    |
+| **Not a Secret**         | The value is not asked about again, and the file goes in.                                     |
+
+**Discard** is not possible for a file you changed yourself, one that holds a secret or one over 32 MB. The factory keeps no
+copy of the last two, and it discards nothing without a copy. A file over 32 MB can't be moved to another task either. After a
+crash **Discard** can be refused for a while: see
+[Known limits](/en/guide/software-factory/known-limits#commits-and-secrets).
 
 With a file selected, `Space` includes it or leaves it out and `F2` edits the message of its commit. You can change both
 keys in the [keymap](/en/guide/keymap).
@@ -260,5 +294,8 @@ or a ticket says so:
 
 ## Pause
 
-**Pause the Factory** stops the members and starts nothing new. Their files stay as they are. **Resume the Factory** goes on
-from the last saved step of each task.
+**Pause the Factory** starts nothing new. Members at work have up to 20 seconds to end their turn, then they are stopped. The
+files they changed stay in their worktrees. When a member had to be stopped, its task says so: what it was in the middle of,
+such as a running command, is cut off.
+
+**Resume the Factory** goes on from the last saved step of each task.

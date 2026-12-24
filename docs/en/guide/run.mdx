@@ -99,7 +99,7 @@ The branch beside it, and the [Git windows and commands](/en/guide/software-fact
 
 Click the name of the configuration to see everything:
 
-- **Running**, or **Running and waiting**: the runs of every place, those of the chosen place first, with who started each. **Stop All of Yours** stops your own runs and leaves those of agents alone.
+- **Running**, or **Running and waiting**: the runs of every place, those of the chosen place first, with who started each. Click one to show it in the title bar: Rerun and Stop then act on that run, also when the same configuration runs twice in one place. **Stop All of Yours** stops your own runs and leaves those of agents alone. The notice says how many were stopped.
 - A start that waits for memory, the processor or the disk has **Start Now**, which goes past the limit this once, and **Do Not Start**. See [Limits](/en/guide/software-factory/limits#what-waits-at-a-limit).
 - **Start in CRT-733**: your configurations. The one you choose starts in the chosen place.
 - **Only in CRT-733**: what exists only for that task, such as its acceptance checks.
@@ -116,7 +116,7 @@ A run that an agent starts doesn't replace the configuration you selected. A lin
 
 Applications, Spring Boot and JUnit run with the classes of the worktree. Maven, Gradle and the other kinds of configuration work too. Debugging a program in a worktree opens the worktree's files, and each place gets only its own breakpoints.
 
-These are refused in a worktree, with the reason: Tomcat, **Debug** of a Java application with the Java language server, and a configuration that runs an external tool or **Build Artifacts** before launch. Run them in the project, or open the worktree as a project of its own. See [Known limits](/en/guide/software-factory/known-limits#run-and-build-in-a-worktree).
+These are refused in a worktree, with the reason: Tomcat, **Debug** of a Java application with the Java language server, a configuration that runs an external tool or **Build Artifacts** before launch, **Run with Coverage**, the profiler and run options of plugins. Run them in the project, or open the worktree as a project of its own. See [Known limits](/en/guide/software-factory/known-limits#run-and-build-in-a-worktree).
 
 ## Edit configurations
 
@@ -223,6 +223,8 @@ On macOS, web pages open in the **Browser** editor tab, with cookies and storage
 - Without a project window, while a dialog is open, and on Windows, Linux and the web, links open in your default browser.
 
 The right of the address row says what the page is doing. **Ready in 0.8 s** means that nothing the page asked for is still running; **live** that it also keeps a connection open or keeps asking the server. A page that still waits after 10 seconds names the request it waits for. Failed requests are counted, and a click shows them in the **Network** tool window. When the app of the page isn't running, **Start** runs its configuration and loads the page again.
+
+A page keeps its text, its place and its history while you work elsewhere. Up to 12 pages stay loaded. When you open more, the page you have not looked at the longest goes to sleep, and so does a page that macOS ends for its memory. Its tab stays, marked with a moon. When you open it, the page loads again with its history and says **Loaded again**; text you had typed in it is gone. OpenIDEA never closes a tab because there are too many.
 
 An agent that opens a page gets the same report. When you click or type in a tab it works in, the tab is marked **Yours**, and the agent leaves it alone until you hand it back (`⇧⌘↵`).
 

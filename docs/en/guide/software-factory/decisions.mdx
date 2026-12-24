@@ -96,7 +96,8 @@ holds each member and every check. It covers whatever a command starts, too. A m
 temporary folders and in the caches of build tools. It can't write in your checkout, another member's worktree or the
 factory's record, can't move your branches, and can't read your SSH, cloud and GitHub keys or browser data.
 
-**Choose Where the Factory Lives…** in Find Action says whether the sandbox is on, and if not, why. Know its limits:
+Before the start, the plan says whether the sandbox is on, and if not, why: click the fact **Left alone**. For a new project
+from an idea it stands in the review, under **Runs on**. Know its limits:
 
 - It doesn't close the network. A program can still send what it can read.
 - Projects with an Xcode project or a `Package.swift` run without it on macOS, because Swift's own build needs a sandbox
