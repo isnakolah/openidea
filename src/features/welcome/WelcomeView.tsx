@@ -13,6 +13,7 @@ import { stageLabel, useConnectDialog } from "@/features/remote-dev/model";
 import { Button, Icon, IconButton, isPopupOpen, Menu, ProgressBar, Spinner, T, type MenuItem } from "@/ui";
 import { useFactorySource, useSettingsPages } from "@/workbench/contributions";
 import { ErrorBoundary, Slot } from "@/workbench/ErrorBoundary";
+import type { EmbeddedPane } from "@/workbench/newProject/holders";
 import { CustomizePage } from "./CustomizePage";
 import { FrontPage } from "./FrontPage";
 import { runOffer } from "./offer";
@@ -203,6 +204,8 @@ function Projects({ dropping }: { dropping: boolean }) {
   const page = asked === "plugins" && !Plugins ? "projects" : asked;
   const narrow = useNarrow();
   const field = useRef<HTMLInputElement>(null);
+  /** The form on the right that what was typed goes into. */
+  const form = useRef<EmbeddedPane>(null);
   const none = loaded && projects.length === 0 && factories.length === 0;
   const list = useProjectList({
     projects,
@@ -210,7 +213,7 @@ function Projects({ dropping }: { dropping: boolean }) {
     // The one opened last, wherever its section puts it.
     start: projects[0] && `project:${projectKey(projects[0].path)}`,
     onOpen: (entry, override) => void openRecent(entry.m.project, override),
-    onOffer: runOffer,
+    onOffer: (offer) => (form.current ? form.current.submit() : runOffer(offer)),
   });
   const { current, query } = list;
   // Typing or moving in the list shows what it leads to again.
@@ -273,7 +276,7 @@ function Projects({ dropping }: { dropping: boolean }) {
           ) : current?.kind === "project" ? (
             <FrontPage key={current.key} entry={current} />
           ) : current?.kind === "offer" ? (
-            <OfferPane offer={current.offer} />
+            <OfferPane offer={current.offer} form={form} onDone={() => list.setQuery("")} />
           ) : (
             none && !query && <StartPane first />
           )}
@@ -293,7 +296,7 @@ export function WelcomeView() {
   const reopening = useSession((s) => s.reopening);
   // A remote project connecting with no dialog or list row to show it (a new window's).
   const connecting = useRemoteProgress((s) => s.location);
-  const connectDialog = useConnectDialog((s) => s.open || s.inWindow);
+  const connectDialog = useConnectDialog((s) => s.forms > 0 || s.inWindow);
   const listOpening = useRecent((s) => s.opening);
   const dropping = useFolderDrop();
 
