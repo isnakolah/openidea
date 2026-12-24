@@ -106,10 +106,7 @@ test("the environment menu offers files only with several of them, and drives Ru
   const gutterRun = listPanel.locator(".cm-openidea-gutter-http button[title=\"Run 'List orders'\"]");
   await gutterRun.click();
   const calls = (of: "execCalls" | "curlCalls") =>
-    page.evaluate(
-      (key) => (window as unknown as { __httpEnvTest: Record<string, unknown[]> }).__httpEnvTest[key],
-      of,
-    );
+    page.evaluate((key) => (window as unknown as { __httpEnvTest: Record<string, unknown[]> }).__httpEnvTest[key], of);
   const list = "/data/scratches/requests/orders/list.http";
   await expect.poll(() => calls("execCalls")).toEqual([{ path: list, env: "orders-local", envDir: null }]);
 

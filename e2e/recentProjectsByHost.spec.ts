@@ -174,6 +174,8 @@ test("keeps local and remote projects flat in all recent-project lists without r
   await assertNoVerticalOverlap();
   await recentDialog.getByRole("textbox", { name: "Search recent projects" }).fill("openidea_all");
   await assertNoVerticalOverlap();
+  // As in the project dropdown: the first Escape gives up the text.
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(recentDialog).toBeHidden();
 
