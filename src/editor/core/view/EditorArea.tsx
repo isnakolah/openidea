@@ -67,6 +67,8 @@ import {
 import { useDistractionFree } from "@/workbench/distractionFree";
 import { useFileColors } from "@/workbench/fileColors";
 import { EmptyEditor } from "@/workbench/EditorArea";
+import { ErrorBoundary } from "@/workbench/ErrorBoundary";
+import { pageFailure } from "@/workbench/PageFailure";
 import { EDITOR_AREA_SELECTOR, onFocusElement } from "@/workbench/focus";
 import {
   acquirePopup,
@@ -281,13 +283,16 @@ const PaneFrame = memo(function PaneFrame({
   registerFrame: (paneId: string, el: HTMLDivElement) => () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const pane = useTabs((s) => s.panes[paneId]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (el) return registerFrame(paneId, el);
   }, [paneId, registerFrame]);
   return (
     <div ref={ref} className={clsx(styles.paneFrame, single && styles.paneFrameSingle)} data-pane-frame={paneId}>
-      <PaneView paneId={paneId} />
+      <ErrorBoundary name="editor group" fallback={pageFailure} resetKey={pane}>
+        <PaneView paneId={paneId} />
+      </ErrorBoundary>
     </div>
   );
 });
@@ -791,7 +796,12 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
       trailing={trailing}
     />
   );
-  const actions = active && !hidden ? <EditorTabActions paneId={paneId} tab={active} /> : undefined;
+  const actions =
+    active && !hidden ? (
+      <ErrorBoundary name="tab actions" resetKey={active}>
+        <EditorTabActions paneId={paneId} tab={active} />
+      </ErrorBoundary>
+    ) : undefined;
 
   return (
     <section
@@ -830,7 +840,9 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
           {kept.map((tab) => (
             <EditorSurface key={tab.id} tab={tab} shown={tab === active} kept>
               {isTextInput(tab.input) ? (
-                <PaneContent paneId={paneId} tab={tab} tabsVisible={!hidden} />
+                <TabPage tab={tab}>
+                  <PaneContent paneId={paneId} tab={tab} tabsVisible={!hidden} />
+                </TabPage>
               ) : (
                 <TabContent tab={tab} />
               )}
@@ -839,7 +851,11 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
           {!active ? (
             <EmptyEditor />
           ) : (
-            !kept.includes(active) && <PaneContent paneId={paneId} tab={active} tabsVisible={!hidden} />
+            !kept.includes(active) && (
+              <TabPage key={active.id} tab={active}>
+                <PaneContent paneId={paneId} tab={active} tabsVisible={!hidden} />
+              </TabPage>
+            )
           )}
           {dropZone && <div className={clsx(styles.dropZone, styles[`drop-${dropZone}`])} aria-hidden="true" />}
         </div>
@@ -860,7 +876,9 @@ function GroupPanels({ paneId, tabId }: { paneId: string; tabId: string | null }
     <div className={styles.groupPanels} hidden={!tabId}>
       {[...panels.values()].map((p) => (
         <div key={p.id} className={styles.groupPanel} style={{ width: p.width }}>
-          <p.component paneId={paneId} tabId={tabId} />
+          <ErrorBoundary name={`editor panel ${p.id}`} resetKey={tabId}>
+            <p.component paneId={paneId} tabId={tabId} />
+          </ErrorBoundary>
         </div>
       ))}
     </div>
@@ -962,8 +980,25 @@ const PaneContent = memo(function PaneContent({
   );
 });
 
+/** A page that cannot be drawn says so in its own tab; the tab row and the other tabs go on. */
+function TabPage({ tab, children }: { tab: Tab; children: ReactNode }) {
+  return (
+    <ErrorBoundary name={`editor tab ${tab.input.kind}`} fallback={pageFailure} resetKey={tab.input}>
+      {children}
+    </ErrorBoundary>
+  );
+}
+
 /** What a tab that is not a text editor shows; a place's tab, with what it showed before kept behind it. */
 function TabContent({ tab }: { tab: Tab }) {
+  return (
+    <TabPage tab={tab}>
+      <TabViews tab={tab} />
+    </TabPage>
+  );
+}
+
+function TabViews({ tab }: { tab: Tab }) {
   const place = useEditorPlaces((s) => s.places.find((p) => p.takes(tab.input)));
   if (!place) return <KindEditor input={tab.input} />;
   const Frame = place.frame;
@@ -1066,7 +1101,11 @@ const KindEditor = memo(function KindEditor({ input }: { input: EditorInput }) {
   const kind = kinds.get(input.kind);
   if (!kind) return <EmptyState icon="file" title={tx`No editor for “${input.kind}”`} />;
   const Component = kind.component;
-  return <Component input={input} />;
+  return (
+    <ErrorBoundary name={`editor ${input.kind}`} fallback={pageFailure} resetKey={input}>
+      <Component input={input} />
+    </ErrorBoundary>
+  );
 });
 
 /** Actions at the right end of the tab row (IDEA: split, tab actions ⋮). */

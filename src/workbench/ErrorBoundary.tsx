@@ -1,4 +1,5 @@
-import { Component, type ComponentType, type ReactNode } from "react";
+import { Component, type ComponentType, type ErrorInfo, type ReactNode } from "react";
+import { logError } from "@/platform/errorLog";
 
 interface Props {
   /** Shown in logs to identify the failing contribution. */
@@ -6,6 +7,8 @@ interface Props {
   children: ReactNode;
   /** A function gets the error and `retry`, which renders the children again. */
   fallback?: ReactNode | ((error: Error, retry: () => void) => ReactNode);
+  /** What the children are made from: with another one they are tried again. */
+  resetKey?: unknown;
 }
 
 /** Isolates contributed UI so one failing feature can't take down the shell. */
@@ -16,8 +19,14 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
     return { error };
   }
 
-  componentDidCatch(error: Error) {
-    console.error(`[workbench] ${this.props.name} crashed`, error);
+  componentDidCatch(error: Error, { componentStack }: ErrorInfo) {
+    // In the log file too: nobody has the console open when it happens.
+    logError(`[workbench] ${this.props.name} crashed`, error);
+    if (componentStack) console.error(`[workbench] ${this.props.name}: in${componentStack}`);
+  }
+
+  componentDidUpdate(before: Props) {
+    if (this.state.error && before.resetKey !== this.props.resetKey) this.retry();
   }
 
   retry = () => this.setState({ error: null });
