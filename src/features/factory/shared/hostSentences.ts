@@ -1256,6 +1256,7 @@ export const SENTENCES: readonly Rule[] = [
   "{file} is too large to keep a copy of. The factory discards nothing without a copy.",
   "{file} is too large to be moved to another task.",
   "The factory can't tell now whether you changed {file} yourself, so it is not discarded. It can again once an agent has finished a turn in this task's folder.",
+  "The factory can't tell any more whether you changed {file} yourself, so it is not discarded: its list of your edits was damaged.",
   "The message of a commit got a secret while it was committed. Nothing was committed.",
   "The message of a commit got a secret while it was committed.",
   ["factory.host.gotSecretOnly", "{file} got a secret while it was committed."],
