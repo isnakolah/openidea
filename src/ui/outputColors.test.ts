@@ -7,16 +7,16 @@ const kinds = (text: string) =>
 describe("classifyOutputLine", () => {
   it("colours the psql failure from the design", () => {
     const line =
-      'psql: error: connection to server at "psql-certmngr-nonprod-eus2-001.postgres.database.azure.com" (10.112.24.11), port 5432 failed: FATAL:  password authentication failed for user "dnakolah@ra.org"';
+      'psql: error: connection to server at "psql-orders-nonprod-001.example.test" (192.0.2.11), port 5432 failed: FATAL:  password authentication failed for user "ida.holm@example.test"';
     expect(kinds(line)).toEqual([
       ["psql: error:", "errorLabel"],
-      ['"psql-certmngr-nonprod-eus2-001.postgres.database.azure.com"', "host"],
-      ["10.112.24.11", "host"],
+      ['"psql-orders-nonprod-001.example.test"', "host"],
+      ["192.0.2.11", "host"],
       ["5432", "number"],
       ["failed:", "errorLabel"],
       ["FATAL:", "errorLabel"],
       ["failed", "error"],
-      ['"dnakolah@ra.org"', "string"],
+      ['"ida.holm@example.test"', "string"],
     ]);
   });
 
