@@ -90,13 +90,15 @@ export function lineOf(found: FoundTask): string {
 }
 
 const CATEGORIES: Partial<Record<TaskState, string>> = { planned: "new", done: "done" };
+/** The category Jira gives to what is under way. */
+const UNDER_WAY = "indeterminate";
 
 function mirrorOf(found: FoundTask, key: string): Mirror {
   return {
     kind: isOthers(found) ? "following" : "assigned",
     key,
     status: found.status ?? "",
-    category: CATEGORIES[found.column ?? "planned"] ?? "indeterminate",
+    category: CATEGORIES[found.column ?? "planned"] ?? UNDER_WAY,
     issueType: null,
     assignee: found.assignee ?? null,
     updated: null,

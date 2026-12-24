@@ -11,7 +11,9 @@ import { BOARD, openTab } from "../../board/tabs";
 import { talkId } from "../../place/context";
 import { worded } from "../../shared/hostWords";
 import { Say } from "../../shared/Message";
-import { refsOf, spansOf, type Span } from "../../shared/message-blocks";
+import { spansOf } from "../../shared/message-blocks";
+import { refsOf, type Span } from "../../shared/refs";
+import { withoutName } from "../../shared/names";
 import { inLine } from "../../shared/ui";
 import { capital } from "../page/names";
 import { lookAtProject, useSetup } from "../store";
@@ -64,7 +66,7 @@ function Words({ text, cards }: { text: string; cards: Named }) {
         const name = span.type === "task" ? `#${span.text}` : span.text;
         const card = cards.get(name.toUpperCase());
         return card ? (
-          <CardLink id={card.id} title={card.title}>
+          <CardLink id={card.id} title={withoutName(name, card.title) || card.title}>
             {name}
           </CardLink>
         ) : (

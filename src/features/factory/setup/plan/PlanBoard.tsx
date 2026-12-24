@@ -21,7 +21,7 @@ import {
 } from "../../board/model";
 import { useNow } from "../../shared/format";
 import { stateWord } from "../../shared/ui";
-import { isUnaccepted, setupPhase, teamCards, useSetup } from "../store";
+import { isUnaccepted, teamCards, useSetup } from "../store";
 import { handToTeam, review } from "./corrections";
 import { isOthers, planCards, type CardMark } from "./foundCard";
 import { planMenu, planMenuTitle } from "./planMenus";
@@ -223,9 +223,8 @@ export function PlanBoard({ setup }: { setup: Setup }) {
     if (state !== "planned" || !changeable) return null;
     return (
       <p className={boardStyles.say}>
-        {setupPhase({ setup }) === "question" || cards.length === finished.length
-          ? tx("Nothing is planned. Tell the Lead what should come first.")
-          : tx("Hand a card to the team to start.")}
+        {/* What to do about it stands beside Start. */}
+        {tx("Nothing is planned.")}
       </p>
     );
   };

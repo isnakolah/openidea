@@ -3,24 +3,16 @@ import clsx from "clsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { t, tx, useTx } from "@/platform/i18n";
-import {
-  call,
-  commands,
-  IpcError,
-  isCancelled,
-  nextRequestId,
-  type FirstCommitFile,
-  type RequestId,
-  type SetupLook,
-} from "@/platform/ipc";
-import { Button, Icon, Kbd, ProgressBar } from "@/ui";
-import { FilePickDialog, type PickedFiles } from "@/ui/FilePickDialog";
+import { call, commands, IpcError, isCancelled, nextRequestId, type RequestId, type SetupLook } from "@/platform/ipc";
+import { Button, Icon, Kbd, ProgressBar, showContextMenu } from "@/ui";
+import type { PickedFiles } from "@/ui/FilePickDialog";
+import { breathing } from "@/ui/motion";
 import { maybeEditorService, usePaneShown } from "@/workbench/contributions";
 import { BOARD } from "../../board/tabs";
-import { factoryClient } from "../../client";
 import { worded } from "../../shared/hostWords";
-import { lookAtProject, makeRepository, useSetup } from "../store";
+import { lookAtProject, useSetup } from "../store";
 import { putAway, useAsked } from "./begun";
+import { gitLabel, gitSaid, saidBy, useFirstCommit } from "./firstCommit";
 import { joined, useProjectName } from "./names";
 import { readOn } from "./reading";
 import styles from "./page.module.css";
@@ -30,8 +22,6 @@ type Step = "repository" | "commit" | "install" | "read";
 
 /** The agent the factory works with, as `agentCliInstall` knows it. */
 const PROVIDER = "claude";
-/** The host's reason for a folder that can't be part of this repository. */
-const OWN_REPOSITORY = "A repository of its own";
 const AGENTS_PAGE = "agents.list";
 const TRACKER_PAGES: Readonly<Record<string, string>> = {
   Jira: "vcs.jira",
@@ -48,9 +38,9 @@ function stepOf(look: SetupLook | null): Step {
 function labelOf(step: Step, look: SetupLook | null): string {
   switch (step) {
     case "repository":
-      return tx("Create a Repository and Continue");
+      return gitLabel("noRepository");
     case "commit":
-      return tx("Make the First Commit and Continue");
+      return gitLabel("noCommit");
     case "install":
       return tx`Install ${look?.agent ?? ""} and Continue`;
     case "read":
@@ -63,7 +53,7 @@ interface Row {
   icon: "check" | "warning" | "window";
   text: string;
   more?: string;
-  act?: { label: string; run: () => void };
+  act?: { label: string; run: (from: HTMLElement) => void };
 }
 
 function stackLine({ stacks, branches }: SetupLook): string | null {
@@ -74,25 +64,14 @@ function stackLine({ stacks, branches }: SetupLook): string | null {
 
 function rowsOf(look: SetupLook, picked: PickedFiles | null, choose: () => void): Row[] {
   const rows: Row[] = [];
-  const { git, agent, agentInstalled, agentInstall, host, trackers, leftOut } = look;
-  if (git !== "ready") {
-    const count = picked?.files.length ?? look.firstCommitFiles;
-    const without = picked ? [] : leftOut;
+  const { git, agent, agentInstalled, agentInstall, host, trackers } = look;
+  if (git !== "ready")
     rows.push({
       id: "git",
       icon: "warning",
-      text: git === "noRepository" ? tx("Not in Git") : tx("Nothing is committed yet"),
-      more: [
-        git === "noRepository"
-          ? tx("The team works in copies, which need a repository.")
-          : tx("The team works in copies, which start from a commit."),
-        without.length
-          ? t("factory.setup.firstCommitWithout", { count, left: joined(without) })
-          : t("factory.setup.firstCommit", { count }),
-      ].join(" "),
+      ...gitSaid(git, look, picked),
       act: { label: tx("Choose Files…"), run: choose },
     });
-  }
   if (agent && !agentInstalled)
     rows.push({
       id: "agent",
@@ -116,7 +95,6 @@ function rowsOf(look: SetupLook, picked: PickedFiles | null, choose: () => void)
   if (stack) rows.push({ id: "stack", icon: "check", text: stack });
   if (trackers.length) {
     const names = joined(trackers);
-    const page = trackers.length === 1 ? TRACKER_PAGES[trackers[0]!] : undefined;
     rows.push(
       look.trackersSignedIn
         ? { id: "trackers", icon: "check", text: tx`${names}, signed in` }
@@ -125,12 +103,23 @@ function rowsOf(look: SetupLook, picked: PickedFiles | null, choose: () => void)
             icon: "warning",
             text: tx`${names}, not signed in`,
             more: tx("Without it the plan has no tickets. You can sign in later."),
-            act: page ? { label: tx("Sign In…"), run: () => void executeAction("file.settings", page) } : undefined,
+            act: { label: tx("Sign In…"), run: (from) => signIn(trackers, from) },
           },
     );
   }
   if (agent && agentInstalled) rows.push({ id: "agent", icon: "check", text: tx`${agent} is installed` });
   return rows;
+}
+
+/** The Settings page of the tracker; which one is asked first where the project names several. */
+function signIn(trackers: readonly string[], from: HTMLElement): void {
+  const pages = trackers.flatMap((name) => {
+    const page = TRACKER_PAGES[name];
+    return page ? [{ label: name, verbatim: true, run: () => void executeAction("file.settings", page) }] : [];
+  });
+  if (pages.length < 2) return pages[0]?.run();
+  const { left, bottom } = from.getBoundingClientRect();
+  showContextMenu({ x: left, y: bottom }, pages, { owner: from, title: "Sign In" });
 }
 
 /** Installs the agent; the words of what went wrong, `null` when it is there. */
@@ -145,7 +134,7 @@ async function install(look: SetupLook, request: RequestId): Promise<string | nu
     if (isCancelled(e)) return "";
     if (e instanceof IpcError && e.kind === "alreadyExists")
       return tx("An installation for this agent is already running.");
-    return e instanceof Error ? worded(e.message) : String(e);
+    return saidBy(e);
   }
 }
 
@@ -166,8 +155,7 @@ export function StartPage({ external = false }: { external?: boolean }) {
   const [installing, setInstalling] = useState<RequestId | null>(null);
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [picked, setPicked] = useState<PickedFiles | null>(null);
-  const [files, setFiles] = useState<FirstCommitFile[] | null>(null);
+  const { picked, choose, make, dialog } = useFirstCommit(setProblem);
   const main = useRef<HTMLButtonElement>(null);
   const looking = useRef<Promise<SetupLook | null>>(Promise.resolve(null));
   const running = useRef<RequestId | null>(null);
@@ -206,12 +194,6 @@ export function StartPage({ external = false }: { external?: boolean }) {
     return () => cancelAnimationFrame(later);
   }, [asked, shown, step]);
 
-  const firstCommit = async (): Promise<PickedFiles> => {
-    if (picked) return picked;
-    const all = await factoryClient().setupFirstCommit();
-    return { files: all.filter((f) => f.wanted).map((f) => f.path), message: "Initial commit" };
-  };
-
   const go = async () => {
     if (external || busy || working) return;
     setWorking(true);
@@ -223,8 +205,7 @@ export function StartPage({ external = false }: { external?: boolean }) {
       if (todo !== step) return;
       let next = now;
       if (todo === "repository" || todo === "commit") {
-        const { files: chosen, message } = await firstCommit();
-        if (!(await makeRepository(chosen, message))) return;
+        if (!(await make())) return;
         next = await lookAgain();
       }
       const then = stepOf(next);
@@ -244,23 +225,14 @@ export function StartPage({ external = false }: { external?: boolean }) {
       }
       await readOn();
     } catch (e) {
-      setProblem(e instanceof Error ? worded(e.message) : String(e));
+      setProblem(saidBy(e));
     } finally {
       setWorking(false);
     }
   };
 
-  const choose = async () => {
-    setProblem(null);
-    try {
-      setFiles(await factoryClient().setupFirstCommit());
-    } catch (e) {
-      setProblem(e instanceof Error ? worded(e.message) : String(e));
-    }
-  };
-
   const said = problem ?? (refused && worded(refused));
-  const rows = look && !external ? rowsOf(look, picked, () => void choose()) : [];
+  const rows = look && !external ? rowsOf(look, picked, choose) : [];
   return (
     <section aria-label={tx`Make ${project} a factory`} className={styles.start}>
       <div className={styles.above} />
@@ -306,9 +278,9 @@ export function StartPage({ external = false }: { external?: boolean }) {
         )}
         {!external && !look && !looked && (
           <div className={styles.looking} aria-hidden="true">
-            <i className={clsx(styles.wait, styles.long)} />
-            <i className={clsx(styles.wait, styles.middle)} />
-            <i className={clsx(styles.wait, styles.short)} />
+            <i className={clsx(styles.wait, styles.long, breathing)} />
+            <i className={clsx(styles.wait, styles.middle, breathing)} />
+            <i className={clsx(styles.wait, styles.short, breathing)} />
           </div>
         )}
         {rows.length > 0 && (
@@ -321,7 +293,7 @@ export function StartPage({ external = false }: { external?: boolean }) {
                   {row.more && <small>{row.more}</small>}
                 </span>
                 {row.act && (
-                  <button type="button" className={styles.link} onClick={row.act.run}>
+                  <button type="button" className={styles.link} onClick={(e) => row.act!.run(e.currentTarget)}>
                     {row.act.label}
                   </button>
                 )}
@@ -330,24 +302,7 @@ export function StartPage({ external = false }: { external?: boolean }) {
           </ul>
         )}
       </div>
-      {files && (
-        <FilePickDialog
-          title="First commit"
-          confirm="Use These Files"
-          before={picked}
-          files={files.map((f) => ({
-            path: f.path,
-            label: f.folder && !f.path.endsWith("/") ? `${f.path}/` : f.path,
-            note: f.why && worded(f.why),
-            wanted: f.wanted,
-            fixed: f.why === OWN_REPOSITORY,
-          }))}
-          onDone={(chosen) => {
-            setFiles(null);
-            if (chosen) setPicked(chosen);
-          }}
-        />
-      )}
+      {dialog}
     </section>
   );
 }

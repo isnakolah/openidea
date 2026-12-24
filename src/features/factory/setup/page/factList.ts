@@ -175,7 +175,7 @@ function said(id: FactId, setup: Setup, look: SetupLook | null): Said {
     case "only":
       return { value: delegation.protected.length || files ? onlySaid(delegation) : null };
     case "limits":
-      return { value: limitsSaid(limits), meta: host.kind === "server" ? tx`on ${host.name}` : undefined };
+      return { value: limitsSaid(limits), meta: host.kind === "server" ? tx`on the server ${host.name}` : undefined };
     case "follow":
       return { value: followSaid(facts?.follows ?? [], files) };
     case "tickets":

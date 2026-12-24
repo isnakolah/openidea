@@ -118,10 +118,29 @@ async function request<T>(run: () => Promise<T>): Promise<T | null> {
   }
 }
 
-/** Starts reading, or continues from what an earlier reading kept. */
-export async function startSetup(start: SetupStart): Promise<Setup | null> {
+/** The start that is on its way: the host first waits for a reading that is just being stopped. */
+let starting: { root: string | undefined; asked: Promise<Setup | null> } | null = null;
+
+/** Starts reading, or continues from what an earlier reading kept. One start at a time. */
+export function startSetup(start: SetupStart): Promise<Setup | null> {
+  const root = useProject.getState().project?.root;
+  if (starting?.root === root && starting) return starting.asked;
+  const mine = { root, asked: beginReading(start, root) };
+  starting = mine;
+  void mine.asked.finally(() => {
+    if (starting === mine) starting = null;
+  });
+  return mine.asked;
+}
+
+async function beginReading(start: SetupStart, root: string | undefined): Promise<Setup | null> {
   turn++;
   const setup = await request(() => factoryClient().setupStart(start));
+  if (useProject.getState().project?.root !== root) {
+    // Another project is open by now: neither the plan nor a refusal is about it.
+    useSetup.setState({ error: null });
+    return null;
+  }
   if (setup) {
     show(setup);
     useSetup.setState({ stopped: false });
@@ -239,6 +258,12 @@ export async function makeRepository(files: string[], text: string): Promise<boo
 
 /** Read or being read, and nothing was started from it. */
 export const isUnaccepted = (setup: Setup | null | undefined): setup is Setup => !!setup && setup.acceptedMs == null;
+
+/** The workflow file, where the start notes the Jira site of a project that has tickets and names none. */
+const WORKFLOW = ".openidea/workflow.toml";
+
+/** Whether starting writes the Jira site beside the factory's own folder. */
+export const addsSite = ({ files }: Setup): boolean => files.some((f) => f.path === WORKFLOW);
 
 /** The cards the team starts with, in the Lead's order. */
 export const teamCards = (setup: Setup): FoundTask[] =>

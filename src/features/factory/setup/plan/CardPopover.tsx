@@ -3,9 +3,10 @@ import { useTx } from "@/platform/i18n";
 import type { EvidenceKind, FoundEvidence, FoundTask, Setup } from "@/platform/ipc";
 import type { IconName } from "@/ui";
 import { worded } from "../../shared/hostWords";
+import { titleBeside } from "../../shared/names";
 import { isUnaccepted } from "../store";
 import { handToTeam, leaveAlone, notPart, review, sentence, takeOff } from "./corrections";
-import { isFinished, isOthers, isTeams, lineOf } from "./foundCard";
+import { foundCard, isFinished, isOthers, isTeams, lineOf } from "./foundCard";
 import { PlanPopover, type PlanAct, type PlanRow } from "./PlanPopover";
 
 const ICONS: Record<EvidenceKind, IconName> = {
@@ -74,7 +75,8 @@ export function CardPopover({ setup, card, anchor, onClose }: CardPopoverProps) 
   if (isUnaccepted(setup)) acts.push({ label: "Take Off the Board", plain: true, run: and(() => takeOff(found)) });
   return (
     <PlanPopover
-      title={found.title}
+      // As on the card, which has its name beside it.
+      title={titleBeside(foundCard(found))}
       anchor={anchor}
       beside
       say={say}

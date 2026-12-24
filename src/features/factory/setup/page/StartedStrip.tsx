@@ -115,7 +115,6 @@ function Strip({ factory, startedMs }: { factory: FactorySnapshot; startedMs: nu
           <span role="status" className={styles.sub} {...tooltipAttrs(say, undefined, true)}>
             {say}
           </span>
-          <span className={styles.grow} />
           {accepted && (
             <Button
               ref={found}
@@ -136,6 +135,7 @@ function Strip({ factory, startedMs }: { factory: FactorySnapshot; startedMs: nu
             aria-description={reason}
             className={possible ? undefined : styles.off}
             onClick={() => possible && setAsking(true)}
+            data-tooltip-focus=""
             {...tooltipAttrs(reason, undefined, true)}
           >
             Undo the Start…

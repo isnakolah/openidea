@@ -1,7 +1,7 @@
 import { executeAction, registerActions } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
-import { BOARD, openTab as openPage } from "../board/tabs";
+import { BOARD } from "../board/tabs";
 import { taskName } from "../shared/names";
 import {
   maybeEditorService,
@@ -12,7 +12,6 @@ import {
 } from "@/workbench/contributions";
 import { provideWelcomeBand } from "@/workbench/Welcome";
 import { useFactory } from "../store";
-import { HostChoiceOverlay, useHostChoice } from "./HostChoice";
 import { NewFactoryOverlay } from "./NewFactory";
 import { continueWish, showNewProject } from "./newProject";
 import { SetupStatus } from "./SetupStatus";
@@ -27,11 +26,9 @@ import { WelcomeFactories } from "./WelcomeFactories";
 const READY = "factory.setup.ready";
 
 /** A project made from an idea has a review of its own; an existing one is set up on the Work tab. */
-const openTab = () => {
+const hasReview = () => {
   const { setup } = useSetup.getState();
-  return isUnaccepted(setup) && setup.idea !== null
-    ? maybeEditorService()?.openInput(SETUP_TAB, { preview: false })
-    : openPage(BOARD);
+  return isUnaccepted(setup) && setup.idea !== null;
 };
 
 /** The task asked for, else the first card held for want of a runner. */
@@ -58,7 +55,6 @@ export function activateSetup(): () => void {
       icon: () => "warning",
     }),
     registerOverlay({ id: "factory.setup.new", component: NewFactoryOverlay }),
-    registerOverlay({ id: "factory.setup.host", component: HostChoiceOverlay }),
     registerStatusItem({ id: "factory.setup", align: "left", priority: 60, component: SetupStatus }),
     provideWelcomeBand(WelcomeFactories),
     registerActions([
@@ -73,19 +69,12 @@ export function activateSetup(): () => void {
       },
       {
         id: "factory.setup.open",
-        title: "Open the Factory Review",
+        title: "Open the Review",
+        description: "The review of the project you described, before its team starts",
         category: "Software Factory",
         when: "projectOpen",
-        enabled: () => isUnaccepted(useSetup.getState().setup),
-        run: async () => void (await openTab()),
-      },
-      {
-        id: "factory.setup.host",
-        title: "Choose Where the Factory Lives…",
-        category: "Software Factory",
-        when: "projectOpen",
-        enabled: () => isUnaccepted(useSetup.getState().setup),
-        run: () => useHostChoice.setState({ open: true }),
+        enabled: hasReview,
+        run: async () => void (await maybeEditorService()?.openInput(SETUP_TAB, { preview: false })),
       },
       {
         id: "factory.setup.runner",
@@ -111,7 +100,7 @@ export function activateSetup(): () => void {
           await maybeEditorService()?.closeInput?.(SETUP_TAB.key);
           notifications().notify({
             level: "info",
-            title: "The review is saved",
+            title: "The review is saved.",
             body: "Nothing was started. Open it again from the status bar.",
             key: READY,
             system: false,
@@ -144,7 +133,7 @@ export function activateSetup(): () => void {
         level: "info",
         title: "The factory's plan is ready.",
         key: READY,
-        actions: [{ label: "Open the Board", run: () => void executeAction("factory.setup.open") }],
+        actions: [{ label: "Open the Board", run: () => void executeAction("factory.board.open") }],
       });
     }),
   ];

@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { tx, useTx } from "@/platform/i18n";
 import type { Setup } from "@/platform/ipc";
 import { Icon, Menu, tooltipAttrs, type MenuItem } from "@/ui";
-import { mo } from "@/ui/motion";
+import { breathing, mo } from "@/ui/motion";
 import { change } from "../Review";
 import { editSetup, useSetup } from "../store";
 import {
@@ -75,7 +75,7 @@ function Value({ fact, still }: { fact: Fact; still: boolean }) {
         <span className={clsx(styles.meta, fact.mark === "wrong" && styles.wrong)}>
           {fact.mark === "ok" && <Icon name="check" size={12} className={styles.ok} />}
           {fact.mark === "wrong" && <Icon name="warning" size={12} />}
-          {fact.mark === "busy" && <i aria-hidden="true" className={clsx(styles.dot, still && styles.still)} />}
+          {fact.mark === "busy" && <i aria-hidden="true" className={clsx(styles.dot, !still && breathing)} />}
           <span>{fact.meta}</span>
         </span>
       )}
@@ -122,7 +122,7 @@ export function Facts({ setup, readOnly = false }: { setup: Setup; readOnly?: bo
       <>
         <span className={styles.name}>{fact.name}</span>
         {fact.value === null ? (
-          <i aria-hidden="true" className={clsx(styles.wait, WAITS[at % WAITS.length], still && styles.still)} />
+          <i aria-hidden="true" className={clsx(styles.wait, WAITS[at % WAITS.length], !still && breathing)} />
         ) : (
           <Value fact={fact} still={still} />
         )}
@@ -130,13 +130,7 @@ export function Facts({ setup, readOnly = false }: { setup: Setup; readOnly?: bo
     );
     if (readOnly)
       return (
-        <div
-          key={fact.id}
-          role="listitem"
-          aria-label={fact.say}
-          className={styles.fact}
-          {...tooltipAttrs(fact.say, undefined, true)}
-        >
+        <div key={fact.id} role="listitem" aria-label={fact.say} className={clsx(styles.fact, styles.whole)}>
           {inside}
         </div>
       );
@@ -151,6 +145,7 @@ export function Facts({ setup, readOnly = false }: { setup: Setup; readOnly?: bo
         aria-haspopup={isMenu(fact.id) ? "menu" : "dialog"}
         aria-expanded={isMenu(fact.id) ? menu?.fact === fact.id : shown === fact.id}
         onClick={(e) => press(fact, e.currentTarget)}
+        data-tooltip-focus=""
         {...tooltipAttrs(fact.say, undefined, true)}
       >
         {inside}
