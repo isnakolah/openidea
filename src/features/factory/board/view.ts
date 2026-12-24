@@ -1,6 +1,7 @@
 /** How the board was left, per project: coming back to Work shows it the same way. */
 import { create } from "zustand";
 import type { TaskState } from "@/platform/ipc";
+import type { EditorInput } from "@/workbench/contributions";
 import { sectionOf, type SectionId } from "../manage/sections";
 import { NO_FILTER, type BoardFilter } from "./model";
 import type { WorkView } from "./workViews";
@@ -22,6 +23,8 @@ export interface BoardView {
   allEarlier: boolean;
   /** The page about the last restart stands in place of the board. */
   resume: boolean;
+  /** By view: the page of it that was open when the person left, in place of the view itself. */
+  pages: Partial<Record<WorkView, EditorInput>>;
 }
 
 const FRESH: BoardView = {
@@ -34,6 +37,7 @@ const FRESH: BoardView = {
   adding: false,
   allEarlier: false,
   resume: false,
+  pages: {},
 };
 
 /** What is remembered over restarts; the rest lasts as long as the window. */
@@ -78,6 +82,12 @@ export function setView(project: string, change: Partial<BoardView>): void {
   } catch {
     // Without storage it lasts as long as the window.
   }
+}
+
+/** `view` was last seen on `page`, or as itself. */
+export function keepPage(project: string, view: WorkView, page: EditorInput | null): void {
+  const { [view]: kept, ...others } = viewOf(project).pages;
+  if (kept?.key !== page?.key) setView(project, { pages: page ? { ...others, [view]: page } : others });
 }
 
 export const setFilter = (project: string, change: Partial<BoardFilter>) =>

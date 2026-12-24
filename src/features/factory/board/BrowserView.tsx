@@ -61,7 +61,7 @@ const roleWord = (member: Member, kind: FactoryKind, tx: Tx) =>
 function titleOf(shown: Shown, factory: FactorySnapshot, tx: Tx) {
   if (shown === "merged") return tx("Main checkout");
   const card = [...factory.cards, ...factory.setAside].find((c) => c.id === shown);
-  return card ? taskTitle(card, factory) : taskName(shown, factory);
+  return card ? taskTitle(card) : taskName(shown, factory);
 }
 
 const startLabel = (shown: Shown, tx: Tx) => {
@@ -69,6 +69,16 @@ const startLabel = (shown: Shown, tx: Tx) => {
   const id = taskName(shown);
   return tx`Start the Result of ${id}`;
 };
+
+function keepPage(shown: Shown, url: string | null, page: string) {
+  useBrowserView.setState((s) => {
+    const last = s.kept.get(shown);
+    return last?.page === page && last.url === url ? s : { kept: new Map(s.kept).set(shown, { url, page }) };
+  });
+}
+
+const pagesOfOthers = (shown: Shown): string[] =>
+  [...useBrowserView.getState().kept].filter(([of]) => of !== shown).map(([, { page }]) => page);
 
 export function BrowserView() {
   const factory = useFactory((s) => s.factory);
@@ -127,12 +137,22 @@ function Watching({ factory }: { factory: FactorySnapshot }) {
   const address = page?.address ?? (now.shown === null ? now.home : now.url)?.replace(/^https?:\/\//, "") ?? "";
   useSaySeen("work:browser", address ? tx`Browser, ${address}` : null);
 
-  // A result nobody drives gets a page of its own in the browser.
-  const { url } = now;
-  const wanting = shown && !now.page && url !== null;
+  // A result nobody drives gets a page of its own in the browser, never the page of another result.
+  const { url, page: pageKey, shown: result } = now;
+  const wanting = shown && !pageKey && url !== null;
   useEffect(() => {
-    if (wanting && url && pages) useBrowserView.setState({ opened: { url, page: pages.open(url) } });
-  }, [wanting, url, pages]);
+    if (wanting && url && pages && result !== null) keepPage(result, url, pages.open(url, pagesOfOthers(result)));
+  }, [wanting, url, pages, result]);
+  // It stays the result's page when whoever drove it is done.
+  useEffect(() => {
+    if (pageKey && result !== null) keepPage(result, url, pageKey);
+  }, [pageKey, url, result]);
+
+  // Who clicks into a page has chosen it: another task that starts running does not take its place.
+  const used = shown && !!page?.focused;
+  useEffect(() => {
+    if (used && result !== null) choose(result);
+  }, [used, result]);
 
   const started = view.starting !== null && now.running.includes(view.starting);
   useEffect(() => {
@@ -311,13 +331,22 @@ function Address({
   pages: BrowserPagesService | null;
 }) {
   const tx = useTx();
-  /** What is being typed; the page's own address otherwise. */
-  const [draft, setDraft] = useState<string | null>(null);
+  const typed = useBrowserView((s) => (page === null ? undefined : s.drafts.get(page)));
+  const [writing, setWriting] = useState(false);
+  // What was typed stays when the person goes elsewhere; once the page has moved on it no longer applies.
+  const draft = typed && (writing || typed.at === address) ? typed.text : null;
+  const setDraft = (text: string | null) =>
+    useBrowserView.setState((s) => {
+      if (page === null || (text === null && !s.drafts.has(page))) return s;
+      const drafts = new Map(s.drafts);
+      if (text === null) drafts.delete(page);
+      else drafts.set(page, { text, at: address });
+      return { drafts };
+    });
   const [wrong, setWrong] = useState(false);
   const [of, setOf] = useState(page);
   if (of !== page) {
     setOf(page);
-    setDraft(null);
     setWrong(false);
   }
   const go = (e: FormEvent) => {
@@ -341,10 +370,14 @@ function Address({
           setDraft(e.target.value);
           setWrong(false);
         }}
-        onFocus={(e) => e.target.select()}
+        onFocus={(e) => {
+          setWriting(true);
+          e.target.select();
+        }}
         onBlur={() => {
-          setDraft(null);
+          setWriting(false);
           setWrong(false);
+          if (draft !== null) setDraft(draft.trim() && draft !== address ? draft : null);
         }}
         onKeyDown={(e) => {
           if (e.key !== "Escape" || draft === null) return;

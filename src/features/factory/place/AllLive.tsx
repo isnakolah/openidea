@@ -34,7 +34,7 @@ function LiveTile({ card, factory }: { card: TaskCard; factory: FactorySnapshot 
     >
       <header>
         {!asks && session ? <Spinner size={12} /> : <Icon name={asks ? "warning" : "hourglass"} size={14} />}
-        <b>{taskTitle(card, factory)}</b>
+        <b>{taskTitle(card)}</b>
       </header>
       <span className={styles.body}>
         {asks ? (

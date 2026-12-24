@@ -5,6 +5,7 @@ import type { FactorySnapshot } from "@/platform/ipc";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
+import { useRemote } from "@/platform/remote";
 import { BarButton, Icon, tooltipAttrs } from "@/ui";
 import { maybeEditorService, useProjectViewLead } from "@/workbench/contributions";
 import { clock } from "../shared/format";
@@ -18,20 +19,23 @@ import styles from "./status.module.css";
 const activeKind = () => maybeEditorService()?.activeInput?.()?.kind ?? null;
 const onActiveTab = (listener: () => void) => maybeEditorService()?.onActiveInputChange?.(listener) ?? (() => {});
 
-/** Where what is shown lives, when that is no file: the project, or the task's own worktree. */
+/** Where what is shown lives, when that is no file: "shop-server › orders", or the task's own worktree. */
 export function FactoryCrumbs() {
   const tx = useTx();
   const kind = useSyncExternalStore(onActiveTab, activeKind);
   const project = useProject((s) => s.project);
   const position = useProject((s) => s.settings?.appearance?.navigationBar);
-  const there = useFactory((s) => !!s.factory);
+  // Before the start only the connection knows the machine.
+  const connected = useRemote((s) => s.session?.host ?? s.lost);
+  const machine = useFactory((s) => (s.factory?.host.kind === "server" ? s.factory.host.name : null)) ?? connected;
   const workspace = useFactory((s) => (s.openTask === null ? undefined : s.details.get(s.openTask)?.workspace));
   // The navigation bar follows the project tree while the person is in it, and says the place then.
   const inTree = useProjectViewLead((s) => s.lead !== null);
-  if (!project || !there || inTree || (kind !== BOARD && kind !== TASK_KIND)) return null;
+  if (!project || inTree || (kind !== BOARD && kind !== TASK_KIND)) return null;
   if (position === "top" || position === "hidden") return null;
   const path = kind === TASK_KIND && workspace?.state === "ready" ? workspace.path : null;
-  const crumbs = path ? path.split(/[\\/]/).filter(Boolean).slice(-2) : [project.name];
+  const folders = path ? path.split(/[\\/]/).filter(Boolean).slice(-2) : [project.name];
+  const crumbs = machine ? [machine, ...folders] : folders;
   return (
     <span
       className={styles.crumbs}
@@ -40,9 +44,10 @@ export function FactoryCrumbs() {
       {...tooltipAttrs(path ?? project.root, undefined, true)}
     >
       {crumbs.map((name, i) => (
-        <span key={name}>
+        // A machine can be called as the project on it.
+        <span key={crumbs.slice(0, i + 1).join("/")}>
           {i > 0 && <Icon name="chevron-right" size={12} />}
-          {name}
+          <b>{name}</b>
         </span>
       ))}
     </span>

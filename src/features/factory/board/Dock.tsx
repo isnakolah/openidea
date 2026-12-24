@@ -9,8 +9,10 @@ import { mo, MotionGroup } from "@/ui/motion";
 import { notifications, writeInTalk } from "@/workbench/contributions";
 import { talkId } from "../place/context";
 import { answerDecision, inOrder, wantsWords } from "../shared/decide";
-import { taskName, withNames } from "../shared/names";
+import { aboutTask, taskName, withNames } from "../shared/names";
+import { useSendKey } from "../shared/sendKey";
 import { CodeText, LinkedText } from "../shared/ui";
+import { useGrow } from "../shared/useGrow";
 import { loadTask, setDraft, useFactory } from "../store";
 import { openTask } from "../task/open";
 import { holdsNothing, isFixed } from "./model";
@@ -99,7 +101,7 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
                 {...tooltipAttrs(withNames(w.question, factory), undefined, true)}
               >
                 <i aria-hidden="true" />
-                {w.ref !== null && <code>{w.ref}</code>}
+                {w.ref !== null && !names(w.ref, withNames(w.question, factory)) && <code>{w.ref}</code>}
                 <span>
                   <CodeText>{w.question}</CodeText>
                 </span>
@@ -112,6 +114,10 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
     </section>
   );
 }
+
+/** The question starts with it, so it does not stand before the question as well. */
+const names = (ref: string, question: string) =>
+  aboutTask(ref, question) === question && question.toLowerCase().startsWith(ref.toLowerCase());
 
 interface OpenProps {
   wait: Wait;
@@ -321,6 +327,8 @@ interface WordsProps {
 function Words({ place, hint, busy, onSend, onCancel }: WordsProps) {
   const text = useFactory((s) => s.drafts[place]) ?? "";
   const field = useRef<HTMLTextAreaElement>(null);
+  useGrow(field, text);
+  const sends = useSendKey();
   // Escape in the field leaves it, not the whole window.
   useEffect(() => registerKeyClaim((e, stroke) => stroke === "Escape" && e.target === field.current), []);
   const send = () => {
@@ -347,7 +355,7 @@ function Words({ place, hint, busy, onSend, onCancel }: WordsProps) {
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (e.key === "Escape") onCancel();
-            else if (e.key === "Enter" && !e.shiftKey) send();
+            else if (sends(e)) send();
             else return;
             e.preventDefault();
             e.stopPropagation();

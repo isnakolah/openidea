@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
-import { provideBrowserPages, useWebRunConfigs } from "@/workbench/contributions";
+import { provideBrowserPages, useBrowserPages, useWebRunConfigs } from "@/workbench/contributions";
 import { samplePages } from "../sample/browserPages";
 import { currentScene, setScene, type Scene } from "../sample/scene";
 import { browserScenes } from "../sample/scenes/browser";
@@ -170,4 +170,49 @@ it("points to the tab where a game runs", () => {
   fireEvent.click(button("Open Game"));
   expect(run).toHaveBeenCalledWith("game.place", { task: null });
   off();
+});
+
+const address = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Address" });
+
+it("keeps a typed address when the person clicks elsewhere, until Escape or the page moves on", () => {
+  show("Browser", DRIVEN);
+  const type = (value: string) => {
+    fireEvent.focus(address());
+    fireEvent.change(address(), { target: { value } });
+    fireEvent.blur(address());
+  };
+  type("localhost:5173/orders?open=1");
+  expect(address().value).toBe("localhost:5173/orders?open=1");
+  cleanup();
+  // The view was left and came back.
+  render(<BrowserView />);
+  expect(address().value).toBe("localhost:5173/orders?open=1");
+  fireEvent.keyDown(address(), { key: "Escape" });
+  expect(address().value).toBe("localhost:5173/checkout");
+
+  type("localhost:5173/orders");
+  act(() => void useBrowserPages.getState().service!.navigate("driven", "localhost:5173/menu"));
+  expect(address().value).toBe("localhost:5173/menu");
+});
+
+it("stays on the page of a result when its Tester is done, and never shows the page of another", () => {
+  useWebRunConfigs.setState({ configs: [{ ...MAIN, running: true }] });
+  show("Browser", DRIVEN);
+  const { factory, details } = useFactory.getState();
+  const url = "http://localhost:5173/";
+  const detail = details.get(52)!;
+  act(() =>
+    useFactory.setState({
+      factory: { ...factory!, members: factory!.members.map((m) => ({ ...m, state: "idle", session: null })) },
+      details: new Map(details).set(52, { ...detail, workspace: { ...detail.workspace, running: url } }),
+    }),
+  );
+  expect(address().value).toBe("localhost:5173/checkout");
+  const open = vi.spyOn(useBrowserPages.getState().service!, "open");
+  act(() => useBrowserView.setState({ project: factory!.projectId, chosen: "merged" }));
+  expect(open).toHaveBeenCalledWith(MAIN.url, ["driven"]);
+  expect(address().value).toBe("localhost:5174/");
+  act(() => useBrowserView.setState({ chosen: 52 }));
+  expect(address().value).toBe("localhost:5173/checkout");
+  expect(open).toHaveBeenCalledOnce();
 });

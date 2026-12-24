@@ -1,20 +1,26 @@
 /** Over every page of the Work tab: its views, and at the right what the shown one can do. */
 import clsx from "clsx";
-import { useLayoutEffect, useRef, useState, type RefCallback, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefCallback, type RefObject } from "react";
 import { executeAction, getAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { CountText, IconButton, Menu, mo, MotionGroup, tooltipAttrs, type MenuItem } from "@/ui";
-import { showAgentView, useContributions, type EditorInput } from "@/workbench/contributions";
-import { DESIGN_KIND } from "../design/kind";
+import { showAgentView, useContributions, usePaneShown, type EditorInput } from "@/workbench/contributions";
 import { LEAD_ROW } from "../place/rows";
 import { useFactory } from "../store";
-import { setView, useBoardView } from "./view";
-import { openWorkView, titleOfView, useWorkEntries, useWorkView, WORK_VIEWS, type WorkView } from "./workViews";
+import { keepPage, setView, useBoardView } from "./view";
+import {
+  leftPage,
+  openWorkView,
+  pageOfView,
+  returnToView,
+  titleOfView,
+  useWorkEntries,
+  useWorkView,
+  WORK_VIEWS,
+  type WorkView,
+} from "./workViews";
 import styles from "./work.module.css";
-
-/** Pages opened from a view, which stays the one that is marked. */
-const PART_OF: Readonly<Record<string, WorkView>> = { [DESIGN_KIND]: "design", browser: "browser" };
 
 /** Its number is read from any view: it keeps its place in the row, however narrow that is. */
 const FACTORY: WorkView = "health";
@@ -89,6 +95,8 @@ export function WorkBar({
   const [more, setMore] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
+  const shown = usePaneShown();
+  const part = pageOfView(page);
   const pageTitle = useContributions((s) => (page ? s.editorKinds.get(page.kind)?.title(page) : undefined));
 
   const tabs = WORK_VIEWS.flatMap((id): Tab[] => {
@@ -102,13 +110,22 @@ export function WorkBar({
         info: entry?.tone === "info",
         count: entry?.count?.(factory) ?? 0,
         tip: entry?.tip?.(factory),
-        open: () =>
-          page ? void openWorkView(id, "left") : setView(factory.projectId, { view: id, resume: false, adding: false }),
+        open: () => {
+          // The marked one shows its page already; More Pages leads to the view itself.
+          if (id === part?.view) return;
+          if (page || leftPage(factory.projectId, id)) void returnToView(id);
+          else setView(factory.projectId, { view: id, resume: false, ...(id === view && { adding: false }) });
+        },
       },
     ];
   });
-  const part = page && PART_OF[page.kind];
-  const current = !page ? view : part && tabs.some((t) => t.id === part) ? part : PAGE;
+  // Every view is gone back to as it was left: on a page of it, or as itself.
+  const { projectId } = factory;
+  const at = page ? part?.view : view;
+  useEffect(() => {
+    if (shown && at) keepPage(projectId, at, page ?? null);
+  }, [shown, projectId, at, page]);
+  const current = !page ? view : part && tabs.some((t) => t.id === part.view) ? part.view : PAGE;
   if (page && current === PAGE)
     tabs.push({ id: PAGE, title: pageTitle ?? page.key, news: null, info: false, count: 0, open: () => {} });
   const over = useOverflow(nav, tabs.map((t) => t.id).join(), current);
@@ -122,6 +139,15 @@ export function WorkBar({
     { label: "All Live", icon: "people", run: () => showAgentView(LEAD_ROW, "all") },
     ...(factory.kind.surface === "game" && getAction("game.place")
       ? [{ label: "Game", icon: "run", run: () => void executeAction("game.place", { task: null }) } as MenuItem]
+      : []),
+    // The view itself, where its button leads to a page of it.
+    ...(more ? entries : []).flatMap(({ id }): MenuItem[] => {
+      const itself = pageOfView(id === part?.view ? page : leftPage(projectId, id))?.itself;
+      if (!itself) return [];
+      return [{ label: itself, icon: id === "browser" ? "web" : "document", run: () => void openWorkView(id) }];
+    }),
+    ...(more && getAction("browser.show") && part?.view !== "browser" && !leftPage(projectId, "browser")
+      ? [{ label: "Show the Browser", icon: "web", run: () => void executeAction("browser.show") } as MenuItem]
       : []),
     { label: "Team", icon: "people", run: () => void executeAction("factory.team.open", {}) },
   ];
@@ -140,6 +166,7 @@ export function WorkBar({
               aria-current={t.id === current ? "page" : undefined}
               aria-label={t.count > 0 && t.tip ? tx`${t.title}. ${t.tip}` : undefined}
               onClick={t.open}
+              data-tooltip-focus=""
               {...tooltipAttrs(t.tip ?? t.news ?? undefined, undefined, true)}
             >
               {t.id === current && <span {...mo("pill:work-view")} className={styles.mark} aria-hidden="true" />}

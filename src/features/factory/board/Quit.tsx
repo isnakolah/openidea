@@ -93,7 +93,7 @@ function Question() {
               {c.value === "pause" && busy.length > 0 && (
                 <p>
                   {busy.length === 1 ? tx("In progress:") : tx`${busy.length} tasks in progress:`}{" "}
-                  {busy.map((c) => taskTitle(c, factory)).join(", ")}
+                  {busy.map((c) => taskTitle(c)).join(", ")}
                 </p>
               )}
             </div>

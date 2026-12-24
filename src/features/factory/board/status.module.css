@@ -34,16 +34,23 @@
 }
 
 .crumbs > span {
-  flex: none;
   display: inline-flex;
+  flex: none;
   align-items: center;
 }
 
-/* In a narrow window the folder gives way, not the worktree's own name. */
-.crumbs > span:first-child {
-  flex: 0 1 auto;
-  display: block;
-  min-width: 0;
+.crumbs b {
   overflow: hidden;
+  font-weight: inherit;
   text-overflow: ellipsis;
+}
+
+.crumbs svg {
+  flex: none;
+}
+
+/* In a narrow window the machine and the folder give way, not the last name. */
+.crumbs > span:not(:last-child) {
+  flex: 0 1 auto;
+  min-width: 0;
 }

@@ -17,7 +17,8 @@ import {
 import { BOARD } from "../board/tabs";
 import { useWorkView, type WorkView } from "../board/workViews";
 import { useSection, type SectionId } from "../manage/state";
-import { nameOf, taskTitle } from "../shared/names";
+import { nameOf, taskTitle, withoutName } from "../shared/names";
+import { ticketOf } from "../shared/ticketSummary";
 import { useFactory } from "../store";
 import { TASK_KIND, type TaskTab, type TaskView } from "../task/places";
 import { LEAD_ROW } from "./rows";
@@ -63,10 +64,10 @@ export const dropPage = (page: Page) => leaveOut({ task: null, dropped: page.pla
 
 type Known = Pick<FactorySnapshot, "cards" | "setAside" | "members">;
 
-function pageOfTask(card: TaskCard, factory: Known, tx: typeof txNow, view: TaskView = "place"): Page {
-  const { id, title, mirror, review } = card;
-  const label = review ? tx`Pull request ${review.pullRequest}, ${title}` : taskTitle(card, factory);
-  return { place: `task:${id}:${view}`, label, task: id, ticket: mirror?.key ?? null, file: null };
+function pageOfTask(card: TaskCard, tx: typeof txNow, view: TaskView = "place"): Page {
+  const { id, title, review } = card;
+  const label = review ? tx`Pull request ${review.pullRequest}, ${title}` : taskTitle(card);
+  return { place: `task:${id}:${view}`, label, task: id, ticket: ticketOf(card), file: null };
 }
 
 /** What a view is called until it says what it shows. */
@@ -141,13 +142,17 @@ export function pageOf(
     const tab = input.data as TaskTab;
     const card = cardOf(factory, tab.task);
     if (!card) return null;
-    const page = pageOfTask(card, factory, tx, tab.view);
-    return { ...page, label: words[page.place] ?? viewOfTask(nameOf(card, factory), tx)[tab.view] ?? page.label };
+    const page = pageOfTask(card, tx, tab.view);
+    return { ...page, label: words[page.place] ?? viewOfTask(nameOf(card), tx)[tab.view] ?? page.label };
   }
   if (input.kind === TICKET_KIND) {
     const { key } = input.data as TicketTab;
     const place = `ticket:${key}`;
-    return { place, label: words[place] ?? key, task: null, ticket: key, file: null };
+    const said = words[place] ?? key;
+    // The page says its key and its title, and the title can begin with the key again.
+    const title = said.startsWith(`${key} `) ? withoutName(key, said.slice(key.length + 1)) : null;
+    const label = title === null ? said : `${key} ${title}`.trim();
+    return { place, label, task: null, ticket: key, file: null };
   }
   if (input.kind !== "file" || !input.path) return null;
   const { path } = input;
@@ -190,7 +195,7 @@ export function usePage(factory: FactorySnapshot, root: string): Page | null {
   }, [dropped, place]);
   return useMemo(() => {
     const chosen = cardOf(factory, task);
-    const shown = chosen ? pageOfTask(chosen, factory, tx) : place === dropped ? null : page;
+    const shown = chosen ? pageOfTask(chosen, tx) : place === dropped ? null : page;
     // What is asked about already says so.
     return shown?.label === quote?.label ? null : shown;
   }, [factory, task, page, place, dropped, quote, tx]);

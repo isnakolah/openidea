@@ -7,7 +7,7 @@ import {
   type EditorInput,
 } from "@/workbench/contributions";
 import { factoryClient } from "../client";
-import { LEAD_ROW } from "../place/rows";
+import { LEAD_ROW } from "../place/leadRow";
 import { endBegun, staysOpen } from "../setup/page/begun";
 import { useFactory } from "../store";
 

@@ -4,18 +4,28 @@ import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { writeClipboardText } from "@/platform/clipboard";
 import { openExternalUrl } from "@/platform/openUrl";
-import type { Decision, ReviewCard, TaskCard, TaskChange, TaskPriority, TaskSize } from "@/platform/ipc";
+import type {
+  Decision,
+  DecisionOption,
+  ReviewCard,
+  TaskCard,
+  TaskChange,
+  TaskPriority,
+  TaskSize,
+} from "@/platform/ipc";
 import type { MenuItem } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
 import { answerDecision, inOrder, wantsWords } from "../shared/decide";
 import { worded } from "../shared/hostWords";
-import { nameOf, withNames } from "../shared/names";
+import { nameOf, taskTitle, withNames } from "../shared/names";
 import { closedOnWord, reopening } from "../shared/onWord";
 import { ticketOf } from "../shared/ticketSummary";
 import { act, useFactory } from "../store";
+import { showTab } from "../task/activityState";
 import { takingBack } from "../task/ticket";
-import { columnOf, isOutside, reorder } from "./model";
+import { sayAnswered } from "./answered";
+import { columnOf, commentCount, isOutside, reorder } from "./model";
 
 /** Changes the card by the revision that was read; a card that changed since is refused by the factory. */
 export const editCard = (card: TaskCard, change: Partial<TaskChange>) =>
@@ -85,6 +95,12 @@ export async function handToTeam(card: TaskCard): Promise<void> {
     );
 }
 
+/** Opens the card with its activity on the comments. */
+export function openComments(task: number): void {
+  showTab(task, "comments");
+  void executeAction("factory.task.open", { task });
+}
+
 /** How many frames a board that was just opened has to draw the card. */
 const FRAMES = 30;
 
@@ -126,15 +142,17 @@ function answers(ask: Decision, open: ItemRow): MenuItem[] {
         label: withNames(option.label),
         verbatim: true,
         hint: option.detail ?? undefined,
-        run: () => void answer(ask, option.id),
+        run: () => void answer(ask, option),
       })),
     { label: "Answer on Its Page", disabled: open.disabled, run: open.run },
     { kind: "separator" },
   ];
 }
 
-async function answer(ask: Decision, option: string): Promise<void> {
-  if ((await answerDecision(ask, option)) === "stale") tell(tx("The question changed in the meantime. Read it again."));
+async function answer(ask: Decision, option: DecisionOption): Promise<void> {
+  const outcome = await answerDecision(ask, option.id);
+  if (outcome === "done") sayAnswered(ask, option);
+  else if (outcome === "stale") tell(tx("The question changed in the meantime. Read it again."));
 }
 
 export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardMenuContext): MenuItem[] {
@@ -153,14 +171,19 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
   };
   const copy: MenuItem = {
     label: "Copy Name",
-    run: () => void writeClipboardText(`${nameOf(card)} ${card.title}`),
+    run: () => void writeClipboardText(taskTitle(card)),
   };
-  if (isOutside(card)) return outsideMenu(card, open, copy, fixed);
-  if (card.review) return reviewMenu(card.review, card.title, open);
+  // The marks on a card are for the pointer; the keyboard has them here.
+  const comments: MenuItem[] = commentCount(card)
+    ? [{ label: "Show Comments", disabled: offline, run: () => openComments(card.id) }]
+    : [];
+  if (isOutside(card)) return outsideMenu(card, open, copy, comments, fixed);
+  if (card.review) return reviewMenu(card.review, open, copy);
   const pr = card.pullRequest?.url;
   const { external } = card;
   const ticket = ticketOf(card);
   const jira = ticket && external?.label === ticket ? external.url : null;
+  const issue = !ticket && external?.url ? { label: external.label, url: external.url } : null;
   const elsewhere: MenuItem[] = [
     ...(pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : []),
     ...(ticket
@@ -173,9 +196,11 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
           },
         ]
       : []),
+    ...(issue ? [{ label: tx`Open ${issue.label}`, verbatim: true, run: () => void openExternalUrl(issue.url) }] : []),
+    ...comments,
   ];
   // Another tool runs the project: what it alone may change is not offered at all.
-  if (fixed && !offline) return [open, { kind: "separator" }, copy];
+  if (fixed && !offline) return [open, ...elsewhere, { kind: "separator" }, copy];
   const closed = closedOnWord(card);
   const reopen: MenuItem[] = closed
     ? [{ label: "Reopen", disabled: fixed, run: () => void act(reopening(card.id, closed)) }]
@@ -229,14 +254,16 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardM
     },
     { kind: "separator" },
     copy,
-    {
-      label: "Set Aside",
-      hint: tx("It leaves the board and keeps everything. You can take it back."),
-      disabled: fixed,
-      run: () => void putAside(card.id, tx`${nameOf(card)} is set aside.`),
-    },
+    asideItem(card, fixed),
   ];
 }
+
+const asideItem = (card: TaskCard, fixed: boolean): MenuItem => ({
+  label: "Set Aside",
+  hint: tx("It leaves the board and keeps everything. You can take it back."),
+  disabled: fixed,
+  run: () => void putAside(card.id, tx`${nameOf(card)} is set aside.`),
+});
 
 /** Off the board, with the way back at hand. */
 async function putAside(task: number, title: string): Promise<void> {
@@ -245,18 +272,23 @@ async function putAside(task: number, title: string): Promise<void> {
 }
 
 /** A colleague's pull request the person reviews: nothing of it is planned, sized or ordered. */
-function reviewMenu(review: ReviewCard, title: string, open: ItemRow): MenuItem[] {
-  const { url } = review;
+function reviewMenu({ url }: ReviewCard, open: ItemRow, copy: MenuItem): MenuItem[] {
   return [
     open,
     ...(url ? [{ label: "Open on the Pull Request", run: () => void openExternalUrl(url) }] : []),
     { kind: "separator" },
-    { label: "Copy Name", run: () => void writeClipboardText(`${tx`PR ${review.pullRequest}`} ${title}`) },
+    copy,
   ];
 }
 
 /** What the board only shows, a Jira ticket or work of the person's own: opened, handed to the team, or followed. */
-function outsideMenu(card: TaskCard, open: ItemRow, copy: MenuItem, fixed: boolean): MenuItem[] {
+function outsideMenu(
+  card: TaskCard,
+  open: ItemRow,
+  copy: MenuItem,
+  comments: readonly MenuItem[],
+  fixed: boolean,
+): MenuItem[] {
   const { mirror, own } = card;
   const url = card.external?.url;
   const pr = mirror ? mirror.pullRequests[0]?.url : own?.url;
@@ -265,6 +297,7 @@ function outsideMenu(card: TaskCard, open: ItemRow, copy: MenuItem, fixed: boole
       ? [{ label: tx`Open ${mirror.key} in Jira`, verbatim: true, run: () => void openExternalUrl(url) }]
       : []),
     ...(pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : []),
+    ...comments,
   ];
   return [
     open,
@@ -278,6 +311,7 @@ function outsideMenu(card: TaskCard, open: ItemRow, copy: MenuItem, fixed: boole
     ...away,
     ...(away.length ? [{ kind: "separator" } as MenuItem] : []),
     copy,
+    ...(own ? [asideItem(card, fixed)] : []),
     ...(mirror?.kind === "following"
       ? [
           {

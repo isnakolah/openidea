@@ -22,7 +22,7 @@ import { writeToLead } from "../place/Conversation";
 import { SetupPage, StartedStrip } from "../setup/page/SetupPage";
 import { useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
-import { nameOf, taskName, withNames } from "../shared/names";
+import { taskName, taskTitle, withNames } from "../shared/names";
 import { FactoryRow, Note, stateWord } from "../shared/ui";
 import { Unread } from "../shared/Unread";
 import { useFactory } from "../store";
@@ -292,7 +292,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
       select(card.id);
       showContextMenu(at, cardMenu(card, { planned, offline, fixed, ask: asks.get(card.id) }), {
         owner: root.current,
-        title: `${nameOf(card)} ${card.title}`,
+        title: taskTitle(card),
       });
     },
     [planned, offline, fixed, asks, select],
