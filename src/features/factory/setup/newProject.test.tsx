@@ -1,12 +1,18 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerActions } from "@/platform/actions";
+import { useDialogWindow } from "@/workbench/dialogWindow";
+import { MessagesHost } from "@/workbench/messages";
+import { PaneDialog } from "@/workbench/newProject/holders";
+import { forgetPlace, setPlace, usePlace } from "@/workbench/newProject/place";
 import { IpcError, type RemoteTarget } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { remoteRouting, useRemote } from "@/platform/remote";
 import { fromIdea } from "../sample/setup";
-import { NewFactoryOverlay } from "./NewFactory";
+import { FactoryPane, NewFactoryOverlay } from "./NewFactory";
 import {
+  beginNewProject,
   chooseLocation,
   closeNewProject,
   continueWish,
@@ -30,6 +36,8 @@ const client = vi.hoisted(() => ({
   hosts: vi.fn(async () => []),
 }));
 const choosePath = vi.hoisted(() => vi.fn());
+const relay = vi.hoisted(() => ({ openInParent: vi.fn(), resumeInParent: vi.fn() }));
+vi.mock("./openInParent", () => relay);
 vi.mock("../client", () => ({ factoryClient: () => client }));
 vi.mock("@/platform/choosePath", async (real) => ({ ...(await real<object>()), choosePath }));
 vi.mock("@tauri-apps/api/core", async (real) => ({ ...(await real<object>()), Channel: class {} }));
@@ -46,6 +54,8 @@ const at = (root: string) => ({ root }) as ReturnType<typeof useProject.getState
 let disk: Set<string>;
 const openMade = vi.fn<(path: string, target: unknown) => Promise<void>>();
 let offs: (() => void)[] = [];
+/** What opened New Project, and on what. */
+const newProject = vi.fn<(arg: unknown) => void>();
 
 const DIR = "/Users/noor/projects";
 const IDEA = "A simple platformer in the style of the old ones";
@@ -53,6 +63,28 @@ const ROOT = `${DIR}/platformer-game`;
 
 const fill = () => useNewProject.setState({ open: true, idea: IDEA, kind: "game", location: DIR });
 const state = () => useNewProject.getState();
+const show = vi.fn();
+const close = vi.fn();
+/** The form as New Project holds it, and the dialog that goes on once the project is open. */
+const Window = ({ text }: { text?: string }) => (
+  <>
+    <Hosted text={text} />
+    <NewFactoryOverlay />
+    <MessagesHost />
+  </>
+);
+function Hosted({ text }: { text?: string }) {
+  const [open, setOpen] = useState(true);
+  const shut = () => {
+    close();
+    setOpen(false);
+  };
+  return open ? (
+    <PaneDialog onClose={shut} onShow={show} text={text}>
+      <FactoryPane />
+    </PaneDialog>
+  ) : null;
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -69,6 +101,10 @@ beforeEach(() => {
   });
   openMade.mockImplementation(async (root) => useProject.setState({ project: at(root) }));
   client.setupStart.mockResolvedValue(fromIdea());
+  newProject.mockReset();
+  relay.openInParent.mockReset();
+  relay.resumeInParent.mockReset();
+  forgetPlace();
   useNewProject.setState(useNewProject.getInitialState(), true);
   useSetup.setState(useSetup.getInitialState(), true);
   useProject.setState({ project: null, settings: null });
@@ -82,6 +118,7 @@ beforeEach(() => {
         hidden: true,
         run: ({ arg }) => openMade((arg as { path: string }).path, (arg as { target: unknown }).target),
       },
+      { id: "file.newProject", title: "New Project…", run: ({ arg }) => newProject(arg) },
     ]),
     // As the feature does it.
     useProject.subscribe((s, before) => {
@@ -208,7 +245,7 @@ describe("creating the project", () => {
     fill();
     await createProject();
     expect(openMade).not.toHaveBeenCalled();
-    showNewProject();
+    beginNewProject();
     expect(state()).toMatchObject({ idea: IDEA, location: DIR, name: null });
     await createProject();
     expect(host.scaffoldCreate).toHaveBeenCalledTimes(1);
@@ -231,7 +268,7 @@ describe("in a window on a server", () => {
     useProject.setState({ project: at(root) });
   };
   const begin = () => {
-    showNewProject();
+    beginNewProject();
     useNewProject.setState({ idea: IDEA, kind: "game" });
   };
   beforeEach(() => arrive(`${HERE}/orders`));
@@ -325,132 +362,284 @@ describe("in a window on a server", () => {
   });
 
   it("shows the server in the path and asks for no other machine", async () => {
-    client.hosts.mockResolvedValueOnce([{ kind: "server", name: "atlas" }] as never);
-    begin();
-    render(<NewFactoryOverlay />);
-    await act(async () => {});
-    expect(document.querySelector(`[data-tooltip="build.example.test:${MADE}"]`)).not.toBeNull();
-    expect(screen.queryByText("Where should it run?")).toBeNull();
+    client.hosts.mockResolvedValueOnce([{ kind: "server", name: "forge" }] as never);
+    render(<Window />);
+    await act(async () => useNewProject.setState({ idea: IDEA, kind: "game" }));
+    expect(screen.getByText(`An empty folder is made in build.example.test:${MADE}`)).toBeTruthy();
+    expect(screen.queryByText("Runs on:")).toBeNull();
   });
 
   it("keeps a parent folder for each server", () => {
     chooseLocation("/srv/games");
     useRemote.setState({ session: null });
     useProject.setState({ project: null });
-    showNewProject();
+    beginNewProject();
     expect(state().location).not.toBe("/srv/games");
     connect("/srv/projects/orders");
-    showNewProject();
+    beginNewProject();
     expect(state().location).toBe("/srv/games");
   });
 });
 
-describe("the dialog", () => {
-  const show = async () => {
-    await act(async () => showNewProject());
-    render(<NewFactoryOverlay />);
+describe("the form", () => {
+  const open = async (text?: string) => {
+    render(<Window text={text} />);
     await act(async () => {});
     return screen.getByRole<HTMLTextAreaElement>("textbox", { name: "What do you want built?" });
   };
   const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
-  const whole = () => document.querySelector("[data-tooltip^='/']")?.getAttribute("data-tooltip");
   const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+  const name = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Name:" });
+  const location = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Location:" });
 
-  beforeEach(() => localStorage.setItem("openidea.factory.location", DIR));
+  beforeEach(() => {
+    localStorage.setItem("openidea.factory.location", DIR);
+    show.mockReset();
+    close.mockReset();
+  });
 
-  it("begins with Create, also when the host was asked for a setup without a project", async () => {
+  it("begins with Continue, also when the host was asked for a setup without a project", async () => {
     client.setup.mockRejectedValue(new Error("no project is open in this window"));
     await loadSetup();
-    const idea = await show();
+    const idea = await open();
     expect(document.activeElement).toBe(idea);
-    expect(button("Create").disabled).toBe(true);
+    expect(button("Continue").disabled).toBe(true);
     expect(screen.queryByText(/no project is open/)).toBeNull();
     type(idea, IDEA);
-    expect(button("Create").disabled).toBe(false);
+    expect(button("Continue").disabled).toBe(false);
   });
 
   it("names the folder while the person types, and numbers it", async () => {
     disk.add(`${DIR}/platformer`);
-    const idea = await show();
+    const idea = await open();
     type(idea, "A simple platformer");
-    expect(whole()).toBe(`${DIR}/platformer`);
-    await waitFor(() => expect(whole()).toBe(`${DIR}/platformer-2`));
+    expect(name().value).toBe("platformer");
+    await waitFor(() => expect(name().value).toBe("platformer-2"));
+    expect(screen.getByText(`An empty folder is made in ${DIR}/platformer-2`)).toBeTruthy();
     type(idea, "A chess trainer");
-    expect(whole()).toBe(`${DIR}/chess-trainer`);
+    expect(name().value).toBe("chess-trainer");
   });
 
   it("keeps a typed name, gives up a change on Escape and says when it is taken", async () => {
     disk.add(`${DIR}/orders`);
-    const idea = await show();
+    const idea = await open();
     type(idea, IDEA);
-    fireEvent.click(button("Rename"));
-    const name = screen.getByRole("textbox", { name: "Folder name" });
-    expect(document.activeElement).toBe(name);
-    type(name, "nope");
-    fireEvent.keyDown(name, { key: "Escape" });
+    act(() => name().focus());
+    type(name(), "nope");
+    fireEvent.keyDown(name(), { key: "Escape" });
     expect(state()).toMatchObject({ open: true, name: null });
-    expect(document.activeElement).toBe(button("Rename"));
-    fireEvent.click(button("Rename"));
-    type(screen.getByRole("textbox", { name: "Folder name" }), "orders");
+    expect(close).not.toHaveBeenCalled();
+    type(name(), "orders");
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/orders is already there/));
+    expect(name().getAttribute("aria-invalid")).toBe("true");
     type(idea, "Something else entirely about cats");
     expect(state().name).toBe("orders");
+    // Left empty, it follows the sentence again.
+    type(name(), "");
+    fireEvent.blur(name());
+    expect(state().name).toBeNull();
   });
 
   it("remembers the parent folder", async () => {
     choosePath.mockResolvedValue("/Volumes/work");
-    await show();
-    await act(async () => fireEvent.click(button("Choose Folder…")));
-    expect(whole()).toMatch(/^\/Volumes\/work\//);
+    await open();
+    await act(async () => fireEvent.click(button("Browse…")));
+    expect(location().value).toBe("/Volumes/work");
     act(closeNewProject);
-    act(showNewProject);
+    act(() => beginNewProject());
     expect(state().location).toBe("/Volumes/work");
+  });
+
+  it("shares name and location with the other kinds", async () => {
+    setPlace({ location: "/Volumes/other", name: "fox" });
+    await open();
+    expect([name().value, location().value]).toEqual(["fox", "/Volumes/other"]);
+    type(location(), "/Volumes/third");
+    expect(usePlace.getState().location).toBe("/Volumes/third");
+    act(() => setPlace({ name: "owl" }));
+    expect(name().value).toBe("owl");
   });
 
   it("creates on Enter in the name, once", async () => {
     let done = () => {};
     host.scaffoldCreate.mockImplementation(() => new Promise((r) => (done = () => r(ok(ROOT)))));
-    const idea = await show();
+    const idea = await open();
     type(idea, IDEA);
     fireEvent.keyDown(idea, { key: "Enter" });
     expect(state().busy).toBeNull();
-    fireEvent.click(button("Rename"));
-    await act(async () => fireEvent.keyDown(screen.getByRole("textbox", { name: "Folder name" }), { key: "Enter" }));
+    await act(async () => fireEvent.submit(name().form!));
     expect(button("Creating…").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByText("Making the folder…")).toBeTruthy();
     await act(async () => fireEvent.click(button("Creating…")));
+    await act(async () => fireEvent.submit(name().form!));
     expect(host.scaffoldCreate).toHaveBeenCalledTimes(1);
     await act(async () => done());
     await waitFor(() => expect(client.setupStart).toHaveBeenCalledTimes(1));
   });
 
   it("creates on the primary Enter in the text", async () => {
-    const idea = await show();
+    const idea = await open();
     type(idea, IDEA);
     await act(async () => fireEvent.keyDown(idea, { key: "Enter", ctrlKey: true }));
     await waitFor(() => expect(client.setupStart).toHaveBeenCalledTimes(1));
   });
 
-  it("says a reason that was written for a person", async () => {
+  it("gives way to a dialog of its own once the project is open, which says a reason written for a person", async () => {
     client.setupStart.mockRejectedValueOnce(new Error("This project already has a factory"));
-    type(await show(), IDEA);
-    await act(async () => fireEvent.click(button("Create")));
+    type(await open(), IDEA);
+    await act(async () => fireEvent.click(button("Continue")));
     await waitFor(() =>
       expect(screen.getByRole("alert").textContent).toBe(
         "The project is open, but the Lead could not start: This project already has a factory. Try again.",
       ),
     );
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
     // There is nothing left to choose about the folder.
-    expect(screen.queryByRole("button", { name: "Rename" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Name:" })).toBeNull();
+    await act(async () => fireEvent.click(button("Try Again")));
+    await waitFor(() => expect(client.setupStart).toHaveBeenCalledTimes(2));
   });
 
   it("shows what failed over a Try Again that goes on", async () => {
     host.factoryNewRepository.mockResolvedValueOnce(refused("internal", "git commit: fatal"));
-    type(await show(), IDEA);
-    await act(async () => fireEvent.click(button("Create")));
+    type(await open(), IDEA);
+    await act(async () => fireEvent.click(button("Continue")));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/could not become a Git repository/));
     expect(screen.queryByText(/fatal/)).toBeNull();
     await act(async () => fireEvent.click(button("Try Again")));
     await waitFor(() => expect(client.setupStart).toHaveBeenCalledTimes(1));
     expect(host.scaffoldCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["folder", host.scaffoldCreate],
+    ["repository", host.factoryNewRepository],
+    ["open", openMade],
+  ] as const)("says that the %s step is at work, and offers Try Again when it did not work", async (step, call) => {
+    let fail = () => {};
+    call.mockImplementationOnce(() => new Promise((_, no) => (fail = () => no(new Error("broken")))) as never);
+    type(await open(), IDEA);
+    await act(async () => fireEvent.click(button("Continue")));
+    await waitFor(() => expect(state().busy).toBe(step));
+    const doing = { folder: "Making the folder…", repository: "Making the Git repository…", open: "Opening the project…" };
+    expect(screen.getByText(doing[step])).toBeTruthy();
+    await act(async () => fail());
+    expect(screen.getByRole("alert").textContent).toMatch(/try again|choose another folder/i);
+    await act(async () => fireEvent.click(button("Try Again")));
+    await waitFor(() => expect(client.setupStart).toHaveBeenCalledTimes(1));
+  });
+
+  it("starts with the sentence typed elsewhere and follows it", async () => {
+    const { rerender } = render(<Window text="A chess trainer" />);
+    await act(async () => {});
+    expect(state()).toMatchObject({ idea: "A chess trainer", hosted: true });
+    rerender(<Window text="A chess trainer for children" />);
+    await act(async () => {});
+    expect(state().idea).toBe("A chess trainer for children");
+  });
+
+  it("goes to the remote kind for a server, and keeps the sentence", async () => {
+    client.hosts.mockResolvedValueOnce([{ kind: "server", name: "forge" }] as never);
+    type(await open(), IDEA);
+    fireEvent.click(screen.getByRole("radio", { name: "forge" }));
+    fireEvent.click(button("Connect…"));
+    expect(show).toHaveBeenCalledExactlyOnceWith("remote.ssh");
+    expect(keptWish()).toMatchObject({ idea: IDEA, root: null });
+  });
+
+  it("asks before Escape loses a sentence, and not when nothing was typed", async () => {
+    const first = render(<Window />);
+    await act(async () => {});
+    fireEvent.keyDown(first.getByRole("textbox", { name: "What do you want built?" }), { key: "Escape" });
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+    first.unmount();
+    close.mockReset();
+    act(() => useNewProject.setState(useNewProject.getInitialState(), true));
+    const again = render(<Window />);
+    await act(async () => {});
+    const field = again.getByRole("textbox", { name: "What do you want built?" });
+    type(field, IDEA);
+    fireEvent.keyDown(field, { key: "Escape" });
+    await act(async () => {});
+    expect(close).not.toHaveBeenCalled();
+    expect(screen.getByText("Close New Project?")).toBeTruthy();
+    await act(async () => fireEvent.click(button("Close")));
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("the questions", () => {
+  const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+  const ask = async () => {
+    client.setup.mockResolvedValue(fromIdea());
+    useProject.setState({ project: at(ROOT) });
+    await loadSetup();
+    render(<NewFactoryOverlay />);
+    await act(async () => showNewProject());
+  };
+
+  it("shows them again for the project of this window, instead of a new form", async () => {
+    await ask();
+    expect(newProject).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: /questions? from the Lead/ })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "What the factory will assume" })).toBeTruthy();
+    expect(screen.getByText("Next is one review of the whole plan. Nothing is written until you accept it.")).toBeTruthy();
+    expect(button("Review and start").disabled).toBe(false);
+  });
+
+  it("goes back to the sentence, and asks the Lead again for another one", async () => {
+    await ask();
+    fireEvent.click(button("Back"));
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "What do you want built?" });
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe(fromIdea().idea);
+    expect(button("Ask the Lead Again").disabled).toBe(true);
+    fireEvent.change(field, { target: { value: "A racing game" } });
+    await act(async () => fireEvent.click(button("Ask the Lead Again")));
+    expect(client.setupStart.mock.calls[0]![0]).toMatchObject({ idea: "A racing game" });
+    expect(button("Review and start")).toBeTruthy();
+  });
+
+  it("opens New Project on the factory for a new sentence", () => {
+    showNewProject("A chess trainer");
+    expect(newProject).toHaveBeenCalledExactlyOnceWith({ kind: "factory", text: "A chess trainer" });
+  });
+});
+
+describe("in the New Project window", () => {
+  beforeEach(() => useDialogWindow.setState({ parent: "main" }));
+  afterEach(() => useDialogWindow.setState({ parent: null }));
+
+  it("leaves the opening to the project window, with the sentence, and is done", async () => {
+    relay.openInParent.mockResolvedValue(undefined);
+    fill();
+    await createProject();
+    expect(openMade).not.toHaveBeenCalled();
+    expect(relay.openInParent).toHaveBeenCalledExactlyOnceWith(
+      "main",
+      expect.objectContaining({ idea: IDEA, kind: "game", root: ROOT }),
+    );
+    expect(state()).toMatchObject({ open: false, busy: null });
+  });
+
+  it("shows what went wrong there, and tries only that again", async () => {
+    relay.openInParent.mockRejectedValueOnce(new Error("watcher: too many open files"));
+    relay.openInParent.mockResolvedValue(undefined);
+    fill();
+    await createProject();
+    expect(state()).toMatchObject({ failed: "open", busy: null });
+    await createProject();
+    expect(host.scaffoldCreate).toHaveBeenCalledTimes(1);
+    expect(relay.openInParent).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the start to the project window that has the project open already", () => {
+    const made = { location: DIR, name: "platformer-game", typed: false, target: null };
+    useProject.setState({ project: at(ROOT) });
+    localStorage.setItem("openidea.factory.wish", JSON.stringify({ idea: IDEA, kind: null, root: ROOT, made }));
+    beginNewProject();
+    expect(relay.resumeInParent).toHaveBeenCalledExactlyOnceWith("main", expect.objectContaining({ root: ROOT }));
+    expect(state().open).toBe(false);
   });
 });

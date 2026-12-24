@@ -13,7 +13,9 @@ import {
 } from "@/workbench/contributions";
 import { useFactory } from "../store";
 import { NewFactoryOverlay } from "./NewFactory";
-import { continueWish, showNewProject } from "./newProject";
+import { continueWish, keepWish, showNewProject } from "./newProject";
+import { installOpenForNewProject } from "./openInParent";
+import { registerFactoryKind } from "./kind";
 import { SetupStatus } from "./SetupStatus";
 import { MissingRunner, runnerTask } from "./MissingRunner";
 import { projectFactories } from "./projectFactories";
@@ -55,6 +57,8 @@ export function activateSetup(): () => void {
       icon: () => "warning",
     }),
     registerOverlay({ id: "factory.setup.new", component: NewFactoryOverlay }),
+    registerFactoryKind(),
+    installOpenForNewProject(keepWish, continueWish),
     registerStatusItem({ id: "factory.setup", align: "left", priority: 60, component: SetupStatus }),
     provideProjectFactories(projectFactories),
     registerActions([
