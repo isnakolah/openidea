@@ -376,7 +376,8 @@ function templatesOf(texts: Catalog): Template[] {
   for (const [source, translation] of Object.entries(texts)) {
     const names: string[] = [];
     const parts = source.split(/\{(\w+)\}/);
-    if (parts.length < 2) continue;
+    // Marks alone, as in `{name}: {error}`, fit any text.
+    if (parts.length < 2 || !parts.some((part, i) => i % 2 === 0 && /\p{L}/u.test(part))) continue;
     const pattern = parts
       .map((part, i) =>
         i % 2

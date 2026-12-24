@@ -213,6 +213,20 @@ describe("t / locales", () => {
     expect(txTemplate("No implementations found")).toBe("未找到实现");
   });
 
+  it("matches no text with a template that has no words", async () => {
+    await setLocale("zh");
+    const texts = useI18n.getState().texts;
+    expect([texts["{name}: {error}"], texts["{title}. {tip}"]]).toEqual(["{name}：{error}", "{title}。{tip}"]);
+    for (const raw of ["fatal: bad object 9e04c1d7", "3 files are saved. The rest stays."])
+      expect(txTemplate(raw)).toBe(raw);
+    // A `tx` tag still finds it: there the template is known, not guessed.
+    expect(tx`${"orders"}: ${"no route"}`).toBe("orders：no route");
+    expect(txTemplate("orders: no route")).toBe("orders：no route");
+    // One word is enough, before or after the placeholder.
+    expect(txTemplate("ruff is not installed")).toBe("ruff 未安装");
+    expect(txTemplate("Laravel Pint: PHP is not installed")).toBe("Laravel Pint：未安装 PHP");
+  });
+
   it("keeps known text a locale lacks in English rather than matching it with a template", async () => {
     await setLocale("zh-TW");
     const rearrange = "Nothing to rearrange: members are in order, or moving them could change the class";
@@ -343,6 +357,13 @@ describe("catalogs", () => {
     "{n} GB",
     // A product name: one of the factory's sources.
     "GitHub",
+    // Product names, where the factory's setup connects them.
+    "GitHub…",
+    "Azure DevOps…",
+    // Lines of a task's history: names and marks alone.
+    "{what} **{from}** → **{to}**",
+    "{what} **{to}**",
+    "Jira **{status}**",
     // A device connected over wireless debugging, the same word in Chinese, Japanese and Korean.
     "Wi-Fi",
     // The Swift settings field naming the Xcode a project uses.
@@ -552,7 +573,9 @@ describe("catalogs", () => {
   });
 
   it("use the same parameters across locales", () => {
-    const params = (m: string) => [...m.matchAll(/\{\s*([a-z]\w*)\s*[,}]/g)].map((x) => x[1]).sort();
+    // Each name once: a language with one plural form says it once. `=0 {today}` holds a word, not a name.
+    const name = /(?<!(?:=\d+|zero|one|two|few|many|other)\s*)\{\s*([a-z]\w*)\s*[,}]/g;
+    const params = (m: string) => [...new Set([...m.matchAll(name)].map((x) => x[1]))].sort();
     for (const [locale, catalog] of Object.entries(translations))
       for (const [key, message] of Object.entries(catalog))
         expect(params(message), `${locale}:${key}`).toEqual(params((en as Record<string, string>)[key] ?? ""));
