@@ -250,7 +250,9 @@ function headers(context: CompletionContext, around: Around): CompletionResult |
   if (target?.kind !== "value") return usual;
   const name = target.name.toLowerCase();
   const own = new Set(
-    around.file.steps.flatMap((s) => s.headers.filter(([k, v]) => k.toLowerCase() === name && v.trim()).map(([, v]) => v)),
+    around.file.steps.flatMap((s) =>
+      s.headers.filter(([k, v]) => k.toLowerCase() === name && v.trim()).map(([, v]) => v),
+    ),
   );
   own.delete(target.prefix);
   const options = [

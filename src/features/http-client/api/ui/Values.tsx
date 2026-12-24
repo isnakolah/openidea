@@ -19,8 +19,12 @@ const told = (v: Value, steps: Known["steps"]) =>
 function pieces(text: string, { values, steps }: Known): ReactNode[] {
   return withValues(text, values).map((p, i) =>
     p.value ? (
-      // oxlint-disable-next-line react/no-array-index-key -- pieces are their place
-      <span key={i} className={clsx(styles.value, p.value.text === null && styles.missing)} title={told(p.value, steps)}>
+      <span
+        // oxlint-disable-next-line react/no-array-index-key -- pieces are their place
+        key={i}
+        className={clsx(styles.value, p.value.text === null && styles.missing)}
+        title={told(p.value, steps)}
+      >
         {p.text}
       </span>
     ) : (
@@ -53,7 +57,11 @@ export function UrlValues({ url, known, className }: { url: string; known: Known
 const NAMED = /\{\{\s*[\w.-]+\s*\}\}/;
 
 /** A field that shows the values while nobody types in it, and the `{{names}}` while someone does. */
-export function ValueInput({ known, className, ...props }: ComponentProps<typeof Input> & { value: string; known?: Known }) {
+export function ValueInput({
+  known,
+  className,
+  ...props
+}: ComponentProps<typeof Input> & { value: string; known?: Known }) {
   const [typing, setTyping] = useState(false);
   const shows = !!known && !typing && NAMED.test(props.value);
   return (

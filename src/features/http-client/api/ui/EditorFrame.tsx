@@ -45,7 +45,7 @@ export function Status({ total, steps }: { total: Outcome | null; steps: readonl
   const { state, passed, failedAt, totalMs } = total;
   const left = steps.length - passed;
   return (
-    <span role="status" className={clsx(styles.summary, parts.ellipsis, state === "failed" && parts.bad)}>
+    <span role="status" className={clsx(styles.summary, parts.ellipsis, state === "failed" ? parts.bad : parts.muted)}>
       {state === "running"
         ? tx("Running…")
         : state === "failed"

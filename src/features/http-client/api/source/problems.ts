@@ -33,15 +33,13 @@ export const fileProblems = (path: string): Extension =>
           setFileDiagnostics(
             path,
             HTTP_FILE_PRODUCER,
-            fileOf(state).problems.map(
-              (p): Diagnostic => ({
-                range: offsetsToRange(state.doc, p.span.from, Math.max(p.span.to, p.span.from)),
-                severity: p.blocks ? "error" : "warning",
-                message: p.message,
-                source: "HTTP Client",
-                code: null,
-              }),
-            ),
+            fileOf(state).problems.map((p): Diagnostic => ({
+              range: offsetsToRange(state.doc, p.span.from, Math.max(p.span.to, p.span.from)),
+              severity: p.blocks ? "error" : "warning",
+              message: p.message,
+              source: "HTTP Client",
+              code: null,
+            })),
           );
         }, wait);
       }

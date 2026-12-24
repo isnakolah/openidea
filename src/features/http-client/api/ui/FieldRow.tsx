@@ -101,9 +101,7 @@ export function FieldRow({
       )}
       {given && (
         <span className={styles.given}>
-          {given.text === null
-            ? tx`no value yet, ${whereFrom(given, known!.steps)}`
-            : whereFrom(given, known!.steps)}
+          {given.text === null ? tx`no value yet, ${whereFrom(given, known!.steps)}` : whereFrom(given, known!.steps)}
         </span>
       )}
       {problem && <span className={styles.problem}>{problem}</span>}

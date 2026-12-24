@@ -21,7 +21,9 @@ beforeEach(() => {
     findFiles: (query: string) =>
       Promise.resolve({
         status: "ok",
-        data: [...Object.keys(back.files), "/p/docs/http.md"].filter((p) => p.includes(query.slice(1))).map((path) => ({ path })),
+        data: [...Object.keys(back.files), "/p/docs/http.md"]
+          .filter((p) => p.includes(query.slice(1)))
+          .map((path) => ({ path })),
       }),
   });
   openProject({ flows: [apiFile("http/flows/keep.http", back.files["/p/http/flows/keep.http"]!)] });

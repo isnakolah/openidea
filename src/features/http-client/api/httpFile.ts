@@ -266,7 +266,10 @@ class Reader {
     if (!s.closed) this.problem(line, tx("This script is not closed: add a line with %}"), true);
     else if (this.text.slice(s.inner.to + 2, this.lines[s.lastLine]!.to).trim())
       this.problem(s.lastLine, tx("Nothing can follow the %} of a script on its line"), true);
-    else if (afterRequest && (/(?:^|[^:])\/\//.test(lastPart) || lastPart.lastIndexOf("/*") > lastPart.lastIndexOf("*/")))
+    else if (
+      afterRequest &&
+      (/(?:^|[^:])\/\//.test(lastPart) || lastPart.lastIndexOf("/*") > lastPart.lastIndexOf("*/"))
+    )
       this.problem(s.lastLine, tx("The %} that closes a script can't stand in a comment"), true);
     return s;
   }

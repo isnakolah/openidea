@@ -1,5 +1,5 @@
 /** The request text of an endpoint, which is in no file yet: the same editor a `.http` file has. */
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Annotation, EditorState, Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { findLanguageDescription, loadSupport } from "@/editor/core/cm/languages";
@@ -43,7 +43,9 @@ export function HttpSource(props: Props) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const latest = useRef(props);
-  latest.current = props;
+  useLayoutEffect(() => {
+    latest.current = props;
+  });
   useEffect(() => {
     let live = true;
     const stepOf = (request: number) => fileOf(v.state).steps.findIndex((s) => s.request === request);

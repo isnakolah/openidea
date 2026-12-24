@@ -106,7 +106,11 @@ export function lineEnds(
       const hidden = saved.secret || isSecretName(pass.from);
       const given = exchange ? valueAt(exchange, pass.from) : undefined;
       // Variables are text; the answer says whether it was a number.
-      const value = hidden ? HIDDEN : given === undefined || given === null ? JSON.stringify(saved.value) : print(given);
+      const value = hidden
+        ? HIDDEN
+        : given === undefined || given === null
+          ? JSON.stringify(saved.value)
+          : print(given);
       out.push({
         line: lineAt(file.lines, Math.max(pass.span.from, pass.span.to - 1)),
         step: at,
@@ -203,4 +207,3 @@ export const lineEndExtension = (host: SourceHost): Extension =>
     },
     { decorations: (p) => p.decorations },
   );
-

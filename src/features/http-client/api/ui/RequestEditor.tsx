@@ -111,7 +111,10 @@ function Page({ route, draft }: { route: string; draft: Draft }) {
   const [view, setView] = useState(() => openingView(route));
   const [selected, setSelected] = useState(own);
   const [written, setWritten] = useState<Written | null>(null);
-  const needed = useMemo(() => neededBy(steps, own).map((s) => steps.indexOf(s as (typeof steps)[number])), [steps, own]);
+  const needed = useMemo(
+    () => neededBy(steps, own).map((s) => steps.indexOf(s as (typeof steps)[number])),
+    [steps, own],
+  );
   const shown = [...needed, own];
   const first = new Set(needed);
   const index = shown.includes(selected) ? selected : own;

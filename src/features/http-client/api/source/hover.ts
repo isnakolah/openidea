@@ -29,11 +29,7 @@ function known(state: EditorState, host: SourceHost | null, name: string, pos: n
 }
 
 const says = (v: Known) =>
-  v.from
-    ? v.value === null
-      ? tx`from ${v.from}, not run yet`
-      : tx`from ${v.from}`
-    : tx("Nothing gives it a value");
+  v.from ? (v.value === null ? tx`from ${v.from}, not run yet` : tx`from ${v.from}`) : tx("Nothing gives it a value");
 
 /** Backquotes of the value itself must not end the code. */
 const code = (text: string) => {
@@ -66,7 +62,8 @@ export const plainHover = (host: SourceHost | null): Extension =>
       create: () => {
         const dom = document.createElement("div");
         dom.className = styles.hover ?? "";
-        if (v.value !== null) dom.append(Object.assign(document.createElement("code"), { textContent: v.value.slice(0, 400) }));
+        if (v.value !== null)
+          dom.append(Object.assign(document.createElement("code"), { textContent: v.value.slice(0, 400) }));
         dom.append(Object.assign(document.createElement("small"), { textContent: says(v) }));
         return { dom };
       },

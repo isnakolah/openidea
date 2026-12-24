@@ -114,10 +114,10 @@ export function RequestForm({
       />
     );
   // Those with a field of their own say it there.
-  const told = new Set(
-    shown.flatMap((f) => /^\{\{\s*([\w.-]+)\s*\}\}$/.exec(fieldValue(step, route, f))?.[1] ?? []),
+  const told = new Set(shown.flatMap((f) => /^\{\{\s*([\w.-]+)\s*\}\}$/.exec(fieldValue(step, route, f))?.[1] ?? []));
+  const others = [...(known?.values.values() ?? [])].filter(
+    (v) => !told.has(v.name) && !/^(?:host|baseUrl)$/i.test(v.name),
   );
-  const others = [...(known?.values.values() ?? [])].filter((v) => !told.has(v.name) && !/^(?:host|baseUrl)$/i.test(v.name));
   const inPath = shown.filter((f) => f.in === "path");
   return (
     <div className={clsx(styles.form, wide && styles.wide)} style={labelWidth(shown)} data-api-form>

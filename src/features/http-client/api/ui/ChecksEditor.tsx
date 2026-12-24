@@ -101,8 +101,8 @@ export function ChecksEditor({
   return (
     <div className={styles.checks} role="group" aria-label={tx("Checks")}>
       {checks.map((c, i) => (
-        // oxlint-disable-next-line react/no-array-index-key -- two checks may be equal while one is being typed
         <CheckRow
+          // oxlint-disable-next-line react/no-array-index-key -- two checks may be equal while one is being typed
           key={i}
           check={c}
           subjects={subjects}
