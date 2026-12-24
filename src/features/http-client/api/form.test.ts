@@ -3,7 +3,7 @@ import { emptyStep } from "./flowFile";
 import {
   fieldValue,
   formFields,
-  printBody,
+  withFields,
   printHeaders,
   readBody,
   readHeaders,
@@ -30,7 +30,7 @@ describe("a JSON body as fields", () => {
     const body = '{ "id": {{todoId}}, "name": "a {{x}} b" }';
     const fields = readBody(body)!;
     expect(fields.name).toBe("a {{x}} b");
-    expect(printBody(fields)).toBe('{\n  "id": {{todoId}},\n  "name": "a {{x}} b"\n}');
+    expect(withFields("", fields)).toBe('{\n  "id": {{todoId}},\n  "name": "a {{x}} b"\n}');
   });
 
   it("leaves what it would change to the text", () => {
@@ -43,7 +43,7 @@ describe("a JSON body as fields", () => {
 
   it("is empty for no body", () => {
     expect(readBody("")).toEqual({});
-    expect(printBody({})).toBe("");
+    expect(withFields("", {})).toBe("");
   });
 
   it("isn't confused by an escaped quote before a brace", () => {
