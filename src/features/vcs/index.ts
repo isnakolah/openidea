@@ -119,6 +119,7 @@ import { copyBranchNameActions } from "./copyBranchName";
 import { copyRepositoryPathActions, registerCopyRepositoryPath } from "./copyRepositoryPath";
 import { activateSettingsPages } from "./settingsPages";
 import { registerStagedEditor } from "./StagedEditor";
+import { provideVcsServices } from "./services";
 
 /** The Resolve/Continue/Abort buttons exist in the title bar only while there is something to resolve. */
 function trackMergeRebaseItem(): () => void {
@@ -461,6 +462,7 @@ export function activate(): () => void {
     installGitEnabledContext(),
     installVcsStore(),
     installPlaceRepository(),
+    provideVcsServices(),
     trackOtherVcsRoots(),
     installLfsNotice(),
     installSubmoduleNotice(),

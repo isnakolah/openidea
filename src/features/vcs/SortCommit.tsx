@@ -21,6 +21,8 @@ import {
 } from "@/ui";
 import { RoleFace } from "@/ui/RoleFace";
 import { maybeEditorService, useCommitCheckProviders, useWorkPlaces } from "@/workbench/contributions";
+import { CommitOptionsPopup } from "./CommitOptions";
+import { useCommit } from "./commitStore";
 import { useCommitTestSelection } from "./commitTests";
 import { DIFF_KIND } from "./diffInput";
 import { KIND_COLOR, baseName } from "./model";
@@ -337,6 +339,8 @@ export function SortPlan() {
       className={styles.plan}
       aria-label={tx("Sort and Commit")}
       onKeyDown={(e) => {
+        // The commit options are a popup of their own: their keys are not the plan's.
+        if (!e.currentTarget.contains(e.target as Node)) return;
         if (e.defaultPrevented || isImeKey(e.nativeEvent)) return;
         const stroke = strokeOf(e.nativeEvent);
         if (stroke !== "Escape" && stroke !== CREATE) return;
@@ -409,7 +413,7 @@ export function SortPlan() {
         )}
         {plan.note && <p className={styles.note}>{txTemplate(plan.note)}</p>}
       </MotionGroup>
-      <NotRunHere />
+      <WhatRuns busy={creating} />
       <footer className={styles.foot}>
         <Button
           ref={create}
@@ -438,9 +442,12 @@ export function SortPlan() {
   );
 }
 
-/** The checks turned on in the commit options that only the Commit button runs. */
-function NotRunHere() {
+/** Whether Git hooks run, and the checks turned on in the commit options that only the Commit button runs. */
+function WhatRuns({ busy }: { busy: boolean }) {
   const tx = useTx();
+  const hooks = useCommit((s) => s.runHooks);
+  const options = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
   const c = useWorkflowSettings((s) => s.vcs.commit);
   const tests = useCommitTestSelection();
   const contributed = useCommitCheckProviders((s) => s.providers).flatMap((p) => p.checks());
@@ -454,8 +461,25 @@ function NotRunHere() {
     c.nonModal && tests?.enabled && tx("Run Tests"),
     ...contributed.filter((k) => !c.disabledPluginChecks.includes(k.key)).map((k) => k.title),
   ].filter((name) => !!name);
-  if (!names.length) return null;
-  return <p className={styles.notRun}>{t("vcs.sort.notRun", { names: names.join(", "), count: names.length })}</p>;
+  return (
+    <div className={styles.runs}>
+      <p>
+        {tx(hooks ? "Git hooks run with each commit." : "Git hooks do not run.")}
+        {names.length > 0 && ` ${t("vcs.sort.notRun", { names: names.join(", "), count: names.length })}`}
+      </p>
+      <IconButton
+        ref={options}
+        icon="settings"
+        title="Commit Options"
+        size="small"
+        disabled={busy}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      />
+      {open && <CommitOptionsPopup anchor={options} onClose={() => setOpen(false)} />}
+    </div>
+  );
 }
 
 const SECRET_STAYS = "Show its diff first. “Not a Secret” above it puts the file in";
@@ -606,6 +630,7 @@ function FileRow({
       aria-selected={selected}
       aria-label={[name, why, lines].filter(Boolean).join(", ")}
       data-file={file.path}
+      data-tooltip-focus=""
       className={clsx(styles.file, selected && styles.selected, !secret && styles.movable)}
       onClick={(e) => {
         e.currentTarget.focus();

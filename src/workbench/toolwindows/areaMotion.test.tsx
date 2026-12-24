@@ -87,7 +87,7 @@ it("what was open from the start, or is of a layout that is loaded, is simply th
   showToolWindow("at-right");
   render(<ToolWindowLayout editor={null} />);
   act(() => loadToolWindowLayout("/dev/orders"));
-  expect(area("right")).not.toBeVisible();
+  expect(area("right")).toBeNull();
   expect(played).toEqual([]);
 });
 

@@ -68,6 +68,7 @@ import { useProject } from "@/platform/project";
 import {
   provideNotificationService,
   provideToolWindowService,
+  publishWorkPlaces,
   registerCommitCheckProvider,
   useWorkPlaces,
 } from "@/workbench/contributions";
@@ -293,7 +294,8 @@ describe("the button", () => {
   it("never works for another folder than the one the title bar names", () => {
     const root = "/work/orders-crt-733";
     act(() =>
-      useWorkPlaces.setState({
+      publishWorkPlaces({
+        factory: true,
         tab: "task:52",
         places: [
           { id: "task:52", root, ref: "CRT-733", title: "", branch: "crt-733", task: 52, isProject: false, order: 1 },
@@ -684,7 +686,8 @@ describe("a plan nobody sorted", () => {
 describe("checks that only the Commit button runs", () => {
   const OFF = { analyzeCode: false, checkTodo: false };
   const set = (commit: object) => act(() => useProject.setState({ settings: { vcs: { commit } } as never }));
-  const line = () => screen.queryByText(/not run here/)?.textContent ?? null;
+  const line = () =>
+    screen.queryByText(/^Git hooks run/)!.textContent!.replace(/^Git hooks run with each commit\. ?/, "") || null;
   afterEach(() => act(() => useProject.setState({ settings: null })));
 
   it("are named on the plan while they are on, and only then", async () => {
@@ -834,6 +837,36 @@ describe("making the commits", () => {
     fireEvent.click(createButton());
     await waitFor(() => expect(host.create).toHaveBeenCalled());
     expect(host.create.mock.calls[0]![0]).toMatchObject({ author: null, authorDate: null, runHooks: true });
+    await waitFor(() => expect(notices).toHaveLength(1));
+  });
+
+  it.each([
+    [true, "Git hooks run with each commit."],
+    [false, "Git hooks do not run."],
+  ])("says before Create whether hooks run (%s), and sends the same", async (runHooks, says) => {
+    act(() => useCommit.setState({ runHooks }));
+    expect(await openPlan()).toHaveTextContent(says);
+    fireEvent.click(createButton());
+    await waitFor(() => expect(host.create).toHaveBeenCalled());
+    expect(host.create.mock.calls[0]![0]).toMatchObject({ runHooks });
+    await waitFor(() => expect(notices).toHaveLength(1));
+  });
+
+  it("changes the hooks in the commit options, whose Escape leaves the plan open", async () => {
+    const shown = await openPlan();
+    const options = within(shown).getByRole("button", { name: "Commit Options" });
+    options.focus();
+    fireEvent.click(options);
+    const popup = await screen.findByRole("dialog", { name: "Commit Options" });
+    fireEvent.click(within(popup).getByRole("checkbox", { name: "Run Git hooks" }));
+    expect(shown).toHaveTextContent("Git hooks do not run.");
+    press(within(popup).getByRole("checkbox", { name: "Run Git hooks" }), "Escape");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Commit Options" })).toBeNull());
+    expect(shown).toBeInTheDocument();
+    expect(options).toHaveFocus();
+    fireEvent.click(createButton());
+    await waitFor(() => expect(host.create).toHaveBeenCalled());
+    expect(host.create.mock.calls[0]![0]).toMatchObject({ runHooks: false });
     await waitFor(() => expect(notices).toHaveLength(1));
   });
 

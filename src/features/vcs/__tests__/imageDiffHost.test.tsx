@@ -20,7 +20,7 @@ it("navigates from the focused image past an unchanged text file and drops the n
   const viewer = render(<ImageDiffHost data={data} onNeighbour={onNeighbour} />);
   act(() => viewer.getByRole("button", { name: "Compare Next File" }).focus());
   expect(getContext().diffEditorFocus).toBe(true);
-  act(() => focusedDiffNavigator()!.file(1));
+  await act(async () => focusedDiffNavigator()!.file(1));
   await waitFor(() => expect(onNeighbour).toHaveBeenCalledWith(expect.objectContaining({ path: "license" })));
   viewer.unmount();
   expect(focusedDiffNavigator()).toBeNull();

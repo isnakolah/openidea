@@ -16,15 +16,15 @@ vi.mock("@/platform/ipc", async (original) => {
       vcsMergeBase: async () => "base1",
       vcsDiffWithWorktree: async () => [
         { path: "src/Api.Domain/Round.cs", kind: "added", oldPath: null },
-        { path: "src/Api.Business/ScopeFactoryService.cs", kind: "modified", oldPath: null },
+        { path: "src/Api.Business/OrderFactoryService.cs", kind: "modified", oldPath: null },
         { path: "src/Api.Tests/RoundTests.cs", kind: "modified", oldPath: null },
         { path: "README.md", kind: "modified", oldPath: null },
       ],
       vcsNumstatWithWorktree: async () => [{ path: "src/Api.Domain/Round.cs", added: 12, removed: 0 }],
-      vcsLog: async () => [{ id: "c1", summary: "Store the certification round in its own table" }],
+      vcsLog: async () => [{ id: "c1", summary: "Store the delivery round in its own table" }],
       vcsCommitFiles: async () => [
         { path: "src/Api.Domain/Round.cs", kind: "added", oldPath: null },
-        { path: "src/Api.Business/ScopeFactoryService.cs", kind: "modified", oldPath: null },
+        { path: "src/Api.Business/OrderFactoryService.cs", kind: "modified", oldPath: null },
       ],
       vcsStatus: async () => [
         { path: "/repo/src/Api.Tests/RoundTests.cs", dir: false },
@@ -64,7 +64,7 @@ const COMMITS: WorkflowCard = {
   id: "commits",
   kind: "commits",
   state: "active",
-  data: { commits: [{ subject: "Check the round in the scope tests", files: ["src/Api.Tests/RoundTests.cs"] }] },
+  data: { commits: [{ subject: "Check the round in the order tests", files: ["src/Api.Tests/RoundTests.cs"] }] },
 };
 
 const openTaskWithPrompt = vi.fn();
@@ -109,8 +109,8 @@ describe("Changes to push", () => {
     const layers = screen.getAllByRole("treeitem", { expanded: true }).map((b) => b.textContent);
     expect(layers).toEqual(["Domain1+12−0", "Application1", "Tests1", "Other1"]);
     const blocks = screen.getAllByTestId("block").map((b) => b.textContent);
-    expect(blocks).toContain("src/Api.Domain/Round.cs | commit 1 · Store the certification round in its own table");
-    expect(blocks).toContain("src/Api.Tests/RoundTests.cs | commit 2 · Check the round in the scope tests · planned");
+    expect(blocks).toContain("src/Api.Domain/Round.cs | commit 1 · Store the delivery round in its own table");
+    expect(blocks).toContain("src/Api.Tests/RoundTests.cs | commit 2 · Check the round in the order tests · planned");
     expect(blocks).toContain("README.md | not committed yet");
     expect(
       screen.getByText(

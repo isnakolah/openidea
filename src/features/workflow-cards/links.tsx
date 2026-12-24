@@ -2,13 +2,10 @@ import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { isOpenable, openExternalUrl } from "@/platform/openUrl";
 import { isAbsolutePath } from "@/platform/paths";
-import { useProjectWorkflow } from "@/platform/projectWorkflow";
-import { editorService } from "@/workbench/contributions";
+import { editorService, ticketAddress, useTicketSite } from "@/workbench/contributions";
 import { createElement, Fragment, type MouseEvent, type ReactNode } from "react";
 import type { FileRef, PrLink, Target } from "./data";
 import styles from "./WorkflowCards.module.css";
-
-const DEFAULT_JIRA = "https://jira.ra.org";
 
 /** `path` in the session's checkout `cwd`, unless it is absolute already. */
 export function resolvePath(cwd: string, path: string): string {
@@ -68,10 +65,10 @@ export function WebLink({ url, children, label }: { url: string; children: React
   );
 }
 
-/** A link to an issue (`<jira base_url>/browse/<KEY>`) that opens its ticket tab in the editor. */
+/** A link to an issue (`<jira base_url>/browse/<KEY>`) that opens its ticket tab in the editor; plain text while no Jira site is known. */
 export function TicketLink({ ticketKey }: { ticketKey: string }) {
-  const base = useProjectWorkflow((s) => s.workflow?.jira?.baseUrl) || DEFAULT_JIRA;
-  const url = `${base.replace(/\/+$/, "")}/browse/${encodeURIComponent(ticketKey)}`;
+  const url = ticketAddress(useTicketSite(), ticketKey);
+  if (!url) return <span className={styles.ticketKey}>{ticketKey}</span>;
   return (
     <a
       className={styles.link}

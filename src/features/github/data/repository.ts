@@ -15,8 +15,9 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import type { GhAvailability, Remote } from "@/platform/ipc";
 import { call, commands, isTauri } from "@/platform/ipc";
-import { useVcs, workingRoot, type VcsState } from "@/features/vcs/store";
+import { useVcs, type VcsState } from "@/features/vcs/store";
 import { useProject } from "@/platform/project";
+import { workingRoot } from "@/workbench/contributions";
 import { errorMessage, setApiHost, setCurrentRepository } from "../api/client";
 import * as api from "../api/requests";
 import type {

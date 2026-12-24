@@ -22,6 +22,10 @@ vi.mock("@/platform/ipc", async (original) => {
   });
   return { ...real, isTauri: () => false, commands };
 });
+vi.mock("@tauri-apps/api/core", async (original) => ({
+  ...(await original<typeof import("@tauri-apps/api/core")>()),
+  Channel: class {},
+}));
 
 import { executeAction } from "@/platform/actions";
 import { useProject } from "@/platform/project";
@@ -32,7 +36,7 @@ import { activeRepository, installPlaceRepository } from "../activeRepository";
 import { commitRepos } from "../changes";
 import { branchToCopy } from "../copyBranchName";
 import { VcsDialogHost } from "../dialogs";
-import { registerHistoryActions } from "../historyActions";
+import { registerHistoryActions, trackOperationContext } from "../historyActions";
 import { goToRefRepositories } from "../logStore";
 import { updateRepos } from "../remoteUi";
 import { StashesPanel } from "../StashesPanel";
@@ -99,15 +103,26 @@ beforeEach(() => {
     vcsShowPlace: (at) => (shown = at as string | null),
     vcsRoots: () => [root(project), root(kitchen), ...(shown ? [root(worktree)] : [])],
     vcsStatusPaths: (paths) => ((paths as string[]).includes(worktree) ? [edited] : []),
+    vcsPushTargetChoices: () => ({ destination: null, destinations: [] }),
     vcsBranchInfo: (repo) => info(repo === worktree ? "fix/CRT-733" : "main"),
     vcsReadPatch: () => "--- a/src/hours.ts\n+++ b/src/hours.ts\n@@ -1 +1 @@\n-18\n+19\n",
   };
   useProject.setState({ project: { root: project, name: "orders", isGit: true, settings: {} } as ProjectInfo });
-  stop = [installVcsStore(), installPlaceRepository(), registerVcsActions(), registerHistoryActions()];
+  stop = [
+    installVcsStore(),
+    installPlaceRepository(),
+    registerVcsActions(),
+    registerHistoryActions(),
+    trackOperationContext(),
+  ];
 });
 
 afterEach(() => {
+  // What is still open would be there again in the next test.
+  for (const dialog of screen.queryAllByRole("dialog")) fireEvent.keyDown(dialog, { key: "Escape" });
   cleanup();
+  // The store forgets a project only while it follows it.
+  useProject.setState({ project: null });
   stop.reverse().forEach((off) => off());
   publishWorkPlaces({ factory: false, tab: null, places: [] });
   useProject.setState({ project: null });
@@ -194,10 +209,10 @@ it("Update, Commit, Create Patch, Log, Copy Branch Name and Incoming take the sh
 });
 
 it.each([
-  ["vcs.rebase.skip", "rebase", null, "skip"],
-  ["vcs.cherryPick.abort", "cherry-pick", null, "abort"],
-  ["vcs.rebase.abort", "rebase", "Abort", "abort"],
-] as const)("%s acts on what is going on in the shown worktree", async (action, going, then, control) => {
+  ["vcs.rebase.skip", "rebase", null, "vcsRebaseWithEditor", { kind: "skip" }],
+  ["vcs.cherryPick.abort", "cherry-pick", null, "vcsOperation", { op: "abort" }],
+  ["vcs.rebase.abort", "rebase", "Abort", "vcsOperation", { op: "abort" }],
+] as const)("%s acts on what is going on in the shown worktree", async (action, going, then, command, op) => {
   operation = going;
   await show();
   render(
@@ -209,10 +224,10 @@ it.each([
   host.asked.length = 0;
   act(() => void executeAction(action));
   if (then) await press(then);
-  await waitFor(() => expect(host.asked.map((a) => a.command)).toContain("vcsOperation"));
-  const [repo, , op] = host.asked.find((a) => a.command === "vcsOperation")!.args;
-  expect(repo).toBe(worktree);
-  expect(op).toMatchObject({ op: control });
+  await waitFor(() => expect(host.asked.map((a) => a.command)).toContain(command));
+  const { args } = host.asked.find((a) => a.command === command)!;
+  expect(args[0]).toBe(worktree);
+  expect(args).toContainEqual(expect.objectContaining(op));
 });
 
 it("Resolve Conflicts lists the files of the shown worktree", async () => {

@@ -573,10 +573,12 @@ export function notifyBuildCompleted(event: BuildCompletedEvent): void {
   notifyEach(buildCompletedListeners, (listener) => listener(event), "build completed");
 }
 
+/** `place`: the worktree the launch is built in; unset or `null` for the project. */
 type LaunchBuildFollowerFactory = (
   request: RequestId,
   title: string,
   report?: (text: string, kind?: "system" | "stderr") => void,
+  place?: string | null,
 ) => JavaBuildFollower;
 
 let launchBuildFollower: LaunchBuildFollowerFactory | null = null;
@@ -593,9 +595,10 @@ export function followLaunchBuild(
   request: RequestId,
   title: string,
   report?: (text: string, kind?: "system" | "stderr") => void,
+  place?: string | null,
 ): JavaBuildFollower {
   return (
-    launchBuildFollower?.(request, title, report) ?? {
+    launchBuildFollower?.(request, title, report, place) ?? {
       onEvent() {},
       finish() {},
     }

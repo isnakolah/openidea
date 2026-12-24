@@ -107,6 +107,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // The store forgets a project only while it follows it.
+  useProject.setState({ project: null });
   stop.reverse().forEach((off) => off());
   keepPlace(null);
   publishWorkPlaces({ factory: false, tab: null, places: [] });

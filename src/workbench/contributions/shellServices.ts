@@ -227,6 +227,13 @@ export interface SessionWorkService {
   subscribe(listener: () => void): () => void;
 }
 
+/** What a feature keeps in fields of its own that would be lost with the tab or the project. */
+export interface UnsavedEdits {
+  has(): boolean;
+  /** Asks whether to save it, once; `false` keeps the tab or the project open. */
+  settle(): Promise<boolean>;
+}
+
 const services: {
   editor?: EditorService;
   toolWindows?: ToolWindowService;
@@ -238,6 +245,7 @@ const services: {
   hasRunConfiguration?: (kind: string, directory: string) => boolean;
   beforeClose?: () => Promise<boolean>;
   sessionWork?: SessionWorkService;
+  unsavedEdits?: UnsavedEdits;
 } = {};
 
 function need<T>(s: T | undefined, name: string): T {
@@ -271,6 +279,15 @@ export const provideBeforeClose = (ask: () => Promise<boolean>): (() => void) =>
   };
 };
 export const beforeClose = async (): Promise<boolean> => (await services.beforeClose?.()) ?? true;
+
+export const provideUnsavedEdits = (edits: UnsavedEdits): (() => void) => {
+  services.unsavedEdits = edits;
+  return () => {
+    if (services.unsavedEdits === edits) services.unsavedEdits = undefined;
+  };
+};
+export const hasUnsavedEdits = (): boolean => services.unsavedEdits?.has() ?? false;
+export const settleUnsavedEdits = async (): Promise<boolean> => (await services.unsavedEdits?.settle()) ?? true;
 
 /** Tells what a session works on: `useSessionWork`. */
 export const provideSessionWork = (s: SessionWorkService): (() => void) => {

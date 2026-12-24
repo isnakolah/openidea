@@ -24,6 +24,7 @@ import {
   T,
   type MenuItem,
 } from "@/ui";
+import { ShownPlaceLine } from "@/workbench/contributions";
 import { connectedRoot } from "../data/repository";
 import { hasClosingReference, issueForBranch } from "../issues/input";
 import { openPullRequest } from "../toolwindow/open";
@@ -41,7 +42,6 @@ import {
   setTitle,
   useCreatePr,
 } from "./store";
-import { ShownPlaceLine } from "@/features/vcs/PlaceLine";
 import styles from "./Create.module.css";
 
 export function CreatePanel() {

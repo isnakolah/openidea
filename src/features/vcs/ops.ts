@@ -21,7 +21,7 @@ import { cancelTask, upsertTaskSoon, useTasks } from "@/workbench/tasks";
 import { progressFraction } from "./model";
 import { saveDiffWindows } from "./diffWindowSave";
 import { flushChangelists } from "./changelists";
-import { mayPush } from "./pushHold";
+import { mayPush, needsPushCheck } from "./pushHold";
 import { pushHistoryRepo, rememberPushTarget } from "./pushHistory";
 import { describePush, formatPushOutcomes, partialPushReport, pushedCommits, type RepoPushOutcome } from "./pushReport";
 import { mayChangeRepos } from "./agentGuard";
@@ -351,7 +351,7 @@ export async function runRemoteRound<Op extends RemoteOp>(
 ): Promise<RemoteFailure<Op>[] | null> {
   const first = targets[0]?.op;
   if (!first) return [];
-  if (!useVcs.getState().remoteBusy && !(await mayPush(targets))) return null;
+  if (needsPushCheck(targets) && !useVcs.getState().remoteBusy && !(await mayPush(targets))) return null;
   if (useVcs.getState().remoteBusy) {
     notify({ level: "info", title: "Another remote operation is in progress" });
     return null;

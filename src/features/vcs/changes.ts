@@ -12,10 +12,11 @@ import {
   type EffectiveKind,
 } from "./model";
 import type { ChangeModule } from "./changeModules";
+import type { ChainTag, GroupId } from "@/workbench/contributions";
 import type { DiffData } from "./diffInput";
 import type { RepoHead } from "./store";
 
-export type GroupId = "conflicts" | "changes" | "unversioned" | "staged" | "unstaged" | "ignored" | "amend";
+export type { ChainTag, GroupId };
 
 export const GROUP_LABEL: Record<GroupId, string> = {
   conflicts: "Merge Conflicts",
@@ -472,13 +473,6 @@ export function buildChangeTree(
     });
   }
   return roots;
-}
-
-/** The change-tree group a diff chain's file was listed under (IntelliJ's `ChangesBrowserNode.Tag`). */
-export interface ChainTag {
-  group: GroupId;
-  /** The change list's name, for a file of a change list group. */
-  list?: string;
 }
 
 /** One file of a diff chain for {@link chainChangeTree}. */
