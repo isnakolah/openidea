@@ -1424,11 +1424,12 @@ impl Running {
         let Ok(Some((branch, ours))) = gone.await else { return };
         let root = self.places.root.clone();
         let forgotten = super::blocking(move || {
+            let Some(tip) = git::commit_of(&root, &git::branch_ref(&branch))? else { return Ok(()) };
             if has_more(&root, &branch, &ours)? {
                 tracing::info!("factory: {branch} stays: it has commits that nobody handed over");
                 return Ok(());
             }
-            review::forget_branch(&root, &branch)
+            review::forget_branch(&root, &branch, &tip)
         });
         if let Err(e) = forgotten.await {
             tracing::warn!("factory: deleting the branch of #{task}: {}", e.message);
