@@ -57,35 +57,32 @@ afterEach(() => {
 
 describe("Repository URL", () => {
   it("Enter clones a valid URL once and hands its suggested directory to the project window", async () => {
-      const user = userEvent.setup();
-      let finish!: () => void;
-      desktop.mockReturnValueOnce(
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-      );
-      render(<RepositoryForm />);
+    const user = userEvent.setup();
+    let finish!: () => void;
+    desktop.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<RepositoryForm />);
 
-      const input = screen.getByLabelText("URL:");
-      await user.click(input);
-      await user.keyboard("{Enter}");
-      await user.paste("not a url");
-      await user.keyboard("{Enter}");
-      expect(desktop).not.toHaveBeenCalled();
+    const input = screen.getByLabelText("URL:");
+    await user.click(input);
+    await user.keyboard("{Enter}");
+    await user.paste("not a url");
+    await user.keyboard("{Enter}");
+    expect(desktop).not.toHaveBeenCalled();
 
-      const url = "https://example.org/team/repo.git";
-      await user.clear(input);
-      await user.paste(url);
-      await user.keyboard("{Enter}{Enter}");
-      expect(desktop).toHaveBeenCalledExactlyOnceWith(
-        "vcs_clone",
-        expect.objectContaining({ url, dest: "/work/repo" }),
-      );
-      expect(input).toBeDisabled();
-      expect(emitTo).not.toHaveBeenCalled();
-      await act(async () => finish());
-      expect(emitTo).toHaveBeenCalledExactlyOnceWith("main", CLONED, { dir: "/work/repo" });
-      expect(closeWindow).toHaveBeenCalledOnce();
+    const url = "https://example.org/team/repo.git";
+    await user.clear(input);
+    await user.paste(url);
+    await user.keyboard("{Enter}{Enter}");
+    expect(desktop).toHaveBeenCalledExactlyOnceWith("vcs_clone", expect.objectContaining({ url, dest: "/work/repo" }));
+    expect(input).toBeDisabled();
+    expect(emitTo).not.toHaveBeenCalled();
+    await act(async () => finish());
+    expect(emitTo).toHaveBeenCalledExactlyOnceWith("main", CLONED, { dir: "/work/repo" });
+    expect(closeWindow).toHaveBeenCalledOnce();
   });
 
   it("keeps the name and the location chosen for another kind, and refuses a folder that is taken", async () => {

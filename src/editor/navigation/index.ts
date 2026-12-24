@@ -80,7 +80,11 @@ async function caretOutline(
 export function gotoContributedStop(view: EditorView, dir: 1 | -1): boolean {
   const { state } = view;
   const { head } = state.selection.main;
-  const stops = contributedAt<(state: EditorView["state"]) => readonly number[]>(state, CONTRIBUTED_STOPS, head)?.(state);
+  const stops = contributedAt<(state: EditorView["state"]) => readonly number[]>(
+    state,
+    CONTRIBUTED_STOPS,
+    head,
+  )?.(state);
   if (!stops) return false;
   const pos = dir > 0 ? stops.find((s) => s > head) : stops.findLast((s) => s < head);
   if (pos !== undefined)

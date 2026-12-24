@@ -1,5 +1,14 @@
 /** What holds the form of a new project where it stands alone: a dialog in the page, or a part of a page. */
-import { memo, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import {
+  memo,
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { tx } from "@/platform/i18n";
 import type { ProjectKind } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";

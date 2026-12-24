@@ -7,7 +7,14 @@ import { RemotePane } from "./RemotePane";
 
 type Via = RemoteTarget["kind"];
 
-const KINDS: { via: Via; id: string; label: string; icon: string; keywords: string[]; offered?: () => boolean | Promise<boolean> }[] = [
+const KINDS: {
+  via: Via;
+  id: string;
+  label: string;
+  icon: string;
+  keywords: string[];
+  offered?: () => boolean | Promise<boolean>;
+}[] = [
   { via: "ssh", id: REMOTE_KIND, label: "SSH", icon: "remote", keywords: ["remote development", "server", "host"] },
   {
     via: "iroh",

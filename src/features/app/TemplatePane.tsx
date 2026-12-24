@@ -450,7 +450,9 @@ export function TemplatePane({
         onLocation={(to) => changePlace({ location: to })}
         onBrowse={isTauri() ? () => void browse() : undefined}
         error={
-          nameError ? { text: txTemplate(nameError), field: invalidLocation && !syntaxError ? "location" : "name" } : null
+          nameError
+            ? { text: txTemplate(nameError), field: invalidLocation && !syntaxError ? "location" : "name" }
+            : null
         }
         hint={
           path && txTemplate(moduleRoot ? `Module will be created in: ${path}` : `Project will be created in: ${path}`)
@@ -688,13 +690,7 @@ function FieldRow({
   );
 }
 
-function ProgressView({
-  job,
-  standalone,
-}: {
-  job: Job;
-  standalone: boolean;
-}) {
+function ProgressView({ job, standalone }: { job: Job; standalone: boolean }) {
   const txTemplate = useTxTemplate();
   const tx = useTx();
   const log = useRef<HTMLPreElement>(null);
@@ -717,19 +713,19 @@ function ProgressView({
     };
   }, [standalone, failed, job]);
   return (
-      <div className={styles.progress}>
-        <ol className={styles.steps}>
-          {job.steps.map((s, i) => (
-            // oxlint-disable-next-line react/no-array-index-key -- step labels can repeat; position is the identity
-            <li key={i} aria-current={i === job.steps.length - 1 && !failed ? "step" : undefined}>
-              {tx(s)}
-            </li>
-          ))}
-        </ol>
-        <pre ref={log} className={styles.log} aria-label={tx("Output")} tabIndex={0}>
-          {job.lines.join("\n")}
-        </pre>
-        {failed && <div className={styles.error}>{txTemplate(job.error ?? "")}</div>}
-      </div>
+    <div className={styles.progress}>
+      <ol className={styles.steps}>
+        {job.steps.map((s, i) => (
+          // oxlint-disable-next-line react/no-array-index-key -- step labels can repeat; position is the identity
+          <li key={i} aria-current={i === job.steps.length - 1 && !failed ? "step" : undefined}>
+            {tx(s)}
+          </li>
+        ))}
+      </ol>
+      <pre ref={log} className={styles.log} aria-label={tx("Output")} tabIndex={0}>
+        {job.lines.join("\n")}
+      </pre>
+      {failed && <div className={styles.error}>{txTemplate(job.error ?? "")}</div>}
+    </div>
   );
 }
