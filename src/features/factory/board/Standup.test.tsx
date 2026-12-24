@@ -267,6 +267,30 @@ describe("asking", () => {
     expect(screen.getByRole("button", { name: "About CRT-733" })).toBeInTheDocument();
   });
 
+  it("says the key once where the title has it too, and drops the task with Backspace in an empty box", async () => {
+    const cards = factory.cards.map((c) => (c.id === 52 ? { ...c, title: "CRT-733: Refuse orders" } : c));
+    act(() => useFactory.setState({ factory: { ...factory, cards } }));
+    await show();
+    await press("Ask About CRT-733", item(52));
+    const chip = () => document.querySelector("[data-context]");
+    expect(chip()!.textContent).toBe("CRT-733 Refuse orders");
+    type("Is it late?");
+    fireEvent.keyDown(box(), { key: "Backspace" });
+    expect(chip()).not.toBeNull();
+    type("");
+    fireEvent.keyDown(box(), { key: "Backspace" });
+    expect(chip()).toBeNull();
+  });
+
+  it("sends with the key that sends, and begins a line with Shift", async () => {
+    await show();
+    type("What is late?\nAnd why?");
+    fireEvent.keyDown(box(), { key: "Enter", shiftKey: true });
+    expect(sent()).toEqual([]);
+    await act(async () => void fireEvent.keyDown(box(), { key: "Enter" }));
+    expect(sent()).toEqual([expect.objectContaining({ type: "standupAsk", text: "What is late?\nAnd why?" })]);
+  });
+
   it("asks about a section, and about the whole again", async () => {
     await show();
     await press("Ask About Moving");

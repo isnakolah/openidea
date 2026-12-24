@@ -6,13 +6,27 @@ import type { TaskCard } from "@/platform/ipc";
 import { Button, Icon, Popup } from "@/ui";
 import { act } from "../store";
 import { worded } from "../shared/hostWords";
-import { nameOf, withNames } from "../shared/names";
+import { taskTitle, withNames } from "../shared/names";
+import { focusCard } from "./menu";
 import styles from "./board.module.css";
 
 export function SetAside({ cards, fixed }: { cards: readonly TaskCard[]; fixed: boolean }) {
   const tx = useTx();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  /** Its row goes: the keyboard goes on to the next one, and with the last one to its card. */
+  const takeBack = async (task: number, at: number) => {
+    const last = cards.length === 1;
+    if (!(await act({ type: "takeBack", task }))) return;
+    if (last) return focusCard(task);
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body && !list.current?.parentElement?.contains(document.activeElement))
+        return;
+      const rows = list.current?.querySelectorAll<HTMLElement>("[data-take-back]") ?? [];
+      rows[Math.min(at, rows.length - 1)]?.focus();
+    });
+  };
   if (!cards.length) return null;
   return (
     <>
@@ -36,8 +50,8 @@ export function SetAside({ cards, fixed }: { cards: readonly TaskCard[]; fixed: 
         aria-label={tx("Set aside")}
         className={styles.aside}
       >
-        <ul>
-          {cards.map((c) => (
+        <ul ref={list}>
+          {cards.map((c, i) => (
             <li key={c.id}>
               <button
                 type="button"
@@ -48,12 +62,10 @@ export function SetAside({ cards, fixed }: { cards: readonly TaskCard[]; fixed: 
                   void executeAction("factory.task.open", { task: c.id });
                 }}
               >
-                <b>
-                  {nameOf(c)} {c.title}
-                </b>
+                <b>{taskTitle(c)}</b>
                 <span>{withNames(worded(c.hold?.text || c.line))}</span>
               </button>
-              <Button size="small" disabled={fixed} onClick={() => void act({ type: "takeBack", task: c.id })}>
+              <Button size="small" data-take-back="" disabled={fixed} onClick={() => void takeBack(c.id, i)}>
                 Take Back
               </Button>
             </li>

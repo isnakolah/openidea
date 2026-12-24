@@ -80,8 +80,7 @@
 
 .who {
   display: flex;
-  white-space: nowrap;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-1-5);
 }
 

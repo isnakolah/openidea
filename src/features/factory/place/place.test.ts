@@ -7,6 +7,9 @@ import { task42 } from "../sample/task42";
 import { at, lead } from "../sample/people";
 import { setNow } from "../shared/format";
 import { useSetup } from "../setup/store";
+import { provideNotificationService } from "@/workbench/contributions";
+import { notificationServiceImpl } from "@/workbench/notificationStore";
+import * as store from "../store";
 import { useFactory } from "../store";
 import { registerTaskSubView } from "../task/taskViews";
 import { rowsOf } from "./rows";
@@ -53,6 +56,24 @@ describe("the list", () => {
     expect(titles).toEqual(expect.arrayContaining(building.map((c) => `CRT-${c.id} ${c.title}`)));
     useFactory.setState({ factory: { ...f, cards } });
     expect(factorySource.tabTitle!(`task:${building[0]!.id}`)).toBe(`CRT-${building[0]!.id} ${building[0]!.title}`);
+  });
+
+  it("says why a task can't be opened by the key of its ticket", async () => {
+    const f = tableForTwo();
+    const { id } = f.cards[0]!;
+    const cards = f.cards.map((c) => (c.id === id ? { ...c, ticket: "CRT-733" } : c));
+    useFactory.setState({ factory: { ...f, cards } });
+    vi.spyOn(store, "loadTask").mockRejectedValueOnce(new Error(`Nobody works on #${id} now.`));
+    const notify = vi.fn();
+    provideNotificationService({ notify });
+    factorySource.onPick!(`task:${id}`);
+    await vi.waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Can't open CRT-733", body: "Nobody works on CRT-733 now." }),
+      ),
+    );
+    provideNotificationService(notificationServiceImpl);
+    vi.restoreAllMocks();
   });
 
   it("has only the Lead while a factory is set up, and nothing without that", () => {

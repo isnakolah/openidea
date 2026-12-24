@@ -1,6 +1,5 @@
 import clsx from "clsx";
-import { memo, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
-import { executeAction } from "@/platform/actions";
+import { memo, useId, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { t, useTx, type tx as TxFn } from "@/platform/i18n";
 import type { CardUpdate, Decision, Member, PullRequest, ReviewCard, TaskCard, TaskSize } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
@@ -9,7 +8,7 @@ import { CountText, mo } from "@/ui/motion";
 import { age, clockOrDay, duration, when } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { NeedsBadge } from "../shared/NeedsBadge";
-import { nameOf, withNames } from "../shared/names";
+import { nameOf, titleBeside, withNames } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
 import { RoleFace } from "../shared/RoleFace";
 import { StatusGlyph } from "../shared/StatusChip";
@@ -19,8 +18,8 @@ import { ticketOf } from "../shared/ticketSummary";
 import { aboutWork, nameOfWork, workInShort, workOn } from "../shared/ticketWork";
 import { CodeText } from "../shared/ui";
 import { useFactory } from "../store";
-import { showTab } from "../task/activityState";
-import { columnOf, isHeld, isOutside, type Holder } from "./model";
+import { openComments } from "./menu";
+import { columnOf, commentCount, isHeld, isOutside, type Holder } from "./model";
 import styles from "./card.module.css";
 
 type Tx = typeof TxFn;
@@ -68,6 +67,8 @@ export const Card = memo(function Card(props: CardProps) {
   const { onOpen, onSelect, onMenu, onGrab, onHand } = props;
   const tx = useTx();
   const { mirror, own, update } = card;
+  const about = useId();
+  const title = titleBeside(card);
   const review = card.review ?? null;
   const done = card.state === "done";
   const outside = isOutside(card);
@@ -83,7 +84,9 @@ export const Card = memo(function Card(props: CardProps) {
       className={clsx(styles.line, one && styles.one, failed && styles.bad)}
       {...mo(`line:${card.id}`, undefined, { value: line })}
     >
-      {done && card.version !== null ? tx`Version ${card.version}` : line !== card.title && <CodeText>{line}</CodeText>}
+      {done && card.version !== null
+        ? tx`Version ${card.version}`
+        : line !== card.title && line !== title && <CodeText>{line}</CodeText>}
     </span>
   );
   return (
@@ -115,7 +118,7 @@ export const Card = memo(function Card(props: CardProps) {
       }
     >
       <div className={styles.top}>
-        <Refs card={card} member={who?.member ?? null} mark={mark} />
+        <Refs id={`${about}-ref`} card={card} member={who?.member ?? null} mark={mark} />
         <span className={styles.grow} />
         {done && isKnown(card.sinceMs) && <span className={styles.when}>{clockOrDay(card.sinceMs)}</span>}
         {onMenu && (
@@ -123,7 +126,7 @@ export const Card = memo(function Card(props: CardProps) {
             icon="more-horizontal"
             size="small"
             className={styles.more}
-            title={tx`More actions for ${card.title}`}
+            title={tx`More actions for ${title}`}
             tabIndex={-1}
             aria-haspopup="menu"
             onClick={(e) => {
@@ -138,11 +141,12 @@ export const Card = memo(function Card(props: CardProps) {
         className={styles.open}
         tabIndex={tabbable ? 0 : -1}
         aria-current={selected ? "true" : undefined}
+        aria-describedby={`${about}-ref ${about}-body`}
         onFocus={onSelect ? () => onSelect(card) : undefined}
       >
-        {card.title}
+        {title}
       </button>
-      <div className={clsx(styles.body, done && !update && !closedOnWord(card) && styles.short)}>
+      <div id={`${about}-body`} className={clsx(styles.body, done && !update && !closedOnWord(card) && styles.short)}>
         {ask ? (
           <NeedsBadge decision={ask} variant="card" />
         ) : mirror ? (
@@ -210,9 +214,7 @@ const isKnown = (ms: number) => ms > 0;
 /** What a card is called. Before the start it has no number of its own; the one it is told apart by is not shown. */
 function nameOn(card: TaskCard): string {
   const name = nameOf(card);
-  const number = `#${card.id}`;
-  if (card.id > 0 || !name.endsWith(number)) return name;
-  return name.slice(0, -number.length).trim() || t("factory.new");
+  return card.id <= 0 && name === `#${card.id}` ? t("factory.new") : name;
 }
 
 /** When Jira or the person last changed what the team does not have; `null` when nobody can say. */
@@ -259,28 +261,26 @@ function requestTip(pr: PullRequest, card: TaskCard, tree: string | null, tx: Tx
 
 /** What stands in Jira or on the pull request to be read, and whether it waits for an answer. */
 function commentsOf(card: TaskCard, tx: Tx): { count: number; waits: boolean; tip: string } | null {
-  const { mirror, own } = card;
-  if (mirror) {
-    const count = mirror.comments ?? 0;
-    return count > 0 ? { count, waits: false, tip: tx`${count} in Jira` } : null;
-  }
-  const pr = card.pullRequest ?? null;
-  const count = own ? own.threads : pr?.state === "open" ? pr.threads : 0;
+  const count = commentCount(card);
   if (count === 0) return null;
+  if (card.mirror)
+    return { count, waits: false, tip: count === 1 ? tx("1 comment in Jira") : tx`${count} comments in Jira` };
   return { count, waits: true, tip: count === 1 ? tx("1 comment to answer") : tx`${count} comments to answer` };
 }
 
-/** Opens the card with its activity on the comments. */
-function openComments(task: number) {
-  showTab(task, "comments");
-  void executeAction("factory.task.open", { task });
-}
-
 /** What it is called, and where else it is: its pull request, its own worktree, its comments. */
-function Refs({ card, member, mark }: { card: TaskCard; member: Member | null; mark: CardMark | undefined }) {
+function Refs({
+  id,
+  card,
+  member,
+  mark,
+}: {
+  id: string;
+  card: TaskCard;
+  member: Member | null;
+  mark: CardMark | undefined;
+}) {
   const tx = useTx();
-  // The name changes with the other cards: a second one for the same ticket carries its number, too.
-  const name = useFactory(() => nameOn(card));
   const { mirror, external, own } = card;
   const ticket = ticketOf(card);
   const pr = card.pullRequest ?? null;
@@ -311,8 +311,8 @@ function Refs({ card, member, mark }: { card: TaskCard; member: Member | null; m
       : tx("Low priority");
   return (
     <>
-      <span className={clsx(styles.ref, own && styles.branch)} {...tooltipAttrs(refTip, undefined, true)}>
-        {mark?.name ?? name}
+      <span id={id} className={clsx(styles.ref, own && styles.branch)} {...tooltipAttrs(refTip, undefined, true)}>
+        {mark?.name ?? nameOn(card)}
       </span>
       {mark?.branch && (
         <span

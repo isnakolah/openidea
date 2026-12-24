@@ -15,7 +15,7 @@ import { isSameOrInside } from "@/platform/paths";
 import { basename, dirname, relativePath, samePath, useProject } from "@/platform/project";
 import { maybeEditorService, publishWorkPlaces, type EditorInput, type WorkPlace } from "@/workbench/contributions";
 import { COLUMNS, columnOf, isOutside } from "../board/model";
-import { nameOf } from "../shared/names";
+import { nameOf, titleBeside } from "../shared/names";
 import { taskOfTicket, ticketOf } from "../shared/ticketSummary";
 import { useFactory } from "../store";
 import { TASK_KIND, type TaskTab } from "../task/places";
@@ -150,8 +150,8 @@ export function placesOf(
     ...tasks.map(([card, { root, branch }], i) => ({
       id: idOf(card),
       root,
-      ref: nameOf(card, factory),
-      title: card.title,
+      ref: nameOf(card),
+      title: titleBeside(card),
       branch,
       task: card.id,
       isProject: false,

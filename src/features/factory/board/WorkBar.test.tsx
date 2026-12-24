@@ -1,8 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { registerEditorKind, type EditorInput } from "@/workbench/contributions";
+import {
+  provideBrowserPages,
+  provideEditorService,
+  registerEditorKind,
+  type EditorInput,
+} from "@/workbench/contributions";
+import { TOOLTIP_DELAY, TooltipHost } from "@/ui/Tooltip";
 import { DESIGN_KIND } from "../design/kind";
 import { workScenes } from "../sample/board";
+import { samplePages } from "../sample/browserPages";
 import { useFactory } from "../store";
 import { BOARD, openTab } from "./tabs";
 import { setView, viewOf } from "./view";
@@ -54,7 +61,7 @@ beforeEach(() => {
       observers.forEach((told) => told([]));
     });
   useFactory.setState({ factory });
-  setView(factory.projectId, { view: "board" });
+  setView(factory.projectId, { view: "board", adding: false, pages: {} });
   off = (["standup", "design", "browser", "health"] satisfies WorkView[]).map((id) =>
     registerWorkView({ id, render: () => null }),
   );
@@ -104,6 +111,27 @@ it("counts on the Factory what waits in Health, and says so in its name", () => 
   expect(tab).toHaveAttribute("data-tooltip", "Health, limits, team and versions");
 });
 
+it("tells the keyboard's focus what the number of a view counts", () => {
+  vi.useFakeTimers();
+  try {
+    render(
+      <>
+        <TooltipHost />
+        <WorkBar factory={told(3)} slot={() => {}} />
+      </>,
+    );
+    const tab = screen.getByRole("button", { name: "Factory. Health: 3 suggestions" });
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    // jsdom only guesses at `:focus-visible` outside of text fields.
+    vi.spyOn(tab, "matches").mockReturnValue(true);
+    act(() => tab.focus());
+    act(() => void vi.advanceTimersByTime(TOOLTIP_DELAY));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Health: 3 suggestions");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("goes back to the Factory as it was left, and by its name to what that says", async () => {
   const named = vi.fn();
   off.push(registerWorkView({ id: "health", named, render: () => null }));
@@ -139,4 +167,65 @@ it("marks Design over a design that is open in the tab", () => {
   render(<PageBar input={page(DESIGN_KIND)} slot={() => {}} />);
   expect(current()).toHaveTextContent("Design");
   expect(tabs()).toHaveLength(5);
+});
+
+/** Leaves `kind` for the board, and answers what the bar over the board then opens. */
+function leave(kind: string) {
+  const openInput = vi.fn(async (_: EditorInput) => {});
+  provideEditorService({ openInput } as never);
+  off.push(() => provideEditorService(undefined));
+  vi.mocked(openTab).mockClear();
+  const over = render(<PageBar input={page(kind)} slot={() => {}} />);
+  // On the page itself the marked view changes nothing.
+  fireEvent.click(current());
+  expect(openTab).not.toHaveBeenCalled();
+  expect(openInput).not.toHaveBeenCalled();
+  fireEvent.click(tabs()[0]!);
+  expect(openTab).toHaveBeenCalledWith(BOARD);
+  over.unmount();
+  render(<WorkBar factory={factory} slot={() => {}} />);
+  return openInput;
+}
+
+const withPages = () => {
+  const pages = samplePages();
+  provideBrowserPages(pages);
+  off.push(() => provideBrowserPages(null));
+  return pages;
+};
+
+it.each([
+  ["Design", DESIGN_KIND, "design", "Choose Designs"],
+  ["Browser", "browser", "browser", "Watch the Product Run"],
+])("goes back to the page left under %s, and to the view itself from More Pages", (name, kind, view, itself) => {
+  withPages().open("http://orders.example.test/");
+  const openInput = leave(kind);
+  fireEvent.click(screen.getByRole("button", { name }));
+  expect(openInput.mock.calls[0]![0]).toMatchObject({ kind });
+  expect(viewOf(factory.projectId).view).toBe("board");
+  expect(more()).toContain(itself);
+  fireEvent.click(screen.getByRole("menuitem", { name: itself }));
+  expect(viewOf(factory.projectId).view).toBe(view);
+  expect(current()).toHaveTextContent(name);
+  // The view itself is what is gone back to now.
+  fireEvent.click(tabs()[0]!);
+  fireEvent.click(screen.getByRole("button", { name }));
+  expect(openInput).toHaveBeenCalledOnce();
+  expect(viewOf(factory.projectId).view).toBe(view);
+});
+
+it("shows the running result under Browser once the person has no page of their own left", () => {
+  withPages();
+  const openInput = leave("browser");
+  fireEvent.click(screen.getByRole("button", { name: "Browser" }));
+  expect(openInput).not.toHaveBeenCalled();
+  expect(viewOf(factory.projectId).view).toBe("browser");
+});
+
+it("keeps a card that is being written while another view is looked at", () => {
+  setView(factory.projectId, { adding: true });
+  render(<WorkBar factory={factory} slot={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: "Standup" }));
+  fireEvent.click(tabs()[0]!);
+  expect(viewOf(factory.projectId)).toMatchObject({ view: "board", adding: true });
 });

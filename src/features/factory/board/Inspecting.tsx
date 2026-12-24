@@ -6,7 +6,7 @@ import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Dialog, Icon } from "@/ui";
 import { factoryClient } from "../client";
 import { clock } from "../shared/format";
-import { nameOf } from "../shared/names";
+import { nameOf, titleBeside } from "../shared/names";
 import { LinkedText } from "../shared/ui";
 import { refreshFactory, refused } from "../store";
 import styles from "./lead.module.css";
@@ -98,7 +98,7 @@ function Move({ factory, onClose }: { factory: FactorySnapshot; onClose: () => v
               ) : (
                 <span>{nameOf(c)}</span>
               )}
-              <span>{c.title}</span>
+              <span>{titleBeside(c)}</span>
               <small>{c.external?.state}</small>
             </li>
           ))}

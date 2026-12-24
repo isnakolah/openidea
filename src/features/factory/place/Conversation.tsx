@@ -15,7 +15,7 @@ import { useHealth, useHealthPage } from "../manage/health/state";
 import { openSection } from "../manage/state";
 import { recorded } from "../shared/attachments";
 import { MessageView, TeamLine } from "../shared/Message";
-import { taskName } from "../shared/names";
+import { namesTask, taskName } from "../shared/names";
 import { TaskRef } from "../shared/ui";
 import { act, refused } from "../store";
 import { ProofPicture } from "../task/parts";
@@ -137,7 +137,7 @@ function Under({
           </Button>
         </div>
       )}
-      {task !== null && !message.text.includes(`#${task}`) && (
+      {task !== null && !namesTask(message.text, task) && (
         <small className={styles.about}>
           <TaskRef id={task} />
         </small>

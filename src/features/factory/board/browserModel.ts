@@ -23,8 +23,10 @@ interface BrowserViewState {
   size: SizeId;
   /** Asked to start and not serving yet. */
   starting: Shown | null;
-  /** The browser's page for the address of a result nobody drives. */
-  opened: { url: string; page: string } | null;
+  /** The page each result was last seen in, and where the result served then: coming back shows that page. */
+  kept: ReadonlyMap<Shown, { url: string | null; page: string }>;
+  /** What was typed as the address of a page and not opened, while it was at `at`. */
+  drafts: ReadonlyMap<string, { text: string; at: string }>;
 }
 
 export const useBrowserView = create<BrowserViewState>(() => ({
@@ -32,7 +34,8 @@ export const useBrowserView = create<BrowserViewState>(() => ({
   chosen: null,
   size: "phone",
   starting: null,
-  opened: null,
+  kept: new Map(),
+  drafts: new Map(),
 }));
 
 /** Cards with a result to run, the nearest to done first. */
@@ -82,6 +85,8 @@ export interface Seen {
 const OF_TASK = "factory:";
 export const ofProject = (web: readonly WebRunConfig[]) => web.filter((c) => !c.id.startsWith(OF_TASK));
 
+const originOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : url);
+
 export function lookAt({ factory, details, web: all, pages, view }: Seen): Look {
   const web = ofProject(all);
   const tasks = atWork(factory);
@@ -100,19 +105,22 @@ export function lookAt({ factory, details, web: all, pages, view }: Seen): Look 
   if (web.length && !merged) startable.push("merged");
 
   const chosen = view.project === factory.projectId ? view.chosen : null;
-  const kept = chosen !== null && (running.includes(chosen) || view.starting === chosen);
-  const shown = kept ? chosen : (view.starting ?? driven[0] ?? running[0] ?? null);
+  const there = chosen !== null && (running.includes(chosen) || view.starting === chosen);
+  const shown = there ? chosen : (view.starting ?? driven[0] ?? running[0] ?? null);
   const driver = shown === null ? null : driverOf(factory, shown, pages);
   const url = shown === null ? null : shown === "merged" ? (merged?.url ?? null) : addressOf(shown);
   const own = driver?.session ? (pages?.pageOf(driver.session) ?? null) : null;
-  const opened = url !== null && view.opened?.url === url && pages?.get(view.opened.page) ? view.opened.page : null;
+  const last = shown === null ? undefined : view.kept.get(shown);
+  // Served from another address it is another run, which gets a page of its own.
+  const same = !!last && (last.url === null || url === null || originOf(last.url) === originOf(url));
+  const kept = same && pages?.get(last.page) ? last.page : null;
   return {
     shown,
     running,
     startable,
     url,
     home: (merged ?? web[0])?.url ?? null,
-    page: own ?? opened,
+    page: own ?? kept,
     driver,
     held: !!driver && isHeld(factory, driver),
   };

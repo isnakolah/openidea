@@ -48,7 +48,7 @@ export function workOfMember(factory: FactorySnapshot, member: Member): SessionW
   const task = member.task ?? decision?.task ?? null;
   const card = factory.cards.find((c) => c.id === task);
   return {
-    title: card ? taskTitle(card, factory) : personLabel(member.name, member),
+    title: card ? taskTitle(card) : personLabel(member.name, member),
     line: withNames(worded(member.activity ?? card?.line ?? ""), factory),
     question: decision ? questionOf(decision, factory) : null,
   };

@@ -7,8 +7,9 @@ import { clock, duration, now } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { taskTitle, withNames } from "../shared/names";
 import { stateWord } from "../shared/ui";
+import { LEAD_ROW } from "./leadRow";
 
-export const LEAD_ROW = "lead";
+export { LEAD_ROW };
 export const taskRow = (task: number) => `task:${task}`;
 /** A question about no task: it is answered in the Lead's conversation. */
 const askRow = (decision: string) => `ask:${decision}`;
@@ -99,7 +100,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       key: card ? taskRow(card.id) : askRow(d.id),
       group: "needs",
       mark: "asks",
-      title: card ? taskTitle(card, factory) : withNames(worded(d.question), factory),
+      title: card ? taskTitle(card) : withNames(worded(d.question), factory),
       note: tx("asks you"),
       end: duration(now() - d.askedMs),
     });
@@ -113,7 +114,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       parent: LEAD_ROW,
       group: "now",
       mark,
-      title: taskTitle(card, factory),
+      title: taskTitle(card),
       end: mark === "waiting" ? tx("Waiting") : tx(stateWord(card.state)),
     });
   }
@@ -123,7 +124,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       key: taskRow(card.id),
       group: "needs",
       mark: "asks",
-      title: taskTitle(card, factory),
+      title: taskTitle(card),
       note: tx("asks you"),
       end: duration(now() - card.sinceMs),
     });
@@ -133,7 +134,7 @@ export function rowsOf(factory: FactorySnapshot): AgentRow[] {
       key: taskRow(card.id),
       group: "finished",
       mark: card.fresh ? "unread" : "done",
-      title: taskTitle(card, factory),
+      title: taskTitle(card),
       end: card.version === null ? tx("Done") : tx`Version ${card.version}`,
     });
   return rows;

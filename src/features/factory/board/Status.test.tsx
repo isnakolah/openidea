@@ -1,8 +1,12 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useProject } from "@/platform/project";
+import { useRemote } from "@/platform/remote";
+import * as contributions from "@/workbench/contributions";
 import { tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
-import { FactoryActivity } from "./Status";
+import { FactoryActivity, FactoryCrumbs } from "./Status";
+import { BOARD } from "./tabs";
 
 afterEach(() => {
   cleanup();
@@ -39,4 +43,41 @@ it("leaves the tickets it only follows out of the tooltip's counts", () => {
   expect(screen.getByRole("button").getAttribute("data-tooltip") ?? screen.getByRole("button").title).toContain(
     "0 building",
   );
+});
+
+describe("the place in the status bar", () => {
+  const project = useProject.getState().project;
+  beforeEach(() => {
+    vi.spyOn(contributions, "maybeEditorService").mockReturnValue({
+      activeInput: () => ({ kind: BOARD, key: BOARD }),
+    } as unknown as ReturnType<typeof contributions.maybeEditorService>);
+    useProject.setState({ project: { name: "orders", root: "/srv/orders" } as NonNullable<typeof project> });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    useProject.setState({ project });
+    useRemote.setState({ session: null });
+  });
+  const crumbs = () => {
+    render(<FactoryCrumbs />);
+    return [...screen.getByRole("group", { name: "Breadcrumbs" }).children].map((c) => c.textContent);
+  };
+  const at = (kind: "server" | "thisComputer") => ({ ...sample, host: { ...sample.host, kind, name: "shop-server" } });
+
+  it("is the project before the start too", () => {
+    expect(crumbs()).toEqual(["orders"]);
+  });
+
+  it("has the remote machine first, as the connection calls it before the start", () => {
+    useRemote.setState({ session: { host: "shop-server" } as never });
+    expect(crumbs()).toEqual(["shop-server", "orders"]);
+  });
+
+  it("has the factory's machine first when that is a server, and no name for this computer", () => {
+    useFactory.setState({ factory: at("server") });
+    expect(crumbs()).toEqual(["shop-server", "orders"]);
+    cleanup();
+    useFactory.setState({ factory: at("thisComputer") });
+    expect(crumbs()).toEqual(["orders"]);
+  });
 });

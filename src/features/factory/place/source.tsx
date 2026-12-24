@@ -21,7 +21,7 @@ import { DESIGN_KIND } from "../design/kind";
 import { MANAGE_TAB } from "../manage/state";
 import { useSetup } from "../setup/store";
 import { worded } from "../shared/hostWords";
-import { taskName, taskTitle } from "../shared/names";
+import { taskName, taskTitle, withNames } from "../shared/names";
 import { loadTask, useFactory } from "../store";
 import { TASK_KIND, type TaskTab } from "../task/places";
 import { LeadCompose } from "./Compose";
@@ -92,7 +92,7 @@ function onPick(key: string): void {
     notifications().notify({
       level: "error",
       title: tx`Can't open ${taskName(task)}`,
-      body: worded(error instanceof Error ? error.message : String(error)),
+      body: withNames(worded(error instanceof Error ? error.message : String(error))),
     }),
   );
 }

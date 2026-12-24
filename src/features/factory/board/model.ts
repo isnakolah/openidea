@@ -108,6 +108,9 @@ const isOnly: Record<OnlyCards, (card: TaskCard) => boolean> = {
 
 const name = (person: string) => person.toLowerCase().replace(/-/g, " ");
 
+/** A number leads to the card it names, not to the ones that mention it. */
+const NUMBERS = /#\d+/g;
+
 /** `asks`: the card waits for the person. */
 export function matches(card: TaskCard, f: BoardFilter, asks = card.state === "needsYou" && !isOutside(card)): boolean {
   if (f.tasks.length && !f.tasks.includes(card.id)) return false;
@@ -121,18 +124,17 @@ export function matches(card: TaskCard, f: BoardFilter, asks = card.state === "n
   const { mirror, review, update, pullRequest } = card;
   // All that the card shows, and its pull requests by number or as "PR 8768".
   const requests = [review?.pullRequest, pullRequest?.id, ...(mirror?.pullRequests ?? []).map((p) => p.id)];
+  const said = [card.line, worded(card.line), update?.text].map((line) => line?.replace(NUMBERS, ""));
   const text = [
     review ? "" : `#${card.id}`,
     nameOf(card),
     ...requests.map((id) => id && `PR ${id}`),
     card.title,
-    card.line,
-    worded(card.line),
+    ...said,
     ...card.people.map(name),
     mirror?.assignee,
     review?.author,
     update?.who,
-    update?.text,
   ]
     .join(" ")
     .toLowerCase();
@@ -316,6 +318,13 @@ export const isFixed = (factory: Pick<FactorySnapshot, "host" | "external">) =>
 /** Delivered before the factory started: taken over from the project's history, so it has no version. */
 export const isEarlier = (card: Pick<TaskCard, "state" | "version" | "closed">) =>
   card.state === "done" && card.version === null && !closedOnWord(card);
+
+/** The comments in Jira of a ticket the board only shows, or those on its pull request that are open. */
+export function commentCount({ mirror, own, pullRequest }: Pick<TaskCard, "mirror" | "own" | "pullRequest">): number {
+  if (mirror) return mirror.comments ?? 0;
+  if (own) return own.threads;
+  return pullRequest?.state === "open" ? pullRequest.threads : 0;
+}
 
 /** Decisions that wait for the person, oldest first. */
 export const waitingDecisions = (factory: Pick<FactorySnapshot, "decisions">) =>

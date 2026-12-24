@@ -186,9 +186,8 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 36px;
-  max-height: 144px;
+  max-height: 160px;
   padding: 0;
-  field-sizing: content;
   border: 0;
   outline: none;
   background: none;

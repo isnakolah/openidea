@@ -21,13 +21,15 @@ import type {
 } from "@/platform/ipc";
 import { Button, Icon, IconButton, selectableText, showContextMenu, Spinner, tooltipAttrs, type MenuItem } from "@/ui";
 import { useSaySeen } from "../place/seen";
+import { ContextChip, ContextLine } from "../shared/ContextChip";
 import { useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { memberWord } from "../shared/mentions";
-import { withNames } from "../shared/names";
+import { withNames, withoutName } from "../shared/names";
 import { NeedsBadge } from "../shared/NeedsBadge";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
 import { StatusGlyph } from "../shared/StatusChip";
+import { WriteBox } from "../shared/WriteBox";
 import { LinkedText } from "../shared/ui";
 import { act, useFactory } from "../store";
 import { isFixed, landsByPullRequest } from "./model";
@@ -52,6 +54,7 @@ import {
   SECTIONS,
   sendDraft,
   timeText,
+  titleOfItem,
   useStandup,
   whereText,
   whereTone,
@@ -91,7 +94,7 @@ function Passing({ heir, ...rest }: PassingProps) {
       setTimeout(() => {
         const { activeElement, body } = el.ownerDocument;
         if (activeElement && activeElement !== body) return;
-        const input = page?.querySelector<HTMLElement>("form input");
+        const input = page?.querySelector<HTMLElement>("form textarea");
         const to = next?.isConnected ? next : (input ?? page?.querySelector<HTMLElement>(RANGE));
         to?.focus({ preventScroll: true });
       });
@@ -108,7 +111,7 @@ export function StandupView() {
 function Page({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { project, standup, unread, range, day, scope } = useStandup();
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const { projectId, revision, host } = factory;
   useSaySeen("work:standup", standup && tx`Standup, ${dayText(standup.day).replace(",", "")}`);
   // "Since yesterday" is another day after midnight.
@@ -383,7 +386,8 @@ function Item({
   toggle: (() => void) | null;
 }) {
   const tx = useTx();
-  const { task, title, detail, ask } = item;
+  const { task, detail, ask } = item;
+  const title = titleOfItem(item);
   const name = nameOfItem(item);
   const decision = standup.today
     ? factory.decisions.find((d) => d.id === item.decision && d.state === "waiting")
@@ -540,7 +544,7 @@ function AskBar({
 }: {
   standup: Standup;
   factory: FactorySnapshot;
-  input: RefObject<HTMLInputElement | null>;
+  input: RefObject<HTMLTextAreaElement | null>;
   aim: (scope: Scope) => void;
   focusInput: () => void;
 }) {
@@ -549,8 +553,9 @@ function AskBar({
   const task = scope && "task" in scope ? scope.task : null;
   const about = scopeText(scope);
   const card = [...factory.cards, ...factory.setAside].find((c) => c.id === task);
-  const title = card?.title ?? (task === null ? "" : itemOf(standup, task)?.title);
-  const context = `${about} ${title}`;
+  const title = card?.title ?? (task === null ? "" : (itemOf(standup, task)?.title ?? ""));
+  const beside = withoutName(about, title);
+  const context = `${about} ${beside}`.trim();
   const scopes: Scope[] = [null, ...SECTIONS.map((section) => ({ section })), ...(task === null ? [] : [{ task }])];
   return (
     <div className={styles.dock}>
@@ -573,81 +578,76 @@ function AskBar({
             ))}
           </div>
         )}
-        <form
-          className={styles.form}
-          onSubmit={(e) => {
-            e.preventDefault();
+        <WriteBox
+          docked
+          fieldRef={input}
+          text={draft}
+          placeholder={
+            scope === null
+              ? tx("Ask about the standup, or say what to change")
+              : task !== null
+                ? tx("Ask about it, or say what to change")
+                : tx`Ask about ${about}, or say what to change`
+          }
+          area={{
+            "aria-label": tx("Ask about the standup, or say what to change"),
+            onChange: (e) => useStandup.setState({ draft: e.target.value }),
+            onKeyDown: (e) => {
+              const drops = e.key === "Escape" || (e.key === "Backspace" && draft === "" && task !== null);
+              if (!drops || scope === null) return false;
+              e.preventDefault();
+              e.stopPropagation();
+              aim(null);
+              return true;
+            },
+          }}
+          sending={false}
+          canSend={draft.trim() !== ""}
+          onSend={() => {
+            if (draft.trim() === "") return;
             focusInput();
             void sendDraft();
           }}
-        >
-          <span aria-hidden className={styles.lead}>
-            <Icon name="toolwindow-agents" size={16} />
-          </span>
-          {task !== null && (
-            <span data-context={task} className={clsx(styles.tag, styles.context)}>
-              <span {...tooltipAttrs(context, undefined, true)}>{context}</span>
-              <button
-                type="button"
-                aria-label={tx`Take ${context} out of the question`}
-                onClick={() => aim(null)}
-                {...tooltipAttrs(tx("Take it out"), undefined, true)}
-              >
-                <Icon name="close" size={10} />
-              </button>
-            </span>
-          )}
-          <input
-            ref={input}
-            type="text"
-            value={draft}
-            aria-label={tx("Ask about the standup, or say what to change")}
-            placeholder={
-              scope === null
-                ? tx("Ask about the standup, or say what to change")
-                : task !== null
-                  ? tx("Ask about it, or say what to change")
-                  : tx`Ask about ${about}, or say what to change`
-            }
-            onChange={(e) => useStandup.setState({ draft: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key !== "Escape" || e.nativeEvent.isComposing || scope === null) return;
-              e.stopPropagation();
-              aim(null);
-            }}
-          />
-          <button
-            type="button"
-            className={clsx(styles.menuButton, styles.scope)}
-            aria-haspopup="menu"
-            aria-label={tx`About ${about}`}
-            onClick={(e) =>
-              menuUnder(
-                e,
-                "What the question is about",
-                scopes.map((s) => ({
-                  label: scopeText(s),
-                  verbatim: true,
-                  checked: isScope(s, scope),
-                  run: () => aim(s),
-                })),
-              )
-            }
-            {...tooltipAttrs(tx("What the question is about"), undefined, true)}
-          >
-            <span>{about}</span>
-            <Icon name="chevron-down" size={12} />
-          </button>
-          <button
-            type="submit"
-            className={styles.send}
-            disabled={draft.trim() === ""}
-            aria-label={tx("Send")}
-            {...tooltipAttrs(tx("Send"), "↵", true)}
-          >
-            <Icon name="arrow-up" size={16} />
-          </button>
-        </form>
+          top={
+            task !== null && (
+              <ContextLine>
+                <ContextChip
+                  data-context={task}
+                  name={about}
+                  title={beside}
+                  aria-label={tx("What the question is about")}
+                  dropLabel={tx`Take ${context} out of the question`}
+                  dropTip={tx("Take it out")}
+                  onDrop={() => aim(null)}
+                />
+              </ContextLine>
+            )
+          }
+          start={
+            <button
+              type="button"
+              className={clsx(styles.menuButton, styles.scope)}
+              aria-haspopup="menu"
+              aria-label={tx`About ${about}`}
+              onClick={(e) =>
+                menuUnder(
+                  e,
+                  "What the question is about",
+                  scopes.map((s) => ({
+                    label: scopeText(s),
+                    verbatim: true,
+                    checked: isScope(s, scope),
+                    run: () => aim(s),
+                  })),
+                )
+              }
+              {...tooltipAttrs(tx("What the question is about"), undefined, true)}
+            >
+              <span>{about}</span>
+              <Icon name="chevron-down" size={12} />
+            </button>
+          }
+        />
       </div>
     </div>
   );

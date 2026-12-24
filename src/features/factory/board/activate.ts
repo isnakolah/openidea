@@ -11,7 +11,9 @@ import {
   registerStatusItem,
   AGENTS_WINDOW,
   editorService,
+  hasUnsavedEdits,
   pickAgent,
+  settleUnsavedEdits,
   toolWindowService,
 } from "@/workbench/contributions";
 import { AllLive } from "../place/AllLive";
@@ -88,6 +90,8 @@ export function activateBoard(): () => void {
       keepAlive: true,
       pinnedByDefault: true,
       onClose: putAway,
+      isBusy: hasUnsavedEdits,
+      confirmBusyClose: settleUnsavedEdits,
     }),
     registerEditorKind({
       kind: PLAN,

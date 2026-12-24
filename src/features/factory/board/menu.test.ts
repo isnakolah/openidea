@@ -9,6 +9,7 @@ import { draftedReview } from "../sample/review";
 import { currentScene, setScene } from "../sample/scene";
 import * as store from "../store";
 import { useFactory } from "../store";
+import { sayAnswered } from "./answered";
 import { cardMenu } from "./menu";
 
 afterEach(() => vi.restoreAllMocks());
@@ -17,6 +18,54 @@ const context = { planned: [], offline: false, fixed: false };
 const labels = (items: MenuItem[]) => items.flatMap((i) => ("label" in i && i.kind !== "header" ? [i.label] : []));
 const row = (items: MenuItem[], label: string) =>
   items.find((i): i is Extract<MenuItem, { kind?: "item" }> => "label" in i && i.label === label)!;
+
+it("says that the Lead has an answer, and nothing when there was none", async () => {
+  const scene = workScenes.Main!();
+  setScene(scene);
+  useFactory.setState({ factory: scene.factory });
+  const notify = vi.fn<ReturnType<typeof notifications>["notify"]>();
+  provideNotificationService({ notify });
+  const { cards, decisions } = scene.factory!;
+  const ask = decisions.find((d) => d.task === 52)!;
+  const menu = cardMenu(
+    cards.find((c) => c.id === 52)!,
+    { ...context, ask },
+  );
+  row(menu, "Add It").run!();
+  await vi.waitFor(() => expect(notify).toHaveBeenCalled());
+  expect(notify.mock.lastCall![0]).toMatchObject({ level: "info", title: "CRT-733: Add It. The Lead has it." });
+  expect(notify.mock.lastCall![0].actions).toBeUndefined();
+
+  notify.mockClear();
+  sayAnswered({ id: "merge-52", task: 52 }, { id: "open", label: "Open the Merge" });
+  expect(notify).not.toHaveBeenCalled();
+  sayAnswered(ask, { id: "allow", label: "Allow for CRT-733 Only" });
+  expect(notify.mock.lastCall![0].title).toBe("Allow for CRT-733 Only. The Lead has it.");
+  setScene(null);
+});
+
+it("has Set Aside for a card of the person's own, not for a ticket that is only assigned", () => {
+  const { cards } = workScenes.Main!().factory!;
+  const ticket = cards.find((c) => c.mirror?.kind === "assigned")!;
+  expect(labels(cardMenu(ticket, context))).not.toContain("Set Aside");
+  const own = { kind: "branch", branch: "card-deposits", pullRequest: null, url: null, threads: 0 } as TaskCard["own"];
+  const mine = { ...ticket, mirror: null, ticket: null, external: null, own };
+  expect(row(cardMenu(mine, context), "Set Aside").disabled).toBe(false);
+  expect(row(cardMenu(mine, { ...context, fixed: true }), "Set Aside").disabled).toBe(true);
+});
+
+it("has for the keyboard what the marks of a card open", () => {
+  const { cards } = workScenes.Main!().factory!;
+  const late = cards.find((c) => c.id === 52)!;
+  const plain = cards.find((c) => c.id === 49)!;
+  expect(labels(cardMenu(late, context))).toContain("Show Comments");
+  expect(labels(cardMenu(plain, context))).not.toContain("Show Comments");
+  const open = vi.spyOn(urls, "openExternalUrl").mockResolvedValue(undefined as never);
+  const url = "https://git.example.test/issues/1044";
+  const external = { provider: "github", label: "#1044", url, state: null, pending: null };
+  row(cardMenu({ ...plain, external }, context), "Open #1044").run!();
+  expect(open).toHaveBeenCalledWith(url);
+});
 
 describe("handing to the team", () => {
   /** Hands CRT-820 over; `after` is what the factory makes of its card. */

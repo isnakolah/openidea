@@ -17,7 +17,7 @@ import { Button, Icon, IconButton, MotionGroup, Select } from "@/ui";
 import { RetroPane } from "../manage/Retro";
 import { makeTitle, useProjectName } from "../setup/page/names";
 import { day, when } from "../shared/format";
-import { nameOf, taskName, withNames } from "../shared/names";
+import { nameOf, taskName, titleBeside, withNames } from "../shared/names";
 import { Avatar, ChangeRows, FactoryRow, LinkedText, PriorityTag, SizeTag, stateWord } from "../shared/ui";
 import { Unread } from "../shared/Unread";
 import { act, useFactory } from "../store";
@@ -384,7 +384,7 @@ function PlanRow({
             onClick={() => void executeAction("factory.task.open", { task: c.id })}
           >
             <span className={styles.quiet}>{name}</span>
-            <span>{c.title}</span>
+            <span>{titleBeside(c)}</span>
           </button>
           <span className={styles.priority}>
             <PriorityTag priority={c.priority} />
@@ -540,7 +540,7 @@ function EditRow({ card, number, onDone }: { card: TaskCard; number: number; onD
       </Button>
       {moved && (
         <p role="alert">
-          {tx`${nameOf(card)} changed while you were writing. It is now “${card.title}”.`}{" "}
+          {tx`${nameOf(card)} changed while you were writing. It is now “${titleBeside(card)}”.`}{" "}
           <button type="button" className={styles.link} onClick={() => setRead(card)}>
             {tx("Keep Mine")}
           </button>

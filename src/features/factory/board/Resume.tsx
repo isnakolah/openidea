@@ -5,7 +5,7 @@ import { shortcutLabel } from "@/platform/keymap";
 import { Button, Icon, Kbd } from "@/ui";
 import { clock, restartedName } from "../shared/format";
 import { worded } from "../shared/hostWords";
-import { withNames } from "../shared/names";
+import { taskName, withNames, withoutName } from "../shared/names";
 import { FactoryRow, Note, TaskRef } from "../shared/ui";
 import { setView } from "./view";
 import styles from "./resume.module.css";
@@ -79,7 +79,7 @@ export function ResumePage({ factory, report }: { factory: FactorySnapshot; repo
               return (
                 <tr key={t.task}>
                   <td>
-                    <TaskRef id={t.task} title={t.title} />
+                    <TaskRef id={t.task} title={withoutName(taskName(t.task), t.title)} />
                   </td>
                   <td>{withNames(worded(t.saved))}</td>
                   <td>{withNames(worded(t.cutOff))}</td>

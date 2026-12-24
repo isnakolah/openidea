@@ -8,7 +8,7 @@ import { Button, Icon, IconButton, MotionGroup, Popup, showContextMenu, type Men
 import { worded, wordedAll } from "../shared/hostWords";
 import { LeadRecord } from "../shared/Message";
 import { clock, duration, useNow, when } from "../shared/format";
-import { taskName, withNames } from "../shared/names";
+import { taskName, titleBeside, withNames } from "../shared/names";
 import { Avatar, FactoryRow, LinkedText, personLabel, TaskRef, Tag } from "../shared/ui";
 import { act, loadTask, useFactory } from "../store";
 import { writeToLead } from "../place/Conversation";
@@ -203,8 +203,10 @@ function Group({
   );
 }
 
-const titleOf = ({ cards, setAside }: FactorySnapshot, task: number | null) =>
-  [...cards, ...setAside].find((c) => c.id === task)?.title;
+const titleOf = ({ cards, setAside }: FactorySnapshot, task: number | null) => {
+  const card = [...cards, ...setAside].find((c) => c.id === task);
+  return card && titleBeside(card);
+};
 
 /** What the member says it does, with the tasks by their names. */
 const activityOf = (m: Member) => m.activity && withNames(worded(m.activity));
@@ -384,7 +386,7 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
   const limits = useActions((s) => s.actions.has("factory.limits.open"));
   useEffect(() => {
     if (task === null || !factory.host.connected) return;
-    loadTask(task).catch((e: unknown) => setFailed(worded(e instanceof Error ? e.message : String(e))));
+    loadTask(task).catch((e: unknown) => setFailed(withNames(worded(e instanceof Error ? e.message : String(e)))));
   }, [task, factory.host.connected]);
   const title = titleOf(factory, task);
   const label = personLabel(m.name, m);

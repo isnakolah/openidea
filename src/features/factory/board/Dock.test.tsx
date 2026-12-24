@@ -118,6 +118,12 @@ describe("the dock", () => {
     ).toEqual(["CRT-733", ...words]);
   });
 
+  it("names the task of a closed question once", () => {
+    show(refusal, deposit, { ...photos, question: "#53 has old photos. Keep them?", blocks: [53] });
+    expect(shut()).toContain("#52Add the opening time?");
+    expect(shut()).toContain("#53 has old photos. Keep them?");
+  });
+
   it("is not there when nothing waits", () => {
     show();
     expect(screen.queryByRole("region", { name: "Waits for you" })).toBeNull();

@@ -8,7 +8,7 @@ import { factoryClient } from "../client";
 import { clock, day as shortDay, now, when } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { memberWord } from "../shared/mentions";
-import { taskName, withNames } from "../shared/names";
+import { taskName, withNames, withoutName } from "../shared/names";
 import { act, refused, useFactory } from "../store";
 import { landsByPullRequest } from "./model";
 
@@ -51,6 +51,10 @@ export function nameOfItem({ task, ticket }: Pick<StandupItem, "task" | "ticket"
   const name = taskName(task);
   return name === `#${task}` && ticket ? ticket : name;
 }
+
+/** What it is about; its name stands beside it. */
+export const titleOfItem = (item: Pick<StandupItem, "task" | "ticket" | "title">): string =>
+  withoutName(nameOfItem(item), item.title) || item.title;
 
 /** Where a note or a question stands: under its task or section, or on top when that is not shown. */
 export function placeOf(standup: Standup, { task, section }: Pick<StandupNote, "task" | "section">): Scope {
@@ -391,7 +395,7 @@ export function standupText(standup: Standup, as: "text" | "markdown", byPullReq
     const name = nameOfItem(i);
     const linked = md && i.ticket && i.ticketUrl && name.startsWith(i.ticket);
     const ref = linked ? `[${plain(name)}](${i.ticketUrl})` : plain(name);
-    const title = md ? `**${plain(i.title)}**` : i.title;
+    const title = md ? `**${plain(titleOfItem(i))}**` : titleOfItem(i);
     const head = `${ref} ${title} (${plain(whereText(i, standup.atMs))})`;
     const detail = isShort(standup, section.id)
       ? []

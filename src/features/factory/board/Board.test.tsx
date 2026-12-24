@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
+import { setLocale } from "@/platform/i18n";
 import type { OwnWork, TaskCard } from "@/platform/ipc";
 import { provideNotificationService, type notifications } from "@/workbench/contributions";
 import { notificationServiceImpl } from "@/workbench/notificationStore";
@@ -238,10 +239,53 @@ it("says on a finished card that its merge moved it, and nothing twice on any", 
 it("counts the comments of a ticket, also of one the board only shows", () => {
   orders();
   render(<BoardEditor />);
-  const comments = (id: number) => within(card(id).parentElement!).getByRole("button", { name: /in Jira$|to answer$/ });
-  expect(comments(60)).toHaveAccessibleName("2 in Jira");
-  expect(comments(62)).toHaveAccessibleName("1 in Jira");
+  const comments = (id: number) =>
+    within(card(id).parentElement!).getByRole("button", { name: /comments? in Jira$|to answer$/ });
+  expect(comments(60)).toHaveAccessibleName("2 comments in Jira");
+  expect(comments(62)).toHaveAccessibleName("1 comment in Jira");
   expect(comments(52)).toHaveAccessibleName("2 comments to answer");
+});
+
+it("tells the number of comments and the status of a ticket apart in Chinese", async () => {
+  await setLocale("zh");
+  try {
+    const main = orders();
+    render(<BoardEditor />);
+    const at = within(card(62).parentElement!);
+    const { mirror } = main.cards.find((c) => c.id === 62)!;
+    expect(at.getByRole("button", { name: "Jira 中有 1 条评论" })).toBeTruthy();
+    expect(at.getByText(mirror!.status).parentElement!.dataset.tooltip).toContain(mirror!.status);
+    expect(at.getByText(mirror!.status).parentElement!.dataset.tooltip).not.toContain("评论");
+  } finally {
+    await setLocale("en");
+  }
+});
+
+it("reads a card's name and what goes on with it after its title", () => {
+  orders();
+  render(<BoardEditor />);
+  expect(card(52)).toHaveAccessibleName("Refuse orders after closing");
+  expect(card(52)).toHaveAccessibleDescription(/^CRT-733 /);
+});
+
+it("goes on from what was set aside to the next one, and from the last one to its card", async () => {
+  const main = orders();
+  const setAside = [39, 41].map((id) => ({ ...main.cards.find((c) => c.id === 49)!, id, title: `Idea ${id}` }));
+  const factory = { ...main, setAside };
+  setScene({ factory });
+  useFactory.setState({ factory });
+  render(<BoardEditor />);
+  fireEvent.click(screen.getByRole("button", { name: "Set aside 2" }));
+  const back = () => screen.getAllByRole("button", { name: "Take Back" });
+  const press = (button: HTMLElement) => {
+    button.focus();
+    return act(async () => void fireEvent.click(button));
+  };
+  await press(back()[0]!);
+  await vi.waitFor(() => expect(back()).toHaveLength(1));
+  await vi.waitFor(() => expect(document.activeElement).toBe(back()[0]));
+  await press(back()[0]!);
+  await vi.waitFor(() => expect(document.activeElement).toBe(card(41)));
 });
 
 it("opens the comments of a card from their mark", () => {

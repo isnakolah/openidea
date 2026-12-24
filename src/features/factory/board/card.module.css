@@ -95,7 +95,11 @@ button.chip:hover:enabled {
 }
 
 .link {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--link);
+  text-overflow: ellipsis;
 }
 
 .priority {
@@ -273,6 +277,13 @@ button.chip:hover:enabled {
   color: var(--fg-secondary);
   font-size: var(--fs-tiny);
   white-space: nowrap;
+}
+
+/* In a long language the word is cut before the marks beside it are. */
+.foot > button {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .tag {

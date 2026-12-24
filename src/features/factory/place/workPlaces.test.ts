@@ -88,6 +88,11 @@ describe("the places", () => {
     expect(places.map((p) => p.isProject)).toEqual([true, false, false, false]);
   });
 
+  it("say a ticket's key once where its title has it too", () => {
+    const named = { ...factory, cards: factory.cards.map((c) => (c.id === 52 ? { ...c, title: "CRT-733: Late" } : c)) };
+    expect(placesOf(project, named, none, listed)[1]).toMatchObject({ ref: "CRT-733", title: "Late" });
+  });
+
   it("put the higher number first where two are as far", () => {
     const second = member("builder", 2, { task: 49, worktree: `${TREES}/factory-49` });
     const both = { ...factory, members: [...team, second] };

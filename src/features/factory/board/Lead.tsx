@@ -14,6 +14,8 @@ import { makeTitle, useProjectName } from "../setup/page/names";
 import { PlanLead } from "../setup/plan/PlanLead";
 import { cancelReading } from "../setup/store";
 import { clock, dollars } from "../shared/format";
+import { worded } from "../shared/hostWords";
+import { withNames } from "../shared/names";
 import { Unread } from "../shared/Unread";
 import { useFactory } from "../store";
 import { Inspecting } from "./Inspecting";
@@ -88,6 +90,7 @@ function PlanLine({ factory }: { factory: FactorySnapshot }) {
   const facts = useId();
   const { plan, stages } = factory;
   if (!plan.outcome) return null;
+  const outcome = withNames(plan.outcome);
   const now = stages.findIndex((s) => s.state === "now");
   const stage = now < 0 ? stages.filter((s) => s.state === "done").length : now + 1;
   const total = stages.length;
@@ -101,7 +104,7 @@ function PlanLine({ factory }: { factory: FactorySnapshot }) {
         onClick={() => usePlanLine.setState({ open: !open })}
       >
         <small>{tx("Plan")}</small>
-        <span {...tooltipAttrs(plan.outcome, undefined, true)}>{plan.outcome}</span>
+        <span {...tooltipAttrs(outcome, undefined, true)}>{outcome}</span>
         {total > 0 && stage > 0 && <small>{tx`stage ${stage} of ${total}`}</small>}
         <Icon name="chevron-down" size={12} />
       </button>
@@ -122,7 +125,7 @@ function PlanFacts({ factory }: { factory: FactorySnapshot }) {
   const limit = spendUsd.limit === null ? null : dollars(spendUsd.limit);
   const rows: [string, string][] = [
     [tx("Goal"), plan.summary],
-    [tx("Only you"), delegation.alwaysAsk.join(", ")],
+    [tx("Only you"), delegation.alwaysAsk.map(worded).join(", ")],
     [tx("Spent"), limit === null ? tx`${spent} so far. No limit is set.` : tx`${spent} so far. The limit is ${limit}.`],
   ];
   return (
@@ -132,7 +135,7 @@ function PlanFacts({ factory }: { factory: FactorySnapshot }) {
         .map(([name, text]) => (
           <div key={name}>
             <dt>{name}</dt>
-            <dd>{text}</dd>
+            <dd>{withNames(text)}</dd>
           </div>
         ))}
     </dl>
@@ -202,7 +205,7 @@ function LeadAway({ factory }: { factory: FactorySnapshot }) {
         <b>{tx("The Lead is not answering")}</b>
       </header>
       <p>
-        {activity ??
+        {(activity && withNames(worded(activity))) ||
           (sinceMs === null ? tx("It has not answered yet.") : tx`It has not answered since ${clock(sinceMs)}.`)}{" "}
         {tx("It is tried again by itself, so you can simply wait.")}
       </p>

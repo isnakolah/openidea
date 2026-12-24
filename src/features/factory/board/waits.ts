@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import { tx as txNow } from "@/platform/i18n";
 import type { Decision, FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
-import { nameOf } from "../shared/names";
+import { nameOf, titleBeside } from "../shared/names";
 import { needsOf, type Need } from "../shared/needs";
 import { inOneVoice } from "../shared/voice";
 import { COLUMNS, columnOf, holdsNothing, isFixed, waitingDecisions } from "./model";
@@ -57,7 +57,7 @@ export function waitsOf(
       key: d.id,
       task: d.task,
       ref: card && nameOf(card),
-      title: card?.title ?? factory.title,
+      title: card ? titleBeside(card) : factory.title,
       question: inOneVoice(d.question),
       why: d.why && inOneVoice(d.why),
       blocking: !holdsNothing(d) && (known?.blocking ?? (d.task !== null || d.blocks.length > 0)),
@@ -75,7 +75,7 @@ export function waitsOf(
         key: need.key,
         task,
         ref: nameOf(card),
-        title: card.title,
+        title: titleBeside(card),
         question: need.words ? `${need.text}: ${need.words}` : need.text,
         why: null,
         blocking: need.blocking,
@@ -83,18 +83,21 @@ export function waitsOf(
         need,
       });
     // It waits for the person without a question of its own: a result to look at.
-    if (card.state === "needsYou" && !all.some((n) => n.blocking) && !out.some((w) => w.task === task && w.blocking))
+    if (card.state === "needsYou" && !all.some((n) => n.blocking) && !out.some((w) => w.task === task && w.blocking)) {
+      const line = inOneVoice(card.line);
       out.push({
         key: `look:${task}:${card.sinceMs}`,
         task,
         ref: nameOf(card),
-        title: card.title,
-        question: inOneVoice(card.line) || card.title,
+        // Without a line of its own the title is what there is to say, and it is said once.
+        title: line ? titleBeside(card) : "",
+        question: line || titleBeside(card),
         why: null,
         blocking: true,
         decision: null,
         need: null,
       });
+    }
   }
   const place = placesOn(factory.cards);
   return out.sort((a, b) => Number(b.blocking) - Number(a.blocking) || place(a) - place(b));

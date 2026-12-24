@@ -130,6 +130,16 @@ describe("the conversation with the Lead", () => {
     expect(facts).not.toBeInTheDocument();
   });
 
+  it("does not name the task again under a message that has its key", () => {
+    const base = tableForTwo();
+    const [first, ...others] = base.cards;
+    const cards = [{ ...first!, ticket: "CRT-733" }, ...others];
+    const about = (id: string, text: string) => say(id, "You", "15:00", text, { task: first!.id });
+    show({ cards, leadTalk: [about("a", "CRT-733 is ready."), about("b", "It is ready, see CRT-7331.")] });
+    // The first has it in its words, the second under them.
+    expect(screen.getAllByRole("button", { name: "CRT-733" })).toHaveLength(2);
+  });
+
   it("carries what the person asks about, once", async () => {
     const sent: FactoryAction[] = [];
     const real = sampleClient.act;

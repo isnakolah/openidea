@@ -8,7 +8,7 @@ import { act, useFactory } from "../store";
 import { lead, leadAway, waitingDecisions } from "./model";
 import { agentsShown } from "./panels";
 import { worded } from "../shared/hostWords";
-import { taskName, withNames } from "../shared/names";
+import { aboutTask, taskName, withNames } from "../shared/names";
 import { askedFor, ticketStep } from "../shared/onWord";
 
 const STORE = "factory.told";
@@ -111,10 +111,13 @@ function limitOf(first: WaitingStart, count: number): { title: string; body: str
   }
 }
 
-/** Starts that wait at a limit: told when the first one has to, and taken back when none does any more. */
-function limitReached(factory: FactorySnapshot, before: FactorySnapshot) {
+/**
+ * Starts that wait at a limit: told when the first one has to, or when some wait already as the project opens
+ * (`before` is `null`), and taken back when none does any more.
+ */
+function limitReached(factory: FactorySnapshot, before: FactorySnapshot | null) {
   const waiting = held(factory);
-  const waited = held(before).length > 0;
+  const waited = before !== null && held(before).length > 0;
   if (!waiting.length) {
     if (waited) notifications().expire?.(LIMIT);
     return;
@@ -142,10 +145,8 @@ function limitReached(factory: FactorySnapshot, before: FactorySnapshot) {
 export function announce(factory: FactorySnapshot, before: FactorySnapshot | null | undefined) {
   if (!factory.host.connected) return;
   const { projectId } = factory;
-  if (before?.projectId === projectId) {
-    moved(factory, before);
-    limitReached(factory, before);
-  }
+  if (before?.projectId === projectId) moved(factory, before);
+  if (!before || before.projectId === projectId) limitReached(factory, before ?? null);
   const waiting = waitingDecisions(factory);
   for (const d of waiting) {
     // A new revision is a new question.
@@ -154,7 +155,7 @@ export function announce(factory: FactorySnapshot, before: FactorySnapshot | nul
     notifications().notify({
       level: "warning",
       key: balloon(d),
-      title: d.task === null ? question : `${taskName(d.task, factory)} ${question}`,
+      title: d.task === null ? question : aboutTask(taskName(d.task, factory), question),
       body: withNames(worded(d.why ?? d.recommendation ?? ""), factory) || undefined,
       verbatim: true,
       balloon: !agentsShown(),

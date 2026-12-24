@@ -126,7 +126,7 @@ it("tells once that starts wait at a limit, and takes it back when none does", a
   const run = vi.spyOn(await import("@/platform/actions"), "executeAction").mockResolvedValue(true);
   const free = withQueue();
   const full = withQueue(start(), start({ task: 48 }));
-  announce(full, null);
+  announce(free, null);
   expect(notify).not.toHaveBeenCalled();
 
   announce(full, free);
@@ -145,6 +145,34 @@ it("tells once that starts wait at a limit, and takes it back when none does", a
 
   announce(free, more);
   expect(expire).toHaveBeenCalledWith("factory.limit");
+});
+
+it("says once that starts wait at a limit when they do already as the project opens", async () => {
+  vi.useFakeTimers();
+  const { startAnnouncing } = await import("./notify");
+  const { useFactory } = await import("../store");
+  const full = withQueue(start(), start({ task: 48 }));
+  useFactory.setState({ factory: full });
+  const stop = startAnnouncing();
+  try {
+    vi.advanceTimersByTime(5000);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.lastCall![0]).toMatchObject({ key: "factory.limit", title: "Memory is at its limit" });
+    useFactory.setState({ factory: { ...full, revision: full.revision + 1 } });
+    vi.advanceTimersByTime(5000);
+    expect(notify).toHaveBeenCalledTimes(1);
+  } finally {
+    stop();
+    vi.useRealTimers();
+  }
+});
+
+it("names the task of a question once", async () => {
+  const { announce } = await import("./notify");
+  const cards = factory.cards.map((c) => (c.id === question.task ? { ...c, ticket: "CRT-733" } : c));
+  const asked = { ...question, question: `May #${question.task} change the menu?` };
+  announce({ ...factory, cards, decisions: [asked] }, null);
+  expect(notify.mock.lastCall![0]).toMatchObject({ title: "May CRT-733 change the menu?" });
 });
 
 it("keeps the number of a limit notice true while it is shown", async () => {

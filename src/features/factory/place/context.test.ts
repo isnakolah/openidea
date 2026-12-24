@@ -65,7 +65,7 @@ describe("the page the person looks at", () => {
   it("is the task, the ticket or the file, and nothing on the board", () => {
     expect(pageOf(taskPage(52), factory)).toMatchObject({ label: "#52 Refuse orders", task: 52, ticket: null });
     const keyed = { ...factory, cards: [card(52, { title: "Refuse orders", ticket: "CRT-733" })] };
-    expect(pageOf(taskPage(52), keyed)).toMatchObject({ label: "CRT-733 Refuse orders", task: 52, ticket: null });
+    expect(pageOf(taskPage(52), keyed)).toMatchObject({ label: "CRT-733 Refuse orders", task: 52, ticket: "CRT-733" });
     expect(pageOf(taskPage(60), factory)).toMatchObject({ label: "CRT-740 Late orders", ticket: "CRT-740" });
     expect(pageOf({ kind: "file", key: "f", path: "/app/src/a.ts" }, factory, [], "/app")).toEqual({
       place: "/app/src/a.ts",
@@ -116,6 +116,13 @@ describe("the page the person looks at", () => {
     expect(pageOf(ticket, factory)).toMatchObject({ label: "CRT-733", ticket: "CRT-733", task: null });
     const words = { "ticket:CRT-733": "CRT-733 Late orders" };
     expect(pageOf(ticket, factory, [], "", { words })).toMatchObject({ label: "CRT-733 Late orders" });
+    const twice = { "ticket:CRT-733": "CRT-733 CRT-733: Late orders" };
+    expect(pageOf(ticket, factory, [], "", { words: twice })).toMatchObject({ label: "CRT-733 Late orders" });
+  });
+
+  it("says a key once where the title of the task has it too", () => {
+    const keyed = { ...factory, cards: [card(52, { title: "[CRT-733] Refuse orders", ticket: "CRT-733" })] };
+    expect(pageOf(taskPage(52), keyed)).toMatchObject({ label: "CRT-733 Refuse orders" });
   });
 
   it("is a review by its pull request", () => {

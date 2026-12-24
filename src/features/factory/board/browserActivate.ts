@@ -21,6 +21,7 @@ const pageOnScreen = () => look()?.page ?? null;
 export function activateBrowserView(): () => void {
   const category = "Software Factory";
   const when = "factoryOpen";
+  let project = useFactory.getState().factory?.projectId;
   const disposers = [
     registerWorkView({
       id: "browser",
@@ -145,10 +146,13 @@ export function activateBrowserView(): () => void {
         },
       },
     ]),
-    // Another project has other tasks.
-    useFactory.subscribe((s, before) => {
-      if (s.factory?.projectId !== before.factory?.projectId)
-        useBrowserView.setState({ chosen: null, starting: null, opened: null });
+    // Another project has other tasks. The factory is read again in another checkout of the same one.
+    useFactory.subscribe((s) => {
+      const now = s.factory?.projectId;
+      if (now === undefined || now === project) return;
+      if (project !== undefined)
+        useBrowserView.setState({ chosen: null, starting: null, kept: new Map(), drafts: new Map() });
+      project = now;
     }),
   ];
   return () => disposers.reverse().forEach((d) => d());
