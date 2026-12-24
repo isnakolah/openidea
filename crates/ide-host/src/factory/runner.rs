@@ -580,8 +580,8 @@ impl Running {
                         }
                         return;
                     }
-                    // Another process undid the start: there is nothing to follow or to take over.
-                    if undo_start::is_undone(&self.places.data) {
+                    // Another process undid the start or turned it off: there is nothing to follow or to take over.
+                    if undo_start::is_undone(&self.places.data) || self.factory.was_turned_off().await {
                         erase(self.shut()).await;
                         if let Ok(host) = self.host() {
                             host.factory.forget(&self.places.root);

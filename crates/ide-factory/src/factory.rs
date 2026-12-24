@@ -344,6 +344,10 @@ impl Factory {
         let Some(store) = Store::open(&paths.data).await? else { return Ok(None) };
         let data = paths.data.clone();
         let lock = blocking(move || WriterLock::take(&data)).await??;
+        // It may have been turned off until the lock was free.
+        if is_off(&paths.data) {
+            return Ok(None);
+        }
         let now = clock();
         let mut core = Core {
             store,
@@ -608,7 +612,15 @@ impl Factory {
         let mut core = self.core().await?;
         if core.lock.is_none() {
             let data = self.inner.paths.data.clone();
-            if let Some(lock) = blocking(move || WriterLock::take(&data)).await?? {
+            let free = blocking(move || {
+                let lock = WriterLock::take(&data)?;
+                // Turning off holds the lock until the marker is there, so this can't miss it.
+                if lock.is_some() && is_off(&data) {
+                    return Err(IdeError::unavailable("This project has no factory"));
+                }
+                Ok(lock)
+            });
+            if let Some(lock) = free.await?? {
                 let now = self.now();
                 let tasks = core.take_over(lock, now).await?;
                 self.tell(&core, tasks);
@@ -621,6 +633,13 @@ impl Factory {
     /// Whether this process changes the factory; otherwise another one does and this one follows.
     pub async fn is_writer(&self) -> bool {
         self.inner.core.lock().await.lock.is_some()
+    }
+
+    /// Whether the project's factory was turned off since, by another process: nothing is left to
+    /// follow or to take over.
+    pub async fn was_turned_off(&self) -> bool {
+        let data = self.inner.paths.data.clone();
+        blocking(move || is_off(&data)).await.unwrap_or_default()
     }
 
     /// The copy of the record from before this OpenIDEA brought it up to its own format. Only the
