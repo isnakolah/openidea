@@ -26,7 +26,23 @@ const SYNTAX = [
   "--syn-invalid",
   "--syn-inline-value",
 ];
-const STATUS = ["--danger", "--warning", "--success", "--info", "--accent", "--link"];
+const STATUS = [
+  "--danger",
+  "--warning",
+  "--success",
+  "--info",
+  "--status-testing",
+  "--status-review",
+  "--accent",
+  "--link",
+];
+const SELECTED = [
+  "--bg-tree-selected",
+  "--bg-tree-selected-inactive",
+  "--bg-selected",
+  "--bg-selected-strong",
+  "--bg-tab-selected",
+];
 const VCS_TEXT = ["--vcs-modified", "--vcs-added", "--vcs-deleted", "--vcs-untracked", "--vcs-conflict"];
 const NON_TEXT = [
   "--fg-faint",
@@ -127,6 +143,20 @@ describe("theme tokens", () => {
  */
 const INHERITED_FROM_BASE =
   /^--(project-color-|repo-color-|db-color-|file-color-|caption-close-|fg-caption-close-|tint-strength$|file-tint-strength$|bar-group-lift$|fg-editor-selection$|fg-identifier-under-caret(-write)?$|identifier-under-caret(-write)?-stripe$|bg-log-current-branch$)/;
+
+it.each(BUILTIN_THEMES)("a status mark on a selected row reaches 3:1 in $id", ({ id, kind }) => {
+  const tokens: Tokens = ({ light, dark, "dark-hc": hc } as Record<string, Tokens>)[id] ?? {
+    ...(kind === "light" ? light : dark),
+    ...readTokens(css, ":root[data-color-theme]"),
+    ...readTokens(css, `:root[data-color-theme="${id}"]`),
+  };
+  const valueOf = (token: string): string => {
+    const other = /^var\((--[\w-]+)\)$/.exec(tokens[token]!)?.[1];
+    return other ? valueOf(other) : tokens[token]!;
+  };
+  const low = SELECTED.map((bg) => `${bg} ${contrastRatio(valueOf("--status-on-selected"), valueOf(bg)).toFixed(2)}`);
+  expect(low.filter((line) => Number(line.split(" ")[1]) < 3)).toEqual([]);
+});
 
 describe("palette themes", () => {
   const ISLANDS = ["light", "dark", "dark-hc"];

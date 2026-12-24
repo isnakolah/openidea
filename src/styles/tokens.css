@@ -144,6 +144,11 @@ html[data-os="windows"] {
   --db-connected: #2fe02f;
   --db-connected-ring: #1d6b1d;
   --info: #548af7;
+  /* a task or a ticket on its way (src/ui/StatusMark); the other states take the colours above */
+  --status-testing: #3bb0ba;
+  --status-review: #b78cf2;
+  /* a status mark on a selected row: at least 3:1 there in every theme */
+  --status-on-selected: var(--fg-strong);
 
   /* vcs (FILESTATUS_* / gutter *_LINES_COLOR) */
   --vcs-modified: #70aeff;
@@ -769,6 +774,8 @@ html[data-os="windows"] {
   --db-connected: #00ff00;
   --db-connected-ring: #5b995b;
   --info: #3871e1;
+  --status-testing: #0b7c88;
+  --status-review: #8250c4;
 
   /* vcs */
   --vcs-modified: #0033b3;
@@ -1154,6 +1161,8 @@ html[data-os="windows"] {
   --db-connected: #5cf05c;
   --db-connected-ring: #2b7a2b;
   --info: #92b7ff;
+  --status-testing: #62d5e0;
+  --status-review: #cdaaff;
 
   --vcs-modified: #92c3ff;
   --vcs-added: #8ed694;
@@ -1566,6 +1575,8 @@ html[data-os="windows"] {
   --link: var(--palette-blue);
   --fg-completion-match: var(--palette-blue);
   --info: var(--palette-blue);
+  --status-testing: var(--palette-cyan);
+  --status-review: var(--palette-violet);
   --vcs-modified: var(--palette-blue);
   --gutter-modified: var(--palette-blue);
   --diff-modified: color-mix(in srgb, var(--palette-blue) 30%, var(--palette-bg));
@@ -1796,6 +1807,7 @@ html[data-os="windows"] {
 }
 
 :root[data-color-theme="solarized-light"] {
+  --status-on-selected: #002b36;
   --syn-go-package: #586600;
   --syn-go-type: #006d66;
   --syn-go-call: #805f00;
@@ -1848,6 +1860,7 @@ html[data-os="windows"] {
 }
 
 :root[data-color-theme="solarized-dark"] {
+  --status-on-selected: #fdf6e3;
   --palette-yellow: #b58900;
   --palette-orange: #cb4b16;
   --palette-red: #dc322f;

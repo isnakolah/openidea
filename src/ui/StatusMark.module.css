@@ -1,0 +1,71 @@
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 12px;
+  color: inherit;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.mark > svg {
+  flex: none;
+  color: var(--status);
+}
+
+.word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.todo,
+.setAside,
+.waiting,
+.neutral {
+  --status: var(--fg-muted);
+}
+
+.progress {
+  --status: var(--info);
+}
+
+.testing {
+  --status: var(--status-testing);
+}
+
+.review {
+  --status: var(--status-review);
+}
+
+.needsYou,
+.stuck {
+  --status: var(--warning);
+}
+
+.failed {
+  --status: var(--danger);
+}
+
+.done {
+  --status: var(--success);
+}
+
+/* On a selected row the mark takes the row's own foreground, as its muted text does: the shape says the state. */
+[aria-selected="true"] .mark {
+  --status: var(--status-on-selected);
+
+  color: inherit;
+}
+
+.quiet {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.past {
+  --status: var(--fg-muted);
+
+  color: var(--fg-muted);
+}

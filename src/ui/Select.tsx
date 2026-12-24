@@ -18,6 +18,7 @@ import { SearchField } from "./Input";
 import { useFormFactor } from "@/platform/formFactor";
 import { HighlightedText } from "./HighlightedText";
 import { fuzzyMatch } from "./match";
+import { StatusMark, type StatusKind } from "./StatusMark";
 import styles from "./Select.module.css";
 
 export interface SelectOption<V extends string = string> {
@@ -31,6 +32,8 @@ export interface SelectOption<V extends string = string> {
   detail?: string;
   /** User-provided detail is displayed as written. */
   verbatimDetail?: boolean;
+  /** Where the ticket or task it offers stands, at the right of the row; displayed as written, and searched too. */
+  status?: { kind: StatusKind; label: string };
   /** Extra text (not shown) that the search should also match. */
   keywords?: string;
   disabled?: boolean;
@@ -167,8 +170,10 @@ export function SelectListbox<V extends string = string>({
         canvas.font = normal;
         const detail = option.verbatimDetail ? option.detail : given(option.detail);
         const detailWidth = detail ? Math.min(240, canvas.measureText(detail).width) + 6 : 0;
+        // The mark, the gap to its word and the gap before both.
+        const statusWidth = option.status ? canvas.measureText(option.status.label).width + 23 : 0;
         const indent = option.tree ? option.tree.depth * 16 + 18 : 0;
-        return { option, label, total: label + detailWidth + indent + (option.icon ? 20 : 0) };
+        return { option, label, total: label + detailWidth + statusWidth + indent + (option.icon ? 20 : 0) };
       });
       const picked = new Set(
         ranked
@@ -229,7 +234,7 @@ export function SelectListbox<V extends string = string>({
             const label = labelOf(o).toLowerCase();
             // The loose subsequence is for the name alone: over a long description or the
             // provider name it matches almost anything (#9327).
-            const rest = `${detailOf(o) ?? ""} ${o.keywords ?? ""}`.toLowerCase();
+            const rest = `${detailOf(o) ?? ""} ${o.status?.label ?? ""} ${o.keywords ?? ""}`.toLowerCase();
             let loose = false;
             for (const tok of tokens) {
               if (label.includes(tok) || rest.includes(tok)) continue;
@@ -403,6 +408,7 @@ export function SelectListbox<V extends string = string>({
               {labelOf(o)}
             </span>
             {o.detail && <span className={styles.sizerDetail}>{detailOf(o)}</span>}
+            {o.status && <StatusMark {...o.status} size={12} tip={null} />}
           </div>
         ))}
       </div>
@@ -452,6 +458,7 @@ export function SelectListbox<V extends string = string>({
                   {highlight(detail)}
                 </span>
               )}
+              {o.status && <StatusMark {...o.status} size={12} look="quiet" className={styles.status} />}
               {action && (
                 <span
                   className={styles.rowAction}

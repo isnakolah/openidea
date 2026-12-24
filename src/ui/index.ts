@@ -58,5 +58,6 @@ export { useFrozenWhileWindowResizes } from "./useFrozenWhileWindowResizes";
 export * from "./rowSelection";
 export * from "./LogPane";
 export * from "./Chip";
+export * from "./StatusMark";
 export * from "./NumberedChoices";
 export * from "./motion";
