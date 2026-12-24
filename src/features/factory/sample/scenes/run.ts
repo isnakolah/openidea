@@ -7,7 +7,7 @@ import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import type { BuildMark, FactorySnapshot, RunConfig, RunInfo, RunOwner, TaskDetail, Worktree } from "@/platform/ipc";
 import { setInvokeRoute } from "@/platform/tauriCore";
-import { AGENTS_WINDOW, notifications, toolWindowService } from "@/workbench/contributions";
+import { AGENTS_WINDOW, notifications, toolWindowService, useDebugRunSessions } from "@/workbench/contributions";
 import { setNow } from "../../shared/format";
 import { loadTask } from "../../store";
 import { fromIda, fromNoor, LATE, lateOrders, noteOnNow } from "../activity";
@@ -16,6 +16,7 @@ import type { Scene, Scenes } from "../current";
 import { besideLead } from "../lead";
 import { inUse } from "../limits";
 import { at } from "../people";
+import { jiraAnswers, lateTicketAt, otherTickets } from "../story";
 import { ROOT, treeOf } from "../task-files";
 import { detailOf } from "../task-parts";
 
@@ -88,6 +89,8 @@ interface Runs {
   waits?: boolean;
   /** How many of its tests are done, of how many. */
   tests?: [done: number, total: number];
+  /** It is over, with this exit code; `null`: it never started. */
+  ended?: number | null;
 }
 
 const tester52: Runs = { config: API, task: 52, owner: by("Tester", 52), minutes: 12, port: 5002 };
@@ -176,33 +179,43 @@ async function fillRuns(runs: readonly Runs[]) {
   ]);
   const now = Date.now();
   const started = (minutes: number) => now - minutes * MINUTE;
+  // The second run of a configuration in one place needs a configuration that allows it.
+  const isTwice = (id: string) => {
+    const tasks = runs.filter((r) => r.config.id === id).map((r) => r.task);
+    return new Set(tasks).size < tasks.length;
+  };
+  const idOf = ({ task, config: own }: Runs, i: number) =>
+    `sample:${task}:${own.id}${runs.findIndex((r) => r.task === task && r.config.id === own.id) < i ? `:${i}` : ""}`;
   useRun.setState({
-    configs: [API, WEB, BOTH, TESTS],
+    configs: [API, WEB, BOTH, TESTS].map((c) => (isTwice(c.id) ? { ...c, allowParallel: true } : c)),
     loaded: true,
     loadError: null,
     selectedId: API.id,
-    sessions: runs.map(({ config: own, task, owner, minutes, port, waits }, i) => ({
-      id: `sample:${task}:${own.id}`,
+    topId: null,
+    topPlace: undefined,
+    topRun: null,
+    sessions: runs.map(({ config: own, task, owner, minutes, port, waits, ended }, i) => ({
+      id: idOf(runs[i]!, i),
       runId: waits ? null : i + 1,
       config: { ...own, cwd: folderOf(task) },
-      status: waits ? "starting" : "running",
-      exitCode: null,
+      status: waits ? "starting" : ended === undefined ? "running" : ended === null ? "failed" : "finished",
+      exitCode: ended ?? null,
       startedAt: started(minutes),
-      endedAt: null,
+      endedAt: ended === undefined ? null : started(minutes) + 4000,
       stdinClosed: false,
       root: folderOf(task),
       owner,
       port,
     })),
   });
-  for (const { config: own, task, tests } of runs) if (tests) fillSampleTests(`sample:${task}:${own.id}`, ...tests);
+  runs.forEach((r, i) => r.tests && fillSampleTests(idOf(r, i), ...r.tests));
   useHostRuns.setState({
-    runs: runs.map(({ config: own, task, owner, minutes, port, waits }, i): RunInfo => ({
+    runs: runs.map(({ config: own, task, owner, minutes, port, waits, ended }, i): RunInfo => ({
       id: i + 1,
       configId: own.id,
       name: own.name,
       pid: null,
-      running: !waits,
+      running: !waits && ended === undefined,
       pty: false,
       root: folderOf(task),
       startedMs: waits ? null : started(minutes),
@@ -258,6 +271,8 @@ function scene({ task, runs = usual, marks = builds(changed), over, light = fals
   return {
     factory,
     tasks,
+    tickets: { "CRT-733": lateTicketAt("answered"), ...otherTickets() },
+    answers: jiraAnswers,
     dark: !light,
     light,
     width,
@@ -318,6 +333,33 @@ async function launch() {
 
 const openBuild = async () => (await import("@/features/build/store")).openBuildWindow(folderOf(49));
 
+/** Your debug session in the folder of #52 stands at a breakpoint. */
+async function pause() {
+  const { inPlace } = await import("@/features/run/places");
+  const nothing = () => {};
+  useDebugRunSessions.setState({
+    sessions: [
+      {
+        id: 1,
+        configId: API.id,
+        name: API.name,
+        startedAt: Date.now() - 3 * MINUTE,
+        paused: true,
+        config: inPlace(API, folderOf(52)),
+        rerun: nothing,
+        stop: nothing,
+        resume: nothing,
+      },
+    ],
+  });
+}
+
+/** What runs in the folder of #45 was picked in the list, while the tab of #52 is open. */
+async function pickElsewhere() {
+  const { putOnTop } = await import("@/features/run/top");
+  putOnTop(WEB.id, { at: folderOf(45) });
+}
+
 const taken: Runs = {
   ...tester52,
   owner: { ...by("Tester", 52), kind: "you", name: "", startedBy: "Tester", taken: true },
@@ -332,6 +374,15 @@ const waits: Runs[] = [
   { config: TESTS, task: 45, owner: by("Tester", 45), minutes: 1, waits: true },
 ];
 
+const ended: Runs = { config: API, task: 52, owner: YOU, minutes: 2, ended: 1 };
+/** Two of yours in one place, and one in another. */
+const yours: Runs[] = [
+  { ...mine, task: 52, minutes: 30, port: 5001 },
+  { ...mine, task: 52, minutes: 5, port: 5002 },
+  { config: WEB, task: 0, owner: YOU, minutes: 11, port: 5173 },
+  web45,
+];
+
 const failed = (light: boolean) => scene({ task: 49, light, then: openBuild });
 
 const scenes: Scenes = {
@@ -344,6 +395,15 @@ const scenes: Scenes = {
   RunOpenLight: () => scene({ light: true, then: openChooser }),
   RunTaken: () => scene({ task: 52, runs: [taken, web45, tests48], then: showTaken }),
   RunWaits: () => scene({ runs: waits, marks: builds(built(0, NOW, YOU)), over: full(), then: openChooser }),
+  RunExit: () => scene({ task: 52, runs: [ended, web45] }),
+  RunExitLight: () => scene({ task: 52, runs: [ended, web45], light: true }),
+  RunFailed: () => scene({ task: 52, runs: [{ ...ended, ended: null }, web45] }),
+  RunPaused: () => scene({ task: 52, runs: [web45], then: pause }),
+  RunPausedLight: () => scene({ task: 52, runs: [web45], light: true, then: pause }),
+  RunTwice: () => scene({ task: 52, runs: yours, then: openChooser }),
+  RunElsewhere: () => scene({ task: 52, then: pickElsewhere }),
+  RunElsewhereLight: () => scene({ task: 52, light: true, then: pickElsewhere }),
+  RunElsewhereNarrow: () => scene({ task: 52, width: 600, then: pickElsewhere }),
   BuildRunning: () => scene({ marks: builds(goesOn(0, YOU, 0.57)), then: launch }),
   BuildFailed: () => failed(false),
   BuildFailedLight: () => failed(true),

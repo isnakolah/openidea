@@ -55,6 +55,7 @@ import {
 import { leadChange } from "../table";
 import { treeOf } from "../task-files";
 import { checksOf, delivery, detailOf, say } from "../task-parts";
+import { putSessions, type SampleSession } from "../task-sessions";
 import { cancelHanded, CANCEL_CRITERIA } from "../ticket";
 import { aside53, alreadyTold, memoryAtLimit } from "../told";
 import { serveFiles } from "./changes";
@@ -438,6 +439,30 @@ const foundWork = (): TicketNotes[] => [
   ]),
 ];
 
+/** What the rows of the conversations lead to. */
+export const TALKS: SampleSession[] = [
+  {
+    name: "Claude Code",
+    id: "refund-columns",
+    title: "Which columns the shops need",
+    branch: REPORT_BRANCH,
+    since: "14:10",
+    own: true,
+    steps: [
+      { title: "The shops use five columns: day, order, reason, amount and who asked", command: "rg -n refund docs" },
+    ],
+  },
+  {
+    name: "Claude Code",
+    id: "refund-sums",
+    title: "Sum refunds per shop",
+    branch: REPORT_BRANCH,
+    since: "14:40",
+    own: true,
+    steps: [{ title: "Refunds are summed per shop and day now", command: "dotnet test --filter RefundReport" }],
+  },
+];
+
 /** The board with both tickets read, and CRT-820 ready to be handed over. */
 function withTickets(): Pick<Scene, "factory" | "tasks" | "tickets" | "handed" | "answers"> {
   const late = lateAt("review");
@@ -457,16 +482,32 @@ function withTickets(): Pick<Scene, "factory" | "tasks" | "tickets" | "handed" |
   };
 }
 
-const ticketScene = (key: string): Scene => ({
+const ticketScene = (key: string, over: Partial<Scene> = {}, then?: () => unknown): Scene => ({
   ...withTickets(),
   dark: true,
+  ...over,
   open: async () => {
     setNow(at(TIMES.review));
+    await putSessions(TALKS);
     await executeAction("factory.board.open");
     await executeAction("factory.ticket.open", { key });
     toolWindowService().show(AGENTS_WINDOW, false);
+    await then?.();
   },
 });
+
+/** The page of a ticket the person has just stopped following. */
+const unfollowed = (light: boolean): Scene =>
+  ticketScene("CRT-806", lit(light), () => press("[data-ticket]", "Stop Following"));
+
+/** The question is answered, and the Lead has not written anew yet: the page says the state from its record. */
+const justAnswered = (light: boolean): Scene =>
+  lateScene("review", { light }, async () => {
+    const asked = currentScene()?.tasks?.[TASK]?.decisions[0];
+    if (!asked) return;
+    await act({ type: "decide", decision: asked.id, revision: asked.revision, option: "add", note: null });
+    await loadTask(TASK);
+  });
 
 /** All that was done for CRT-806 before anybody opened it here, with what is counted on one day open. */
 function workScene(light: boolean): Scene {
@@ -600,6 +641,12 @@ const scenes: Scenes = {
   TaskLight: () => lateScene("review", { light: true }, readTicket),
   TaskNarrow: () => lateScene("review", { over: { width: 900 } }),
   TaskNarrowDetails: () => lateScene("review", { over: { width: 900 } }, () => press(ON_PAGE, "Details")),
+  TaskFailedNarrow: () => lateScene("failed", { over: { width: 1100 } }),
+  TaskAnswered: () => justAnswered(false),
+  TaskAnsweredLight: () => justAnswered(true),
+  TicketNarrow: () => ticketScene("CRT-820", { ...lit(true), width: 900 }),
+  TicketUnfollowed: () => unfollowed(false),
+  TicketUnfollowedLight: () => unfollowed(true),
   TicketNew: () => ticketScene("CRT-820"),
   TicketFollowed: () => ticketScene("CRT-806"),
   TicketWork: () => workScene(false),

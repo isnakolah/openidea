@@ -20,7 +20,7 @@ import { LATE_TREE, putFiles } from "./task-files";
 
 const DOTS = "•".repeat(8);
 /** The made-up key of the test shop, as every page shows it. */
-export const MASKED_KEY = ["EXAMPLE", DOTS].join("-");
+export const MASKED_KEY = ["EXAM", DOTS].join("");
 
 /** `line` as the host counts: from 0. */
 export const keyAt = (line: number): SecretFound => ({

@@ -10,6 +10,7 @@ import { useToolWindowLayout } from "@/workbench/toolwindows/store";
 import { setNow } from "../../shared/format";
 import type { Scene, Scenes } from "../current";
 import { at } from "../people";
+import { fromIdea } from "../setup";
 import { ALL_READ, lookOf, type SetupCase } from "../setupPlan";
 import { setupWay, twoAtWork } from "../setupWay";
 
@@ -104,6 +105,27 @@ function planWithoutGit(): Scene {
   return shown;
 }
 
+/** The plan of a project where finished work is merged here, not sent out as a pull request. */
+function planThatMerges(light = false): Scene {
+  const shown = onWork({ from: ALL_READ, light });
+  const { delegation } = shown.setup!;
+  shown.setup!.delegation = { ...delegation, autoLand: true, landing: { type: "merge" } };
+  return shown;
+}
+
+/** Work was found, and none of it is the team's yet. */
+function nobodysPlan(): Scene {
+  const shown = onWork({ from: ALL_READ });
+  for (const f of shown.setup!.found) if (f.whose === "team") f.whose = "you";
+  return shown;
+}
+
+/** Work while the project is planned from an idea, in a tab of its own. */
+function plannedElsewhere(): Scene {
+  const shown = onWork({});
+  return { ...shown, setup: fromIdea() };
+}
+
 function startedTwo(light = false): Scene {
   const shown = onWork({ from: "started", light });
   return { ...shown, factory: twoAtWork(shown.factory!) };
@@ -149,6 +171,10 @@ export const setupPageScenes: Scenes = {
   SetupReading: () => onWork({ from: HALFWAY }, readOnByItself),
   SetupReady: () => onWork({ from: ALL_READ }),
   SetupReadyLight: () => onWork({ from: ALL_READ, light: true }),
+  SetupMerge: () => planThatMerges(),
+  SetupMergeLight: () => planThatMerges(true),
+  SetupNoTeam: nobodysPlan,
+  SetupNewIdea: plannedElsewhere,
   SetupCard: () => plan({}, { card: "deposits" }),
   SetupStarted: () => onWork({ from: "started" }),
   SetupStartedTwo: () => startedTwo(),

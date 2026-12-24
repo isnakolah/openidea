@@ -3,14 +3,14 @@
  * limits, the team, access, a cleanup, and a factory that the version before this one left.
  */
 import { executeAction } from "@/platform/actions";
-import type { FactorySnapshot, Health, TaskCard } from "@/platform/ipc";
+import type { FactorySnapshot, Health, Retro, TaskCard } from "@/platform/ipc";
 import { AGENTS_WINDOW, toolWindowService } from "@/workbench/contributions";
 import { useToolWindowLayout } from "@/workbench/toolwindows/store";
 import { setNow } from "../../shared/format";
 import { orders } from "../board";
 import type { Scene, Scenes } from "../current";
 import { factoryAnswers, ordersFactory } from "../factory";
-import { health as earlierHealth, leftOut, sevenDays, withCheckAdded } from "../health";
+import { health as earlierHealth, leftOut, sevenDays, waitingIn, withCheckAdded } from "../health";
 import { cleanupWithSaved, inUse, ordersCleanup } from "../limits";
 import { buildRetro, editTexts, skills } from "../manage";
 import { at } from "../people";
@@ -28,8 +28,9 @@ import {
 } from "../rules";
 import { card, landed } from "../table";
 import { offer, OLDER_ONLY } from "../models";
-import { healthTalk } from "../talk";
+import { healthTalk, leadTalk } from "../talk";
 import { delivery, detailOf, say } from "../task-parts";
+import type { SectionId } from "../../manage/sections";
 
 const NOW = "15:12";
 
@@ -58,6 +59,7 @@ async function toRules() {
 
 interface Shown {
   health?: Health;
+  retros?: Retro[];
   /** Memory is at its limit. */
   full?: boolean;
   light?: boolean;
@@ -68,16 +70,23 @@ interface Shown {
   over?: Partial<Scene>;
 }
 
+/** Made yesterday evening, with three proposals nobody has answered. */
+const proposing = (): Retro => ({ ...buildRetro(), fromMs: at("09:00", -8), toMs: at("17:20", -1) });
+
 /** `open` runs when Health is there, which every scene of the Factory view starts from. */
 function scene(
-  { health = ruled(), full = false, light = false, alone = false, talk, over }: Shown,
+  { health = ruled(), retros = [lookBack()], full = false, light = false, alone = false, talk, over }: Shown,
   open?: () => unknown,
 ): Scene {
   setNow(at(NOW));
   return {
-    factory: ordersFactory(health, talk ? { leadTalk: talk } : {}, full),
+    factory: ordersFactory(
+      health,
+      { healthWaiting: waitingIn({ health, retros }), leadTalk: talk ?? leadTalk(waitingIn({ health, retros })) },
+      full,
+    ),
     health,
-    retros: [lookBack()],
+    retros,
     skills: skills(true),
     cleanup: ordersCleanup(),
     texts: editTexts,
@@ -103,11 +112,11 @@ const ruled = (over: Partial<Health> = {}): Health => sevenDays({ rules: rules()
 const openRow = (id: string) => async () => (await healthPage()).useHealthPage.setState({ open: id });
 
 const section =
-  (name: "limits" | "team" | "access", edit = false) =>
+  (name: SectionId, edit = false) =>
   async () => {
     const { openSection, useSection } = await manage();
     await openSection(name);
-    if (edit && name !== "access") useSection.setState({ editing: name });
+    if (edit && (name === "limits" || name === "team")) useSection.setState({ editing: name });
   };
 
 /** The rule about guests stands in the box, with what the person wants of it. */
@@ -199,11 +208,15 @@ export const factoryScenes: Scenes = {
   FactoryRules: () => scene({}, toRules),
   FactoryRulesLight: () => scene({ light: true }, openRule(GUEST)),
   FactoryManyRules: () => scene({ health: ruled({ rules: manyRules() }) }, openRule("tablet")),
-  FactoryAsk: () => scene({}, asking),
+  FactoryAsk: () => scene({ alone: true }, asking),
   FactoryProposal: () => scene({ health: proposed(), talk: healthTalk() }, showProposal),
   FactoryProposalLight: () => scene({ health: proposed(), talk: healthTalk(), light: true, alone: true }, showProposal),
   FactoryNewRule: () => scene({ health: ruled({ proposals: [newRule(at("14:50"))] }) }, openRow("proposal-allergens")),
   FactoryUnsaved: () => scene({}, unsaved),
+  FactoryNarrow: () => scene({ over: { width: 900 } }),
+  FactoryNarrowLight: () => scene({ light: true, over: { width: 900 } }),
+  FactoryRulesNarrow: () => scene({ health: ruled({ rules: manyRules() }), over: { width: 900 } }, toRules),
+  FactoryLookBack: () => scene({ retros: [proposing()] }),
   FactoryUnsavedNarrow: () => scene({ over: { width: 900 } }, unsaved),
   FactoryReword: () => scene({}, reworded),
   FactoryLimits: () => scene({}, section("limits")),
@@ -211,19 +224,25 @@ export const factoryScenes: Scenes = {
   FactoryLimitsEdit: () => scene({}, section("limits", true)),
   FactoryLimitsLight: () => scene({ light: true }, section("limits")),
   FactoryFull: () => scene({ full: true }, section("limits")),
+  FactoryFullNarrow: () => scene({ full: true, light: true, over: { width: 900 } }, section("limits")),
   FactoryTeam: () => scene({}, section("team")),
   FactoryTeamEdit: () => scene({}, section("team", true)),
+  FactoryTeamNarrow: () => scene({ over: { width: 900 } }, section("team")),
+  FactoryTeamEditNarrow: () => scene({ light: true, over: { width: 900 } }, section("team", true)),
   FactoryModels: () => scene({ over: older() }, leadsModel()),
   FactoryModelsLight: () => scene({ over: older(), light: true }, leadsModel()),
   FactoryModelOther: () => scene({ over: older() }, leadsModel(true)),
   FactoryModelsUnknown: () => scene({ over: { models: [offer([])] } }, section("team", true)),
   FactoryModelsUnknownNarrow: () => scene({ over: { models: [offer([])], width: 900 } }, section("team", true)),
   FactoryAccess: () => scene({}, section("access")),
+  FactoryAccessNarrow: () => scene({ over: { width: 900 } }, section("access")),
+  FactorySourcesNarrow: () => scene({ over: { width: 900 } }, section("sources")),
+  FactorySourcesNarrowLight: () => scene({ light: true, over: { width: 900 } }, section("sources")),
   FactoryCleanUp: () => scene({ over: { cleanup: cleanupWithSaved(), tasks: cleanedUp() } }, cleaning),
   CommitHealth: () =>
     scene({ health: ruled({ suggestions: [leftOut, ...sevenDays().suggestions] }) }, openRow(leftOut.id)),
   MotionHealth: () => scene({}, openRow("edge")),
-  MotionHealthAsk: () => scene({}, asking),
+  MotionHealthAsk: () => scene({ alone: true }, asking),
   FactoryUpgraded: () => upgraded(),
 };
 
@@ -265,9 +284,12 @@ function upgraded(): Scene {
   const queue = used.usage.queue?.map(({ state: _, ...start }) => start);
   const [, , committer] = ordersFactory(sevenDays()).team;
   const [lead, builder, ...others] = base.team;
+  const found = { health: earlierHealth(), retros: [proposing()] };
   const factory: FactorySnapshot = {
     ...base,
     ...used,
+    healthWaiting: waitingIn(found),
+    leadTalk: leadTalk(waitingIn(found)),
     usage: { ...used.usage, queue },
     team: [lead!, builder!, committer!, ...others],
   };
@@ -284,8 +306,7 @@ function upgraded(): Scene {
         .filter((c) => !c.mirror)
         .map((c) => [c.id, () => detailOf(c, { goal: `${c.title}, as the ticket says.`, messages: talk(c) })]),
     ),
-    health: earlierHealth(),
-    retros: [{ ...buildRetro(), fromMs: at("09:00", -8), toMs: at("17:20", -1) }],
+    ...found,
     skills: skills(true),
     cleanup: ordersCleanup(),
     answers: { ...factoryAnswers, upgraded: once("/work/orders-data/factory.format1.sqlite3") },
