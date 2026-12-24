@@ -113,8 +113,9 @@ export function activateSetup(): () => void {
         title: "Show the New Factory",
         hidden: true,
         run: async () => {
-          await maybeEditorService()?.closeInput?.(SETUP_TAB.key);
+          // First the board, then the setup goes: the area is never without a page in between.
           await executeAction("factory.board.open");
+          await maybeEditorService()?.closeInput?.(SETUP_TAB.key);
           await executeAction("factory.lead.open");
         },
       },

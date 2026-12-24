@@ -304,11 +304,12 @@ const planned = (setup: Setup): FoundTask[] =>
 
 /** Follows the window's project; a review left open is found again after a restart. */
 export function startSetupStore(): () => void {
-  void loadSetup();
+  // A window without a project has no setup, and the host would refuse to look for one.
+  if (useProject.getState().project) void loadSetup();
   const off = useProject.subscribe((s, before) => {
     if (s.project?.root === before.project?.root) return;
     useSetup.setState(EMPTY);
-    void loadSetup();
+    if (s.project) void loadSetup();
   });
   const offChanged = onIdeEvent("factoryChanged", () => {
     if (isUnaccepted(useSetup.getState().setup)) void loadSetup();

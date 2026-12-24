@@ -104,6 +104,15 @@ describe("attaching a remote project", () => {
     },
   );
 
+  it("offers no Attach when the caller wants a window's own project", async () => {
+    useRemote.setState({ session: remoteSession });
+    vi.mocked(ask).mockResolvedValue({ button: "tab", checked: false });
+    expect(await openRemoteProject(remoteSession.target, "/b", undefined, null, false)).toBe(true);
+    expect(vi.mocked(ask).mock.calls[0]![0].buttons.map((b) => b.id)).toEqual(["cancel", "tab", "new", "same"]);
+    expect(windowOpenRemote).toHaveBeenLastCalledWith(remoteSession.target, "/b", true, true);
+    expect(workspaceAttach).not.toHaveBeenCalled();
+  });
+
   it.each([
     { session: remoteSession, target: { kind: "ssh", config: "other" } as const },
     { session: { ...remoteSession, commands: [] }, target: remoteSession.target },

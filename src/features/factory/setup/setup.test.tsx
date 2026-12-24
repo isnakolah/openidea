@@ -5,7 +5,7 @@ import { historyRead, historyReading, fromIdea } from "../sample/setup";
 import { registerActions } from "@/platform/actions";
 import { useProject } from "@/platform/project";
 import { commandIn, needsOf, numbersOf } from "./MissingRunner";
-import { continueWish, keepWish, keptWish, locationError, suggestName } from "./newProject";
+import { continueWish, keepWish, keptWish, locationError } from "./newProject";
 import { commonFolder, limitRows } from "./Review";
 import { SetupTab } from "./SetupTab";
 import {
@@ -160,6 +160,24 @@ describe("reading", () => {
     expect(client.setup).not.toHaveBeenCalled();
   });
 
+  it("asks for no setup in a window without a project", async () => {
+    client.setup.mockRejectedValue(new Error("no project is open in this window"));
+    useProject.setState({ project: null });
+    const off = startSetupStore();
+    await reactAct(async () => {});
+    expect(client.setup).not.toHaveBeenCalled();
+    expect(useSetup.getState().error).toBeNull();
+    client.setup.mockResolvedValue(null);
+    await reactAct(async () =>
+      useProject.setState({ project: { root: "/dev/orders" } as ReturnType<typeof useProject.getState>["project"] }),
+    );
+    expect(client.setup).toHaveBeenCalledTimes(1);
+    client.setup.mockClear();
+    await reactAct(async () => useProject.setState({ project: null }));
+    expect(client.setup).not.toHaveBeenCalled();
+    off();
+  });
+
   it("keeps the newer review when an older copy arrives after an edit", async () => {
     await open(historyRead({ revision: 9 }));
     client.setup.mockResolvedValue(historyRead({ revision: 8 }));
@@ -307,10 +325,5 @@ describe("a sentence kept for a new project", () => {
     expect(locationError("~/dev")).toMatch(/absolute/);
     expect(locationError("/Users/me/dev")).toBeNull();
     expect(locationError("C:\\dev")).toBeNull();
-  });
-
-  it("suggests a folder name", () => {
-    expect(suggestName("A booking site for a small restaurant: tables, menu")).toBe("booking-site-small-restaurant");
-    expect(suggestName("  ")).toBe("");
   });
 });
