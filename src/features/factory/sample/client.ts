@@ -34,13 +34,18 @@ import type {
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
 import { mentionsOf } from "../shared/mentions";
+import { reopened } from "../manage/health/spent";
+import type { RepositoryAction, RepositoryId, WithRepositories } from "../shared/repositoryTypes";
 import { cardOfTicket } from "../shared/ticketSummary";
 import { columnOf } from "../task/ticketModel";
 import { waits } from "../design/work";
 import { comment, keepAnswer, onComment } from "./comments";
 import { applyDesign } from "./design";
+import { onBrief } from "./brief";
 import { pausedTeam } from "./people";
 import { applyHealth, healthOf, noHealth, waitingIn, withMembers } from "./health";
+import { goOn, isReading, joinAdded, networkAnswers, onNetwork, startsReading } from "./network";
+import { lookedAt, onRepositories, preparation, prepared, triedIn, waitsIn } from "./repositories";
 import { followed, reviewed } from "./review";
 import { everyModelOf } from "./models";
 import { currentScene, type Scene } from "./scene";
@@ -209,6 +214,24 @@ function inJira(key: string) {
   if (scene?.jiraDown) throw new Error(scene.jiraDown);
   if (!scene || !dossier) throw new Error(`The sample has no ticket ${key}`);
   return { scene, dossier, put: (next: typeof dossier) => void (scene.tickets![key] = next) };
+}
+
+/** Reads one repository after the other until it is stopped or done; one that was started twice goes on once. */
+const readers = new WeakSet<Scene>();
+function read(scene: Scene): void {
+  if (readers.has(scene) || !isReading(scene)) return;
+  readers.add(scene);
+  later(
+    scene,
+    "network",
+    () => {
+      readers.delete(scene);
+      if (!isReading(scene)) return;
+      goOn(scene);
+      read(scene);
+    },
+    READING,
+  );
 }
 
 /** The changes the board, the plan and the team make; anything else is said to be missing. */
@@ -448,11 +471,15 @@ function taskOf(scene: Scene, id: number): TaskDetail {
 }
 
 /** Loaded on demand: the stores read this client. */
-async function readAgain(what: number | "board" | "setup") {
+async function readAgain(what: number | "board" | "setup" | "network") {
   if (what === "setup") {
     const { loadSetup } = await import("../setup/store");
     await loadSetup();
     return;
+  }
+  if (what === "network") {
+    const { readNetwork } = await import("../manage/repositories/model");
+    await readNetwork();
   }
   const { loadTask, refreshFactory, useFactory } = await import("../store");
   await refreshFactory();
@@ -460,12 +487,42 @@ async function readAgain(what: number | "board" | "setup") {
 }
 
 /** Changes the scene a moment later. The window then reads `what` again, a task together with the board. */
-function later(scene: Scene, what: number | "board" | "setup", change: () => void) {
+function later(scene: Scene, what: number | "board" | "setup" | "network", change: () => void, ms = MOMENT) {
   setTimeout(() => {
     if (currentScene() !== scene) return;
     change();
     readAgain(what).catch(() => undefined);
-  }, MOMENT);
+  }, ms);
+}
+
+/** How long each step of making a repository ready is seen. */
+const STEP = 600;
+/** How long one repository is read. */
+const READING = 1500;
+
+/** Makes `id` ready step by step, as the host reports it, until it is stopped. */
+function prepare(scene: Scene, id: RepositoryId): void {
+  const { repositories, cards }: FactorySnapshot & WithRepositories = scene.factory!;
+  const steps = preparation(repositories!.find((r) => r.id === id)!);
+  const tasks = cards.filter((c) => waitsIn(c, id)).map((c) => c.id);
+  const go = (n: number) =>
+    later(
+      scene,
+      tasks[0] ?? "board",
+      () => {
+        const next = prepared(scene.factory!, id, steps[n]!);
+        if (!next) return;
+        scene.factory = next;
+        for (const task of tasks) {
+          const page = scene.tasks?.[task];
+          const card = next.cards.find((c) => c.id === task);
+          if (page && card) scene.tasks![task] = { ...page, card };
+        }
+        if (n + 1 < steps.length) go(n + 1);
+      },
+      STEP,
+    );
+  go(0);
 }
 
 /** `detail` with the Lead's `text` as the answer to the message `asked`. */
@@ -1124,6 +1181,12 @@ const own: FactoryClient = {
       scene.factory = next;
       return { revision, ...commented, message: null, next: null, repeated: false };
     }
+    const briefed = onBrief(scene, next, action);
+    if (briefed) {
+      scene.factory = briefed.next;
+      if (briefed.after) later(scene, briefed.task, briefed.after);
+      return { revision, task: briefed.task, message: null, made: null, next: null, repeated: false };
+    }
     const answer = action.type === "decide" ? action : null;
     const move = isOnSheet(action) ? action : answer && onSheetAnswer(scene, factory, answer);
     if (answer && !move) keepAnswer(scene.tasks, factory, answer);
@@ -1132,6 +1195,8 @@ const own: FactoryClient = {
     const healed = shown && (onRule(scene, shown, action) ?? applyHealth(shown, action));
     const talked = onTalk(scene, factory, action);
     const access = onAccess(scene, next, action);
+    const located = onRepositories(next, action);
+    const knowing = onNetwork(scene, next, action);
     let said: string | null = null;
     const open = "task" in action && typeof action.task === "number" ? scene.tasks?.[action.task] : undefined;
     const review = open && reviewed(open, action);
@@ -1140,6 +1205,10 @@ const own: FactoryClient = {
       ({ task } = move);
     } else if (talked) ({ task, message: said } = talked);
     else if (access) ({ next, task } = access);
+    else if (located) {
+      ({ next, task, made } = located);
+      joinAdded(scene, next);
+    } else if (knowing) next = knowing;
     else if (action.type === "putBackWork") {
       next = withWorkBack(scene, next, action.work);
       ({ task } = action);
@@ -1263,6 +1332,12 @@ const own: FactoryClient = {
         proposals: r.proposals.map((p) => (p.id === action.proposal ? { ...p, approved: action.approve } : p)),
       }));
       next = { ...next, healthWaiting: waitingIn(scene) };
+    } else if (reopened(action) !== null) {
+      scene.retros = scene.retros?.map((r) => ({
+        ...r,
+        proposals: r.proposals.map((p) => (p.id === reopened(action) ? { ...p, approved: null, effect: null } : p)),
+      }));
+      next = { ...next, healthWaiting: waitingIn(scene) };
     } else if (healed) {
       scene.health = healed.health;
       made = healed.made;
@@ -1311,6 +1386,9 @@ const own: FactoryClient = {
       };
     if (scene.standups) scene.standups = applyStandup(scene.standups, action);
     scene.factory = next;
+    const asked = action as unknown as RepositoryAction;
+    if (asked.type === "approveWork") prepare(scene, asked.repository);
+    if (knowing && startsReading(action)) read(scene);
     return { revision, task, message: said, made, next: null, repeated: false };
   },
   setupStart: async () => currentScene()?.setup ?? missing("setup"),
@@ -1526,6 +1604,9 @@ const own: FactoryClient = {
     return { moved: true, status: transition.to.name, transition };
   },
   ticketWatch: async (key) => void inJira(key),
+  repositoryLook: async (_signal, source) => lookedAt(currentScene()?.factory, source),
+  repositoryTry: async (_signal, _repository, build, tests) => triedIn([build, tests]),
+  ...networkAnswers(currentScene),
   kept: async () => !!currentScene()?.off,
   upgraded: async () => null,
   turnOn: async (fresh) => {
