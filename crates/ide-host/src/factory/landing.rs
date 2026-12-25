@@ -6,17 +6,20 @@ use super::checks;
 use super::game::{Played, Playing};
 use super::resources::Places;
 use super::runner::Running;
-use super::{committer, confine, gate, git};
+use super::{committer, confine, gate, git, names};
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::engine::comments;
 use ide_factory::line::Start;
+use ide_factory::policy::{self, Access};
+use ide_factory::repositories::elsewhere;
 use ide_factory::state::EffectOutcome;
 use ide_factory::{
-    Candidate, Landing, OwnFiles, Proof, ProofKind, StartKind, State, TaskCheck, TaskRecord, Unchecked, secrets,
+    Candidate, GrantState, Landing, LeftDecision, OwnFiles, Proof, ProofKind, StartKind, State, TaskCheck, TaskRecord,
+    Unchecked, secrets,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -27,6 +30,8 @@ const SUITES: &str = "suites.json";
 const OWN: [&str; 2] = [ide_factory::policy::AGREEMENT, super::design::FOLDER];
 /// Stands before our lines in `info/exclude`: only what follows it is ours to take away.
 const EXCLUDED: &str = "# OpenIDEA: the factory's own files stay out of the history";
+/// The same before the line for what is known about the repositories.
+const KNOWLEDGE_EXCLUDED: &str = "# OpenIDEA: what the factory knows about repositories stays out of the history";
 
 /// What is known of a landing besides its commit, kept until the record has it.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -64,7 +69,7 @@ pub async fn integrate(
     letter: &str,
     cancel: &CancellationToken,
 ) -> IdeResult<EffectOutcome> {
-    let (name, candidate, branch, kind, tests, made_in, own_files, not_secret) = running
+    let (name, candidate, branch, kind, tests, made_in, own_files, not_secret, wrong) = running
         .factory
         .read(|s| {
             let record = s.tasks.get(&task)?;
@@ -72,9 +77,13 @@ pub async fn integrate(
             // Checks with a test in the project are run again with it.
             let tests: Vec<TaskCheck> = record.checks.iter().filter(|k| k.test.is_some()).cloned().collect();
             let made_in = record.workspace.path.as_ref().map(|p| p.0.clone());
-            let (branch, own_files) = (s.delegation.branch.clone(), s.delegation.own_files);
+            let repository = elsewhere(record.card.repository.as_deref());
+            let branch = s.terms(repository).branch;
+            // The agreement and the design book are home's.
+            let own_files = repository.is_none().then_some((s.delegation.own_files, s.delegation.knowledge_files));
             let not_secret = record.not_secret.clone();
-            Some((name_of(record), candidate, branch, s.kind.clone(), tests, made_in, own_files, not_secret))
+            let wrong = committer::on_another_branch(record);
+            Some((name_of(record), candidate, branch, s.kind.clone(), tests, made_in, own_files, not_secret, wrong))
         })
         .await?
         .ok_or_else(|| IdeError::not_found(format!("#{task} has no candidate {letter}")))?;
@@ -96,7 +105,7 @@ pub async fn integrate(
         },
     };
 
-    let places = running.places.clone();
+    let places = running.places_of(task).await?;
     let mark = format!("{TRAILER}: #{task}{letter} {}", candidate.commit);
     let note = places.data.join(format!("landing-{task}-{letter}.json"));
     let (root, target, sought, kept) = (places.root.clone(), branch.clone(), mark.clone(), note.clone());
@@ -110,23 +119,30 @@ pub async fn integrate(
         return Ok(landed(found));
     }
 
+    // Nothing lands before the person has said which branch is right.
+    if let Some(question) = wrong {
+        return Ok(EffectOutcome::Failed { reason: question });
+    }
+
     let (root, target, commit) = (places.root.clone(), branch.clone(), candidate.commit.clone());
     if let Some(reason) = super::blocking(move || holds_secret(&root, &target, &commit, &not_secret)).await? {
         return Ok(EffectOutcome::Rejected { reason, proof: vec![], conflict: false, files: vec![] });
     }
 
-    let stage = stage(&places.worktrees, task);
+    let agreed = running.commands_of(task).await?;
+    let build = agreed.build.clone();
+    let stage = stage(&places, task);
     let (there, copy, from, with) = (places.clone(), stage.clone(), head.clone(), candidate.clone());
     let message = format!("{name}\n\n{mark}\n");
-    let (build, merged) = super::blocking(move || {
+    let builds = build.is_some();
+    let merged = super::blocking(move || {
         let root = &there.root;
         rescue(&there, &copy)?;
-        let build = ide_factory::files::commands(root).build;
-        if build.is_some() {
+        if builds {
             // What an earlier try built there must not stand in for this one.
             git::drop_checkout(root, &copy)?;
         }
-        Ok((build, merge(root, &copy, &from, &with, &message)?))
+        merge(root, &copy, &from, &with, &message)
     })
     .await?;
     let commit = match merged {
@@ -151,14 +167,20 @@ pub async fn integrate(
         }
     };
 
+    let (root, from, to) = (places.root.clone(), head.clone(), commit.clone());
+    let changed = super::blocking(move || changed(&root, &from, &to)).await?;
+    if let Some(reason) = refused_now(running, task, &candidate, &changed).await? {
+        return Ok(EffectOutcome::Rejected { reason, proof: vec![], conflict: false, files: vec![] });
+    }
+
     // The tests that came with it are part of the project now. What its Tester ran besides says nothing
     // about the merge that they don't.
     let project = stage.join(git_folder(&places.root).await?);
     let mut unsteady = Vec::new();
     let mut played = Held::default();
     let plays = kind == super::game::kind().id;
-    let (root, merged) = (places.root.clone(), project.clone());
-    let line = super::blocking(move || Ok(suite_line(&root, &merged))).await?;
+    let merged = project.clone();
+    let line = super::blocking(move || Ok(suite_line(agreed.tests, &merged))).await?;
     let _room = if plays || build.is_some() || line.is_some() {
         let what = line.clone().or_else(|| build.clone());
         let start = Start { kind: StartKind::Landing, task: Some(task), member: None, what };
@@ -206,13 +228,18 @@ pub async fn integrate(
     if cancel.is_cancelled() {
         return Err(IdeError::cancelled());
     }
+    // The tests take a while, and the person may have closed something meanwhile.
+    if let Some(reason) = refused_now(running, task, &candidate, &changed).await? {
+        return Ok(EffectOutcome::Rejected { reason, proof: vec![], conflict: false, files: vec![] });
+    }
 
     // The factory's own files join only now: a check like “only these files changed” is about the work.
     let (there, copy) = (places.clone(), stage.clone());
     let commit = super::blocking(move || {
         let root = &there.root;
         renew(&there, &copy, &commit)?;
-        if let Err(e) = keep_own_files(root, own_files) {
+        let Some((own_files, knowledge)) = own_files else { return Ok(commit) };
+        if let Err(e) = keep_own_files(root, own_files).and_then(|()| keep_knowledge(root, own_files, knowledge)) {
             // It only shows them as changes.
             tracing::warn!("the factory's own files in {}: {}", root.display(), e.message);
         }
@@ -220,7 +247,7 @@ pub async fn integrate(
             return Ok(commit);
         }
         let folder = git::project_folder(root)?;
-        with_own_files(root, &copy.join(folder))
+        with_own_files(root, &copy.join(folder), knowledge)
     })
     .await?;
     let rechecked = played.rechecked(task, &tests, tested.is_some());
@@ -253,14 +280,83 @@ fn name_of(record: &TaskRecord) -> String {
     }
 }
 
-fn stage(worktrees: &Path, task: u32) -> PathBuf {
-    worktrees.join(format!("land-{task}"))
+fn stage(places: &Places, task: u32) -> PathBuf {
+    places.worktrees.join(names::land_folder(places, task))
+}
+
+/// What a merge changes on the branch, by paths of the project. A renamed file counts at both places.
+fn changed(root: &Path, from: &str, to: &str) -> IdeResult<Vec<String>> {
+    let project = git::project_folder(root)?;
+    let paths = git::text(root, &["diff-tree", "-r", "-z", "--name-only", "--no-renames", from, to])?;
+    Ok(paths.split('\0').filter(|p| !p.is_empty()).map(|p| git::in_project(p, &project)).collect())
+}
+
+/// Why the merge must not land by the rules as they are now; they may be others than at the hand-over.
+async fn refused_now(
+    running: &Arc<Running>,
+    task: u32,
+    candidate: &Candidate,
+    changed: &[String],
+) -> IdeResult<Option<String>> {
+    let root = running.places_of(task).await?.root;
+    let project = git_folder(&root).await?;
+    let Some(record) = running.factory.read(|s| s.tasks.get(&task).cloned()).await? else { return Ok(None) };
+    let commit = candidate.commit.clone();
+    let contents = super::blocking(move || committer::contents_at(&root, &commit, &record)).await?;
+    running.factory.read(|s| refusal(s, task, &candidate.by, changed, &project, &contents)).await
+}
+
+/// `contents`: digests of the candidate's files. What the person included counts only as they saw it.
+fn refusal(
+    state: &State,
+    task: u32,
+    by: &str,
+    changed: &[String],
+    project: &str,
+    contents: &BTreeMap<String, String>,
+) -> Option<String> {
+    let record = state.tasks.get(&task)?;
+    let decided = ide_factory::engine::commits::decided(record, contents);
+    // The sheet names files from the top of the repository.
+    let taken_in = |path: &str| {
+        let whole = git::in_repository(path, project);
+        decided.get(&whole) == Some(&LeftDecision::Included)
+    };
+    let refused = |state: &State| {
+        let mut out: Vec<String> = Vec::new();
+        for path in changed.iter().filter(|p| !taken_in(p)) {
+            if let Access::Refused(why) = policy::may_write(state, by, task, path)
+                && !out.contains(&why)
+            {
+                out.push(why);
+            }
+        }
+        out
+    };
+    if refused(state).is_empty() {
+        return None;
+    }
+    // An access that ended with the hand-over it was used for still counts for it. One that was taken
+    // back does not.
+    let mut then = state.clone();
+    for grant in then.grants.iter_mut().filter(|g| g.task == task && g.used.is_some()) {
+        if matches!(grant.state, GrantState::Used | GrantState::Ended) {
+            grant.state = GrantState::Active;
+        }
+    }
+    let why = refused(&then);
+    (!why.is_empty()).then(|| {
+        format!("it changes files it may not any more: {}. Undo those changes, or ask for access first", why.join("; "))
+    })
 }
 
 /// The copy of a merge that was turned down: its task may be set aside and never come back.
 pub async fn forget(running: &Arc<Running>, task: u32) {
-    let (places, copy) = (running.places.clone(), stage(&running.places.worktrees, task));
-    if let Err(e) = super::blocking(move || drop_copy(&places, &copy)).await {
+    let gone = async {
+        let places = running.places_of(task).await?;
+        super::blocking(move || drop_copy(&places, &stage(&places, task))).await
+    };
+    if let Err(e) = gone.await {
         tracing::warn!("removing the copy of a merge: {}", e.message);
     }
 }
@@ -433,9 +529,9 @@ fn no_build_here(build: &str, ran: &checks::Ran) -> String {
 }
 
 /// How the merged result is tested: as the person agreed at the start, else as its own files say. The
-/// agreement is read in the project itself: a copy may have none, or another one.
-fn suite_line(root: &Path, merged: &Path) -> Option<String> {
-    ide_factory::files::commands(root).tests.or_else(|| checks::suite(merged))
+/// agreement (`agreed`) is never read in the copy: it may have none, or another one.
+fn suite_line(agreed: Option<String>, merged: &Path) -> Option<String> {
+    agreed.or_else(|| checks::suite(merged))
 }
 
 async fn git_folder(root: &Path) -> IdeResult<String> {
@@ -904,13 +1000,29 @@ fn merge(root: &Path, stage: &Path, head: &str, candidate: &Candidate, message: 
 /// Keeps the factory's own files out of what Git shows as changes, or lets it show them again, as
 /// the project chose. It changes nothing when that is so already.
 pub(crate) fn keep_own_files(root: &Path, own: OwnFiles) -> IdeResult<()> {
+    exclude(root, |text, folder| excluded(text, folder, own))
+}
+
+/// The same for what is known about the repositories. Where all of the factory's files are kept out
+/// (`own`), it needs no line of its own.
+pub(crate) fn keep_knowledge(root: &Path, own: OwnFiles, knowledge: OwnFiles) -> IdeResult<()> {
+    let line = if own == OwnFiles::InHistory { knowledge } else { OwnFiles::InHistory };
+    exclude(root, |text, folder| marked(text, folder, line, KNOWLEDGE_EXCLUDED, &[&knowledge_folder()]))
+}
+
+fn knowledge_folder() -> String {
+    format!("{}/{}", ide_factory::policy::AGREEMENT, ide_factory::network::files::FOLDER)
+}
+
+/// Writes `info/exclude` where `change` makes something else of it, for the project's folder.
+fn exclude(root: &Path, change: impl FnOnce(&str, &str) -> String) -> IdeResult<()> {
     let file = root.join(git::text(root, &["rev-parse", "--git-path", "info/exclude"])?.trim_end_matches(['\r', '\n']));
     let before = match std::fs::read_to_string(&file) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(e.into()),
     };
-    let after = excluded(&before, &git::project_folder(root)?, own);
+    let after = change(&before, &git::project_folder(root)?);
     if after == before {
         return Ok(());
     }
@@ -922,6 +1034,11 @@ pub(crate) fn keep_own_files(root: &Path, own: OwnFiles) -> IdeResult<()> {
 
 /// The lines of `info/exclude` with ours for the project in `folder` added or taken away.
 fn excluded(text: &str, folder: &str, own: OwnFiles) -> String {
+    marked(text, folder, own, EXCLUDED, &OWN)
+}
+
+/// `folders` under the line `ours_after`.
+fn marked(text: &str, folder: &str, own: OwnFiles, ours_after: &str, folders: &[&str]) -> String {
     let mut top = String::from("/");
     for letter in folder.chars() {
         if matches!(letter, '\\' | '*' | '?' | '[') {
@@ -932,7 +1049,7 @@ fn excluded(text: &str, folder: &str, own: OwnFiles) -> String {
     if !folder.is_empty() {
         top.push('/');
     }
-    let ours = OWN.map(|own| format!("{top}{own}/"));
+    let ours: Vec<String> = folders.iter().map(|own| format!("{top}{own}/")).collect();
     let mut out: Vec<&str> = Vec::new();
     let mut after_mark = false;
     for line in text.lines() {
@@ -940,16 +1057,16 @@ fn excluded(text: &str, folder: &str, own: OwnFiles) -> String {
             // Another project of the repository may have lines under the same mark.
             continue;
         }
-        after_mark = line == EXCLUDED || after_mark && line.starts_with('/');
+        after_mark = line == ours_after || after_mark && line.starts_with('/');
         out.push(line);
     }
-    let mark = out.iter().position(|l| *l == EXCLUDED);
+    let mark = out.iter().position(|l| *l == ours_after);
     match (own, mark) {
         (OwnFiles::KeptOut, Some(at)) => {
             out.splice(at + 1..at + 1, ours.iter().map(String::as_str));
         }
         (OwnFiles::KeptOut, None) => {
-            out.push(EXCLUDED);
+            out.push(ours_after);
             out.extend(ours.iter().map(String::as_str));
         }
         (OwnFiles::InHistory, Some(at)) if !out.get(at + 1).is_some_and(|l| l.starts_with('/')) => {
@@ -968,8 +1085,10 @@ fn excluded(text: &str, folder: &str, own: OwnFiles) -> String {
 }
 
 /// Adds the factory's own files, as they are now, to the merge in the copy: they enter the history
-/// with a version and never by themselves. Answers the commit that has them. Ignored ones stay out.
-fn with_own_files(root: &Path, project: &Path) -> IdeResult<String> {
+/// with a version and never by themselves. Answers the commit that has them. Ignored ones stay out, and
+/// what is known about the repositories where `knowledge` says so.
+fn with_own_files(root: &Path, project: &Path, knowledge: OwnFiles) -> IdeResult<String> {
+    let kept_out = format!(":(exclude){}", knowledge_folder());
     for folder in OWN {
         let (from, to) = (root.join(folder), project.join(folder));
         // A link would bring in something else.
@@ -984,7 +1103,17 @@ fn with_own_files(root: &Path, project: &Path) -> IdeResult<String> {
         if git::run(project, &["check-ignore", "--quiet", "--no-index", "--", folder])?.ok {
             continue;
         }
-        git::text(project, &["add", "-A", "--", folder])?;
+        let mut args = vec!["add", "-A", "--", folder];
+        // Git refuses to be told to leave out what it ignores already.
+        let is_ignored =
+            |path: &str| IdeResult::Ok(git::run(project, &["check-ignore", "--quiet", "--no-index", "--", path])?.ok);
+        if folder == ide_factory::policy::AGREEMENT
+            && knowledge == OwnFiles::KeptOut
+            && !is_ignored(&knowledge_folder())?
+        {
+            args.push(&kept_out);
+        }
+        git::text(project, &args)?;
     }
     if !git::run(project, &["diff", "--cached", "--quiet"])?.ok {
         let identity = git::identity(project)?;
@@ -1129,6 +1258,10 @@ fn is_as_in(checkout: &Path, path: &str, commit: &str) -> IdeResult<bool> {
 mod tests {
     use super::*;
 
+    fn suite_line(root: &Path, merged: &Path) -> Option<String> {
+        super::suite_line(ide_factory::files::commands(root).tests, merged)
+    }
+
     struct Shop {
         _dir: tempfile::TempDir,
         root: PathBuf,
@@ -1267,7 +1400,7 @@ mod tests {
         let candidate = shop.candidate("a.txt", "two\n");
         let (head, _) = shop.merged(&candidate);
         shop.write(plan, "plan 2\n");
-        let to = with_own_files(&shop.root, &shop.stage).unwrap();
+        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut).unwrap();
 
         // A folder in its place cannot be read as a file on any system.
         std::fs::remove_file(shop.root.join(plan)).unwrap();
@@ -1353,6 +1486,84 @@ mod tests {
             by: None,
             at_ms: None,
         }
+    }
+
+    #[test]
+    fn a_rule_that_came_after_the_hand_over_stops_the_landing() {
+        let shop = shop();
+        let (head, commit) = shop.merged(&shop.candidate("a.txt", "two\n"));
+        let files = changed(&shop.root, &head, &commit).unwrap();
+        assert_eq!(files, ["a.txt"]);
+
+        let mut state = State::new("orders", "Orders", "app");
+        state.tasks.insert(1, TaskRecord::new(1, "Refuse late orders", 0.0));
+        let refused = |state: &State| refusal(state, 1, "Builder-1", &files, "", &BTreeMap::new());
+        assert_eq!(refused(&state), None);
+
+        state.delegation.protected = vec!["a.txt".into()];
+        let why = refused(&state).expect("it is protected now");
+        assert_eq!(
+            why,
+            "it changes files it may not any more: a.txt: a.txt is protected. Undo those changes, or ask for access first"
+        );
+        // What the person took in themselves stays theirs to decide.
+        state.tasks.get_mut(&1).unwrap().sheet_decided.insert("a.txt".into(), LeftDecision::Included);
+        assert_eq!(refused(&state), None);
+        // Only with the content they saw.
+        let seen = git::text(&shop.root, &["rev-parse", &format!("{commit}:a.txt")]).unwrap().trim().to_owned();
+        let record = state.tasks.get_mut(&1).unwrap();
+        record.sheet_included.insert("a.txt".into(), seen);
+        let contents = committer::contents_at(&shop.root, &commit, record).unwrap();
+        assert_eq!(refusal(&state, 1, "Builder-1", &files, "", &contents), None);
+        let before = committer::contents_at(&shop.root, &head, &state.tasks[&1]).unwrap();
+        assert!(refusal(&state, 1, "Builder-1", &files, "", &before).is_some());
+    }
+
+    #[test]
+    fn an_access_counts_until_the_landing_unless_it_was_taken_back() {
+        let mut state = State::new("orders", "Orders", "app");
+        let mut task = TaskRecord::new(1, "Refuse late orders", 0.0);
+        task.may_touch = vec!["src/**".into()];
+        state.tasks.insert(1, task);
+        let mut grant = ide_factory::Grant {
+            id: "g1".into(),
+            task: 1,
+            by: "Builder-1".into(),
+            action: "Edit".into(),
+            target: "a.txt".into(),
+            why: String::new(),
+            until: "until handoff".into(),
+            state: GrantState::Ended,
+            asked_ms: 0.0,
+            answered_ms: Some(1.0),
+            ended_ms: Some(2.0),
+            answered_by: Some("Lead".into()),
+            note: None,
+            used: Some("1 file, +1 −1".into()),
+            revision: 1,
+        };
+        let files = ["a.txt".to_owned()];
+        state.grants = vec![grant.clone()];
+        assert_eq!(refusal(&state, 1, "Builder-1", &files, "", &BTreeMap::new()), None, "it ended with the hand-over");
+        grant.state = GrantState::Revoked;
+        state.grants = vec![grant];
+        assert!(refusal(&state, 1, "Builder-1", &files, "", &BTreeMap::new()).is_some());
+    }
+
+    #[test]
+    fn what_is_written_into_the_copy_after_it_was_saved_stays() {
+        let shop = shop();
+        shop.merged(&shop.candidate("a.txt", "two\n"));
+        std::fs::write(shop.stage.join("mine.txt"), "one\n").unwrap();
+        rescue(&shop.places(), &shop.stage).unwrap();
+        std::fs::write(shop.stage.join("late.txt"), "late\n").unwrap();
+        let error = git::drop_checkout(&shop.root, &shop.stage).unwrap_err();
+        assert!(error.message.contains("something was written there"), "{}", error.message);
+        assert!(shop.stage.join("late.txt").is_file() && shop.stage.join("mine.txt").is_file());
+        // The next time it is saved too.
+        drop_copy(&shop.places(), &shop.stage).unwrap();
+        assert!(!shop.stage.exists());
+        assert!(shop.recovered().iter().any(|folder| folder.join("files/late.txt").is_file()));
     }
 
     #[tokio::test]
@@ -1473,7 +1684,7 @@ mod tests {
 
         shop.git(&["worktree", "add", "-q", "--detach", &shop.stage.to_string_lossy(), &head]);
         git::text(&shop.stage, &["merge", "--no-ff", "-q", "-m", "landing", &commit]).unwrap();
-        let to = with_own_files(&shop.root, &shop.stage).unwrap();
+        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut).unwrap();
         // The record moved on while the merge was tested.
         shop.write(".openidea/factory/plan.md", "plan 2\n");
         advance(&shop.root, "main", &head, &to).unwrap();
@@ -1528,9 +1739,49 @@ mod tests {
 
         keep_own_files(&shop.root, OwnFiles::InHistory).unwrap();
         assert_eq!(std::fs::read_to_string(&exclude).unwrap(), "# mine\nnotes.txt\n");
-        let to = with_own_files(&shop.root, &shop.stage).unwrap();
+        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut).unwrap();
         advance(&shop.root, "main", &head, &to).unwrap();
         assert_eq!(shop.git(&["show", "HEAD:.openidea/factory/plan.md"]), "plan 1");
+    }
+
+    #[test]
+    fn what_is_known_about_repositories_enters_the_history_only_when_chosen() {
+        const KNOWN: &str = ".openidea/factory/repositories/payments.toml";
+        for chosen in [OwnFiles::KeptOut, OwnFiles::InHistory] {
+            let shop = shop();
+            let (head, _) = with_plan(&shop);
+            std::fs::create_dir_all(shop.root.join(".openidea/factory/repositories")).unwrap();
+            shop.write(KNOWN, "format = 1\n");
+            keep_own_files(&shop.root, OwnFiles::InHistory).unwrap();
+            keep_knowledge(&shop.root, OwnFiles::InHistory, chosen).unwrap();
+            assert_eq!(status(&shop).contains("payments.toml"), chosen == OwnFiles::InHistory);
+            assert!(status(&shop).contains("plan.md"), "the rest is shown");
+
+            let to = with_own_files(&shop.root, &shop.stage, chosen).unwrap();
+            advance(&shop.root, "main", &head, &to).unwrap();
+            let landed = shop.git(&["ls-tree", "-r", "--name-only", "HEAD"]);
+            assert!(landed.contains("plan.md"), "{landed}");
+            assert_eq!(landed.contains("payments.toml"), chosen == OwnFiles::InHistory, "{landed}");
+            assert_eq!(shop.read(KNOWN), "format = 1\n");
+        }
+    }
+
+    #[test]
+    fn the_line_for_what_is_known_comes_and_goes_by_itself() {
+        let shop = shop();
+        let file = shop.root.join(".git/info/exclude");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "mine.txt\n").unwrap();
+        let text = || std::fs::read_to_string(&file).unwrap();
+        for _ in 0..2 {
+            keep_knowledge(&shop.root, OwnFiles::InHistory, OwnFiles::KeptOut).unwrap();
+            assert_eq!(text(), format!("mine.txt\n{KNOWLEDGE_EXCLUDED}\n/.openidea/factory/repositories/\n"));
+        }
+        keep_own_files(&shop.root, OwnFiles::KeptOut).unwrap();
+        keep_knowledge(&shop.root, OwnFiles::KeptOut, OwnFiles::KeptOut).unwrap();
+        assert!(text().contains(EXCLUDED) && !text().contains(KNOWLEDGE_EXCLUDED), "{}", text());
+        keep_own_files(&shop.root, OwnFiles::InHistory).unwrap();
+        assert_eq!(text(), "mine.txt\n");
     }
 
     #[test]
@@ -1560,8 +1811,12 @@ mod tests {
     impl Shop {
         fn places(&self) -> Places {
             let base = self.root.parent().unwrap();
-            let places =
-                Places { root: self.root.clone(), data: base.join("data"), worktrees: base.join("shop.worktrees") };
+            let places = Places {
+                root: self.root.clone(),
+                data: base.join("data"),
+                worktrees: base.join("shop.worktrees"),
+                tag: String::new(),
+            };
             std::fs::create_dir_all(&places.data).unwrap();
             places
         }
@@ -1761,6 +2016,25 @@ mod tests {
         assert_eq!(std::fs::read_to_string(kept[0].join("files/left.txt")).unwrap(), "left\n");
     }
 
+    #[test]
+    fn the_own_files_are_kept_out_beside_the_lines_of_the_person() {
+        let shop = shop();
+        let file = shop.root.join(".git/info/exclude");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "mine.txt\n*.log\n").unwrap();
+        keep_own_files(&shop.root, OwnFiles::KeptOut).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("mine.txt\n*.log\n"), "{text}");
+        for own in OWN {
+            assert_eq!(text.lines().filter(|l| *l == format!("/{own}/")).count(), 1, "{text}");
+        }
+        keep_own_files(&shop.root, OwnFiles::KeptOut).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text, "nothing twice");
+        keep_own_files(&shop.root, OwnFiles::InHistory).unwrap();
+        let after = std::fs::read_to_string(&file).unwrap();
+        assert!(after.contains("mine.txt\n*.log\n") && !OWN.iter().any(|own| after.contains(own)), "{after}");
+    }
+
     /// Looks like a secret and is none.
     fn fake(n: u32) -> String {
         format!("{}{n}{}", "f2Lm9Pz4", "Rt8Wn3Vb")
@@ -1838,6 +2112,7 @@ mod tests {
             let mut record = TaskRecord::new(1, "Refuse late orders", c.now_ms);
             record.card.state = TaskState::NeedsYou;
             record.ticket = Some(ticket("CRT-733"));
+            record.may_touch = vec!["a.txt".into(), "step.ts".into()];
             record.candidates = vec![secret, clean];
             c.state.tasks.insert(1, record);
             c.touch(1);

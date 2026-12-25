@@ -11,12 +11,14 @@ use super::resources::{BUILDS, CACHES, OUTPUT, Places, TRANSCRIPTS};
 use super::runner::Running;
 use super::saved::{self, Kind, Saved};
 use super::{
-    FactoryService, LISTED, Owner, WANTED, blocking, by_hand, design, erase, git, home, landing, looks, versions,
+    FactoryService, LISTED, Owner, WANTED, blocking, by_hand, design, erase, git, landing, looks, names, steps,
+    versions,
 };
 use crate::Host;
 use crate::project::project_key;
 use ide_core::event::{IdeEvent, NotifyLevel};
 use ide_core::{IdeError, IdeResult};
+use ide_factory::repositories::elsewhere;
 use ide_factory::store::{DATABASE, WriterLock};
 use ide_factory::{
     DesignBook, Effect, EffectKind, Factory, FactoryPaths, OwnFiles, StartUndo, StartUndoKind, StartUndoLine, State,
@@ -32,14 +34,11 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 const JOURNAL: &str = "undo.json";
-const REFS: &str = "refs/openidea/factory/";
 const AGREEMENT: &str = ".openidea/factory";
 /// Work that was told to stop has this long to let go of the record.
 const TO_LET_GO: Duration = Duration::from_secs(10);
 /// Larger files are not compared: they count as the person's.
 const LARGEST: u64 = 16 << 20;
-/// How the names of the factory's copies begin.
-const COPIES: [&str; 5] = ["check-", "commit-", "land-", "pr-", "try"];
 /// Made by an install like the folders of [`OUTPUT`]. A clean-up leaves it where it is.
 const PYTHON: &str = ".venv";
 
@@ -82,6 +81,42 @@ struct Journal {
     site: Option<MadeSite>,
     /// What stays: files by their path in the project, folders and branches by their names.
     kept: BTreeSet<String>,
+    /// The other repositories the team worked in. A journal that is older has none.
+    #[serde(default)]
+    others: Vec<There>,
+}
+
+/// What goes in a repository beside the project.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct There {
+    /// What the person calls it.
+    name: String,
+    root: PathBuf,
+    copies: Vec<Going>,
+    branches: Vec<Named>,
+    refs: Vec<Named>,
+}
+
+impl Journal {
+    /// The copies in the project (`None`) or in one of the others.
+    fn copies_in(&mut self, there: Option<usize>) -> &mut Vec<Going> {
+        match there {
+            None => &mut self.copies,
+            Some(i) => &mut self.others[i].copies,
+        }
+    }
+
+    fn all_copies(&self) -> impl Iterator<Item = &Going> {
+        self.copies.iter().chain(self.others.iter().flat_map(|t| &t.copies))
+    }
+
+    /// The project, then the others: which one, where it is and what follows the name of a branch there.
+    fn repositories(&self, home: &Path) -> Vec<(Option<usize>, PathBuf, String)> {
+        let others = self.others.iter().enumerate();
+        let others = others.map(|(i, t)| (Some(i), t.root.clone(), format!(" in {}", t.name)));
+        std::iter::once((None, home.to_path_buf(), String::new())).chain(others).collect()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -161,6 +196,13 @@ fn why_not(state: &State, open: &[Effect]) -> Option<String> {
             EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } => "being pushed",
             EffectKind::SendReview => "being sent",
             EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. } => "being merged",
+            // Its clone would be left half made, and nobody would know of it.
+            EffectKind::PrepareRepository { repository } => {
+                let name = state.repository(Some(repository)).map_or(repository.as_str(), |r| r.name.as_str());
+                return Some(format!(
+                    "The start can't be undone while {name} is being prepared. Try again after that."
+                ));
+            }
             _ => continue,
         };
         let who = effect.task.map_or_else(|| "a version".to_owned(), |t| format!("#{t}"));
@@ -191,8 +233,6 @@ fn plan(
     look: &Look,
 ) -> IdeResult<Journal> {
     let root = &places.root;
-    let listed = repository(root)?.worktrees()?;
-    let folder = git::project_folder(root)?;
     let mut out = Journal {
         worktrees: places.worktrees.clone(),
         written,
@@ -200,81 +240,9 @@ fn plan(
         folder: made.folder,
         ..Journal::default()
     };
-    let going = |path: &Path, branch: Option<&str>, whose: &Whose<'_>, out: &mut Journal| -> bool {
-        let entry = listed.iter().find(|w| versions::same(&w.path.0, path));
-        if !exists(path) && entry.is_none() {
-            return true;
-        }
-        let ours = entry.is_some_and(|w| !w.main && !w.submodule && !w.locked && w.branch.as_deref() == branch)
-            && !look.open.iter().any(|o| versions::same(o, path) || o.starts_with(path));
-        let taken: Vec<PathBuf> = out.copies.iter().filter_map(|c| Some(c.saved.as_ref()?.folder.clone())).collect();
-        // What can't be read is not known to be ours.
-        let copy = match (ours, exists(path)) {
-            (false, _) => None,
-            (true, false) => Some(Going::new(path, None, None)),
-            (true, true) if is_ours(root, path, &folder, whose).unwrap_or(false) => {
-                let read = mark_of(path).and_then(|mark| Ok((mark, saved::needed(&places.data, path, &taken)?)));
-                read.ok().map(|(mark, saved)| Going::new(path, Some(mark), saved))
-            }
-            (true, true) => None,
-        };
-        let Some(copy) = copy else {
-            out.kept.insert(path.display().to_string());
-            return false;
-        };
-        out.copies.push(copy);
-        true
-    };
-
-    let made_names: Vec<&str> = made.branches.iter().map(|b| b.name.as_str()).collect();
-    for b in &made.branches {
-        let edits: BTreeSet<String> = state
-            .edits
-            .iter()
-            .filter(|e| versions::same(&versions::checkout_root(&e.worktree.0, &folder), &b.path))
-            .flat_map(|e| e.files.iter().cloned())
-            // Also what they saved while an agent was at work, which no look has seen yet.
-            .chain(by_hand::of_task(&places.data, b.task))
-            // And what they changed in another editor after an agent had left it.
-            .chain(looks::changed_since(&places.data, &git::in_checkout(&b.path, &folder)))
-            .collect();
-        let whose = Whose::Task { wrote: look.wrote.get(&b.task).unwrap_or(&Wrote::Unknown), edits: &edits };
-        let gone = going(&b.path, Some(&b.name), &whose, &mut out);
-        let Some(tip) = git::commit_of(root, &git::branch_ref(&b.name))? else { continue };
-        let elsewhere =
-            listed.iter().any(|w| w.branch.as_deref() == Some(b.name.as_str()) && !versions::same(&w.path.0, &b.path));
-        if gone && !elsewhere && only_known(root, &tip, &b.start, &made_names, state)? {
-            out.branches.push(Named { name: b.name.clone(), object: tip });
-        } else {
-            out.kept.insert(b.name.clone());
-        }
-    }
-    let heads = known(state);
-    for c in &made.copies {
-        going(&c.path, None, &if c.persons { Whose::Person(&heads) } else { Whose::Check(&heads) }, &mut out);
-    }
-
-    // One with a name like a copy of the factory that nobody noted: whose it is can't be told.
-    for w in listed.iter().filter(|w| !w.main && w.branch.is_none()) {
-        let name = w.path.0.file_name().unwrap_or_default().to_string_lossy();
-        let beside = w.path.0.parent().is_some_and(|dir| versions::same(dir, &places.worktrees));
-        let noted = made.copies.iter().any(|c| versions::same(&c.path, &w.path.0));
-        if beside && !noted && COPIES.iter().any(|start| name.starts_with(start)) {
-            out.kept.insert(w.path.0.display().to_string());
-        }
-    }
-
-    // Another project of the repository may have a factory with refs of the same names.
-    let alone = is_alone(root)?;
-    let all = git::text(root, &["for-each-ref", "--format=%(refname) %(objectname) %(*objectname)", REFS])?;
-    for line in all.lines() {
-        let mut parts = line.split(' ');
-        let (Some(name), Some(object)) = (parts.next(), parts.next()) else { continue };
-        let commit = parts.next().filter(|c| !c.is_empty()).unwrap_or(object);
-        if alone || heads.contains(commit) {
-            out.refs.push(Named { name: name.to_owned(), object: object.to_owned() });
-        }
-    }
+    let gone = plan_in(places, None, state, made, look, &mut out)?;
+    (out.copies, out.branches, out.refs) = (gone.copies, gone.branches, gone.refs);
+    plan_others(places, state, made, look, &mut out)?;
 
     let sorted = files::sort(root, &places.data, &out.written, &committed(root)?)?;
     let named = |rel: String| if rel.is_empty() { AGREEMENT.to_owned() } else { format!("{AGREEMENT}/{rel}") };
@@ -296,6 +264,152 @@ fn plan(
         }
     }
     Ok(out)
+}
+
+/// The repositories beside the project. One that can't be reached or read keeps everything.
+fn plan_others(places: &Places, state: &State, made: &Made, look: &Look, out: &mut Journal) -> IdeResult<()> {
+    for repository in &state.repositories {
+        let id = repository.id.as_str();
+        // Also one the factory cloned: the person may work in it by now.
+        if repository.cloned
+            && let Some(clone) = repository.root.as_ref().filter(|r| exists(&r.0))
+        {
+            out.kept.insert(clone.0.display().to_string());
+        }
+        let there = places.of(state, Some(id)).and_then(|at| Ok((plan_in(&at, Some(id), state, made, look, out)?, at)));
+        match there {
+            Ok((gone, at)) => out.others.push(There {
+                name: repository.name.clone(),
+                root: at.root,
+                copies: gone.copies,
+                branches: gone.branches,
+                refs: gone.refs,
+            }),
+            Err(e) => {
+                tracing::warn!("undoing the start in {}: {}", repository.name, e.message);
+                let copies = made.copies.iter().filter(|c| elsewhere(c.repository.as_deref()) == Some(id));
+                out.kept.extend(copies.map(|c| c.path.display().to_string()));
+                for b in made.branches.iter().filter(|b| elsewhere(b.repository.as_deref()) == Some(id)) {
+                    out.kept.insert(b.path.display().to_string());
+                    out.kept.insert(format!("{} in {}", b.name, repository.name));
+                }
+            }
+        }
+    }
+    // A branch or a copy in one the record has no more.
+    let is_known = |id: Option<&str>| elsewhere(id).is_none_or(|id| state.repository(Some(id)).is_some());
+    let copies = made.copies.iter().filter(|c| !is_known(c.repository.as_deref())).map(|c| &c.path);
+    let branches = made.branches.iter().filter(|b| !is_known(b.repository.as_deref())).map(|b| &b.path);
+    out.kept.extend(copies.chain(branches).map(|p| p.display().to_string()));
+    Ok(())
+}
+
+#[derive(Default)]
+struct Gone {
+    copies: Vec<Going>,
+    branches: Vec<Named>,
+    refs: Vec<Named>,
+}
+
+/// What goes in one repository; `at` are its places. What stays is added to `out`.
+fn plan_in(
+    at: &Places,
+    repository: Option<&str>,
+    state: &State,
+    made: &Made,
+    look: &Look,
+    out: &mut Journal,
+) -> IdeResult<Gone> {
+    let root = &at.root;
+    let listed = self::repository(root)?.worktrees()?;
+    let folder = git::project_folder(root)?;
+    let end = repository.and_then(|_| state.repository(repository)).map(|r| format!(" in {}", r.name));
+    let end = end.unwrap_or_default();
+    let mut gone = Gone::default();
+    let before: Vec<PathBuf> = out.all_copies().filter_map(|c| Some(c.saved.as_ref()?.folder.clone())).collect();
+    let going =
+        |path: &Path, branch: Option<&str>, whose: &Whose<'_>, out: &mut Gone, kept: &mut BTreeSet<String>| -> bool {
+            let entry = listed.iter().find(|w| versions::same(&w.path.0, path));
+            if !exists(path) && entry.is_none() {
+                return true;
+            }
+            let ours = entry.is_some_and(|w| !w.main && !w.submodule && !w.locked && w.branch.as_deref() == branch)
+                && !look.open.iter().any(|o| versions::same(o, path) || o.starts_with(path));
+            let own = out.copies.iter().filter_map(|c| Some(c.saved.as_ref()?.folder.clone()));
+            let taken: Vec<PathBuf> = before.iter().cloned().chain(own).collect();
+            // What can't be read is not known to be ours.
+            let copy = match (ours, exists(path)) {
+                (false, _) => None,
+                (true, false) => Some(Going::new(path, None, None)),
+                (true, true) if is_ours(root, path, &folder, whose).unwrap_or(false) => {
+                    let read = mark_of(path).and_then(|mark| Ok((mark, saved::needed(&at.data, path, &taken)?)));
+                    read.ok().map(|(mark, saved)| Going::new(path, Some(mark), saved))
+                }
+                (true, true) => None,
+            };
+            let Some(copy) = copy else {
+                kept.insert(path.display().to_string());
+                return false;
+            };
+            out.copies.push(copy);
+            true
+        };
+
+    let branches: Vec<_> = made.branches.iter().filter(|b| elsewhere(b.repository.as_deref()) == repository).collect();
+    let copies: Vec<_> = made.copies.iter().filter(|c| elsewhere(c.repository.as_deref()) == repository).collect();
+    let made_names: Vec<&str> = branches.iter().map(|b| b.name.as_str()).collect();
+    for b in &branches {
+        let edits: BTreeSet<String> = state
+            .edits
+            .iter()
+            .filter(|e| versions::same(&versions::checkout_root(&e.worktree.0, &folder), &b.path))
+            .flat_map(|e| e.files.iter().cloned())
+            // Also what they saved while an agent was at work, which no look has seen yet.
+            .chain(by_hand::of_task(&at.data, b.task))
+            // And what they changed in another editor after an agent had left it.
+            .chain(looks::changed_since(&at.data, &git::in_checkout(&b.path, &folder)))
+            .collect();
+        let whose = Whose::Task { wrote: look.wrote.get(&b.task).unwrap_or(&Wrote::Unknown), edits: &edits };
+        let is_gone = going(&b.path, Some(&b.name), &whose, &mut gone, &mut out.kept);
+        let Some(tip) = git::commit_of(root, &git::branch_ref(&b.name))? else { continue };
+        let is_elsewhere =
+            listed.iter().any(|w| w.branch.as_deref() == Some(b.name.as_str()) && !versions::same(&w.path.0, &b.path));
+        if is_gone && !is_elsewhere && only_known(root, &tip, &b.start, &made_names, state)? {
+            gone.branches.push(Named { name: b.name.clone(), object: tip });
+        } else {
+            out.kept.insert(format!("{}{end}", b.name));
+        }
+    }
+    let heads = known(state);
+    for c in &copies {
+        let whose = if c.persons { Whose::Person(&heads) } else { Whose::Check(&heads) };
+        going(&c.path, None, &whose, &mut gone, &mut out.kept);
+    }
+
+    // One with a name like a copy of the factory that nobody noted: whose it is can't be told.
+    for w in listed.iter().filter(|w| !w.main && w.branch.is_none()) {
+        let name = w.path.0.file_name().unwrap_or_default().to_string_lossy();
+        let beside = w.path.0.parent().is_some_and(|dir| versions::same(dir, &at.worktrees));
+        let noted = copies.iter().any(|c| versions::same(&c.path, &w.path.0));
+        if beside && !noted && (names::is_ours(at, &name) || name == names::version_folder(at)) {
+            out.kept.insert(w.path.0.display().to_string());
+        }
+    }
+
+    // Another project of the repository may have a factory with refs of the same names. Beside the
+    // project nobody can tell, so only what the record knows goes there.
+    let alone = repository.is_none() && is_alone(root)?;
+    let under = format!("{}/", names::refs(at));
+    let all = git::text(root, &["for-each-ref", "--format=%(refname) %(objectname) %(*objectname)", &under])?;
+    for line in all.lines() {
+        let mut parts = line.split(' ');
+        let (Some(name), Some(object)) = (parts.next(), parts.next()) else { continue };
+        let commit = parts.next().filter(|c| !c.is_empty()).unwrap_or(object);
+        if alone || heads.contains(commit) {
+            gone.refs.push(Named { name: name.to_owned(), object: object.to_owned() });
+        }
+    }
+    Ok(gone)
 }
 
 /// Whether no other factory has its files in this repository.
@@ -507,10 +621,19 @@ fn take(places: &Places, journal: &mut Journal, step: Step) -> IdeResult<()> {
     let root = &places.root;
     match step {
         Step::Copies => {
-            let repo = repository(root)?;
-            for at in 0..journal.copies.len() {
-                if !remove_copy(&repo, &places.data, journal, at)? {
-                    journal.kept.insert(journal.copies[at].path.display().to_string());
+            for (there, root, _) in journal.repositories(root) {
+                // Its disk may not be there now. Nothing was looked at then, so all of it stays.
+                if there.is_some() && !root.is_dir() {
+                    let paths: Vec<_> = journal.copies_in(there).iter().map(|c| c.path.display().to_string()).collect();
+                    journal.kept.extend(paths);
+                    continue;
+                }
+                let repo = repository(&root)?;
+                for at in 0..journal.copies_in(there).len() {
+                    if !remove_copy(&repo, &places.data, journal, there, at)? {
+                        let path = journal.copies_in(there)[at].path.display().to_string();
+                        journal.kept.insert(path);
+                    }
                 }
             }
             if journal.folder {
@@ -519,19 +642,31 @@ fn take(places: &Places, journal: &mut Journal, step: Step) -> IdeResult<()> {
             }
         }
         Step::Branches => {
-            let listed = repository(root)?.worktrees()?;
-            for branch in &journal.branches {
-                let used = listed.iter().any(|w| w.branch.as_deref() == Some(branch.name.as_str()));
-                if !remove_branch(root, branch, used)? {
-                    journal.kept.insert(branch.name.clone());
+            for (there, root, end) in journal.repositories(root) {
+                let branches = there.map_or(&journal.branches, |i| &journal.others[i].branches).clone();
+                if there.is_some() && !root.is_dir() {
+                    journal.kept.extend(branches.iter().map(|b| format!("{}{end}", b.name)));
+                    continue;
+                }
+                let listed = repository(&root)?.worktrees()?;
+                for branch in &branches {
+                    let used = listed.iter().any(|w| w.branch.as_deref() == Some(branch.name.as_str()));
+                    if !remove_branch(&root, branch, used)? {
+                        journal.kept.insert(format!("{}{end}", branch.name));
+                    }
                 }
             }
         }
         Step::Refs => {
-            for r in &journal.refs {
-                // Another value by now is not what was decided on.
-                if git::run(root, &["rev-parse", "--verify", "--quiet", &r.name])?.stdout.trim() == r.object {
-                    git::text(root, &["update-ref", "-d", &r.name, &r.object])?;
+            for (there, root, _) in journal.repositories(root) {
+                if there.is_some() && !root.is_dir() {
+                    continue;
+                }
+                for r in there.map_or(&journal.refs, |i| &journal.others[i].refs) {
+                    // Another value by now is not what was decided on.
+                    if git::run(&root, &["rev-parse", "--verify", "--quiet", &r.name])?.stdout.trim() == r.object {
+                        git::text(&root, &["update-ref", "-d", &r.name, &r.object])?;
+                    }
                 }
             }
         }
@@ -557,14 +692,16 @@ fn take(places: &Places, journal: &mut Journal, step: Step) -> IdeResult<()> {
             if journal.kept_out {
                 landing::keep_own_files(root, OwnFiles::InHistory)?;
             }
+            // The line about the repositories is there also when the others are in the history.
+            landing::keep_knowledge(root, OwnFiles::KeptOut, OwnFiles::KeptOut)?;
         }
     }
     write_journal(&places.data, journal)
 }
 
 /// `false`: it has changed since, or what is in no commit could not be saved, and it stays.
-fn remove_copy(repo: &Repo, data: &Path, journal: &mut Journal, at: usize) -> IdeResult<bool> {
-    let copy = journal.copies[at].clone();
+fn remove_copy(repo: &Repo, data: &Path, journal: &mut Journal, there: Option<usize>, at: usize) -> IdeResult<bool> {
+    let copy = journal.copies_in(there)[at].clone();
     let as_planned = |path: &Path| copy.mark.is_some() && mark_of(path).ok() == copy.mark;
     if exists(&copy.path) {
         if !as_planned(&copy.path) {
@@ -595,7 +732,7 @@ fn remove_copy(repo: &Repo, data: &Path, journal: &mut Journal, at: usize) -> Id
             return Ok(false);
         }
         // From here on it may be there in part only.
-        journal.copies[at].checked = true;
+        journal.copies_in(there)[at].checked = true;
         write_journal(data, journal)?;
     }
     remove_all(&copy.aside)?;
@@ -656,7 +793,7 @@ fn clear_data(data: &Path) -> IdeResult<()> {
     };
     let earlier = std::fs::read_dir(data.join("replaced")).into_iter().flatten().flatten();
     let shared = earlier.map(|e| e.path().join(DATABASE)).any(|p| p.exists());
-    for folder in [BUILDS, CACHES, "skills", "moves", "flow-exchanges"] {
+    for folder in [BUILDS, CACHES, "skills", "moves", "flow-exchanges", steps::FOLDER] {
         remove_all(&data.join(folder))?;
     }
     if !shared {
@@ -688,7 +825,7 @@ struct Left {
 
 impl Left {
     fn of(journal: Journal) -> Self {
-        let saved = journal.copies.into_iter().filter_map(|c| c.saved).filter(|s| exists(&s.folder)).collect();
+        let saved = journal.all_copies().filter_map(|c| c.saved.clone()).filter(|s| exists(&s.folder)).collect();
         Self { kept: journal.kept, saved }
     }
 
@@ -710,7 +847,12 @@ async fn finish(host: &Arc<Host>, paths: &FactoryPaths) -> IdeResult<Left> {
     let lock = lock.ok_or_else(|| IdeError::unavailable("Another OpenIDEA has the record of this factory open"))?;
     let Some(mut journal) = journal else { return Ok(Left::default()) };
     close_sessions(host, &paths.root)?;
-    let places = Places { root: paths.root.clone(), data: paths.data.clone(), worktrees: journal.worktrees.clone() };
+    let places = Places {
+        root: paths.root.clone(),
+        data: paths.data.clone(),
+        worktrees: journal.worktrees.clone(),
+        tag: String::new(),
+    };
     let left = blocking(move || {
         STEPS.iter().try_for_each(|step| take(&places, &mut journal, *step))?;
         Ok(Left::of(journal))
@@ -760,6 +902,7 @@ pub(super) async fn finish_cut_off(host: &Arc<Host>, paths: &FactoryPaths) -> Id
         IdeError::unavailable(format!("Undoing the start of this factory is not finished: {}", e.message))
     })?;
     tell(host, &paths.root, &left, &BTreeSet::new());
+    super::reading::copies::clean(host, &paths.root, &[]).await;
     Ok(true)
 }
 
@@ -767,8 +910,8 @@ pub(super) async fn finish_cut_off(host: &Arc<Host>, paths: &FactoryPaths) -> Id
 /// what it was told.
 fn tell(host: &Host, root: &Path, left: &Left, known: &BTreeSet<String>) {
     let said = left.said(known);
-    for project in host.projects().iter().filter(|p| !p.light && home(p) == root) {
-        project.sink.emit(IdeEvent::FactoryChanged { revision: 0, tasks: Vec::new() });
+    for project in host.projects().iter().filter(|p| !p.light && host.factory.home(p) == root) {
+        project.sink.emit(IdeEvent::FactoryChanged { revision: 0, tasks: Vec::new(), network: false });
         if let Some(body) = &said {
             project.sink.emit(IdeEvent::Notify {
                 level: NotifyLevel::Info,
@@ -777,6 +920,7 @@ fn tell(host: &Host, root: &Path, left: &Left, known: &BTreeSet<String>) {
             });
         }
     }
+    host.factory.left(host, root);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -822,8 +966,9 @@ fn shown(state: &State, journal: &Journal, folder: bool) -> StartUndo {
     if folder {
         removes.push(line(StartUndoKind::Folder, format!("The folder {AGREEMENT}"), None));
     }
-    if !journal.copies.is_empty() {
-        let text = match journal.copies.len() {
+    let copies = journal.all_copies().count();
+    if copies > 0 {
+        let text = match copies {
             1 => "The team's copy of the project".to_owned(),
             n => format!("The team's {n} copies of the project"),
         };
@@ -849,9 +994,16 @@ fn shown(state: &State, journal: &Journal, folder: bool) -> StartUndo {
         line(StartUndoKind::Folder, "Your files, branches and tickets".into(), None),
         line(StartUndoKind::Record, "What was found".into(), None),
     ];
-    let saved = journal.copies.iter().filter_map(|c| c.saved.as_ref());
+    let mut kept_files = journal.kept.clone();
+    for repository in state.repositories.iter().filter(|r| r.cloned) {
+        // One that is there was kept when it was planned.
+        if let Some(at) = repository.root.as_ref().and_then(|r| kept_files.take(&r.0.display().to_string())) {
+            stays.push(line(StartUndoKind::Folder, format!("The clone of {}", repository.name), Some(at)));
+        }
+    }
+    let saved = journal.all_copies().filter_map(|c| c.saved.as_ref());
     stays.extend(saved.map(|s| line(StartUndoKind::Copies, s.said(), Some(s.folder.display().to_string()))));
-    StartUndo { possible: true, why_not: None, removes, stays, kept_files: journal.kept.iter().cloned().collect() }
+    StartUndo { possible: true, why_not: None, removes, stays, kept_files: kept_files.into_iter().collect() }
 }
 
 /// Undoes the start of the project's factory.
@@ -930,6 +1082,7 @@ async fn undo_open(host: &Arc<Host>, paths: &FactoryPaths) -> IdeResult<()> {
         ))
     })?;
     tell(host, &paths.root, &left, &known);
+    super::reading::copies::clean(host, &paths.root, &[]).await;
     Ok(())
 }
 

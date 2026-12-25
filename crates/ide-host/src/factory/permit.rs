@@ -4,6 +4,7 @@
 //! outside the task is refused here, and what a program does behind it is caught by the diff the
 //! host reads at the handover and at the landing.
 
+use super::reading::copies;
 use super::runner::Running;
 use super::{committer, git, review};
 use ide_agent::{AgentTaskFactory, FactoryCall};
@@ -21,10 +22,12 @@ use std::path::{Component, Path, PathBuf};
 pub struct Ground {
     /// The member's checkout.
     pub worktree: PathBuf,
-    /// The person's checkout.
+    /// The person's checkout of the repository the task is in.
     pub root: PathBuf,
-    /// Where the project's task checkouts are.
+    /// Where the task checkouts of that repository are.
     pub worktrees: PathBuf,
+    /// The main checkouts and the folders of task checkouts of the factory's other repositories.
+    pub others: Vec<PathBuf>,
     /// The factory's private folder.
     pub data: PathBuf,
     pub home: Option<PathBuf>,
@@ -107,6 +110,14 @@ const READERS: &[&str] = &[
     "column",
     "tr",
 ];
+/// Programs that run nothing they are pointed at: where they write, and what Git does, is judged by itself.
+const MOVERS: &[&str] = &[
+    "git", "pushd", "cp", "ln", "install", "rsync", "mv", "rm", "rmdir", "unlink", "touch", "mkdir", "truncate", "tee",
+    "shred", "chmod", "chown", "chgrp", "dd",
+];
+const ONLY_READ: &str = "That is a copy of another repository, only to be read.";
+const NOTHING_RUNS: &str = "That is a copy of another repository, only to be read: nothing in it is run. Look at its \
+files with cat, grep, ls or git log.";
 /// Programs whose whole purpose is an effect outside the project, a secret or this machine.
 const OUTSIDE: &[&str] = &[
     "sudo",
@@ -342,6 +353,12 @@ impl Judge<'_> {
             return Ok(());
         }
         let Ok(rel) = at.strip_prefix(&worktree) else {
+            if at.starts_with(real(&self.copies())) {
+                return Err(ONLY_READ.into());
+            }
+            if let Some(why) = self.ground.others.iter().find(|p| at.starts_with(real(p))).map(|p| self.not_here(p)) {
+                return Err(why);
+            }
             let project = [&self.ground.root, &self.ground.worktrees, &self.ground.data];
             if !project.iter().any(|p| at.starts_with(real(p))) && in_temp(&at) {
                 return Ok(());
@@ -377,6 +394,36 @@ impl Judge<'_> {
             }
             Access::Refused(why) => Err(self.ask("Edit", &rel, &why)),
         }
+    }
+
+    /// Why nothing is written under `other`, one of [`Ground::others`].
+    fn not_here(&self, other: &Path) -> String {
+        let there = called_by_the_person(self.state, other);
+        format!("That is in {there}. This task is in {}.", called_by_the_person(self.state, &self.ground.root))
+    }
+
+    /// Where the copies are that the factory reads other repositories in.
+    fn copies(&self) -> PathBuf {
+        copies::folder_of(&self.ground.data)
+    }
+
+    /// Whether a command that is no plain look at files works in one of those copies, or is pointed into
+    /// it: it could run what is there.
+    fn uses_copy(&self, words: &[String], cwd: &Path) -> bool {
+        let copies = self.copies();
+        let all = [real(&copies), copies];
+        let is_in = |path: &Path| real(path).starts_with(&all[0]);
+        let names = |word: &String| {
+            let path = word.rsplit(['=', '@']).next().unwrap_or(word);
+            all.iter().any(|dir| points_into(word, dir))
+                || !path.is_empty() && !path.starts_with('-') && is_in(&cwd.join(self.home(path)))
+        };
+        is_in(cwd) || words.iter().any(names)
+    }
+
+    /// The repository of the member's task; `None` is home.
+    fn repository(&self) -> Option<&str> {
+        self.state.tasks.get(&self.task?)?.card.repository.as_deref()
     }
 
     fn read(&self, path: &str, cwd: &Path) -> Result<(), String> {
@@ -500,6 +547,10 @@ impl Judge<'_> {
         if OUTSIDE.contains(&program.as_str()) {
             return refuse(&format!("{program} acts outside the project"));
         }
+        let program_is = |all: &[&str]| all.contains(&program.as_str());
+        if !(program_is(READERS) || program_is(MOVERS)) && self.uses_copy(words, cwd) {
+            return Err(NOTHING_RUNS.into());
+        }
         let plain = |a: &&str| !a.starts_with('-');
         match program.as_str() {
             "cd" | "pushd" => {
@@ -595,6 +646,9 @@ impl Judge<'_> {
             program if READERS.contains(&program) => Ok(()),
             // Anything else runs in the workspace; it must not be pointed at what isn't the member's.
             _ => {
+                if let Some(other) = self.ground.others.iter().find(|p| args.iter().any(|a| points_into(a, p))) {
+                    return Err(self.not_here(other));
+                }
                 let root = self.ground.root.to_string_lossy();
                 let data = self.ground.data.to_string_lossy();
                 let foreign = args.iter().any(|a| {
@@ -661,7 +715,8 @@ impl Judge<'_> {
         if verb == "clone"
             && let Some(to) = copy_in_temp(&rest, &dir, |p| self.home(p))
             && ![&self.ground.root, &self.ground.worktrees, &self.ground.worktree]
-                .iter()
+                .into_iter()
+                .chain(&self.ground.others)
                 .any(|p| to.starts_with(real(p)))
         {
             return Ok(());
@@ -688,7 +743,7 @@ impl Judge<'_> {
             ));
         }
         let why = match verb {
-            "push" if super::review::by_pull_request(self.state) => {
+            "push" if review::by_pull_request(self.state, self.repository()) => {
                 "Nothing leaves this computer from an agent: the factory \
                 pushes finished work and opens its pull request once the person agrees"
                     .to_owned()
@@ -698,6 +753,24 @@ impl Judge<'_> {
         };
         Err(self.ask("Run", shown, &why))
     }
+}
+
+/// What the repository with the main checkout or the folder of task checkouts `at` is called.
+fn called_by_the_person(state: &State, at: &Path) -> String {
+    let folder = at.file_name().unwrap_or_default().to_string_lossy();
+    let folder = folder.strip_suffix(".worktrees").unwrap_or(&folder);
+    let main = at.with_file_name(folder);
+    let known = state.repositories.iter().find(|r| r.root.as_ref().is_some_and(|root| root.0 == main));
+    known.map_or_else(|| folder.to_owned(), |r| r.name.clone())
+}
+
+/// Whether a word of a command names `folder` or something in it.
+fn points_into(word: &str, folder: &Path) -> bool {
+    let folder = folder.to_string_lossy();
+    word.match_indices(&*folder).any(|(at, found)| {
+        let next = word[at + found.len()..].chars().next();
+        !next.is_some_and(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -767,11 +840,13 @@ pub async fn may_leave(running: &Running, session: &str, seat: &AgentTaskFactory
     if pushes { Err(IdeError::invalid(NOT_HERE)) } else { Ok(()) }
 }
 
-/// The project's branch, whether its work goes out by pull request, and what the person said is no secret.
+/// The branch of the task's repository, whether work there goes out by pull request, and what the person
+/// said is no secret.
 fn facts(state: &State, seat: &AgentTaskFactory) -> (String, bool, BTreeSet<String>) {
     let task = seat.task.and_then(|id| state.tasks.get(&id));
     let not_secret = task.map(|t| t.not_secret.clone()).unwrap_or_default();
-    (state.delegation.branch.clone(), review::by_pull_request(state), not_secret)
+    let repository = task.and_then(|t| t.card.repository.as_deref());
+    (state.terms(repository).branch, review::by_pull_request(state, repository), not_secret)
 }
 
 fn holds_nothing(
@@ -1195,6 +1270,8 @@ pub async fn push(
 ) -> IdeResult<String> {
     let push = Push::read(line)?;
     let ground = running.ground(session)?;
+    let (host, home, root) = (running.host()?, running.places.root.clone(), ground.root.clone());
+    super::blocking(move || super::push_check::may_push(&host, &home, &root)).await?;
     let call = FactoryCall {
         tool: Some("Bash".into()),
         input: serde_json::json!({ "command": line }),
@@ -1793,6 +1870,7 @@ mod tests {
             tools: Vec::new(),
             added_by_lead: false,
             replaced_by: None,
+            repository: None,
         }
     }
 
@@ -1816,7 +1894,8 @@ mod tests {
         state.tasks.insert(1, task);
         state.members =
             vec![member("Builder-1", Role::Builder), member("Tester-1", Role::Tester), member("Lead", Role::Lead)];
-        let ground = Ground { worktree, root, worktrees, data: base.join("data"), home: Some(base.join("home")) };
+        let (data, home) = (base.join("data"), Some(base.join("home")));
+        let ground = Ground { worktree, root, worktrees, others: Vec::new(), data, home };
         Scene { _dir: dir, state, ground, holder: Some("s1") }
     }
 
@@ -1883,6 +1962,85 @@ mod tests {
         assert!(s.ask("Builder-1", "Edit", edit("src/cart2.ts")).is_err());
         s.state.grants[0].state = GrantState::Ended;
         assert!(s.ask("Builder-1", "Edit", edit("src/cart.ts")).is_err());
+    }
+
+    #[test]
+    fn a_task_in_one_repository_writes_nothing_in_another() {
+        let mut s = scene();
+        let base = s.ground.root.parent().unwrap().to_path_buf();
+        s.ground.others = vec![base.join("orders"), base.join("orders.worktrees")];
+        for dir in &s.ground.others {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        for (path, line) in [
+            ("../../orders/src/pay/a.ts", "node build.js {}/orders/src"),
+            ("../../orders.worktrees/factory-1/a.ts", "node build.js {}/orders.worktrees/factory-1"),
+        ] {
+            let refused = s.ask("Builder-1", "Write", json!({ "file_path": path })).unwrap_err();
+            assert_eq!(refused, "That is in orders. This task is in shop.");
+            let line = line.replace("{}", &base.to_string_lossy());
+            assert_eq!(s.run("Builder-1", &line).unwrap_err(), "That is in orders. This task is in shop.");
+        }
+        let private = s.ground.data.join("a.txt");
+        assert!(s.ask("Builder-1", "Write", json!({ "file_path": private })).is_err());
+        let beside = base.join("orders-app/src");
+        assert_eq!(s.run("Builder-1", &format!("node build.js {}", beside.display())), Ok(()));
+    }
+
+    #[test]
+    fn a_copy_of_another_repository_is_read_and_nothing_in_it_runs() {
+        let mut s = scene();
+        let base = s.ground.root.parent().unwrap().to_path_buf();
+        s.ground.data = base.join("app/factory/k1");
+        let copy = base.join("app/factory-reading/k1/payments/files");
+        std::fs::create_dir_all(copy.join("src")).unwrap();
+        std::fs::write(copy.join("build.sh"), "echo\n").unwrap();
+        let at = copy.display();
+        for who in ["Builder-1", "Tester-1", "Lead"] {
+            for tool in ["Read", "Grep"] {
+                assert_eq!(s.ask(who, tool, json!({ "file_path": copy.join("build.sh"), "path": copy })), Ok(()));
+            }
+            for line in [
+                format!("cat {at}/build.sh"),
+                format!("cd {at} && grep -rn refunds src && ls"),
+                format!("git -C {at} log -3"),
+            ] {
+                assert_eq!(s.run(who, &line), Ok(()), "{line}");
+            }
+            for line in [
+                format!("{at}/build.sh"),
+                format!("bash {at}/build.sh"),
+                "bash ../../app/factory-reading/k1/payments/files/build.sh".to_owned(),
+                format!("cd {at} && ./build.sh"),
+                format!("cd {at} && npm install"),
+                format!("make -C {at}"),
+                format!("dotnet build --project={at}/a.csproj"),
+            ] {
+                assert_eq!(s.run(who, &line), Err(NOTHING_RUNS.to_owned()), "{line}");
+            }
+            for line in [
+                format!("echo x > {at}/a.txt"),
+                format!("rm -rf {at}"),
+                format!("touch {at}/new"),
+                format!("git -C {at} checkout HEAD~1"),
+                format!("git -C {at} pull"),
+            ] {
+                assert!(s.run(who, &line).is_err(), "{line}");
+            }
+            let write = s.ask(who, "Write", json!({ "file_path": copy.join("src/a.ts") }));
+            assert_eq!(write, Err(ONLY_READ.to_owned()));
+        }
+        assert!(s.ask("Lead", "Read", json!({ "file_path": s.ground.data.join("factory.db") })).is_err());
+        assert!(s.ask("Lead", "Read", json!({ "file_path": copy.join(".env") })).is_err(), "it may hold secrets");
+        assert_eq!(s.run("Builder-1", &format!("cp {at}/build.sh src/pay/build.sh")), Ok(()));
+    }
+
+    #[test]
+    fn what_leaves_goes_by_the_terms_of_the_tasks_repository() {
+        let mut s = scene();
+        s.state.tasks.get_mut(&1).unwrap().card.repository = Some("payments".into());
+        let refused = s.run("Builder-1", "git push").unwrap_err();
+        assert!(refused.contains("opens its pull request once the person agrees"), "{refused}");
     }
 
     #[cfg(unix)]
@@ -2067,6 +2225,7 @@ mod tests {
                 worktree,
                 root: project.root.clone(),
                 worktrees: project.worktrees.clone(),
+                others: Vec::new(),
                 data: project.dir.path().join("data"),
                 home: None,
             };
