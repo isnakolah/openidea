@@ -3,8 +3,9 @@ import { call, commands, type RunId, type RunOwner } from "@/platform/ipc";
 import { tx } from "@/platform/i18n";
 import { notifications } from "@/workbench/contributions";
 import { runAgent } from "./agentRuns";
-import { agoText } from "./places";
-import { attachRun, isLive, useRun, type RunSession } from "./store";
+import { agoText, useHostRuns, worktreeAt } from "./places";
+import { attachRun, isLive, placeOfSession, useRun, type RunSession } from "./store";
+import { awayRuns } from "./top";
 
 /** What a run says of its place; an older host leaves it out. */
 export interface Placed {
@@ -90,6 +91,22 @@ function offer(owner: RunOwner, run: () => void): HandOver | null {
     hint: tx("It becomes yours: no agent restarts or stops it"),
     run,
   };
+}
+
+/** Takes over the newest run an agent has at `root`, the project or a worktree; `null` when there is none. */
+export function takeOverAt(root: string): (() => void) | null {
+  const place = worktreeAt(root);
+  const { sessions } = useRun.getState();
+  const theirs = (owner: RunOwner | null | undefined) => !!owner && owner.kind !== "you" && !owner.taken;
+  const here = [
+    ...sessions
+      .filter((s) => theirs((s as PlacedSession).owner) && placeOfSession(s) === place)
+      .map((s) => ({ startedAt: s.startedAt, by: handOverOf(s) })),
+    ...awayRuns(useHostRuns.getState().runs, sessions)
+      .filter((r) => theirs(r.owner) && worktreeAt(r.root) === place)
+      .map((r) => ({ startedAt: r.startedMs ?? 0, by: awayHandOver(r.id, r.owner!) })),
+  ].filter((r) => r.by !== null);
+  return here.sort((a, b) => b.startedAt - a.startedAt)[0]?.by?.run ?? null;
 }
 
 async function change({ id, runId }: PlacedSession, taking: boolean): Promise<boolean> {
