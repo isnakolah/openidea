@@ -14,6 +14,8 @@ import * as model from "../board/model";
 import * as contributions from "@/workbench/contributions";
 import { lateOrders, lateOrdersFailed, pullRequest } from "../sample/activity";
 import { at, member } from "../sample/people";
+import { CANCEL, EVENT, splitOrders, splitTasks } from "../sample/repos";
+import { reposTaskScenes } from "../sample/scenes/reposTask";
 import { card, decision, tableForTwo } from "../sample/table";
 import { checksOf, detailOf } from "../sample/task-parts";
 import { ticketScenes } from "../sample/ticket";
@@ -509,4 +511,47 @@ it("over the page takes the keyboard, and Escape closes it", async () => {
   const beside = await show(page, board([detail.card]));
   fireEvent.keyDown(screen.getByRole("complementary", { name: "Details" }), { key: "Escape" });
   expect(beside).not.toHaveBeenCalled();
+});
+
+describe("the repository of a task", () => {
+  const several = () => reposTaskScenes.ReposNew!();
+
+  it("comes first and can be chosen until somebody began", async () => {
+    const { factory, tasks } = several();
+    await show({ kind: "task", detail: tasks![58]! }, factory!);
+    expect(Object.keys(rows())).toEqual(["repository", ...EVERY_ROW]);
+    expect(row("repository").getByRole("button", { name: "Repository: payments" })).toHaveAttribute(
+      "aria-haspopup",
+      "menu",
+    );
+  });
+
+  it("only says where it is once somebody has it", async () => {
+    const { factory, tasks } = several();
+    const detail = tasks![58]!;
+    const begun = { ...detail, card: { ...detail.card, state: "building" as const, people: ["Builder-1"], hold: null } };
+    await show({ kind: "task", detail: begun }, factory!);
+    expect(rows().repository).toBe("ok: Repositorypayments");
+    expect(row("repository").queryByRole("button")).toBeNull();
+  });
+});
+
+describe("a task with sub-tasks", () => {
+  const page = (task: number) => ({ kind: "task" as const, detail: splitTasks()[task]! });
+
+  it("has no branch, checks or pull request of its own", async () => {
+    await show(page(CANCEL), splitOrders());
+    expect(work()).toHaveTextContent("In its 3 sub-tasks, one repository each.");
+    expect(work().querySelectorAll("[data-work]")).toHaveLength(0);
+    expect(screen.getByText("In its sub-tasks")).toBeInTheDocument();
+    expect(screen.queryByText("Sub-task of")).toBeNull();
+  });
+
+  it("is named first on the page of a sub-task, and opens from there", async () => {
+    await show(page(EVENT), splitOrders());
+    expect(screen.getByText("Sub-task of")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /CRT-820/ }));
+    expect(actions.executeAction).toHaveBeenCalledWith("factory.task.open", expect.objectContaining({ task: CANCEL }));
+    expect(work().querySelectorAll("[data-work]").length).toBeGreaterThan(0);
+  });
 });

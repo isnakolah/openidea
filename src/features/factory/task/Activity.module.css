@@ -480,6 +480,16 @@ button.what:hover {
   color: var(--fg-secondary);
 }
 
+/* Comes with the pointer and with the keyboard: a history has many of them. */
+.history > .then {
+  opacity: 0;
+}
+
+.history:hover > .then,
+.history > .then:focus-visible {
+  opacity: 1;
+}
+
 .missing > .again {
   margin-inline-start: 4px;
   vertical-align: top;

@@ -17,7 +17,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { executeAction } from "@/platform/actions";
 import { writeClipboardText } from "@/platform/clipboard";
 import { t, useI18n, useTx } from "@/platform/i18n";
 import type { Decision, JiraDossier, LeadChange, Member, TaskDetail } from "@/platform/ipc";
@@ -27,8 +26,10 @@ import { calm, Dots, mo, MotionGroup } from "@/ui/motion";
 import { RoleFace } from "@/ui/RoleFace";
 import { isFixed } from "../board/model";
 import { readComments } from "../commentsReading";
+import { isFollowable } from "../follow/rows";
 import { CommentRow } from "../shared/CommentCard";
 import { CommentThread } from "../shared/CommentThread";
+import { FollowButton } from "../shared/FollowButton";
 import { clock, now, useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { calledIn } from "../shared/mentions";
@@ -105,7 +106,7 @@ const Row = memo(function Row({ row, detail, answered, unread, reading, onAsk, o
       return row.decided && detail ? (
         <DecisionRow decided={row.decided} line={row.line} detail={detail} reading={reading} />
       ) : (
-        <HistoryRow line={row.line} />
+        <HistoryRow line={row.line} task={detail?.card.id} />
       );
     case "question":
       return <QuestionRow decision={row.decision} reading={reading} />;
@@ -156,10 +157,11 @@ function doingNow(tx: ReturnType<typeof useTx>, who: string, activity: string): 
   return /^read/i.test(verb) ? tx`${who} is reading ${file}` : tx`${who} is writing ${file}`;
 }
 
-/** Who is at work on it now, and a way to watch them. */
+/** Who is at work on it now, and a way to follow them. */
 function Typing({ members, detail }: { members: readonly Member[]; detail: TaskDetail }) {
   const tx = useTx();
   const task = detail.card.id;
+  const canFollow = isFollowable({ members }, detail.card);
   return members
     .filter((m) => m.name !== detail.silence?.member)
     .filter((m) => m.task === task && m.state === "working" && m.role !== "lead" && m.activity)
@@ -169,15 +171,7 @@ function Typing({ members, detail }: { members: readonly Member[]; detail: TaskD
         <RoleFace role={m.role} size={16} />
         <span {...tooltipAttrs(m.activity ?? undefined, undefined, true)}>{doingNow(tx, m.called, m.activity!)}</span>
         <Dots />
-        {m.session && (
-          <IconButton
-            icon="eye"
-            iconSize={14}
-            aria-label={tx`Follow ${m.called}`}
-            {...tooltipAttrs(tx`Follow ${m.called}`, undefined, true)}
-            onClick={() => void executeAction("agents.followSession", m.session)}
-          />
-        )}
+        {canFollow && <FollowButton to={{ task }} called={m.called} iconSize={14} keyed />}
       </p>
     ));
 }

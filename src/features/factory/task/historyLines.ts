@@ -9,15 +9,18 @@ import { jiraStage } from "@/platform/jiraStatus";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Icon, type IconName, type StatusKind } from "@/ui";
 import { worded } from "../shared/hostWords";
-import { withNames } from "../shared/names";
+import { taskName, withNames } from "../shared/names";
 import { RoleFace } from "../shared/RoleFace";
 import { kindOf } from "../shared/TaskStatus";
 import { stateWord } from "../shared/ui";
 import { inOneVoice } from "../shared/voice";
+import { changing } from "./brief/model";
+import { briefOf, type WithBrief } from "./brief/types";
 import { filesIn, leftOutIn } from "./commit/sheet";
 import { knownTicket } from "./jira";
 import { YOU } from "./jiraHistory";
 import { keyOf, type PageOf } from "./pageOf";
+import type { InParts } from "./parts/types";
 import { ROLE_WORDS, roleOf } from "./standing";
 import { openTaskSubView } from "./taskViews";
 import { jiraTime } from "./ticketModel";
@@ -143,10 +146,13 @@ function priorityIcon(priority: string | null): IconName {
 }
 
 /** Everything Jira tells but its comments, which have their own place, and its moves, which the record knows too. */
-function toldByJira({ kind, from, to, text }: JiraActivity): [said: Said, icon: IconName] | null {
+function toldByJira(
+  { kind, from, to, text }: JiraActivity,
+  parent: string | null,
+): [said: Said, icon: IconName] | null {
   switch (kind) {
     case "created":
-      return [{ text: tx("Ticket created") }, "ticket"];
+      return [{ text: parent ? tx`Ticket created from the brief of **${parent}**` : tx("Ticket created") }, "ticket"];
     case "priority":
       return [changed(tx("Priority"), from, to), priorityIcon(to)];
     case "assignee":
@@ -181,10 +187,11 @@ function toldByJira({ kind, from, to, text }: JiraActivity): [said: Said, icon: 
   }
 }
 
-function jiraLines(events: readonly JiraActivity[]): Ranked[] {
+/** `parent`: the task whose brief made this ticket. */
+function jiraLines(events: readonly JiraActivity[], parent: string | null): Ranked[] {
   return events.flatMap((e, i): Ranked[] => {
     const atMs = jiraTime(e.at);
-    const told = toldByJira(e);
+    const told = toldByJira(e, parent);
     if (atMs === null || !told) return [];
     return [
       {
@@ -473,13 +480,56 @@ function pullRequestLines({ card, landing, moves }: TaskDetail): Ranked[] {
   ];
 }
 
-function decisionLines({ decisions }: TaskDetail): Ranked[] {
+/** Who placed the task, and into how many it was divided. */
+function briefLines(detail: TaskDetail & WithBrief): Ranked[] {
+  const brief = briefOf(detail);
+  if (!brief) return [];
+  const parts = changing(brief);
+  const [first] = parts;
+  const line = { id: "brief", kind: "decision" as const, rank: 9 };
+  if (brief.approvedMs !== null) {
+    const count = parts.length;
+    return [
+      {
+        ...line,
+        atMs: brief.approvedMs,
+        who: tx(YOU),
+        icon: createElement(RoleFace, { role: "person", size: 14 }),
+        text:
+          count > 1
+            ? tx`Approved the brief: **${count} sub-tasks**`
+            : first
+              ? tx`Approved the brief: **${first.name}**`
+              : tx("Approved the brief"),
+        ...(count > 1 && { detail: parts.map((p) => [p.name, p.title].filter(Boolean).join(": ")).join("\n") }),
+      },
+    ];
+  }
+  if (brief.state !== "started" || !first) return [];
+  return [
+    {
+      ...line,
+      atMs: brief.atMs,
+      who: tx(ROLE_WORDS.architect),
+      icon: createElement(RoleFace, { role: "architect", size: 14 }),
+      text: tx`Placed in **${first.name}** by itself`,
+      ...(brief.why && { detail: withNames(worded(brief.why)) }),
+    },
+  ];
+}
+
+/** `isBriefTold`: the brief has a line of its own, which says what came of it. */
+function decisionLines({ decisions }: TaskDetail, isBriefTold: boolean): Ranked[] {
   return decisions.flatMap((d): Ranked[] => {
+    if (isBriefTold && (d.kind as string) === "brief") return [];
     if (d.state !== "answered" || d.answeredMs === null || !d.answer) return [];
     const said = (d.options.find((o) => o.id === d.answer)?.label ?? d.answer).trim().split("\n")[0]!;
     const answer = withNames(
       worded(said.length > LONGEST_ANSWER ? `${said.slice(0, LONGEST_ANSWER).trimEnd()}…` : said),
     );
+    // Approved and refused with its own buttons, not with an answer of the question.
+    const at = d.kind === "firstWork" ? d.repository : null;
+    const agreed = !/^(?:refuse|not?\b)/i.test(d.answer);
     return [
       {
         id: `decision:${d.id}`,
@@ -487,7 +537,11 @@ function decisionLines({ decisions }: TaskDetail): Ranked[] {
         kind: "decision",
         who: tx(YOU),
         icon: createElement(RoleFace, { role: "person", size: 14 }),
-        text: tx`Answered **${answer}**`,
+        text: at
+          ? agreed
+            ? tx`Let the team work in **${at}**`
+            : tx`Not in **${at}**`
+          : tx`Answered **${answer}**`,
         detail: withNames(inOneVoice(d.question)),
         rank: 9,
       },
@@ -504,7 +558,8 @@ export function historyLines(page: PageOf, jira: readonly JiraActivity[], work: 
   const issue = page.kind === "ticket" ? page.dossier?.issue : undefined;
   const key = keyOf(page);
   const known = issue ?? (key ? knownTicket(key) : null);
-  const lines = [...jiraLines(jira), ...ticketLines(detail, jira, known), ...work];
+  const partOf = (detail?.card as InParts | undefined)?.partOf ?? null;
+  const lines = [...jiraLines(jira, partOf === null ? null : taskName(partOf)), ...ticketLines(detail, jira, known), ...work];
   // The ticket says when it was made, and not who made it: its reporter can be somebody else.
   const createdMs = jira.some((e) => e.kind === "created") ? null : jiraTime(issue?.created);
   if (createdMs !== null)
@@ -519,6 +574,7 @@ export function historyLines(page: PageOf, jira: readonly JiraActivity[], work: 
     });
   if (detail) {
     const back = sentBackLines(detail);
+    const brief = briefLines(detail);
     lines.push(
       ...linkedLines(detail.changes),
       ...workspaceLine(detail),
@@ -526,7 +582,8 @@ export function historyLines(page: PageOf, jira: readonly JiraActivity[], work: 
       ...back,
       ...statusLines(detail, back),
       ...pullRequestLines(detail),
-      ...decisionLines(detail),
+      ...brief,
+      ...decisionLines(detail, brief.length > 0),
     );
   }
   return lines.sort((a, b) => b.atMs - a.atMs || b.rank - a.rank).map(({ rank: _, ...line }) => line);
