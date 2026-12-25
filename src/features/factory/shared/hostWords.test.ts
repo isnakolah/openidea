@@ -71,6 +71,9 @@ it("calls the processor in English as the pages do, and leaves what somebody wro
   expect(says("Lead changed the limits: spend from $40 to $60, CPU from 4 cores to 8 cores")).toContain(
     ", processor from 4 cores",
   );
+  // What this version writes stays as it is.
+  const now = "Processor reached its limit: 4 cores of 4 cores. Nothing new starts";
+  expect(says(now)).toBe(now);
   expect(says("The CPU graph from Monday is wrong")).toBe("The CPU graph from Monday is wrong");
 });
 
@@ -153,6 +156,7 @@ describe("in Chinese", () => {
       "A check run waits in line. All 8 cores of this project are in use.":
         "一次检查运行正在排队。此项目的 8 个核心均在使用中。",
       "CPU passed 80 % of its limit: 7 cores of 8 cores": "处理器已超过限制的 80%：7 个核心，共 8 个核心",
+      "Processor passed 80 % of its limit: 7 cores of 8 cores": "处理器已超过限制的 80%：7 个核心，共 8 个核心",
       "Lead changed the limits: spend from $40 to no limit, review date from none to 2026-12-24":
         "负责人更改了限制：花费从 $40 改为无限制，审查日期从无改为 2026-12-24",
       "spend $40, memory 12 GB": "花费 $40，内存 12 GB",
@@ -1170,6 +1174,7 @@ describe("in Chinese", () => {
         ".openidea/factory 由更新版本的 OpenIDEA 写入（格式 3）。请更新 OpenIDEA 后再使用。",
       "A limit can't be more than this machine has: 16 GB": "限制不能超过这台计算机的配置：16 GB",
       "CPU needs at least one core": "CPU 至少需要一个核心",
+      "Processor needs at least one core": "处理器至少需要一个核心",
       "A factory needs at least one Builder and one Tester": "工厂至少需要一名构建者和一名测试者",
       "That is not one of the answers": "这不是可选的回答",
       "Another tool runs this project. The board can show its work, but no factory is started here.":
@@ -1266,6 +1271,7 @@ describe("in Chinese", () => {
       "Try out more at once: 3 instead of 2": "同时试用更多：3 项，而不是 2 项",
       "Build with xhigh effort": "以极高思考强度构建",
       "Raise CPU from 4 cores to 8 cores": "将处理器从 4 个核心提高到 8 个核心",
+      "Raise processor from 4 cores to 8 cores": "将处理器从 4 个核心提高到 8 个核心",
       "Let the team edit src/menu without asking": "允许团队无需询问即可编辑 src/menu",
     };
     for (const [title, said] of Object.entries(titles)) expect(wordedAs("proposal", title)).toBe(said);
@@ -1325,4 +1331,19 @@ it("leaves the English, and a language without the words, as they are", async ()
   expect(worded("Memory is full: 12 of 12 GB is in use.")).toBe("Memory is full: 12 of 12 GB is in use.");
   await setLocale("pl");
   expect(worded("Memory is full: 12 of 12 GB is in use.")).toBe("Memory is full: 12 of 12 GB is in use.");
+});
+
+describe("several repositories", () => {
+  beforeEach(async () => void (await setLocale("zh")));
+
+  it("says the sentences about them, also with a dot in the name", () => {
+    expect(worded("Waits for a Builder: 1 of 1 in payments are at work.")).toBe(
+      "等待构建者：payments 中 1 个名额中已有 1 个在工作。",
+    );
+    expect(worded("Orders.Web is being prepared.")).toBe("正在准备 Orders.Web。");
+    expect(worded("Work in payments is stopped.")).toBe("payments 中的工作已停止。");
+    expect(
+      worded("This machine has 2 Builders at most, and notify would get 3. Change that in the limits first."),
+    ).toBe("这台机器最多有 2 名构建者，而 notify 将需要 3 名。请先在限制中更改。");
+  });
 });

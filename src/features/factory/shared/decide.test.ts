@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as actions from "@/platform/actions";
 import { setLocale } from "@/platform/i18n";
 import { provideNotificationService, type NotificationService } from "@/workbench/contributions";
 import { sampleClient } from "../sample/client";
@@ -95,4 +96,18 @@ it("names the task by its ticket when an answer was not recorded", async () => {
   expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: "Nobody works on CRT-733 now." }));
   act.mockRestore();
   setScene(null);
+});
+
+it("opens the page to approve the first work in a repository, and takes a no at once", async () => {
+  const run = vi.spyOn(actions, "executeAction").mockResolvedValue(true);
+  const decide = vi.spyOn(sampleClient, "act");
+  const asked = { id: "first", revision: 1, task: 58, kind: "firstWork" as const };
+  expect(await answerDecision(asked, "approve")).toBe("opened");
+  expect(run).toHaveBeenCalledWith("factory.task.open", { task: 58 });
+  expect(decide).not.toHaveBeenCalled();
+  decide.mockResolvedValue({ revision: 2, task: 58, message: null, made: null, next: null, repeated: false });
+  expect(await answerDecision(asked, "refuse")).toBe("done");
+  expect(decide).toHaveBeenCalledWith(expect.objectContaining({ type: "decide", option: "refuse" }));
+  run.mockRestore();
+  decide.mockRestore();
 });
