@@ -2,6 +2,7 @@
 import { t, tx } from "@/platform/i18n";
 import type { FactoryModels, FactorySnapshot, Role, RoleSetup } from "@/platform/ipc";
 import { availableOf, sameModel } from "../shared/models";
+import type { RepositorySummary, WithRepositories } from "../shared/repositoryTypes";
 
 export const ROLES: Record<Role, string> = {
   lead: "Lead",
@@ -100,6 +101,10 @@ export function tasksOf({ cards, members }: Pick<FactorySnapshot, "cards" | "mem
   const own = people.flatMap((m) => (m.task === null ? [] : [m.task]));
   return [...new Set([...own, ...on])].sort((a, b) => a - b);
 }
+
+/** The repositories beside home the team works in; also one where it was stopped, until the work there has ended. */
+export const workedIn = ({ repositories }: WithRepositories): RepositorySummary[] =>
+  (repositories ?? []).filter((r) => !r.home && (r.work === "works" || r.buildersNow + r.testersNow > 0));
 
 /** Every role on Claude gets `model`; it is nobody's own fallback then. */
 export const withModel = (drafts: readonly RoleDraft[], team: readonly RoleSetup[], model: string): RoleDraft[] =>

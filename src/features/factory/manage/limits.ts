@@ -14,6 +14,8 @@ import type {
 } from "@/platform/ipc";
 import { clock, dollars } from "../shared/format";
 import { titleBeside } from "../shared/names";
+import { repositoryId } from "../shared/repository";
+import type { RepositoryId } from "../shared/repositoryTypes";
 
 export interface LimitsDraft {
   spendUsd: string;
@@ -56,9 +58,14 @@ export interface ReadLimits {
 const MOST = 1_000_000;
 
 /** Why the machine makes a limit senseless; `null` when it has that much. */
-function beyond(field: Field, n: number, { name, machine }: FactoryHost): string | null {
+function beyond(
+  field: Field,
+  n: number,
+  { name, machine }: FactoryHost,
+): string | null {
   // Rounded down, so that the number it names is one that can be typed.
-  const over = (has: number | null | undefined) => has != null && n > has && String(Math.floor(has * 10) / 10);
+  const over = (has: number | null | undefined) =>
+    has != null && n > has && String(Math.floor(has * 10) / 10);
   if (field === "cpuCores") {
     const most = over(machine?.cores);
     if (most) return tx`${name} has ${most} cores. Type ${most} or less`;
@@ -67,25 +74,41 @@ function beyond(field: Field, n: number, { name, machine }: FactoryHost): string
     if (most) return tx`${name} has ${most} GB of memory. Type ${most} or less`;
   } else if (field === "diskGb") {
     const most = over(machine?.diskGb);
-    if (most) return tx`The disk of ${name} has ${most} GB. Type ${most} or less`;
+    if (most)
+      return tx`The disk of ${name} has ${most} GB. Type ${most} or less`;
   }
   const most = MOST;
-  return n > most ? tx`Type ${most} or less, or leave it empty for no limit` : null;
+  return n > most
+    ? tx`Type ${most} or less, or leave it empty for no limit`
+    : null;
 }
 
 /**
  * Reads the form. An empty field is no limit; the number of people is always needed. A limit that
  * was above what the machine has before stays until it is changed.
  */
-export function readLimits(draft: LimitsDraft, before: Limits, nowMs: number, host: FactoryHost): ReadLimits {
+export function readLimits(
+  draft: LimitsDraft,
+  before: Limits,
+  nowMs: number,
+  host: FactoryHost,
+): ReadLimits {
   const errors: ReadLimits["errors"] = {};
-  const amount = (field: "spendUsd" | "cpuCores" | "memoryGb" | "diskGb", whole = false): number | null => {
+  const amount = (
+    field: "spendUsd" | "cpuCores" | "memoryGb" | "diskGb",
+    whole = false,
+  ): number | null => {
     const typed = draft[field].trim().replace(",", ".");
     if (!typed) return null;
     const n = /^\d+(\.\d+)?$/.test(typed) ? Number(typed) : NaN;
-    if (!Number.isFinite(n)) errors[field] = tx("Type a number, or leave it empty for no limit");
-    else if (n <= 0) errors[field] = tx("Type more than 0. To stop the work, pause the factory");
-    else if (whole && !Number.isInteger(n)) errors[field] = tx("Type a whole number");
+    if (!Number.isFinite(n))
+      errors[field] = tx("Type a number, or leave it empty for no limit");
+    else if (n <= 0)
+      errors[field] = tx(
+        "Type more than 0. To stop the work, pause the factory",
+      );
+    else if (whole && !Number.isInteger(n))
+      errors[field] = tx("Type a whole number");
     else {
       const why = n === before[field] ? null : beyond(field, n, host);
       if (why) errors[field] = why;
@@ -101,10 +124,14 @@ export function readLimits(draft: LimitsDraft, before: Limits, nowMs: number, ho
   let reviewMs: number | null = null;
   if (draft.review) {
     // The day alone was typed: an unchanged day keeps its hour.
-    const same = before.reviewMs !== null && dateOf(before.reviewMs) === draft.review;
-    reviewMs = same ? before.reviewMs : new Date(`${draft.review}T09:00`).getTime();
+    const same =
+      before.reviewMs !== null && dateOf(before.reviewMs) === draft.review;
+    reviewMs = same
+      ? before.reviewMs
+      : new Date(`${draft.review}T09:00`).getTime();
     if (Number.isNaN(reviewMs)) errors.review = tx("Type a date");
-    else if (!same && reviewMs! <= nowMs) errors.review = tx("Choose a day after today");
+    else if (!same && reviewMs! <= nowMs)
+      errors.review = tx("Choose a day after today");
   }
   const limits: Limits = {
     spendUsd: amount("spendUsd"),
@@ -123,7 +150,9 @@ export function consequences(limits: Limits, usage: Usage | null): string[] {
   if (!usage) return [];
   const under = (limit: number | null, meter: Meter, name: string) =>
     limit !== null && limit <= meter.used
-      ? [tx`${tx(name)}: this is at or under what is used now. Nothing new starts until use drops.`]
+      ? [
+          tx`${tx(name)}: this is at or under what is used now. Nothing new starts until use drops.`,
+        ]
       : [];
   return [
     ...under(limits.spendUsd, usage.spendUsd, "Spend"),
@@ -147,9 +176,14 @@ export interface MeterRow {
 
 const round = (n: number) => String(Math.round(n * 10) / 10);
 
-export function meterRows(usage: Usage, host: FactorySnapshot["host"]): MeterRow[] {
+export function meterRows(
+  usage: Usage,
+  host: FactorySnapshot["host"],
+): MeterRow[] {
   const enforced = (m: Meter) =>
-    m.enforced ? tx`New starts on ${host.name} wait at it` : tx("Measured, not enforced");
+    m.enforced
+      ? tx`New starts on ${host.name} wait at it`
+      : tx("Measured, not enforced");
   const units = (
     id: MeterRow["id"],
     name: string,
@@ -157,7 +191,10 @@ export function meterRows(usage: Usage, host: FactorySnapshot["host"]): MeterRow
     of: (a: string, b: string) => string,
   ): MeterRow => {
     const m = usage[id];
-    const use = m.limit === null ? unit(round(m.used)) : of(round(m.used), round(m.limit));
+    const use =
+      m.limit === null
+        ? unit(round(m.used))
+        : of(round(m.used), round(m.limit));
     return {
       id,
       name,
@@ -168,7 +205,10 @@ export function meterRows(usage: Usage, host: FactorySnapshot["host"]): MeterRow
     };
   };
   const spend = usage.spendUsd;
-  const used = spend.limit === null ? dollars(spend.used) : tx`${dollars(spend.used)} of ${dollars(spend.limit)}`;
+  const used =
+    spend.limit === null
+      ? dollars(spend.used)
+      : tx`${dollars(spend.used)} of ${dollars(spend.limit)}`;
   return [
     units(
       "cpuCores",
@@ -204,7 +244,9 @@ export function meterRows(usage: Usage, host: FactorySnapshot["host"]): MeterRow
 // The ring and the popup
 
 /** The status bar's ring: the popup opens over it, and its dialogs give the focus back to it. */
-export const limitsRing: { current: HTMLButtonElement | null } = { current: null };
+export const limitsRing: { current: HTMLButtonElement | null } = {
+  current: null,
+};
 
 export type Tone = "ok" | "near" | "full";
 
@@ -212,7 +254,8 @@ export const shareOf = (used: number, limit: number | null) =>
   limit === null || limit <= 0 ? 0 : Math.max(0, (used / limit) * 100);
 
 /** From four fifths on a limit is near. */
-export const toneOf = (percent: number): Tone => (percent >= 100 ? "full" : percent >= 80 ? "near" : "ok");
+export const toneOf = (percent: number): Tone =>
+  percent >= 100 ? "full" : percent >= 80 ? "near" : "ok";
 
 interface Place {
   id: "builders" | "testers";
@@ -223,26 +266,67 @@ interface Place {
 }
 
 /** The tasks that take a place of the team now: what waits for the person or for a repair takes none. */
-export function placesTaken({ cards, members }: Pick<FactorySnapshot, "cards" | "members">): {
+export function placesTaken({
+  cards,
+  members,
+}: Pick<FactorySnapshot, "cards" | "members">): {
   builder: number[];
   tester: number[];
 } {
   const taken = (reason: string | undefined) =>
-    reason !== "setAside" && reason !== "blocked" && reason !== "failedRestarts" && reason !== "missingRunner";
-  const tested = new Set(members.filter((m) => m.role === "tester").map((m) => m.task));
+    reason !== "setAside" &&
+    reason !== "blocked" &&
+    reason !== "failedRestarts" &&
+    reason !== "missingRunner";
+  const tested = new Set(
+    members.filter((m) => m.role === "tester").map((m) => m.task),
+  );
   const ids = (all: typeof cards) => all.map((c) => c.id).sort((a, b) => a - b);
   return {
-    builder: ids(cards.filter((c) => c.state === "building" && !c.mirror && taken(c.hold?.reason))),
+    builder: ids(
+      cards.filter(
+        (c) => c.state === "building" && !c.mirror && taken(c.hold?.reason),
+      ),
+    ),
     tester: ids(cards.filter((c) => c.state === "testing" && tested.has(c.id))),
   };
 }
 
-/** The team's places, counted as the factory gives them out. */
-export function placesOf({ cards, members, limits }: FactorySnapshot): Place[] {
+/** Of those, the tasks in one repository: first what is built, then what is tested. */
+export function atWorkIn(
+  factory: Pick<FactorySnapshot, "cards" | "members">,
+  repository: RepositoryId,
+): number[] {
+  const { builder, tester } = placesTaken(factory);
+  const here = new Set(
+    factory.cards
+      .filter((c) => repositoryId(c) === repository)
+      .map((c) => c.id),
+  );
+  return [...builder, ...tester].filter((id) => here.has(id));
+}
+
+/** The places of this machine, counted as the factories give them out: others open on it take some of the same limit. */
+export function placesOf({
+  cards,
+  members,
+  limits,
+  machine,
+}: FactorySnapshot): Place[] {
   const { builder, tester } = placesTaken({ cards, members });
   return [
-    { id: "builders", name: "Builders", used: builder.length, most: limits.builders },
-    { id: "testers", name: "Testers", used: tester.length, most: limits.testers },
+    {
+      id: "builders",
+      name: "Builders",
+      used: builder.length + (machine?.buildersElsewhere ?? 0),
+      most: limits.builders,
+    },
+    {
+      id: "testers",
+      name: "Testers",
+      used: tester.length + (machine?.testersElsewhere ?? 0),
+      most: limits.testers,
+    },
   ];
 }
 
@@ -259,33 +343,49 @@ function limitsNow(factory: FactorySnapshot, nowMs: number): Tight[] {
   const { usage } = factory;
   const all: Omit<Tight, "tone">[] = [];
   const add = (id: MeterRow["id"], full: string) => {
-    if (usage[id].limit !== null) all.push({ id, percent: shareOf(usage[id].used, usage[id].limit), full });
+    if (usage[id].limit !== null)
+      all.push({ id, percent: shareOf(usage[id].used, usage[id].limit), full });
   };
   add("memoryGb", tx("memory is at its limit"));
   add("cpuCores", tx("the processor is at its limit"));
   add("diskGb", tx("the disk is at its limit"));
   add("spendUsd", tx("the spend is at its limit"));
   const plan = Math.max(...plansNow(usage, nowMs).map((w) => w.usedPercent));
-  if (Number.isFinite(plan)) all.push({ id: "plan", percent: plan, full: tx("the plan is used up") });
+  if (Number.isFinite(plan))
+    all.push({ id: "plan", percent: plan, full: tx("the plan is used up") });
   for (const { id, used, most } of placesOf(factory)) {
     if (used < most) continue;
     const full =
-      id === "builders" ? tx`${used} of ${most} Builders are at work` : tx`${used} of ${most} Testers are at work`;
+      id === "builders"
+        ? tx`${used} of ${most} Builders are at work`
+        : tx`${used} of ${most} Testers are at work`;
     all.push({ id, percent: 100, full });
   }
   return all.map((limit) => ({ ...limit, tone: toneOf(limit.percent) }));
 }
 
 /** The limit that is used the most; `null` when there is none. */
-export const tightest = (factory: FactorySnapshot, nowMs: number): Tight | null =>
-  limitsNow(factory, nowMs).reduce<Tight | null>((a, b) => (a && a.percent >= b.percent ? a : b), null);
+export const tightest = (
+  factory: FactorySnapshot,
+  nowMs: number,
+): Tight | null =>
+  limitsNow(factory, nowMs).reduce<Tight | null>(
+    (a, b) => (a && a.percent >= b.percent ? a : b),
+    null,
+  );
 
 /** What the ring's tooltip says: the limits that are reached, else the tightest, and what waits. */
 export function ringText(factory: FactorySnapshot, nowMs: number): string {
   const top = tightest(factory, nowMs);
   const full = limitsNow(factory, nowMs).filter((l) => l.tone === "full");
-  const reached = full.map((l) => l.full).reduce((all, one) => (all ? tx`${all}, ${one}` : one), "");
-  const said = reached ? tx`Limits: ${reached}` : top ? tightText(top) : tx("Limits: none is set");
+  const reached = full
+    .map((l) => l.full)
+    .reduce((all, one) => (all ? tx`${all}, ${one}` : one), "");
+  const said = reached
+    ? tx`Limits: ${reached}`
+    : top
+      ? tightText(top)
+      : tx("Limits: none is set");
   const n = waitingNow(factory.usage).length;
   if (n === 0) return said;
   return n === 1 ? tx`${said}, 1 start waits` : tx`${said}, ${n} starts wait`;
@@ -312,8 +412,16 @@ const HOUR = 3_600_000;
 const WINDOWS: Record<string, { name: string; alone: string; ms: number }> = {
   five_hour: { name: "5 hours", alone: "Plan, 5 hours", ms: 5 * HOUR },
   seven_day: { name: "Week", alone: "Plan, week", ms: 7 * 24 * HOUR },
-  seven_day_opus: { name: "Week, Opus", alone: "Plan, week, Opus", ms: 7 * 24 * HOUR },
-  seven_day_sonnet: { name: "Week, Sonnet", alone: "Plan, week, Sonnet", ms: 7 * 24 * HOUR },
+  seven_day_opus: {
+    name: "Week, Opus",
+    alone: "Plan, week, Opus",
+    ms: 7 * 24 * HOUR,
+  },
+  seven_day_sonnet: {
+    name: "Week, Sonnet",
+    alone: "Plan, week, Sonnet",
+    ms: 7 * 24 * HOUR,
+  },
 };
 
 /** A window that has ended says nothing about the present. */
@@ -346,7 +454,10 @@ export function planRows(usage: Usage, nowMs: number): PlanRow[] {
       name,
       alone: known ? tx(known.alone) : tx`Plan, ${name}`,
       percent,
-      pace: known && left !== null ? Math.min(100, Math.max(0, (1 - left / known.ms) * 100)) : null,
+      pace:
+        known && left !== null
+          ? Math.min(100, Math.max(0, (1 - left / known.ms) * 100))
+          : null,
       resets: w.resetsMs === null ? null : resetTime(w.resetsMs, nowMs),
       tone: percent >= 90 ? "full" : percent >= 75 ? "near" : "ok",
     };
@@ -360,7 +471,9 @@ function resetTime(ms: number, nowMs: number): string {
 
 /** "Mon", in the language of the window. */
 export const weekday = (ms: number): string =>
-  new Intl.DateTimeFormat(useI18n.getState().locale, { weekday: "short" }).format(ms);
+  new Intl.DateTimeFormat(useI18n.getState().locale, {
+    weekday: "short",
+  }).format(ms);
 
 interface SpendNow {
   today: number;
@@ -386,10 +499,19 @@ export function spendNow(usage: Usage, nowMs: number): SpendNow {
 }
 
 /** The IDE, the worktrees with the largest first, and the main checkout; the rest as one. */
-export function partsShown(parts: readonly UsagePart[], most = 8): { shown: UsagePart[]; rest: UsagePart[] } {
-  const of = (place: UsagePart["place"]) => parts.filter((p) => p.place === place);
-  const trees = of("worktree").sort((a, b) => b.memoryGb - a.memoryGb || (b.diskGb ?? 0) - (a.diskGb ?? 0));
-  return { shown: [...of("ide"), ...trees.slice(0, most), ...of("main")], rest: trees.slice(most) };
+export function partsShown(
+  parts: readonly UsagePart[],
+  most = 8,
+): { shown: UsagePart[]; rest: UsagePart[] } {
+  const of = (place: UsagePart["place"]) =>
+    parts.filter((p) => p.place === place);
+  const trees = of("worktree").sort(
+    (a, b) => b.memoryGb - a.memoryGb || (b.diskGb ?? 0) - (a.diskGb ?? 0),
+  );
+  return {
+    shown: [...of("ide"), ...trees.slice(0, most), ...of("main")],
+    rest: trees.slice(most),
+  };
 }
 
 /** The starts a limit keeps waiting. One that only waits for the first look at the machine is not among them. */
@@ -400,11 +522,16 @@ export const waitingNow = (usage: Usage): WaitingStart[] =>
  * What waits, in its order: "Orders API in orders first, #53 Staff view of the day and the tests of #45". Tasks
  * are written by their number: `LinkedText` or `withNames` puts in what they are called.
  */
-export function queueText(queue: readonly WaitingStart[], cards: FactorySnapshot["cards"]): string {
+export function queueText(
+  queue: readonly WaitingStart[],
+  cards: FactorySnapshot["cards"],
+): string {
   const names = queue.map((s, i) => {
     if (s.yours && s.config) {
       if (!s.place) return s.config;
-      return i === 0 && queue.length > 1 ? tx`${s.config} in ${s.place} first` : tx`${s.config} in ${s.place}`;
+      return i === 0 && queue.length > 1
+        ? tx`${s.config} in ${s.place} first`
+        : tx`${s.config} in ${s.place}`;
     }
     const task = s.task === null ? null : `#${s.task}`;
     switch (s.kind) {
@@ -424,22 +551,34 @@ export function queueText(queue: readonly WaitingStart[], cards: FactorySnapshot
         return task ? tx`the landing of ${task}` : tx("a landing");
     }
   });
-  return new Intl.ListFormat(useI18n.getState().locale, { type: "conjunction" }).format(names);
+  return new Intl.ListFormat(useI18n.getState().locale, {
+    type: "conjunction",
+  }).format(names);
 }
 
 /** Why the first in line waits: the limit that is reached, else the factory's own words. */
 export function reasonOf(first: WaitingStart, usage: Usage): string {
   // Use that could not be measured says nothing about its limit.
-  const full = (id: MeterRow["id"]) => first.state !== "unmeasured" && shareOf(usage[id].used, usage[id].limit) >= 100;
-  if (first.reason === "memory" && full("memoryGb")) return tx("Memory is at its limit.");
-  if (first.reason === "disk" && full("diskGb")) return tx("The disk is at its limit.");
-  if (first.reason === "spend" && full("spendUsd")) return tx("The spend is at its limit.");
-  if (first.reason === "capacity" && full("cpuCores")) return tx("The processor is at its limit.");
+  const full = (id: MeterRow["id"]) =>
+    first.state !== "unmeasured" &&
+    shareOf(usage[id].used, usage[id].limit) >= 100;
+  if (first.reason === "memory" && full("memoryGb"))
+    return tx("Memory is at its limit.");
+  if (first.reason === "disk" && full("diskGb"))
+    return tx("The disk is at its limit.");
+  if (first.reason === "spend" && full("spendUsd"))
+    return tx("The spend is at its limit.");
+  if (first.reason === "capacity" && full("cpuCores"))
+    return tx("The processor is at its limit.");
   return first.text;
 }
 
 /** Receipts newest first, each with the task it was written for. */
-export const receipts = (details: ReadonlyMap<number, TaskDetail>): { task: number; receipt: CleanupReceipt }[] =>
+export const receipts = (
+  details: ReadonlyMap<number, TaskDetail>,
+): { task: number; receipt: CleanupReceipt }[] =>
   [...details.values()]
-    .flatMap((d) => (d.cleanup ? [{ task: d.card.id, receipt: d.cleanup }] : []))
+    .flatMap((d) =>
+      d.cleanup ? [{ task: d.card.id, receipt: d.cleanup }] : [],
+    )
     .sort((a, b) => b.receipt.atMs - a.receipt.atMs);

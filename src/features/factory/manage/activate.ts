@@ -23,6 +23,8 @@ import { registerHealth } from "./Health";
 import { ManageTab } from "./ManageTab";
 import { ManageOverlays } from "./Overlays";
 import { hasUnsaved } from "./saving";
+import { registerRepositories } from "./repositories/Repositories";
+import { followNetwork } from "./repositories/model";
 import { openHit } from "./search";
 import { iconOfSection, partOf } from "./sections";
 import { registerSkills, useSkills } from "./Skills";
@@ -56,6 +58,10 @@ const DOORS: Readonly<Record<string, { title: string; keywords?: string[]; hidde
   team: {
     title: "Show the Factory's Team and Models",
     keywords: ["models", "builders", "testers", "lead", "effort", "delegation"],
+  },
+  repos: {
+    title: "Show the Factory's Repositories",
+    keywords: ["repository", "connections", "neighbours", "network", "owner"],
   },
   edits: { title: "Show Your Unassigned Edits", keywords: ["manual", "unassigned", "my changes"] },
   versions: {
@@ -149,6 +155,7 @@ function offerHistory(): () => void {
 export function activateManage(): () => void {
   registerLimits();
   registerTeam();
+  registerRepositories();
   registerAccess();
   registerEdits();
   registerVersions();
@@ -157,6 +164,7 @@ export function activateManage(): () => void {
   const disposers = [
     registerHealth(),
     keepSection(),
+    followNetwork(),
     provideUnsavedEdits({ has: hasUnsaved, settle: settleUnsaved }),
     registerEditorKind({
       kind: MANAGE_TAB,
@@ -218,6 +226,8 @@ export function activateManage(): () => void {
           run: ({ arg }) => {
             const task = field(arg, "task");
             if (name === "versions" && typeof task === "number") return openSection("versions", "workspace", task);
+            const repository = field(arg, "repository");
+            if (name === "repos") return openSection("repos", typeof repository === "string" ? repository : null);
             const skill = field(arg, "skill");
             if (name === "skills" && typeof skill === "string") useSkills.setState({ open: skill });
             return openSection(sectionOf(name), partOf(name));

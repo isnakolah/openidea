@@ -831,6 +831,25 @@ describe("what a look-back proposes", () => {
     await press("Decline", row(title));
     expect(acted()[1]).toEqual({ type: "answerProposal", proposal: "propose-order", approve: false });
     expect(said().title).toBe("Declined. The Lead is told.");
+    await undo();
+    expect(acted()[2]).toEqual({ type: "reopenProposal", proposal: "propose-order" });
+  });
+
+  it("stays at the end when it was declined, and Undo has it wait again", async () => {
+    let list = [retro({ proposals: [proposal({ approved: false })] })];
+    client.retros.mockImplementation(async () => list);
+    client.act.mockImplementation(async () => {
+      list = [retro({ proposals: [proposal()] })];
+      return { made: null };
+    });
+    await open();
+    expect(row(title)).toHaveTextContent("Declined.");
+    expect(within(row(title)).queryByRole("button", { name: "Approve" })).toBeNull();
+    const back = within(row(title)).getByRole("button", { name: `Undo: ${title}` });
+    expect(back).toHaveAttribute("data-tooltip", expect.stringContaining("Undo"));
+    await reactAct(async () => void fireEvent.click(back));
+    expect(acted()).toEqual([{ type: "reopenProposal", proposal: "propose-order" }]);
+    expect(within(row(title)).getAllByRole("button", { name: "Approve" }).length).toBeGreaterThan(0);
   });
 });
 

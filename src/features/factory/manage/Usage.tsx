@@ -157,7 +157,7 @@ function Uses({ factory }: { factory: FactorySnapshot }) {
   );
 }
 
-/** What the cost depends on, beside it. The factory counts cost by task and by day, not by role. */
+/** What the cost depends on, beside it. What each role cost stands in Health. */
 function Models({ team }: Pick<FactorySnapshot, "team">) {
   const tx = useTx();
   if (team.length === 0) return null;
@@ -169,6 +169,9 @@ function Models({ team }: Pick<FactorySnapshot, "team">) {
       <span>{all}</span>
       <LinkButton onClick={() => void openSection("team")}>
         <T>Choose the Models</T>
+      </LinkButton>
+      <LinkButton onClick={() => void openSection("health")}>
+        <T>Spend by role</T>
       </LinkButton>
     </p>
   );

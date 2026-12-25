@@ -61,8 +61,11 @@ export const MANAGE_TAB = "factory.manage";
 
 interface SectionState {
   section: SectionId;
-  /** Taken by the section once it is in view (`part: null`), so that asking again leads there again. */
-  part: SectionPart;
+  /**
+   * Taken by the section once it is in view (`part: null`), so that asking again leads there again. For `repos` it
+   * is the page that is shown and stays: a repository's id, `connection:` and the connection's, or the list.
+   */
+  part: SectionPart | (string & {});
   of: string | number | null;
   /** The section that was asked for its fields; one with a draft has them too. */
   editing: "limits" | "team" | null;
@@ -71,19 +74,30 @@ interface SectionState {
 export const useSection = create<SectionState>(() => ({ section: "health", part: null, of: null, editing: null }));
 
 /** Turns the Factory view to `section`, wherever the person is; what was typed in another one waits there. */
-export function showSection(section: SectionId, part: SectionPart = null, of: string | number | null = null): void {
+export function showSection(section: "repos", part?: string | null): void;
+export function showSection(section: SectionId, part?: SectionPart, of?: string | number | null): void;
+export function showSection(
+  section: SectionId,
+  part: SectionState["part"] = null,
+  of: string | number | null = null,
+): void {
   const project = useFactory.getState().factory?.projectId;
   if (project) setView(project, { section });
   useSection.setState(({ editing }) => ({ section, part, of, editing: editing === section ? editing : null }));
 }
 
-/** Opens Work › Factory at `section`. */
+/**
+ * Opens Work › Factory at `section`: `openSection("repos")` for the list of repositories, with an id for that one,
+ * with `connection:` and an id for the evidence of a connection.
+ */
+export function openSection(section: "repos", part?: string | null): Promise<void>;
+export function openSection(section: SectionId, part?: SectionPart, of?: string | number | null): Promise<void>;
 export async function openSection(
   section: SectionId,
-  part: SectionPart = null,
+  part: SectionState["part"] = null,
   of: string | number | null = null,
 ): Promise<void> {
-  showSection(section, part, of);
+  showSection(section, part as SectionPart, of);
   await openWorkView("health", "left");
 }
 

@@ -842,6 +842,22 @@ describe("the record", () => {
     expect(client.retros).toHaveBeenCalledTimes(2);
   });
 
+  it("takes back a no, and the proposal waits again with the focus on it", async () => {
+    const answered = (approved: boolean | null) => {
+      const made = buildRetro();
+      return { ...made, proposals: made.proposals.map((p) => (p.id === "p1" ? { ...p, approved } : p)) };
+    };
+    show(later());
+    client.retros.mockResolvedValueOnce([answered(false)]).mockResolvedValue([answered(null)]);
+    await reactAct(async () => void render(<RetroSection factory={later()} />));
+    const first = () => screen.getByRole("article", { name: "Run a 375 px check on every checkout change" });
+    const back = within(first()).getByRole("button", { name: /^Undo: / });
+    reactAct(() => back.focus());
+    await reactAct(async () => void fireEvent.click(back));
+    expect(acted()).toEqual([{ type: "reopenProposal", proposal: "p1" }]);
+    await waitFor(() => expect(within(first()).getByRole("button", { name: "Approve" })).toHaveFocus());
+  });
+
   it("leaves what was agreed earlier to Health", async () => {
     const open = vi.fn();
     const dispose = registerActions([{ id: "factory.health.open", title: "Health", run: open }]);

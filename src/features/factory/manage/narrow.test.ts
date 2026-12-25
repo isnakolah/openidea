@@ -22,6 +22,7 @@ describe("words that are read whole", () => {
     ["health/rules.module.css", ".fact"],
     ["health/rules.module.css", ".line h4 > button"],
     ["health/rules.module.css", ".times > li > span:first-child"],
+    ["health/spend.module.css", ".spend > div > span"],
     ["health/row.module.css", ".fold"],
     ["Health.module.css", ".tiles dt > span"],
     ["Health.module.css", ".note"],
