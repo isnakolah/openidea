@@ -6,9 +6,12 @@ use super::super::resources::Places;
 use super::super::{blocking, checks, confine, saved};
 use super::*;
 use crate::project::{agent_worktrees_dir, project_key};
-use ide_factory::{MissingTool, TryState};
+use futures::FutureExt as _;
+use futures::future::BoxFuture;
+use ide_factory::{MissingTool, PrepareStep, TriedCommand, TryState, secrets};
 use ide_sdk::dotnet::DotnetStatus;
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The copy, beside those the team works in.
 const COPY: &str = "setup-main";
@@ -16,6 +19,8 @@ const COPY: &str = "setup-main";
 /// commit, and [`FOLDER`] when the folder it is in was made for it.
 const MADE: &str = "setup-copy";
 const FOLDER: &str = "folder";
+/// Failing tests a result names.
+const MOST_FAILING: usize = 50;
 /// Last lines kept of a run that says nothing better.
 const LINES: usize = 12;
 
@@ -27,6 +32,7 @@ fn places(paths: &FactoryPaths) -> Places {
         worktrees: agent_worktrees_dir(&paths.root, || {
             home().join(".openidea").join("worktrees").join(project_key(&paths.root))
         }),
+        tag: String::new(),
     }
 }
 
@@ -204,16 +210,52 @@ async fn in_copy(
     if cancel.is_cancelled() {
         return Err(IdeError::cancelled());
     }
-    landing::packages(&places, Some(open.root.clone()), &copy, &project, cancel).await?;
-    let mut built = Ok(());
-    for (which, line) in lines {
-        if *which == SetupCommand::Tests {
+    let one = One { places: &places, data: &open.paths.data, from: &open.root, copy: &copy, project: &project, commit };
+    let begins = |which: SetupCommand| {
+        if which == SetupCommand::Tests {
             open.step(Step::Testing, 0.0, "Running the tests in the copy");
             tell();
-            if let Err(outcome) = built {
-                keep(open, *which, line, outcome)?;
-                return Ok(());
-            }
+        }
+        futures::future::ready(Ok::<(), IdeError>(())).boxed()
+    };
+    let ends = |which: SetupCommand, line: &str, outcome: Outcome| -> IdeResult<()> {
+        keep(open, which, line, outcome)?;
+        tell();
+        Ok(())
+    };
+    try_all(&one, lines, cancel, &begins, &ends).await
+}
+
+/// A copy that commands are run in.
+struct One<'a> {
+    places: &'a Places,
+    data: &'a Path,
+    /// The checkout whose packages it takes.
+    from: &'a Path,
+    copy: &'a Path,
+    /// The project's folder in the copy.
+    project: &'a Path,
+    commit: &'a str,
+}
+
+/// Installs, then runs each line in turn. After a build that fails the tests are not run. An error of
+/// `begins` ends it before that line.
+async fn try_all<'a>(
+    one: &One<'_>,
+    lines: &[(SetupCommand, String)],
+    cancel: &CancellationToken,
+    begins: &(dyn Fn(SetupCommand) -> BoxFuture<'a, IdeResult<()>> + Sync),
+    ends: &(dyn Fn(SetupCommand, &str, Outcome) -> IdeResult<()> + Sync),
+) -> IdeResult<()> {
+    let (places, project) = (one.places, one.project.to_path_buf());
+    landing::packages(places, Some(one.from.to_path_buf()), one.copy, &project, cancel).await?;
+    let mut built = Ok(());
+    for (which, line) in lines {
+        begins(*which).await?;
+        if *which == SetupCommand::Tests
+            && let Err(outcome) = built
+        {
+            return ends(*which, line, outcome);
         }
         let (at, places, text, stop) = (project.clone(), places.clone(), line.clone(), cancel.clone());
         let (ran, missing) = blocking(move || {
@@ -233,13 +275,190 @@ async fn in_copy(
         };
         if ran.code.is_some() && !matches!(outcome, Outcome::CanNotRun(..)) {
             let counts = checks::counts(&ran.output).filter(|_| *which == SetupCommand::Tests);
-            let suite = Suite { commit: commit.to_owned(), command: line.clone(), passed: ran.passed(), counts };
-            landing::remember_suite(&open.paths.data, &suite);
+            let suite = Suite { commit: one.commit.to_owned(), command: line.clone(), passed: ran.passed(), counts };
+            landing::remember_suite(one.data, &suite);
         }
-        keep(open, *which, line, outcome)?;
-        tell();
+        ends(*which, line, outcome)?;
     }
     Ok(())
+}
+
+/// Who hears how far the host is while it makes a repository ready.
+pub(crate) trait Report: Send + Sync {
+    /// Before a stage or a command. `false`: nobody wants it any more.
+    fn began(&self, step: PrepareStep) -> BoxFuture<'_, IdeResult<bool>>;
+    /// A command has ended, or will not be run.
+    fn tried(&self, result: TriedCommand) -> BoxFuture<'_, IdeResult<()>>;
+}
+
+/// Passes on the results nobody was told yet.
+async fn tell_results(
+    report: Option<&dyn Report>,
+    results: &Mutex<Vec<TriedCommand>>,
+    told: &AtomicUsize,
+) -> IdeResult<()> {
+    let Some(report) = report else { return Ok(()) };
+    let new = results.lock()[told.load(Ordering::Acquire)..].to_vec();
+    for result in new {
+        report.tried(result).await?;
+        told.fetch_add(1, Ordering::AcqRel);
+    }
+    Ok(())
+}
+
+/// Tries a repository's `build` and `tests` in a copy of `branch`, as its remote has it, or of the main
+/// branch when that is empty. The copy is gone when this ends. Before the person `approved` the work
+/// there nothing is run without a sandbox, and this is an error. One result for each command given, the
+/// build's first. `report` hears of each as it begins and ends; when it wants no more, this is cancelled
+/// before the next one.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn try_in(
+    _host: &Arc<Host>,
+    places: &Places,
+    branch: &str,
+    build: Option<&str>,
+    tests: Option<&str>,
+    approved: bool,
+    report: Option<&dyn Report>,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<TriedCommand>> {
+    let given = [(SetupCommand::Build, build), (SetupCommand::Tests, tests)];
+    let given = given.into_iter().filter_map(|(which, line)| Some((which, line?.trim().to_owned())));
+    let lines: Vec<(SetupCommand, String)> = given.filter(|(_, line)| !line.is_empty()).collect();
+    if lines.is_empty() {
+        return Ok(Vec::new());
+    }
+    if let Some(why) = confine::missing(&places.root).filter(|_| !approved) {
+        return Err(IdeError::unavailable(format!("The commands are tried when you approve. {why}")));
+    }
+    // One copy at a time, as in the setup.
+    static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _one = ONE.lock().await;
+    let copy = places.worktrees.join(format!("setup-{}main", places.tag));
+    let note = places.data.join(format!("{MADE}-{}", project_key(&places.root)));
+    let (at, to, by, stop) = (places.clone(), copy.clone(), note.clone(), cancel.clone());
+    let branch = branch.to_owned();
+    let made = blocking(move || {
+        let branch = if branch.is_empty() { history::main_branch(&at.root, None, &stop)? } else { Some(branch) };
+        let commit = branch.map(|b| tip_of(&at.root, &b)).transpose()?.flatten();
+        let commit = commit.ok_or_else(|| IdeError::unavailable("The repository has no commit yet"))?;
+        std::fs::create_dir_all(&at.data)?;
+        // One that an app left behind.
+        drop_try(&at, &to, &by)?;
+        std::fs::write(&by, format!("{} {commit}", std::process::id()))?;
+        std::fs::create_dir_all(&at.worktrees)?;
+        git::detached(&at.root, &to, &commit)?;
+        Ok((git::in_checkout(&to, &git::project_folder(&at.root)?), commit))
+    })
+    .await;
+    let (results, told) = (Mutex::new(Vec::new()), AtomicUsize::new(0));
+    let ended = match &made {
+        Err(e) => Err(e.clone()),
+        Ok(_) if cancel.is_cancelled() => Err(IdeError::cancelled()),
+        Ok((project, commit)) => {
+            let one = One { places, data: &places.data, from: &places.root, copy: &copy, project, commit };
+            let ends = |_: SetupCommand, line: &str, outcome: Outcome| -> IdeResult<()> {
+                results.lock().push(tried(line, outcome));
+                Ok(())
+            };
+            let (so_far, told, all) = (&results, &told, &lines);
+            let begins = move |which: SetupCommand| {
+                async move {
+                    tell_results(report, so_far, told).await?;
+                    // After a build that did not pass they are not run.
+                    let skipped = so_far.lock().iter().any(|t: &TriedCommand| t.state != TryState::Passed);
+                    let line = all.iter().find(|(w, _)| *w == which).filter(|_| !skipped);
+                    if let (Some(report), Some((_, line))) = (report, line)
+                        && !report.began(PrepareStep::Trying { command: line.clone() }).await?
+                    {
+                        return Err(IdeError::cancelled());
+                    }
+                    Ok(())
+                }
+                .boxed()
+            };
+            try_all(&one, &lines, cancel, &begins, &ends).await
+        }
+    };
+    let heard = tell_results(report, &results, &told).await;
+    let (at, to) = (places.clone(), copy);
+    if let Err(e) = blocking(move || drop_try(&at, &to, &note)).await {
+        tracing::warn!("removing the copy the commands were tried in: {}", e.message);
+    }
+    ended?;
+    heard?;
+    Ok(results.into_inner())
+}
+
+/// The newest commit of `branch` on the remote, else the person's own of that name.
+fn tip_of(root: &Path, branch: &str) -> IdeResult<Option<String>> {
+    let there = format!("refs/remotes/{}/{branch}", super::super::review::remote(root));
+    match git::commit_of(root, &there)? {
+        Some(commit) => Ok(Some(commit)),
+        None => git::commit_of(root, &git::branch_ref(branch)),
+    }
+}
+
+/// Removes the copy of [`try_in`]. Without a note of ours a folder there is somebody else's, and an error.
+fn drop_try(places: &Places, copy: &Path, note: &Path) -> IdeResult<()> {
+    let made = match std::fs::read_to_string(note) {
+        Ok(made) => made,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            if std::fs::symlink_metadata(copy).is_ok() {
+                return Err(IdeError::unavailable(format!("{} is there already", copy.display())));
+            }
+            return Ok(());
+        }
+        Err(e) => return Err(e.into()),
+    };
+    let mut words = made.split_whitespace();
+    let pid = words.next().and_then(|pid| pid.parse::<u32>().ok());
+    if pid.is_some_and(|pid| pid != std::process::id() && ide_core::process::process_alive(pid)) {
+        return Err(IdeError::unavailable("Another OpenIDEA tries the commands of this repository now"));
+    }
+    let known: BTreeSet<String> = words.take(1).map(str::to_owned).collect();
+    if let Some(kept) = saved::keep(&places.data, copy, &known, saved::Kind::Setup)? {
+        tracing::info!("the copy the commands were tried in: {}", kept.said());
+    }
+    git::drop_checkout(&places.root, copy)?;
+    Ok(std::fs::remove_file(note)?)
+}
+
+fn tried(line: &str, outcome: Outcome) -> TriedCommand {
+    let said = |text: String| secrets::mask(&text);
+    let mut tried = TriedCommand {
+        command: Some(line.to_owned()),
+        from: None,
+        state: TryState::CanNotRun,
+        ms: None,
+        passed: None,
+        total: None,
+        failing: Vec::new(),
+        missing: None,
+        note: None,
+    };
+    let counted = |counts: Option<(u32, u32)>| (counts.map(|c| c.0), counts.map(|c| c.1));
+    match outcome {
+        Outcome::Passed(ms, counts) => {
+            (tried.state, tried.ms) = (TryState::Passed, Some(ms));
+            (tried.passed, tried.total) = counted(counts);
+        }
+        Outcome::Failed { ms, counts, failing, note } => {
+            (tried.state, tried.ms) = (TryState::Failed, Some(ms));
+            (tried.passed, tried.total) = counted(counts);
+            let masked = |f: ide_factory::FailingTest| ide_factory::FailingTest {
+                name: said(ide_factory::setup::short(&f.name, 200)),
+                why: f.why.map(|w| said(ide_factory::setup::short(&w, 200))),
+            };
+            tried.failing = failing.into_iter().take(MOST_FAILING).map(masked).collect();
+            tried.note = note.map(said);
+        }
+        Outcome::CanNotRun(missing, note) => {
+            tried.missing = missing.map(|m| MissingTool { said: said(m.said), ..m });
+            tried.note = note.map(said);
+        }
+    }
+    tried
 }
 
 #[derive(Debug, PartialEq)]
@@ -414,6 +633,44 @@ mod tests {
         assert_eq!(read(&there, "error CS1002: ; expected"), None, "a mistake in the code is no missing tool");
         let script = dotnet_missing(&there, target, false).unwrap().install.unwrap();
         assert!(script.contains("dot.net/v1/dotnet-install") && script.contains("9.0"), "{script}");
+    }
+
+    #[tokio::test]
+    async fn a_repository_is_tried_in_a_copy_that_is_gone_afterwards() {
+        use super::super::super::versions::tests::{git_in, project};
+        let p = project();
+        let places = Places {
+            root: p.root.clone(),
+            data: p.dir.path().join("data"),
+            worktrees: p.worktrees.clone(),
+            tag: "orders-".into(),
+        };
+        let base = p.dir.path().join("host");
+        std::fs::create_dir_all(&base).unwrap();
+        let host = Host::new(crate::HostConfig::for_test(&base)).shared();
+        let cancel = CancellationToken::new();
+        assert!(try_in(&host, &places, "", None, Some("  "), false, None, &cancel).await.unwrap().is_empty());
+        let before = git_in(&p.root, &["worktree", "list", "--porcelain"]);
+        let results = try_in(&host, &places, "main", Some("exit 3"), Some("exit 0"), false, None, &cancel).await;
+        if confine::missing(&p.root).is_some() {
+            assert_eq!(results.unwrap_err().kind, ErrorKind::Unavailable);
+        } else {
+            let states: Vec<TryState> = results.unwrap().into_iter().map(|t| t.state).collect();
+            assert_eq!(states, [TryState::Failed, TryState::CanNotRun]);
+        }
+        // Once the person agreed, it is tried with a sandbox or without one.
+        let agreed = try_in(&host, &places, "main", Some("exit 0"), Some("exit 3"), true, None, &cancel).await.unwrap();
+        let states: Vec<TryState> = agreed.into_iter().map(|t| t.state).collect();
+        assert_eq!(states, [TryState::Passed, TryState::Failed]);
+        assert!(try_in(&host, &places, "gone", Some("exit 0"), None, true, None, &cancel).await.is_err());
+        assert_eq!(git_in(&p.root, &["worktree", "list", "--porcelain"]), before);
+
+        // Somebody's own folder of that name is not touched.
+        let mine = p.worktrees.join("setup-orders-main");
+        std::fs::create_dir_all(&mine).unwrap();
+        std::fs::write(mine.join("a.txt"), "mine\n").unwrap();
+        try_in(&host, &places, "main", Some("exit 0"), None, true, None, &cancel).await.unwrap_err();
+        assert_eq!(std::fs::read_to_string(mine.join("a.txt")).unwrap(), "mine\n");
     }
 
     #[test]

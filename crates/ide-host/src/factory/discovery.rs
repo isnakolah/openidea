@@ -1135,7 +1135,7 @@ fn named_tickets(e: &Evidence) -> Vec<String> {
 }
 
 fn told(sink: &ide_core::SharedSink) {
-    sink.emit(IdeEvent::FactoryChanged { revision: 0, tasks: Vec::new() });
+    sink.emit(IdeEvent::FactoryChanged { revision: 0, tasks: Vec::new(), network: false });
 }
 
 #[allow(clippy::too_many_arguments)]
