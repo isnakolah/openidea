@@ -660,6 +660,23 @@ pub(crate) fn verify_confined_worktree_cwd(worktrees_dir: &Path, cwd: &Path) -> 
     verify_confined_worktree_subdir(&canon_wt_root, cwd)
 }
 
+/// Where the worktrees of the repository or project at `root` go: `<parent>/<name>.worktrees`.
+/// `None` at a filesystem root.
+pub fn worktrees_beside(root: &Path) -> Option<PathBuf> {
+    let mut name = root.file_name()?.to_os_string();
+    name.push(".worktrees");
+    Some(root.parent()?.join(name))
+}
+
+/// Whether two paths name the same folder, which need not exist yet: the folders they are in do.
+pub(crate) fn same_place(a: &Path, b: &Path) -> bool {
+    let place = |path: &Path| {
+        let parent = ide_core::canonicalize(path.parent()?).ok()?;
+        Some(normalize_path_key(parent.join(path.file_name()?)))
+    };
+    a == b || place(a).is_some_and(|a| Some(a) == place(b))
+}
+
 /// Returns a canonical comparison key for the managed worktree checkout root containing `path`,
 /// so two tasks pointing to different subdirs or path casings of the same worktree match.
 pub(crate) fn shared_worktree_root(worktrees_dir: &Path, path: &Path) -> PathBuf {
@@ -3817,6 +3834,22 @@ mod tests {
         assert_eq!(worktree_owner_root(&caching), Some(main.clone()));
         assert_eq!(worktree_owner_root(&login), Some(main.clone()));
         assert_eq!(worktree_owner_root(&main), None);
+    }
+
+    #[test]
+    fn worktrees_go_beside_the_repository() {
+        let tmp = tempfile::tempdir().unwrap();
+        let payments = tmp.path().join("payments");
+        let beside = worktrees_beside(&payments).unwrap();
+        assert_eq!(beside, tmp.path().join("payments.worktrees"));
+        assert_eq!(worktrees_beside(Path::new("/")), None);
+
+        // Neither exists yet; another spelling of the same place is the same.
+        std::fs::create_dir(tmp.path().join("orders")).unwrap();
+        assert!(same_place(&beside, &tmp.path().join("orders").join("..").join("payments.worktrees")));
+        assert!(!same_place(&beside, &payments));
+        assert!(!same_place(&beside, &beside.join("..")));
+        assert!(!same_place(&tmp.path().join("gone/a"), &tmp.path().join("gone/b")));
     }
 
     #[test]
