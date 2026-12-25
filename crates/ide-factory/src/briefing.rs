@@ -107,6 +107,7 @@ fn happening(state: &State) -> Vec<BriefLine> {
         .tasks
         .values()
         .filter(|t| matches!(t.card.state, TaskState::Building | TaskState::Testing) && !t.is_aside() && !t.is_mirror())
+        .filter(|t| t.parts.is_empty())
         .collect();
     active.sort_by(|a, b| b.card.since_ms.total_cmp(&a.card.since_ms));
     for task in active.into_iter().take(LINES) {
@@ -180,18 +181,20 @@ fn watch(state: &State, now: f64) -> Vec<BriefLine> {
 fn needs_you(state: &State) -> Vec<BriefLine> {
     let mut waiting: Vec<&Decision> = state.waiting().collect();
     waiting.sort_by(|a, b| a.asked_ms.total_cmp(&b.asked_ms));
-    let mut out: Vec<BriefLine> = waiting
-        .iter()
-        .map(|d| BriefLine {
-            text: d.task.map_or_else(|| d.question.clone(), |t| format!("#{t}: {}", d.question)),
-            task: d.task,
-            message: state.messages.iter().find(|m| m.decision.as_ref() == Some(&d.id)).map(|m| m.id.clone()),
-            at_ms: Some(d.asked_ms),
-        })
-        .collect();
-    if crate::policy::starts_wait(state) && starts_held(state).is_some() {
-        out.push(plain("Nothing new starts until you answer one."));
+    let line = |d: &Decision| BriefLine {
+        text: d.task.map_or_else(|| d.question.clone(), |t| format!("#{t}: {}", d.question)),
+        task: d.task,
+        message: state.messages.iter().find(|m| m.decision.as_ref() == Some(&d.id)).map(|m| m.id.clone()),
+        at_ms: Some(d.asked_ms),
+    };
+    if !crate::policy::starts_wait(state) || starts_held(state).is_none() {
+        return waiting.into_iter().map(line).collect();
     }
+    // An answer to a brief starts nothing but its own ticket: those come after what is said of the others.
+    let (briefs, others): (Vec<&Decision>, _) = waiting.into_iter().partition(|d| d.kind == DecisionKind::Brief);
+    let mut out: Vec<BriefLine> = others.into_iter().map(line).collect();
+    out.push(plain("Nothing new starts until you answer one."));
+    out.extend(briefs.into_iter().map(line));
     out
 }
 
@@ -314,6 +317,7 @@ mod tests {
             playable: false,
             restores: None,
             needed_by: vec![],
+            repository: None,
         });
         let r = recap(&state, now).unwrap();
         assert_eq!(r.done, [7]);

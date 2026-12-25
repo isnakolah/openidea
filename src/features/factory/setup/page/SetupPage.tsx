@@ -1,9 +1,8 @@
 /** Work in a project without a factory: the start page, then the board that fills while the project is read. */
-import { useEffect, useLayoutEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { executeAction } from "@/platform/actions";
-import { hasPrimaryModifier } from "@/platform/keymap";
 import type { Setup } from "@/platform/ipc";
-import { Button, EmptyState, Spinner } from "@/ui";
+import { Button, EmptyState, Kbd, Spinner } from "@/ui";
 import { MotionGroup } from "@/ui/motion";
 import { CardPopover } from "../plan/CardPopover";
 import { FactPopover } from "../plan/FactPopover";
@@ -11,6 +10,7 @@ import { foundCard } from "../plan/foundCard";
 import { PlanBoard } from "../plan/PlanBoard";
 import { isUnaccepted, loadSetup, lookAtProject, setupPhase, useSetup } from "../store";
 import { wantTab } from "../wanted";
+import { FIRST, GO, PageFrame } from "./PageFrame";
 import { SetupHead } from "./SetupHead";
 import { StartPage } from "./StartPage";
 import styles from "./page.module.css";
@@ -70,39 +70,30 @@ export function SetupPage() {
     if (id && (!reading || !useSetup.getState().look)) void lookAtProject();
   }, [id, reading]);
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Enter" || !hasPrimaryModifier(e.nativeEvent) || e.nativeEvent.isComposing) return;
-    // What is typed in a popover or a dialog comes by here too, though it is drawn elsewhere.
-    const target = e.target as HTMLElement;
-    if (!root?.contains(target) || target.closest('[role="dialog"]')) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (!e.repeat) root.querySelector<HTMLElement>("[data-setup-go]")?.click();
-  };
-
   if (setup === undefined)
     return (
-      <div className={styles.page}>
+      <PageFrame className={styles.page} moment="looking">
         <EmptyState title="Looking at the project…">
           <Spinner size={14} />
         </EmptyState>
-      </div>
+      </PageFrame>
     );
   if (mine && !plan)
     return (
-      <div className={styles.page}>
+      <PageFrame className={styles.page} moment="elsewhere">
         <EmptyState
           title="A new project is being planned here"
           actions={
-            <Button variant="primary" onClick={() => void executeAction("factory.setup.open")}>
+            <Button variant="primary" {...FIRST} {...GO} onClick={() => void executeAction("factory.setup.open")}>
               Open the Review
+              <Kbd binding="Meta+Enter" className={styles.keys} />
             </Button>
           }
         />
-      </div>
+      </PageFrame>
     );
   return (
-    <div ref={setRoot} className={styles.page} data-setup={phase} onKeyDown={onKeyDown}>
+    <PageFrame pageRef={setRoot} className={styles.page} moment={plan ? "plan" : "start"} phase={phase}>
       <MotionGroup
         className={styles.body}
         page={!plan ? "start" : phase === "reading" || phase === "stopped" ? "reading" : "plan"}
@@ -121,6 +112,6 @@ export function SetupPage() {
         )}
       </MotionGroup>
       {plan && <Popovers setup={plan} page={root} />}
-    </div>
+    </PageFrame>
   );
 }

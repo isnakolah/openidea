@@ -50,7 +50,7 @@ const endOf = (el: HTMLElement): number => {
 };
 
 export function Talk(props: TalkProps) {
-  const { id, root, lines, working, placeholder, off, show, news, after, dock, above, send } = props;
+  const { id, root, lines, working, placeholder, off, show, news, after, dock, above, people, send } = props;
   const tx = useTx();
   const key = draftKey(id);
   const sendable = useAgents((s) => {
@@ -106,6 +106,7 @@ export function Talk(props: TalkProps) {
     };
   }, [key]);
 
+  const mentions = useMemo(() => people?.map((p) => ({ group: "members" as const, ...p })), [people]);
   const history = useMemo(() => lines.flatMap((l) => (l.kind === "you" && l.text ? [l.text] : [])).reverse(), [lines]);
   const submit = async () => {
     const draft = composerDraft(key);
@@ -125,7 +126,7 @@ export function Talk(props: TalkProps) {
   return (
     <div className={clsx(session.session, styles.talk)}>
       <div className={session.conversation}>
-        <div className={session.streamArea}>
+        <div className={clsx(session.streamArea, styles.streams)}>
           <div
             ref={list}
             className={clsx(session.stream, styles.stream)}
@@ -159,7 +160,7 @@ export function Talk(props: TalkProps) {
           )}
         </div>
         {dock}
-        <div className={session.composerArea}>
+        <div className={clsx(session.composerArea, styles.area)}>
           {off && (
             <div id={offId} className={clsx(session.banner, session.bannerNeutral)} role="status">
               <span className={session.bannerText}>{off}</span>
@@ -169,7 +170,7 @@ export function Talk(props: TalkProps) {
             {above}
             <Composer
               id={key}
-              className={session.framedComposer}
+              className={clsx(session.framedComposer, styles.box)}
               placeholder={placeholder}
               root={root}
               projectRoot={root}
@@ -178,6 +179,8 @@ export function Talk(props: TalkProps) {
               config={NO_CONFIG}
               focusRequest={focus}
               hideStash
+              imagesApart
+              mentions={mentions}
               toolbar={<RecipientChoice />}
               readOnly={sending}
               onSubmit={() => void submit()}

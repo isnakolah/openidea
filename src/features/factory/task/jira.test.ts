@@ -1,9 +1,10 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JiraDossier } from "@/platform/ipc";
+import type { JiraDossier, ProjectInfo } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
 import { sampleClient } from "../sample/client";
 import { ticketScenes } from "../sample/ticket";
-import { forgetTickets, nextStatus, readAgain, rememberTicket, useDossier } from "./jira";
+import { forgetTickets, knownTicket, nextStatus, readAgain, rememberTicket, useDossier } from "./jira";
 
 const status = (name: string) => ({ name, category: null });
 const issue = (now: string, ...to: string[]) => ({
@@ -34,6 +35,7 @@ describe("reading a ticket", () => {
   afterEach(() => {
     cleanup();
     forgetTickets();
+    useProject.setState({ project: null });
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
@@ -85,5 +87,31 @@ describe("reading a ticket", () => {
     act(() => rememberTicket({ ...dossier.issue, status: { name: "Testing", category: "indeterminate" } }));
     expect(result.current.dossier!.issue.status!.name).toBe("Testing");
     expect(result.current.dossier!.comments).toBe(dossier.comments);
+  });
+
+  it("is another ticket in another project, also when the key is the same", async () => {
+    const go = (root: string) => useProject.setState({ project: { root } as ProjectInfo });
+    const answers: ((d: JiraDossier) => void)[] = [];
+    vi.spyOn(sampleClient, "ticket").mockImplementation(() => new Promise((done) => void answers.push(done)));
+    const named = (summary: string) => ({ ...dossier, issue: { ...dossier.issue, summary } });
+    go("/work/orders");
+    const { result } = renderHook(() => useDossier("CRT-820"));
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    await act(async () => answers[0]!(named("Of orders")));
+    expect(result.current.dossier!.issue.summary).toBe("Of orders");
+
+    act(() => readAgain("CRT-820"));
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    act(() => go("/work/payments"));
+    expect(result.current).toEqual({ dossier: null, failed: null, reading: true });
+    expect(knownTicket("CRT-820")).toBeNull();
+    await vi.waitFor(() => expect(answers).toHaveLength(3));
+    await act(async () => answers[2]!(named("Of payments")));
+    // The answer that was on its way belongs to the project that asked.
+    await act(async () => answers[1]!(named("Late, of orders")));
+    expect(result.current.dossier!.issue.summary).toBe("Of payments");
+
+    act(() => go("/work/orders"));
+    expect(result.current.dossier!.issue.summary).toBe("Late, of orders");
   });
 });

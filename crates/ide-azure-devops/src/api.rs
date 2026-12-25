@@ -3,9 +3,10 @@
 use crate::auth::AdoAuthSource;
 use crate::client::AdoClient;
 use crate::model::{
-    AdoAvailability, AdoComment, AdoConnection, AdoIdentity, AdoIteration, AdoNewThread, AdoPolicyCheck, AdoPrChange,
-    AdoPrChecks, AdoPrCommit, AdoPrDetails, AdoPrQuery, AdoPrScope, AdoPrSummary, AdoThread, AdoThreadStatus,
-    AdoWorkItem, VOTES, branch_name, latest_statuses, wire,
+    AdoAvailability, AdoCodeHit, AdoComment, AdoConnection, AdoIdentity, AdoIteration, AdoNewThread, AdoPolicyCheck,
+    AdoPrChange, AdoPrChecks, AdoPrCommit, AdoPrDetails, AdoPrQuery, AdoPrScope, AdoPrStatus, AdoPrSummary,
+    AdoRepository, AdoRequiredReviewer, AdoRequiredReviewers, AdoThread, AdoThreadStatus, AdoWorkItem, VOTES,
+    branch_name, latest_statuses, wire,
 };
 use crate::remote::AdoRepoRef;
 use ide_core::error::ErrorKind;
@@ -31,6 +32,17 @@ pub async fn repository(
 ) -> IdeResult<wire::Repository> {
     let (r, _) = client.get(&[&repo.project, "_apis", "git", "repositories", &repo.repo], &[], cancel).await?;
     Ok(r)
+}
+
+/// The repositories of `project` the signed-in user can see.
+pub async fn repositories(
+    client: &AdoClient,
+    project: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<AdoRepository>> {
+    let (list, _): (wire::List<wire::Repository>, _) =
+        client.get(&[project, "_apis", "git", "repositories"], &[], cancel).await?;
+    Ok(list.value.into_iter().map(AdoRepository::from).collect())
 }
 
 /// Connections by repository, so listing does not ask who is signed in every time.
@@ -153,22 +165,49 @@ pub async fn pr_for_branch(
     branch: &str,
     cancel: &CancellationToken,
 ) -> IdeResult<Option<AdoPrSummary>> {
+    Ok(pick_branch_pr(prs_of_branch(client, repo, branch, "all", cancel).await?))
+}
+
+/// The newest pull request of `branch` that is open. One that was merged or abandoned is another
+/// piece of work with the same branch name, and never the answer.
+pub async fn open_pr_for_branch(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    branch: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Option<AdoPrSummary>> {
+    Ok(newest_open(prs_of_branch(client, repo, branch, "active", cancel).await?, branch))
+}
+
+fn newest_open(prs: Vec<AdoPrSummary>, branch: &str) -> Option<AdoPrSummary> {
+    let of = branch_name(branch);
+    let open = |p: &AdoPrSummary| p.status == AdoPrStatus::Active && p.source_branch == of;
+    prs.into_iter().filter(open).max_by_key(|p| p.id)
+}
+
+async fn prs_of_branch(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    branch: &str,
+    status: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<AdoPrSummary>> {
     let c = connection(client, repo, cancel).await?;
     let params = vec![
         ("searchCriteria.sourceRefName", format!("refs/heads/{}", branch_name(branch))),
-        ("searchCriteria.status", "all".to_owned()),
+        ("searchCriteria.status", status.to_owned()),
         ("$top", "20".to_owned()),
     ];
     let (list, _): (wire::List<wire::PullRequest>, _) = client
         .get(&[&c.project_id, "_apis", "git", "repositories", &c.repo_id, "pullrequests"], &params, cancel)
         .await?;
-    Ok(pick_branch_pr(parse_pr_list(list, &c.web_url)))
+    Ok(parse_pr_list(list, &c.web_url))
 }
 
 /// The newest active pull request, else the newest one.
 pub fn pick_branch_pr(mut prs: Vec<AdoPrSummary>) -> Option<AdoPrSummary> {
     prs.sort_by_key(|p| std::cmp::Reverse(p.id));
-    let active = prs.iter().position(|p| p.status == crate::model::AdoPrStatus::Active);
+    let active = prs.iter().position(|p| p.status == AdoPrStatus::Active);
     match active {
         Some(i) => Some(prs.swap_remove(i)),
         None => prs.into_iter().next(),
@@ -372,6 +411,184 @@ pub async fn file_at(
     }
 }
 
+/// The branch policy "Automatically included reviewers".
+const REQUIRED_REVIEWERS: &str = "fd2167ab-b0be-447a-8ec8-39368250530e";
+
+/// Whom the policies of `branch` ask for a review of every change. Those asked for some files only are
+/// left out. A policy has ids alone; the names are read from recent pull requests, which its reviewers
+/// are put on.
+pub async fn required_reviewers(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    branch: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<AdoRequiredReviewers> {
+    let c = connection(client, repo, cancel).await?;
+    let target = format!("refs/heads/{}", branch_name(branch));
+    let query = vec![
+        ("repositoryId", c.repo_id.clone()),
+        ("refName", target.clone()),
+        ("policyType", REQUIRED_REVIEWERS.to_owned()),
+    ];
+    let (policies, _): (wire::List<wire::PolicyConfiguration>, _) =
+        client.get(&[&c.project_id, "_apis", "git", "policy", "configurations"], &query, cancel).await?;
+    let ids = reviewer_ids(&policies.value);
+    if ids.is_empty() {
+        return Ok(AdoRequiredReviewers::default());
+    }
+    let query = vec![
+        ("searchCriteria.targetRefName", target),
+        ("searchCriteria.status", "all".to_owned()),
+        ("$top", MAX_TOP.to_string()),
+    ];
+    let (recent, _): (wire::List<wire::PullRequest>, _) = client
+        .get(&[&c.project_id, "_apis", "git", "repositories", &c.repo_id, "pullrequests"], &query, cancel)
+        .await?;
+    Ok(named_reviewers(ids, recent.value))
+}
+
+/// The ids in the policies that always hold, each once.
+fn reviewer_ids(policies: &[wire::PolicyConfiguration]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for policy in policies {
+        let applies = policy.is_blocking && policy.is_enabled != Some(false);
+        if !applies || !policy.kind.id.eq_ignore_ascii_case(REQUIRED_REVIEWERS) {
+            continue;
+        }
+        let texts = |name: &str| -> Vec<&str> {
+            let list = policy.settings.get(name).and_then(|v| v.as_array());
+            list.into_iter().flatten().filter_map(|v| v.as_str()).collect()
+        };
+        let everywhere = |pattern: &&str| matches!(pattern.trim(), "" | "*" | "/*");
+        let patterns = texts("filenamePatterns");
+        if !patterns.is_empty() && !patterns.iter().any(everywhere) {
+            continue;
+        }
+        for id in texts("requiredReviewerIds") {
+            if !out.iter().any(|known| known.eq_ignore_ascii_case(id)) {
+                out.push(id.to_owned());
+            }
+        }
+    }
+    out
+}
+
+fn named_reviewers(ids: Vec<String>, recent: Vec<wire::PullRequest>) -> AdoRequiredReviewers {
+    let mut seen: HashMap<String, AdoRequiredReviewer> = HashMap::new();
+    for r in recent.into_iter().flat_map(|pr| pr.reviewers) {
+        let identity = AdoIdentity { id: r.id, display_name: r.display_name, unique_name: r.unique_name };
+        if !identity.display_name.is_empty() {
+            let key = identity.id.to_ascii_lowercase();
+            seen.entry(key).or_insert(AdoRequiredReviewer { identity, is_group: r.is_container });
+        }
+    }
+    let asked = ids.len();
+    let people: Vec<_> = ids.iter().filter_map(|id| seen.remove(&id.to_ascii_lowercase())).collect();
+    AdoRequiredReviewers { unnamed: (asked - people.len()) as u32, people }
+}
+
+/// Pages of merged pull requests read to see who merges.
+const MERGE_PAGES: u32 = 5;
+
+/// Who completed the pull requests into `branch` since `since` (`2026-01-31T00:00:00Z`), and how many
+/// each, the most first. Counts at most the newest 500. Services are left out.
+pub async fn merged_by(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    branch: &str,
+    since: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<(AdoIdentity, u32)>> {
+    let c = connection(client, repo, cancel).await?;
+    let mut all = Vec::new();
+    for page in 0..MERGE_PAGES {
+        let query = vec![
+            ("searchCriteria.status", "completed".to_owned()),
+            ("searchCriteria.targetRefName", format!("refs/heads/{}", branch_name(branch))),
+            ("searchCriteria.queryTimeRangeType", "closed".to_owned()),
+            ("searchCriteria.minTime", since.to_owned()),
+            ("$top", MAX_TOP.to_string()),
+            ("$skip", (page * MAX_TOP).to_string()),
+        ];
+        let (list, _): (wire::List<wire::PullRequest>, _) = client
+            .get(&[&c.project_id, "_apis", "git", "repositories", &c.repo_id, "pullrequests"], &query, cancel)
+            .await?;
+        let last = list.value.len() < MAX_TOP as usize;
+        all.extend(list.value);
+        if last {
+            break;
+        }
+    }
+    Ok(count_merges(all, since))
+}
+
+fn count_merges(prs: Vec<wire::PullRequest>, since: &str) -> Vec<(AdoIdentity, u32)> {
+    let mut out: Vec<(AdoIdentity, u32)> = Vec::new();
+    for pr in prs {
+        // An older server does not know the time it was asked for. Both are UTC, so they compare as text.
+        if pr.status != "completed" || pr.closed_date.as_deref().is_none_or(|at| at < since) {
+            continue;
+        }
+        let Some(who) = pr.closed_by.map(AdoIdentity::from).filter(is_somebody) else { continue };
+        match out.iter_mut().find(|(known, _)| known.id == who.id) {
+            Some((_, merges)) => *merges += 1,
+            None => out.push((who, 1)),
+        }
+    }
+    out.sort_by(|(a, n), (b, m)| m.cmp(n).then_with(|| a.display_name.cmp(&b.display_name)));
+    out
+}
+
+/// Not a build service or Azure DevOps itself.
+fn is_somebody(who: &AdoIdentity) -> bool {
+    let service = ["Build\\", "AgentPool\\"].iter().any(|kind| who.unique_name.starts_with(kind));
+    !who.display_name.is_empty() && !service && !who.display_name.starts_with("Microsoft.VisualStudio.")
+}
+
+/// The files of `project` that hold `text`, at most 100. `None` when that can't be said: the
+/// organization has no code search, refuses it, or has not finished its index. That is never the same
+/// as nothing found.
+pub async fn code_search(
+    client: &AdoClient,
+    project: &str,
+    text: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Option<Vec<AdoCodeHit>>> {
+    let phrase = text.replace(['"', '\n', '\r'], " ");
+    if phrase.trim().is_empty() {
+        return Err(IdeError::invalid("There is nothing to search for"));
+    }
+    let body = json!({
+        "searchText": format!("\"{}\"", phrase.trim()),
+        "$skip": 0,
+        "$top": MAX_TOP,
+        "includeFacets": false,
+    });
+    let answer = client.search(&[project, "_apis", "search", "codesearchresults"], &body, cancel).await;
+    match answer {
+        Ok(found) => Ok(code_hits(found)),
+        Err(e) if e.kind == ErrorKind::Cancelled => Err(e),
+        Err(e) => {
+            tracing::info!("azure devops: code search in {project}: {}", e.message);
+            Ok(None)
+        }
+    }
+}
+
+fn code_hits(found: wire::CodeResults) -> Option<Vec<AdoCodeHit>> {
+    // 0: complete. 8: more were asked for than one answer has. Anything else is an index that is not ready
+    // or a question it did not take.
+    if !matches!(found.info_code, 0 | 8) {
+        return None;
+    }
+    let hit = |r: wire::CodeResult| AdoCodeHit {
+        project: r.project.name,
+        repository: r.repository.name,
+        path: r.path.trim_start_matches('/').to_owned(),
+    };
+    Some(found.results.into_iter().map(hit).filter(|h| !h.repository.is_empty()).collect())
+}
+
 // ---------------------------------------------------------------------------
 // Writes. Each runs only from a click on an IDE button, never from an agent tool.
 
@@ -573,6 +790,106 @@ mod tests {
         assert!(review.contains(&("searchCriteria.reviewerId", "me".into())));
         assert_eq!(search_criteria(AdoPrScope::Active, "me"), vec![("searchCriteria.status", "active".into())]);
         assert_eq!(search_criteria(AdoPrScope::Completed, "me"), vec![("searchCriteria.status", "completed".into())]);
+    }
+
+    #[test]
+    fn a_branch_is_known_by_its_open_pull_request_alone() {
+        let list = |prs: serde_json::Value| {
+            parse_pr_list(serde_json::from_value(json!({ "value": prs })).unwrap(), "https://example.test/_git/orders")
+        };
+        let pr = |id: u32, status: &str, branch: &str| json!({ "pullRequestId": id, "status": status, "sourceRefName": format!("refs/heads/{branch}") });
+        let all = json!([
+            pr(12, "completed", "fix/CRT-719-x"),
+            pr(9, "active", "fix/CRT-719-x"),
+            pr(8, "active", "fix/CRT-719-x"),
+            pr(14, "active", "fix/CRT-719-y"),
+        ]);
+        assert_eq!(newest_open(list(all), "refs/heads/fix/CRT-719-x").map(|p| p.id), Some(9));
+        let over = json!([pr(12, "completed", "fix/CRT-719-x"), pr(13, "abandoned", "fix/CRT-719-x")]);
+        assert_eq!(newest_open(list(over.clone()), "fix/CRT-719-x"), None);
+        // The title bar still shows what became of it.
+        assert_eq!(pick_branch_pr(list(over)).map(|p| p.id), Some(13));
+    }
+
+    fn policy(settings: serde_json::Value) -> serde_json::Value {
+        json!({ "isBlocking": true, "isEnabled": true, "type": { "id": REQUIRED_REVIEWERS }, "settings": settings })
+    }
+
+    fn ids_of(policies: Vec<serde_json::Value>) -> Vec<String> {
+        let read = |p: serde_json::Value| serde_json::from_value::<wire::PolicyConfiguration>(p).unwrap();
+        reviewer_ids(&policies.into_iter().map(read).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn only_a_policy_that_holds_for_every_file_names_reviewers() {
+        let noor = |patterns: serde_json::Value| {
+            policy(json!({ "requiredReviewerIds": ["noor"], "filenamePatterns": patterns }))
+        };
+        assert_eq!(ids_of(vec![policy(json!({ "requiredReviewerIds": ["noor", "NOOR", "team"] }))]), ["noor", "team"]);
+        assert_eq!(ids_of(vec![noor(json!([]))]), ["noor"]);
+        assert_eq!(ids_of(vec![noor(json!(["*"]))]), ["noor"]);
+        assert!(ids_of(vec![noor(json!(["/docs/*"]))]).is_empty());
+        for (name, value) in
+            [("isEnabled", json!(false)), ("isBlocking", json!(false)), ("type", json!({ "id": "another" }))]
+        {
+            let mut other = noor(json!([]));
+            other[name] = value;
+            assert!(ids_of(vec![other]).is_empty(), "{name}");
+        }
+        assert!(ids_of(vec![policy(serde_json::Value::Null)]).is_empty());
+    }
+
+    fn prs(list: serde_json::Value) -> Vec<wire::PullRequest> {
+        serde_json::from_value(list).unwrap()
+    }
+
+    #[test]
+    fn required_reviewers_get_their_names_from_pull_requests() {
+        let recent = prs(json!([
+            { "pullRequestId": 3, "reviewers": [{ "id": "NOOR", "displayName": "Noor Bakr" }] },
+            { "pullRequestId": 2, "reviewers": [
+                { "id": "noor", "displayName": "Noor B." },
+                { "id": "team", "displayName": "Payments Team", "isContainer": true },
+            ] },
+        ]));
+        let found = named_reviewers(vec!["noor".into(), "team".into(), "new".into()], recent);
+        let names: Vec<_> = found.people.iter().map(|p| (p.identity.display_name.as_str(), p.is_group)).collect();
+        assert_eq!(names, [("Noor Bakr", false), ("Payments Team", true)]);
+        assert_eq!(found.unnamed, 1);
+    }
+
+    #[test]
+    fn merges_are_counted_by_person_and_only_since_then() {
+        let pr = |id: u32, status: &str, closed: &str, by: serde_json::Value| json!({ "pullRequestId": id, "status": status, "closedDate": closed, "closedBy": by });
+        let by = |id: &str, name: &str, unique: &str| json!({ "id": id, "displayName": name, "uniqueName": unique });
+        let ida = by("ida", "Ida Holm", "ida@example.org");
+        let noor = by("noor", "Noor Bakr", "noor@example.org");
+        let list = prs(json!([
+            pr(9, "completed", "2026-11-02T08:00:00.5Z", noor.clone()),
+            pr(8, "completed", "2026-11-01T08:00:00Z", ida.clone()),
+            pr(7, "completed", "2026-10-01T08:00:00Z", ida.clone()),
+            pr(6, "completed", "2025-01-01T08:00:00Z", noor.clone()),
+            pr(5, "abandoned", "2026-10-01T08:00:00Z", noor),
+            pr(4, "completed", "2026-10-01T08:00:00Z", by("b", "shop Build Service (acme)", "Build\\7c1")),
+            pr(3, "completed", "2026-10-01T08:00:00Z", by("s", "Microsoft.VisualStudio.Services.TFS", "")),
+            { "pullRequestId": 2, "status": "completed" },
+        ]));
+        let found = count_merges(list, "2025-12-25T00:00:00Z");
+        let found: Vec<_> = found.iter().map(|(who, n)| (who.display_name.as_str(), *n)).collect();
+        assert_eq!(found, [("Ida Holm", 2), ("Noor Bakr", 1)]);
+    }
+
+    #[test]
+    fn a_search_that_is_not_ready_says_nothing() {
+        let hits = |v: serde_json::Value| code_hits(serde_json::from_value(v).unwrap());
+        let one = json!([{ "path": "/src/a.ts", "project": { "name": "shop" }, "repository": { "name": "notify" } }]);
+        let expected = AdoCodeHit { project: "shop".into(), repository: "notify".into(), path: "src/a.ts".into() };
+        assert_eq!(hits(json!({ "count": 1, "results": one.clone(), "infoCode": 0 })), Some(vec![expected.clone()]));
+        assert_eq!(hits(json!({ "results": one.clone(), "infoCode": 8 })), Some(vec![expected]));
+        assert_eq!(hits(json!({ "count": 0, "results": [] })), Some(vec![]));
+        for not_ready in [1, 2, 6, 7, 9] {
+            assert_eq!(hits(json!({ "results": one.clone(), "infoCode": not_ready })), None);
+        }
     }
 
     #[test]

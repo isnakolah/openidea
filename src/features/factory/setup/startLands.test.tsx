@@ -1,5 +1,5 @@
 /** Start in the real editor area: two tasks begin together, each in a worktree of its own. */
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { activate as activateEditor } from "@/editor/core";
 import { useTabs } from "@/editor/core/controller";
@@ -82,6 +82,8 @@ it("lands on the board with both tasks, and files still open", async () => {
   expect(building.map((m) => m.name)).toEqual(["Builder-1", "Builder-2"]);
   expect(active()).toBe(BOARD.key);
   expect(board()).toBeVisible();
+  // The arrows go on from a card, not from "Undo the Start…".
+  expect(document.activeElement?.closest("[data-card]")).toBeTruthy();
   // Neither worktree is in Git's list yet: the places come from the team alone.
   expect(useWorkPlaces.getState().places.map((p) => p.root)).toEqual(
     expect.arrayContaining(["/dev/orders", ...building.map((m) => m.worktree)]),
@@ -89,6 +91,36 @@ it("lands on the board with both tasks, and files still open", async () => {
   await act(async () => maybeEditorService()!.openInput({ kind: "notes", key: "notes" }));
   expect(screen.getByText("Notes", { selector: "p" })).toBeVisible();
   expect(errors).not.toHaveBeenCalled();
+});
+
+it("gives the keyboard to the first control when the tab opens, and again when it is come back to", async () => {
+  const start = () => screen.getByRole("button", { name: /^Start on/ });
+  expect(start()).toHaveFocus();
+  await act(async () => maybeEditorService()!.openInput({ kind: "notes", key: "notes" }));
+  expect(screen.queryByRole("button", { name: /^Start on/ })).toBeNull();
+  await act(async () => maybeEditorService()!.openInput(BOARD));
+  await settle();
+  expect(start()).toHaveFocus();
+  act(() => start().blur());
+  act(() => maybeEditorService()!.focus!());
+  expect(start()).toHaveFocus();
+});
+
+it("leaves the keyboard on the page after a press on its empty space, where the stroke still starts", async () => {
+  const activate = vi.spyOn(currentScene()!.answers!, "activate");
+  const page = document.querySelector<HTMLElement>("[data-setup]")!;
+  act(() => page.focus());
+  expect(page).toHaveFocus();
+  await act(async () => void fireEvent.keyDown(page, { key: "Enter", metaKey: true, ctrlKey: true }));
+  expect(activate).toHaveBeenCalledTimes(1);
+});
+
+it("a press beside the page is no wish for its button", () => {
+  const box = document.querySelector<HTMLElement>("[data-editor-focus]")!;
+  fireEvent.pointerDown(box);
+  act(() => box.focus());
+  expect(box).toHaveFocus();
+  fireEvent.pointerUp(box);
 });
 
 it("follows the tab while the folder of the place that was kept is not there", async () => {

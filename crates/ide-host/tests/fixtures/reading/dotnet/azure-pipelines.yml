@@ -1,0 +1,14 @@
+trigger: [main]
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: Shop/infra-config
+
+steps:
+  - template: service-pipeline.yml@templates
+    parameters:
+      name: orders
+  - script: |
+      template: not-this.yml@templates

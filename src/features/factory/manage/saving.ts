@@ -1,6 +1,7 @@
 /** Saves or discards what was typed in the Factory view, from its page or when the tab or the project closes. */
 import { tx } from "@/platform/i18n";
 import type { FactorySnapshot, HealthRule, Limits } from "@/platform/ipc";
+import { ask } from "@/workbench/messages";
 import { now } from "../shared/format";
 import { act, refused, useFactory } from "../store";
 import { changeLimitsAndTell } from "./changeLimits";
@@ -14,6 +15,7 @@ import {
   teamChanged,
   useSaving,
   wordingChanged,
+  type TeamForm,
 } from "./drafts";
 import { textOf } from "./health/ruleWords";
 import { healthNow, say } from "./health/state";
@@ -63,7 +65,7 @@ export async function saveLimits(): Promise<boolean> {
 /** Says that it is saved; Undo puts the same settings back, the others stay as they are by then. */
 function tellSaved(factory: FactorySnapshot, before: Terms, saved: Terms): void {
   say(tx("Saved. Work that runs finishes on the model it started with."), () => {
-    void send(changes(saved, before), factory).then(({ refused: no }) => {
+    void send(changes(saved, before), factory, true).then(({ refused: no }) => {
       if (no) refused("The factory did not take the change", no.why);
     });
   });
@@ -93,6 +95,7 @@ export async function saveTeam(): Promise<boolean> {
   if (sent.done.includes("team")) saved.team = terms.team;
   if (sent.done.includes("delegation")) saved.delegation = terms.delegation;
   if (sent.done.includes("limits")) saved.limits = terms.limits;
+  if (sent.done.includes("repositories")) saved.repositories = terms.repositories;
   const after = draftsOf(projectId).team;
   const typed = after && after.draft !== kept.draft ? after.draft : null;
   if (sent.refused || typed) {
@@ -105,12 +108,15 @@ export async function saveTeam(): Promise<boolean> {
   return true;
 }
 
+/** A save that was refused had saved something before, in this try or in an earlier one. */
+const savedSome = ({ first, base }: TeamForm) => !isEmpty(changes(first, base));
+
 /** Closes the fields of the team; what a refused save had saved before can still be taken back. */
 function closeTeam(): void {
   const { factory } = useFactory.getState();
   const form = draftsOf().team;
   leaveEdit("team");
-  if (form && factory && form.sent && form.sent.done.length > 0) tellSaved(factory, form.first, form.base);
+  if (form && factory && savedSome(form)) tellSaved(factory, form.first, form.base);
 }
 
 /** What was typed goes, and the notice about it brings it back. */
@@ -125,13 +131,46 @@ export function discardTeam(): void {
   const form = draftsOf().team;
   if (useSaving.getState().team) return;
   closeTeam();
-  if (form && !form.sent?.done.length && teamChanged(form)) tellDiscarded("team", () => keepDraft("team", form));
+  if (form && !savedSome(form) && teamChanged(form)) tellDiscarded("team", () => keepDraft("team", form));
 }
 
 export function discardWording(rule: string): void {
   const form = draftsOf().wording[rule];
   keepWording(rule, null);
   if (form && wordingChanged(form)) tellDiscarded("health", () => keepWording(rule, form));
+}
+
+/** Esc closes fields nobody touched. What was typed goes only after a yes. */
+async function leave(changed: boolean, discard: () => void): Promise<void> {
+  if (changed) {
+    const { button } = await ask({
+      title: tx("Discard your changes?"),
+      body: tx("What you typed here is not saved."),
+      buttons: [
+        { id: "cancel", label: "Keep Editing" },
+        { id: "discard", label: "Discard" },
+      ],
+      focusCancel: true,
+      icon: "warning",
+    });
+    if (button !== "discard") return;
+  }
+  discard();
+}
+
+export function leaveLimits(): Promise<void> {
+  const form = draftsOf().limits;
+  return leave(!!form && limitsChanged(form), discardLimits);
+}
+
+export function leaveTeam(): Promise<void> {
+  const form = draftsOf().team;
+  return leave(!!form && teamChanged(form), discardTeam);
+}
+
+export function leaveWording(rule: string): Promise<void> {
+  const form = draftsOf().wording[rule];
+  return leave(!!form && wordingChanged(form), () => discardWording(rule));
 }
 
 function tellDiscarded(section: SectionId, bringBack: () => void): void {

@@ -6,11 +6,9 @@ import { lazyComponent } from "@/ui";
 import { askTeamAboutLine, type AskedLine } from "./askLine";
 import { askAboutLineAtCaret, canAskAboutLine, changesDiffProvider } from "./changesDiff";
 import { toggleComments, toggleCoverage, toggleResolved, type ChangesAt } from "./changesView";
-import { filesIn } from "./commit/sheet";
 import { LIST_CONTEXT, onShownFile, shownFile } from "./commit/shownFile";
-import { currentCandidate } from "./places";
 import { openTaskSubView, registerTaskSubView } from "./taskViews";
-import { workOf } from "./workSoFar";
+import { changeOf, workOf } from "./workSoFar";
 
 const Changes = lazyComponent(() => import("./ChangesPage").then((m) => m.ChangesPage));
 
@@ -29,10 +27,8 @@ export function activateChanges(): () => void {
     registerTaskSubView({
       id: "changes",
       count: (detail) => {
-        const files = detail.sheet
-          ? filesIn(detail.sheet)
-          : (currentCandidate(detail)?.files ?? workOf(detail)?.files.length);
-        return files === undefined ? null : String(files);
+        const change = changeOf(detail, workOf(detail));
+        return change && String(change.files);
       },
       render: ({ detail }) => createElement(Changes, { key: detail.card.id, detail }),
     }),

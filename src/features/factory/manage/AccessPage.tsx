@@ -5,7 +5,7 @@ import { t, tx as translate, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, Grant, GrantState } from "@/platform/ipc";
 import { Button, mo, MotionGroup, T } from "@/ui";
 import { clock, useStamp } from "../shared/format";
-import { worded } from "../shared/hostWords";
+import { worded, wordedAction } from "../shared/hostWords";
 import { LinkedText, TaskRef } from "../shared/ui";
 import { act, useFactory } from "../store";
 import { inLedgerOrder } from "./Delegation";
@@ -74,7 +74,7 @@ function GrantRow({ grant: g, onRevoke, fixed }: { grant: Grant; onRevoke: Revok
         <TaskRef id={g.task} />
       </span>
       <span role="cell">
-        {worded(g.action)} <code>{g.target}</code>
+        {wordedAction(g.action)} <code>{g.target}</code>
       </span>
       <span role="cell" className={styles.secondary}>
         {givenWords(g, stamp)}
@@ -102,7 +102,7 @@ function RuleRow({
     <div role="row" data-grant={rule.id} {...mo(`grant:${rule.id}`, "card", { out: "row" })}>
       <span role="cell">{tx("All")}</span>
       <span role="cell">
-        {worded(about.action)} <code>{about.target}</code>
+        {wordedAction(about.action)} <code>{about.target}</code>
       </span>
       <span role="cell" className={styles.secondary}>
         {tx("now, until you revoke it")}

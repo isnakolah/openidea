@@ -6,6 +6,7 @@ import type { MenuItem } from "@/ui";
 import { provideNotificationService, type notifications } from "@/workbench/contributions";
 import { workScenes } from "../sample/board";
 import { draftedReview } from "../sample/review";
+import { card as makeCard } from "../sample/table";
 import { currentScene, setScene } from "../sample/scene";
 import * as store from "../store";
 import { useFactory } from "../store";
@@ -136,6 +137,32 @@ it("has the answers right under Open", () => {
   ]);
 });
 
+describe("Follow", () => {
+  const { factory } = workScenes.Main!();
+  const menu = (task: TaskCard, over = {}) => {
+    useFactory.setState({ factory });
+    return cardMenu(task, { ...context, ...over });
+  };
+  const of = (id: number) => factory!.cards.find((c) => c.id === id)!;
+
+  it.each([49, 45, 44])("is in the menu of #%i, which somebody is on", (id) => {
+    const run = vi.spyOn(actions, "executeAction").mockResolvedValue(true);
+    row(menu(of(id)), "Follow").run!();
+    expect(run).toHaveBeenCalledWith("factory.follow.open", { task: id });
+    // Also where another tool runs the project.
+    expect(labels(menu(of(id), { fixed: true }))).toContain("Follow");
+  });
+
+  it("is not offered for a Jira ticket, own work, a done task or one nobody is on", () => {
+    const ticket = factory!.cards.find((c) => c.mirror)!;
+    const branch = { kind: "branch", branch: "card-deposits", pullRequest: null, url: null, threads: 0 };
+    const mine = { ...of(49), own: branch as TaskCard["own"] };
+    const done = factory!.cards.find((c) => c.state === "done")!;
+    for (const task of [ticket, mine, { ...done, people: ["Builder-1"] }, of(53)])
+      expect(labels(menu(task))).not.toContain("Follow");
+  });
+});
+
 it("sets a card aside, and takes it back from the message about it", async () => {
   const scene = workScenes.Main!();
   setScene(scene);
@@ -163,10 +190,10 @@ it("sets a card aside, and takes it back from the message about it", async () =>
       cards.find((c) => c.id === 62)!,
       context,
     ),
-    "Stop Following",
+    "Stop Watching",
   ).run!();
   await vi.waitFor(() =>
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "You no longer follow CRT-806." })),
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "You no longer watch CRT-806." })),
   );
   expect(names(62)).toBe(false);
   undo();
@@ -193,4 +220,29 @@ it("opens a task again that was done on the person's word", () => {
   // Merged outside the factory: the Lead has no record of it.
   row(cardMenu({ ...closed, closed: { atMs: 1, asked: null, change: null } }, context), "Reopen").run!();
   expect(act).toHaveBeenLastCalledWith({ type: "reopen", tasks: [done.id], message: null });
+});
+
+it("shows the question and its answers in plain words, without the marks of code", () => {
+  const { cards, decisions } = workScenes.Main!().factory!;
+  const ask = {
+    ...decisions.find((d) => d.task === 52)!,
+    question: "Add `opensAt` to the refusal?",
+    options: [{ id: "add", label: "Add `opensAt`", detail: "A field of `POST /orders`", recommended: true }],
+  };
+  const menu = cardMenu(
+    cards.find((c) => c.id === 52)!,
+    { ...context, ask },
+  );
+  const header = menu.find((i) => i.kind === "header");
+  expect(header).toMatchObject({ label: "Add opensAt to the refusal?" });
+  expect(row(menu, "Add opensAt").hint).toBe("A field of POST /orders");
+});
+
+it("has the tasks that hold the Builders for the keyboard, and opens one", () => {
+  const run = vi.spyOn(actions, "executeAction").mockResolvedValue(true);
+  const menu = cardMenu(makeCard(53, { next: true }), { ...context, busy: [49, 48] });
+  expect(labels(menu).filter((l) => /holds a Builder$/.test(l!))).toHaveLength(2);
+  row(menu, "Open #49, which holds a Builder").run!();
+  expect(run).toHaveBeenCalledWith("factory.task.open", { task: 49 });
+  run.mockRestore();
 });

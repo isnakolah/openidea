@@ -10,8 +10,9 @@ use super::gate::{self, Gate};
 use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
-    FactoryService, Listed, by_hand, comments, committer, design, erase, git, landing, looks, made, mirror, now_ms,
-    prompts, review, reviewing, saved, serving, skills, tools, undo_start, usage, versions, worked, workspace,
+    FactoryService, Listed, brief, by_hand, comments, committer, design, erase, git, landing, looks, made, mirror,
+    names, now_ms, prompts, reading, review, reviewing, saved, serving, skills, sub_tasks, tools, undo_start, usage,
+    versions, worked, workspace,
 };
 use crate::Host;
 use crate::project::Project;
@@ -23,15 +24,18 @@ use ide_agent::{
 use ide_core::error::ErrorKind;
 use ide_core::event::{IdeEvent, NotifyLevel};
 use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath};
+use ide_factory::files::{self, Commands};
 use ide_factory::limits::{self, SpendReport};
 use ide_factory::line::Start;
+use ide_factory::repositories::elsewhere;
 use ide_factory::state::{Effect, EffectKind, EffectOutcome, TaskRecord};
 use ide_factory::{
     Actor, DeliveryState, Factory, FactoryAction, FactoryPaths, FactoryRequest, LandingMode, Member, MemberState,
-    Message, MessageKind, OutsideReading, PlanWindow, PullRequest, PullRequestState, Role, StartKind, State, TaskState,
-    WorkspaceState, engine,
+    Message, MessageKind, Network, OutsideReading, PlanWindow, PullRequest, PullRequestState, RepositoryId, Role,
+    StartKind, State, TaskState, WorkspaceState, engine, secrets,
 };
 use parking_lot::Mutex;
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
@@ -41,8 +45,6 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 const SUBSCRIBER: &str = "__factory__";
-/// The folder of the version the person is asked to try.
-const TRY: &str = "try";
 const TICK: Duration = Duration::from_secs(5);
 const MEASURE: Duration = Duration::from_secs(30);
 /// The person hears of a line that nothing moves after this.
@@ -97,6 +99,8 @@ struct Seated {
     /// The step the record has now.
     step: Option<String>,
     renewed: Option<Instant>,
+    /// The last call it was told of came without its texts.
+    is_withheld: bool,
     /// Goes on then: the usage limit of its provider was reached.
     limited_until: Option<f64>,
     /// Told on purpose to stop, so its end is nobody's failure.
@@ -134,6 +138,7 @@ impl Seated {
             recoveries: 0,
             step: None,
             renewed: None,
+            is_withheld: false,
             limited_until: None,
             stopping: false,
             again: None,
@@ -189,14 +194,18 @@ enum Need {
 
 pub struct Running {
     pub factory: Factory,
+    /// Those of the factory's own project: for its files, its agents and its window. What a task does in
+    /// its repository has the places of that one, see [`Self::places_of`].
     pub places: Places,
+    /// [`Self::all_places`] as they were last read, for those who can't wait for the record.
+    known_places: Mutex<Vec<(Option<RepositoryId>, Places)>>,
     /// Names the project in the seats of its sessions.
     pub key: String,
     /// What the factory starts waits here for room.
     pub gate: Arc<Gate>,
     host: Weak<Host>,
     runtime: tokio::runtime::Handle,
-    stop: CancellationToken,
+    pub(super) stop: CancellationToken,
     /// Names this run of the host in cost reports.
     run: String,
     seats: Mutex<BTreeMap<String, Seated>>,
@@ -237,6 +246,36 @@ pub struct Running {
     looking: AtomicBool,
     /// When the leases of those in line were last renewed.
     line_renewed: Mutex<BTreeMap<String, Instant>>,
+    /// What the members do, step by step.
+    pub(super) steps: super::steps::Steps,
+    /// The windows were told of the repositories in these folders.
+    shown: Mutex<Vec<PathBuf>>,
+    pub(super) reading: reading::run::Now,
+    /// Held while a session of the Architect is looked for or opened: a message and a reading may both
+    /// want one.
+    opening: tokio::sync::Mutex<()>,
+    /// Held for as long as an Architect is asked something: a turn is about one question.
+    asking: Arc<tokio::sync::Mutex<()>>,
+    pub(super) briefs: brief::Desk,
+    /// What the windows were last told to read about the repositories.
+    network: Mutex<Option<Network>>,
+}
+
+/// An Architect who has no task, and the session it is asked in.
+pub(super) struct AtHand {
+    agents: Arc<AgentManager>,
+    pub member: Member,
+    pub session: String,
+    /// Nobody else asks one meanwhile.
+    _alone: tokio::sync::OwnedMutexGuard<()>,
+}
+
+impl AtHand {
+    /// What the session has cost so far, in dollars.
+    pub fn spent(&self) -> f64 {
+        let cost = self.agents.task_snapshot(&self.session).and_then(|t| t.usage).and_then(|u| u.cost);
+        cost.filter(|c| c.currency == "USD").map_or(0.0, |c| c.amount)
+    }
 }
 
 impl Running {
@@ -244,11 +283,14 @@ impl Running {
     /// answers and records.
     pub fn start(host: &Arc<Host>, factory: Factory, places: Places, key: String, works: bool) -> Arc<Self> {
         let (events, incoming) = mpsc::unbounded_channel();
+        let gate = Arc::new(Gate::new(host.factory.machine.clone(), places.root.clone()));
+        let steps = super::steps::Steps::open(&host.runtime, &places);
         let running = Arc::new(Self {
             factory,
+            known_places: Mutex::new(vec![(None, places.clone())]),
             places,
             key,
-            gate: Arc::default(),
+            gate,
             host: Arc::downgrade(host),
             runtime: host.runtime.clone(),
             stop: CancellationToken::new(),
@@ -277,9 +319,24 @@ impl Running {
             measuring: AtomicBool::new(false),
             looking: AtomicBool::new(false),
             line_renewed: Mutex::default(),
+            steps,
+            shown: Mutex::default(),
+            reading: Default::default(),
+            opening: Default::default(),
+            asking: Default::default(),
+            briefs: Default::default(),
+            network: Mutex::default(),
         });
         if works {
             running.measure();
+            let (machine, follower) = (host.factory.machine.clone(), running.clone());
+            super::spawn(&host.runtime, async move {
+                let heard = |others| {
+                    let factory = follower.factory.clone();
+                    async move { factory.elsewhere(others).await.is_ok() }
+                };
+                machine.follow(&follower.places.root, &follower.stop, heard).await;
+            });
         }
         super::spawn(&host.runtime, running.clone().work());
         super::spawn(&host.runtime, running.clone().listen(incoming));
@@ -289,6 +346,7 @@ impl Running {
     /// Ends the work at once; the agents end with the host.
     pub fn halt(&self) {
         self.stop.cancel();
+        self.gate.close();
     }
 
     pub fn uses(&self, agents: &Arc<AgentManager>) -> bool {
@@ -304,10 +362,12 @@ impl Running {
     /// host goes on from there.
     pub async fn shut(self: &Arc<Self>) {
         self.stop.cancel();
+        self.gate.close();
         let sessions: Vec<String> = self.seats.lock().values().map(|s| s.session.clone()).collect();
         let agents = self.subscribed.lock().upgrade();
         if let Some(agents) = agents {
             agents.unsubscribe(&self.subscriber());
+            self.steps.detach(&agents);
             let ends = self.end_turns(&agents, &sessions).await;
             // Nobody listens to the sessions any more, and the next host has to know what they left.
             for (session, _) in ends.iter().filter(|(_, end)| *end != TurnEnd::StillRuns) {
@@ -338,8 +398,91 @@ impl Running {
             env.extend([("GIT_CONFIG_COUNT", "1")].into_iter().chain(quiet).map(|(k, v)| (k.to_owned(), v.to_owned())));
         }
         // The factory pushes; a script a member runs must not.
-        env.extend(permit::without_push(&self.places.root, &env));
+        for (_, at) in self.known_places() {
+            env.extend(permit::without_push(&at.root, &env));
+        }
         env
+    }
+
+    /// The places of one repository; `None` is the factory's own project. One that nobody knows or that
+    /// has no folder now is an error, never the project itself.
+    pub(super) async fn places_in(&self, repository: Option<&str>) -> IdeResult<Places> {
+        if elsewhere(repository).is_none() {
+            return Ok(self.places.clone());
+        }
+        self.factory.read(|s| self.places.of(s, repository)).await?
+    }
+
+    /// The places `task` is worked on in.
+    pub(super) async fn places_of(&self, task: u32) -> IdeResult<Places> {
+        self.with_repository(Some(task)).await.map(|(_, places)| places)
+    }
+
+    async fn with_repository(&self, task: Option<u32>) -> IdeResult<(Option<RepositoryId>, Places)> {
+        let task = task.ok_or_else(|| IdeError::internal("the effect names no task"))?;
+        let read = |s: &State| {
+            let record = s.tasks.get(&task).ok_or_else(|| IdeError::not_found(format!("There is no task #{task}.")))?;
+            Ok((record.card.repository.clone(), self.places.of_task(s, record)?))
+        };
+        self.factory.read(read).await?
+    }
+
+    /// The places of the repository a version is of.
+    async fn places_of_version(&self, version: u32) -> IdeResult<(Option<RepositoryId>, Places)> {
+        let read = |s: &State| {
+            let known = s.versions.iter().find(|v| v.number == version);
+            let known = known.ok_or_else(|| IdeError::not_found(format!("There is no Version {version}")))?;
+            Ok((known.repository.clone(), self.places.of(s, known.repository.as_deref())?))
+        };
+        self.factory.read(read).await?
+    }
+
+    /// The project's first, then those of every repository that has a folder now.
+    pub(super) async fn all_places(&self) -> Vec<(Option<RepositoryId>, Places)> {
+        if let Ok(all) = self.factory.read(|s| self.places.all(s)).await {
+            *self.known_places.lock() = all;
+        }
+        self.known_places()
+    }
+
+    /// [`Self::all_places`] as they were when an agent or a step was last begun.
+    pub(super) fn known_places(&self) -> Vec<(Option<RepositoryId>, Places)> {
+        self.known_places.lock().clone()
+    }
+
+    /// The factory's windows show what is done in the project and in the repositories the person agreed to,
+    /// also where new work was stopped.
+    async fn show_repositories(&self) {
+        let works = |s: &State| super::window::repositories(&self.places, s);
+        let (Ok(roots), Ok(host)) = (self.factory.read(works).await, self.host()) else { return };
+        // A window that opened since hears it too; the same folders again change nothing.
+        if roots.is_empty() && self.shown.lock().is_empty() {
+            return;
+        }
+        *self.shown.lock() = roots.clone();
+        let home = self.places.root.clone();
+        let told = super::blocking(move || {
+            for project in host.projects() {
+                if !project.light && versions::same(&host.factory.home(&project), &home) {
+                    project.set_factory_repositories(roots.clone());
+                }
+            }
+            Ok(())
+        });
+        if let Err(e) = told.await {
+            tracing::warn!("factory: showing the other repositories: {}", e.message);
+        }
+    }
+
+    /// The commands that build and test the product of `task`: the project's own are in its files,
+    /// those of another repository in the terms the person agreed to.
+    pub(super) async fn commands_of(&self, task: u32) -> IdeResult<Commands> {
+        let (repository, places) = self.with_repository(Some(task)).await?;
+        if elsewhere(repository.as_deref()).is_none() {
+            return super::blocking(move || Ok(files::commands(&places.root))).await;
+        }
+        let terms = self.factory.read(|s| s.terms(repository.as_deref())).await?;
+        Ok(Commands { build: terms.build, tests: terms.tests })
     }
 
     pub fn agent_started(&self, member: &str, pid: u32) {
@@ -406,6 +549,7 @@ impl Running {
                     let _ = events.send(event);
                 }),
             );
+            self.steps.attach(self, agents);
             *subscribed = Arc::downgrade(agents);
         }
     }
@@ -433,12 +577,25 @@ impl Running {
     pub fn ground(&self, session: &str) -> IdeResult<Ground> {
         let agents = self.agents_now()?;
         let task = agents.task_snapshot(session).ok_or_else(|| IdeError::not_found("This session has ended"))?;
+        let all = self.known_places();
+        // Only a session in another repository names its folder of worktrees.
+        let own = match &task.worktrees_dir {
+            None => 0,
+            Some(dir) => all
+                .iter()
+                .position(|(_, at)| versions::same(&at.worktrees, &dir.0))
+                .ok_or_else(|| IdeError::unavailable("The repository of this session can't be reached now"))?,
+        };
+        let others = all.iter().enumerate().filter(|(i, _)| *i != own);
+        let others = others.flat_map(|(_, (_, at))| [at.root.clone(), at.worktrees.clone()]).collect();
+        let at = all[own].1.clone();
         Ok(Ground {
             worktree: task.cwd.0,
-            root: self.places.root.clone(),
-            worktrees: self.places.worktrees.clone(),
-            data: self.places.data.clone(),
+            root: at.root,
+            worktrees: at.worktrees,
+            data: at.data,
             home: dirs::home_dir(),
+            others,
         })
     }
 
@@ -489,7 +646,7 @@ impl Running {
         let Ok(host) = self.host() else { return false };
         let mut told = false;
         for project in host.projects() {
-            if !project.light && versions::same(&super::home(&project), &self.places.root) {
+            if !project.light && versions::same(&host.factory.home(&project), &self.places.root) {
                 project.sink.emit(event.clone());
                 told = true;
             }
@@ -500,7 +657,7 @@ impl Running {
     /// Whether a window on this computer shows the project.
     fn has_window(&self) -> bool {
         self.host().is_ok_and(|host| {
-            let shows = |p: &Arc<Project>| !p.light && versions::same(&super::home(p), &self.places.root);
+            let shows = |p: &Arc<Project>| !p.light && versions::same(&host.factory.home(p), &self.places.root);
             !host.automations.is_headless_worker() && host.projects().iter().any(shows)
         })
     }
@@ -547,7 +704,11 @@ impl Running {
                 // The agents of another process may be at work.
                 *self.settled.lock().await = false;
                 self.left.lock().clear();
+                self.gate.clear();
             }
+            // Before an agent goes on: what it may write and where it may push goes by these.
+            self.all_places().await;
+            self.show_repositories().await;
             if self.may_work() {
                 match self.factory.take_effects().await {
                     Ok(effects) => effects.into_iter().for_each(|effect| self.queue(effect)),
@@ -562,12 +723,13 @@ impl Running {
                     use tokio::sync::broadcast::error::RecvError;
                     match event {
                         Ok((revision, tasks)) => {
-                            self.tell(&IdeEvent::FactoryChanged { revision, tasks });
+                            let network = self.network_changed().await;
+                            self.tell(&IdeEvent::FactoryChanged { revision, tasks, network });
                         }
                         // The window reads everything again.
                         Err(RecvError::Lagged(_)) => {
                             let revision = self.factory.read(|s| s.revision).await.unwrap_or_default();
-                            self.tell(&IdeEvent::FactoryChanged { revision, tasks: Vec::new() });
+                            self.tell(&IdeEvent::FactoryChanged { revision, tasks: Vec::new(), network: true });
                         }
                         Err(RecvError::Closed) => return,
                     }
@@ -580,8 +742,8 @@ impl Running {
                         }
                         return;
                     }
-                    // Another process undid the start: there is nothing to follow or to take over.
-                    if undo_start::is_undone(&self.places.data) {
+                    // Another process undid the start or turned it off: there is nothing to follow or to take over.
+                    if undo_start::is_undone(&self.places.data) || self.factory.was_turned_off().await {
                         erase(self.shut()).await;
                         if let Ok(host) = self.host() {
                             host.factory.forget(&self.places.root);
@@ -630,12 +792,23 @@ impl Running {
                     self.read_reviews();
                     self.read_jira();
                     self.read_comments();
+                    reading::schedule::look(&self);
                     if looked.elapsed() >= LOOK_FOR_EDITS && self.look(true) {
                         looked = Instant::now();
                     }
                 }
             }
         }
+    }
+
+    /// Whether what the pages about repositories show is something else than before.
+    async fn network_changed(&self) -> bool {
+        let shown = |s: &State| (!s.network.is_empty()).then(|| engine::network::network(s));
+        let Ok(now) = self.factory.read(shown).await else { return true };
+        let mut known = self.network.lock();
+        let changed = *known != now;
+        *known = now;
+        changed
     }
 
     /// Looks beside the loop for what runs, and for what was edited with `edits`: both go through every
@@ -866,8 +1039,8 @@ impl Running {
         if !named {
             *self.outside.lock() = None;
             // The person's own work is followed all the same.
-            let prs = mirror::pull_requests(&host, &self.places.root, &self.stop).await;
-            return erase(self.follow_work(&host, prs)).await;
+            let prs = mirror::pull_requests(&host, &[(None, self.places.clone())], &self.stop).await;
+            return erase(self.follow_work(&host, &prs)).await;
         }
         let first = {
             let mut outside = self.outside.lock();
@@ -902,20 +1075,21 @@ impl Running {
 
     /// The window reads the snapshot again. No task has the number 0: the open ones did not change.
     fn tell_outside(&self) {
-        self.tell(&IdeEvent::FactoryChanged { revision: 0, tasks: vec![0] });
+        self.tell(&IdeEvent::FactoryChanged { revision: 0, tasks: vec![0], network: false });
     }
 
     async fn mirror_tickets(&self, host: &Arc<Host>) -> IdeResult<()> {
-        let root = &self.places.root;
-        let prs = mirror::pull_requests(host, root, &self.stop).await;
-        let mirrored = erase(self.mirror_with(host, prs.as_deref().unwrap_or_default())).await;
+        let prs = mirror::pull_requests(host, &self.all_places().await, &self.stop).await;
+        let mirrored = erase(self.mirror_with(host, &prs)).await;
         // What was done on the tickets the board has is found without Jira, too.
-        self.follow_work(host, prs).await?;
+        self.follow_work(host, &prs).await?;
         mirrored
     }
 
-    async fn follow_work(&self, host: &Arc<Host>, prs: Option<Vec<ide_azure_devops::AdoPrSummary>>) -> IdeResult<()> {
+    /// The person's own work is followed in the project.
+    async fn follow_work(&self, host: &Arc<Host>, prs: &[mirror::Pulls]) -> IdeResult<()> {
         let root = &self.places.root;
+        let prs = mirror::Pulls::of_home(prs).map(<[_]>::to_vec);
         let own = self.factory.read(|s| worked::Own::of(s, None)).await?;
         let threads = worked::threads(host, root, prs.as_deref().unwrap_or_default(), &own, &self.stop);
         let threads = erase(threads).await;
@@ -938,11 +1112,11 @@ impl Running {
         if !own.has_branches() {
             return Ok(());
         }
-        let root = self.places.root.clone();
+        let root = self.places_in(own.repository()).await?.root;
         self.note_work(super::blocking(move || Ok(worked::only_branches(&root, &own))).await?).await
     }
 
-    async fn mirror_with(&self, host: &Arc<Host>, prs: &[ide_azure_devops::AdoPrSummary]) -> IdeResult<()> {
+    async fn mirror_with(&self, host: &Arc<Host>, prs: &[mirror::Pulls]) -> IdeResult<()> {
         let Some(tickets) = mirror::read(host, &self.places.root, prs, &self.stop).await? else { return Ok(()) };
         let same = {
             let tickets = tickets.clone();
@@ -969,32 +1143,70 @@ impl Running {
             return Ok(());
         }
         let host = self.host()?;
-        let root = self.places.root.clone();
-        let (client, repo) = {
-            let (host, root) = (host.clone(), root.clone());
-            super::blocking(move || review::ado(&host, &root)).await?
-        };
+        // Signed in once for each repository. One that can't be read keeps nobody else's waiting.
+        let mut services = HashMap::new();
+        let mut failed = Ok(());
         for (id, pr, record) in open {
-            let (mut update, merge) = review::read(&client, &repo, pr.id, &self.stop).await?;
-            if update.state == PullRequestState::Merged {
-                let (at, target) = (root.clone(), pr.target.clone());
-                let commit = super::blocking(move || review::merged_commit(&at, &target, merge.as_deref())).await?;
-                erase(self.keep_version(Some(id), &commit, None)).await?;
-                update.merge_commit = Some(commit);
-                update.note = review::move_ticket(&host, &root, &record, "merged").await;
+            let repository = elsewhere(record.card.repository.as_deref()).map(str::to_owned);
+            if let Entry::Vacant(entry) = services.entry(repository.clone()) {
+                let found = erase(self.sign_in(&host, repository.as_deref())).await;
+                entry.insert(found.map_err(|e| failed = Err(e)).ok());
             }
-            self.factory.record(move |c| engine::review_seen(c, id, update)).await?;
+            let Some(Some(service)) = services.get(&repository) else { continue };
+            if let Err(e) = erase(self.watch_review(&host, service, id, &pr, &record)).await {
+                failed = Err(e);
+                services.insert(repository, None);
+            }
         }
-        Ok(())
+        failed
+    }
+
+    async fn sign_in(&self, host: &Arc<Host>, repository: Option<&str>) -> IdeResult<Reviews> {
+        let (host, root) = (host.clone(), self.places_in(repository).await?.root);
+        super::blocking(move || {
+            let (client, repo) = review::ado(&host, &root)?;
+            Ok(Reviews { client, repo, remote: review::remote(&root), root })
+        })
+        .await
+    }
+
+    async fn watch_review(
+        &self,
+        host: &Arc<Host>,
+        at: &Reviews,
+        id: u32,
+        pr: &PullRequest,
+        record: &TaskRecord,
+    ) -> IdeResult<()> {
+        let (mut update, merge) = review::read(&at.client, &at.repo, pr.id, &self.stop).await?;
+        if update.state == PullRequestState::Merged {
+            let (root, remote, target) = (at.root.clone(), at.remote.clone(), pr.target.clone());
+            let merged = move || review::merged_commit(&root, &remote, &target, merge.as_deref());
+            let commit = super::blocking(merged).await?;
+            erase(self.keep_version(Some(id), &commit, None)).await?;
+            update.merge_commit = Some(commit);
+            // The tickets are the project's, wherever the work is.
+            update.note = review::move_ticket(host, &self.places.root, record, "merged").await;
+            let whole = erase(review::move_whole(host, &self.places.root, &self.factory, id, "merged")).await;
+            update.note = match (update.note.take(), whole) {
+                (Some(own), Some(whole)) => Some(format!("{own} {whole}")),
+                (own, whole) => own.or(whole),
+            };
+        }
+        self.factory.record(move |c| engine::review_seen(c, id, update)).await
     }
 
     /// Puts the pull requests that ask for the person's review on the board, and follows the
     /// reviews that are there. Only where the team's own work goes out by pull request.
     async fn watch_requests(&self) -> IdeResult<()> {
         let host = self.host()?;
-        let (looks, open) = self.factory.read(|s| (review::by_pull_request(s), engine::reviewing::followed(s))).await?;
+        let read = |s: &State| (review::by_pull_request(s, None), engine::reviewing::followed(s));
+        let (looks, open) = self.factory.read(read).await?;
         for id in open {
-            reviewing::refresh(&host, &self.factory, &self.places.root, id).await;
+            match self.places_of(id).await {
+                Ok(at) => reviewing::refresh(&host, &self.factory, &at.root, id).await,
+                Err(e) => tracing::info!("factory: reading the review #{id} again: {}", e.message),
+            }
         }
         if looks {
             let requests = reviewing::requests(&host, &self.places.root, &self.stop).await?;
@@ -1053,7 +1265,12 @@ impl Running {
             return;
         }
         // A Tester runs the candidate in its own copy.
-        let copies = known.iter().map(|(id, ..)| (*id, self.places.worktrees.join(check_folder(*id))));
+        let mut copies = Vec::new();
+        for (id, ..) in &known {
+            if let Ok(at) = self.places_of(*id).await {
+                copies.push((*id, at.worktrees.join(names::check_folder(&at, *id))));
+            }
+        }
         let folders = known.iter().map(|(id, path, _)| (*id, path.clone())).chain(copies).collect();
         let Ok(now) = super::blocking(move || Ok(serving::addresses(folders))).await else { return };
         let changed: Vec<(u32, Option<String>)> = known
@@ -1138,13 +1355,21 @@ impl Running {
                 EffectKind::Integrate { .. }
                 | EffectKind::OpenPullRequest { .. }
                 | EffectKind::PushUpdate { .. }
-                | EffectKind::Recommit { .. },
+                | EffectKind::Recommit { .. }
+                | EffectKind::SwitchBranch { .. },
                 Some(task),
             ) => Some(self.commits_of(task).await),
             _ => None,
         };
         let done: IdeResult<EffectOutcome> = match &effect.kind {
             EffectKind::StartWork { member } | EffectKind::Wake { member, .. } => {
+                // The first part that begins moves the ticket of the whole.
+                if let (EffectKind::StartWork { .. }, Some(task), Ok(host)) = (&effect.kind, effect.task, self.host())
+                    && let Some(note) =
+                        erase(review::move_whole(&host, &self.places.root, &self.factory, task, "start")).await
+                {
+                    tracing::info!("factory: {note}");
+                }
                 let done = erase(self.with_a_model(effect, member)).await;
                 if let (EffectKind::Wake { .. }, Err(e)) = (&effect.kind, &done) {
                     self.lead_failed(member, &e.message).await;
@@ -1169,7 +1394,7 @@ impl Running {
             EffectKind::Integrate { candidate } => {
                 let task = effect.task.ok_or_else(|| IdeError::internal("a landing without a task"))?;
                 self.remind_waits_out(task, candidate).await?;
-                self.note_copy(landing_folder(task), false).await?;
+                self.note_copy(Some(task), |at| names::land_folder(at, task), false).await?;
                 let outcome = match erase(landing::integrate(self, task, candidate, &self.stop)).await {
                     Ok(outcome) => outcome,
                     Err(e) => return Err(self.not_landed(task, candidate, e).await),
@@ -1183,9 +1408,10 @@ impl Running {
                 Ok(outcome)
             }
             EffectKind::RestoreVersion { version } => {
-                let (root, state) = (self.places.root.clone(), self.factory.read(State::clone).await?);
                 let (version, id) = (*version, effect.id.clone());
-                let restored = super::blocking(move || versions::restore(&root, &state, version, &id)).await;
+                let found = self.places_of_version(version).await.map_err(Stopped::when(&[ErrorKind::NotFound]))?;
+                let (places, state) = (found.1, self.factory.read(State::clone).await?);
+                let restored = super::blocking(move || versions::restore(&places, &state, version, &id)).await;
                 // The version is gone, or the product is as it was in it.
                 let commit = restored.map_err(Stopped::when(&[ErrorKind::NotFound, ErrorKind::InvalidInput]))?;
                 erase(self.keep_version(None, &commit, Some(version))).await?;
@@ -1199,7 +1425,7 @@ impl Running {
                     .find(|k| &k.letter == candidate)
                     .cloned()
                     .ok_or_else(|| Stopped::because(format!("There is no candidate {candidate}")))?;
-                let root = self.places.root.clone();
+                let root = self.places_in(record.card.repository.as_deref()).await?.root;
                 let diff = super::blocking(move || review::describe(&root, &k.base, &k.commit)).await?;
                 Ok(EffectOutcome::Described { diff })
             }
@@ -1209,55 +1435,100 @@ impl Running {
             }
             EffectKind::OpenPullRequest { candidate } => Ok(erase(self.open_pull_request(effect, candidate)).await?),
             EffectKind::PushUpdate { candidate } => {
+                // It may have been handed out before the person set the task aside.
+                if self.is_aside(effect.task).await? {
+                    return Ok(EffectOutcome::Done);
+                }
                 let (branch, commit) = self.branch_at(effect, candidate).await?;
                 self.may_leave(effect, &commit).await?;
-                let (root, cancel, pushed) = (self.places.root.clone(), self.stop.clone(), commit.clone());
-                super::blocking(move || review::push(&root, &branch, &pushed, &cancel)).await?;
+                let root = self.with_repository(effect.task).await?.1.root;
+                // Looking for secrets takes a while.
+                if self.is_aside(effect.task).await? {
+                    return Ok(EffectOutcome::Done);
+                }
+                self.may_go_out(effect.task, candidate).await?;
+                let (host, home, there) = (self.host()?, self.places.root.clone(), root.clone());
+                super::blocking(move || super::push_check::may_push(&host, &home, &there))
+                    .await
+                    .map_err(Stopped::when(&[ErrorKind::InvalidInput]))?;
+                let (cancel, pushed) = (self.stop.clone(), commit.clone());
+                super::blocking(move || review::push(&root, &review::remote(&root), &branch, &pushed, &cancel)).await?;
                 Ok(EffectOutcome::Pushed { commit })
             }
             // After a cut-off it looks at the branch itself, so the move always ends: done or refused.
             EffectKind::Recommit { move_id } => {
                 let task = effect.task.ok_or_else(|| IdeError::internal("a change of commits without a task"))?;
-                self.note_copy(format!("commit-{task}"), false).await?;
+                self.note_copy(Some(task), |at| names::commit_folder(at, task), false).await?;
                 erase(committer::recommit(self, task, move_id, &self.stop)).await?;
                 Ok(EffectOutcome::Done)
             }
+            EffectKind::SwitchBranch { branch } => {
+                let record = self.record_of(effect.task).await?;
+                let places = self.places_in(record.card.repository.as_deref()).await?;
+                let at = record.workspace.path.map(|p| p.0).filter(|at| !versions::same(at, &places.root));
+                let at = at.ok_or_else(|| Stopped::because("The task has no folder of its own"))?;
+                let branch = branch.clone();
+                blocking_step(move || switch_back(&places.root, &at, &branch)).await?;
+                Ok(EffectOutcome::Done)
+            }
+            EffectKind::PrepareRepository { repository } => {
+                let ready = erase(super::repositories::prepare(self, repository)).await?;
+                self.sampler.lock().disk_changed();
+                Ok(ready)
+            }
+            EffectKind::ReadRepository { repository } => {
+                let read = reading::run::perform(self, repository).await;
+                self.sampler.lock().disk_changed();
+                Ok(read)
+            }
+            EffectKind::WriteBrief => Ok(erase(brief::write(self, effect.task)).await?),
+            EffectKind::MakeSubTask => erase(sub_tasks::make(self, effect.task)).await,
+            EffectKind::DropSubTask { key } => erase(sub_tasks::remove(self, effect.task, key)).await,
             EffectKind::PrepareReview { .. } => {
                 let host = self.host()?;
                 if let Some(review) = self.record_of(effect.task).await?.review {
-                    self.note_copy(format!("pr-{}", review.id), true).await?;
+                    self.note_copy(effect.task, |at| names::review_folder(at, review.id), true).await?;
                 }
-                erase(reviewing::prepare(&host, &self.factory, &self.places, effect.task, &self.stop)).await
+                let at = self.with_repository(effect.task).await?.1;
+                erase(reviewing::prepare(&host, &self.factory, &at, effect.task, &self.stop)).await
             }
             EffectKind::SendReview => {
                 let host = self.host()?;
-                erase(reviewing::send(&host, &self.factory, &self.places, effect.task, &self.stop)).await
+                let at = self.with_repository(effect.task).await?.1;
+                let sent = erase(reviewing::send(&host, &self.factory, &at, effect.task, &self.stop)).await;
+                // Somebody pushed since it was read: the person looks again first.
+                Ok(sent.map_err(Stopped::when(&[ErrorKind::OutOfSync]))?)
             }
             EffectKind::DropReview => {
                 let host = self.host()?;
-                erase(reviewing::drop_checkout(&host, &self.factory, &self.places, effect.task)).await
+                let at = self.with_repository(effect.task).await?.1;
+                erase(reviewing::drop_checkout(&host, &self.factory, &at, effect.task)).await
             }
             EffectKind::RecreateWorkspace => {
                 let record = self.record_of(effect.task).await?;
-                let places = self.places.clone();
-                let made = super::blocking(move || versions::recreate(&places.root, &places.worktrees, &record));
+                let places = self.places_in(record.card.repository.as_deref()).await?;
+                let made = super::blocking(move || versions::recreate(&places, &record));
                 // No commit of the task is left.
                 let workspace = made.await.map_err(Stopped::when(&[ErrorKind::NotFound]))?;
                 Ok(EffectOutcome::Workspace { workspace })
             }
             EffectKind::PrepareTry { version } => {
-                self.note_copy(TRY.into(), true).await?;
-                let (root, at, version) = (self.places.root.clone(), self.places.worktrees.join(TRY), *version);
-                let (data, known) = (self.places.data.clone(), self.factory.read(undo_start::known).await?);
+                let version = *version;
+                let found = self.places_of_version(version).await.map_err(Stopped::when(&[ErrorKind::NotFound]))?;
+                let (repository, places) = found;
+                let known = self.factory.read(undo_start::known).await?;
                 let prepared = blocking_step(move || {
-                    let commit = versions::commit_of(&root, &versions::version_ref(version))
+                    let Places { root, data, worktrees, .. } = &places;
+                    let at = worktrees.join(names::version_folder(&places));
+                    made::copy_in(data, &at, true, repository.as_deref())?;
+                    let commit = versions::commit_of(root, &names::version_ref(&places, version))
                         .ok_or_else(|| Stopped::because(format!("Version {version} is not kept here")))?;
                     // New files the person made while trying the last one stay, but what they changed
                     // in the project's own files is written over.
-                    let kept = saved::keep(&data, &at, &known, saved::Kind::Task)
+                    let kept = saved::keep(data, &at, &known, saved::Kind::Task)
                         .map_err(Stopped::when(&[ErrorKind::InvalidInput]))?;
-                    git::moved(&root, &at, &commit, false)?;
-                    Ok((git::in_checkout(&at, &git::project_folder(&root)?), kept))
+                    git::moved(root, &at, &commit, false)?;
+                    Ok((git::in_checkout(&at, &git::project_folder(root)?), kept))
                 });
                 let (folder, kept) = prepared.await?;
                 if let (Some(kept), Ok(host)) = (kept, self.host()) {
@@ -1265,9 +1536,9 @@ impl Running {
                 }
                 Ok(EffectOutcome::Prepared { folder: IpcPath(folder) })
             }
-            EffectKind::CleanUp { task, old_saved } => {
+            EffectKind::CleanUp { task, old_saved, by_person } => {
                 let host = self.host()?;
-                let wanted = resources::Wanted { task: *task, old_saved: *old_saved };
+                let wanted = resources::Wanted { task: *task, old_saved: *old_saved, left: *by_person };
                 let receipt =
                     erase(resources::clean_up(&host, &self.factory, &self.places, wanted, &effect.id)).await?;
                 self.sampler.lock().disk_changed();
@@ -1310,7 +1581,7 @@ impl Running {
             Ok(None) => return Stopped::because(error.message),
             Err(_) => return error.into(),
         };
-        let root = self.places.root.clone();
+        let Ok(Places { root, .. }) = self.places_of(task).await else { return error.into() };
         if super::blocking(move || is_gone(&root, &commit)).await.unwrap_or(false) {
             return Stopped::because(commit_gone(candidate));
         }
@@ -1326,7 +1597,7 @@ impl Running {
             .find(|k| k.letter == candidate)
             .ok_or_else(|| Stopped::because(format!("There is no candidate {candidate}")))?;
         let branch = record.workspace.branch.clone().unwrap_or_else(|| k.branch.clone());
-        let (root, commit) = (self.places.root.clone(), k.commit.clone());
+        let (root, commit) = (self.places_in(record.card.repository.as_deref()).await?.root, k.commit.clone());
         if super::blocking(move || is_gone(&root, &commit)).await? {
             return Err(Stopped::because(commit_gone(candidate)));
         }
@@ -1337,10 +1608,14 @@ impl Running {
     /// Every push of the factory asks this first; the commits can't change until it is done. A secret
     /// stays in them until the next hand-over; only a look that failed is worth another try.
     async fn may_leave(&self, effect: &Effect, commit: &str) -> Result<(), Stopped> {
-        let known = self.record_of(effect.task).await?.not_secret;
-        let (branch, by_pull_request) =
-            self.factory.read(|s| (s.delegation.branch.clone(), review::by_pull_request(s))).await?;
-        let (root, commit) = (self.places.root.clone(), commit.to_owned());
+        let record = self.record_of(effect.task).await?;
+        let (known, repository) = (record.not_secret, record.card.repository);
+        let read = |s: &State| {
+            let repository = repository.as_deref();
+            (s.terms(repository).branch, review::by_pull_request(s, repository))
+        };
+        let (branch, by_pull_request) = self.factory.read(read).await?;
+        let (root, commit) = (self.places_in(repository.as_deref()).await?.root, commit.to_owned());
         super::blocking(move || committer::may_leave(&root, &branch, by_pull_request, &commit, &known))
             .await
             .map_err(Stopped::when(&[ErrorKind::InvalidInput]))
@@ -1350,6 +1625,10 @@ impl Running {
     /// opened; then moves its ticket to review.
     async fn open_pull_request(&self, effect: &Effect, candidate: &str) -> Result<EffectOutcome, Stopped> {
         let task = effect.task.ok_or_else(|| IdeError::internal("a pull request without a task"))?;
+        // It may have been handed out before the person set the task aside.
+        if self.is_aside(effect.task).await? {
+            return Ok(EffectOutcome::Done);
+        }
         let (branch, commit) = self.branch_at(effect, candidate).await?;
         // Before anything is said or sent, so a refusal never reads as if something had gone out.
         self.may_leave(effect, &commit).await?;
@@ -1358,8 +1637,9 @@ impl Running {
             .read(|s| {
                 let record = s.tasks.get(&task).cloned();
                 let text = record.as_ref().map(|r| engine::pull_request_text(s, r));
-                let target = match &s.delegation.landing {
-                    LandingMode::PullRequest { target } => target.clone().unwrap_or_default(),
+                let repository = record.as_ref().and_then(|r| r.card.repository.as_deref());
+                let target = match s.terms(repository).landing {
+                    LandingMode::PullRequest { target } => target.unwrap_or_default(),
                     LandingMode::Merge => String::new(),
                 };
                 (record, text, target)
@@ -1368,16 +1648,25 @@ impl Running {
         let (Some(record), Some((title, description))) = (record, text) else {
             return Err(Stopped::because(format!("There is no task #{task}")));
         };
+        let root = self.places_in(record.card.repository.as_deref()).await?.root;
         self.remind_waits_out(task, candidate).await?;
         let host = self.host()?;
-        let root = self.places.root.clone();
+        let (at, home, there) = (host.clone(), self.places.root.clone(), root.clone());
+        super::blocking(move || super::push_check::may_push(&at, &home, &there))
+            .await
+            .map_err(Stopped::when(&[ErrorKind::InvalidInput]))?;
+        // Looking for secrets takes a while.
+        if self.is_aside(effect.task).await? {
+            return Ok(EffectOutcome::Done);
+        }
+        self.may_go_out(effect.task, candidate).await?;
         let ((client, repo), pushed) = {
             let (host, root, branch, commit, cancel) =
                 (host.clone(), root.clone(), branch.clone(), commit.clone(), self.stop.clone());
             blocking_step(move || {
                 // Where `origin` leads is for the person to change.
                 let found = review::ado(&host, &root).map_err(Stopped::when(&[ErrorKind::Unavailable]))?;
-                Ok((found, review::push(&root, &branch, &commit, &cancel)))
+                Ok((found, review::push(&root, &review::remote(&root), &branch, &commit, &cancel)))
             })
             .await?
         };
@@ -1385,21 +1674,42 @@ impl Running {
             self.went_out(format!("{branch} was being pushed when it failed, and it may have arrived")).await?;
             return Err(e.into());
         }
-        let opened = review::open(&client, &repo, &branch, &target, (&title, &description), &self.stop).await;
+        if self.is_aside(effect.task).await? {
+            self.went_out(format!("{branch} was pushed")).await?;
+            return Ok(EffectOutcome::Done);
+        }
+        // One that was abandoned is followed by a new one.
+        let known = record.card.pull_request.as_ref().filter(|p| p.state == PullRequestState::Open).map(|p| p.id);
+        let texts = (title.as_str(), description.as_str());
+        let opened = review::open(&client, &repo, known, &branch, &commit, &target, texts, &self.stop).await;
         if opened.is_err() {
             self.went_out(format!("{branch} was pushed")).await?;
         }
         let pr = match opened {
             Ok(pr) => pr,
+            // Another commit went out as this branch: trying again can't change it.
+            Err(e) if e.kind == ErrorKind::AlreadyExists => return Err(Stopped::because(e.message)),
             // A cut-off attempt may have opened it, and it can't be looked up now.
             Err(e) if effect.interrupted => return Ok(EffectOutcome::Unclear { reason: e.message }),
             Err(e) => return Err(e.into()),
         };
-        let note = review::move_ticket(&host, &root, &record, "review").await;
-        Ok(EffectOutcome::PullRequestOpened {
-            pull_request: review::pull_request(&pr, candidate, &commit, now_ms()),
-            note,
-        })
+        // The tickets are the project's, wherever the work is.
+        let note = review::move_ticket(&host, &self.places.root, &record, "review").await;
+        let repository = record.card.repository.clone();
+        let pull_request = PullRequest { repository, ..review::pull_request(&pr, candidate, &commit, now_ms()) };
+        Ok(EffectOutcome::PullRequestOpened { pull_request, note })
+    }
+
+    /// Whether the person set the task aside: then nothing of it is sent out.
+    async fn is_aside(&self, task: Option<u32>) -> IdeResult<bool> {
+        self.factory.read(|s| task.and_then(|t| s.tasks.get(&t)).is_some_and(TaskRecord::is_aside)).await
+    }
+
+    /// Refuses for good what is not the newest candidate any more, or whose folder is on another branch.
+    async fn may_go_out(&self, task: Option<u32>, candidate: &str) -> Result<(), Stopped> {
+        let task = task.ok_or_else(|| IdeError::internal("a push without a task"))?;
+        let may = self.factory.read(|s| engine::may_go_out(s, task, candidate)).await?;
+        may.map_err(|e| Stopped::because(e.message))
     }
 
     /// Something left this computer without a result that says so, so the start can't be undone.
@@ -1422,13 +1732,14 @@ impl Running {
             if merged && reclaimed { t.workspace.branch.clone().zip(Some(ours)) } else { None }
         });
         let Ok(Some((branch, ours))) = gone.await else { return };
-        let root = self.places.root.clone();
+        let Ok(Places { root, .. }) = self.places_of(task).await else { return };
         let forgotten = super::blocking(move || {
+            let Some(tip) = git::commit_of(&root, &git::branch_ref(&branch))? else { return Ok(()) };
             if has_more(&root, &branch, &ours)? {
                 tracing::info!("factory: {branch} stays: it has commits that nobody handed over");
                 return Ok(());
             }
-            review::forget_branch(&root, &branch)
+            review::forget_branch(&root, &branch, &tip)
         });
         if let Err(e) = forgotten.await {
             tracing::warn!("factory: deleting the branch of #{task}: {}", e.message);
@@ -1441,7 +1752,7 @@ impl Running {
         if !self.factory.read(gone).await.unwrap_or_default() {
             return;
         }
-        let places = self.places.clone();
+        let Ok(places) = self.places_of(task).await else { return };
         if let Err(e) = super::blocking(move || committer::forget(&places, task)).await {
             tracing::warn!("factory: removing what was kept of #{task}: {}", e.message);
         }
@@ -1487,8 +1798,13 @@ impl Running {
             })
             .await?;
         let Some(manifest) = known else { return Ok(()) };
-        let (root, commit) = (self.places.root.clone(), commit.to_owned());
-        super::blocking(move || versions::make(&root, &commit, &manifest)).await.map(drop)
+        let places = match (task, restores) {
+            (Some(task), _) => self.places_of(task).await?,
+            (None, Some(version)) => self.places_of_version(version).await?.1,
+            (None, None) => self.places.clone(),
+        };
+        let commit = commit.to_owned();
+        super::blocking(move || versions::make(&places, &commit, &manifest)).await.map(drop)
     }
 
     // -----------------------------------------------------------------------------------------
@@ -1617,11 +1933,21 @@ impl Running {
             text = format!("{}\n{text}", prompts::tested_before(record, &runs));
         }
         self.say(&agents, member, &session.id, &mark, text).await?;
+        // The task's branch is the one that was made for it; somebody may have another checked out there.
+        let branch = match member.role {
+            Role::Tester => session.branch,
+            _ => {
+                let (data, repository) = (self.places.data.clone(), record.card.repository.clone());
+                let made = move || workspace::branch_of(&data, task, repository.as_deref());
+                let known = record.workspace.branch.clone();
+                known.or(super::blocking(made).await?).or(session.branch)
+            }
+        };
         Ok(EffectOutcome::Started {
             member: name.to_owned(),
             session: session.id,
             worktree: Some(IpcPath(workspace)),
-            branch: session.branch,
+            branch,
         })
     }
 
@@ -1635,13 +1961,13 @@ impl Running {
     ) -> Result<PathBuf, Stopped> {
         let id = record.card.id;
         if member.role == Role::Tester {
-            self.note_copy(check_folder(id), false).await?;
-            let (root, worktrees) = (self.places.root.clone(), self.places.worktrees.clone());
+            self.note_copy(Some(id), |at| names::check_folder(at, id), false).await?;
+            let places = self.places.of_task(state, record)?;
             let candidate = record.candidate().ok_or_else(|| Stopped::because(format!("#{id} has no candidate")))?;
             // Git goes on when this is cut off: whoever waits for the factory to stop waits for that too.
             let alive = self.clone();
-            let (at, commit) = (worktrees.join(check_folder(id)), candidate.commit.clone());
-            let (data, known) = (self.places.data.clone(), undo_start::known(state));
+            let (at, commit) = (places.worktrees.join(names::check_folder(&places, id)), candidate.commit.clone());
+            let (Places { root, data, .. }, known) = (places, undo_start::known(state));
             return blocking_step(move || {
                 let _alive = alive;
                 // A check left it, as far as anybody knows.
@@ -1655,7 +1981,8 @@ impl Running {
             })
             .await;
         }
-        let pull_request = review::by_pull_request(state);
+        let repository = record.card.repository.as_deref();
+        let pull_request = review::by_pull_request(state, repository);
         let wanted = workspace::Wanted {
             task: id,
             path: record.workspace.path.clone().map(|p| p.0),
@@ -1664,10 +1991,15 @@ impl Running {
             patch: record.left_patch.as_ref().map(|file| self.places.data.join(file)),
             ticket: record.ticket.clone().filter(|_| pull_request),
             pull_request,
-            base: state.delegation.branch.clone(),
+            base: state.terms(repository).branch,
+            repository: record.card.repository.clone(),
         };
-        let alive = self.clone();
-        blocking_step(move || workspace::of_task(&alive.places, &wanted)).await
+        let (alive, places) = (self.clone(), self.places.of_task(state, record)?);
+        blocking_step(move || {
+            let _alive = alive;
+            workspace::of_task(&places, &wanted)
+        })
+        .await
     }
 
     /// A session that already has this seat and folder. A Tester goes on with the next candidate in the
@@ -1722,7 +2054,17 @@ impl Running {
                 first.ok_or_else(|| IdeError::unavailable("No agent is installed on this computer"))?
             }
         };
-        let place = workspace.unwrap_or(&self.places.root).to_path_buf();
+        // Who is on no task works in the factory's own project.
+        let repository = seat.task.and_then(|t| state.tasks.get(&t)).and_then(|t| t.card.repository.as_deref());
+        let places = self.places.of(state, repository)?;
+        // What its agent may write goes by these.
+        self.all_places().await;
+        let mut servers = usage::servers_off(state, seat.task);
+        if elsewhere(repository).is_some() {
+            // It searches the factory's own project and would answer about that one.
+            servers.insert(ide_agent::mcp::BUILTIN_MCP_NAME.to_owned(), false);
+        }
+        let place = workspace.unwrap_or(&places.root).to_path_buf();
         let (paths, at, library, role) = (self.paths(), place.clone(), state.skills.clone(), member.role);
         let skilled =
             super::blocking(move || skills::for_session(&paths, &at, dirs::home_dir().as_deref(), &library, role))
@@ -1740,14 +2082,14 @@ impl Running {
         let mut why = IdeError::unavailable("The agent could not be started");
         for (tried, model) in models.into_iter().enumerate() {
             let request = NewAgentTask {
-                project_root: None,
+                project_root: Some(IpcPath(places.root.clone())),
                 prompt: AgentPrompt { text: title.clone(), ..Default::default() },
                 provider: provider.clone(),
                 config: agents.member_choices(&provider, model.as_deref(), member.effort.as_deref()),
                 isolation: if workspace.is_some() { Isolation::Worktree } else { Isolation::Local },
                 base: None,
                 worktree_path: workspace.map(|w| IpcPath(w.to_path_buf())),
-                mcp_overrides: usage::servers_off(state, seat.task),
+                mcp_overrides: servers.clone(),
                 tool_profile: None,
                 skill_overrides: skilled.overrides.clone(),
                 memory_overrides: None,
@@ -1755,6 +2097,7 @@ impl Running {
                 ephemeral: false,
                 prompt_optimization: false,
                 swarm: false,
+                worktrees_dir: Some(IpcPath(places.worktrees.clone())),
             };
             // The Lead's session is about everything, so its name says it all.
             let title = if title == member.label { title.clone() } else { format!("{} · {title}", member.label) };
@@ -1851,7 +2194,7 @@ impl Running {
             let task = agents.task_snapshot(session).ok_or_else(|| IdeError::not_found("The session is gone"))?;
             match task.status {
                 AgentStatus::Failed => {
-                    let why = task.error.unwrap_or_else(|| "it gave no reason".into());
+                    let why = self.error_of(&task).await;
                     return Err(IdeError::unavailable(format!("The agent stopped: {why}")));
                 }
                 // It goes on by itself when the limit ends.
@@ -1921,6 +2264,7 @@ impl Running {
             return Ok(EffectOutcome::Done);
         }
         let mut fresh = false;
+        let opening = if member.role == Role::Architect { Some(self.opening.lock().await) } else { None };
         let session = match self.session_to_wake(&agents, &state, member).await? {
             Some(session) => session,
             // Who builds or tests has a session for a task. Without one it would start in the person's
@@ -1930,33 +2274,17 @@ impl Running {
             }
             None => {
                 fresh = true;
-                // The Lead always answers: without it nobody could give room back or ask for more.
-                let start =
-                    Start { kind: StartKind::Session, task: member.task, member: Some(name.to_owned()), what: None };
-                let there = |s: &State| s.member(name).is_some_and(|m| m.state != MemberState::Gone);
-                let _room = if member.role == Role::Lead {
-                    None
-                } else {
-                    match erase(gate::room(self, start, there, &self.stop)).await? {
-                        Some(room) => Some(room),
-                        None => return Ok(EffectOutcome::Done),
-                    }
-                };
-                let seat = AgentTaskFactory {
-                    project: self.key.clone(),
-                    member: name.to_owned(),
-                    role: role_id(member.role).into(),
-                    task: None,
-                    candidate: None,
-                    rules: Some(prompts::rules(&state, member)),
-                };
-                self.open_session(&agents, &state, member, seat, None, member.label.clone()).await?.id
+                match erase(self.fresh_session(&agents, &state, member, &self.stop)).await? {
+                    Some(session) => session,
+                    None => return Ok(EffectOutcome::Done),
+                }
             }
         };
         if fresh {
             self.leave_others(&agents, name, &session);
         }
         self.sit(name, &session);
+        drop(opening);
         if lead && open.iter().any(|id| engine::is_persons(&state, id)) {
             self.person_first(&agents, &session).await?;
         }
@@ -2021,6 +2349,117 @@ impl Running {
             }
         }
         Ok(EffectOutcome::Done)
+    }
+
+    /// A new session for `member` outside its task. `None`: it left while it waited for room.
+    async fn fresh_session(
+        self: &Arc<Self>,
+        agents: &Arc<AgentManager>,
+        state: &State,
+        member: &Member,
+        cancel: &CancellationToken,
+    ) -> IdeResult<Option<String>> {
+        let name = &member.name;
+        // The Lead always answers: without it nobody could give room back or ask for more.
+        let start = Start { kind: StartKind::Session, task: member.task, member: Some(name.clone()), what: None };
+        let there = |s: &State| s.member(name).is_some_and(|m| m.state != MemberState::Gone);
+        let _room = if member.role == Role::Lead {
+            None
+        } else {
+            match erase(gate::room(self, start, there, cancel)).await? {
+                Some(room) => Some(room),
+                None => return Ok(None),
+            }
+        };
+        let seat = AgentTaskFactory {
+            project: self.key.clone(),
+            member: name.clone(),
+            role: role_id(member.role).into(),
+            task: None,
+            candidate: None,
+            rules: Some(prompts::rules(state, member)),
+        };
+        Ok(Some(self.open_session(agents, state, member, seat, None, member.label.clone()).await?.id))
+    }
+
+    /// An Architect to ask something outside a task. `None`: the team has none that is free now, or
+    /// nobody may work.
+    pub(super) async fn architect(self: &Arc<Self>, cancel: &CancellationToken) -> IdeResult<Option<AtHand>> {
+        if !self.may_work() {
+            return Ok(None);
+        }
+        let alone = tokio::select! {
+            alone = self.asking.clone().lock_owned() => alone,
+            _ = cancel.cancelled() => return Err(IdeError::cancelled()),
+        };
+        let opening = tokio::select! {
+            opening = self.opening.lock() => opening,
+            _ = cancel.cancelled() => return Err(IdeError::cancelled()),
+        };
+        let state = self.factory.read(State::clone).await?;
+        let is_free = |m: &&Member| {
+            m.role == Role::Architect
+                && m.state != MemberState::Gone
+                && m.task.is_none()
+                && !engine::held(&state, &m.name)
+        };
+        let Some(member) = state.members.iter().find(is_free).filter(|_| !state.paused).cloned() else {
+            return Ok(None);
+        };
+        let agents = self.agents()?;
+        let session = match self.session_to_wake(&agents, &state, &member).await? {
+            Some(session) => session,
+            None => {
+                let made = erase(self.fresh_session(&agents, &state, &member, cancel)).await?;
+                let Some(session) = made else { return Ok(None) };
+                self.leave_others(&agents, &member.name, &session);
+                session
+            }
+        };
+        self.sit(&member.name, &session);
+        drop(opening);
+        Ok(Some(AtHand { agents, member, session, _alone: alone }))
+    }
+
+    /// Asks it. Returns when its agent has begun, or the message waits behind another turn.
+    pub(super) async fn put_to(&self, at: &AtHand, mark: &str, text: String) -> IdeResult<()> {
+        self.say(&at.agents, &at.member, &at.session, mark, text).await
+    }
+
+    /// Where the turn is that the message `mark` began.
+    pub(super) fn turn_of(&self, at: &AtHand, mark: &str) -> IdeResult<reading::architect::Turn> {
+        use reading::architect::Turn;
+        let task = at.agents.task_snapshot(&at.session).ok_or_else(|| IdeError::not_found("The session is gone"))?;
+        match task.status {
+            AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput => Ok(Turn::Open),
+            AgentStatus::Ready => {
+                let reached = at.agents.message_reached(&at.session, &prompts::marker(mark))?;
+                Ok(if reached == Some(true) { Turn::Ended } else { Turn::Open })
+            }
+            AgentStatus::Limited => Err(IdeError::unavailable(limit_reached(&task.provider))),
+            AgentStatus::Failed | AgentStatus::Archived => Err(IdeError::unavailable("The agent stopped")),
+        }
+    }
+
+    /// Nobody waits for the answer any more: a message that was not begun on is taken out, and a turn
+    /// that began on it is stopped.
+    pub(super) async fn take_back(&self, at: &AtHand, mark: &str) {
+        let marker = prompts::marker(mark);
+        let Some(task) = at.agents.task_snapshot(&at.session) else { return };
+        if let Some(queued) = task.queue.iter().find(|q| q.prompt.text.contains(&marker)) {
+            if let Err(e) = at.agents.unqueue(&at.session, &queued.id) {
+                tracing::debug!("factory: taking a question back: {}", e.message);
+            }
+            return;
+        }
+        let works = !matches!(task.status, AgentStatus::Ready | AgentStatus::Failed | AgentStatus::Archived);
+        if !works || at.agents.message_reached(&at.session, &marker).ok().flatten().is_none() {
+            return;
+        }
+        if let Some(seat) = self.seats.lock().get_mut(&at.member.name) {
+            seat.stopping = true;
+        }
+        let _ = at.agents.cancel(&at.session, None);
     }
 
     /// Whoever wrote to the Lead hears at once that it can't answer now, and why.
@@ -2099,6 +2538,8 @@ impl Running {
         if !busy() || waited && !whole {
             return Ok(EffectOutcome::Done);
         }
+        // The marks are looked for in the text.
+        agents.wait_to_show(&session).await;
         let last = agents.read_entries(&session, None, |entries| {
             entries.iter().rev().find_map(|e| match e {
                 AgentEntry::User { text, .. } => Some(text.clone()),
@@ -2282,9 +2723,11 @@ impl Running {
             // One that came back is tested again there, in the same conversation.
             && self.factory.read(|s| s.tasks.get(&task).is_none_or(|t| !engine::comes_again(t))).await?
         {
-            let (root, at) = (self.places.root.clone(), self.places.worktrees.join(check_folder(task)));
-            let (data, known) = (self.places.data.clone(), self.factory.read(undo_start::known).await?);
+            let (places, known) = (self.places_of(task).await, self.factory.read(undo_start::known).await?);
             let gone = super::blocking(move || {
+                let places = places?;
+                let at = places.worktrees.join(names::check_folder(&places, task));
+                let Places { root, data, .. } = places;
                 if let Some(kept) = saved::keep(&data, &at, &known, saved::Kind::Check)? {
                     tracing::info!("factory: {}", kept.said());
                 }
@@ -2509,10 +2952,17 @@ impl Running {
         }
     }
 
-    /// Notes a copy in the folder of the worktrees that is about to be made, unless it is there.
-    async fn note_copy(&self, folder: String, persons: bool) -> IdeResult<()> {
-        let (data, at) = (self.places.data.clone(), self.places.worktrees.join(folder));
-        super::blocking(move || made::copy(&data, &at, persons)).await
+    /// Notes a copy in the folder of the worktrees of the task's repository that is about to be made,
+    /// unless it is there.
+    async fn note_copy(
+        &self,
+        task: Option<u32>,
+        folder: impl FnOnce(&Places) -> String + Send,
+        persons: bool,
+    ) -> IdeResult<()> {
+        let (repository, places) = self.with_repository(task).await?;
+        let at = places.worktrees.join(folder(&places));
+        super::blocking(move || made::copy_in(&places.data, &at, persons, repository.as_deref())).await
     }
 
     fn commits_lock(&self, task: u32) -> Arc<tokio::sync::Mutex<()>> {
@@ -2710,9 +3160,13 @@ impl Running {
     /// Follows the plan and the calls of a session: its steps, and that it is alive.
     async fn session_did(self: &Arc<Self>, session: &str, entry: AgentEntry) -> IdeResult<()> {
         let Some(name) = self.name_of(session) else { return Ok(()) };
+        // Its texts come later. Until then a card only shows that the member is alive.
+        let is_withheld = entry.is_withheld();
         match entry {
+            AgentEntry::Plan { .. } if is_withheld => Ok(()),
             AgentEntry::Plan { items, .. } => {
-                let Some(now) = items.iter().find(|i| i.status == "in_progress").map(|i| i.content.clone()) else {
+                let Some(now) = items.iter().find(|i| i.status == "in_progress").map(|i| secrets::mask(&i.content))
+                else {
                     return Ok(());
                 };
                 {
@@ -2738,16 +3192,21 @@ impl Running {
                     })
                     .await
             }
-            AgentEntry::Tool { title, .. } => {
+            entry @ AgentEntry::Tool { .. } => {
+                // Made before the lock is taken.
+                let title = super::steps::words::activity(&entry).filter(|_| !is_withheld).unwrap_or_default();
                 {
                     let mut seats = self.seats.lock();
                     let Some(seat) = seats.get_mut(&name) else { return Ok(()) };
-                    if seat.renewed.is_some_and(|at| at.elapsed() < Duration::from_secs(20)) {
+                    // The same call with its texts is not kept waiting by the one without.
+                    let was_withheld = std::mem::replace(&mut seat.is_withheld, is_withheld);
+                    if seat.renewed.is_some_and(|at| at.elapsed() < Duration::from_secs(20))
+                        && (is_withheld || !was_withheld)
+                    {
                         return Ok(());
                     }
                     seat.renewed = Some(Instant::now());
                 }
-                let title: String = title.lines().next().unwrap_or_default().chars().take(80).collect();
                 self.factory
                     .record(|c| {
                         engine::renew(c, &name, (!title.is_empty()).then_some(title));
@@ -2883,9 +3342,31 @@ impl Running {
         self.factory.act(actor, FactoryRequest { id, action }).await.map(drop)
     }
 
+    /// What an agent stopped with, as people may read it: this goes on the board.
+    async fn error_of(&self, task: &AgentTask) -> String {
+        let Some(mut why) = task.error.clone() else { return "it gave no reason".into() };
+        if task.factory.is_some() {
+            // It stays on the board, so it is not written before the values to hide are known.
+            let unknown = || "its reason is hidden, because its secret files could not be read in time".to_owned();
+            let Ok(agents) = self.agents_now() else { return unknown() };
+            if !agents.wait_to_show(&task.id).await {
+                return unknown();
+            }
+            if why == ide_agent::WITHHELD {
+                let Some(told) = agents.task_snapshot(&task.id).and_then(|t| t.error) else { return unknown() };
+                why = told;
+            }
+        }
+        let shown = match task.factory.as_deref() {
+            Some(seat) => self.steps.hide(seat, &why),
+            None => secrets::hide(&why, &secrets::Hidden::default()),
+        };
+        shown.unwrap_or(why)
+    }
+
     /// The agent itself failed: it goes on after a wait that grows with every failure in a row.
     async fn session_failed(self: &Arc<Self>, name: &str, task: &AgentTask) -> IdeResult<()> {
-        let why = task.error.clone().unwrap_or_else(|| "it gave no reason".into());
+        let why = self.error_of(task).await;
         let ran = task.model.as_deref();
         if self.factory.read(|s| engine::refused_in(s, name, ran, &why).is_some()).await? {
             let known = self.seats.lock().get(name).is_none_or(|s| s.asked || s.heard_failing);
@@ -3091,13 +3572,7 @@ impl Running {
             seats.iter().filter(|(_, seat)| runs(seat)).map(|(name, _)| name.clone()).collect();
         let idle: BTreeSet<String> = seats.keys().filter(|name| !busy.contains(*name)).cloned().collect();
         let now = now_ms();
-        let called = self.factory.read(|s| {
-            self.gate.with(|line| {
-                line.tidy(&idle, now);
-                let went = line.let_in(s, now);
-                (line.to_call(s, &idle, now), went)
-            })
-        });
+        let called = self.factory.read(|s| self.gate.tend(s, &busy, &idle, now));
         let called = called.await.unwrap_or_default();
         for name in &called {
             let Some(seat) = seats.get(name) else { continue };
@@ -3210,10 +3685,48 @@ impl Running {
         }
     }
 
+    /// Which branch is checked out in the workspace of each open task, when it is not the task's own.
+    async fn note_branches(&self, state: &State) -> IdeResult<()> {
+        let open = state.tasks.values().filter(|t| {
+            t.card.state != TaskState::Done && t.workspace.state == WorkspaceState::Ready && !t.is_review()
+        });
+        let of = |t: &TaskRecord| Some((t.card.id, t.workspace.path.clone()?.0, t.workspace.branch.clone()?));
+        let all: Vec<_> = open.filter_map(of).collect();
+        let now = super::blocking(move || {
+            let on = |(id, at, own): (u32, PathBuf, String)| {
+                // One that can't be read says nothing new. On no branch is not another one.
+                let there = git::text(&at, &["branch", "--show-current"]).ok()?;
+                Some((id, own.clone(), Some(there.trim().to_owned()).filter(|b| !b.is_empty() && *b != own)))
+            };
+            Ok(all.into_iter().filter_map(on).collect::<Vec<_>>())
+        })
+        .await?;
+        let is_new =
+            |(id, _, on): &(u32, String, Option<String>)| state.tasks.get(id).is_some_and(|t| t.workspace.on != *on);
+        let news: Vec<_> = now.into_iter().filter(is_new).collect();
+        if news.is_empty() {
+            return Ok(());
+        }
+        self.factory
+            .record(|c| {
+                for (id, own, on) in news {
+                    // The person may have answered which one is right meanwhile.
+                    if c.state.tasks.get(&id).is_some_and(|t| t.workspace.branch.as_ref() == Some(&own)) {
+                        engine::checked_out(c, id, on.as_deref().unwrap_or(&own));
+                    }
+                }
+                Ok(())
+            })
+            .await
+    }
+
     /// What the person changed by hand in the project's own checkout, and in the workspaces where
     /// no agent is writing now. Where nobody can tell whose a change is, nothing is said.
     pub(super) async fn look_for_edits(&self) -> IdeResult<()> {
         let state = self.factory.read(State::clone).await?;
+        if let Err(e) = self.note_branches(&state).await {
+            tracing::warn!("factory: looking at the branches of the workspaces: {}", e.message);
+        }
         let root = self.places.root.clone();
         let before = state.edits.clone();
         let mut checkouts = vec![versions::Checkout { path: root, task: None, by_agents: BTreeSet::new() }];
@@ -3295,13 +3808,12 @@ fn role_id(role: Role) -> &'static str {
     }
 }
 
-pub(super) fn check_folder(task: u32) -> String {
-    format!("check-{task}")
-}
-
-/// As [`landing`] names the copy it merges in.
-fn landing_folder(task: u32) -> String {
-    format!("land-{task}")
+/// The pull requests of one repository.
+struct Reviews {
+    client: ide_azure_devops::AdoClient,
+    repo: ide_azure_devops::AdoRepoRef,
+    root: PathBuf,
+    remote: String,
 }
 
 /// Whether the repository answers and does not have `commit`.
@@ -3363,6 +3875,31 @@ fn has_more(root: &Path, branch: &str, handed_over: &[String]) -> IdeResult<bool
     Ok(!git::text(root, &args)?.is_empty())
 }
 
+/// Checks `branch` out again in the folder at `at`, when everything there is in a commit of a branch.
+/// Never in the checkout of `root`, which is the person's.
+fn switch_back(root: &Path, at: &Path, branch: &str) -> Result<(), Stopped> {
+    if !at.is_dir() {
+        return Err(Stopped::because("The folder of this task is not there"));
+    }
+    let top = git::top(at)?;
+    if versions::same(&top, &git::top(root)?) {
+        return Err(Stopped::because("The task has no folder of its own"));
+    }
+    let on = git::run(&top, &["symbolic-ref", "-q", "--short", "HEAD"])?;
+    if on.ok && on.stdout.trim() == branch {
+        return Ok(());
+    }
+    if !on.ok && !saved::is_on_a_ref(&top, &git::head(&top)?, &[])? {
+        return Err(Stopped::because("The folder has a commit that is on no branch"));
+    }
+    let open = git::uncommitted(&top, "")?;
+    if let Some(first) = open.first() {
+        return Err(Stopped::because(format!("The folder has changes that are in no commit: {first}")));
+    }
+    git::text(&top, &["switch", "--quiet", "--no-guess", "--no-overwrite-ignore", branch])?;
+    Ok(())
+}
+
 /// Effects of one lane happen one after another, in the order they were made.
 fn lane_of(effect: &Effect) -> String {
     match &effect.kind {
@@ -3377,7 +3914,9 @@ fn lane_of(effect: &Effect) -> String {
         // The branch moves for one at a time.
         EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. } => "branch".into(),
         EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } | EffectKind::SendReview => "review".into(),
-        EffectKind::Recommit { .. } => format!("commits {}", effect.task.unwrap_or_default()),
+        EffectKind::Recommit { .. } | EffectKind::SwitchBranch { .. } => {
+            format!("commits {}", effect.task.unwrap_or_default())
+        }
         EffectKind::DescribePullRequest { .. } => "describe".into(),
         EffectKind::FindTicket { .. } => "tickets".into(),
         EffectKind::RecreateWorkspace
@@ -3385,6 +3924,13 @@ fn lane_of(effect: &Effect) -> String {
         | EffectKind::PrepareTry { .. }
         | EffectKind::PrepareReview { .. }
         | EffectKind::DropReview => "folders".into(),
+        // A clone takes long, and nothing else waits for it.
+        EffectKind::PrepareRepository { repository } => format!("repository {repository}"),
+        EffectKind::ReadRepository { repository } => format!("reading {repository}"),
+        // It waits for the Architect, and no other ticket has to wait for it.
+        EffectKind::WriteBrief => format!("brief {}", effect.task.unwrap_or_default()),
+        // One after the other, so that none is deleted before it is made.
+        EffectKind::MakeSubTask | EffectKind::DropSubTask { .. } => "sub-tasks".into(),
         EffectKind::PauseAll | EffectKind::ResumeAll => "pause".into(),
         EffectKind::Notify { .. } => "notify".into(),
         EffectKind::RefreshSources | EffectKind::ResolveSkills => "read".into(),
@@ -3392,7 +3938,7 @@ fn lane_of(effect: &Effect) -> String {
 }
 
 /// A message of the Committer that asks nobody for anything.
-fn committers_word(state: &State, task: u32, text: &str, at_ms: f64) -> Message {
+pub(super) fn committers_word(state: &State, task: u32, text: &str, at_ms: f64) -> Message {
     let record = state.tasks.get(&task);
     Message {
         id: uuid::Uuid::new_v4().simple().to_string(),
@@ -3572,8 +4118,12 @@ mod tests {
             let base = p.dir.path().join("host");
             std::fs::create_dir_all(&base).unwrap();
             let host = Host::new(crate::HostConfig { sink_for, ..crate::HostConfig::for_test(&base) }).shared();
-            let places =
-                Places { root: p.root.clone(), data: p.dir.path().join("data"), worktrees: p.worktrees.clone() };
+            let places = Places {
+                root: p.root.clone(),
+                data: p.dir.path().join("data"),
+                worktrees: p.worktrees.clone(),
+                tag: String::new(),
+            };
             let paths = FactoryPaths { root: places.root.clone(), data: places.data.clone() };
             let factory = Factory::activate(paths, super::super::on_word::tests::setup()).await.unwrap();
             let builder = factory
@@ -4206,7 +4756,7 @@ mod tests {
         assert!(why.for_good && why.message.contains("already has everything"), "{why:?}");
 
         // The copy it is merged in has a commit that somebody made there.
-        let copy = shop.p.worktrees.join(landing_folder(1));
+        let copy = shop.p.worktrees.join("land-1");
         git::detached(root, &copy, &git::head(root).unwrap()).unwrap();
         std::fs::write(copy.join("own.txt"), "mine\n").unwrap();
         commit(&copy, "My own fix");
@@ -4231,7 +4781,7 @@ mod tests {
             std::fs::File::options().write(true).open(folder.join(file)).unwrap().set_modified(long_ago).unwrap();
         }
         for (old_saved, stays) in [(false, true), (true, false)] {
-            let effect = Shop::effect(EffectKind::CleanUp { task: None, old_saved }, 1, false);
+            let effect = Shop::effect(EffectKind::CleanUp { task: None, old_saved, by_person: true }, 1, false);
             let outcome = erase(shop.running.perform(&effect)).await.unwrap();
             assert!(matches!(outcome, EffectOutcome::Cleaned { .. }), "{outcome:?}");
             assert_eq!(folder.join("files/a.txt").exists(), stays, "chosen: {old_saved}");
@@ -4262,7 +4812,24 @@ mod tests {
         std::fs::write(root.join("a.txt"), "two\n").unwrap();
         let second = commit(root, "Refuse late orders");
         for (n, at) in [(1, &first), (2, &second)] {
-            git_in(root, &["update-ref", &versions::version_ref(n), at]);
+            git_in(root, &["update-ref", &names::version_ref(&shop.running.places, n), at]);
+            let version = ide_factory::Version {
+                number: n,
+                task: Some(1),
+                title: format!("Version {n}"),
+                commit: at.clone(),
+                at_ms: 1.0,
+                current: false,
+                playable: false,
+                restores: None,
+                needed_by: vec![],
+                repository: None,
+            };
+            let made = shop.running.factory.record(move |c| {
+                c.state.versions.push(version);
+                Ok(())
+            });
+            made.await.unwrap();
         }
         let ready = async |version| {
             let effect = Shop::effect(EffectKind::PrepareTry { version }, 1, false);
@@ -4275,9 +4842,1017 @@ mod tests {
         std::fs::write(at.join("a.txt"), "mine\n").unwrap();
         ready(2).await;
         assert_eq!(std::fs::read_to_string(at.join("a.txt")).unwrap(), "two\n");
-        let kept = shop.running.places.data.join(saved::FOLDER).join(TRY);
+        let kept = shop.running.places.data.join(saved::FOLDER).join(names::TRY);
         assert_eq!(std::fs::read_to_string(kept.join("files/a.txt")).unwrap(), "mine\n");
         assert!(kept.join("changes.patch").exists());
         assert_eq!(saved::Kind::of(&kept), Some(saved::Kind::Task), "no cleanup takes it by itself");
+    }
+
+    use super::super::resources::tests::{called, whole, works_in};
+    use super::super::versions::tests::{Project, commit, git_in};
+
+    fn passed(commit: String, branch: &str) -> ide_factory::Candidate {
+        ide_factory::Candidate {
+            letter: "A".into(),
+            round: 1,
+            commit,
+            base: "main".into(),
+            branch: branch.into(),
+            by: "Builder".into(),
+            at_ms: 1.0,
+            files: 1,
+            added: 1,
+            removed: 0,
+            state: ide_factory::CandidateState::Passed,
+            note: None,
+        }
+    }
+
+    impl Shop {
+        /// Task 1 is in `payments`, with a workspace, a candidate and a remote there; task 2 stays home.
+        async fn elsewhere(&self) -> (Project, PathBuf, String) {
+            let there = called("payments");
+            let remote = there.dir.path().join("payments.git");
+            git_in(&there.root, &["init", "-q", "--bare", remote.to_str().unwrap()]);
+            git_in(&there.root, &["remote", "add", "origin", remote.to_str().unwrap()]);
+            git_in(&there.root, &["push", "-q", "origin", "main"]);
+            self._host.trust.decide(&there.root, true, false).unwrap();
+            let root = there.root.clone();
+            let moved = self.running.factory.record(move |c| {
+                works_in(c.state, "payments", &root);
+                c.state.tasks.get_mut(&1).unwrap().card.repository = Some("payments".into());
+                Ok(())
+            });
+            moved.await.unwrap();
+            let at = self.work_in(1, Role::Builder).await;
+            std::fs::write(at.join("late.txt"), "no\n").unwrap();
+            let tip = commit(&at, "Refuse late orders");
+            let (candidate, path) = (passed(tip.clone(), "factory/shop-1"), at.clone());
+            let handed = self.running.factory.record(move |c| {
+                let task = c.state.tasks.get_mut(&1).unwrap();
+                task.candidates = vec![candidate];
+                task.workspace.path = Some(IpcPath(path));
+                task.workspace.branch = Some("factory/shop-1".into());
+                task.workspace.state = WorkspaceState::Ready;
+                Ok(())
+            });
+            handed.await.unwrap();
+            (there, at, tip)
+        }
+
+        async fn work_in(&self, task: u32, role: Role) -> PathBuf {
+            let state = self.running.factory.read(State::clone).await.unwrap();
+            let member = state.members.iter().find(|m| m.role == role).unwrap();
+            self.running.workspace(&state, member, &state.tasks[&task]).await.unwrap()
+        }
+
+        async fn perform(&self, kind: EffectKind) -> EffectOutcome {
+            erase(self.running.perform(&Self::effect(kind, 1, false))).await.unwrap()
+        }
+
+        async fn set_aside(&self) {
+            let action = FactoryAction::SetAside { task: 1, reason: String::new() };
+            self.running.act(Actor::Person, action).await.unwrap();
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn each_task_has_the_places_of_its_repository() {
+        let shop = Shop::new().await;
+        let (there, at, _) = shop.elsewhere().await;
+        let running = &shop.running;
+        assert_eq!(at, there.worktrees.join("factory-shop-1"));
+        assert_eq!(running.places_of(1).await.unwrap().root, there.root);
+        assert_eq!(running.places_of(2).await.unwrap().root, shop.p.root);
+        for own in [None, Some("home")] {
+            assert_eq!(running.places_in(own).await.unwrap().root, shop.p.root);
+        }
+        let all: Vec<_> = running.all_places().await.into_iter().map(|(id, at)| (id, at.root)).collect();
+        assert_eq!(all, [(None, shop.p.root.clone()), (Some("payments".into()), there.root.clone())]);
+        // Never the project itself instead.
+        assert_eq!(running.places_in(Some("notify")).await.unwrap_err().kind, ErrorKind::NotFound);
+        assert_eq!(running.places_of(9).await.unwrap_err().kind, ErrorKind::NotFound);
+        std::fs::rename(&there.root, there.root.with_file_name("moved")).unwrap();
+        assert_eq!(running.places_of(1).await.unwrap_err().kind, ErrorKind::Unavailable);
+        assert_eq!(running.all_places().await.len(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_commands_of_a_task_elsewhere_are_the_agreed_ones() {
+        let shop = Shop::new().await;
+        let (_there, ..) = shop.elsewhere().await;
+        let agreed = shop.running.factory.record(|c| {
+            let terms = &mut c.state.repositories[0].terms;
+            (terms.build, terms.tests) = (Some("make".into()), Some("make check".into()));
+            Ok(())
+        });
+        agreed.await.unwrap();
+        let there = shop.running.commands_of(1).await.unwrap();
+        assert_eq!((there.build.as_deref(), there.tests.as_deref()), (Some("make"), Some("make check")));
+        let home = shop.running.commands_of(2).await.unwrap();
+        assert_ne!(home.tests.as_deref(), Some("make check"));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_steps_of_a_task_elsewhere_leave_the_project_as_it_is() {
+        let shop = Shop::new().await;
+        let before = whole(&shop.p);
+        let (there, at, tip) = shop.elsewhere().await;
+        assert_eq!(whole(&shop.p), before, "making the workspace");
+        let remote = there.dir.path().join("payments.git");
+
+        let copy = shop.work_in(1, Role::Tester).await;
+        assert_eq!(copy, there.worktrees.join("check-shop-1"));
+        assert_eq!(git_in(&copy, &["rev-parse", "HEAD"]), tip);
+        assert_eq!(whole(&shop.p), before, "the Tester's copy");
+
+        let letter = || "A".to_owned();
+        let described = shop.perform(EffectKind::DescribePullRequest { candidate: letter() }).await;
+        assert!(matches!(&described, EffectOutcome::Described { diff } if diff.contains("late.txt")), "{described:?}");
+        let pushed = shop.perform(EffectKind::PushUpdate { candidate: letter() }).await;
+        assert_eq!(pushed, EffectOutcome::Pushed { commit: tip.clone() });
+        assert_eq!(git_in(&remote, &["rev-parse", "refs/heads/factory/shop-1"]), tip);
+        assert_eq!(whole(&shop.p), before, "describing and pushing");
+
+        // Its folder is gone and made again, there.
+        git_in(&there.root, &["worktree", "remove", at.to_str().unwrap()]);
+        let again = shop.perform(EffectKind::RecreateWorkspace).await;
+        let EffectOutcome::Workspace { workspace } = again else { panic!("{again:?}") };
+        assert!(workspace.path.unwrap().0.starts_with(&there.worktrees));
+        assert_eq!(whole(&shop.p), before, "making the workspace again");
+
+        // What the factory made there is on record with its repository.
+        let noted = made::read(&shop.running.places.data).unwrap();
+        assert!(noted.copies.iter().all(|c| c.repository.as_deref() == Some("payments")), "{:?}", noted.copies);
+        assert!(noted.branches.iter().all(|b| b.repository.as_deref() == Some("payments")), "{:?}", noted.branches);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_merge_that_fails_elsewhere_leaves_the_project_as_it_is() {
+        let shop = Shop::new().await;
+        let (_there, ..) = shop.elsewhere().await;
+        let before = whole(&shop.p);
+        let gone = shop.running.factory.record(|c| {
+            c.state.tasks.get_mut(&1).unwrap().candidates[0].commit = "0".repeat(40);
+            Ok(())
+        });
+        gone.await.unwrap();
+        let integrate = Shop::effect(EffectKind::Integrate { candidate: "A".into() }, 1, false);
+        let why = erase(shop.running.perform(&integrate)).await.unwrap_err();
+        assert_eq!(why, Stopped::because("The commit of candidate A is gone"));
+        assert_eq!(whole(&shop.p), before);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_task_that_is_set_aside_sends_nothing_out() {
+        let shop = Shop::new().await;
+        let (there, ..) = shop.elsewhere().await;
+        let remote = there.dir.path().join("payments.git");
+        let sent = || git_in(&remote, &["for-each-ref", "--format=%(refname) %(objectname)"]);
+        let before = sent();
+        shop.set_aside().await;
+        // Both were handed out before that.
+        for kind in
+            [EffectKind::PushUpdate { candidate: "A".into() }, EffectKind::OpenPullRequest { candidate: "A".into() }]
+        {
+            assert_eq!(shop.perform(kind.clone()).await, EffectOutcome::Done, "{kind:?}");
+            assert_eq!(sent(), before, "{kind:?} sent something");
+        }
+        let outward = shop.running.factory.read(|s| s.outward.clone()).await.unwrap();
+        assert_eq!(outward, None);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn another_branch_in_a_workspace_is_noted_and_the_tasks_own_stays() {
+        let shop = Shop::new().await;
+        let (_there, at, _) = shop.elsewhere().await;
+        let of = async || shop.running.factory.read(|s| s.tasks[&1].workspace.clone()).await.unwrap();
+        git_in(&at, &["checkout", "-q", "-b", "try-something"]);
+        shop.running.look_for_edits().await.unwrap();
+        let now = of().await;
+        assert_eq!((now.branch.as_deref(), now.on.as_deref()), (Some("factory/shop-1"), Some("try-something")));
+        git_in(&at, &["checkout", "-q", "factory/shop-1"]);
+        shop.running.look_for_edits().await.unwrap();
+        assert_eq!(of().await.on, None);
+
+        // The person was asked which one is right, and switched back by hand.
+        git_in(&at, &["checkout", "-q", "try-something"]);
+        let asked = shop.running.factory.record(|c| Ok(engine::ask_which_branch(c, 1, "try-something")));
+        assert!(asked.await.unwrap());
+        let waiting =
+            async || shop.running.factory.read(|s| s.waiting().filter(|d| d.id.starts_with("branch-")).count()).await;
+        assert_eq!(waiting().await.unwrap(), 1);
+        git_in(&at, &["checkout", "-q", "factory/shop-1"]);
+        shop.running.look_for_edits().await.unwrap();
+        assert_eq!((of().await.on, waiting().await.unwrap()), (None, 0));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_candidate_that_is_not_the_newest_or_not_on_its_branch_is_not_pushed() {
+        let shop = Shop::new().await;
+        let (there, _, tip) = shop.elsewhere().await;
+        let remote = there.dir.path().join("payments.git");
+        let sent = || git_in(&remote, &["for-each-ref", "--format=%(refname) %(objectname)"]);
+        let before = sent();
+        let push = Shop::effect(EffectKind::PushUpdate { candidate: "A".into() }, 1, false);
+        let refused = async || erase(shop.running.perform(&push)).await.unwrap_err();
+        let on = |branch: Option<&str>| {
+            let branch = branch.map(str::to_owned);
+            shop.running.factory.record(move |c| {
+                c.state.tasks.get_mut(&1).unwrap().workspace.on = branch;
+                Ok(())
+            })
+        };
+        on(Some("try-something")).await.unwrap();
+        let why = refused().await;
+        assert!(why.for_good && why.message.contains("is on another branch"), "{why:?}");
+        on(None).await.unwrap();
+
+        let newer = shop.running.factory.record(move |c| {
+            let newer = ide_factory::Candidate { letter: "B".into(), round: 2, ..passed(tip, "factory/shop-1") };
+            c.state.tasks.get_mut(&1).unwrap().candidates.push(newer);
+            Ok(())
+        });
+        newer.await.unwrap();
+        let why = refused().await;
+        assert!(why.for_good && why.message.contains("not the newest one"), "{why:?}");
+        assert_eq!(sent(), before);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn pushing_is_closed_in_every_repository() {
+        let shop = Shop::new().await;
+        let (there, ..) = shop.elsewhere().await;
+        let own = shop.p.dir.path().join("own.git");
+        git_in(&shop.p.root, &["init", "-q", "--bare", own.to_str().unwrap()]);
+        git_in(&shop.p.root, &["remote", "add", "origin", own.to_str().unwrap()]);
+        shop.running.all_places().await;
+        for root in [&shop.p.root, &there.root] {
+            let mut push = std::process::Command::new("git");
+            push.args(["push", "origin", "HEAD:refs/heads/by-hand"]).current_dir(root).envs(shop.running.build_env());
+            let out = push.output().unwrap();
+            let said = String::from_utf8_lossy(&out.stderr);
+            assert!(!out.status.success() && said.contains("openidea-factory-no-push"), "{said}");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_version_of_another_repository_is_tried_and_gone_back_to_there() {
+        let shop = Shop::new().await;
+        let (there, ..) = shop.elsewhere().await;
+        let before = whole(&shop.p);
+        let places = shop.running.places_of(1).await.unwrap();
+        let first = git_in(&there.root, &["rev-parse", "HEAD"]);
+        git_in(&there.root, &["update-ref", &names::version_ref(&places, 1), &first]);
+        std::fs::write(there.root.join("b.txt"), "two\n").unwrap();
+        commit(&there.root, "Refund twice");
+        let version = ide_factory::Version {
+            number: 1,
+            task: Some(1),
+            title: "Refund once".into(),
+            commit: first,
+            at_ms: 1.0,
+            current: false,
+            playable: false,
+            restores: None,
+            needed_by: vec![],
+            repository: Some("payments".into()),
+        };
+        let made = shop.running.factory.record(move |c| {
+            c.state.versions.push(version);
+            Ok(())
+        });
+        made.await.unwrap();
+
+        let tried = shop.perform(EffectKind::PrepareTry { version: 1 }).await;
+        let EffectOutcome::Prepared { folder } = tried else { panic!("{tried:?}") };
+        assert_eq!(folder.0, there.worktrees.join("try-shop"));
+        assert!(!folder.0.join("b.txt").exists());
+        assert_eq!(whole(&shop.p), before, "trying it");
+
+        let back = shop.perform(EffectKind::RestoreVersion { version: 1 }).await;
+        let EffectOutcome::Restored { commit } = back else { panic!("{back:?}") };
+        assert_eq!(git_in(&there.root, &["rev-parse", "main"]), commit);
+        assert_eq!(whole(&shop.p), before, "going back");
+    }
+
+    /// The review card of pull request 7 in `payments`, read at `commit`, on its way out with one comment.
+    #[cfg(all(unix, debug_assertions))]
+    async fn review_of_7(shop: &Shop, commit: &str) -> u32 {
+        let request = engine::reviewing::ReviewRequest {
+            id: 7,
+            url: String::new(),
+            title: "Refund twice".into(),
+            author: "Noor Bakr".into(),
+            source: "feature/refund".into(),
+            target: "main".into(),
+        };
+        let finding = ide_factory::ReviewFinding {
+            id: "f1".into(),
+            path: Some("refund.txt".into()),
+            line: Some(0),
+            text: "Refund once.".into(),
+            tag: ide_factory::ReviewTag::MustFix,
+            why: None,
+            keep: true,
+            own: false,
+            edited: false,
+            thread: None,
+        };
+        let commit = commit.to_owned();
+        let made = shop.running.factory.record(move |c| {
+            engine::reviewing::asked_in(c, Some("payments"), vec![request])?;
+            let task = engine::reviewing::card_in(c.state, Some("payments"), 7).unwrap();
+            let review = c.state.tasks.get_mut(&task).unwrap().review.as_mut().unwrap();
+            review.commit = Some(commit);
+            review.stage = ide_factory::ReviewStage::Sending;
+            review.vote = ide_factory::ReviewVote::Approve;
+            review.findings = vec![finding];
+            Ok(task)
+        });
+        made.await.unwrap()
+    }
+
+    /// `origin` of `root` is repository `name` on Azure DevOps by its address, and `bare` by what Git
+    /// reaches there.
+    #[cfg(all(unix, debug_assertions))]
+    fn on_azure(root: &Path, org: &str, name: &str, bare: &Path) {
+        let script = bare.with_extension("sh");
+        let text = "for line; do :; done\nverb=${line%% *}\nexec git \"${verb#git-}\" \"$(dirname \"$0\")/BARE\"\n";
+        let bare = bare.file_name().unwrap().to_str().unwrap();
+        std::fs::write(&script, text.replace("BARE", bare)).unwrap();
+        let address = format!("git@ssh.dev.azure.com:v3/{org}/shop/{name}");
+        git_in(root, &["config", "core.sshCommand", &format!("sh '{}'", script.display())]);
+        git_in(root, &["config", "ssh.variant", "simple"]);
+        git_in(root, &["remote", "set-url", "origin", &address]);
+    }
+
+    /// Both repositories are on Azure DevOps, each with a finished pull request, so that a step that
+    /// takes home for the other one finds something there.
+    #[cfg(all(unix, debug_assertions))]
+    async fn azure(org: &str) -> (Shop, Project, String, super::super::review::stand_in::StandIn) {
+        use super::super::review::stand_in::{Pr, StandIn};
+        let shop = Shop::new().await;
+        let (there, _, tip) = shop.elsewhere().await;
+        let own = shop.p.dir.path().join("orders.git");
+        git_in(&shop.p.root, &["init", "-q", "--bare", own.to_str().unwrap()]);
+        git_in(&shop.p.root, &["remote", "add", "origin", own.to_str().unwrap()]);
+        git_in(&shop.p.root, &["push", "-q", "origin", "main"]);
+        on_azure(&shop.p.root, org, "orders", &own);
+        on_azure(&there.root, org, "payments", &there.dir.path().join("payments.git"));
+        let azure = StandIn::start(org);
+        for name in ["orders", "payments"] {
+            let mut old = Pr::new(3, "feature/old", "c0");
+            old.status = "completed".into();
+            azure.add(name, old);
+        }
+        (shop, there, tip, azure)
+    }
+
+    /// A pull request of somebody else, which only the remote of `payments` has.
+    #[cfg(all(unix, debug_assertions))]
+    fn asked_for(there: &Project, azure: &super::super::review::stand_in::StandIn) -> String {
+        let root = &there.root;
+        git_in(root, &["checkout", "-q", "-b", "feature/refund"]);
+        std::fs::write(root.join("refund.txt"), "twice\n").unwrap();
+        let commit = commit(root, "Refund twice");
+        git_in(root, &["push", "-q", "origin", "feature/refund"]);
+        git_in(root, &["checkout", "-q", "main"]);
+        git_in(root, &["branch", "-q", "-D", "feature/refund"]);
+        git_in(root, &["update-ref", "-d", "refs/remotes/origin/feature/refund"]);
+        // Home has one with the same number.
+        for name in ["orders", "payments"] {
+            azure.add(name, super::super::review::stand_in::Pr::new(7, "feature/refund", &commit));
+        }
+        commit
+    }
+
+    #[cfg(all(unix, debug_assertions))]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_pull_request_elsewhere_is_opened_there() {
+        let (shop, there, tip, azure) = azure("runner-open").await;
+        let before = whole(&shop.p);
+        let own = git_in(&shop.p.dir.path().join("orders.git"), &["for-each-ref"]);
+        azure.pushed("factory/shop-1", &tip);
+        let opened = shop.perform(EffectKind::OpenPullRequest { candidate: "A".into() }).await;
+        let EffectOutcome::PullRequestOpened { pull_request, .. } = opened else { panic!("{opened:?}") };
+        assert_eq!((pull_request.id, pull_request.repository.as_deref()), (4, Some("payments")));
+        assert_eq!(azure.writes(), ["payments open 4 factory/shop-1"]);
+        let remote = there.dir.path().join("payments.git");
+        assert_eq!(git_in(&remote, &["rev-parse", "refs/heads/factory/shop-1"]), tip);
+        assert_eq!(whole(&shop.p), before);
+        assert_eq!(git_in(&shop.p.dir.path().join("orders.git"), &["for-each-ref"]), own);
+    }
+
+    #[cfg(all(unix, debug_assertions))]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn another_open_pull_request_of_the_branch_is_final_also_after_a_cut_off() {
+        let (shop, _there, _, azure) = azure("runner-exists").await;
+        azure.add("payments", super::super::review::stand_in::Pr::new(123, "factory/shop-1", "theirs"));
+        let before = whole(&shop.p);
+        let why = "Another pull request is open from `factory/shop-1`: !123. Close it, or take its branch.";
+        let open = || EffectKind::OpenPullRequest { candidate: "A".into() };
+        // After a cut-off any other error leaves it unclear whether one was opened.
+        let refused = erase(shop.running.perform(&Shop::effect(open(), 1, true))).await;
+        assert_eq!(refused.unwrap_err(), Stopped::because(why));
+
+        // One try, and the person is told.
+        shop.order(open(), 1).await;
+        let task = shop.running.factory.read(|s| s.tasks[&1].clone()).await.unwrap();
+        assert_eq!(task.card.state, TaskState::NeedsYou);
+        assert!(task.card.hold.as_ref().unwrap().text.contains(why), "{:?}", task.card.hold);
+        assert!(task.card.pull_request.is_none() && azure.writes().is_empty());
+        assert_eq!(whole(&shop.p), before);
+    }
+
+    #[cfg(all(unix, debug_assertions))]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_review_elsewhere_is_checked_out_and_dropped_there() {
+        let (shop, there, _, azure) = azure("runner-review").await;
+        let commit = asked_for(&there, &azure);
+        let task = review_of_7(&shop, &commit).await;
+        let before = whole(&shop.p);
+        let step = async |kind| erase(shop.running.perform(&Shop::effect(kind, task, false))).await.unwrap();
+
+        let prepared = step(EffectKind::PrepareReview { ask: false }).await;
+        let EffectOutcome::ReviewPrepared { reading, checkout } = prepared else { panic!("{prepared:?}") };
+        assert_eq!((reading.commit.as_deref(), checkout.files), (Some(commit.as_str()), 1));
+        let workspace = checkout.workspace;
+        let at = workspace.path.clone().unwrap().0;
+        assert_eq!(at, there.worktrees.join("pr-shop-7"));
+        assert_eq!(std::fs::read_to_string(at.join("refund.txt")).unwrap(), "twice\n");
+        let noted = made::read(&shop.running.places.data).unwrap().copies;
+        let of = noted.iter().find(|c| c.path == at).expect("it is noted").repository.as_deref();
+        assert_eq!(of, Some("payments"));
+        assert_eq!(whole(&shop.p), before, "preparing it");
+
+        let known = shop.running.factory.record(move |c| {
+            c.state.tasks.get_mut(&task).unwrap().workspace = workspace;
+            Ok(())
+        });
+        known.await.unwrap();
+        // The folder home would have for it.
+        let homes = shop.p.worktrees.join("pr-7");
+        std::fs::create_dir_all(&homes).unwrap();
+        // What the person tried stays.
+        std::fs::write(at.join("notes.txt"), "ask Noor\n").unwrap();
+        let kept = step(EffectKind::DropReview).await;
+        assert!(matches!(&kept, EffectOutcome::Workspace { workspace } if workspace.note.is_some()), "{kept:?}");
+        assert!(at.join("notes.txt").exists());
+        std::fs::remove_file(at.join("notes.txt")).unwrap();
+        let gone = step(EffectKind::DropReview).await;
+        let EffectOutcome::Workspace { workspace } = gone else { panic!("{gone:?}") };
+        assert_eq!(workspace.state, WorkspaceState::Reclaimed);
+        assert!(!at.exists() && !git_in(&there.root, &["worktree", "list"]).contains("pr-shop-7"));
+        assert!(homes.is_dir());
+        std::fs::remove_dir(&homes).unwrap();
+        assert_eq!(whole(&shop.p), before, "dropping it");
+        assert!(azure.writes().is_empty(), "reading writes nothing");
+    }
+
+    #[cfg(all(unix, debug_assertions))]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_review_elsewhere_is_sent_there_and_one_that_is_out_of_date_only_once() {
+        let (shop, there, _, azure) = azure("runner-send").await;
+        let commit = asked_for(&there, &azure);
+        let task = review_of_7(&shop, &commit).await;
+        let before = whole(&shop.p);
+
+        // Somebody pushed since it was read.
+        azure.change("payments", 7, |pr| pr.commit = "c2".into());
+        let send = Shop::effect(EffectKind::SendReview, task, false);
+        let refused = erase(shop.running.perform(&send)).await.unwrap_err();
+        assert!(refused.for_good && refused.message.contains("has new commits since it was read"), "{refused:?}");
+        shop.order(EffectKind::SendReview, task).await;
+        let review = shop.running.factory.read(move |s| s.tasks[&task].review.clone().unwrap()).await.unwrap();
+        assert_eq!(review.problem.as_deref(), Some(refused.message.as_str()), "the person is told");
+        assert_eq!(review.stage, ide_factory::ReviewStage::Drafted);
+        assert!(azure.writes().is_empty(), "{:?}", azure.writes());
+
+        azure.change("payments", 7, |pr| pr.commit = commit.clone());
+        let sent = erase(shop.running.perform(&send)).await.unwrap();
+        assert!(matches!(sent, EffectOutcome::ReviewSent { .. }), "{sent:?}");
+        assert_eq!(azure.writes(), ["payments comment 7 Refund once.", "payments vote 7 10"]);
+        assert_eq!(whole(&shop.p), before);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn commits_of_a_task_elsewhere_are_changed_there() {
+        let shop = Shop::new().await;
+        let (there, at, tip) = shop.elsewhere().await;
+        // Moving a file to another task asks no agent for a message.
+        std::fs::write(at.join("a.txt"), "one\nsalad\n").unwrap();
+        let left = shop.running.factory.record(|c| {
+            let mut left = sheet();
+            left.left[0].file.path = "a.txt".into();
+            c.state.tasks.get_mut(&1).unwrap().sheet = Some(left);
+            Ok(())
+        });
+        left.await.unwrap();
+        let before = whole(&shop.p);
+        let action = FactoryAction::CommitMoveToTask { task: 1, paths: vec!["a.txt".into()] };
+        shop.running.act(Actor::Person, action).await.unwrap();
+        let read = |s: &State| {
+            let id = s.tasks[&1].moves_wanted.last().unwrap().id.clone();
+            (id, s.tasks.values().last().unwrap().card.repository.clone())
+        };
+        let (id, repository) = shop.running.factory.read(read).await.unwrap();
+        assert_eq!(repository.as_deref(), Some("payments"));
+
+        assert_eq!(shop.perform(recommit(&id)).await, EffectOutcome::Done);
+        assert_eq!(std::fs::read_to_string(at.join("a.txt")).unwrap(), "one\n");
+        let patch = shop.running.places.data.join(engine::commits::patch_file(&id));
+        assert!(std::fs::read_to_string(patch).unwrap().contains("+salad"));
+        assert_eq!(git_in(&at, &["rev-parse", "HEAD"]), tip);
+        let kept = git_in(&there.root, &["for-each-ref", "--format=%(refname)", "refs/openidea/"]);
+        assert!(!kept.is_empty() && kept.lines().all(|r| r.starts_with("refs/openidea/factory-shop/")), "{kept}");
+        assert_eq!(whole(&shop.p), before);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_included_file_of_a_task_elsewhere_is_a_new_commit_there() {
+        let shop = Shop::new().await;
+        let (there, at, tip) = shop.elsewhere().await;
+        std::fs::write(at.join("a.txt"), "one\nsalad\n").unwrap();
+        let handed_over = shop.running.factory.record(|c| {
+            let mut left = sheet();
+            left.left[0].file.path = "a.txt".into();
+            let task = c.state.tasks.get_mut(&1).unwrap();
+            (task.sheet, task.card.state, task.lease) = (Some(left), TaskState::Testing, None);
+            Ok(())
+        });
+        handed_over.await.unwrap();
+        let (home, main) = (whole(&shop.p), git_in(&there.root, &["rev-parse", "main"]));
+        let include = FactoryAction::CommitInclude { task: 1, paths: vec!["a.txt".into()] };
+        shop.running.act(Actor::Person, include).await.unwrap();
+        let id = shop.running.factory.read(|s| s.tasks[&1].moves_wanted.last().unwrap().id.clone()).await.unwrap();
+        assert_eq!(shop.perform(recommit(&id)).await, EffectOutcome::Done);
+
+        assert_eq!(git_in(&at, &["rev-parse", "HEAD^"]), tip, "the commit that was handed over stays");
+        assert_eq!(git_in(&at, &["show", "HEAD:a.txt"]), "one\nsalad");
+        let head = git_in(&at, &["rev-parse", "HEAD"]);
+        assert_eq!(git_in(&there.root, &["rev-parse", "factory/shop-1"]), head);
+        assert_eq!(git_in(&there.root, &["rev-parse", "main"]), main);
+        assert_eq!(whole(&shop.p), home);
+    }
+
+    #[cfg(all(unix, debug_assertions))]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn nothing_is_pushed_from_a_repository_nobody_trusts() {
+        let (shop, there, _, azure) = azure("runner-untrusted").await;
+        shop._host.trust.decide(&there.root, false, false).unwrap();
+        let remote = there.dir.path().join("payments.git");
+        let before = git_in(&remote, &["for-each-ref"]);
+        let candidate = || "A".to_owned();
+        for kind in
+            [EffectKind::OpenPullRequest { candidate: candidate() }, EffectKind::PushUpdate { candidate: candidate() }]
+        {
+            let refused = erase(shop.running.perform(&Shop::effect(kind, 1, false))).await.unwrap_err();
+            assert!(refused.for_good && refused.message.contains("not trusted"), "{refused:?}");
+        }
+        assert!(azure.writes().is_empty());
+        assert_eq!(git_in(&remote, &["for-each-ref"]), before);
+    }
+
+    #[cfg(all(unix, debug_assertions))]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_repository_is_made_ready_once_the_person_agreed() {
+        use ide_factory::TryState;
+        let (shop, there, ..) = azure("runner-prepare").await;
+        let host = &shop._host;
+        host.trust.decide(&there.root, false, false).unwrap();
+        git_in(&there.root, &["checkout", "-q", "-b", "mine"]);
+        let ran = there.dir.path().join("ran");
+        let agree = async |build: String| {
+            let agreed = shop.running.factory.record(move |c| {
+                let r = &mut c.state.repositories[0];
+                r.work = ide_factory::RepositoryWork::Preparing;
+                (r.terms.build, r.terms.tests) = (Some(build), Some("exit 3".into()));
+                Ok(())
+            });
+            agreed.await.unwrap();
+        };
+        let prepare = || Shop::effect(EffectKind::PrepareRepository { repository: "payments".into() }, 1, false);
+        let build = "true".to_owned();
+        agree(build.clone()).await;
+        let home = whole(&shop.p);
+
+        // Before the agreement is carried out nobody runs anything there.
+        let (places, factory) = (&shop.running.places, &shop.running.factory);
+        let touch = format!("touch '{}'", ran.display());
+        let stop = CancellationToken::new();
+        let early = super::super::repositories::try_known(host, places, factory, "payments", Some(&touch), None, &stop);
+        assert!(early.await.unwrap_err().message.contains("not trusted"));
+        assert!(!ran.exists());
+
+        let ready = erase(shop.running.perform(&prepare())).await.unwrap();
+        let EffectOutcome::RepositoryReady { repository, root, cloned, tried } = ready else { panic!("{ready:?}") };
+        assert_eq!((repository.as_str(), &root.0, cloned), ("payments", &there.root, false));
+        let states: Vec<_> = tried.iter().map(|t| t.state).collect();
+        assert_eq!(states, [TryState::Passed, TryState::Failed], "failing tests don't stop it");
+        assert!(host.trust.trusted(&there.root).unwrap());
+        assert_eq!(git_in(&there.root, &["rev-parse", "--abbrev-ref", "HEAD"]), "mine");
+        assert_eq!(whole(&shop.p), home);
+
+        agree("exit 4".into()).await;
+        let failed = erase(shop.running.perform(&prepare())).await.unwrap_err();
+        assert!(failed.for_good && failed.message.contains("payments does not build with `exit 4`"), "{failed:?}");
+        let known = factory.read(|s| s.repositories[0].tried.clone()).await.unwrap();
+        assert!(known.iter().any(|t| t.command.as_deref() == Some("exit 4") && t.state == TryState::Failed));
+    }
+
+    /// Writes down what it hears and passes it on; the person stops the work after the result of `stop_after`.
+    #[cfg(all(unix, debug_assertions))]
+    struct Heard {
+        to: super::super::repositories::OfFactory,
+        all: Mutex<Vec<String>>,
+        stop_after: Option<&'static str>,
+    }
+
+    #[cfg(all(unix, debug_assertions))]
+    impl super::super::discovery::trying::Report for Heard {
+        fn began(&self, step: ide_factory::PrepareStep) -> futures::future::BoxFuture<'_, IdeResult<bool>> {
+            use ide_factory::PrepareStep;
+            async move {
+                self.all.lock().push(match &step {
+                    PrepareStep::Cloning => "cloning".into(),
+                    PrepareStep::Fetching => "fetching".into(),
+                    PrepareStep::Trying { command } => format!("trying {command}"),
+                });
+                let goes_on = self.to.began(step.clone()).await?;
+                let shown = self.to.factory.read(|s| s.book.preparing.get("payments").cloned()).await?;
+                assert_eq!(shown, goes_on.then_some(step), "the window sees it while it goes on");
+                Ok(goes_on)
+            }
+            .boxed()
+        }
+
+        fn tried(&self, result: ide_factory::TriedCommand) -> futures::future::BoxFuture<'_, IdeResult<()>> {
+            async move {
+                let command = result.command.clone().unwrap();
+                self.all.lock().push(format!("{command}: {:?}", result.state));
+                self.to.tried(result).await?;
+                if self.stop_after == Some(command.as_str()) {
+                    let stop = FactoryAction::StopWork { repository: "payments".into() };
+                    let request = FactoryRequest { id: uuid::Uuid::new_v4().simple().to_string(), action: stop };
+                    self.to.factory.act(Actor::Person, request).await?;
+                }
+                Ok(())
+            }
+            .boxed()
+        }
+    }
+
+    #[cfg(all(unix, debug_assertions))]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn each_step_of_a_preparation_is_told_as_it_begins() {
+        let (shop, there, ..) = azure("runner-steps").await;
+        let factory = &shop.running.factory;
+        let go = async |build: &'static str, stop_after| {
+            let agreed = factory.record(move |c| {
+                let r = &mut c.state.repositories[0];
+                r.work = ide_factory::RepositoryWork::Preparing;
+                (r.terms.build, r.terms.tests) = (Some(build.into()), Some("exit 3".into()));
+                Ok(())
+            });
+            agreed.await.unwrap();
+            let to = super::super::repositories::OfFactory { factory: factory.clone(), id: "payments".into() };
+            let heard = Arc::new(Heard { to, all: Mutex::default(), stop_after });
+            let made = super::super::repositories::prepare_with(&shop.running, "payments", heard.clone());
+            let made = erase(made).await;
+            let all = heard.all.lock().clone();
+            (made, all)
+        };
+
+        let (made, all) = go("true", None).await;
+        assert!(matches!(made, Ok(EffectOutcome::RepositoryReady { .. })), "{made:?}");
+        assert_eq!(all, ["fetching", "trying true", "true: Passed", "trying exit 3", "exit 3: Failed"]);
+
+        // Tests that are not run don't begin.
+        let (made, all) = go("exit 4", None).await;
+        assert!(made.unwrap_err().for_good);
+        assert_eq!(all, ["fetching", "trying exit 4", "exit 4: Failed", "exit 3: CanNotRun"]);
+
+        // The person stops it while the build runs: that one ends, and nothing else begins.
+        let before = git_in(&there.root, &["worktree", "list", "--porcelain"]);
+        let (made, all) = go("exit 0", Some("exit 0")).await;
+        let stopped = made.unwrap_err();
+        assert!(!stopped.for_good && stopped.message.contains("was stopped"), "{stopped:?}");
+        assert_eq!(all, ["fetching", "trying exit 0", "exit 0: Passed", "trying exit 3"]);
+        assert_eq!(git_in(&there.root, &["worktree", "list", "--porcelain"]), before, "the copy is gone");
+        let root = factory.read(|s| s.repositories[0].root.clone()).await.unwrap();
+        assert_eq!(root, Some(IpcPath(there.root.clone())), "its folder stays known");
+
+        // Work can't land there any more: that is known before it is refused, and nothing begins.
+        git_in(&there.root, &["remote", "set-url", "origin", "https://git.example.com/acme/payments.git"]);
+        let (made, all) = go("exit 0", None).await;
+        assert!(made.unwrap_err().for_good && all.is_empty(), "{all:?}");
+        let landing = factory.read(|s| s.book.landing.get("payments").cloned()).await.unwrap();
+        assert!(matches!(landing, Some(ide_factory::RepositoryLanding::Nowhere { .. })), "{landing:?}");
+    }
+
+    #[cfg(all(unix, debug_assertions))]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_folder_an_earlier_clone_left_is_named_once() {
+        let (shop, ..) = azure("runner-left").await;
+        let factory = &shop.running.factory;
+        let remote = "https://dev.azure.com/runner-left/shop/_git/payments";
+        let left = shop.p.root.with_file_name("payments.part");
+        std::fs::create_dir_all(&left).unwrap();
+        let marker = serde_json::json!({
+            "factory": shop.running.places.data,
+            "remote": ide_factory::repositories::remote_key(remote).unwrap(),
+            "process": u32::MAX - 1,
+        });
+        std::fs::write(left.join("openidea-factory-clone.json"), marker.to_string()).unwrap();
+        std::fs::write(left.join("notes.txt"), "mine\n").unwrap();
+        // The person stopped it after the clone was cut off.
+        let stopped = factory.record(|c| {
+            let r = &mut c.state.repositories[0];
+            (r.work, r.remote) = (ide_factory::RepositoryWork::Stopped, Some(remote.into()));
+            Ok(())
+        });
+        stopped.await.unwrap();
+        for _ in 0..2 {
+            let kind = EffectKind::PrepareRepository { repository: "payments".into() };
+            let refused = erase(shop.running.perform(&Shop::effect(kind, 1, false))).await.unwrap_err();
+            assert!(refused.for_good && refused.message.contains("was stopped"), "{refused:?}");
+        }
+        let at = left.display().to_string();
+        let said =
+            factory.read(move |s| s.messages.iter().filter(|m| m.text.contains(&at)).cloned().collect::<Vec<_>>());
+        let said = said.await.unwrap();
+        assert_eq!(said.len(), 1);
+        assert_eq!((said[0].task, said[0].author.as_str()), (None, "Factory"));
+        assert!(left.join("notes.txt").exists());
+    }
+
+    /// What a member prints is shown without the values of its secret files, also without their name.
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_value_of_a_secret_file_is_in_no_event_of_a_conversation() {
+        const VALUE: &str = "blue-kettle-song";
+        let shop = Shop::new().await;
+        let (_there, at, _) = shop.elsewhere().await;
+        std::fs::write(at.join(".env.test"), format!("SHOP_PHRASE={VALUE}\n")).unwrap();
+        std::fs::write(at.join("notes.txt"), format!("we say {VALUE} at the door\nand then we go in\n")).unwrap();
+        let (running, host) = (&shop.running, &shop._host);
+        let agents = host.automations.factory_agents(host, &shop.p.root).unwrap();
+        running.attach(&agents);
+        let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+        let sink = seen.clone();
+        agents.subscribe_as(
+            "a window",
+            Arc::new(move |event| match event {
+                AgentEvent::Entry { entry, .. } => sink.lock().push(serde_json::to_string(&entry).unwrap()),
+                AgentEvent::Append { text, .. } | AgentEvent::ToolOutput { text, .. } => sink.lock().push(text),
+                _ => {}
+            }),
+        );
+        let mut state = running.factory.read(State::clone).await.unwrap();
+        state.team.iter_mut().for_each(|r| r.provider = "claude".into());
+        let builder = state.member(&shop.builder).unwrap().clone();
+        let seat = AgentTaskFactory {
+            project: "orders".into(),
+            member: builder.name.clone(),
+            role: role_id(builder.role).into(),
+            task: Some(1),
+            candidate: None,
+            rules: None,
+        };
+        // It is idle: no agent starts.
+        let opened = running.open_session(&agents, &state, &builder, seat.clone(), Some(&at), builder.label.clone());
+        let made = erase(opened).await.unwrap();
+        // The files are read beside the session, long before an agent has started.
+        for _ in 0..500 {
+            if running.steps.hide(&seat, VALUE).is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        agents.run_shell(&made.id, "cat notes.txt", CancellationToken::new()).await.unwrap();
+        for _ in 0..500 {
+            if seen.lock().concat().contains("and then we go in") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let shown = seen.lock().concat();
+        assert!(shown.contains("and then we go in"), "{shown}");
+        assert!(!shown.contains(VALUE), "{shown}");
+        let read = serde_json::to_string(&agents.entries(&made.id, None).unwrap()).unwrap();
+        assert!(read.contains("and then we go in") && !read.contains(VALUE), "{read}");
+
+        // What the agent fails with goes on the board.
+        let token = ["gh", "p_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"].concat();
+        let failed = AgentTask { error: Some(format!("no access with {token} and {VALUE}")), ..made.clone() };
+        running.seats.lock().insert(builder.name.clone(), Seated::new(made.id.clone()));
+        erase(running.session_failed(&builder.name, &failed)).await.unwrap();
+        let board = running.factory.read(|s| format!("{s:?}")).await.unwrap();
+        assert!(board.contains("no access with"), "it says why");
+        assert!(!board.contains(&token) && !board.contains(VALUE));
+
+        // Once the factory is gone, what looks like a secret stays hidden.
+        use ide_agent::FactorySeats as _;
+        let hidden = tools::Seats(std::sync::Weak::new()).hide(&seat, &format!("it is {token}")).unwrap();
+        assert!(!hidden.contains(&token), "{hidden}");
+    }
+
+    /// The first call comes without its texts, because the secret files are still being read.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_card_says_nothing_of_a_call_until_its_texts_can_be_shown() {
+        let shop = Shop::new().await;
+        let running = &shop.running;
+        running.seats.lock().insert(shop.builder.clone(), Seated::new("s1".into()));
+        let call = |command: &str| -> AgentEntry {
+            serde_json::from_value(serde_json::json!({
+                "type": "tool", "id": "t", "title": command, "kind": "execute", "status": "running",
+                "locations": [], "output": null, "diffs": [], "command": command,
+            }))
+            .unwrap()
+        };
+        let board = async || running.factory.read(|s| format!("{s:?}")).await.unwrap();
+        erase(running.session_did("s1", call(ide_agent::WITHHELD))).await.unwrap();
+        assert!(!board().await.contains("Runs"), "nothing is said of it");
+        // At once, although the card was renewed a moment ago.
+        erase(running.session_did("s1", call("shop order"))).await.unwrap();
+        assert!(board().await.contains("Runs shop order"));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_task_elsewhere_is_cleaned_up_there_and_only_when_that_is_known_to_be_safe() {
+        let shop = Shop::new().await;
+        let (there, at, tip) = shop.elsewhere().await;
+        let places = shop.running.places_of(1).await.unwrap();
+        git_in(&there.root, &["merge", "-q", "--no-ff", "-m", "Land", &tip]);
+        let landed = git_in(&there.root, &["rev-parse", "HEAD"]);
+        git_in(&there.root, &["update-ref", &names::version_ref(&places, 1), &landed]);
+        let done = shop.running.factory.record(move |c| {
+            for m in c.state.members.iter_mut().filter(|m| m.task == Some(1)) {
+                (m.task, m.worktree) = (None, None);
+            }
+            let task = c.state.tasks.get_mut(&1).unwrap();
+            (task.lease, task.card.state) = (None, TaskState::Done);
+            let merged = super::super::review::tests::opened(12, Some("payments"));
+            task.card.pull_request = Some(PullRequest { state: PullRequestState::Merged, ..merged });
+            task.landing = Some(ide_factory::Landing {
+                version: 1,
+                commit: landed,
+                branch: "main".into(),
+                at_ms: 1.0,
+                candidate: "A".into(),
+                rechecked: 1,
+                suite_passed: None,
+                suite_total: None,
+                unsteady: vec![],
+                unchecked: vec![],
+                recovery_kept: true,
+            });
+            Ok(())
+        });
+        done.await.unwrap();
+        // Home has a branch and a folder of the same names.
+        git_in(&shop.p.root, &["branch", "factory/shop-1"]);
+        std::fs::create_dir_all(shop.p.worktrees.join("factory-shop-1")).unwrap();
+        let (home, before) = (whole(&shop.p), whole(&there));
+        let clean = async || {
+            let done = shop.perform(EffectKind::CleanUp { task: Some(1), old_saved: false, by_person: false }).await;
+            let EffectOutcome::Cleaned { receipt } = done else { panic!("{done:?}") };
+            receipt
+        };
+        let state = async || shop.running.factory.read(|s| s.tasks[&1].workspace.state).await.unwrap();
+
+        // The check finds something that is nowhere else.
+        std::fs::write(at.join("notes.txt"), "mine\n").unwrap();
+        let receipt = clean().await;
+        assert!(receipt.reclaimed.is_empty() && !receipt.left_alone.is_empty(), "{receipt:?}");
+        assert_eq!((whole(&shop.p), whole(&there)), (home.clone(), before.clone()));
+        assert_eq!(std::fs::read_to_string(at.join("notes.txt")).unwrap(), "mine\n");
+        assert_eq!(state().await, WorkspaceState::Ready);
+        std::fs::remove_file(at.join("notes.txt")).unwrap();
+
+        // The check can't be made: the repository is not there now.
+        let away = there.root.with_file_name("away");
+        std::fs::rename(&there.root, &away).unwrap();
+        let receipt = clean().await;
+        std::fs::rename(&away, &there.root).unwrap();
+        assert!(receipt.reclaimed.is_empty() && !receipt.left_alone.is_empty(), "{receipt:?}");
+        assert_eq!((whole(&shop.p), whole(&there)), (home.clone(), before));
+        assert!(at.join("late.txt").exists());
+        assert_eq!(state().await, WorkspaceState::Ready);
+
+        let receipt = clean().await;
+        assert_eq!(receipt.reclaimed.len(), 1, "{receipt:?}");
+        assert!(!at.exists() && there.root.join("a.txt").exists());
+        assert_eq!(state().await, WorkspaceState::Reclaimed);
+        assert_eq!(git_in(&there.root, &["branch", "--list", "factory/shop-1"]), "", "it was merged");
+        git_in(&there.root, &["rev-parse", "--verify", &names::version_ref(&places, 1)]);
+        assert_eq!(whole(&shop.p), home);
+    }
+
+    /// The one step that is the project's wherever the task is: there is one Jira.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_ticket_of_a_task_elsewhere_is_looked_up_as_the_project_says() {
+        let shop = Shop::new().await;
+        let (there, ..) = shop.elsewhere().await;
+        for (root, project) in [(&shop.p.root, "CRT"), (&there.root, "PAY")] {
+            let jira = "version = 1\n[jira]\nbase_url = \"https://jira.example.invalid\"";
+            let text = format!("{jira}\nproject = \"{project}\"\n");
+            std::fs::create_dir_all(root.join(".openidea")).unwrap();
+            std::fs::write(root.join(ide_workspace::workflow::FILE), text).unwrap();
+        }
+        let before = (whole(&shop.p), whole(&there));
+        // It names no ticket of the project, so nobody is asked.
+        let found = shop.perform(EffectKind::FindTicket { keys: vec!["PAY-9".into()] }).await;
+        assert_eq!(found, EffectOutcome::NoTicket { reason: "It names no CRT ticket.".into(), unreachable: false });
+        assert_eq!((whole(&shop.p), whole(&there)), before);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_session_and_its_ground_are_in_the_repository_of_the_task() {
+        let shop = Shop::new().await;
+        let (there, at, _) = shop.elsewhere().await;
+        let (running, host) = (&shop.running, &shop._host);
+        let before = whole(&shop.p);
+        let agents = host.automations.factory_agents(host, &shop.p.root).unwrap();
+        agents.attach_factory(Arc::new(tools::Seats(Arc::downgrade(running))));
+        let mut state = running.factory.read(State::clone).await.unwrap();
+        state.team.iter_mut().for_each(|r| r.provider = "claude".into());
+        let builder = state.member(&shop.builder).unwrap().clone();
+        let lead = state.members.iter().find(|m| m.role == Role::Lead).unwrap().clone();
+        // They are idle: no agent starts.
+        let open = async |member: &Member, task: Option<u32>, workspace: Option<&Path>| {
+            let seat = AgentTaskFactory {
+                project: "orders".into(),
+                member: member.name.clone(),
+                role: role_id(member.role).into(),
+                task,
+                candidate: None,
+                rules: None,
+            };
+            erase(running.open_session(&agents, &state, member, seat, workspace, member.label.clone())).await.unwrap()
+        };
+
+        let made = open(&builder, Some(1), Some(&at)).await;
+        assert_eq!(made.cwd.0, at);
+        assert_eq!(made.project_root, Some(IpcPath(there.root.clone())));
+        assert_eq!(made.worktrees_dir, Some(IpcPath(there.worktrees.clone())));
+        assert_eq!(made.mcp_overrides.get(ide_agent::mcp::BUILTIN_MCP_NAME), Some(&false), "it answers about home");
+        let ground = running.ground(&made.id).unwrap();
+        assert_eq!((&ground.worktree, &ground.root, &ground.worktrees), (&at, &there.root, &there.worktrees));
+        assert_eq!(ground.others, [shop.p.root.clone(), shop.p.worktrees.clone()]);
+        assert_eq!(ground.data, running.places.data);
+
+        // Who is on no task works at home.
+        let homes = open(&lead, None, None).await;
+        assert_eq!((&homes.cwd.0, &homes.worktrees_dir), (&shop.p.root, &None));
+        assert!(!homes.mcp_overrides.contains_key(ide_agent::mcp::BUILTIN_MCP_NAME));
+        let ground = running.ground(&homes.id).unwrap();
+        assert_eq!((&ground.root, &ground.worktrees), (&shop.p.root, &shop.p.worktrees));
+        assert_eq!(ground.others, [there.root.clone(), there.worktrees.clone()]);
+        assert_eq!(whole(&shop.p), before);
+
+        // Without its repository a session has no ground, and never home's.
+        std::fs::rename(&there.root, there.root.with_file_name("away")).unwrap();
+        running.all_places().await;
+        assert_eq!(running.ground(&made.id).unwrap_err().kind, ErrorKind::Unavailable);
+        assert!(running.ground(&homes.id).is_ok());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_folder_of_a_task_goes_back_to_its_branch_only_when_nothing_is_lost() {
+        let shop = Shop::new().await;
+        let (there, at, _) = shop.elsewhere().await;
+        let before = whole(&shop.p);
+        let on = || git_in(&at, &["rev-parse", "--abbrev-ref", "HEAD"]);
+        let back = || Shop::effect(EffectKind::SwitchBranch { branch: "factory/shop-1".into() }, 1, false);
+        git_in(&at, &["checkout", "-q", "-b", "try-something"]);
+        std::fs::write(at.join("a.txt"), "mine\n").unwrap();
+        let why = erase(shop.running.perform(&back())).await.unwrap_err();
+        assert!(why.for_good && why.message.contains("in no commit: a.txt"), "{why:?}");
+        assert_eq!(on(), "try-something");
+        assert_eq!(std::fs::read_to_string(at.join("a.txt")).unwrap(), "mine\n");
+
+        // A commit that only this folder leads to.
+        git_in(&at, &["checkout", "-q", "--detach"]);
+        commit(&at, "A try");
+        let why = erase(shop.running.perform(&back())).await.unwrap_err();
+        assert!(why.for_good && why.message.contains("on no branch"), "{why:?}");
+        git_in(&at, &["checkout", "-q", "-B", "try-something"]);
+        assert_eq!(erase(shop.running.perform(&back())).await.unwrap(), EffectOutcome::Done);
+        assert_eq!(on(), "factory/shop-1");
+        assert_eq!(whole(&shop.p), before);
+
+        // Never in the person's own checkout, also when the record names it.
+        git_in(&there.root, &["checkout", "-q", "-b", "mine"]);
+        let root = there.root.clone();
+        let wrong = shop.running.factory.record(move |c| {
+            c.state.tasks.get_mut(&1).unwrap().workspace.path = Some(IpcPath(root));
+            Ok(())
+        });
+        wrong.await.unwrap();
+        let why = erase(shop.running.perform(&back())).await.unwrap_err();
+        assert_eq!(why, Stopped::because("The task has no folder of its own"));
+        assert_eq!(git_in(&there.root, &["rev-parse", "--abbrev-ref", "HEAD"]), "mine");
     }
 }

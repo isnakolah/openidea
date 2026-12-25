@@ -74,6 +74,9 @@
     display: none;
   }
 }
+:global([data-toolbar-fit~="5"]) .divider {
+  display: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .divider {
     transition: none;

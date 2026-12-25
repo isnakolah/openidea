@@ -8,6 +8,7 @@ import { Fold, IconButton, tooltipAttrs } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { useTaskName, withoutName } from "../shared/names";
 import { useFactory } from "../store";
+import { land } from "./land";
 import { PageHead } from "./parts";
 import { keyTip } from "./rowKeys";
 import styles from "./records.module.css";
@@ -178,13 +179,8 @@ export const tell = (title: string, undo?: () => void) =>
 export function landOn(root: HTMLElement | null, id: string): void {
   const row = [...(root?.querySelectorAll<HTMLElement>("[data-entry]") ?? [])].find((e) => e.dataset.entry === id);
   if (!row) return;
-  const land = () => row.querySelector<HTMLElement>("[data-toggle]")?.focus({ preventScroll: true });
   row.scrollIntoView({ block: "start" });
-  land();
-  // The editor area focuses the tab it has just opened: the focus goes on to where the link leads.
-  const host = row.closest("[data-editor-focus]");
-  host?.addEventListener("focus", land, { once: true });
-  setTimeout(() => host?.removeEventListener("focus", land), 1000);
+  land(row.querySelector<HTMLElement>("[data-toggle]"));
 }
 
 /**

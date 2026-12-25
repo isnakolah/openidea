@@ -113,6 +113,9 @@ pub struct JiraIssueSummary {
     /// How many comments it has; `None` when the search did not ask for them.
     pub comments: Option<u32>,
     pub last_comment: Option<JiraLastComment>,
+    /// The key of the issue it is a sub-task of.
+    #[serde(default)]
+    pub parent: Option<String>,
 }
 
 /// The newest comment of an issue, for a line about it.
@@ -167,6 +170,15 @@ pub struct JiraTransitionOutcome {
     /// The issue's status now.
     pub status: String,
     pub transition: Option<JiraTransition>,
+}
+
+/// What became of a sub-task since it was made, for the question whether it may be deleted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JiraSubTaskUse {
+    pub parent: Option<String>,
+    /// Nobody began it, wrote on it, logged time, attached or linked anything. What Jira does not
+    /// tell counts as used.
+    pub untouched: bool,
 }
 
 /// Text converted between Jira wiki markup and Markdown, with what the conversion could not keep.
@@ -331,6 +343,19 @@ impl JiraIssue {
     }
 }
 
+impl JiraSubTaskUse {
+    /// Reads `GET /issue/{key}` with the fields `parent`, `status`, `comment`, `attachment`, `worklog`,
+    /// `issuelinks` and `subtasks`.
+    pub fn from_json(v: &Value) -> Self {
+        let none = |path: &str| v.pointer(path).and_then(Value::as_array).is_some_and(Vec::is_empty);
+        // A site without time tracking has no worklog at all.
+        let no_time = v.pointer("/fields/worklog").is_none() || none("/fields/worklog/worklogs");
+        let is_new = str_at(v, "/fields/status/statusCategory/key") == Some("new");
+        let lists = ["/fields/comment/comments", "/fields/attachment", "/fields/issuelinks", "/fields/subtasks"];
+        Self { parent: owned(v, "/fields/parent/key"), untouched: is_new && no_time && lists.into_iter().all(none) }
+    }
+}
+
 impl JiraIssueSummary {
     pub fn from_json(site: &JiraSite, v: &Value) -> Option<Self> {
         let key = owned(v, "/key")?;
@@ -353,6 +378,9 @@ impl JiraIssueSummary {
             priority: owned(&f, "/priority/name"),
             assignee: owned(&f, "/assignee/displayName"),
             updated: owned(&f, "/updated"),
+            // Newer sites call an epic a parent as well.
+            parent: owned(&f, "/parent/key")
+                .filter(|_| f.pointer("/issuetype/subtask").and_then(Value::as_bool) != Some(false)),
             key,
         })
     }
@@ -677,6 +705,44 @@ mod tests {
         let one = &JiraSearchResult::from_json(&site(), &v).issues[0];
         assert_eq!(one.comments, Some(2));
         assert_eq!(one.last_comment, Some(JiraLastComment { author: "Ann".into(), text: "Second".into() }));
+    }
+
+    #[test]
+    fn a_sub_task_names_its_parent_and_a_ticket_of_an_epic_does_not() {
+        let of = |kind: Value| {
+            let v = json!({ "key": "CRT-831", "fields": {
+                "summary": "Points per guest", "issuetype": kind, "parent": { "key": "CRT-820" }
+            } });
+            JiraIssueSummary::from_json(&site(), &v).unwrap().parent
+        };
+        assert_eq!(of(json!({ "name": "Sub-task", "subtask": true })).as_deref(), Some("CRT-820"));
+        assert_eq!(of(json!({ "name": "Sub-task" })).as_deref(), Some("CRT-820"));
+        assert_eq!(of(json!({ "name": "Story", "subtask": false })), None);
+    }
+
+    #[test]
+    fn a_sub_task_is_untouched_only_when_jira_says_so_of_everything() {
+        let fresh = json!({ "fields": {
+            "parent": { "key": "CRT-820" },
+            "status": { "name": "To Do", "statusCategory": { "key": "new" } },
+            "comment": { "comments": [] }, "attachment": [], "issuelinks": [], "subtasks": [],
+            "worklog": { "worklogs": [] },
+        } });
+        let used = |path: &str, value: Value| {
+            let mut v = fresh.clone();
+            *v.pointer_mut(path).unwrap() = value;
+            !JiraSubTaskUse::from_json(&v).untouched
+        };
+        let read = JiraSubTaskUse::from_json(&fresh);
+        assert_eq!((read.parent.as_deref(), read.untouched), (Some("CRT-820"), true));
+        assert!(used("/fields/status/statusCategory/key", json!("indeterminate")));
+        assert!(used("/fields/comment/comments", json!([{ "id": "1" }])));
+        assert!(used("/fields/attachment", json!([{ "id": "1" }])));
+        assert!(used("/fields/issuelinks", json!([{ "id": "1" }])));
+        assert!(used("/fields/worklog/worklogs", json!([{ "id": "1" }])));
+        // Not told is not the same as nothing there.
+        assert!(used("/fields/comment", Value::Null) && used("/fields/attachment", Value::Null));
+        assert!(!JiraSubTaskUse::from_json(&json!({})).untouched);
     }
 
     #[test]

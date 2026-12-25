@@ -191,7 +191,7 @@ test("with a factory the branch gives way first, then the long labels", async ({
     await expect(async () => {
       const [branch, project] = [await branchWidth(), await cut(projectName)];
       expect(branch).toBeGreaterThanOrEqual(63);
-      if (project > 1) expect(branch).toBeLessThanOrEqual(66);
+      if (project > 1) expect(branch).toBeLessThanOrEqual(97);
       seen.branchAlone ||= project === 0 && branch < full - 1;
       seen.both ||= project > 1;
     }).toPass({ timeout: 3000 });

@@ -3,17 +3,18 @@
 //! goes through the same [`ide_factory::Factory::act`] as the person's window.
 
 use super::on_word::MoveTickets;
+use super::reading::architect;
 use super::runner::Running;
-use super::{checks, committer, confine, flow_runs, gate, git, permit, prompts, versions};
+use super::{brief, checks, committer, confine, flow_runs, gate, git, moved, permit, prompts, versions};
 use ide_agent::{AgentTaskFactory, FactoryCall, FactorySeats};
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::line::Start;
 use ide_factory::{
     Actor, CheckResult, CheckState, CheckTest, ChoiceOption, CommitSheet, CommitState, DecisionKind, DecisionOption,
-    DeliveryState, DesignFrame, FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HealthSource,
-    HoldReason, LeftDecision, LeftFile, MemberState, MemoryQuery, NewDecision, NewDefect, NewFinding, NewTask,
-    OverviewLine, Proof, ProofKind, ReviewTag, Role, RuleGroup, SecretKind, StandupLine, StandupText, StartKind, State,
-    TaskPriority, TaskSize, TaskState, engine, files, health, secrets,
+    DeliveryState, DesignFrame, FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HOME,
+    HealthSource, HoldReason, LeftDecision, LeftFile, MemberState, MemoryQuery, NewDecision, NewDefect, NewFinding,
+    NewTask, OverviewLine, Proof, ProofKind, ReviewTag, Role, RuleGroup, SecretKind, StandupLine, StandupText,
+    StartKind, State, TaskPriority, TaskSize, TaskState, engine, files, health, secrets,
 };
 use ide_mcp::Tool;
 use serde::Deserialize;
@@ -69,6 +70,8 @@ const LEAD_ACTIONS: &[&str] = &[
     "noteTouches",
     "linkTicket",
     "noTicket",
+    "setTaskRepository",
+    "readRepositories",
 ];
 
 pub struct Seats(pub(super) Weak<Running>);
@@ -87,7 +90,9 @@ impl FactorySeats for Seats {
         cancel: CancellationToken,
     ) -> Result<String, String> {
         let running = self.0.upgrade().ok_or("The factory is not running")?;
+        let step = running.steps.called(session, seat, name, &args);
         let answer = running.runtime().block_on(super::erase(call(&running, session, seat, name, args, cancel)));
+        step.ended(&answer);
         answer.map_err(|e| e.message)
     }
 
@@ -106,7 +111,16 @@ impl FactorySeats for Seats {
     }
 
     fn confine(&self, _seat: &AgentTaskFactory, cwd: &Path) -> Option<ide_core::sandbox::Sandbox> {
-        confine::member(&self.0.upgrade()?.places, cwd)
+        let running = self.0.upgrade()?;
+        let all = running.known_places();
+        // The folder may be written in another way than Git writes it.
+        let is_in = |dir: &Path| cwd.ancestors().any(|above| versions::same(above, dir));
+        let in_worktrees = all.iter().position(|(_, at)| is_in(&at.worktrees));
+        let own = in_worktrees.or_else(|| all.iter().position(|(_, at)| is_in(&at.root))).unwrap_or(0);
+        let others = all.iter().enumerate().filter(|(i, _)| *i != own);
+        let others: Vec<_> = others.flat_map(|(_, (_, at))| [at.root.clone(), at.worktrees.clone()]).collect();
+        // Never without a sandbox only because the list is not there.
+        confine::member(all.get(own).map_or(&running.places, |(_, at)| at), &others, cwd)
     }
 
     fn over(&self) -> bool {
@@ -116,6 +130,18 @@ impl FactorySeats for Seats {
     fn started(&self, seat: &AgentTaskFactory, pid: u32) {
         if let Some(running) = self.0.upgrade() {
             running.agent_started(&seat.member, pid);
+        }
+    }
+
+    fn knows(&self, session: &str, seat: &AgentTaskFactory, cwd: &Path) -> bool {
+        self.0.upgrade().is_none_or(|running| running.steps.knows(session, seat, cwd))
+    }
+
+    fn hide(&self, seat: &AgentTaskFactory, text: &str) -> Option<String> {
+        match self.0.upgrade() {
+            Some(running) => running.steps.hide(seat, text),
+            // Nobody knows its secret files any more; what looks like a secret stays hidden.
+            None => secrets::hide(text, &secrets::Hidden::default()),
         }
     }
 }
@@ -200,6 +226,155 @@ fn list() -> Vec<Tool> {
                 "blocked": text("What keeps you from it"), "reason": text("Why it is passed on")
             }),
             &["message"],
+        ),
+        tool(
+            "board_learned",
+            "Keeps one line that is good to know about the repository of your task, for whoever works there next: a plain fact \
+             that took time to find out. At most three for a task. The person sees it and can take it out.",
+            true,
+            json!({ "text": text("One sentence of at most 200 characters, like: Amounts are in cents.") }),
+            &["text"],
+        ),
+        tool(
+            "board_repository",
+            "Architect, when the factory asks you to read a repository: what it is for, where things are and how it is connected \
+             with others. The host looks up every line and drops what is not there. A second call takes the place of the first.",
+            true,
+            json!({
+                "repository": text("The id you were asked about"),
+                "what": text("What it is for, in one plain sentence of at most 200 characters"),
+                "places": {
+                    "type": "array", "description": "Where things are, at most 12",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "text": text("What is there, like: Refund rules"),
+                            "at": text("The folder or file, from the top of the repository")
+                        },
+                        "required": ["text", "at"], "additionalProperties": false
+                    }
+                },
+                "connections": {
+                    "type": "array", "description": "What it uses of other repositories, as you saw it in the code",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "kind": one_of(
+                                &["endpoint", "event", "queue", "package", "pipeline", "setting", "database"],
+                                "What is used"
+                            ),
+                            "name": text("Its name as the list you were given has it, like: POST /refunds"),
+                            "file": text("The file here that uses it"), "line": number("The line there, from 1"),
+                            "to": text("The id of the repository it belongs to; leave it out when you don't know"),
+                            "to_file": text("The file there that has it, when you saw it"),
+                            "to_line": number("The line there, from 1"),
+                            "how": text("How you can tell, in one short sentence")
+                        },
+                        "required": ["kind", "name", "file", "line"], "additionalProperties": false
+                    }
+                }
+            }),
+            &["repository", "what"],
+        ),
+        tool(
+            "board_wrong_repository",
+            "Builder, when the code shows that your task has to be done in another repository: the person is asked whether it \
+             moves there. What you wrote is kept. Your turn ends with it.",
+            true,
+            json!({
+                "repository": text("The id of the repository it belongs in"),
+                "why": text("Why, in one or two plain sentences for the person"),
+                "evidence": {
+                    "type": "array", "description": "The lines that show it, at most six. The host looks them up",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "text": text("What the line shows, in a few words"),
+                            "file": text("The file, from the top of its repository"), "line": number("The line, from 1"),
+                            "repository": text("Whose file it is, when it is not the one you work in")
+                        },
+                        "required": ["text", "file", "line"], "additionalProperties": false
+                    }
+                }
+            }),
+            &["repository", "why"],
+        ),
+        tool(
+            "board_brief",
+            "Architect, when the factory asks you which repositories a ticket needs: one word for each, with what you saw. The \
+             host looks up every line; what is not there counts as not read. A second call takes the place of the first.",
+            true,
+            json!({
+                "ticket": text("What you were asked about, like: CRT-820"),
+                "repositories": {
+                    "type": "array", "description": "Each repository it could concern, once",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "repository": text("Its id. With noOwner: the name of what nobody is known to have"),
+                            "verdict": one_of(
+                                &["changes", "affected", "reuse", "notAffected", "unread", "noOwner"],
+                                "The one word"
+                            ),
+                            "text": text("What changes there, or why, in one short plain sentence for the person"),
+                            "title": text("With changes: the title of the part, at most ten words, in the form you were told"),
+                            "goal": text("With changes: what is to be built there, for whoever builds that part alone. Markdown, in the form you were told"),
+                            "needed": { "type": "boolean", "description": "The change can't be right without knowing about it" },
+                            "evidence": {
+                                "type": "array", "description": "At most six. A line of code, a ticket or a finished task",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "text": text("What it shows, in a few words"),
+                                        "file": text("The file, from the top of the repository"),
+                                        "line": number("The line, from 1"),
+                                        "repository": text("Whose file it is, when it is not this row's"),
+                                        "ticket": text("The key of a ticket that says so"),
+                                        "task": number("The number of a finished task")
+                                    },
+                                    "required": ["text"], "additionalProperties": false
+                                }
+                            }
+                        },
+                        "required": ["repository", "verdict", "text"], "additionalProperties": false
+                    }
+                },
+                "questions": {
+                    "type": "array", "description": "What only the person can answer, at most three",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "text": text("The question, in one plain sentence"),
+                            "options": {
+                                "type": "array", "description": "Two to four answers",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "label": text("The answer, in a few words"), "detail": text("What follows from it"),
+                                        "recommended": { "type": "boolean" }
+                                    },
+                                    "required": ["label"], "additionalProperties": false
+                                }
+                            }
+                        },
+                        "required": ["text", "options"], "additionalProperties": false
+                    }
+                },
+                "landing": one_of(&["inOrder", "onTheirOwn", "together"], "When several change: how they land"),
+                "steps": {
+                    "type": "array", "description": "When several change: one for each, in their order",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "repository": text("Its id"), "after": texts("The ids that have to land before it"),
+                            "text": text("What it is there for, in a few words")
+                        },
+                        "required": ["repository"], "additionalProperties": false
+                    }
+                },
+                "why": text("Why it belongs where it changes, in one short sentence")
+            }),
+            &["ticket", "repositories"],
         ),
         tool(
             "board_take",
@@ -406,7 +581,8 @@ fn list() -> Vec<Tool> {
                     "description": "The result is an answer, not a change: research or a comparison"
                 },
                 "person_judges": texts("What only the person can say about the result (how it feels, looks or reads). They are asked when they get the finished product to try"),
-                "fixes": texts("Ids of the open defects it repairs, like d2")
+                "fixes": texts("Ids of the open defects it repairs, like d2"),
+                "repository": text("The id of the repository it is for, as board_read lists them; home is the project itself. That of its parent when left out")
             }),
             &["title", "goal", "checks"],
         ),
@@ -516,7 +692,9 @@ fn list() -> Vec<Tool> {
              the person starts it (the factory then has the whole product tried by itself); remember {text, why, paths} for what the next one should know; forgetLesson {lesson}; \
              draftComment {ticket, text} for a comment the person posts on a Jira ticket; noteTouches {ticket, endpoints: [{method, path, \
              flows}], files} for where a ticket is in the code, `flows` being how many API flows call it if you looked; linkTicket {task, ticket, \
-             why} for the Jira ticket a task is about, `why` in a few words; noTicket {task, why} when none is about it.",
+             why} for the Jira ticket a task is about, `why` in a few words; noTicket {task, why} when none is about it; \
+             setTaskRepository {task, repository} for the repository a planned task is for, as long as nobody has begun it; \
+             readRepositories {ids} when what the factory knows about repositories it has read before may be out of date.",
             true,
             json!({
                 "action": {
@@ -661,6 +839,10 @@ struct OfTask {
     task: u32,
 }
 #[derive(Deserialize)]
+struct Learned {
+    text: String,
+}
+#[derive(Deserialize)]
 struct Built {
     note: String,
     #[serde(default)]
@@ -781,6 +963,7 @@ struct Propose {
     person_judges: Vec<String>,
     #[serde(default)]
     fixes: Vec<String>,
+    repository: Option<String>,
 }
 #[derive(Deserialize)]
 struct AssignTo {
@@ -891,16 +1074,25 @@ async fn call(
     let action = match name {
         "board_read" => return super::erase(read(running, seat, role, args(arguments)?)).await,
         "design_read" => return super::erase(design(running, args(arguments)?)).await,
-        "board_proof" => return super::erase(evidence(running, args(arguments)?)).await,
+        "board_proof" => return super::erase(evidence(running, seat, args(arguments)?)).await,
         "board_push" => {
             let _stop = running.stop_with(&cancel);
             let OfPush { command } = args(arguments)?;
             return super::erase(permit::push(running, session, seat, &command, &cancel)).await;
         }
+        "board_repository" => {
+            return super::erase(architect::answered(running, session, role, args(arguments)?)).await;
+        }
+        "board_brief" => return super::erase(brief::answered(running, session, role, args(arguments)?)).await,
+        "board_wrong_repository" => return super::erase(moved::said(running, seat, role, args(arguments)?)).await,
         "board_check" => return super::erase(check(running, session, seat, role, args(arguments)?, cancel)).await,
         "board_built" => {
             let Built { note, tests, person } = args(arguments)?;
             let task = own()?;
+            // The commits are made again, so whoever lost the task is told before that.
+            let action = FactoryAction::Handover { task, note, tests, person };
+            running.factory.read(|s| may_hand_over(s, &actor, task, &action)).await??;
+            let FactoryAction::Handover { note, tests, person, .. } = action else { unreachable!("made above") };
             // Said before the commits are made, which takes a while.
             if role == Role::Builder {
                 super::erase(tested(running, session, task, &tests)).await?;
@@ -915,8 +1107,8 @@ async fn call(
             running.acted(&seat.member);
             // The commit outlives its branch and workspace.
             if let Some(letter) = receipt.made.clone() {
-                let root = running.places.root.clone();
-                let kept = super::blocking(move || versions::keep_candidate(&root, task, &letter, &commit)).await;
+                let kept = running.places_of(task).await;
+                let kept = super::blocking(move || versions::keep_candidate(&kept?, task, &letter, &commit)).await;
                 if let Err(e) = kept {
                     tracing::warn!("keeping the candidate of #{task}: {}", e.message);
                 }
@@ -1009,11 +1201,18 @@ async fn call(
                 (None, None) => FactoryAction::PickUp { delivery },
             }
         }
+        "board_learned" => {
+            let Learned { text } = args(arguments)?;
+            // The one the Architect is asked to read just now, else the one of the task.
+            let read = architect::asked_about(running, session);
+            running.factory.read(|s| learned(s, role, seat.task, read, text)).await??
+        }
         "board_take" => FactoryAction::Take { task: args::<OfTask>(arguments)?.task },
         "board_ask" => {
             let mut asked: Ask = args(arguments)?;
             if let Some(diff) = asked.diff.take() {
-                let root = running.places.root.clone();
+                // The settings that say what a secret is are those of the repository it is for.
+                let root = root_for(running, seat).await?;
                 asked.diff = Some(super::blocking(move || committer::masked_proposal(&root, &diff)).await?);
             }
             ask(role, seat, asked)?
@@ -1046,6 +1245,8 @@ async fn call(
                     findings: p.findings,
                     person_judges: p.person_judges,
                     fixes: p.fixes,
+                    // Left out: that of its parent, else the project's own.
+                    repository: p.repository.map(|r| r.trim().to_owned()).filter(|r| !r.is_empty()),
                 },
             }
         }
@@ -1146,6 +1347,28 @@ fn picture(results: &[CheckResult]) -> Vec<Proof> {
 
 fn drafted(f: Found) -> NewFinding {
     NewFinding { path: f.path, line: f.line.map(|l| l.saturating_sub(1)), text: f.text, tag: f.tag, why: f.why }
+}
+
+/// What `board_learned` asks for. The rest is the engine's: how many there may be, and how long one is.
+fn learned(s: &State, role: Role, task: Option<u32>, read: Option<String>, text: String) -> IdeResult<FactoryAction> {
+    if !matches!(role, Role::Builder | Role::Reviewer | Role::Architect) {
+        return Err(IdeError::invalid("Builders, Reviewers and the Architect note this. Tell @Lead."));
+    }
+    // Home alone has no such lines.
+    if !s.has_others() {
+        return Err(IdeError::invalid(
+            "This factory works in one project only. Tell @Lead what the next one should know.",
+        ));
+    }
+    let of_task = || s.tasks.get(&task?).map(|t| t.repository().unwrap_or(HOME).to_owned());
+    let repository = read.or_else(of_task).ok_or_else(|| {
+        IdeError::invalid("You have no task and read no repository now, so it is not clear where this belongs.")
+    })?;
+    // Everybody who works there reads it.
+    if secrets::mask(&text) != text {
+        return Err(IdeError::invalid("This holds something that looks like a secret. Say it without that."));
+    }
+    Ok(FactoryAction::AddKnowledge { repository, text })
 }
 
 fn request(action: FactoryAction) -> FactoryRequest {
@@ -1306,7 +1529,7 @@ async fn tested(running: &Arc<Running>, session: &str, task: u32, tests: &[Check
         )));
     }
     let root = running.ground(session)?.worktree;
-    let project = running.places.root.clone();
+    let (project, known) = (running.places_of(task).await?.root, running.commands_of(task).await?.tests);
     let named: Vec<String> = tests.iter().filter(|t| said(&t.test)).filter_map(|t| t.test.clone()).collect();
     super::blocking(move || {
         let dir = root.join(git::project_folder(&project)?);
@@ -1319,7 +1542,7 @@ async fn tested(running: &Arc<Running>, session: &str, task: u32, tests: &[Check
         }
         // A flow needs no suite: the factory runs it itself.
         let suites = named.iter().any(|t| !flow_runs::is_flow(t));
-        if suites && !game && test_command(&project, &dir).is_none() {
+        if suites && !game && test_command(known.as_ref(), &dir).is_none() {
             return Err(IdeError::invalid(
                 "The project does not say how its tests are run, so nobody could run yours. Add that the way its language \
                  usually does (a `test` script in package.json, a `test` target in a Makefile, a tests folder), commit and \
@@ -1358,7 +1581,7 @@ async fn tests_committed(
         return Ok(());
     }
     let root = running.ground(session)?.worktree;
-    let (project, commit, tests) = (running.places.root.clone(), commit.to_owned(), tests.to_vec());
+    let (project, commit, tests) = (running.places_of(task).await?.root, commit.to_owned(), tests.to_vec());
     super::blocking(move || in_commit(&root, &git::project_folder(&project)?, &commit, &left, &tests)).await
 }
 
@@ -1473,9 +1696,11 @@ async fn check(
                 }
                 c.checks = rest;
             }
-            let (dir, project) = (ground.worktree.clone(), running.places.root.clone());
+            let (dir, project) = (ground.worktree.clone(), running.places_of(task).await?.root);
+            let known = running.commands_of(task).await?.tests;
             let line =
-                super::blocking(move || Ok(test_command(&project, &dir.join(git::project_folder(&project)?)))).await?;
+                super::blocking(move || Ok(test_command(known.as_ref(), &dir.join(git::project_folder(&project)?))))
+                    .await?;
             line.ok_or_else(|| {
                 IdeError::invalid(
                     "The project does not say how its tests are run. Name the command that proves the check.",
@@ -1503,7 +1728,7 @@ async fn check(
 
     let begun = SystemTime::now();
     let (dir, wanted, line, files) = (ground.worktree.clone(), commit.clone(), command.clone(), c.files.clone());
-    let (stop, places) = (cancel.clone(), running.places.clone());
+    let (stop, places) = (cancel.clone(), running.places_of(task).await?);
     let (ran, steady, left, tree, covered) = super::blocking(move || {
         exact(&dir, &wanted)?;
         let at = dir.join(git::project_folder(&places.root)?);
@@ -1666,6 +1891,7 @@ async fn play(
 
 /// Recorded runs are proof for the checks, and belong to the step they were made in.
 async fn keep_runs(running: &Arc<Running>, task: u32, runs: Vec<checks::Run>) -> IdeResult<()> {
+    running.steps.checked(task, &runs);
     let proof: Vec<Proof> = runs.iter().map(proof_of).collect();
     let ended: Vec<bool> = runs.iter().filter_map(|run| run.passed).collect();
     let passed = (!ended.is_empty()).then(|| ended.iter().all(|ok| *ok));
@@ -1713,7 +1939,7 @@ fn proof_of(run: &checks::Run) -> Proof {
 }
 
 /// A recorded run as its reader needs it.
-async fn evidence(running: &Arc<Running>, OfProof { proof }: OfProof) -> IdeResult<String> {
+async fn evidence(running: &Arc<Running>, seat: &AgentTaskFactory, OfProof { proof }: OfProof) -> IdeResult<String> {
     let known = (running.factory.proof_info(&proof).await?, running.factory.proof_path(&proof));
     let (Some(kept), Some(path)) = known else {
         return Err(IdeError::not_found(format!("There is no proof {proof} any more, or there never was")));
@@ -1735,7 +1961,7 @@ async fn evidence(running: &Arc<Running>, OfProof { proof }: OfProof) -> IdeResu
     let text = super::blocking(move || Ok(std::fs::read(&path)?)).await?;
     let text = String::from_utf8_lossy(&text);
     if text.starts_with("diff --git ") || text.contains("\ndiff --git ") {
-        let (root, text) = (running.places.root.clone(), text.into_owned());
+        let (root, text) = (root_for(running, seat).await?, text.into_owned());
         return Ok(ending(&super::blocking(move || committer::masked_diff(&root, &text)).await?));
     }
     Ok(flow_runs::proof_text(&text).unwrap_or_else(|| ending(&text)))
@@ -1801,7 +2027,7 @@ async fn proven(
         .await?;
     let (commit, tree) = match tested {
         Some(commit) => {
-            let (root, of) = (running.places.root.clone(), commit.clone());
+            let (root, of) = (running.places_of(task).await?.root, commit.clone());
             (commit, super::blocking(move || git::tree(&root, &of)).await.unwrap_or_default())
         }
         None => Default::default(),
@@ -1857,8 +2083,13 @@ async fn read(running: &Arc<Running>, seat: &AgentTaskFactory, role: Role, r: Re
             (text, s.kind == super::game::kind().id)
         })
         .await?;
-    let root = running.places.root.clone();
-    let known = super::blocking(move || Ok(files::commands(&root))).await?;
+    let known = match seat.task {
+        Some(task) => running.commands_of(task).await?,
+        None => {
+            let root = running.places.root.clone();
+            super::blocking(move || Ok(files::commands(&root))).await?
+        }
+    };
     Ok(text? + &own_commands(&known, game))
 }
 
@@ -1880,11 +2111,41 @@ fn own_commands(known: &files::Commands, game: bool) -> String {
     )
 }
 
-/// The command that runs all tests: what the person confirmed for the project at `root`, else what
-/// the files in `dir`, its folder in a workspace, say. The agreement is read at `root` because it
-/// may be kept out of the history, and then no workspace has it.
-fn test_command(root: &Path, dir: &Path) -> Option<String> {
-    files::commands(root).tests.or_else(|| checks::suite(dir))
+/// The command that runs all tests: what the person confirmed ([`Running::commands_of`]), else what
+/// the files in `dir`, the project's folder in a workspace, say.
+fn test_command(known: Option<&String>, dir: &Path) -> Option<String> {
+    known.cloned().or_else(|| checks::suite(dir))
+}
+
+/// The main checkout of the repository a member works in; the project's own for one without a task.
+async fn root_for(running: &Arc<Running>, seat: &AgentTaskFactory) -> IdeResult<std::path::PathBuf> {
+    match seat.task {
+        Some(task) => Ok(running.places_of(task).await?.root),
+        None => Ok(running.places.root.clone()),
+    }
+}
+
+/// What the engine will say of a hand-over whose commits are made already, asked before they are.
+fn may_hand_over(s: &State, actor: &Actor, task: u32, action: &FactoryAction) -> IdeResult<()> {
+    ide_factory::policy::check(s, actor, action)?;
+    let record = s.tasks.get(&task).ok_or_else(|| IdeError::not_found(format!("There is no task #{task}.")))?;
+    let Actor::Member { name, .. } = actor else { return Ok(()) };
+    match record.holder() {
+        Some(holder) if holder == name => {}
+        Some(holder) => {
+            return Err(IdeError::unavailable(format!(
+                "{} holds #{task} now, so this result is not taken. Your work stays on its branch.",
+                s.label(holder)
+            )));
+        }
+        None => {
+            return Err(IdeError::unavailable(format!("You no longer hold #{task}, so this result is not taken.")));
+        }
+    }
+    if record.card.state != TaskState::Building {
+        return Err(IdeError::invalid(format!("#{task} is not being built now.")));
+    }
+    Ok(())
 }
 
 /// The board as `member` reads it, for a session that begins in the middle of the work.
@@ -1911,6 +2172,9 @@ fn overview(s: &State, own: Option<u32>, role: Role) -> String {
     out.push_str(&goal_lines(s));
     list(&mut out, "Not in the plan", &s.plan.out_of_scope);
     list(&mut out, "Always the person's", &s.delegation.always_ask);
+    if role == Role::Lead && s.has_others() {
+        out.push_str(&places(s));
+    }
     if role == Role::Lead {
         list(&mut out, "Yours to change", &s.delegation.may_change);
         list(&mut out, "Given only on request", &s.delegation.by_request);
@@ -2025,6 +2289,26 @@ fn overview(s: &State, own: Option<u32>, role: Role) -> String {
     if let Some(task) = own {
         let task = prompts::numbered(s, task);
         let _ = writeln!(out, "\nYour task is {task}. Read it with board_read and `task`.");
+    }
+    out
+}
+
+/// The repositories the Lead can put a task in, by id.
+fn places(s: &State) -> String {
+    use ide_factory::RepositoryWork::{Asked, Preparing, ReadOnly, Stopped, Works};
+    let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut out = format!("Repositories:\n- {}: {}, the project itself\n", ide_factory::HOME, one_line(&s.title));
+    for r in &s.repositories {
+        let work = match r.work {
+            Works => "the team works there",
+            Preparing => "it is being prepared",
+            Asked => "the person is asked whether the team may work there",
+            ReadOnly => "nobody works there yet; the person is asked when the first task would start",
+            Stopped => "the person stopped the work there",
+        };
+        let known = s.network.iter().find(|n| n.id == r.id).and_then(|n| n.what.as_deref());
+        let what = known.map(|what| format!(". What it is for: {}", one_line(what))).unwrap_or_default();
+        let _ = writeln!(out, "- {}: {}, {work}{what}", r.id, one_line(&r.name));
     }
     out
 }
@@ -2337,6 +2621,21 @@ fn pass_to_team(note: Note) -> IdeResult<FactoryAction> {
 mod tests {
     use super::*;
 
+    fn test_command(root: &Path, dir: &Path) -> Option<String> {
+        super::test_command(files::commands(root).tests.as_ref(), dir)
+    }
+
+    #[test]
+    fn whoever_left_the_team_is_told_before_the_commits_are_made() {
+        let mut p = super::super::versions::tests::project();
+        p.worktree(1);
+        let s = &p.state;
+        let action = FactoryAction::Handover { task: 1, note: "Done".into(), tests: vec![], person: None };
+        let actor = Actor::Member { name: "Builder-1".into(), role: Role::Builder };
+        let gone = may_hand_over(s, &actor, 1, &action).unwrap_err();
+        assert!(gone.message.contains("no longer on the team"), "{}", gone.message);
+    }
+
     #[test]
     fn what_the_person_wrote_is_passed_on_to_a_task() {
         let note = |task: Option<u32>| {
@@ -2352,6 +2651,10 @@ mod tests {
         assert!(lead(json!({ "type": "setAside", "task": 3, "reason": "Later" })).is_ok());
         assert!(lead(json!({ "type": "setLimits" })).unwrap_err().message.contains("not one of"));
         assert!(lead(json!({ "type": "report" })).is_err());
+        // What the person alone agrees to.
+        for theirs in ["approveWork", "refuseWork", "stopWork", "editTerms", "addRepository", "unplaceTask"] {
+            assert!(lead(json!({ "type": theirs })).unwrap_err().message.contains("not one of"), "{theirs}");
+        }
         let everywhere = lead(json!({ "type": "remember", "text": "Seed first", "why": "It is empty" })).unwrap();
         assert!(matches!(everywhere, FactoryAction::Remember { paths, task: None, .. } if paths.is_empty()));
         let found =
@@ -2361,6 +2664,56 @@ mod tests {
         );
         let wrong = lead(json!({ "type": "setAside", "task": 3 })).unwrap_err().message;
         assert!(wrong.contains("reason"), "{wrong}");
+    }
+
+    #[test]
+    fn the_lead_puts_a_task_in_a_repository() {
+        let p: Propose =
+            args(json!({ "title": "Refund twice", "goal": "x", "checks": ["a", "b"], "repository": "payments" }))
+                .unwrap();
+        assert_eq!(p.repository.as_deref(), Some("payments"));
+        let mut state = orders();
+        assert!(!overview(&state, None, Role::Lead).contains("Repositories:"));
+        state.repositories.push(super::super::review::tests::payments(Some("/work/payments")));
+        let board = overview(&state, None, Role::Lead);
+        assert!(board.contains("- home: ") && board.contains("- payments: payments, the team works there"), "{board}");
+        assert!(!overview(&state, None, Role::Builder).contains("Repositories:"));
+
+        state.tasks.insert(52, ide_factory::TaskRecord::new(52, "Refund twice", 0.0));
+        let there = || lead(json!({ "type": "setTaskRepository", "task": 52, "repository": "payments" })).unwrap();
+        act(&mut state, &the_lead(), there());
+        assert_eq!(state.tasks[&52].card.repository.as_deref(), Some("payments"));
+        assert!(allowed(&state, Role::Lead, &there()) && !allowed(&state, Role::Tester, &there()));
+    }
+
+    #[test]
+    fn what_was_learned_belongs_to_the_repository_of_the_task() {
+        let mut state = orders();
+        let mut task = ide_factory::TaskRecord::new(7, "Refund twice", 0.0);
+        task.card.repository = Some("payments".into());
+        state.tasks.insert(7, task);
+        state.tasks.insert(8, ide_factory::TaskRecord::new(8, "Late orders", 0.0));
+        let say = |s: &State, role, task, read: Option<&str>, text: &str| {
+            learned(s, role, task, read.map(str::to_owned), text.into())
+        };
+        let cents = "Amounts are in cents.";
+        assert!(say(&state, Role::Builder, Some(8), None, cents).is_err(), "home alone keeps none");
+        state.repositories.push(super::super::review::tests::payments(None));
+        let of = |repository: &str| FactoryAction::AddKnowledge { repository: repository.into(), text: cents.into() };
+        assert_eq!(say(&state, Role::Builder, Some(7), None, cents).unwrap(), of("payments"));
+        assert_eq!(say(&state, Role::Reviewer, Some(8), None, cents).unwrap(), of("home"));
+        assert_eq!(say(&state, Role::Architect, None, Some("payments"), cents).unwrap(), of("payments"));
+        assert!(say(&state, Role::Architect, None, None, cents).is_err());
+        assert!(say(&state, Role::Tester, Some(7), None, cents).is_err());
+        let secret = format!("const token: string = \"{}\";", ["f2Lm9Pz4", "Rt8Wn3Vb"].concat());
+        let refused = say(&state, Role::Builder, Some(7), None, &secret).unwrap_err().message;
+        assert!(refused.contains("looks like a secret") && !refused.contains("f2Lm9Pz4"), "{refused}");
+    }
+
+    #[test]
+    fn the_lead_has_known_repositories_read_again() {
+        let again = lead(json!({ "type": "readRepositories", "ids": ["payments"] })).unwrap();
+        assert_eq!(again, FactoryAction::ReadRepositories { ids: vec!["payments".into()], anew: false });
     }
 
     #[test]
@@ -2705,6 +3058,7 @@ mod tests {
             root: p.root.clone(),
             data: p.dir.path().join("data"),
             worktrees: p.worktrees.clone(),
+            tag: String::new(),
         };
         let paths = ide_factory::FactoryPaths { root: places.root.clone(), data: places.data.clone() };
         let factory = ide_factory::Factory::activate(paths, super::super::on_word::tests::setup()).await.unwrap();

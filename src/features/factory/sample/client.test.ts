@@ -11,6 +11,9 @@ import { currentScene, setScene, type Scene } from "./scene";
 import { besideLead } from "./lead";
 import { lateInReview, taskPageScenes } from "./scenes/taskPage";
 import { decision, tableForTwo } from "./table";
+import { factoryScenes } from "./scenes/factory";
+import { reopening } from "../manage/health/spent";
+import { modelName } from "../manage/team";
 import { setupScenes } from "./scenes/setup";
 import { ticketScenes } from "./ticket";
 
@@ -442,12 +445,22 @@ it("answers every call, or says what the scene does not have", async () => {
   const c = sampleClient;
   const plan = await c.commitPlan(["src/menu.ts"], 1);
   const written = await c.ticketComment(key, "Looks right.");
+  const never = new AbortController().signal;
   // Those that take something away come last.
   const calls: Record<keyof FactoryClient, () => Promise<unknown>> = {
     snapshot: () => c.snapshot(),
     task: () => c.task(52),
     taskTrace: () => c.taskTrace(52),
     standup: () => c.standup("today", null),
+    network: () => c.network(),
+    connectionEvidence: () => c.connectionEvidence("none"),
+    repositoriesNamed: () => c.repositoriesNamed(never, "stock"),
+    repositoryLook: () =>
+      c.repositoryLook(never, {
+        type: "address",
+        url: "https://git.example.test/stock.git",
+      }),
+    repositoryTry: () => c.repositoryTry(never, "home", null, null),
     readComments: () => c.readComments(1, 52),
     act: () => c.act({ type: "resume" }),
     kinds: () => c.kinds(),
@@ -508,7 +521,47 @@ it("answers every call, or says what the scene does not have", async () => {
   for (const [name, why] of Object.entries(refused)) expect(why, name).toMatch(/The sample has no |can't move there/);
   // What this scene has no data for; a setup without facts has nothing to try.
   const without = ["taskTrace", "standup", "design", "retroMake", "flowRun", "readFile", "restorePreview"];
-  const mayRefuse = [...without, "cleanupPreview", "ticketMove", "setupTry"];
+  const mayRefuse = [...without, "cleanupPreview", "ticketMove", "setupTry", "connectionEvidence"];
   expect(Object.keys(refused).filter((name) => !mayRefuse.includes(name))).toEqual([]);
   expect(currentScene()).toMatchObject({ factory: null, setup: null });
+});
+
+describe("what waits in Health", () => {
+  it("has one more of a role everywhere once that is agreed, until it is taken back", async () => {
+    setScene(factoryScenes.Factory!());
+    const counts = () => {
+      const { team, limits } = currentScene()!.factory!;
+      return [team.find((r) => r.role === "tester")!.count, limits.testers];
+    };
+    const [before] = counts();
+    const more = currentScene()!.health!.suggestions.find((s) => s.about.type === "waiting")!;
+    const { made } = await sampleClient.act({ type: "answerSuggestion", suggestion: more.id, answer: "accept" });
+    expect(counts()).toEqual([before! + 1, before! + 1]);
+    await sampleClient.act({ type: "undoChange", change: made! });
+    expect(counts()).toEqual([before, before]);
+  });
+
+  it.each(["FactoryUpgraded", "FactoryLookBack"])("counts what a look-back proposes too: %s", async (name) => {
+    setScene(factoryScenes[name]!());
+    const waits = () => currentScene()!.factory!.healthWaiting;
+    const { health, retros } = currentScene()!;
+    const [first, second] = retros![0]!.proposals;
+    expect(waits()).toBe(health!.suggestions.length + (health!.proposals?.length ?? 0) + 3);
+    const all = waits()!;
+    await sampleClient.act({ type: "answerProposal", proposal: first!.id, approve: true });
+    await sampleClient.act({ type: "answerProposal", proposal: second!.id, approve: false });
+    expect(waits()).toBe(all - 2);
+    expect((await sampleClient.retros())[0]!.proposals.map((p) => p.approved)).toEqual([true, false, null]);
+    await sampleClient.act(reopening(second!.id));
+    expect(waits()).toBe(all - 1);
+    expect((await sampleClient.retros())[0]!.proposals.map((p) => p.approved)).toEqual([true, null, null]);
+  });
+
+  it("gives who is at work the model of their role", () => {
+    const { members, team } = factoryScenes.Factory!().factory!;
+    for (const m of members) {
+      const role = team.find((r) => r.role === m.role);
+      if (role) expect(m.model).toBe(modelName(role.model!));
+    }
+  });
 });

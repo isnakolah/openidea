@@ -1,6 +1,6 @@
 /** What there is to look at of the Lead's work, in the agents' tab, and of one task, in its own. */
 import { tx } from "@/platform/i18n";
-import type { FactorySnapshot, Member, TaskCard, TaskDetail } from "@/platform/ipc";
+import type { FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
 import { executeAction, getAction } from "@/platform/actions";
 import type { AgentView, EditorInput } from "@/workbench/contributions";
 import { BOARD, PLAN, tabInput } from "../board/tabs";
@@ -9,9 +9,7 @@ import { DESIGN_KIND } from "../design/kind";
 import { showInPlace } from "../task/surface";
 import { TASK_KIND, taskInput, type TaskTab } from "../task/places";
 import { openTaskSubView, subViewTitle, taskSubViews } from "../task/taskViews";
-import { holderOf, isRunning } from "./rows";
-
-export const ALL_LIVE = "factory.live";
+import { isRunning } from "./rows";
 
 const BROWSER_KIND = "browser";
 
@@ -24,7 +22,6 @@ export function leadViews(surface: string | undefined): AgentView[] {
   return [
     // Back goes to the view that was left there.
     { id: "board", title: workViewTitle(), input: tabInput(BOARD) },
-    { id: "all", title: tx("All Live"), input: tabInput(ALL_LIVE) },
     { id: "plan", title: tx("Plan"), input: tabInput(PLAN) },
     {
       id: "design",
@@ -55,12 +52,6 @@ export function leadViews(surface: string | undefined): AgentView[] {
   ];
 }
 
-/** Whose session Live shows of a task: whoever has it in hand. */
-export function liveOf(factory: FactorySnapshot, card: TaskCard): Member | undefined {
-  const holder = isRunning(card) ? holderOf(factory, card) : undefined;
-  return holder?.session && holder.task === card.id ? holder : undefined;
-}
-
 export interface TaskFacts {
   factory: FactorySnapshot;
   card: TaskCard;
@@ -77,8 +68,6 @@ export function taskViews({ factory, card, detail }: TaskFacts): AgentView[] {
       covers: (input) => input.kind === TASK_KIND && (input.data as TaskTab).task === id,
     },
   ];
-  if (liveOf(factory, card))
-    views.push({ id: "live", title: tx("Live"), input: taskInput({ task: id, view: "live" }) });
   const { surface } = factory.kind;
   const made = card.candidate !== null || !!detail?.candidates.length;
   // What is made is played, by the team or by the person.

@@ -52,6 +52,11 @@ POST {{host}}/api/todos
       { label: "mine", passed: false, message: "no", check: null, expected: null, actual: null },
     ]);
   });
+  it("knows a check by the name it was given in the file", () => {
+    const own = { body: "", checks: [{ name: "status", subject: "status", op: "is" as const, value: "200" }] };
+    const r = result({ status: 500, checks: [{ name: "status", passed: false, message: "assertion failed" }] });
+    expect(checkLines(r, own, exchange(500, {}))[0]).toMatchObject({ expected: "200 OK", check: own.checks[0] });
+  });
   it("shows the value a variable had, not its name", () => {
     const own = { body: "", checks: [{ subject: "id", op: "is" as const, value: "{{todoId}}" }] };
     const r = result({

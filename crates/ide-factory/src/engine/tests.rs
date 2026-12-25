@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 mod on_word;
+mod repositories;
 
 /// An active project with a Lead and a number of Builders and Testers.
 pub(crate) fn project(builders: u32, testers: u32) -> State {
@@ -51,6 +52,7 @@ pub(crate) fn new_task(title: &str) -> NewTask {
         findings: false,
         person_judges: vec![],
         fixes: vec![],
+        repository: None,
     }
 }
 
@@ -62,6 +64,7 @@ pub(crate) fn facts(commit: &str, files: &[&str]) -> CandidateFacts {
         files: files.iter().map(|p| FileChange { path: (*p).into(), old_path: None, added: 3, removed: 1 }).collect(),
         uncommitted: vec![],
         tree: String::new(),
+        contents: BTreeMap::new(),
     }
 }
 
@@ -88,6 +91,7 @@ pub(crate) fn landing(commit: &str, at_ms: f64) -> Landing {
         suite_passed: None,
         suite_total: None,
         unsteady: vec![],
+        unchecked: vec![],
         recovery_kept: true,
     }
 }
@@ -376,7 +380,11 @@ pub(crate) fn check(state: &State) {
     let mut taken: Vec<u32> = numbers.iter().copied().chain(state.book.claimed.keys().copied()).collect();
     taken.sort_unstable();
     assert_eq!(taken, (1..=taken.len() as u32).collect::<Vec<_>>());
-    assert_eq!(state.versions.iter().filter(|v| v.current).count(), usize::from(!numbers.is_empty()));
+    for at in state.versions.iter().map(|v| &v.repository).collect::<BTreeSet<_>>() {
+        let there = || state.versions.iter().filter(|v| v.repository == *at);
+        let newest = there().map(|v| v.number).max();
+        assert_eq!(there().filter(|v| v.current).map(|v| v.number).collect::<Vec<_>>(), Vec::from_iter(newest));
+    }
     for d in state.decisions.iter().filter(|d| d.state == DecisionState::Waiting) {
         assert!(d.options.len() >= 2, "{} can't be answered", d.question);
     }
@@ -1541,18 +1549,22 @@ fn only_the_person_has_old_saved_files_removed_and_only_when_they_say_so() {
         .map(|_| w.take(|k| matches!(k, EffectKind::CleanUp { .. })).unwrap().kind)
     };
     let with = |old_saved| FactoryAction::CleanUp { old_saved };
-    let kind = |old_saved| EffectKind::CleanUp { task: None, old_saved };
+    let kind = |old_saved| EffectKind::CleanUp { task: None, old_saved, by_person: true };
     assert_eq!(cleanup(None, with(true)).unwrap(), kind(true));
     assert_eq!(cleanup(None, with(false)).unwrap(), kind(false));
     assert_eq!(cleanup(Some("Lead"), with(true)).unwrap_err().kind, ErrorKind::PermissionDenied);
-    assert_eq!(cleanup(Some("Lead"), with(false)).unwrap(), kind(false));
+    // Folders that moved tasks left behind go only on the person's word, too.
+    let by_lead = EffectKind::CleanUp { task: None, old_saved: false, by_person: false };
+    assert_eq!(cleanup(Some("Lead"), with(false)).unwrap(), by_lead);
 
     // An older window, and a cleanup that was stored before there was the choice.
     let asked: FactoryAction = serde_json::from_str(r#"{"type":"cleanUp"}"#).unwrap();
     assert_eq!(cleanup(None, asked).unwrap(), kind(false));
     let mut stored = serde_json::to_value(kind(true)).unwrap();
-    assert!(stored.as_object_mut().unwrap().remove("oldSaved").is_some());
-    assert_eq!(serde_json::from_value::<EffectKind>(stored).unwrap(), kind(false));
+    for new in ["oldSaved", "byPerson"] {
+        assert!(stored.as_object_mut().unwrap().remove(new).is_some());
+    }
+    assert_eq!(serde_json::from_value::<EffectKind>(stored).unwrap(), by_lead);
 }
 
 #[test]
@@ -2036,7 +2048,10 @@ pub(crate) fn anything(state: &State, dice: &mut Dice) -> (Actor, FactoryAction)
         0..=3 => {
             let after = if dice.roll(3) == 0 { vec![task] } else { vec![] };
             let checks = if dice.roll(6) == 0 { vec![] } else { vec!["It opens".into(), "It saves".into()] };
-            (lead, A::AddTask { task: NewTask { after, checks, ..new_task(&format!("Task {}", dice.roll(1000))) } })
+            // No dice are thrown with one repository, so that those games stay the same.
+            let repository = state.repositories.first().filter(|_| dice.roll(2) == 0).map(|r| r.id.clone());
+            let new = new_task(&format!("Task {}", dice.roll(1000)));
+            (lead, A::AddTask { task: NewTask { after, checks, repository, ..new } })
         }
         4 => (lead, A::Assign { task, member: name }),
         5 => (person, A::SetAside { task, reason: "Later".into() }),
@@ -2619,9 +2634,18 @@ fn what_the_newest_look_back_proposes_is_counted_in_health_until_it_is_answered(
         .into();
     let first = retro.proposals[0].id.clone();
     assert_eq!(waiting(&w), before + 2);
-    w.you(FactoryAction::AnswerProposal { proposal: first, approve: false }).unwrap();
+    w.you(FactoryAction::AnswerProposal { proposal: first.clone(), approve: false }).unwrap();
     assert_eq!(waiting(&w), before + 1);
     assert_eq!(told_lead(&w, "Declined: "), 1);
+    // A no can be taken back, by the person alone.
+    let reopen = || FactoryAction::ReopenProposal { proposal: first.clone() };
+    assert!(w.by("Lead", reopen()).is_err() && w.by("Builder-1", reopen()).is_err());
+    assert_eq!(waiting(&w), before + 1);
+    w.you(reopen()).unwrap();
+    w.you(reopen()).unwrap();
+    assert_eq!(waiting(&w), before + 2);
+    assert_eq!(told_lead(&w, "The answer was taken back, and the proposal waits again: "), 1, "once");
+    w.you(FactoryAction::AnswerProposal { proposal: first, approve: false }).unwrap();
     // Only the newest counts: an older one is not in Health any more.
     let mut newer = w.state.retros[0].clone();
     newer.proposals.clear();
@@ -2658,7 +2682,7 @@ fn told_person(w: &World) -> Vec<String> {
     w.state.messages.iter().filter(of).map(|m| m.text.clone()).collect()
 }
 
-fn here() -> FactoryHost {
+pub(crate) fn here() -> FactoryHost {
     FactoryHost {
         kind: HostKind::ThisComputer,
         name: "here".into(),
@@ -2916,6 +2940,7 @@ fn pull_request(id: u32, candidate: &str) -> PullRequest {
         required: None,
         build: None,
         build_url: None,
+        repository: None,
     }
 }
 
@@ -3206,7 +3231,9 @@ fn a_task_lands_when_its_pull_request_is_merged() {
     assert_eq!((w.is(id), w.task(id).card.version), (TaskState::Done, Some(1)));
     assert_eq!(w.state.versions[0].commit, "merged1");
     assert_eq!(w.task(id).landing.as_ref().map(|l| l.branch.as_str()), Some("main"));
-    assert!(w.effects.iter().any(|e| e.kind == EffectKind::CleanUp { task: Some(id), old_saved: false }));
+    assert!(
+        w.effects.iter().any(|e| e.kind == EffectKind::CleanUp { task: Some(id), old_saved: false, by_person: false })
+    );
     // Read again, the merge makes no second version.
     w.seen(id, update(PullRequestState::Merged, vec![]));
     assert_eq!(w.state.versions.len(), 1);
@@ -3376,6 +3403,25 @@ fn a_goal_is_reached_by_pull_requests_and_its_last_trial_needs_no_ticket() {
 }
 
 #[test]
+fn a_check_that_did_not_run_on_the_merged_result_is_told_to_the_lead() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    w.report(id, &[]).unwrap();
+    let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
+    let why = "There is no picture to compare with yet.".to_owned();
+    let unchecked = vec![Unchecked { what: "Three coins: #3 c1".into(), why }];
+    let landing = Landing { unchecked: unchecked.clone(), ..landing("c9", w.now) };
+    w.end(&e, EffectOutcome::Integrated { landing });
+    let told = "“Three coins: #3 c1” was not checked after the merge, so nothing says that it still holds: There is no \
+                picture to compare with yet.";
+    assert_eq!((w.is(id), told_lead(&w, told)), (TaskState::Done, 1));
+    assert_eq!(w.task(id).landing.as_ref().unwrap().unchecked, unchecked);
+}
+
+#[test]
 fn a_merge_made_elsewhere_raises_no_alarm_about_tests() {
     let mut w = World::new(1, 1);
     let first = w.add(new_task("Sign in"));
@@ -3405,6 +3451,7 @@ fn mirrored(key: &str, status: &str, state: TaskState) -> super::mirror::Mirrore
             pull_requests: vec![],
             comments: None,
             gone: false,
+            parent: None,
         },
         last_comment: None,
     }
@@ -3495,8 +3542,8 @@ fn a_handed_over_ticket_is_the_teams_work_for_that_ticket() {
     let mut w = World::new(1, 1);
     w.mirror(vec![mirrored("CRT-1", "In Progress", TaskState::Building)]);
     let id = w.mirror_of("CRT-1");
-    assert!(w.by("Lead", FactoryAction::HandToTeam { task: id }).is_err());
-    w.you(FactoryAction::HandToTeam { task: id }).unwrap();
+    assert!(w.by("Lead", FactoryAction::HandToTeam { task: id, repository: None }).is_err());
+    w.you(FactoryAction::HandToTeam { task: id, repository: None }).unwrap();
     let task = w.task(id);
     assert!(!task.is_mirror());
     assert_eq!(task.card.state, TaskState::Planned);
@@ -3507,7 +3554,7 @@ fn a_handed_over_ticket_is_the_teams_work_for_that_ticket() {
     w.mirror(vec![mirrored("CRT-1", "Testing", TaskState::Testing)]);
     assert_eq!(w.is(id), TaskState::Planned);
     assert_eq!(w.state.tasks.len(), 1);
-    assert!(w.you(FactoryAction::HandToTeam { task: id }).is_err());
+    assert!(w.you(FactoryAction::HandToTeam { task: id, repository: None }).is_err());
     check(&w.state);
 }
 
@@ -3540,7 +3587,7 @@ fn a_ticket_the_person_moved_shows_it_at_once_and_is_not_marked() {
     };
     w.mirror(all("ToDo", TaskState::Planned, "09:00"));
     let (shown, ours) = (w.mirror_of("CRT-1"), w.mirror_of("CRT-2"));
-    w.you(FactoryAction::HandToTeam { task: ours }).unwrap();
+    w.you(FactoryAction::HandToTeam { task: ours, repository: None }).unwrap();
     w.mirror(all("ToDo", TaskState::Planned, "09:00"));
     for key in ["CRT-1", "CRT-2"] {
         let to = super::mirror::MovedTicket {
@@ -3653,7 +3700,7 @@ fn the_ticket_of_the_teams_own_task_is_followed_too() {
     };
     w.mirror(vec![read("09:00")]);
     let id = w.mirror_of("CRT-1");
-    w.you(FactoryAction::HandToTeam { task: id }).unwrap();
+    w.you(FactoryAction::HandToTeam { task: id, repository: None }).unwrap();
     assert!(!super::mirror::unchanged(&w.state, &[read("09:00")]), "it is read once to compare with");
     w.mirror(vec![read("09:00")]);
     assert_eq!(w.task(id).card.update, None);
@@ -3928,12 +3975,12 @@ fn a_ticket_handed_to_the_team_says_what_was_done_on_it() {
         ..Default::default()
     });
     let id = w.mirror_of("CRT-692");
-    w.you(FactoryAction::HandToTeam { task: id }).unwrap();
+    w.you(FactoryAction::HandToTeam { task: id, repository: None }).unwrap();
     assert!(w.task(id).goal.contains("There is work on it already: the branch `mine/CRT-692`."), "{}", w.task(id).goal);
 
     w.add(new_task("[CRT-69] Rules"));
     w.found(&worked::Seen::default());
-    let refused = w.you(FactoryAction::HandToTeam { task: w.mirror_of("CRT-69") }).unwrap_err();
+    let refused = w.you(FactoryAction::HandToTeam { task: w.mirror_of("CRT-69"), repository: None }).unwrap_err();
     assert_eq!(refused.message, "The team works on CRT-69 already.");
     // Its own card follows Jira while the team has a task for it.
     w.mirror(vec![mirrored("CRT-69", "Testing", TaskState::Testing)]);

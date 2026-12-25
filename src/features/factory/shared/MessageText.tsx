@@ -38,8 +38,10 @@ import {
   type Format,
   type Item,
 } from "./message-blocks";
+import { goesOn } from "./goesOn";
 import { worded } from "./hostWords";
 import { calledIn, memberWord } from "./mentions";
+import { namedOnce } from "./names";
 import styles from "./MessageText.module.css";
 import { People, useMembers } from "./people";
 import { codeName } from "./proof-name";
@@ -67,11 +69,14 @@ interface Source {
   short?: boolean;
 }
 
+const ownVoice = (text: string) => namedOnce(worded(text));
+const oneVoice = (text: string) => namedOnce(inOneVoice(text));
+
 /** Set around what a person wrote outside the factory; it is read as it was written. */
 const Written = createContext<Source | null>(null);
 
 export function useVoice(): (text: string) => string {
-  return useContext(Named) ? worded : inOneVoice;
+  return useContext(Named) ? ownVoice : oneVoice;
 }
 
 function useMember(name: string): Member | undefined {
@@ -300,7 +305,7 @@ function CodeBlock({ text, lang }: { text: string; lang?: string }) {
   }, [text, lang]);
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- long lines scroll from the keyboard
-    <pre tabIndex={0}>
+    <pre ref={goesOn} tabIndex={0}>
       {/* The colours replace what React put in: other code gets an element of its own. */}
       <code key={`${lang ?? ""}\n${text}`} ref={ref}>
         {text}
@@ -421,7 +426,7 @@ export function MessageBody({ text, own }: { text: string; own?: boolean }) {
     return { all, start: folded(all) };
   }, [said, text, own]);
   return (
-    <div className={clsx(styles.blocks, named && styles.reading)}>
+    <div className={clsx(styles.blocks, named && styles.reading)} data-unfolds="">
       <Blocks blocks={start && !open ? start : all} at={at} />
       {start && (
         <button type="button" className={styles.unfold} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -519,7 +524,7 @@ export function WrittenText({
   };
   return (
     <Written.Provider value={source}>
-      <div className={styles.written}>
+      <div className={styles.written} data-unfolds="">
         <div
           ref={shown}
           className={clsx(cut && styles.cut)}

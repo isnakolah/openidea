@@ -1,4 +1,5 @@
 .activity {
+  container: activity / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -26,11 +27,14 @@
   font-weight: 600;
 }
 
-.grow {
-  flex: 1;
-}
-
 /* ---- tabs, filter, order ---- */
+
+/* Where there is no room for both they go to the next line together. */
+.tools {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+}
 
 .tabs {
   min-width: 0;
@@ -114,6 +118,25 @@
 
 .tool.order {
   padding: 0 6px 0 8px;
+}
+/* One line for all of the header; what the arrow means is in its tooltip. */
+@container activity (max-width: 480px) {
+  .tool.order {
+    padding: 0 5px;
+  }
+  .order > .either {
+    display: none;
+  }
+}
+
+@container activity (max-width: 420px) {
+  .head,
+  .tabs > div {
+    column-gap: var(--space-0-5);
+  }
+  .tabs button {
+    padding-inline: 6px;
+  }
 }
 
 .tabs button:not([aria-selected="true"]):hover,
@@ -455,6 +478,16 @@ button.what:hover {
   flex: none;
   height: 18px;
   color: var(--fg-secondary);
+}
+
+/* Comes with the pointer and with the keyboard: a history has many of them. */
+.history > .then {
+  opacity: 0;
+}
+
+.history:hover > .then,
+.history > .then:focus-visible {
+  opacity: 1;
 }
 
 .missing > .again {

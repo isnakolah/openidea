@@ -70,11 +70,14 @@ describe("the header", () => {
 /** Where the word of a state is part of a text or names a column, whose head has the mark. */
 const WORDS_ALONE = [
   "board/Board.tsx",
+  "board/standupView.ts",
   "place/rows.ts",
   "setup/plan/PlanBoard.tsx",
   "shared/TaskStatus.tsx",
   "shared/ui.tsx",
   "task/historyLines.ts",
+  // Beside its mark, where other words than those of a state stand too.
+  "task/parts/SubTasks.tsx",
 ];
 
 it("is how the factory draws a state everywhere", () => {

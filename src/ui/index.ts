@@ -5,6 +5,7 @@ export * from "./FontZoomIndicator";
 export * from "./Kbd";
 export * from "./Mnemonic";
 export * from "./Tooltip";
+export * from "./RepositoryName";
 export * from "./Input";
 export * from "./Checkbox";
 export * from "./DependencyPicker";

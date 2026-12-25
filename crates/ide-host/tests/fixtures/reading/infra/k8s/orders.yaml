@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orders
+data:
+  Payments__BaseUrl: https://payments.example.org
+  LogLevel: Information
+---
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: orders
+          env:
+            - name: MENU_URL
+              value: "https://menu.example.org"
+            - name: API_TOKEN
+              value: made-up-token-0000000000

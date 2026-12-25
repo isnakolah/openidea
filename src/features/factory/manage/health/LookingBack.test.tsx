@@ -41,3 +41,11 @@ it("has the models as one tab stop, each row with its tasks and cost", async () 
   expect(rows.map((r) => r.tabIndex)).toEqual(rows.map((_, i) => (i === 0 ? 0 : -1)));
   for (const row of rows) expect(row).toHaveAttribute("aria-description");
 });
+
+it("calls the models as the rest of the IDE does, with the id in the tooltip", async () => {
+  await reactAct(async () => void render(<LookingBack />));
+  const [medium] = screen.getAllByRole("row").slice(1);
+  expect(medium).toHaveTextContent("Opus 5.6");
+  expect(medium).not.toHaveTextContent("claude-");
+  expect(medium).toHaveAttribute("data-tooltip", expect.stringContaining("claude-opus-5-6"));
+});

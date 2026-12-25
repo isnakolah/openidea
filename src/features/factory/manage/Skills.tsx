@@ -561,6 +561,7 @@ export function SkillsView({ factory, page = false }: { factory: FactorySnapshot
         <IconButton
           icon="settings"
           title="Install or Edit Skills…"
+          data-tooltip-focus=""
           onClick={() => void executeAction("file.settings", "agents.skills")}
         />
       </RecordHead>

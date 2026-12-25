@@ -11,9 +11,21 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
     isTauri: () => false,
     callDesktop: desktop,
     nextRequestId: () => 4242,
-    commands: { ...real.commands, recentProjects: async () => [] },
+    commands: { ...real.commands, recentProjects: async () => [], scaffoldTargetTaken: taken },
   };
 });
+
+const emitTo = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@tauri-apps/api/event", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tauri-apps/api/event")>()),
+  emitTo,
+}));
+const closeWindow = vi.hoisted(() => vi.fn());
+vi.mock("@/workbench/dialogWindow", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/workbench/dialogWindow")>()),
+  closeDialogWindow: closeWindow,
+}));
+const taken = vi.hoisted(() => vi.fn());
 
 vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tauri-apps/api/core")>()),
@@ -22,62 +34,90 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
   },
 }));
 
-import { CloneDialog } from "../clone";
+import { useDialogWindow } from "@/workbench/dialogWindow";
+import { forgetPlace, setPlace } from "@/workbench/newProject/place";
+import { CLONED } from "../clone";
+import { RepositoryForm } from "./repositoryForm";
 
 beforeEach(() => {
+  forgetPlace();
+  // The New Project window of project window `main`.
+  useDialogWindow.setState({ parent: "main" });
+  taken.mockResolvedValue({ status: "ok", data: false });
   localStorage.setItem("openidea.vcs.cloneParent", "/work");
 });
 
 afterEach(() => {
   localStorage.clear();
   desktop.mockReset();
+  emitTo.mockClear();
+  closeWindow.mockClear();
+  useDialogWindow.setState({ parent: null });
 });
 
-describe("CloneDialog URL field", () => {
-  it.each([false, true])(
-    "Enter clones a valid URL once and opens its suggested directory (standalone=%s)",
-    async (standalone) => {
-      const user = userEvent.setup();
-      const onCloned = vi.fn(async () => {});
-      let finish!: () => void;
-      desktop.mockReturnValueOnce(
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-      );
-      render(<CloneDialog onClose={() => {}} onCloned={onCloned} standalone={standalone} initialUrl="" />);
+describe("Repository URL", () => {
+  it("Enter clones a valid URL once and hands its suggested directory to the project window", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    desktop.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<RepositoryForm />);
 
-      const input = screen.getByLabelText("URL:");
-      await user.click(input);
-      await user.keyboard("{Enter}");
-      await user.paste("not a url");
-      await user.keyboard("{Enter}");
-      expect(desktop).not.toHaveBeenCalled();
+    const input = screen.getByLabelText("URL:");
+    await user.click(input);
+    await user.keyboard("{Enter}");
+    await user.paste("not a url");
+    await user.keyboard("{Enter}");
+    expect(desktop).not.toHaveBeenCalled();
 
-      const url = "https://example.org/team/repo.git";
-      await user.clear(input);
-      await user.paste(url);
-      await user.keyboard("{Enter}{Enter}");
-      expect(desktop).toHaveBeenCalledExactlyOnceWith(
-        "vcs_clone",
-        expect.objectContaining({ url, dest: "/work/repo" }),
-      );
-      expect(input).toBeDisabled();
-      expect(onCloned).not.toHaveBeenCalled();
-      await act(async () => finish());
-      expect(onCloned).toHaveBeenCalledExactlyOnceWith("/work/repo");
-    },
-  );
+    const url = "https://example.org/team/repo.git";
+    await user.clear(input);
+    await user.paste(url);
+    await user.keyboard("{Enter}{Enter}");
+    expect(desktop).toHaveBeenCalledExactlyOnceWith("vcs_clone", expect.objectContaining({ url, dest: "/work/repo" }));
+    expect(input).toBeDisabled();
+    expect(emitTo).not.toHaveBeenCalled();
+    await act(async () => finish());
+    expect(emitTo).toHaveBeenCalledExactlyOnceWith("main", CLONED, { dir: "/work/repo" });
+    expect(closeWindow).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the name and the location chosen for another kind, and refuses a folder that is taken", async () => {
+    setPlace({ location: "/elsewhere", name: "mine" });
+    taken.mockResolvedValue({ status: "ok", data: true });
+    render(<RepositoryForm text="https://example.org/team/repo.git" />);
+    expect(screen.getByLabelText("Name:")).toHaveValue("mine");
+    expect(screen.getByLabelText("Location:")).toHaveValue("/elsewhere");
+    expect(await screen.findByText("A folder with this name already exists and is not empty")).toBeInTheDocument();
+    expect(taken).toHaveBeenCalledWith("/elsewhere", "mine");
+    expect(screen.getByRole("button", { name: "Clone" })).toBeDisabled();
+  });
+
+  it("shows Stop while it clones, which cancels it, and what git said afterwards", async () => {
+    let fail!: (e: Error) => void;
+    desktop.mockReturnValueOnce(new Promise((_, no) => (fail = no)));
+    render(<RepositoryForm text="https://example.org/team/repo.git" />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Clone" })).toBeEnabled());
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Clone" })));
+    expect(screen.getByRole("progressbar", { name: "Clone progress" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(desktop).toHaveBeenLastCalledWith("cancel_request", { id: 4242 });
+    await act(async () => fail(new Error("fatal: early EOF")));
+    expect(screen.getByText("fatal: early EOF")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clone" })).toBeEnabled();
+  });
 });
 
-describe("CloneDialog HTTPS fallback", () => {
+describe("the HTTPS fallback", () => {
   it("offers Clone with HTTPS on SSH access errors, retries over HTTPS, and hides when URL changes", async () => {
-    const onCloned = vi.fn(async () => {});
     desktop
       .mockRejectedValueOnce(new Error("ERROR: Repository not found.\nfatal: Could not read from remote repository."))
       .mockResolvedValueOnce(undefined);
 
-    render(<CloneDialog onClose={() => {}} onCloned={onCloned} initialUrl="git@github.com:12345/private-repo.git" />);
+    render(<RepositoryForm text="git@github.com:12345/private-repo.git" />);
 
     const cloneButton = screen.getByRole("button", { name: "Clone" });
     await waitFor(() => expect(cloneButton).toBeEnabled());
@@ -112,14 +152,14 @@ describe("CloneDialog HTTPS fallback", () => {
         dest: "/work/private-repo",
       }),
     );
-    expect(onCloned).toHaveBeenCalledWith("/work/private-repo");
+    expect(emitTo).toHaveBeenCalledWith("main", CLONED, { dir: "/work/private-repo" });
     expect(screen.queryByRole("button", { name: "Clone with HTTPS" })).not.toBeInTheDocument();
   });
 
   it("does not offer Clone with HTTPS for non-SSH errors", async () => {
     desktop.mockRejectedValueOnce(new Error("fatal: destination path '/work/repo' already exists"));
 
-    render(<CloneDialog onClose={() => {}} initialUrl="git@github.com:org/repo.git" />);
+    render(<RepositoryForm text="git@github.com:org/repo.git" />);
     const cloneButton = screen.getByRole("button", { name: "Clone" });
     await waitFor(() => expect(cloneButton).toBeEnabled());
     await act(async () => fireEvent.click(cloneButton));
@@ -131,7 +171,7 @@ describe("CloneDialog HTTPS fallback", () => {
   it("does not offer Clone with HTTPS for self-hosted SSH URLs", async () => {
     desktop.mockRejectedValueOnce(new Error("git@git.example.com: Permission denied (publickey)."));
 
-    render(<CloneDialog onClose={() => {}} initialUrl="git@git.example.com:org/repo.git" />);
+    render(<RepositoryForm text="git@git.example.com:org/repo.git" />);
     const cloneButton = screen.getByRole("button", { name: "Clone" });
     await waitFor(() => expect(cloneButton).toBeEnabled());
     await act(async () => fireEvent.click(cloneButton));

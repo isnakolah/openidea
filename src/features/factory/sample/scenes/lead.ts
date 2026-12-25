@@ -1,13 +1,20 @@
 /** The Lead's side window: `/?factory=Lead` and the others, each on another page of the same project. */
 import { executeAction } from "@/platform/actions";
 import type { FactorySnapshot, Member, Message, ModelTrouble } from "@/platform/ipc";
-import { AGENTS_WINDOW, editorService, toolWindowService, type SessionNow } from "@/workbench/contributions";
+import {
+  AGENTS_WINDOW,
+  editorService,
+  toolWindowService,
+  writeInTalk,
+  type SessionNow,
+} from "@/workbench/contributions";
 import { useToolWindowLayout } from "@/workbench/toolwindows/store";
+import { talkId } from "../../place/context";
 import { setNow } from "../../shared/format";
 import { deposits } from "../activity";
 import { orders } from "../board";
 import { besideLead } from "../lead";
-import { at } from "../people";
+import { at, pausedTeam } from "../people";
 import type { Scene, Scenes } from "../current";
 import { handoverTalk, heldTalk, leadAtWork, leadBehind, listTalk, pausedTalk, waitingTalk } from "../talk";
 import { LATE_TREE, putFiles } from "../task-files";
@@ -85,6 +92,15 @@ function scene(open: () => Promise<unknown>, over: Partial<Scene> = {}): Scene {
 const board = async () => {};
 const task = (id: number) => () => executeAction("factory.task.open", { task: id });
 
+/** A message longer than the box may get: its text scrolls, and Send stays in the window. */
+const LONG = [
+  "Before the evening, please look at these:",
+  ...Array.from({ length: 24 }, (_, i) => `${i + 1}. Table ${i + 1}: does the order still go through at 22:00?`),
+].join("\n");
+const writing = async () => writeInTalk(talkId(), LONG);
+/** Left narrower than the window can be read in. */
+const narrow = async () => useToolWindowLayout.setState((s) => ({ sizes: { ...s.sizes, right: 160 } }));
+
 const silent = (factory: FactorySnapshot): FactorySnapshot => ({
   ...factory,
   members: factory.members.map((m): Member =>
@@ -132,13 +148,16 @@ const answerScenes: Scenes = Object.fromEntries(
   Object.entries(answers).flatMap(([name, { now, model, paused = false }]) =>
     ([true, false] as const).map((dark) => [
       dark ? name : `${name}Light`,
-      () =>
-        scene(board, {
+      () => {
+        const factory = known();
+        const members = paused ? pausedTeam(factory.members) : factory.members;
+        return scene(board, {
           dark,
           light: !dark,
-          factory: { ...known(), paused, modelTrouble: model ? [model] : [] },
+          factory: { ...factory, members, paused, modelTrouble: model ? [model] : [] },
           ...(now && { leadNow: now() }),
-        }),
+        });
+      },
     ]),
   ),
 );
@@ -152,6 +171,10 @@ const scenes: Scenes = {
   LeadHandover: () => scene(task(50)),
   LeadDown: () => scene(board, { factory: silent(orders()) }),
   LeadList: () => scene(board),
+  LeadLong: () => scene(writing),
+  LeadLongLight: () => scene(writing, { dark: false, light: true }),
+  LeadNarrow: () => scene(narrow),
+  LeadNarrowLight: () => scene(narrow, { dark: false, light: true }),
 };
 
 export const leadScenes = besideLead(scenes, Object.keys(scenes), {
@@ -159,6 +182,8 @@ export const leadScenes = besideLead(scenes, Object.keys(scenes), {
   LeadHandover: () => handoverTalk(HANDED),
   LeadDown: heldTalk,
   LeadList: listTalk,
+  LeadNarrow: listTalk,
+  LeadNarrowLight: listTalk,
   ...Object.fromEntries(
     Object.entries(answers).flatMap(([name, { talk }]) => [
       [name, talk],

@@ -452,6 +452,38 @@ describe("where Build and Run work", () => {
     expect(names().at(-1)).toBe("IDE and Project Settings");
   });
 
+  it("says the repository of the open tab after the project and before its branch", () => {
+    const saved = useProject.getState();
+    useProject.setState({ project: { root: "/dev/orders", name: "orders" } as ProjectInfo });
+    disposers.push(
+      registerTitleItem({
+        id: "vcs.branch",
+        align: "left",
+        priority: 10,
+        component: () => <button type="button">fix/CRT-840</button>,
+      }),
+      () => useProject.setState(saved),
+      () => publishWorkPlaces({ factory: false, tab: null, places: [] }),
+    );
+    const refund: WorkPlace = {
+      ...orders,
+      id: "task:58",
+      root: "/dev/payments.worktrees/CRT-840",
+      ref: "CRT-840",
+      task: 58,
+      isProject: false,
+      repository: { id: "payments", name: "payments", root: "/dev/payments", home: false },
+    };
+    publishWorkPlaces({ factory: true, tab: "task:58", places: [orders, refund] });
+    render(<TitleBar />);
+    const mark = document.querySelector("[data-place-repository]")!;
+    expect(mark).toHaveTextContent(/^payments$/);
+    expect(mark.previousElementSibling).toHaveAccessibleName(/^orders/);
+    expect(mark.nextElementSibling).toHaveTextContent("fix/CRT-840");
+    act(() => publishWorkPlaces({ factory: true, tab: "project", places: [orders, refund] }));
+    expect(document.querySelector("[data-place-repository]")).toBeNull();
+  });
+
   it("leaves the bar as it was without a factory", () => {
     disposers.push(widget("run.widget", 0), widget("build.project", -1), widget("run.others", 0, RUN_LEAD_GROUP));
     const { container } = render(<TitleBar />);

@@ -3,11 +3,15 @@ import type { JiraActivity, TaskCard, TaskDetail, TicketMove } from "@/platform/
 import * as links from "@/platform/openUrl";
 import { pullRequest } from "../sample/activity";
 import { at } from "../sample/people";
+import { CANCEL, cancelBrief, splitOrders } from "../sample/repos";
 import { card, decision, leadChange } from "../sample/table";
 import { candidate, detailOf } from "../sample/task-parts";
 import { ticketScenes } from "../sample/ticket";
+import { decisionText, decisionWords } from "../shared/decisionWords";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
+import { sheetOf } from "./commit/__tests__/testSheet";
+import { leftOutIn } from "./commit/sheet";
 import { historyLines } from "./historyLines";
 import { YOU } from "./jiraHistory";
 import * as views from "./taskViews";
@@ -75,6 +79,12 @@ describe("what Jira tells", () => {
     expect(sprint("Sprint 8, Sprint 9", "Sprint 8, Sprint 10")).toBe("Moved from **Sprint 9** to **Sprint 10**");
     expect(sprint("Sprint 8, Sprint 9", "Sprint 8")).toBe("Taken out of **Sprint 9**");
     expect(sprint("Sprint 9", "Sprint 9")).toBeUndefined();
+    // Where it came through several, the last one counts; the others are in the tooltip.
+    const carried = event("sprint", "09:18", { from: "Sprint 29, Sprint 30", to: "Sprint 31" });
+    expect(historyLines(task(), [carried])[0]).toMatchObject({
+      text: "Carried over to **Sprint 31**",
+      detail: "Before: Sprint 29, Sprint 30",
+    });
   });
 
   it("marks what it was and what it is now", () => {
@@ -250,6 +260,9 @@ describe("what the record tells", () => {
     // What waits for an answer is neither in nor out.
     expect(told({ sheet: { ...sheet, left: [left("eitherWay")] } })[0]![1]).toBe("**2 commits**, 3 files");
     expect(told({ sheet: { ...sheet, commits: [] } })).toEqual([]);
+    // A secret nobody decided about stands with what is left out, and is counted there.
+    const sample = sheetOf();
+    expect(told({ sheet: sample })[0]![1]).toContain(`${leftOutIn(sample)} left out`);
   });
 
   it("says how often it was sent back, in place of the way back on the board", () => {
@@ -339,5 +352,54 @@ describe("the page of a ticket", () => {
   it("is empty when nothing is known", () => {
     expect(historyLines({ ...page, dossier: null }, [])).toEqual([]);
     expect(historyLines(task(), [])).toEqual([]);
+  });
+});
+
+it("tells what the person said about a repository by its name", () => {
+  const asked = (answer: string) =>
+    told({
+      decisions: [
+        decision("first", "First work in payments. Let the team work there?", at("15:10"), {
+          kind: "firstWork",
+          repository: "payments",
+          state: "answered",
+          answer,
+          answeredMs: at("15:12"),
+        }),
+      ],
+    }).map(([, text]) => text);
+  expect(asked("approve")).toContain("Let the team work in **payments**");
+  expect(asked("refuse")).toContain("Not in **payments**");
+});
+
+it("says where the Lead placed a task, with its name only away from its page", () => {
+  const change = leadChange("p", at("15:10"), "Placed CRT-840 in payments", "");
+  const said = (message: string | null) => decisionText(decisionWords({ what: change.what, change, message }));
+  expect(said(null)).toBe("Placed in payments");
+  expect(said("m1")).toBe("Placed CRT-840 in payments");
+});
+
+describe("the brief", () => {
+  const withBrief = (over: Parameters<typeof cancelBrief>[0]) => ({ brief: cancelBrief(over) }) as Partial<TaskDetail>;
+  const [changes] = cancelBrief().rows;
+
+  it("tells who approved it and into how many the task was divided", () => {
+    expect(told(withBrief({}))).toContainEqual([YOU, "Approved the brief: **3 sub-tasks**"]);
+    expect(told(withBrief({ rows: [changes!] }))).toContainEqual([YOU, "Approved the brief: **shared-contracts**"]);
+  });
+
+  it("tells that the Architect placed it by itself, and nothing while it waits", () => {
+    const placed = { state: "started" as const, approvedMs: null, rows: [changes!] };
+    expect(told(withBrief(placed)).map(([, text]) => text)).toContain("Placed in **shared-contracts** by itself");
+    expect(told(withBrief({ state: "waits", approvedMs: null }))).toEqual(told({}));
+  });
+
+  it("says on a sub-task whose brief made it", () => {
+    useFactory.setState({ factory: splitOrders() });
+    const part = { partOf: CANCEL } as Partial<TaskCard>;
+    expect(told({}, [event("created", "15:04")], part)).toContainEqual([
+      "Ida Holm",
+      "Ticket created from the brief of **CRT-820**",
+    ]);
   });
 });

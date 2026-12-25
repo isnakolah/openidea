@@ -1,0 +1,22 @@
+{
+  "what": "What the kitchen sees of an order",
+  "builtWith": ["TypeScript", "Express"],
+  "provides": [
+    "endpoint DELETE /boards/{board} @ src/server.ts:8",
+    "endpoint GET /boards/{board} @ src/server.ts:8",
+    "endpoint GET /health @ src/server.ts:7",
+    "endpoint POST /api/dishes/{id}/done @ src/dishes.ts:6"
+  ],
+  "uses": [
+    "endpoint DELETE /orders/{id} @ src/orders.ts:10 near ORDERS_URL, orders.example.org",
+    "endpoint GET /orders @ src/orders.ts:8 near ORDERS_URL, orders.example.org",
+    "endpoint GET /orders/{id} @ src/orders.ts:9 near ORDERS_URL, orders.example.org",
+    "endpoint GET /v1/dishes/{id} @ src/orders.ts:12 near menu.example.org",
+    "endpoint … @ src/orders.ts:11",
+    "event OrderPlaced @ src/orders.ts:14",
+    "package @trattoria/contracts @ package.json:6",
+    "package express @ package.json:7",
+    "pipeline .github/workflows/node.yml @ .github/workflows/ci.yml:5 near https://github.com/trattoria/infra-config, infra-config",
+    "setting ORDERS_URL @ src/orders.ts:5"
+  ]
+}

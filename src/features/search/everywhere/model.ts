@@ -170,6 +170,8 @@ export interface ActionItem {
   enabled: boolean;
   indices: number[];
   score: number;
+  /** Its title has the query in one piece and it has an `Action.rank`: no setting stands before it. */
+  ahead?: true;
 }
 
 export interface TextItem {
@@ -472,6 +474,8 @@ function byRank(items: ActionItem[], ranked: readonly Ranked[]): ActionItem[] {
   for (const r of ranked.toSorted((a, b) => a.rank - b.rank))
     for (const other of ranked)
       if (other.group === r.group && other.rank < r.rank) r.item.score = Math.max(r.item.score, other.item.score);
+  // Letters found here and there in a long name are no reason to pass a setting.
+  for (const r of ranked) if (r.rank > 0 && !r.group.endsWith(":words")) r.item.ahead = true;
   return items.toSorted((a, b) => (ranks.get(b) ?? 0) - (ranks.get(a) ?? 0));
 }
 
@@ -508,9 +512,14 @@ export function matchSettings(entries: readonly SettingsSearchEntry[], query: st
   return byScore(out);
 }
 
-/** Actions and settings in one relevance order (ties keep actions first). */
+/**
+ * Actions and settings in one relevance order (ties keep actions first). A ranked action goes before every
+ * setting: the name in its title would push it below them.
+ */
 export function mergeActionResults(actions: readonly ActionItem[], settings: readonly SettingItem[]): SeItem[] {
-  return byScore<ActionItem | SettingItem>([...actions, ...settings]);
+  const best = Math.max(-Infinity, ...settings.map((s) => s.score));
+  const lifted = actions.map((a) => (a.ahead && a.score < best ? { ...a, score: best } : a));
+  return byScore<ActionItem | SettingItem>([...lifted, ...settings]);
 }
 
 /** An action's title in the UI language; a plugin's stays as written. */

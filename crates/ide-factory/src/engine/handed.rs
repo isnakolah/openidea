@@ -3,7 +3,7 @@
 //! The card is kept as it was before. Only what others said or did meanwhile (comments, moves of the
 //! ticket, links) stays when it goes back.
 
-use super::{mirror, start, talk, work};
+use super::{brief, mirror, repositories, start, talk, work};
 use crate::change::Change;
 use crate::model::*;
 use crate::state::TaskRecord;
@@ -19,9 +19,12 @@ pub struct HandedOver {
     pub before: Box<TaskRecord>,
 }
 
-/// The person gives a ticket or other work of their own to the team.
-pub(super) fn hand_over(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+/// The person gives a ticket or other work of their own to the team, in `repository` when they name one.
+pub(super) fn hand_over(c: &mut Change<'_>, id: u32, repository: Option<&str>) -> IdeResult<()> {
     let mut before = Box::new(work::get(c.state, id)?.clone());
+    if let Some(repository) = repository.filter(|_| before.is_mirror()) {
+        repositories::choose(c, id, repository)?;
+    }
     if before.card.own.is_some() {
         if before.card.state == TaskState::Done {
             return Err(IdeError::invalid(format!("#{id} is done already.")));
@@ -38,6 +41,9 @@ pub(super) fn hand_over(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     let tasks = &c.state.tasks;
     c.state.book.handed.retain(|id, of| tasks.get(id).is_some_and(|t| !has_begun(t, &of.before)));
     c.state.book.handed.insert(id, HandedOver { at_ms: c.now_ms, before });
+    if repository.is_none() {
+        brief::begin(c, id);
+    }
     Ok(())
 }
 
@@ -82,13 +88,17 @@ pub(super) fn take_from_team(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     let handed = c.state.book.handed.get(&id).cloned();
     let HandedOver { at_ms, before } =
         handed.ok_or_else(|| IdeError::invalid(format!("Nothing shows how #{id} was before the team had it.")))?;
-    let asked = c.state.decisions.iter().any(|d| d.task == Some(id) && d.asked_ms >= at_ms);
+    // Whether the team may work in its repository is asked for all of them, and nothing is made by it, nor
+    // by its brief.
+    let of_it = |d: &&Decision| d.task == Some(id) && !matches!(d.kind, DecisionKind::FirstWork | DecisionKind::Brief);
+    let asked = c.state.decisions.iter().filter(of_it).any(|d| d.asked_ms >= at_ms);
     if asked || has_begun(task, &before) || went_outside(task, &before, at_ms) {
         return Err(IdeError::unavailable(format!("The team has begun #{id}. Use Set Aside to stop it.")));
     }
     let back = carry(task.clone(), *before);
     c.state.tasks.insert(id, back);
     c.state.book.handed.remove(&id);
+    c.state.book.unplaced.remove(&id);
     // Nobody looks for its ticket now, and what the Lead changed on it is gone with it.
     c.drop_pending(Some(id), |_| true);
     for change in c.state.changes.iter_mut().filter(|k| k.task == Some(id) && k.at_ms >= at_ms) {
@@ -176,7 +186,7 @@ mod tests {
         }
 
         fn hand(&mut self) {
-            self.act(&Actor::Person, FactoryAction::HandToTeam { task: 1 }).unwrap();
+            self.act(&Actor::Person, FactoryAction::HandToTeam { task: 1, repository: None }).unwrap();
             assert!(!self.state.tasks[&1].is_mirror());
         }
 
@@ -206,6 +216,7 @@ mod tests {
                     pull_requests: vec![],
                     comments: None,
                     gone: false,
+                    parent: None,
                 },
                 last_comment: None,
             };
@@ -306,6 +317,7 @@ mod tests {
                     answer: None,
                     answered_ms: None,
                     revision: 1,
+                    repository: None,
                 });
             },
             |s, now| {

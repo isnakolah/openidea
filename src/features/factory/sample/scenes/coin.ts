@@ -85,7 +85,7 @@ function place({ time, detail, newest, size, round, pinning, replies, plays, the
         replies,
         ...(plays === "you" && { running: GAME }),
       });
-      if (plays === "tester") await executeAction("agents.followSession", { session: TESTER_SESSION, hold: true });
+      if (plays === "tester") await executeAction("factory.follow.open", { task: 7 });
       await then?.();
     },
   };

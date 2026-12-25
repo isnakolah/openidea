@@ -1,0 +1,488 @@
+/* The pages of one repository and of one connection. Their column measures itself as "factory-page". */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.page:focus {
+  outline: none;
+}
+.page p {
+  margin: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 28px;
+}
+.crumbs {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.crumbs > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.crumbs > button {
+  flex: 0 1 auto;
+  min-width: 40px;
+}
+.crumbs > h1 {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+
+.link {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link:focus-visible,
+.node:focus-visible,
+.rows button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.muted,
+.nobody {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.about {
+  padding: 0 6px;
+}
+.about > p {
+  overflow-wrap: anywhere;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-4);
+  margin: 4px 0 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.facts > div {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.facts dt {
+  flex: none;
+  color: var(--fg-muted);
+}
+.facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Who uses it, itself, and what it uses */
+.map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr) 28px minmax(0, 1fr);
+  align-items: center;
+  padding: 6px;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.nobody {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+}
+.node,
+.self {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+.node {
+  width: 100%;
+  min-height: 30px;
+  padding: 0 10px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+.node:hover {
+  background: var(--bg-hover);
+}
+.far {
+  border-style: dashed;
+  color: var(--fg-secondary);
+}
+.self {
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 20px;
+  padding: 0 10px;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.self > svg {
+  flex: none;
+}
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.node > .name {
+  flex: 1;
+}
+.icon {
+  display: flex;
+  flex: none;
+  color: var(--fg-secondary);
+}
+.icon[data-home] {
+  color: var(--info);
+}
+.count {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.arrow {
+  display: flex;
+  justify-content: center;
+  padding-top: 20px;
+  color: var(--fg-muted);
+}
+
+.section {
+  min-width: 0;
+}
+.section > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+.section h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.section > p {
+  padding: 3px 6px;
+}
+.sign {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  color: var(--fg-muted);
+}
+
+.rows,
+.good,
+.kept,
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows > li {
+  border-top: 1px solid var(--border-content);
+}
+.rows > li > * {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1.2fr) 64px minmax(0, 1fr) minmax(0, max-content) 16px;
+  align-items: center;
+  column-gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.rows button:hover {
+  background: var(--bg-hover);
+}
+.rows > li > * > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rows code {
+  color: var(--fg-strong);
+}
+.kind,
+.at,
+.by {
+  font-size: var(--fs-small);
+}
+.kind {
+  color: var(--fg-muted);
+}
+.at {
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+}
+.by {
+  color: var(--fg-secondary);
+}
+
+.two,
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.two {
+  gap: var(--space-2) 24px;
+}
+.panes {
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.places {
+  margin: 0;
+}
+.places > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  min-height: 24px;
+  padding: 0 6px;
+}
+.places dt {
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.places dd {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+}
+.path {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.good > li,
+.kept > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.good > li {
+  padding: 3px 6px;
+}
+.good .sign,
+.kept .sign {
+  height: 20px;
+}
+.good .words {
+  flex: 1;
+}
+.words {
+  min-width: 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.from {
+  color: var(--fg-muted);
+}
+.onRow {
+  flex: none;
+  opacity: 0;
+}
+.good > li:is(:hover, :focus-within) .onRow {
+  opacity: 1;
+}
+@media (hover: none) {
+  .onRow {
+    opacity: 1;
+  }
+}
+.kept {
+  margin-top: 6px;
+}
+.kept > li {
+  align-items: center;
+  min-height: 26px;
+}
+
+/* One connection */
+.sure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-1-5);
+  padding: 0 6px;
+  color: var(--fg-strong);
+}
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 6px;
+}
+.pane {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+}
+.pane > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid var(--border-content);
+  background: var(--bg-elev);
+}
+.pane > header > .muted {
+  flex: none;
+}
+.pane > header > strong {
+  flex: 0 1 auto;
+  min-width: 48px;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+/* The pane draws the frame, and its line is one that was found, not one that failed. */
+.pane > [role="group"] {
+  --danger: var(--info);
+
+  border: 0;
+  border-radius: 0;
+}
+.pane > [role="group"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.moved,
+.missing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.page .moved {
+  padding: 6px 10px 0;
+}
+.page .missing {
+  flex-wrap: wrap;
+  padding: 10px;
+}
+.steps {
+  counter-reset: step;
+}
+.steps > li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--border-content);
+  overflow-wrap: anywhere;
+}
+.steps > li::before {
+  color: var(--fg-muted);
+  content: counter(step);
+  counter-increment: step;
+  text-align: end;
+}
+
+@container factory-page (max-width: 760px) {
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container factory-page (max-width: 560px) {
+  .two,
+  .map {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .map {
+    gap: var(--space-2);
+  }
+  .arrow {
+    display: none;
+  }
+  .self {
+    margin-top: 0;
+  }
+  .rows > li > * {
+    grid-template-columns: 16px minmax(0, 1fr) minmax(0, max-content) 16px;
+  }
+  .kind,
+  .at {
+    display: none;
+  }
+}

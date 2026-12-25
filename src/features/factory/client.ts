@@ -39,7 +39,12 @@ import type {
   TaskCommentsRead,
   TaskDetail,
   TicketWorkHistory,
+  TriedCommand,
 } from "@/platform/ipc";
+import { networkCalls, noNetwork } from "./networkCalls";
+import { repositoryCalls } from "./repositoryCalls";
+import type { ConnectionEvidence, NamedRepository, Network } from "./shared/networkTypes";
+import type { RepositoryFound, RepositoryId, RepositorySource } from "./shared/repositoryTypes";
 
 export interface FactoryClient {
   snapshot(): Promise<FactorySnapshot | null>;
@@ -137,6 +142,21 @@ export interface FactoryClient {
   upgraded(): Promise<string | null>;
   /** Goes on with that record; `fresh` sets it aside for a new setup. */
   turnOn(fresh: boolean): Promise<void>;
+  /** What is at a folder or an address; nothing is added, cloned or run. */
+  repositoryLook(signal: AbortSignal, source: RepositorySource): Promise<RepositoryFound>;
+  /** Runs the build and the tests there in a copy, as the team would. */
+  repositoryTry(
+    signal: AbortSignal,
+    repository: RepositoryId,
+    build: string | null,
+    tests: string | null,
+  ): Promise<TriedCommand[]>;
+  /** What is known of the repositories and their connections. */
+  network(): Promise<Network>;
+  /** The lines at both ends of a connection, as they are in the copies now. */
+  connectionEvidence(connection: string): Promise<ConnectionEvidence>;
+  /** Asks the Git host for repositories by their name. */
+  repositoriesNamed(signal: AbortSignal, text: string): Promise<NamedRepository[]>;
 }
 
 /** A server from before a command says so; `before` is what the page did then. */
@@ -232,6 +252,9 @@ const hostClient: FactoryClient = {
   kept: () => call(commands.factoryKept()),
   upgraded: () => call(commands.factoryUpgraded()),
   turnOn: async (fresh) => void (await call(commands.factoryTurnOn(fresh))),
+  ...repositoryCalls,
+  ...networkCalls,
+  network: () => orBefore(networkCalls.network(), noNetwork),
 };
 
 /** Loaded on its first call, so the app itself never carries the sample. */

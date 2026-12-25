@@ -419,6 +419,7 @@ fn choice(d: &Decision, approve: bool, option: Option<&str>) -> IdeResult<String
         (DecisionKind::Limit, true) => Some("raise"),
         (DecisionKind::Limit, false) => Some("keep"),
         (DecisionKind::Protected, true) => Some("allow"),
+        (DecisionKind::FirstWork, false) => Some("refuse"),
         (_, false) => Some("decline"),
         (_, true) => ["approve", "allow"].into_iter().find(|id| has(id)),
     };
@@ -827,6 +828,7 @@ mod tests {
             answer: None,
             answered_ms: None,
             revision: 4,
+            repository: None,
         }
     }
 
@@ -836,6 +838,8 @@ mod tests {
         assert_eq!(pick(DecisionKind::Result, &["keep", "changes"], true).as_deref(), Some("keep"));
         assert_eq!(pick(DecisionKind::Limit, &["raise", "keep"], false).as_deref(), Some("keep"));
         assert_eq!(pick(DecisionKind::Protected, &["allow", "decline"], true).as_deref(), Some("allow"));
+        assert_eq!(pick(DecisionKind::FirstWork, &["approve", "refuse"], false).as_deref(), Some("refuse"));
+        assert_eq!(pick(DecisionKind::FirstWork, &["approve", "refuse"], true).as_deref(), Some("approve"));
         assert_eq!(pick(DecisionKind::Choice, &["a", "b"], true), None, "never guessed");
         let error = choice(&decision(DecisionKind::Choice, &["a", "b"]), true, None).unwrap_err();
         assert!(error.message.contains("--option b"));
@@ -869,6 +873,9 @@ mod tests {
         let mut card = ide_factory::state::TaskRecord::new(50, "Hold the card", 0.0).card;
         card.state = TaskState::NeedsYou;
         value(&FactorySnapshot {
+            repositories: Vec::new(),
+            machine: Default::default(),
+            network: Default::default(),
             lessons: Vec::new(),
             outside: None,
             tickets: Vec::new(),

@@ -58,7 +58,6 @@ test("a new message goes to the Lead, or to an agent of your own", async ({ page
 // A task's own page names its team; what is said to the person comes from the Lead alone.
 for (const [screen, ...parts] of [
   ["Board", "[data-agents-tab]"],
-  ["AllLive", "[data-agents-tab]"],
   ["TaskTesting"],
   ["TaskReturn"],
   ["Decision"],

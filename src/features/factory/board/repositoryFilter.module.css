@@ -1,0 +1,22 @@
+/* Which repository the board shows: an icon like its neighbours, with the name beside it once one is chosen. */
+
+.button {
+  --icon-color: currentColor;
+}
+
+.button.bare {
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+  color: var(--fg-muted);
+}
+
+.button.bare:hover {
+  color: var(--fg-strong);
+}
+
+.name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

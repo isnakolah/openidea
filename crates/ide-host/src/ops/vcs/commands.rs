@@ -765,7 +765,12 @@ pub async fn vcs_roots(host: &Host, window: &str) -> IdeResult<Vec<VcsRoot>> {
                 if !available {
                     return unavailable_vcs_root(r.root());
                 }
-                let branch_root = dirs.as_ref().and_then(|[_, common_dir]| branch_roots.get(common_dir));
+                // A place in another repository of the factory belongs to that one's main checkout.
+                let elsewhere =
+                    if own.iter().any(|o| o == r.root()) { None } else { project.factory_repository_of(r.root()) };
+                let branch_root = elsewhere
+                    .as_deref()
+                    .or_else(|| dirs.as_ref().and_then(|[_, common_dir]| branch_roots.get(common_dir)).copied());
                 let (head, head_commit) = r.head().unwrap_or_default();
                 let operation = r.operation().ok().flatten();
                 let interactive_rebase = operation.as_deref() == Some("rebase") && r.is_interactive_rebase();
@@ -787,7 +792,7 @@ pub async fn vcs_roots(host: &Host, window: &str) -> IdeResult<Vec<VcsRoot>> {
                 }
                 VcsRoot {
                     root: r.root().into(),
-                    branch_root: branch_root.copied().unwrap_or_else(|| r.root()).into(),
+                    branch_root: branch_root.unwrap_or_else(|| r.root()).into(),
                     kind: VcsKind::Git,
                     operation,
                     interactive_rebase,

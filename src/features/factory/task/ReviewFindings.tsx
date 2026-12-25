@@ -20,7 +20,7 @@ import { FileLabel } from "../shared/FileLabel";
 import { clock } from "../shared/format";
 import { MessageText, WrittenText } from "../shared/MessageText";
 import { useGrow } from "../shared/useGrow";
-import { act, setDraft, useFactory } from "../store";
+import { act, dropDraft, setDraft, useFactory } from "../store";
 import { isDraft, lostFocus, placeIn, TAGS, voteLabel, VOTES } from "./review";
 import styles from "./ReviewPage.module.css";
 
@@ -37,6 +37,8 @@ const Unsaved = createContext(new Set<{ save: Save }>());
 
 /** Where the person's own comment is kept until it is saved: it is still there after a look at the board. */
 const ownPlace = (task: number) => `review:${task}:own`;
+/** Other words for a finding, as long as they are not saved. */
+const changePlace = (task: number, finding: string) => `review:${task}:change:${finding}`;
 
 export function ReviewFindings({ task, review }: { task: number; review: PullRequestReview }) {
   const tx = useTx();
@@ -82,7 +84,7 @@ export function ReviewFindings({ task, review }: { task: number; review: PullReq
           <span className={styles.grow} />
           {draft && !open && (
             <Button ref={add} size="small" variant="ghost" icon="comment-add" onClick={() => setWriting("opened")}>
-              {tx("Write a Comment")}
+              {own.trim() ? tx("Finish Your Comment") : tx("Write a Comment")}
             </Button>
           )}
         </header>
@@ -99,7 +101,7 @@ export function ReviewFindings({ task, review }: { task: number; review: PullReq
               {review.stage === "reading" ? tx("Nothing is drafted yet.") : tx("No comments. You can still vote.")}
             </p>
           )}
-          {open && <OwnComment task={task} land={writing === "opened"} onDone={() => setWriting("no")} />}
+          {open && <OwnComment task={task} land={writing === "opened"} onClose={() => setWriting("no")} />}
           <Foot
             task={task}
             review={review}
@@ -140,6 +142,8 @@ function Finding({ task, pr, finding: f, draft }: FindingProps) {
   const { path } = f;
   const edit = (to: Partial<{ keep: boolean; text: string; tag: ReviewTag }>) =>
     act({ type: "editFinding", task, finding: f.id, change: { keep: null, text: null, tag: null, ...to } });
+  const at = changePlace(task, f.id);
+  const typed = useFactory((s) => s.drafts[at] ?? f.text);
   const stop = () => setEditing(false);
   return (
     <li className={clsx(styles.finding, !f.keep && f.thread === null && styles.out)} data-finding={f.id}>
@@ -173,15 +177,21 @@ function Finding({ task, pr, finding: f, draft }: FindingProps) {
           <span className={styles.grow} />
           {editable && !editing && (
             <Button ref={change} size="small" variant="ghost" onClick={() => setEditing(true)}>
-              {tx("Change")}
+              {typed === f.text ? tx("Change") : tx("Finish Your Change")}
             </Button>
           )}
         </div>
         {editing && editable ? (
           <ChangeWords
             finding={f}
-            onCancel={stop}
-            onSave={async (text) => text === f.text || !!(await edit({ text }))}
+            text={typed}
+            onChange={(text) => setDraft(at, text)}
+            onClose={stop}
+            onSave={async (text) => {
+              const taken = text === f.text || !!(await edit({ text }));
+              if (taken) dropDraft(at);
+              return taken;
+            }}
           />
         ) : (
           <div className={styles.text}>
@@ -238,6 +248,8 @@ interface WordsProps {
   /** Whether it was taken; the box closes then. */
   onSave: (text: string) => Promise<boolean>;
   onDone: () => void;
+  /** Closes it; what is written waits until it is opened again. */
+  onLeave: () => void;
   /** Whether nothing written is something to save; else the box asks for words. */
   mayBeEmpty?: boolean;
   before?: ReactNode;
@@ -245,7 +257,7 @@ interface WordsProps {
 }
 
 /** The box of a comment: ⌘Enter saves and Escape leaves it, from each of its fields. */
-function Words({ label, text, land, onChange, onSave, onDone, mayBeEmpty, before, after }: WordsProps) {
+function Words({ label, text, land, onChange, onSave, onDone, onLeave, mayBeEmpty, before, after }: WordsProps) {
   const tx = useTx();
   const field = useRef<HTMLTextAreaElement>(null);
   const [saving, setSaving] = useState(false);
@@ -285,7 +297,7 @@ function Words({ label, text, land, onChange, onSave, onDone, mayBeEmpty, before
     } else if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      onDone();
+      onLeave();
     }
   };
   return (
@@ -306,7 +318,7 @@ function Words({ label, text, land, onChange, onSave, onDone, mayBeEmpty, before
         <Button size="small" variant="primary" type="submit" disabled={saving || !text.trim()}>
           {tx("Save")}
         </Button>
-        <Button size="small" onClick={onDone}>
+        <Button size="small" onClick={onLeave}>
           {tx("Cancel")}
         </Button>
       </div>
@@ -316,23 +328,27 @@ function Words({ label, text, land, onChange, onSave, onDone, mayBeEmpty, before
 
 function ChangeWords({
   finding,
+  text,
+  onChange,
   onSave,
-  onCancel,
+  onClose,
 }: {
   finding: ReviewFinding;
+  text: string;
+  onChange: (text: string) => void;
   onSave: (text: string) => Promise<boolean>;
-  onCancel: () => void;
+  onClose: () => void;
 }) {
   const tx = useTx();
-  const [text, setText] = useState(finding.text);
   return (
     <Words
       label={tx("Comment")}
       text={text}
       land
-      onChange={setText}
+      onChange={onChange}
       onSave={onSave}
-      onDone={onCancel}
+      onDone={onClose}
+      onLeave={onClose}
       after={
         finding.why && (
           <div className={styles.why}>
@@ -344,7 +360,7 @@ function ChangeWords({
   );
 }
 
-function OwnComment({ task, land, onDone }: { task: number; land: boolean; onDone: () => void }) {
+function OwnComment({ task, land, onClose }: { task: number; land: boolean; onClose: () => void }) {
   const tx = useTx();
   const at = ownPlace(task);
   const text = useFactory((s) => s.drafts[at] ?? "");
@@ -353,7 +369,7 @@ function OwnComment({ task, land, onDone }: { task: number; land: boolean; onDon
   const done = () => {
     setDraft(at, "");
     setDraft(`${at}:place`, "");
-    onDone();
+    onClose();
   };
   return (
     <div className={styles.own}>
@@ -364,6 +380,7 @@ function OwnComment({ task, land, onDone }: { task: number; land: boolean; onDon
         mayBeEmpty
         onChange={(next) => setDraft(at, next)}
         onDone={done}
+        onLeave={onClose}
         onSave={async (said) => {
           const finding = { ...placeIn(place), text: said, tag, why: null };
           return !!(await act({ type: "addFinding", task, finding }));

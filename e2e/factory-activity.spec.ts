@@ -111,7 +111,7 @@ test.describe("at rest", () => {
       "Pull request 8655 Changes asked for",
       "Pull request 8655 Approved",
       "Pull request 8655 Merged into main",
-      "Moved from Sprint 29, Sprint 30 to Sprint 31",
+      "Carried over to Sprint 31",
       "Six things about how the reason is kept:",
       "refunds.ts:58",
     ])
@@ -167,6 +167,69 @@ test.describe("at rest", () => {
       expect(now.key).toBe(reading.key);
       expect(Math.abs(now.top - reading.top)).toBeLessThanOrEqual(1);
     }
+    done();
+  });
+
+  test("the row that is read stays where it is in another tab that has it", async ({ page }) => {
+    const done = await open(page, "TicketWork", 1440, 700);
+    await tab(page, /^History/).click();
+    // The page holds its place until it has settled.
+    await page.waitForTimeout(700);
+    const scroller = page.locator("[data-task-scroll]");
+    await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    const row = rows(page).filter({ hasText: "Pull request 8655 Merged" }).first();
+    await row.evaluate((el) => {
+      const head = el.closest("[data-activity]")!.querySelector("header")!.getBoundingClientRect().bottom;
+      el.closest("[data-task-scroll]")!.scrollTop += el.getBoundingClientRect().top - head - 2;
+    });
+    await page.waitForTimeout(300);
+    const was = (await row.boundingBox())!.y;
+    await activity(page).getByRole("button", { name: "Newest First" }).click();
+    await page.waitForTimeout(700);
+    expect(Math.abs((await row.boundingBox())!.y - was)).toBeLessThanOrEqual(1);
+    done();
+  });
+
+  test("the row that is read stays where it is when a filter leaves it", async ({ page }) => {
+    const done = await open(page, "TicketWork", 1440, 700);
+    const row = rows(page).filter({ hasText: "Pull request 8655 Changes asked for" }).first();
+    await row.evaluate((el) => {
+      const head = el.closest("[data-activity]")!.querySelector("header")!.getBoundingClientRect().bottom;
+      el.closest("[data-task-scroll]")!.scrollTop += el.getBoundingClientRect().top - head - 2;
+    });
+    await page.waitForTimeout(300);
+    const was = (await row.boundingBox())!.y;
+    await filter(page).press("Enter");
+    await page.getByRole("menuitemcheckbox", { name: /^Noor Bakr/ }).click();
+    await page.waitForTimeout(700);
+    expect(Math.abs((await row.boundingBox())!.y - was)).toBeLessThanOrEqual(1);
+    done();
+  });
+
+  test("a long text opens downwards, and its start stays", async ({ page }) => {
+    const done = await open(page, "TicketWork", 1440, 700);
+    const all = activity(page).getByRole("button", { name: "Show All", exact: true }).first();
+    await all.scrollIntoViewIfNeeded();
+    // Its button has another name afterwards.
+    await all.evaluate((el) => el.parentElement!.setAttribute("data-same", ""));
+    const text = activity(page).locator("[data-same]");
+    const was = (await text.boundingBox())!;
+    await all.click();
+    await page.waitForTimeout(700);
+    const now = (await text.boundingBox())!;
+    expect(Math.abs(now.y - was.y)).toBeLessThanOrEqual(1);
+    expect(now.height).toBeGreaterThan(was.height);
+    done();
+  });
+
+  test("the header is one line in a small window, with the order as its arrow", async ({ page }) => {
+    const done = await open(page, "TaskNarrow", 900, 700);
+    const head = activity(page).locator("header").first();
+    expect((await head.boundingBox())!.height).toBeLessThanOrEqual(34);
+    const order = head.getByRole("button", { name: "Newest First" });
+    await order.press("Enter");
+    await expect(head.getByRole("button", { name: "Oldest First" })).toBeFocused();
+    expect(await overflows(page)).toEqual([]);
     done();
   });
 
@@ -286,4 +349,25 @@ test.describe("after an answer", () => {
     expect(Math.abs((await place()) - at)).toBeLessThanOrEqual(1);
     done();
   });
+});
+
+test("a decision is undone and redone where it stands, from the keyboard", async ({ page }) => {
+  const done = await open(page, "TaskDecisions", 1440, 900);
+  await tab(page, /^History/).click();
+  const row = (text: string) => rows(page).filter({ hasText: text });
+  const undo = (text: string) => row(text).getByRole("button", { name: /^Undo: / });
+  const redo = (text: string) => row(text).getByRole("button", { name: /^Redo: / });
+  // What it linked can be linked again, and undone again.
+  const branch = "opening-hours-on-the-shop-page";
+  await expect(row(branch)).toContainText("Undone");
+  await redo(branch).press("Enter");
+  await expect(undo(branch)).toBeVisible();
+  await undo(branch).press("Enter");
+  await expect(redo(branch)).toBeVisible();
+  // Any other stays where it was, struck, and says so.
+  const model = "Builder 1 uses";
+  await undo(model).press("Enter");
+  await expect(row(model)).toContainText("Undone");
+  await expect(undo(model)).toHaveCount(0);
+  done();
 });

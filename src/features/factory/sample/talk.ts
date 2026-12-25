@@ -56,7 +56,7 @@ export const leadTalk = (suggestions = 3): Message[] => [
     "talk:4",
     "Lead",
     "15:06",
-    "Two things changed in Jira. CRT-741 was raised to High, so #45 goes ahead of #44. Ida Holm commented on CRT-733; it is on #52.",
+    "Two things changed in Jira. #45 was raised to High, so it goes ahead of #44. Ida Holm commented on #52; the comment is on its task.",
     { kind: "told" },
   ),
   said("talk:5", "Lead", "15:06", `${suggestions} suggestions wait in Health.`, { kind: "told", change: "health" }),

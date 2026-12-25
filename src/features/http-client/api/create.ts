@@ -7,6 +7,8 @@ import { endpointOf, routeName } from "./cover";
 import { writeText } from "./files";
 import { insertStep, parseFlow, replaceStep, slug, variablesOf, type Flow, type FlowStep } from "./flowFile";
 import { flowText, usesOf } from "./good";
+import { applyEdits, setFlow } from "./httpEdit";
+import { parseHttp } from "./httpFile";
 import { bundle, groupOf, stepFor } from "./needs";
 import { suggestedChecks } from "./openapi";
 import { openFlow } from "./open";
@@ -286,26 +288,8 @@ export const changeFlowStep = (text: string, at: number, change: (s: FlowStep) =
 };
 
 /** The flow's title and profile are lines of its head. */
-export function changeHead(text: string, head: Partial<Pick<Flow, "title" | "as">>): string {
-  const lines = text.split("\n");
-  const first = lines.findIndex((l) => /^\s*###/.test(l));
-  const end = first < 0 ? lines.length : first;
-  let own = lines.slice(0, end);
-  for (const [tag, value] of [
-    ["flow", head.title],
-    ["as", head.as],
-  ] as const) {
-    if (value === undefined) continue;
-    const at = own.findIndex((l) => new RegExp(String.raw`^\s*(?:#|//)\s*@${tag}\b`).test(l));
-    if (at >= 0) own = value === null ? own.toSpliced(at, 1) : own.toSpliced(at, 1, `# @${tag} ${value}`);
-    else if (value !== null)
-      own =
-        tag === "flow"
-          ? [`# @flow ${value}`, ...own]
-          : own.toSpliced(own.findIndex((l) => /@flow\b/.test(l)) + 1, 0, `# @as ${value}`);
-  }
-  return [...own, ...lines.slice(end)].join("\n");
-}
+export const changeHead = (text: string, head: Partial<Pick<Flow, "title" | "as">>): string =>
+  applyEdits(text, setFlow(parseHttp(text), head));
 
 /** Who uses the values step `at` passes on. 0-based steps. */
 export const usersOf = (steps: readonly FlowStep[], at: number, name: string): number[] =>

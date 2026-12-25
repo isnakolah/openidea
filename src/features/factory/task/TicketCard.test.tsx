@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { CardUpdate, JiraDossier, TicketNotes } from "@/platform/ipc";
+import type { CardUpdate, JiraDossier, TaskCard, TicketNotes } from "@/platform/ipc";
 import { keepSeen, useLooked } from "../board/updates";
 import { sampleClient } from "../sample/client";
 import { at } from "../sample/people";
@@ -76,8 +76,15 @@ it("shows the first two lines of a ticket the team works on, and all of it when 
   expect(toggle("Read the Whole Ticket")).toHaveAttribute("aria-expanded", "false");
 });
 
-it("leads from its key to Jira, without opening the card", async () => {
+it("has its key only where the head of the page has none: at a pull request under review", async () => {
   await onTask();
+  expect(region().queryByRole("button", { name: "CRT-733" })).toBeNull();
+  cleanup();
+  const now = scene();
+  const detail = now.tasks![52]!;
+  const review = { pullRequest: 8655 } as TaskCard["review"];
+  await onTask({ ...now, tasks: { 52: { ...detail, card: { ...detail.card, review } } } });
+  // It leads to Jira and leaves the card as it is.
   fireEvent.click(region().getByRole("button", { name: "CRT-733" }));
   expect(world.url).toHaveBeenCalledWith(scene().tickets!["CRT-733"]!.issue.url);
   expect(toggle("Read the Whole Ticket")).toBeInTheDocument();
@@ -163,7 +170,7 @@ it("says what changed in Jira since the person looked, and no longer once they d
   const stop = keepSeen();
   vi.spyOn(sampleClient, "act").mockResolvedValue(undefined as never);
   await onTask();
-  const mark = () => region().queryByText(/^Changed/);
+  const mark = () => region().queryByText(/^(?:Last c|C)hanged/);
   const board = (change: CardUpdate | null) =>
     act(() =>
       useFactory.setState((s) => ({
@@ -174,6 +181,10 @@ it("says what changed in Jira since the person looked, and no longer once they d
   board(update);
   expect(mark()).toHaveTextContent("Changed 6 min ago");
   expect(mark()!.dataset.tooltip).toBe("Ida Holm: Moved from To Do to In Progress");
+  // After half a day the day says more than the hours.
+  board({ ...update, atMs: at("10:00", -1) });
+  expect(mark()).toHaveTextContent(/^Last changed yesterday$/);
+  board(update);
   // Opening the page is looking: the board forgets it, and this page still says it.
   act(() => useFactory.setState({ openTask: 52 }));
   board(null);
@@ -195,7 +206,7 @@ it("does not take a change elsewhere for one in Jira", async () => {
       },
     })),
   );
-  expect(region().queryByText(/^Changed/)).toBeNull();
+  expect(region().queryByText(/^(?:Last c|C)hanged/)).toBeNull();
 });
 
 it("names people and files in the folded lines as in the whole ticket", async () => {

@@ -10,6 +10,10 @@ and a screen can show something that is not built.
 - `design-inventory.md`: every screen and what it is for
 - `operating-model.md`: how the Lead, the Builders and the Testers work together
 - `implementation-plan.md`: the plan it was built from
+- `STATUS.md`: what is installed, what is only written, what is not done, the decisions and known limits
+- `build/`: the plans, contracts and reports of the two large builds, with its own [README](build/README.md)
+
+The current canvas and its sources are in [`../work-board`](../work-board/README.md).
 
 Previews, screenshots, research and the notes these files link to are in
 [game-factory-notes](https://github.com/isnakolah/game-factory-notes).

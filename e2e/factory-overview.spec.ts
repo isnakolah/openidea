@@ -189,8 +189,8 @@ test("a ticket says whose it is and what the person can do", async ({ page }) =>
   fresh();
 
   const followed = await open(page, "TicketFollowed");
-  await expect(lines(page)).toHaveText("Ida Holm works on it. You follow it, and the team does not touch it.");
-  await expect(overview(page).getByRole("button", { name: "Stop Following" })).toBeEnabled();
+  await expect(lines(page)).toHaveText("Ida Holm works on it. You watch it, and the team does not touch it.");
+  await expect(overview(page).getByRole("button", { name: "Stop Watching" })).toBeEnabled();
   await expect(criteria(page)).not.toContainText("They become the task's checks");
   followed();
 });

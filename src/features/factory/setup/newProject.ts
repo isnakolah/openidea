@@ -21,7 +21,10 @@ import {
 import { dirname, useProject } from "@/platform/project";
 import { isRemoteWindow, remoteLocation, useRemote } from "@/platform/remote";
 import { folderName, numbered } from "./folderName";
-import { startSetup, useSetup } from "./store";
+import { isUnaccepted, startSetup, useSetup } from "./store";
+import { openInParent, resumeInParent } from "./openInParent";
+import { FACTORY_KIND, REMOTE_KIND } from "@/workbench/contributions";
+import { useDialogWindow } from "@/workbench/dialogWindow";
 
 /** The folder that was made, by where it was asked for. */
 interface Made {
@@ -47,6 +50,8 @@ type Step = "folder" | "repository" | "open" | "start";
 
 interface NewProjectState {
   open: boolean;
+  /** Shown in New Project or on Welcome, which draw it; otherwise it has a dialog of its own. */
+  hosted: boolean;
   idea: string;
   kind: string | null;
   /** A server's name; `null` for this computer. */
@@ -67,6 +72,7 @@ interface NewProjectState {
 
 const FRESH: NewProjectState = {
   open: false,
+  hosted: false,
   idea: "",
   kind: null,
   server: null,
@@ -156,16 +162,46 @@ export function shownName({ name, idea, kind, location, free }: NewProjectState)
 
 const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"), 1));
 
-export function showNewProject() {
+/** The kept sentence belongs to the project this window shows: only the Lead is left to ask. */
+const isOpenHere = (wish: Wish | null) =>
+  !!wish?.root && wish.root === useProject.getState().project?.root && isHere(wish.made ?? { target: null });
+
+/**
+ * "New Factory Project". `said`: the sentence typed elsewhere. What is under way or waits for an answer in this
+ * window comes first; otherwise New Project opens on the factory's form.
+ */
+export function showNewProject(said?: string) {
   // Closed while a step was still at work: it goes on where it is.
   if (now().busy) return set({ open: true });
+  if (!said || said === keptWish()?.idea) {
+    if (isOpenHere(keptWish())) return void continueWish();
+    const { setup } = useSetup.getState();
+    if (isUnaccepted(setup) && setup.idea) return set({ ...FRESH, open: true, idea: setup.idea });
+  }
+  void executeAction("file.newProject", { kind: FACTORY_KIND, ...(said && { text: said }) });
+}
+
+/** The Lead is asked where the project is open: the New Project window leaves it to its project window. */
+function resume(wish: Wish): void {
+  const { parent } = useDialogWindow.getState();
+  if (!parent) return void continueWish();
+  resumeInParent(parent, wish);
+  set(FRESH);
+}
+
+/** The form is shown in New Project or on Welcome: with `said`, or with the sentence kept from last time. */
+export function beginNewProject(said?: string) {
+  // It was closed there while a step was still at work.
+  if (now().busy) return set({ open: true, hosted: true });
   const { project, settings } = useProject.getState();
-  const wish = keptWish();
-  if (wish?.root && wish.root === project?.root && isHere(wish.made ?? { target: null })) return void continueWish();
+  const kept = keptWish();
+  const wish: Wish | null = said && said !== kept?.idea ? { idea: said, kind: null, root: null } : kept;
+  if (wish && isOpenHere(wish)) return resume(wish);
   const made = wish?.root && wish.made && isHere(wish.made) ? { ...wish.made, root: wish.root } : null;
   set({
     ...FRESH,
     open: true,
+    hosted: true,
     idea: wish?.idea ?? "",
     kind: wish?.kind ?? null,
     made,
@@ -186,7 +222,9 @@ export function showNewProject() {
       .catch(() => {});
 }
 
-export const closeNewProject = () => set({ open: false });
+export const closeNewProject = () => set({ open: false, hosted: false });
+/** The form is gone from New Project or Welcome; the dialog may have taken over by then. */
+export const leaveForm = () => set((s) => (s.hosted ? { open: false, hosted: false } : s));
 
 /** A change of the form; what was wrong with a field is looked at again. */
 export function changeForm(change: Partial<Pick<NewProjectState, "idea" | "kind" | "server" | "location" | "name">>) {
@@ -299,8 +337,9 @@ export async function createProject(): Promise<void> {
   const [idea, location] = [said.trim(), at.trim()];
   if (busy || !idea) return;
   if (before && isHere(before) && useProject.getState().project?.root === before.root) {
-    keepWish({ idea, kind, root: before.root, made: before });
-    return continueWish();
+    const wish = { idea, kind, root: before.root, made: before };
+    keepWish(wish);
+    return useDialogWindow.getState().parent ? resume(wish) : continueWish();
   }
   if (!isTauri())
     return set({ problem: { text: tx("A folder can only be made in the desktop app."), field: null }, failed: null });
@@ -326,8 +365,11 @@ export async function createProject(): Promise<void> {
   };
   const openMade = async (root: string) => {
     begin("open");
-    keepWish({ idea, kind, root, made: now().made! });
-    await executeActionOrThrow("file.openMadeProject", { path: root, target });
+    const wish = { idea, kind, root, made: now().made! };
+    keepWish(wish);
+    const { parent } = useDialogWindow.getState();
+    if (parent) await openInParent(parent, wish);
+    else await executeActionOrThrow("file.openMadeProject", { path: root, target });
     // Another window has it, and goes on there with the kept sentence.
     if (useProject.getState().project?.root !== root || !isHere({ target })) set(FRESH);
     else step = "start";
@@ -372,11 +414,10 @@ export async function createProject(): Promise<void> {
 }
 
 /** The factory lives where the project does: a server's folder is opened over SSH first. */
-export async function connectServer(): Promise<void> {
+export function connectServer(show: (kind: string) => void): void {
   const { idea, kind } = now();
   keepWish({ idea: idea.trim(), kind, root: null });
-  set({ open: false });
-  await executeAction("remote.connect");
+  show(REMOTE_KIND);
 }
 
 let going: { root: string; done: Promise<void> } | null = null;

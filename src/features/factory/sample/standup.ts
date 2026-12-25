@@ -100,23 +100,6 @@ const done = [
 ];
 
 const moving = [
-  item(52, "Orders placed after closing are refused, and the guest is told why", {
-    ...ticket("CRT-733"),
-    state: "review",
-    place: "review",
-    returns: 1,
-    detail:
-      "It went back once: an order placed exactly at closing time still got through. That is fixed and has its own test.",
-    ...checks(3, 3),
-    pullRequest: request(8768),
-    diff: { files: 3, added: 27, removed: 2 },
-    people: [reviewer],
-    decision: "d52",
-    ask: {
-      who: "Ida Holm",
-      text: "Should the refusal also say when the shop opens again? It adds a field to the API, so it needs a yes.",
-    },
-  }),
   item(48, "Pages fit small phones: nothing scrolls sideways, buttons are big enough to tap", {
     state: "review",
     place: "changesAsked",
@@ -147,6 +130,23 @@ const moving = [
 ];
 
 const held = [
+  item(52, "Orders placed after closing are refused, and the guest is told why", {
+    ...ticket("CRT-733"),
+    state: "review",
+    place: "question",
+    returns: 1,
+    detail:
+      "It went back once: an order placed exactly at closing time still got through. That is fixed and has its own test.",
+    ...checks(3, 3),
+    pullRequest: request(8768),
+    diff: { files: 3, added: 27, removed: 2 },
+    people: [reviewer],
+    decision: "d52",
+    ask: {
+      who: "Ida Holm",
+      text: "Should the refusal also say when the shop opens again? It adds a field to the API, so it needs a yes.",
+    },
+  }),
   item(50, "Shops can take a deposit when a table is booked", {
     state: "building",
     place: "question",
@@ -203,7 +203,7 @@ export const standup = (over: Partial<Standup> = {}): Standup => ({
   sinceMs: at("09:15", -1),
   atMs: at("09:12"),
   summary:
-    "Two things were released and four are moving. Three are held up, and two of those wait for you. There are three questions to take to standup.",
+    "Two things were released and three are moving. Four are held up, and three of those wait for you. There are three questions to take to standup.",
   writtenMs: at("09:12"),
   outdated: false,
   writing: false,
@@ -246,7 +246,7 @@ export function standupOf(
 ): Standup | undefined {
   if (day !== null) return standups?.find((s) => s.day === day);
   const today = standups?.[0];
-  return today && { ...today, range, sinceMs: SINCE[range] };
+  return today && { ...today, range, sinceMs: SINCE[range], atMs: now() };
 }
 
 const switched = (list: StandupSectionId[], section: StandupSectionId | null, on: boolean | null) =>
@@ -290,17 +290,22 @@ export function applyStandup(standups: Standup[], action: FactoryAction): Standu
       return change({ notes: today.notes.filter((n) => n.id !== action.note) });
     case "standupRefresh":
       return change({ writtenMs: now(), outdated: false });
-    case "decide":
+    case "decide": {
+      // What was held up for the answer moves again.
+      const goesOn = today.sections
+        .flatMap((s) => s.items)
+        .filter((i) => i.decision === action.decision)
+        .map((i): StandupItem => {
+          const state = i.pullRequest ? "review" : "building";
+          return { ...i, decision: null, state, place: state };
+        });
       return change({
-        sections: today.sections.map((s) => ({
-          ...s,
-          items: s.items.map((i): StandupItem => {
-            if (i.decision !== action.decision) return i;
-            const goesOn = i.pullRequest ? "review" : "building";
-            return { ...i, decision: null, state: goesOn, place: goesOn };
-          }),
-        })),
+        sections: today.sections.map((s) => {
+          const stay = s.items.filter((i) => i.decision !== action.decision);
+          return section(s.id, s.id === "moving" ? [...goesOn, ...stay] : stay);
+        }),
       });
+    }
     default:
       return standups;
   }

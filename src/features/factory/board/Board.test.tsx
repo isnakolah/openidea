@@ -4,7 +4,7 @@ import * as actions from "@/platform/actions";
 import { setLocale } from "@/platform/i18n";
 import type { OwnWork, TaskCard } from "@/platform/ipc";
 import { provideNotificationService, type notifications } from "@/workbench/contributions";
-import { notificationServiceImpl } from "@/workbench/notificationStore";
+import { notificationServiceImpl, useNotifications } from "@/workbench/notificationStore";
 import { workScenes } from "../sample/board";
 import { sampleClient } from "../sample/client";
 import { draftedReview, sentReview } from "../sample/review";
@@ -83,6 +83,25 @@ it("leaves the attribute of the tool window areas to them", () => {
   expect(document.querySelectorAll("[data-card-slot]").length).toBeGreaterThan(0);
   // The built-in browser takes these for windows over its page.
   expect(document.querySelectorAll("[data-slot]")).toHaveLength(0);
+});
+
+it("tells the keyboard's focus what every control of its row does, as it tells the pointer", () => {
+  const scene = workScenes.Main!();
+  setScene(scene);
+  useFactory.setState({ factory: scene.factory });
+  render(<BoardEditor />);
+  const row = document.querySelector<HTMLElement>("[data-work-tools]")!;
+  const controls = [
+    ...within(row).getAllByRole("button"),
+    screen.getByRole("button", { name: "More Pages" }),
+    screen.getByRole("button", { name: "New Task" }),
+  ];
+  expect(within(row).getByRole("button", { name: /need you$/ })).toBeInTheDocument();
+  expect(controls.length).toBeGreaterThan(5);
+  for (const control of controls) {
+    expect(control.dataset.tooltip, control.getAttribute("aria-label")!).toBeTruthy();
+    expect(control, control.getAttribute("aria-label")!).toHaveAttribute("data-tooltip-focus");
+  }
 });
 
 it("is one stop for Tab", () => {
@@ -398,13 +417,23 @@ it("says how old the cards are when Jira does not answer, and why", () => {
   render(<BoardEditor />);
   const sync = screen.getByRole("button", { name: "Jira not reachable" });
   expect(sync.dataset.tooltip).toBe(
-    "Jira does not answer. Cards show what was read 12 minutes ago. The sign-in has expired",
+    "Jira does not answer. Cards show what was read 12 min ago. The sign-in has expired",
   );
   fireEvent.click(sync);
   expect(screen.getByText("Jira: not reachable, last read 12 min ago")).toBeTruthy();
 });
 
-it("keeps the work under way dim while paused, and a review the person can do as it is", () => {
+it("names the day once Jira was read longer ago than half a day", () => {
+  const main = orders();
+  const lastMs = main.outside!.lastMs!;
+  setNow(lastMs + 24 * 3_600_000 + 7 * 60_000);
+  useFactory.setState({ factory: { ...main, outside: { reading: false, lastMs, problem: null } } });
+  render(<BoardEditor />);
+  fireEvent.click(screen.getByRole("button", { name: "yesterday" }));
+  expect(screen.getByText(/^Jira: \d+ tickets, read yesterday$/)).toBeTruthy();
+});
+
+it("keeps the work under way flat while paused, and a review the person can do as it is", () => {
   orders("Paused");
   render(<BoardEditor />);
   expect(card(49).parentElement!.className).toContain("still");
@@ -738,5 +767,73 @@ describe("cards before the start", () => {
     expect(text).not.toMatch(/#-?\d|1970|1 Jan|\d+ (?:min|h|d)\b/);
     expect(card(-5).parentElement!).toHaveTextContent("New");
     expect(card(-7).parentElement!).toHaveTextContent("CRT-733");
+  });
+});
+
+describe("a card that waits for a Builder", () => {
+  const crowded = () => {
+    const main = orders();
+    const cards = main.cards.map((c) => (c.id === 48 ? { ...c, state: "building" as const } : c));
+    return { ...main, cards, limits: { ...main.limits, builders: 2 } };
+  };
+
+  it("names the tasks that hold the Builders, each a link to its page", () => {
+    const run = vi.spyOn(actions, "executeAction").mockResolvedValue(true);
+    const full = crowded();
+    useFactory.setState({ factory: full });
+    render(<Board factory={full} />);
+    const waits = card(53).parentElement!;
+    expect(waits).toHaveTextContent("Builders busy: #49, #48");
+    expect(waits).not.toHaveTextContent("Starts when a Builder is free");
+    fireEvent.click(within(waits).getByRole("button", { name: /#49/ }));
+    expect(run).not.toHaveBeenCalledWith("factory.task.open", { task: 53 });
+  });
+});
+
+it("says on the work under way that it is paused, in place of how long it runs", () => {
+  orders("Paused");
+  render(<BoardEditor />);
+  expect(card(49).parentElement!).toHaveTextContent("Paused");
+  expect(card(53).parentElement!).not.toHaveTextContent("Paused");
+});
+
+it("tells the two counters apart by a mark of their own, also where only the numbers show", () => {
+  const main = orders();
+  render(<Board factory={main} />);
+  const needs = screen.getByRole("button", { name: /^\d+ needs? you$/ });
+  const updates = screen.getByRole("button", { name: /updates?$/ });
+  expect(needs.querySelector("[data-status=needsYou] svg")).not.toBeNull();
+  expect(updates.querySelector("svg")).not.toBeNull();
+  expect(updates.querySelector("[data-status]")).toBeNull();
+});
+
+describe("⌘Z on the board", () => {
+  const undo = vi.fn();
+  beforeEach(() => {
+    undo.mockReset();
+    useNotifications.setState({ items: [] });
+    provideNotificationService(notificationServiceImpl);
+    notificationServiceImpl.notify({
+      level: "info",
+      title: "Set aside",
+      actions: [{ label: "Undo", undo: true, run: undo }],
+    });
+  });
+  afterEach(() => useNotifications.setState({ items: [] }));
+  const press = (el: Element) => fireEvent.keyDown(el, { key: "z", code: "KeyZ", metaKey: true });
+
+  it("runs the Undo that stands in the status bar, once", () => {
+    render(<Board factory={factory} />);
+    card(50).focus();
+    press(card(50));
+    press(card(50));
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+
+  it("is about the words in a text field", () => {
+    setView(factory.projectId, { searching: true });
+    render(<Board factory={factory} />);
+    press(screen.getByRole("textbox", { name: "Search cards" }));
+    expect(undo).not.toHaveBeenCalled();
   });
 });

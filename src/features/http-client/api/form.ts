@@ -1,6 +1,7 @@
 /** A request as form fields: read from its `.http` text and written back without touching the rest. */
 import { pathOf } from "./cover";
 import type { FlowStep } from "./flowFile";
+import { patchJson } from "./jsonPatch";
 import { paramOf } from "./needs";
 import type { Field } from "./openapi";
 
@@ -37,8 +38,8 @@ export function readJson(text: string): unknown {
   }
 }
 
-export const printJson = (value: unknown): string =>
-  JSON.stringify(value, null, 2).replace(/"\\u0001(\{\{.*?\}\})"/g, "$1");
+export const printJson = (value: unknown, space = 2): string =>
+  JSON.stringify(value, null, space).replace(/"\\u0001(\{\{.*?\}\})"/g, "$1");
 
 /** A JSON object body; null when the form can't show it whole. */
 export function readBody(text: string): Fields | null {
@@ -47,7 +48,14 @@ export function readBody(text: string): Fields | null {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Fields) : null;
 }
 
-export const printBody = (fields: Fields): string => (Object.keys(fields).length ? printJson(fields) : "");
+const printBody = (fields: Fields): string => (Object.keys(fields).length ? printJson(fields) : "");
+
+/** The JSON object `text` with other fields: only what changed is written anew. */
+export function withFields(text: string, fields: Fields): string {
+  const was = readBody(text);
+  if (!was || !text.trim() || !Object.keys(fields).length) return printBody(fields);
+  return patchJson(text, was, fields, (value, space = 0) => printJson(value, space));
+}
 
 const unmark = (v: string) => (v.startsWith(MARK) ? v.slice(1) : v);
 
@@ -160,7 +168,7 @@ export const setBody = (step: FlowStep, body: Fields): FlowStep =>
         ? step.headers
         : [...step.headers, ["Content-Type", "application/json"]],
     },
-    printBody(body),
+    withFields(step.body, body),
   );
 
 /** The request with `text` as its body. "title is the one sent" stays true for the title sent now. */

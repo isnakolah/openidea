@@ -29,6 +29,17 @@ it("goes on with the kept record", async () => {
   await waitFor(() => expect(useFactory.getState().factory?.projectId).toBe(off.projectId));
 });
 
+it("takes the keyboard to Turn On when the tab gets it", () => {
+  cleanup();
+  const { container } = render(
+    <div data-editor-focus="" tabIndex={-1}>
+      <BoardEditor />
+    </div>,
+  );
+  (container.firstElementChild as HTMLElement).focus();
+  expect(screen.getByRole("button", { name: "Turn On" })).toHaveFocus();
+});
+
 it("starts over only after it was confirmed", async () => {
   const turnOn = vi.spyOn(sampleClient, "turnOn");
   const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);

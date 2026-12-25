@@ -21,10 +21,14 @@ export interface FlightView {
   /** The game's own time there. */
   gameMs: number;
   marks: TrackMark[];
+  /** The earlier tick the person looks at; `null` at the end, which is the present. */
+  looking: number | null;
   /** The picture of an earlier moment; `null` at the end. */
   picture: string | null;
   /** The tick to go back to from here; `null` at the end or without a kept state. */
   tick: number | null;
+  /** The game's time at the kept state that going back really reaches: the last one up to here. */
+  backMs: number | null;
   seek(ms: number): void;
 }
 
@@ -84,6 +88,7 @@ export function useFlight(game: number | null, still: boolean, version: number):
   );
   if (!flight) return null;
   const tick = at ?? now;
+  const kept = at === null ? undefined : flight.moments.findLast((m) => m <= at);
   return {
     durationMs: (now - first) / perMs,
     ms: (tick - first) / perMs,
@@ -91,9 +96,11 @@ export function useFlight(game: number | null, still: boolean, version: number):
     marks: [...new Set(flight.inputs.filter((i) => i.pressed && i.at >= first).map((i) => i.at))].map((tick) => ({
       ms: (tick - first) / perMs,
     })),
+    looking: at,
     // While the next picture loads, the last one stays.
     picture: at !== null && taken?.stand === stand ? taken.picture : null,
-    tick: at !== null && flight.moments.some((m) => m <= at) ? at : null,
+    tick: kept === undefined ? null : at,
+    backMs: kept === undefined ? null : kept / perMs,
     seek,
   };
 }

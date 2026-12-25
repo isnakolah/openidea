@@ -3,6 +3,7 @@
 //! its worktree and never another one's.
 
 use crate::build;
+use crate::carry::{self, Begun, Moment};
 use crate::clip::Clip;
 use crate::play::{self, PlayTest, Press};
 use crate::session::{Answer, GameEvent, Mode, Run, Sent, Session};
@@ -79,8 +80,8 @@ pub struct Opened {
 }
 
 /// Starts the game in `dir`, built and imported already. `from` is the running game it takes over
-/// from: its state comes along and it goes on running, so the picture never goes blank; the
-/// caller ends it once the new one shows. Blocks.
+/// from: what play changed there comes along ([`carry`]) and it goes on running, so the picture
+/// never goes blank; the caller ends it once the new one shows. Blocks.
 pub fn open(
     dir: &Path,
     who: &Who,
@@ -89,16 +90,16 @@ pub fn open(
     on_event: impl Fn(GameEvent) + Send + 'static,
 ) -> IdeResult<Opened> {
     let godot = build::godot(dir)?;
-    let state = from.and_then(|id| games().get(id).ok()).and_then(|old| old.state());
-    let (session, context) = Session::start(&godot, dir, run, on_event)?;
+    let was = from.and_then(|id| games().get(id).ok()).and_then(|old| old.moment());
+    let mut run = run.clone();
+    if let Some(was) = &was {
+        // The same chances as before, so that what differs at the start is what was edited.
+        run.seed.get_or_insert(was.seed);
+    }
+    let (session, context) = Session::start(&godot, dir, &run, on_event)?;
     // A version that can't take the state over still runs, from the start.
-    let kept = state.map(|state| {
-        carry_over(&session, &state).unwrap_or_else(|e| Kept {
-            restored: 0,
-            missing: Vec::new(),
-            lost: vec![e.message],
-        })
-    });
+    let kept =
+        was.map(|was| carry_over(&session, &was).unwrap_or_else(|e| Kept { lost: vec![e.message], ..Kept::default() }));
     Ok(Opened { game: games().add(dir, session, who), context, kept })
 }
 
@@ -377,9 +378,10 @@ impl Game {
         self.session.ask_within("play", &json!({ "events": events, "ticks": ticks }), wait)
     }
 
-    /// The game's state for the next version, or `None` when it can't tell.
-    pub fn state(&self) -> Option<Json> {
-        self.session.ask_within("moment", &Json::Null, Duration::from_secs(5)).ok().map(|a| a.value)
+    /// What play did in it, for the next version, or `None` when it can't tell.
+    fn moment(&self) -> Option<Moment> {
+        let told = self.session.ask_within("moment", &Json::Null, Duration::from_secs(5)).ok()?;
+        serde_json::from_value(told.value).inspect_err(|e| tracing::warn!("the state of the running game: {e}")).ok()
     }
 }
 
@@ -388,17 +390,27 @@ impl Game {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Kept {
-    /// Nodes that go on where they were.
+    /// Nodes that go on as play had left them.
     pub restored: u32,
-    /// Things that were there and could not be made again.
+    /// Things that were there and are not in this version, or could not be made again.
     pub missing: Vec<String>,
     /// Values that can't be read from the running game.
     pub lost: Vec<String>,
+    /// Values that play had changed and this version begins with others: this version's count.
+    #[serde(default)]
+    pub replaced: Vec<String>,
+    /// Things this version changed that play had taken away before: they stay away until a new start.
+    #[serde(default)]
+    pub unseen: Vec<String>,
 }
 
-/// Puts `state` into a game that has just started.
-fn carry_over(session: &Session, state: &Json) -> IdeResult<Kept> {
-    kept(&session.ask("restore", &json!({ "state": state, "restart": false }))?.value)
+/// Puts what play did in the version before into a game that has just started.
+fn carry_over(session: &Session, was: &Moment) -> IdeResult<Kept> {
+    let from = json!({ "scene": was.scene, "first": was.first, "seed": was.seed, "files": was.files() });
+    let begun: Begun = read(session.ask("begin", &from)?.value)?;
+    let (state, told) = carry::carry(was, &begun);
+    let back: Kept = read(session.ask("restore", &json!({ "state": state }))?.value)?;
+    Ok(Kept { restored: back.restored, missing: [told.missing, back.missing].concat(), ..told })
 }
 
 /// Takes a game back to the moment the flight recorder kept at or before `tick`.
@@ -410,11 +422,11 @@ fn go_back(session: &Session, tick: i64) -> IdeResult<Kept> {
     }
     let back = session.ask("restore", &json!({ "tick": tick }));
     session.pause(true)?;
-    kept(&back?.value)
+    read(back?.value)
 }
 
-fn kept(value: &Json) -> IdeResult<Kept> {
-    serde_json::from_value(value.clone()).map_err(|e| IdeError::internal(format!("the game's state: {e}")))
+fn read<T: serde::de::DeserializeOwned>(value: Json) -> IdeResult<T> {
+    serde_json::from_value(value).map_err(|e| IdeError::internal(format!("the game's state: {e}")))
 }
 
 /// Whether two folders are checkouts of one repository, so a window sees its team's games only.

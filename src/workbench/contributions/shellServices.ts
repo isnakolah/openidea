@@ -88,6 +88,8 @@ export interface NotificationService {
      */
     problems?: NewsProblem[];
   }): void;
+  /** Runs the Undo the status bar offers now (⌘Z where nothing else is there to undo); `false` when it offers none. */
+  undoShown?(): boolean;
   /** Hides the balloon of the notification with `key` (it stays in the log), e.g. once its cause is gone. */
   expire?(key: string): void;
 }

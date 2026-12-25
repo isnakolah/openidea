@@ -10,10 +10,12 @@ import { breathing } from "@/ui/motion";
 import { maybeEditorService, usePaneShown } from "@/workbench/contributions";
 import { BOARD } from "../../board/tabs";
 import { worded } from "../../shared/hostWords";
+import { isNowhere } from "../../shared/pageFocus";
 import { lookAtProject, useSetup } from "../store";
 import { putAway, useAsked } from "./begun";
 import { gitLabel, gitSaid, saidBy, useFirstCommit } from "./firstCommit";
-import { joined, useProjectName } from "./names";
+import { joined, makeTitle, useProjectName } from "./names";
+import { FIRST, GO } from "./PageFrame";
 import { readOn } from "./reading";
 import styles from "./page.module.css";
 
@@ -187,7 +189,7 @@ export function StartPage({ external = false }: { external?: boolean }) {
     if (!shown) return;
     const wanted = seen.current !== asked && asked > 0;
     seen.current = asked;
-    if (!wanted && document.activeElement !== document.body) return;
+    if (!wanted && !isNowhere(main.current?.closest("[data-setup]"))) return;
     main.current?.focus({ preventScroll: true });
     // The popup the command was chosen in gives the focus back once it is gone.
     const later = requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
@@ -234,10 +236,11 @@ export function StartPage({ external = false }: { external?: boolean }) {
   const said = problem ?? (refused && worded(refused));
   const rows = look && !external ? rowsOf(look, picked, choose) : [];
   return (
-    <section aria-label={tx`Make ${project} a factory`} className={styles.start}>
+    <section aria-label={makeTitle(project)} className={styles.start}>
       <div className={styles.above} />
       <div className={styles.column}>
-        <h1>{tx`Make ${project} a factory`}</h1>
+        {/* As the command that leads here is called. */}
+        <h1>{makeTitle(project)}</h1>
         <p>
           {external
             ? tx("Another tool already runs this project. The factory can show its work, but it changes nothing.")
@@ -252,8 +255,8 @@ export function StartPage({ external = false }: { external?: boolean }) {
               variant="primary"
               // Not `disabled`, which would drop the focus while it works.
               aria-disabled={working || busy || undefined}
-              aria-keyshortcuts="Meta+Enter"
-              data-setup-go=""
+              {...FIRST}
+              {...GO}
               onClick={() => void go()}
             >
               <span className={styles.label}>{installing === null ? labelOf(step, look) : tx("Installing…")}</span>
@@ -261,7 +264,7 @@ export function StartPage({ external = false }: { external?: boolean }) {
             </Button>
           )}
           {installing === null ? (
-            <Button ref={external ? main : undefined} variant="ghost" onClick={notNow}>
+            <Button ref={external ? main : undefined} {...(external && FIRST)} variant="ghost" onClick={notNow}>
               Not Now
             </Button>
           ) : (

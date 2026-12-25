@@ -5,7 +5,8 @@ import { EditorView } from "@codemirror/view";
 import { iconAreaSource } from "@/editor/api";
 import { useProject } from "@/platform/project";
 import { registerEndpointProvider, searchEndpoints, type EndpointEntry } from "@/workbench/contributions";
-import { completionTarget, endpointCompletion, endpointEditorExtension, renderEndpoint } from "./endpoints";
+import { completionTarget, endpointEditorExtension, renderEndpoint } from "./endpoints";
+import { httpCompletion } from "./api/source/complete";
 
 const route: EndpointEntry = {
   method: "GET",
@@ -61,11 +62,11 @@ describe("shared HTTP endpoints", () => {
     });
     try {
       const state = EditorState.create({ doc: "GET {{host}}/us" });
-      const complete = () => endpointCompletion(new CompletionContext(state, state.doc.length, true));
-      expect((await complete())?.options.map((o) => o.label)).toEqual(["/users/{{id}}"]);
+      const complete = () => httpCompletion(null)(new CompletionContext(state, state.doc.length, true));
+      expect((await complete())?.options.map((o) => o.label)).toEqual(["/users/{{userId}}"]);
       expect(await searchEndpoints("/other")).toEqual([]);
       dispose();
-      expect((await complete())?.options).toEqual([]);
+      expect((await complete())?.options ?? []).toEqual([]);
     } finally {
       dispose();
       broken();

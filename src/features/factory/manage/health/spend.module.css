@@ -1,0 +1,75 @@
+/* One grid for the head and the rows, so that longer words of another language keep the columns in line. */
+
+.spend {
+  display: grid;
+  grid-template-columns: minmax(70px, auto) minmax(0, 1fr) minmax(60px, 2fr);
+  column-gap: var(--space-2);
+}
+
+.spend > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.spend > div:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+}
+
+.spend > div > span {
+  min-width: 0;
+  padding-block: 3px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.spend > div > span:nth-child(2) {
+  color: var(--fg-secondary);
+}
+
+.spend > div:first-child > span {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.spend [data-end] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.spend [data-end] > i {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--bg-progress-track);
+}
+
+.spend [data-end] > i > i {
+  display: block;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--info);
+}
+
+.spend [data-end] > span {
+  flex: none;
+  min-width: 60px;
+  text-align: end;
+}
+
+/* The number is worth more than its bar. */
+@container factory-page (max-width: 480px) {
+  .spend {
+    grid-template-columns: minmax(70px, auto) minmax(0, 1fr) auto;
+  }
+
+  .spend [data-end] > i {
+    display: none;
+  }
+}

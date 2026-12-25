@@ -4,9 +4,10 @@ import { setContext } from "@/platform/context";
 import { setLocale } from "@/platform/i18n";
 import type { Setup } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { matchActions } from "@/features/search/everywhere/model";
+import { matchActions, matchSettings, mergeActionResults } from "@/features/search/everywhere/model";
 import { provideEditorService, provideNotificationService, type EditorService } from "@/workbench/contributions";
 import { useKept } from "../../board/kept";
+import { activateManage } from "../../manage/activate";
 import { historyRead } from "../../sample/setup";
 import { tableForTwo } from "../../sample/table";
 import { useFactory } from "../../store";
@@ -122,6 +123,34 @@ describe("Search Everywhere", () => {
       named(name);
       expect(titles("factory").slice(0, 2)).toEqual([`Make ${name} a Factory`, "New Factory Project…"]);
     }
+  });
+
+  it("has the factory's door above the settings with that word, with and without a factory", () => {
+    const settings = [
+      { pageId: "factory.skills", title: "Factory Skills", path: ["Software Factory"] },
+      { pageId: "factory.limits", title: "Limits", path: ["Software Factory"] },
+    ] as Parameters<typeof matchSettings>[0];
+    const first = (query: string, ids: string[]) => {
+      const actions = ids.flatMap((id) => getAction(id) ?? []);
+      const hits = matchActions(actions, query, { isEnabled: isActionEnabled, recent: [] });
+      return mergeActionResults(hits, matchSettings(settings, query)).map((i) => ("title" in i ? i.title : ""))[0];
+    };
+    for (const name of ["orders", "restaurant-orders-and-deliveries"]) {
+      named(name);
+      expect(first("factory", [ID, "factory.setup.new"])).toBe(`Make ${name} a Factory`);
+    }
+    // Letters scattered over a long name lift nothing.
+    named("theater-menus");
+    const theme = [{ pageId: "look", title: "Theme", path: ["Appearance"] }] as Parameters<typeof matchSettings>[0];
+    const hits = matchActions([getAction(ID)!], "theme", { isEnabled: isActionEnabled, recent: [] });
+    expect(mergeActionResults(hits, matchSettings(theme, "theme"))[0]).toMatchObject({ kind: "setting" });
+    named("restaurant-orders-and-deliveries");
+    // The page itself is found by its own name.
+    expect(first("factory skills", [ID, "factory.setup.new"])).toBe("Factory Skills");
+    useFactory.setState({ factory: tableForTwo() });
+    const off = activateManage();
+    expect(first("factory", [ID, "factory.setup.new", "factory.manage.open"])).toBe("Manage the Factory");
+    off();
   });
 
   it("opens the review only of a project made from an idea; an existing one is on Work", () => {

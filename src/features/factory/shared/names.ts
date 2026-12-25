@@ -78,12 +78,31 @@ const NUMBERS = /(?:```|~~~)[\s\S]*?(?:```|~~~|(?![\s\S]))|`[^`\n]+`|^ {0,3}#{1,
 /** What before a number makes it part of something else: a word, an address, another tracker's number. */
 const NOT_OURS = /(?:[\w/#&-]|\b(?:PR|pull request|merge request|issue|GitHub|GitLab) )$/i;
 
+/** Where the thing just named is worked on, as a clause of its own: "; it is on #52". */
+const WHERE =
+  /(?:[;,]| and| [–—]) (?:it|which|that|this) is (?:now )?(?:on|in|under) (?:task )?#(\d+)(?=\s*(?:[.;,!?)]|$))/gim;
+const REFERENCE = /#\d+|\b[A-Z][A-Z0-9_]*-\d+/g;
+
+/**
+ * "Ida Holm commented on CRT-733; it is on #52" without its second half when #52 is that ticket's task: both
+ * have one name, so it would say "CRT-733; it is on CRT-733".
+ */
+export function namedOnce(text: string, factory: Known | null | undefined = ofStore()): string {
+  if (!factory || !text.includes("#")) return text;
+  return text.replace(WHERE, (clause: string, id: string, at: number) => {
+    const last = text.slice(0, at).match(REFERENCE)?.at(-1);
+    const named = last?.startsWith("#") ? taskName(Number(last.slice(1)), factory) : last;
+    return named === taskName(Number(id), factory) ? "" : clause;
+  });
+}
+
 /**
  * "#53" of a known task in a plain sentence becomes its name. For tooltips, labels and notices, after
  * `worded` or `inOneVoice`: those know the factory's sentences by their numbers.
  */
-export function withNames(text: string, factory: Known | null | undefined = ofStore()): string {
-  if (!factory || !text.includes("#")) return text;
+export function withNames(sentence: string, factory: Known | null | undefined = ofStore()): string {
+  if (!factory || !sentence.includes("#")) return sentence;
+  const text = namedOnce(sentence, factory);
   const put = new Set<string>();
   const named = text.replace(NUMBERS, (found: string, id: string | undefined, at: number) => {
     if (id === undefined || NOT_OURS.test(text.slice(0, at))) return found;
@@ -97,6 +116,15 @@ export function withNames(text: string, factory: Known | null | undefined = ofSt
     return said.replace(new RegExp(`((?:^|[^\\w-])${it}:?) (?:\\(${it}\\)|${it}(?![\\w-]))`, "g"), "$1");
   }, named);
 }
+
+/**
+ * `withNames` for a place that shows plain words only: a menu, a notice, a tooltip, a button, a name read aloud.
+ * The marks of `code` and **bold** go. Where code can be set as code, `CodeText` does it.
+ */
+export const plainNames = (text: string, factory: Known | null | undefined = ofStore()): string =>
+  withNames(text, factory)
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/\*\*([^*\n]+)\*\*/g, "$1");
 
 /** Whether a text names the task itself, by its number or by its ticket; "#5" is not in "#52". */
 export const namesTask = (text: string, task: number): boolean =>

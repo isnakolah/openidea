@@ -14,35 +14,27 @@ import { openTaskSubView } from "../task/taskViews";
 import { Changed, toProblem } from "./Changed";
 import { keepDraft, leaveDraft, limitsChanged, useDrafts, type LimitsForm } from "./drafts";
 import { registerSection } from "./FactoryView";
+import { land } from "./land";
 import { LimitRequest } from "./LimitRequest";
-import { countsAgents, limitsCount, limitsTip, splitOf, tenth, waitingElsewhere, withoutAgents } from "./limitRows";
-import { consequences, dateOf, draftOf, partsShown, readLimits, receipts, weekday } from "./limits";
+import { countsAgents, limitsCount, limitsTip, splitOf, tenth, withoutAgents } from "./limitRows";
+import { consequences, dateOf, draftOf, partsShown, readLimits, receipts, waitingNow, weekday } from "./limits";
 import { LimitsTable, type LimitsEdit } from "./LimitsTable";
 import { readOnly } from "./healthNumbers";
 import { limitsWithTheirs, mergeLimits } from "./merge";
 import { aboutPart, PartName } from "./PartName";
-import { GridTable, PageHead, Problem, Section } from "./parts";
+import { GridTable, LinkButton, PageHead, Problem, Section } from "./parts";
 import { Reason } from "./PathText";
 import { groupRecord, type RecordGroup } from "./record";
 import { keyTip, useRowKeys } from "./rowKeys";
-import { discardLimits, saveLimits } from "./saving";
-import { change, useManage, useSection } from "./state";
+import { discardLimits, leaveLimits, saveLimits } from "./saving";
+import { change, openSection, useManage, useSection } from "./state";
+import { modelName, ROLES } from "./team";
 import { WaitingStarts } from "./WaitingStarts";
 import styles from "./manage.module.css";
 import page from "./Usage.module.css";
 
 /** The same table where the limits are only read: in the settings. */
 export const Meters = ({ factory }: { factory: FactorySnapshot }) => <LimitsTable factory={factory} />;
-
-/** Focuses what a link led to, also when the area around it takes the focus for the tab it has just opened. */
-function land(el: HTMLElement | null, focus: (el: HTMLElement) => void) {
-  if (!el) return;
-  const again = () => focus(el);
-  again();
-  const host = el.closest("[data-editor-focus]");
-  host?.addEventListener("focus", again, { once: true });
-  setTimeout(() => host?.removeEventListener("focus", again), 1000);
-}
 
 /** A part of the page under its own heading. */
 function Part({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
@@ -165,6 +157,26 @@ function Uses({ factory }: { factory: FactorySnapshot }) {
   );
 }
 
+/** What the cost depends on, beside it. What each role cost stands in Health. */
+function Models({ team }: Pick<FactorySnapshot, "team">) {
+  const tx = useTx();
+  if (team.length === 0) return null;
+  const all = team
+    .map((r) => tx`${tx(ROLES[r.role])}: ${r.model ? modelName(r.model) : tx("Chosen by the Lead")}`)
+    .join(" · ");
+  return (
+    <p className={page.models}>
+      <span>{all}</span>
+      <LinkButton onClick={() => void openSection("team")}>
+        <T>Choose the Models</T>
+      </LinkButton>
+      <LinkButton onClick={() => void openSection("health")}>
+        <T>Spend by role</T>
+      </LinkButton>
+    </p>
+  );
+}
+
 function Finished({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { byTask, suggestion } = factory.usage;
@@ -235,6 +247,7 @@ function Finished({ factory }: { factory: FactorySnapshot }) {
           </span>
         </p>
       )}
+      <Models team={factory.team} />
     </Part>
   );
 }
@@ -529,7 +542,7 @@ function Limits({ factory }: { factory: FactorySnapshot }) {
     if (part !== "days") return;
     useSection.setState({ part: null });
     byDay.current?.scrollIntoView({ block: "start" });
-    land(byDay.current, (el) => el.focus({ preventScroll: true }));
+    land(byDay.current);
   }, [part]);
 
   const save = () => {
@@ -539,7 +552,7 @@ function Limits({ factory }: { factory: FactorySnapshot }) {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // Keys of an open menu bubble here too, though it stands elsewhere in the document.
     if (!form || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
-    if (e.key === "Escape") discardLimits();
+    if (e.key === "Escape") void leaveLimits();
     else if (e.key === "Enter" && (e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement)) save();
     else return;
     e.preventDefault();
@@ -603,7 +616,7 @@ function Limits({ factory }: { factory: FactorySnapshot }) {
           />
         ))}
       <LimitsTable factory={factory} edit={form} />
-      <WaitingStarts factory={factory} starts={waitingElsewhere(usage)} />
+      <WaitingStarts factory={factory} starts={waitingNow(usage)} />
       <div className={page.columns}>
         <div>
           <Uses factory={factory} />

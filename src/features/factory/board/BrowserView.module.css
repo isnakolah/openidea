@@ -56,7 +56,7 @@
   flex: 1 100 420px;
   align-items: center;
   gap: var(--space-1-5);
-  min-width: 90px;
+  min-width: 150px;
   max-width: 420px;
   height: 26px;
   margin: 0 6px;
@@ -116,6 +116,12 @@
   .live::before {
     animation: none;
   }
+}
+
+/* Words while there is room, then the icon with the same words as its tooltip. */
+.hand > :not(.handText) {
+  display: none;
+  pointer-events: none;
 }
 
 .body {
@@ -295,8 +301,16 @@
     width: 220px;
   }
 }
-/* Too narrow for two: what was tried goes under the page. */
-@container (max-width: 640px) {
+/* The words of the bar go before the address is cut. */
+@container (max-width: 800px) {
+  .hand {
+    padding-inline: 5px;
+  }
+  .hand > :not(.handText) {
+    display: flex;
+  }
+  .handText,
+  .size,
   .driverText {
     position: absolute;
     width: 1px;
@@ -304,6 +318,9 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+}
+/* Too narrow for two: what was tried goes under the page. */
+@container (max-width: 640px) {
   .body {
     flex-direction: column;
   }
@@ -314,22 +331,23 @@
     border-left: 0;
   }
 }
-@container (max-width: 500px) {
-  .address {
-    min-width: 60px;
-  }
-  .size {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-/* Beside a wide Lead window: a second row, so that Take Over is never cut off. */
-@container (max-width: 400px) {
+/* Beside a wide Lead window: the address gets a row of its own, so that nothing is cut off. */
+@container (max-width: 480px) {
   .bar {
     flex-wrap: wrap;
     padding-block: 4px;
+  }
+  .address {
+    box-sizing: border-box;
+    flex: 1 0 100%;
+    order: 1;
+    max-width: none;
+    margin: 0;
+  }
+}
+/* The least the page gets beside the Lead: the whole address before its globe. */
+@container (max-width: 240px) {
+  .address > svg {
+    display: none;
   }
 }

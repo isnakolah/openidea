@@ -434,3 +434,10 @@ describe("before the start", () => {
     expect(screen.queryByRole("button", { name: "Pause the Factory" })).toBeNull();
   });
 });
+
+it("has the stage of the plan in its tooltip too, for a window too narrow to show it", () => {
+  show();
+  const row = screen.getByRole("button", { name: /^Plan/ });
+  const tip = row.querySelector("[data-tooltip]")!.getAttribute("data-tooltip")!;
+  expect(tip.split("\n").at(-1)).toBe(row.querySelector("[data-plan-stage]")!.textContent);
+});

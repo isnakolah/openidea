@@ -112,6 +112,36 @@ test("a menu takes Escape for itself, then the keyboard saves and Undo takes it 
   done();
 });
 
+test("no menu of the form lets Escape through to it, and a changed form asks first", async ({ page }) => {
+  const done = await open(page, "FactoryTeam");
+  await button(page, "Edit").press("Enter");
+  await expect(button(page, "Model of Lead")).toBeFocused();
+  const goal = page.getByRole("textbox", { name: "Goal" });
+  await goal.fill("Orders by phone");
+  for (const name of ["Model of Lead", "Effort of Tester", "Fallback models of Tester", "How many: Builder"]) {
+    await button(page, name).click();
+    await page.keyboard.press("Escape");
+    await expect(button(page, name)).toBeFocused();
+    await expect(goal).toHaveValue("Orders by phone");
+  }
+  await goal.press("Escape");
+  await page.getByRole("dialog").getByRole("button", { name: "Keep Editing", exact: true }).click();
+  await expect(goal).toHaveValue("Orders by phone");
+  await goal.press("Escape");
+  await page.getByRole("dialog").getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(button(page, "Edit")).toBeFocused();
+  done();
+});
+
+for (const scene of ["FactoryTeamNarrow", "FactoryTeamEditNarrow", "FactoryAccessNarrow", "FactorySourcesNarrow"])
+  test(`${scene}: neither the fact nor a button of a head is cut at 900 px`, async ({ page }) => {
+    const done = await open(page, scene, 900);
+    const heads = page.locator("[data-page] header, [role=main] header").filter({ has: page.locator("h1, h2") });
+    for (const at of await heads.locator("button, h1, h2, span").all())
+      if (await at.isVisible()) expect(await cut(at), (await at.textContent()) ?? "").toBe(false);
+    done();
+  });
+
 test("a wrong pattern is named under its field", async ({ page }) => {
   const done = await open(page, "CommitRules");
   const never = page.getByRole("textbox", { name: "Never goes in" });
@@ -134,5 +164,48 @@ test("access that is open comes first and is taken back and given again", async 
   await expect(page.getByText(/^Taken back\. /)).toBeVisible();
   await button(page, "Undo").click();
   await expect(revokes).toHaveCount(count);
+  done();
+});
+
+test("a model is chosen from those the account has, or typed, and is saved", async ({ page }) => {
+  const done = await open(page, "FactoryModels");
+  const list = page.getByRole("listbox", { name: "Model of Lead" });
+  await expect(list.getByRole("option", { name: "Opus 5.6 Not available for your account" })).toBeVisible();
+  await list.getByRole("option", { name: "Opus 5.5", exact: true }).click();
+  await expect(button(page, "Model of Lead")).toHaveText("Opus 5.5");
+  await expect(button(page, "Model of Lead")).toBeFocused();
+
+  await button(page, "Model of Builder").press("Enter");
+  await page.getByRole("option", { name: "Other…" }).click();
+  const id = page.getByRole("textbox", { name: "Model of Builder" });
+  await expect(id).toBeFocused();
+  // Escape gives up the id, not the form.
+  await id.fill("claude-builder-9");
+  await id.press("Escape");
+  await expect(button(page, "Model of Builder")).toHaveText("Opus 5.6");
+  await button(page, "Model of Builder").press("Enter");
+  await page.getByRole("option", { name: "Other…" }).click();
+  await id.fill("claude-builder-9");
+  await id.press("Enter");
+  await expect(button(page, "Model of Builder")).toBeFocused();
+
+  await button(page, "Save").click();
+  await expect(button(page, "Edit")).toBeVisible();
+  await expect(row(team(page), "Lead")).toContainText("Opus 5.5");
+  await expect(row(team(page), "Builder")).toContainText("Builder 9Not available for your account");
+  done();
+});
+
+test("Set All To gives every role one model, and Undo takes it back after saving", async ({ page }) => {
+  const done = await open(page, "FactoryTeamEdit");
+  await button(page, "Set All To…").press("Enter");
+  await page.getByRole("menuitem", { name: "Haiku 5.5" }).click();
+  for (const role of ["Lead", "Builder", "Committer", "Tester", "Reviewer"])
+    // oxlint-disable-next-line no-await-in-loop -- one page
+    await expect(button(page, `Model of ${role}`)).toHaveText("Haiku 5.5");
+  await button(page, "Save").click();
+  await expect(row(team(page), "Lead").getByRole("cell").nth(2)).toHaveText("Haiku 5.5");
+  await button(page, "Undo").last().click();
+  await expect(row(team(page), "Lead").getByRole("cell").nth(2)).toHaveText("Opus 5.6");
   done();
 });

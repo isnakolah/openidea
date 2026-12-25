@@ -6,6 +6,7 @@
 import { commands } from "@/bindings";
 import { call } from "@/platform/ipc";
 import { claimYours, releaseYours, useYours, type YoursItem } from "@/platform/yours";
+import { follower } from "@/workbench/contributions";
 import { fileName } from "./follow/model";
 import type { Action } from "@/platform/actions";
 import { askForStep } from "./follow/pacer";
@@ -52,6 +53,9 @@ export function swapLead(arg?: unknown) {
   else if (isBusy(task.status)) void takeLead(task.id);
 }
 
+/** Named by the caller, the session is meant. Else the key is for whatever is followed. */
+const otherThan = (arg: unknown) => (arg === undefined ? follower() : null);
+
 export const leadActions: Action[] = [
   {
     id: "agents.togglePause",
@@ -63,11 +67,17 @@ export const leadActions: Action[] = [
     when: "projectOpen",
     keywords: ["agent", "pause", "resume", "hold", "lead", "take over", "hand back"],
     enabled: ({ arg }) => {
+      const other = otherThan(arg);
+      if (other) return other.pause.enabled();
       const task = pauseTarget(arg);
       return !!task && (isPaused(task.id) || isBusy(task.status));
     },
-    toggled: () => isPaused(pauseTarget()?.id),
-    run: ({ arg }) => swapLead(arg),
+    toggled: () => follower()?.pause.toggled() ?? isPaused(pauseTarget()?.id),
+    run: ({ arg }) => {
+      const other = otherThan(arg);
+      if (other) other.pause.run();
+      else swapLead(arg);
+    },
   },
   {
     id: "agents.stepAgent",

@@ -9,14 +9,18 @@ import { jiraStage } from "@/platform/jiraStatus";
 import { openExternalUrl } from "@/platform/openUrl";
 import { Icon, type IconName, type StatusKind } from "@/ui";
 import { worded } from "../shared/hostWords";
-import { withNames } from "../shared/names";
+import { taskName, withNames } from "../shared/names";
 import { RoleFace } from "../shared/RoleFace";
 import { kindOf } from "../shared/TaskStatus";
 import { stateWord } from "../shared/ui";
 import { inOneVoice } from "../shared/voice";
+import { changing } from "./brief/model";
+import { briefOf, type WithBrief } from "./brief/types";
+import { filesIn, leftOutIn } from "./commit/sheet";
 import { knownTicket } from "./jira";
 import { YOU } from "./jiraHistory";
 import { keyOf, type PageOf } from "./pageOf";
+import type { InParts } from "./parts/types";
 import { ROLE_WORDS, roleOf } from "./standing";
 import { openTaskSubView } from "./taskViews";
 import { jiraTime } from "./ticketModel";
@@ -41,6 +45,8 @@ export interface HistoryPart {
   atMs: number;
   text: string;
   detail?: string;
+  /** Who made it, where not all of them are of one person. */
+  who?: string;
   open?: () => void;
 }
 
@@ -50,9 +56,13 @@ export interface HistoryLine {
   kind: HistoryKind;
   /** In the person's language; "" when nobody knows. It has a place of its own: the text never says it. */
   who: string;
+  /** Each of them, where `who` names several. */
+  by?: readonly string[];
   icon: ReactNode;
   /** Words with `**names**` and `` `code` ``. */
   text: string;
+  /** Less of it, for where there is little room and the rest stands beside it. */
+  brief?: string;
   /** The same in its parts, where it is a change of one thing. */
   change?: Change;
   /** What it counts, for whoever wants to see each. */
@@ -76,7 +86,7 @@ export const icon = (name: IconName) => createElement(Icon, { name, size: 14 });
 
 export const code = (text: string) => `\`${text}\``;
 
-type Said = Pick<HistoryLine, "text" | "change">;
+type Said = Pick<HistoryLine, "text" | "change" | "detail">;
 
 /** "Priority Medium → High". What was not set before has no beginning to tell. */
 export function changed(
@@ -109,14 +119,17 @@ function markOf(status: string, issue: JiraIssue | null | undefined): StatusKind
 const listed = (names: string | null) => (names ?? "").split(/,\s*/).filter(Boolean);
 
 /** Jira writes every sprint a ticket was ever in, before and after: only what differs happened. */
-function sprintMove(from: string | null, to: string | null): string | null {
+function sprintMove(from: string | null, to: string | null): Said | null {
   const [before, after] = [listed(from), listed(to)];
   const comma = t("factory.comma");
   const added = after.filter((s) => !before.includes(s)).join(comma);
-  const left = before.filter((s) => !after.includes(s)).join(comma);
-  if (added && left) return tx`Moved from **${left}** to **${added}**`;
-  if (added) return tx`Added to **${added}**`;
-  return left ? tx`Taken out of **${left}**` : null;
+  const gone = before.filter((s) => !after.includes(s));
+  const left = gone.join(comma);
+  // It went from sprint to sprint; where it is now is what counts.
+  if (added && gone.length > 1) return { text: tx`Carried over to **${added}**`, detail: tx`Before: ${left}` };
+  if (added && left) return { text: tx`Moved from **${left}** to **${added}**` };
+  if (added) return { text: tx`Added to **${added}**` };
+  return left ? { text: tx`Taken out of **${left}**` } : null;
 }
 
 function versionMove(from: string | null, to: string | null): Said | null {
@@ -133,10 +146,13 @@ function priorityIcon(priority: string | null): IconName {
 }
 
 /** Everything Jira tells but its comments, which have their own place, and its moves, which the record knows too. */
-function toldByJira({ kind, from, to, text }: JiraActivity): [said: Said, icon: IconName] | null {
+function toldByJira(
+  { kind, from, to, text }: JiraActivity,
+  parent: string | null,
+): [said: Said, icon: IconName] | null {
   switch (kind) {
     case "created":
-      return [{ text: tx("Ticket created") }, "ticket"];
+      return [{ text: parent ? tx`Ticket created from the brief of **${parent}**` : tx("Ticket created") }, "ticket"];
     case "priority":
       return [changed(tx("Priority"), from, to), priorityIcon(to)];
     case "assignee":
@@ -146,7 +162,7 @@ function toldByJira({ kind, from, to, text }: JiraActivity): [said: Said, icon: 
       ];
     case "sprint": {
       const moved = sprintMove(from, to);
-      return moved === null ? null : [{ text: moved }, "ticket-sprint"];
+      return moved && [moved, "ticket-sprint"];
     }
     case "fixVersion": {
       const moved = versionMove(from, to);
@@ -171,10 +187,11 @@ function toldByJira({ kind, from, to, text }: JiraActivity): [said: Said, icon: 
   }
 }
 
-function jiraLines(events: readonly JiraActivity[]): Ranked[] {
+/** `parent`: the task whose brief made this ticket. */
+function jiraLines(events: readonly JiraActivity[], parent: string | null): Ranked[] {
   return events.flatMap((e, i): Ranked[] => {
     const atMs = jiraTime(e.at);
-    const told = toldByJira(e);
+    const told = toldByJira(e, parent);
     if (atMs === null || !told) return [];
     return [
       {
@@ -382,12 +399,9 @@ function workspaceLine({ workspaceMs, workspace }: TaskDetail): Ranked[] {
 function commitLine({ sheet, card }: TaskDetail): Ranked[] {
   if (!sheet?.commits.length) return [];
   const commits = t("factory.history.commits", { count: sheet.commits.length });
-  const paths = new Set(sheet.commits.flatMap((c) => c.files.map((f) => f.path)));
-  const files = t("factory.details.files", { count: paths.size });
+  const files = t("factory.details.files", { count: filesIn(sheet) });
   // What still waits for the person is not left out yet.
-  const out = sheet.left.filter((l) =>
-    l.decision ? l.decision !== "included" : l.reason !== "eitherWay" && l.reason !== "secret",
-  ).length;
+  const out = leftOutIn(sheet);
   const made = tx`${commits}, ${files}`;
   return [
     {
@@ -466,13 +480,56 @@ function pullRequestLines({ card, landing, moves }: TaskDetail): Ranked[] {
   ];
 }
 
-function decisionLines({ decisions }: TaskDetail): Ranked[] {
+/** Who placed the task, and into how many it was divided. */
+function briefLines(detail: TaskDetail & WithBrief): Ranked[] {
+  const brief = briefOf(detail);
+  if (!brief) return [];
+  const parts = changing(brief);
+  const [first] = parts;
+  const line = { id: "brief", kind: "decision" as const, rank: 9 };
+  if (brief.approvedMs !== null) {
+    const count = parts.length;
+    return [
+      {
+        ...line,
+        atMs: brief.approvedMs,
+        who: tx(YOU),
+        icon: createElement(RoleFace, { role: "person", size: 14 }),
+        text:
+          count > 1
+            ? tx`Approved the brief: **${count} sub-tasks**`
+            : first
+              ? tx`Approved the brief: **${first.name}**`
+              : tx("Approved the brief"),
+        ...(count > 1 && { detail: parts.map((p) => [p.name, p.title].filter(Boolean).join(": ")).join("\n") }),
+      },
+    ];
+  }
+  if (brief.state !== "started" || !first) return [];
+  return [
+    {
+      ...line,
+      atMs: brief.atMs,
+      who: tx(ROLE_WORDS.architect),
+      icon: createElement(RoleFace, { role: "architect", size: 14 }),
+      text: tx`Placed in **${first.name}** by itself`,
+      ...(brief.why && { detail: withNames(worded(brief.why)) }),
+    },
+  ];
+}
+
+/** `isBriefTold`: the brief has a line of its own, which says what came of it. */
+function decisionLines({ decisions }: TaskDetail, isBriefTold: boolean): Ranked[] {
   return decisions.flatMap((d): Ranked[] => {
+    if (isBriefTold && (d.kind as string) === "brief") return [];
     if (d.state !== "answered" || d.answeredMs === null || !d.answer) return [];
     const said = (d.options.find((o) => o.id === d.answer)?.label ?? d.answer).trim().split("\n")[0]!;
     const answer = withNames(
       worded(said.length > LONGEST_ANSWER ? `${said.slice(0, LONGEST_ANSWER).trimEnd()}…` : said),
     );
+    // Approved and refused with its own buttons, not with an answer of the question.
+    const at = d.kind === "firstWork" ? d.repository : null;
+    const agreed = !/^(?:refuse|not?\b)/i.test(d.answer);
     return [
       {
         id: `decision:${d.id}`,
@@ -480,7 +537,7 @@ function decisionLines({ decisions }: TaskDetail): Ranked[] {
         kind: "decision",
         who: tx(YOU),
         icon: createElement(RoleFace, { role: "person", size: 14 }),
-        text: tx`Answered **${answer}**`,
+        text: at ? (agreed ? tx`Let the team work in **${at}**` : tx`Not in **${at}**`) : tx`Answered **${answer}**`,
         detail: withNames(inOneVoice(d.question)),
         rank: 9,
       },
@@ -497,7 +554,12 @@ export function historyLines(page: PageOf, jira: readonly JiraActivity[], work: 
   const issue = page.kind === "ticket" ? page.dossier?.issue : undefined;
   const key = keyOf(page);
   const known = issue ?? (key ? knownTicket(key) : null);
-  const lines = [...jiraLines(jira), ...ticketLines(detail, jira, known), ...work];
+  const partOf = (detail?.card as InParts | undefined)?.partOf ?? null;
+  const lines = [
+    ...jiraLines(jira, partOf === null ? null : taskName(partOf)),
+    ...ticketLines(detail, jira, known),
+    ...work,
+  ];
   // The ticket says when it was made, and not who made it: its reporter can be somebody else.
   const createdMs = jira.some((e) => e.kind === "created") ? null : jiraTime(issue?.created);
   if (createdMs !== null)
@@ -512,6 +574,7 @@ export function historyLines(page: PageOf, jira: readonly JiraActivity[], work: 
     });
   if (detail) {
     const back = sentBackLines(detail);
+    const brief = briefLines(detail);
     lines.push(
       ...linkedLines(detail.changes),
       ...workspaceLine(detail),
@@ -519,7 +582,8 @@ export function historyLines(page: PageOf, jira: readonly JiraActivity[], work: 
       ...back,
       ...statusLines(detail, back),
       ...pullRequestLines(detail),
-      ...decisionLines(detail),
+      ...brief,
+      ...decisionLines(detail, brief.length > 0),
     );
   }
   return lines.sort((a, b) => b.atMs - a.atMs || b.rank - a.rank).map(({ rank: _, ...line }) => line);

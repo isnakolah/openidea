@@ -171,7 +171,8 @@ pub async fn check(
         )));
     }
     let host = running.host()?;
-    let (dir, project, data) = (tried.dir.to_path_buf(), running.places.root.clone(), running.places.data.clone());
+    let project = running.places_of(tried.task).await?.root;
+    let (dir, data) = (tried.dir.to_path_buf(), running.places.data.clone());
     let wanted = tried.commit.to_owned();
     let (root, tree) = super::blocking(move || {
         super::tools::exact(&dir, &wanted)?;
@@ -272,7 +273,7 @@ pub async fn check(
 /// The windows read the task again: a run is no change of the record they would hear of.
 async fn changed(running: &Running, task: u32) {
     let revision = running.factory.read(|s| s.revision).await.unwrap_or_default();
-    running.tell(&IdeEvent::FactoryChanged { revision, tasks: vec![task] });
+    running.tell(&IdeEvent::FactoryChanged { revision, tasks: vec![task], network: false });
 }
 
 fn is_local(address: &str) -> bool {
@@ -311,6 +312,7 @@ async fn send(
     let history = Arc::new(History::new(data.join(HISTORY)));
     let runner = Runner {
         root,
+        env_mount: None,
         sessions: &sessions,
         history: history.clone(),
         globals: &globals,

@@ -10,6 +10,7 @@
 //!
 //! This crate knows nothing about games, web pages or services: see [`model::FactoryKind`].
 
+pub mod brief;
 mod briefing;
 pub mod change;
 pub mod commits;
@@ -24,7 +25,9 @@ pub mod line;
 pub mod memory;
 pub mod model;
 pub mod models;
+pub mod network;
 pub mod policy;
+pub mod repositories;
 pub mod retro;
 pub mod secrets;
 pub mod setup;
@@ -34,7 +37,12 @@ pub mod state;
 pub mod store;
 pub mod usage;
 
+pub use brief::{
+    Brief, BriefChange, BriefEvidence, BriefEvidenceKind, BriefKept, BriefQuestion, BriefRow, BriefState, BriefStep,
+    LandingWay, NewBrief, Verdict, WhyWaits,
+};
 pub use change::{CandidateFacts, Change, FileChange, KeptProof};
 pub use factory::{Factory, FactoryPaths, KeptRecord};
 pub use model::*;
+pub use network::*;
 pub use state::{Actor, Effect, EffectKind, EffectOutcome, KeptOverview, SheetMove, State, TaskRecord};

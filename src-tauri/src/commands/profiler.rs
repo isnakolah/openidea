@@ -23,6 +23,7 @@ pub async fn profiler_prepare(
     mode: ProfileMode,
 ) -> IdeResult<ProfilePrepared> {
     let project = state.project(window.label())?;
+    state.host.check_start(window.label(), ide_host::places::Start::run(&config)).await?;
     let (root, cache) = (project.root.clone(), project.cache_dir.join("profiles"));
     let python_profiler = project.settings.effective().languages.python.profiler;
     let dotnet = config.kind == "dotnet" && mode == ProfileMode::Cpu;

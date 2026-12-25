@@ -2,13 +2,13 @@
 //! hooks. Until all of them are made nothing else knows about them.
 
 use super::super::resources::Places;
-use super::super::{blocking, checks, confine, git, landing, made, saved};
+use super::super::{blocking, checks, confine, git, landing, made, names, saved};
 use super::folder;
 use super::snapshot::{self, Asked, Place};
 use ide_core::error::ErrorKind;
 use ide_core::sandbox::Sandbox;
 use ide_core::{CancellationToken, IdeError, IdeResult};
-use ide_factory::secrets;
+use ide_factory::{TaskRecord, secrets};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -41,7 +41,7 @@ pub(super) struct Stage {
 }
 
 fn stage_of(places: &Places, task: u32) -> PathBuf {
-    places.worktrees.join(format!("commit-{task}"))
+    places.worktrees.join(names::commit_folder(places, task))
 }
 
 /// Whether the first line of an error says that a hook of the project refused.
@@ -115,6 +115,14 @@ fn set_aside(data: &Path, from: &Path, moves: bool) -> IdeResult<PathBuf> {
         return Err(e);
     }
     if moves {
+        // Somebody may have written there while it was copied.
+        if !is_same(from, &to)? {
+            return Err(IdeError::unavailable(format!(
+                "{} changed while it was copied. Both are kept; the copy is {}",
+                from.display(),
+                to.display()
+            )));
+        }
         std::fs::remove_dir_all(from)?;
     }
     saved::mark_whole(&to, saved::Kind::Commit);
@@ -141,6 +149,28 @@ fn copy_whole(from: &Path, to: &Path) -> IdeResult<()> {
         return Ok(std::os::unix::fs::symlink(std::fs::read_link(from)?, to)?);
     }
     Err(IdeError::unavailable(format!("{} can't be copied", from.display())))
+}
+
+/// Whether a copy made by [`copy_whole`] holds all of `from`, byte for byte.
+fn is_same(from: &Path, to: &Path) -> IdeResult<bool> {
+    let Ok(there) = std::fs::symlink_metadata(to) else { return Ok(false) };
+    let kind = std::fs::symlink_metadata(from)?.file_type();
+    if kind != there.file_type() {
+        return Ok(false);
+    }
+    if kind.is_dir() {
+        for entry in std::fs::read_dir(from)? {
+            let entry = entry?;
+            if !is_same(&entry.path(), &to.join(entry.file_name()))? {
+                return Ok(false);
+            }
+        }
+        return Ok(true);
+    }
+    if kind.is_symlink() {
+        return Ok(std::fs::read_link(from)? == std::fs::read_link(to)?);
+    }
+    Ok(std::fs::read(from)? == std::fs::read(to)?)
 }
 
 /// Two plans can't be made one after the other when a file goes where another one has a folder.
@@ -170,17 +200,18 @@ impl Stage {
     /// this ends.
     pub async fn open(
         places: &Places,
-        task: u32,
+        record: &TaskRecord,
         place: &Place,
         start: &str,
         cancel: &CancellationToken,
     ) -> IdeResult<Self> {
-        let top = stage_of(places, task);
+        let top = stage_of(places, record.card.id);
+        let repository = record.card.repository.clone();
         let (root, data) = (places.root.clone(), places.data.clone());
         let (at, from, start) = (top.clone(), place.top.clone(), start.to_owned());
         let hooks = blocking(move || {
             // Undoing the start removes only what is noted, so this comes before Git makes it.
-            made::copy(&data, &at, false)?;
+            made::copy_in(&data, &at, false, repository.as_deref())?;
             git::detached(&root, &at, &start)?;
             let set = git::hooks(&from)?;
             // Tools like Husky keep their hooks in a folder of the checkout that Git ignores.
@@ -194,7 +225,7 @@ impl Stage {
             let project = top.join(&place.project);
             landing::packages(places, Some(place.top.clone()), &top, &project, cancel).await?;
         }
-        let sandbox = confine::member(places, &top);
+        let sandbox = confine::member(places, &[], &top);
         Ok(Self { top, data: places.data.clone(), hooks, sandbox })
     }
 
@@ -375,6 +406,21 @@ mod tests {
         };
         let entries = entries.iter().map(|(p, there)| ((*p).to_owned(), entry(*there))).collect();
         Planned { message: message.to_owned(), entries }
+    }
+
+    #[test]
+    fn a_copy_is_only_the_same_when_every_file_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("from"), dir.path().join("to"));
+        std::fs::create_dir_all(from.join("src")).unwrap();
+        std::fs::write(from.join("src/a.ts"), "one").unwrap();
+        copy_whole(&from, &to).unwrap();
+        assert!(is_same(&from, &to).unwrap());
+        std::fs::write(from.join("src/a.ts"), "two").unwrap();
+        assert!(!is_same(&from, &to).unwrap());
+        copy_whole(&from.join("src/a.ts"), &to.join("src/a.ts")).unwrap();
+        std::fs::write(from.join("late.ts"), "late").unwrap();
+        assert!(!is_same(&from, &to).unwrap());
     }
 
     #[test]

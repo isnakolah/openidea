@@ -124,6 +124,27 @@ it("puts a running configuration on top with Enter, and filters processes with t
   expect(useRun.getState().selectedId).toBe(selected);
 });
 
+describe.each(["run", "debug"] as const)("opened to %s", (chooserMode) => {
+  it("only shows what runs, as often as it is chosen", () => {
+    const again = vi.fn();
+    const off = registerAction({ id: "run.debug", title: "Debug", run: again });
+    for (let i = 0; i < 3; i++) {
+      act(() => useRun.setState({ chooserOpen: true, chooserMode }));
+      const { unmount } = render(<ConfigChooserOverlay />);
+      const field = screen.getByLabelText("Search configurations");
+      fireEvent.change(field, { target: { value: "work" } });
+      expect(screen.getByText("Enter shows this run, → opens its actions")).toBeInTheDocument();
+      if (i < 2) fireEvent.keyDown(field, { key: "Enter" });
+      else fireEvent.click(row("worker"));
+      expect(useRun.getState()).toMatchObject({ topId: worker.id, chooserOpen: false });
+      unmount();
+    }
+    expect(rerun).not.toHaveBeenCalled();
+    expect(again).not.toHaveBeenCalled();
+    off();
+  });
+});
+
 it("keeps Run and Debug for a configuration that isn't running", () => {
   render(<ConfigChooserOverlay />);
   fireEvent.pointerMove(row("idle"));
@@ -247,6 +268,33 @@ describe("with a factory", () => {
     expect(show).toHaveBeenCalledWith("run", true);
   });
 
+  it.each(["run", "debug"] as const)("never starts a run again when it is chosen in the %s chooser", (chooserMode) => {
+    const show = vi.fn();
+    provideToolWindowService({ show } as never);
+    const started = ["runStart", "runStop"] as const;
+    const spies = started.map((name) =>
+      vi.spyOn(commands, name).mockResolvedValue({ status: "ok", data: null } as never),
+    );
+    for (const id of ["run.run", "run.debug"]) action(id);
+    for (const at of [0, 2, 0]) {
+      act(() => useRun.setState({ chooserOpen: true, chooserMode }));
+      const { unmount } = render(<ConfigChooserOverlay />);
+      fireEvent.keyDown(search(), { key: "Home" });
+      for (let i = 0; i < at; i++) fireEvent.keyDown(search(), { key: "ArrowDown" });
+      fireEvent.keyDown(search(), { key: "Enter" });
+      // The Run window follows the choice.
+      expect(useRun.getState()).toMatchObject({ activeSession: at ? "s2" : "s3", chooserOpen: false });
+      unmount();
+    }
+    expect(show).toHaveBeenCalledTimes(3);
+    for (const spy of spies) {
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    }
+    expect(done).not.toHaveBeenCalled();
+    expect(useRun.getState().sessions).toHaveLength(3);
+  });
+
   it("puts the run that is clicked in the title bar, in its own place", () => {
     provideToolWindowService({ show: vi.fn() } as never);
     useRun.setState({ place: TREE });
@@ -360,7 +408,18 @@ describe("with a factory", () => {
     fireEvent.keyDown(search(), { key: "ArrowRight" });
     const item = screen.getByRole("menuitem", { name: "Run 'Orders API' with Coverage" });
     expect(item).toHaveAttribute("aria-disabled", "true");
-    expect(item).toHaveAttribute("title", "Run 'Orders API' with Coverage works only in the project, not in CRT-733");
+    const why = "Run 'Orders API' with Coverage works only in the project, not in CRT-733";
+    expect(item).toHaveAttribute("data-tooltip", why);
+    expect(item).toHaveAccessibleDescription(why);
+    // The arrow keys reach it, so that its reason is read; Enter does nothing.
+    for (let i = 0; i < 12 && document.activeElement !== item; i++)
+      fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(item).toHaveFocus();
+    expect(item).toHaveAttribute("data-tooltip-focus");
+    fireEvent.keyDown(item, { key: "Enter" });
+    fireEvent.click(item);
+    expect(useRun.getState().sessions).toEqual([]);
+    expect(item).toBeInTheDocument();
   });
 
   it("gives up a start of yours that has no tab here, and offers to pass only what can be passed", async () => {
@@ -403,6 +462,21 @@ describe("with a factory", () => {
     );
     expect(stopped).toHaveBeenCalledExactlyOnceWith(11);
     stopped.mockRestore();
+  });
+
+  it("follows the member whose run it is, from the row and from its menu", () => {
+    action("factory.follow.open");
+    render(<ConfigChooserOverlay />);
+    // The other two are the person's own.
+    expect(screen.getAllByRole("button", { name: /^Follow/ })).toHaveLength(1);
+    fireEvent.click(within(runs()[0]!).getByRole("button", { name: "Follow Tester" }));
+    expect(done).toHaveBeenCalledExactlyOnceWith("factory.follow.open", { task: 52 });
+    expect(useRun.getState().chooserOpen).toBe(false);
+    act(() => useRun.setState({ chooserOpen: true }));
+    fireEvent.keyDown(search(), { key: "Home" });
+    fireEvent.keyDown(search(), { key: "ArrowRight" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Follow" }));
+    expect(done).toHaveBeenCalledTimes(2);
   });
 
   it("offers to take a run over, to go to its task, and all of today's menu", () => {

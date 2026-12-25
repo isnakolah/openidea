@@ -11,7 +11,10 @@ import { dropDrafts } from "./drafts";
 import { idIn } from "./ModelField";
 import { useManage, useSection } from "./state";
 import { choicesFor, fixedCount, modelName, modelsFor, tasksOf } from "./team";
-import { applied, changes, draftFrom, leavesProject, patternsIn, readDraft, termsOf } from "./teamDraft";
+import { applied, changes, draftFrom, isBroken, leavesProject, patternsIn, readDraft, termsOf } from "./teamDraft";
+import { placesOf, placesTaken } from "./limits";
+import { ordersFactory } from "../sample/factory";
+import { noHealth } from "../sample/health";
 import { TeamPage } from "./TeamPage";
 
 const client = vi.hoisted(() => ({ snapshot: vi.fn(), task: vi.fn(), act: vi.fn(), health: vi.fn(), models: vi.fn() }));
@@ -20,6 +23,11 @@ const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/workbench/contributions", async (original) => ({
   ...(await original<typeof import("@/workbench/contributions")>()),
   notifications: () => ({ notify }),
+}));
+const ask = vi.hoisted(() => vi.fn());
+vi.mock("@/workbench/messages", async (original) => ({
+  ...(await original<typeof import("@/workbench/messages")>()),
+  ask,
 }));
 
 const NOW = at("10:10");
@@ -95,7 +103,7 @@ async function show(factory = orders()) {
 beforeEach(() => {
   dropDrafts();
   setNow(NOW);
-  for (const f of [...Object.values(client), notify]) f.mockReset();
+  for (const f of [...Object.values(client), notify, ask]) f.mockReset();
   refuses = null;
   client.snapshot.mockImplementation(async () => host);
   client.health.mockResolvedValue({ rules: [] });
@@ -178,11 +186,110 @@ describe("editing", () => {
     expect(button("How many: Builder")).toHaveTextContent("3");
     for (const name of ["Lead", "Committer", "Reviewer"])
       expect(screen.queryByRole("button", { name: `How many: ${name}` })).toBeNull();
-    type("Goal", "Something else");
     await reactAct(async () => fireEvent.keyDown(field("Goal"), { key: "Escape" }));
     expect(screen.getByText("Usable checkout and menu")).toBeInTheDocument();
+    expect(ask).not.toHaveBeenCalled();
     expect(button("Edit")).toHaveFocus();
     expect(acted()).toEqual([]);
+  });
+
+  it("asks before Esc throws away what was typed", async () => {
+    await show();
+    await press("Edit");
+    type("Goal", "Something else");
+    ask.mockResolvedValueOnce({ button: "cancel", checked: false });
+    await reactAct(async () => fireEvent.keyDown(field("Goal"), { key: "Escape" }));
+    expect(ask.mock.lastCall![0]).toMatchObject({ title: "Discard your changes?", focusCancel: true });
+    expect(field("Goal")).toHaveValue("Something else");
+    ask.mockResolvedValueOnce({ button: "discard", checked: false });
+    await reactAct(async () => fireEvent.keyDown(field("Goal"), { key: "Escape" }));
+    expect(screen.getByText("Usable checkout and menu")).toBeInTheDocument();
+    expect(lastNotice().title).toBe("Your changes are discarded.");
+  });
+
+  it.each([
+    "How many: Builder",
+    "Model of Lead",
+    "Effort of Tester",
+    "Fallback models of Tester",
+    "Larger than",
+    "Finished work",
+    "Review date",
+    "Set All To…",
+  ])("Esc on the open menu of %s closes only the menu", async (name) => {
+    await show();
+    await press("Edit");
+    type("Goal", "Something else");
+    reactAct(() => button(name).focus());
+    await press(name);
+    const menu = () => screen.queryByRole("listbox") ?? screen.queryByRole("menu");
+    expect(menu()).not.toBeNull();
+    await reactAct(async () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
+    expect(menu()).toBeNull();
+    expect(ask).not.toHaveBeenCalled();
+    expect(field("Goal")).toHaveValue("Something else");
+    expect(button(name)).toHaveFocus();
+  });
+
+  it("counts who is at work as the limits do, and names what waits apart", async () => {
+    host = ordersFactory(noHealth([]));
+    useFactory.setState({ factory: host, details: new Map() });
+    await reactAct(async () => void render(<TeamPage />));
+    const row = screen.getByRole("row", { name: /^Builder/ });
+    const works = within(row).getAllByRole("cell").at(-1)!;
+    const waits = works.querySelector("[data-waiting]")!;
+    const names = (el: Element) => el.querySelectorAll("button, a, code").length;
+    const [builders] = placesOf(host);
+    expect(placesTaken(host).builder).toHaveLength(builders!.used);
+    expect(names(works) - names(waits)).toBe(builders!.used);
+    expect(builders!.used).toBeLessThanOrEqual(builders!.most);
+    expect(waits).toHaveTextContent("waiting:");
+  });
+
+  it("does not save on Enter in the search of a menu", async () => {
+    await show();
+    await press("Edit");
+    type("Goal", "Something else");
+    await press("Model of Lead");
+    const find = screen.getByPlaceholderText("Find or type a model");
+    await reactAct(async () => fireEvent.keyDown(find, { key: "Enter", metaKey: true }));
+    expect(acted()).toEqual([]);
+    expect(field("Goal")).toHaveValue("Something else");
+  });
+
+  it("takes the focus to its first field, also when the tab around it takes it afterwards", async () => {
+    host = orders();
+    useFactory.setState({ factory: host, details: new Map() });
+    await reactAct(
+      async () =>
+        void render(
+          <div data-editor-focus="" tabIndex={-1}>
+            <TeamPage />
+          </div>,
+        ),
+    );
+    await press("Edit");
+    expect(button("Model of Lead")).toHaveFocus();
+    reactAct(() => document.querySelector<HTMLElement>("[data-editor-focus]")!.focus());
+    expect(button("Model of Lead")).toHaveFocus();
+  });
+
+  it("says in both states what a change means for work that runs, apart from the buttons", async () => {
+    await show();
+    const said = () => screen.getByText("Work that runs finishes on the model it started with");
+    const buttons = () => button("Check Which Models Your Account Has").parentElement!;
+    expect(buttons()).not.toContainElement(said());
+    await press("Edit");
+    expect(buttons()).toContainElement(button("Save"));
+    expect(buttons()).not.toContainElement(said());
+  });
+
+  it("tells what its icons do on the focus of the keyboard too", async () => {
+    await show();
+    for (const name of ["Show Who Is at Work", "Check Which Models Your Account Has"])
+      expect(button(name)).toHaveAttribute("data-tooltip-focus");
+    await press("Edit");
+    expect(button("Set All To…")).toHaveAttribute("data-tooltip-focus");
   });
 
   it("sends only what changed, over what the factory has by then, and takes it back", async () => {
@@ -203,11 +310,11 @@ describe("editing", () => {
 
   it("offers the Committer no effort, and only models of Claude", async () => {
     await show();
-    expect(rowOf("Committer")).toHaveTextContent("Chosen by the model");
+    expect(rowOf("Committer")).toHaveTextContent("By the model");
     await press("Edit");
     expect(button("Effort of Builder")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Effort of Committer" })).toBeNull();
-    expect(rowOf("Committer")).toHaveTextContent("Chosen by the model");
+    expect(rowOf("Committer")).toHaveTextContent("By the model");
     expect(choicesFor(orders().team, { role: "committer", provider: "other" })).not.toContain("north-2-large");
   });
 
@@ -221,6 +328,7 @@ describe("editing", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("The change of the team is not saved.");
     expect(button("Save")).toHaveFocus();
     expect(button("Save")).toBeEnabled();
+    ask.mockResolvedValueOnce({ button: "discard", checked: false });
     await reactAct(async () => fireEvent.keyDown(button("Save"), { key: "Escape" }));
     expect(button("Edit")).toHaveFocus();
   });
@@ -322,6 +430,32 @@ describe("what is read", () => {
     [".env*", false],
   ])("%s leaves the project: %s", (pattern, leaves) => {
     expect(leavesProject(pattern)).toBe(leaves);
+  });
+
+  it.each([
+    ["[abc", true],
+    ["src/{a,b", true],
+    ["src/a}", true],
+    ["[]", true],
+    ["src/[!a", true],
+    ["src/[ab]/**", false],
+    ["*.{ts,tsx}", false],
+    ["[]a]", false],
+    ["\\[abc", false],
+    ["a]b", false],
+  ])("sees whether %s is a whole pattern", (pattern, broken) => {
+    expect(isBroken(pattern)).toBe(broken);
+  });
+
+  it("names a pattern that is not closed, and one that leaves out every file", () => {
+    const { lists } = draftFrom(base);
+    const never = (text: string) => read({ lists: { ...lists, never: text } }).errors.never;
+    expect(never("[abc, *.pem")).toBe("A bracket is not closed: [abc");
+    expect(never("**, *.pem")).toBe("** is every file, so nothing could be committed");
+    expect(never("tmp/**, *.pem")).toBeUndefined();
+    // The team may change all of a small project.
+    expect(read({ lists: { ...lists, mayChange: "**" } }).errors.mayChange).toBeUndefined();
+    expect(read({ lists: { ...lists, mayChange: "src/{a,b" } }).errors.mayChange).toContain("src/{a,b");
   });
 
   it("refuses an empty goal, a protected folder to change and a day that is over", () => {

@@ -52,6 +52,8 @@ import {
 } from "./store";
 import { toggleAutoRerun } from "./autoRerun";
 import { runWithExecutor } from "./executors";
+import { refOfPlace } from "./placed";
+import { inPlaceText, placeName } from "./places";
 import { stopRun } from "./processes";
 import { rerunFailedConfigs } from "./testing/rerun";
 import { formatDuration, frameworkFor, nodeOutput } from "./testing";
@@ -673,14 +675,19 @@ function AgentTabLabel({
   );
 }
 
-function sessionItems(
+export function sessionItems(
   sessions: readonly RunSession[],
   targets: readonly RunTargetValid[],
   unread: ReadonlySet<string> = new Set(),
   freshSince = Infinity,
+  factory = false,
 ): TabItem[] {
+  // Runs of several places say which in their tabs; those of one place only in the tooltip.
+  const several = factory && new Set(sessions.map(placeOfSession)).size > 1;
   return sessions.map((s) => {
-    const label = remoteLabel({ ...s.config, name: agentTaskLabel(s.config, s.config.name) }, targets);
+    const name = remoteLabel({ ...s.config, name: agentTaskLabel(s.config, s.config.name) }, targets);
+    const place = placeOfSession(s);
+    const label = several ? `${refOfPlace(place)} · ${name}` : name;
     const outcome =
       s.status === "finished"
         ? tx`Finished in ${formatDuration((s.endedAt ?? s.startedAt) - s.startedAt)}, exit code ${s.exitCode ?? "?"}`
@@ -702,7 +709,7 @@ function sessionItems(
       dimmed: agentName(s.config) !== null && !isLive(s),
       closable: true,
       pinned: s.pinned,
-      tooltip: [label, outcome, startedBy].filter(Boolean).join(" · "),
+      tooltip: [factory ? inPlaceText(name, placeName(place)) : name, outcome, startedBy].filter(Boolean).join(" · "),
     };
   });
 }
@@ -727,6 +734,8 @@ export function RunTabs() {
   const traces = useStackTraces((s) => s.tabs);
   const runTargets = useWorkflowSettings((s) => s.runTargets);
   const active = useRun((s) => s.activeSession);
+  const factory = useWorkPlaces((s) => s.factory);
+  useWorkPlaces((s) => s.places); // The names of the places.
   const { tabLimit } = useAgentRunSettings();
   const unread = useAgentTabs((s) => s.unread);
   // Tabs started after the strip appeared fade in; the ones it opens with are already there.
@@ -736,7 +745,7 @@ export function RunTabs() {
   const archived = archivedAgentSessions(sessions, tabLimit);
   const shown = archived.length ? sessions.filter((s) => !archived.includes(s)) : sessions;
   const items: TabItem[] = [
-    ...sessionItems(shown, runTargets, unread, mountedAt),
+    ...sessionItems(shown, runTargets, unread, mountedAt, factory),
     ...traces.map((t) => ({ id: t.id, label: t.title, text: t.title, closable: true, tooltip: t.title })),
   ];
   const activeId = "session" in current ? current.session.id : current.trace.id;

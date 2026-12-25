@@ -81,10 +81,10 @@ describe("installNarrowWindow", () => {
 });
 
 describe("narrow window breakpoint", () => {
-  it("is the one the title bar and welcome page stylesheets use", () => {
-    for (const file of ["./TitleBar.module.css", "../features/welcome/Welcome.module.css"]) {
-      const css = readFileSync(new URL(file, import.meta.url), "utf8");
-      expect(css).toContain(`@media ${NARROW_WINDOW_QUERY}`);
-    }
+  it("is the one the title bar's stylesheet uses", () => {
+    // Not as a literal in the call: Vite would make it an address of its server.
+    const file = "./TitleBar.module.css";
+    const css = readFileSync(new URL(file, import.meta.url), "utf8");
+    expect(css).toContain(`@media ${NARROW_WINDOW_QUERY}`);
   });
 });

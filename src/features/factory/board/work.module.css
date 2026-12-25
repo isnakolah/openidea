@@ -98,6 +98,10 @@
   background: var(--info);
 }
 
+.updates {
+  color: var(--info);
+}
+
 .own {
   display: flex;
   flex: 1 1 auto;
@@ -227,5 +231,62 @@
 
   .bar:not(.oneLine) .tools {
     flex-wrap: wrap;
+  }
+}
+
+/* What goes on without the person: quiet, and only in room that nothing else needs. */
+
+.leaving {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  min-width: 26px;
+  container: leaving / inline-size;
+}
+
+.leaving > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.leaving > button:hover {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg);
+}
+
+.leaving > button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.leavingLine,
+.leavingAwake {
+  display: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container leaving (min-width: 270px) {
+  .leavingLine {
+    display: block;
+  }
+}
+
+@container leaving (min-width: 440px) {
+  .leavingAwake {
+    display: block;
   }
 }

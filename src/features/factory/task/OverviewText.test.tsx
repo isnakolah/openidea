@@ -218,7 +218,7 @@ it("copies the goal as it is read: without the names of the members, with the ti
   expect(copied).toHaveBeenCalledWith(expect.stringMatching(/^The team found CRT-733 open\.\n/));
 });
 
-it("offers a ticket to the team, or to stop following it, and has nothing to reword", () => {
+it("offers a ticket to the team, or to stop watching it, and has nothing to reword", () => {
   const mirror = {
     kind: "assigned" as const,
     key: "CRT-820",
@@ -241,7 +241,7 @@ it("offers a ticket to the team, or to stop following it, and has nothing to rew
   expect(screen.getByRole("button", { name: "Hand to Team" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Reword the overview, and more" })).toBeNull();
   rerender(page({ kind: "following", assignee: "Ida Holm" }));
-  expect(screen.getByText("Ida Holm works on it. You follow it, and the team does not touch it.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Stop Following" })).toBeEnabled();
+  expect(screen.getByText("Ida Holm works on it. You watch it, and the team does not touch it.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Stop Watching" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Hand to Team" })).toBeNull();
 });

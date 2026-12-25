@@ -901,6 +901,30 @@ describe("in a project with a factory", () => {
     expect(button("Run Orders API in CRT-733")).toBeEnabled();
   });
 
+  it("names the place of a run that is not of the place beside it, and no other", () => {
+    const words = () => document.querySelector("[data-run-chooser]")!.textContent;
+    const key = () => document.querySelector("[data-run-elsewhere]");
+    act(() => useRun.setState({ sessions: [at(api, LATE), at(web, MENU), at(web, ROOT)] }));
+    show();
+    expect(words()).toBe("Orders API");
+    act(() => putOnTop(web.id, { at: MENU }));
+    expect(words()).toBe("CRT-741Shop Web");
+    // The key is no label: the title bar cuts names, never this.
+    expect(key()!.closest("[data-toolbar-label]")).toBeNull();
+    act(() => putOnTop(web.id, { at: null }));
+    expect(words()).toBe("ordersShop Web");
+    // The tab goes to where it runs: the place beside it says it.
+    act(() => openTab("project"));
+    expect(key()).toBeNull();
+  });
+
+  it("names what runs also while its configuration is not in the list", () => {
+    act(() => useRun.setState({ configs: [], sessions: [at(api, LATE, { port: 5002 })] }));
+    show();
+    expect(document.querySelector("[data-run-chooser]")).toHaveTextContent("Orders API");
+    expect(button("Orders API in CRT-733, started by you 12 min ago")).toBeInTheDocument();
+  });
+
   it("opens the app of the run in this place, never the project's", () => {
     const served = (id: string, root: string | null, url: string) => ({
       [id]: { sessionId: id, configId: api.id, place: root, name: api.name, startedAt: 1, url, answered: true },

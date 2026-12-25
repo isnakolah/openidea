@@ -1,32 +1,42 @@
-import { expect, test } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { expect, ipcCalls, stubDesktop, test } from "./fixtures";
 
-test("Welcome keeps project search and actions on one row at a narrow width", async ({ workbench: page }) => {
-  await page.setViewportSize({ width: 1080, height: 700 });
+const FIELD = "Find a project, paste a URL, or say what to build";
+
+async function closeProject(page: Page) {
   await page.evaluate(async () => {
     const projectPath = "/src/platform/project.ts";
     const { useProject } = await import(/* @vite-ignore */ projectPath);
     useProject.setState({ project: null, lightEdit: false });
   });
+}
 
+test("Welcome shows the highlighted project beside the list, and the list alone in a narrow window", async ({
+  workbench: page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await closeProject(page);
   const projects = page.getByRole("region", { name: "Projects", exact: true });
-  const search = projects.getByRole("textbox", { name: "Search projects" });
+  const search = projects.getByRole("textbox", { name: FIELD });
   const list = projects.getByRole("listbox", { name: "Recent projects" });
   const more = projects.getByRole("button", { name: "More Actions", exact: true });
-  const open = projects.getByRole("button", { name: "Open", exact: true });
+  const front = page.getByRole("region", { name: "Details" });
   await expect(list.getByRole("option")).toHaveCount(4);
-  await expect(more).toBeVisible();
-  await expect(open).toHaveText("Open");
-  await expect(projects.getByRole("button", { name: "Remote Development", exact: true })).toBeVisible();
+  await expect(front.getByRole("button", { name: "Open", exact: true })).toBeInViewport({ ratio: 1 });
+  for (const name of ["New Project", "Open…", "Clone Repository", "Remote Development", "More Actions"])
+    await expect(projects.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+
+  await search.press("ArrowDown");
+  const second = list.getByRole("option").nth(1);
+  await expect(second).toHaveAttribute("aria-selected", "true");
+  await expect(second).toContainText(await front.getByRole("heading", { level: 2 }).innerText());
 
   await page.setViewportSize({ width: 440, height: 620 });
-  const boxes = await Promise.all([search.boundingBox(), open.boundingBox(), more.boundingBox()]);
-  // Four icon-only header actions plus More Actions leave the field room for its placeholder.
-  expect(boxes[0]!.width).toBeGreaterThan(64);
-  for (const box of boxes.slice(1)) {
-    expect(Math.abs(box!.y + box!.height / 2 - (boxes[0]!.y + boxes[0]!.height / 2))).toBeLessThan(2);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(440);
+  await expect(front).toHaveCount(0);
+  for (const locator of [search, more]) {
+    const box = (await locator.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(440);
   }
-  await expect(open.getByText("Open", { exact: true })).toBeHidden();
   await expect.poll(() => projects.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 
   await search.fill("tokio");
@@ -43,12 +53,60 @@ test("Welcome keeps project search and actions on one row at a narrow width", as
   await expect(search).toHaveValue("tokio");
 });
 
-test("Welcome lists local and remote projects at the same level", async ({ workbench: page }) => {
-  await page.evaluate(async () => {
-    const projectPath = "/src/platform/project.ts";
-    const { useProject } = await import(/* @vite-ignore */ projectPath);
-    useProject.setState({ project: null, lightEdit: false });
+test("Welcome offers to clone a pasted address", async ({ workbench: page }) => {
+  await closeProject(page);
+  const projects = page.getByRole("region", { name: "Projects", exact: true });
+  await projects.getByRole("textbox", { name: FIELD }).fill("https://example.test/orders/api.git");
+  await expect(projects.getByRole("option")).toHaveCount(1);
+  await expect(projects.getByRole("option")).toContainText("Clone Repository");
+  // The form of New Project, filled in, stands beside the list.
+  const details = page.getByRole("region", { name: "Details" });
+  await expect(details.getByRole("textbox", { name: "URL:" })).toHaveValue("https://example.test/orders/api.git");
+  await expect(details.getByRole("textbox", { name: "Name:" })).toHaveValue("api");
+  await expect(details.getByRole("button", { name: "Clone", exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+test("Welcome answers a question of a factory without opening its project", async ({ workbench: page }) => {
+  await stubDesktop(page);
+  await page.evaluate(() => {
+    const h = window.__ipc.handlers;
+    const factory = { paused: false, running: 1, needsYou: 1, question: null, work: [], doneSince: null };
+    h.recent_projects = () => [{ path: "/dev/orders", name: "orders", openedAtMs: 1, branch: "main" }];
+    h.recent_project_groups = () => [];
+    h.project_trust_status = ({ path }) => ({ root: path, trusted: true, decided: true });
+    h.project_front = () => ({
+      files: [],
+      isRepository: true,
+      changes: { total: 0, files: [] },
+      commits: [],
+      problems: [],
+      factory: {
+        ...factory,
+        question: {
+          id: "d1",
+          revision: 1,
+          task: 7,
+          by: "Lead",
+          question: "Should cancelled orders stay in the list?",
+          options: [{ id: "keep", label: "Keep them", detail: null, recommended: true }],
+          inWindow: [],
+        },
+      },
+    });
+    h.project_factory_act = () => ({ ...factory, needsYou: 0 });
   });
+  await closeProject(page);
+  const question = page.getByRole("region", { name: "Needs you" });
+  await question.getByRole("button", { name: "Keep them" }).click();
+  await expect(question).toBeHidden();
+  await expect
+    .poll(() => ipcCalls(page, "project_factory_act"))
+    .toMatchObject([{ path: "/dev/orders", act: { type: "decide", decision: "d1", revision: 1, option: "keep" } }]);
+  expect(await ipcCalls(page, "open_project")).toHaveLength(0);
+});
+
+test("Welcome lists local and remote projects at the same level", async ({ workbench: page }) => {
+  await closeProject(page);
   const list = page.getByRole("listbox", { name: "Recent projects" });
   const rows = list.getByRole("option");
   await expect(rows).toHaveCount(4);

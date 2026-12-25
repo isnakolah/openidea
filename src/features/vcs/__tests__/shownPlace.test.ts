@@ -18,6 +18,7 @@ import {
   repoOf,
   selectRepo,
   useVcs,
+  workingRoot,
 } from "../store";
 
 const project = "/dev/orders";
@@ -116,6 +117,36 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("which repository a place is a worktree of, before Git has answered", () => {
+  const home = { id: "home", name: "orders", root: project, home: true };
+  const refunds = place({
+    id: "task:61",
+    root: "/dev/payments.worktrees/factory-orders-61",
+    task: 61,
+    isProject: false,
+    repository: { id: "payments", name: "payments", root: "/dev/payments", home: false },
+  });
+  const own = { ...late, repository: home };
+  const places = [{ ...orders, repository: home }, own, refunds];
+
+  beforeEach(async () => {
+    roots = [root(project)];
+    await refreshNow();
+  });
+
+  it("is the project for a task of home", () => {
+    publishWorkPlaces({ factory: true, tab: "task:52", places });
+    expect(useVcs.getState().place).toMatchObject({ repo: worktree, of: project });
+    expect(workingRoot(project)).toBe(worktree);
+  });
+
+  it("is never the project for a task in another repository", () => {
+    publishWorkPlaces({ factory: true, tab: "task:61", places });
+    expect(useVcs.getState().place).toMatchObject({ repo: refunds.root, own: false, of: null });
+    expect(workingRoot(project)).toBe(project);
+  });
+});
+
 describe("a worktree that is shown", () => {
   beforeEach(async () => {
     await refreshNow();
@@ -173,6 +204,13 @@ it("goes back to the repository that was selected in the project", async () => {
   await refreshNow();
   show("project");
   expect(currentRepo()).toBe(kitchen);
+});
+
+it("has the project's branch at once when the window began in a worktree", async () => {
+  show("task:52");
+  await refreshNow();
+  show("project");
+  expect(useVcs.getState().branch?.head).toBe("main");
 });
 
 it("stays in the worktree that is kept, whichever tab is open", async () => {

@@ -693,6 +693,8 @@ export function editorCorner(view: EditorView): HTMLElement {
 export const CONTRIBUTED_FORMAT = "openideaFormat";
 export const CONTRIBUTED_DEFINITION = "openideaDefinition";
 export const CONTRIBUTED_HOVER = "openideaHover";
+/** Where Next / Previous Method stop in a file without an outline: `(state) => offsets`, in order. */
+export const CONTRIBUTED_STOPS = "openideaStops";
 
 /** Reformat Code: replacements for `range` (the selection) or the whole document. */
 export type ContributedFormatter = (

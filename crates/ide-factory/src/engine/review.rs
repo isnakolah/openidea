@@ -3,21 +3,22 @@
 //! new rounds, and it is done when the pull request is merged.
 
 use super::Undo;
-use super::{decide, outside, talk, work, worked};
+use super::{decide, outside, parts, talk, work, worked};
 use crate::change::Change;
 use crate::limits;
 use crate::model::*;
 use crate::state::{EffectKind, ReviewUpdate, State, TaskRecord, TicketLookup};
 use ide_core::{IdeError, IdeResult};
 
-pub(super) fn by_pull_request(state: &State) -> bool {
-    matches!(state.delegation.landing, LandingMode::PullRequest { .. })
+/// Whether work in `repository` lands by pull request; `None` is home.
+pub fn by_pull_request(state: &State, repository: Option<&str>) -> bool {
+    matches!(state.terms(repository).landing, LandingMode::PullRequest { .. })
 }
 
-/// The branch pull requests go into; `None` for the repository's default.
-pub(super) fn target(state: &State) -> Option<String> {
-    match &state.delegation.landing {
-        LandingMode::PullRequest { target } => target.clone().filter(|t| !t.trim().is_empty()),
+/// The branch pull requests of `repository` go into; `None` for its default.
+pub(super) fn target(state: &State, repository: Option<&str>) -> Option<String> {
+    match state.terms(repository).landing {
+        LandingMode::PullRequest { target } => target.filter(|t| !t.trim().is_empty()),
         LandingMode::Merge => None,
     }
 }
@@ -25,7 +26,7 @@ pub(super) fn target(state: &State) -> Option<String> {
 /// Whether the result of `task` goes out as a pull request. An answer changes nothing, so it has
 /// none, and needs no ticket either.
 pub(super) fn goes_out(state: &State, task: &TaskRecord) -> bool {
-    by_pull_request(state) && !task.finds
+    by_pull_request(state, task.repository()) && !task.finds
 }
 
 pub(super) fn needs_ticket(state: &State, task: &TaskRecord) -> bool {
@@ -56,6 +57,9 @@ pub(super) fn named_tickets(task: &TaskRecord) -> Vec<String> {
 
 /// Why a planned task does not start yet: its branch is named after its ticket.
 pub(super) fn waits_for_ticket(state: &State, task: &TaskRecord) -> Option<(HoldReason, String)> {
+    if needs_ticket(state, task) && parts::wants_sub_task(state, task) {
+        return Some((HoldReason::Blocked, "Its sub-task is being made in Jira.".into()));
+    }
     let lookup = task.ticket_lookup.as_ref().filter(|_| needs_ticket(state, task))?;
     let text = if lookup.unreachable {
         let reason = lookup.reason.trim_end_matches('.');
@@ -70,6 +74,9 @@ pub(super) fn waits_for_ticket(state: &State, task: &TaskRecord) -> Option<(Hold
 /// finds it. The person is not asked.
 pub(super) fn find_ticket(c: &mut Change<'_>, id: u32) {
     let Some(task) = c.state.tasks.get(&id) else { return };
+    if parts::wants_sub_task(c.state, task) {
+        return parts::ask_sub_task(c, id);
+    }
     let keys = named_tickets(task);
     if c.pending(Some(id), |k| matches!(k, EffectKind::FindTicket { .. })) {
         return;
@@ -293,6 +300,9 @@ pub(super) fn conclude(c: &mut Change<'_>, id: u32, candidate: &str) {
         return;
     }
     let now = c.now_ms;
+    if parts::held_back(c.state, t).is_some() {
+        return hold_back(c, id);
+    }
     let closed = t.card.pull_request.as_ref().filter(|p| p.state == PullRequestState::Abandoned);
     if let Some(number) = closed.filter(|p| p.candidate == candidate).map(|p| p.id)
         && !decide::opens_again(c.state, id, number)
@@ -321,6 +331,15 @@ pub(super) fn conclude(c: &mut Change<'_>, id: u32, candidate: &str) {
     c.touch(id);
 }
 
+/// Its work is ready and waits for the parts it lands together with ([`parts::let_go`]).
+fn hold_back(c: &mut Change<'_>, id: u32) {
+    let now = c.now_ms;
+    if let Some(t) = c.state.tasks.get_mut(&id) {
+        work::enter(t, TaskState::Testing, now);
+    }
+    c.touch(id);
+}
+
 fn newest_passed(c: &Change<'_>, id: u32, candidate: &str) -> IdeResult<()> {
     let task = work::get(c.state, id)?;
     if task.candidate().is_none_or(|k| k.letter != candidate || k.state != CandidateState::Passed) {
@@ -336,9 +355,18 @@ pub(super) fn open(c: &mut Change<'_>, id: u32, candidate: &str) -> IdeResult<()
         // Something else it asked still waits; it goes out after that.
         return Ok(());
     }
+    if work::on_other_branch(c, id) {
+        return Ok(());
+    }
     let now = c.now_ms;
+    let waits = parts::held_back(c.state, work::get(c.state, id)?).is_some();
     let task = work::get_mut(c.state, id)?;
     task.card.hold = None;
+    if waits {
+        // Another part went back since the person agreed.
+        hold_back(c, id);
+        return Ok(());
+    }
     work::enter(task, TaskState::Testing, now);
     let like = |k: &EffectKind| matches!(k, EffectKind::OpenPullRequest { .. });
     if !c.pending(Some(id), like) {
@@ -386,8 +414,33 @@ fn to_review(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     Ok(())
 }
 
-pub(super) fn opened(c: &mut Change<'_>, id: u32, pull_request: PullRequest, note: Option<String>) -> IdeResult<()> {
+/// Whether the push of a candidate may still go out. The host asks right before it pushes: the person
+/// may have put the task aside while the push was under way, and what is pushed can't be taken back.
+pub fn may_go_out(state: &State, id: u32, candidate: &str) -> IdeResult<()> {
+    let task = work::get(state, id)?;
+    let called = outside::called(task);
+    if task.is_aside() {
+        return Err(IdeError::invalid(format!("{called} was set aside, so nothing is pushed.")));
+    }
+    if task.workspace.on.is_some() {
+        return Err(IdeError::invalid(format!("The folder of {called} is on another branch, so nothing is pushed.")));
+    }
+    if !task.candidate().is_some_and(|k| k.letter == candidate && k.state == CandidateState::Passed) {
+        return Err(IdeError::invalid(format!(
+            "Candidate {candidate} of {called} is not the newest one any more, so it is not pushed."
+        )));
+    }
+    Ok(())
+}
+
+pub(super) fn opened(
+    c: &mut Change<'_>,
+    id: u32,
+    mut pull_request: PullRequest,
+    note: Option<String>,
+) -> IdeResult<()> {
     let task = work::get_mut(c.state, id)?;
+    pull_request.repository.clone_from(&task.card.repository);
     let known = task.card.pull_request.as_ref().is_some_and(|p| p.id == pull_request.id);
     let (number, url) = (pull_request.id, pull_request.url.clone());
     let candidate = pull_request.candidate.clone();
@@ -481,6 +534,7 @@ pub fn seen(c: &mut Change<'_>, id: u32, update: ReviewUpdate) -> IdeResult<()> 
                 suite_total: None,
                 recovery_kept: false,
                 unsteady: Vec::new(),
+                unchecked: Vec::new(),
             };
             work::landed(c, id, &candidate, landing)?;
             if let Some(note) = &update.note {
@@ -488,7 +542,7 @@ pub fn seen(c: &mut Change<'_>, id: u32, update: ReviewUpdate) -> IdeResult<()> 
             }
             let text = format!("Pull request {number} was merged");
             outside::mark(work::get_mut(c.state, id)?, outside::PULL_REQUESTS, CardUpdateKind::Merged, None, text, now);
-            c.effect(Some(id), EffectKind::CleanUp { task: Some(id), old_saved: false });
+            c.effect(Some(id), EffectKind::CleanUp { task: Some(id), old_saved: false, by_person: false });
         }
         PullRequestState::Abandoned if before.state == PullRequestState::Open => {
             pr.state = PullRequestState::Abandoned;
@@ -566,6 +620,7 @@ mod tests {
             required: None,
             build: None,
             build_url: None,
+            repository: None,
         };
         opened(&mut c, 1, pull_request, None).unwrap();
         assert_eq!(c.state.outward.as_deref(), Some("A pull request was opened for CRT-733"));

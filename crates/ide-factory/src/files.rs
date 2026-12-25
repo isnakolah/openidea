@@ -7,6 +7,7 @@
 
 use crate::limits::day;
 use crate::model::*;
+use crate::network::files as knowledge;
 use crate::policy::AGREEMENT;
 use crate::state::{State, TaskRecord};
 use ide_core::{IdeError, IdeResult};
@@ -63,6 +64,9 @@ struct Front {
     may_touch: Vec<String>,
     #[serde(default)]
     must_not_touch: Vec<String>,
+    /// Only when it is not the project's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    repository: Option<String>,
     created: String,
 }
 
@@ -76,6 +80,8 @@ pub struct Card {
     pub after: Vec<u32>,
     pub may_touch: Vec<String>,
     pub must_not_touch: Vec<String>,
+    /// `None` for the project's own.
+    pub repository: Option<String>,
     pub goal: String,
     pub includes: Vec<String>,
     pub excludes: Vec<String>,
@@ -94,6 +100,7 @@ impl Card {
             after: task.card.after.clone(),
             may_touch: task.may_touch.clone(),
             must_not_touch: task.must_not_touch.clone(),
+            repository: task.repository().map(str::to_owned),
             goal: task.goal.trim().into(),
             includes: lines(&task.includes),
             excludes: lines(&task.excludes),
@@ -166,6 +173,7 @@ fn card(state: &State, task: &TaskRecord) -> String {
         after: card.after,
         may_touch: card.may_touch,
         must_not_touch: card.must_not_touch,
+        repository: card.repository,
         created: day(task.created_ms),
     });
     let _ = writeln!(out, "\n# {}", card.title);
@@ -286,6 +294,7 @@ pub fn parse_card(text: &str) -> Result<Card, String> {
         after: front.after,
         may_touch: front.may_touch,
         must_not_touch: front.must_not_touch,
+        repository: front.repository,
         goal: unprose(section(GOAL)),
         includes: items(INCLUDES)?,
         excludes: items(EXCLUDES)?,
@@ -333,8 +342,15 @@ struct DelegationPart {
     /// Whether the factory's own files enter the history. An agreement that doesn't say has them there.
     #[serde(default)]
     own_files: OwnFiles,
+    /// The same for what is known about the repositories. It is here only, unless the agreement says more.
+    #[serde(default = "kept_out", skip_serializing_if = "is_kept_out")]
+    knowledge_files: OwnFiles,
     #[serde(default)]
     commit: CommitPart,
+}
+
+fn is_kept_out(own: &OwnFiles) -> bool {
+    *own == OwnFiles::KeptOut
 }
 
 /// What the Committer keeps to.
@@ -448,6 +464,7 @@ fn config(state: &State, commands: &Commands) -> String {
                 LandingMode::Merge => None,
             },
             own_files: d.own_files,
+            knowledge_files: d.knowledge_files,
             commit: CommitPart::of(&d.commit),
         },
         limits: LimitsPart {
@@ -636,6 +653,8 @@ fn versions(state: &State) -> String {
         date: String,
         #[serde(skip_serializing_if = "Option::is_none")]
         restores: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        repository: Option<&'a str>,
     }
     let mut out = String::new();
     for v in &state.versions {
@@ -646,6 +665,7 @@ fn versions(state: &State) -> String {
             commit: &v.commit,
             date: day(v.at_ms),
             restores: v.restores,
+            repository: v.repository.as_deref(),
         };
         let _ = writeln!(out, "{}", serde_json::to_string(&line).unwrap_or_default());
     }
@@ -697,6 +717,7 @@ pub(crate) fn render(state: &State, written: &HashMap<String, Vec<String>>) -> F
         }
         None => {}
     }
+    out.extend(knowledge::render(state, written));
     out
 }
 
@@ -776,7 +797,7 @@ pub(crate) fn write(root: &Path, path: &str, text: &str) -> IdeResult<()> {
 pub(crate) fn set_by(root: &Path, data: &Path) -> IdeResult<()> {
     let (folder, to) = (root.join(AGREEMENT), data.join("replaced"));
     let mut noted = kept_before(data)?;
-    for name in [CONFIG, PLAN, LOCK, VERSIONS, crate::health::FILE, "cards", "decisions"] {
+    for name in [CONFIG, PLAN, LOCK, VERSIONS, crate::health::FILE, "cards", "decisions", knowledge::FOLDER] {
         let from = folder.join(name);
         if !from.exists() {
             continue;
@@ -923,7 +944,7 @@ pub fn take_out(
         ide_vfs::write_atomic(&to, &text)?;
     }
     // Only empty folders can be removed like this.
-    for name in ["cards", "decisions", ""] {
+    for name in ["cards", "decisions", knowledge::FOLDER, ""] {
         let _ = std::fs::remove_dir(if name.is_empty() { folder.clone() } else { folder.join(name) });
     }
     Ok(sorted.theirs.iter().map(named).collect())
@@ -1067,6 +1088,19 @@ mod tests {
         assert_eq!(back.cards, [Card::of(&state.tasks[&14])]);
         assert_eq!((back.title.as_str(), back.kind.as_str()), ("Bookings", "web"));
         assert!(back.tampered.is_empty() && back.problems.is_empty(), "{:?}", back.problems);
+    }
+
+    #[test]
+    fn a_card_names_its_repository_only_when_it_is_not_home() {
+        let mut state = state();
+        let text = card(&state, &state.tasks[&14]);
+        assert!(!text.contains("repository"), "{text}");
+        assert_eq!(parse_card(&text).unwrap().repository, None);
+        state.repositories.push(crate::repositories::tests::payments(&state));
+        state.tasks.get_mut(&14).unwrap().card.repository = Some("payments".into());
+        let text = card(&state, &state.tasks[&14]);
+        assert_eq!(parse_card(&text).unwrap(), Card::of(&state.tasks[&14]));
+        assert_eq!(parse_card(&text).unwrap().repository.as_deref(), Some("payments"));
     }
 
     #[test]

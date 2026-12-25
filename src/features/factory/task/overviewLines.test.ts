@@ -12,8 +12,13 @@ import type {
 } from "@/platform/ipc";
 import { lateOrders, lateOrdersFailed, opensAt, orders } from "../sample/activity";
 import { at } from "../sample/people";
+import { briefScenes } from "../sample/scenes/brief";
+import { reposTaskScenes } from "../sample/scenes/reposTask";
+import { wrongRepositoryScenes } from "../sample/scenes/wrongRepository";
 import { card, decision } from "../sample/table";
 import { candidate, checksOf, delivery, detailOf, say } from "../sample/task-parts";
+import type { Scene } from "../sample/current";
+import { shownAs } from "./brief/model";
 import { overviewLines, talkOf } from "./overviewLines";
 
 const BACK = "The Tester sent it back to the Builder.";
@@ -268,6 +273,29 @@ describe("the lines the Lead wrote", () => {
     expect(linesOf({ ...lateOrders(), overview }).map((l) => l.mark)).toEqual(["passed", "you"]);
   });
 
+  it("are old once the person answered: the state is said from the record", () => {
+    const answered = { ...opensAt, state: "answered" as const, answer: "add", answeredMs: at("15:07") };
+    const detail = { ...lateOrders(), decisions: [answered], overview: written() };
+    expect(linesOf(detail)).toEqual(linesOf({ ...detail, overview: null }));
+    expect(linesOf(detail).some((l) => l.mark === "you")).toBe(false);
+    // The board can know it before the task does.
+    const early = { kind: "task" as const, detail: { ...lateOrders(), overview: written() } };
+    const lines = overviewLines(early, { ...board, decisions: [answered] }, null);
+    expect(lines.some((l) => l.mark === "you")).toBe(false);
+  });
+
+  it("stay while they are written anew, without what no longer waits", () => {
+    const answered = { ...opensAt, state: "answered" as const, answer: "add", answeredMs: at("15:07") };
+    const detail = { ...lateOrders(), decisions: [answered], overview: written({ pending: true }) };
+    expect(linesOf(detail)).toEqual([{ mark: "passed", text: "Closed shops refuse orders." }]);
+  });
+
+  it("that were written after an answer are the Lead's", () => {
+    const answered = { ...opensAt, state: "answered" as const, answer: "add", answeredMs: at("15:01") };
+    const detail = { ...lateOrders(), decisions: [answered], overview: written() };
+    expect(linesOf(detail)).toHaveLength(2);
+  });
+
   it("are computed until the first ones are there", () => {
     const overview = written({ lines: [], pending: true });
     expect(linesOf({ ...lateOrders(), overview })).toEqual(linesOf(lateOrders()));
@@ -299,12 +327,12 @@ describe("a ticket the team has no part in", () => {
     expect(said({ gone: true })).toEqual(["No longer yours in Jira."]);
   });
 
-  it("is somebody's the person follows, or on no board", () => {
+  it("is somebody's the person watches, or on no board", () => {
     expect(said({ kind: "following", assignee: "Ida Holm" })).toEqual([
-      "Ida Holm works on it. You follow it, and the team does not touch it.",
+      "Ida Holm works on it. You watch it, and the team does not touch it.",
     ]);
     expect(said({ kind: "following" })).toEqual([
-      "Nobody works on it yet. You follow it, and the team does not touch it.",
+      "Nobody works on it yet. You watch it, and the team does not touch it.",
     ]);
     expect(said(null)).toEqual(["It is not on the board, so the team does not touch it."]);
   });
@@ -343,5 +371,77 @@ describe("what was said about the overview", () => {
   it("knows a message by the overview's own list as well", () => {
     const messages = [say("a", "You", "15:05", "Shorter, please.")];
     expect(talk(messages, written({ asked: ["a"] })).map((m) => m.id)).toEqual(["a"]);
+  });
+});
+
+describe("what has a place of its own on the page", () => {
+  const pages = (scene: Scene) =>
+    Object.values(scene.tasks ?? {}).map((d) => ({ detail: d, lines: linesOf(d, null, scene.factory!) }));
+
+  it.each(["BriefWaits", "BriefReading", "BriefFailed"])("is the brief: %s", (name) => {
+    const found = pages(briefScenes[name]!()).filter(({ detail }) =>
+      ["asks", "reading", "failed"].includes(shownAs(detail)!),
+    );
+    expect(found).not.toEqual([]);
+    for (const { lines } of found) expect(lines).toEqual([]);
+  });
+
+  it("is not the brief once it is settled", () => {
+    const found = pages(briefScenes.BriefApproved!()).filter(({ detail }) => shownAs(detail) === "line");
+    expect(found).not.toEqual([]);
+    for (const { lines } of found) expect(lines).not.toEqual([]);
+  });
+
+  it("is the question whether the work belongs elsewhere", () => {
+    const scene = wrongRepositoryScenes.ReposWrong!();
+    const ask = scene.factory!.decisions.find((d) => (d.kind as string) === "wrongRepository")!;
+    const { lines } = pages(scene).find(({ detail }) => detail.card.id === ask.task)!;
+    expect(lines.filter((l) => l.go || l.mark === "you")).toEqual([]);
+  });
+});
+
+describe("the first work in a repository", () => {
+  const { factory, tasks } = reposTaskScenes.ReposNew!();
+  const detail = tasks![58]!;
+
+  it("is asked in a place of its own, not in a line too", () => {
+    expect(linesOf(detail, null, factory!)).toEqual([]);
+  });
+
+  it("says how far the host is with the repository, before what the Lead wrote earlier", () => {
+    const step = { type: "fetching" as const };
+    const repositories = factory!.repositories!.map((r) =>
+      r.id === "payments" ? { ...r, work: "preparing" as const, step, tried: [] } : r,
+    );
+    const on = { ...detail.card, hold: hold("repository", "payments is being prepared.") };
+    const overview = {
+      lines: [{ mark: "waits" as const, text: "It starts soon." }],
+      tone: null,
+      reworded: false,
+      atMs: 0,
+      asked: [],
+      pending: false,
+      canUndo: false,
+    };
+    const said = (preparing: typeof repositories) =>
+      linesOf({ ...detail, card: on, overview }, null, { ...factory!, decisions: [], repositories: preparing });
+    expect(said(repositories)).toEqual([{ mark: "waits", text: "Getting payments ready." }]);
+    expect(said(repositories.map((r) => ({ ...r, step: null })))).toEqual([{ mark: "waits", text: "It starts soon." }]);
+  });
+
+  it("leads to the choice when the task belongs nowhere yet", () => {
+    const text = "Choose the repository of CRT-840.";
+    const on = {
+      ...detail.card,
+      repository: null,
+      hold: hold("repository", text),
+    };
+    expect(linesOf({ ...detail, card: on }, null, { ...factory!, decisions: [] })).toEqual([
+      {
+        mark: "you",
+        text: `Nothing built yet. ${text}`,
+        go: { choose: "repository" },
+      },
+    ]);
   });
 });

@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ProjectInfo } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { publishWorkPlaces, registerPlaceState, useWorkPlaces, type WorkPlace } from "./contributions";
-import { PlaceHead, PlaceItem } from "./PlaceItem";
+import { PlaceHead, PlaceItem, PlaceRepositoryName } from "./PlaceItem";
 
 const orders: WorkPlace = {
   id: "project",
@@ -115,6 +115,8 @@ it("works from the keyboard", async () => {
   await userEvent.keyboard("{Enter}{ArrowDown}{Enter}");
   expect(useWorkPlaces.getState().kept).toBe("project");
   expect(button()).toHaveAccessibleName("Build and run in orders itself, on main, kept");
+  // The pin alone would not say of what.
+  expect(button()).toHaveTextContent("orders");
 });
 
 it("moves the one highlight with the pointer", () => {
@@ -155,4 +157,61 @@ it("names the folder at the top of a menu about a place", () => {
   expect(screen.getByText("In orders.worktrees/CRT-733")).toBeInTheDocument();
   expect(screen.getByText("Not here.")).toBeInTheDocument();
   expect(screen.getByText("In orders")).toBeInTheDocument();
+});
+
+describe("in a factory that works in several repositories", () => {
+  const home = { ...orders, repository: { id: "home", name: "orders", root: "/dev/orders", home: true } };
+  const at = (name: string, id: string, ref: string, title: string, order: number): WorkPlace => ({
+    ...worktree(id, ref, title, order),
+    root: `/dev/${name}.worktrees/${ref}`,
+    repository: { id: name, name, root: `/dev/${name}`, home: false },
+  });
+  const refund = at("payments", "task:58", "CRT-840", "Right currency on refund receipts", 1);
+  const kitchen = at("kitchen-screen", "task:64", "CRT-851", "Bigger type on the kitchen list", 2);
+
+  it("lists the places under their repository, home first, and walks them in that order", async () => {
+    publish("task:58", [refund, late, kitchen, home]);
+    render(<PlaceItem />);
+    expect(button()).toHaveAccessibleName(
+      "Build and run in payments, CRT-840 Right currency on refund receipts, as the tab",
+    );
+    // The bar has the repository beside the project's name.
+    expect(button()).toHaveTextContent(/^CRT-840$/);
+    await userEvent.click(button());
+    const groups = [...menu().querySelectorAll("[data-place-group]")];
+    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["orders", "kitchen-screen", "payments"]);
+    expect(rows().map((r) => r.textContent)).toEqual([
+      "Follow the Tabnow payments, CRT-840",
+      "main, your own checkout",
+      "CRT-733Refuse orders after closing",
+      "CRT-851Bigger type on the kitchen list",
+      "CRT-840Right currency on refund receipts",
+    ]);
+    expect(rows()[4]).toHaveAttribute("title", "payments.worktrees/CRT-840, on fix/CRT-840");
+    await userEvent.keyboard("{End}");
+    expect(rows()[4]).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(useWorkPlaces.getState().kept).toBe("task:58");
+  });
+
+  it("has no heads while every place is in home", async () => {
+    publish("task:52", [home, late]);
+    render(<PlaceItem />);
+    await userEvent.click(button());
+    expect(menu().querySelector("[data-place-group]")).toBeNull();
+    expect(rows()[1]).toHaveTextContent(/^orders$/);
+  });
+
+  it("names the repository beside the project, and which folder of it", () => {
+    publish("task:58", [home, refund]);
+    const { container } = render(<PlaceRepositoryName />);
+    const mark = container.querySelector("[data-place-repository]")!;
+    expect(mark).toHaveTextContent(/^payments$/);
+    expect(mark).toHaveAttribute("data-tooltip", "You are in payments.worktrees/CRT-840. The window is still orders");
+    publish("project", [home, refund]);
+    expect(container).toBeEmptyDOMElement();
+    // A worktree of home is home.
+    publish("task:52", [home, late]);
+    expect(container).toBeEmptyDOMElement();
+  });
 });

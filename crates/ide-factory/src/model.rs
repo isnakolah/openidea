@@ -6,13 +6,16 @@
 //!
 //! Times are milliseconds since the epoch. An unknown cost or size is `None`, never zero.
 
+use crate::brief::{Brief, BriefChange, BriefEvidence, BriefState, LandingWay, NewBrief};
+use crate::network::{ConnectionAnswer, Keep, NetworkNow, Owner};
 use ide_core::IpcPath;
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::collections::BTreeMap;
 
 /// How the screens see a time, a size or an amount. They are never NaN, so unlike an `f64` by
 /// default they are not `number | null` there.
-type Num = u32;
+pub(crate) type Num = u32;
 
 macro_rules! ipc {
     ($(#[$m:meta])* enum $name:ident { $($body:tt)* }) => {
@@ -28,6 +31,12 @@ macro_rules! ipc {
         pub struct $name { $($(#[$f])* pub $field: $ty),* }
     };
 }
+pub(crate) use ipc;
+
+/// The name a repository has in this factory: letters, digits and `-`, given once and never changed.
+pub type RepositoryId = String;
+/// Home in types that name every repository. In the older ones home is `None`.
+pub const HOME: &str = "home";
 
 // ---------------------------------------------------------------------------------------------
 // The board
@@ -40,7 +49,9 @@ ipc! { enum TaskSize { Small, Medium, Large } }
 ipc! { enum TaskPriority { Low, Normal, High } }
 ipc! {
     /// Why a card does not move.
-    enum HoldReason { Dependency, Capacity, Memory, Disk, Spend, Decision, Blocked, SetAside, Paused, MissingRunner, FailedRestarts }
+    enum HoldReason { Dependency, Capacity, Memory, Disk, Spend, Decision, Blocked, SetAside, Paused, MissingRunner, FailedRestarts,
+        /// The team may not work in its repository yet, or nobody said which one it belongs in.
+        Repository }
 }
 ipc! {
     /// The Committer sorts what a hand-over changed and writes the commits. It never holds a task.
@@ -161,6 +172,37 @@ ipc! {
         /// The person's own work that is not a Jira ticket: the team leaves it until they hand it over.
         #[serde(default)]
         own: Option<OwnWork>,
+        /// The repository it is for; `None` is home.
+        #[serde(default)]
+        repository: Option<RepositoryId>,
+        /// Where its brief stands; taken from [`TaskDetail::brief`] whenever the card is shown.
+        #[serde(default)]
+        brief: Option<BriefState>,
+        /// The task it is a part of, in one repository.
+        #[serde(default)]
+        part_of: Option<u32>,
+        /// It is worked on in its parts and not by itself.
+        #[serde(default)]
+        parts: Option<Parts>,
+    }
+}
+ipc! {
+    /// How far the parts of a task are. One that was set aside does not count.
+    struct Parts { total: u32, done: u32, building: u32 }
+}
+ipc! {
+    /// What a task left behind in the repository it was moved from. Kept until the new work landed.
+    struct Left {
+        /// `home` for home.
+        repository: RepositoryId,
+        /// The folder; `None` when it had none any more.
+        workspace: Option<IpcPath>,
+        branch: Option<String>,
+        files: u32,
+        added: u32,
+        removed: u32,
+        /// The commit the work began at.
+        base: Option<String>,
     }
 }
 ipc! { enum OwnWorkKind { Branch, Conversation, PullRequest } }
@@ -249,6 +291,9 @@ ipc! {
         /// Not in the person's search any more.
         #[serde(default)]
         gone: bool,
+        /// The key of the ticket it is a sub-task of.
+        #[serde(default)]
+        parent: Option<String>,
     }
 }
 ipc! {
@@ -325,6 +370,9 @@ ipc! {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[specta(skip)]
         since_ms: Option<f64>,
+        /// The repository it was done in; `None` is home.
+        #[serde(default)]
+        repository: Option<RepositoryId>,
     }
 }
 ipc! { struct TicketDraft { text: String, #[specta(type = Num)] at_ms: f64 } }
@@ -406,6 +454,9 @@ ipc! {
         build: Option<BuildState>,
         #[serde(default)]
         build_url: Option<String>,
+        /// The repository it is in; `None` is home. Numbers are only unique in one.
+        #[serde(default)]
+        repository: Option<RepositoryId>,
     }
 }
 ipc! { enum BuildState { Running, Passed, Failed } }
@@ -627,6 +678,9 @@ ipc! {
         /// Added by the Lead: can be undone.
         added_by_lead: bool,
         replaced_by: Option<String>,
+        /// The repository of the task it works on; `None` is home.
+        #[serde(default)]
+        repository: Option<RepositoryId>,
     }
 }
 
@@ -992,6 +1046,15 @@ ipc! {
         #[serde(default)]
         #[specta(type = Option<Num>)]
         workspace_ms: Option<f64>,
+        /// Which repositories it needs, and why.
+        #[serde(default)]
+        brief: Option<Brief>,
+        /// The tasks it was divided into, in the order they land.
+        #[serde(default)]
+        parts: Vec<u32>,
+        /// What it left behind where it was moved from, oldest first.
+        #[serde(default)]
+        left: Vec<Left>,
     }
 }
 ipc! { enum TicketMover { You, Lead, Outside } }
@@ -1293,6 +1356,10 @@ ipc! {
         note: Option<String>,
         /// Address or scene where the result runs.
         running: Option<String>,
+        /// The branch that is checked out there, when it is not `branch`. Nothing is committed until the
+        /// person has said which one is right.
+        #[serde(default)]
+        on: Option<String>,
     }
 }
 ipc! {
@@ -1311,6 +1378,16 @@ ipc! {
         /// Commands that failed first and passed when they ran again on the same result.
         #[serde(default)]
         unsteady: Vec<String>,
+        /// Checks that could not be run on the integrated result, and count for nothing.
+        #[serde(default)]
+        unchecked: Vec<Unchecked>,
+    }
+}
+ipc! {
+    struct Unchecked {
+        /// The test, and what it checks.
+        what: String,
+        why: String,
     }
 }
 
@@ -1345,7 +1422,13 @@ ipc! {
     }
 }
 
-ipc! { enum DecisionKind { Result, Protected, Limit, Plan, Choice, Publish, Stuck, Ticket, PullRequest } }
+ipc! { enum DecisionKind { Result, Protected, Limit, Plan, Choice, Publish, Stuck, Ticket, PullRequest,
+/// Whether the team may work in a repository, asked once for each.
+FirstWork,
+/// Which repositories a ticket needs: its brief waits for the person.
+Brief,
+/// The work turned out to belong in another repository.
+WrongRepository } }
 ipc! { enum DecisionState { Waiting, Answered, Withdrawn } }
 ipc! {
     struct DecisionOption {
@@ -1356,7 +1439,8 @@ ipc! {
     }
 }
 ipc! {
-    /// A question only the person can settle. At three waiting ones nothing new starts.
+    /// A question only the person can settle. At three waiting ones nothing new starts;
+    /// a brief does not count, it holds up its own ticket only.
     struct Decision {
         id: String,
         kind: DecisionKind,
@@ -1381,6 +1465,9 @@ ipc! {
         answered_ms: Option<f64>,
         /// An answer to an older revision is refused.
         revision: u32,
+        /// The repository it is about; `None` is home.
+        #[serde(default)]
+        repository: Option<RepositoryId>,
     }
 }
 
@@ -1949,7 +2036,15 @@ ipc! {
         commit: CommitRules,
         #[serde(default)]
         own_files: OwnFiles,
+        /// Where the files about the repositories are ([`crate::network::files`]). Out of the history
+        /// until the person chooses otherwise.
+        #[serde(default = "kept_out")]
+        knowledge_files: OwnFiles,
     }
+}
+
+pub(crate) fn kept_out() -> OwnFiles {
+    OwnFiles::KeptOut
 }
 
 /// How finished work lands.
@@ -2028,12 +2123,14 @@ ipc! {
 
 ipc! {
     struct Version {
+        /// One count for the whole factory, whichever repository it landed in.
         number: u32,
         task: Option<u32>,
         title: String,
         commit: String,
         #[specta(type = Num)]
         at_ms: f64,
+        /// The newest of its repository.
         current: bool,
         /// A copy that runs without a rebuild is kept.
         playable: bool,
@@ -2041,7 +2138,137 @@ ipc! {
         restores: Option<u32>,
         /// Later versions that build on it.
         needed_by: Vec<u32>,
+        /// The repository it landed in; `None` is home.
+        #[serde(default)]
+        repository: Option<RepositoryId>,
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Repositories ([`crate::repositories`])
+
+ipc! {
+    /// How far the team may work in a repository. `Asked`: the person has the question. `Preparing`:
+    /// they agreed, and its folder is made ready.
+    enum RepositoryWork { ReadOnly, Asked, Preparing, Works, Stopped }
+}
+ipc! {
+    /// How the team works in one repository.
+    struct Terms {
+        /// The branch work starts from and lands on.
+        branch: String,
+        landing: LandingMode,
+        commit: CommitRules,
+        /// `None` for home, whose commands are in `factory.toml`.
+        build: Option<String>,
+        tests: Option<String>,
+        /// At most this many at once here, within the limits of the machine.
+        builders: u32,
+        testers: u32,
+    }
+}
+ipc! {
+    /// A repository beside home, as the record keeps it.
+    struct RepositoryRecord {
+        id: RepositoryId,
+        /// As the Git host writes it.
+        name: String,
+        /// Without a user name or a token.
+        remote: Option<String>,
+        /// The main checkout work is done from; `None` until there is one.
+        root: Option<IpcPath>,
+        /// The factory cloned it. The person's own folder is never removed or moved to another branch.
+        cloned: bool,
+        work: RepositoryWork,
+        terms: Terms,
+        /// Who reviews its pull requests, as the Git host asks.
+        reviewers: Vec<String>,
+        tried: Vec<TriedCommand>,
+        /// Why it can't be prepared or read now.
+        trouble: Option<String>,
+        #[specta(type = Num)]
+        added_ms: f64,
+        #[specta(type = Option<Num>)]
+        approved_ms: Option<f64>,
+        revision: u32,
+    }
+}
+/// Whether finished work can land in a repository, as the newest look found it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum RepositoryLanding {
+    /// Nobody has looked yet.
+    #[default]
+    Unknown,
+    /// Only for home: the factory merges it here.
+    Merge,
+    /// `provider` as in [`PullRequest::provider`].
+    PullRequest { provider: String },
+    /// It can only be read.
+    Nowhere { why: String },
+}
+/// What the host does now to make a repository ready.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum PrepareStep {
+    Cloning,
+    Fetching,
+    /// The command as it is in the terms.
+    Trying {
+        command: String,
+    },
+}
+ipc! {
+    /// A repository as the window shows it.
+    struct RepositorySummary {
+        /// [`HOME`] for home.
+        id: RepositoryId,
+        name: String,
+        home: bool,
+        /// `Works` for home.
+        work: RepositoryWork,
+        /// This and `worktrees` are filled in by the host.
+        root: Option<IpcPath>,
+        worktrees: Option<IpcPath>,
+        terms: Terms,
+        reviewers: Vec<String>,
+        remote: Option<String>,
+        web_url: Option<String>,
+        /// Whether finished work can land there.
+        landing: RepositoryLanding,
+        /// While it is being prepared, once the host has begun.
+        step: Option<PrepareStep>,
+        tried: Vec<TriedCommand>,
+        trouble: Option<String>,
+        /// At work here now.
+        builders_now: u32,
+        testers_now: u32,
+        /// The factory cloned it; else it is the person's folder.
+        cloned: bool,
+        revision: u32,
+    }
+}
+ipc! {
+    /// Who is at work on this machine: in this factory, and in the others that are open.
+    #[derive(Default)]
+    struct MachinePlaces { builders: u32, testers: u32, builders_elsewhere: u32, testers_elsewhere: u32 }
+}
+
+ipc! {
+    /// New terms for one repository; `revision` is the one that was read.
+    struct TermsChange { repository: RepositoryId, terms: Terms, revision: u32 }
+}
+/// Where a repository is that the person adds.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum RepositorySource {
+    /// A folder on the computer the factory runs on.
+    Folder {
+        path: IpcPath,
+    },
+    Address {
+        url: String,
+    },
 }
 
 ipc! { enum ExternalMode { None, Inspect } }
@@ -2111,6 +2338,13 @@ ipc! {
         /// Roles whose model the account does not allow, in the team's order.
         #[serde(default)]
         model_trouble: Vec<ModelTrouble>,
+        /// Home first. Empty while home is the only one.
+        #[serde(default)]
+        repositories: Vec<RepositorySummary>,
+        #[serde(default)]
+        machine: MachinePlaces,
+        #[serde(default)]
+        network: NetworkNow,
     }
 }
 ipc! {
@@ -2848,6 +3082,19 @@ ipc! {
     }
 }
 ipc! {
+    /// What the sessions of one role cost on one model in a stretch of time.
+    struct RoleSpend {
+        /// `None` for a member nobody knows any more.
+        role: Option<Role>,
+        model: Option<String>,
+        /// `None` when none of them reported a cost.
+        #[specta(type = Option<Num>)]
+        usd: Option<f64>,
+        /// Sessions that worked without reporting one: `usd` is at least this much then.
+        unpriced: u32,
+    }
+}
+ipc! {
     struct Health {
         total: HealthNumbers,
         /// The same for each part of the time that was asked for, oldest first.
@@ -2863,6 +3110,9 @@ ipc! {
         /// Rules and wordings of the Lead that wait for the person.
         #[serde(default)]
         proposals: Vec<RuleProposal>,
+        /// The spend of the time that was asked for, by whole days, the dearest first.
+        #[serde(default)]
+        spent: Vec<RoleSpend>,
     }
 }
 ipc! { enum SkillSource { Personal, Project } }
@@ -3088,6 +3338,10 @@ pub enum FactoryAction {
     },
     /// Takes the answer back: the rule and the proposal are as they were.
     ReopenRule {
+        proposal: String,
+    },
+    /// Takes the answer to a proposal of a look back away: it waits again ([`RetroProposal::id`]).
+    ReopenProposal {
         proposal: String,
     },
     /// New words of the person for a rule in effect ([`HealthRule::id`]). They hold at once.
@@ -3345,6 +3599,99 @@ pub enum FactoryAction {
         task: u32,
         undo: String,
     },
+    // Repositories beside home
+    /// Adds one to read. The team works there only once the person agreed.
+    AddRepository {
+        source: RepositorySource,
+        name: Option<String>,
+    },
+    /// Which repository a task is for, as long as nobody has begun it; [`HOME`] for home.
+    SetTaskRepository {
+        task: u32,
+        repository: RepositoryId,
+    },
+    /// Nobody has said which repository the task is for: it waits until somebody does. The way back from
+    /// [`FactoryAction::SetTaskRepository`] for a task that was in none.
+    UnplaceTask {
+        task: u32,
+    },
+    /// The team may work there, on these terms. `revision`: [`RepositorySummary::revision`].
+    ApproveWork {
+        repository: RepositoryId,
+        terms: Terms,
+        revision: u32,
+    },
+    /// Changes how the team works in one, and with `also` in several at once: all or none.
+    EditTerms {
+        repository: RepositoryId,
+        terms: Terms,
+        revision: u32,
+        #[serde(default)]
+        also: Vec<TermsChange>,
+        /// Takes an earlier change back: a count may be again what it was above the machine's number.
+        #[serde(default)]
+        undo: bool,
+    },
+    /// The task does not belong there; without `task`, none of those that wait there.
+    RefuseWork {
+        repository: RepositoryId,
+        task: Option<u32>,
+    },
+    /// What is under way there is finished, and nothing new starts.
+    StopWork {
+        repository: RepositoryId,
+    },
+    // What is known about the repositories
+    /// Reads them, home with an empty list and every one that is read already. `anew`: also what has
+    /// not changed since.
+    ReadRepositories {
+        ids: Vec<RepositoryId>,
+        #[serde(default)]
+        anew: bool,
+    },
+    /// What is read is kept, and nothing more is read.
+    StopReading,
+    GoOnReading,
+    /// The person's word stands above what is read later.
+    CorrectRepository {
+        repository: RepositoryId,
+        what: Option<String>,
+        owner: Option<Owner>,
+    },
+    CorrectConnection {
+        connection: String,
+        answer: ConnectionAnswer,
+    },
+    /// It is not read any more and does not come back by itself.
+    LeaveOut {
+        repository: RepositoryId,
+    },
+    TakeIn {
+        repository: RepositoryId,
+    },
+    /// Something good to know about a repository.
+    AddKnowledge {
+        repository: RepositoryId,
+        text: String,
+    },
+    /// `line`: [`GoodToKnow::id`].
+    TakeOutKnowledge {
+        repository: RepositoryId,
+        line: String,
+    },
+    /// The person has seen a change; without one, all of them.
+    KnowledgeSeen {
+        change: Option<String>,
+    },
+    /// `Mine`: as it was before the change, and the person's word from now on. `Code`: what the code says.
+    UndoKnowledge {
+        change: String,
+        keep: Keep,
+    },
+    /// The person has seen the notice about the repositories ([`NetworkNow::notice`]). It does not come again.
+    NoticeAnswered {
+        notice: String,
+    },
     // Tasks
     AddTask {
         task: NewTask,
@@ -3388,9 +3735,12 @@ pub enum FactoryAction {
         task: u32,
         checks: Vec<String>,
     },
-    /// A Jira ticket on the board, or other work of the person, becomes the team's.
+    /// A Jira ticket on the board, or other work of the person, becomes the team's. `repository`: where
+    /// it is worked on, [`HOME`] included; without one it stays where its card says.
     HandToTeam {
         task: u32,
+        #[serde(default)]
+        repository: Option<RepositoryId>,
     },
     /// Takes back what [`FactoryAction::HandToTeam`] gave: the card is the person's again, as it was.
     /// Refused once the team has begun.
@@ -3420,6 +3770,54 @@ pub enum FactoryAction {
     /// The draft was posted, or is not wanted.
     DropDraft {
         ticket: String,
+    },
+    // The brief
+    /// Changes one row, by its [`crate::brief::BriefRow::repository`]; `Add` brings a new one.
+    ChangeBrief {
+        task: u32,
+        repository: RepositoryId,
+        change: BriefChange,
+        revision: u32,
+    },
+    /// `answers`: to the brief's questions, by their ids.
+    ApproveBrief {
+        task: u32,
+        landing: LandingWay,
+        answers: BTreeMap<String, String>,
+        revision: u32,
+    },
+    /// The Architect writes it again, without `not`. Also the undo of a start by itself.
+    PlanAgain {
+        task: u32,
+        not: Option<RepositoryId>,
+    },
+    /// The Architect's answer, after the host looked up every line it names.
+    WriteBrief {
+        task: u32,
+        brief: NewBrief,
+    },
+    /// The Builder found that its task belongs in another repository.
+    SayWrongRepository {
+        task: u32,
+        repository: RepositoryId,
+        why: String,
+        evidence: Vec<BriefEvidence>,
+    },
+    MoveTask {
+        task: u32,
+        repository: RepositoryId,
+    },
+    /// Both repositories change: its brief asks how.
+    NeedsBoth {
+        task: u32,
+        repository: RepositoryId,
+    },
+    StayHere {
+        task: u32,
+    },
+    /// The person tries a sub-task again that Jira refused.
+    MakeSubTaskAgain {
+        task: u32,
     },
     /// The Lead found the ticket a task is for. The host checks that Jira has it.
     LinkTicket {
@@ -3789,6 +4187,9 @@ ipc! {
         /// Defects ([`GoalDefect::id`]) that are repaired when it is done.
         #[serde(default)]
         fixes: Vec<String>,
+        /// Where it is worked on; `None` is home, or the repository of its parent.
+        #[serde(default)]
+        repository: Option<RepositoryId>,
     }
 }
 /// What to change about the plan; the rest stays. Without `text` the changed parts are written into

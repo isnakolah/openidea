@@ -1,18 +1,17 @@
 /** The factory in the status bar: a mark and two words; the rest is in the tooltip and one click away. */
 import clsx from "clsx";
-import { useSyncExternalStore, type MouseEvent } from "react";
-import type { FactorySnapshot } from "@/platform/ipc";
+import { useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
+import { useTx, type tx as txNow } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
-import { BarButton, Icon, tooltipAttrs } from "@/ui";
+import { BarButton, Icon, StatusMark, tooltipAttrs } from "@/ui";
 import { maybeEditorService, useProjectViewLead } from "@/workbench/contributions";
 import { clock } from "../shared/format";
 import { openNeed } from "../shared/NeedsBadge";
 import { useFactory } from "../store";
 import { TASK_KIND } from "../task/places";
-import { atWork, leadAway, waitingDecisions } from "./model";
+import { atWork, leadAway, needYou, needYouText, waitingDecisions, workNow, type Column } from "./model";
 import { BOARD } from "./tabs";
 import styles from "./status.module.css";
 
@@ -61,9 +60,10 @@ export function FactoryAttention() {
   const unread = useFactory((s) => s.unread);
   const say = (
     title: string,
-    detail: string,
+    detail: string | null,
     tooltip: string,
     action: string | ((anchor: HTMLElement) => void),
+    mark: ReactNode,
     tone = styles.warn,
   ) => (
     <BarButton
@@ -74,23 +74,23 @@ export function FactoryAttention() {
         typeof action === "string" ? void executeAction(action) : action(e.currentTarget)
       }
     >
-      <Icon name={tone === styles.lost ? "error" : "warning"} size={14} />
+      {mark}
       <b>{title}</b>
-      <span>{detail}</span>
+      {detail !== null && <span>{detail}</span>}
     </BarButton>
   );
   if (factory === undefined && unread !== null)
-    return say(tx("Factory"), tx("could not be read"), unread, "factory.board.open");
+    return say(tx("Factory"), tx("could not be read"), unread, "factory.board.open", <Icon name="warning" size={14} />);
   if (!factory) return null;
   const { host } = factory;
-  const decisions = waitingDecisions(factory);
-  const waiting = decisions.length;
+  const needs = needYou(factory).count;
   if (!host.connected)
     return say(
       tx`Lost ${host.name}`,
       tx`as of ${clock(host.asOfMs)}`,
       tx("The factory keeps working there. Open Work to reconnect."),
       "factory.board.open",
+      <Icon name="error" size={14} />,
       styles.lost,
     );
   if (leadAway(factory))
@@ -99,22 +99,29 @@ export function FactoryAttention() {
       tx("work in progress continues"),
       tx("Nothing new starts until the Lead is back. Click for what you can do."),
       "factory.lead.open",
+      <Icon name="hourglass" size={14} />,
     );
-  if (waiting)
-    return say(
-      tx("Needs you"),
-      waiting === 1 ? tx("1 decision") : tx`${waiting} decisions`,
-      tx("Show the question. The rest of the team keeps going."),
-      (anchor) => openNeed(decisions[0]!, anchor),
-    );
-  return null;
+  if (needs === 0) return null;
+  // A result to look at waits without a question; the Lead's window has it.
+  const [oldest] = waitingDecisions(factory);
+  return say(
+    needYouText(tx, needs),
+    null,
+    oldest
+      ? tx("Show the question. The rest of the team keeps going.")
+      : tx("Show it. The rest of the team keeps going."),
+    oldest ? (anchor) => openNeed(oldest, anchor) : "factory.lead.open",
+    <StatusMark kind="needsYou" />,
+  );
 }
 
-/** The tasks somebody of the team is on right now. A column is no answer: a ticket the team only follows sits in one too. */
-const tasksInHand = (factory: Pick<FactorySnapshot, "members">) =>
-  new Set(
-    factory.members.filter((m) => m.state === "working" && m.role !== "lead" && m.task !== null).map((m) => m.task),
-  ).size;
+const IN_COLUMN: Record<Column, (tx: typeof txNow, count: number) => string> = {
+  planned: (tx, n) => tx`${n} planned`,
+  building: (tx, n) => tx`${n} building`,
+  testing: (tx, n) => tx`${n} testing`,
+  review: (tx, n) => tx`${n} in review`,
+  done: (tx, n) => tx`${n} done`,
+};
 
 /** Who is on what, in a number. */
 export function FactoryActivity() {
@@ -123,28 +130,29 @@ export function FactoryActivity() {
   if (!factory) return null;
   // Another tool runs the project: nobody of this factory is at work.
   if (factory.external === "inspect") return null;
-  // The team's own tasks: a Jira ticket it only follows is nobody's work here.
-  const count = (state: string) => factory.cards.filter((c) => !c.mirror && c.state === state).length;
-  const running = tasksInHand(factory);
+  const { total, columns, asking } = workNow(factory);
   const busy = atWork(factory);
   const known = factory.host.connected;
   const text = factory.paused
     ? tx("Factory paused")
     : busy === 0
       ? tx("Team idle")
-      : running === 1
+      : total === 1
         ? tx("1 task")
-        : running
-          ? tx`${running} tasks`
+        : total
+          ? tx`${total} tasks`
           : tx("Working");
+  const parts = columns.map(([state, n]) => IN_COLUMN[state](tx, n)).join(" · ");
+  const now = total ? tx`At work now: ${parts}` : tx("Nobody is on a task now");
+  const waits = asking === 0 ? "" : needYouText(tx, asking);
   return (
     <BarButton
       tooltip={
         factory.paused
-          ? tx("Nothing new starts, and every step so far is saved. Click to open the board.")
-          : tx`${count("building")} building · ${count("testing")} testing · ${count("needsYou")} waiting for you`
+          ? tx("Nothing new starts, and every step so far is saved. Click to see who does what.")
+          : [now, waits].filter(Boolean).join("\n")
       }
-      onClick={() => void executeAction("factory.board.open")}
+      onClick={() => void executeAction("factory.follow.everyone")}
     >
       <span className={styles.activity}>
         <Icon name={factory.paused ? "pause" : "toolwindow-agents"} size={14} />

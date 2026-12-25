@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
-import { BarButton, Icon, MotionGroup, Popup } from "@/ui";
+import { BarButton, Icon, MotionGroup, Popup, RepositoryName, tooltipAttrs } from "@/ui";
 import {
   keepPlace,
   placeOfRoot,
@@ -22,6 +22,16 @@ const NARROW = 860;
 export function placeFolder(place: WorkPlace): string {
   const parts = place.root.split(/[\\/]+/).filter(Boolean);
   return parts.slice(place.isProject ? -1 : -2).join("/");
+}
+
+/** "payments, CRT-840" for a place outside home, else what it is called. */
+function usePlaceRef(place: WorkPlace | null | undefined): string {
+  const tx = useTx();
+  if (!place) return "";
+  const { ref, repository } = place;
+  if (!repository || repository.home) return ref;
+  const { name } = repository;
+  return tx`${name}, ${ref}`;
 }
 
 /** Words in the title bar that change over with the place. */
@@ -47,10 +57,36 @@ export function PlaceHead({ place, note }: { place: WorkPlace; note?: string }) 
   );
 }
 
+/** Beside the project's name while the place is in another repository: that repository, and where in it. */
+export function PlaceRepositoryName() {
+  const tx = useTx();
+  const place = useWorkPlace();
+  const factory = useWorkPlaces((s) => s.factory);
+  const name = useProject((s) => s.project?.displayName || s.project?.name);
+  const home = useWorkPlaces((s) => s.places.find((p) => p.isProject)?.ref) ?? name ?? "";
+  if (!factory || !place?.repository || place.repository.home) return null;
+  const folder = placeFolder(place);
+  return (
+    <span
+      className={styles.repository}
+      data-place-repository={place.repository.id}
+      {...tooltipAttrs(tx`You are in ${folder}. The window is still ${home}`, undefined, true)}
+    >
+      <Icon name="chevron-right" size={12} className={styles.chevron} />
+      <Icon name="repository" size={14} className={styles.icon} />
+      {/* Measured and cut by the bar, which gives names up in its own order. */}
+      <span className={styles.repositoryName} data-toolbar-label="">
+        <PlaceWords value={place.repository.name} />
+      </span>
+    </span>
+  );
+}
+
 function usePlaceTooltip(place: WorkPlace | null, kept: boolean): string {
   const tx = useTx();
+  const ref = usePlaceRef(place);
   if (!place) return "";
-  const { ref, title, branch } = place;
+  const { title, branch } = place;
   if (!place.isProject)
     return kept ? tx`Build and run in ${ref} ${title}, kept` : tx`Build and run in ${ref} ${title}, as the tab`;
   if (!branch) return kept ? tx`Build and run in ${ref} itself, kept` : tx`Build and run in ${ref} itself, as the tab`;
@@ -67,6 +103,8 @@ export function PlaceItem() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   if (!factory || !place) return null;
+  // Following the tab the project goes without its name, which stands beside it. Kept, the pin says of what.
+  const ref = place.isProject && !kept ? "" : place.ref;
   return (
     <>
       <BarButton
@@ -82,14 +120,40 @@ export function PlaceItem() {
         onClick={() => setOpen((v) => !v)}
       >
         <Icon name={kept ? "pin" : "folder"} size={14} className={styles.icon} />
-        <span className={clsx(styles.ref, place.isProject && styles.noRef)} data-toolbar-label="">
-          <PlaceWords value={place.isProject ? "" : place.ref} />
+        <span className={clsx(styles.ref, !ref && styles.noRef)} data-toolbar-label="">
+          <PlaceWords value={ref} />
         </span>
         <Icon name="chevron-down" size={12} className={styles.chevron} />
       </BarButton>
       {open && <PlaceMenu anchor={button} onClose={() => setOpen(false)} />}
     </>
   );
+}
+
+interface PlaceGroup {
+  id: string;
+  name: string;
+  places: WorkPlace[];
+}
+
+/** The places under the repository each is in: home first, the others by name. */
+function byRepository(places: readonly WorkPlace[]): PlaceGroup[] {
+  const home: PlaceGroup = { id: "home", name: "", places: [] };
+  const others = new Map<string, PlaceGroup>();
+  for (const place of places) {
+    const { repository } = place;
+    if (!repository || repository.home) {
+      home.places.push(place);
+      if (repository) home.name = repository.name;
+      else if (place.isProject) home.name ||= place.ref;
+      continue;
+    }
+    const group = others.get(repository.id) ?? { id: repository.id, name: repository.name, places: [] };
+    group.places.push(place);
+    others.set(repository.id, group);
+  }
+  const named = [...others.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return home.places.length ? [home, ...named] : named;
 }
 
 function PlaceMenu({ anchor, onClose }: { anchor: { current: HTMLButtonElement | null }; onClose: () => void }) {
@@ -105,7 +169,8 @@ function PlaceMenu({ anchor, onClose }: { anchor: { current: HTMLButtonElement |
     return project ? [project, ...others] : others;
   }, [published, root]);
   const ofTab = places.find((p) => p.id === tab) ?? places.find((p) => p.isProject);
-  const ref = ofTab?.ref;
+  const ref = usePlaceRef(ofTab);
+  const groups = useMemo(() => byRepository(places), [places]);
   const choose = (id: string | null) => {
     onClose();
     keepPlace(id);
@@ -156,9 +221,26 @@ function PlaceMenu({ anchor, onClose }: { anchor: { current: HTMLButtonElement |
           <div className={styles.heading} aria-hidden="true">
             {tx("Keep one place")}
           </div>
-          {places.map((place) => (
-            <PlaceRow key={place.id} place={place} kept={kept === place.id} onChoose={() => choose(place.id)} />
-          ))}
+          {groups.length < 2
+            ? places.map((place) => (
+                <PlaceRow key={place.id} place={place} kept={kept === place.id} onChoose={() => choose(place.id)} />
+              ))
+            : groups.map(({ id, name, places: here }) => (
+                <div key={id} role="group" aria-label={name} data-place-group={id}>
+                  <div className={styles.heading} aria-hidden="true">
+                    <RepositoryName name={name} />
+                  </div>
+                  {here.map((place) => (
+                    <PlaceRow
+                      key={place.id}
+                      place={place}
+                      grouped
+                      kept={kept === place.id}
+                      onChoose={() => choose(place.id)}
+                    />
+                  ))}
+                </div>
+              ))}
         </div>
       </div>
     </Popup>
@@ -171,11 +253,24 @@ const TONES: Record<PlaceState["tone"], string | undefined> = {
   muted: undefined,
 };
 
-function PlaceRow({ place, kept, onChoose }: { place: WorkPlace; kept: boolean; onChoose: () => void }) {
+function PlaceRow({
+  place,
+  kept,
+  grouped = false,
+  onChoose,
+}: {
+  place: WorkPlace;
+  kept: boolean;
+  /** Under the name of its repository, which the project's own row then need not say. */
+  grouped?: boolean;
+  onChoose: () => void;
+}) {
   const tx = useTx();
   const state = usePlaceState(place.root);
   const folder = placeFolder(place);
   const { branch } = place;
+  const title =
+    grouped && place.isProject ? (branch ? tx`${branch}, your own checkout` : tx("Your own checkout")) : place.title;
   return (
     <MenuRow
       checked={kept}
@@ -185,7 +280,7 @@ function PlaceRow({ place, kept, onChoose }: { place: WorkPlace; kept: boolean; 
       id={place.id}
     >
       {!place.isProject && <span className={styles.rowRef}>{place.ref}</span>}
-      <span className={styles.title}>{place.title}</span>
+      <span className={styles.title}>{title}</span>
       {state && <span className={clsx(styles.state, TONES[state.tone])}>{state.text}</span>}
     </MenuRow>
   );

@@ -5,8 +5,7 @@ import { executeAction, getAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { CountText, IconButton, Menu, mo, MotionGroup, tooltipAttrs, type MenuItem } from "@/ui";
-import { showAgentView, useContributions, usePaneShown, type EditorInput } from "@/workbench/contributions";
-import { LEAD_ROW } from "../place/rows";
+import { useContributions, usePaneShown, type EditorInput } from "@/workbench/contributions";
 import { useFactory } from "../store";
 import { keepPage, setView, useBoardView } from "./view";
 import {
@@ -136,7 +135,6 @@ export function WorkBar({
       .map((t): MenuItem => ({ label: t.title, hint: t.news ?? undefined, verbatim: true, run: t.open })),
     ...(over.size ? [{ kind: "separator" } as MenuItem] : []),
     { label: "Plan", icon: "document", run: () => void executeAction("factory.plan.open") },
-    { label: "All Live", icon: "people", run: () => showAgentView(LEAD_ROW, "all") },
     ...(factory.kind.surface === "game" && getAction("game.place")
       ? [{ label: "Game", icon: "run", run: () => void executeAction("game.place", { task: null }) } as MenuItem]
       : []),
@@ -187,6 +185,7 @@ export function WorkBar({
           ref={moreButton}
           icon="more"
           title="More Pages"
+          data-tooltip-focus=""
           aria-haspopup="menu"
           aria-expanded={more}
           onClick={() => setMore(!more)}

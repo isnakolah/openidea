@@ -158,6 +158,13 @@ const ACTS: readonly (readonly [
     },
   ],
   [
+    /^Placed (\S+) in (.+)$/,
+    ([, task, name], change, tx, own) => ({
+      text: own ? tx`Placed in ${name}` : tx`Placed ${task} in ${name}`,
+      why: change?.why || null,
+    }),
+  ],
+  [
     /^(.+) goes on with #\d+$/,
     ([, name], _, tx) => {
       const who = called(name!);

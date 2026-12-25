@@ -1,16 +1,19 @@
 //! Where everything the factory starts passes: a member's session, a check run, a landing's tests,
 //! and the builds and dev servers members start in their shell. A start that the limits have no
-//! room for waits in the project's one [`Line`], whichever worktree it is for.
+//! room for waits in the project's one [`Line`], whichever worktree it is for. A Builder's or
+//! Tester's session also needs a place among those of all factories here ([`Machine`]).
 
+use super::machine::{Kind, Machine, Seat};
 use super::permit;
 use super::runner::Running;
 use crate::Host;
 use ide_agent::{AgentTaskFactory, FactoryCall};
 use ide_core::{CancellationToken, IdeError, IdeResult};
-use ide_factory::line::{Line, Start, StartNow, Yours};
-use ide_factory::{StartKind, State, limits};
+use ide_factory::line::{self, Line, Start, StartNow, Yours};
+use ide_factory::{HoldReason, MemberState, StartKind, State, engine, limits};
 use parking_lot::Mutex;
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Notify;
@@ -26,9 +29,133 @@ const SHOWN: usize = 80;
 pub struct Gate {
     line: Mutex<Line>,
     moved: Notify,
+    machine: Arc<Machine>,
+    /// Names the factory in `machine`.
+    home: PathBuf,
+    /// Locked after `line`, never before it.
+    seats: Mutex<Seats>,
+}
+
+/// The places on the machine that the work of this factory has, from the start of its session until
+/// its member is done with the task.
+#[derive(Debug, Default)]
+struct Seats {
+    taken: BTreeMap<(Kind, u32), Seat>,
+    closed: bool,
+}
+
+/// The tasks that Builders and Testers have in hand, each with its member.
+fn in_hand(state: &State) -> impl Iterator<Item = ((Kind, u32), &str)> {
+    state.members.iter().filter(|m| m.state != MemberState::Gone).filter_map(move |m| {
+        let (kind, task) = (Kind::of(m.role)?, m.task?);
+        // A member that turned to another task works on that one only.
+        let holds = state.tasks.get(&task)?.holder() == Some(m.name.as_str());
+        holds.then_some(((kind, task), m.name.as_str()))
+    })
+}
+
+/// Its member is not to go on for now.
+fn rests(state: &State, task: u32, member: &str) -> bool {
+    use HoldReason::{Blocked, FailedRestarts, MissingRunner, SetAside};
+    let hold = state.tasks.get(&task).and_then(|t| t.card.hold.as_ref());
+    state.paused
+        || engine::held(state, member)
+        || hold.is_some_and(|h| matches!(h.reason, Blocked | FailedRestarts | MissingRunner | SetAside))
 }
 
 impl Gate {
+    pub fn new(machine: Arc<Machine>, home: PathBuf) -> Self {
+        Self { machine, home, ..Self::default() }
+    }
+
+    /// Lets in whom the limits and the machine have room for.
+    pub fn let_in(&self, state: &State, now_ms: f64) {
+        self.with(|line| {
+            self.release(state, |_, _| true);
+            ((), line.admit(state, now_ms, |start, past| self.no_place(state, start, past)))
+        });
+    }
+
+    /// What the clock does for the line. `busy`: the members whose agent runs, `idle`: the others with
+    /// a session. Returns the members to tell that there is room now.
+    pub fn tend(&self, state: &State, busy: &BTreeSet<String>, idle: &BTreeSet<String>, now_ms: f64) -> Vec<String> {
+        if !self.seats.lock().closed {
+            self.machine.used(&self.home, &state.usage);
+        }
+        self.with(|line| {
+            line.tidy(idle, now_ms);
+            self.release(state, |task, member| busy.contains(member) || !rests(state, task, member));
+            self.adopt(state, line, busy);
+            let went = line.admit(state, now_ms, |start, past| self.no_place(state, start, past));
+            (line.to_call(state, idle, now_ms), went)
+        })
+    }
+
+    /// Gives back the places of tasks nobody here has in hand any more, or whose member does not
+    /// `keep` its own.
+    fn release(&self, state: &State, keep: impl Fn(u32, &str) -> bool) {
+        let kept: BTreeSet<(Kind, u32)> =
+            in_hand(state).filter(|((_, task), member)| keep(*task, *member)).map(|(key, _)| key).collect();
+        self.seats.lock().taken.retain(|key, _| kept.contains(key));
+    }
+
+    /// Counts work that goes on without a start of its own: after a pause, or handed back by the
+    /// person. It runs already, so no limit is asked.
+    fn adopt(&self, state: &State, line: &Line, busy: &BTreeSet<String>) {
+        let mut seats = self.seats.lock();
+        if seats.closed {
+            return;
+        }
+        for (key, member) in in_hand(state) {
+            let (kind, task) = key;
+            if busy.contains(member) && !seats.taken.contains_key(&key) && !line.has_session_of(task) {
+                seats.taken.extend(self.machine.enter(&self.home, task, kind, u32::MAX).map(|seat| (key, seat)));
+            }
+        }
+    }
+
+    /// Takes the place this start needs on the machine; why there is none. `past`: the person lets it
+    /// go past the limits.
+    fn no_place(&self, state: &State, start: &Start, past: bool) -> Option<(HoldReason, String)> {
+        // `None` from here on: it needs no place.
+        if start.kind != StartKind::Session {
+            return None;
+        }
+        let task = start.task?;
+        let kind = Kind::of(state.member(start.member.as_deref()?)?.role)?;
+        let mut seats = self.seats.lock();
+        // What is let in after the end is cancelled before it starts.
+        if seats.closed || seats.taken.contains_key(&(kind, task)) {
+            return None;
+        }
+        let most = match kind {
+            Kind::Builder => state.limits.builders,
+            Kind::Tester => state.limits.testers,
+        }
+        .max(1);
+        let allowed = if past { u32::MAX } else { most };
+        match self.machine.enter(&self.home, task, kind, allowed) {
+            Some(seat) => {
+                seats.taken.insert((kind, task), seat);
+                None
+            }
+            // One may have ended since.
+            None => Some(line::all_at_work(kind.role(), self.machine.at_work(kind).max(most), most)),
+        }
+    }
+
+    /// Another process has the factory now: what this one took of the machine is free.
+    pub fn clear(&self) {
+        self.seats.lock().taken.clear();
+        self.machine.leave(&self.home);
+    }
+
+    /// The factory ends here.
+    pub fn close(&self) {
+        self.seats.lock().closed = true;
+        self.clear();
+    }
+
     /// Reads or changes the line, and wakes who waits when `change` says that somebody moved.
     pub fn with<R>(&self, change: impl FnOnce(&mut Line) -> (R, bool)) -> R {
         let (answer, moved) = change(&mut self.line.lock());
@@ -135,7 +262,7 @@ pub async fn start_now(running: &Running, id: &str) -> IdeResult<()> {
         StartNow::Held(why) => return Err(IdeError::unavailable(format!("It can't start now. {why}"))),
         StartNow::Unknown => return Err(IdeError::not_found("This start does not wait any more.")),
     }
-    running.factory.read(|state| gate.with(|line| ((), line.let_in(state, super::now_ms())))).await?;
+    running.factory.read(|state| gate.let_in(state, super::now_ms())).await?;
     show(running).await;
     Ok(())
 }
@@ -153,12 +280,13 @@ async fn wait(
             return Err(IdeError::cancelled());
         }
         let moved = gate.moved.notified();
+        let elsewhere = gate.machine.changed();
         let still = running
             .factory
             .read(|state| {
                 let still = wanted(state);
                 if still {
-                    gate.with(|line| ((), line.let_in(state, super::now_ms())));
+                    gate.let_in(state, super::now_ms());
                 }
                 still
             })
@@ -176,6 +304,7 @@ async fn wait(
         tokio::select! {
             () = cancel.cancelled() => return Err(IdeError::cancelled()),
             () = moved => {}
+            () = elsewhere => {}
             () = tokio::time::sleep(LOOK_AGAIN) => {}
         }
     }
@@ -225,7 +354,7 @@ pub async fn shell(running: &Running, seat: &AgentTaskFactory, call: &FactoryCal
     let until = Instant::now() + HOOK_WAITS;
     loop {
         let moved = gate.moved.notified();
-        running.factory.read(|state| gate.with(|l| ((), l.let_in(state, super::now_ms())))).await?;
+        running.factory.read(|state| gate.let_in(state, super::now_ms())).await?;
         if gate.with(|l| (l.went(id), false)) {
             show(running).await;
             return Ok(());
@@ -377,7 +506,10 @@ fn starts(words: &[String]) -> Option<StartKind> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::on_word;
     use super::*;
+    use ide_factory::state::{Lease, TaskRecord};
+    use ide_factory::{Member, Role, TaskState};
 
     fn kind(line: &str) -> Option<StartKind> {
         permit::programs(line).iter().find_map(|words| starts(words))
@@ -561,6 +693,145 @@ mod tests {
         paused.await.unwrap();
         assert!(answer(asked).await.unwrap().is_none(), "it starts as without a factory");
         full.only_the_agents_waits().await;
+    }
+
+    /// `builders` Builders, each with the task of its number in hand.
+    fn at_work(builders: u32, most: u32) -> State {
+        let mut state = State::new("p", "Orders", "web");
+        state.team = on_word::tests::setup().team;
+        state.limits.builders = builders;
+        let one = engine::members_of(&state.team, &state.limits).into_iter().find(|m| m.role == Role::Builder);
+        let one = one.expect("the team has a Builder");
+        state.limits.builders = most;
+        for n in 1..=builders {
+            let name = format!("Builder-{n}");
+            let mut task = TaskRecord::new(n, "Refuse late orders", 0.0);
+            task.card.state = TaskState::Building;
+            task.lease = Some(Lease { member: name.clone(), generation: 1, until_ms: 1.0 });
+            state.tasks.insert(n, task);
+            state.members.push(Member { name, task: Some(n), ..one.clone() });
+        }
+        state
+    }
+
+    fn gates() -> (Arc<Machine>, Gate, Gate) {
+        let machine = Arc::new(Machine::default());
+        let gate = |home: &str| {
+            let gate = Gate::new(machine.clone(), home.into());
+            gate.looked(gate.look());
+            gate
+        };
+        let (orders, payments) = (gate("/work/orders"), gate("/work/payments"));
+        (machine, orders, payments)
+    }
+
+    fn session(gate: &Gate, task: u32) -> u64 {
+        let member = Some(format!("Builder-{task}"));
+        let start = Start { kind: StartKind::Session, task: Some(task), member, what: None };
+        gate.with(|line| (line.join(start, 0.0), false))
+    }
+
+    fn went(gate: &Gate, id: u64) -> bool {
+        gate.with(|line| (line.went(id), false))
+    }
+
+    #[test]
+    fn a_builder_waits_for_one_of_another_factory_and_goes_when_it_ends() {
+        let (machine, orders, payments) = gates();
+        let (mut here, there) = (at_work(2, 2), at_work(1, 2));
+        let first = [session(&orders, 1), session(&orders, 2)];
+        orders.let_in(&here, 0.0);
+        assert!(first.iter().all(|id| went(&orders, *id)));
+
+        let waits = session(&payments, 1);
+        payments.let_in(&there, 0.0);
+        assert!(!went(&payments, waits));
+        let why = payments.with(|line| (line.why(waits), false)).unwrap();
+        assert_eq!(why, (HoldReason::Capacity, "Waits for a Builder: 2 of 2 on this machine are at work.".into()));
+
+        // Its session was started; the place is the task's until the Builder is done with it.
+        orders.with(|line| (line.leave(first[0]), false));
+        orders.let_in(&here, 1.0);
+        payments.let_in(&there, 1.0);
+        assert!(!went(&payments, waits));
+        here.members.iter_mut().find(|m| m.name == "Builder-1").unwrap().task = None;
+        orders.let_in(&here, 2.0);
+        payments.let_in(&there, 2.0);
+        assert!(went(&payments, waits));
+        assert_eq!(machine.at_work(Kind::Builder), 2);
+
+        payments.close();
+        assert_eq!(machine.at_work(Kind::Builder), 1);
+        session(&payments, 1);
+        payments.let_in(&there, 3.0);
+        assert_eq!(machine.at_work(Kind::Builder), 1, "a closed factory takes nothing");
+    }
+
+    #[test]
+    fn a_start_the_person_lets_past_takes_a_place_too() {
+        let (machine, orders, payments) = gates();
+        let state = at_work(1, 1);
+        session(&orders, 1);
+        orders.let_in(&state, 0.0);
+        let waits = session(&payments, 1);
+        payments.let_in(&state, 0.0);
+        assert!(!went(&payments, waits));
+        assert_eq!(payments.with(|line| (line.start_now(waits), false)), StartNow::Goes);
+        payments.let_in(&state, 1.0);
+        assert!(went(&payments, waits));
+        assert_eq!(machine.at_work(Kind::Builder), 2);
+    }
+
+    #[test]
+    fn a_member_that_turns_to_another_task_has_one_place() {
+        let (machine, orders, _payments) = gates();
+        let mut state = at_work(1, 1);
+        session(&orders, 1);
+        orders.let_in(&state, 0.0);
+        let mut second = state.tasks[&1].clone();
+        second.card.id = 2;
+        state.tasks.insert(2, second);
+        state.members.iter_mut().for_each(|m| m.task = Some(2));
+        let start = Start { kind: StartKind::Session, task: Some(2), member: Some("Builder-1".into()), what: None };
+        let id = orders.with(|line| (line.join(start, 0.0), false));
+        orders.let_in(&state, 1.0);
+        assert!(went(&orders, id), "it does not wait for itself");
+        assert_eq!(machine.at_work(Kind::Builder), 1);
+    }
+
+    #[test]
+    fn a_paused_factory_frees_its_places_and_counts_again_when_it_goes_on() {
+        let (machine, orders, _payments) = gates();
+        let mut state = at_work(2, 2);
+        let names = |all: &[&str]| all.iter().map(|n| (*n).to_owned()).collect::<BTreeSet<String>>();
+        let (both, none) = (names(&["Builder-1", "Builder-2"]), BTreeSet::new());
+        orders.tend(&state, &both, &none, 0.0);
+        assert_eq!(machine.at_work(Kind::Builder), 2, "what runs is counted");
+        state.paused = true;
+        orders.tend(&state, &names(&["Builder-1"]), &names(&["Builder-2"]), 1.0);
+        assert_eq!(machine.at_work(Kind::Builder), 1, "the first still ends its turn");
+        orders.tend(&state, &none, &both, 2.0);
+        assert_eq!(machine.at_work(Kind::Builder), 0);
+        state.paused = false;
+        orders.tend(&state, &both, &none, 3.0);
+        assert_eq!(machine.at_work(Kind::Builder), 2);
+        // Between two turns the work is not over.
+        orders.tend(&state, &none, &both, 4.0);
+        assert_eq!(machine.at_work(Kind::Builder), 2);
+        orders.clear();
+        assert_eq!(machine.at_work(Kind::Builder), 0);
+    }
+
+    #[test]
+    fn a_session_in_line_is_not_counted_as_at_work() {
+        let (machine, orders, payments) = gates();
+        let state = at_work(1, 1);
+        session(&orders, 1);
+        orders.let_in(&state, 0.0);
+        let waits = session(&payments, 1);
+        payments.tend(&state, &BTreeSet::from(["Builder-1".to_owned()]), &BTreeSet::new(), 1.0);
+        assert!(!went(&payments, waits));
+        assert_eq!(machine.at_work(Kind::Builder), 1);
     }
 
     #[test]

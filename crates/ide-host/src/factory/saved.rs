@@ -11,7 +11,7 @@
 use super::git;
 use ide_core::{IdeError, IdeResult};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 pub const FOLDER: &str = "recovered";
@@ -26,6 +26,8 @@ const ABOUT: &str = "about.json";
 pub const FROM: &str = "from";
 /// Lanes of one factory save side by side.
 static SAVING: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+/// What [`keep`] saw in a checkout the last time, which is all that may go with it.
+static SEEN: parking_lot::Mutex<BTreeMap<PathBuf, Seen>> = parking_lot::Mutex::new(BTreeMap::new());
 
 /// What kind of checkout the files were in. The first five are copies the factory made for itself: a
 /// clean-up may remove what was saved from them once it is old. Anything else is a person's.
@@ -120,9 +122,12 @@ struct About {
 /// everything in it is in a commit. `taken` are folders that others will have. An error means that
 /// nobody can tell. Changes nothing.
 pub fn needed(data: &Path, from: &Path, taken: &[PathBuf]) -> IdeResult<Option<Saved>> {
-    let changed = look(from)?;
-    if changed.is_empty() {
-        return Ok(None);
+    Ok(place_for(data, from, look(from)?.len(), taken))
+}
+
+fn place_for(data: &Path, from: &Path, files: usize, taken: &[PathBuf]) -> Option<Saved> {
+    if files == 0 {
+        return None;
     }
     let name = from.file_name().unwrap_or_default().to_string_lossy();
     let all = data.join(FOLDER);
@@ -132,7 +137,7 @@ pub fn needed(data: &Path, from: &Path, taken: &[PathBuf]) -> IdeResult<Option<S
         n += 1;
         folder = all.join(format!("{name}-{n}"));
     }
-    Ok(Some(Saved { from: from.to_path_buf(), folder, files: changed.len() }))
+    Some(Saved { from: from.to_path_buf(), folder, files })
 }
 
 /// Saves it and reads it back. A folder of that name is there only when that went well before.
@@ -172,14 +177,76 @@ pub fn keep(data: &Path, from: &Path, known: &BTreeSet<String>, kind: Kind) -> I
         let message = format!("{} stays as it is, because it could not be saved: {why}", from.display());
         IdeError { message, ..e }
     };
-    let saved = needed(data, from, &[]).map_err(stays)?;
-    let head = git::head(from).map_err(stays)?;
-    if !known.contains(&head) && !is_on_a_ref(from, &head, &[]).map_err(stays)? {
+    let seen = see(from).map_err(stays)?;
+    if !known.contains(&seen.head) && !is_on_a_ref(from, &seen.head, &[]).map_err(stays)? {
         return Err(stays(IdeError::invalid("it has a commit that is on no branch")));
     }
-    let Some(saved) = saved else { return Ok(None) };
-    save(&saved, kind).map_err(stays)?;
-    Ok(Some(same_as_before(data, &saved, kind).unwrap_or(saved)))
+    let saved = place_for(data, from, seen.files.len(), &[]);
+    if let Some(saved) = &saved {
+        save(saved, kind).map_err(stays)?;
+    }
+    SEEN.lock().insert(from.to_path_buf(), seen);
+    Ok(saved.map(|saved| same_as_before(data, &saved, kind).unwrap_or(saved)))
+}
+
+/// A checkout as it was at one moment: its commit, and every file that is in none.
+#[derive(Clone, Debug, PartialEq)]
+struct Seen {
+    head: String,
+    files: Vec<(Line, Option<Stamp>)>,
+}
+
+/// A file by its size and time, a folder by all that is in it.
+#[derive(Clone, Debug, PartialEq)]
+enum Stamp {
+    File(u64, Option<std::time::SystemTime>),
+    Folder(String),
+}
+
+fn see(at: &Path) -> IdeResult<Seen> {
+    let stamp = |path: &str| -> IdeResult<Option<Stamp>> {
+        let path = at.join(path);
+        match std::fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_dir() => Ok(Some(Stamp::Folder(digest(&path)?))),
+            Ok(meta) => Ok(Some(Stamp::File(meta.len(), meta.modified().ok()))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    };
+    let files = look(at)?.into_iter().map(|line| {
+        let stamp = stamp(&line.1)?;
+        Ok((line, stamp))
+    });
+    let files = files.collect::<IdeResult<Vec<_>>>()?;
+    Ok(Seen { head: git::head(at)?, files })
+}
+
+/// Asked right before the checkout at `at` is removed: whether everything in it is in a commit, or was
+/// there already when [`keep`] saved it. An error means that it has to stay, also when nobody can tell.
+pub fn may_go(at: &Path) -> IdeResult<()> {
+    if !exists(at) || std::fs::read_dir(at).is_ok_and(|mut entries| entries.next().is_none()) {
+        return Ok(());
+    }
+    let stays = |why: &str| IdeError::unavailable(format!("{} stays as it is: {why}", at.display()));
+    let now = see(at).map_err(|e| stays(&format!("it could not be checked ({})", e.message)))?;
+    let before = SEEN.lock().get(at).cloned();
+    if before.as_ref() == Some(&now) {
+        return Ok(());
+    }
+    if !now.files.is_empty() {
+        return Err(stays("something was written there that is not saved yet"));
+    }
+    match before {
+        Some(before) if before.head != now.head && !is_on_a_ref(at, &now.head, &[])? => {
+            Err(stays("it has a new commit that is on no branch"))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The checkout is gone: another one in its place is looked at anew.
+pub fn gone(at: &Path) {
+    SEEN.lock().remove(at);
 }
 
 /// Whether a ref that begins with one of `under` leads to `commit`; any ref when there are none.

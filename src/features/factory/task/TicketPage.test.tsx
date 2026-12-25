@@ -16,7 +16,7 @@ import { forgetTickets } from "./jira";
 import { forgetJiraHistory } from "./jiraHistory";
 import { taskInput, ticketInput } from "./places";
 import { TaskPage } from "./TaskPage";
-import { handOver, stopFollowing } from "./ticket";
+import { handOver, stopWatching } from "./ticket";
 import { TicketTabPage } from "./TicketPage";
 
 let notify: ReturnType<typeof vi.fn>;
@@ -214,28 +214,70 @@ it("is the team's own page for a ticket they work on, and never sends the person
   expect(key).toBeEnabled();
 });
 
-it("keeps the page of a ticket the person stops following, and puts it back with Undo", async () => {
+it("keeps the page of a ticket the person stops watching, and puts it back with Undo", async () => {
   const watch = vi.spyOn(sampleClient, "ticketWatch");
   const refresh = vi.spyOn(sampleClient, "refreshSources");
   const { issue } = await show("TicketFollow", 58, "CRT-806");
-  fireEvent.click(screen.getByRole("button", { name: "Stop Following" }));
+  fireEvent.click(screen.getByRole("button", { name: "Stop Watching" }));
   await waitFor(() => expect(currentScene()!.factory!.setAside.some((c) => c.id === 58)).toBe(true));
   expect(watch).toHaveBeenCalledWith("CRT-806", false);
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Stop Following" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Stop Watching" })).toBeNull());
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(issue.summary);
   await undo();
   await waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(card(58)?.state).toBe("building");
 });
 
-it("puts a ticket that is followed again back where it was", async () => {
+it("keeps the keyboard on one button that stops watching and watches again", async () => {
   await show("TicketFollow", 58, "CRT-806");
-  await act(() => stopFollowing("CRT-806", 58));
+  const step = (name: string) => screen.findByRole("button", { name });
+  const stop = await step("Stop Watching");
+  act(() => stop.focus());
+  fireEvent.click(stop);
+  const again = await step("Watch Again");
+  expect(again).toHaveFocus();
+  fireEvent.click(again);
+  expect(await step("Stop Watching")).toHaveFocus();
+  expect(card(58)?.state).toBe("building");
+  // Undo is in the notice, which goes: the keyboard comes back here.
+  fireEvent.click(await step("Stop Watching"));
+  const left = await step("Watch Again");
+  act(() => left.blur());
+  await undo();
+  expect(await step("Stop Watching")).toHaveFocus();
+});
+
+it("has the key in its head, and not once more in the ticket under it", async () => {
+  await show("Ticket", 57, "CRT-820");
+  const ticket = within(screen.getByRole("region", { name: "Jira ticket" }));
+  expect(header().getByRole("button", { name: "CRT-820" })).toBeVisible();
+  expect(ticket.queryByRole("button", { name: "CRT-820" })).toBeNull();
+});
+
+it("has the key before the name, as the page of a task has", async () => {
+  await show("Ticket", 57, "CRT-820");
+  const key = header().getByRole("button", { name: "CRT-820" });
+  const name = screen.getByRole("heading", { level: 1 });
+  expect(key.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // It never has to go.
+  expect(key).not.toHaveAttribute("data-folds");
+});
+
+it("says the day it was read once that is long ago", async () => {
+  const dossier = { ...ticketScenes.Ticket!().tickets!["CRT-820"]!, readMs: at("14:58", -1), offline: null };
+  vi.spyOn(sampleClient, "ticket").mockResolvedValue(dossier);
+  await show("Ticket", 57, "CRT-820");
+  expect(header().getByRole("button", { name: /^read/ })).toHaveTextContent(/^read yesterday$/);
+});
+
+it("puts a ticket that is watched again back where it was", async () => {
+  await show("TicketFollow", 58, "CRT-806");
+  await act(() => stopWatching("CRT-806", 58));
   await undo();
   await waitFor(() => expect(card(58)?.state).toBe("building"));
 });
 
-it("offers a followed ticket to the team from its menu", async () => {
+it("offers a watched ticket to the team from its menu", async () => {
   await show("TicketFollow", 58, "CRT-806");
   fireEvent.click(screen.getByRole("button", { name: "More About This Ticket" }));
   const names = (await screen.findAllByRole("menuitem")).map((i) => i.textContent);

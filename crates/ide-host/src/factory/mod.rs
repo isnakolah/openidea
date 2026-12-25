@@ -5,6 +5,7 @@
 //! One process works on a factory: the one that holds its record. Others follow it and take over
 //! when it ends; a scheduler without windows gives it up when an app with windows wants it.
 
+mod brief;
 mod by_hand;
 mod checks;
 pub mod cli;
@@ -19,16 +20,21 @@ pub mod flow_runs;
 pub mod game;
 pub(crate) mod gate;
 mod git;
-mod landing;
+pub(crate) mod landing;
 mod looks;
+mod machine;
 mod made;
 pub(crate) mod mirror;
 pub mod models;
+mod moved;
+mod names;
 mod notify;
 pub(crate) mod on_word;
 mod permit;
 mod prompts;
 pub mod push_check;
+pub mod reading;
+pub mod repositories;
 pub mod resources;
 pub(crate) mod review;
 pub(crate) mod reviewing;
@@ -36,10 +42,13 @@ mod runner;
 mod saved;
 mod serving;
 pub mod skills;
+pub mod steps;
+mod sub_tasks;
 mod tools;
 pub(crate) mod undo_start;
 mod usage;
 pub mod versions;
+mod window;
 pub mod work_history;
 mod worked;
 mod workspace;
@@ -48,10 +57,11 @@ use crate::Host;
 use crate::project::{Project, agent_worktrees_dir, project_key};
 use discovery::Discovery;
 use ide_core::event::{IdeEvent, NotifyLevel};
-use ide_core::{IdeError, IdeResult};
+use ide_core::{IdeError, IdeResult, IpcPath};
+use ide_factory::repositories::elsewhere;
 use ide_factory::{
-    Actor, CleanupReceipt, Factory, FactoryAction, FactoryHost, FactoryPaths, FactoryRequest, OutsideReading, OwnFiles,
-    Proof, State, TaskState,
+    Actor, CleanupReceipt, Factory, FactoryAction, FactoryHost, FactoryPaths, FactoryRequest, FactorySnapshot,
+    OutsideReading, OwnFiles, Proof, State, TaskState,
 };
 use parking_lot::Mutex;
 use resources::Places;
@@ -214,6 +224,8 @@ pub struct FactoryService {
     /// Opens one at a time.
     opening: tokio::sync::Mutex<()>,
     discovery: Discovery,
+    /// Who is at work on this computer, over all factories that are open here.
+    pub(super) machine: Arc<machine::Machine>,
 }
 
 impl Default for FactoryService {
@@ -226,13 +238,13 @@ impl Default for FactoryService {
             live: Mutex::default(),
             opening: tokio::sync::Mutex::default(),
             discovery: Discovery::new(ide_factory::kinds::built_in, ide_factory::files::preview),
+            machine: Arc::default(),
         }
     }
 }
 
-/// The project a window is about: its main checkout, also when it shows a worktree of it.
-fn home(project: &Project) -> PathBuf {
-    let root = project.agents.project_root();
+/// The folder a factory belongs to when `root` is its project or a worktree of it.
+pub(crate) fn main_checkout(root: &Path) -> PathBuf {
     let root = ide_vcs::ref_state::linked_worktree_main(root).unwrap_or_else(|| root.to_path_buf());
     ide_core::canonicalize(&root).unwrap_or(root)
 }
@@ -243,7 +255,7 @@ fn tell_saved(host: &Host, root: &Path, saved: &[saved::Saved]) {
         return;
     }
     let body = saved.iter().map(|s| format!("{}.", s.said())).collect::<Vec<_>>().join(" ");
-    for project in host.projects().iter().filter(|p| !p.light && home(p) == root) {
+    for project in host.projects().iter().filter(|p| !p.light && host.factory.home(p) == root) {
         project.sink.emit(IdeEvent::Notify {
             level: NotifyLevel::Info,
             title: "Your changes were saved".into(),
@@ -256,17 +268,11 @@ fn store(host: &Host) -> PathBuf {
     host.data_dir.join("factory")
 }
 
-const TRIAL: &str = "try-";
-
-fn trial_folder(task: u32, letter: &str) -> String {
-    format!("{TRIAL}{task}-{letter}")
-}
-
 fn paths_of(host: &Host, root: &Path) -> FactoryPaths {
     FactoryPaths { root: root.to_path_buf(), data: store(host).join(project_key(root)) }
 }
 
-fn places_of(host: &Host, paths: &FactoryPaths) -> Places {
+pub(crate) fn places_of(host: &Host, paths: &FactoryPaths) -> Places {
     Places {
         // As its agents have it: a session is only taken into a folder in there.
         worktrees: agent_worktrees_dir(&paths.root, || {
@@ -275,7 +281,35 @@ fn places_of(host: &Host, paths: &FactoryPaths) -> Places {
         }),
         root: paths.root.clone(),
         data: paths.data.clone(),
+        tag: String::new(),
     }
+}
+
+/// The versions a factory that starts over made in other repositories go under another name, as
+/// [`versions::set_aside`] does it at home: the next one counts from one again. The record that names the
+/// repositories is gone by now, so they are found by what the factory noted there.
+fn set_aside_elsewhere(home: &Places, stamp: u64) -> IdeResult<()> {
+    let made = made::read(&home.data)?;
+    let there = made.branches.iter().filter(|b| b.repository.is_some()).map(|b| &b.path);
+    let there = there.chain(made.copies.iter().filter(|c| c.repository.is_some()).map(|c| &c.path));
+    let root_of = |path: &PathBuf| {
+        let worktrees = path.parent()?;
+        let name = worktrees.file_name()?.to_str()?.strip_suffix(".worktrees")?;
+        Some(worktrees.with_file_name(name))
+    };
+    let roots: std::collections::BTreeSet<PathBuf> = there.filter_map(root_of).collect();
+    let tag = names::tag_of(&home.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+    for root in roots.into_iter().filter(|root| root.is_dir()) {
+        let refs = names::refs(&Places { root: root.clone(), tag: tag.clone(), ..home.clone() });
+        for name in git::text(&root, &["for-each-ref", "--format=%(refname)", &format!("{refs}/")])?.lines() {
+            let rest = name.strip_prefix(refs.as_str()).unwrap_or(name);
+            let object = git::text(&root, &["rev-parse", name])?;
+            // It has its new name before the old one goes.
+            git::text(&root, &["update-ref", &format!("{refs}-before/{stamp}{rest}"), &object])?;
+            git::text(&root, &["update-ref", "-d", name, &object])?;
+        }
+    }
+    Ok(())
 }
 
 impl FactoryService {
@@ -288,7 +322,7 @@ impl FactoryService {
         if project.light {
             return Err(IdeError::unavailable("Open a project folder to use a factory"));
         }
-        let own = paths_of(host, &home(&project));
+        let own = paths_of(host, &self.home(&project));
         match Owner::of(&own) {
             None => Ok(own),
             // A command line is no factory of its own: it works on the record that is there.
@@ -310,9 +344,10 @@ impl FactoryService {
     /// Builder's workspace nor the Tester's copy is touched. [`Self::try_candidate`] makes it.
     pub async fn trial(&self, host: &Host, window: &str, task: u32, letter: &str) -> IdeResult<PathBuf> {
         let (running, _) = self.candidate(host, window, task, letter).await?;
-        let root = running.places.root.clone();
-        let folder = blocking(move || git::project_folder(&root)).await?;
-        Ok(git::in_checkout(&running.places.worktrees.join(trial_folder(task, letter)), &folder))
+        let places = running.places_of(task).await?;
+        let at = places.worktrees.join(names::try_folder(&places, task, letter));
+        let folder = blocking(move || git::project_folder(&places.root)).await?;
+        Ok(git::in_checkout(&at, &folder))
     }
 
     /// Checks a candidate's exact commit out to be tried. Copies of others that `in_use` doesn't
@@ -326,28 +361,29 @@ impl FactoryService {
         in_use: impl Fn(&Path) -> bool + Send + 'static,
     ) -> IdeResult<()> {
         let (running, commit) = self.candidate(host, window, task, letter).await?;
-        let (root, worktrees) = (running.places.root.clone(), running.places.worktrees.clone());
-        let data = running.places.data.clone();
-        let known = running.factory.read(undo_start::known).await?;
-        let at = worktrees.join(trial_folder(task, letter));
+        let places = running.places_of(task).await?;
+        let read = move |s: &State| (undo_start::known(s), s.tasks.get(&task).and_then(|t| t.card.repository.clone()));
+        let (known, repository) = running.factory.read(read).await?;
+        let at = places.worktrees.join(names::try_folder(&places, task, letter));
         let saved = blocking(move || {
+            let Places { root, data, worktrees, .. } = &places;
             let mut saved = Vec::new();
-            for old in std::fs::read_dir(&worktrees).into_iter().flatten().flatten().map(|e| e.path()) {
+            for old in std::fs::read_dir(worktrees).into_iter().flatten().flatten().map(|e| e.path()) {
                 let name = old.file_name().unwrap_or_default().to_string_lossy();
-                if name.starts_with(TRIAL) && old != at && !in_use(&old) {
+                if names::is_try(&places, &name) && old != at && !in_use(&old) {
                     // What the person changed while they tried it is theirs.
-                    let gone = saved::keep(&data, &old, &known, saved::Kind::Task).and_then(|kept| {
+                    let gone = saved::keep(data, &old, &known, saved::Kind::Task).and_then(|kept| {
                         saved.extend(kept);
-                        git::drop_checkout(&root, &old)
+                        git::drop_checkout(root, &old)
                     });
                     if let Err(e) = gone {
                         tracing::warn!("factory: removing a copy to try: {}", e.message);
                     }
                 }
             }
-            saved.extend(saved::keep(&data, &at, &known, saved::Kind::Task)?);
-            made::copy(&data, &at, true)?;
-            git::detached(&root, &at, &commit)?;
+            saved.extend(saved::keep(data, &at, &known, saved::Kind::Task)?);
+            made::copy_in(data, &at, true, repository.as_deref())?;
+            git::detached(root, &at, &commit)?;
             Ok(saved)
         })
         .await?;
@@ -371,6 +407,35 @@ impl FactoryService {
         Ok((running, commit))
     }
 
+    /// Reads the record of the factory at `root` ([`main_checkout`]) without opening it: from the one
+    /// that runs here, else as it is stored. `None` when the project has none or it is off.
+    pub(crate) async fn glance<R: Send>(
+        &self,
+        host: &Host,
+        root: &Path,
+        f: impl FnOnce(&State) -> R + Send,
+    ) -> IdeResult<Option<R>> {
+        if let Some(running) = self.running(root) {
+            return running.factory.read(f).await.map(Some);
+        }
+        Ok(Factory::look(&paths_of(host, root)).await?.map(|state| f(&state)))
+    }
+
+    /// The factory at `root` ([`main_checkout`]) for something the person asks of it from outside
+    /// its project. It opens as at the start of the host, which needs no window but their trust.
+    pub(crate) async fn without_window(&self, host: &Arc<Host>, root: PathBuf) -> IdeResult<(FactoryPaths, Factory)> {
+        let (at, folder) = (host.clone(), root.clone());
+        if !blocking(move || at.trust.window_trusted(&folder)).await? {
+            return Err(IdeError::new(ide_core::error::ErrorKind::PermissionDenied, crate::project::RESTRICTED_MODE));
+        }
+        let paths = paths_of(host, &root);
+        let running = self
+            .open(host, paths.clone())
+            .await?
+            .ok_or_else(|| IdeError::unavailable("This project has no factory"))?;
+        Ok((paths, running.factory.clone()))
+    }
+
     pub async fn required(&self, host: &Host, window: &str) -> IdeResult<Factory> {
         self.of(host, window).await?.ok_or_else(|| IdeError::unavailable("This project has no factory"))
     }
@@ -378,6 +443,40 @@ impl FactoryService {
     /// How the last look at Jira and the pull requests went.
     pub fn outside(&self, root: &Path) -> Option<OutsideReading> {
         self.running(root)?.outside()
+    }
+
+    /// The places of the window's factory in its own project; [`Places::of`] has the others.
+    pub(crate) fn places(&self, host: &Host, window: &str) -> IdeResult<Places> {
+        Ok(places_of(host, &self.paths(host, window)?))
+    }
+
+    /// Where each repository of a snapshot has its folders on this computer.
+    pub(crate) async fn place_repositories(
+        &self,
+        host: &Host,
+        window: &str,
+        factory: &Factory,
+        snapshot: &mut FactorySnapshot,
+    ) -> IdeResult<()> {
+        if snapshot.repositories.is_empty() {
+            return Ok(());
+        }
+        let home = self.places(host, window)?;
+        let all = factory.read(|s| home.all(s)).await?;
+        for repository in &mut snapshot.repositories {
+            let id = elsewhere(Some(&repository.id));
+            let found = all.iter().find(|(of, _)| of.as_deref() == id).map(|(_, at)| at);
+            repository.root = found.map(|at| IpcPath(at.root.clone()));
+            repository.worktrees = found.map(|at| IpcPath(at.worktrees.clone()));
+        }
+        // Home's commands are in its files, not in the record.
+        let root = home.root.clone();
+        let own = blocking(move || Ok(ide_factory::files::commands(&root))).await?;
+        if let Some(first) = snapshot.repositories.iter_mut().find(|r| r.home) {
+            first.terms.build = own.build;
+            first.terms.tests = own.tests;
+        }
+        Ok(())
     }
 
     /// Jira and the pull requests are read again at once instead of when it is their time.
@@ -397,7 +496,8 @@ impl FactoryService {
             return;
         }
         let at = project.clone();
-        let Ok(root) = blocking(move || Ok(home(&at))).await else { return };
+        let Some(host) = self.host() else { return };
+        let Ok(root) = blocking(move || Ok(host.factory.home(&at))).await else { return };
         let Some(running) = self.running(&root) else { return };
         // A buffer without a file has nothing to note.
         for path in paths.into_iter().filter(|p| p.is_file()) {
@@ -681,9 +781,12 @@ impl FactoryService {
         }
         let root = paths.root.clone();
         Factory::turn_off(paths).await?;
-        for project in host.projects().iter().filter(|p| !p.light && home(p) == root) {
-            project.sink.emit(IdeEvent::FactoryChanged { revision: 0, tasks: Vec::new() });
+        for project in host.projects().iter().filter(|p| !p.light && host.factory.home(p) == root) {
+            project.sink.emit(IdeEvent::FactoryChanged { revision: 0, tasks: Vec::new(), network: false });
         }
+        host.factory.left(host, &root);
+        // They are made again when it reads the next time.
+        reading::copies::clean(host, &root, &[]).await;
         Self::sync_boot(host).await
     }
 
@@ -731,9 +834,11 @@ impl FactoryService {
                 agents.archive(&task.id)?;
             }
         }
-        let (root, data) = (paths.root.clone(), paths.data.clone());
+        let (places, data) = (places_of(host, paths), paths.data.clone());
         host.blocking(move || {
-            versions::set_aside(&root, now_ms() as u64)?;
+            let stamp = now_ms() as u64;
+            versions::set_aside(&places.root, stamp)?;
+            set_aside_elsewhere(&places, stamp)?;
             by_hand::forget(&data)?;
             looks::forget(&data)?;
             // The next factory makes its own.
@@ -778,7 +883,7 @@ impl FactoryService {
     /// Whether `project` is the main checkout of a factory that is on: its window asks what happens
     /// to the work when it closes, and pauses it, so it is not closed for being out of sight.
     pub fn runs_from(&self, project: &Project) -> bool {
-        let at = home(project);
+        let at = self.home(project);
         ide_core::canonicalize(&project.root).is_ok_and(|root| root == at)
             && self.running(&at).is_some()
             && self.host().and_then(|host| Listed::read(&paths_of(&host, &at).data)).is_some_and(|l| !l.paused)
@@ -869,6 +974,30 @@ pub(crate) mod testing {
         let paths = paths_of(host, root);
         let factory = Factory::activate(paths.clone(), on_word::tests::setup()).await.unwrap();
         host.factory.adopt(host, paths, factory).unwrap()
+    }
+
+    /// Leaves a factory of the project at `root` in the store of `host` that nobody has open, its
+    /// record as `f` makes it. Answers with the file of the record.
+    pub(crate) async fn stored(host: &Host, root: &Path, f: impl FnOnce(&mut State) + Send) -> PathBuf {
+        let paths = paths_of(host, root);
+        let factory = Factory::activate(paths.clone(), on_word::tests::setup()).await.unwrap();
+        let made = factory.record(|c| {
+            f(c.state);
+            Ok(())
+        });
+        made.await.unwrap();
+        factory.close().await.unwrap();
+        drop(factory);
+        // The connection ends on a thread of its own, and only then is the file whole.
+        let journal = paths.data.join(format!("{}-wal", ide_factory::store::DATABASE));
+        for _ in 0..500 {
+            if !journal.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(!journal.exists(), "the record is still open");
+        paths.data.join(ide_factory::store::DATABASE)
     }
 
     /// The machine was looked at, and all the cores the limits allow are in use.
@@ -1021,6 +1150,7 @@ mod tests {
         std::fs::create_dir_all(&base).unwrap();
         let host = Host::new(crate::HostConfig::for_test(&base)).shared();
         host.open_project("main", &p.root).unwrap();
+        let _ = host.factory.host.set(Arc::downgrade(&host));
         let paths = host.factory.paths(&host, "main").unwrap();
         let factory = Factory::activate(paths.clone(), on_word::tests::setup()).await.unwrap();
         let task = ide_factory::state::TaskRecord::new(1, "Refuse late orders", 0.0);
@@ -1029,7 +1159,8 @@ mod tests {
             Ok(())
         });
         added.await.unwrap();
-        let places = Places { root: paths.root.clone(), data: paths.data, worktrees: p.worktrees.clone() };
+        let places =
+            Places { root: paths.root.clone(), data: paths.data, worktrees: p.worktrees.clone(), tag: String::new() };
         let running = Running::start(&host, factory, places, "orders".into(), false);
         host.factory.live.lock().insert(paths.root, running.clone());
         (host, running)
@@ -1181,5 +1312,229 @@ mod tests {
         let bare = tempfile::tempdir().unwrap();
         let paths = FactoryPaths { root: bare.path().to_path_buf(), ..paths };
         own_files_changed(&paths, OwnFiles::KeptOut).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_candidate_is_tried_beside_its_own_repository() {
+        use resources::tests::{called, whole, works_in};
+        let (p, there) = (versions::tests::project(), called("payments"));
+        let commit = versions::tests::git_in(&there.root, &["rev-parse", "HEAD"]);
+        let (host, running) = opened(&p).await;
+        let root = there.root.clone();
+        let added = running.factory.record(move |c| {
+            works_in(c.state, "payments", &root);
+            let task = c.state.tasks.get_mut(&1).unwrap();
+            // It is under way: one that has not begun would ask for the first work there.
+            task.card.state = ide_factory::TaskState::NeedsYou;
+            task.card.repository = Some("payments".into());
+            task.candidates = vec![ide_factory::Candidate {
+                letter: "A".into(),
+                round: 1,
+                commit,
+                base: "main".into(),
+                branch: "factory/shop-1".into(),
+                by: "Builder".into(),
+                at_ms: 1.0,
+                files: 1,
+                added: 1,
+                removed: 0,
+                state: ide_factory::CandidateState::Passed,
+                note: None,
+            }];
+            Ok(())
+        });
+        added.await.unwrap();
+        let before = whole(&p);
+        // Another factory has a copy to try there, and so does the person.
+        let others = ["try-menu-1-A", "try-1-A"].map(|name| there.worktrees.join(name));
+        others.iter().for_each(|at| std::fs::create_dir_all(at).unwrap());
+
+        host.factory.try_candidate(&host, "main", 1, "A", |_| false).await.unwrap();
+        let tried = host.factory.trial(&host, "main", 1, "A").await.unwrap();
+        assert_eq!(tried, there.worktrees.join("try-shop-1-A"));
+        assert!(tried.join("a.txt").exists() && others.iter().all(|at| at.is_dir()));
+        assert_eq!(whole(&p), before);
+        let noted = made::read(&running.places.data).unwrap().copies;
+        assert_eq!(noted[0].repository.as_deref(), Some("payments"));
+
+        // The window knows where each of them is.
+        let factory = host.factory.required(&host, "main").await.unwrap();
+        let mut snapshot = factory.snapshot(discovery::of_project(&host, &p.root)).await.unwrap();
+        host.factory.place_repositories(&host, "main", &factory, &mut snapshot).await.unwrap();
+        let at: Vec<_> = snapshot.repositories.iter().map(|r| (r.id.as_str(), r.root.clone().unwrap().0)).collect();
+        assert_eq!(at, [("home", p.root.clone()), ("payments", there.root.clone())]);
+        let own = ide_factory::files::commands(&p.root);
+        let terms = &snapshot.repositories[0].terms;
+        assert_eq!((&terms.build, &terms.tests), (&own.build, &own.tests));
+
+        // It shows what is in there, though it is none of its own.
+        let project = host.project("main").unwrap();
+        for _ in 0..500 {
+            if project.factory_repository_of(&there.root).is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(project.factory_repository_of(&there.root), Some(there.root.clone()));
+        // Tasks under way go on where new work was stopped, so it is still shown.
+        let (notify, set) = (called("notify"), async |work: ide_factory::RepositoryWork, more: Option<PathBuf>| {
+            let set = running.factory.record(move |c| {
+                c.state.repositories[0].work = work;
+                if let Some(root) = more {
+                    works_in(c.state, "notify", &root);
+                }
+                Ok(())
+            });
+            set.await.unwrap();
+        });
+        set(ide_factory::RepositoryWork::Stopped, Some(notify.root.clone())).await;
+        for _ in 0..500 {
+            if project.factory_repository_of(&notify.root).is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(project.factory_repository_of(&notify.root), Some(notify.root.clone()), "the change was heard");
+        assert_eq!(project.factory_repository_of(&there.root), Some(there.root.clone()));
+        set(ide_factory::RepositoryWork::ReadOnly, None).await;
+        for _ in 0..500 {
+            if project.factory_repository_of(&there.root).is_none() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(project.factory_repository_of(&there.root), None);
+        running.halt();
+        host.close_project("main");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_candidate_is_read_in_the_repository_of_its_task() {
+        use resources::tests::{called, works_in};
+        let (p, there) = (versions::tests::project(), called("payments"));
+        let base = versions::tests::git_in(&there.root, &["rev-parse", "HEAD"]);
+        versions::tests::git_in(&there.root, &["switch", "-q", "-c", "factory/shop-1"]);
+        std::fs::write(there.root.join("refund.txt"), "twice\n").unwrap();
+        let commit = versions::tests::commit(&there.root, "Refund twice");
+        let (host, running) = opened(&p).await;
+        let root = there.root.clone();
+        let added = running.factory.record(move |c| {
+            works_in(c.state, "payments", &root);
+            let task = c.state.tasks.get_mut(&1).unwrap();
+            task.card.repository = Some("payments".into());
+            task.candidates = vec![ide_factory::Candidate {
+                letter: "A".into(),
+                round: 1,
+                commit,
+                base,
+                branch: "factory/shop-1".into(),
+                by: "Builder".into(),
+                at_ms: 1.0,
+                files: 1,
+                added: 1,
+                removed: 0,
+                state: ide_factory::CandidateState::Passed,
+                note: None,
+            }];
+            Ok(())
+        });
+        added.await.unwrap();
+        use crate::ops::factory::{factory_candidate_diff, factory_coverage};
+        let diff = factory_candidate_diff(&host, "main", 1, "A".into(), None).await.unwrap();
+        assert!(diff.contains("refund.txt"), "{diff}");
+        assert!(factory_coverage(&host, "main", 1, "A".into()).await.unwrap().is_none());
+        running.halt();
+        host.close_project("main");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_repository_is_added_with_what_is_in_it_and_nothing_there_is_run() {
+        use crate::ops::factory::{factory_act, factory_repository_look, factory_repository_try};
+        use ide_factory::{RepositorySource, RepositoryWork};
+        use resources::tests::{called, whole};
+        let (p, there) = (versions::tests::project(), called("payments"));
+        versions::tests::git_in(&there.root, &["remote", "add", "origin", "https://git.example.com/acme/payments.git"]);
+        let ran = there.dir.path().join("ran");
+        let build = format!("touch '{}'", ran.display());
+        let agreement = there.root.join(ide_factory::policy::AGREEMENT);
+        std::fs::write(agreement.join("factory.toml"), format!("build = \"{build}\"\n")).unwrap();
+        let (host, running) = opened(&p).await;
+        let before = whole(&there);
+        let folder = |path: &Path| RepositorySource::Folder { path: IpcPath(path.to_path_buf()) };
+        let add = async |source| {
+            let request = FactoryRequest {
+                id: uuid::Uuid::new_v4().simple().to_string(),
+                action: FactoryAction::AddRepository { source, name: None },
+            };
+            factory_act(&host, "main", request).await
+        };
+
+        let own = add(folder(&p.root)).await.unwrap_err();
+        assert!(own.message.contains("own project"), "{own:?}");
+        let found = factory_repository_look(&host, "main", ide_core::RequestId(71), folder(&there.root)).await.unwrap();
+        assert_eq!((found.name.as_str(), found.branch.as_deref()), ("payments", Some("main")));
+        assert_eq!(found.build.as_deref(), Some(build.as_str()));
+        assert!(found.landing.is_some());
+
+        // A folder inside names the whole of it.
+        assert_eq!(add(folder(&agreement)).await.unwrap().made.as_deref(), Some("payments"));
+        let known = running.factory.read(|s| s.repositories.clone()).await.unwrap();
+        assert_eq!(known.len(), 1);
+        let r = &known[0];
+        assert_eq!(
+            (r.root.clone(), r.work, r.approved_ms),
+            (Some(IpcPath(there.root.clone())), RepositoryWork::ReadOnly, None)
+        );
+        assert_eq!(r.remote.as_deref(), Some("https://git.example.com/acme/payments.git"));
+        assert_eq!((r.terms.branch.as_str(), r.terms.build.as_deref()), ("main", Some(build.as_str())));
+        assert_eq!(r.trouble, found.landing);
+
+        let id = ide_core::RequestId(72);
+        let refused =
+            factory_repository_try(&host, "main", id, "payments".into(), Some(build), None).await.unwrap_err();
+        assert!(refused.message.contains("not trusted"), "{refused:?}");
+        assert!(!ran.exists() && !there.worktrees.exists());
+        assert!(!host.trust.trusted(&there.root).unwrap(), "only the approval records trust");
+        assert_eq!(whole(&there), before);
+
+        // The person moved it to where work can land, and is shown the question again.
+        let azure = "https://dev.azure.com/acme/shop/_git/payments";
+        versions::tests::git_in(&there.root, &["remote", "set-url", "origin", azure]);
+        let newer = factory_repository_look(&host, "main", ide_core::RequestId(73), folder(&there.root)).await.unwrap();
+        assert_eq!((newer.known.as_deref(), newer.landing), (Some("payments"), None));
+        let (now, landing) = running
+            .factory
+            .read(|s| (s.repositories[0].clone(), s.book.landing.get("payments").cloned()))
+            .await
+            .unwrap();
+        assert_eq!((now.trouble, now.remote.as_deref()), (None, Some(azure)));
+        assert_eq!(landing, Some(ide_factory::RepositoryLanding::PullRequest { provider: "azureDevOps".into() }));
+        running.halt();
+        host.close_project("main");
+    }
+
+    #[test]
+    fn starting_over_leaves_no_version_of_the_old_factory_in_another_repository() {
+        use resources::tests::called;
+        use versions::tests::git_in;
+        let (p, there) = (versions::tests::project(), called("payments"));
+        let home = Places {
+            root: p.root.clone(),
+            data: p.dir.path().join("data"),
+            worktrees: p.worktrees.clone(),
+            tag: String::new(),
+        };
+        std::fs::create_dir_all(&home.data).unwrap();
+        let commit = git_in(&there.root, &["rev-parse", "HEAD"]);
+        for name in ["refs/openidea/factory-shop/v1", "refs/openidea/factory-menu/v1", "refs/openidea/factory/v1"] {
+            git_in(&there.root, &["update-ref", name, &commit]);
+        }
+        made::copy_in(&home.data, &there.worktrees.join("check-shop-1"), false, Some("payments")).unwrap();
+        set_aside_elsewhere(&home, 7).unwrap();
+        let refs = git_in(&there.root, &["for-each-ref", "--format=%(refname)", "refs/openidea/"]);
+        assert_eq!(
+            refs.lines().collect::<Vec<_>>(),
+            ["refs/openidea/factory-menu/v1", "refs/openidea/factory-shop-before/7/v1", "refs/openidea/factory/v1"]
+        );
     }
 }

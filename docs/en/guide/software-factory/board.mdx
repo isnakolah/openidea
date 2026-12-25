@@ -14,8 +14,8 @@ description: "Follow the work in five columns, open a task or its ticket on one 
 Done is a narrow strip with its count. Select it to see the finished cards.
 
 The row above the board leads to the other views, such as **Standup**, **Browser** and
-[**Factory**](/en/guide/software-factory#the-factory-view). The three dots beside them, **More Pages**, open **Plan**,
-**All Live** and **Team**, and the tabs that find no room in a narrow window.
+[**Factory**](/en/guide/software-factory#the-factory-view). The three dots beside them, **More Pages**, open **Plan** and
+**Team**, and the tabs that find no room in a narrow window.
 
 Each view comes back as you left it. **Browser** returns to the [web page](/en/guide/run#the-built-in-browser) you had open,
 and **Design** to the open design book. To see the view itself, choose **Watch the Product Run** or **Choose Designs** under
@@ -39,8 +39,30 @@ new starts until you answer one. Work that is already running goes on.
 
 Everything else is behind the card's three dots: **Do First**, **Move Up** (`⌥↑`) and **Move Down** (`⌥↓`), **Priority**,
 **Size**, **Links to Other Tasks…**, **Copy Name**, **Ask the Lead About CRT-733**, **Open CRT-733 in Jira** and, when it has
-comments, **Show Comments**. **Set Aside** takes a card off the board and keeps everything; **Undo** brings it back. Cards of
+comments, **Show Comments**. While a member is on the task, **Follow** is there too. **Set Aside** takes a card off the board and keeps everything; **Undo** brings it back. Cards of
 your own work have it too.
+
+A Jira ticket that you watch or reported, and that is not yours, says **Watching**. The team leaves it alone. **Stop
+Watching** in its menu or on its page takes it off the board and takes you off its watchers in Jira. **Undo** brings it back,
+and so does **Watch Again** on its page.
+
+### Follow the work
+
+The viewfinder icon opens the **Follow** tab, which shows what a member does while they do it. There is one such tab in the
+window. You find the icon:
+
+- on a card, when the mouse is on it or the keyboard is, and as **Follow** in the card's menu
+- in the header of a task's page. In a narrow tab it is under the three dots
+- beside **Builder is writing** and the like in **Activity**. On a line where the task moved on or was sent back, it shows the
+  work as it was at that moment
+- beside a member on the **Team** page, and beside a member's run in the run list
+- in the header of the conversation with the Lead, while the Lead works
+- in a notice about work that goes on
+
+`⌃⌥F` follows the task you have in front, and brings you back. The icon is not on Jira tickets the team does not have, on your
+own work or on finished tasks.
+
+The tab shows what was on the member's screen. A picture of a page can show a key or a password that stood on that page.
 
 ### Hand to Team
 
@@ -86,7 +108,7 @@ The header also has **Changes**, **Checks**, **Flows** and **Usage**. While the 
 and runs you open belong to the task's worktree. **Edit There** in the three dots shows its files in the Project view, and
 **Back to Your Files** returns.
 
-The same menu has **Watch It Live**, **Play the Recording**, **Try It Yourself**, **See What Changed** and **Read Again from
+The same menu has **Follow**, **Play the Recording**, **Try It Yourself**, **See What Changed** and **Read Again from
 Jira**.
 
 ### Overview
@@ -169,7 +191,9 @@ run again on it. A failure that was there before is not held against the task. I
 because a port was in use, the check is tried again and the work does not go back.
 
 A check that did not run is never counted as passed. If this computer has no way to run it, the task stays in Testing
-and says what is missing.
+and says what is missing. The same holds for the play tests of a game after the merge: a check that ran before and can't run
+on the merged result sends the task back, and if this computer can't play the game at all, the merge waits. A check that
+could not run before either is listed on the task as **Not checked after the merge**, with the reason, and the Lead is told.
 
 ## Commits
 

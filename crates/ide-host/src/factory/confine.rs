@@ -2,6 +2,7 @@
 //! checks the host runs on its work. The system holds them to it (see [`ide_core::sandbox`]), so
 //! what a script or a build does behind a harmless command stays in the workspace too.
 
+use super::reading::copies;
 use super::resources::Places;
 use ide_core::sandbox::{self, Rule, Sandbox};
 use std::path::{Path, PathBuf};
@@ -131,11 +132,14 @@ fn builds_with_xcode(root: &Path) -> bool {
 }
 
 /// The place of a member that works in `workspace`, or only reads when that is the project itself.
-pub fn member(places: &Places, workspace: &Path) -> Option<Sandbox> {
+/// `places` are those of the repository it works in; `others` are the main checkouts and the folders of
+/// worktrees of the other repositories, which it may read.
+pub fn member(places: &Places, others: &[PathBuf], workspace: &Path) -> Option<Sandbox> {
     if missing(&places.root).is_some() {
         return None;
     }
     let mut rules = common(places);
+    rules.extend(others.iter().cloned().map(Rule::Keep));
     if !super::versions::same(workspace, &places.root) {
         rules.extend(checkout(workspace, true));
     }
@@ -196,6 +200,8 @@ fn common(places: &Places) -> Vec<Rule> {
     rules.extend([&places.root, &places.worktrees, &places.data].map(|p| Rule::Keep(p.clone())));
     rules.push(Rule::Hide(places.data.clone()));
     rules.push(Rule::Show(places.data.join("skills")));
+    // The copies of other repositories are there to be read.
+    rules.push(Rule::Keep(copies::folder_of(&places.data)));
     rules
 }
 
@@ -258,11 +264,15 @@ mod tests {
     use crate::factory::{checks, git};
     use ide_core::CancellationToken;
 
+    fn member(places: &Places, workspace: &Path) -> Option<Sandbox> {
+        super::member(places, &[], workspace)
+    }
+
     fn project() -> (tempfile::TempDir, Places, PathBuf) {
         // The temporary folder itself is open to members, so the project is closed inside it.
         let temp = tempfile::tempdir().unwrap();
         let at = |p: &str| temp.path().join(p);
-        let places = Places { root: at("app"), worktrees: at("trees"), data: at("data") };
+        let places = Places { root: at("app"), worktrees: at("trees"), data: at("data"), tag: String::new() };
         for dir in [&places.root, &places.worktrees, &places.data] {
             std::fs::create_dir_all(dir).unwrap();
         }
@@ -314,6 +324,48 @@ mod tests {
         let lead = member(&places, &places.root);
         assert!(passes(&lead, &places.root, "cat a.txt"));
         assert!(!passes(&lead, &places.root, "echo x > new.txt"));
+    }
+
+    #[test]
+    fn a_member_in_one_repository_writes_nothing_in_another() {
+        let (temp, places, mine) = project();
+        let home = [temp.path().join("orders"), temp.path().join("orders.worktrees")];
+        for dir in &home {
+            std::fs::create_dir_all(dir).unwrap();
+            std::fs::write(dir.join("a.txt"), "one\n").unwrap();
+        }
+        let Some(rules) = super::member(&places, &home, &mine).map(Some) else { return };
+        assert!(passes(&rules, &mine, "echo two >> a.txt && cat ../../orders/a.txt"));
+        for line in [
+            "echo x > ../../orders/a.txt",
+            "echo x > ../../orders.worktrees/a.txt",
+            "echo x > ../../data/factory.db",
+            "echo x > ../../app/a.txt",
+        ] {
+            assert!(!passes(&rules, &mine, line), "should be refused: {line}");
+        }
+    }
+
+    #[test]
+    fn a_copy_of_another_repository_is_read_and_never_written() {
+        let (temp, mut places, mine) = project();
+        places.data = temp.path().join("app/factory/k1");
+        let copy = copies::folder_of(&places.data).join("payments");
+        assert_eq!(copy, temp.path().join("app/factory-reading/k1/payments"));
+        for dir in [&places.data, &copy] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(copy.join("a.txt"), "one\n").unwrap();
+        let copy = copy.display();
+        for rules in [member(&places, &mine), member(&places, &places.root), check(&places, &mine)] {
+            let Some(rules) = rules.map(Some) else { return };
+            assert!(passes(&rules, &mine, &format!("cat '{copy}/a.txt'")));
+            for line in
+                [format!("echo x > '{copy}/a.txt'"), format!("echo x > '{copy}/b.txt'"), format!("rm -rf '{copy}'")]
+            {
+                assert!(!passes(&rules, &mine, &line), "should be refused: {line}");
+            }
+        }
     }
 
     #[test]

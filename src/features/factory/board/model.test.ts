@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { setLocale } from "@/platform/i18n";
-import type { Member, OwnWork } from "@/platform/ipc";
+import type { Member, OwnWork, TaskCard } from "@/platform/ipc";
 import { boardScenes } from "../sample/scenes/board";
 import { workScenes } from "../sample/board";
-import { card as makeCard, tableForTwo } from "../sample/table";
+import { at } from "../sample/people";
+import { CANCEL, CANCEL_UNTIL, EVENT, reposOrders, splitOrders, TAKE_OFF } from "../sample/repos";
+import { card as makeCard, decision, tableForTwo } from "../sample/table";
 import { nameOf } from "../shared/names";
 import {
   askingCards,
   besideGone,
+  buildersBusy,
   columnOf,
   dropIndex,
   filterCount,
+  filterFor,
   holdsNothing,
   isFiltered,
   isNewlyDone,
@@ -18,15 +22,18 @@ import {
   matches,
   isMovable,
   moveFrom,
+  needYou,
   NO_FILTER,
   outsideCounts,
   reorder,
   reorderShown,
+  repositoryRows,
   shownLanes,
   startCard,
   syncOf,
   typeAhead,
   updatesOf,
+  waitsBehind,
   whoHas,
   isEarlier,
 } from "./model";
@@ -377,4 +384,129 @@ it("does not take a task done on the person's word for one delivered before the 
   expect(isEarlier(card)).toBe(true);
   const closed = { ...card, closed: { atMs: 1, asked: null, change: null } };
   expect(isEarlier(closed)).toBe(false);
+});
+
+describe("what waits for the person", () => {
+  const plain = (id: number, over: Partial<TaskCard> = {}) => makeCard(id, { state: "building", ...over });
+  const asks = (id: string, task: number | null) => decision(id, "Go on?", at("15:00"), { task, blocks: [] });
+
+  it("counts a task once, however many questions it has, and a question about the project", () => {
+    const cards = [plain(1), plain(2, { state: "needsYou" }), plain(3)];
+    const needs = needYou({ cards, decisions: [asks("a", 1), asks("b", 1), asks("c", null)] });
+    expect([needs.count, [...needs.cards]]).toEqual([3, [1, 2]]);
+  });
+});
+
+describe("the tasks that hold the Builders", () => {
+  const base = tableForTwo();
+  const limits = { ...base.limits, builders: 2 };
+  const building = (id: number, over: Partial<TaskCard> = {}) => makeCard(id, { state: "building", ...over });
+  const busy = (cards: TaskCard[], members = base.members.filter((m) => m.role === "lead"), paused = false) =>
+    buildersBusy({ cards, members, limits, paused });
+
+  it("are those in Building once every place is taken", () => {
+    expect(busy([building(1)])).toEqual([]);
+    expect(busy([building(1), building(2), makeCard(3)])).toEqual([1, 2]);
+  });
+
+  it("are not the ones that are held, which leave their place", () => {
+    const hold = { reason: "decision", text: "Waits for you" } as TaskCard["hold"];
+    expect(busy([building(1), building(2, { hold })])).toEqual([]);
+  });
+
+  it("are the ones the Builders are on when those stand elsewhere, and none while paused", () => {
+    const builder = base.members.find((m) => m.role === "builder")!;
+    const members = [7, 8].map((task) => ({ ...builder, name: `Builder-${task}`, state: "working" as const, task }));
+    expect(busy([makeCard(7, { state: "testing" })], members)).toEqual([7, 8]);
+    expect(busy([building(1), building(2)], members, true)).toEqual([]);
+  });
+});
+
+describe("several repositories", () => {
+  const several = reposOrders();
+  const alone = tableForTwo();
+  const cardOf = (id: number) => several.cards.find((c) => c.id === id)!;
+  const only = (...repositories: string[]) => ({ ...NO_FILTER, repositories });
+  const shown = (...repositories: string[]) =>
+    several.cards.filter((c) => matches(c, only(...repositories))).map((c) => c.id);
+
+  it("shows the cards of one, and home by its own id", () => {
+    expect(shown("payments")).toEqual([58]);
+    expect(shown("notify")).toEqual([47]);
+    expect(shown("home")).toContain(52);
+    expect(shown("home")).not.toContain(58);
+    expect(shown()).toHaveLength(several.cards.length);
+    expect(filterCount(only("payments"))).toBe(1);
+    expect(isFiltered(only("payments"))).toBe(true);
+  });
+
+  it("finds a card by the name of its repository", () => {
+    expect(matches(cardOf(58), { ...NO_FILTER, text: "payments receipts" })).toBe(true);
+    expect(matches(cardOf(52), { ...NO_FILTER, text: "payments" })).toBe(false);
+  });
+
+  it("offers those with work, counts what the team has, and keeps the one that is chosen", () => {
+    expect(repositoryRows(several, []).map((r) => [r.name, r.count])).toEqual([
+      ["orders", 8],
+      ["payments", 1],
+      ["kitchen-screen", 1],
+      ["notify", 1],
+    ]);
+    expect(repositoryRows(several, ["loyalty"]).map((r) => r.id)).toContain("loyalty");
+  });
+
+  it("hides no card for a repository that is gone, nor in a factory with home alone", () => {
+    const gone = only("payments", "gone");
+    expect(filterFor(several, gone).repositories).toEqual(["payments"]);
+    expect(filterFor(several, only("payments")).repositories).toEqual(["payments"]);
+    expect(filterFor(alone, only("payments")).repositories).toEqual([]);
+    expect(repositoryRows(alone, [])).toEqual([]);
+    // The board draws its columns again only for another filter.
+    expect(filterFor(alone, NO_FILTER)).toBe(NO_FILTER);
+  });
+
+  it("names what a planned card waits for until that is done", () => {
+    expect(waitsBehind(cardOf(47), several)).toEqual(["CRT-733"]);
+    const landed = several.cards.map((c) => (c.id === 52 ? { ...c, state: "done" as const } : c));
+    expect(waitsBehind(cardOf(47), { ...several, cards: landed })).toEqual([]);
+    expect(waitsBehind(makeCard(2, { after: [42] }), alone)).toEqual([]);
+  });
+});
+
+describe("a task with sub-tasks", () => {
+  const split = splitOrders();
+  const lane = (state: string, filter = NO_FILTER) =>
+    lanesOf(split, filter)
+      .find((l) => l.state === state)!
+      .cards.map((c) => c.id);
+  const only = (...repositories: string[]) => ({ ...NO_FILTER, repositories });
+  const cardOf = (id: number) => split.cards.find((c) => c.id === id)!;
+
+  it("has its sub-task right behind it, and Planned in the order work starts in", () => {
+    const building = lane("building");
+    expect(building.indexOf(EVENT)).toBe(building.indexOf(CANCEL) + 1);
+    const planned = lane("planned").filter((id) => [CANCEL_UNTIL, TAKE_OFF].includes(id));
+    expect(planned).toEqual([CANCEL_UNTIL, TAKE_OFF]);
+  });
+
+  it("stays while one of its sub-tasks is in the repository that is shown", () => {
+    expect(lane("building", only("shared-contracts"))).toEqual([CANCEL, EVENT]);
+    expect(lane("building", only("kitchen-screen"))).toContain(CANCEL);
+    expect(lane("building", only("payments"))).not.toContain(CANCEL);
+  });
+
+  it("is found with its sub-tasks by its name", () => {
+    expect(lane("planned", { ...NO_FILTER, text: "CRT-820" })).toEqual([CANCEL_UNTIL, TAKE_OFF]);
+  });
+
+  it("keeps no Builder busy and is with nobody", () => {
+    const { limits } = split;
+    expect(buildersBusy({ ...split, limits: { ...limits, builders: 1 }, members: [] })).not.toContain(CANCEL);
+    expect(whoHas(split, cardOf(CANCEL))).toBeNull();
+    expect(whoHas(split, cardOf(EVENT))?.role).toBe("builder");
+  });
+
+  it("says what a sub-task waits for", () => {
+    expect(waitsBehind(cardOf(CANCEL_UNTIL), split)).toEqual(["CRT-831"]);
+  });
 });

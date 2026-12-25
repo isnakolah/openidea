@@ -22,7 +22,7 @@ import { openExternalUrl } from "@/platform/openUrl";
 import { notifications } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
 import { askLeadAbout } from "../board/leadAsk";
-import { act, loadTask, setDraft, useFactory } from "../store";
+import { act, keepByProject, loadTask, onlyHere, setDraft, useFactory } from "../store";
 import { attach, boxPlace, focusBox, rewrite, sourceOf } from "../task/activityState";
 import { TAGS } from "../task/review";
 import { openTaskSubView } from "../task/taskViews";
@@ -36,6 +36,10 @@ export type CommentBox =
 
 /** The one box that is open, by task. */
 export const useCommentBox = create<{ boxes: Readonly<Record<number, CommentBox | null>> }>(() => ({ boxes: {} }));
+keepByProject(
+  () => useCommentBox.getState(),
+  (was) => useCommentBox.setState(was ?? { boxes: {} }),
+);
 
 export const setCommentBox = (task: number, box: CommentBox | null) =>
   useCommentBox.setState((s) => ({ boxes: { ...s.boxes, [task]: box } }));
@@ -51,7 +55,8 @@ const said = (title: string, undo?: () => void) =>
     level: "info",
     title,
     userInitiated: true,
-    ...(undo ? { actions: [{ label: tx("Undo"), undo: true, run: undo }] } : {}),
+    system: false,
+    ...(undo ? { actions: [{ label: tx("Undo"), undo: true, run: onlyHere(undo) }] } : {}),
   });
 
 /** A change of a comment. One that was refused may have left a reason on it, so the task is read again. */
@@ -106,7 +111,8 @@ export async function postOnPullRequest(task: number, text: string): Promise<boo
 }
 
 /**
- * Posts the person's words at once and offers to take them back. `replyTo`: the comment they answer.
+ * Posts the person's words at once and offers to take them back. `replyTo`: the comment they answer. `putBack`
+ * runs once the comment is gone again, for the words to come back where they were written.
  * The receipt's `made` is the new comment.
  */
 export async function postNow(
@@ -114,6 +120,7 @@ export async function postNow(
   source: TaskCommentSource,
   text: string,
   replyTo: string | null = null,
+  putBack?: () => void,
 ): Promise<FactoryReceipt | null> {
   const receipt = await change(task, { type: "commentPostNow", task, source, text, replyTo });
   if (!receipt) return null;
@@ -121,6 +128,7 @@ export async function postNow(
   const jira = source === "jira";
   const undo = async () => {
     if (!made || !(await change(task, { type: "commentDelete", task, comment: made, reply: null }))) return;
+    putBack?.();
     said(jira ? tx("Deleted in Jira.") : tx("Deleted on the pull request."));
   };
   said(

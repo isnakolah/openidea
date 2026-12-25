@@ -21,19 +21,19 @@ import { DESIGN_KIND } from "../design/kind";
 import { MANAGE_TAB } from "../manage/state";
 import { useSetup } from "../setup/store";
 import { worded } from "../shared/hostWords";
-import { taskName, taskTitle, withNames } from "../shared/names";
+import { plainNames, taskName, taskTitle } from "../shared/names";
 import { loadTask, useFactory } from "../store";
 import { TASK_KIND, type TaskTab } from "../task/places";
 import { LeadCompose } from "./Compose";
 import { planning } from "./planning";
 import { askOfRow, isLeadRow, LEAD_ROW, planningRow, rowsOf, taskOfRow, taskRow } from "./rows";
-import { ALL_LIVE, leadViews, taskViews, type TaskFacts } from "./views";
+import { leadViews, taskViews, type TaskFacts } from "./views";
 import { startHolding } from "./held";
 import { useWorktreeBanner, WorktreeBar } from "./WorktreeBar";
 
 export const TEAM_TAB = "factory.team";
 
-const LEAD_PAGES = new Set([BOARD, PLAN, ALL_LIVE, DESIGN_KIND]);
+const LEAD_PAGES = new Set([BOARD, PLAN, DESIGN_KIND]);
 /** Pages about the factory itself, opened from More. */
 const OTHER_PAGES = new Set([MANAGE_TAB, TEAM_TAB, "factory.setup", "factory.runner"]);
 
@@ -92,7 +92,7 @@ function onPick(key: string): void {
     notifications().notify({
       level: "error",
       title: tx`Can't open ${taskName(task)}`,
-      body: withNames(worded(error instanceof Error ? error.message : String(error))),
+      body: plainNames(worded(error instanceof Error ? error.message : String(error))),
     }),
   );
 }

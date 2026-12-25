@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Decision, FactoryAction, FactoryReceipt, FactorySnapshot, Standup, StandupRange } from "@/platform/ipc";
 import * as actions from "@/platform/actions";
@@ -6,9 +7,10 @@ import { setLocale } from "@/platform/i18n";
 import { standupScenes } from "../sample/scenes/standup";
 import { applyStandup, dayBefore, openOn48, standup, standupOf } from "../sample/standup";
 import { setNow } from "../shared/format";
+import { notifications } from "@/workbench/contributions";
 import { useFactory } from "../store";
 import { StandupView } from "./Standup";
-import { chipsOf, copyStandup, standupText, useStandup } from "./standupView";
+import { chipsOf, copyStandup, markOf, rangeText, standupText, useStandup, whereText } from "./standupView";
 
 const copyText = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@/ui", async (original) => ({ ...(await original<object>()), copyText }));
@@ -57,6 +59,14 @@ const section = (name: string) => within(screen.getByRole("region", { name }));
 const box = () => screen.getByRole("textbox", { name: "Ask about the standup, or say what to change" });
 const type = (text: string) => fireEvent.change(box(), { target: { value: text } });
 const send = () => press("Send");
+/** The answer arrives: the question goes, and with the new reading the task moves again. */
+const answer52 = () =>
+  act(async () => {
+    standups = applyStandup(standups, { type: "decide", decision: "d52" } as FactoryAction);
+    const decisions = factory.decisions.filter((d) => d.id !== "d52");
+    factory = { ...factory, revision: factory.revision + 1, decisions };
+    useFactory.setState({ factory });
+  });
 const SENTENCE_48 = "Pages fit small phones: nothing scrolls sideways, buttons are big enough to tap";
 
 describe("the page", () => {
@@ -71,8 +81,8 @@ describe("the page", () => {
       .map((r) => [r.getAttribute("aria-label"), r.querySelectorAll("li").length]);
     expect(counts).toEqual([
       ["Done", 2],
-      ["Moving", 4],
-      ["Held up", 3],
+      ["Moving", 3],
+      ["Held up", 4],
       ["Next", 2],
     ]);
   });
@@ -87,7 +97,7 @@ describe("the page", () => {
     expect(item(48).getByText("8761, 2 comments open")).toBeInTheDocument();
     expect(item(45).getByText("worktree CRT-741, no pull request yet")).toBeInTheDocument();
     expect(item(50).getByText("stopped in worktree task-50")).toBeInTheDocument();
-    expect(item(44).getByText("Sent back once")).toBeInTheDocument();
+    expect(item(44).getByText("Testing, sent back once")).toBeInTheDocument();
     expect(item(44).getByText("1 of 4 checks failed")).toBeInTheDocument();
     expect(item(47).getByText("After CRT-733")).toBeInTheDocument();
     expect(item(45).getByText("Ask Noor Bakr")).toBeInTheDocument();
@@ -116,8 +126,8 @@ describe("the page", () => {
   it("has the question in place of where the task is, until it is answered", async () => {
     await show();
     expect(item(52).getByRole("button", { name: "Add opensAt to the refusal?" })).toBeInTheDocument();
-    const decisions = factory.decisions.filter((d) => d.id !== "d52");
-    act(() => useFactory.setState({ factory: { ...factory, decisions } }));
+    await answer52();
+    await waitFor(() => expect(section("Moving").getByText("CRT-733")).toBeInTheDocument());
     expect(item(52).queryByRole("button", { name: "Add opensAt to the refusal?" })).toBeNull();
     expect(item(52).getByText("In review")).toBeInTheDocument();
   });
@@ -151,7 +161,135 @@ describe("the page", () => {
     useFactory.setState({ factory });
     await show();
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByRole("button", { name: "Write It Again" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Write the Standup Again" })).toBeDisabled();
+    // Nothing newer than the last reading can be told.
+    act(() => setNow(standup().atMs + 3_600_000));
+    act(() => useFactory.setState({ factory: { ...factory } }));
+    expect(screen.getByText("up to 15:06")).toBeInTheDocument();
+  });
+
+  it("says up to when it reaches, beside the button that has it written again", async () => {
+    await show();
+    const until = screen.getByText("up to 15:06");
+    const again = within(until).getByRole("button", { name: "Write the Standup Again" });
+    expect(again).toHaveAttribute("data-tooltip", expect.stringContaining("from the record as it is now"));
+    await press("Write the Standup Again");
+    expect(sent()).toEqual([{ type: "standupRefresh", range: "lastWorkday" }]);
+    expect(await screen.findByText("Written by the Lead, 15:06")).toBeInTheDocument();
+    // Time goes on, and with no change on the board it is still true.
+    vi.useFakeTimers();
+    try {
+      cleanup();
+      render(<StandupView />);
+      act(() => {
+        setNow(standup().atMs + 7 * 3_600_000);
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(screen.getByText("up to 16:12")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the focus on that button while the Lead writes, and asks once", async () => {
+    standups = [standup({ writing: true })];
+    await show();
+    const again = screen.getByRole("button", { name: "Write the Standup Again" });
+    again.focus();
+    expect(again).toHaveFocus();
+    await press("Write the Standup Again");
+    expect(sent()).toEqual([]);
+  });
+
+  it("uses the names and marks of the cards and columns", async () => {
+    await show();
+    const mark = (task: number) =>
+      document.querySelector(`[data-task="${task}"] [data-status]`)!.getAttribute("data-status");
+    expect(item(45).getByText("Testing")).toBeInTheDocument();
+    expect(item(49).getByText("Building")).toBeInTheDocument();
+    expect(item(48).getByText("In review, changes asked")).toBeInTheDocument();
+    expect([45, 49, 48, 52, 44, 46, 53].map(mark)).toEqual([
+      "testing",
+      "progress",
+      "review",
+      "needsYou",
+      "failed",
+      "done",
+      "todo",
+    ]);
+    const of = standup().sections[1]!.items.find((i) => i.task === 49)!;
+    expect([whereText({ ...of, place: "stopped" }), markOf({ ...of, place: "stopped" })]).toEqual(["Stuck", "stuck"]);
+    expect(whereText({ ...of, place: "question" })).toBe("Needs you");
+    // The Builder is at it again: its card stands under Building.
+    expect(whereText({ ...of, place: "changesAsked" })).toBe("Building, changes asked");
+    expect(whereText({ ...of, place: "sentBack", returns: 2 })).toBe("Building, sent back 2 times");
+  });
+
+  it("counts what waits for the person as the board does", async () => {
+    await show();
+    const waiting = factory.decisions.filter((d) => d.task !== null && d.state === "waiting").map((d) => d.task);
+    const held = standup().sections.find((s) => s.id === "held")!;
+    expect(held.items.filter((i) => i.place === "question").map((i) => i.task)).toEqual(
+      expect.arrayContaining([50, 43, 52]),
+    );
+    expect(waiting).toEqual(expect.arrayContaining([50, 43, 52]));
+    expect(screen.getByText(/three of those wait for you/)).toBeInTheDocument();
+  });
+
+  it("has icons with tooltips for copying it and for removing an answer", async () => {
+    standups = [standup({ notes: [openOn48] })];
+    await show();
+    const remove = item(48).getByRole("button", { name: "Remove" });
+    const copy = screen.getByRole("button", { name: "Copy the Standup as Text" });
+    for (const button of [remove, copy]) {
+      expect(button).toHaveTextContent("");
+      expect(button).toHaveAttribute("data-tooltip", button.getAttribute("aria-label"));
+    }
+    await press("Copy the Standup as Text");
+    await waitFor(() => expect(copyText).toHaveBeenCalledTimes(1));
+  });
+
+  it("takes a long branch name's middle and has the whole name in a tooltip, in the row and in the box", async () => {
+    const scene = standupScenes.StandupLongName!();
+    factory = scene.factory!;
+    standups = scene.standups!;
+    useFactory.setState({ factory });
+    await show();
+    const branch = factory.cards.find((c) => c.id === 49)!.own!.branch!;
+    const name = item(49).getByRole("button", { name: branch });
+    expect(name).toHaveAttribute("data-tooltip", `${branch}\nOpen the task`);
+    expect([...name.querySelectorAll("span > span")].map((s) => s.textContent)).toEqual([
+      branch.slice(0, -12),
+      branch.slice(-12),
+    ]);
+    expect(item(46).getByRole("button", { name: "#46" })).toHaveAttribute("data-tooltip", "Open the task");
+    await press(`Ask About ${branch}`, item(49));
+    const chip = document.querySelector("[data-context]")!;
+    // The chip never cuts a name; this one stands as its title, which gives way in its middle.
+    expect(chip.querySelector("b")).toBeNull();
+    expect(chip).toHaveTextContent(branch);
+    expect(chip.querySelector("[data-tooltip]")).toHaveAttribute("data-tooltip", `${branch}\nWaiting list`);
+  });
+
+  it("does not cut what a task does", () => {
+    const css = readFileSync("src/features/factory/board/standup.module.css", "utf8");
+    const title = /^\.title \{([^}]*)\}/m.exec(css)![1]!;
+    expect(title).toContain("white-space: normal");
+    expect(title).not.toContain("ellipsis");
+  });
+
+  it("names the days of an earlier standup as they are seen today", async () => {
+    await show();
+    await act(async () => useStandup.setState({ day: "2026-12-21" }));
+    expect(await screen.findByRole("button", { name: "Since Friday, 09:15" })).toBeInTheDocument();
+    expect(screen.getByText("up to 09:14")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Write the Standup Again" })).toBeNull();
+    const { sinceMs } = standup();
+    expect(rangeText({ today: false, range: "today", sinceMs })).toBe("That day");
+    expect(rangeText({ today: false, range: "lastWorkday", sinceMs })).toBe("Since yesterday, 09:15");
+    expect(rangeText({ today: false, range: "monday", sinceMs: sinceMs - 9 * 86_400_000 })).toBe("Since 12 Dec, 09:15");
+    const released = { ...standup().sections[0]!.items[0]!, placeMs: sinceMs };
+    expect(whereText(released)).toBe("Released yesterday, Version 7");
   });
 });
 
@@ -204,8 +342,8 @@ describe("the focus", () => {
   it("goes from an answered question to its task", async () => {
     await show();
     item(52).getByRole("button", { name: "Add opensAt to the refusal?" }).focus();
-    const decisions = factory.decisions.filter((d) => d.id !== "d52");
-    act(() => useFactory.setState({ factory: { ...factory, decisions } }));
+    await answer52();
+    await waitFor(() => expect(section("Moving").getByText("CRT-733")).toBeInTheDocument());
     await waitFor(() => expect(sentence(52, /^Orders placed after closing/)).toHaveFocus());
   });
 
@@ -264,7 +402,13 @@ describe("asking", () => {
     expect(screen.getByText("Is CRT-733 late?")).toBeInTheDocument();
     await press("Ask About CRT-733", item(52));
     expect(document.querySelector("[data-context]")).toHaveTextContent("CRT-733 Refuse orders after closing");
-    expect(screen.getByRole("button", { name: "About CRT-733" })).toBeInTheDocument();
+    // Once in the box: the button for what the question is about is for the whole and its sections.
+    expect(
+      box()
+        .closest("form")!
+        .textContent!.match(/CRT-733/g),
+    ).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /^About / })).toBeNull();
   });
 
   it("says the key once where the title has it too, and drops the task with Backspace in an empty box", async () => {
@@ -280,6 +424,36 @@ describe("asking", () => {
     type("");
     fireEvent.keyDown(box(), { key: "Backspace" });
     expect(chip()).toBeNull();
+  });
+
+  it("has one sign that it was asked: the line where the answer comes, brought into view", async () => {
+    const notify = vi.spyOn(notifications(), "notify");
+    const into = vi.fn(function (this: Element) {
+      return this;
+    });
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(into as never);
+    const pending = { message: "m1", task: 48, section: null, question: "Is it late?", atMs: 0, blocked: null };
+    host.act.mockImplementation(async (): Promise<FactoryReceipt> => {
+      standups = [standup({ pending: [pending] })];
+      factory = { ...factory, revision: factory.revision + 1 };
+      return { revision: factory.revision, task: null, message: "m1", made: null, next: null, repeated: false };
+    });
+    await show();
+    await press(SENTENCE_48, item(48));
+    type("Is it late?");
+    await send();
+    const line = await item(48).findByText("The Lead is looking it up…");
+    await waitFor(() => expect(into).toHaveBeenCalledTimes(1));
+    expect((into.mock.results[0]!.value as Element).contains(line)).toBe(true);
+    expect(notify).not.toHaveBeenCalled();
+    expect(useStandup.getState().awaited).toBe(false);
+  });
+
+  it("does not scroll to what stood there before", async () => {
+    const into = vi.spyOn(Element.prototype, "scrollIntoView");
+    standups = [standup({ notes: [openOn48] })];
+    await show();
+    expect(into).not.toHaveBeenCalled();
   });
 
   it("sends with the key that sends, and begins a line with Shift", async () => {
@@ -310,7 +484,7 @@ describe("asking", () => {
     await press(SENTENCE_48, item(48));
     expect(sentence()).toHaveAttribute("aria-pressed", "true");
     expect(context()).toHaveTextContent("#48 Narrow-screen fixes");
-    expect(screen.getByRole("button", { name: "About #48" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^About / })).toBeNull();
     expect(box()).toHaveAttribute("placeholder", "Ask about it, or say what to change");
     await waitFor(() => expect(box()).toHaveFocus());
 
@@ -427,11 +601,12 @@ describe("the copied text", () => {
       const from = s.sections.find((x) => x.id === id)!;
       return { ...from, total: 1, items: from.items.filter((i) => i.task === task) };
     };
-    return { ...s, summary: "One is done.", sections: [pick("done", 46), pick("moving", 52)], ...over };
+    return { ...s, summary: "One is done.", sections: [pick("done", 46), pick("held", 52)], ...over };
   };
 
   it("is plain for a chat", () => {
     expect(standupText(small(), "text", true)).toBe(`Standup, Tuesday, 22 December
+Since yesterday, 09:15 · up to 09:12
 
 One is done.
 
@@ -440,8 +615,8 @@ Done
   The checkout page was rebuilt for narrow screens: one column, and the Pay button stays in view.
   PR 8755 merged · 5 of 5 checks · 6 files, +212 −148
 
-Moving
-- CRT-733 Orders placed after closing are refused, and the guest is told why (In review)
+Held up
+- CRT-733 Orders placed after closing are refused, and the guest is told why (Waits for an answer)
   It went back once: an order placed exactly at closing time still got through. That is fixed and has its own test.
   PR 8768, waits for a reviewer · 3 of 3 checks · 3 files, +27 −2
   Ask Ida Holm: Should the refusal also say when the shop opens again? It adds a field to the API, so it needs a yes.
@@ -450,9 +625,11 @@ Moving
 
   it("is Markdown for a ticket, with what was asked and in the form that was chosen", () => {
     const note = { ...openOn48, task: 46, question: "Is `Pay` done?", text: "Yes." };
-    const form = { short: ["done" as const, "moving" as const], people: ["done" as const], wishes: [] };
+    const form = { short: ["done" as const, "held" as const], people: ["done" as const], wishes: [] };
     const text = standupText(small({ notes: [note], form }), "markdown", true);
-    expect(text).toMatch(/^## Standup, Tuesday, 22 December\n\nOne is done\.\n\n### Done {2}\n\n- #46 /);
+    expect(text).toMatch(
+      /^## Standup, Tuesday, 22 December {2}\n\nSince yesterday, 09:15 · up to 09:12\n\nOne is done\.\n\n### Done {2}\n\n- #46 /,
+    );
     expect(text).toContain("- #46 **Phone checkout takes three steps instead of five** (Released today, Version 7)");
     expect(text).toContain("\n  Builder 1, Tester 1  \n  Is \\`Pay\\` done? Yes.\n");
     expect(text).toContain("- [CRT-733](https://jira.example.org/browse/CRT-733) **Orders placed");

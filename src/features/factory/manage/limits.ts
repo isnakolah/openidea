@@ -14,6 +14,8 @@ import type {
 } from "@/platform/ipc";
 import { clock, dollars } from "../shared/format";
 import { titleBeside } from "../shared/names";
+import { repositoryId } from "../shared/repository";
+import type { RepositoryId } from "../shared/repositoryTypes";
 
 export interface LimitsDraft {
   spendUsd: string;
@@ -222,16 +224,39 @@ interface Place {
   most: number;
 }
 
-/** The team's places, counted as the factory gives them out. */
-export function placesOf({ cards, members, limits }: FactorySnapshot): Place[] {
+/** The tasks that take a place of the team now: what waits for the person or for a repair takes none. */
+export function placesTaken({ cards, members }: Pick<FactorySnapshot, "cards" | "members">): {
+  builder: number[];
+  tester: number[];
+} {
   const taken = (reason: string | undefined) =>
     reason !== "setAside" && reason !== "blocked" && reason !== "failedRestarts" && reason !== "missingRunner";
   const tested = new Set(members.filter((m) => m.role === "tester").map((m) => m.task));
-  const building = cards.filter((c) => c.state === "building" && !c.mirror && taken(c.hold?.reason));
-  const testing = cards.filter((c) => c.state === "testing" && tested.has(c.id));
+  const ids = (all: typeof cards) => all.map((c) => c.id).sort((a, b) => a - b);
+  return {
+    builder: ids(cards.filter((c) => c.state === "building" && !c.mirror && taken(c.hold?.reason))),
+    tester: ids(cards.filter((c) => c.state === "testing" && tested.has(c.id))),
+  };
+}
+
+/** Of those, the tasks in one repository: first what is built, then what is tested. */
+export function atWorkIn(factory: Pick<FactorySnapshot, "cards" | "members">, repository: RepositoryId): number[] {
+  const { builder, tester } = placesTaken(factory);
+  const here = new Set(factory.cards.filter((c) => repositoryId(c) === repository).map((c) => c.id));
+  return [...builder, ...tester].filter((id) => here.has(id));
+}
+
+/** The places of this machine, counted as the factories give them out: others open on it take some of the same limit. */
+export function placesOf({ cards, members, limits, machine }: FactorySnapshot): Place[] {
+  const { builder, tester } = placesTaken({ cards, members });
   return [
-    { id: "builders", name: "Builders", used: building.length, most: limits.builders },
-    { id: "testers", name: "Testers", used: testing.length, most: limits.testers },
+    {
+      id: "builders",
+      name: "Builders",
+      used: builder.length + (machine?.buildersElsewhere ?? 0),
+      most: limits.builders,
+    },
+    { id: "testers", name: "Testers", used: tester.length + (machine?.testersElsewhere ?? 0), most: limits.testers },
   ];
 }
 

@@ -43,6 +43,7 @@ import { gradleModuleGroups } from "./moduleGroups";
 import { FileRefactorDialogHost } from "./FileRefactorDialogs";
 import { NewPopupHost } from "./NewPopup";
 import { RefactoringPreviewHost } from "./RefactoringPreview";
+import { RepositoryRootsHost } from "./RepositoryRootsHost";
 import { ProjectHeaderActions, useProjectHeaderMenu, useProjectTitleMenu } from "./HeaderActions";
 import { FileNestingDialogHost } from "./FileNestingDialog";
 import { watchUnityTreeDecorations } from "./unityDecorations";
@@ -411,6 +412,7 @@ export function activate(): () => void {
     registerOverlay({ id: "project.fileNesting", component: FileNestingDialogHost }),
     registerOverlay({ id: "project.refactoringPreview", component: RefactoringPreviewHost }),
     registerOverlay({ id: "project.newPopup", component: NewPopupHost }),
+    registerOverlay({ id: "project.repositories", component: RepositoryRootsHost }),
     registerProjectActions(),
     registerPluginPaneActions(),
     startProjectViewPanes(),

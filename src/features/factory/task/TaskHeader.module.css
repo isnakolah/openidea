@@ -117,39 +117,22 @@
   display: none;
 }
 
-/* What goes is in the More menu, or in the details. The name, Details and More never go. */
-@container task-tab (max-width: 760px) {
-  .header > .tree {
-    display: none;
-  }
-}
 @container task-tab (max-width: 640px) {
   .header > .details {
     display: inline-flex;
   }
-  .views > :nth-child(n + 4),
-  .header > .read,
-  .header > .files {
-    display: none;
-  }
 }
-@container task-tab (max-width: 540px) {
-  .views > :nth-child(n + 3),
-  .header > .inJira {
-    display: none;
-  }
+/* What has no room (`useFold`) is in the More menu, or in the details. The name, Details and More never go. */
+.header [data-folded]:not([data-chip]),
+.views:not(:has(> :not([data-folded]))) {
+  display: none;
 }
-@container task-tab (max-width: 440px) {
-  .header > .views,
-  .header > .after {
-    display: none;
-  }
+/* The sign says enough of where it stands. */
+.header > [data-chip][data-folded] [data-status] > :last-child {
+  position: absolute;
+  width: 1px;
+  clip-path: inset(50%);
 }
-/* Beside the Lead in a small window its sign says enough of where it stands. */
-@container task-tab (max-width: 400px) {
-  .header > [data-chip] [data-status] > :last-child {
-    position: absolute;
-    width: 1px;
-    clip-path: inset(50%);
-  }
+.header[data-folded] > h1 {
+  min-width: 0;
 }

@@ -103,10 +103,6 @@ const HELD_BY: Partial<Record<HoldReason, MeterId>> = {
 const waitingAt = (usage: Usage, id: MeterId): number =>
   waitingNow(usage).filter((s) => s.state !== "unmeasured" && HELD_BY[s.reason] === id).length;
 
-/** The starts that wait for something no row of the table can say. */
-export const waitingElsewhere = (usage: Usage) =>
-  waitingNow(usage).filter((s) => s.state === "unmeasured" || !HELD_BY[s.reason]);
-
 const isReached = (usage: Usage, id: MeterId) => shareOf(usage[id].used, usage[id].limit) >= 100;
 
 function amount(id: MeterId, n: number): string {

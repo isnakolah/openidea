@@ -10,16 +10,20 @@ import type {
   TaskDetail,
   TicketWork,
 } from "@/platform/ipc";
+import * as model from "../board/model";
 import * as contributions from "@/workbench/contributions";
 import { lateOrders, lateOrdersFailed, pullRequest } from "../sample/activity";
-import { at } from "../sample/people";
+import { at, member } from "../sample/people";
+import { CANCEL, EVENT, splitOrders, splitTasks } from "../sample/repos";
+import { reposTaskScenes } from "../sample/scenes/reposTask";
 import { card, decision, tableForTwo } from "../sample/table";
 import { checksOf, detailOf } from "../sample/task-parts";
 import { ticketScenes } from "../sample/ticket";
+import { sheetOf } from "../sample/sheet";
 import { setNow } from "../shared/format";
 import { cardOfTicket } from "../shared/ticketSummary";
 import { useFactory } from "../store";
-import { useActivity } from "./activityState";
+import { activityOf, boxMounted, useActivity } from "./activityState";
 import { Details } from "./Details";
 import { forgetTickets } from "./jira";
 import { forgetJiraHistory } from "./jiraHistory";
@@ -115,6 +119,14 @@ describe("where the work of a task is", () => {
     expect(Object.keys(rows())).toEqual(EVERY_ROW);
   });
 
+  it("is with the Committer while the files are sorted", async () => {
+    const detail = { ...lateOrdersFailed(), sheet: sheetOf("work") };
+    const members = [member("committer", null, { task: detail.card.id, state: "working" })];
+    await showTask(detail, { members });
+    expect(screen.queryByText("Nobody yet")).toBeNull();
+    expect(screen.getAllByText(/Committer/).length).toBeGreaterThan(0);
+  });
+
   it("says what failed", async () => {
     await showTask(lateOrdersFailed());
     expect(rows()).toMatchObject({
@@ -125,6 +137,22 @@ describe("where the work of a task is", () => {
       pullRequest: "none: Pull requestNot open yet",
     });
     expect(Object.keys(rows())).toEqual(EVERY_ROW);
+  });
+
+  it("counts the files that are sorted, then those in the commits, and leads to them with one link", async () => {
+    const opened = vi.spyOn(views, "openTaskSubView").mockResolvedValue(undefined);
+    await showTask({ ...lateOrdersFailed(), sheet: sheetOf("work") });
+    expect(rows().changes).toMatch(/^now: Changes8 files, /);
+    expect(rows().commits).toBe("now: CommitsSorting 8 files");
+    cleanup();
+    await showTask({ ...lateOrdersFailed(), sheet: sheetOf("left") });
+    expect(rows()).toMatchObject({
+      changes: "ok: Changes3 files, +27 −2",
+      commits: "ok: Commits2 commits, 5 left out",
+    });
+    expect(row("commits").getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(row("commits").getByRole("button", { name: "2 commits, 5 left out" }));
+    expect(opened).toHaveBeenCalledWith(52, "changes", undefined);
   });
 
   it("says who is waited for once the pull request is open", async () => {
@@ -247,6 +275,7 @@ describe("a ticket nobody on the team has", () => {
     const page: PageOf = { kind: "ticket", key: KEY, card: cardOfTicket(scene.factory!, KEY), dossier };
     await show(page, scene.factory!);
   };
+  const card58 = () => cardOfTicket(ticketScenes.TicketFollow!().factory!, KEY)!;
   const off = (what: string) => row(what).getByRole("button", { name: /^Take the .* off CRT-806$/ });
   const kinds = () => [...work().querySelectorAll<HTMLElement>("[data-work]")].map((r) => r.dataset.work);
 
@@ -367,6 +396,34 @@ describe("a ticket nobody on the team has", () => {
     await waitFor(() => expect(move).toHaveBeenCalledWith(KEY, "12"));
   });
 
+  it("leads to the box for a comment in Jira", async () => {
+    const name = `Comment on ${KEY} in Jira, as you`;
+    const comment = () => within(screen.getByRole("region", { name: "In Jira" })).getByRole("button", { name });
+    await showTicket();
+    const place = card58().id;
+    const gone = boxMounted(place);
+    fireEvent.click(comment());
+    expect(activityOf(place).to).toBe("jira");
+    expect(useActivity.getState().focus?.task).toBe(place);
+    gone();
+    cleanup();
+    // Over the page the details go first, so that the box is in sight.
+    const scene = ticketScenes.TicketFollow!();
+    const page: PageOf = { kind: "ticket", key: KEY, card: cardOfTicket(scene.factory!, KEY), dossier: null };
+    const onClose = await show(page, scene.factory!, true);
+    fireEvent.click(comment());
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("has no way to a comment where the factory only shows its record", async () => {
+    const scene = ticketScenes.TicketFollow!();
+    const page: PageOf = { kind: "ticket", key: KEY, card: cardOfTicket(scene.factory!, KEY), dossier: null };
+    vi.spyOn(model, "isFixed").mockReturnValue(true);
+    await show(page, scene.factory!);
+    expect(screen.getByRole("region", { name: "In Jira" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Comment on/ })).toBeNull();
+  });
+
   it("does not offer a move while Jira can't be read", async () => {
     await showTicket({ offline: "Jira does not answer" });
     expect(screen.queryByRole("button", { name: /^Status:/ })).toBeNull();
@@ -415,6 +472,15 @@ describe("the history", () => {
     expect(useActivity.getState().tasks[60]).toMatchObject({ tab: "history" });
   });
 
+  it("says one past day once, and the time in each line", async () => {
+    const day = (minute: number) => ({ ...event(minute), at: new Date(at(`13:0${minute}`, -1)).toISOString() });
+    host.ticketHistory.mockResolvedValue([1, 2].map(day));
+    await showTask(detail());
+    const all = await within(history()).findAllByRole("listitem");
+    expect(within(history()).getByRole("heading")).toHaveTextContent("Historyyesterday");
+    expect(all.map((l) => l.querySelector("time")!.textContent)).toEqual(["13:02", "13:01"]);
+  });
+
   it("offers no more than there is, and nothing at all when nothing happened", async () => {
     host.ticketHistory.mockResolvedValue([1, 2].map(event));
     await showTask(detail());
@@ -445,4 +511,50 @@ it("over the page takes the keyboard, and Escape closes it", async () => {
   const beside = await show(page, board([detail.card]));
   fireEvent.keyDown(screen.getByRole("complementary", { name: "Details" }), { key: "Escape" });
   expect(beside).not.toHaveBeenCalled();
+});
+
+describe("the repository of a task", () => {
+  const several = () => reposTaskScenes.ReposNew!();
+
+  it("comes first and can be chosen until somebody began", async () => {
+    const { factory, tasks } = several();
+    await show({ kind: "task", detail: tasks![58]! }, factory!);
+    expect(Object.keys(rows())).toEqual(["repository", ...EVERY_ROW]);
+    expect(row("repository").getByRole("button", { name: "Repository: payments" })).toHaveAttribute(
+      "aria-haspopup",
+      "menu",
+    );
+  });
+
+  it("only says where it is once somebody has it", async () => {
+    const { factory, tasks } = several();
+    const detail = tasks![58]!;
+    const begun = {
+      ...detail,
+      card: { ...detail.card, state: "building" as const, people: ["Builder-1"], hold: null },
+    };
+    await show({ kind: "task", detail: begun }, factory!);
+    expect(rows().repository).toBe("ok: Repositorypayments");
+    expect(row("repository").queryByRole("button")).toBeNull();
+  });
+});
+
+describe("a task with sub-tasks", () => {
+  const page = (task: number) => ({ kind: "task" as const, detail: splitTasks()[task]! });
+
+  it("has no branch, checks or pull request of its own", async () => {
+    await show(page(CANCEL), splitOrders());
+    expect(work()).toHaveTextContent("In its 3 sub-tasks, one repository each.");
+    expect(work().querySelectorAll("[data-work]")).toHaveLength(0);
+    expect(screen.getByText("In its sub-tasks")).toBeInTheDocument();
+    expect(screen.queryByText("Sub-task of")).toBeNull();
+  });
+
+  it("is named first on the page of a sub-task, and opens from there", async () => {
+    await show(page(EVENT), splitOrders());
+    expect(screen.getByText("Sub-task of")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /CRT-820/ }));
+    expect(actions.executeAction).toHaveBeenCalledWith("factory.task.open", expect.objectContaining({ task: CANCEL }));
+    expect(work().querySelectorAll("[data-work]").length).toBeGreaterThan(0);
+  });
 });

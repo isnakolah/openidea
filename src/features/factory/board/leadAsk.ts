@@ -13,6 +13,6 @@ interface Quoted {
  * message carries `text` and the task it belongs to.
  */
 export function askLeadAbout({ label, text, task = null, what }: Quoted): void {
-  useBox.setState({ quote: { label, text, task }, asked: what ?? null });
+  useBox.setState({ quote: { label, text, task }, asked: what ?? null, of: null });
   openBox();
 }

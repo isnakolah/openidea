@@ -43,6 +43,7 @@ impl Work {
             required: None,
             build: None,
             build_url: None,
+            repository: None,
         });
         state.tasks.insert(1, task);
         Self { state, now: 1e12, effects: vec![], made: None }

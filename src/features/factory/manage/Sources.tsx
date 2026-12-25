@@ -132,6 +132,7 @@ function Row({ source, factory, brought, asked, busy, open, onToggle, onRead }: 
                 icon="refresh"
                 size="small"
                 title={tx`Read ${title} Now`}
+                data-tooltip-focus=""
                 aria-disabled={busy || reading || undefined}
                 onClick={(e) => !busy && !reading && void keepFocus(e.currentTarget, onRead)}
               />

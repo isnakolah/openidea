@@ -396,6 +396,22 @@ describe("what the person does with a comment of a task", () => {
     gone();
   });
 
+  it("keeps a change of the person's own comment until it is saved", async () => {
+    const own = { ...fromIda, author: "You", own: true, text: "At 22:00 sharp." };
+    open(own);
+    const edit = () => act(() => setCommentBox(52, { comment: own.id, mode: "edit", reply: null }));
+    edit();
+    expect(field("You")).toHaveValue("At 22:00 sharp.");
+    fireEvent.change(field("You"), { target: { value: "At 22:00, and" } });
+    fireEvent.keyDown(field("You"), { key: "Escape" });
+    expect(within(row("You")).queryByRole("textbox")).toBeNull();
+    edit();
+    expect(field("You")).toHaveValue("At 22:00, and");
+    await write("You", "At 22:00, and not later.");
+    expect(sent()).toContainEqual(expect.objectContaining({ type: "commentEdit", text: "At 22:00, and not later." }));
+    expect(useFactory.getState().drafts).toEqual({});
+  });
+
   it("discards a drafted reply, and Undo brings its words back", async () => {
     open({ ...fromIda, ...draftForIda });
     await choose("Discard", "Ida Holm", "More for This Reply");

@@ -1219,6 +1219,7 @@ fn default_delegation(goal: &str, branch: &str, p: &ProjectFacts) -> Delegation 
         commit: CommitRules::default(),
         // Nothing of the factory is in the project's history yet, and it stays so.
         own_files: OwnFiles::KeptOut,
+        knowledge_files: OwnFiles::KeptOut,
     }
 }
 

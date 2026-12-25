@@ -2,7 +2,10 @@
 import clsx from "clsx";
 import { memo, useId, useState } from "react";
 import { Fold, Icon, tooltipAttrs } from "@/ui";
+import { isFollowable } from "../follow/rows";
+import { FollowButton } from "../shared/FollowButton";
 import { clock } from "../shared/format";
+import { useFactory } from "../store";
 import styles from "./Activity.module.css";
 import type { HistoryKind, HistoryLine, HistoryPart } from "./historyLines";
 import { HistoryWords, Marked } from "./HistoryWords";
@@ -31,6 +34,7 @@ function Parts({ parts }: { parts: readonly HistoryPart[] }) {
               <Marked text={p.text} />
             </span>
           )}
+          {p.who && <span className={styles.by}>{p.who}</span>}
           <time>{clock(p.atMs)}</time>
         </li>
       ))}
@@ -38,7 +42,34 @@ function Parts({ parts }: { parts: readonly HistoryPart[] }) {
   );
 }
 
-export const HistoryRow = memo(function HistoryRow({ line }: { line: HistoryLine }) {
+/** Where the task changed hands: it went on, or it was sent back. */
+const isHandOver = ({ id, kind }: HistoryLine) => kind === "status" || id.startsWith("back:");
+
+/** The work as it was when the task changed hands. */
+function FollowThen({ task, line }: { task: number; line: HistoryLine }) {
+  const followable = useFactory(({ factory }) => {
+    const card = factory?.cards.find((c) => c.id === task);
+    return !!factory && !!card && isFollowable(factory, card);
+  });
+  if (!followable) return null;
+  return (
+    <FollowButton
+      to={{ task, atMs: line.atMs }}
+      called={line.text.replaceAll(/[*`]/g, "")}
+      iconSize={14}
+      className={clsx(styles.again, styles.then)}
+    />
+  );
+}
+
+export const HistoryRow = memo(function HistoryRow({
+  line,
+  task,
+}: {
+  line: HistoryLine;
+  /** The team's task it is about; a ticket of its own has none. */
+  task?: number | undefined;
+}) {
   const [unfolded, setUnfolded] = useState(false);
   const parts = useId();
   const words = <HistoryWords line={line} />;
@@ -72,6 +103,7 @@ export const HistoryRow = memo(function HistoryRow({ line }: { line: HistoryLine
           {words}
         </span>
       )}
+      {task !== undefined && isHandOver(line) && <FollowThen task={task} line={line} />}
       {line.who && <span className={styles.by}>{line.who}</span>}
       <time>{clock(line.atMs)}</time>
     </div>

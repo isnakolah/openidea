@@ -25,7 +25,7 @@ const told = (work: TicketWork[] = [], known: TicketWorkHistory | null = history
 
 it("tells what was done for a ticket long ago: commits, the pull request, its reviews and its merge", () => {
   expect(told()).toEqual([
-    ["Ida Holm", "Pull request 8812 Opened"],
+    ["Ida Holm", "Pull request 8812 Opened as a draft"],
     ["Ida Holm, You", "**4 commits** on `feature/CRT-806-refund-report`"],
     ["", "Pull request 8655 Merged into `main`"],
     ["Noor Bakr", "Pull request 8655 Approved"],
@@ -50,7 +50,10 @@ it("tells a pull request of GitHub with who merged it, and closed where it was g
 it("opens each commit of a day", () => {
   const run = vi.spyOn(actions, "executeAction").mockResolvedValue(true);
   const day = workLines(null, [], history).find((l) => l.parts)!;
-  expect(day.parts!.map((p) => p.detail)).toEqual(["Ida Holm", "Ida Holm", "Ida Holm", "You"]);
+  expect(day.parts!.map((p) => p.who)).toEqual(["Ida Holm", "Ida Holm", "Ida Holm", "You"]);
+  // Each is found by their own name, and where there is little room the branch is left out.
+  expect(day.by).toEqual(["Ida Holm", "You"]);
+  expect(day.brief).toBe("**4 commits**");
   day.parts![1]!.open!();
   expect(run).toHaveBeenCalledWith("vcs.showCommit", "51ab90f2");
 });

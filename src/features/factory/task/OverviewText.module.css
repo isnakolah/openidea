@@ -209,5 +209,37 @@
 
 .step {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   margin-top: 8px;
+}
+/* Where the team is to do it, beside handing it over. */
+.where {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 220px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+}
+.where > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.where:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.where:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }

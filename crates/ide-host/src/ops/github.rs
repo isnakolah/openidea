@@ -69,6 +69,7 @@ pub async fn gh_pr_checkout(
     on_output: Channel<String>,
 ) -> IdeResult<()> {
     let root = root(host, window, repo)?;
+    host.check_start(window, crate::places::Start::at(&root)).await?;
     let cancel = host.begin_request(request);
     let dir = root.clone();
     let result = blocking(move || {
@@ -105,6 +106,7 @@ pub async fn gh_pr_prepare_diff(
     on_output: Channel<String>,
 ) -> IdeResult<PrDiffRevisions> {
     let root = root(host, window, repo)?;
+    host.check_start(window, crate::places::Start::at(&root)).await?;
     let git = host.project(window)?.git_executable();
     let cancel = host.begin_request(request);
     let result = blocking(move || {

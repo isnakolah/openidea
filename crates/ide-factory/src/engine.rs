@@ -6,6 +6,7 @@
 //! functions over a [`Change`]; storing and undoing on error is the caller's.
 
 mod access;
+pub mod brief;
 pub mod comments;
 pub mod commits;
 mod decide;
@@ -14,11 +15,15 @@ mod handed;
 mod heal;
 pub mod learn;
 pub mod mirror;
+pub mod moved;
+pub mod network;
 pub mod on_word;
 mod orders;
 mod outside;
 pub mod overview;
+pub mod parts;
 mod plan;
+pub mod repositories;
 mod review;
 pub mod reviewing;
 pub mod rules;
@@ -47,15 +52,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) use access::THIS_TASK;
 pub use access::use_access;
-pub use review::{seen as review_seen, text as pull_request_text};
+pub use review::{by_pull_request, may_go_out, seen as review_seen, text as pull_request_text};
 pub(crate) use start::{activated, adopt, begin, edited_by_hand, say_once};
 pub use talk::{hold_back, is_persons, lead_failed};
 pub use team::{
     allowed_setup, held, is_refused, members_of, model_refused, models_allowed, no_model, refused_in, waits_for_model,
 };
 pub use work::manual_edit;
-pub(crate) use work::{ASKED, faultless};
-pub use work::{claim_version, comes_again};
+pub(crate) use work::{ASKED, faultless, room_for};
+pub use work::{ask_which_branch, checked_out, claim_version, comes_again};
 
 const MINUTE: f64 = 60_000.0;
 /// A member that shows no sign of life for this long lost its task. Any act of the member, a
@@ -144,6 +149,43 @@ pub struct Book {
     pub handed: BTreeMap<u32, handed::HandedOver>,
     /// Models this account was refused, until the person changes the team or looks again.
     pub refused_models: Vec<team::RefusedModel>,
+    /// The tasks that waited in a repository when the person stopped the work there: they don't ask again.
+    pub stopped_in: BTreeMap<RepositoryId, BTreeSet<u32>>,
+    /// Whether finished work can land in a repository, once somebody has looked.
+    pub landing: BTreeMap<RepositoryId, RepositoryLanding>,
+    /// What the host does now in those that are being prepared.
+    pub preparing: BTreeMap<RepositoryId, PrepareStep>,
+    /// Tasks for which the person ruled a repository out and nobody has chosen another.
+    pub unplaced: BTreeSet<u32>,
+    /// Those of them whose checks were still open when a repository was chosen.
+    pub open_checks: BTreeSet<u32>,
+    /// The tasks that waited there when the person agreed to a repository that is being prepared.
+    pub prepared_for: BTreeMap<RepositoryId, BTreeSet<u32>>,
+    /// Counts above the machine's number that were lowered since: only taking that back brings one again.
+    pub lowered: BTreeMap<RepositoryId, repositories::Lowered>,
+    /// How often in a row the Architect was asked for the brief of a task and gave none ([`brief`]).
+    pub no_brief: BTreeMap<u32, u32>,
+    /// The sub-task the host made in Jira for a part, by its key: nothing else is ever deleted there.
+    pub sub_tasks: BTreeMap<u32, String>,
+    /// Parts for which a sub-task was asked of Jira and nobody knows yet what became of it.
+    pub sub_task_tries: BTreeMap<u32, SubTaskTry>,
+    /// What is known about the repositories, and the readings ([`network`]).
+    pub network: network::Kept,
+}
+
+/// What was sent to Jira for a part, noted before it was sent. A sub-task says nothing of us, so one whose
+/// answer was lost is found by this alone.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SubTaskTry {
+    /// `CRT-820`.
+    pub parent: String,
+    pub summary: String,
+    /// Wiki markup. Another try sends the same.
+    pub description: String,
+    pub at_ms: f64,
+    /// The sub-tasks the parent had right before.
+    pub known: BTreeSet<String>,
 }
 
 /// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
@@ -207,6 +249,13 @@ pub enum Undo {
     /// A skill Health turned off.
     SkillOff {
         skill: String,
+    },
+    /// The repository the Lead chose for a task. `ruled_out`: before that the task was in none.
+    Placed {
+        task: u32,
+        before: Option<RepositoryId>,
+        after: Option<RepositoryId>,
+        ruled_out: bool,
     },
     /// Only the Lead can put it back: it is asked to.
     Ask,
@@ -295,6 +344,22 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::StandupForget { wish } => standup::forget(c, &wish),
         A::StandupRemoveNote { note } => standup::remove_note(c, &note),
 
+        A::ReadRepositories { ids, anew } => network::read(c, ids, anew),
+        A::StopReading => network::stop(c),
+        A::GoOnReading => network::go_on(c),
+        A::CorrectRepository { repository, what, owner } => network::correct(c, &repository, what, owner),
+        A::CorrectConnection { connection, answer } => network::correct_link(c, &connection, answer),
+        A::LeaveOut { repository } => network::leave_out(c, &repository),
+        A::TakeIn { repository } => network::take_in(c, &repository),
+        A::AddKnowledge { repository, text } => network::add_knowledge(c, &repository, &text),
+        A::TakeOutKnowledge { repository, line } => network::take_out_knowledge(c, &repository, &line),
+        A::KnowledgeSeen { change } => {
+            network::seen(c, change.as_deref());
+            Ok(())
+        }
+        A::UndoKnowledge { change, keep } => network::undo(c, &change, keep),
+        A::NoticeAnswered { notice } => network::answered(c, notice),
+
         A::Post { task, text, reply_to, proof, pin } => talk::post(c, task, &text, reply_to, proof, pin),
         A::AskLead { text, about, proof } => talk::ask_lead(c, &text, about, proof),
         A::AskInTask { task, text, about, proof } => talk::ask_in_task(c, task, &text, about, proof),
@@ -351,7 +416,37 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::Restart { task } => work::restart(c, task),
         A::TakeMerge { task } => work::take_merge(c, task),
         A::RunChecks { task, checks } => work::run_checks(c, task, &checks),
-        A::HandToTeam { task } => handed::hand_over(c, task),
+        A::AddRepository { source, name } => repositories::add(c, source, name),
+        A::SetTaskRepository { task, repository } => {
+            brief::may_choose(c, task)?;
+            repositories::place(c, task, &repository)?;
+            brief::chosen(c, task)
+        }
+        A::UnplaceTask { task } => {
+            repositories::unplace(c, task)?;
+            brief::open_again(c, task)
+        }
+        A::ApproveWork { repository, terms, revision } => repositories::approve(c, &repository, terms, revision),
+        A::EditTerms { repository, terms, revision, also, undo } => {
+            let first = TermsChange { repository, terms, revision };
+            repositories::edit_terms(c, std::iter::once(first).chain(also).collect(), undo)
+        }
+        A::RefuseWork { repository, task } => {
+            let before = c.state.book.unplaced.clone();
+            repositories::refuse(c, &repository, task)?;
+            brief::refused(c, &repository, &before)
+        }
+        A::StopWork { repository } => repositories::stop(c, &repository),
+        A::ChangeBrief { task, repository, change, revision } => brief::change(c, task, &repository, change, revision),
+        A::ApproveBrief { task, landing, answers, revision } => brief::approve(c, task, landing, answers, revision),
+        A::PlanAgain { task, not } => brief::again(c, task, not),
+        A::WriteBrief { task, brief } => brief::write(c, task, brief),
+        A::SayWrongRepository { task, repository, why, evidence } => moved::said(c, task, &repository, &why, evidence),
+        A::MoveTask { task, repository } => moved::move_task(c, task, &repository),
+        A::NeedsBoth { task, repository } => moved::needs_both(c, task, &repository),
+        A::StayHere { task } => moved::stay(c, task),
+        A::MakeSubTaskAgain { task } => parts::try_sub_task_again(c, task),
+        A::HandToTeam { task, repository } => handed::hand_over(c, task, repository.as_deref()),
         A::TakeFromTeam { task } => handed::take_from_team(c, task),
         A::PutBackWork { task, work } => worked::put_back(c, task, &work),
         A::MarkSeen { tasks } => outside::seen(c, &tasks),
@@ -403,6 +498,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
 
         A::SetLimits { .. } | A::CleanUp { .. } => limits::apply(c, action),
         A::AnswerProposal { proposal, approve } => goal::answer_proposal(c, &proposal, approve),
+        A::ReopenProposal { proposal } => goal::reopen_proposal(c, &proposal),
         A::AnswerSuggestion { suggestion, answer } => heal::answer(c, &suggestion, answer),
         A::PutBack { rule } => heal::put_back(c, &rule),
         A::ProposeRule { rule, name, group, text, message } => rules::propose(c, rule, &name, group, &text, message),
@@ -631,13 +727,20 @@ pub fn settle(c: &mut Change<'_>) {
     }
     talk::route_waiting(c);
     on_word::merged_outside(c);
+    brief::settle(c);
+    parts::settle(c);
+    moved::settle(c);
+    repositories::settle(c);
+    network::settle(c);
     if !c.state.paused {
         work::seat_testers(c);
         work::continue_returned(c);
         work::refill(c);
         goal::feed(c);
     }
+    let held = brief::holds(c);
     work::show_holds(c);
+    brief::show_holds(c, held);
     team::end_holds(c);
     talk::work_taken(c);
     team::release_idle(c);
@@ -790,8 +893,72 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
                 review::no_ticket(c, required(effect)?, keys, &reason, true);
             }
         }
-        (K::OpenPullRequest { .. } | K::PushUpdate { .. }, O::Failed { reason }) => {
+        (K::SwitchBranch { .. }, O::Done) => work::switched_back(c, required(effect)?)?,
+        (K::SwitchBranch { .. }, O::Failed { reason }) => {
             if gave_up {
+                work::not_switched_back(c, required(effect)?, &reason)?;
+            }
+        }
+        (K::PrepareRepository { repository }, O::RepositoryReady { root, cloned, tried, .. }) => {
+            repositories::ready(c, repository, root, cloned, tried)?;
+        }
+        (K::PrepareRepository { repository }, O::Failed { reason }) => {
+            if gave_up {
+                repositories::failed(c, repository, &reason)?;
+            }
+        }
+        // Approved again, it looks for what is there first.
+        (K::PrepareRepository { repository }, O::Unclear { reason }) => {
+            repositories::failed(c, repository, &reason)?;
+        }
+        (K::ReadRepository { repository }, O::RepositoryRead { reading, links, neighbours, no_access }) => {
+            network::found(c, repository, network::Found { reading: *reading, links, neighbours, no_access })?;
+        }
+        (K::ReadRepository { repository }, O::Failed { reason }) => {
+            if gave_up {
+                network::failed(c, repository, &reason);
+            }
+        }
+        // Nothing outside changes by a reading: it can be done again at any time.
+        (K::ReadRepository { repository }, O::Unclear { reason }) => network::failed(c, repository, &reason),
+        // Nobody wanted it any more.
+        (K::ReadRepository { repository }, _) => network::let_go(c, repository),
+        (K::WriteBrief, O::Failed { reason }) => {
+            if gave_up {
+                brief::failed(c, required(effect)?, &reason);
+            }
+        }
+        // The brief came before this, or there is none.
+        (K::WriteBrief, _) => brief::ended(c, required(effect)?),
+        (K::MakeSubTask, O::SubTaskMade { ticket }) => {
+            let id = required(effect)?;
+            let key = ticket.key.clone();
+            parts::sub_task_made(c, id, ticket)?;
+            brief::sub_task_made(c, id, &key);
+        }
+        (K::MakeSubTask, O::SubTaskRefused { reason } | O::Unclear { reason }) => {
+            parts::sub_task_refused(c, required(effect)?, &reason)?;
+        }
+        // Nobody wants it any more, and there is none.
+        (K::MakeSubTask, O::Done) => {
+            c.state.book.sub_task_tries.remove(&required(effect)?);
+        }
+        (K::MakeSubTask, O::Failed { reason }) => {
+            if gave_up {
+                parts::sub_task_refused(c, required(effect)?, &reason)?;
+            }
+        }
+        (K::DropSubTask { key }, O::Done) => brief::dropped(c, required(effect)?, key),
+        (K::DropSubTask { .. }, O::SubTaskRefused { reason }) => brief::not_dropped(c, required(effect)?, &reason),
+        (K::DropSubTask { key }, end @ (O::Failed { .. } | O::Unclear { .. })) => {
+            if gave_up || matches!(end, O::Unclear { .. }) {
+                let why = format!("Jira did not let {key} be deleted. Close it there.");
+                brief::not_dropped(c, required(effect)?, &why);
+            }
+        }
+        (K::OpenPullRequest { .. } | K::PushUpdate { .. }, O::Failed { reason }) => {
+            // Set aside meanwhile, it was stopped on purpose.
+            if gave_up && !work::get(c.state, required(effect)?)?.is_aside() {
                 let what = match effect.kind {
                     K::OpenPullRequest { .. } => "Opening the pull request",
                     _ => "Pushing to the pull request",
@@ -846,6 +1013,7 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
                 K::PushUpdate { .. } => "adding to the pull request".into(),
                 K::StartWork { .. } => "the last step".into(),
                 K::Recommit { .. } => "changing the commits".into(),
+                K::SwitchBranch { branch } => format!("switching its folder back to `{branch}`"),
                 _ => "a step".into(),
             };
             let text =
@@ -1100,6 +1268,8 @@ pub fn resume(c: &mut Change<'_>, closed: bool) {
     if c.state.external == ExternalMode::Inspect {
         return;
     }
+    repositories::resume(c);
+    network::resume(c);
     comments::cut_off(c);
     review::ask_no_more(c);
     talk::work_taken(c);

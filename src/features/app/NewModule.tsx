@@ -4,7 +4,8 @@ import { call, commands } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { isSameOrInside } from "@/platform/paths";
 import { moduleBuildFiles, withNewModule } from "@/platform/projectModules";
-import { NewProjectDialog, type GeneratorPreset } from "./NewProject";
+import { NewProjectDialog } from "./NewProject";
+import type { GeneratorPreset } from "./TemplatePane";
 
 interface NewModuleRequest {
   root: string;

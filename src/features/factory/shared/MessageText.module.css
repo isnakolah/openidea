@@ -158,6 +158,12 @@
   white-space: pre;
 }
 
+/* A line that goes on fades at the edge: the scroll bar shows only while somebody scrolls. */
+.blocks pre[data-more-right]:not(:focus-visible) {
+  -webkit-mask-image: linear-gradient(to left, transparent, var(--fg-strong) 28px);
+  mask-image: linear-gradient(to left, transparent, var(--fg-strong) 28px);
+}
+
 .blocks pre:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;

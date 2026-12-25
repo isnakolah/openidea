@@ -6,7 +6,7 @@ use crate::history::History;
 use crate::parse::{self, Entry, HttpFile};
 use crate::script::{self, GlobalsDelta};
 use crate::sign_in::{self, Context, SIGNED_OUT, Sessions, Setup, now_ms, with_address};
-use crate::{Environments, HttpExchange, HttpResponse, PreparedRun, RunInput};
+use crate::{EnvSearch, Environments, HttpExchange, HttpResponse, PreparedRun, RunInput};
 use ide_core::http_run::{
     HttpRunCheck, HttpRunEvent, HttpRunInfo, HttpRunResult, HttpRunStep, HttpRunValue, HttpSignInUse, HttpStepResult,
     HttpStepState,
@@ -35,6 +35,9 @@ pub struct HttpRunRequest {
     /// Start at this request, with the values the last run left.
     pub from: Option<u32>,
     pub env: Option<String>,
+    /// The folder whose environment files apply, when several could; the nearest without it.
+    #[serde(default)]
+    pub env_dir: Option<IpcPath>,
     /// The profile `only` is sent as, over the file's own; `none` sends it signed out.
     pub profile: Option<String>,
     pub overrides: Vec<(String, String)>,
@@ -81,6 +84,8 @@ impl Holds {
 /// What a run works with besides its request.
 pub struct Runner<'a> {
     pub root: &'a Path,
+    /// The scratches or content root the file is in, outside the project: its environment files are looked for there.
+    pub env_mount: Option<PathBuf>,
     pub sessions: &'a Sessions,
     pub history: Arc<History>,
     /// `client.global` of the project.
@@ -483,12 +488,16 @@ impl Step<'_> {
         if self.planned.reads.is_empty() {
             return Vec::new();
         }
-        let (path, root) = (self.planned.path.clone(), self.runner.root.to_path_buf());
+        let root = self.runner.root.to_path_buf();
         let env = self.env.map(str::to_owned);
-        let env_vars =
-            blocking(move || Ok(Environments::load(path.as_deref(), Some(&root))?.variables(env.as_deref())))
-                .await
-                .unwrap_or_default();
+        let (env_file, env_dir, env_mount) = self.env_from();
+        let env_vars = blocking(move || {
+            let search =
+                EnvSearch { project_root: Some(&root), mount_root: env_mount.as_deref(), env_dir: env_dir.as_deref() };
+            Ok(Environments::load_for(env_file.as_deref(), search)?.variables(env.as_deref()))
+        })
+        .await
+        .unwrap_or_default();
         let over: HashMap<&str, &str> =
             self.planned.overrides.iter().rev().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         self.planned
@@ -507,13 +516,25 @@ impl Step<'_> {
             .collect()
     }
 
+    /// The file whose environments apply, the folder chosen for it and its mount. It is the file that
+    /// was started, also for the requests it runs from others.
+    fn env_from(&self) -> (Option<PathBuf>, Option<PathBuf>, Option<PathBuf>) {
+        let file = self.request.path.as_ref().map(|p| p.to_path_buf()).or_else(|| self.planned.path.clone());
+        let dir = self.request.env_dir.as_ref().map(|d| d.to_path_buf());
+        (file, dir, self.runner.env_mount.clone())
+    }
+
     async fn prepare(&self, globals: &HashMap<String, String>) -> IdeResult<PreparedRun> {
         let planned = self.planned.clone();
         let (root, env) = (self.runner.root.to_path_buf(), self.env.map(str::to_owned));
         let (globals, cancel) = (globals.clone(), self.cancel.clone());
+        let (env_file, env_dir, env_mount) = self.env_from();
         blocking(move || {
             let input = RunInput {
                 overrides: &planned.overrides,
+                env_file: env_file.as_deref(),
+                env_dir: env_dir.as_deref(),
+                env_mount: env_mount.as_deref(),
                 ..RunInput::new(&planned.text, planned.index, planned.path.as_deref(), Some(&root), env.as_deref())
             };
             crate::prepare_run(&input, &globals, &cancel)
@@ -878,6 +899,7 @@ mod tests {
             };
             let runner = Runner {
                 root: self.dir.path(),
+                env_mount: None,
                 sessions: &self.sessions,
                 history: Arc::new(History::new(self.dir.path().join(".history"))),
                 globals: &self.globals,
@@ -951,6 +973,43 @@ mod tests {
         let states: Vec<_> = result.results.iter().map(|r| r.state).collect();
         assert_eq!(states, [HttpStepState::Failed, HttpStepState::Skipped]);
         assert_eq!(seen.lock().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_chosen_environment_folder_wins_over_the_nearest() {
+        let (address, seen) = server(|_, _| (200, "{}".into())).await;
+        let env = |path: &str| format!(r#"{{"dev":{{"path":"{path}"}}}}"#);
+        let (near, far) = (env("near"), env("far"));
+        let project = Project::new(&[
+            ("http/orders/orders.http", "### Orders\nGET {{host}}/{{path}}\n"),
+            ("http/orders/http-client.env.json", &near),
+            ("http/http-client.env.json", &far),
+        ]);
+        let ask = |dir: Option<PathBuf>| HttpRunRequest {
+            env: Some("dev".into()),
+            env_dir: dir.map(|d| d.as_path().into()),
+            address: Some(address.clone()),
+            ..Default::default()
+        };
+        let nearest = project.run("http/orders/orders.http", ask(None)).await.unwrap();
+        assert_eq!(nearest.results[0].uses.iter().find(|u| u.name == "path").unwrap().value, "near");
+        let chosen = project.run("http/orders/orders.http", ask(Some(project.dir.path().join("http")))).await.unwrap();
+        assert_eq!(chosen.results[0].uses.iter().find(|u| u.name == "path").unwrap().value, "far");
+        assert_eq!(seen.lock().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn requests_of_another_file_use_the_environment_of_the_one_that_runs_them() {
+        let (address, _) = server(|_, _| (200, "{}".into())).await;
+        let project = Project::new(&[
+            ("http/orders.http", "import ./shared/auth.http\nrun #login\n"),
+            ("http/http-client.env.json", r#"{"dev":{"path":"caller"}}"#),
+            ("http/shared/auth.http", "### login\nGET {{host}}/{{path}}\n"),
+            ("http/shared/http-client.env.json", r#"{"dev":{"path":"other"}}"#),
+        ]);
+        let request = HttpRunRequest { env: Some("dev".into()), address: Some(address), ..Default::default() };
+        let result = project.run("http/orders.http", request).await.unwrap();
+        assert_eq!(result.results[0].uses.iter().find(|u| u.name == "path").unwrap().value, "caller");
     }
 
     #[tokio::test]

@@ -5,6 +5,9 @@ import { keepPlace, useWorkPlaces, type EditorInput } from "@/workbench/contribu
 import { builder1, lead, member } from "../sample/people";
 import { card, tableForTwo } from "../sample/table";
 import { detailOf } from "../sample/task-parts";
+import type { InRepository, RepositorySummary } from "../shared/repositoryTypes";
+import { followInput } from "../follow/kind";
+import { useFollow } from "../follow/store";
 import { useFactory } from "../store";
 import { placeOfInput, placesOf, startWorkPlaces } from "./workPlaces";
 
@@ -150,6 +153,74 @@ describe("the places", () => {
   });
 });
 
+const repository = (id: string, name: string, root: string | null, home = false) =>
+  ({ id, name, root, home, work: "works", worktrees: root && `${root}.worktrees` }) as RepositorySummary;
+const PAYMENTS = "/dev/payments";
+const several = [repository("home", "orders", ROOT, true), repository("payments", "payments", PAYMENTS)];
+const inPayments = (of: TaskCard) => ({ ...of, repository: "payments" }) as TaskCard & InRepository;
+const paymentTrees = [
+  tree(PAYMENTS, "develop", { main: true }),
+  tree(`${PAYMENTS}.worktrees/CRT-733`, "fix/CRT-733-refuse-late-orders"),
+  tree(`${PAYMENTS}.worktrees/factory-orders-71`, "factory/orders-71"),
+  tree(`${PAYMENTS}.worktrees/factory-50`, "factory/50"),
+  tree(`${PAYMENTS}.worktrees/pr-orders-12`, "feature/refunds"),
+  tree(`${PAYMENTS}.worktrees/pr-8790`, "feature/other"),
+];
+
+describe("the places in several repositories", () => {
+  const refuse = inPayments(card(70, { title: "Refuse there too", state: "building", ticket: "CRT-733" }));
+  const refunds = inPayments(card(71, { title: "Refunds", state: "building" }));
+  const look = inPayments(card(72, { state: "review", review: { pullRequest: 12 } as TaskCard["review"] }));
+  const two = {
+    ...factory,
+    members: [],
+    cards: [deposits, late, review, refuse, refunds, look],
+    repositories: several,
+  };
+  const elsewhere = new Map([["payments", paymentTrees]]);
+  const rootsOf = (places: ReturnType<typeof placesOf>) => Object.fromEntries(places.map((p) => [p.id, p.root]));
+
+  it("have each task in its own repository, also where branches and folders have the same name", () => {
+    expect(rootsOf(placesOf(project, two, none, listed, elsewhere))).toEqual({
+      project: ROOT,
+      "task:52": `${TREES}/CRT-733`,
+      "task:50": `${TREES}/factory-50`,
+      "pr:8790": `${TREES}/pr-8790`,
+      "task:70": `${PAYMENTS}.worktrees/CRT-733`,
+      "task:71": `${PAYMENTS}.worktrees/factory-orders-71`,
+      "pr:12": `${PAYMENTS}.worktrees/pr-orders-12`,
+    });
+  });
+
+  it("say which repository each is in, and nothing while home is alone", () => {
+    const places = placesOf(project, two, none, listed, elsewhere);
+    const of = (id: string) => places.find((p) => p.id === id)?.repository;
+    expect(of("project")).toEqual({ id: "home", name: "orders", root: ROOT, home: true });
+    expect(of("task:52")).toEqual(of("project"));
+    expect(of("task:71")).toEqual({ id: "payments", name: "payments", root: PAYMENTS, home: false });
+    expect(placesOf(project, factory, none, listed).every((p) => p.repository === null)).toBe(true);
+  });
+
+  it("never take a folder of home for a task whose repository is not known or was not read", () => {
+    const lost = { ...late, repository: "gone" } as TaskCard & InRepository;
+    expect(placesOf(project, { ...two, cards: [lost] }, none, listed, elsewhere).map((p) => p.id)).toEqual(["project"]);
+    expect(placesOf(project, { ...two, cards: [refuse, refunds] }, none, listed).map((p) => p.id)).toEqual(["project"]);
+  });
+
+  it("know home's tasks by home's names in a window on a worktree elsewhere", () => {
+    const there = { root: `${PAYMENTS}.worktrees/factory-orders-71`, name: "payments", repositoryRoot: PAYMENTS };
+    const places = placesOf(there, two, none, paymentTrees, new Map([["home", listed]]));
+    expect(rootsOf(places)).toMatchObject({
+      project: there.root,
+      "task:50": `${TREES}/factory-50`,
+      "task:70": `${PAYMENTS}.worktrees/CRT-733`,
+    });
+    expect(places[0]!.repository?.id).toBe("payments");
+    expect(placeOfInput(followInput({ type: "task", task: 70 }), places, two, none)).toBe("task:70");
+    expect(places.some((p) => p.id === "task:71")).toBe(false);
+  });
+});
+
 describe("the place of the open tab", () => {
   const places = placesOf(project, factory, none, listed);
   it.each([
@@ -159,6 +230,10 @@ describe("the place of the open tab", () => {
     ["a task without one", taskTab(49), "project"],
     ["the ticket of a task", open("factory.ticket", { data: { key: "CRT-733" } }), "task:52"],
     ["a review", taskTab(61), "pr:8790"],
+    ["a task that is followed", followInput({ type: "task", task: 52 }), "task:52"],
+    ["a followed task without a folder", followInput({ type: "task", task: 49 }), "project"],
+    ["everyone", followInput({ type: "everyone" }), "project"],
+    ["the Lead", followInput({ type: "lead" }), "project"],
     ["a file of the project", file(`${ROOT}/src/Shop.cs`), "project"],
     ["a file in a worktree", file(`${TREES}/CRT-733/src/Shop.cs`), "task:52"],
     ["a file in what the Tester tests", file(`${TREES}/check-52/src/Shop.cs`), "task:52"],
@@ -209,6 +284,25 @@ describe("telling the IDE", () => {
     expect(told().tab).toBe("task:50");
     show(null);
     expect(told().tab).toBe("project");
+  });
+
+  it("goes with what the Follow tab shows, and back to the tab before it", async () => {
+    start();
+    await settle();
+    show(file(`${TREES}/factory-50/a.cs`));
+    useFollow.setState({ target: { type: "task", task: 52 } });
+    // Following alone moves nothing.
+    expect(told().tab).toBe("task:50");
+    show(followInput({ type: "task", task: 52 }));
+    expect(told().tab).toBe("task:52");
+    // Another one in the same tab: its input is still the first.
+    useFollow.setState({ target: { type: "task", task: 50 } });
+    expect(told().tab).toBe("task:50");
+    useFollow.setState({ target: { type: "everyone" } });
+    expect(told().tab).toBe("project");
+    show(file(`${TREES}/factory-50/a.cs`));
+    expect(told().tab).toBe("task:50");
+    useFollow.setState({ target: null });
   });
 
   it("leaves a place that was chosen to stay", async () => {
@@ -270,6 +364,33 @@ describe("telling the IDE", () => {
     start();
     expect(world.trees).not.toHaveBeenCalled();
     expect(told()).toMatchObject({ factory: false, tab: null, places: [] });
+  });
+
+  it("reads the worktrees of each repository a task is in, and keeps what it knew when one can't be read", async () => {
+    const refunds = inPayments(card(71, { title: "Refunds", state: "building" }));
+    const answer = async (at: string | null) => (at === null ? listed : paymentTrees);
+    world.trees.mockImplementation(answer);
+    const unused = repository("notify", "notify", "/dev/notify");
+    const two = { ...factory, repositories: [...several, unused] };
+    useFactory.setState({ factory: two });
+    start();
+    await settle();
+    expect(world.trees.mock.calls).toEqual([[null]]);
+
+    vi.useFakeTimers();
+    useFactory.setState({ factory: { ...two, cards: [...two.cards, refunds] } });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(world.trees.mock.calls.slice(1)).toEqual([[null], [PAYMENTS]]);
+    const root = () => told().places.find((p) => p.id === "task:71")?.root;
+    expect(root()).toBe(`${PAYMENTS}.worktrees/factory-orders-71`);
+
+    world.trees.mockImplementation(async (at: string | null) => {
+      if (at !== null) throw new Error("out of reach");
+      return listed;
+    });
+    world.events.get("vcsChanged")!();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(root()).toBe(`${PAYMENTS}.worktrees/factory-orders-71`);
   });
 
   it("works without Git", async () => {

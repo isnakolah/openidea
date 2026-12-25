@@ -27,6 +27,7 @@ import {
 import { useChromeIconSize } from "@/ui/density";
 import { useContributions, useWorkbenchSlots, useWorkPlaces, type TitleItemContribution } from "./contributions";
 import { ErrorBoundary, Slot } from "./ErrorBoundary";
+import { PlaceRepositoryName } from "./PlaceItem";
 import { MainMenu } from "./MainMenu";
 import {
   BUILD_WIDGET,
@@ -404,6 +405,7 @@ export function TitleBar({
   maximize = false,
   lightEdit = false,
   title,
+  tools,
 }: {
   minimal?: boolean;
   bare?: boolean;
@@ -413,6 +415,8 @@ export function TitleBar({
   maximize?: boolean;
   lightEdit?: boolean;
   title?: string;
+  /** Icon buttons at the end of a `minimal` bar that lies on the window's frame (Welcome). */
+  tools?: ReactNode;
 }) {
   const overlay = usePlatform((s) => s.overlayTitleBar);
   const frameless = usePlatform((s) => s.framelessTitleBar);
@@ -426,7 +430,7 @@ export function TitleBar({
   const [bar, setBar] = useState<HTMLElement | null>(null);
   useNativeTitlebar(bar);
   const toolbar = !minimal && !lightEdit && !compact && !bare;
-  useToolbarLabelWidth(toolbar ? bar : null);
+  useToolbarLabelWidth(toolbar ? bar : null, true);
   const centered = toolbar && !menuExpanded && !minimal && shown.center.length > 0;
   useToolbarCenter(bar, centered);
   useProjectGradientAnchor(bar, toolbar);
@@ -498,6 +502,7 @@ export function TitleBar({
             <Fragment key={id}>
               {n > 0 && !factory && <ToolbarGroupDivider />}
               {entry(id)}
+              {id === PROJECT_WIDGET && <PlaceRepositoryName />}
             </Fragment>
           ))}
         </ToolbarGroup>,
@@ -508,7 +513,12 @@ export function TitleBar({
   const header = (
     <header
       ref={setBar}
-      className={clsx(className, minimal && styles.minimal, dialog && styles.dialogBar)}
+      className={clsx(
+        className,
+        minimal && styles.minimal,
+        minimal && tools && styles.onFrame,
+        dialog && styles.dialogBar,
+      )}
       {...windowDragRegion}
       onContextMenu={(e) => {
         if (!toolbar || e.defaultPrevented) return;
@@ -538,6 +548,7 @@ export function TitleBar({
           <div className={styles.drag} {...windowDragRegion} data-toolbar-spacer="" />
         </>
       )}
+      {minimal && tools && <div className={styles.tools}>{tools}</div>}
       {!minimal && (
         <>
           {toolbar && !menuExpanded && entries(shown.right)}

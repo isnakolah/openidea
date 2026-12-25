@@ -71,6 +71,9 @@ export const filesIn = (sheet: CommitSheet): number =>
     ? sheet.sorting.length
     : new Set(sheet.commits.flatMap((c) => c.files.map((f) => f.path))).size;
 
+/** How many files are left out: those of the list with that name, wherever it is said. */
+export const leftOutIn = (sheet: CommitSheet): number => rowsOf(sheet).filter((r) => r.group === "left").length;
+
 /** Where a row stands: "Kept, 1/3 files", "Left out, 1/5 files", else "File 1/8". */
 export function counterOf(rows: readonly SheetRow[], index: number): string {
   const group = rows[index]?.group;
@@ -94,22 +97,24 @@ export function nextOf(rows: readonly SheetRow[], index: number): SheetRow | und
   return [rows[index + 1], rows[index - 1]].find((r) => r?.group === group);
 }
 
-/** The sheet in a line for the task's details. `open` is the file that the words lead to. */
-export function sheetLine(sheet: CommitSheet | null | undefined): { text: string; open: string | null }[] {
-  if (!sheet) return [];
+/** The sheet in a line for the task's details. `open` is the file that waits for the person, if one does. */
+export function sheetLine(sheet: CommitSheet | null | undefined): { text: string; open: string | null } | null {
+  if (!sheet) return null;
   const rows = rowsOf(sheet);
   const part = (group: Group, say: (count: number) => string) => {
     const of = rows.filter((r) => r.group === group);
-    return of.length ? [{ text: say(of.length), open: of[0]!.path }] : [];
+    return of.length ? [say(of.length)] : [];
   };
-  if (sheet.state === "sorting") return part("sorting", (count) => t("factory.commit.sortingFiles", { count }));
   const held = sheet.state === "heldBack";
-  return [
+  const parts = [
+    ...part("sorting", (count) => t("factory.commit.sortingFiles", { count })),
     ...part("commit", () => t("factory.commit.commits", { count: sheet.commits.length })),
     ...part("waits", (count) => t(held ? "factory.commit.heldBack" : "factory.commit.toDecide", { count })),
     ...part("left", (count) => t("factory.commit.leftOut", { count })),
     ...part("adding", (count) => t("factory.commit.beingAdded", { count })),
   ];
+  const open = rows.find((r) => r.group === "waits")?.path ?? null;
+  return parts.length ? { text: parts.join(", "), open } : null;
 }
 
 /** The host counts lines from 0; the page shows them from 1. Each line once, in order. */

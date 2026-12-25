@@ -3,6 +3,8 @@
 use super::*;
 use tokio::io::duplex;
 
+mod elsewhere;
+mod hidden;
 mod svn;
 
 #[test]
@@ -11450,6 +11452,7 @@ async fn per_session_mcp_overrides_filter_session_and_reload_when_idle() {
             ephemeral: false,
             prompt_optimization: false,
             swarm: false,
+            worktrees_dir: None,
         })
         .await
         .unwrap();
@@ -11517,6 +11520,7 @@ async fn per_session_memory_overrides_deliver_only_for_native_claude_and_codex()
             ephemeral: false,
             prompt_optimization: false,
             swarm: false,
+            worktrees_dir: None,
         })
         .await
         .unwrap();
@@ -11571,6 +11575,7 @@ async fn per_session_memory_overrides_deliver_only_for_native_claude_and_codex()
             ephemeral: false,
             prompt_optimization: false,
             swarm: false,
+            worktrees_dir: None,
         })
         .await
         .unwrap();
@@ -11603,6 +11608,7 @@ async fn per_session_memory_overrides_deliver_only_for_native_claude_and_codex()
                 ephemeral: false,
                 prompt_optimization: false,
                 swarm: false,
+                worktrees_dir: None,
             })
             .await
             .unwrap();
@@ -11656,6 +11662,7 @@ async fn per_session_skill_overrides_filter_commands_persist_and_reload_when_idl
             ephemeral: false,
             prompt_optimization: false,
             swarm: false,
+            worktrees_dir: None,
         })
         .await
         .unwrap();
@@ -11806,6 +11813,7 @@ async fn copilot_falls_back_to_acp_when_headless_probe_session_or_prompt_fails()
             ephemeral: false,
             prompt_optimization: false,
             swarm: false,
+            worktrees_dir: None,
         })
         .await
         .unwrap();
@@ -11838,6 +11846,7 @@ async fn copilot_falls_back_to_acp_when_headless_probe_session_or_prompt_fails()
             ephemeral: false,
             prompt_optimization: false,
             swarm: false,
+            worktrees_dir: None,
         })
         .await
         .unwrap();

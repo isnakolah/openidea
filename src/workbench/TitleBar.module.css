@@ -29,6 +29,10 @@
   background-size: 100% 1px;
   background-repeat: no-repeat;
 }
+.minimal.onFrame {
+  background: transparent;
+  box-shadow: none;
+}
 .minimal .windowTitle {
   margin-left: var(--space-2);
 }
@@ -394,7 +398,7 @@
   flex: none;
 }
 /* The branch gives way before anything else: it takes the room the others leave. Of its words only
-   what makes the button 64px wide counts when the other labels share the bar (toolbarLabelWidth.ts). */
+   40px count when the other labels share the bar (toolbarLabelWidth.ts). */
 .factory > .checkout {
   flex: 0 1 auto;
 }
@@ -402,8 +406,12 @@
   flex: 0 1 auto;
   min-width: 64px;
 }
+/* The repository beside the project's name closes up to it. */
+.factory .checkout > [data-place-repository] {
+  margin-inline-start: calc(-1 * var(--space-1));
+}
 .factory [data-branches-widget] [data-toolbar-label] {
-  --toolbar-label-max: 12px;
+  --toolbar-label-max: 40px;
   max-inline-size: none;
 }
 /* Then what else runs and the port go, and the names get short. */
@@ -415,6 +423,9 @@
   }
   .factory [data-branches-widget] {
     max-width: 96px;
+  }
+  .factory [data-place-repository] {
+    --toolbar-label-max: 84px;
   }
   .factory [data-run-control] {
     inline-size: auto;
@@ -428,9 +439,79 @@
     --toolbar-item-gap: var(--space-0-5);
   }
 }
-/* The icons alone are left of the project and the branch. */
-@media (max-width: 480px) {
-  .factory .checkout > [data-title-item="vcs.branch"] {
-    min-width: 0;
-  }
+/* ---- what a bar gives up when that is not enough: by its own room, not the window's ----
+   `FIT_STEPS` in toolbarLabelWidth.ts has the order. First what else runs and the port. */
+
+.bar[data-toolbar-fit~="2"] :is([data-run-others], [data-run-slot], [data-run-no-slot]),
+.bar[data-toolbar-fit~="2"] .buildAndRun > .item:not(:has(> :not([data-run-others]))) {
+  display: none;
+}
+/* Then the arrows and the air. */
+.bar[data-toolbar-fit~="3"] {
+  --toolbar-item-gap: var(--space-0-5);
+}
+.bar[data-toolbar-fit~="3"] .drag {
+  min-width: 0;
+}
+.bar[data-toolbar-fit~="3"] .checkout {
+  gap: 0;
+}
+.bar[data-toolbar-fit~="3"] .checkout > [data-title-item="vcs.branch"] {
+  min-width: 0;
+}
+.bar[data-toolbar-fit~="3"] [data-toolbar-icon-dropdown] {
+  gap: var(--space-1);
+  width: auto;
+  min-inline-size: var(--h-control-small);
+  margin-inline: 0;
+  padding-inline: var(--space-1);
+}
+.bar[data-toolbar-fit~="3"] [data-toolbar-icon-dropdown] > svg:last-child,
+.bar[data-toolbar-fit~="3"] [data-place-repository] > svg:first-child {
+  display: none;
+}
+.bar[data-toolbar-fit~="3"] [data-place-repository] {
+  gap: var(--space-1);
+  margin-inline-start: 0;
+}
+/* Then the names an icon and a tooltip stand for; where Build and Run work, and what runs, stay longest. */
+.bar[data-toolbar-fit~="4"] [data-toolbar-label] {
+  --toolbar-label-max: 0px;
+  max-inline-size: 0;
+}
+.bar[data-toolbar-fit~="4"]:not([data-toolbar-fit~="5"])
+  :is([data-run-control], [data-work-place])
+  [data-toolbar-label] {
+  --toolbar-label-max: 84px;
+  max-inline-size: min(var(--toolbar-label-width, 100vw), var(--toolbar-label-max));
+}
+.bar[data-toolbar-fit~="4"] [data-toolbar-icon-dropdown] {
+  gap: var(--space-0-5);
+}
+.bar[data-toolbar-fit~="5"] {
+  --bar-group-button: 24px;
+  --titlebar-tool-button: 24px;
+}
+.bar[data-toolbar-fit~="6"] {
+  --bar-group-button: 22px;
+  --titlebar-tool-button: 22px;
+}
+.bar[data-toolbar-fit~="6"] [data-toolbar-icon-dropdown] {
+  min-inline-size: 20px;
+  padding-inline: var(--space-0-5);
+}
+.bar[data-toolbar-fit~="7"] {
+  --toolbar-item-gap: 0px;
+  gap: 0;
+}
+.bar[data-toolbar-fit~="7"] .tools {
+  margin-left: 0;
+}
+.bar[data-toolbar-fit~="7"] .avatar {
+  width: 16px;
+  height: 16px;
+}
+/* The Agents window lists the conversations and starts new ones. */
+.bar[data-toolbar-fit~="7"] > [data-title-item="agents.newTask"] {
+  display: none;
 }

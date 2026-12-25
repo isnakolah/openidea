@@ -54,15 +54,7 @@
   line-height: 17px;
 }
 
-.live {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
 /* It has the keyboard only to be scrolled and left. */
-.live:focus,
 .page:focus {
   outline: none;
 }

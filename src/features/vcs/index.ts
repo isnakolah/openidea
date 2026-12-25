@@ -65,6 +65,7 @@ import { activateDiffViewer } from "./diffViewer";
 import { installDiffEditorHost } from "./DiffWindow";
 import { VcsDialogHost } from "./dialogs";
 import { installCloneFinishedEvents, installCloneHandoff } from "./clone";
+import { registerRepositoryKinds } from "./newProjectKinds";
 import { changeMarkers, hasLinkedHistory } from "./gutter";
 import { installHunkPopup } from "./HunkPopup";
 import { LOCAL_HISTORY_KIND, LOCAL_SELECTION_HISTORY_KIND } from "./localHistoryKind";
@@ -240,6 +241,7 @@ function registerGitContributions(): () => void {
     trackTitleItem(),
     trackMergeRebaseItem(),
     installHunkPopup(),
+    registerRepositoryKinds(),
     installCloneHandoff(),
     installCloneFinishedEvents(),
     registerOverlay({ id: "vcs.branches", component: BranchesPopupHost }),

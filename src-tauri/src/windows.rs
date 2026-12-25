@@ -6,7 +6,7 @@
 //! (`window_take_launch`), and re-taken whenever [`LAUNCH_EVENT`] fires (a
 //! second app instance asking an already-loaded window to open a path).
 //!
-//! Auxiliary windows ([`AuxKind`]: Settings, Compare with Local, Diff, Sync with Deployed, New Project, Get from VCS, Remote Development) belong to a project window and share its project (see
+//! Auxiliary windows ([`AuxKind`]: Settings, Compare with Local, Diff, Sync with Deployed, New Project) belong to a project window and share its project (see
 //! [`AppState::project`]). Their labels name the kind and the parent
 //! (`settings-main`, `comparison-project-2-3`, `diff-main-0`); their [`Launch`] says what to show.
 
@@ -48,10 +48,6 @@ const DEPLOYMENT_SIZE: (f64, f64) = (1400.0, 900.0);
 const DEPLOYMENT_MIN_SIZE: (f64, f64) = (800.0, 500.0);
 const NEW_PROJECT_SIZE: (f64, f64) = (860.0, 620.0);
 const NEW_PROJECT_MIN_SIZE: (f64, f64) = (720.0, 480.0);
-const CLONE_SIZE: (f64, f64) = (920.0, 620.0);
-const CLONE_MIN_SIZE: (f64, f64) = (640.0, 420.0);
-const CONNECT_SIZE: (f64, f64) = (600.0, 460.0);
-const CONNECT_MIN_SIZE: (f64, f64) = (520.0, 380.0);
 
 /// What a freshly opened window should do once its frontend is up.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -89,9 +85,6 @@ pub struct Launch {
     /// Editor windows: the file to show (Open in New Window → lightweight aux editor).
     #[serde(default)]
     pub editor: Option<Box<EditorLaunch>>,
-    /// Get from VCS windows: the repository URL to fill in.
-    #[serde(default)]
-    pub clone_url: Option<String>,
     /// `project` is another checkout of the window's project: the window switches to it in
     /// place, keeping the one it leaves in the background.
     #[serde(default)]
@@ -934,12 +927,10 @@ pub enum AuxKind {
     Deployment,
     ToolWindow,
     NewProject,
-    Clone,
-    Connect,
 }
 
 impl AuxKind {
-    const ALL: [AuxKind; 9] = [
+    const ALL: [AuxKind; 7] = [
         AuxKind::Settings,
         AuxKind::Comparison,
         AuxKind::Diff,
@@ -947,8 +938,6 @@ impl AuxKind {
         AuxKind::Deployment,
         AuxKind::ToolWindow,
         AuxKind::NewProject,
-        AuxKind::Clone,
-        AuxKind::Connect,
     ];
 
     /// Label prefix, and the key of the one remembered geometry shared by every window of the kind.
@@ -961,8 +950,6 @@ impl AuxKind {
             AuxKind::Deployment => "deployment",
             AuxKind::ToolWindow => "toolwindow",
             AuxKind::NewProject => "new-project",
-            AuxKind::Clone => "clone",
-            AuxKind::Connect => "connect",
         }
     }
 
@@ -987,10 +974,10 @@ impl AuxKind {
         !self.dialog()
     }
 
-    /// A dialog in its own window (Settings, New Project, Get from VCS, Remote Development):
+    /// A dialog in its own window (Settings, New Project):
     /// works without the parent's project or documents, and leaves the menu to the parent.
     fn dialog(self) -> bool {
-        matches!(self, AuxKind::Settings | AuxKind::NewProject | AuxKind::Clone | AuxKind::Connect)
+        matches!(self, AuxKind::Settings | AuxKind::NewProject)
     }
 
     pub fn min_size(self) -> (f64, f64) {
@@ -1002,8 +989,6 @@ impl AuxKind {
             AuxKind::Deployment => DEPLOYMENT_MIN_SIZE,
             AuxKind::ToolWindow => (200.0, 120.0),
             AuxKind::NewProject => NEW_PROJECT_MIN_SIZE,
-            AuxKind::Clone => CLONE_MIN_SIZE,
-            AuxKind::Connect => CONNECT_MIN_SIZE,
         }
     }
 
@@ -1016,8 +1001,6 @@ impl AuxKind {
             AuxKind::Deployment => DEPLOYMENT_SIZE,
             AuxKind::ToolWindow => (560.0, 420.0),
             AuxKind::NewProject => NEW_PROJECT_SIZE,
-            AuxKind::Clone => CLONE_SIZE,
-            AuxKind::Connect => CONNECT_SIZE,
         }
     }
 }
@@ -3178,43 +3161,6 @@ pub fn open_new_project_window(app: &AppHandle, parent: &WebviewWindow, backgrou
     )
 }
 
-/// Opens (or focuses, filling in `url`) the Get from VCS window of `parent`'s project window.
-pub fn open_clone_window(
-    app: &AppHandle,
-    parent: &WebviewWindow,
-    url: Option<String>,
-    background: Option<String>,
-) -> IdeResult<()> {
-    open_auxiliary_window(
-        app,
-        parent,
-        AuxWindow {
-            kind: AuxKind::Clone,
-            title: "Get from Version Control",
-            size: AuxKind::Clone.default_size(),
-            min_size: AuxKind::Clone.min_size(),
-            launch: Launch { clone_url: url.filter(|u| !u.trim().is_empty()), ..Default::default() },
-            background,
-        },
-    )
-}
-
-/// Opens (or focuses) the Remote Development window of `parent`'s project window.
-pub fn open_connect_window(app: &AppHandle, parent: &WebviewWindow, background: Option<String>) -> IdeResult<()> {
-    open_auxiliary_window(
-        app,
-        parent,
-        AuxWindow {
-            kind: AuxKind::Connect,
-            title: "Remote Development",
-            size: AuxKind::Connect.default_size(),
-            min_size: AuxKind::Connect.min_size(),
-            launch: Launch::default(),
-            background,
-        },
-    )
-}
-
 #[cfg(any(not(target_os = "linux"), test))]
 fn resolve_aux_geometry(saved: Option<AuxGeometry>, default_size: (f64, f64), min_size: (f64, f64)) -> AuxGeometry {
     match saved.filter(|g| g.width.is_finite() && g.height.is_finite() && g.width > 0.0 && g.height > 0.0) {
@@ -5052,8 +4998,6 @@ mod tests {
         assert_eq!(auxiliary("deployment-project-2"), Some((AuxKind::Deployment, "project-2")));
         assert_eq!(auxiliary("new-project-project-2"), Some((AuxKind::NewProject, "project-2")));
         assert_eq!(auxiliary("new-project-main"), Some((AuxKind::NewProject, "main")));
-        assert_eq!(auxiliary("clone-project-2"), Some((AuxKind::Clone, "project-2")));
-        assert_eq!(auxiliary("connect-main"), Some((AuxKind::Connect, "main")));
         for label in ["main", "project-1", "comparison-main", "comparison-main-x", "settings-", "settingsmain"] {
             assert_eq!(auxiliary(label), None, "{label}");
         }
@@ -5084,8 +5028,7 @@ mod tests {
             ("settings-project-2", "file.newFile", Parent { label: "project-2", raise: true }),
             ("settings-main", "editor.closeTab", Parent { label: "main", raise: true }),
             ("new-project-main", "file.newFile", Parent { label: "main", raise: true }),
-            ("clone-main", "vcs.clone", Parent { label: "main", raise: true }),
-            ("clone-main", "vcs.cloneProject", Parent { label: "main", raise: true }),
+            ("new-project-main", "vcs.clone", Parent { label: "main", raise: true }),
             ("new-project-project-2", "editor.closeTab", Parent { label: "project-2", raise: true }),
             ("settings-main", "file.settings", Parent { label: "main", raise: false }),
             ("settings-main", "app.quit", Parent { label: "main", raise: false }),
@@ -5177,8 +5120,6 @@ mod tests {
             "diff-main-9",
             "deployment-main",
             "new-project-main",
-            "clone-main",
-            "connect-main",
         ] {
             assert!(!keeps_window_state(label), "{label} must not use physical window-state");
         }

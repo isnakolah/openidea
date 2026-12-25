@@ -4,7 +4,7 @@ import { useProject } from "@/platform/project";
 import { userScopes } from "@/platform/scopes";
 import { useEditorPrefs } from "@/platform/editorSettings";
 import { useTreeStickyScroll } from "@/ui/treeStickyScroll";
-import { useProjectViewRoots } from "@/workbench/contributions";
+import { setShownRepositories, useProjectViewRoots, useShownRepositories } from "@/workbench/contributions";
 import { isPluginProjectViewPane, projectViewPanes, useProjectViewPanes } from "@/workbench/projectViewPanes";
 import { openFileNestingDialog } from "./FileNestingDialog";
 import {
@@ -22,6 +22,7 @@ import {
   type ViewOptions,
 } from "./store";
 import type { SortKey } from "./model";
+import { SHOWN_REPOSITORIES, useHasRepositories } from "./RepositoryRootsHost";
 
 /** The title's "Project ▾" pane switcher (IDEA: Project / Project Files / Open Files / …). */
 export function useProjectTitleMenu(): { label: string; items: MenuItem[]; verbatim?: boolean } {
@@ -190,7 +191,21 @@ export function useProjectHeaderMenu(): MenuItem[] {
   });
   const unity = useProjectTree((s) => s.mode === "unity");
   const unityProject = useProjectTree((s) => !!s.unity);
+  const hasRepositories = useHasRepositories();
+  const shownRepositories = useShownRepositories();
+  const repositories: MenuItem[] = hasRepositories
+    ? [
+        ...SHOWN_REPOSITORIES.map(([shown, label]): MenuItem => ({
+          id: `project.repositories.${shown}`,
+          label,
+          checked: shown === shownRepositories,
+          run: () => setShownRepositories(shown),
+        })),
+        { kind: "separator" },
+      ]
+    : [];
   return [
+    ...repositories,
     {
       label: "Behavior",
       submenu: BEHAVIOR_OPTIONS.map(([key, label]) => option(key, label)),

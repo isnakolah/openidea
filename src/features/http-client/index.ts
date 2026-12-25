@@ -31,13 +31,14 @@ import {
   copyAtCaret as copyHttpAtCaret,
   httpEditorExtension,
   runAtCaret as runHttpAtCaret,
+  runWholeFile,
 } from "./editor";
 import { HttpClientHeaderActions, HttpClientView } from "./HttpClientView";
 import { copyResponseBodyAction } from "./copyResponse";
 import { httpLanguageDescription } from "./language";
 import { MOVE_REQUESTS, moveRequestsExtension, startMoveRequests } from "./moveRequests";
 import { MoveRequestsDialog } from "./MoveRequestsDialog";
-import { SERVICE_VIEW, openEnvironmentFile, resetHttpClient, runAll, setEnvironment, useHttpClient } from "./store";
+import { SERVICE_VIEW, openEnvironmentFile, resetHttpClient, setEnvironment, useHttpClient } from "./store";
 import {
   GENERATE_CONTROLLER_REQUESTS,
   GENERATE_REQUEST,
@@ -314,7 +315,7 @@ export function activate(): () => void {
         when: "editorLangId == http",
         run: async () => {
           const e = activeHttpEditor();
-          if (e) await runAll(filePath(e.ctx.path, e.ctx.virtual), e.view.state.doc.toString());
+          if (e) await runWholeFile(e.view, filePath(e.ctx.path, e.ctx.virtual));
         },
       },
       {

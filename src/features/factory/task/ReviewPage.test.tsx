@@ -103,7 +103,7 @@ describe("before it is sent", () => {
     vi.restoreAllMocks();
   });
 
-  it("changes the words in place, and Escape leaves them", async () => {
+  it("changes the words in place, and Escape keeps what is not saved", async () => {
     show(draftedReview());
     const change = () => screen.getAllByRole("button", { name: "Change" })[0]!;
     fireEvent.click(change());
@@ -111,8 +111,10 @@ describe("before it is sent", () => {
     fireEvent.change(field, { target: { value: "Return an empty list." } });
     fireEvent.keyDown(field, { key: "Escape" });
     expect(world.act).not.toHaveBeenCalled();
-    fireEvent.click(change());
-    fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), { target: { value: "Return an empty list." } });
+    const finish = screen.getByRole("button", { name: "Finish Your Change" });
+    expect(finish).toHaveFocus();
+    fireEvent.click(finish);
+    expect(screen.getByRole("textbox", { name: "Comment" })).toHaveValue("Return an empty list.");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Changed by you")).toBeInTheDocument();
     expect(asked()).toEqual([
@@ -185,6 +187,21 @@ describe("before it is sent", () => {
       expect(screen.queryByRole("textbox", { name })).toBeNull();
       expect(screen.getByRole("button", { name: "Write a Comment" })).toHaveFocus();
     }
+  });
+
+  it("keeps the own comment and its place through Escape and Cancel", () => {
+    show(draftedReview());
+    fireEvent.click(screen.getByRole("button", { name: "Write a Comment" }));
+    const place = () => screen.getByRole("textbox", { name: "File and line" });
+    const words = () => screen.getByRole("textbox", { name: "Your comment" });
+    fireEvent.change(place(), { target: { value: "src/Menu.cs:9" } });
+    fireEvent.change(words(), { target: { value: "Why twice?" } });
+    fireEvent.keyDown(words(), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Finish Your Comment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish Your Comment" }));
+    expect(place()).toHaveValue("src/Menu.cs:9");
+    expect(words()).toHaveValue("Why twice?");
   });
 
   it("takes the keyboard back from the page once a change is saved", async () => {

@@ -74,3 +74,7 @@ export const reviewer = member("reviewer", null, { effort: "high" });
 
 /** The team of Table for Two at 10:10. */
 export const team: Member[] = [lead, builder1, builder2, builder3, tester1, tester2, designer, architect, reviewer];
+
+/** As the host has them while the factory is paused; the Lead still answers. */
+export const pausedTeam = (members: readonly Member[]): Member[] =>
+  members.map((m) => (m.role === "lead" || m.state === "gone" ? m : { ...m, state: "paused" }));

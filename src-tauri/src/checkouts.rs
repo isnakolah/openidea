@@ -9,6 +9,7 @@
 use crate::state::AppState;
 use crate::windows::{self, CheckoutLaunch, CheckoutThen, Launch, WindowsState};
 use ide_core::IdeResult;
+use ide_host::factory::FactoryService;
 use parking_lot::Mutex;
 use serde::Serialize;
 use std::collections::hash_map::Entry;
@@ -79,16 +80,23 @@ impl State {
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Mutex::default);
 
+/// The folder that identifies the project the checkout at `root` belongs to: a worktree a factory
+/// made in another repository belongs to the factory's project, any other to its own.
+fn repository_of(factory: &FactoryService, root: &Path) -> PathBuf {
+    factory.home_of_worktree(root).unwrap_or_else(|| ide_host::repository_root_of(root))
+}
+
 /// The project the window `label` has open or is opening, as the folder that identifies it across
 /// its checkouts. `None` for a window without a local project.
 fn repository(app: &AppHandle, label: &str) -> Option<PathBuf> {
     let state = app.try_state::<AppState>()?;
     if let Ok(project) = state.project(label) {
-        return (!project.light).then(|| project.repository_root().to_path_buf());
+        let made_by = || state.factory.home_of_worktree(&project.root);
+        return (!project.light).then(|| made_by().unwrap_or_else(|| project.repository_root().to_path_buf()));
     }
     let launch = app.try_state::<WindowsState>()?.pending(label)?;
     launch.checkout.as_ref()?;
-    launch.project.map(|root| ide_host::repository_root_of(root.as_ref()))
+    launch.project.map(|root| repository_of(&state.factory, root.as_ref()))
 }
 
 /// The checkout the window `label` has open or is opening as one.
@@ -307,7 +315,7 @@ pub async fn show(app: &AppHandle, caller: &str, path: &Path, then: Option<Check
     }
     // Only a checkout of the project the frame shows joins the frame this way: a folder of
     // another project is opened as a project, by the user.
-    if repository(app, caller) != Some(ide_host::repository_root_of(&root)) {
+    if repository(app, caller) != Some(repository_of(&app.state::<AppState>().factory, &root)) {
         return Ok(false);
     }
     let target = match window_of(app, &root) {
@@ -346,7 +354,7 @@ pub fn open_behind(app: &AppHandle, root: &Path) -> bool {
     if window_of(app, &root).is_some() {
         return true;
     }
-    let repository = ide_host::repository_root_of(&root);
+    let repository = repository_of(&app.state::<AppState>().factory, &root);
     let frames: Vec<String> = windows::project_window_labels(app)
         .into_iter()
         .filter(|label| self::repository(app, label).as_ref() == Some(&repository))
@@ -478,6 +486,21 @@ mod tests {
 
     fn window(label: &str, minutes: u64, in_use: bool, was_shown: bool) -> Behind {
         Behind { label: label.into(), behind_for: Duration::from_secs(minutes * 60), in_use, was_shown }
+    }
+
+    #[test]
+    fn a_worktree_no_factory_made_belongs_to_its_own_repository() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = dunce::canonicalize(temp.path()).unwrap();
+        let (main, tree) = (base.join("payments"), base.join("payments.worktrees").join("spring"));
+        let git_dir = main.join(".git/worktrees/spring");
+        std::fs::create_dir_all(&git_dir).unwrap();
+        std::fs::create_dir_all(&tree).unwrap();
+        std::fs::write(git_dir.join("commondir"), "../..\n").unwrap();
+        std::fs::write(tree.join(".git"), format!("gitdir: {}\n", git_dir.display())).unwrap();
+        let factory = FactoryService::default();
+        assert_eq!(repository_of(&factory, &tree), main);
+        assert_eq!(repository_of(&factory, &main), main);
     }
 
     #[test]

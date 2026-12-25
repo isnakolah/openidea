@@ -5,6 +5,7 @@ import { useI18n, useTx } from "@/platform/i18n";
 import type { Delegation } from "@/platform/ipc";
 import { Input, Select, type SelectOption } from "@/ui";
 import { now } from "../shared/format";
+import { TaskRef } from "../shared/ui";
 import { dateOf } from "./limits";
 import { keyTip } from "./rowKeys";
 import type { DraftField, ListField, ReadDraft, TeamDraft } from "./teamDraft";
@@ -17,6 +18,15 @@ export interface Editing {
   set: (over: Partial<TeamDraft>) => void;
   choose: (over: Partial<Delegation>) => void;
 }
+
+/** Tasks by their names, with a space between them. */
+export const Tasks = ({ ids }: { ids: readonly number[] }) =>
+  ids.map((id, i) => (
+    <span key={id}>
+      {i > 0 && " "}
+      <TaskRef id={id} />
+    </span>
+  ));
 
 const wrongId = (id: string) => `${id}-wrong`;
 
@@ -171,7 +181,7 @@ export function PickFact<V extends string>({ name, value, choices, edit, onPick,
       {edit ? (
         <Select id={id} className={styles.pick} aria-label={name} value={value} options={options} onChange={onPick} />
       ) : (
-        <span className={styles.value}>{picked?.name ?? value}</span>
+        <span className={clsx(styles.value, styles.picked)}>{picked?.name ?? value}</span>
       )}
       {children}
       {picked?.note && <Note mono={picked.mono}>{picked.note}</Note>}

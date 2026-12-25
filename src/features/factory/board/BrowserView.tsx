@@ -19,7 +19,7 @@ import {
 import { useSaySeen } from "../place/seen";
 import { clock } from "../shared/format";
 import { worded } from "../shared/hostWords";
-import { taskName, taskTitle, withNames } from "../shared/names";
+import { plainNames, taskName, taskTitle } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
 import { RoleFace } from "../shared/RoleFace";
 import { loadTask, useFactory } from "../store";
@@ -276,6 +276,7 @@ function Bar({
   }));
   const { driver, held } = look;
   const word = driver ? roleWord(driver, kind, tx) : "";
+  const hand = held ? tx("Hand Back") : tx("Take Over");
   const driving = held ? tx("You are driving") : tx`The ${word} is driving`;
   return (
     <Toolbar aria-label="Browser" className={styles.bar}>
@@ -308,8 +309,9 @@ function Bar({
             <span className={styles.driverText}>{driving}</span>
             {!held && <span className={styles.live} aria-hidden="true" />}
           </span>
-          <Button size="small" onClick={() => void hold(!held)}>
-            {held ? tx("Hand Back") : tx("Take Over")}
+          <Button size="small" title={hand} aria-label={hand} className={styles.hand} onClick={() => void hold(!held)}>
+            {held ? <RoleFace role={driver.role} size={14} /> : <Icon name="role-person" size={14} />}
+            <span className={styles.handText}>{hand}</span>
           </Button>
         </>
       )}
@@ -645,7 +647,7 @@ function StepText({ step, waiting }: { step: Tried; waiting: string | null }) {
   const tx = useTx();
   if (waiting !== null) return <span className={styles.text}>{tx`You are driving. The ${waiting} waits.`}</span>;
   const { proof } = step;
-  const text = withNames(worded(step.text));
+  const text = plainNames(worded(step.text));
   if (!proof?.available) return <span className={styles.text}>{text}</span>;
   return (
     <button

@@ -1,12 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { registerActions } from "@/platform/actions";
-import type { TaskDetail } from "@/platform/ipc";
+import type { JiraComment, Mirror, TaskDetail } from "@/platform/ipc";
 import { CLEARER, fromIda, fromNoor, lateOrders, orders, OWN_WORDS } from "../sample/activity";
 import { sampleClient } from "../sample/client";
 import { draftOf } from "../sample/comments";
 import { at } from "../sample/people";
 import { setScene, type Scene } from "../sample/scene";
+import { lateTicketAt } from "../sample/story";
 import { setNow } from "../shared/format";
 import { setDraft, useFactory } from "../store";
 import { Activity } from "./Activity";
@@ -140,6 +141,13 @@ describe("where the words go", () => {
     await open();
     type("@Builder is it done?");
     expect(screen.getByText("To the Builder")).toHaveAttribute("data-tooltip", "Goes to the Builder");
+  });
+
+  it("says why an @ finds nobody", async () => {
+    await open();
+    type("@ida");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.getByText("Not on the team")).toHaveAttribute("data-tooltip", "Only the team is called with an @");
   });
 
   it("follows what is attached", async () => {
@@ -288,7 +296,55 @@ describe("asking the team", () => {
   });
 });
 
+describe("the page over a chat that grows", () => {
+  const grow = async (oldestFirst: boolean) => {
+    const told: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(tell: () => void) {
+          told.push(tell);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    let height = 80;
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
+    await open();
+    await settle(() => setActivity(52, { oldestFirst }));
+    const page = screen.getByTestId("page");
+    // Read near its end, as a page that hardly scrolls always is.
+    Object.defineProperties(page, { scrollHeight: { value: 900 }, clientHeight: { value: 650 } });
+    page.scrollTop = 240;
+    const moved = vi.fn();
+    page.scrollBy = moved;
+    height = 230;
+    act(() => told.forEach((tell) => tell()));
+    vi.unstubAllGlobals();
+    return moved;
+  };
+
+  it("stays where it is read", async () => expect(await grow(false)).not.toHaveBeenCalled());
+
+  it("goes on with the newest rows when they are at its end", async () =>
+    expect(await grow(true)).toHaveBeenCalledWith({ top: 150, behavior: "instant" }));
+});
+
 describe("posting outside", () => {
+  it("brings the words back on a ticket that has no card too", async () => {
+    await open(lateOrders(), {}, { kind: "ticket", key: "CRT-806", card: null, dossier: null });
+    vi.spyOn(sampleClient, "ticketComment").mockResolvedValue({ id: "90400" } as never);
+    vi.spyOn(sampleClient, "ticketCommentDelete").mockResolvedValue(undefined);
+    type("Is this still open?");
+    await key("Enter");
+    expect(box()).toHaveValue("");
+    const undo = world.notify.mock.calls.map(([n]) => n).find((n) => n.title === "Posted in Jira as you.");
+    await settle(() => undo.actions[0].run());
+    expect(box()).toHaveValue("Is this still open?");
+  });
+
   it("is done at once, with a way back", async () => {
     await open();
     act(() => attach(52, ida));
@@ -312,6 +368,64 @@ describe("posting outside", () => {
     await settle(() => notice.actions[0].run());
     expect(sent().at(-1)).toBe("commentDelete");
     expect(replies()).toEqual([]);
+  });
+
+  it("has the words in the box again when they are taken back, before what was written since", async () => {
+    await open();
+    act(() => attach(52, ida));
+    type("Thanks, Ida.");
+    await key("Enter");
+    await click(pill("Team"));
+    type("one more thing");
+    const undo = () => world.notify.mock.calls.map(([n]) => n).find((n) => n.title === "Posted in Jira as you.");
+    await settle(() => undo().actions[0].run());
+    expect(box()).toHaveValue("Thanks, Ida.\n\none more thing");
+    expect(box()).toHaveFocus();
+    expect(pill("Jira")).toHaveAttribute("aria-pressed", "true");
+    expect(useActivity.getState().tasks[52]!.attached).toEqual(ida);
+  });
+
+  it("is on the page of a ticket the team does not have, which shows what Jira holds, and leaves it with Undo", async () => {
+    const detail = lateOrders();
+    const mirror: Mirror = {
+      kind: "assigned",
+      key: "CRT-733",
+      status: "To Do",
+      category: "new",
+      issueType: "Bug",
+      assignee: null,
+      updated: null,
+      pullRequests: [],
+    };
+    const card = { ...detail.card, ticket: null, mirror };
+    const dossier = lateTicketAt("review");
+    await open(
+      { ...detail, card },
+      { tickets: { "CRT-733": dossier } },
+      { kind: "ticket", key: "CRT-733", card, dossier },
+    );
+    const read = vi.spyOn(sampleClient, "ticket");
+    const shown = async () => (await read.mock.results.at(-1)?.value)?.comments.map((c: JiraComment) => c.markdown);
+    await click(pill("Jira"));
+    type("We look at it today.");
+    await key("Enter");
+    expect(await shown()).toContain("We look at it today.");
+    const undo = world.notify.mock.calls.map(([n]) => n).find((n) => n.title === "Posted in Jira as you.");
+    await settle(() => undo.actions[0].run());
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(await shown()).not.toContain("We look at it today.");
+    expect(box()).toHaveValue("We look at it today.");
+  });
+
+  it("keeps the words out of the box when they could not be taken back", async () => {
+    await open();
+    await click(pill("Jira"));
+    type("Thanks, Ida.");
+    await key("Enter");
+    const undo = world.notify.mock.calls.map(([n]) => n).find((n) => n.title === "Posted in Jira as you.");
+    send.mockRejectedValueOnce(new Error("Jira is down"));
+    await settle(() => undo.actions[0].run());
+    expect(box()).toHaveValue("");
   });
 
   it("is a comment of its own when it goes somewhere else than what is attached", async () => {
@@ -401,7 +515,10 @@ describe("the words in the box", () => {
     type(OWN_WORDS);
     await click(button("Improve With Claude"));
     await waitFor(() => expect(box()).toHaveValue(CLEARER));
-    await click(button("Undo Improve"));
+    const undo = button("Undo Improve");
+    expect(undo.textContent).toBe("");
+    expect(undo).toHaveAttribute("data-tooltip", "Undo Improve: your own words come back");
+    await click(undo);
     expect(box()).toHaveValue(OWN_WORDS);
     expect(send).not.toHaveBeenCalled();
     off();

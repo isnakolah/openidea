@@ -385,6 +385,7 @@ pub async fn ado_pr_create(
     on_output: Channel<String>,
 ) -> IdeResult<AdoPrSummary> {
     let dir = root(host, window, repo.clone())?;
+    host.check_start(window, crate::places::Start::at(&dir)).await?;
     let git_exe = host.project(window)?.git_executable();
     let (client, r) = client(host, window, repo).await?;
     let cancel = host.begin_request(request);
@@ -426,6 +427,7 @@ pub async fn ado_pr_checkout(
     on_output: Channel<String>,
 ) -> IdeResult<()> {
     let dir = root(host, window, repo.clone())?;
+    host.check_start(window, crate::places::Start::at(&dir)).await?;
     let git_exe = host.project(window)?.git_executable();
     let remote = ado_remote_name(host, window, &dir).await?;
     let (client, r) = client(host, window, repo).await?;

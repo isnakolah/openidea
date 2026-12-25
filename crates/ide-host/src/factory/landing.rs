@@ -3,17 +3,23 @@
 //! where the copy began. What the person has open and not committed is never touched.
 
 use super::checks;
+use super::game::{Played, Playing};
 use super::resources::Places;
 use super::runner::Running;
-use super::{committer, confine, gate, git};
+use super::{committer, confine, gate, git, names};
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::engine::comments;
 use ide_factory::line::Start;
+use ide_factory::policy::{self, Access};
+use ide_factory::repositories::elsewhere;
 use ide_factory::state::EffectOutcome;
-use ide_factory::{Candidate, Landing, OwnFiles, Proof, ProofKind, StartKind, State, TaskRecord, secrets};
+use ide_factory::{
+    Candidate, GrantState, Landing, LeftDecision, OwnFiles, Proof, ProofKind, StartKind, State, TaskCheck, TaskRecord,
+    Unchecked, secrets,
+};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -24,6 +30,8 @@ const SUITES: &str = "suites.json";
 const OWN: [&str; 2] = [ide_factory::policy::AGREEMENT, super::design::FOLDER];
 /// Stands before our lines in `info/exclude`: only what follows it is ours to take away.
 const EXCLUDED: &str = "# OpenIDEA: the factory's own files stay out of the history";
+/// The same before the line for what is known about the repositories.
+const KNOWLEDGE_EXCLUDED: &str = "# OpenIDEA: what the factory knows about repositories stays out of the history";
 
 /// What is known of a landing besides its commit, kept until the record has it.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -34,6 +42,8 @@ struct Found {
     suite: Option<(u32, u32)>,
     #[serde(default)]
     unsteady: Vec<String>,
+    #[serde(default)]
+    unchecked: Vec<Unchecked>,
 }
 
 /// How the project's own tests ended on a commit of the branch.
@@ -59,17 +69,21 @@ pub async fn integrate(
     letter: &str,
     cancel: &CancellationToken,
 ) -> IdeResult<EffectOutcome> {
-    let (name, candidate, branch, kind, tests, made_in, own_files, not_secret) = running
+    let (name, candidate, branch, kind, tests, made_in, own_files, not_secret, wrong) = running
         .factory
         .read(|s| {
             let record = s.tasks.get(&task)?;
             let candidate = record.candidates.iter().find(|k| k.letter == letter)?.clone();
             // Checks with a test in the project are run again with it.
-            let tests = record.checks.iter().filter(|k| k.test.is_some()).count() as u32;
+            let tests: Vec<TaskCheck> = record.checks.iter().filter(|k| k.test.is_some()).cloned().collect();
             let made_in = record.workspace.path.as_ref().map(|p| p.0.clone());
-            let (branch, own_files) = (s.delegation.branch.clone(), s.delegation.own_files);
+            let repository = elsewhere(record.card.repository.as_deref());
+            let branch = s.terms(repository).branch;
+            // The agreement and the design book are home's.
+            let own_files = repository.is_none().then_some((s.delegation.own_files, s.delegation.knowledge_files));
             let not_secret = record.not_secret.clone();
-            Some((name_of(record), candidate, branch, s.kind.clone(), tests, made_in, own_files, not_secret))
+            let wrong = committer::on_another_branch(record);
+            Some((name_of(record), candidate, branch, s.kind.clone(), tests, made_in, own_files, not_secret, wrong))
         })
         .await?
         .ok_or_else(|| IdeError::not_found(format!("#{task} has no candidate {letter}")))?;
@@ -87,10 +101,11 @@ pub async fn integrate(
             // The commit is kept as a version; a copy that runs without a build is not made.
             recovery_kept: false,
             unsteady: found.unsteady,
+            unchecked: found.unchecked,
         },
     };
 
-    let places = running.places.clone();
+    let places = running.places_of(task).await?;
     let mark = format!("{TRAILER}: #{task}{letter} {}", candidate.commit);
     let note = places.data.join(format!("landing-{task}-{letter}.json"));
     let (root, target, sought, kept) = (places.root.clone(), branch.clone(), mark.clone(), note.clone());
@@ -104,23 +119,30 @@ pub async fn integrate(
         return Ok(landed(found));
     }
 
+    // Nothing lands before the person has said which branch is right.
+    if let Some(question) = wrong {
+        return Ok(EffectOutcome::Failed { reason: question });
+    }
+
     let (root, target, commit) = (places.root.clone(), branch.clone(), candidate.commit.clone());
     if let Some(reason) = super::blocking(move || holds_secret(&root, &target, &commit, &not_secret)).await? {
         return Ok(EffectOutcome::Rejected { reason, proof: vec![], conflict: false, files: vec![] });
     }
 
-    let stage = stage(&places.worktrees, task);
+    let agreed = running.commands_of(task).await?;
+    let build = agreed.build.clone();
+    let stage = stage(&places, task);
     let (there, copy, from, with) = (places.clone(), stage.clone(), head.clone(), candidate.clone());
     let message = format!("{name}\n\n{mark}\n");
-    let (build, merged) = super::blocking(move || {
+    let builds = build.is_some();
+    let merged = super::blocking(move || {
         let root = &there.root;
         rescue(&there, &copy)?;
-        let build = ide_factory::files::commands(root).build;
-        if build.is_some() {
+        if builds {
             // What an earlier try built there must not stand in for this one.
             git::drop_checkout(root, &copy)?;
         }
-        Ok((build, merge(root, &copy, &from, &with, &message)?))
+        merge(root, &copy, &from, &with, &message)
     })
     .await?;
     let commit = match merged {
@@ -145,14 +167,20 @@ pub async fn integrate(
         }
     };
 
+    let (root, from, to) = (places.root.clone(), head.clone(), commit.clone());
+    let changed = super::blocking(move || changed(&root, &from, &to)).await?;
+    if let Some(reason) = refused_now(running, task, &candidate, &changed).await? {
+        return Ok(EffectOutcome::Rejected { reason, proof: vec![], conflict: false, files: vec![] });
+    }
+
     // The tests that came with it are part of the project now. What its Tester ran besides says nothing
     // about the merge that they don't.
     let project = stage.join(git_folder(&places.root).await?);
     let mut unsteady = Vec::new();
-    let mut again = false;
+    let mut played = Held::default();
     let plays = kind == super::game::kind().id;
-    let (root, merged) = (places.root.clone(), project.clone());
-    let line = super::blocking(move || Ok(suite_line(&root, &merged))).await?;
+    let merged = project.clone();
+    let line = super::blocking(move || Ok(suite_line(agreed.tests, &merged))).await?;
     let _room = if plays || build.is_some() || line.is_some() {
         let what = line.clone().or_else(|| build.clone());
         let start = Start { kind: StartKind::Landing, task: Some(task), member: None, what };
@@ -163,10 +191,12 @@ pub async fn integrate(
         None
     };
     if plays {
-        match play(running, &places, &project, (&stage, &head, &commit), cancel, &mut unsteady).await? {
-            Plays::Held => again = true,
-            Plays::NotHere => {}
-            Plays::Broke { reason, proof } => {
+        let at = At { stage: &stage, project: &project, before: &head, merged: &commit, candidate: &candidate.commit };
+        match play(&places, at, &branch, cancel, &mut unsteady).await? {
+            Plays::Held(held) => played = held,
+            Plays::NotNow(reason) => return Ok(EffectOutcome::Failed { reason }),
+            Plays::Broke { reason, log } => {
+                let proof = plays_log(running, log).await?;
                 return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false, files: vec![] });
             }
         }
@@ -186,7 +216,6 @@ pub async fn integrate(
     match merged.check(build.as_deref(), line.as_deref(), cancel, &mut unsteady).await? {
         Checked::Held(None) => {}
         Checked::Held(Some(now)) => {
-            again = true;
             suite = now.counts;
             tested = Some(now);
         }
@@ -199,13 +228,18 @@ pub async fn integrate(
     if cancel.is_cancelled() {
         return Err(IdeError::cancelled());
     }
+    // The tests take a while, and the person may have closed something meanwhile.
+    if let Some(reason) = refused_now(running, task, &candidate, &changed).await? {
+        return Ok(EffectOutcome::Rejected { reason, proof: vec![], conflict: false, files: vec![] });
+    }
 
     // The factory's own files join only now: a check like “only these files changed” is about the work.
     let (there, copy) = (places.clone(), stage.clone());
     let commit = super::blocking(move || {
         let root = &there.root;
         renew(&there, &copy, &commit)?;
-        if let Err(e) = keep_own_files(root, own_files) {
+        let Some((own_files, knowledge)) = own_files else { return Ok(commit) };
+        if let Err(e) = keep_own_files(root, own_files).and_then(|()| keep_knowledge(root, own_files, knowledge)) {
             // It only shows them as changes.
             tracing::warn!("the factory's own files in {}: {}", root.display(), e.message);
         }
@@ -213,14 +247,15 @@ pub async fn integrate(
             return Ok(commit);
         }
         let folder = git::project_folder(root)?;
-        with_own_files(root, &copy.join(folder))
+        with_own_files(root, &copy.join(folder), knowledge)
     })
     .await?;
+    let rechecked = played.rechecked(task, &tests, tested.is_some());
     if let Some(now) = tested {
         remember_suite(&places.data, &Suite { commit: commit.clone(), ..now });
     }
 
-    let found = Found { commit: commit.clone(), rechecked: if again { tests } else { 0 }, suite, unsteady };
+    let found = Found { commit: commit.clone(), rechecked, suite, unsteady, unchecked: played.told() };
     let (copy, target, saved) = (stage, branch.clone(), found.clone());
     super::blocking(move || {
         let text = serde_json::to_vec(&saved).map_err(|e| IdeError::internal(e.to_string()))?;
@@ -245,14 +280,83 @@ fn name_of(record: &TaskRecord) -> String {
     }
 }
 
-fn stage(worktrees: &Path, task: u32) -> PathBuf {
-    worktrees.join(format!("land-{task}"))
+fn stage(places: &Places, task: u32) -> PathBuf {
+    places.worktrees.join(names::land_folder(places, task))
+}
+
+/// What a merge changes on the branch, by paths of the project. A renamed file counts at both places.
+fn changed(root: &Path, from: &str, to: &str) -> IdeResult<Vec<String>> {
+    let project = git::project_folder(root)?;
+    let paths = git::text(root, &["diff-tree", "-r", "-z", "--name-only", "--no-renames", from, to])?;
+    Ok(paths.split('\0').filter(|p| !p.is_empty()).map(|p| git::in_project(p, &project)).collect())
+}
+
+/// Why the merge must not land by the rules as they are now; they may be others than at the hand-over.
+async fn refused_now(
+    running: &Arc<Running>,
+    task: u32,
+    candidate: &Candidate,
+    changed: &[String],
+) -> IdeResult<Option<String>> {
+    let root = running.places_of(task).await?.root;
+    let project = git_folder(&root).await?;
+    let Some(record) = running.factory.read(|s| s.tasks.get(&task).cloned()).await? else { return Ok(None) };
+    let commit = candidate.commit.clone();
+    let contents = super::blocking(move || committer::contents_at(&root, &commit, &record)).await?;
+    running.factory.read(|s| refusal(s, task, &candidate.by, changed, &project, &contents)).await
+}
+
+/// `contents`: digests of the candidate's files. What the person included counts only as they saw it.
+fn refusal(
+    state: &State,
+    task: u32,
+    by: &str,
+    changed: &[String],
+    project: &str,
+    contents: &BTreeMap<String, String>,
+) -> Option<String> {
+    let record = state.tasks.get(&task)?;
+    let decided = ide_factory::engine::commits::decided(record, contents);
+    // The sheet names files from the top of the repository.
+    let taken_in = |path: &str| {
+        let whole = git::in_repository(path, project);
+        decided.get(&whole) == Some(&LeftDecision::Included)
+    };
+    let refused = |state: &State| {
+        let mut out: Vec<String> = Vec::new();
+        for path in changed.iter().filter(|p| !taken_in(p)) {
+            if let Access::Refused(why) = policy::may_write(state, by, task, path)
+                && !out.contains(&why)
+            {
+                out.push(why);
+            }
+        }
+        out
+    };
+    if refused(state).is_empty() {
+        return None;
+    }
+    // An access that ended with the hand-over it was used for still counts for it. One that was taken
+    // back does not.
+    let mut then = state.clone();
+    for grant in then.grants.iter_mut().filter(|g| g.task == task && g.used.is_some()) {
+        if matches!(grant.state, GrantState::Used | GrantState::Ended) {
+            grant.state = GrantState::Active;
+        }
+    }
+    let why = refused(&then);
+    (!why.is_empty()).then(|| {
+        format!("it changes files it may not any more: {}. Undo those changes, or ask for access first", why.join("; "))
+    })
 }
 
 /// The copy of a merge that was turned down: its task may be set aside and never come back.
 pub async fn forget(running: &Arc<Running>, task: u32) {
-    let (places, copy) = (running.places.clone(), stage(&running.places.worktrees, task));
-    if let Err(e) = super::blocking(move || drop_copy(&places, &copy)).await {
+    let gone = async {
+        let places = running.places_of(task).await?;
+        super::blocking(move || drop_copy(&places, &stage(&places, task))).await
+    };
+    if let Err(e) = gone.await {
         tracing::warn!("removing the copy of a merge: {}", e.message);
     }
 }
@@ -425,9 +529,9 @@ fn no_build_here(build: &str, ran: &checks::Ran) -> String {
 }
 
 /// How the merged result is tested: as the person agreed at the start, else as its own files say. The
-/// agreement is read in the project itself: a copy may have none, or another one.
-fn suite_line(root: &Path, merged: &Path) -> Option<String> {
-    ide_factory::files::commands(root).tests.or_else(|| checks::suite(merged))
+/// agreement (`agreed`) is never read in the copy: it may have none, or another one.
+fn suite_line(agreed: Option<String>, merged: &Path) -> Option<String> {
+    agreed.or_else(|| checks::suite(merged))
 }
 
 async fn git_folder(root: &Path) -> IdeResult<String> {
@@ -504,62 +608,264 @@ async fn log(running: &Arc<Running>, line: &str, commit: &str, ran: &checks::Ran
     })
 }
 
+/// What the play tests proved of the merged result.
+#[derive(Debug, Default, PartialEq)]
+struct Held {
+    /// Checks that held, as the play tests name them.
+    held: Vec<String>,
+    /// Checks that did not run: the play test, the check and why.
+    unchecked: Vec<(String, String, String)>,
+}
+
+impl Held {
+    /// How many of the task's checks ran again: with the project's own tests (`suite`) all of them, else
+    /// those a play test proved. One that did not run counts for nothing.
+    fn rechecked(&self, task: u32, checks: &[TaskCheck], suite: bool) -> u32 {
+        let named = |check: &TaskCheck, said: &str| super::game::names(check, task, said);
+        let ran = |k: &&TaskCheck| {
+            !self.unchecked.iter().any(|(_, said, _)| named(k, said))
+                && (suite || self.held.iter().any(|said| named(k, said)))
+        };
+        checks.iter().filter(ran).count() as u32
+    }
+
+    fn told(self) -> Vec<Unchecked> {
+        let told = |(test, check, why): (String, String, String)| Unchecked { what: format!("{test}: {check}"), why };
+        self.unchecked.into_iter().map(told).collect()
+    }
+}
+
+#[derive(Debug, PartialEq)]
 enum Plays {
-    Held,
-    /// This computer can't run the game.
-    NotHere,
+    /// Nothing speaks against the candidate.
+    Held(Held),
+    /// Nothing can be said about it now, and that is not its fault: tried again later.
+    NotNow(String),
     Broke {
         reason: String,
-        proof: Proof,
+        log: String,
     },
 }
 
-/// Plays all of the game's play tests on the merged result. One that fails is played once more, and
-/// then on what was there before: only what this candidate broke is its fault.
+/// The copy a merge is made in, and the commits it is played at.
+#[derive(Clone, Copy)]
+struct At<'a> {
+    stage: &'a Path,
+    project: &'a Path,
+    before: &'a str,
+    merged: &'a str,
+    candidate: &'a str,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Which {
+    Merged,
+    /// The branch without this candidate.
+    Before,
+    /// The candidate by itself.
+    Candidate,
+}
+
+/// Runs of the play tests, of those named in `only` or all.
+trait Player: Send {
+    fn play(&mut self, which: Which, only: Option<Vec<String>>) -> impl Future<Output = IdeResult<Playing>> + Send;
+}
+
+/// Plays in the copy a merge is made in, which it moves to what is asked for.
+struct Stage<'a> {
+    places: &'a Places,
+    at: At<'a>,
+    now: Which,
+    cancel: &'a CancellationToken,
+}
+
+impl Stage<'_> {
+    async fn go(&mut self, to: Which) -> IdeResult<()> {
+        if self.now == to {
+            return Ok(());
+        }
+        let commit = match to {
+            Which::Merged => self.at.merged,
+            Which::Before => self.at.before,
+            Which::Candidate => self.at.candidate,
+        };
+        let (places, copy, commit) = (self.places.clone(), self.at.stage.to_path_buf(), commit.to_owned());
+        super::blocking(move || renew(&places, &copy, &commit)).await?;
+        self.now = to;
+        Ok(())
+    }
+}
+
+impl Player for Stage<'_> {
+    async fn play(&mut self, which: Which, only: Option<Vec<String>>) -> IdeResult<Playing> {
+        self.go(which).await?;
+        super::game::play_suite(self.at.project, only.as_deref(), self.cancel).await
+    }
+}
+
+/// Plays all of the game's play tests on the merged result, and leaves the copy at it.
 async fn play(
-    running: &Arc<Running>,
     places: &Places,
-    project: &Path,
-    (stage, before, merged): (&Path, &str, &str),
+    at: At<'_>,
+    branch: &str,
     cancel: &CancellationToken,
     unsteady: &mut Vec<String>,
 ) -> IdeResult<Plays> {
-    let failed = |played: &[super::game::Played]| -> Vec<(String, String)> {
-        played.iter().filter_map(|p| Some((p.name.clone(), p.wrong.clone()?))).collect()
-    };
-    let Some(first) = super::game::play_suite(project, None, cancel).await? else { return Ok(Plays::NotHere) };
-    let mut wrong = failed(&first);
-    if wrong.is_empty() {
-        return Ok(Plays::Held);
+    let mut stage = Stage { places, at, now: Which::Merged, cancel };
+    let ended = weigh(branch, unsteady, &mut stage).await;
+    stage.go(Which::Merged).await?;
+    ended
+}
+
+/// What the play tests say about a candidate. One that fails is played once more, and then on what was
+/// there before: only what this candidate broke is its fault. One that could not run proves nothing: it
+/// is told, and it is the candidate's fault when it ran before the merge.
+async fn weigh(branch: &str, unsteady: &mut Vec<String>, player: &mut impl Player) -> IdeResult<Plays> {
+    let not_here = |why: String| Ok(Plays::NotNow(format!("the game's play tests could not be run here: {why}")));
+    let mut first = player.play(Which::Merged, None).await?;
+    if matches!(first, Playing::Broken(_)) {
+        let second = player.play(Which::Merged, None).await?;
+        if matches!(second, Playing::Ran(_)) {
+            unsteady.push("The game".into());
+            first = second;
+        }
     }
-    let names = |wrong: &[(String, String)]| wrong.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>();
-    let Some(second) = super::game::play_suite(project, Some(&names(&wrong)), cancel).await? else {
-        return Ok(Plays::NotHere);
+    let mut tests = match first {
+        Playing::Ran(tests) => tests,
+        Playing::NoRunner(why) => return not_here(why),
+        Playing::NoGame => {
+            return Ok(match player.play(Which::Before, Some(Vec::new())).await? {
+                Playing::NoGame => Plays::Held(Held::default()),
+                _ => {
+                    let reason = "the game is gone with it: there is no project.godot any more".to_owned();
+                    Plays::Broke { log: reason.clone(), reason }
+                }
+            });
+        }
+        Playing::Broken(why) => {
+            return match player.play(Which::Before, None).await? {
+                Playing::NoRunner(why) => not_here(why),
+                Playing::Broken(before) => Ok(Plays::NotNow(format!(
+                    "the game on {branch} does not run by itself ({}), so nothing can be merged into it. The task is not \
+                     the cause",
+                    line(&before)
+                ))),
+                Playing::Ran(_) | Playing::NoGame => {
+                    Ok(Plays::Broke { reason: format!("the game does not run with it ({})", line(&why)), log: why })
+                }
+            };
+        }
     };
-    let still = failed(&second);
-    let (keep, passed): (Vec<_>, Vec<_>) =
-        wrong.into_iter().partition(|(name, _)| still.iter().any(|(n, _)| n == name));
-    unsteady.extend(passed.into_iter().map(|(name, _)| name));
-    wrong = keep;
-    if wrong.is_empty() {
-        return Ok(Plays::Held);
+
+    let failed: Vec<String> = tests.iter().filter(|t| t.wrong.is_some()).map(|t| t.name.clone()).collect();
+    if !failed.is_empty() {
+        match player.play(Which::Merged, Some(failed)).await? {
+            Playing::Ran(again) => {
+                for second in again {
+                    let Some(test) = tests.iter_mut().find(|t| t.name == second.name) else { continue };
+                    // Only what ran again and held has passed.
+                    let passed = test.wrong.as_ref().is_some_and(|(check, _)| second.held.contains(check));
+                    if passed && second.wrong.is_none() {
+                        unsteady.push(second.name.clone());
+                        *test = second;
+                    }
+                }
+            }
+            Playing::NoRunner(why) => return not_here(why),
+            Playing::Broken(_) | Playing::NoGame => {}
+        }
     }
-    let at = |commit: &str| {
-        let (places, copy, commit) = (places.clone(), stage.to_path_buf(), commit.to_owned());
-        super::blocking(move || renew(&places, &copy, &commit))
+    let mut wrong: Vec<(String, String, String)> = Vec::new();
+    for test in &tests {
+        wrong.extend(test.wrong.iter().map(|(check, why)| (test.name.clone(), check.clone(), why.clone())));
+    }
+
+    let mut held = Held::default();
+    for test in &tests {
+        held.held.extend(test.held.iter().cloned());
+        held.unchecked
+            .extend(test.unchecked.iter().map(|(check, why)| (test.name.clone(), check.clone(), why.clone())));
+    }
+    let asked: Vec<String> = wrong.iter().chain(&held.unchecked).map(|(name, ..)| name.clone()).collect();
+    if asked.is_empty() {
+        return Ok(Plays::Held(held));
+    }
+    let broke = |wrong: &[(String, String, String)]| {
+        wrong.first().map(|(name, check, why)| Plays::Broke {
+            reason: format!("“{name}” does not hold any more ({check}: {why}){}", more(wrong.len())),
+            log: listed(wrong),
+        })
     };
-    at(before).await?;
-    let old = super::game::play_suite(project, Some(&names(&wrong)), cancel).await;
-    at(merged).await?;
-    let old = failed(&old?.unwrap_or_default());
-    wrong.retain(|(name, _)| !old.iter().any(|(n, _)| n == name));
-    if wrong.is_empty() {
-        return Ok(Plays::Held);
+    let mut ran_before: Vec<Played> = Vec::new();
+    // What fails now while the game did not run before.
+    let mut unclear = Vec::new();
+    match player.play(Which::Before, Some(asked)).await? {
+        Playing::Ran(before) => {
+            wrong.retain(|(name, ..)| !before.iter().any(|t| t.name == *name && t.wrong.is_some()));
+            ran_before = before;
+        }
+        Playing::NoRunner(why) => return not_here(why),
+        Playing::Broken(_) => unclear = std::mem::take(&mut wrong),
+        Playing::NoGame => {}
     }
-    let text = wrong.iter().map(|(name, why)| format!("{name}\n{why}\n")).collect::<Vec<_>>().join("\n");
+    if let Some(broke) = broke(&wrong) {
+        return Ok(broke);
+    }
+
+    // What the branch can't tell, the candidate by itself may: its own checks ran there, if anywhere.
+    let mut lost = held_there(&held.unchecked, &ran_before);
+    let new: Vec<String> = held
+        .unchecked
+        .iter()
+        .chain(&unclear)
+        .filter(|(name, ..)| !ran_before.iter().any(|t| t.name == *name))
+        .map(|(name, ..)| name.clone())
+        .collect();
+    if lost.is_empty()
+        && !new.is_empty()
+        && let Playing::Ran(alone) = player.play(Which::Candidate, Some(new)).await?
+    {
+        if let Some(broke) = broke(&held_there(&unclear, &alone)) {
+            return Ok(broke);
+        }
+        lost = held_there(&held.unchecked, &alone);
+    }
+    if let Some((name, check, why)) = lost.first() {
+        let why = why.trim_end_matches('.');
+        let reason = format!("“{name}: {check}” ran before and can't be checked any more ({why}){}", more(lost.len()));
+        return Ok(Plays::Broke { reason, log: listed(&lost) });
+    }
+    // Who repairs the game is not blamed for what nobody could see before; it is told.
+    held.unchecked.extend(unclear.into_iter().map(|(name, check, why)| {
+        let why = format!("The game did not run before, so nobody can tell since when it fails ({why})");
+        (name, check, why)
+    }));
+    Ok(Plays::Held(held))
+}
+
+fn listed(checks: &[(String, String, String)]) -> String {
+    checks.iter().map(|(name, check, why)| format!("{name}\n{check}: {why}\n")).collect::<Vec<_>>().join("\n")
+}
+
+fn more(all: usize) -> String {
+    if all > 1 { format!(", and {} more", all - 1) } else { String::new() }
+}
+
+/// The first line of an error: the log has the rest.
+fn line(text: &str) -> &str {
+    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().trim_end_matches(['.', ':'])
+}
+
+/// Those of `checks` that held `there`.
+fn held_there(checks: &[(String, String, String)], there: &[Played]) -> Vec<(String, String, String)> {
+    let held = |name: &str, check: &str| there.iter().any(|t| t.name == name && t.held.iter().any(|c| c == check));
+    checks.iter().filter(|(name, check, _)| held(name, check)).cloned().collect()
+}
+
+async fn plays_log(running: &Arc<Running>, text: String) -> IdeResult<Proof> {
     let bytes = text.len() as f64;
     let digest = running.factory.keep_proof(text.into_bytes(), "text/plain").await?;
-    let proof = Proof {
+    Ok(Proof {
         digest,
         kind: ProofKind::Log,
         title: "Play tests on the merged result".into(),
@@ -567,10 +873,7 @@ async fn play(
         moment_ms: None,
         bytes,
         available: true,
-    };
-    let (name, why) = &wrong[0];
-    let more = if wrong.len() > 1 { format!(", and {} more", wrong.len() - 1) } else { String::new() };
-    Ok(Plays::Broke { reason: format!("“{name}” does not hold any more ({why}){more}"), proof })
+    })
 }
 
 /// Whether tests that passed before fail now. Without counts only a red suite over a green one
@@ -697,13 +1000,29 @@ fn merge(root: &Path, stage: &Path, head: &str, candidate: &Candidate, message: 
 /// Keeps the factory's own files out of what Git shows as changes, or lets it show them again, as
 /// the project chose. It changes nothing when that is so already.
 pub(crate) fn keep_own_files(root: &Path, own: OwnFiles) -> IdeResult<()> {
+    exclude(root, |text, folder| excluded(text, folder, own))
+}
+
+/// The same for what is known about the repositories. Where all of the factory's files are kept out
+/// (`own`), it needs no line of its own.
+pub(crate) fn keep_knowledge(root: &Path, own: OwnFiles, knowledge: OwnFiles) -> IdeResult<()> {
+    let line = if own == OwnFiles::InHistory { knowledge } else { OwnFiles::InHistory };
+    exclude(root, |text, folder| marked(text, folder, line, KNOWLEDGE_EXCLUDED, &[&knowledge_folder()]))
+}
+
+fn knowledge_folder() -> String {
+    format!("{}/{}", ide_factory::policy::AGREEMENT, ide_factory::network::files::FOLDER)
+}
+
+/// Writes `info/exclude` where `change` makes something else of it, for the project's folder.
+fn exclude(root: &Path, change: impl FnOnce(&str, &str) -> String) -> IdeResult<()> {
     let file = root.join(git::text(root, &["rev-parse", "--git-path", "info/exclude"])?.trim_end_matches(['\r', '\n']));
     let before = match std::fs::read_to_string(&file) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(e.into()),
     };
-    let after = excluded(&before, &git::project_folder(root)?, own);
+    let after = change(&before, &git::project_folder(root)?);
     if after == before {
         return Ok(());
     }
@@ -715,6 +1034,11 @@ pub(crate) fn keep_own_files(root: &Path, own: OwnFiles) -> IdeResult<()> {
 
 /// The lines of `info/exclude` with ours for the project in `folder` added or taken away.
 fn excluded(text: &str, folder: &str, own: OwnFiles) -> String {
+    marked(text, folder, own, EXCLUDED, &OWN)
+}
+
+/// `folders` under the line `ours_after`.
+fn marked(text: &str, folder: &str, own: OwnFiles, ours_after: &str, folders: &[&str]) -> String {
     let mut top = String::from("/");
     for letter in folder.chars() {
         if matches!(letter, '\\' | '*' | '?' | '[') {
@@ -725,7 +1049,7 @@ fn excluded(text: &str, folder: &str, own: OwnFiles) -> String {
     if !folder.is_empty() {
         top.push('/');
     }
-    let ours = OWN.map(|own| format!("{top}{own}/"));
+    let ours: Vec<String> = folders.iter().map(|own| format!("{top}{own}/")).collect();
     let mut out: Vec<&str> = Vec::new();
     let mut after_mark = false;
     for line in text.lines() {
@@ -733,16 +1057,16 @@ fn excluded(text: &str, folder: &str, own: OwnFiles) -> String {
             // Another project of the repository may have lines under the same mark.
             continue;
         }
-        after_mark = line == EXCLUDED || after_mark && line.starts_with('/');
+        after_mark = line == ours_after || after_mark && line.starts_with('/');
         out.push(line);
     }
-    let mark = out.iter().position(|l| *l == EXCLUDED);
+    let mark = out.iter().position(|l| *l == ours_after);
     match (own, mark) {
         (OwnFiles::KeptOut, Some(at)) => {
             out.splice(at + 1..at + 1, ours.iter().map(String::as_str));
         }
         (OwnFiles::KeptOut, None) => {
-            out.push(EXCLUDED);
+            out.push(ours_after);
             out.extend(ours.iter().map(String::as_str));
         }
         (OwnFiles::InHistory, Some(at)) if !out.get(at + 1).is_some_and(|l| l.starts_with('/')) => {
@@ -761,8 +1085,10 @@ fn excluded(text: &str, folder: &str, own: OwnFiles) -> String {
 }
 
 /// Adds the factory's own files, as they are now, to the merge in the copy: they enter the history
-/// with a version and never by themselves. Answers the commit that has them. Ignored ones stay out.
-fn with_own_files(root: &Path, project: &Path) -> IdeResult<String> {
+/// with a version and never by themselves. Answers the commit that has them. Ignored ones stay out, and
+/// what is known about the repositories where `knowledge` says so.
+fn with_own_files(root: &Path, project: &Path, knowledge: OwnFiles) -> IdeResult<String> {
+    let kept_out = format!(":(exclude){}", knowledge_folder());
     for folder in OWN {
         let (from, to) = (root.join(folder), project.join(folder));
         // A link would bring in something else.
@@ -777,7 +1103,17 @@ fn with_own_files(root: &Path, project: &Path) -> IdeResult<String> {
         if git::run(project, &["check-ignore", "--quiet", "--no-index", "--", folder])?.ok {
             continue;
         }
-        git::text(project, &["add", "-A", "--", folder])?;
+        let mut args = vec!["add", "-A", "--", folder];
+        // Git refuses to be told to leave out what it ignores already.
+        let is_ignored =
+            |path: &str| IdeResult::Ok(git::run(project, &["check-ignore", "--quiet", "--no-index", "--", path])?.ok);
+        if folder == ide_factory::policy::AGREEMENT
+            && knowledge == OwnFiles::KeptOut
+            && !is_ignored(&knowledge_folder())?
+        {
+            args.push(&kept_out);
+        }
+        git::text(project, &args)?;
     }
     if !git::run(project, &["diff", "--cached", "--quiet"])?.ok {
         let identity = git::identity(project)?;
@@ -830,6 +1166,7 @@ fn advance(root: &Path, branch: &str, from: &str, to: &str) -> IdeResult<()> {
     let own: Vec<PathBuf> = OWN.iter().map(|f| Path::new(&folder).join(f)).collect();
     let mut in_the_way = Vec::new();
     let mut newer = Vec::new();
+    let mut there = Vec::new();
     for line in status.split('\0') {
         let (Some(state), Some(path)) = (line.get(..2), line.get(3..)) else { continue };
         if !changed.contains(path) {
@@ -837,7 +1174,7 @@ fn advance(root: &Path, branch: &str, from: &str, to: &str) -> IdeResult<()> {
         }
         // Left by a landing that was cut off: the file already is what it is about to become.
         if state.starts_with([' ', '?']) && is_as_in(&checkout, path, to)? {
-            git::text(&checkout, &["--literal-pathspecs", "add", "-A", "--", path])?;
+            there.push(path);
         } else if own.iter().any(|f| Path::new(path).starts_with(f)) {
             newer.push(path.to_owned());
         } else {
@@ -856,15 +1193,31 @@ fn advance(root: &Path, branch: &str, from: &str, to: &str) -> IdeResult<()> {
     }
     // The factory went on writing its own files meanwhile. The version gets what was tested, the
     // folder keeps what is there now.
-    let kept: Vec<(&String, Option<Vec<u8>>)> =
-        newer.iter().map(|path| (path, std::fs::read(checkout.join(path)).ok())).collect();
-    let moved = newer.iter().try_for_each(|path| as_in(&checkout, path, to)).and_then(|()| {
+    let mut kept: Vec<(&String, Option<Vec<u8>>)> = Vec::new();
+    for path in &newer {
+        use std::io::ErrorKind::{NotADirectory, NotFound};
+        match std::fs::read(checkout.join(path)) {
+            Ok(bytes) => kept.push((path, Some(bytes))),
+            Err(e) if matches!(e.kind(), NotFound | NotADirectory) => kept.push((path, None)),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    let staged = there
+        .iter()
+        .try_for_each(|path| git::text(&checkout, &["--literal-pathspecs", "add", "-A", "--", path]).map(drop));
+    let moved = staged.and_then(|()| newer.iter().try_for_each(|path| as_in(&checkout, path, to))).and_then(|()| {
         git::text(
             &checkout,
             &["-c", "merge.autostash=false", "merge", "--ff-only", "--no-overwrite-ignore", "--quiet", to],
         )
         .map(drop)
     });
+    if moved.is_err() {
+        // Nothing of these was staged before. The error to tell is the one that stopped the landing.
+        for path in &there {
+            let _ = git::run(&checkout, &["--literal-pathspecs", "reset", "--quiet", "--", path]);
+        }
+    }
     for (path, bytes) in kept {
         let at = checkout.join(path);
         match bytes {
@@ -904,6 +1257,10 @@ fn is_as_in(checkout: &Path, path: &str, commit: &str) -> IdeResult<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn suite_line(root: &Path, merged: &Path) -> Option<String> {
+        super::suite_line(ide_factory::files::commands(root).tests, merged)
+    }
 
     struct Shop {
         _dir: tempfile::TempDir,
@@ -1000,6 +1357,62 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_landing_stages_nothing() {
+        let shop = shop();
+        shop.write("b.txt", "two\n");
+        let candidate = shop.candidate("a.txt", "two\n");
+        let (head, commit) = shop.merged(&candidate);
+        shop.write("a.txt", "two\n");
+        shop.write("b.txt", "mine\n");
+        let refused = advance(&shop.root, "main", &head, &commit).unwrap_err().message;
+        assert!(refused.contains("b.txt") && !refused.contains("a.txt"), "{refused}");
+        assert_eq!(shop.git(&["diff", "--cached", "--name-only"]), "");
+        assert_eq!((shop.read("a.txt"), shop.read("b.txt")), ("two\n".into(), "mine\n".into()));
+        assert_eq!(git::head(&shop.root).unwrap(), head);
+    }
+
+    #[test]
+    fn a_landing_that_git_refuses_leaves_nothing_staged() {
+        let shop = shop();
+        shop.write("c.txt", "two\n");
+        let candidate = shop.candidate("a.txt", "two\n");
+        let (head, commit) = shop.merged(&candidate);
+        shop.write("a.txt", "two\n");
+        // An ignored file is in no status; only the merge itself finds it in the way.
+        std::fs::create_dir_all(shop.root.join(".git/info")).unwrap();
+        shop.write(".git/info/exclude", "c.txt\n");
+        shop.write("c.txt", "mine\n");
+        let refused = advance(&shop.root, "main", &head, &commit).unwrap_err().message;
+        assert!(refused.contains("c.txt"), "{refused}");
+        assert_eq!(shop.git(&["diff", "--cached", "--name-only"]), "");
+        assert_eq!((shop.read("a.txt"), shop.read("c.txt")), ("two\n".into(), "mine\n".into()));
+        assert_eq!(git::head(&shop.root).unwrap(), head);
+    }
+
+    #[test]
+    fn an_own_file_that_cannot_be_read_stops_the_landing() {
+        let shop = shop();
+        let plan = ".openidea/factory/plan.md";
+        std::fs::create_dir_all(shop.root.join(".openidea/factory")).unwrap();
+        shop.write(plan, "plan 1\n");
+        shop.git(&["add", "--", plan]);
+        shop.git(&["commit", "-q", "-m", "plan"]);
+        let candidate = shop.candidate("a.txt", "two\n");
+        let (head, _) = shop.merged(&candidate);
+        shop.write(plan, "plan 2\n");
+        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut).unwrap();
+
+        // A folder in its place cannot be read as a file on any system.
+        std::fs::remove_file(shop.root.join(plan)).unwrap();
+        std::fs::create_dir(shop.root.join(plan)).unwrap();
+        shop.write("a.txt", "two\n");
+        assert!(advance(&shop.root, "main", &head, &to).is_err());
+        assert!(shop.root.join(plan).is_dir());
+        assert_eq!(shop.git(&["diff", "--cached", "--name-only"]), "");
+        assert_eq!(git::head(&shop.root).unwrap(), head);
+    }
+
+    #[test]
     fn a_conflict_names_its_files_and_a_moved_branch_is_not_overwritten() {
         let shop = shop();
         let candidate = shop.candidate("a.txt", "two\n");
@@ -1025,6 +1438,236 @@ mod tests {
         assert!(!worse(&suite(false, None), &suite(false, None)));
     }
 
+    /// What each run of the play tests gives, in the order they are asked for.
+    struct Script(std::vec::IntoIter<(Which, Playing)>);
+
+    impl Player for Script {
+        async fn play(&mut self, which: Which, _: Option<Vec<String>>) -> IdeResult<Playing> {
+            let (expected, gives) = self.0.next().unwrap_or_else(|| panic!("nobody expected a run of {which:?}"));
+            assert_eq!(which, expected);
+            Ok(gives)
+        }
+    }
+
+    async fn weighed(runs: Vec<(Which, Playing)>) -> (Plays, Vec<String>) {
+        let (mut script, mut unsteady) = (Script(runs.into_iter()), Vec::new());
+        let ended = weigh("main", &mut unsteady, &mut script).await.unwrap();
+        assert!(script.0.next().is_none(), "fewer runs than expected");
+        (ended, unsteady)
+    }
+
+    const NO_PICTURE: &str = "There is no picture to compare with yet.";
+
+    fn held(name: &str, check: &str) -> Played {
+        Played { name: name.into(), held: vec![check.into()], ..Played::default() }
+    }
+
+    fn failed(name: &str, why: &str) -> Played {
+        Played { name: name.into(), wrong: Some(("score".into(), why.into())), ..Played::default() }
+    }
+
+    fn unchecked(name: &str, check: &str) -> Played {
+        Played { name: name.into(), unchecked: vec![(check.into(), NO_PICTURE.into())], ..Played::default() }
+    }
+
+    fn task_check(id: &str) -> TaskCheck {
+        TaskCheck {
+            id: id.into(),
+            text: format!("What {id} asks for"),
+            state: ide_factory::CheckState::Passed,
+            note: None,
+            expected: None,
+            candidate: None,
+            proof: Vec::new(),
+            from_comment: false,
+            test: Some("playtests/coins.play.json".into()),
+            untested: None,
+            cause: None,
+            by: None,
+            at_ms: None,
+        }
+    }
+
+    #[test]
+    fn a_rule_that_came_after_the_hand_over_stops_the_landing() {
+        let shop = shop();
+        let (head, commit) = shop.merged(&shop.candidate("a.txt", "two\n"));
+        let files = changed(&shop.root, &head, &commit).unwrap();
+        assert_eq!(files, ["a.txt"]);
+
+        let mut state = State::new("orders", "Orders", "app");
+        state.tasks.insert(1, TaskRecord::new(1, "Refuse late orders", 0.0));
+        let refused = |state: &State| refusal(state, 1, "Builder-1", &files, "", &BTreeMap::new());
+        assert_eq!(refused(&state), None);
+
+        state.delegation.protected = vec!["a.txt".into()];
+        let why = refused(&state).expect("it is protected now");
+        assert_eq!(
+            why,
+            "it changes files it may not any more: a.txt: a.txt is protected. Undo those changes, or ask for access first"
+        );
+        // What the person took in themselves stays theirs to decide.
+        state.tasks.get_mut(&1).unwrap().sheet_decided.insert("a.txt".into(), LeftDecision::Included);
+        assert_eq!(refused(&state), None);
+        // Only with the content they saw.
+        let seen = git::text(&shop.root, &["rev-parse", &format!("{commit}:a.txt")]).unwrap().trim().to_owned();
+        let record = state.tasks.get_mut(&1).unwrap();
+        record.sheet_included.insert("a.txt".into(), seen);
+        let contents = committer::contents_at(&shop.root, &commit, record).unwrap();
+        assert_eq!(refusal(&state, 1, "Builder-1", &files, "", &contents), None);
+        let before = committer::contents_at(&shop.root, &head, &state.tasks[&1]).unwrap();
+        assert!(refusal(&state, 1, "Builder-1", &files, "", &before).is_some());
+    }
+
+    #[test]
+    fn an_access_counts_until_the_landing_unless_it_was_taken_back() {
+        let mut state = State::new("orders", "Orders", "app");
+        let mut task = TaskRecord::new(1, "Refuse late orders", 0.0);
+        task.may_touch = vec!["src/**".into()];
+        state.tasks.insert(1, task);
+        let mut grant = ide_factory::Grant {
+            id: "g1".into(),
+            task: 1,
+            by: "Builder-1".into(),
+            action: "Edit".into(),
+            target: "a.txt".into(),
+            why: String::new(),
+            until: "until handoff".into(),
+            state: GrantState::Ended,
+            asked_ms: 0.0,
+            answered_ms: Some(1.0),
+            ended_ms: Some(2.0),
+            answered_by: Some("Lead".into()),
+            note: None,
+            used: Some("1 file, +1 −1".into()),
+            revision: 1,
+        };
+        let files = ["a.txt".to_owned()];
+        state.grants = vec![grant.clone()];
+        assert_eq!(refusal(&state, 1, "Builder-1", &files, "", &BTreeMap::new()), None, "it ended with the hand-over");
+        grant.state = GrantState::Revoked;
+        state.grants = vec![grant];
+        assert!(refusal(&state, 1, "Builder-1", &files, "", &BTreeMap::new()).is_some());
+    }
+
+    #[test]
+    fn what_is_written_into_the_copy_after_it_was_saved_stays() {
+        let shop = shop();
+        shop.merged(&shop.candidate("a.txt", "two\n"));
+        std::fs::write(shop.stage.join("mine.txt"), "one\n").unwrap();
+        rescue(&shop.places(), &shop.stage).unwrap();
+        std::fs::write(shop.stage.join("late.txt"), "late\n").unwrap();
+        let error = git::drop_checkout(&shop.root, &shop.stage).unwrap_err();
+        assert!(error.message.contains("something was written there"), "{}", error.message);
+        assert!(shop.stage.join("late.txt").is_file() && shop.stage.join("mine.txt").is_file());
+        // The next time it is saved too.
+        drop_copy(&shop.places(), &shop.stage).unwrap();
+        assert!(!shop.stage.exists());
+        assert!(shop.recovered().iter().any(|folder| folder.join("files/late.txt").is_file()));
+    }
+
+    #[tokio::test]
+    async fn a_play_test_check_that_did_not_run_is_told_and_never_counted() {
+        use Playing::Ran;
+        use Which::{Before, Candidate, Merged};
+        let mut both = held("Coins", "#3 c1");
+        both.unchecked = unchecked("", "#3 c2").unchecked;
+        // Neither the branch nor the candidate could check it here.
+        let runs = vec![(Merged, Ran(vec![both.clone()])), (Before, Ran(vec![])), (Candidate, Ran(vec![both.clone()]))];
+        let (Plays::Held(found), _) = weighed(runs).await else { panic!("nobody broke anything") };
+        let checks = ["c1", "c2", "c3"].map(task_check);
+        assert_eq!(found.rechecked(3, &checks, false), 1, "c2 did not run, and nothing plays c3");
+        assert_eq!(found.rechecked(3, &checks, true), 2, "the project's own tests ran as well");
+        assert_eq!(found.told(), [Unchecked { what: "Coins: #3 c2".into(), why: NO_PICTURE.into() }]);
+        assert_eq!(Held::default().rechecked(3, &checks, false), 0);
+    }
+
+    #[tokio::test]
+    async fn a_check_that_ran_before_the_merge_and_can_not_run_after_it_goes_back() {
+        use Playing::Ran;
+        use Which::{Before, Candidate, Merged};
+        let gone = || (Merged, Ran(vec![unchecked("Coins", "glow")]));
+        let on_the_branch = vec![gone(), (Before, Ran(vec![held("Coins", "glow")]))];
+        let came_with_it = vec![gone(), (Before, Ran(vec![])), (Candidate, Ran(vec![held("Coins", "glow")]))];
+        for runs in [on_the_branch, came_with_it] {
+            let (Plays::Broke { reason, .. }, _) = weighed(runs).await else { panic!("the check is lost") };
+            assert_eq!(
+                reason,
+                "“Coins: glow” ran before and can't be checked any more (There is no picture to compare with yet)"
+            );
+        }
+        let never = vec![gone(), (Before, Ran(vec![unchecked("Coins", "glow")]))];
+        assert!(matches!(weighed(never).await.0, Plays::Held(held) if held.unchecked.len() == 1));
+    }
+
+    #[tokio::test]
+    async fn a_game_this_computer_can_not_run_waits() {
+        use Which::{Before, Merged};
+        let no = || Playing::NoRunner("Godot was not found".into());
+        let (Plays::NotNow(reason), _) = weighed(vec![(Merged, no())]).await else { panic!("nothing was played") };
+        assert_eq!(reason, "the game's play tests could not be run here: Godot was not found");
+
+        let broken = || Playing::Broken("The game's C# doesn't build:\nMain.cs(1,1): error".into());
+        let runs = vec![(Merged, broken()), (Merged, broken()), (Before, broken())];
+        let (Plays::NotNow(reason), _) = weighed(runs).await else { panic!("the branch is broken") };
+        assert_eq!(
+            reason,
+            "the game on main does not run by itself (The game's C# doesn't build), so nothing can be merged into it. The \
+             task is not the cause"
+        );
+        let runs = vec![(Merged, broken()), (Merged, broken()), (Before, Playing::Ran(vec![]))];
+        let (Plays::Broke { reason, log }, _) = weighed(runs).await else { panic!("it broke the game") };
+        assert_eq!(reason, "the game does not run with it (The game's C# doesn't build)");
+        assert!(log.contains("Main.cs(1,1)"));
+
+        // The first tasks of a game may come before there is one.
+        let runs = vec![(Merged, Playing::NoGame), (Before, Playing::NoGame)];
+        assert_eq!(weighed(runs).await.0, Plays::Held(Held::default()));
+        let runs = vec![(Merged, Playing::NoGame), (Before, Playing::Ran(vec![]))];
+        assert!(matches!(weighed(runs).await.0, Plays::Broke { .. }));
+    }
+
+    #[tokio::test]
+    async fn only_a_play_test_the_candidate_broke_speaks_against_it() {
+        use Playing::Ran;
+        use Which::{Before, Candidate, Merged};
+        let now = || Ran(vec![failed("Coins", "12, expected 30"), held("Jump", "height")]);
+        let bad = |why: &str| Ran(vec![failed("Coins", why)]);
+        let runs = vec![(Merged, now()), (Merged, bad("12")), (Before, Ran(vec![held("Coins", "score")]))];
+        let (Plays::Broke { reason, .. }, _) = weighed(runs).await else { panic!("it worked before") };
+        assert_eq!(reason, "“Coins” does not hold any more (score: 12, expected 30)");
+
+        let runs = vec![(Merged, now()), (Merged, bad("12")), (Before, bad("12"))];
+        assert!(matches!(weighed(runs).await.0, Plays::Held(held) if held.unchecked.is_empty()));
+        let (ended, unsteady) = weighed(vec![(Merged, now()), (Merged, Ran(vec![held("Coins", "score")]))]).await;
+        assert!(matches!(ended, Plays::Held(_)));
+        assert_eq!(unsteady, ["Coins"]);
+
+        // A second run that could not check it says nothing for it.
+        let runs = vec![
+            (Merged, now()),
+            (Merged, Ran(vec![unchecked("Coins", "score")])),
+            (Before, Ran(vec![held("Coins", "score")])),
+        ];
+        let (ended, unsteady) = weighed(runs).await;
+        assert!(matches!(ended, Plays::Broke { .. }) && unsteady.is_empty());
+
+        // It makes a game run that did not: what it did not break itself is told, not held against it.
+        let repaired = |alone| {
+            vec![(Merged, now()), (Merged, bad("12")), (Before, Playing::Broken("No".into())), (Candidate, Ran(alone))]
+        };
+        assert!(matches!(weighed(repaired(vec![held("Coins", "score")])).await.0, Plays::Broke { .. }));
+        let runs = repaired(vec![failed("Coins", "12, expected 30")]);
+        let (Plays::Held(held), _) = weighed(runs).await else { panic!("it repaired the game") };
+        assert_eq!(
+            held.told(),
+            [Unchecked {
+                what: "Coins: score".into(),
+                why: "The game did not run before, so nobody can tell since when it fails (12, expected 30)".into()
+            }]
+        );
+    }
+
     #[test]
     fn the_factorys_own_files_enter_the_history_with_a_version_only() {
         let shop = shop();
@@ -1041,7 +1684,7 @@ mod tests {
 
         shop.git(&["worktree", "add", "-q", "--detach", &shop.stage.to_string_lossy(), &head]);
         git::text(&shop.stage, &["merge", "--no-ff", "-q", "-m", "landing", &commit]).unwrap();
-        let to = with_own_files(&shop.root, &shop.stage).unwrap();
+        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut).unwrap();
         // The record moved on while the merge was tested.
         shop.write(".openidea/factory/plan.md", "plan 2\n");
         advance(&shop.root, "main", &head, &to).unwrap();
@@ -1096,9 +1739,49 @@ mod tests {
 
         keep_own_files(&shop.root, OwnFiles::InHistory).unwrap();
         assert_eq!(std::fs::read_to_string(&exclude).unwrap(), "# mine\nnotes.txt\n");
-        let to = with_own_files(&shop.root, &shop.stage).unwrap();
+        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut).unwrap();
         advance(&shop.root, "main", &head, &to).unwrap();
         assert_eq!(shop.git(&["show", "HEAD:.openidea/factory/plan.md"]), "plan 1");
+    }
+
+    #[test]
+    fn what_is_known_about_repositories_enters_the_history_only_when_chosen() {
+        const KNOWN: &str = ".openidea/factory/repositories/payments.toml";
+        for chosen in [OwnFiles::KeptOut, OwnFiles::InHistory] {
+            let shop = shop();
+            let (head, _) = with_plan(&shop);
+            std::fs::create_dir_all(shop.root.join(".openidea/factory/repositories")).unwrap();
+            shop.write(KNOWN, "format = 1\n");
+            keep_own_files(&shop.root, OwnFiles::InHistory).unwrap();
+            keep_knowledge(&shop.root, OwnFiles::InHistory, chosen).unwrap();
+            assert_eq!(status(&shop).contains("payments.toml"), chosen == OwnFiles::InHistory);
+            assert!(status(&shop).contains("plan.md"), "the rest is shown");
+
+            let to = with_own_files(&shop.root, &shop.stage, chosen).unwrap();
+            advance(&shop.root, "main", &head, &to).unwrap();
+            let landed = shop.git(&["ls-tree", "-r", "--name-only", "HEAD"]);
+            assert!(landed.contains("plan.md"), "{landed}");
+            assert_eq!(landed.contains("payments.toml"), chosen == OwnFiles::InHistory, "{landed}");
+            assert_eq!(shop.read(KNOWN), "format = 1\n");
+        }
+    }
+
+    #[test]
+    fn the_line_for_what_is_known_comes_and_goes_by_itself() {
+        let shop = shop();
+        let file = shop.root.join(".git/info/exclude");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "mine.txt\n").unwrap();
+        let text = || std::fs::read_to_string(&file).unwrap();
+        for _ in 0..2 {
+            keep_knowledge(&shop.root, OwnFiles::InHistory, OwnFiles::KeptOut).unwrap();
+            assert_eq!(text(), format!("mine.txt\n{KNOWLEDGE_EXCLUDED}\n/.openidea/factory/repositories/\n"));
+        }
+        keep_own_files(&shop.root, OwnFiles::KeptOut).unwrap();
+        keep_knowledge(&shop.root, OwnFiles::KeptOut, OwnFiles::KeptOut).unwrap();
+        assert!(text().contains(EXCLUDED) && !text().contains(KNOWLEDGE_EXCLUDED), "{}", text());
+        keep_own_files(&shop.root, OwnFiles::InHistory).unwrap();
+        assert_eq!(text(), "mine.txt\n");
     }
 
     #[test]
@@ -1128,8 +1811,12 @@ mod tests {
     impl Shop {
         fn places(&self) -> Places {
             let base = self.root.parent().unwrap();
-            let places =
-                Places { root: self.root.clone(), data: base.join("data"), worktrees: base.join("shop.worktrees") };
+            let places = Places {
+                root: self.root.clone(),
+                data: base.join("data"),
+                worktrees: base.join("shop.worktrees"),
+                tag: String::new(),
+            };
             std::fs::create_dir_all(&places.data).unwrap();
             places
         }
@@ -1329,6 +2016,25 @@ mod tests {
         assert_eq!(std::fs::read_to_string(kept[0].join("files/left.txt")).unwrap(), "left\n");
     }
 
+    #[test]
+    fn the_own_files_are_kept_out_beside_the_lines_of_the_person() {
+        let shop = shop();
+        let file = shop.root.join(".git/info/exclude");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "mine.txt\n*.log\n").unwrap();
+        keep_own_files(&shop.root, OwnFiles::KeptOut).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("mine.txt\n*.log\n"), "{text}");
+        for own in OWN {
+            assert_eq!(text.lines().filter(|l| *l == format!("/{own}/")).count(), 1, "{text}");
+        }
+        keep_own_files(&shop.root, OwnFiles::KeptOut).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text, "nothing twice");
+        keep_own_files(&shop.root, OwnFiles::InHistory).unwrap();
+        let after = std::fs::read_to_string(&file).unwrap();
+        assert!(after.contains("mine.txt\n*.log\n") && !OWN.iter().any(|own| after.contains(own)), "{after}");
+    }
+
     /// Looks like a secret and is none.
     fn fake(n: u32) -> String {
         format!("{}{n}{}", "f2Lm9Pz4", "Rt8Wn3Vb")
@@ -1406,6 +2112,7 @@ mod tests {
             let mut record = TaskRecord::new(1, "Refuse late orders", c.now_ms);
             record.card.state = TaskState::NeedsYou;
             record.ticket = Some(ticket("CRT-733"));
+            record.may_touch = vec!["a.txt".into(), "step.ts".into()];
             record.candidates = vec![secret, clean];
             c.state.tasks.insert(1, record);
             c.touch(1);

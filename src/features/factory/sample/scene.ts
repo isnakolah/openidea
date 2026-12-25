@@ -12,16 +12,26 @@ import { healthScenes } from "./health";
 import { besideLead } from "./lead";
 import { activityScenes } from "./scenes/activity";
 import { boardScenes } from "./scenes/board";
-import { changesScenes } from "./scenes/changes";
+import { briefScenes } from "./scenes/brief";
 import { browserScenes } from "./scenes/browser";
+import { changesScenes } from "./scenes/changes";
 import { coinScenes } from "./scenes/coin";
 import { commitScenes } from "./scenes/commit";
 import { designScenes } from "./scenes/design";
 import { factoryScenes } from "./scenes/factory";
+import { followScenes } from "./scenes/follow";
+import { followBesideScenes } from "./scenes/followBeside";
+import { followStartScenes } from "./scenes/followStart";
 import { leadScenes } from "./scenes/lead";
 import { manageScenes } from "./scenes/manage";
 import { motionScenes } from "./scenes/motion";
 import { onePageScenes } from "./scenes/onePage";
+import { partsScenes } from "./scenes/parts";
+import { reposOneScenes } from "./scenes/reposOne";
+import { reposPageScenes } from "./scenes/reposPage";
+import { reposTaskScenes } from "./scenes/reposTask";
+import { reposTeamScenes } from "./scenes/reposTeam";
+import { reposWorkScenes } from "./scenes/reposWork";
 import { reviewScenes } from "./scenes/review";
 import { runScenes } from "./scenes/run";
 import { setupScenes } from "./scenes/setup";
@@ -29,6 +39,7 @@ import { setupPageScenes } from "./scenes/setupPage";
 import { standupScenes } from "./scenes/standup";
 import { taskScenes } from "./scenes/task";
 import { taskPageScenes } from "./scenes/taskPage";
+import { wrongRepositoryScenes } from "./scenes/wrongRepository";
 import { firstTalk } from "./talk";
 import { usageScenes, usedFlowScenes } from "./usage";
 import { ticketScenes } from "./ticket";
@@ -60,6 +71,17 @@ export const sceneGroups: readonly Scenes[] = [
   factoryScenes,
   setupPageScenes,
   runScenes,
+  followScenes,
+  followBesideScenes,
+  followStartScenes,
+  reposWorkScenes,
+  reposTaskScenes,
+  reposTeamScenes,
+  reposPageScenes,
+  reposOneScenes,
+  briefScenes,
+  partsScenes,
+  wrongRepositoryScenes,
 ];
 
 const scenes: Scenes = Object.assign({}, ...sceneGroups);

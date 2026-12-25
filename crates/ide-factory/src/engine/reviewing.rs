@@ -8,6 +8,7 @@ use super::work::{self, enter};
 use super::{Change, outside, talk};
 use crate::model::*;
 use crate::policy;
+use crate::repositories::elsewhere;
 use crate::state::{EffectKind, PullRequestReading, ReviewCheckout, State, TaskRecord};
 use ide_core::{IdeError, IdeResult};
 
@@ -24,9 +25,18 @@ pub struct ReviewRequest {
 
 const REVIEWER: &str = "Reviewer";
 
-/// The card of pull request `number`, also one that is set aside or over.
+/// The card of home's pull request `number`, also one that is set aside or over.
 pub fn card_of(state: &State, number: u32) -> Option<u32> {
-    state.tasks.values().find(|t| t.review.as_ref().is_some_and(|r| r.id == number)).map(|t| t.card.id)
+    card_in(state, None, number)
+}
+
+/// The card of pull request `number` of `repository`. Another repository has one of the same number.
+pub fn card_in(state: &State, repository: Option<&str>, number: u32) -> Option<u32> {
+    let of = |t: &&TaskRecord| {
+        elsewhere(t.card.repository.as_deref()) == elsewhere(repository)
+            && t.review.as_ref().is_some_and(|r| r.id == number)
+    };
+    state.tasks.values().find(of).map(|t| t.card.id)
 }
 
 /// The cards whose pull request is read again now and then.
@@ -35,12 +45,17 @@ pub fn followed(state: &State) -> Vec<u32> {
     state.tasks.values().filter(|t| !t.is_aside()).filter(open).map(|t| t.card.id).collect()
 }
 
-/// Pull requests that ask for the person's review now; each gets a card once.
+/// Home's pull requests that ask for the person's review now; each gets a card once.
 pub fn asked(c: &mut Change<'_>, requests: Vec<ReviewRequest>) -> IdeResult<()> {
+    asked_in(c, None, requests)
+}
+
+/// [`asked`] in `repository`.
+pub fn asked_in(c: &mut Change<'_>, repository: Option<&str>, requests: Vec<ReviewRequest>) -> IdeResult<()> {
     for request in requests {
-        if card_of(c.state, request.id).is_none() {
+        if card_in(c.state, repository, request.id).is_none() {
             let text = format!("{} asked for your review of pull request `{}`.", request.author, request.id);
-            let id = create(c, request);
+            let id = create(c, repository, request);
             talk::say(c, Some(id), MessageKind::Notice, "Factory", &text);
         }
     }
@@ -65,11 +80,12 @@ pub(super) fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> 
     }
 }
 
-fn create(c: &mut Change<'_>, request: ReviewRequest) -> u32 {
+fn create(c: &mut Change<'_>, repository: Option<&str>, request: ReviewRequest) -> u32 {
     let id = c.state.next_task.max(c.state.tasks.keys().max().map_or(1, |m| m + 1));
     c.state.next_task = id + 1;
     let mut task = TaskRecord::new(id, &request.title, c.now_ms);
     task.card.order = c.state.tasks.values().map(|t| t.card.order).max().unwrap_or(0) + 1;
+    task.card.repository = elsewhere(repository).map(str::to_owned);
     enter(&mut task, TaskState::Review, c.now_ms);
     task.review = Some(PullRequestReview {
         provider: "azureDevOps".into(),
@@ -116,6 +132,7 @@ fn start(c: &mut Change<'_>, number: u32) -> IdeResult<()> {
     // The host fills in the rest as soon as it has read it.
     create(
         c,
+        None,
         ReviewRequest {
             id: number,
             url: String::new(),
@@ -250,6 +267,8 @@ fn show_card(c: &mut Change<'_>, id: u32) {
     }
 }
 
+/// What the pull request says now. The commit stays the one the review was read at: a newer one that
+/// was only noticed is not read yet, and the vote would be about it.
 fn take_in(review: &mut PullRequestReview, reading: PullRequestReading) {
     review.url = reading.url;
     review.title = reading.title;
@@ -257,7 +276,6 @@ fn take_in(review: &mut PullRequestReview, reading: PullRequestReading) {
     review.description = reading.description;
     review.source = reading.source;
     review.target = reading.target;
-    review.commit = reading.commit;
     review.state = reading.state;
     if reading.ticket.is_some() {
         review.ticket = reading.ticket;
@@ -279,11 +297,17 @@ pub(super) fn prepared(
     ask: bool,
 ) -> IdeResult<()> {
     let review = of(c, id)?;
+    // Drafts that come back without a new reading, and a review on its way out, are about the commit
+    // they were written for.
+    let stays = review.stage == ReviewStage::Sending || !ask && review.stage != ReviewStage::Sent;
+    if review.commit.is_none() || !stays {
+        review.commit.clone_from(&reading.commit);
+        review.base = checkout.base;
+        review.files = checkout.files;
+        review.added = checkout.added;
+        review.removed = checkout.removed;
+    }
     take_in(review, reading);
-    review.base = checkout.base;
-    review.files = checkout.files;
-    review.added = checkout.added;
-    review.removed = checkout.removed;
     review.problem = None;
     let open = review.state == PullRequestState::Open;
     // The person may have sent it in the meantime.
@@ -297,7 +321,7 @@ pub(super) fn prepared(
     show(task);
     follow(c, id)?;
     if let Some(branch) = branch {
-        let text = format!("Worktree `pr-{number}` made on `{branch}`.");
+        let text = format!("Worktree `{}` made on `{branch}`.", folder(work::get(c.state, id)?, number));
         talk::say(c, Some(id), MessageKind::Notice, "Factory", &text);
     }
     if !open {
@@ -308,6 +332,15 @@ pub(super) fn prepared(
         ask_reviewer(c, id)?;
     }
     Ok(())
+}
+
+/// The folder its files are in, as the host named it: `pr-8790`, `pr-orders-12`.
+fn folder(task: &TaskRecord, number: u32) -> String {
+    let ours = |name: &String| name.starts_with("pr-") && name.ends_with(&format!("-{number}"));
+    let path = task.workspace.path.iter().flat_map(|p| p.0.components());
+    path.map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .find(ours)
+        .unwrap_or_else(|| format!("pr-{number}"))
 }
 
 fn ask_reviewer(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
@@ -541,7 +574,8 @@ pub(super) fn sent(c: &mut Change<'_>, id: u32, reading: PullRequestReading) -> 
     if !open {
         over(c, id);
     } else if work::get(c.state, id)?.workspace.path.is_some() {
-        let text = format!("Worktree `pr-{number}` is kept until the pull request is merged.");
+        let folder = folder(work::get(c.state, id)?, number);
+        let text = format!("Worktree `{folder}` is kept until the pull request is merged.");
         talk::say(c, Some(id), MessageKind::Notice, "Factory", &text);
     }
     Ok(())
@@ -648,6 +682,7 @@ pub(super) fn line(card: &ReviewCard) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::HOME;
     use crate::engine::comments::{Place, Sent};
     use crate::engine::tests::{check, member, new_task, project};
     use crate::engine::{members_of, outcome, settle};
@@ -793,6 +828,7 @@ mod tests {
                     branch: Some("feature/CRT-752-menu-allergens".into()),
                     note: None,
                     running: None,
+                    on: None,
                 },
                 base: Some("b1".into()),
                 files: 6,
@@ -954,6 +990,66 @@ mod tests {
         assert_eq!((w.card(id).sent, w.card(id).open, w.card(id).drafted), (2, 2, 1));
         assert_eq!(line(w.card(id)), "You sent 2 comments. Noor Bakr has them");
         assert!(w.by("Reviewer", drafts_of(id)).is_err(), "nothing is drafted after it was sent");
+    }
+
+    /// Somebody pushed: the background reading sees it before the Reviewer or the person does.
+    fn pushed() -> PullRequestReading {
+        PullRequestReading { commit: Some("c2".into()), ..reading() }
+    }
+
+    #[test]
+    fn a_commit_that_was_only_noticed_was_not_read() {
+        let mut w = World::new();
+        let id = w.drafted();
+        w.change(&Actor::Host, |c| seen(c, id, pushed())).unwrap();
+        assert_eq!(w.review(id).commit.as_deref(), Some("c1"), "the vote would be about commits nobody read");
+        w.you(FactoryAction::ReadReviewAgain { task: id }).unwrap();
+        w.end(is_prepare, prepared_with(pushed()));
+        assert_eq!(w.review(id).commit.as_deref(), Some("c2"));
+    }
+
+    #[test]
+    fn drafts_that_come_back_are_about_the_commit_they_were_written_for() {
+        let mut w = World::new();
+        let id = w.drafted();
+        w.you(FactoryAction::StopReview { task: id }).unwrap();
+        w.you(FactoryAction::StartReview { pull_request: 8790 }).unwrap();
+        // The person sends them while the copy is made again.
+        w.you(FactoryAction::SendReview { task: id }).unwrap();
+        w.end(is_prepare, prepared_with(pushed()));
+        assert_eq!(w.review(id).commit.as_deref(), Some("c1"));
+        let reason = "Pull request 8790 has new commits since it was read. Look at them, then send the review.";
+        w.end(is_send, EffectOutcome::Failed { reason: reason.into() });
+        let r = w.review(id);
+        assert_eq!((r.stage, r.problem.as_deref(), r.sent_vote), (ReviewStage::Drafted, Some(reason), None));
+        assert_eq!(r.findings.len(), 3, "the drafts are kept");
+    }
+
+    #[test]
+    fn the_same_number_in_two_repositories_is_two_pull_requests() {
+        let mut w = World::new();
+        let home = w.asked();
+        w.change(&Actor::Host, |c| asked_in(c, Some("payments"), vec![request(8790)])).unwrap();
+        w.change(&Actor::Host, |c| asked_in(c, Some("payments"), vec![request(8790)])).unwrap();
+        w.change(&Actor::Host, |c| asked_in(c, Some(HOME), vec![request(8790)])).unwrap();
+        let there = card_in(&w.state, Some("payments"), 8790).unwrap();
+        assert_eq!((w.state.tasks.len(), card_of(&w.state, 8790)), (2, Some(home)));
+        assert_ne!(there, home);
+        assert_eq!(w.state.tasks[&there].card.repository.as_deref(), Some("payments"));
+        assert_eq!(w.state.tasks[&home].card.repository, None);
+        assert_eq!(card_in(&w.state, Some("notify"), 8790), None);
+        // What becomes of one says nothing of the other.
+        let merged = PullRequestReading { state: PullRequestState::Merged, ..reading() };
+        w.change(&Actor::Host, |c| seen(c, there, merged)).unwrap();
+        assert_eq!((w.review(there).state, w.review(home).state), (PullRequestState::Merged, PullRequestState::Open));
+    }
+
+    #[test]
+    fn the_folder_is_named_as_the_host_made_it() {
+        let mut task = TaskRecord::new(1, "Search", 0.0);
+        assert_eq!(folder(&task, 12), "pr-12");
+        task.workspace.path = Some(ide_core::IpcPath("/copies/payments.worktrees/pr-orders-12/services".into()));
+        assert_eq!(folder(&task, 12), "pr-orders-12");
     }
 
     #[test]

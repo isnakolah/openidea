@@ -280,6 +280,9 @@ pub enum IdeEvent {
     FactoryChanged {
         revision: u32,
         tasks: Vec<u32>,
+        /// What is known about its repositories changed as well.
+        #[serde(default)]
+        network: bool,
     },
     /// Project data source settings changed; reload the Database tree.
     DbSourcesChanged,

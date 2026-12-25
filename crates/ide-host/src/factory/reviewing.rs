@@ -6,25 +6,25 @@
 
 use super::comments::status_of;
 use super::resources::Places;
-use super::{git, review, saved, undo_start};
+use super::{git, names, review, saved, undo_start};
 use crate::Host;
 use ide_agent::automation::parse_iso_timestamp_ms;
 use ide_azure_devops::{
     AdoCheckState, AdoClient, AdoCommentKind, AdoNewThread, AdoPolicyCheck, AdoPrQuery, AdoPrScope, AdoPrStatus,
     AdoRepoRef, AdoThread, AdoWorkItem, api,
 };
+use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath};
 use ide_factory::engine::reviewing::{self, ReviewRequest};
 use ide_factory::state::{EffectOutcome, PullRequestReading, ReviewCheckout};
 use ide_factory::{
     Factory, MergeCheck, MergeCheckState, PullRequestComment, PullRequestReview, PullRequestReviewer,
-    PullRequestThread, ReviewFinding, ReviewVote, Ticket, Workspace, WorkspaceState,
+    PullRequestThread, ReviewFinding, ReviewVote, State, Ticket, Workspace, WorkspaceState,
 };
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-const REMOTE: &str = "origin";
 /// The commit the factory brought a copy to. Git keeps such a ref with the worktree alone. After a
 /// forced push no branch has that commit any more, and it is still nobody's work.
 const GIVEN: &str = "refs/worktree/openidea/given";
@@ -81,27 +81,37 @@ pub async fn read(
     cancel: &CancellationToken,
 ) -> IdeResult<PullRequestReading> {
     let (client, repo) = connect(host, root).await?;
-    let me = api::connection(&client, &repo, cancel).await?.me.id;
-    let details = api::pr_get(&client, &repo, id, cancel).await?;
-    let threads = api::pr_threads(&client, &repo, id, None, cancel).await?;
+    let (mut reading, key) = read_from(&client, &repo, id, cancel).await?;
+    if let Some(key) = key.filter(|_| with_ticket) {
+        (reading.ticket, reading.ticket_status) = ticket(host, root, &key).await;
+    }
+    Ok(reading)
+}
+
+/// The pull request without its ticket, and the key it names.
+async fn read_from(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    id: u32,
+    cancel: &CancellationToken,
+) -> IdeResult<(PullRequestReading, Option<String>)> {
+    let me = api::connection(client, repo, cancel).await?.me.id;
+    let details = api::pr_get(client, repo, id, cancel).await?;
+    let threads = api::pr_threads(client, repo, id, None, cancel).await?;
     // Without these the review is still a review: the repository may hide its policies.
-    let policies = match api::pr_checks(&client, &repo, id, cancel).await {
+    let policies = match api::pr_checks(client, repo, id, cancel).await {
         Ok(found) => found.policies,
         Err(e) => {
             tracing::info!("factory: reading the checks of pull request {id}: {}", e.message);
             Vec::new()
         }
     };
-    let items = api::pr_work_items(&client, &repo, id, cancel).await.unwrap_or_default();
+    let items = api::pr_work_items(client, repo, id, cancel).await.unwrap_or_default();
     let pr = details.pr;
     let key = ticket_key(&pr.source_branch).or_else(|| ticket_key(&pr.title));
-    let (ticket, ticket_status) = match key.as_deref().filter(|_| with_ticket) {
-        Some(key) => ticket(host, root, key).await,
-        None => (None, None),
-    };
     let people: Vec<_> = pr.reviewers.iter().filter(|r| !r.is_container).collect();
     let required = people.iter().filter(|r| r.is_required).count() as u32;
-    Ok(PullRequestReading {
+    let reading = PullRequestReading {
         url: pr.web_url.clone(),
         title: pr.title.clone(),
         author: pr.author.display_name.clone(),
@@ -123,9 +133,10 @@ pub async fn read(
         build: build(&policies),
         work_item: work_item(&policies, &items, key.as_deref()),
         threads: threads.iter().filter_map(|t| thread(t, &me)).collect(),
-        ticket,
-        ticket_status,
-    })
+        ticket: None,
+        ticket_status: None,
+    };
+    Ok((reading, key))
 }
 
 /// The ticket as Jira has it; one that can't be read is only missing on the page.
@@ -277,21 +288,22 @@ fn check_out(
     cancel: &CancellationToken,
 ) -> IdeResult<ReviewCheckout> {
     let root = &places.root;
+    let remote = &review::remote(root);
     // The branch of a pull request that was just merged may be gone: its commit may still be here.
-    if let Err(e) = ide_azure_devops::git::fetch_branch(root, REMOTE, source, cancel)
+    if let Err(e) = ide_azure_devops::git::fetch_branch(root, remote, source, cancel)
         && git::commit_of(root, commit)?.is_none()
     {
         return Err(e);
     }
-    ide_azure_devops::git::fetch_branch(root, REMOTE, target, cancel)?;
+    ide_azure_devops::git::fetch_branch(root, remote, target, cancel)?;
     if git::commit_of(root, commit)?.is_none() {
         return Err(IdeError::unavailable(format!("The commit {commit} could not be fetched")));
     }
-    let base = git::text(root, &["merge-base", &format!("refs/remotes/{REMOTE}/{target}"), commit])?;
+    let base = git::text(root, &["merge-base", &format!("refs/remotes/{remote}/{target}"), commit])?;
     let base = base.trim().to_owned();
     let stat = git::text(root, &["diff", "--shortstat", "--no-ext-diff", "-M", &base, commit])?;
     let (files, added, removed) = shortstat(&stat);
-    let at = places.worktrees.join(format!("pr-{id}"));
+    let at = places.worktrees.join(names::review_folder(places, id));
     let mut note = None;
     // What the person tried in it is theirs.
     if at.is_dir()
@@ -311,6 +323,7 @@ fn check_out(
         branch: Some(source.to_owned()),
         note,
         running: None,
+        on: None,
     };
     Ok(ReviewCheckout { workspace, base: Some(base), files, added, removed })
 }
@@ -359,8 +372,8 @@ fn shortstat(line: &str) -> (u32, u32, u32) {
     (of("file").unwrap_or(0), of("insertion").unwrap_or(0), of("deletion").unwrap_or(0))
 }
 
-/// Posts the kept comments and the vote. A comment that is there already, from an attempt that was
-/// cut off, is found again instead of posted twice.
+/// Posts the kept comments and the vote on the commit that was read, and on no other. When there is a
+/// newer one it ends with [`ErrorKind::OutOfSync`], which trying again can't change.
 pub async fn send(
     host: &Arc<Host>,
     factory: &Factory,
@@ -370,10 +383,49 @@ pub async fn send(
 ) -> IdeResult<EffectOutcome> {
     let (task, review, _) = record(factory, task).await?;
     let (client, repo) = connect(host, &places.root).await?;
+    post(&client, &repo, factory, task, &review, cancel).await?;
+    let reading = read(host, &places.root, review.id, false, cancel).await?;
+    Ok(EffectOutcome::ReviewSent { reading: Box::new(reading) })
+}
+
+/// Refuses when the pull request has another commit than the one the review was read at.
+async fn still_read(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    review: &PullRequestReview,
+    cancel: &CancellationToken,
+) -> IdeResult<()> {
+    let now = api::pr_get(client, repo, review.id, cancel).await?.source_commit;
+    let Some(now) = now else {
+        let why = format!("Azure DevOps does not say which commit pull request {} is at", review.id);
+        return Err(IdeError::unavailable(why));
+    };
+    if review.commit.as_ref() == Some(&now) {
+        return Ok(());
+    }
+    let which = match &review.ticket {
+        Some(ticket) => format!("{}'s pull request", ticket.key),
+        None => format!("Pull request {}", review.id),
+    };
+    let why = format!("{which} has new commits since it was read. Look at them, then send the review.");
+    Err(IdeError::new(ErrorKind::OutOfSync, why))
+}
+
+/// A comment that is there already, from an attempt that was cut off, is found again instead of
+/// posted twice.
+async fn post(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    factory: &Factory,
+    task: u32,
+    review: &PullRequestReview,
+    cancel: &CancellationToken,
+) -> IdeResult<()> {
+    still_read(client, repo, review, cancel).await?;
     let kept: Vec<&ReviewFinding> = review.findings.iter().filter(|f| f.keep && f.thread.is_none()).collect();
     if !kept.is_empty() {
-        let me = api::connection(&client, &repo, cancel).await?.me.id;
-        let threads = api::pr_threads(&client, &repo, review.id, None, cancel).await?;
+        let me = api::connection(client, repo, cancel).await?.me.id;
+        let threads = api::pr_threads(client, repo, review.id, None, cancel).await?;
         let mut there: Vec<PullRequestThread> = threads.iter().filter_map(|t| thread(t, &me)).collect();
         for f in kept {
             let known = there.iter().position(|t| is_posted(t, f)).map(|at| there.swap_remove(at).id);
@@ -386,16 +438,16 @@ pub async fn send(
                         line: f.path.as_ref().map(|_| f.line.unwrap_or(0)),
                         end_line: None,
                     };
-                    api::thread_create(&client, &repo, review.id, &new, cancel).await?.id
+                    api::thread_create(client, repo, review.id, &new, cancel).await?.id
                 }
             };
             let finding = f.id.clone();
             factory.record(move |c| reviewing::posted(c, task, &finding, thread)).await?;
         }
+        // Somebody may have pushed while the comments were posted.
+        still_read(client, repo, review, cancel).await?;
     }
-    api::pr_vote(&client, &repo, review.id, wire_vote(review.vote), cancel).await?;
-    let reading = read(host, &places.root, review.id, false, cancel).await?;
-    Ok(EffectOutcome::ReviewSent { reading: Box::new(reading) })
+    api::pr_vote(client, repo, review.id, wire_vote(review.vote), cancel).await
 }
 
 fn is_posted(t: &PullRequestThread, f: &ReviewFinding) -> bool {
@@ -412,7 +464,7 @@ pub async fn drop_checkout(
     task: Option<u32>,
 ) -> IdeResult<EffectOutcome> {
     let (_, review, workspace) = record(factory, task).await?;
-    let at: PathBuf = places.worktrees.join(format!("pr-{}", review.id));
+    let at: PathBuf = places.worktrees.join(names::review_folder(places, review.id));
     let open = workspace.path.as_ref().is_some_and(|p| host.window_project(&p.0).is_some());
     let known = factory.read(undo_start::known).await?;
     let places = places.clone();
@@ -442,11 +494,16 @@ fn remove(
 }
 
 /// Reads the pull request of card `task` again, for the board. A failure is only logged: it is
-/// read again in a few minutes anyway.
-pub async fn refresh(host: &Arc<Host>, factory: &Factory, root: &Path, task: u32) {
+/// read again in a few minutes anyway. `home` is where it is read for a card of no other repository.
+pub async fn refresh(host: &Arc<Host>, factory: &Factory, home: &Path, task: u32) {
     let again = async {
         let (_, review, _) = record(factory, Some(task)).await?;
-        let reading = read(host, root, review.id, false, &CancellationToken::new()).await?;
+        let of = |s: &State| {
+            let repository = s.tasks.get(&task).and_then(|t| t.card.repository.as_deref());
+            review::root_of(s, home, repository)
+        };
+        let root = factory.read(of).await??;
+        let reading = read(host, &root, review.id, false, &CancellationToken::new()).await?;
         factory.record(move |c| reviewing::seen(c, task, reading)).await
     };
     if let Err(e) = again.await {
@@ -589,7 +646,8 @@ mod tests {
             std::fs::write(root.join("a.txt"), "one\n").unwrap();
             git::commit_all(&root, "first").unwrap();
             run(&["push", "-q", "origin", "main"]);
-            let places = Places { root, data: base.join("data"), worktrees: base.join("worktrees") };
+            let places =
+                Places { root, data: base.join("data"), worktrees: base.join("worktrees"), tag: String::new() };
             std::fs::create_dir_all(&places.data).unwrap();
             let at = places.worktrees.join("pr-7");
             let mut copy = Self { _dir: dir, places, at, commit: String::new(), known: BTreeSet::new() };
@@ -631,6 +689,7 @@ mod tests {
                 branch: Some("feature/x".into()),
                 note: None,
                 running: None,
+                on: None,
             };
             remove(&self.places, &self.at, &self.known, open, workspace).unwrap()
         }
@@ -773,5 +832,117 @@ mod tests {
         assert_eq!(kept.state, WorkspaceState::Ready);
         assert_eq!(kept.note.as_deref(), Some("It is kept because it has a commit of yours."));
         assert_eq!(copy.text(), "mine\n");
+    }
+
+    /// A review of pull request 7 that is on its way out, read at `c1`.
+    #[cfg(debug_assertions)]
+    struct Sending {
+        _dir: tempfile::TempDir,
+        there: review::stand_in::StandIn,
+        factory: Factory,
+        task: u32,
+    }
+
+    #[cfg(debug_assertions)]
+    impl Sending {
+        async fn new(org: &str) -> Self {
+            use review::stand_in::{Pr, StandIn};
+            let there = StandIn::start(org);
+            there.add("orders", Pr::new(7, "feature/CRT-840-menu", "c1"));
+            let dir = tempfile::tempdir().unwrap();
+            let (root, data) = (dir.path().join("orders"), dir.path().join("data"));
+            std::fs::create_dir_all(&root).unwrap();
+            let setup = crate::factory::on_word::tests::setup();
+            let factory = Factory::activate(ide_factory::FactoryPaths { root, data }, setup).await.unwrap();
+            let request = ReviewRequest {
+                id: 7,
+                url: String::new(),
+                title: "Show allergens on the menu".into(),
+                author: "Noor Bakr".into(),
+                source: "feature/CRT-840-menu".into(),
+                target: "main".into(),
+            };
+            let finding = |id: &str, text: &str| ReviewFinding {
+                id: id.into(),
+                path: Some("src/Menu.cs".into()),
+                line: Some(40),
+                text: text.into(),
+                tag: ReviewTag::MustFix,
+                why: None,
+                keep: true,
+                own: false,
+                edited: false,
+                thread: None,
+            };
+            let findings = vec![finding("f1", "Return an empty list."), finding("f2", "Name the dish.")];
+            let task = factory
+                .record(move |c| {
+                    reviewing::asked(c, vec![request])?;
+                    let task = reviewing::card_of(c.state, 7).unwrap();
+                    let review = c.state.tasks.get_mut(&task).unwrap().review.as_mut().unwrap();
+                    review.commit = Some("c1".into());
+                    review.stage = ide_factory::ReviewStage::Sending;
+                    review.vote = ReviewVote::Approve;
+                    review.findings = findings;
+                    let ticket = Ticket { key: "CRT-840".into(), title: "Menu".into(), kind: None, url: None };
+                    review.ticket = Some(ticket);
+                    Ok(task)
+                })
+                .await
+                .unwrap();
+            Self { _dir: dir, there, factory, task }
+        }
+
+        async fn post(&self) -> IdeResult<()> {
+            let (task, review, _) = record(&self.factory, Some(self.task)).await?;
+            let (client, repo) = (self.there.client(), self.there.repo("orders"));
+            post(&client, &repo, &self.factory, task, &review, &CancellationToken::new()).await
+        }
+
+        async fn posted(&self) -> Vec<bool> {
+            let (_, review, _) = record(&self.factory, Some(self.task)).await.unwrap();
+            review.findings.iter().map(|f| f.thread.is_some()).collect()
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    const NEWER: &str = "CRT-840's pull request has new commits since it was read. Look at them, then send the review.";
+
+    #[cfg(debug_assertions)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_review_is_sent_for_the_commit_that_was_read() {
+        let review = Sending::new("review-sent").await;
+        review.post().await.unwrap();
+        let sent = ["orders comment 7 Return an empty list.", "orders comment 7 Name the dish.", "orders vote 7 10"];
+        assert_eq!(review.there.writes(), sent);
+        assert_eq!(review.posted().await, [true, true]);
+    }
+
+    #[cfg(debug_assertions)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_review_of_an_older_commit_posts_nothing_and_votes_nothing() {
+        let review = Sending::new("review-older").await;
+        review.there.change("orders", 7, |pr| pr.commit = "c2".into());
+        let refused = review.post().await.unwrap_err();
+        assert_eq!((refused.kind, refused.message.as_str()), (ErrorKind::OutOfSync, NEWER));
+        // The background reading that sees the new commit does not make it read.
+        let (client, repo) = (review.there.client(), review.there.repo("orders"));
+        let (reading, _) = read_from(&client, &repo, 7, &CancellationToken::new()).await.unwrap();
+        assert_eq!(reading.commit.as_deref(), Some("c2"));
+        let task = review.task;
+        review.factory.record(move |c| reviewing::seen(c, task, reading)).await.unwrap();
+        assert_eq!(review.post().await.unwrap_err().message, NEWER);
+        assert_eq!(review.there.writes(), Vec::<String>::new());
+        assert_eq!(review.posted().await, [false, false]);
+    }
+
+    #[cfg(debug_assertions)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_push_while_the_comments_go_out_stops_the_vote() {
+        let review = Sending::new("review-meanwhile").await;
+        review.there.push_after_comment("c2");
+        assert_eq!(review.post().await.unwrap_err().message, NEWER);
+        assert_eq!(review.posted().await, [true, true], "what is posted is known to be");
+        assert!(review.there.writes().iter().all(|w| !w.contains("vote")), "{:?}", review.there.writes());
     }
 }

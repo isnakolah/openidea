@@ -5,6 +5,7 @@ import { loadRecent } from "./recent";
 import { lazyComponent } from "@/ui";
 import {
   provideProjectPopup,
+  provideWelcomeTools,
   provideWelcomeView,
   registerOverlay,
   registerRunAnythingProvider,
@@ -12,6 +13,7 @@ import {
 import { RecentProjectsPopup, showRecentProjectsPopup } from "./RecentProjectsPopup";
 import { projectsRunAnything } from "./runAnything";
 import { reopenLastProject, trackSession } from "./session";
+import { WelcomeTools } from "./WelcomeTools";
 import { WelcomeView } from "./WelcomeView";
 
 export function activate(): () => void {
@@ -19,6 +21,7 @@ export function activate(): () => void {
     trackSession(),
     onIdeEvent("windowGroupsChanged", () => void loadRecent()),
     provideWelcomeView(WelcomeView),
+    provideWelcomeTools(WelcomeTools),
     provideProjectPopup(lazyComponent(() => import("./ProjectPopup").then((m) => m.ProjectPopup), { prefetch: true })),
     registerOverlay({ id: "welcome.recentProjects", component: RecentProjectsPopup }),
     registerRunAnythingProvider(projectsRunAnything),

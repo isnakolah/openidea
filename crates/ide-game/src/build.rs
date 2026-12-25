@@ -84,7 +84,8 @@ pub fn setting(game: &Path, section: &str, key: &str) -> Option<String> {
     None
 }
 
-/// Files Godot turns into its own format before a game can load them.
+/// Files Godot turns into its own format before a game can load them. The Game tab runs the game again
+/// for the same ones (`src/features/game/model.ts`; its test holds the two lists equal).
 const ASSETS: &[&str] = &[
     "png", "jpg", "jpeg", "svg", "webp", "bmp", "tga", "exr", "hdr", "wav", "ogg", "mp3", "glb", "gltf", "fbx", "obj",
     "dae", "blend", "ttf", "otf", "woff", "woff2", "csv", "po",
@@ -92,32 +93,22 @@ const ASSETS: &[&str] = &[
 
 /// Whether assets or script names changed since Godot last imported the project.
 pub fn needs_import(game: &Path) -> bool {
-    fn newer(dir: &Path, than: std::time::SystemTime, depth: u8) -> bool {
-        std::fs::read_dir(dir).into_iter().flatten().flatten().any(|entry| {
-            let (path, name) = (entry.path(), entry.file_name().to_string_lossy().into_owned());
-            if name.starts_with('.') || matches!(name.as_str(), "bin" | "obj") {
-                return false;
-            }
-            if entry.file_type().is_ok_and(|t| t.is_dir()) {
-                // Godot leaves a folder with this file alone.
-                return depth < 12 && !path.join(".gdignore").exists() && newer(&path, than, depth + 1);
-            }
-            let asset = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .is_some_and(|e| e == "gd" || ASSETS.contains(&e.to_ascii_lowercase().as_str()));
-            asset && entry.metadata().and_then(|m| m.modified()).is_ok_and(|t| t > than)
-        })
-    }
+    let newer = |than: std::time::SystemTime| {
+        let mut found = false;
+        files(game, 0, &mut |path| {
+            found = found
+                || (is_asset(path) || path.extension().is_some_and(|e| e == "gd"))
+                    && std::fs::metadata(path).and_then(|m| m.modified()).is_ok_and(|t| t > than);
+        });
+        found
+    };
     match std::fs::metadata(game.join(".godot/global_script_class_cache.cfg")).and_then(|m| m.modified()) {
-        Ok(at) => {
-            std::fs::metadata(game.join(MARK)).and_then(|m| m.modified()).map_or(true, |m| newer(game, m.max(at), 0))
-        }
+        Ok(at) => std::fs::metadata(game.join(MARK)).and_then(|m| m.modified()).map_or(true, |m| newer(m.max(at))),
         Err(_) => true,
     }
 }
 
-/// Written after an import, as Godot only touches the files that changed.
+/// Written after an import, as Godot only touches the files that changed. Holds what went wrong.
 const MARK: &str = ".godot/openidea-imported";
 
 /// Imports the project's assets with Godot, without a window. Blocks.
@@ -126,8 +117,61 @@ pub fn import(godot: &Path, game: &Path) -> IdeResult<()> {
     if !output.0 {
         return Err(IdeError::invalid(format!("Godot could not import the project's files:\n{}", output.1)));
     }
-    let _ = std::fs::write(game.join(MARK), "");
+    // Godot ends well also when it could not read a file, or gave up on all of them.
+    let _ = std::fs::write(game.join(MARK), wrong(&output.1, &left_out(game)));
     Ok(())
+}
+
+/// What the last import could not do, for whoever runs the game: it runs, without those files.
+pub fn not_imported(game: &Path) -> Vec<String> {
+    std::fs::read_to_string(game.join(MARK)).unwrap_or_default().lines().map(str::to_owned).collect()
+}
+
+/// Godot's errors only when a file is left out: it raises some about itself, too.
+fn wrong(said: &str, left_out: &[String]) -> String {
+    let files = left_out.iter().take(30).map(|f| format!("Godot could not import {f}"));
+    let errors = said.lines().filter(|l| !left_out.is_empty() && l.contains("ERROR")).map(str::to_owned);
+    files.chain(errors).collect::<Vec<_>>().join("\n")
+}
+
+/// The game's assets Godot has no usable import of, by their paths in the game. A file it was told
+/// not to import has its `.import` all the same.
+fn left_out(game: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    files(game, 0, &mut |path| {
+        if !is_asset(path) {
+            return;
+        }
+        let mut about = path.as_os_str().to_owned();
+        about.push(".import");
+        let read = std::fs::read_to_string(about);
+        if read.is_ok_and(|text| !text.lines().any(|l| l.trim() == "valid=false")) {
+            return;
+        }
+        out.push(path.strip_prefix(game).unwrap_or(path).to_string_lossy().replace('\\', "/"));
+    });
+    out.sort();
+    out
+}
+
+fn is_asset(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| ASSETS.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+/// Calls `see` for the files Godot looks at.
+fn files(dir: &Path, depth: u8, see: &mut dyn FnMut(&Path)) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let (path, name) = (entry.path(), entry.file_name().to_string_lossy().into_owned());
+        if name.starts_with('.') || matches!(name.as_str(), "bin" | "obj") {
+            continue;
+        }
+        if !entry.file_type().is_ok_and(|t| t.is_dir()) {
+            see(&path);
+        } else if depth < 12 && !path.join(".gdignore").exists() {
+            // Godot leaves a folder with this file alone.
+            files(&path, depth + 1, see);
+        }
+    }
 }
 
 /// Whether it ended well, and its errors (its last lines when it named none).
@@ -273,5 +317,36 @@ mod tests {
         let picture = std::fs::File::create(dir.path().join("coin.png")).unwrap();
         picture.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(5)).unwrap();
         assert!(needs_import(dir.path()));
+    }
+
+    #[test]
+    fn what_godot_could_not_import_is_told() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, text: &str| {
+            let path = dir.path().join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        for name in ["ok.png", "skipped.csv", "art/bad.png", "art/ship.blend", "raw/x.png", "notes.txt"] {
+            write(name, "");
+        }
+        write("raw/.gdignore", "");
+        write("ok.png.import", "[remap]\npath=\"res://.godot/imported/ok.ctex\"\n");
+        write("skipped.csv.import", "[remap]\nimporter=\"skip\"\n");
+        write("art/bad.png.import", "[remap]\nimporter=\"texture\"\nvalid=false\n");
+        let left = left_out(dir.path());
+        assert_eq!(left, ["art/bad.png", "art/ship.blend"]);
+
+        assert!(not_imported(dir.path()).is_empty());
+        write(MARK, &wrong("ERROR: Error importing 'res://art/bad.png'.\n[ DONE ]", &left));
+        assert_eq!(
+            not_imported(dir.path()),
+            [
+                "Godot could not import art/bad.png",
+                "Godot could not import art/ship.blend",
+                "ERROR: Error importing 'res://art/bad.png'."
+            ]
+        );
+        assert_eq!(wrong("ERROR: Something about the editor", &[]), "");
     }
 }

@@ -19,7 +19,7 @@ import { call, commands, isTauri, onIdeEvent } from "@/platform/ipc";
 import { setContext } from "@/platform/context";
 import { setOtherVcsRoots } from "@/platform/gitEnabled";
 import { samePath, useProject } from "@/platform/project";
-import { setFileDecorations, useWorkPlaces } from "@/workbench/contributions";
+import { setFileDecorations, useWorkPlaces, type WorkPlace } from "@/workbench/contributions";
 import { renamedFromPath } from "./changes";
 import { effectiveKind, repoLabel, rootOf, setIndexless, statusDecorations, stripSlash } from "./model";
 
@@ -444,7 +444,7 @@ const provisional = (head: string | null): BranchInfo | null =>
  * Git works in `next` from now on: a worktree, or the project again (`null`). The selection follows
  * at once; the changes, branches and stashes as soon as they are read.
  */
-export function showPlace(next: { id: string; root: string; branch: string | null } | null): Promise<void> {
+export function showPlace(next: Pick<WorkPlace, "id" | "root" | "branch" | "repository"> | null): Promise<void> {
   const s = useVcs.getState();
   if (!s.available) return Promise.resolve();
   if (next ? s.place?.id === next.id && samePath(s.place.root, next.root) : !s.place) return Promise.resolve();
@@ -462,7 +462,10 @@ export function showPlace(next: { id: string; root: string; branch: string | nul
     const top = topOf(next.root, projectRoots);
     const own = projectRoots.find((r) => samePath(r, top));
     place = { id: next.id, root: next.root, repo: own ?? top, own: own !== undefined, of: null, refused: null };
-    if (projectRoots.length === 1) place.of = projectRoots[0]!;
+    const here = useWorkPlaces.getState().places.find((p) => p.isProject)?.repository?.id;
+    // Of one in another repository of the factory the host tells what it is a worktree of.
+    const isElsewhere = !!next.repository && next.repository.id !== here;
+    if (projectRoots.length === 1 && !isElsewhere) place.of = projectRoots[0]!;
     repo = place.repo;
   } else {
     // A worktree that is a repository of the project is another place all the same.
@@ -475,8 +478,10 @@ export function showPlace(next: { id: string; root: string; branch: string | nul
   const operations = Object.fromEntries(Object.entries(projectOperations).filter(([root]) => !shown || root === shown));
   const turn = ++placeTurn;
   const generation = projectGeneration;
+  // The project's branch was not read yet when a worktree was shown first: as published until it is.
+  const published = next ? next.branch : useWorkPlaces.getState().places.find((p) => p.isProject)?.branch;
   setContext("vcsKind", kindOf(s, repo));
-  applyStatus(rows, (repo ? lastBranches.get(repo) : null) ?? provisional(next?.branch ?? null), repo, {
+  applyStatus(rows, (repo ? lastBranches.get(repo) : null) ?? provisional(published ?? null), repo, {
     place,
     repo,
     roots: shown ? [shown] : [...projectRoots],

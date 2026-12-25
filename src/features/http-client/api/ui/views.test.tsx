@@ -275,7 +275,7 @@ describe("while a step is debugged", () => {
     expect(screen.getByText("Paused at Todos.cs:7")).toBeTruthy();
     fireEvent.click(button("Show All Requests"));
     fireEvent.click(screen.getByText("Paused by step 2 of “Keep a todo”"));
-    expect(opened).toMatchObject(["log", { kind: "api-flow" }]);
+    expect(opened).toMatchObject(["log", { path: FLOW.path }]);
     expect(useFlowStep.getState().byPath[FLOW.path]).toBe(1);
     cleanup();
     render(<DebugNotice configId="other" paused={false} at={null} showConsole={() => {}} />);

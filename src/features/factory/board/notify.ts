@@ -4,12 +4,14 @@ import { t, tx } from "@/platform/i18n";
 import type { Decision, FactorySnapshot, LeadChange, WaitingStart } from "@/platform/ipc";
 import { notifications } from "@/workbench/contributions";
 import { useNotifications } from "@/workbench/notificationStore";
-import { act, useFactory } from "../store";
+import { act, onlyHere, useFactory } from "../store";
 import { leadNeedsModel } from "../shared/models";
-import { lead, leadAway, waitingDecisions } from "./model";
+import { atWork, lead, leadAway, waitingDecisions } from "./model";
 import { agentsShown } from "./panels";
+import { isFollowable } from "../follow/rows";
+import { follow } from "../shared/FollowButton";
 import { worded } from "../shared/hostWords";
-import { aboutTask, taskName, withNames } from "../shared/names";
+import { aboutTask, plainNames, taskName } from "../shared/names";
 import { askedFor, ticketStep } from "../shared/onWord";
 
 const STORE = "factory.told";
@@ -78,7 +80,7 @@ function moved(factory: FactorySnapshot, before: FactorySnapshot) {
         {
           label: tx("Undo"),
           undo: true,
-          run: () => void takeBack(all),
+          run: onlyHere(() => void takeBack(all)),
         },
       ],
     });
@@ -143,6 +145,12 @@ function limitReached(factory: FactorySnapshot, before: FactorySnapshot | null) 
   });
 }
 
+/** A question that holds nothing up: the work it is about goes on and can be followed. */
+const goesOn = (factory: FactorySnapshot, { task, blocks }: Decision): boolean => {
+  const card = blocks.length ? undefined : factory.cards.find((c) => c.id === task);
+  return !!card && card.state !== "needsYou" && isFollowable(factory, card);
+};
+
 export function announce(factory: FactorySnapshot, before: FactorySnapshot | null | undefined) {
   if (!factory.host.connected) return;
   const { projectId } = factory;
@@ -152,12 +160,12 @@ export function announce(factory: FactorySnapshot, before: FactorySnapshot | nul
   for (const d of waiting) {
     // A new revision is a new question.
     if (!first(keyOf(projectId, `${d.id}:${d.revision}`))) continue;
-    const question = withNames(worded(d.question), factory);
+    const question = plainNames(worded(d.question), factory);
     notifications().notify({
       level: "warning",
       key: balloon(d),
       title: d.task === null ? question : aboutTask(taskName(d.task, factory), question),
-      body: withNames(worded(d.why ?? d.recommendation ?? ""), factory) || undefined,
+      body: plainNames(worded(d.why ?? d.recommendation ?? ""), factory) || undefined,
       verbatim: true,
       balloon: !agentsShown(),
       actions: [
@@ -168,6 +176,9 @@ export function announce(factory: FactorySnapshot, before: FactorySnapshot | nul
               ? executeAction("factory.lead.open")
               : executeAction("factory.task.open", { task: d.task })),
         },
+        ...(d.task !== null && goesOn(factory, d)
+          ? [{ label: tx("Follow"), run: () => follow({ task: d.task! }) }]
+          : []),
       ],
     });
   }
@@ -188,7 +199,10 @@ export function announce(factory: FactorySnapshot, before: FactorySnapshot | nul
       body: tx("Work in progress continues. Nothing new starts until it is back."),
       verbatim: true,
       balloon: !agentsShown(),
-      actions: [{ label: tx("Show"), run: () => void executeAction("factory.lead.open") }],
+      actions: [
+        { label: tx("Show"), run: () => void executeAction("factory.lead.open") },
+        ...(atWork(factory) ? [{ label: tx("Follow"), run: () => follow({ everyone: true }) }] : []),
+      ],
     });
 }
 
