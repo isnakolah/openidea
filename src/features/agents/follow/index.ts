@@ -7,10 +7,11 @@ import { registerEditorContribution } from "@/editor/api";
 import { registerActions } from "@/platform/actions";
 import { auxiliaryWindow } from "@/platform/auxWindow";
 import { lazyComponent } from "@/ui";
-import { registerEditorKind, registerStageLine } from "@/workbench/contributions";
+import { follower, provideWindowFollow, registerEditorKind, registerStageLine } from "@/workbench/contributions";
 import type { McpUiRequest } from "@/bindings";
 import { activateLive } from "../live";
-import { STEP_KIND } from "../model";
+import { isBusy, STEP_KIND } from "../model";
+import { isPaused, pauseTarget } from "../pause";
 import { activateFollowController, revealStagedEdit } from "./controller";
 import { followEditorExtensions } from "./editor";
 import { FOLLOWING, isFollowing } from "./followState";
@@ -19,6 +20,27 @@ import { goBack, turnStep } from "./pacer";
 import { StageLine } from "./StepLine";
 import type { StepPageData } from "./StepPage";
 
+/** The window's agent has steps to follow, or works and can be paused. */
+function hasOwn(): boolean {
+  const { task, active, open } = useFollow.getState();
+  if (task !== null && (active || open)) return true;
+  const held = pauseTarget();
+  return !!held && (isPaused(held.id) || isBusy(held.status));
+}
+
+function toggleFollow(): void {
+  const other = follower();
+  if (other) other.toggle();
+  else if (isFollowing(useFollow.getState().follow)) lookAway(null);
+  else goBack();
+}
+
+function turnFollowed(by: 1 | -1): void {
+  const other = follower();
+  if (other) other.turn(by);
+  else turnStep(by);
+}
+
 export function activateFollow(): () => void {
   // A lightweight window shows a conversation, not the project's editors.
   if (auxiliaryWindow()) return () => {};
@@ -26,6 +48,7 @@ export function activateFollow(): () => void {
     activateFollowController(),
     registerEditorContribution({ id: "agents.follow", extensions: followEditorExtensions }),
     registerStageLine(StageLine),
+    provideWindowFollow(hasOwn),
     activateLive(),
     registerEditorKind({
       kind: STEP_KIND,
@@ -40,15 +63,14 @@ export function activateFollow(): () => void {
     registerActions([
       {
         id: "agents.toggleFollow",
-        title: "Follow Agent",
-        description:
-          "Goes back to the step of this window's agent that you were reading, or leaves it there while you look around.",
+        title: "Follow",
+        description: "Goes to the agent you follow, at the step you were at, or leaves it there while you look around.",
         category: "Agents",
         icon: "toolwindow-agents",
         when: "projectOpen",
         keywords: ["agent", "follow", "pause", "resume", "watch"],
-        toggled: () => isFollowing(useFollow.getState().follow),
-        run: () => (isFollowing(useFollow.getState().follow) ? lookAway(null) : goBack()),
+        toggled: () => follower()?.toggled() ?? isFollowing(useFollow.getState().follow),
+        run: toggleFollow,
       },
       {
         // The factory's Task panel: one person's session by its id, or `null` to choose none.
@@ -91,7 +113,7 @@ export function activateFollow(): () => void {
         icon: "chevron-left",
         when: "projectOpen",
         keywords: ["agent", "follow", "step", "change", "previous"],
-        run: () => turnStep(-1),
+        run: () => turnFollowed(-1),
       },
       {
         id: "agents.followNextChange",
@@ -101,7 +123,7 @@ export function activateFollow(): () => void {
         icon: "chevron-right",
         when: "projectOpen",
         keywords: ["agent", "follow", "step", "change", "next"],
-        run: () => turnStep(1),
+        run: () => turnFollowed(1),
       },
     ]),
   ];
