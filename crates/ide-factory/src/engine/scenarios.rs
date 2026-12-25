@@ -289,6 +289,7 @@ impl Game {
                         branch: Some("feature/theirs".into()),
                         note: None,
                         running: None,
+                        on: None,
                     },
                     base: None,
                     files: 1,
@@ -300,6 +301,12 @@ impl Game {
             EffectKind::PrepareTry { .. } => {
                 EffectOutcome::Prepared { folder: ide_core::IpcPath("/copies/try".into()) }
             }
+            EffectKind::PrepareRepository { repository } => EffectOutcome::RepositoryReady {
+                repository: repository.clone(),
+                root: ide_core::IpcPath(format!("/copies/{repository}").into()),
+                cloned: true,
+                tried: Vec::new(),
+            },
             _ => EffectOutcome::Done,
         }
     }
@@ -553,6 +560,7 @@ fn pull_request(id: u32, candidate: &str) -> PullRequest {
         required: None,
         build: None,
         build_url: None,
+        repository: None,
     }
 }
 
@@ -615,6 +623,7 @@ fn mirrored(key: &str, status: &str, state: TaskState) -> mirror::MirroredTicket
             pull_requests: vec![],
             comments: None,
             gone: false,
+            parent: None,
         },
         last_comment: None,
     }
@@ -896,12 +905,19 @@ fn starts(g: &Game) -> Result<(), String> {
     if !began.is_empty() {
         let (now, most) = (at_work(after), after.limits.builders as usize);
         rule!(now <= most, "#{began:?} began: {now} tasks are built and {most} may be");
-        let waiting = before.waiting().count().min(after.waiting().count());
+        let waiting = policy::holding_starts(before).min(policy::holding_starts(after));
         rule!(waiting < policy::MAX_WAITING, "#{began:?} began while {waiting} questions wait");
         rule!(limits::stop(after).is_none(), "#{began:?} began past a limit");
         for id in &began {
             let open = after.tasks[id].card.after.iter().find(|a| after.tasks[a].card.state != TaskState::Done);
             rule!(open.is_none(), "#{id} began before #{}", open.unwrap());
+            let at = after.tasks[id].repository();
+            let works = at.is_none_or(|at| after.repository(Some(at)).is_some_and(|r| r.work == RepositoryWork::Works));
+            rule!(works && !after.book.unplaced.contains(id), "#{id} began in {at:?}, where nobody may work");
+            let builds = |t: &&TaskRecord| t.card.state == TaskState::Building && !work::is_held(t) && !t.is_mirror();
+            let there = after.tasks.values().filter(builds).filter(|t| !t.is_aside() && t.repository() == at).count();
+            let most = after.terms(at).builders as usize;
+            rule!(there <= most, "#{id} began in {at:?}: {there} tasks are built there and {most} may be");
         }
     }
     let seated = after.tasks.values().filter(|t| t.card.state == TaskState::Testing).filter_map(|t| {
@@ -912,6 +928,13 @@ fn starts(g: &Game) -> Result<(), String> {
     if !seated.is_empty() && at_test(after) > at_test(before) {
         let (now, most) = (at_test(after), after.limits.testers.max(1) as usize);
         rule!(now <= most, "#{seated:?} went to a Tester: {now} are tested and {most} may be");
+        for at in seated.iter().map(|id| after.tasks[id].repository()) {
+            let tested = |t: &&TaskRecord| t.card.state == TaskState::Testing && t.lease.is_some();
+            let there = |s: &State| s.tasks.values().filter(tested).filter(|t| t.repository() == at).count();
+            let most = after.terms(at).testers.max(1) as usize;
+            let holds = there(after) <= most || there(after) <= there(before);
+            rule!(holds, "{} are tested in {at:?} and {most} may be", there(after));
+        }
     }
     Ok(())
 }
@@ -933,7 +956,8 @@ fn steps(g: &Game) -> Result<(), String> {
     }
     let answered =
         before.waiting().filter(|d| after.decisions.iter().any(|n| n.id == d.id && n.state == DecisionState::Answered));
-    rule!(answered.count() <= usize::from(what == "decide"), "more than one question was answered");
+    let answers = ["decide", "approveWork", "refuseWork"].contains(&what);
+    rule!(answered.count() <= usize::from(answers), "more than one question was answered");
     for t in before.tasks.values() {
         let id = t.card.id;
         let Some(now) = after.tasks.get(&id) else { return Err(format!("#{id} is gone")) };
@@ -970,6 +994,10 @@ fn steps(g: &Game) -> Result<(), String> {
     for v in &before.versions {
         let kept = after.versions.iter().any(|n| (n.number, &n.commit, n.task) == (v.number, &v.commit, v.task));
         rule!(kept, "Version {} is gone or another one", v.number);
+    }
+    for m in &after.members {
+        let at = m.task.map(|t| after.tasks[&t].card.repository.clone());
+        rule!(at.is_none_or(|at| at == m.repository), "{} is shown in another repository than its task", m.name);
     }
     let mut commits = BTreeSet::new();
     for v in &after.versions {
@@ -1013,11 +1041,39 @@ fn reloaded(g: &Game) -> Result<(), String> {
 // ---------------------------------------------------------------------------------------------
 // Games nobody thought of
 
+/// Something the person or the Lead does about the repository beside home, or a task in it.
+fn about_a_repository(g: &mut Game, dice: &mut Dice, task: u32) {
+    let Some(r) = g.state.repositories.first().cloned() else { return };
+    let (repository, revision) = (r.id.clone(), r.revision);
+    let mut terms = r.terms;
+    let who = if dice.roll(3) == 0 { lead() } else { Actor::Person };
+    let action = match dice.roll(8) {
+        0 => FactoryAction::SetTaskRepository { task, repository },
+        1 => FactoryAction::SetTaskRepository { task, repository: HOME.into() },
+        2 => FactoryAction::UnplaceTask { task },
+        3 => FactoryAction::RefuseWork { repository, task: Some(task) },
+        4 => FactoryAction::RefuseWork { repository, task: None },
+        5 => FactoryAction::StopWork { repository },
+        6 => FactoryAction::ApproveWork { repository, terms, revision },
+        _ => {
+            terms.builders = 1 + dice.roll(2) as u32;
+            FactoryAction::EditTerms { repository, terms, revision, also: vec![], undo: false }
+        }
+    };
+    if g.act(&who, action.clone()).is_ok() && dice.roll(2) == 0 {
+        g.once_more(&who, action);
+    }
+}
+
 /// One thing that happens, chosen by `dice`. Whatever is refused changes nothing.
 fn happens(g: &mut Game, dice: &mut Dice) {
     let held: Vec<u32> = g.state.tasks.values().filter(|t| t.lease.is_some()).map(|t| t.card.id).collect();
     let all: Vec<u32> = g.state.tasks.keys().copied().collect();
     let task = dice.pick(&all).copied().unwrap_or(1);
+    // Those with one repository stay the same games.
+    if g.state.has_others() && dice.roll(10) == 0 {
+        return about_a_repository(g, dice, task);
+    }
     match dice.roll(32) {
         0..=3 => {
             let (actor, action) = anything(&g.state, dice);
@@ -1124,7 +1180,10 @@ fn happens(g: &mut Game, dice: &mut Dice) {
             let ours = g.state.tasks.values().filter(|t| t.is_mirror() && !t.is_review()).map(|t| t.card.id);
             let ours: Vec<u32> = ours.collect();
             if let Some(id) = dice.pick(&ours).copied() {
-                let action = if dice.roll(3) == 0 { aside(id) } else { FactoryAction::HandToTeam { task: id } };
+                let action = match dice.roll(3) {
+                    0 => aside(id),
+                    _ => FactoryAction::HandToTeam { task: id, repository: None },
+                };
                 let _ = g.you(action);
                 let revision = g.task(id).card.revision;
                 let checks = Some(vec!["It opens".to_owned()]);
@@ -1332,6 +1391,12 @@ fn comes_to_an_end(g: &mut Game) {
             let _ = g.you(FactoryAction::HoldMember { member: held, hold: false });
         }
         g.lead_reads();
+        for task in g.state.book.unplaced.clone() {
+            let _ = g.you(FactoryAction::SetTaskRepository { task, repository: HOME.into() });
+        }
+        for r in g.state.repositories.clone().into_iter().filter(|r| r.work == RepositoryWork::Stopped) {
+            g.you(FactoryAction::ApproveWork { repository: r.id, terms: r.terms, revision: r.revision }).unwrap();
+        }
         let waiting = g.state.waiting().next().cloned();
         if let Some(d) = waiting {
             let last = ["builder", "keep", "allow", "retry", "raise", "open"];
@@ -1408,6 +1473,13 @@ fn table(seed: u64) -> Game {
     g.state.delegation.by_request = vec!["config/**".into()];
     if seed.is_multiple_of(5) {
         g.state.delegation.auto_land = false;
+    }
+    if seed % 4 == 1 {
+        let mut payments = crate::repositories::tests::payments(&g.state);
+        if seed % 8 == 5 {
+            payments.work = RepositoryWork::ReadOnly;
+        }
+        g.state.repositories.push(payments);
     }
     g
 }
@@ -2319,8 +2391,8 @@ fn a_ticket_changes_while_its_task_is_built() {
     g.jira(two("ToDo"));
     let ids = [g.of_ticket("CRT-1"), g.of_ticket("CRT-2")];
     for id in ids {
-        g.you(FactoryAction::HandToTeam { task: id }).unwrap();
-        assert!(g.you(FactoryAction::HandToTeam { task: id }).is_err(), "it is handed over once");
+        g.you(FactoryAction::HandToTeam { task: id, repository: None }).unwrap();
+        assert!(g.you(FactoryAction::HandToTeam { task: id, repository: None }).is_err(), "it is handed over once");
         let change = TaskChange { checks: Some(vec!["It opens".into()]), ..TaskChange::default() };
         let revision = g.task(id).card.revision;
         g.by("Lead", FactoryAction::EditTask { task: id, revision, change }).unwrap();
@@ -2348,7 +2420,7 @@ fn a_ticket_that_is_not_followed_is_handed_over_whole() {
     g.jira(vec![mirrored("CRT-1", "ToDo", TaskState::Planned)]);
     let id = g.of_ticket("CRT-1");
     g.you(aside(id)).unwrap();
-    g.you(FactoryAction::HandToTeam { task: id }).unwrap();
+    g.you(FactoryAction::HandToTeam { task: id, repository: None }).unwrap();
     assert!(!g.task(id).is_aside(), "the team has it, so it is on the board");
     assert_eq!(g.is(id), TaskState::Planned);
 }
@@ -2524,7 +2596,7 @@ fn a_colleagues_pull_request_and_the_teams_tasks_keep_apart() {
     assert_eq!(g.task(theirs).comments, before.comments);
     assert!(g.state.messages.iter().filter(|m| m.task == Some(theirs)).all(|m| !m.text.contains("Please rename")));
     let next = g.add("Bills");
-    assert!(g.you(FactoryAction::HandToTeam { task: theirs }).is_err() && g.holder(theirs).is_none());
+    assert!(g.you(FactoryAction::HandToTeam { task: theirs, repository: None }).is_err() && g.holder(theirs).is_none());
     let _ = next;
 }
 
@@ -2828,6 +2900,7 @@ fn twice(action: &FactoryAction) -> Twice {
         | A::SetTeam { .. }
         | A::SetPlan { .. }
         | A::AnswerProposal { .. }
+        | A::ReopenProposal { .. }
         | A::AnswerSuggestion { .. }
         | A::PutBack { .. }
         | A::AnswerRule { .. }
@@ -2873,6 +2946,34 @@ fn twice(action: &FactoryAction) -> Twice {
         | A::Reopen { .. }
         | A::TakeMerge { .. }
         | A::HandToTeam { .. }
+        | A::AddRepository { .. }
+        | A::SetTaskRepository { .. }
+        | A::ChangeBrief { .. }
+        | A::ApproveBrief { .. }
+        | A::PlanAgain { .. }
+        | A::WriteBrief { .. }
+        | A::SayWrongRepository { .. }
+        | A::MoveTask { .. }
+        | A::NeedsBoth { .. }
+        | A::StayHere { .. }
+        | A::MakeSubTaskAgain { .. }
+        | A::ReadRepositories { .. }
+        | A::StopReading
+        | A::GoOnReading
+        | A::CorrectRepository { .. }
+        | A::CorrectConnection { .. }
+        | A::LeaveOut { .. }
+        | A::TakeIn { .. }
+        | A::AddKnowledge { .. }
+        | A::TakeOutKnowledge { .. }
+        | A::KnowledgeSeen { .. }
+        | A::UndoKnowledge { .. }
+        | A::NoticeAnswered { .. }
+        | A::UnplaceTask { .. }
+        | A::ApproveWork { .. }
+        | A::EditTerms { .. }
+        | A::RefuseWork { .. }
+        | A::StopWork { .. }
         | A::TakeFromTeam { .. }
         | A::MarkSeen { .. }
         | A::DropDraft { .. }
@@ -3069,7 +3170,7 @@ fn what_is_done_to_a_ticket_twice_happens_once() {
     g.twice(&person, FactoryAction::DropDraft { ticket: "CRT-2".into() });
     let files = vec!["src/a.ts".to_owned()];
     g.twice(&lead(), FactoryAction::NoteTouches { ticket: "CRT-2".into(), endpoints: vec![], files });
-    g.twice(&person, FactoryAction::HandToTeam { task: id });
+    g.twice(&person, FactoryAction::HandToTeam { task: id, repository: None });
     // The only Builder is busy, so the next task is linked and waits.
     let busy = g.add("Sign in");
     g.finds_ticket(busy, true).unwrap();
@@ -3228,4 +3329,76 @@ fn what_was_read_before_it_changed_is_refused_whole() {
     g.state.plan.revision = 1;
     g.you(plan("People book a table")).unwrap();
     stale(&mut g, &person, plan("People order"));
+}
+
+/// Every place at which the host can go down while it makes a repository ready.
+#[test]
+fn a_crash_while_a_repository_is_prepared_loses_nothing() {
+    let is_prepare = |e: &Effect| matches!(e.kind, EffectKind::PrepareRepository { .. });
+    for step in 0..4 {
+        let mut g = Game::new(2, 1);
+        let mut there = crate::repositories::tests::payments(&g.state);
+        there.work = RepositoryWork::ReadOnly;
+        g.state.repositories.push(there);
+        let task = NewTask { repository: Some("payments".into()), ..new_task("Refund") };
+        let id: u32 = g.act(&lead(), FactoryAction::AddTask { task }).unwrap().unwrap().parse().unwrap();
+        g.act(&lead(), FactoryAction::NoTicket { task: id, why: "None is about it".into() }).unwrap();
+        if step == 0 {
+            g.crash(false);
+        }
+        let d = g.state.waiting().next().unwrap().clone();
+        g.answer(&d, "approve").unwrap();
+        if step == 1 {
+            g.crash(false);
+        }
+        let mut e = g.begin(is_prepare).unwrap();
+        if step == 2 {
+            g.crash(false);
+            e = g.begin(is_prepare).unwrap();
+            assert!(e.interrupted, "the host knows to look first");
+        }
+        let how = g.done(&e);
+        g.end(&e, how);
+        if step == 3 {
+            g.crash(false);
+        }
+        assert!(!g.effects.iter().any(is_prepare), "step {step}: it is prepared once");
+        assert_eq!(g.state.repositories[0].work, RepositoryWork::Works, "step {step}");
+        assert_eq!((g.is(id), g.state.waiting().count()), (TaskState::Building, 0), "step {step}");
+    }
+}
+
+#[test]
+fn a_task_elsewhere_goes_through_every_column_by_the_same_rules() {
+    let mut g = Game::new(3, 2);
+    let there = crate::repositories::tests::payments(&g.state);
+    g.state.repositories.push(there);
+    let home = g.add("Menu");
+    let ids = ["Refund", "Receipt"].map(|title| {
+        let task = NewTask { repository: Some("payments".into()), ..new_task(title) };
+        let id: u32 = g.act(&lead(), FactoryAction::AddTask { task }).unwrap().unwrap().parse().unwrap();
+        g.finds_ticket(id, false).unwrap();
+        id
+    });
+    assert_eq!((g.is(ids[0]), g.is(ids[1])), (TaskState::Building, TaskState::Planned), "one place there");
+    for id in ids {
+        g.start_all();
+        assert_eq!(g.is(id), TaskState::Building);
+        g.passed(id);
+        let d = g.question(id);
+        g.answer(&d, "open").unwrap();
+        let e = g.begin(|e| matches!(e.kind, EffectKind::OpenPullRequest { .. })).unwrap();
+        let how = g.done(&e);
+        g.end(&e, how);
+        assert_eq!(g.is(id), TaskState::Review);
+        let merge_commit = Some(format!("merged-{id}"));
+        g.review_seen(id, ReviewUpdate { merge_commit, ..update(PullRequestState::Merged, &[]) });
+        assert_eq!(g.is(id), TaskState::Done);
+    }
+    g.finish(home);
+    let landed: Vec<_> = g.state.versions.iter().map(|v| (v.task, v.repository.as_deref(), v.current)).collect();
+    assert_eq!(
+        landed,
+        [(Some(ids[0]), Some("payments"), false), (Some(ids[1]), Some("payments"), true), (Some(home), None, true)]
+    );
 }
