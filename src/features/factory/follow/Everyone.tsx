@@ -75,7 +75,11 @@ function Row({ row, factory, first, onPick }: RowProps) {
   );
 }
 
-export function Everyone({ rows, factory, onPick }: Pick<RowProps, "factory" | "onPick"> & { rows: readonly FollowRow[] }) {
+export function Everyone({
+  rows,
+  factory,
+  onPick,
+}: Pick<RowProps, "factory" | "onPick"> & { rows: readonly FollowRow[] }) {
   const tx = useTx();
   const groups = [
     { id: "needs", name: tx("Needs you") },

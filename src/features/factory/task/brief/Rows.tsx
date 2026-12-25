@@ -5,11 +5,7 @@ import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, Icon, IconButton, tooltipAttrs } from "@/ui";
 import { accessMenu } from "../../manage/repositories/ask";
 import { ConnectionMark } from "../../manage/repositories/marks";
-import {
-  fullPlace,
-  repositoryIn,
-  useNetwork,
-} from "../../manage/repositories/model";
+import { fullPlace, repositoryIn, useNetwork } from "../../manage/repositories/model";
 import { openInRepository } from "../../manage/repositories/places";
 import type { CodePlace, Network } from "../../shared/networkTypes";
 import type { RepositoryId } from "../../shared/repositoryTypes";
@@ -31,49 +27,23 @@ export function VerdictMark({ verdict }: { verdict: Verdict }) {
 }
 
 /** The place of a folder has no line. */
-const placeOf = (at: CodePlace) =>
-  at.path.endsWith("/") ? at.path : fullPlace(at);
+const placeOf = (at: CodePlace) => (at.path.endsWith("/") ? at.path : fullPlace(at));
 
-function Place({
-  at,
-  of,
-  network,
-}: {
-  at: CodePlace;
-  of: RepositoryId;
-  network: Network | null;
-}) {
+function Place({ at, of, network }: { at: CodePlace; of: RepositoryId; network: Network | null }) {
   const where = network && repositoryIn(network, of);
   const words = placeOf(at);
-  if (!where || at.path.endsWith("/"))
-    return <code className={styles.at}>{words}</code>;
+  if (!where || at.path.endsWith("/")) return <code className={styles.at}>{words}</code>;
   return (
-    <button
-      type="button"
-      className={styles.at}
-      onClick={() => void openInRepository(where, at)}
-    >
+    <button type="button" className={styles.at} onClick={() => void openInRepository(where, at)}>
       {words}
     </button>
   );
 }
 
-const EVIDENCE_ICONS = {
-  file: "file",
-  jira: "ticket",
-  past: "history",
-} as const;
+const EVIDENCE_ICONS = { file: "file", jira: "ticket", past: "history" } as const;
 
 /** What the Architect went by, a line each. */
-export function Evidence({
-  id,
-  row,
-  network,
-}: {
-  id?: string;
-  row: BriefRow;
-  network: Network | null;
-}) {
+export function Evidence({ id, row, network }: { id?: string; row: BriefRow; network: Network | null }) {
   const lines = row.evidence;
   const from = ({ at, ticket, task, repository }: BriefEvidence) =>
     at ? (
@@ -122,15 +92,7 @@ interface RowProps {
   onChanged: (repository: RepositoryId) => void;
 }
 
-function Row({
-  task,
-  row,
-  factory,
-  network,
-  fixed,
-  divided,
-  onChanged,
-}: RowProps) {
+function Row({ task, row, factory, network, fixed, divided, onChanged }: RowProps) {
   const tx = useTx();
   const { repository, name, verdict, without, evidence } = row;
   const [open, setOpen] = useState(false);
@@ -159,14 +121,7 @@ function Row({
     >
       <div className={styles.line}>
         <VerdictMark verdict={verdict} />
-        <span
-          className={styles.verdict}
-          {...tooltipAttrs(
-            row.byYou ? tx("You said so.") : undefined,
-            undefined,
-            true,
-          )}
-        >
+        <span className={styles.verdict} {...tooltipAttrs(row.byYou ? tx("You said so.") : undefined, undefined, true)}>
           {word}
         </span>
         <span className={styles.what}>
@@ -199,11 +154,7 @@ function Row({
           </Button>
         )}
         {!fixed && waits && verdict === "unread" && (
-          <Button
-            size="small"
-            aria-disabled={busy || undefined}
-            onClick={() => void goOn()}
-          >
+          <Button size="small" aria-disabled={busy || undefined} onClick={() => void goOn()}>
             Go On Without
           </Button>
         )}
@@ -212,9 +163,7 @@ function Row({
             size="small"
             aria-haspopup="menu"
             aria-label={tx`Whose is ${name}?`}
-            onClick={(e) =>
-              ownerMenu(e.currentTarget, factory, task, row, then)
-            }
+            onClick={(e) => ownerMenu(e.currentTarget, factory, task, row, then)}
           >
             Choose…
           </Button>
@@ -233,9 +182,7 @@ function Row({
           </span>
         )}
         <span className={styles.chevron}>
-          {isFold && (
-            <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
-          )}
+          {isFold && <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />}
         </span>
       </div>
       {open && isFold && (
@@ -260,13 +207,7 @@ export function Rows({
   return (
     <ul className={styles.rows} aria-label={tx("Repositories")}>
       {rows.map((row) => (
-        <Row
-          key={row.repository}
-          row={row}
-          network={network}
-          divided={divided}
-          {...props}
-        />
+        <Row key={row.repository} row={row} network={network} divided={divided} {...props} />
       ))}
     </ul>
   );

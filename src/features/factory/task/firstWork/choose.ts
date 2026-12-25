@@ -6,23 +6,12 @@ import { showContextMenu } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { factoryClient } from "../../client";
 import { isUnplaced, repositoryId } from "../../shared/repository";
-import {
-  placeInNew,
-  placeTask,
-  repositoryItems,
-} from "../../shared/repositoryMenu";
-import {
-  type RepositorySource,
-  type RepositorySummary,
-} from "../../shared/repositoryTypes";
+import { placeInNew, placeTask, repositoryItems } from "../../shared/repositoryMenu";
+import { type RepositorySource, type RepositorySummary } from "../../shared/repositoryTypes";
 import { act, refused } from "../../store";
 
 /** The menu of the repositories under `button`. */
-export function chooseFor(
-  card: TaskCard,
-  factory: FactorySnapshot,
-  button: HTMLElement,
-): void {
+export function chooseFor(card: TaskCard, factory: FactorySnapshot, button: HTMLElement): void {
   const { left, bottom } = button.getBoundingClientRect();
   showContextMenu(
     { clientX: left, clientY: bottom + 2 },
@@ -36,30 +25,15 @@ export function chooseFor(
 }
 
 /** The person's own folder of `repository`, in place of a clone. */
-export async function takeFolder({
-  id,
-  name,
-}: Pick<RepositorySummary, "id" | "name">): Promise<void> {
+export async function takeFolder({ id, name }: Pick<RepositorySummary, "id" | "name">): Promise<void> {
   const title = tx`That is not a folder of ${name}`;
-  const path = await choosePath({
-    directory: true,
-    title: tx`Your Folder of ${name}`,
-  });
+  const path = await choosePath({ directory: true, title: tx`Your Folder of ${name}` });
   if (path === null) return;
   const source: RepositorySource = { type: "folder", path };
   try {
-    const found = await factoryClient().repositoryLook(
-      new AbortController().signal,
-      source,
-    );
+    const found = await factoryClient().repositoryLook(new AbortController().signal, source);
     if (found.known !== id) {
-      notifications().notify({
-        level: "warning",
-        title,
-        body: path,
-        userInitiated: true,
-        system: false,
-      });
+      notifications().notify({ level: "warning", title, body: path, userInitiated: true, system: false });
       return;
     }
   } catch (e) {

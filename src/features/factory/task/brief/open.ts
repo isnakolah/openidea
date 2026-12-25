@@ -14,4 +14,5 @@ export const showAsked = (task: number): Promise<void> => showFirstWork(task);
 /** Whether `option` leads to the page: also an approval, when the person chose something there and has not sent it. */
 export const leadsToPage = (d: Partial<Pick<Decision, "kind">> & Pick<Decision, "task">, option: string): boolean =>
   (d.kind === "firstWork" && option !== "refuse") ||
-  (isBrief(d) && (option === OPEN || (option === APPROVE && d.task !== null && draftsOf(d.task, useFactory.getState().drafts))));
+  (isBrief(d) &&
+    (option === OPEN || (option === APPROVE && d.task !== null && draftsOf(d.task, useFactory.getState().drafts))));

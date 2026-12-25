@@ -67,9 +67,7 @@ export function Changed({ network, fixed }: { network: Network; fixed: boolean }
                 <Button
                   size="small"
                   onClick={(e) =>
-                    go(e.currentTarget, () =>
-                      settle(c, "mine", translate("Your word stays. It is not asked again.")),
-                    )
+                    go(e.currentTarget, () => settle(c, "mine", translate("Your word stays. It is not asked again.")))
                   }
                 >
                   Keep Mine
@@ -95,9 +93,7 @@ export function Changed({ network, fixed }: { network: Network; fixed: boolean }
                   title="Undo"
                   aria-label={tx("Undo this change")}
                   onClick={(e) =>
-                    go(e.currentTarget, () =>
-                      settle(c, "mine", translate("Taken back. The agents no longer read it.")),
-                    )
+                    go(e.currentTarget, () => settle(c, "mine", translate("Taken back. The agents no longer read it.")))
                   }
                 />
               )}

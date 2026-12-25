@@ -142,8 +142,7 @@ function Said({ message }: { message: Message }) {
   const read = isRead(message);
   // The name in front only says whom it was for.
   const text = message.text.replace(/^@[\w-]+\s+/, "");
-  const state =
-    read === null ? clock(message.atMs) : read ? t("factory.follow.read") : tx("Goes with the next step");
+  const state = read === null ? clock(message.atMs) : read ? t("factory.follow.read") : tx("Goes with the next step");
   return (
     <div className={styles.said} data-follow-said={message.id}>
       <Icon name="toolwindow-comments" size={14} />

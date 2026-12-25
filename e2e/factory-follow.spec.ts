@@ -16,8 +16,7 @@ const tab = (page: Page) => page.locator("[data-factory-follow]");
 const stage = (page: Page) => page.locator("[data-factory-follow] [data-follow-stage]");
 const rail = (page: Page) => page.locator("[data-follow-rail]");
 const button = (page: Page, name: string | RegExp) => tab(page).getByRole("button", { name });
-const standsAt = (page: Page, step: number) =>
-  expect(stage(page)).toHaveAttribute("data-follow-stage", String(step));
+const standsAt = (page: Page, step: number) => expect(stage(page)).toHaveAttribute("data-follow-stage", String(step));
 
 const tellNext = (page: Page, task = 52) =>
   page.evaluate(async (of) => {

@@ -11,7 +11,13 @@ import { body, running, step } from "../testing";
 import type { StepBody, WorkStep } from "../types";
 import { withNotes } from "./Lines";
 
-const client = vi.hoisted(() => ({ follow: vi.fn(), cancel: vi.fn(), steps: vi.fn(), step: vi.fn(), picture: vi.fn() }));
+const client = vi.hoisted(() => ({
+  follow: vi.fn(),
+  cancel: vi.fn(),
+  steps: vi.fn(),
+  step: vi.fn(),
+  picture: vi.fn(),
+}));
 vi.mock("../client", async (real) => ({ ...(await real<object>()), followClient: () => client }));
 
 const EMPTY: StepBody = { ...body(""), output: null };
@@ -71,7 +77,13 @@ describe("what each kind of step shows", () => {
   it("tests: the counts first, then what failed and why", () => {
     const rows = [{ state: "failed" as const, name: "Refuses_after_closing", message: "got nothing", ms: 14 }];
     show(
-      { kind: "tests", verb: "test", object: "dotnet test", tests: { passed: 61, failed: 2, total: 63 }, end: "failed" },
+      {
+        kind: "tests",
+        verb: "test",
+        object: "dotnet test",
+        tests: { passed: 61, failed: 2, total: 63 },
+        end: "failed",
+      },
       { rows },
     );
     expect(screen.getByText("63 tests")).toBeInTheDocument();
@@ -113,9 +125,7 @@ describe("what each kind of step shows", () => {
     show(
       { kind: "commits", verb: "sort", object: null, count: 1 },
       {
-        commits: [
-          { subject: "Refuse late orders", files: [{ path: "src/A.cs", lines: null, added: 4, removed: 1 }] },
-        ],
+        commits: [{ subject: "Refuse late orders", files: [{ path: "src/A.cs", lines: null, added: 4, removed: 1 }] }],
         left: [{ path: ".env.test", reason: "secret", why: "Holds a key" }],
       },
     );

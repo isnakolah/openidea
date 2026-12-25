@@ -93,7 +93,10 @@ function Head({ step, live }: { step: WorkStep; live: boolean }) {
   return (
     <header className={styles.stageHead}>
       <StepIcon step={step} />
-      <span className={clsx(styles.stageTitle, (isOne || name) && styles.mono)} {...tooltipAttrs(title, undefined, true)}>
+      <span
+        className={clsx(styles.stageTitle, (isOne || name) && styles.mono)}
+        {...tooltipAttrs(title, undefined, true)}
+      >
         {title}
       </span>
       {folder && <span className={styles.stageFolder}>{folder}</span>}
@@ -110,7 +113,9 @@ function Head({ step, live }: { step: WorkStep; live: boolean }) {
           icon="hand"
           size="small"
           title={
-            isPage ? tx`Take Over the Page: the ${who} stops at its next step` : tx`Take Over the Run: the ${who} leaves it alone`
+            isPage
+              ? tx`Take Over the Page: the ${who} stops at its next step`
+              : tx`Take Over the Run: the ${who} leaves it alone`
           }
           onClick={() => void takeOver(step)}
         />

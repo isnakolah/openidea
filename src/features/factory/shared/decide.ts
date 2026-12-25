@@ -75,7 +75,9 @@ export function answerWord(label: string): string {
 
 function answerDetail(detail: string): string {
   const branch = /^The Builder keeps what (\S+) has, wherever both changed the same lines\.$/.exec(detail);
-  return branch ? tx`The Builder keeps what ${branch[1]} has, wherever both changed the same lines.` : worded(tx(detail));
+  return branch
+    ? tx`The Builder keeps what ${branch[1]} has, wherever both changed the same lines.`
+    : worded(tx(detail));
 }
 
 /** The recommendation first, declining last, the others as they were asked; in the person's language. */

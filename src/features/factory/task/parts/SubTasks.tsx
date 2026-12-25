@@ -34,7 +34,11 @@ function standsOf(card: TaskCard, factory: FactorySnapshot, isAside: boolean, tx
   const behind = waitsBehind(card, factory).join(", ");
   if (behind) return { kind, word: tx`waits for ${behind}`, waits: true };
   const failed = card.checksFailed > 0;
-  return { kind: failed ? "failed" : kind, word: tx(stateWord(columnOf(card))), ...(failed && { tone: "bad" as const }) };
+  return {
+    kind: failed ? "failed" : kind,
+    word: tx(stateWord(columnOf(card))),
+    ...(failed && { tone: "bad" as const }),
+  };
 }
 
 function Row({ card, factory, isAside }: { card: TaskCard; factory: FactorySnapshot; isAside: boolean }) {

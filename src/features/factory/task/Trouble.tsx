@@ -194,7 +194,8 @@ export function RepositoryStrip({
       }
     >
       <p>
-        <b>{tx`${name} is not ready for the team.`}</b> <span className={styles.why}>
+        <b>{tx`${name} is not ready for the team.`}</b>{" "}
+        <span className={styles.why}>
           <LinkedText>{why}</LinkedText>
         </span>
       </p>

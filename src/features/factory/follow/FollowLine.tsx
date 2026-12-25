@@ -4,14 +4,7 @@ import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { shortcutLabel } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
-import {
-  breathing,
-  Icon,
-  IconButton,
-  lazyComponent,
-  mo,
-  tooltipAttrs,
-} from "@/ui";
+import { breathing, Icon, IconButton, lazyComponent, mo, tooltipAttrs } from "@/ui";
 import { maybeEditorService } from "@/workbench/contributions";
 import { duration, useNow } from "../shared/format";
 import { calledIn } from "../shared/mentions";
@@ -44,13 +37,7 @@ export function FollowLine() {
   return <Line target={target} factory={factory} />;
 }
 
-function Line({
-  target,
-  factory,
-}: {
-  target: Target;
-  factory: FactorySnapshot;
-}) {
+function Line({ target, factory }: { target: Target; factory: FactorySnapshot }) {
   const tx = useTx();
   const atMs = useNow(10_000);
   const root = useProject((s) => s.project?.root ?? null);
@@ -66,55 +53,23 @@ function Line({
   const line = lineOf(factory, target, newest, now, atMs);
   const step = turned && inView ? inView : newest;
   const isOpen = look && step !== null && target.type !== "everyone";
-  const file = openFileOf(
-    newest,
-    factory,
-    root,
-    maybeEditorService()?.openPaths?.() ?? [],
-  );
+  const file = openFileOf(newest, factory, root, maybeEditorService()?.openPaths?.() ?? []);
   const keys = shortcutLabel("agents.toggleFollow");
   const tip = file
     ? tx`Open Follow. It also changes ${file}, which you have open. Your file stays as it is.`
     : tx("Open Follow");
   const open = () => void showFollow();
   return (
-    <section
-      className={styles.line}
-      aria-label={tx("What you follow")}
-      data-follow-line={line.is}
-    >
-      {isOpen && (
-        <Look step={step} live={step === newest && step.endedMs === null} />
-      )}
+    <section className={styles.line} aria-label={tx("What you follow")} data-follow-line={line.is}>
+      {isOpen && <Look step={step} live={step === newest && step.endedMs === null} />}
       <div className={styles.row}>
-        <span
-          className={clsx(
-            styles.mark,
-            styles[line.is],
-            line.is === "live" && !lost && breathing,
-          )}
-        >
+        <span className={clsx(styles.mark, styles[line.is], line.is === "live" && !lost && breathing)}>
           <Icon name="follow" />
         </span>
-        <button
-          type="button"
-          className={styles.open}
-          onClick={open}
-          {...tooltipAttrs(tip, keys, true)}
-        >
-          {line.who && (
-            <RoleFace
-              role={line.who.role}
-              title={calledIn(line.who.name, factory.members)}
-            />
-          )}
-          <span className={clsx(styles.name, line.isTask && styles.ref)}>
-            {line.name}
-          </span>
-          <span
-            className={styles.doing}
-            {...mo("follow:doing", undefined, { value: line.doing })}
-          >
+        <button type="button" className={styles.open} onClick={open} {...tooltipAttrs(tip, keys, true)}>
+          {line.who && <RoleFace role={line.who.role} title={calledIn(line.who.name, factory.members)} />}
+          <span className={clsx(styles.name, line.isTask && styles.ref)}>{line.name}</span>
+          <span className={styles.doing} {...mo("follow:doing", undefined, { value: line.doing })}>
             {line.doing}
           </span>
         </button>
@@ -125,11 +80,7 @@ function Line({
             type="button"
             className={styles.unseen}
             onClick={open}
-            {...tooltipAttrs(
-              tx("Steps since you looked. Open where you left off"),
-              undefined,
-              true,
-            )}
+            {...tooltipAttrs(tx("Steps since you looked. Open where you left off"), undefined, true)}
           >
             {tx`${unseen} new`}
           </button>
@@ -143,12 +94,7 @@ function Line({
             onClick={toggleLook}
           />
         )}
-        <IconButton
-          size="small"
-          icon="close"
-          title="Stop Following"
-          action="factory.follow.stop"
-        />
+        <IconButton size="small" icon="close" title="Stop Following" action="factory.follow.stop" />
       </div>
       {/* Steps come too often to be read aloud; that it waits, failed or is done is said once. */}
       <span role="status" className={styles.srOnly}>
@@ -158,15 +104,7 @@ function Line({
   );
 }
 
-function State({
-  line,
-  lost,
-  atMs,
-}: {
-  line: LineModel;
-  lost: string | null;
-  atMs: number;
-}) {
+function State({ line, lost, atMs }: { line: LineModel; lost: string | null; atMs: number }) {
   const tx = useTx();
   if (lost) {
     const why = lost === "reconnecting" ? tx("Reconnecting…") : lost;
@@ -174,12 +112,8 @@ function State({
   }
   return (
     <>
-      {line.evidence && (
-        <span className={styles.evidence}>{line.evidence}</span>
-      )}
-      {line.sinceMs !== null && (
-        <span className={styles.minutes}>{duration(atMs - line.sinceMs)}</span>
-      )}
+      {line.evidence && <span className={styles.evidence}>{line.evidence}</span>}
+      {line.sinceMs !== null && <span className={styles.minutes}>{duration(atMs - line.sinceMs)}</span>}
     </>
   );
 }

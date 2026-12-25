@@ -273,7 +273,12 @@ export function onRepositories(factory: Known, asked: FactoryAction): Done | nul
       // All of them or none.
       for (const e of edits.values()) {
         read(e.repository, e.revision);
-        if (!undo) withinMachine(factory, all.find((r) => r.id === e.repository)!, e.terms);
+        if (!undo)
+          withinMachine(
+            factory,
+            all.find((r) => r.id === e.repository)!,
+            e.terms,
+          );
       }
       const repositories = all.map((r) => {
         const edit = edits.get(r.id);

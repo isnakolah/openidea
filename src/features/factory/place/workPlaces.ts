@@ -156,8 +156,7 @@ export function placesOf(
   const own = repositoryOfWindow(all, project);
   const ownId = own?.id ?? HOME;
   const grounds = new Map([[ownId, groundOf(project.root, [project.repositoryRoot], trees, own ?? null)]]);
-  for (const r of all)
-    if (r !== own && r.root) grounds.set(r.id, groundOf(r.root, [], elsewhere.get(r.id) ?? [], r));
+  for (const r of all) if (r !== own && r.root) grounds.set(r.id, groundOf(r.root, [], elsewhere.get(r.id) ?? [], r));
   const { checkout } = grounds.get(ownId)!;
   const tag = tagOf(all.find((r) => r.home)?.root ?? project.root);
   /** As Git has it now. A worktree it did not list yet may lie in the project's own folder. */

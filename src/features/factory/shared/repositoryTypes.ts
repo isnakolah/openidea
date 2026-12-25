@@ -33,7 +33,4 @@ export type RepositoryAction = Extract<
 /** What of a card, a member or a pull request says where it is. */
 export type InRepository = { repository?: RepositoryId | null };
 /** What of a snapshot has the repositories: home first, and none while home is alone. */
-export type WithRepositories = {
-  projectId: string;
-  repositories?: readonly RepositorySummary[];
-};
+export type WithRepositories = { projectId: string; repositories?: readonly RepositorySummary[] };

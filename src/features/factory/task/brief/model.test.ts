@@ -3,17 +3,7 @@ import type { TaskDetail } from "@/platform/ipc";
 import { cancelling, emailing, refunding, row } from "../../sample/brief";
 import { briefScenes } from "../../sample/scenes/brief";
 import { setNow } from "../../shared/format";
-import {
-  answerDraft,
-  canApprove,
-  chosenIn,
-  draftsOf,
-  landingDraft,
-  openIn,
-  shownAs,
-  stagesOf,
-  undoOf,
-} from "./model";
+import { answerDraft, canApprove, chosenIn, draftsOf, landingDraft, openIn, shownAs, stagesOf, undoOf } from "./model";
 import { briefOf, type Brief } from "./types";
 import { approveNote, approveWord, landingNote, lineOf } from "./words";
 
@@ -102,7 +92,11 @@ describe("how it lands", () => {
     const rows = brief.rows.map((r) => (r.repository === "shared-contracts" ? { ...r, verdict: "reuse" as const } : r));
     expect(names({ ...brief, rows })).toEqual([["orders", "kitchen-screen"]]);
     const circle = brief.steps.map((s) => (s.repository === "shared-contracts" ? { ...s, after: ["home"] } : s));
-    expect(names({ ...brief, steps: circle }).flat().sort()).toEqual(["kitchen-screen", "orders", "shared-contracts"]);
+    expect(
+      names({ ...brief, steps: circle })
+        .flat()
+        .sort(),
+    ).toEqual(["kitchen-screen", "orders", "shared-contracts"]);
   });
 
   it("says who merges what is approved together", () => {

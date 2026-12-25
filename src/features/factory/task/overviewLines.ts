@@ -247,13 +247,14 @@ export function overviewLines(page: PageOf, factory: Known | null, issue: JiraIs
   const written = writtenOf(detail, asked.length, factory?.decisions ?? []);
   // Newer than anything the Lead wrote.
   const preparing = factory && preparingLines(detail.card, factory);
-  const base = first || briefed
-    ? written.filter((l) => l.mark !== "you")
-    : preparing
-      ? preparing
-      : written.length
-        ? written
-        : stageLines(detail, issue, asked.length > 0, held);
+  const base =
+    first || briefed
+      ? written.filter((l) => l.mark !== "you")
+      : preparing
+        ? preparing
+        : written.length
+          ? written
+          : stageLines(detail, issue, asked.length > 0, held);
   const lines: ShownLine[] = base.map((l) => ({ ...l }));
 
   const [question] = asked;

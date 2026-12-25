@@ -2,15 +2,7 @@
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useT, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
-import {
-  Button,
-  Icon,
-  IconButton,
-  Input,
-  SegmentedControl,
-  Select,
-  tooltipAttrs,
-} from "@/ui";
+import { Button, Icon, IconButton, Input, SegmentedControl, Select, tooltipAttrs } from "@/ui";
 import { isFixed } from "../../board/model";
 import { ask, askArchitect } from "../../manage/repositories/ask";
 import { useNetwork } from "../../manage/repositories/model";
@@ -38,20 +30,8 @@ import {
   type Chosen,
 } from "./model";
 import { Evidence, Rows } from "./Rows";
-import {
-  briefOf,
-  type Brief as BriefOf,
-  type BriefQuestion,
-  type LandingWay,
-} from "./types";
-import {
-  approveNote,
-  approveWord,
-  landingNote,
-  LANDING_WORDS,
-  lineOf,
-  readWords,
-} from "./words";
+import { briefOf, type Brief as BriefOf, type BriefQuestion, type LandingWay } from "./types";
+import { approveNote, approveWord, landingNote, LANDING_WORDS, lineOf, readWords } from "./words";
 import styles from "./Brief.module.css";
 
 interface PartProps {
@@ -91,11 +71,7 @@ function Question({
   const { id, text, options } = question;
   const place = answerDraft(task, id);
   return (
-    <li
-      className={styles.question}
-      data-question={id}
-      data-waits={answer === undefined || undefined}
-    >
+    <li className={styles.question} data-question={id} data-waits={answer === undefined || undefined}>
       <Icon name={answer === undefined ? "bell" : "check"} size={14} />
       <span>
         <LinkedText>{text}</LinkedText>
@@ -109,9 +85,7 @@ function Question({
           options={options.map((o) => ({
             value: o.id,
             label: o.label,
-            detail: o.recommended
-              ? tx("The Architect suggests this")
-              : undefined,
+            detail: o.recommended ? tx("The Architect suggests this") : undefined,
           }))}
           onChange={(option) => setDraft(place, option)}
         />
@@ -131,17 +105,7 @@ function Question({
 
 const WAYS = Object.keys(LANDING_WORDS) as LandingWay[];
 
-function Landing({
-  task,
-  brief,
-  way,
-  fixed,
-}: {
-  task: number;
-  brief: BriefOf;
-  way: LandingWay;
-  fixed: boolean;
-}) {
+function Landing({ task, brief, way, fixed }: { task: number; brief: BriefOf; way: LandingWay; fixed: boolean }) {
   const tx = useTx();
   const id = useId();
   const parts = changing(brief).length;
@@ -165,10 +129,7 @@ function Landing({
           {stagesOf(brief).map(({ repositories, why }, i) => (
             <li key={repositories[0]!.repository}>
               {i > 0 && <Icon name="arrow-right" size={12} />}
-              <span
-                className={styles.step}
-                {...tooltipAttrs(why.join("\n"), undefined, true)}
-              >
+              <span className={styles.step} {...tooltipAttrs(why.join("\n"), undefined, true)}>
                 {repositories.map((r) => r.name).join(", ")}
               </span>
             </li>
@@ -180,21 +141,12 @@ function Landing({
 }
 
 /** What the factory did by itself on the way; each can be taken back. */
-function Kept({
-  task,
-  brief,
-  fixed,
-}: {
-  task: number;
-  brief: BriefOf;
-  fixed: boolean;
-}) {
+function Kept({ task, brief, fixed }: { task: number; brief: BriefOf; fixed: boolean }) {
   const tx = useTx();
   const lines = brief.kept.filter((k) => !k.undone);
   if (lines.length === 0) return null;
   const undo = async (id: string) => {
-    if (await ask({ type: "undoKnowledge", change: id, keep: "mine" }))
-      await loadTask(task).catch(() => undefined);
+    if (await ask({ type: "undoKnowledge", change: id, keep: "mine" })) await loadTask(task).catch(() => undefined);
   };
   return (
     <ul className={styles.kept}>
@@ -251,17 +203,11 @@ function Asks({ detail, brief, factory }: PartProps) {
   const land = (repository: RepositoryId | null) =>
     requestAnimationFrame(() => {
       const root = section.current;
-      if (
-        !root ||
-        (document.activeElement && document.activeElement !== document.body)
-      )
-        return;
-      const row = [
-        ...root.querySelectorAll<HTMLElement>("[data-brief-row]"),
-      ].find((el) => el.dataset.briefRow === repository);
-      (row?.querySelector<HTMLElement>("[data-toggle]") ?? root).focus({
-        preventScroll: true,
-      });
+      if (!root || (document.activeElement && document.activeElement !== document.body)) return;
+      const row = [...root.querySelectorAll<HTMLElement>("[data-brief-row]")].find(
+        (el) => el.dataset.briefRow === repository,
+      );
+      (row?.querySelector<HTMLElement>("[data-toggle]") ?? root).focus({ preventScroll: true });
     });
 
   return (
@@ -284,11 +230,7 @@ function Asks({ detail, brief, factory }: PartProps) {
             iconSize={14}
             title="Add a Repository"
             aria-haspopup="menu"
-            onClick={(e) =>
-              addMenu(e.currentTarget, factory, task, brief.rows, () =>
-                land(null),
-              )
-            }
+            onClick={(e) => addMenu(e.currentTarget, factory, task, brief.rows, () => land(null))}
           />
         )}
         <IconButton
@@ -299,29 +241,15 @@ function Asks({ detail, brief, factory }: PartProps) {
           onClick={() => askArchitect(nameOf(card))}
         />
       </header>
-      <Rows
-        task={task}
-        rows={brief.rows}
-        factory={factory}
-        fixed={fixed}
-        onChanged={land}
-      />
+      <Rows task={task} rows={brief.rows} factory={factory} fixed={fixed} onChanged={land} />
       {brief.questions.length > 0 && (
         <ul className={styles.questions} aria-label={tx("Questions")}>
           {brief.questions.map((q) => (
-            <Question
-              key={q.id}
-              task={task}
-              question={q}
-              answer={chosen.answers[q.id]}
-              fixed={fixed}
-            />
+            <Question key={q.id} task={task} question={q} answer={chosen.answers[q.id]} fixed={fixed} />
           ))}
         </ul>
       )}
-      {parts > 1 && (
-        <Landing task={task} brief={brief} way={chosen.landing} fixed={fixed} />
-      )}
+      {parts > 1 && <Landing task={task} brief={brief} way={chosen.landing} fixed={fixed} />}
       <Kept task={task} brief={brief} fixed={fixed} />
       {brief.trouble && (
         <p className={styles.trouble}>
@@ -371,15 +299,10 @@ function Line({ detail, brief, factory }: PartProps) {
   const takeBack = async () => {
     if (busy) return;
     setBusy(true);
-    await planAgain(
-      card.id,
-      undo === "placed" ? (first?.repository ?? null) : null,
-    );
+    await planAgain(card.id, undo === "placed" ? (first?.repository ?? null) : null);
     setBusy(false);
   };
-  const words = approved
-    ? [tx("Show"), tx("Hide")]
-    : [tx("Why"), tx("Hide why")];
+  const words = approved ? [tx("Show"), tx("Hide")] : [tx("Why"), tx("Hide why")];
   return (
     <section
       ref={section}
@@ -390,13 +313,7 @@ function Line({ detail, brief, factory }: PartProps) {
     >
       <div className={styles.placed}>
         <RoleFace role="architect" size={18} />
-        <span
-          {...tooltipAttrs(
-            brief.why ? worded(brief.why) : undefined,
-            undefined,
-            true,
-          )}
-        >
+        <span {...tooltipAttrs(brief.why ? worded(brief.why) : undefined, undefined, true)}>
           <Marked text={lineOf(brief)} />
         </span>
         <button
@@ -413,11 +330,7 @@ function Line({ detail, brief, factory }: PartProps) {
             icon="undo"
             size="small"
             iconSize={14}
-            title={
-              undo === "placed" && first
-                ? tx`Not in ${first.name}. Plan it again`
-                : tx("Take the approval back")
-            }
+            title={undo === "placed" && first ? tx`Not in ${first.name}. Plan it again` : tx("Take the approval back")}
             aria-disabled={busy || undefined}
             onClick={() => void takeBack()}
           />
@@ -426,13 +339,7 @@ function Line({ detail, brief, factory }: PartProps) {
       {open && (
         <div id={id} className={styles.why}>
           {approved ? (
-            <Rows
-              task={card.id}
-              rows={brief.rows}
-              factory={factory}
-              fixed
-              onChanged={() => {}}
-            />
+            <Rows task={card.id} rows={brief.rows} factory={factory} fixed onChanged={() => {}} />
           ) : (
             <>
               {brief.why && (
@@ -485,11 +392,7 @@ function Failed({ detail, brief, factory }: PartProps) {
         </span>
         {!fixed && (
           <>
-            <Button
-              size="small"
-              aria-haspopup="menu"
-              onClick={(e) => chooseFor(card, factory, e.currentTarget)}
-            >
+            <Button size="small" aria-haspopup="menu" onClick={(e) => chooseFor(card, factory, e.currentTarget)}>
               Choose Its Repository…
             </Button>
             <IconButton

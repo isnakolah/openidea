@@ -128,11 +128,7 @@ export function Question({ decision, fixed }: { decision: Decision; fixed: boole
         )}
       </div>
       {!fixed && !writing && (
-        <Answers
-          decision={decision}
-          onWords={setWriting}
-          onOutcome={(outcome) => setChanged(outcome === "stale")}
-        />
+        <Answers decision={decision} onWords={setWriting} onOutcome={(outcome) => setChanged(outcome === "stale")} />
       )}
     </section>
   );
@@ -190,8 +186,7 @@ function Waits({ factory, card, standing: { start, hold }, fixed }: WaitsProps) 
       }
     >
       {ahead === 1 && tx("1 start is ahead of it.")}
-      {ahead > 1 && tx`${ahead} starts are ahead of it.`}{" "}
-      {reason && isPassable(reason) && tx("It goes on by itself.")}
+      {ahead > 1 && tx`${ahead} starts are ahead of it.`} {reason && isPassable(reason) && tx("It goes on by itself.")}
     </Bar>
   );
 }

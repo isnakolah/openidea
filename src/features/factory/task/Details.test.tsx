@@ -529,7 +529,10 @@ describe("the repository of a task", () => {
   it("only says where it is once somebody has it", async () => {
     const { factory, tasks } = several();
     const detail = tasks![58]!;
-    const begun = { ...detail, card: { ...detail.card, state: "building" as const, people: ["Builder-1"], hold: null } };
+    const begun = {
+      ...detail,
+      card: { ...detail.card, state: "building" as const, people: ["Builder-1"], hold: null },
+    };
     await show({ kind: "task", detail: begun }, factory!);
     expect(rows().repository).toBe("ok: Repositorypayments");
     expect(row("repository").queryByRole("button")).toBeNull();

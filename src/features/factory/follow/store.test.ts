@@ -31,7 +31,13 @@ interface Call {
   fail: (e: unknown) => void;
 }
 const calls: Call[] = [];
-const client = vi.hoisted(() => ({ follow: vi.fn(), cancel: vi.fn(), steps: vi.fn(), step: vi.fn(), picture: vi.fn() }));
+const client = vi.hoisted(() => ({
+  follow: vi.fn(),
+  cancel: vi.fn(),
+  steps: vi.fn(),
+  step: vi.fn(),
+  picture: vi.fn(),
+}));
 vi.mock("./client", async (real) => ({
   ...(await real<typeof import("./client")>()),
   followClient: () => client,

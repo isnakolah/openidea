@@ -74,7 +74,9 @@ function scene(look: Pick<Scene, "dark" | "light">, split: boolean, then: () => 
 }
 
 const openQuestion = async () => {
-  const badge = await drawn(() => document.querySelector<HTMLElement>(`[data-card="${CANCEL}"] [aria-haspopup=dialog]`));
+  const badge = await drawn(() =>
+    document.querySelector<HTMLElement>(`[data-card="${CANCEL}"] [aria-haspopup=dialog]`),
+  );
   badge?.click();
 };
 const openParent = () => executeAction("factory.task.open", { task: CANCEL });

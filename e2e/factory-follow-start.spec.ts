@@ -72,7 +72,10 @@ test("nothing leads there from a Jira ticket or from a task nobody has begun", a
 
 test("the head of a task leads there, and its menu where the head is narrow", async ({ page }) => {
   const done = await open(page, "FollowStartTask");
-  await taskPage(page).locator("header").getByRole("button", { name: `Follow ${LATE}` }).press("Enter");
+  await taskPage(page)
+    .locator("header")
+    .getByRole("button", { name: `Follow ${LATE}` })
+    .press("Enter");
   await followed(page);
   done();
 });

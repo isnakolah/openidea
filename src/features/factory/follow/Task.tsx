@@ -81,11 +81,7 @@ function More({ card, member, fixed, who }: { card: TaskCard | null; member: Mem
   const stop: MenuItem = { kind: "action", action: "factory.follow.stop", label: "Stop Following" };
   const role = member.role === "tester" ? "tester" : "builder";
   const items: MenuItem[] = !card
-    ? [
-        { label: "Open the Plan", run: () => void executeAction("factory.plan.open") },
-        { kind: "separator" },
-        stop,
-      ]
+    ? [{ label: "Open the Plan", run: () => void executeAction("factory.plan.open") }, { kind: "separator" }, stop]
     : [
         { label: "Open the Task", run: () => void openTask(card.id) },
         { label: "Edit There", run: () => void editThere(card.id) },
