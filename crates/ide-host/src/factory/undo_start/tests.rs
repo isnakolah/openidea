@@ -1,9 +1,12 @@
+use super::super::reading::copies;
 use super::super::versions::tests::{Project, commit, git_in, project};
 use super::super::workspace::{self, Wanted};
 use super::*;
 use ide_core::IpcPath;
 use ide_factory::state::TaskRecord;
 use ide_factory::{Candidate, CandidateState, TaskState, WorkspaceState};
+
+const REFS: &str = "refs/openidea/factory/";
 
 /// A started factory with task 1 in its worktree, and things of the person that look like its own.
 struct Started {
@@ -57,7 +60,12 @@ impl Started {
         // The fixture has an agreement in its history; here there is none before the start.
         git_in(&p.root, &["rm", "-r", "-q", AGREEMENT]);
         git_in(&p.root, &["commit", "-q", "-m", "without an agreement"]);
-        let places = Places { root: p.root.clone(), data: p.dir.path().join("data"), worktrees: p.worktrees.clone() };
+        let places = Places {
+            root: p.root.clone(),
+            data: p.dir.path().join("data"),
+            worktrees: p.worktrees.clone(),
+            tag: String::new(),
+        };
         std::fs::create_dir_all(&places.data).unwrap();
         noted(&places);
         made::begin(&places).unwrap();
@@ -80,6 +88,7 @@ impl Started {
             ticket: None,
             pull_request: false,
             base: "main".into(),
+            repository: None,
         };
         let at = workspace::of_task(&places, &wanted).unwrap();
         let mut task = TaskRecord::new(1, "Refuse late orders", 0.0);
@@ -105,7 +114,7 @@ impl Started {
     fn hand_over(&mut self) -> String {
         std::fs::write(self.at.join("a.txt"), "two\n").unwrap();
         let tip = commit(&self.at, "Refuse late orders");
-        versions::keep_candidate(&self.p.root, 1, "A", &tip).unwrap();
+        versions::keep_candidate(&self.places, 1, "A", &tip).unwrap();
         self.p.state.tasks.get_mut(&1).unwrap().candidates.push(candidate(&tip));
         tip
     }
@@ -191,6 +200,19 @@ fn everything_of_the_start_goes_and_everything_of_the_person_stays() {
     assert_eq!(git_in(&s.p.root, &["worktree", "list", "--porcelain"]).matches("worktree ").count(), 2);
     let exclude = std::fs::read_to_string(s.p.root.join(".git/info/exclude")).unwrap_or_default();
     assert!(!exclude.contains(AGREEMENT), "{exclude}");
+}
+
+#[test]
+fn the_files_about_repositories_are_no_longer_kept_out() {
+    let mut s = Started::new();
+    s.hand_over();
+    s.p.state.delegation.own_files = OwnFiles::InHistory;
+    landing::keep_own_files(&s.p.root, OwnFiles::InHistory).unwrap();
+    landing::keep_knowledge(&s.p.root, OwnFiles::InHistory, OwnFiles::KeptOut).unwrap();
+    let exclude = || std::fs::read_to_string(s.p.root.join(".git/info/exclude")).unwrap_or_default();
+    assert!(exclude().contains(AGREEMENT));
+    s.run(&agents(&[]));
+    assert!(!exclude().contains(AGREEMENT), "{}", exclude());
 }
 
 /// An agent is in the middle of a turn, so whatever is there counts as its work.
@@ -390,6 +412,32 @@ fn a_step_that_was_cut_off_runs_again() {
     }
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_copies_of_neighbours_go_with_the_start_and_what_is_not_ours_stays() {
+    let s = Started::new();
+    let base = s.p.dir.path().join("host");
+    std::fs::create_dir_all(&base).unwrap();
+    let host = crate::Host::new(crate::HostConfig::for_test(&base)).shared();
+    host.factory.started.store(true, Ordering::Release);
+    let paths = super::super::paths_of(&host, &s.p.root);
+    std::fs::create_dir_all(&paths.data).unwrap();
+    let ours = copies::tests::made(&paths.data, "payments");
+    let theirs = copies::folder_of(&paths.data).join("menu/notes.txt");
+    std::fs::create_dir_all(theirs.parent().unwrap()).unwrap();
+    std::fs::write(&theirs, "mine").unwrap();
+
+    // Nothing was begun, so nothing is finished or cleaned.
+    assert!(!finish_cut_off(&host, &paths).await.unwrap());
+    assert!(ours.is_dir());
+
+    write_journal(&paths.data, &s.plan(&agents(&[]))).unwrap();
+    assert!(finish_cut_off(&host, &paths).await.unwrap());
+    assert!(!ours.exists());
+    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "mine");
+    s.persons_things_are_there();
+    host.shutdown().await;
+}
+
 #[test]
 fn a_copy_that_was_put_aside_is_still_deleted() {
     let s = Started::new();
@@ -520,10 +568,103 @@ fn refs_of_another_project_in_the_repository_stay() {
     let mut s = Started::new();
     s.hand_over();
     let head = git_in(&s.p.root, &["rev-parse", "main"]);
-    versions::keep_candidate(&s.p.root, 9, "A", &head).unwrap();
+    versions::keep_candidate(&s.places, 9, "A", &head).unwrap();
     std::fs::write(s.p.root.join(".git/openidea-factory-other.json"), "{}").unwrap();
     s.run(&agents(&[]));
     assert_eq!(s.refs(), format!("{REFS}task-9/A"));
+}
+
+/// Task 2 of the same factory is worked on in `there`.
+fn also_in(s: &mut Started, there: &Project) -> (Places, PathBuf) {
+    let mut record = super::super::review::tests::payments(there.root.to_str());
+    record.cloned = true;
+    s.p.state.repositories.push(record);
+    let at = s.places.of(&s.p.state, Some("payments")).unwrap();
+    let wanted = Wanted {
+        task: 2,
+        path: None,
+        branch: None,
+        start: None,
+        patch: None,
+        ticket: None,
+        pull_request: false,
+        base: "main".into(),
+        repository: Some("payments".into()),
+    };
+    let folder = workspace::of_task(&at, &wanted).unwrap();
+    let mut task = TaskRecord::new(2, "Take the payment", 0.0);
+    task.card.repository = Some("payments".into());
+    task.card.state = TaskState::Building;
+    task.workspace.path = Some(IpcPath(folder.clone()));
+    task.workspace.branch = Some(names::task_branch(&at, 2));
+    s.p.state.tasks.insert(2, task);
+    (at, folder)
+}
+
+#[test]
+fn what_the_start_made_in_another_repository_goes_and_the_rest_there_stays() {
+    let there = super::super::resources::tests::called("payments");
+    git_in(&there.root, &["branch", "factory/2"]);
+    git_in(&there.root, &["update-ref", "refs/openidea/factory/task-2/A", "main"]);
+    let mut s = Started::new();
+    let (at, folder) = also_in(&mut s, &there);
+    std::fs::write(folder.join("a.txt"), "paid\n").unwrap();
+    let tip = commit(&folder, "Take the payment");
+    versions::keep_candidate(&at, 2, "A", &tip).unwrap();
+    s.p.state.tasks.get_mut(&2).unwrap().candidates.push(candidate(&tip));
+    let look = Look {
+        wrote: BTreeMap::from([(1, Wrote::Only(BTreeSet::new())), (2, Wrote::Only(BTreeSet::new()))]),
+        open: Vec::new(),
+    };
+    let journal = s.plan(&look);
+    assert_eq!((journal.copies.len(), journal.others.len(), journal.others[0].copies.len()), (1, 1, 1));
+    assert_eq!(s.carry_out(journal).kept, BTreeSet::from([there.root.display().to_string()]), "a clone stays");
+    assert!(!folder.exists() && !s.at.exists());
+    let left = git_in(&there.root, &["for-each-ref", "--format=%(refname)"]);
+    assert_eq!(left, "refs/heads/factory/2\nrefs/heads/main\nrefs/openidea/factory/task-2/A");
+}
+
+#[test]
+fn a_clone_that_stays_is_named_with_its_folder() {
+    let there = super::super::resources::tests::called("payments");
+    let mut s = Started::new();
+    also_in(&mut s, &there);
+    let at = there.root.display().to_string();
+    let clones = |s: &Started| {
+        let shown = shown(&s.p.state, &s.plan(&agents(&[])), true);
+        assert!(!shown.kept_files.contains(&at), "it is said once, and is no file of the person");
+        shown.stays.into_iter().filter(|l| l.text == "The clone of payments").collect::<Vec<_>>()
+    };
+    let named = clones(&s);
+    assert_eq!(named.len(), 1);
+    assert_eq!((named[0].kind, named[0].meta.as_deref()), (StartUndoKind::Folder, Some(at.as_str())));
+
+    // A folder the person had before is not the factory's to speak of.
+    s.p.state.repositories[0].cloned = false;
+    assert!(clones(&s).is_empty());
+    s.p.state.repositories[0].cloned = true;
+    std::fs::rename(&there.root, there.root.with_file_name("moved")).unwrap();
+    assert!(clones(&s).is_empty(), "it is not there");
+}
+
+#[test]
+fn what_is_in_a_repository_that_is_not_there_stays_and_is_named() {
+    let there = super::super::resources::tests::called("payments");
+    let mut s = Started::new();
+    let (at, folder) = also_in(&mut s, &there);
+    let branch = format!("{} in payments", names::task_branch(&at, 2));
+    std::fs::rename(&there.root, there.root.with_file_name("moved")).unwrap();
+    let kept = s.run(&agents(&[]));
+    assert!(kept.contains(&folder.display().to_string()) && kept.contains(&branch), "{kept:?}");
+    assert!(folder.exists() && !s.at.exists(), "the project's own went");
+}
+
+#[test]
+fn a_journal_from_before_there_were_others_is_read() {
+    let s = Started::new();
+    let mut old = serde_json::to_value(s.plan(&agents(&[]))).unwrap();
+    old.as_object_mut().unwrap().remove("others").unwrap();
+    assert!(serde_json::from_value::<Journal>(old).unwrap().others.is_empty());
 }
 
 #[test]
@@ -569,6 +710,17 @@ fn it_is_refused_once_something_left_or_landed() {
     let merge = EffectKind::Integrate { candidate: "A".into() };
     assert!(why_not(&state(), &[effect(merge, 1)]).unwrap().contains("#1 is being merged"));
     assert_eq!(why_not(&state(), &[effect(EffectKind::PauseAll, 1)]), None);
+
+    let clone = |attempts| Effect {
+        task: None,
+        ..effect(EffectKind::PrepareRepository { repository: "payments".into() }, attempts)
+    };
+    assert_eq!(why_not(&state(), &[clone(0)]), None, "it has not begun");
+    let cut_off = Effect { interrupted: true, ..clone(0) };
+    for begun in [clone(1), cut_off] {
+        let said = why_not(&state(), &[begun]).unwrap();
+        assert_eq!(said, "The start can't be undone while payments is being prepared. Try again after that.");
+    }
 }
 
 #[test]
@@ -583,6 +735,8 @@ fn the_private_folder_keeps_the_review_and_what_was_before() {
         "made.json",
         "site-waits",
         "caches/x/y",
+        "steps/1/log.jsonl",
+        "steps/lead/1.json",
         "replaced/1/plan.md",
     ] {
         std::fs::create_dir_all(data.join(file).parent().unwrap()).unwrap();
