@@ -71,6 +71,10 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
     if let Some(own) = card.own.as_ref().filter(|_| !task.is_closed_on_word()) {
         return stored(own_line(own));
     }
+    // It moves with its parts.
+    if !task.parts.is_empty() && !matches!(card.state, TaskState::NeedsYou | TaskState::Done) {
+        return stored(String::new());
+    }
     match card.state {
         TaskState::Planned if !card.people.is_empty() => "Starts as soon as there is room.".into(),
         TaskState::Planned => stored("Starts as soon as there is room.".into()),
@@ -94,7 +98,9 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
                     Some(pr) if pr.state == PullRequestState::Open => {
                         format!("Everything passed. Adding it to pull request {}.", pr.id)
                     }
-                    _ if super::review::by_pull_request(state) => "Everything passed. Opening its pull request.".into(),
+                    _ if super::review::by_pull_request(state, task.repository()) => {
+                        "Everything passed. Opening its pull request.".into()
+                    }
                     _ => "Everything passed. Adding it to the product.".into(),
                 };
             }
@@ -233,7 +239,12 @@ pub(crate) fn waits_in(task: &TaskRecord) -> Option<TaskState> {
 }
 
 fn card(state: &State, task: &TaskRecord) -> TaskCard {
-    let mut card = TaskCard { line: line(state, task), waits_in: waits_in(task), ..task.card.clone() };
+    let mut card = TaskCard {
+        line: line(state, task),
+        waits_in: waits_in(task),
+        brief: task.brief.as_ref().map(|b| b.state),
+        ..task.card.clone()
+    };
     if let Some(mirror) = &mut card.mirror {
         let dropped = super::worked::dropped_pull_requests(state, &mirror.key);
         mirror.pull_requests.retain(|pr| !dropped.contains(&pr.id));
@@ -273,7 +284,7 @@ fn columns(state: &State) -> Vec<ColumnState> {
             } else {
                 format!("{} places are free.", number_word(free, true))
             };
-            let waiting = number_word(state.waiting().count(), false);
+            let waiting = number_word(policy::holding_starts(state), false);
             return format!("{places} Nothing new starts while {waiting} decisions wait.");
         }
         text
@@ -289,7 +300,9 @@ fn columns(state: &State) -> Vec<ColumnState> {
 }
 
 pub(crate) fn in_state(state: &State, wanted: TaskState) -> usize {
-    state.tasks.values().filter(|t| t.card.state == wanted && !t.is_aside() && !t.is_mirror()).count()
+    // A task that was divided is at work in its parts.
+    let own = |t: &&TaskRecord| !t.is_aside() && !t.is_mirror() && t.parts.is_empty();
+    state.tasks.values().filter(|t| t.card.state == wanted).filter(own).count()
 }
 
 /// The middle time from Building to Done of the last finished tasks.
@@ -369,6 +382,67 @@ fn stages(state: &State, kind: &FactoryKind) -> Vec<Stage> {
         .collect()
 }
 
+/// The tasks somebody builds or tests now.
+fn at_work(state: &State, wanted: TaskState) -> impl Iterator<Item = &TaskRecord> {
+    let works = move |t: &&TaskRecord| {
+        t.card.state == wanted && t.holder().is_some() && !work::is_held(t) && !t.is_aside() && !t.is_mirror()
+    };
+    state.tasks.values().filter(works)
+}
+
+/// Every repository the factory works in or knows, home first. Nothing while home is the only one:
+/// then the window looks as it always did. The host adds where each of them is.
+fn repositories(state: &State) -> Vec<RepositorySummary> {
+    if !state.has_others() {
+        return Vec::new();
+    }
+    let now = |id: Option<&str>, wanted| at_work(state, wanted).filter(|t| t.repository() == id).count() as u32;
+    let home = RepositorySummary {
+        id: HOME.into(),
+        name: state.repository_name(None),
+        home: true,
+        work: RepositoryWork::Works,
+        root: None,
+        worktrees: None,
+        terms: state.terms(None),
+        reviewers: Vec::new(),
+        remote: None,
+        web_url: None,
+        landing: match state.delegation.landing {
+            LandingMode::Merge => RepositoryLanding::Merge,
+            LandingMode::PullRequest { .. } => RepositoryLanding::PullRequest { provider: "azureDevOps".into() },
+        },
+        step: None,
+        tried: Vec::new(),
+        trouble: None,
+        builders_now: now(None, TaskState::Building),
+        testers_now: now(None, TaskState::Testing),
+        cloned: false,
+        revision: 0,
+    };
+    let other = |r: &RepositoryRecord| RepositorySummary {
+        id: r.id.clone(),
+        name: r.name.clone(),
+        home: false,
+        work: r.work,
+        root: r.root.clone(),
+        worktrees: None,
+        terms: state.terms(Some(&r.id)),
+        reviewers: r.reviewers.clone(),
+        remote: r.remote.clone(),
+        web_url: None,
+        landing: state.book.landing.get(&r.id).cloned().unwrap_or_default(),
+        step: state.book.preparing.get(&r.id).cloned(),
+        tried: r.tried.clone(),
+        trouble: r.trouble.clone(),
+        builders_now: now(Some(&r.id), TaskState::Building),
+        testers_now: now(Some(&r.id), TaskState::Testing),
+        cloned: r.cloned,
+        revision: r.revision,
+    };
+    std::iter::once(home).chain(state.repositories.iter().map(other)).collect()
+}
+
 /// The whole factory as the window shows it.
 pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -> FactorySnapshot {
     let (cards, set_aside) = cards(state);
@@ -401,6 +475,14 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
         limits: state.limits.clone(),
         usage: state.usage.clone(),
         versions: state.versions.clone(),
+        repositories: repositories(state),
+        network: super::network::now(state),
+        machine: MachinePlaces {
+            builders: at_work(state, TaskState::Building).count() as u32,
+            testers: at_work(state, TaskState::Testing).count() as u32,
+            builders_elsewhere: state.elsewhere.builders,
+            testers_elsewhere: state.elsewhere.testers,
+        },
         plan: Plan {
             changes: state.changes.iter().filter(|ch| changes_plan(state, ch)).cloned().collect(),
             ..state.plan.clone()
@@ -504,6 +586,9 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         sheet: task.sheet.clone(),
         ticket_moves: task.ticket_moves.clone(),
         workspace_ms: task.workspace_ms,
+        brief: task.brief.clone(),
+        parts: task.parts.clone(),
+        left: task.left.clone(),
         messages,
     })
 }
