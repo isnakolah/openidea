@@ -76,6 +76,7 @@ fn question(id: &str, asked_ms: f64) -> Decision {
         answer: None,
         answered_ms: None,
         revision: 1,
+        repository: None,
     }
 }
 
