@@ -18,6 +18,8 @@ import { BOARD } from "../board/tabs";
 import { useWorkView, type WorkView } from "../board/workViews";
 import { useSection, type SectionId } from "../manage/state";
 import { nameOf, taskTitle, withoutName } from "../shared/names";
+import { repositoriesOf } from "../shared/repository";
+import type { RepositorySummary } from "../shared/repositoryTypes";
 import { ticketOf } from "../shared/ticketSummary";
 import { useFactory } from "../store";
 import { TASK_KIND, type TaskTab, type TaskView } from "../task/places";
@@ -64,7 +66,10 @@ function leaveOut(what: Partial<BoxState>) {
 export const dropQuote = () => leaveOut({ quote: null, asked: null, of: null });
 export const dropPage = (page: Page) => leaveOut({ task: null, dropped: page.place });
 
-type Known = Pick<FactorySnapshot, "cards" | "setAside" | "members">;
+type Known = Pick<FactorySnapshot, "cards" | "setAside" | "members"> & {
+  projectId?: string;
+  repositories?: readonly RepositorySummary[];
+};
 
 function pageOfTask(card: TaskCard, tx: typeof txNow, view: TaskView = "place"): Page {
   const { id, title, review } = card;
@@ -85,6 +90,7 @@ const sectionName = (section: SectionId, tx: typeof txNow): string => {
     health: tx("Health"),
     limits: tx("Limits and use"),
     team: tx("Team and delegation"),
+    repos: tx("Repositories"),
     access: tx("Access given"),
     edits: tx("Your edits"),
     versions: tx("Versions"),
@@ -109,6 +115,12 @@ export const worktreesOf = ({ members }: Pick<Known, "members">, details: Iterab
 /** The worktree `path` is in, and whose it is. */
 export const worktreeOf = (path: string, factory: Pick<Known, "members">, details: Iterable<TaskDetail>) =>
   worktreesOf(factory, details).find((w) => w.root && relativePath(w.root, path) !== path);
+
+/** The repository beside home that `path` is in: in its own folder or in a worktree beside it. */
+function repositoryElsewhere(path: string, { projectId = "", repositories }: Known): RepositorySummary | undefined {
+  const others = repositoriesOf({ projectId, repositories }).filter((r) => !r.home);
+  return others.find((r) => [r.root, r.worktrees].some((at) => at !== null && relativePath(at, path) !== path));
+}
 
 interface Shown {
   /** The view of the Work tab. */
@@ -161,9 +173,17 @@ export function pageOf(
   const name = basename(path);
   const tree = worktreeOf(path, factory, details);
   const worktree = tree?.root && basename(tree.root);
+  const repository = repositoryElsewhere(path, factory)?.name;
+  const label = worktree
+    ? repository
+      ? tx`${name}, in worktree ${worktree} of ${repository}`
+      : tx`${name}, in worktree ${worktree}`
+    : repository
+      ? tx`${name}, in ${repository}`
+      : name;
   return {
     place: path,
-    label: worktree ? tx`${name}, in worktree ${worktree}` : name,
+    label,
     task: tree?.task ?? null,
     ticket: null,
     file: relativePath(tree?.root ?? root, path),

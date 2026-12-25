@@ -27,13 +27,13 @@ import { TASK_KIND, type TaskTab } from "../task/places";
 import { LeadCompose } from "./Compose";
 import { planning } from "./planning";
 import { askOfRow, isLeadRow, LEAD_ROW, planningRow, rowsOf, taskOfRow, taskRow } from "./rows";
-import { ALL_LIVE, leadViews, taskViews, type TaskFacts } from "./views";
+import { leadViews, taskViews, type TaskFacts } from "./views";
 import { startHolding } from "./held";
 import { useWorktreeBanner, WorktreeBar } from "./WorktreeBar";
 
 export const TEAM_TAB = "factory.team";
 
-const LEAD_PAGES = new Set([BOARD, PLAN, ALL_LIVE, DESIGN_KIND]);
+const LEAD_PAGES = new Set([BOARD, PLAN, DESIGN_KIND]);
 /** Pages about the factory itself, opened from More. */
 const OTHER_PAGES = new Set([MANAGE_TAB, TEAM_TAB, "factory.setup", "factory.runner"]);
 

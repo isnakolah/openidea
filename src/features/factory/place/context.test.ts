@@ -6,6 +6,7 @@ import { at, lead, member } from "../sample/people";
 import { draftedReview } from "../sample/review";
 import { card, tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
+import type { RepositorySummary } from "../shared/repositoryTypes";
 import { useFactory } from "../store";
 import { aboutOf, chooseTask, dropPage, emptyBox, pageOf, useBox, usePage } from "./context";
 
@@ -77,6 +78,20 @@ describe("the page the person looks at", () => {
     expect(pageOf({ kind: "factory.board", key: "b" }, factory)).toBeNull();
   });
 
+  it("says which other repository a file is in", () => {
+    const repository = (id: string, root: string, home = false) =>
+      ({ id, name: id, root, home, worktrees: `${root}.worktrees` }) as RepositorySummary;
+    const several = {
+      ...factory,
+      repositories: [repository("home", "/dev/orders", true), repository("payments", "/dev/payments")],
+      members: [member("builder", 1, { task: 52, worktree: "/dev/payments.worktrees/CRT-733" })],
+    };
+    const label = (path: string) => pageOf({ kind: "file", key: "f", path }, several, [], "/dev/orders")?.label;
+    expect(label("/dev/payments.worktrees/CRT-733/src/a.cs")).toBe("a.cs, in worktree CRT-733 of payments");
+    expect(label("/dev/payments/src/a.cs")).toBe("a.cs, in payments");
+    expect(label("/dev/orders/src/a.cs")).toBe("a.cs");
+  });
+
   it("says whose worktree a file is in", () => {
     const file = { kind: "file", key: "f", path: "/work/CRT-733/src/OrderService.cs" };
     expect(pageOf(file, factory, [], "/app")).toEqual({
@@ -109,6 +124,8 @@ describe("the page the person looks at", () => {
     const limits = pageOf(work, factory, [], "", { view: "health", section: "limits" });
     expect(aboutOf(limits, null)).toEqual({ ...nothing, label: "Limits and use" });
     expect(limits?.place).not.toBe(health?.place);
+    const repos = pageOf(work, factory, [], "", { view: "health", section: "repos" });
+    expect(aboutOf(repos, null)).toEqual({ ...nothing, label: "Repositories" });
   });
 
   it("is a ticket without a card by its key, and by its title once that is read", () => {
