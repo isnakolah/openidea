@@ -241,6 +241,10 @@ impl Shop {
         });
         // The host before it saved the agent already.
         assert!(saved.is_ok() || saved.as_ref().is_err_and(|e| e.message.contains("already")), "{saved:?}");
+        // The Committer asks Claude Code how to group a hand-over when it is installed here. What a
+        // model answers is no part of these tests: they group as on a computer without it.
+        let no_claude = self.base.join("no-claude").to_string_lossy().into_owned();
+        project.agents.set_builtin_command("claude", Some(no_claude)).unwrap();
         project.agents.reload_providers();
         *self.last.lock().unwrap() = Arc::downgrade(&host);
         host
