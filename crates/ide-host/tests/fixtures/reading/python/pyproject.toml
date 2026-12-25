@@ -1,0 +1,4 @@
+[project]
+name = "menu"
+description = "The dishes of every shop"
+dependencies = ["fastapi>=0.115", "Trattoria_Contracts==4.2"]

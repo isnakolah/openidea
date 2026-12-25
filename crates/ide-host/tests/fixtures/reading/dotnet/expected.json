@@ -1,0 +1,26 @@
+{
+  "what": "Takes the orders of a restaurant.",
+  "builtWith": ["C#", ".NET 9"],
+  "provides": [
+    "endpoint GET /api/Orders/open @ src/Orders.Api/OrdersController.cs:9",
+    "endpoint GET /api/Orders/{id} @ src/Orders.Api/OrdersController.cs:12",
+    "endpoint GET /tables/{id} @ src/Orders.Api/Program.cs:9",
+    "endpoint POST /api/Orders @ src/Orders.Api/OrdersController.cs:15",
+    "event OrderPlaced @ src/Orders.Api/OrdersController.cs:18",
+    "queue kitchen-done @ src/Orders.Api/InvoiceSender.cs:8"
+  ],
+  "uses": [
+    "database orders @ src/Orders.Api/appsettings.json:6 near db.example.org",
+    "endpoint GET /points-…/{id} @ src/Orders.Api/PaymentsClient.cs:15 near Payments:BaseUrl, payments.example.org",
+    "endpoint GET /refunds/{id} @ src/Orders.Api/PaymentsClient.cs:7 near Payments:BaseUrl, payments.example.org",
+    "endpoint POST /refunds @ src/Orders.Api/PaymentsClient.cs:12 near Payments:BaseUrl, payments.example.org",
+    "event PaymentSettled @ src/Orders.Api/OrdersController.cs:23",
+    "package MassTransit @ src/Orders.Api/Orders.Api.csproj:8",
+    "package Trattoria.Contracts @ src/Orders.Api/Orders.Api.csproj:7",
+    "pipeline service-pipeline.yml @ azure-pipelines.yml:10 near infra-config",
+    "queue invoices @ src/Orders.Api/InvoiceSender.cs:7 near Queues:Invoices",
+    "queue shop-… @ src/Orders.Api/InvoiceSender.cs:10",
+    "setting Payments:BaseUrl @ src/Orders.Api/Program.cs:5",
+    "setting Payments:BaseUrl @ src/Orders.Api/appsettings.json:3 near payments.example.org"
+  ]
+}

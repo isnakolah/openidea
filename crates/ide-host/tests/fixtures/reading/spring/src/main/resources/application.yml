@@ -1,0 +1,7 @@
+payments:
+  url: https://payments.example.org   # where money is
+queues:
+  invoices: invoices
+spring:
+  datasource:
+    url: jdbc:postgresql://db.example.org:5432/loyalty

@@ -1,0 +1,20 @@
+{
+  "what": "The dishes of every shop",
+  "builtWith": ["Python", "FastAPI"],
+  "provides": [
+    "endpoint GET /health @ app/main.py:9",
+    "endpoint GET /v1/dishes/{dish_id} @ app/routers/dishes.py:10",
+    "endpoint PATCH /v1/dishes/{dish_id} @ app/routers/dishes.py:19",
+    "endpoint PUT /v1/dishes/{dish_id} @ app/routers/dishes.py:19",
+    "queue kitchen @ app/kitchen.py:7"
+  ],
+  "uses": [
+    "endpoint GET /orders/{dish_id} @ app/routers/dishes.py:14 near ORDERS_URL, orders.example.org",
+    "endpoint PATCH /orders/{dish_id} @ app/routers/dishes.py:15 near ORDERS_URL, orders.example.org",
+    "endpoint POST /orders @ app/routers/dishes.py:16 near ORDERS_URL, orders.example.org",
+    "package fastapi @ pyproject.toml:4",
+    "package trattoria-contracts @ pyproject.toml:4",
+    "queue invoices @ app/kitchen.py:8",
+    "setting ORDERS_URL @ app/routers/dishes.py:7"
+  ]
+}

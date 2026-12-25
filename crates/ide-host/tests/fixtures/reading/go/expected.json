@@ -1,0 +1,18 @@
+{
+  "what": "Knows which tables of a restaurant are free.",
+  "builtWith": ["Go"],
+  "provides": [
+    "endpoint ANY /ready @ main.go:19",
+    "endpoint GET /health @ main.go:18",
+    "endpoint GET /tables/{id} @ main.go:14",
+    "endpoint POST /tables @ main.go:15",
+    "package example.org/trattoria/tables @ go.mod:1"
+  ],
+  "uses": [
+    "endpoint GET /orders/{id} @ main.go:24 near ORDERS_URL",
+    "endpoint POST /bookings @ main.go:28 near orders.example.org",
+    "package example.org/trattoria/contracts @ go.mod:6",
+    "package github.com/go-chi/chi/v5 @ go.mod:7",
+    "setting ORDERS_URL @ main.go:23"
+  ]
+}

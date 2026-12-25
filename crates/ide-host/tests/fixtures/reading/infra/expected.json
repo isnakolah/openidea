@@ -1,0 +1,12 @@
+{
+  "what": null,
+  "builtWith": [],
+  "provides": [
+    "pipeline service-pipeline.yml @ service-pipeline.yml:1",
+    "queue invoices @ queues.bicep:3",
+    "queue orders-events @ queues.tf:6",
+    "setting MENU_URL @ k8s/orders.yaml:16",
+    "setting Payments:BaseUrl @ k8s/orders.yaml:6"
+  ],
+  "uses": []
+}
