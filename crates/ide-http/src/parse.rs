@@ -126,6 +126,7 @@ pub struct RunDirective {
 
 /// One gutter entry, in file order. The index lives on the block.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)] // Most entries are requests; boxing them buys nothing.
 pub enum Entry {
     Request(RawRequest),
     Run(RunDirective),

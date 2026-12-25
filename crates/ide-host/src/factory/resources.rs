@@ -2096,7 +2096,13 @@ pub(super) mod tests {
         // The folder of open work is no part of a cleanup, so it is not named either.
         by_person(&own, &shared, "shared");
         assert!(path.join("a.txt").exists());
-        let opened = super::clean(&own, &p.state, Wanted { left: true, ..Wanted::default() }, &[path.clone()], "open");
+        let opened = super::clean(
+            &own,
+            &p.state,
+            Wanted { left: true, ..Wanted::default() },
+            std::slice::from_ref(&path),
+            "open",
+        );
         assert!(opened.unwrap().left_alone.iter().any(|l| l.why == "You have it open") && path.exists());
 
         // The new work is not done yet: nothing is offered.

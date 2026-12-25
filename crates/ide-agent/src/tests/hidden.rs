@@ -305,7 +305,7 @@ async fn a_conversation_that_was_saved_before_is_masked_when_it_is_read() {
     let read = said(&mgr.entries(&id, None).unwrap());
     assert!(!read.contains(&token()) && !read.contains("blue-kettle") && read.contains("[board b2]"), "{read}");
     // Every other way out of the manager is the same.
-    let selected = mgr.read_entries(&id, None, |entries| said(entries)).unwrap();
+    let selected = mgr.read_entries(&id, None, said).unwrap();
     assert_eq!(selected, read);
     // What the factory looks for in it is looked for in what was really sent.
     assert_eq!(mgr.message_reached(&id, &token()).unwrap(), Some(true));
@@ -648,13 +648,9 @@ fn fill(task: &Arc<Task>, said: &str) {
         error: Some(said.into()),
         deadline_ms: None,
     });
-    s.task.background = Box::new(vec![AgentBackgroundTask {
-        id: "b".into(),
-        kind: "monitor".into(),
-        description: said.into(),
-        started_ms: 0.0,
-    }]);
-    s.task.prompt_suggestions = Box::new(vec![said.into()]);
+    *s.task.background =
+        vec![AgentBackgroundTask { id: "b".into(), kind: "monitor".into(), description: said.into(), started_ms: 0.0 }];
+    *s.task.prompt_suggestions = vec![said.into()];
 }
 
 #[tokio::test(flavor = "multi_thread")]

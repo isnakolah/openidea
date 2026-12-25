@@ -80,7 +80,7 @@ fn watched(state: &State, home: &Path, now: f64) -> Vec<Watched> {
     let mut out = Vec::new();
     // Home is read by rules, which cost nothing, also when nobody asked for it.
     let of_home = state.network.iter().find(|r| r.home);
-    if of_home.is_none_or(|r| rested(r)) {
+    if of_home.is_none_or(&rested) {
         let branch = state.terms(None).branch;
         out.push(Watched {
             id: HOME.into(),

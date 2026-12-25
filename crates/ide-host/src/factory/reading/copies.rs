@@ -413,7 +413,7 @@ fn begin(folder: &Path, from: &Origin, cancel: &CancellationToken) -> IdeResult<
         Origin::Home { root, .. } => {
             // Read from there and never written to: Git adds only to a store of its own.
             let store = git::text(root, &["rev-parse", "--git-path", "objects"])?;
-            let store = ide_core::canonicalize(&root.join(store))?;
+            let store = ide_core::canonicalize(root.join(store))?;
             std::fs::create_dir_all(own.join("objects/info"))?;
             Ok(std::fs::write(own.join("objects/info/alternates"), format!("{}\n", store.display()))?)
         }
@@ -902,7 +902,7 @@ fn content(copy: &NeighbourCopy, path: &str) -> Option<String> {
     if !is_inside || is_gits {
         return None;
     }
-    let real = ide_core::canonicalize(&copy.dir.join(path)).ok()?;
+    let real = ide_core::canonicalize(copy.dir.join(path)).ok()?;
     let meta = std::fs::metadata(&real).ok()?;
     if !real.starts_with(ide_core::canonicalize(&copy.dir).ok()?) || !meta.is_file() || meta.len() > LARGEST_FILE {
         return None;

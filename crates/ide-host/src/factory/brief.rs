@@ -705,7 +705,7 @@ fn place_at(copy: &NeighbourCopy, file: &str, line: u32) -> Option<(CodePlace, S
         return None;
     }
     let line = line.checked_sub(1)?;
-    let real = ide_core::canonicalize(&copy.dir.join(&path)).ok()?;
+    let real = ide_core::canonicalize(copy.dir.join(&path)).ok()?;
     let is_inside = real.starts_with(ide_core::canonicalize(&copy.dir).ok()?);
     if !is_inside || std::fs::metadata(&real).ok()?.len() > LARGEST {
         return None;
