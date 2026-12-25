@@ -1,5 +1,4 @@
 import {
-  createElement,
   createContext,
   useCallback,
   useContext,
@@ -38,6 +37,7 @@ import { useChromeIconSize } from "@/ui/density";
 import { FOCUSABLE } from "@/ui/popupState";
 import { TabStripRegistry } from "@/ui/Tabs";
 import {
+  StageLineSlot,
   ToolWindowShownProvider,
   useContributions,
   type ToolWindowAnchor,
@@ -1565,7 +1565,7 @@ export function ToolWindowLayout({ editor }: { editor: ReactNode }) {
   const opened = useToolWindowLayout((s) => s.visible);
   const loads = useToolWindowLayout((s) => s.layoutLoads);
   const frame = useStage((s) => s.frame);
-  const stageLine = useStage((s) => s.line);
+  const hasStageLine = useStage((s) => s.lines.length > 0);
   useLayoutEffect(sync, [docked, sizes, maximized]);
   useLayoutEffect(() => {
     if (!maximized || !editorRef.current?.contains(document.activeElement)) return;
@@ -1612,7 +1612,11 @@ export function ToolWindowLayout({ editor }: { editor: ReactNode }) {
         {gap("bottom")}
         <SidePanel anchor="bottom" windows={windows} visible={visible} />
         <AreaMotion grid={gridRef} shown={visible} opened={opened} loads={loads} />
-        {stageLine && !maximized && <div className={styles.stageLine}>{createElement(stageLine)}</div>}
+        {hasStageLine && !maximized && (
+          <div className={styles.stageLine}>
+            <StageLineSlot />
+          </div>
+        )}
       </div>
       {rightStripe && stripeHandle("right")}
       {rightStripe && stripe("right")}

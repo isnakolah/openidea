@@ -27,6 +27,7 @@ import {
 import { useChromeIconSize } from "@/ui/density";
 import { useContributions, useWorkbenchSlots, useWorkPlaces, type TitleItemContribution } from "./contributions";
 import { ErrorBoundary, Slot } from "./ErrorBoundary";
+import { PlaceRepositoryName } from "./PlaceItem";
 import { MainMenu } from "./MainMenu";
 import {
   BUILD_WIDGET,
@@ -501,6 +502,7 @@ export function TitleBar({
             <Fragment key={id}>
               {n > 0 && !factory && <ToolbarGroupDivider />}
               {entry(id)}
+              {id === PROJECT_WIDGET && <PlaceRepositoryName />}
             </Fragment>
           ))}
         </ToolbarGroup>,
