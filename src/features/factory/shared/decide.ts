@@ -3,13 +3,14 @@ import { executeAction } from "@/platform/actions";
 import { t, tx } from "@/platform/i18n";
 import type { Decision, DecisionOption } from "@/platform/ipc";
 import { factoryClient } from "../client";
+import { leadsToPage, showAsked } from "../task/brief/open";
 import { loadTask, refreshFactory, useFactory } from "../store";
 import { notifications } from "@/workbench/contributions";
 import { worded } from "./hostWords";
 import { plainNames, taskName } from "./names";
 
 /** `stale`: the question changed or was settled before the answer arrived, and nothing was decided. */
-export type AnswerOutcome = "done" | "stale" | "failed";
+export type AnswerOutcome = "done" | "stale" | "failed" | "opened";
 
 async function readAgain(task: number | null) {
   await refreshFactory();
@@ -17,7 +18,7 @@ async function readAgain(task: number | null) {
 }
 
 export async function answerDecision(
-  decision: Pick<Decision, "id" | "revision" | "task">,
+  decision: Pick<Decision, "id" | "revision" | "task"> & Partial<Pick<Decision, "kind">>,
   option: string,
   note: string | null = null,
 ): Promise<AnswerOutcome> {
@@ -25,6 +26,11 @@ export async function answerDecision(
   if (option === "open" && decision.id.startsWith("merge-") && decision.task !== null) {
     await executeAction("factory.task.merge", { task: decision.task });
     return "done";
+  }
+  // What is asked is read on the page of the task, and approved with it.
+  if (decision.task !== null && leadsToPage(decision, option)) {
+    await showAsked(decision.task);
+    return "opened";
   }
   try {
     await factoryClient().act({ type: "decide", decision: decision.id, revision: decision.revision, option, note });
@@ -60,14 +66,16 @@ export function answerWord(label: string): string {
   if (only) return tx`Allow for ${taskName(Number(only[1]))} Only`;
   const more = /^Raise to (.+)$/.exec(label);
   if (more) return tx`Raise to ${more[1]}`;
-  const said = tx(label);
+  const known = tx(label);
+  // One with the name of a repository in it.
+  const said = known === label ? worded(label) : known;
   const side = said === label && /^Take (\S+)$/.exec(label);
   return side ? tx`Take ${side[1]}` : said;
 }
 
 function answerDetail(detail: string): string {
   const branch = /^The Builder keeps what (\S+) has, wherever both changed the same lines\.$/.exec(detail);
-  return branch ? tx`The Builder keeps what ${branch[1]} has, wherever both changed the same lines.` : tx(detail);
+  return branch ? tx`The Builder keeps what ${branch[1]} has, wherever both changed the same lines.` : worded(tx(detail));
 }
 
 /** The recommendation first, declining last, the others as they were asked; in the person's language. */
