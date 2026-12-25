@@ -2641,8 +2641,8 @@ function attachmentText(file: FileRef, tx: typeof Tx): { name: string; detail: s
   const name = cut < 0 ? rel : rel.slice(cut + 1);
   const folder = cut < 0 ? null : rel.slice(0, cut);
   const at = file.lines;
-  const line = at?.from;
+  const from = at?.from;
   const range = at ? `${at.from}–${at.to}` : "";
-  const lines = at ? (at.from === at.to ? tx`Line ${line}` : tx`Lines ${range}`) : null;
+  const lines = at ? (at.from === at.to ? tx`Line ${from}` : tx`Lines ${range}`) : null;
   return { name, detail: [lines, file.attached ? null : folder].filter(Boolean).join(" · ") || null };
 }

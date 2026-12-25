@@ -157,15 +157,18 @@ describe("a bar that gives things up", () => {
     );
   }
 
-  it("goes as far as the name needs, and no further", () => {
+  it("goes as far as the name needs, and no further", async () => {
     // 200 for all parts and 50, five em, for the name.
-    const seen = [600, 250, 249, 190, 189, 150, 149, 20].map((width) => {
+    const seen: number[] = [];
+    for (const width of [600, 250, 249, 190, 189, 150, 149, 20]) {
       wide = width;
       const { getByTestId, unmount } = render(<Full />);
-      const at = step(getByTestId("bar"));
+      // The first measurement waits for the first paint.
+      // oxlint-disable-next-line no-await-in-loop
+      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+      seen.push(step(getByTestId("bar")));
       unmount();
-      return at;
-    });
+    }
     expect(seen).toEqual([0, 0, 2, 2, 3, 3, 6, 7]);
   });
 

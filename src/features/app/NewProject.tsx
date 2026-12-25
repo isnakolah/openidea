@@ -182,7 +182,7 @@ export function NewProjectDialog({
   const { list: catalog, error: catalogError } = useGenerators();
   const asked = isModule || preset ? null : requestedKind(request, all);
   const [kind, setKind] = useState(asked);
-  const [template, setTemplate] = useState(request.generator ?? "empty");
+  const [template, setTemplate] = useState(preset?.generator ?? request.generator ?? "empty");
   const [texts, setTexts] = useState<Record<string, string>>(() =>
     asked && request.text ? { [asked]: request.text } : {},
   );
