@@ -9,7 +9,9 @@ import {
   publishWorkPlaces,
   registerPlaceItems,
   registerPlaceState,
+  setShownRepositories,
   usePlaceState,
+  useShownRepositories,
   useWorkPlace,
   useWorkPlaces,
   type PlaceState,
@@ -163,4 +165,36 @@ it("says what a place is doing, the most important first", () => {
   act(() => offs.forEach((off) => off()));
   expect(result.current).toBeNull();
   expect(listeners.size).toBe(0);
+});
+
+describe("the repository of a place", () => {
+  const payments = { id: "payments", name: "payments", root: "/dev/payments", home: false };
+  const refund = (repository: WorkPlace["repository"]) =>
+    place("task:58", { root: "/dev/payments.worktrees/CRT-840", task: 58, repository });
+
+  it("is a change like any other, and the same one again is none", () => {
+    publish("task:58", [orders(), refund(null)]);
+    const before = useWorkPlaces.getState().places;
+    publish("task:58", [orders(), refund(payments)]);
+    const after = useWorkPlaces.getState().places;
+    expect(after).not.toBe(before);
+    expect(after[0]).toBe(before[0]);
+    expect(shown().current?.repository).toEqual(payments);
+    publish("task:58", [orders(), refund({ ...payments })]);
+    expect(useWorkPlaces.getState().places).toBe(after);
+  });
+});
+
+it("remembers for each project which repositories the Project window shows", () => {
+  const { result } = renderHook(() => useShownRepositories());
+  expect(result.current).toBe("here");
+  act(() => setShownRepositories("all"));
+  expect(result.current).toBe("all");
+  expect(localStorage.getItem("openidea.place.repositories:/dev/orders")).toBe("all");
+  act(() => open("/dev/other"));
+  expect(result.current).toBe("here");
+  act(() => open("/dev/orders"));
+  expect(result.current).toBe("all");
+  act(() => setShownRepositories("here"));
+  expect(localStorage.getItem("openidea.place.repositories:/dev/orders")).toBeNull();
 });

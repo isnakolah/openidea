@@ -25,6 +25,7 @@ export * from "./contributions/ticketSite";
 export * from "./contributions/browserActivity";
 export * from "./contributions/browserPages";
 export * from "./contributions/stage";
+export * from "./contributions/follow";
 export * from "./contributions/place";
 export * from "./contributions/projectFactories";
 export * from "./contributions/newProject";
