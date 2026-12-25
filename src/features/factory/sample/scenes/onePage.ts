@@ -496,9 +496,9 @@ const ticketScene = (key: string, over: Partial<Scene> = {}, then?: () => unknow
   },
 });
 
-/** The page of a ticket the person has just stopped following. */
+/** The page of a ticket the person has just stopped watching. */
 const unfollowed = (light: boolean): Scene =>
-  ticketScene("CRT-806", lit(light), () => press("[data-ticket]", "Stop Following"));
+  ticketScene("CRT-806", lit(light), () => press("[data-ticket]", "Stop Watching"));
 
 /** The question is answered, and the Lead has not written anew yet: the page says the state from its record. */
 const justAnswered = (light: boolean): Scene =>

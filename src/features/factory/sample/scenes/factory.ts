@@ -73,6 +73,12 @@ interface Shown {
 /** Made yesterday evening, with three proposals nobody has answered. */
 const proposing = (): Retro => ({ ...buildRetro(), fromMs: at("09:00", -8), toMs: at("17:20", -1) });
 
+/** The same after a no to the first one. */
+const declining = (): Retro => {
+  const retro = proposing();
+  return { ...retro, proposals: retro.proposals.map((p, i) => (i === 0 ? { ...p, approved: false } : p)) };
+};
+
 /** `open` runs when Health is there, which every scene of the Factory view starts from. */
 function scene(
   { health = ruled(), retros = [lookBack()], full = false, light = false, alone = false, talk, over }: Shown,
@@ -217,6 +223,7 @@ export const factoryScenes: Scenes = {
   FactoryNarrowLight: () => scene({ light: true, over: { width: 900 } }),
   FactoryRulesNarrow: () => scene({ health: ruled({ rules: manyRules() }), over: { width: 900 } }, toRules),
   FactoryLookBack: () => scene({ retros: [proposing()] }),
+  FactoryLookBackDeclined: () => scene({ retros: [declining()] }),
   FactoryUnsavedNarrow: () => scene({ over: { width: 900 } }, unsaved),
   FactoryReword: () => scene({}, reworded),
   FactoryLimits: () => scene({}, section("limits")),
