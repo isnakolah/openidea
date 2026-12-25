@@ -154,6 +154,7 @@ import {
   loadDir,
   loadVisibleDirs,
   loadOutline,
+  ownRoot,
   previewTabEnabled,
   reloadLoadedDirs,
   revealPath,
@@ -166,6 +167,7 @@ import {
   useProjectTree,
   type Editing,
 } from "./store";
+import { repositoryRootAt, useRepositoryRoots, type RepositoryRoot } from "./repositoryRoots";
 import { ancestorsInTree } from "./projectViewProjection";
 import { UnityNotice } from "./UnityNotice";
 import styles from "./ProjectView.module.css";
@@ -464,6 +466,8 @@ interface RowProps {
   note?: string;
   /** Tooltip when no decoration gives one (a root's path while it is not shown beside it). */
   hint?: string | null;
+  /** The root of a repository, while several are shown. */
+  repository?: boolean;
   onEditDone: () => void;
   onClick: (node: ProjectNode, e: ReactMouseEvent) => void;
   onDoubleClick: (node: ProjectNode, e: ReactMouseEvent) => void;
@@ -523,6 +527,7 @@ const Row = memo(function Row({
   detail,
   note,
   hint,
+  repository = false,
   onEditDone,
   onClick,
   onDoubleClick,
@@ -551,19 +556,21 @@ const Row = memo(function Row({
       ? isConfiguredLibraryDirectory(node.path, root, validateProjectStructure(s.settings?.projectStructure).libraries)
       : false,
   );
-  const typeBadge = !deco.icon && projectType ? projectTypeFolderBadge(projectType) : undefined;
+  const typeBadge = !deco.icon && !repository && projectType ? projectTypeFolderBadge(projectType) : undefined;
   const fileRow = !node.dir && !node.placeholder && !node.icon;
   const iconThumb = useFileIconThumbnail(!deco.icon && fileRow ? node.path : "", node.entry?.mtimeMs ?? undefined);
   const codeBadge = !deco.icon && !iconThumb && fileRow ? presentationBadge(node.path, file, roots, root) : null;
   const icon =
     deco.icon ??
-    (projectType && !typeBadge
-      ? projectType === "maven"
-        ? "module"
-        : PROJECT_TYPES[projectType].icon
-      : node.dir || node.placeholder || node.icon
-        ? iconFor(node, roots, root, build, detected, expanded, holdsOpen, libraryDir, webRoots)
-        : (classKindIcon(classKind) ?? presentationIcon(node.path, file, roots, root, build.spring)));
+    (repository
+      ? "repository"
+      : projectType && !typeBadge
+        ? projectType === "maven"
+          ? "module"
+          : PROJECT_TYPES[projectType].icon
+        : node.dir || node.placeholder || node.icon
+          ? iconFor(node, roots, root, build, detected, expanded, holdsOpen, libraryDir, webRoots)
+          : (classKindIcon(classKind) ?? presentationIcon(node.path, file, roots, root, build.spring)));
   const moduleFolder =
     node.dir && !node.placeholder && !!root && isModuleFolder(relativePath(root, node.path), node.root, build.modules);
   const isEditing =
@@ -574,7 +581,7 @@ const Row = memo(function Row({
   const faded = node.ignored || deco.faded || unavailable;
   // IDEA dims the icon of excluded folders only; git-ignored ones just get the ignored colour.
   const dimIcon = node.excluded || unavailable;
-  const showUnavailableDetail = unavailable && node.root && !node.icon;
+  const showUnavailableDetail = unavailable && node.root && (repository || !node.icon);
   const fullDetail = detail && note ? `${detail} · ${note}` : detail;
   const detailTitle = showUnavailableDetail
     ? fullDetail
@@ -657,7 +664,7 @@ const Row = memo(function Row({
               className={clsx(
                 styles.label,
                 // Project and module roots use semibold labels.
-                node.root && !node.icon && styles.rootLabel,
+                node.root && (repository || !node.icon) && styles.rootLabel,
                 moduleFolder && styles.moduleLabel,
                 (unavailable || (faded && !deco.color)) && styles.excluded,
                 file?.deprecated && styles.deprecated,
@@ -888,6 +895,14 @@ async function allFolders(paths: readonly string[]): Promise<boolean> {
 }
 
 // ---------------------------------------------------------------------------
+// Other repositories beside home
+
+/** "payments.worktrees/CRT-840, the worktree of this task". */
+function repositoryHint({ path, of }: RepositoryRoot, home: string | null): string {
+  if (of === null) return `${tildify(path, home)} · ${tx("Read-only")}`;
+  const where = `${nameOf(parentOf(path))}/${nameOf(path)}`;
+  return of === "review" ? tx`${where}, the folder of this pull request` : tx`${where}, the worktree of this task`;
+}
 
 const activeTabPath = () => maybeEditorService()?.activeInput?.()?.path ?? null;
 const subscribeActiveTab = (fn: () => void) => maybeEditorService()?.onActiveInputChange?.(fn) ?? (() => {});
@@ -1065,6 +1080,10 @@ export function ProjectView() {
   const tabPath = useSyncExternalStore(subscribeActiveTab, activeTabPath);
   const tabDoc = useDocMeta((s) => (tabPath ? s[tabPath]?.doc : undefined));
   const activePath = tabDoc != null && tabDoc === editorDoc ? tabPath : editorPath;
+  // A file of a task elsewhere can be open before its repository is in the tree.
+  const activeRepository = useRepositoryRoots((s) =>
+    activePath ? (s.roots.find((r) => isSameOrInside(activePath, r.path))?.path ?? null) : null,
+  );
   const paneShown = usePaneShown();
   // An explicit navigation may itself open Project. Finishing it must not trigger another reveal.
   const hasExplicitTarget = useEffectEvent(() => editing || revealRequest?.focus || revealRequest?.explain);
@@ -1089,7 +1108,7 @@ export function ProjectView() {
       };
     }
     revealPath(activePath, false, { from: libraryNavigationOrigin(activePath) });
-  }, [activePath, options.autoscrollFromSource, paneShown]);
+  }, [activePath, activeRepository, options.autoscrollFromSource, paneShown]);
 
   const isExpandable = useCallback(
     (n: ProjectNode) =>
@@ -1199,7 +1218,7 @@ export function ProjectView() {
     const state = useProjectTree.getState();
     const m = selectModel(state);
     if (!node) {
-      const rootNode = m.roots[0];
+      const rootNode = ownRoot(m);
       if (!rootNode) return;
       setSelection(new Set([rootNode.key]), rootNode.key);
       showContextMenu(e, contextMenuItems([rootNode], { x: e.clientX, y: e.clientY }));
@@ -1593,9 +1612,15 @@ export function ProjectView() {
     [home],
   );
 
+  const severalRepositories = useRepositoryRoots((s) => s.roots.length > 0);
+  const homeBranch = useRepositoryRoots((s) => (s.roots.length ? s.homeBranch : null));
   const renderNode = useCallback(
-    (node: ProjectNode, state: TreeRowState) =>
-      node.classChild ? (
+    (node: ProjectNode, state: TreeRowState) => {
+      const isHome = severalRepositories && node.root && !node.icon && node.path === root;
+      const other = severalRepositories && node.root && node.icon ? repositoryRootAt(node.path) : undefined;
+      const branch = isHome ? homeBranch : null;
+      const path = rootPath(node);
+      return node.classChild ? (
         <ClassRow node={node} matches={state.matches} onClick={onRowClick} onPointerDown={onRowPointerDown} />
       ) : node.member ? (
         <MemberRow node={node} matches={state.matches} onClick={onRowClick} onPointerDown={onRowPointerDown} />
@@ -1610,19 +1635,26 @@ export function ProjectView() {
           cut={cutPaths.has(node.path)}
           dropTarget={dropTarget === node.key}
           note={node.note}
+          repository={isHome || !!other}
           detail={
             node.detail ??
-            (rootPath(node) && options.showRootPaths ? rootPath(node) : null) ??
+            branch ??
+            (path && options.showRootPaths ? path : null) ??
             (options.showFileDetails && !node.dir ? formatFileDetails(node.entry) : null)
           }
-          hint={rootPath(node)}
+          hint={other ? repositoryHint(other, home) : branch ? `${tx`Home, on ${branch}`} · ${path}` : path}
           onEditDone={focusTree}
           onClick={onRowClick}
           onDoubleClick={onRowDoubleClick}
           onPointerDown={onRowPointerDown}
         />
-      ),
+      );
+    },
     [
+      root,
+      home,
+      severalRepositories,
+      homeBranch,
       roots,
       webRoots,
       fileLabel,
