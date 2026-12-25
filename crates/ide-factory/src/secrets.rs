@@ -3,6 +3,9 @@
 //!
 //! It works on text alone, line by line, so it can miss a password that looks like any other word.
 //! Where it has to guess, a file is rather left out once too often.
+//!
+//! [`mask`] and [`mask_diff`] go by the rules that hold a commit back. What a person watches goes
+//! through [`mask_output`] and [`mask_diff_hiding`], which hide more: see `shown.rs`.
 
 use crate::model::{SecretFound, SecretKind};
 use crate::setup::{is_secret_file, is_secret_name, looks_secret};
@@ -10,8 +13,11 @@ use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 
+mod shown;
 #[cfg(test)]
 pub(crate) mod tests;
+
+pub use shown::{Hidden, Masked, hide, mask_diff_hiding, mask_output, settled};
 
 /// Findings listed for one file. The last one stands for all that are over it.
 const MOST: usize = 50;
@@ -82,7 +88,7 @@ pub fn mask(text: &str) -> String {
     }
     let mut known = Known::default();
     known.learn(text, &hits);
-    redact(text, &hits, &known)
+    redact(text, &hits, &[&known]).text
 }
 
 /// [`mask`] for a unified diff: signs, hunk headers and the number of lines stay. Where the whole
@@ -95,21 +101,37 @@ pub fn mask_diff(diff: &str) -> String {
 /// of each. A hunk may lack what tells a secret, such as the first line of a private key or the
 /// name above a value.
 pub fn mask_diff_knowing(diff: &str, texts: &[&str]) -> String {
+    mask_sections(diff, texts, None).text
+}
+
+/// `hidden`: set where the diff is shown to a person, with the values to hide in it.
+fn mask_sections(diff: &str, texts: &[&str], hidden: Option<&Hidden>) -> Masked {
+    let shown = hidden.is_some();
     let mut known = Known::default();
     for text in texts {
-        known.learn(text, &find(text));
+        known.learn(text, &find_in(text, shown));
     }
     let sections = sections(diff);
-    let hits: Vec<Vec<Hit>> = sections.iter().map(|s| find(&s.content)).collect();
-    if known.is_empty() && hits.iter().all(Vec::is_empty) {
-        return diff.to_owned();
-    }
+    let hits: Vec<Vec<Hit>> = sections.iter().map(|s| find_in(&s.content, shown)).collect();
     for (section, hits) in sections.iter().zip(&hits) {
         known.learn(&section.content, hits);
     }
-    let clean =
-        sections.iter().zip(&hits).map(|(s, hits)| s.with(&redact(&s.content, hits, &known))).collect::<Vec<_>>();
-    clean.join("\n")
+    let mut all: Vec<&Known> = hidden.map(Hidden::known).unwrap_or_default();
+    all.push(&known);
+    let mut out = Masked::default();
+    let (mut clean, mut from) = (Vec::with_capacity(sections.len()), 0);
+    for (section, hits) in sections.iter().zip(&hits) {
+        let masked = if shown && section.is_secret_file() {
+            section.without_lines()
+        } else {
+            redact(&section.content, hits, &all)
+        };
+        out.lines.extend(masked.lines.iter().map(|line| from + line));
+        from += section.signs.len() as u32;
+        clean.push(section.with(&masked.text));
+    }
+    out.text = clean.join("\n");
+    out
 }
 
 /// The part of a unified diff that belongs to each file.
@@ -133,11 +155,13 @@ struct Hit {
     value: Range<usize>,
     /// What is masked of it: one part, or the lines of a private key.
     parts: Vec<Range<usize>>,
+    /// Hidden here, and elsewhere only when it can't be an ordinary word.
+    weak: bool,
 }
 
 impl Hit {
     fn new(line: usize, kind: SecretKind, value: Range<usize>) -> Self {
-        Self { line, kind, parts: vec![value.clone()], value }
+        Self { line, kind, parts: vec![value.clone()], value, weak: false }
     }
 }
 
@@ -161,6 +185,9 @@ impl Known {
         for hit in hits {
             for part in &hit.parts {
                 let value = &text[part.clone()];
+                if hit.weak && !shown::is_telling(value) {
+                    continue;
+                }
                 if hit.kind != SecretKind::PrivateKey {
                     self.add(value, masked(value));
                 } else if is_key_text(value) {
@@ -230,7 +257,7 @@ impl Known {
 }
 
 /// Every range replaced is within one line, so the number of lines stays.
-fn redact(text: &str, hits: &[Hit], known: &Known) -> String {
+fn redact(text: &str, hits: &[Hit], known: &[&Known]) -> Masked {
     let mut spots = Vec::new();
     for hit in hits {
         spots.extend(
@@ -239,13 +266,22 @@ fn redact(text: &str, hits: &[Hit], known: &Known) -> String {
             }),
         );
     }
-    spots.extend(known.again(text));
+    for known in known.iter().filter(|k| !k.is_empty()) {
+        spots.extend(known.again(text));
+    }
     spots.sort_by_key(|(range, _)| (range.start, Reverse(range.end)));
     let mut out = String::with_capacity(text.len());
     let mut at = 0;
+    let mut lines: Vec<u32> = Vec::new();
+    let (mut line, mut counted) = (0, 0);
     for (range, shown) in spots {
         if range.end <= at {
             continue;
+        }
+        line += text[counted..range.start].bytes().filter(|c| *c == b'\n').count() as u32;
+        counted = range.start;
+        if lines.last() != Some(&line) {
+            lines.push(line);
         }
         if range.start >= at {
             out.push_str(&text[at..range.start]);
@@ -254,7 +290,7 @@ fn redact(text: &str, hits: &[Hit], known: &Known) -> String {
         at = range.end;
     }
     out.push_str(&text[at..]);
-    out
+    Masked { text: out, lines }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -272,6 +308,33 @@ impl Section<'_> {
     fn with(&self, content: &str) -> String {
         let lines = self.signs.iter().zip(content.split('\n')).map(|(sign, line)| format!("{sign}{line}"));
         lines.collect::<Vec<_>>().join("\n")
+    }
+
+    /// Whether the file it is about holds secrets by its name, before or after the change.
+    fn is_secret_file(&self) -> bool {
+        let head = self.signs.iter().zip(self.content.split('\n')).take_while(|(sign, _)| !sign.starts_with("@@"));
+        head.filter(|(sign, _)| sign.is_empty()).any(|(_, line)| {
+            let name = ["--- ", "+++ ", "rename from ", "rename to "].iter().find_map(|start| line.strip_prefix(start));
+            name.is_some_and(|name| by_name(name.split('\t').next().unwrap_or(name).trim_matches('"')))
+        })
+    }
+
+    /// Its content with nothing left of the lines of the file.
+    fn without_lines(&self) -> Masked {
+        let mut out = Masked::default();
+        let mut inside = false;
+        let lines = self.signs.iter().zip(self.content.split('\n')).enumerate().map(|(n, (sign, line))| {
+            let header = sign.starts_with("@@");
+            inside |= header;
+            if !inside || line.is_empty() {
+                return line;
+            }
+            out.lines.push(n as u32);
+            if header { "" } else { DOTS }
+        });
+        let text = lines.collect::<Vec<_>>().join("\n");
+        out.text = text;
+        out
     }
 }
 
@@ -343,6 +406,11 @@ fn hunk(line: &str) -> Option<(u64, u64, usize)> {
 // Finding
 
 fn find(text: &str) -> Vec<Hit> {
+    find_in(text, false)
+}
+
+/// `shown`: also what is only hidden where a person watches.
+fn find_in(text: &str, shown: bool) -> Vec<Hit> {
     let mut lines: Vec<(usize, &str)> = Vec::new();
     let mut at = 0;
     for line in text.split('\n') {
@@ -352,12 +420,15 @@ fn find(text: &str) -> Vec<Hit> {
     let mut hits = private_keys(text, &lines);
     let mut told = None;
     for (n, (base, line)) in lines.iter().enumerate() {
-        let mut found = Found { line: n, base: *base, hits: &mut hits };
+        let mut found = Found { line: n, base: *base, hits: &mut hits, shown };
         tokens(line, &mut found);
         links(line, &mut found);
         schemes(line, &mut found);
         if let Some(named) = named(line, &mut found, &mut told) {
             beside(line, named, &mut found);
+        }
+        if shown {
+            shown::more(line, &mut found);
         }
     }
     hits.sort_by_key(|h| (h.value.start, Reverse(h.value.end)));
@@ -365,7 +436,8 @@ fn find(text: &str) -> Vec<Hit> {
     hits.retain(|h| {
         let more = h.value.end > end;
         end = end.max(h.value.end);
-        more
+        // A value inside a longer find may stand alone somewhere else.
+        more || (shown && !h.weak)
     });
     hits
 }
@@ -375,11 +447,19 @@ struct Found<'a> {
     line: usize,
     base: usize,
     hits: &'a mut Vec<Hit>,
+    shown: bool,
 }
 
 impl Found<'_> {
     fn push(&mut self, kind: SecretKind, at: Range<usize>) {
         self.hits.push(Hit::new(self.line, kind, self.base + at.start..self.base + at.end));
+    }
+
+    fn push_weak(&mut self, kind: SecretKind, at: Range<usize>) {
+        self.push(kind, at);
+        if let Some(hit) = self.hits.last_mut() {
+            hit.weak = true;
+        }
     }
 }
 
@@ -410,7 +490,13 @@ fn private_keys(text: &str, lines: &[(usize, &str)]) -> Vec<Hit> {
         let stop = body + end.unwrap_or_else(|| unclosed(window, window.find(first).unwrap_or(0)));
         let parts = key_parts(text, body..stop);
         if let (Some(from), Some(to)) = (parts.first(), parts.last()) {
-            out.push(Hit { line: line_of(at), kind: SecretKind::PrivateKey, value: from.start..to.end, parts });
+            out.push(Hit {
+                line: line_of(at),
+                kind: SecretKind::PrivateKey,
+                value: from.start..to.end,
+                parts,
+                weak: false,
+            });
             closed.extend(end.map(|e| body + e));
             done = stop;
         }
@@ -434,7 +520,7 @@ fn private_keys(text: &str, lines: &[(usize, &str)]) -> Vec<Hit> {
         if let (Some(from), Some(to)) = (parts.first(), parts.last())
             && parts.iter().any(|p| p.len() >= 16 && text[p.clone()].bytes().any(|c| c.is_ascii_digit()))
         {
-            out.push(Hit { line: first, kind: SecretKind::PrivateKey, value: from.start..to.end, parts });
+            out.push(Hit { line: first, kind: SecretKind::PrivateKey, value: from.start..to.end, parts, weak: false });
         }
     }
     out
@@ -448,7 +534,8 @@ fn marker(rest: &str) -> Option<usize> {
 }
 
 fn bare_key(line: &str) -> &str {
-    line.trim_matches(|c: char| c.is_whitespace() || "\"'`,;+\\".contains(c))
+    // The signs of a diff do not belong to it.
+    line.trim_matches(|c: char| c.is_whitespace() || "\"'`,;+-\\".contains(c))
 }
 
 fn is_key_text(piece: &str) -> bool {
@@ -763,6 +850,9 @@ fn named(line: &str, found: &mut Found<'_>, told: &mut Option<(usize, Says)>) ->
         {
             at = value.end;
             found.push(s.kind, value);
+        } else if let Some(s) = says_so.filter(|s| found.shown && shown::is_shown(*s, text, form)) {
+            at = value.end;
+            found.push_weak(s.kind, value);
         } else if label && let Some(s) = says(text) {
             first.get_or_insert(value.end);
             *told = Some((found.line, s));
@@ -1042,25 +1132,28 @@ fn is_placeholder(value: &str) -> bool {
         "insert",
         "undefined",
     ];
+    if stands_for(value) || distinct(value) < 4 || (value.len() >= 6 && "12345678901234567890".contains(value)) {
+        return true;
+    }
+    let low = value.to_lowercase();
+    WORDS.iter().any(|w| low.contains(w)) && !is_random(value)
+}
+
+/// Is a variable, a gap to fill in, or was masked.
+fn stands_for(value: &str) -> bool {
     if value.contains('•')
         || ["${", "{{", "#{", "$(", "<%"].iter().any(|s| value.contains(s))
         || value.starts_with('{')
         || (value.starts_with('<') && value.ends_with('>'))
         || (value.starts_with('%') && value.ends_with('%'))
-        || distinct(value) < 4
-        || (value.len() >= 6 && "12345678901234567890".contains(value))
     {
         return true;
     }
-    if let Some(name) = value.strip_prefix('$')
-        && !name.is_empty()
-        && (name.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
-            || name.bytes().all(|c| c.is_ascii_alphabetic() || matches!(c, b'_' | b'.' | b':')))
-    {
-        return true;
-    }
-    let low = value.to_lowercase();
-    WORDS.iter().any(|w| low.contains(w)) && !is_random(value)
+    value.strip_prefix('$').is_some_and(|name| {
+        !name.is_empty()
+            && (name.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
+                || name.bytes().all(|c| c.is_ascii_alphabetic() || matches!(c, b'_' | b'.' | b':')))
+    })
 }
 
 fn is_guid(value: &str) -> bool {

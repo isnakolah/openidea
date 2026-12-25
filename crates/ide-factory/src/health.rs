@@ -374,7 +374,7 @@ impl Pattern {
 // ---------------------------------------------------------------------------------------------
 // Reading the record
 
-fn role_of(state: &State, name: &str) -> Option<Role> {
+pub(crate) fn role_of(state: &State, name: &str) -> Option<Role> {
     let roles =
         [Role::Lead, Role::Builder, Role::Committer, Role::Tester, Role::Designer, Role::Architect, Role::Reviewer];
     state.member(name).map(|m| m.role).or_else(|| roles.into_iter().find(|r| name.starts_with(word(*r))))
@@ -1650,6 +1650,7 @@ pub fn look(state: &State, edges: &[f64], now: f64) -> IdeResult<Health> {
         kept_in: format!("{}/{FILE}", policy::AGREEMENT),
         kept: learned(state).is_some(),
         proposals: proposals(state),
+        spent: crate::limits::spend_by_role(state, from, to),
     })
 }
 

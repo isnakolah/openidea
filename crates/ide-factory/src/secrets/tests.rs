@@ -318,3 +318,291 @@ fn long_lines_take_no_longer_than_they_are() {
         assert!(started.elapsed().as_secs() < 20, "{piece}");
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// What a person watches
+
+/// What only [`mask_output`] hides. In two pieces, as above.
+const SHOWN: &[(&str, &str, &str)] = &[
+    ("DB_PASSWORD={}", "hunt", "er2"),
+    ("PGPASSWORD={}", "kitchen", "door"),
+    ("db_password={}", "p4ss)w", "ord&x"),
+    ("  \"password\": \"{}\",", "hunt", "er2"),
+    ("password: {}", "l4ke)", "side"),
+    ("declare -x ORDERS_TOKEN=\"{}\"", "t7", "kq2"),
+    ("fetching https://ida:{}@git.local/orders.git", "post", "gres"),
+    ("fetching https://ida:{}@git.local/orders.git", "lak/e", "side"),
+    ("> Authorization: {}", "qwertz", "uiop"),
+    ("Authorization: token {}", "qwert", "zuiop"),
+    ("curl -H \"Authorization: Bearer {}\" https://orders.local", "qwertz", "uiopasdf"),
+    ("curl -H 'X-Api-Key: {}' https://orders.local", "qwertz", "uiop"),
+    ("  \"Authorization\": \"{}\",", "qwertz", "uiop"),
+    ("body: {\\\"Authorization\\\":\\\"Basic {}\\\"}", "qwertz", "uiop"),
+    ("headers[\"Authorization\"] = \"{}\"", "qwertz", "uiop"),
+    ("< Set-Cookie: sid={}; Path=/; HttpOnly", "Kx7", "tuesday"),
+    ("Cookie: theme=dark; sid={}", "Kx7", "tuesday"),
+    ("it sent Bearer {} to the service", "qwertzuiopas", "dfghjklyx"),
+    ("curl -u ida:{} https://orders.local", "lake", "side"),
+    ("curl --user 'ida:{}' https://orders.local", "lake ", "side"),
+];
+
+const CODE: &str = "\u{1b}[0m";
+
+fn clean(text: &str) -> String {
+    mask_output(text, &Hidden::default()).text
+}
+
+/// Each value in its two pieces, and the text around it.
+fn all_planted() -> impl Iterator<Item = (String, &'static str, &'static str, &'static str)> {
+    PLANTED.iter().chain(SHOWN).map(|(text, a, b)| (format!("{a}{b}"), *text, *a, *b))
+}
+
+#[test]
+fn nothing_planted_is_shown() {
+    for (value, text, a, b) in all_planted() {
+        let whole = text.replacen("{}", &value, 1);
+        let text = format!("before\n{whole}\nafter");
+        let masked = mask_output(&text, &Hidden::default());
+        assert!(!masked.text.contains(&value), "{}", masked.text);
+        assert_eq!(masked.text.split('\n').count(), text.split('\n').count());
+        let line = text.split('\n').position(|l| l.contains(&value)).unwrap();
+        assert_eq!(masked.lines, [line as u32], "{text}");
+        assert_eq!(mask_output(&masked.text, &Hidden::default()).text, masked.text, "twice is as once");
+        assert_eq!(mask(&masked.text), masked.text);
+
+        // A colour in the middle of it.
+        let coloured = text.replace(&value, &format!("{a}{CODE}{b}"));
+        assert_eq!(clean(&coloured), masked.text);
+        assert_eq!(hide(&coloured, &Hidden::default()).as_deref(), Some(masked.text.as_str()));
+
+        let diff = added("src/Orders/Shop.cs", &text);
+        let shown = mask_diff_hiding(&diff, &[], &Hidden::default());
+        assert!(!shown.text.contains(&value), "{}", shown.text);
+        assert_eq!(shown.text.split('\n').count(), diff.split('\n').count());
+        // Five lines of the diff stand above its first one.
+        assert_eq!(shown.lines, [line as u32 + 5], "{}", shown.text);
+        let coloured = diff.replace(&value, &format!("{a}{CODE}{b}"));
+        assert_eq!(mask_diff_hiding(&coloured, &[], &Hidden::default()), shown);
+    }
+}
+
+#[test]
+fn no_piece_of_a_value_is_shown_while_the_text_grows() {
+    for (value, text, ..) in all_planted() {
+        let text = format!("before\n{}\nafter\n", text.replacen("{}", &value, 1));
+        // Four characters are shown of a long one.
+        let piece = &value[..5];
+        for cut in 0..=text.len() {
+            let settled = settled(&text[..cut]);
+            assert!(text.starts_with(settled));
+            let shown = clean(settled);
+            assert!(!shown.contains(piece), "cut at {cut}: {shown}");
+        }
+        assert_eq!(settled(&text), text, "a text that ends with its line is whole");
+    }
+}
+
+#[test]
+fn growing_text_is_shown_word_by_word() {
+    assert_eq!(settled(""), "");
+    assert_eq!(settled("Rounds"), "");
+    assert_eq!(settled("Rounds the bi"), "Rounds the ");
+    assert_eq!(settled("one\ntwo three"), "one\ntwo ");
+    assert_eq!(settled("one\nport: 80"), "one\n");
+    assert_eq!(settled("one\nthe port: 80 and"), "one\nthe ");
+    assert_eq!(settled("-u ida: the"), "");
+    assert_eq!(settled("Größe über all"), "Größe über ");
+}
+
+#[test]
+fn a_private_key_is_hidden_while_it_is_written() {
+    let [a, b, c] = key_lines();
+    let whole = format!("before\n{}\nafter\n", key_block(&format!("{a}\n{b}\n{c}")));
+    // `tail key.pem`: nothing says that it is one until its last line.
+    let headless = format!("before\n{b}\n{c}\n-----END {}-----\nafter\n", "PRIVATE KEY");
+    for text in [whole, headless] {
+        for cut in 0..=text.len() {
+            let shown = clean(settled(&text[..cut]));
+            for line in [&a, &b, &c] {
+                assert!(!shown.contains(&line[..8]), "cut at {cut}: {shown}");
+            }
+        }
+        assert!(clean(&text).ends_with("after\n"));
+    }
+}
+
+#[test]
+fn values_of_secret_files_are_hidden_without_their_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |path: &str, text: &str| {
+        let path = dir.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write(
+        ".env.test",
+        "# for the tests\nSHOP_PHRASE=\"the lake in march\" # said aloud\nexport SHOP_PIN=84213377\n\
+         SHOP_HOST=localhost:5432\nSHOP_URL=http://orders.local:3000/api\nSHOP_MODE=short\n\
+         SHOP_WORD=${OTHER_WORD}\nNODE_ENV=production\n",
+    );
+    write("web/secrets.json", "{\"clients\": [{\"note\": \"blue-kettle-song\"}]}");
+    write("deploy/master.key", "seven-green-bottles\n");
+    write(".env.example", "SHOP_PHRASE=write-your-own\n");
+    write("node_modules/orders/.env", "SHOP_PHRASE=of-somebody-else\n");
+    let hidden = Hidden::of_folder(dir.path());
+    let shown = |text: &str| mask_output(text, &hidden).text;
+    assert_eq!(
+        shown("It said the lake in march, then 84213377.\nblue-kettle-song and seven-green-bottles"),
+        format!("It said the {DOTS}, then {DOTS}.\nblue{DOTS} and seve{DOTS}")
+    );
+    assert_eq!(shown("GET /say?q=the%20lake%20in%20march"), format!("GET /say?q=the%{DOTS}"));
+    for text in [
+        "production on localhost:5432, http://orders.local:3000/api, short",
+        "write-your-own and of-somebody-else",
+        "${OTHER_WORD}",
+    ] {
+        assert_eq!(shown(text), text);
+    }
+    let once = shown("say the lake in march");
+    assert_eq!(shown(&once), once);
+    assert_eq!(hide("nothing here", &hidden), None);
+
+    // In a diff, and together with another folder's.
+    let diff = added("notes.md", "say the lake in march\nand go");
+    let both = Hidden::default().and(&hidden).and(&hidden);
+    let masked = mask_diff_hiding(&diff, &[], &both);
+    assert!(!masked.text.contains("lake") && masked.text.contains("+and go"), "{}", masked.text);
+    assert_eq!(masked.lines, [5]);
+    assert_eq!(mask(&diff), diff, "a commit is not held up by it");
+}
+
+#[test]
+fn only_so_many_secret_files_are_read() {
+    let dir = tempfile::tempdir().unwrap();
+    for n in 0..25 {
+        std::fs::write(dir.path().join(format!(".env.{n:02}")), format!("PHRASE=kettle-song-{n:02}\n")).unwrap();
+    }
+    std::fs::write(dir.path().join(".env"), [0, 159, 146, 150]).unwrap();
+    let hidden = Hidden::of_folder(dir.path());
+    // One of the twenty holds no text.
+    assert!(hide("kettle-song-18", &hidden).is_some());
+    assert_eq!(hide("kettle-song-19", &hidden), None);
+    assert_eq!(hide("kettle-song-18", &Hidden::of_folder(&dir.path().join("gone"))), None);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_the_secret_file_of_another_folder_is_followed() {
+    let (main, worktree) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::write(main.path().join("env"), "SHOP_PHRASE=blue-kettle-song\n").unwrap();
+    std::os::unix::fs::symlink(main.path().join("env"), worktree.path().join(".env")).unwrap();
+    assert!(hide("blue-kettle-song", &Hidden::of_folder(worktree.path())).is_some());
+}
+
+#[test]
+fn a_diff_of_a_secret_file_has_no_lines() {
+    let diff = format!(
+        "{}{}",
+        added("web/.env.test", "SHOP_CLOCK=22:00\n\nSHOP_WORD=lake"),
+        added("src/Shop.cs", "clock.Now = 22;")
+    );
+    let shown = mask_diff_hiding(&diff, &[], &Hidden::default());
+    for gone in ["SHOP", "22:00", "lake"] {
+        assert!(!shown.text.contains(gone), "{}", shown.text);
+    }
+    assert!(shown.text.contains("+++ b/web/.env.test") && shown.text.contains("+clock.Now = 22;"), "{}", shown.text);
+    assert_eq!(shown.text.split('\n').count(), diff.split('\n').count());
+    assert_eq!(shown.lines, [5, 7]);
+}
+
+#[test]
+fn terminal_codes_go_and_lines_stay() {
+    let text = [
+        "\u{1b}[1;32mok\u{1b}[0m 12\r",
+        "\u{1b}]8;;https://orders.local\u{1b}\\link\u{1b}]8;;\u{7}\tend\u{8}",
+        "\u{1b}(Bplain \u{9b}31mred",
+        "\u{1b}]never closed",
+        "last\u{1b}",
+    ];
+    assert_eq!(clean(&text.join("\n")), "ok 12\r\nlink\tend\nplain red\n\nlast");
+    // What only stood in a code is not given out either.
+    assert_eq!(hide("\u{1b}]0;title\u{7}ok", &Hidden::default()).as_deref(), Some("ok"));
+}
+
+#[test]
+fn ordinary_output_stays_readable() {
+    let picture = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk".repeat(8);
+    let output = format!(
+        "   Compiling orders v0.4.1 (/work/orders)\nwarning: unused variable: `token`\n  --> src/shop.rs:41:9\n\
+         test result: ok. 41 passed; 0 failed; finished in 2.31s\n\
+         commit 3f2a9c1b7d8e4f5061728394a5b6c7d8e9f0a1b2\nAuthor: Ida <ida@example.org>\n\
+         Date:   Tue Dec 1 10:21:03 2026 +0100\n\n\
+         fix(auth): token refresh, one password field\n\
+         order 8f14e45f-ceea-467d-9575-1b2c3d4e5f60 closed at 22:00\n\
+         checksum = \"3f2a9c1b7d8e4f5061728394a5b6c7d8e9f0a1b23f2a9c1b7d8e4f5061728394\"\n\
+         \"integrity\": \"sha512-9xQ7b2Kd8LmZ4Tn6Rv3Wp1Yc5Hf0Jg==\",\n\
+         data:image/png;base64,{picture}\n\
+         GET http://localhost:3000/orders?page=2 200 12ms\n\
+         HTTP basic authentication is not used, bearer authentication is\n\
+         docker run -u 1000:1000 http-proxy\nhttps://registry.npmjs.org/@types/node\n"
+    );
+    assert_eq!(clean(&output), mask(&output));
+    assert_eq!(clean(&output), output);
+}
+
+#[test]
+fn code_with_the_words_of_a_login_stays_readable() {
+    for line in [
+        "password: string",
+        "password: string | undefined,",
+        "token: CancellationToken = default,",
+        "const token = await tokens.refresh(session);",
+        "password = user.hashedPassword;",
+        "apiKey: process.env.ORDERS_API_KEY,",
+        "API_TOKEN=${ORDERS_TOKEN}",
+        "password: \"<your password>\"",
+        "\"password\": \"Enter your password\"",
+        "password: getPassword(request)",
+        "if (token != null && token.length > 12)",
+        "--color-token: var(--orders-accent-2024);",
+        "Access-Control-Allow-Headers: Authorization, X-Api-Key",
+        "authorization: string;",
+        "const authorization = request.headers.authorization;",
+        "Cookie: ${cookies}",
+        "https://example.org:8080/users/@ida",
+        "git clone ssh://git@git.local/orders.git",
+    ] {
+        assert_eq!(clean(line), line);
+    }
+}
+
+#[test]
+fn long_lines_of_output_take_no_longer_than_they_are() {
+    let pieces =
+        ["token=", "://", "://a:b@", "authorization: ", "cookie: a=b;", "bearer ", "curl -u a:b ", "\u{1b}[", "a1B2"];
+    for piece in pieces {
+        let text = piece.repeat(200_000 / piece.len());
+        let started = std::time::Instant::now();
+        clean(&text);
+        settled(&text);
+        assert!(started.elapsed().as_secs() < 20, "{piece}");
+    }
+}
+
+/// `cargo test --release -p ide-factory -- --ignored the_end_of_an_output`
+#[test]
+#[ignore = "a time that only holds in a release build"]
+fn the_end_of_an_output_is_masked_in_time() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(".env"), "SHOP_PHRASE=blue-kettle-song\n").unwrap();
+    let hidden = Hidden::of_folder(dir.path());
+    let line = "2026-12-01 10:21:03 INFO orders: order 8f14e45f closed, password: hunter2x, took 12 ms\n";
+    let text = line.repeat(64 * 1024 / line.len());
+    let started = std::time::Instant::now();
+    for _ in 0..10 {
+        mask_output(&text, &hidden);
+    }
+    let took = started.elapsed() / 10;
+    println!("64 KiB in {took:?}");
+    assert!(took.as_millis() < 20, "{took:?}");
+}

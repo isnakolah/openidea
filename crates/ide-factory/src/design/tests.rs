@@ -31,6 +31,7 @@ fn state() -> State {
             tools: Vec::new(),
             added_by_lead: false,
             replaced_by: None,
+            repository: None,
         });
     }
     s.tasks.insert(52, TaskRecord::new(52, "Staff view", 0.0));
