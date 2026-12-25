@@ -111,6 +111,30 @@ describe("a worktree Git can't work in", () => {
   });
 });
 
+describe("a worktree of another repository of the factory", () => {
+  const home = { id: "home", name: "orders", root: project, home: true };
+  const root = "/dev/payments.worktrees/factory-orders-61";
+  const payments = { id: "payments", name: "payments", root: "/dev/payments", home: false };
+  const refunds: WorkPlace = { ...late, id: "task:61", root, task: 61, repository: payments };
+  const showRefunds = () =>
+    publishWorkPlaces({ factory: true, tab: "task:61", places: [{ ...orders, repository: home }, refunds] });
+  const place = { id: "task:61", root, repo: root, own: false, of: null, refused: null };
+
+  it("is the repository before Git has answered, and after", () => {
+    useVcs.setState({ roots: [project] });
+    showRefunds();
+    expect(shown()).toEqual({ repo: root, roots: [root], outside: null });
+    act(() => useVcs.setState({ roots: [root], repo: root, place }));
+    expect(shown()).toEqual({ repo: root, roots: [root], outside: null });
+  });
+
+  it("is outside once Git refused it, and no action takes the project for it", () => {
+    useVcs.setState({ roots: [project], place: { ...place, refused: "not a worktree of this project" } });
+    showRefunds();
+    expect(shown()).toMatchObject({ repo: root, roots: [root], outside: refunds });
+  });
+});
+
 describe("the project", () => {
   it("is the repository although a worktree was selected before", () => {
     useVcs.setState({ repo: worktree });

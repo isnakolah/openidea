@@ -32,6 +32,12 @@ function repositoryOf(
   const top = known.place?.id === place.id ? known.place.repo : place.root;
   const ofPlace = place.isProject ? undefined : roots.find((root) => samePath(root, top));
   if (ofPlace) return { repo: ofPlace, roots: [ofPlace], outside: null };
+  // In another repository of the factory none of the project's stands for it, also while Git has not answered yet.
+  const here = places.find((p) => p.isProject)?.repository?.id;
+  if (!place.isProject && place.repository && place.repository.id !== here) {
+    const refused = known.place?.id === place.id && known.place.refused !== null;
+    return { repo: top, roots: [top], outside: refused ? place : null };
+  }
   // The project's own: a worktree selected or looked at before is another place.
   const all = knownRoots(known);
   const own = all.filter((root) => !places.some((p) => !p.isProject && samePath(p.root, root)));
