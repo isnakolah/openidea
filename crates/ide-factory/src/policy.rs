@@ -11,7 +11,7 @@ use globset::GlobBuilder;
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
 
-/// At this many waiting decisions nothing new starts.
+/// At this many waiting decisions ([`holding_starts`]) nothing new starts.
 pub const MAX_WAITING: usize = 3;
 /// The agreement itself: no candidate may change it and no access to it can be given.
 pub const AGREEMENT: &str = ".openidea/factory";
@@ -108,6 +108,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
     if state.external == ExternalMode::Inspect && !matches!(action, A::DismissRecap | A::DismissResumed) {
         return Err(denied("Another tool runs this project. The board only shows it, so nothing can be changed here."));
     }
+    in_its_parts(state, action)?;
     let role = match actor {
         Actor::Person => return check_person(action),
         Actor::Host => return check_host(action),
@@ -185,6 +186,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
             },
         ),
         A::EditTask { .. }
+        | A::SetTaskRepository { .. }
         | A::OrderPlanned { .. }
         | A::SetAside { .. }
         | A::TakeBack { .. }
@@ -210,6 +212,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::FinishGoal { .. }
         | A::Remember { .. }
         | A::StandupWrite { .. }
+        | A::ReadRepositories { .. }
         | A::OverviewWrite { .. }
         | A::ProposeRule { .. }
         | A::ForgetLesson { .. }
@@ -217,6 +220,15 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::LinkTicket { .. }
         | A::NoTicket { .. }
         | A::NoteTouches { .. } => only(lead, "Only the Lead decides this. Ask with @Lead."),
+        A::WriteBrief { .. } => only(role == Role::Architect, "The Architect says which repositories a ticket needs."),
+        A::SayWrongRepository { .. } => {
+            only(role == Role::Builder, "Whoever builds a task says that it belongs in another repository.")
+        }
+        A::AddKnowledge { .. } => only(
+            matches!(role, Role::Architect | Role::Builder | Role::Reviewer),
+            "Whoever works in a repository writes down what is good to know about it. Tell them, or the person.",
+        ),
+        A::ReopenProposal { .. } => only(false, crate::retro::ONLY_THE_PERSON),
         A::AnswerProposal { .. } => only(false, crate::retro::ONLY_THE_PERSON),
         A::AddSpecialist { tools, .. } => {
             only(lead, "Only the Lead brings in someone new. Ask with @Lead.")?;
@@ -296,6 +308,29 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::DesignAccept { .. }
         | A::TakeMerge { .. }
         | A::HandToTeam { .. }
+        | A::AddRepository { .. }
+        | A::UnplaceTask { .. }
+        | A::ApproveWork { .. }
+        | A::EditTerms { .. }
+        | A::RefuseWork { .. }
+        | A::StopWork { .. }
+        | A::StopReading
+        | A::GoOnReading
+        | A::CorrectRepository { .. }
+        | A::CorrectConnection { .. }
+        | A::LeaveOut { .. }
+        | A::TakeIn { .. }
+        | A::TakeOutKnowledge { .. }
+        | A::KnowledgeSeen { .. }
+        | A::UndoKnowledge { .. }
+        | A::NoticeAnswered { .. }
+        | A::ChangeBrief { .. }
+        | A::ApproveBrief { .. }
+        | A::PlanAgain { .. }
+        | A::MoveTask { .. }
+        | A::NeedsBoth { .. }
+        | A::StayHere { .. }
+        | A::MakeSubTaskAgain { .. }
         | A::TakeFromTeam { .. }
         | A::PutBackWork { .. }
         | A::AskAboutTicket { .. }
@@ -350,6 +385,8 @@ fn waits_for_resume(state: &State, action: &FactoryAction) -> bool {
         ),
         A::AddTask { .. }
         | A::EditTask { .. }
+        | A::SetTaskRepository { .. }
+        | A::ReadRepositories { .. }
         | A::OrderPlanned { .. }
         | A::SetAside { .. }
         | A::TakeBack { .. }
@@ -396,6 +433,7 @@ fn team_task(action: &FactoryAction) -> Option<u32> {
         A::Take { task }
         | A::Assign { task, .. }
         | A::EditTask { task, .. }
+        | A::SetTaskRepository { task, .. }
         | A::SetAside { task, .. }
         | A::TakeBack { task }
         | A::Restart { task }
@@ -410,8 +448,53 @@ fn team_task(action: &FactoryAction) -> Option<u32> {
         | A::RecreateWorkspace { task }
         | A::CommentOnLine { task, .. }
         | A::CommentAnswer { task, .. }
-        | A::CommentReport { task, .. } => Some(*task),
+        | A::CommentReport { task, .. }
+        | A::WriteBrief { task, .. }
+        | A::SayWrongRepository { task, .. } => Some(*task),
         _ => None,
+    }
+}
+
+/// A task that was divided is worked on in its parts: nobody takes it, and nothing is built, checked or
+/// landed for it.
+fn in_its_parts(state: &State, action: &FactoryAction) -> IdeResult<()> {
+    use FactoryAction as A;
+    let one = |id: &u32| {
+        let divided = state.tasks.get(id).filter(|t| !t.parts.is_empty());
+        divided.map_or(Ok(()), |t| {
+            let key = t.ticket.as_ref().map(|t| &t.key).or(t.card.ticket.as_ref());
+            let called = key.cloned().unwrap_or_else(|| format!("#{id}"));
+            Err(IdeError::invalid(format!("{called} is worked on in its sub-tasks.")))
+        })
+    };
+    match action {
+        A::Take { task }
+        | A::Assign { task, .. }
+        | A::Restart { task }
+        | A::Handover { task, .. }
+        | A::Report { task, .. }
+        | A::Stuck { task, .. }
+        | A::Land { task }
+        | A::TakeMerge { task }
+        | A::RunChecks { task, .. }
+        | A::RecreateWorkspace { task }
+        | A::SetTaskRepository { task, .. }
+        | A::UnplaceTask { task }
+        | A::AddCriterion { task, .. }
+        | A::SendPins { task, .. }
+        | A::CommitInclude { task, .. }
+        | A::CommitLeaveOut { task, .. }
+        | A::CommitDiscard { task, .. }
+        | A::CommitMoveToTask { task, .. }
+        | A::CommitMessage { task, .. }
+        | A::CommitNotSecret { task, .. }
+        | A::CommitUndo { task, .. }
+        | A::SayWrongRepository { task, .. }
+        | A::MoveTask { task, .. }
+        | A::NeedsBoth { task, .. }
+        | A::StayHere { task } => one(task),
+        A::MarkDone { tasks, .. } | A::Reopen { tasks, .. } => tasks.iter().try_for_each(one),
+        _ => Ok(()),
     }
 }
 
@@ -439,6 +522,9 @@ fn check_person(action: &FactoryAction) -> IdeResult<()> {
         A::CommentOnLine { .. } | A::CommentAnswer { .. } | A::CommentCheck { .. } | A::CommentReport { .. } => {
             Err(denied("This is how the team answers. Reply to the comment instead."))
         }
+        A::WriteBrief { .. } | A::SayWrongRepository { .. } => {
+            Err(denied("This is how the team says it. Change the brief, or choose the repository."))
+        }
         A::FinishGoal { .. } => {
             Err(denied("The Lead closes the goal with what proves it. Change the plan if you want something else."))
         }
@@ -458,6 +544,8 @@ fn check_host(action: &FactoryAction) -> IdeResult<()> {
         | A::RevokeAccess { .. }
         | A::RecreateWorkspace { .. }
         | A::SetAside { .. }
+        // The Architect's brief, once the lines in it are looked up.
+        | A::WriteBrief { .. }
         | A::Stuck { .. } => Ok(()),
         _ => Err(denied("The factory does not decide this by itself.")),
     }
@@ -700,9 +788,14 @@ pub fn may_write(state: &State, member: &str, task: u32, path: &str) -> Access {
     if allowed { Access::Standing } else { Access::Refused(format!("{path} is not part of #{task}")) }
 }
 
+/// The waiting decisions that count towards [`MAX_WAITING`]. A brief holds up its own ticket only.
+pub fn holding_starts(state: &State) -> usize {
+    state.waiting().filter(|d| d.kind != DecisionKind::Brief).count()
+}
+
 /// Whether the person already has as many decisions as they should.
 pub fn starts_wait(state: &State) -> bool {
-    state.waiting().count() >= MAX_WAITING
+    holding_starts(state) >= MAX_WAITING
 }
 
 /// Why `member` can't check the newest candidate of a task; `None` when it is independent.
@@ -720,6 +813,7 @@ pub fn not_independent(state: &State, task: &crate::state::TaskRecord, member: &
 mod tests {
     use super::*;
     use crate::engine::tests::{lead, member, project};
+    use crate::network::{ConnectionAnswer, Keep};
 
     #[test]
     fn a_command_is_judged_by_the_programs_it_starts() {
@@ -782,6 +876,8 @@ mod tests {
         let compare =
             FactoryAction::DesignCompare { page: "p".into(), picture: None, checked: None, differences: vec![] };
         let accept = FactoryAction::DesignAccept { page: "p".into(), candidate: "A".into() };
+        let read = FactoryAction::ReadRepositories { ids: vec!["payments".into()], anew: false };
+        let learned = FactoryAction::AddKnowledge { repository: "home".into(), text: "Amounts are in cents.".into() };
         // action, person, lead, builder, tester, host
         let table = [
             (&report, [false, false, false, true, false]),
@@ -795,6 +891,8 @@ mod tests {
             (&decide, [true, false, false, false, false]),
             (&compare, [true, true, false, true, false]),
             (&accept, [true, false, false, false, false]),
+            (&read, [true, true, false, false, false]),
+            (&learned, [true, false, true, false, false]),
         ];
         for (action, allowed) in table {
             for (actor, allowed) in [&Actor::Person, &lead, &builder, &tester, &Actor::Host].into_iter().zip(allowed) {
@@ -816,6 +914,42 @@ mod tests {
             FactoryAction::CommitMessage { task, commit: "c".into(), message: "Refuse late orders".into() },
             FactoryAction::CommitNotSecret { task, path: ".env.test".into(), prints: vec!["p".into()] },
             FactoryAction::CommitUndo { task, undo: "m".into() },
+            FactoryAction::AddRepository {
+                source: RepositorySource::Address { url: "https://git.example.com/acme/payments".into() },
+                name: None,
+            },
+            FactoryAction::ApproveWork {
+                repository: "payments".into(),
+                terms: state.first_terms("develop"),
+                revision: 1,
+            },
+            FactoryAction::EditTerms {
+                repository: "payments".into(),
+                terms: state.first_terms("develop"),
+                revision: 1,
+                also: Vec::new(),
+                undo: false,
+            },
+            FactoryAction::UnplaceTask { task },
+            FactoryAction::RefuseWork { repository: "payments".into(), task: None },
+            FactoryAction::StopWork { repository: "payments".into() },
+            FactoryAction::StopReading,
+            FactoryAction::GoOnReading,
+            FactoryAction::CorrectRepository {
+                repository: "payments".into(),
+                what: Some("Takes payments".into()),
+                owner: None,
+            },
+            FactoryAction::CorrectConnection {
+                connection: "home>payments:endpoint:post-refunds".into(),
+                answer: ConnectionAnswer::NotUsed,
+            },
+            FactoryAction::LeaveOut { repository: "payments".into() },
+            FactoryAction::TakeIn { repository: "payments".into() },
+            FactoryAction::TakeOutKnowledge { repository: "payments".into(), line: "g3".into() },
+            FactoryAction::KnowledgeSeen { change: None },
+            FactoryAction::UndoKnowledge { change: "c".into(), keep: Keep::Mine },
+            FactoryAction::NoticeAnswered { notice: "repositories".into() },
             FactoryAction::OverviewAsk { task, text: String::new(), tone: Some(OverviewTone::Plainer) },
             FactoryAction::OverviewUndo { task },
             FactoryAction::OverviewFirst { task },
@@ -830,9 +964,27 @@ mod tests {
             FactoryAction::AnswerRule { proposal: "r".into(), accept: true },
             FactoryAction::ReopenRule { proposal: "r".into() },
             FactoryAction::AnswerProposal { proposal: "r/testers.2".into(), approve: true },
+            FactoryAction::ReopenProposal { proposal: "r/testers.2".into() },
             FactoryAction::RewordRule { rule: "r".into(), text: "Say it in two sentences.".into() },
             FactoryAction::UndoWording { rule: "r".into() },
             FactoryAction::GiveBackAccess { grant: "g".into() },
+            FactoryAction::ChangeBrief {
+                task,
+                repository: "payments".into(),
+                change: crate::brief::BriefChange::Without,
+                revision: 1,
+            },
+            FactoryAction::ApproveBrief {
+                task,
+                landing: crate::brief::LandingWay::InOrder,
+                answers: std::collections::BTreeMap::new(),
+                revision: 1,
+            },
+            FactoryAction::PlanAgain { task, not: Some("payments".into()) },
+            FactoryAction::MoveTask { task, repository: "payments".into() },
+            FactoryAction::NeedsBoth { task, repository: "payments".into() },
+            FactoryAction::StayHere { task },
+            FactoryAction::MakeSubTaskAgain { task },
         ];
         let line = OverviewLine { mark: OverviewMark::None, text: "Late orders are refused.".into() };
         let leads = [
@@ -851,6 +1003,57 @@ mod tests {
             assert_eq!(check(&state, &lead, action).is_ok(), by_lead, "the Lead: {action:?}");
             assert!(check(&state, &builder, action).is_err(), "a Builder: {action:?}");
             assert!(check(&state, &Actor::Host, action).is_err(), "the factory: {action:?}");
+        }
+    }
+
+    #[test]
+    fn a_brief_comes_from_the_architect_and_a_wrong_repository_from_who_builds() {
+        let mut state = state();
+        (state.members[0].role, state.members[0].name) = (Role::Architect, "Architect".into());
+        let brief = crate::brief::NewBrief {
+            rows: vec![],
+            questions: vec![],
+            landing: crate::brief::LandingWay::InOrder,
+            steps: vec![],
+            why: None,
+            read: 0,
+            took_ms: 0.0,
+        };
+        let write = FactoryAction::WriteBrief { task: 1, brief };
+        let wrong = FactoryAction::SayWrongRepository {
+            task: 1,
+            repository: "payments".into(),
+            why: "The deposit is taken there".into(),
+            evidence: vec![],
+        };
+        let (architect, builder) = (member(&state, "Architect"), member(&state, "Builder-1"));
+        for (actor, writes, says) in [
+            (&Actor::Person, false, false),
+            (&architect, true, false),
+            (&builder, false, true),
+            (&member(&state, "Tester-1"), false, false),
+            (&Actor::Host, true, false),
+        ] {
+            assert_eq!(check(&state, actor, &write).is_ok(), writes, "{actor:?}");
+            assert_eq!(check(&state, actor, &wrong).is_ok(), says, "{actor:?}");
+        }
+    }
+
+    #[test]
+    fn a_task_that_was_divided_is_worked_on_in_its_parts() {
+        let mut state = state();
+        let mut task = crate::state::TaskRecord::new(1, "Deposits", 0.0);
+        task.card.ticket = Some("CRT-820".into());
+        task.parts = vec![2, 3];
+        state.tasks.insert(1, task);
+        for action in [
+            FactoryAction::Assign { task: 1, member: "Builder-1".into() },
+            FactoryAction::SetTaskRepository { task: 1, repository: "payments".into() },
+            FactoryAction::Land { task: 1 },
+            FactoryAction::MarkDone { tasks: vec![1], message: None },
+        ] {
+            let said = check(&state, &Actor::Person, &action).unwrap_err().message;
+            assert_eq!(said, "CRT-820 is worked on in its sub-tasks.", "{action:?}");
         }
     }
 
@@ -880,7 +1083,7 @@ mod tests {
             check(&state, &lead(), &assign).unwrap_err().message,
             "#1 is work of the person's own. Only they hand it to the team."
         );
-        let hand = FactoryAction::HandToTeam { task: 1 };
+        let hand = FactoryAction::HandToTeam { task: 1, repository: None };
         assert!(check(&state, &lead(), &hand).is_err() && check(&state, &Actor::Person, &hand).is_ok());
     }
 

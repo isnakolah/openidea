@@ -174,7 +174,9 @@ fn effect_of(task: Option<u32>, kind: EffectKind, now: f64) -> Effect {
 impl Core {
     async fn load(&mut self) -> IdeResult<bool> {
         let loaded = self.store.load().await?;
+        let elsewhere = std::mem::take(&mut self.state.elsewhere);
         self.state = loaded.state;
+        self.state.elsewhere = elsewhere;
         self.effects = loaded.effects;
         self.proof = Arc::new(loaded.proof);
         self.stale = false;
@@ -212,6 +214,9 @@ impl Core {
         let mut c = Change::new(&mut after, ask.actor, now);
         c.proof = self.proof.clone();
         c.facts = ask.facts;
+        if let Some(facts) = &mut c.facts {
+            c.contents = std::mem::take(&mut facts.contents);
+        }
         c.ticket = ask.ticket;
         c.open.clone_from(&self.effects);
         let result = f(&mut c)?;
@@ -496,7 +501,7 @@ impl Factory {
             for entry in std::fs::read_dir(&data)?.flatten() {
                 let name = entry.file_name();
                 let text = name.to_string_lossy();
-                let of_it = ["landing-", "factory.format1"].iter().any(|start| text.starts_with(start));
+                let of_it = ["landing-", "factory.format"].iter().any(|start| text.starts_with(start));
                 if text == "runs.jsonl" || text == "suites.json" || of_it {
                     std::fs::rename(entry.path(), to.join(&name))?;
                 }
@@ -825,6 +830,30 @@ impl Factory {
         Ok(result)
     }
 
+    /// What the other open factories of this machine use changed: what waited for a place may go on. Kept
+    /// in memory only. A process that follows takes it in too, for when it takes over.
+    pub async fn elsewhere(&self, elsewhere: crate::limits::Elsewhere) -> IdeResult<()> {
+        let mut core = self.writer().await?;
+        if core.state.elsewhere == elsewhere {
+            return Ok(());
+        }
+        let before = std::mem::replace(&mut core.state.elsewhere, elsewhere);
+        if core.lock.is_none() {
+            return Ok(());
+        }
+        let now = self.now();
+        // It is on both sides of the comparison, so only what follows from it is stored.
+        let settled = core.change(Ask::host("elsewhere"), now, |_| Ok(())).await;
+        if settled.is_err() {
+            // Told again, it is news again.
+            core.state.elsewhere = before;
+        }
+        let (_, _, tasks) = settled?;
+        self.tell(&core, tasks);
+        self.write_files(&mut core, false).await;
+        Ok(())
+    }
+
     /// What time brings: lost leases, requests nobody picked up, limits that are reached. Call it
     /// every few seconds.
     pub async fn tick(&self) -> IdeResult<()> {
@@ -1051,7 +1080,11 @@ impl Factory {
         let card = path.starts_with("cards/").then(|| files::parse_card(&disk).ok()).flatten();
         let (adopted, _, tasks) = core
             .change(Ask::host("handEdit"), now, |c| {
-                let adopted = card.as_ref().is_some_and(|card| engine::adopt(c, card));
+                let adopted = if path.starts_with("repositories/") {
+                    engine::network::adopt_file(c, path, &disk)
+                } else {
+                    card.as_ref().is_some_and(|card| engine::adopt(c, card))
+                };
                 if !adopted {
                     engine::edited_by_hand(c, path, &digest);
                 }

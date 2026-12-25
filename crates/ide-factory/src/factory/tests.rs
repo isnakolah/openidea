@@ -292,7 +292,7 @@ async fn work_of_the_person_is_handed_over_without_its_branch() {
         own("Opening hours", branch("hours", 0, 1)),
     ]);
     let f = place.activate(review).await;
-    let hand = |id: &str, task| ask(id, FactoryAction::HandToTeam { task });
+    let hand = |id: &str, task| ask(id, FactoryAction::HandToTeam { task, repository: None });
     assert!(f.act(lead(), hand("r1", 2)).await.is_err(), "only the person gives it away");
     f.act(Actor::Person, hand("r2", 2)).await.unwrap();
     let s = state(&f).await;
@@ -632,6 +632,41 @@ async fn a_hand_edit_of_an_open_card_is_taken_over_and_any_other_is_reported() {
 }
 
 #[tokio::test]
+async fn a_line_written_into_a_file_about_a_repository_is_taken_over() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    let source = crate::model::RepositorySource::Address { url: "https://git.example.com/acme/payments".into() };
+    let add = FactoryAction::AddRepository { source, name: Some("payments".into()) };
+    f.act(Actor::Person, ask("r1", add)).await.unwrap();
+    let known = FactoryAction::AddKnowledge { repository: "payments".into(), text: "Dates are in UTC.".into() };
+    f.act(Actor::Person, ask("r2", known)).await.unwrap();
+    let file = place.file(".openidea/factory/repositories/payments.toml");
+    let ours = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("{ours}\n[[good]]\ntext = \"Amounts are in cents.\"\n")).unwrap();
+    place.later(LOOK_MS + 1.0);
+    f.tick().await.unwrap();
+
+    let s = state(&f).await;
+    let good = |s: &State| {
+        let there = s.network.iter().find(|r| r.id == "payments").unwrap();
+        there.good.iter().map(|g| g.text.clone()).collect::<Vec<_>>()
+    };
+    let said = |s: &State| s.messages.iter().filter(|m| m.text.contains("payments.toml")).count();
+    assert_eq!((good(&s), said(&s)), (vec!["Dates are in UTC.".to_owned(), "Amounts are in cents.".to_owned()], 0));
+    let written = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(written.matches("\nid = \"g").count(), 2, "the new line has its id: {written}");
+
+    // What the factory can't read is left as it is, and said.
+    let odd = format!("{written}\ncolour = \"red\"\n");
+    std::fs::write(&file, &odd).unwrap();
+    place.later(LOOK_MS + 1.0);
+    f.tick().await.unwrap();
+    let s = state(&f).await;
+    assert_eq!((good(&s).len(), said(&s)), (2, 1));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), odd);
+}
+
+#[tokio::test]
 async fn an_edited_plan_is_in_its_file_and_earlier_updates_survive_a_restart() {
     let place = Place::new();
     let f = place.activate(setup(vec![])).await;
@@ -917,4 +952,25 @@ async fn what_the_person_could_not_tell_is_the_leads_first_question() {
         "{}",
         first.text
     );
+}
+
+#[tokio::test]
+async fn work_goes_on_when_another_factory_frees_a_place_and_the_same_news_changes_nothing() {
+    use crate::limits::Elsewhere;
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    f.elsewhere(Elsewhere { builders: 1, ..Default::default() }).await.unwrap();
+    f.act(lead(), ask("1", add("Menu"))).await.unwrap();
+    let before = state(&f).await;
+    let id = *before.tasks.keys().last().unwrap();
+    assert_eq!(before.tasks[&id].card.state, TaskState::Planned);
+    f.elsewhere(Elsewhere { builders: 1, ..Default::default() }).await.unwrap();
+    assert_eq!(state(&f).await.revision, before.revision, "nothing new, nothing stored");
+    f.elsewhere(Elsewhere::default()).await.unwrap();
+    assert_eq!(state(&f).await.tasks[&id].card.state, TaskState::Building);
+
+    f.elsewhere(Elsewhere { builders: 4, ..Default::default() }).await.unwrap();
+    f.close().await.unwrap();
+    drop(f);
+    assert_eq!(state(&place.open().await).await.elsewhere, Elsewhere::default(), "it is never stored");
 }
