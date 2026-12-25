@@ -7,10 +7,16 @@ import { tableForTwo } from "../sample/table";
 import { task41, task47 } from "../sample/task-others";
 import { proof } from "../sample/task-parts";
 import { task42 } from "../sample/task42";
-import { checkState, inFolder, pictureOf, tabKey, TICKET_KIND, ticketInput } from "./places";
+import { checkState, inFolder, pictureOf, tabKey, tabOf, taskInput, TICKET_KIND, ticketInput } from "./places";
 import { didFor, facesOf, isStuck, stageOf, troubleOf, worksOf } from "./standing";
 
 setNow(at("11:00"));
+
+it("reads a tab saved on the Live view of before as the overview", () => {
+  expect(tabOf({ data: { task: 42, view: "live" } })).toEqual({ task: 42, view: "place" });
+  const { data } = taskInput({ task: 42, view: "links" });
+  expect(tabOf({ data })).toBe(data);
+});
 
 describe("where a task is", () => {
   const review = { state: "open" } as PullRequest;

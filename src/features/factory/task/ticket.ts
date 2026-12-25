@@ -1,15 +1,17 @@
 /** Going to a Jira ticket's page, and what the person does with the ticket on the board. */
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
-import { useProject } from "@/platform/project";
-import { editorService, notifications, searchEndpoints } from "@/workbench/contributions";
+import { editorService, maybeEditorService, notifications, searchEndpoints } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { nameOf, withoutName } from "../shared/names";
-import { act, refreshFactory, refused, useFactory } from "../store";
+import { noFolder } from "../shared/noFolder";
+import { repositoryId } from "../shared/repository";
+import { folderOfRepository, type RepositoryFolder } from "../shared/repositoryFolder";
+import { act, onlyHere, refreshFactory, refused, useFactory } from "../store";
 import { knownTicket, readTicket, rememberTicket } from "./jira";
 import { openTask, showTab } from "./open";
 import { numberOf } from "./pageOf";
-import { ticketInput } from "./places";
+import { TASK_KIND, ticketInput, type TaskTab } from "./places";
 
 export { TICKET_KIND, type TicketTab } from "./places";
 
@@ -56,7 +58,7 @@ export async function handOver(task: number): Promise<void> {
     title: tx`${nameOf(before)} is handed to the team.`,
     userInitiated: true,
     system: false,
-    actions: undo && [{ label: tx("Undo"), undo: true, run: undo }],
+    actions: undo && [{ label: tx("Undo"), undo: true, run: onlyHere(undo) }],
   });
 }
 
@@ -74,19 +76,21 @@ export async function moveTicketTo(key: string, to: string): Promise<void> {
       title: moved ? tx`Moved ${key} to ${status}.` : tx`${key} already has the status ${status}.`,
       userInitiated: true,
       system: false,
-      actions: back ? [{ label: tx("Undo"), undo: true, run: () => void moveTicketTo(key, from) }] : undefined,
+      actions: back
+        ? [{ label: tx("Undo"), undo: true, run: onlyHere(() => void moveTicketTo(key, from)) }]
+        : undefined,
     });
   } catch (e) {
     refused(tx`${key} did not move in Jira`, e);
   }
 }
 
-/** The ticket the person stopped following is theirs to follow again; its card comes back where it was. */
-export async function follow(key: string, task: number): Promise<void> {
+/** The ticket the person stopped watching is theirs to watch again; its card comes back where it was. */
+export async function watch(key: string, task: number): Promise<void> {
   try {
     await factoryClient().ticketWatch(key, true);
   } catch (e) {
-    return refused(tx`You don't follow ${key}`, e);
+    return refused(tx`You don't watch ${key}`, e);
   }
   // Jira may have moved it since.
   if (await act({ type: "takeBack", task }))
@@ -96,35 +100,64 @@ export async function follow(key: string, task: number): Promise<void> {
 }
 
 /** Takes the person off the ticket's watchers in Jira, and its card off the board. The open page stays. */
-export async function stopFollowing(key: string, task: number): Promise<void> {
+export async function stopWatching(key: string, task: number): Promise<void> {
   try {
     await factoryClient().ticketWatch(key, false);
   } catch (e) {
-    return refused(tx`You still follow ${key}`, e);
+    return refused(tx`You still watch ${key}`, e);
   }
-  if (!(await act({ type: "setAside", task, reason: tx("You no longer follow it.") }))) return;
+  if (!(await act({ type: "setAside", task, reason: tx("You no longer watch it.") }))) return;
   notifications().notify({
     level: "info",
-    title: tx`You no longer follow ${key}.`,
+    title: tx`You no longer watch ${key}.`,
     userInitiated: true,
     system: false,
-    actions: [{ label: tx("Undo"), undo: true, run: () => void follow(key, task) }],
+    actions: [{ label: tx("Undo"), undo: true, run: onlyHere(() => void watch(key, task)) }],
   });
 }
 
 const shape = (path: string) => path.replace(/\{[^}]*\}/g, "{}").replace(/\/+$/, "");
 
-/** Shows the Endpoints window, and the code of this endpoint when the project has it. */
-export async function openEndpoint(method: string, path: string): Promise<void> {
-  await executeAction("endpoints.show");
-  const all = await searchEndpoints(useProject.getState().project?.root ?? null);
-  const found = all.find((e) => e.method.toUpperCase() === method && shape(e.url) === shape(path));
-  if (found) await editorService().openFile(found.path, { selection: { line: found.line, col: found.col } });
+/** The task whose page is in front; a ticket's own page has none. */
+function taskInFront(): number | null {
+  const at = maybeEditorService()?.activeInput?.();
+  return at?.kind === TASK_KIND ? (at.data as TaskTab).task : null;
 }
 
-export async function openProjectFile(path: string): Promise<void> {
-  const root = useProject.getState().project?.root;
+/** The folder of the repository `task` is in; of home for a ticket that is no task. */
+function folderOfTask(task: number | null): RepositoryFolder {
+  const { factory, details } = useFactory.getState();
+  const card = [...(factory?.cards ?? []), ...(factory?.setAside ?? [])].find((c) => c.id === task);
+  const placed = card ?? (task === null ? undefined : details.get(task)?.card);
+  return folderOfRepository(placed && repositoryId(placed));
+}
+
+/**
+ * Shows the Endpoints window, and the code of this endpoint when the project has it. That window lists the project's
+ * own, so for a task elsewhere only the code is opened.
+ */
+export async function openEndpoint(method: string, path: string, task = taskInFront()): Promise<void> {
+  const { root, name, away } = folderOfTask(task);
+  if (away && root === null) return noFolder(name);
+  if (!away) await executeAction("endpoints.show");
+  const all = await searchEndpoints(root);
+  const found = all.find((e) => e.method.toUpperCase() === method && shape(e.url) === shape(path));
+  if (found) return editorService().openFile(found.path, { selection: { line: found.line, col: found.col } });
+  if (!away) return;
+  const endpoint = `${method} ${path}`;
+  notifications().notify({
+    level: "info",
+    title: tx`${endpoint} was not found in the code of ${name}.`,
+    userInitiated: true,
+    system: false,
+  });
+}
+
+/** Opens a file of the repository `task` is in, by its path there. */
+export async function openProjectFile(path: string, task = taskInFront()): Promise<void> {
+  const { root, name, away } = folderOfTask(task);
   if (root) await editorService().openFile(`${root}/${path}`);
+  else if (away) noFolder(name);
 }
 
 /** Where a tracker is signed in to: Settings › Version Control › Jira. */

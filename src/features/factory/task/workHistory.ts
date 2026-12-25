@@ -18,6 +18,7 @@ import type {
 import { openExternalUrl } from "@/platform/openUrl";
 import { usePaneShown } from "@/ui/paneShown";
 import { factoryClient } from "../client";
+import { inProject, useInProject } from "../shared/inProject";
 import { openWork, workOn } from "../shared/ticketWork";
 import { useFactory } from "../store";
 import { code, icon, nameOf, requestIs, type HistoryPart, type Ranked, type RequestStep } from "./historyLines";
@@ -37,13 +38,15 @@ interface Read {
   atMs: number;
 }
 
+/** By the project and the key. */
 const useWorks = create<{ reads: Readonly<Record<string, Read>> }>(() => ({ reads: {} }));
 const reading = new Set<string>();
 
 async function refresh(key: string, again = false): Promise<void> {
-  const last = useWorks.getState().reads[key];
-  if (reading.has(key) || (!again && last && Date.now() - last.atMs < KEPT_MS)) return;
-  reading.add(key);
+  const at = inProject(key);
+  const last = useWorks.getState().reads[at];
+  if (reading.has(at) || (!again && last && Date.now() - last.atMs < KEPT_MS)) return;
+  reading.add(at);
   let read: Read;
   try {
     const history = await factoryClient().ticketWorkHistory(key, again);
@@ -54,29 +57,32 @@ async function refresh(key: string, again = false): Promise<void> {
   } catch {
     read = { history: last?.history ?? null, failed: true, atMs: Date.now() };
   }
-  reading.delete(key);
-  useWorks.setState((s) => ({ reads: { ...s.reads, [key]: read } }));
+  reading.delete(at);
+  useWorks.setState((s) => ({ reads: { ...s.reads, [at]: read } }));
 }
 
 /** Reads it anew, also what is settled, where somebody has looked at it. */
-export const readWorkAgain = (key: string) => void (useWorks.getState().reads[key] && refresh(key, true));
+export const readWorkAgain = (key: string) => void (useWorks.getState().reads[inProject(key)] && refresh(key, true));
 onReadAgain(readWorkAgain);
 
 /** `null` until it was read, and where it never could be. */
 export function useWorkHistory(key: string | null): TicketWorkHistory | null {
   const seen = usePaneShown();
+  const at = useInProject(key);
   useEffect(() => {
     if (key === null || !seen) return;
     void refresh(key);
     const timer = window.setInterval(() => void refresh(key), LOOK_MS);
     return () => window.clearInterval(timer);
-  }, [key, seen]);
-  return useWorks((s) => (key === null ? null : (s.reads[key]?.history ?? null)));
+  }, [key, at, seen]);
+  return useWorks((s) => (at === null ? null : (s.reads[at]?.history ?? null)));
 }
 
 /** Whether a part of it could not be read the last time. Reads nothing itself. */
-export const useWorkMissing = (key: string | null): boolean =>
-  useWorks((s) => key !== null && (s.reads[key]?.failed ?? false));
+export function useWorkMissing(key: string | null): boolean {
+  const at = useInProject(key);
+  return useWorks((s) => at !== null && (s.reads[at]?.failed ?? false));
+}
 
 export function forgetWorkHistory(): void {
   reading.clear();

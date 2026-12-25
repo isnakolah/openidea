@@ -21,8 +21,9 @@ import { landsByPullRequest } from "../board/model";
 import { LEAD_ROW, taskRow } from "../place/rows";
 import { worded } from "../shared/hostWords";
 import { taskName, withNames } from "../shared/names";
+import { isElsewhere } from "../shared/repository";
 import { loadTask, refreshFactory, useFactory } from "../store";
-import { TASK_KIND, TICKET_KIND, tabKey, taskInput, type TaskTab } from "./places";
+import { TASK_KIND, TICKET_KIND, tabKey, tabOf, taskInput, type TaskTab } from "./places";
 
 interface PlaceState {
   /** The checkout Edit There came from, while this window stands in a task's own one. */
@@ -73,7 +74,7 @@ let opening = 0;
 /** Picks the task's row and shows `view` of it, or its page, which takes the keyboard. */
 function pickTask(id: number, view?: string) {
   pickAgent(taskRow(id), { view });
-  if (!view || view === "overview" || view === "live") usePlace.setState({ land: tabKey({ task: id, view: "place" }) });
+  if (!view || view === "overview") usePlace.setState({ land: tabKey({ task: id, view: "place" }) });
 }
 
 /** Picks task `id`, on `view` or its page. */
@@ -93,11 +94,13 @@ export async function openTask(id: number, view?: string): Promise<void> {
 
 /**
  * Merges `branch` into the checkout at `repo`; the lines both changed open in the merge viewer.
- * Where work lands by pull request, the branch is what the host of the repository has.
+ * Where work lands by pull request, as it always does outside home, the branch is what the host of the repository has.
  */
-function startMerge(branch: string, repo: string) {
-  const { factory } = useFactory.getState();
-  const remote = factory && landsByPullRequest(factory) ? "origin" : undefined;
+function startMerge(task: number, branch: string, repo: string) {
+  const { factory, details } = useFactory.getState();
+  const card = factory?.cards.find((c) => c.id === task) ?? details.get(task)?.card;
+  const byPullRequest = factory && (landsByPullRequest(factory) || (card && isElsewhere(card)));
+  const remote = byPullRequest ? "origin" : undefined;
   return executeAction("vcs.mergeBranch", { branch, repo, remote });
 }
 
@@ -125,14 +128,14 @@ export async function arrive(task: number, from: string, { merge, file }: There 
   if (file) await editorService().openFile(file.path, { selection: { line: file.line, col: file.col } });
   const here = useProject.getState().project?.root;
   // The frame waits for the arrival before it shows this window, and a merge can ask.
-  if (merge && here) void startMerge(merge, here);
+  if (merge && here) void startMerge(task, merge, here);
 }
 
 /** Goes into the task's own checkout, to work in it by hand. */
 export async function editThere(task: number, { merge, file }: There = {}): Promise<void> {
   const { workspace, card } = useFactory.getState().details.get(task) ?? (await loadTask(task));
   if (workspace.state !== "ready" || !workspace.path) return;
-  if (merge && isOpenHere(workspace.path)) return void (await startMerge(merge, workspace.path));
+  if (merge && isOpenHere(workspace.path)) return void (await startMerge(task, merge, workspace.path));
   const from = useProject.getState().project?.root ?? "";
   const shown = await switchCheckout(
     workspace.path,
@@ -161,7 +164,7 @@ export function leaveTask(): void {
 function insideOf(): number | null {
   const at = maybeEditorService()?.activeInput?.();
   if (at?.kind !== TASK_KIND) return null;
-  const { task, view } = at.data as TaskTab;
+  const { task, view } = tabOf(at);
   return task && view !== "place" ? task : null;
 }
 

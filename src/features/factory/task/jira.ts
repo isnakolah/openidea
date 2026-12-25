@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { JiraDossier, JiraIssue, LeadChange, PullRequest, TaskDetail } from "@/platform/ipc";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { factoryClient } from "../client";
+import { inProject, useInProject } from "../shared/inProject";
 
 /** The ticket is read again this often while its page is open. */
 const READ_AGAIN_MS = 3 * 60_000;
@@ -16,43 +17,48 @@ export interface TicketRead {
   reading: boolean;
 }
 
-/** `tickets`: as they were read last, or moved here since. */
+/** By the project and the key. `tickets`: as they were read last, or moved here since. */
 const useTickets = create<{
   tickets: Readonly<Record<string, JiraIssue>>;
   reads: Readonly<Record<string, TicketRead>>;
 }>(() => ({ tickets: {}, reads: {} }));
 
-export const rememberTicket = (issue: JiraIssue) =>
-  useTickets.setState((s) => ({ tickets: { ...s.tickets, [issue.key]: issue } }));
+const remember = (at: string, issue: JiraIssue) =>
+  useTickets.setState((s) => ({ tickets: { ...s.tickets, [at]: issue } }));
+
+export const rememberTicket = (issue: JiraIssue) => remember(inProject(issue.key), issue);
 
 export const forgetTickets = () => useTickets.setState({ tickets: {}, reads: {} });
 
 const FIRST: TicketRead = { dossier: null, failed: null, reading: true };
 const NONE: TicketRead = { dossier: null, failed: null, reading: false };
 
-const setRead = (key: string, change: Partial<TicketRead>) =>
-  useTickets.setState((s) => ({ reads: { ...s.reads, [key]: { ...(s.reads[key] ?? FIRST), ...change } } }));
+const setRead = (at: string, change: Partial<TicketRead>) =>
+  useTickets.setState((s) => ({ reads: { ...s.reads, [at]: { ...(s.reads[at] ?? FIRST), ...change } } }));
 
 /** The last reading asked for a ticket: one that was overtaken says nothing. */
 const asked = new Map<string, number>();
 
 /** The ticket as it was read by whoever shows it; reads nothing itself. */
-export const useKnownDossier = (key: string | null): JiraDossier | null =>
-  useTickets((s) => (key === null ? null : (s.reads[key]?.dossier ?? null)));
+export const useKnownDossier = (key: string | null): JiraDossier | null => {
+  const at = useInProject(key);
+  return useTickets((s) => (at === null ? null : (s.reads[at]?.dossier ?? null)));
+};
 
 /** Jira may be out of reach or not set up: `null` then, and the page says why. */
 export async function readTicket(key: string): Promise<JiraIssue | null> {
-  const turn = (asked.get(key) ?? 0) + 1;
-  asked.set(key, turn);
+  const at = inProject(key);
+  const turn = (asked.get(at) ?? 0) + 1;
+  asked.set(at, turn);
   try {
     const dossier = await factoryClient().ticket(key);
-    if (asked.get(key) === turn) {
-      rememberTicket(dossier.issue);
-      setRead(key, { dossier, failed: dossier.offline, reading: false });
+    if (asked.get(at) === turn) {
+      remember(at.slice(0, -key.length) + dossier.issue.key, dossier.issue);
+      setRead(at, { dossier, failed: dossier.offline, reading: false });
     }
     return dossier.issue;
   } catch (e) {
-    if (asked.get(key) === turn) setRead(key, { failed: e instanceof Error ? e.message : String(e), reading: false });
+    if (asked.get(at) === turn) setRead(at, { failed: e instanceof Error ? e.message : String(e), reading: false });
     return null;
   }
 }
@@ -64,36 +70,41 @@ export const onReadAgain = (read: (key: string) => void) => void withIt.add(read
 
 /** Reads the ticket because the person asked for it: the page says that it reads. */
 export function readAgain(key: string): void {
-  setRead(key, { reading: true });
+  setRead(inProject(key), { reading: true });
   for (const read of withIt) read(key);
   void readTicket(key);
 }
 
 const watched = new Map<string, { by: number; timer: number }>();
 
-/** Several parts of a page show the ticket; it is read once for all of them. */
-function watch(key: string): () => void {
-  const now = watched.get(key) ?? { by: 0, timer: 0 };
+/** Several parts of a page show the ticket; it is read once for all of them. `at`: the key in its project. */
+function watch(key: string, at: string): () => void {
+  const now = watched.get(at) ?? { by: 0, timer: 0 };
   if (now.by++ === 0) {
-    watched.set(key, now);
+    watched.set(at, now);
     void readTicket(key);
     now.timer = window.setInterval(() => void readTicket(key), READ_AGAIN_MS);
   }
   return () => {
     if (--now.by > 0) return;
     window.clearInterval(now.timer);
-    watched.delete(key);
+    watched.delete(at);
   };
 }
 
-const useWatched = (key: string | null) => useEffect(() => (key === null ? undefined : watch(key)), [key]);
+/** The ticket's key in the project; reads the ticket while the caller is mounted. */
+function useWatched(key: string | null): string | null {
+  const at = useInProject(key);
+  useEffect(() => (key === null || at === null ? undefined : watch(key, at)), [key, at]);
+  return at;
+}
 
 /** Ticket `key` with all that belongs to it, kept up to date while the caller is mounted. */
 export function useDossier(key: string | null): TicketRead {
-  useWatched(key);
-  const read = useTickets((s) => (key === null ? NONE : (s.reads[key] ?? FIRST)));
+  const at = useWatched(key);
+  const read = useTickets((s) => (at === null ? NONE : (s.reads[at] ?? FIRST)));
   // A move in Jira, here or from the ticket's task, shows before the ticket is read again.
-  const known = useTickets((s) => (key === null ? undefined : s.tickets[key]));
+  const known = useTickets((s) => (at === null ? undefined : s.tickets[at]));
   return useMemo(
     () => (read.dossier && known ? { ...read, dossier: { ...read.dossier, issue: known } } : read),
     [read, known],
@@ -101,9 +112,12 @@ export function useDossier(key: string | null): TicketRead {
 }
 
 /** The ticket as it was read last, without reading it. */
-export const useKnownTicket = (key: string): JiraIssue | null => useTickets((s) => s.tickets[key] ?? null);
+export const useKnownTicket = (key: string): JiraIssue | null => {
+  const at = useInProject(key);
+  return useTickets((s) => (at === null ? null : (s.tickets[at] ?? null)));
+};
 
-export const knownTicket = (key: string): JiraIssue | null => useTickets.getState().tickets[key] ?? null;
+export const knownTicket = (key: string): JiraIssue | null => useTickets.getState().tickets[inProject(key)] ?? null;
 
 /** The statuses a pull request leads to when the project's workflow names none. */
 const TARGETS = { review: "Review", merged: "Testing" };
