@@ -8,7 +8,8 @@ use ide_agent::{AgentManager, AgentStatus, AgentTask};
 use ide_azure_devops::{AdoPrStatus, AdoPrSummary, api};
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::engine::worked::{Seen, SeenBranch, SeenCommit, SeenConversation, SeenPullRequest, time_ms};
-use ide_factory::{State, TaskState, TicketWorkState};
+use ide_factory::repositories::elsewhere;
+use ide_factory::{RepositoryId, State, TaskRecord, TaskState, TicketWorkState};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -21,10 +22,13 @@ const AGREEMENT: &str = ".openidea/factory/";
 /// Only messages with something like a key are read.
 const KEY: &str = "--grep=[A-Za-z][A-Za-z0-9]*-[0-9]";
 
-/// What is on the board of the person's own work: only for that more is read than what a ticket needs.
+/// What is on the board of the person's own work in one repository: only for that more is read than
+/// what a ticket needs.
 #[derive(Debug, Default)]
 pub struct Own {
-    /// The project's branch.
+    /// `None` is home.
+    repository: Option<RepositoryId>,
+    /// The branch work lands on there.
     main: String,
     /// Its branches, each with the files in no commit that its card counts.
     branches: HashMap<String, u32>,
@@ -32,15 +36,24 @@ pub struct Own {
 }
 
 impl Own {
-    /// The open cards of it, or only the one of `task`.
+    /// The open cards of it in home, or only the one of `task` in that one's repository.
     pub fn of(state: &State, task: Option<u32>) -> Self {
-        let mut own = Self { main: state.delegation.branch.clone(), ..Self::default() };
-        let open = state.tasks.values().filter(|t| t.card.state != TaskState::Done);
+        let of_task = task.and_then(|id| state.tasks.get(&id)?.card.repository.as_deref());
+        let repository = elsewhere(of_task).map(str::to_owned);
+        let mut own =
+            Self { main: state.terms(repository.as_deref()).branch, repository: repository.clone(), ..Self::default() };
+        let here = |t: &&TaskRecord| elsewhere(t.card.repository.as_deref()) == repository.as_deref();
+        let open = state.tasks.values().filter(|t| t.card.state != TaskState::Done).filter(here);
         for work in open.filter(|t| task.is_none_or(|id| id == t.card.id)).filter_map(|t| t.card.own.as_ref()) {
             own.branches.extend(work.branch.clone().map(|name| (name, work.uncommitted)));
             own.pull_requests.extend(work.pull_request);
         }
         own
+    }
+
+    /// The repository it is in: the root [`only_branches`], [`threads`] and [`read`] get is that one's.
+    pub fn repository(&self) -> Option<&str> {
+        self.repository.as_deref()
     }
 
     pub fn has_branches(&self) -> bool {
@@ -457,6 +470,15 @@ mod tests {
         let one = Own::of(&state, Some(2));
         assert_eq!((one.branches.len(), one.counted("csv-export")), (1, Some(2)));
         assert!(!Own::of(&state, Some(3)).has_branches());
+
+        // Number 8801 of another repository is another pull request.
+        state.tasks.get_mut(&1).unwrap().card.repository = Some("payments".into());
+        state.repositories.push(super::super::review::tests::payments(None));
+        let home = Own::of(&state, None);
+        assert_eq!((home.pull_requests, home.repository), (HashSet::from([8802]), None));
+        let there = Own::of(&state, Some(1));
+        assert_eq!((there.repository(), there.main.as_str()), (Some("payments"), "develop"));
+        assert_eq!(there.pull_requests, HashSet::from([8801]));
     }
 
     #[test]

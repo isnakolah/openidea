@@ -2,14 +2,17 @@
 //! cards ([`ide_factory::engine::mirror`]). Only a project whose `.openidea/workflow.toml` names a
 //! Jira site has them. Nothing here writes to Jira or Azure DevOps.
 
+use super::resources::Places;
 use super::review;
 use crate::Host;
-use ide_azure_devops::{AdoPrQuery, AdoPrScope, AdoPrStatus, AdoPrSummary};
+use ide_azure_devops::{AdoClient, AdoPrQuery, AdoPrScope, AdoPrStatus, AdoPrSummary, AdoRepoRef};
 use ide_core::{CancellationToken, IdeResult};
 use ide_factory::engine::mirror::{MirroredTicket, MovedTicket, SeenMove, moved_since, moves_seen};
-use ide_factory::{Mirror, MirrorKind, MirrorPullRequest, TaskState, TicketMover};
+use ide_factory::{Mirror, MirrorKind, MirrorPullRequest, RepositoryId, State, TaskState, TicketMover};
 use ide_jira::{JiraActivity, JiraActivityKind, JiraClient, JiraIssueSummary, JiraTransitionOutcome};
 use ide_workspace::workflow::Workflow;
+use parking_lot::Mutex;
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -25,11 +28,31 @@ const PULL_REQUESTS: u32 = 200;
 /// Tickets whose history is read at once to see who moved them.
 const HISTORIES: usize = 20;
 
+/// The recent pull requests of one repository on Azure DevOps.
+#[derive(Clone, Debug)]
+pub struct Pulls {
+    /// `None` is home.
+    pub repository: Option<RepositoryId>,
+    at: AdoRepoRef,
+    /// As they were last read. `None` when that never worked: what the board has of them stays.
+    pub all: Option<Vec<AdoPrSummary>>,
+}
+
+impl Pulls {
+    /// Home's; `None` also when it is not on Azure DevOps.
+    pub fn of_home(pulls: &[Pulls]) -> Option<&[AdoPrSummary]> {
+        pulls.iter().find(|p| p.repository.is_none())?.all.as_deref()
+    }
+}
+
+/// What was last read of each repository, so that one that can't be read keeps what it had.
+static LAST: Mutex<Option<HashMap<AdoRepoRef, Vec<AdoPrSummary>>>> = Mutex::new(None);
+
 /// The tickets now, or `None` when the project names no Jira site.
 pub async fn read(
     host: &Arc<Host>,
     root: &Path,
-    prs: &[AdoPrSummary],
+    prs: &[Pulls],
     cancel: &CancellationToken,
 ) -> IdeResult<Option<Vec<MirroredTicket>>> {
     let (client, workflow) = review::jira(host, root).await?;
@@ -37,11 +60,15 @@ pub async fn read(
     let assigned = ide_jira::api::search_commented(&client, ASSIGNED, MOST, cancel).await?;
     // Following is an extra: a site that refuses the query still shows the person's own.
     let following = ide_jira::api::search_commented(&client, FOLLOWING, MOST, cancel).await.unwrap_or_default();
+    let known: Vec<AdoPrSummary> = prs.iter().filter_map(|p| p.all.as_deref()).flatten().cloned().collect();
+    let kept = kept(host, root, prs).await;
     let mut out: Vec<MirroredTicket> = Vec::new();
     for (issues, kind) in [(assigned, MirrorKind::Assigned), (following, MirrorKind::Following)] {
         for issue in issues {
             if !out.iter().any(|t| t.mirror.key == issue.key) {
-                out.push(ticket(&issue, kind, Some(&workflow), prs));
+                let mut found = ticket(&issue, kind, Some(&workflow), &known);
+                found.mirror.pull_requests.extend(kept.get(&issue.key).into_iter().flatten().cloned());
+                out.push(found);
             }
         }
     }
@@ -49,6 +76,32 @@ pub async fn read(
         tracing::info!("factory: reading who moved tickets: {}", e.message);
     }
     Ok(Some(out))
+}
+
+/// What the board has, by ticket, of the repositories that could not be read.
+async fn kept(host: &Arc<Host>, root: &Path, prs: &[Pulls]) -> HashMap<String, Vec<MirrorPullRequest>> {
+    let unread: Vec<AdoRepoRef> = prs.iter().filter(|p| p.all.is_none()).map(|p| p.at.clone()).collect();
+    if unread.is_empty() {
+        return HashMap::new();
+    }
+    let found = async {
+        let Some((window, _)) = host.window_project(root) else { return Ok(HashMap::new()) };
+        let Some(factory) = host.factory.of(host, &window).await? else { return Ok(HashMap::new()) };
+        factory.read(move |s| on_the_board(s, &unread)).await
+    };
+    let found: IdeResult<_> = found.await;
+    found.unwrap_or_else(|e| {
+        tracing::info!("factory: reading the pull requests on the board: {}", e.message);
+        HashMap::new()
+    })
+}
+
+fn on_the_board(state: &State, of: &[AdoRepoRef]) -> HashMap<String, Vec<MirrorPullRequest>> {
+    let is_of = |p: &&MirrorPullRequest| {
+        review::repository_of(&p.url).is_some_and(|at| of.iter().any(|of| review::is_same(of, &at)))
+    };
+    let mirrors = state.tasks.values().filter_map(|t| t.card.mirror.as_ref());
+    mirrors.map(|m| (m.key.clone(), m.pull_requests.iter().filter(is_of).cloned().collect())).collect()
 }
 
 /// Writes down who moved the tickets that are in another status than the board knows. Without it
@@ -110,22 +163,49 @@ fn last_move(key: &str, status: &str, events: &[JiraActivity], me: Option<&str>)
     })
 }
 
-/// Recent pull requests of the project's repository; `None` when it is not on Azure DevOps.
-pub async fn pull_requests(host: &Arc<Host>, root: &Path, cancel: &CancellationToken) -> Option<Vec<AdoPrSummary>> {
-    let found = {
-        let (host, root) = (host.clone(), root.to_path_buf());
-        super::blocking(move || review::ado(&host, &root)).await
-    };
-    let Ok((client, repo)) = found else { return None };
+/// The recent pull requests of each repository that is on Azure DevOps; the others are left out.
+pub async fn pull_requests(
+    host: &Arc<Host>,
+    places: &[(Option<RepositoryId>, Places)],
+    cancel: &CancellationToken,
+) -> Vec<Pulls> {
+    let mut out = Vec::new();
+    for (repository, places) in places {
+        let (services, root) = (host.clone(), places.root.clone());
+        let Ok((client, at)) = super::blocking(move || review::ado(&services, &root)).await else { continue };
+        out.push(pulls(&client, at, repository.clone(), cancel).await);
+    }
+    out
+}
+
+async fn pulls(
+    client: &AdoClient,
+    at: AdoRepoRef,
+    repository: Option<RepositoryId>,
+    cancel: &CancellationToken,
+) -> Pulls {
+    match recent(client, &at, cancel).await {
+        Ok(all) => {
+            LAST.lock().get_or_insert_default().insert(at.clone(), all.clone());
+            Pulls { repository, at, all: Some(all) }
+        }
+        Err(e) => {
+            let of = repository.as_deref().unwrap_or("home");
+            tracing::info!("factory: reading the pull requests of {of} for Jira tickets: {}", e.message);
+            let all = LAST.lock().as_ref().and_then(|last| last.get(&at).cloned());
+            Pulls { repository, at, all }
+        }
+    }
+}
+
+/// All of them or an error: half a list would read as if the others were gone.
+async fn recent(client: &AdoClient, repo: &AdoRepoRef, cancel: &CancellationToken) -> IdeResult<Vec<AdoPrSummary>> {
     let mut out = Vec::new();
     for scope in [AdoPrScope::Active, AdoPrScope::Completed] {
         let query = AdoPrQuery { scope, skip: 0, top: PULL_REQUESTS };
-        match ide_azure_devops::api::pr_list(&client, &repo, &query, cancel).await {
-            Ok(list) => out.extend(list),
-            Err(e) => tracing::info!("factory: reading pull requests for Jira tickets: {}", e.message),
-        }
+        out.extend(ide_azure_devops::api::pr_list(client, repo, &query, cancel).await?);
     }
-    Some(out)
+    Ok(out)
 }
 
 /// An issue as the board has it. Without a `workflow` nothing says what the project means by its statuses.
@@ -153,6 +233,7 @@ pub(super) fn ticket(
             pull_requests: prs.iter().filter(|pr| names(pr, &issue.key)).map(pull_request).collect(),
             comments: issue.comments,
             gone: false,
+            parent: issue.parent.clone(),
         },
         last_comment: issue.last_comment.clone().map(|c| (c.author, c.text)),
     }
@@ -280,6 +361,26 @@ mod tests {
     }
 
     #[test]
+    fn a_sub_task_on_the_board_names_its_parent() {
+        let issue = |parent: Option<&str>| JiraIssueSummary {
+            key: "CRT-831".into(),
+            url: "https://jira.example.org/browse/CRT-831".into(),
+            summary: "Points per guest".into(),
+            issue_type: Some("Sub-task".into()),
+            status: None,
+            priority: None,
+            assignee: None,
+            updated: None,
+            comments: None,
+            last_comment: None,
+            parent: parent.map(str::to_owned),
+        };
+        let of = |parent| ticket(&issue(parent), MirrorKind::Assigned, None, &[]).mirror.parent;
+        assert_eq!(of(Some("CRT-820")).as_deref(), Some("CRT-820"));
+        assert_eq!(of(None), None);
+    }
+
+    #[test]
     fn a_move_is_the_factorys_only_when_it_made_that_step() {
         let event = |kind, author: &str, to: &str| JiraActivity {
             kind,
@@ -318,5 +419,59 @@ mod tests {
         assert!(names(&pr("main", "[CRT-692] Validate on save"), "crt-692"));
         assert!(!names(&pr("feature/CRT-6920-other", "x"), "CRT-692"));
         assert!(!names(&pr("feature/XCRT-692", "x"), "CRT-692"));
+    }
+
+    /// What the board shows of a repository that can't be read is what it had, and only of that one.
+    #[test]
+    fn the_board_keeps_the_pull_requests_of_a_repository_that_can_not_be_read() {
+        let mut state = State::new("p", "Orders", "web");
+        let mut task = ide_factory::state::TaskRecord::new(1, "Refuse late orders", 0.0);
+        let page = |repo: &str| MirrorPullRequest {
+            url: format!("https://dev.azure.com/acme/shop/_git/{repo}/pullrequest/12"),
+            id: 12,
+            ..pull_request(&pr("feature/CRT-733", "x"))
+        };
+        task.card.mirror = Some(Mirror {
+            kind: MirrorKind::Assigned,
+            key: "CRT-733".into(),
+            status: "Review".into(),
+            category: None,
+            issue_type: None,
+            assignee: None,
+            updated: None,
+            pull_requests: vec![page("orders"), page("payments")],
+            comments: None,
+            gone: false,
+            parent: None,
+        });
+        state.tasks.insert(1, task);
+        let payments = AdoRepoRef { org: "Acme".into(), project: "shop".into(), repo: "payments".into() };
+        assert_eq!(on_the_board(&state, &[payments])["CRT-733"], [page("payments")]);
+    }
+
+    #[cfg(debug_assertions)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn each_repository_keeps_its_own_when_one_can_not_be_read() {
+        use crate::factory::review::stand_in::{Pr, StandIn};
+        let there = StandIn::start("mirror");
+        there.add("orders", Pr::new(12, "feature/CRT-733-a", "c1"));
+        there.add("payments", Pr::new(12, "feature/CRT-733-b", "c2"));
+        let cancel = CancellationToken::new();
+        let read = async |repo: &str| {
+            let of = (repo != "orders").then(|| repo.to_owned());
+            pulls(&there.client(), there.repo(repo), of, &cancel).await
+        };
+        let sources =
+            |p: &Pulls| p.all.as_deref().map(|all| all.iter().map(|pr| pr.source_branch.clone()).collect::<Vec<_>>());
+        let a = Some(vec!["feature/CRT-733-a".to_owned()]);
+        assert_eq!(sources(&read("orders").await), a.clone());
+
+        there.refuse("orders");
+        there.refuse("payments");
+        let all = [read("orders").await, read("payments").await];
+        assert_eq!(sources(&all[0]), a);
+        assert_eq!(sources(&all[1]), None, "it was never read, so nothing is said of it");
+        assert_eq!(Pulls::of_home(&all).map(<[_]>::len), Some(1));
+        assert!(Pulls::of_home(&all[1..]).is_none());
     }
 }
