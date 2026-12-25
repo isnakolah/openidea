@@ -110,6 +110,7 @@ import { invalidateGoModules } from "./goModules";
 import { invalidatePythonPackages } from "./pythonPackages";
 import { RunLead } from "./RunLead";
 import { RunWidget } from "./RunWidget";
+import { takeOverAt } from "./owner";
 import { awayRuns, currentShownRun, followPlaces, followRuns, liveRuns } from "./top";
 import {
   buildsBeforeRuns,
@@ -694,6 +695,12 @@ function placeArg(arg: unknown): string | null | undefined {
   return typeof arg.place === "string" || arg.place === null ? arg.place : undefined;
 }
 
+/** The way to take over what an agent runs at `{ root }`. */
+function takenAt(arg: unknown): (() => void) | null {
+  const root = (arg as { root?: unknown } | null | undefined)?.root;
+  return typeof root === "string" ? takeOverAt(root) : null;
+}
+
 /** "1 running" of a folder, for the menu of places. */
 function runningIn(root: string) {
   const { sessions } = useRun.getState();
@@ -1054,6 +1061,15 @@ export function activate(): () => void {
           if (session) await stopSession(session.id);
           else await call(commands.runStop(arg));
         },
+      },
+      {
+        // `{ root }`: where the run works. The person takes over what an agent runs there.
+        id: "run.takeOverAt",
+        title: "Take Over the Run",
+        category: "Run",
+        hidden: true,
+        enabled: ({ arg }) => !!takenAt(arg),
+        run: ({ arg }) => takenAt(arg)?.(),
       },
       {
         id: "run.rerun",

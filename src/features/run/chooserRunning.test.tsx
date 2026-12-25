@@ -464,6 +464,21 @@ describe("with a factory", () => {
     stopped.mockRestore();
   });
 
+  it("follows the member whose run it is, from the row and from its menu", () => {
+    action("factory.follow.open");
+    render(<ConfigChooserOverlay />);
+    // The other two are the person's own.
+    expect(screen.getAllByRole("button", { name: /^Follow/ })).toHaveLength(1);
+    fireEvent.click(within(runs()[0]!).getByRole("button", { name: "Follow Tester" }));
+    expect(done).toHaveBeenCalledExactlyOnceWith("factory.follow.open", { task: 52 });
+    expect(useRun.getState().chooserOpen).toBe(false);
+    act(() => useRun.setState({ chooserOpen: true }));
+    fireEvent.keyDown(search(), { key: "Home" });
+    fireEvent.keyDown(search(), { key: "ArrowRight" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Follow" }));
+    expect(done).toHaveBeenCalledTimes(2);
+  });
+
   it("offers to take a run over, to go to its task, and all of today's menu", () => {
     action("factory.task.open");
     render(<ConfigChooserOverlay />);
