@@ -520,6 +520,7 @@ mod tests {
             playable: true,
             restores: None,
             needed_by: Vec::new(),
+            repository: None,
         });
         s
     }

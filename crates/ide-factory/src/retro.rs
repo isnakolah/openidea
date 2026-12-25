@@ -64,6 +64,7 @@ fn task_check(check: &StandingCheck) -> TaskCheck {
 pub fn apply(change: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
     match action {
         FactoryAction::AnswerProposal { proposal, approve } => answer(change, &proposal, approve),
+        FactoryAction::ReopenProposal { proposal } => reopen(change, &proposal),
         _ => Err(IdeError::internal("not a retrospective action")),
     }
 }
@@ -114,6 +115,17 @@ fn answer(change: &mut Change<'_>, id: &str, approve: bool) -> IdeResult<()> {
     }
     limits::refresh(change.state, change.now_ms);
     change.made = Some(id.to_owned());
+    Ok(())
+}
+
+/// Takes the answer back, whichever it was: the proposal waits again.
+fn reopen(change: &mut Change<'_>, id: &str) -> IdeResult<()> {
+    // Out of effect first; it also refuses everybody but the person.
+    answer(change, id, false)?;
+    if let Some(p) = find(change.state, id) {
+        p.approved = None;
+        p.effect = None;
+    }
     Ok(())
 }
 
@@ -339,6 +351,14 @@ fn resource_name(what: Resource) -> &'static str {
     }
 }
 
+/// What it is called in a sentence.
+fn spoken(what: Resource) -> &'static str {
+    if what == Resource::Cpu { "processor" } else { resource_name(what) }
+}
+
+/// The processor's name in records of versions before.
+const CPU: &str = "CPU";
+
 fn reason(round: &Round) -> String {
     let said: Vec<&str> = round.asked.iter().map(|a| a.trim()).filter(|a| !a.is_empty()).collect();
     if said.is_empty() { "no reason was recorded".into() } else { short(&said.join("; ")) }
@@ -425,14 +445,14 @@ pub fn make(state: &State, from_ms: f64, now_ms: f64) -> IdeResult<Retro> {
         .collect();
     let mut proposals = proposals(state, &worked, &done, &sent_back, from_ms, now_ms);
     // An answer holds: the same thing is not proposed again.
-    let answered: BTreeSet<&str> = state
+    let answered: BTreeSet<String> = state
         .retros
         .iter()
         .flat_map(|r| &r.proposals)
         .filter(|p| p.approved.is_some())
-        .map(|p| p.title.as_str())
+        .map(|p| p.title.replacen(&format!("Raise {CPU} "), "Raise processor ", 1))
         .collect();
-    proposals.retain(|p| !answered.contains(p.title.as_str()));
+    proposals.retain(|p| !answered.contains(&p.title));
     proposals.truncate(MOST_PROPOSALS);
     for p in &mut proposals {
         p.id = format!("{id}/{}", p.id);
@@ -926,7 +946,8 @@ fn proposals(
 
     let reached = |what: &str| {
         let hit = |r: &&UsageRecord| {
-            r.kind == UsageKind::LimitReached && r.at_ms >= from_ms && r.at_ms <= now_ms && r.text.starts_with(what)
+            let named = r.text.starts_with(what) || what == "Processor" && r.text.starts_with(CPU);
+            r.kind == UsageKind::LimitReached && r.at_ms >= from_ms && r.at_ms <= now_ms && named
         };
         state.usage.record.iter().filter(hit).count()
     };
@@ -934,7 +955,7 @@ fn proposals(
         (Resource::Spend, "Spend", state.limits.spend_usd, 1),
         (Resource::Memory, "Memory", state.limits.memory_gb, 2),
         (Resource::Disk, "Disk", state.limits.disk_gb, 2),
-        (Resource::Cpu, "CPU", state.limits.cpu_cores.map(f64::from), 2),
+        (Resource::Cpu, "Processor", state.limits.cpu_cores.map(f64::from), 2),
     ] {
         let hits = reached(name);
         let Some(limit) = limit.filter(|_| hits >= least) else { continue };
@@ -948,12 +969,7 @@ fn proposals(
             0.0,
             make(
                 Setting::Limit(what, to),
-                format!(
-                    "Raise {} from {} to {}",
-                    if what == Resource::Cpu { "CPU" } else { resource_name(what) },
-                    show(limit),
-                    show(to)
-                ),
+                format!("Raise {} from {} to {}", spoken(what), show(limit), show(to)),
                 format!("The limit was reached {} and new work waited.", times(hits)),
                 Vec::new(),
             ),
@@ -1212,6 +1228,60 @@ mod tests {
         assert_eq!((s.limits.spend_usd, s.ledger.owner.as_ref().unwrap().spend_usd), (Some(90.0), Some(90.0)));
         act(&mut s, &person(), &spend, false).unwrap();
         assert_eq!((s.limits.spend_usd, s.ledger.owner.as_ref().unwrap().spend_usd), (Some(60.0), Some(60.0)));
+    }
+
+    #[test]
+    fn a_declined_proposal_waits_again_only_when_the_person_says_so() {
+        let mut s = sent_back();
+        let r = make(&s, T0 - M, T0 + 100.0 * M).unwrap();
+        let id = r.proposals[0].id.clone();
+        s.retros.push(r);
+        let (team, waiting) = (s.team.clone(), open(&s).count());
+        let reopen = |s: &mut State, actor: &Actor| {
+            let mut c = Change::new(s, actor, T0 + 101.0 * M);
+            apply(&mut c, FactoryAction::ReopenProposal { proposal: id.clone() })
+        };
+
+        act(&mut s, &person(), &id, false).unwrap();
+        assert_eq!(open(&s).count(), waiting - 1);
+        assert_eq!(reopen(&mut s, &lead()).unwrap_err().message, ONLY_THE_PERSON);
+        assert_eq!((s.retros[0].proposals[0].approved, open(&s).count()), (Some(false), waiting - 1));
+        reopen(&mut s, &person()).unwrap();
+        reopen(&mut s, &person()).unwrap();
+        assert_eq!((s.retros[0].proposals[0].approved, open(&s).count()), (None, waiting));
+        assert_eq!(s.team, team);
+
+        // It can be approved now, and that answer goes back whole too.
+        act(&mut s, &person(), &id, true).unwrap();
+        assert_ne!(s.team, team);
+        reopen(&mut s, &person()).unwrap();
+        assert_eq!((&s.team, open(&s).count()), (&team, waiting));
+        assert!(s.ledger.undo.is_empty() && s.retros[0].proposals[0].effect.is_none());
+    }
+
+    #[test]
+    fn the_processor_has_one_name_and_the_old_one_is_still_read() {
+        let mut s = sent_back();
+        s.limits.cpu_cores = Some(4);
+        for (at, text) in [
+            (1.0, "CPU reached its limit: 4 cores of 4 cores. Nothing new starts"),
+            (2.0, "Processor reached its limit: 4 cores of 4 cores. Nothing new starts"),
+        ] {
+            limits::record(&mut s, T0 + at * M, UsageKind::LimitReached, text.into(), None, None);
+        }
+        let titles = |s: &State| -> Vec<String> {
+            let r = make(s, T0 - M, T0 + 100.0 * M).unwrap();
+            r.proposals.into_iter().map(|p| p.title).filter(|t| t.contains("cores")).collect()
+        };
+        assert_eq!(titles(&s), ["Raise processor from 4 cores to 6 cores"]);
+
+        // Answered under the old name, it is not proposed again.
+        let mut old = make(&s, T0 - M, T0 + 100.0 * M).unwrap();
+        old.proposals.retain(|p| p.title.contains("cores"));
+        old.proposals[0].title = "Raise CPU from 4 cores to 6 cores".into();
+        old.proposals[0].approved = Some(false);
+        s.retros.push(old);
+        assert!(titles(&s).is_empty());
     }
 
     #[test]
