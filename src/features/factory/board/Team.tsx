@@ -5,10 +5,14 @@ import { executeAction, useActions } from "@/platform/actions";
 import { t, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, LeadChange, Member, Message } from "@/platform/ipc";
 import { Button, Icon, IconButton, MotionGroup, Popup, showContextMenu, type MenuItem } from "@/ui";
+import { isFollowable } from "../follow/rows";
+import { FollowButton, followItem, type FollowArg } from "../shared/FollowButton";
 import { worded, wordedAll } from "../shared/hostWords";
 import { ToldDecision } from "../shared/DecisionLine";
 import { clock, duration, useNow, when } from "../shared/format";
 import { plainNames, taskName, titleBeside } from "../shared/names";
+import { repositoriesOf } from "../shared/repository";
+import type { InRepository } from "../shared/repositoryTypes";
 import { Avatar, FactoryRow, LinkedText, personLabel, TaskRef, Tag } from "../shared/ui";
 import { act, loadTask, useFactory } from "../store";
 import { writeToLead } from "../place/Conversation";
@@ -215,6 +219,10 @@ const titleOf = ({ cards, setAside }: FactorySnapshot, task: number | null) => {
   return card && titleBeside(card);
 };
 
+/** The repository of its task; nothing in home. */
+const elsewhereOf = ({ repository }: Member & InRepository, factory: FactorySnapshot): string | undefined =>
+  repositoriesOf(factory).find((r) => !r.home && r.id === repository)?.name;
+
 /** What the member says it does, with the tasks by their names. */
 const activityOf = (m: Member) => m.activity && plainNames(worded(m.activity));
 
@@ -225,11 +233,21 @@ function withModel(m: Member, tx: ReturnType<typeof useTx>): string {
   return [quiet(m) ? null : tx("Specialist"), m.model, m.effort].filter(Boolean).join(" · ");
 }
 
+/** What the member can be followed on: the Lead on the whole work, anybody else on their task. */
+function followOf(m: Member, factory: FactorySnapshot): FollowArg | null {
+  if (m.state !== "working" && m.state !== "waiting") return null;
+  if (m.role === "lead") return { lead: true };
+  const card = factory.cards.find((c) => c.id === m.task);
+  return card && isFollowable(factory, card) ? { task: card.id } : null;
+}
+
 function memberMenu(m: Member, tx: ReturnType<typeof useTx>, factory: FactorySnapshot): MenuItem[] {
   const offline = !factory.host.connected;
   const fixed = isFixed(factory);
+  const to = followOf(m, factory);
   return [
     { label: "Open", run: () => useTeamView.setState({ member: m.name }) },
+    ...(to ? [followItem(to)] : []),
     ...(m.task === null
       ? []
       : [
@@ -264,6 +282,7 @@ function Row({ member: m, factory }: { member: Member; factory: FactorySnapshot 
   const tx = useTx();
   const open = useTeamView((s) => s.open === m.name);
   const title = titleOf(factory, m.task);
+  const to = followOf(m, factory);
   const doing =
     m.state === "notAnswering"
       ? tx("not answering")
@@ -296,6 +315,7 @@ function Row({ member: m, factory }: { member: Member; factory: FactorySnapshot 
             {m.task !== null && ` · ${taskName(m.task)} ${title ?? activityOf(m) ?? ""}`}
           </span>
         </button>
+        {to && <FollowButton to={to} called={personLabel(m.name, m)} size="small" />}
         {m.queued > 0 && <Tag tooltip={tx("Requests waiting for this person")}>{String(m.queued)}</Tag>}
         {m.addedByLead && <Tag tone="quiet">{tx("Added by the Lead")}</Tag>}
       </div>
@@ -396,6 +416,7 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
     loadTask(task).catch((e: unknown) => setFailed(plainNames(worded(e instanceof Error ? e.message : String(e)))));
   }, [task, factory.host.connected]);
   const title = titleOf(factory, task);
+  const repository = elsewhereOf(m, factory);
   const label = personLabel(m.name, m);
   const events = detail ? eventsOf(detail.messages, detail.changes) : [];
   // As on the page of everyone: the one that is taken back here stays, struck.
@@ -461,6 +482,12 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
             <div>
               <dt>{tx("Why this one")}</dt>
               <dd>{plainNames(worded(m.modelReason))}</dd>
+            </div>
+          )}
+          {repository && (
+            <div>
+              <dt>{tx("Repository")}</dt>
+              <dd>{repository}</dd>
             </div>
           )}
           {m.branch && (

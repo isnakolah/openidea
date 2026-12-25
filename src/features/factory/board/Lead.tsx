@@ -13,9 +13,11 @@ import { usePlanning } from "../place/planning";
 import { makeTitle, useProjectName } from "../setup/page/names";
 import { PlanLead } from "../setup/plan/PlanLead";
 import { cancelReading } from "../setup/store";
+import { FollowButton } from "../shared/FollowButton";
 import { clock, dollars } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { plainNames } from "../shared/names";
+import { FollowNamed } from "../shared/ui";
 import { Unread } from "../shared/Unread";
 import { useFactory } from "../store";
 import { Inspecting } from "./Inspecting";
@@ -72,11 +74,14 @@ export function LeadHeader() {
   if (!factory || isFixed(factory)) return null;
   const { paused } = factory;
   return (
-    <IconButton
-      icon={paused ? "resume" : "pause"}
-      title={paused ? "Resume the Factory" : "Pause the Factory"}
-      onClick={() => void executeAction(paused ? "factory.resume" : "factory.pause")}
-    />
+    <>
+      {lead(factory)?.state === "working" && <FollowButton to={{ lead: true }} called={tx("Lead")} />}
+      <IconButton
+        icon={paused ? "resume" : "pause"}
+        title={paused ? "Resume the Factory" : "Pause the Factory"}
+        onClick={() => void executeAction(paused ? "factory.resume" : "factory.pause")}
+      />
+    </>
   );
 }
 
@@ -184,13 +189,15 @@ export function LeadPanel() {
   return (
     <div className={styles.lead}>
       <PlanLine factory={factory} />
-      <WorkTalk
-        factory={factory}
-        news={news}
-        after={
-          isNew && <p className={styles.empty}>{tx("Nothing is planned yet. Tell the Lead what you want built.")}</p>
-        }
-      />
+      <FollowNamed value={true}>
+        <WorkTalk
+          factory={factory}
+          news={news}
+          after={
+            isNew && <p className={styles.empty}>{tx("Nothing is planned yet. Tell the Lead what you want built.")}</p>
+          }
+        />
+      </FollowNamed>
     </div>
   );
 }
