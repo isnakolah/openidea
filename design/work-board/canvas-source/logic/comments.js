@@ -51,7 +51,7 @@
   }
   // What the person did to a comment in this session.
   noteNow(n) {
-    const d = (this.state.cm || {})[n.id];
+    const d = (this.state.cmt || {})[n.id];
     if (!d) return n;
     const replies = n.replies.concat((d.replies || []).map((text) => ({ who: 'You', code: 'Y', where: n.src === 'jira' ? 'in Jira' : 'on the pull request', time: 'now', text })));
     const x = Object.assign({}, n, { replies });
@@ -82,7 +82,7 @@
       b.k === 'code' ? { lines: b.lines.map((l) => ({ toks: l.map(([t, c]) => ({ t, c: 'var(--' + (c || 'fg') + ')' })) })) } : {},
       b.k === 'files' ? { files: b.files.map(([name, size]) => ({ name, size, tip: 'Attached in Jira. Opens in a tab', open: () => this.toast(name + ' opens in a tab.') })) } : {}));
   }
-  patchNote(id, patch) { const cm = Object.assign({}, this.state.cm || {}); cm[id] = Object.assign({}, cm[id] || {}, patch); return cm; }
+  patchNote(id, patch) { const cm = Object.assign({}, this.state.cmt || {}); cm[id] = Object.assign({}, cm[id] || {}, patch); return cm; }
   // A pull request thread has its own status in Azure DevOps. It is shown and can be set here.
   THREADS = ['Active', 'Pending', 'Resolved', 'Won\u2019t Fix', 'Closed'];
   CLOSED = ['Resolved', 'Won\u2019t Fix', 'Closed'];
@@ -95,7 +95,7 @@
     return list.map((n) => {
       const st = this.STATES[n.state], open = r.id === n.id, team = open && r.mode === 'team';
       const thread = n.thread || (n.state === 'done' ? 'Resolved' : 'Active'), shut = this.CLOSED.includes(thread);
-      const setThread = n.setThread ? (v, say) => { n.setThread(this.CLOSED.includes(v)); if (say) this.toast(say.replace(' on the pull request', ''), () => n.setThread(!this.CLOSED.includes(v))); } : (v, say) => { const was = ((S.cm || {})[n.id] || {}).status; this.set({ cm: this.patchNote(n.id, { status: v }), menu: null }); if (say) this.toast(say, () => this.set({ cm: this.patchNote(n.id, { status: was }) })); };
+      const setThread = n.setThread ? (v, say) => { n.setThread(this.CLOSED.includes(v)); if (say) this.toast(say.replace(' on the pull request', ''), () => n.setThread(!this.CLOSED.includes(v))); } : (v, say) => { const was = ((S.cmt || {})[n.id] || {}).status; this.set({ cmt: this.patchNote(n.id, { status: v }), menu: null }); if (say) this.toast(say, () => this.set({ cmt: this.patchNote(n.id, { status: was }) })); };
       const draft = (S.cdrafts || {})[n.id] || '';
       const rv = n.src === 'review';
       const where = n.src === 'jira' ? 'in Jira' : rv ? 'to the Reviewer' : 'on the Pull Request';
@@ -105,20 +105,20 @@
       const submit = (e) => {
         if (e && e.preventDefault) e.preventDefault();
         const text = draft.trim();
-        if (team) { this.set(Object.assign({ cm: this.patchNote(n.id, { sent: true, note: text, pending: { by: 'team', text: this.LEAD_DRAFTS[n.id] || 'Thanks. We are looking at it and will answer here.' } }) }, clear)); return; }
+        if (team) { this.set(Object.assign({ cmt: this.patchNote(n.id, { sent: true, note: text, pending: { by: 'team', text: this.LEAD_DRAFTS[n.id] || 'Thanks. We are looking at it and will answer here.' } }) }, clear)); return; }
         if (!text) return;
-        this.set(Object.assign({ cm: this.patchNote(n.id, { pending: { by: 'you', text } }) }, clear));
+        this.set(Object.assign({ cmt: this.patchNote(n.id, { pending: { by: 'you', text } }) }, clear));
       };
       const p = n.pending || null;
       const post = () => {
-        const prev = ((S.cm || {})[n.id] || {}).replies || [];
-        this.set({ cm: this.patchNote(n.id, { replies: prev.concat([p.text]), pending: null }) });
-        this.toast('Posted ' + (n.src === 'jira' ? 'in Jira' : 'on the pull request') + ' as you.', () => this.set({ cm: this.patchNote(n.id, { replies: prev, pending: p }) }));
+        const prev = ((S.cmt || {})[n.id] || {}).replies || [];
+        this.set({ cmt: this.patchNote(n.id, { replies: prev.concat([p.text]), pending: null }) });
+        this.toast('Posted ' + (n.src === 'jira' ? 'in Jira' : 'on the pull request') + ' as you.', () => this.set({ cmt: this.patchNote(n.id, { replies: prev, pending: p }) }));
       };
       const pend = p ? {
         face: this.who(p.by === 'team' ? 'L' : 'Y'), title: p.by === 'team' ? 'Drafted by the Lead' : 'Your reply', sub: 'not posted yet', text: p.text,
         check: p.by === 'team' ? 'The ' + (n.sendTo && n.sendTo !== 'Lead' ? n.sendTo : 'Builder') + ' has the work. This goes to ' + place + ' as you.' : (this.LEAD_CHECKS[n.id] || 'The Lead checked it against the work: nothing in it is wrong.').replace(/^!/, ''), isWarn: p.by !== 'team' && (this.LEAD_CHECKS[n.id] || '')[0] === '!', isFine: !(p.by !== 'team' && (this.LEAD_CHECKS[n.id] || '')[0] === '!'),
-        postLabel: 'Post ' + where, post, postResolve: () => { const prev = ((S.cm || {})[n.id] || {}).replies || []; this.set({ cm: this.patchNote(n.id, { replies: prev.concat([p.text]), pending: null, status: 'Resolved' }) }); this.toast('Posted on the pull request as you, and the thread is resolved.', () => this.set({ cm: this.patchNote(n.id, { replies: prev, pending: p, status: null }) })); }, change: () => this.set({ cm: this.patchNote(n.id, { pending: null }), reply: { id: n.id, mode: 'src' }, cdrafts: Object.assign({}, S.cdrafts || {}, { [n.id]: p.text }) }), drop: () => this.set({ cm: this.patchNote(n.id, { pending: null, sent: false }) }),
+        postLabel: 'Post ' + where, post, postResolve: () => { const prev = ((S.cmt || {})[n.id] || {}).replies || []; this.set({ cmt: this.patchNote(n.id, { replies: prev.concat([p.text]), pending: null, status: 'Resolved' }) }); this.toast('Posted on the pull request as you, and the thread is resolved.', () => this.set({ cmt: this.patchNote(n.id, { replies: prev, pending: p, status: null }) })); }, change: () => this.set({ cmt: this.patchNote(n.id, { pending: null }), reply: { id: n.id, mode: 'src' }, cdrafts: Object.assign({}, S.cdrafts || {}, { [n.id]: p.text }) }), drop: () => this.set({ cmt: this.patchNote(n.id, { pending: null, sent: false }) }),
       } : { face: this.who('L') };
       const closed = n.state === 'done' || n.state === 'closed';
       const link = n.src === 'jira' ? 'Open in Jira' : 'Open in Azure DevOps';
@@ -130,7 +130,7 @@
         hasAt: !!n.at, at: n.at || '', openAt: () => (taskId === 52 ? this.openChanges(n.at.indexOf('Should') > 0 ? 1 : 0) : this.toast(n.at + ' opens in Changes.')),
         hasTag: !!n.tag, tag: n.tag || '', tagC: n.tagC || 'var(--muted)', atType: this.fileKind(n.at), lead: this.who('L'),
         thread, threadC: shut ? 'var(--ok)' : 'var(--muted)', threadTip: rv ? 'The note is ' + thread.toLowerCase() : 'The thread\u2019s status on the pull request: ' + thread,
-        canResolve: n.src !== 'jira' && !shut && !open && !p, canReopen: n.src !== 'jira' && shut && !open && (rv || !!((S.cm || {})[n.id] || {}).status),
+        canResolve: n.src !== 'jira' && !shut && !open && !p, canReopen: n.src !== 'jira' && shut && !open && (rv || !!((S.cmt || {})[n.id] || {}).status),
         resolve: () => setThread('Resolved', 'Resolved on the pull request.'), reopen: () => setThread('Active', 'Reopened on the pull request.'),
         askLead: () => this.askLeadAbout(n.who + (n.src === 'jira' ? ' in ' + n.ref : ' on pull request ' + n.ref) + ': ' + n.text),
         more: (e) => this.openMenu(e, 'More for this comment', rv ? [this.item('Open the Line in Changes', () => this.openChanges(0)), this.item('Copy Link', () => this.toast('The link to the note is copied.'))] : (n.src === 'pr' ? [{ head: true, label: 'Thread status' }].concat(this.THREADS.map((v) => this.item(v, () => setThread(v, v === thread ? '' : 'The thread is ' + v + ' on the pull request.'), { checked: v === thread })), [this.SEP, this.item('Like', () => this.toast('Liked on the pull request.'))]) : []).concat(n.own ? [this.item('Edit', () => this.toast('Your comment opens for editing. The change is posted when you save.')), this.item('Delete', () => this.toast('Deleted ' + (n.src === 'jira' ? 'in Jira.' : 'on the pull request.'), () => {}))] : [], [this.item('Copy Link', () => this.toast('The link to the comment is copied.')), this.item(link, () => this.toast((n.src === 'jira' ? n.ref : 'Pull request ' + n.ref) + ' opens in your browser, at this comment.'))])),

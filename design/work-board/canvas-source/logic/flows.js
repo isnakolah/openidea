@@ -31,7 +31,7 @@
     const trace = [T('Sign-in check', 0, Math.round(ms * 0.14), 'var(--t-sign)'), T('OrdersController.Post', Math.round(ms * 0.14), ms, 'var(--t-code)'), T('OrderService.Place', Math.round(ms * 0.2), Math.round(ms * 0.9), 'var(--t-code)'), T('select shops', Math.round(ms * 0.25), Math.round(ms * 0.52), 'var(--t-sql)')].concat(created ? [T('insert orders', Math.round(ms * 0.56), Math.round(ms * 0.86), 'var(--t-sql)')] : []);
     const log = s.m === 'POST' && s.path === '/orders' ? [{ t: (s.clock || '12:30') + ':00.012', lvl: 'INFO', c: 'var(--info)', text: 'Placing an order for shop 7 (Trattoria Nove, closes 22:00)' }, refused ? { t: s.clock + ':00.019', lvl: 'INFO', c: 'var(--info)', text: 'Refused: Shop is closed' } : { t: (s.clock || '12:30') + ':00.051', lvl: s.bad ? 'WARN' : 'INFO', c: s.bad ? 'var(--warn)' : 'var(--info)', text: 'Order 4183 placed' + (s.bad ? ' at closing time' : '') }] : [{ t: '12:30:00.004', lvl: 'INFO', c: 'var(--info)', text: s.m + ' ' + s.path + ' answered ' + s.code }];
     const menu = (label, list, note) => (e) => this.openMenu(e, label, list.map((l, n) => this.item(l, n ? () => this.toast(note) : null, { checked: n === 0 })));
-    return { fl: {
+    return { flw: {
       name: 'Place an order', env: 'test', pickFlow: menu('Flow', ['Place an order', 'Book a table', 'Sign in'], 'This task only touches Place an order.'), pickEnv: menu('Environment', ['test', 'local', 'staging'], 'The team runs flows on test.'),
       run: () => this.toast('The Tester runs the flow again in the task\u2019s worktree.'),
       sum: failing ? 'Failed at step 4' : '6 passed, ' + total + ' ms', sumC: failing ? 'var(--bad)' : 'var(--sec)', by: 'Tester, ' + (pos === 2 ? '14:36' : pos === 4 ? '15:21' : '14:51'),

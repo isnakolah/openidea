@@ -1,6 +1,10 @@
-// Theme values are copied from src/styles/tokens.css (Islands Dark is :root, Islands Light is [data-theme="light"]).
+import { motionCss } from './motion.mjs';
+import { followCss } from './follow.mjs';
+// Theme values are copied from src/styles/tokens.css (Islands Dark is :root, Islands Light is [data-theme="light"]),
+// except `line`: the owner asked for borders between cards and rows to show more, so it takes the next step up
+// (dark: --border-popup #33353b in place of --border #26282c; light: #dddfe4 in place of #e9eaee).
 const dark = {
-  frame:'#26282c', island:'#191a1c', elev:'#212326', popup:'#26282c', hover:'#2e2f30', line:'#26282c', edge:'#40434a', 'edge-pop':'#33353b',
+  frame:'#26282c', island:'#191a1c', elev:'#212326', popup:'#26282c', hover:'#2e2f30', line:'#33353b', edge:'#40434a', 'edge-pop':'#33353b',
   fg:'#d1d3d9', strong:'#dfe1e5', sec:'#9fa2a8', muted:'#8c8f95', faint:'#5f6269',
   accent:'#3871e1', 'on-accent':'#ffffff', link:'#71a1fe', 'accent-soft':'#3871e129',
   ok:'#6db083', bad:'#f57e84', warn:'#d59637', info:'#548af7',
@@ -14,10 +18,10 @@ const dark = {
   't-code':'#3871e1', 't-sql':'#2aa395', 't-sign':'#6f737a',
   btn:'transparent', field:'#191a1c', tip:'#33353b', 'tip-fg':'#d1d3d9', 'tip-edge':'#33353b',
   'sh-pop':'0 6px 20px rgba(0,0,0,.45)', 'sh-tip':'0 4px 12px rgba(0,0,0,.4)', sb:'#ffffff33', 'cm-style':'normal',
-  'stripe-hover':'#ffffff17', 'bar-group':'#ffffff0f',
+  'stripe-hover':'#ffffff17', 'bar-group':'#ffffff0f', 'code-bg':'#ffffff12',
 };
 const light = {
-  frame:'#e9eaee', island:'#ffffff', elev:'#f7f8f9', popup:'#ffffff', hover:'#ededed', line:'#e9eaee', edge:'#d1d3d9', 'edge-pop':'#d1d3d9',
+  frame:'#e9eaee', island:'#ffffff', elev:'#f7f8f9', popup:'#ffffff', hover:'#ededed', line:'#dddfe4', edge:'#d1d3d9', 'edge-pop':'#d1d3d9',
   fg:'#000000', strong:'#000000', sec:'#5f6269', muted:'#6c707e', faint:'#9fa2a8',
   accent:'#3871e1', 'on-accent':'#ffffff', link:'#2f5eb9', 'accent-soft':'#3871e129',
   ok:'#338555', bad:'#c54e58', warn:'#a56906', info:'#3871e1',
@@ -31,7 +35,7 @@ const light = {
   't-code':'#3871e1', 't-sql':'#1f9483', 't-sign':'#a8adbd',
   btn:'#ffffff', field:'#ffffff', tip:'#ffffff', 'tip-fg':'#000000', 'tip-edge':'#d1d3d9',
   'sh-pop':'0 6px 20px rgba(0,0,0,.12)', 'sh-tip':'0 4px 12px rgba(0,0,0,.12)', sb:'#00000033', 'cm-style':'italic',
-  'stripe-hover':'#00000012', 'bar-group':'#ffffff80',
+  'stripe-hover':'#00000012', 'bar-group':'#ffffff80', 'code-bg':'#0000000d',
 };
 const vars = (o) => Object.entries(o).map(([k, v]) => `--${k}:${v}`).join(';');
 export const css = `
@@ -46,6 +50,7 @@ a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .btn:hover{background:var(--tb-hover)!important}
 .pri:hover{filter:brightness(1.08)}
+.drop:hover{border-color:var(--muted)!important}
 .ib:hover,.gh:hover{background:var(--tb-hover)!important;color:var(--strong)!important}
 .ib:active,.gh:active{background:var(--tb-press)!important}
 .scol>*{flex-shrink:0}
@@ -66,5 +71,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 @keyframes pulse{50%{opacity:.35}}
 .live{animation:pulse 1.6s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.shim,.live{animation:none}}
+@keyframes newsIn{from{opacity:0;clip-path:inset(0 100% 0 0 round 6px)}to{opacity:1;clip-path:inset(0 0 0 0 round 6px)}}
+@keyframes crumbsIn{from{opacity:0}}
+.news{animation:newsIn 220ms cubic-bezier(.2,0,0,1)}.crumbs{animation:crumbsIn 140ms cubic-bezier(.2,0,0,1)}
+@media (prefers-reduced-motion:reduce){.news,.crumbs{animation:none}}
+.msg .acts{opacity:0}.msg:hover .acts,.msg:focus-within .acts{opacity:1}
+.grip:hover,.grip:focus-visible{background:var(--accent);outline:none}
+.tbl th:hover .grip{background:var(--edge)}.tbl th:hover .grip:hover{background:var(--accent)}
+.trow:hover td{background:var(--elev)!important}
 @media (max-width:860px){.side{display:none!important}}
-`;
+/* The task page in a narrow tab: the header gives up the worktree chip and then its last tools (they stay in the More menu), and Details becomes a panel that the header button opens over the page. */
+.thead{container:thead/inline-size}.issue{container:issue/inline-size}
+@container thead (max-width:760px){.th-tree{display:none!important}}
+@container thead (max-width:640px){.th-side{display:flex!important}.th-vs>:nth-child(n+4){display:none!important}}
+@container thead (max-width:540px){.th-vs>:nth-child(n+3){display:none!important}}
+@container thead (max-width:440px){.th-vs{display:none!important}}
+@container issue (max-width:640px){.props{display:none!important}.props.props-open{display:flex!important;position:absolute;top:0;right:0;bottom:0;z-index:6;width:min(300px,100%)!important;box-sizing:border-box;background:var(--island);box-shadow:-12px 0 28px #0000003d}.issue-pad{padding:12px 14px 20px!important}.src-l{display:none}}
+/* The row of the Work tab's views: the board's counters shorten to their numbers, then the time of the last read goes. */
+.vbar{container:vbar/inline-size}
+@container vbar (max-width:760px){.vb-s{display:none}}
+@container vbar (max-width:660px){.vb-l{display:none}.vb-n{display:inline!important}}
+${motionCss}${followCss}`;

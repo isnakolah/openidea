@@ -50,7 +50,7 @@
           V('IsAway', '{bool}', 'false', { pad: '28px', valC: 'var(--kw)' }),
           V('now', '{TimeOnly}', '22:00:00', { valC: 'var(--nu)' }),
         ],
-        out: [{ t: 'Connected to the test server of #52 (port 5080).', c: 'var(--muted)' }, { t: 'info: POST /orders, X-Test-Clock 22:00', c: 'var(--fg)' }, { t: 'info: Placing an order for shop 7 (Trattoria Nove, closes 22:00)', c: 'var(--fg)' }, { t: 'Breakpoint reached: OrderService.cs, line 58', c: 'var(--info)' }],
+        out: [{ t: 'Connected to the test server of CRT-733 (port 5080).', c: 'var(--muted)' }, { t: 'info: POST /orders, X-Test-Clock 22:00', c: 'var(--fg)' }, { t: 'info: Placing an order for shop 7 (Trattoria Nove, closes 22:00)', c: 'var(--fg)' }, { t: 'Breakpoint reached: OrderService.cs, line 58', c: 'var(--info)' }],
       },
       db: {
         run: () => this.toast('3 rows retrieved in 12 ms.'), tx: (e) => this.openMenu(e, 'Transaction mode', [this.item('Auto', null, { checked: true }), this.item('Manual', null)]),

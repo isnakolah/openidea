@@ -51,8 +51,8 @@
       if (m.index > last) plain(text.slice(last, m.index));
       const t = m[0];
       if (t[0] === '@') plain(t, { c: 'var(--link)', w: 600 });
-      else if (t[0] === '#') { const id = +t.slice(1); out.push({ isLink: true, isText: false, t, w: 'inherit', go: () => this.openTask(id) }); }
-      else if (t[0] === 'C') out.push({ isLink: true, isText: false, t, w: 'inherit', go: () => this.openTicket(t) });
+      else if (t[0] === '#') { const id = +t.slice(1); out.push({ isLink: true, isText: false, t: this.TASKS[id] ? this.ref(id) : t, w: 'inherit', go: () => this.openTask(id) }); }
+      else if (t[0] === 'C') { const on = (this.TICKETS[t] || {}).task; out.push({ isLink: true, isText: false, t, w: 'inherit', go: () => (on && this.TASKS[on] && this.TASKS[on].ticket === t ? this.openTask(on) : this.openTicket(t)) }); }
       else plain(t.slice(1, -1), { f: "'JetBrains Mono', ui-monospace, Menlo, monospace", s: '12px' });
       last = m.index + t.length;
     }
@@ -129,11 +129,21 @@
   closeTask = () => this.set({ at: 'work', bottom: null });
   closeTool = () => this.set({ at: 'task', bottom: null });
   noop = () => {};
-  toast(text, undo) { this.set({ toast: { text, undo: undo || null } }); }
+  // A notice in the status bar. What finished or is only said leaves by itself; a warning or an error stays until handled.
+  toast(text, undo, o) {
+    o = o || {};
+    const id = (this.noticeNo = (this.noticeNo || 0) + 1);
+    this.set({ toast: Object.assign({ text, undo: undo || null, id }, o) });
+    clearTimeout(this.noticeTimer);
+    if (o.tone !== 'warn' && o.tone !== 'bad') this.noticeTimer = setTimeout(() => { const t = this.state.toast; if (t && t.id === id) this.set({ toast: null }); }, undo ? 12000 : 8000);
+  }
 
   onKey = (e) => {
     const S = this.state;
     if (e.key === 'Escape') {
+      if (S.tbl) return this.set({ tbl: null });
+      if (S.oAttach) return this.set({ oAttach: null });
+      if (S.oAsk) return this.set({ oAsk: false, oAskDraft: '' });
       if (S.menu || S.mention || S.filesOpen || S.limitsOpen || S.askPop) return this.set({ menu: null, mention: false, filesOpen: false, limitsOpen: false, askPop: null });
       if (S.searchOpen) return this.set({ searchOpen: false, q: '' });
       if (S.at !== 'work') return this.set({ at: S.at === 'file' || S.at === 'console' ? 'task' : 'work', bottom: null });
@@ -182,7 +192,9 @@
     const h = items.reduce((n, i) => n + (i.sep ? 9 : i.head ? 22 : 26), 10);
     const x = Math.max(8, Math.min(r.left, window.innerWidth - 250));
     const y = r.bottom + 4 + h > window.innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4;
-    this.set({ menu: { label, x: x + 'px', y: y + 'px', items }, mention: false });
+    this.set({ menu: { at: y < r.top ? 'bottom' : 'top', label, x: x + 'px', y: y + 'px', items }, mention: false });
+    // A menu with long rows is wider than the guess above: once it is drawn, pull it back inside the window.
+    setTimeout(() => { const m = document.querySelector('[role="menu"]'), cur = this.state.menu; if (!m || !cur || cur.items !== items) return; const w = m.offsetWidth, nx = Math.max(8, Math.min(x, window.innerWidth - w - 8)); if (nx !== x) this.set({ menu: Object.assign({}, cur, { x: nx + 'px' }) }); }, 0);
   }
   item(label, run, o) { o = o || {}; return { item: true, label, key: o.key || '', c: o.danger ? 'var(--bad)' : 'var(--fg)', checked: !!o.checked, run: () => { this.set({ menu: null }); if (run) run(); } }; }
   SEP = { sep: true };
@@ -192,7 +204,22 @@
   }
   vToast() {
     const t = this.state.toast;
-    return t ? { on: true, text: t.text, hasUndo: !!t.undo, undo: () => { t.undo(); this.set({ toast: null }); }, close: () => this.set({ toast: null }) } : { on: false };
+    return this.vNotice(t, t && t.undo ? () => { if (typeof t.undo === 'function') t.undo(); this.set({ toast: null }); } : null);
+  }
+  vNotice(t, undo) {
+    if (!t) return { on: false, off: true };
+    const tone = t.tone || (undo ? 'ok' : 'info'), close = () => this.set({ toast: null });
+    const of = t.of || 0, n = t.n || 1;
+    return {
+      on: true, off: false, text: t.text, tip: (t.head ? t.head + ': ' : '') + t.text, hasHead: !!t.head, head: t.head || '', textC: t.head ? 'var(--sec)' : 'var(--fg)',
+      isOk: tone === 'ok', isInfo: tone === 'info', isWarn: tone === 'warn', isBad: tone === 'bad', c: { ok: 'var(--ok)', info: 'var(--info)', warn: 'var(--warn)', bad: 'var(--bad)' }[tone],
+      hasPlace: !!t.place, place: t.place || '', openPlace: () => { close(); this.toast(t.place + ' opens in the editor at that line.'); },
+      hasUndo: !!undo, undo: undo || this.noop,
+      hasAct: !!t.act, act: t.act || '', actGo: () => { close(); if (t.go === 'limits') this.toSection('limits'); else if (t.go === 'fix') this.toast('Handed to the conversation you are in. The notice shows it working, then Fixed.'); },
+      hasMore: of > 1, more: n + ' of ' + of, moreTip: 'Show the next one. All of them are in Notifications',
+      next: () => this.set({ toast: Object.assign({}, t, (t.others || [])[0] || {}, { n: n % of + 1, of, others: (t.others || []).slice(1).concat([{ text: t.text, head: t.head, tone: t.tone, place: t.place, act: t.act, go: t.go }]) }) }),
+      close,
+    };
   }
 
   /* ---------- the line under the tab row ---------- */
@@ -215,10 +242,10 @@
     const off = { bg: 'transparent', edge: 'transparent', fg: 'var(--sec)', cur: 'false' };
     const inTask = S.at === 'task' || S.at === 'ticket' || S.at === 'review' || S.at === 'console';
     const hasTask = inTask || S.at === 'file' && S.bottom === 'debug';
-    const name = S.at === 'review' ? 'PR ' + this.REVIEW.pr + ' ' + this.REVIEW.title : S.at === 'ticket' ? S.ticket + ' ' + this.TICKETS[S.ticket].title : '#' + S.task + ' ' + this.task(S.task).title;
+    const name = S.at === 'review' ? 'PR ' + this.REVIEW.pr + ' ' + this.REVIEW.title : S.at === 'ticket' ? S.ticket + ' ' + this.TICKETS[S.ticket].title : this.ref(S.task) + ' ' + this.task(S.task).title;
     const FILES = this.FILES;
     return {
-      work: S.at === 'work' ? on : off,
+      hasWork: true, work: S.at === 'work' ? on : off,
       hasTask, taskName: name, task: S.at === 'task' || S.at === 'ticket' || S.at === 'review' ? on : off,
       hasTool: S.at === 'console', toolName: 'console [orders-test]', tool: on,
       files: FILES.map((f, i) => {

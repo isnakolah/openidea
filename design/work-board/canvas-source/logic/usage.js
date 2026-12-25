@@ -83,7 +83,7 @@
       open: !!S.limitsOpen, toggle: () => this.set({ limitsOpen: !S.limitsOpen, menu: null }), close: () => this.set({ limitsOpen: false }), expanded: S.limitsOpen ? 'true' : 'false',
       ring: full ? '100%' : '73%', ringC: full ? 'var(--warn)' : 'var(--info)', ringTip: full ? 'Limits: memory is at its limit, 2 starts wait' : 'Limits: memory is the fullest, at 73%',
       scope: 'enforced in every worktree', scopeTip: 'For the whole workspace, read at 20:57',
-      hasWait: full, wait: 'Memory is at its limit. 2 starts wait and go on by themselves: #53 Staff view of the day, and the tests of #45.',
+      hasWait: full, wait: 'Memory is at its limit. 2 starts wait and go on by themselves: #53 Staff view of the day, and the tests of CRT-741.',
       // Everything the project needs is counted, the IDE and its own helpers included, so the bars are the real load.
       trees: [['', 'OpenIDEA', 'editor, servers, index', '0.3', '0.7 GB', '0.5 GB'], ['B', 'CRT-733', 'building', full ? '1.4' : '0.8', full ? '1.6 GB' : '1.1 GB', '1.2 GB'], ['B', 'task-49', 'tests', full ? '1.2' : '0.5', full ? '1.1 GB' : '0.7 GB', '0.9 GB'], ['R', 'pr-8790', 'review', '0.2', full ? '0.3 GB' : '0.4 GB', '0.6 GB'], ['Y', 'main', 'you', '0', full ? '0.3 GB' : '0 GB', '0.6 GB']]
         .map(([c, name, what, cpu, mem, disk]) => ({ who: this.who(c || 'L'), isIde: !c, isTree: !!c, font: c ? '\'JetBrains Mono\', ui-monospace, Menlo, monospace' : 'inherit', name, what, cpu, mem, disk })),

@@ -7,7 +7,7 @@
 
   TASKS = {
     53: { title: 'Staff view of the day', stage: 0, line: 'Starts when a Builder is free', size: 'Medium', tag: 'Next', when: '', checks: ['Staff see today\u2019s bookings by hour', 'A table that is late is marked', 'It reads well on a tablet'], goal: 'Staff open one page in the morning and see who comes when.' },
-    47: { title: 'Email confirmation', stage: 0, line: 'After #52', size: 'Small', ticket: 'CRT-719', when: '', checks: ['A guest gets one email per order', 'The email names the shop and the time', 'A refused order sends none'], goal: 'A guest who orders gets an email that says what was ordered and when it is ready.' },
+    47: { title: 'Email confirmation', stage: 0, line: 'After CRT-733', size: 'Small', ticket: 'CRT-719', when: '', checks: ['A guest gets one email per order', 'The email names the shop and the time', 'A refused order sends none'], goal: 'A guest who orders gets an email that says what was ordered and when it is ready.' },
     50: { title: 'Card deposits', stage: 1, people: ['B'], passed: 2, failed: 0, when: '2 min', size: 'Medium',
       ask: { kind: 'permission', q: 'Allow a change to a payment rule?', why: 'A deposit is held when the table is booked, not when the guest arrives. Payment rules are yours to decide.', answers: ['Review'], full: ['Allow for #50 Only', 'Decline'] },
       line: 'Waits for you before it touches payments', checks: ['A deposit is held when the table is booked', 'It is released if the shop cancels', 'A declined card keeps the table for 10 minutes', 'The receipt shows the deposit'], goal: 'Shops can ask for a deposit so that no-shows cost less.' },
@@ -66,16 +66,20 @@
   hero() {
     const S = this.state, pos = S.pos, ans = this.heroAnswer();
     const back = pos === 3 && ans === 'Add It';
-    const base = { stage: back ? 1 : pos, people: [], passed: 0, failed: 0, total: 3, pr: null };
+    const base = { stage: back ? [1, 1, 2, 3, 3, 3][S.moStep || 0] : pos, people: [], passed: 0, failed: 0, total: 3, pr: null };
     if (pos === 0) return Object.assign(base, { line: 'Starts when a Builder is free', when: '3 min' });
     if (pos === 1) return Object.assign(base, { line: 'Writing the check in OrderService', people: ['B'], when: '12 min' });
     if (pos === 2) return Object.assign(base, { line: '1 check failed, sent back to the Builder', lineC: 'var(--bad)', people: ['B'], passed: 1, failed: 1, when: '4 min', tag: 'Sent back 1\u00d7' });
     if (pos === 3 && !ans) return Object.assign(base, { people: ['R'], passed: 3, pr: '8768', when: '4 min', line: 'In review, one note is open',
       ask: { q: 'Add opensAt to the refusal?', why: 'Ida Holm asked in Jira for the next opening time. That adds a field to the response of POST /orders, and changes to the API are yours to decide.', answers: ['Add It', 'Keep As Is'], full: ['Add It', 'Keep As Is'] } });
+    if (back && S.moStep === 2) return Object.assign(base, { line: 'Testing the new field', people: ['T'], passed: 3, total: 4, pr: '8768', when: 'now' });
+    if (back && S.moStep > 2) return Object.assign(base, { line: 'In review, 2 approvals', people: ['R'], passed: 4, total: 4, pr: '8768', prState: 'approved', when: 'now' });
     if (back) return Object.assign(base, { line: 'Adding opensAt to the refusal', people: ['B'], passed: 3, total: 4, pr: '8768', when: 'now', tag: 'From review' });
     if (pos === 3) return Object.assign(base, { line: 'In review, 1 approval', people: ['R'], passed: 3, pr: '8768', prState: 'approved', when: '6 min' });
     return Object.assign(base, { line: 'Version 8', passed: 4, total: 4, pr: '8768', when: '15:30' });
   }
+  // A task that is a Jira issue is called by its key, everywhere; the team's own number names the rest.
+  ref(id) { const t = this.TASKS[id]; return t && t.ticket && !(t.hero && this.state.unlinked) ? t.ticket : '#' + id; }
   task(id) {
     const t = this.TASKS[id];
     if (t.hero) return Object.assign({}, t, this.hero(), { ticket: this.state.unlinked ? null : t.ticket });
@@ -95,6 +99,6 @@
     const st = pos < 2 ? ['none', 'none', 'none'] : pos === 2 ? ['ok', 'bad', 'none'] : ['ok', 'ok', 'ok'];
     const proof = ['Flow, step 3', 'Flow, step 4', 'Flow, step 2'];
     const out = this.HERO_CHECKS.slice(0, 3).map((text, i) => ({ text, state: st[i], proof: st[i] === 'none' ? 'Not run' : proof[i], go: () => this.openFlow(i === 2 ? 1 : i + 2) }));
-    if (four) out.push({ text: this.HERO_CHECKS[3], state: pos === 4 ? 'ok' : 'none', proof: pos === 4 ? 'Flow, step 4' : 'Not run', go: () => this.openFlow(3) });
+    if (four) out.push({ text: this.HERO_CHECKS[3], state: pos === 4 || S.moStep > 2 ? 'ok' : 'none', proof: pos === 4 || S.moStep > 2 ? 'Flow, step 4' : 'Not run', go: () => this.openFlow(3) });
     return out;
   }

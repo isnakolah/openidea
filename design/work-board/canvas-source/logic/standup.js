@@ -33,7 +33,7 @@
     ],
     next: [
       { id: 53, title: 'Staff see the orders and bookings of the day on one page', where: 'Waits for a free Builder', what: '', meta: [] },
-      { id: 47, title: 'Guests get an email when their order is confirmed', where: 'After #52', what: '', meta: [] },
+      { id: 47, title: 'Guests get an email when their order is confirmed', where: 'After CRT-733', what: '', meta: [] },
     ],
   };
   vStandup() {
@@ -42,7 +42,7 @@
     const about = (name) => () => { this.set({ sdScope: scope === name ? 'Whole standup' : name }); setTimeout(() => { const box = document.querySelector('input[aria-label^="Ask about the standup"]'); if (box) box.focus({ preventScroll: true }); }, 30); };
     const ICON = { pr: ['isPr', 'var(--pr)'], check: ['isCheck', 'var(--ok)'], fail: ['isFail', 'var(--bad)'], diff: ['isDiff', 'var(--muted)'], tree: ['isTree', 'var(--muted)'] };
     const item = (x, i) => { const t = this.task(x.id), ask = this.needsYou(x.id) ? t.ask : null, note = x.note && notes[x.id];
-      return { g: this.glyph(t.stage, !!ask, !!t.failed), id: '#' + x.id, hasTicket: !!t.ticket, ticket: t.ticket || '', openTicket: () => this.openTicket(t.ticket), title: x.title, open: () => this.openTask(x.id),
+      return { g: this.glyph(t.stage, !!ask, !!t.failed), id: this.ref(x.id), hasTicket: false, ticket: t.ticket || '', openTicket: () => this.openTicket(t.ticket), title: x.title, open: () => this.openTask(x.id),
         hasBadge: !!ask, askKind: ask ? 'Needs your ' + (ask.kind || 'decision') : '', askQ: ask ? ask.q : '', askOpen: (e) => this.openAsk(e, x.id),
         hasWhere: !ask && !!x.where, where: x.where || '', whereC: x.c ? 'var(--' + x.c + ')' : 'var(--sec)',
         hasWhat: !short && !!x.what, what: x.what || '', hasMeta: !short && x.meta.length > 0,
@@ -66,7 +66,7 @@
       sections: [sec('Done', U.done, 'ok'), sec('Moving', U.moving, 'info'), sec('Held up', U.held, 'warn'), sec('Next', U.next, 'muted')],
       hasTries: !draft, tries,
       draft, type: (e) => this.set({ sdDraft: e.target.value }), placeholder: scope === 'Whole standup' ? 'Ask about the standup, or say what to change' : /^#/.test(scope) ? 'Ask about it, or say what to change' : 'Ask about ' + scope + ', or say what to change',
-      hasCtx: /^#/.test(scope), ctx: /^#/.test(scope) ? scope + ' ' + (this.task(Number(scope.slice(1))) || {}).title : '', dropCtx: () => this.set({ sdScope: 'Whole standup' }),
+      hasCtx: /^#/.test(scope), ctx: /^#/.test(scope) ? this.ref(Number(scope.slice(1))) + ' ' + (this.task(Number(scope.slice(1))) || {}).title : '', dropCtx: () => this.set({ sdScope: 'Whole standup' }),
       scope, scopeMenu: (e) => this.openMenu(e, 'What the question is about', ['Whole standup', 'Done', 'Moving', 'Held up', 'Next'].concat(/^#/.test(scope) ? [scope] : []).map((n) => this.item(n, () => this.set({ sdScope: n }), { checked: n === scope }))),
       send: (e) => { if (e && e.preventDefault) e.preventDefault(); if (!draft.trim()) return; this.set({ sdDraft: '' }); this.toast('The Lead is updating ' + (scope === 'Whole standup' ? 'the standup' : scope) + ' from the record.'); },
       sendBg: draft.trim() ? 'var(--accent)' : 'var(--track)', sendFg: draft.trim() ? 'var(--on-accent)' : 'var(--muted)',

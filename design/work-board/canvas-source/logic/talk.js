@@ -3,20 +3,22 @@
   mSay(code, time, text, x) {
     x = x || {};
     const id = code + time, open = !!this.state.folds[id];
-    return Object.assign({
+    return Object.assign({ mi: 'say',
       isSay: true, w: x.waiting ? 'true' : 'false', who: this.who(code), time, parts: this.rich(text), side: false, sideText: '',
       hasFold: !!x.fold, foldOpen: open, foldRot: open ? '90deg' : '0deg', toggleFold: () => this.set({ folds: Object.assign({}, this.state.folds, { [id]: !open }) }), trail: x.trail || [],
       hasDiff: !!x.diff, hasRun: !!x.run, hasRef: !!x.ref, hasDelivery: !!x.delivery, mentionsYou: text.indexOf('@You') >= 0,
       hasActs: !!(x.acts && x.acts.length), edge: x.waiting ? 'var(--warn-edge)' : x.soft ? 'color-mix(in srgb, var(--info) 34%, var(--line))' : 'transparent', pad: x.waiting || x.soft ? '8px 10px' : '0', bg: x.waiting || x.soft ? 'var(--elev)' : 'transparent',
     }, x, { acts: (x.acts || []).map(([label, run], i) => ({ label, run, first: i === 0 && !x.plainActs, rest: i > 0 || !!x.plainActs })) });
   }
-  mYou(text, delivery, waits, time) { return Object.assign(this.mSay('Y', time || '', text, delivery ? { delivery: waits ? this.waits(delivery) : this.ok(delivery) } : {}), { isYou: true }); }
+  mYou(text, delivery, waits, time) { return Object.assign(this.mSay('Y', time || '', text, delivery ? { delivery: waits ? this.waits(delivery) : this.ok(delivery) } : {}), { isYou: true, mi: 'row' }); }
   // A question or a permission: the comment carries its own answers.
   mAsk(code, time, text, id, ask, answered) {
     return this.mSay(code, time, text, answered ? { delivery: this.ok(answered) } : { waiting: true, delivery: this.waits('Waits for you'), acts: (ask.full || ask.answers).map((label) => [label, () => this.answer(id, label)]) });
   }
+  mGo(text, go, tip) { return { isGo: true, text, go, tip: tip || '' }; }
   mEvent(text, undoLabel, undo) { return { isEvent: true, parts: this.rich(text), hasUndo: !!undo, undoLabel: undoLabel || '', undo: undo || this.noop }; }
-  mTyping(code, text, follow) { return { isTyping: true, who: this.who(code), text, hasFollow: !!follow, follow: () => this.toast('Following the ' + this.who(code).name + '. Your caret stays where it is.') }; }
+  mTyping(code, text, follow) { return { isTyping: true, isWriting: false, tcls: 'live', who: this.who(code), text, hasFollow: !!follow, follow: () => this.toast('Following the ' + this.who(code).name + '. Your caret stays where it is.') }; }
+  mWriting(code) { return Object.assign(this.mTyping(code, this.who(code).name + ' is reading it'), { isWriting: true, tcls: '' }); }
   ok(text) { return { text, done: true, wait: false, c: 'var(--muted)' }; }
   waits(text) { return { text, done: false, wait: true, c: 'var(--warn)' }; }
 
@@ -36,7 +38,7 @@
     const S = this.state, pos = S.pos, ans = this.heroAnswer(), out = [];
     const N = pos >= 3 ? this.notesOf(52) : [];
     out.push(this.mDiv(0, '14:02'), this.mYou('Orders placed after a shop closes should be refused.', '', false, '14:02'));
-    out.push(this.mSay('L', '14:03', 'Planned as #52 with three checks. It starts when a Builder is free.'));
+    out.push(this.mSay('L', '14:03', 'Planned, with three checks. It starts when a Builder is free.'));
     out.push(S.unlinked
       ? this.mEvent('CRT-733 is no longer linked.', 'Link Again', () => this.set({ unlinked: false }))
       : this.mEvent('Linked CRT-733 automatically. It reports the same fault on `POST /orders`.', 'Unlink', () => this.set({ unlinked: true })));
@@ -97,7 +99,7 @@
       if (id === 50) out.push(this.mSay('B', '12:42', '@Lead the deposit has to be held at booking. That changes a payment rule, so I stopped before touching it.', { delivery: this.ok('Lead picked up, 12:43') }));
       out.push(this.mAsk('L', '12:44', '@You ' + ask.q.charAt(0).toLowerCase() + ask.q.slice(1) + ' ' + ask.why, id, ask, a ? 'You answered' : ''));
       if (a) out.push(this.mYou(a + '.', '', false, 'now'), this.mSay('L', 'now', 'Done. ' + t.line + '.'));
-      if (id === 50 && this.state.leadDemo) out.push(Object.assign(this.mYou('@Builder cash stays as it is.', 'Builder picked up, 15:07', false, '15:07'), { side: true, sideText: 'through the Lead, from #52' }));
+      if (id === 50 && this.state.leadDemo) out.push(Object.assign(this.mYou('@Builder cash stays as it is.', 'Builder picked up, 15:07', false, '15:07'), { side: true, sideText: 'through the Lead, from CRT-733' }));
     } else if (t.stuck) out.push(this.mSay('L', '12:44', 'The Builder has not answered since 12:38. I restart it from its last saved step, so you can simply wait. Nothing is lost.', { plainActs: true, acts: [['Restart It Now', () => { this.set({ taskTrouble: null }); this.toast('The Builder is restarted from its last saved step.'); }], ['Give It to Another Builder', () => { this.set({ taskTrouble: null }); this.toast('The Lead gives #49 to another Builder.'); }]] }));
     else if (t.people && t.people.length && t.stage < 4) out.push(this.mTyping(t.people[0], this.who(t.people[0]).name + ': ' + t.line.toLowerCase()));
     return out;
@@ -114,10 +116,10 @@
       out.push(this.mSay('L', '15:07', '#50 is in Building, as of 15:04. The card rule is written and its 4 tests pass. It waits for you: the Builder wants to change a payment rule.', { delivery: this.ok('Your note is on #50, for the Builder') }));
       return out;
     }
-    if (!S.trouble) out.push(this.mSay('L', '15:06', 'Two things changed in Jira. CRT-741 was raised to High, so #45 goes ahead of #44. Ida Holm commented on CRT-733; it is on #52.'));
+    if (!S.trouble) out.push(this.mSay('L', '15:06', 'Two things changed in Jira. CRT-741 was raised to High, so it goes ahead of #44. Ida Holm commented on CRT-733.'));
     if (!S.trouble) {
             const n = this.healthOpen().length;
-      if (n) out.push(this.mEvent(n === 1 ? 'One suggestion waits in Health.' : n + ' suggestions wait in Health.', 'Open Health', this.toHealth));
+      if (n) out.push(this.mGo(n === 1 ? '1 suggestion waits in Health' : n + ' suggestions wait in Health', this.toHealth, 'Open Health'));
     }
     return out;
   }
@@ -129,7 +131,7 @@
     if (S.at === 'file') return (S.bottom === 'debug' ? 'Debug, ' : '') + this.FILES[S.bottom === 'debug' ? 0 : S.openFile].name + (S.bottom === 'debug' ? ':58' : '') + ', in worktree CRT-733';
     if (S.at === 'console') return 'console [orders-test]';
     if (S.at === 'work') return S.view === 'standup' ? 'Standup, Tuesday 22 December' : S.view === 'design' ? 'Design, Shop closed message' : S.view === 'browser' ? 'Browser, ' + S.url : '';
-    if (S.at === 'task' && S.tview === 'overview') return '#' + S.task + ' ' + this.task(S.task).title;
+    if (S.at === 'task' && S.tview === 'overview') return this.ref(S.task) + ' ' + this.task(S.task).title;
     if (S.tview === 'usage') return 'Usage of #' + S.task;
     if (S.tview === 'changes') return 'Changes, ' + this.DIFFS[Math.min(S.file, this.DIFFS.length - 1)].name;
     if (S.tview === 'checks') return S.check === 'coverage' ? 'Coverage' : 'Tests';
@@ -145,7 +147,9 @@
     if (key === 'lead' && S.leadAbout) setTimeout(() => this.set({ leadAbout: null }), 0);
     const to = (S.dest || {})[key] || 'team';
     if (key === 'review' && to === 'pr') setTimeout(() => this.set({ rposted: (this.state.rposted || []).concat([text]) }), 0);
-    const sent = Object.assign({}, S.sent, { [key]: (S.sent[key] || []).concat([{ text: q + text, to }]) });
+    const n = (S.sent[key] || []).length, wait = to === 'team', sent = Object.assign({}, S.sent, { [key]: (S.sent[key] || []).concat([{ text: q + text, to, wait }]) });
+    // The answer takes a moment, as it does from a real agent.
+    if (wait) setTimeout(() => this.set({ sent: Object.assign({}, this.state.sent, { [key]: (this.state.sent[key] || []).map((x, i) => (i === n ? Object.assign({}, x, { wait: false }) : x)) }) }), 900);
     this.set({ sent, drafts: Object.assign({}, S.drafts, { [key]: '' }), improved: Object.assign({}, S.improved || {}, { [key]: null }), quote: key === 'lead' ? S.quote : null, mention: false });
   }
   replyTo(key, text) {
@@ -172,7 +176,7 @@
     const dests = o.dests || [], to = dests.filter((d) => d.k === ((S.dest || {})[key] || 'team'))[0] || dests[0] || { k: 'team', label: '', hint: o.hint };
     const was = (S.improved || {})[key] || null;
     return {
-      hasDest: dests.length > 1, dest: to.label, dTeam: to.k === 'team', dJira: to.k === 'jira', dPr: to.k === 'pr',
+      bk: 'box:' + key, hasDest: dests.length > 1, dest: to.label, dTeam: to.k === 'team', dJira: to.k === 'jira', dPr: to.k === 'pr',
       destMenu: (e) => this.openMenu(e, 'Where this comment goes', dests.map((d) => this.item(d.menu, () => this.set({ dest: Object.assign({}, S.dest || {}, { [key]: d.k }) }), { checked: d.k === to.k }))),
       canImprove: dests.length > 1, improveOn: draft.trim() ? '1' : '.45', hasImproved: !!was,
       improve: () => { const t = draft.trim(); if (!t) return; this.set({ improved: Object.assign({}, S.improved || {}, { [key]: t }), drafts: Object.assign({}, S.drafts, { [key]: this.improveText(t, to.k) }) }); },
@@ -194,17 +198,20 @@
   }
   sentOf(key) {
     const out = [];
-    (this.state.sent[key] || []).forEach((x) => {
+    (this.state.sent[key] || []).forEach((x, i) => {
+      const id = 's:' + key + i, put = (m, k, from) => out.push(Object.assign(m, { mk: id + k, mf: from }));
       const text = x.text, m = /@(Builder|Tester|Reviewer|Lead)/.exec(text);
-      if (key === 'review' && x.to === 'pr') { out.push(this.mYou(text, 'Posted on the pull request. It is in the list above', false, 'now')); return; }
-      if (x.to === 'jira' || x.to === 'pr') { out.push(this.mYou(text, x.to === 'jira' ? 'The Lead is checking it. You confirm before it posts in Jira' : 'The Lead is checking it. You confirm before it posts on the pull request', true), this.mSay('L', 'now', 'Nothing in it is wrong. Post it as written?', { soft: true, acts: [[x.to === 'jira' ? 'Post in Jira' : 'Post on the Pull Request', () => this.toast(x.to === 'jira' ? 'Posted in Jira as you.' : 'Posted on the pull request as you.')], ['Change', () => this.set({ drafts: Object.assign({}, this.state.drafts, { [key]: text }) })]] })); return; }
-      out.push(this.mYou(text, m ? m[1] + ' picked up, now' : ''), this.replyTo(key, text));
+      if (key === 'review' && x.to === 'pr') { put(this.mYou(text, 'Posted on the pull request. It is in the list above', false, 'now'), 'y', 'box:' + key); return; }
+      if (x.to === 'jira' || x.to === 'pr') { put(this.mYou(text, x.to === 'jira' ? 'The Lead is checking it. You confirm before it posts in Jira' : 'The Lead is checking it. You confirm before it posts on the pull request', true), 'y', 'box:' + key); put(this.mSay('L', 'now', 'Nothing in it is wrong. Post it as written?', { soft: true, acts: [[x.to === 'jira' ? 'Post in Jira' : 'Post on the Pull Request', () => this.toast(x.to === 'jira' ? 'Posted in Jira as you.' : 'Posted on the pull request as you.')], ['Change', () => this.set({ drafts: Object.assign({}, this.state.drafts, { [key]: text }) })]] }), 'a'); return; }
+      put(this.mYou(text, m ? m[1] + ' picked up, now' : ''), 'y', 'box:' + key);
+      const reply = this.replyTo(key, text);
+      if (x.wait) put(this.mWriting(reply.who.code), 'w'); else put(reply, 'a', id + 'w');
     });
     return out;
   }
   vTalk() {
     const S = this.state, onTask = S.at === 'task', page = this.pageNow();
-    const lead = this.leadTalk().concat(this.sentOf('lead'));
+    const lead = this.leadTalk().map((m, i) => Object.assign(m, { mk: 'l' + i })).concat(this.sentOf('lead'));
     // What waits for the person is docked on top of the Lead's message box on every page. Amber blocks a task until it is
     // answered and cannot be put off; blue is for the person too, but the work goes on without it.
     const waits = [];
@@ -212,19 +219,19 @@
       this.ORDER.forEach((id) => {
         if (this.TASKS[id].hidden || !this.needsYou(id)) return;
         const t = this.task(id), ask = t.ask;
-        waits.push({ blocking: true, hasWhy: !!ask.why, why: ask.why || '', tint: 'color-mix(in srgb, var(--warn) 7%, var(--elev))', ref: '#' + id, title: t.title, q: ask.q, c: 'var(--warn)', edge: 'var(--warn-edge)', tag: 'Blocks it', tip: '#' + id + ' cannot go on until you answer', open: () => this.openTask(id),
+        waits.push({ blocking: true, hasWhy: !!ask.why, why: ask.why || '', tint: 'color-mix(in srgb, var(--warn) 7%, var(--elev))', ref: this.ref(id), title: t.title, q: ask.q, c: 'var(--warn)', edge: 'var(--warn-edge)', tag: 'Blocks it', tip: this.ref(id) + ' cannot go on until you answer', open: () => this.openTask(id),
           acts: (ask.full || ask.answers).map((label, i) => ({ label, first: i === 0, rest: i > 0, soft: false, run: () => this.answer(id, label) })) });
       });
       this.ORDER.forEach((id) => {
         const t = this.task(id); if (this.TASKS[id].hidden || t.stage === 4 || t.stage === 0) return;
         this.notesOf(id).filter((n) => n.state === 'open' && !(S.later || {})[n.id]).slice(0, 1).forEach((n) => {
-          waits.push({ blocking: false, hasWhy: false, why: '', tint: 'color-mix(in srgb, var(--info) 7%, var(--elev))', ref: '#' + id, title: t.title, q: n.who + (n.src === 'jira' ? ' asks in Jira: ' : ' asks on the pull request: ') + n.text.replace(/`/g, ''), c: 'var(--info)', edge: 'color-mix(in srgb, var(--info) 34%, var(--line))', tag: 'Not blocking', tip: 'The work goes on without your answer', open: () => this.openTask(id),
+          waits.push({ blocking: false, hasWhy: false, why: '', tint: 'color-mix(in srgb, var(--info) 7%, var(--elev))', ref: this.ref(id), title: t.title, q: n.who + (n.src === 'jira' ? ' asks in Jira: ' : ' asks on the pull request: ') + n.text.replace(/`/g, ''), c: 'var(--info)', edge: 'color-mix(in srgb, var(--info) 34%, var(--line))', tag: 'Not blocking', tip: 'The work goes on without your answer', open: () => this.openTask(id),
             acts: [{ label: 'Reply', first: false, rest: true, soft: false, run: () => { this.openTask(id); this.set({ reply: { id: n.id, mode: 'src' } }); } }, { label: 'Later', first: false, rest: false, soft: true, run: () => this.set({ later: Object.assign({}, S.later || {}, { [n.id]: true }) }) }] });
         });
       });
     }
     // They sit on top of the message box, one open at a time, until each is answered: nothing to scroll for.
-    waits.forEach((w, i) => { w.key = w.ref + (w.blocking ? '' : ':note'); });
+    waits.forEach((w, i) => { w.key = w.ref + (w.blocking ? '' : ':note'); w.mk = 'wait:' + w.key; });
     const openKey = waits.some((w) => w.key === S.waitOpen) ? S.waitOpen : (waits[0] || {}).key;
     waits.forEach((w) => { w.isOpen = w.key === openKey; w.shut = !w.isOpen; w.pick = () => this.set({ waitOpen: w.key }); });
     const nBlock = waits.filter((w) => w.blocking).length, nSoft = waits.length - nBlock;
@@ -232,7 +239,7 @@
       dot: S.trouble === 'lead' ? 'var(--warn)' : 'var(--ok)', sub: S.trouble === 'lead' ? 'not answering' : 'the whole board',
       hasPlan: S.mode !== 'empty', items: lead,
       hasWaits: waits.length > 0, waits, blocks: nBlock ? nBlock + ' blocking' : '', soft: nSoft ? nSoft + ' not blocking' : '',
-    }, this.composerOf('lead', { placeholder: S.leadAbout ? 'Ask the Lead about this comment' : S.mode === 'empty' ? 'What do you want built next?' : onTask ? 'Ask the Lead about #' + S.task + ', or any task' : S.at === 'ticket' ? 'Ask the Lead about ' + S.ticket : 'Message the Lead', hint: '', ctx: page }));
+    }, this.composerOf('lead', { placeholder: S.leadAbout ? 'Ask the Lead about this comment' : S.mode === 'empty' ? 'What do you want built next?' : onTask ? 'Ask the Lead about ' + this.ref(S.task) + ', or any task' : S.at === 'ticket' ? 'Ask the Lead about ' + S.ticket : 'Message the Lead', hint: '', ctx: page }));
     let tt = { items: [] }, tmention = { open: false, toggle: this.noop, list: [] };
     if (onTask) {
       const key = 't' + S.task, t = this.task(S.task);

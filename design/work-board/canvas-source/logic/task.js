@@ -11,9 +11,11 @@
   jump(pos) { const a = Object.assign({}, this.state.answers); if (pos !== 3) delete a[52]; this.set({ pos, answers: a }); }
   taskMenu = (e) => {
     const S = this.state, id = S.task, t = this.task(id), I = (l, r, o) => this.item(l, r, o);
-    const items = [I('Ask the Lead About #' + id, () => this.askLead(id), { key: '\u2318L' }), I('Edit There', () => this.toast('The window switches to the task\u2019s worktree.'), {}), I('Links to Other Tasks\u2026', null)];
-    if (t.ticket) items.push(this.SEP, I('Open ' + t.ticket + ' in Jira', () => this.toast(t.ticket + ' opens in your browser.')), I('Unlink ' + t.ticket, () => this.set({ unlinked: true })));
-    items.push(this.SEP, I('Copy Name', () => this.toast('Copied.')), I('Set It Aside', () => { this.set({ at: 'work' }); this.toast('#' + id + ' is set aside.', () => {}); }));
+    const items = [I('Ask the Lead About ' + this.ref(id), () => this.askLead(id), { key: '\u2318L' }), I('Edit There', () => this.toast('The window switches to the task\u2019s worktree.'), {})];
+    // The tools of the header are here too, so a narrow window that hides some of them loses nothing.
+    const tools = this.vTaskHead ? [] : []; (this._thViews || []).forEach((v) => tools.push(I(v.label, v.go, { checked: v.cur === 'true' || v.on === 'true' }))); if (tools.length) items.unshift(...tools, this.SEP);
+    if (t.ticket) items.push(this.SEP, I('Open ' + t.ticket + ' in Jira', () => this.toast(t.ticket + ' opens in your browser.')), I('Read Again from Jira', () => this.toast('Read again. Nothing changed.')));
+    items.push(this.SEP, I('Copy Name', () => this.toast('Copied.')), I('Set It Aside', () => { this.set({ at: 'work' }); this.toast(this.ref(id) + ' is set aside.', () => {}); }));
     this.openMenu(e, 'More about this task', items);
   };
   fileStats() {
@@ -22,7 +24,7 @@
   }
   vTask() {
     const S = this.state, id = S.task, t = this.task(id), hero = !!t.hero, pos = S.pos, ask = this.needsYou(id) ? t.ask : null;
-    const on = { bg: 'var(--tb-press)', fg: 'var(--strong)', on: 'true' }, off = { bg: 'transparent', fg: 'var(--sec)', on: 'false' };
+    const on = { sel: true, bg: 'var(--tb-press)', fg: 'var(--strong)', on: 'true' }, off = { sel: false, bg: 'transparent', fg: 'var(--sec)', on: 'false' };
     const checks = this.checksOf(id), passed = checks.filter((c) => c.state === 'ok').length, failed = checks.filter((c) => c.state === 'bad').length;
     const st = hero ? this.fileStats() : null;
     // A tool opens over the ticket and closes again, as a tool window does.
@@ -33,10 +35,10 @@
     if (hero && pos >= 1) views.push(view('usage', 'Usage', this.kTok(this.usageOf().total)));
     const tree = t.stage >= 1 && t.stage < 4 ? (t.ticket || 'task-' + id) : '';
     const th = {
-      title: t.title, ref: '#' + id, showTitle: S.tview !== 'overview', g: this.glyph(t.stage, !!ask || !!t.stuck, !!t.failed), stage: ask ? 'Needs you' : t.stuck ? 'Stuck' : this.STAGES[t.stage], stageTip: ask ? this.STAGES[t.stage] + ', waits for your answer' : 'Status',
+      title: t.title, ref: this.ref(id), refIsKey: !!t.ticket, refPlain: !t.ticket, showTitle: S.tview !== 'overview', g: this.glyph(t.stage, !!ask || !!t.stuck, !!t.failed), stage: ask ? 'Needs you' : t.stuck ? 'Stuck' : this.STAGES[t.stage], stageTip: ask ? this.STAGES[t.stage] + ', waits for your answer' : 'Status',
       dot: ask || t.stuck ? 'var(--warn)' : t.failed ? 'var(--bad)' : this.stageDot(t.stage), pulse: !ask && !t.stuck && !t.failed && t.stage > 0 && t.stage < 4 ? 'live' : '',
       hasTree: !!tree, tree, treeTip: 'This tab works in the task\u2019s worktree, orders.worktrees/' + tree + (hero ? ', on fix/CRT-733-refuse-late-orders' : '') + '. Files, changes, runs and the terminal you open here are the task\u2019s.',
-      menu: this.taskMenu, views,
+      menu: this.taskMenu, views: (this._thViews = views), canSide: S.tview === 'overview', side: () => this.set({ oSide: !S.oSide }), sideOn: S.oSide ? 'true' : 'false', hasKey: false, key: t.ticket || '', keyTip: 'A Jira issue, linked automatically. Opens ' + (t.ticket || '') + ' in Jira', openKey: () => this.toast(t.ticket + ' opens in your browser.'),
     };
     const ov = { goal: t.goal || '' };
     const jk = t.ticket && this.TICKETS[t.ticket] ? this.TICKETS[t.ticket] : null, open = !!S.jiraOpen;

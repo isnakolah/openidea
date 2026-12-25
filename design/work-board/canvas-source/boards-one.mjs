@@ -1,0 +1,25 @@
+export const ONE = [
+  { name: 'One page for a task and its Jira ticket: the overview first, the whole ticket on request, the work beside it', boards: [
+    { file: 'Task.dc.html', title: '1. In review: what it is for and where it stands, the ticket folded, the criteria with their proof, the activity newest first', init: { at: 'task' } },
+    { file: 'TaskReword.dc.html', title: '1b. The overview reworded on request, and the Lead asked about it, where it stands', init: { at: 'task', oAsk: true, oWord: { 'CRT-733': 'plain' }, oTalk: { 'CRT-733': [{ by: 'Y', text: 'Plainer words, this goes to the business.' }, { by: 'L', text: 'Reworded. The facts are the same, and the old wording is one click away.', undo: '', w: 'plain' }] } } },
+    { file: 'TaskChat.dc.html', title: '1c. The chat of the task is docked under the page. Point at a comment and press its speech bubble: the comment is attached, and the box says where your words go', init: { at: 'task', oAttach: 'n1', oDest: 'team', oBox: 'Can we do it without changing the API?' } },
+    { file: 'TaskChatWriting.dc.html', title: '1d. Sent: your words sit right above the box, and the Lead is writing', init: { at: 'task', oSaid: { 'CRT-733': [{ text: 'Can we do it without changing the API?', dest: 'team', quote: { id: 'n1', who: 'Ida Holm', text: 'Can the message tell guests when the shop opens again?', src: 'jira' }, by: 'L', state: 'writing' }] } } },
+    { file: 'TaskChatAnswer.dc.html', title: '1e. The answer is back, right above the box: what will be done, what it touches, and a reply drafted for you to post. Closed, both become rows in Activity', init: { at: 'task', oSaid: { 'CRT-733': [{ text: 'Can we do it without changing the API?', dest: 'team', quote: { id: 'n1', who: 'Ida Holm', text: 'Can the message tell guests when the shop opens again?', src: 'jira' }, by: 'L', state: 'done' }] } } },
+    { file: 'TaskChatJira.dc.html', title: '1f. A reply in Jira goes under the comment it answers at once, and the notice has Undo. Islands Light', init: { at: 'task', oSaid: { 'CRT-733': [{ text: 'Good idea. It is being added, more today.', dest: 'jira', quote: { id: 'n1', who: 'Ida Holm', text: 'Can the message tell guests when the shop opens again?', src: 'jira' }, by: 'L', state: 'posted' }] }, toast: { text: 'Posted in Jira as you.', undo: true } }, light: true },
+    { file: 'TaskTicket.dc.html', title: '2. The expand button on the ticket opens it in place, in reading type', init: { at: 'task', tkOpen: true } },
+    { file: 'TaskTable.dc.html', title: '3. A table expanded: as wide as the window, its columns dragged to size', init: { at: 'task', tkOpen: true, tbl: { id: 'CRT-733:late' }, colw: { 'CRT-733:late:wide': [190, 80, 100, 90, 130, 520] } } },
+    { file: 'TaskComment.dc.html', title: '4. Comments only, turned to oldest first, a long Jira comment opened: headings, a table and steps keep one rhythm', init: { at: 'task', oFilter: 'Comments', oOldest: true, oFolds: { j0: true } } },
+    { file: 'TaskHistory.dc.html', title: '5. History: everything that was done to it, by whom and when', init: { at: 'task', oFilter: 'History' } },
+    { file: 'TaskHistoryJira.dc.html', title: '5b. History narrowed to what happened in Jira: one filter button holds who did it and the kind of event', init: { at: 'task', oFilter: 'History', oEv: 'Jira' } },
+    { file: 'TaskLight.dc.html', title: '6. Islands Light, the whole ticket read', init: { at: 'task', tkOpen: true }, light: true },
+    { file: 'TaskNarrow.dc.html', title: '7. A window of 900 px with the Lead open: the header keeps what fits, the rest is in its menu. Press the round i for Details', w: 900, init: { at: 'task' } },
+    { file: 'TaskNarrowDetails.dc.html', title: '7b. Details opened over the page from the header button; Esc closes it', w: 900, init: { at: 'task', oSide: true } },
+  ] },
+  { name: 'The same page at every point of the work', boards: [
+    { file: 'TicketNew.dc.html', title: 'A Jira ticket not started: the same page, a conversation of yours found on it by itself, Hand to Team', init: { at: 'ticket' } },
+    { file: 'TicketFollowed.dc.html', title: 'A ticket someone else works on: their branch, commits and pull request link by themselves, and each can be taken off', init: { at: 'ticket', ticket: 'CRT-806' } },
+    { file: 'TaskBuilding.dc.html', title: 'Building: the branch is there, the rest is not', init: { at: 'task', pos: 1 } },
+    { file: 'TaskFailed.dc.html', title: 'Testing: a check failed and it was sent back', init: { at: 'task', pos: 2 } },
+    { file: 'TaskDone.dc.html', title: 'Done: merged, and the ticket moved in Jira, Islands Light', init: { at: 'task', pos: 4 }, light: true },
+  ] },
+];

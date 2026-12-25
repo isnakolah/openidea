@@ -4,8 +4,8 @@ import { ic, btn, pri, ghost, ib, sep, grow, av, iff, each, rich, code, MONO, EL
 export const editor = `
 <div style="flex: 1; min-height: 0; display: flex; flex-direction: column">
   ${iff('ed.fromTask', `<div style="flex: none; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--sec)">
-    <span style="display: flex; color: var(--muted)">${ic('branch', 14)}</span><span style="${MONO}; color: var(--fg); ${ELL}">fix/CRT-733-refuse-late-orders</span><span style="flex: none">the worktree of #52, read only until you choose Edit There</span>
-    ${grow}${ghost('Edit There', 'ed.editThere')}${ghost('Back to #52', 'closeTool', { color: 'var(--link)' })}
+    <span style="display: flex; color: var(--muted)">${ic('branch', 14)}</span><span style="${MONO}; color: var(--fg); ${ELL}">fix/CRT-733-refuse-late-orders</span><span style="flex: none">the worktree of CRT-733, read only until you choose Edit There</span>
+    ${grow}${ghost('Edit There', 'ed.editThere')}${ghost('Back to CRT-733', 'closeTool', { color: 'var(--link)' })}
   </div>`, 'true')}
   <div style="flex: 1; min-height: 0; overflow: auto; padding: 4px 0 16px; ${MONO}; font-size: 13px; line-height: 22px">
     ${each('ed.lines', 'l', `<div style="display: flex; min-width: max-content; background: {{ l.bg }}">
@@ -64,7 +64,7 @@ export const dbconsole = `
     <button type="button" class="btn" aria-haspopup="menu" onClick="{{ db.tx }}" style="flex: none; display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px 0 8px; border: 0; box-shadow: inset 0 0 0 1px var(--edge); border-radius: 4px; background: var(--btn); color: var(--fg)">Tx: Auto${ic('down', 12)}</button>
     ${grow}
     <span style="display: flex; align-items: center; gap: 6px; padding: 0 6px; font-size: 12px; color: var(--sec)"><span style="display: flex; color: var(--muted)">${ic('db', 14)}</span>orders-test<span style="color: var(--muted)">public</span></span>
-    ${ghost('Back to #52', 'closeTool', { color: 'var(--link)' })}
+    ${ghost('Back to CRT-733', 'closeTool', { color: 'var(--link)' })}
   </div>
   <div style="flex: none; padding: 6px 0; border-bottom: 1px solid var(--line); ${MONO}; font-size: 13px; line-height: 22px">
     ${each('db.sql', 'l', `<div style="display: flex"><span style="flex: none; display: flex; align-items: center; justify-content: flex-end; width: 44px; padding-right: 12px; color: var(--ln)">${iff('l.mark', `<span style="display: flex; color: var(--ok)">${ic('check', 12)}</span>`)}${iff('l.plain', `{{ l.n }}`, 'true')}</span><span style="white-space: pre">${code('l.toks')}</span></div>`, 4)}

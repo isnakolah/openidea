@@ -13,7 +13,7 @@
     const S = this.state, p = S.askPop, off = { open: false, x: '0', y: '0', ref: '', title: '', waited: '', q: '', why: '', answers: [], close: () => {}, openTask: () => {} };
     if (!p || !this.needsYou(p.id)) return off;
     const t = this.task(p.id), close = () => { this.set({ askPop: null }); if (this._trigger && this._trigger.focus) this._trigger.focus(); };
-    return { open: true, x: p.x, y: p.y, ref: '#' + p.id, title: t.title, waited: t.when ? 'waits ' + t.when : '', q: t.ask.q, why: t.ask.why || '', close,
+    return { open: true, x: p.x, y: p.y, ref: this.ref(p.id), title: t.title, waited: t.when ? 'waits ' + t.when : '', q: t.ask.q, why: t.ask.why || '', close,
       openTask: () => { this.set({ askPop: null }); this.openTask(p.id); },
       answers: (t.ask.full || t.ask.answers).map((label, i) => ({ label, first: i === 0, rest: i > 0, pick: () => { this.set({ askPop: null }); this.answer(p.id, label); } })) };
   }
@@ -23,7 +23,8 @@
     if (id === 43 && label === 'Open') label = 'Open Pull Request';
     const answers = Object.assign({}, S.answers, { [id]: label });
     this.set({ answers, menu: null });
-    this.toast('#' + id + ': ' + label + '. The Lead has it.', () => { const a = Object.assign({}, this.state.answers); delete a[id]; this.set({ answers: a }); });
+    if (this.state.moStory && id === 52 && label === 'Add It') this.moStory();
+    this.toast(this.ref(id) + ': ' + label + '. The Lead has it.', () => { const a = Object.assign({}, this.state.answers); delete a[id]; this.set({ answers: a }); });
   }
   cardMenu(e, id) {
     const t = this.task(id), I = (l, r, o) => this.item(l, r, o);
@@ -32,8 +33,8 @@
     items.push(this.SEP, I('Ask the Lead About #' + id, () => this.askLead(id), { key: '\u2318L' }));
     if (t.pr) items.push(I('Open Pull Request', () => this.toast('Pull request ' + t.pr + ' opens in the Pull Requests window.')));
     if (t.ticket) items.push(I('Open ' + t.ticket + ' in Jira', () => this.toast(t.ticket + ' opens in your browser.')));
-    if (t.stage === 0) items.push(this.SEP, I('Do First', () => this.toast('#' + id + ' is first in Planned.')), I('Move Up', null, { key: '\u2325\u2191' }), I('Move Down', null, { key: '\u2325\u2193' }));
-    items.push(this.SEP, I('Links to Other Tasks\u2026', null), I('Copy Name', () => this.toast('Copied \u201c' + t.title + '\u201d.')), this.SEP, I('Set Aside', () => this.toast('#' + id + ' is set aside.', () => {})));
+    if (t.stage === 0) items.push(this.SEP, I('Do First', () => this.toast(this.ref(id) + ' is first in Planned.')), I('Move Up', null, { key: '\u2325\u2191' }), I('Move Down', null, { key: '\u2325\u2193' }));
+    items.push(this.SEP, I('Links to Other Tasks\u2026', null), I('Copy Name', () => this.toast('Copied \u201c' + t.title + '\u201d.')), this.SEP, I('Set Aside', () => this.toast(this.ref(id) + ' is set aside.', () => {})));
     this.openMenu(e, 'Actions for ' + t.title, items);
   }
   mirrorMenu(e, key) {
@@ -44,7 +45,7 @@
     if (!t.mine) items.push(I('Stop Following', () => this.toast('You no longer follow ' + key + '.', () => {})));
     this.openMenu(e, 'Actions for ' + t.title, items);
   }
-  hand() { this.set({ handed: true, menu: null, at: this.state.at === 'ticket' ? 'task' : this.state.at, task: this.state.at === 'ticket' ? 57 : this.state.task, tview: 'overview' }); this.toast('CRT-820 is handed to the team as #57.', () => this.set({ handed: false, at: 'work' })); }
+  hand() { this.set({ handed: true, menu: null, at: this.state.at === 'ticket' ? 'task' : this.state.at, task: this.state.at === 'ticket' ? 57 : this.state.task, tview: 'overview' }); this.toast('CRT-820 is handed to the team.', () => this.set({ handed: false, at: 'work' })); }
   askLead(id) { const d = Object.assign({}, this.state.drafts, { lead: 'About #' + id + ': ' }); this.set({ drafts: d, menu: null }); setTimeout(() => { const el = document.querySelector('.side textarea'); if (el) el.focus(); }, 0); }
   newTask = () => { const d = Object.assign({}, this.state.drafts); if (!d.lead) d.lead = ''; this.set({ drafts: d, at: 'work' }); const el = document.querySelector('.talk textarea'); if (el) el.focus(); };
   toggleDone = () => this.set({ doneOpen: !this.state.doneOpen });
@@ -105,7 +106,7 @@
       compact: done, clamp: u ? '1' : '2', hasUpd: !!u, upd: u ? u.text : '', updWhen: u ? u.when : '', updTip: u ? u.tip : '', askTip: ask ? 'Waiting ' + (t.when || '') : '',
       p1: n ? Math.round((pass / n) * 100) + '%' : '0%', p2: n ? Math.round(((pass + fail) / n) * 100) + '%' : '0%', showWhen: !!t.when,
       hasNotes: notes.length > 0, notes: String(toAnswer || notes.length), notesC: toAnswer ? 'var(--warn)' : 'var(--muted)', notesTip: toAnswer ? toAnswer + (toAnswer === 1 ? ' comment to answer' : ' comments to answer') : notes.length + (notes.length === 1 ? ' comment' : ' comments'), openNotes: (e) => { e.stopPropagation(); this.openComments(id); },
-      key: 't' + id, title: t.title, ref: '#' + id, stage: t.stage,
+      key: 't' + id, title: t.title, ref: this.ref(id), stage: t.stage,
       full: !done, lineH: done && !u ? '15px' : '30px', count: n ? (t.passed || 0) + '/' + n : '', countTip: n ? (t.passed || 0) + ' of ' + n + ' checks pass' + (t.failed ? ', ' + t.failed + ' failed' : '') : '',
       
       bg: 'var(--elev)', rule: 'solid', edge: ask ? 'var(--warn-edge)' : t.failed ? 'var(--bad-edge)' : 'var(--line)', dim: paused && !ask ? 0.6 : 1,
@@ -114,7 +115,7 @@
       hasLine: !ask && !!t.line, line: t.line || '', lineC: t.lineC || 'var(--sec)',
       hasSegs: !done && n > 0, segs: this.segs(t),
       people: who.map((p) => this.who(p)),
-      hasTicket: !!t.ticket, ticket: t.ticket || '', ticketTitle: (t.ticket || '') + ', linked automatically', openTicket: (e) => { e.stopPropagation(); this.openTicket(t.ticket); },
+      fromJira: !!t.ticket, refTip: t.ticket ? t.ticket + ' in Jira, linked automatically' : 'A task of the team, not in Jira', hasTicket: false, ticket: t.ticket || '', ticketTitle: '', openTicket: (e) => { e.stopPropagation(); this.openTicket(t.ticket); },
       hasTag: !ask && (!!t.tag || (!who.length && !!t.size)), tag: t.tag || t.size || '', tagC: t.tag && t.tag.indexOf('Sent') === 0 ? 'var(--warn)' : 'var(--muted)',
       when: t.when || '',
       open: () => this.openTask(id),
@@ -135,7 +136,7 @@
       menu: (e) => this.mirrorMenu(e, key), plainMenu: !t.mine,
       hasLine: false, line: '', lineC: 'var(--sec)',
       hasSegs: false, segs: [], people: [],
-      hasTicket: false, hasTag: !t.mine, tag: 'Following', tagC: 'var(--muted)',
+      refTip: 'A Jira issue the team does not have', hasTicket: false, hasTag: !t.mine, tag: 'Following', tagC: 'var(--muted)',
       when: t.updated, open: () => this.openTicket(key),
     });
   }
@@ -148,7 +149,7 @@
     const keep = (c, id) => (!q || (c.title + ' ' + c.ref + ' ' + (c.ticket || '')).toLowerCase().includes(q))
       && (!S.onlyNeeds || (typeof id === 'number' ? this.needsYou(id) : this.TICKETS[id].mine))
       && (!S.onlyUpd || !!this.updateOf(typeof id === 'number' ? 't' + id : id))
-      && (!S.only || (S.only === 'Being Worked On' ? c.stage === 1 || c.stage === 2 : S.only === 'From Jira' ? !!c.hasTicket || typeof id !== 'number' : S.only === 'Mine in Jira' ? typeof id !== 'number' && this.TICKETS[id].mine : true));
+      && (!S.only || (S.only === 'Being Worked On' ? c.stage === 1 || c.stage === 2 : S.only === 'From Jira' ? !!c.fromJira || typeof id !== 'number' : S.only === 'Mine in Jira' ? typeof id !== 'number' && this.TICKETS[id].mine : true));
     let needs = 0;
     ids.forEach((id) => { if (this.needsYou(id)) needs++; });
     const upds = loading ? 0 : ids.filter((id) => this.task(id).stage < 4 && this.updateOf('t' + id)).length + mirrors.filter((k) => this.updateOf(k)).length;
@@ -158,7 +159,7 @@
       cards = cards.concat(mirrors.map((k) => [this.vMirror(k), k]).filter(([c, k]) => c.stage === i && keep(c, k)).map(([c]) => c));
       // A pull request that waits for the person's review sits with the work that is in review.
       if (i === 3 && !empty && !loading && !S.onlyUpd && !S.only && (!q || this.REVIEW.title.toLowerCase().includes(q))) cards.push(this.vReviewCard());
-      if (loading) cards = cards.filter((c) => c.ref === '#49' || c.ref === '#45' || c.ref === '#53');
+      if (loading) cards = cards.filter((c) => c.ref === '#49' || c.ref === 'CRT-741' || c.ref === '#53');
       cards.forEach((c, r) => { c.col = i; c.row = r; });
       const note = i === 0 && !empty && !q && !S.onlyNeeds && !S.onlyUpd && !S.only ? 'in the Lead\u2019s order' : '';
       const noMatch = !empty && !loading && cards.length === 0 && (!!q || S.onlyNeeds || S.onlyUpd || !!S.only) && i === 0;
@@ -172,14 +173,14 @@
       };
     });
     const doneCount = ids.filter((id) => this.task(id).stage === 4).length;
-    const tabOn = { bg: 'var(--tb-press)', fg: 'var(--strong)', cur: 'page' }, tabOff = { bg: 'transparent', fg: 'var(--sec)', cur: 'false' };
+    const tabOn = { on: true, bg: 'var(--tb-press)', fg: 'var(--strong)', cur: 'page' }, tabOff = { on: false, bg: 'transparent', fg: 'var(--sec)', cur: 'false' };
     const v = (name, extra) => Object.assign({ hasDot: false, dotTitle: '', dotC: 'var(--warn)' }, S.view === name ? tabOn : tabOff, extra || {});
     return {
       cols, ap: this.vAskPop(),
       done: { closed: !S.doneOpen, count: doneCount, hasNew: !loading && !empty && ids.some((id) => this.task(id).stage === 4 && !!this.updateOf('t' + id)), newTip: 'A pull request was merged, and its card moved to Done by itself' },
-      views: { board: v('board'), standup: v('standup'), onStandup: S.view === 'standup', design: v('design', { hasDot: !S.choice && !empty && !loading, dotTitle: 'One design waits for your choice' }), browser: v('browser'), health: v('health', { hasDot: !empty && !loading && this.healthOpen().length > 0, dotTitle: 'The Lead has suggestions', dotC: 'var(--info)' }), onHealth: S.view === 'health', onBoard: S.view === 'board', onDesign: S.view === 'design', onBrowser: S.view === 'browser' },
-      needs: { some: needs > 0 && !loading, on: S.onlyNeeds ? 'true' : 'false', bg: S.onlyNeeds ? 'var(--tb-sel)' : 'transparent', label: needs === 1 ? '1 needs you' : needs + ' need you', toggle: () => this.set({ onlyNeeds: !S.onlyNeeds }) },
-      upd: { some: upds > 0 || !!S.onlyUpd, on: S.onlyUpd ? 'true' : 'false', bg: S.onlyUpd ? 'var(--tb-sel)' : 'transparent', label: upds === 1 ? '1 update' : upds + ' updates', toggle: () => this.set({ onlyUpd: !S.onlyUpd }) },
+      views: { board: v('board'), standup: v('standup'), onStandup: S.view === 'standup', design: v('design', { hasDot: !S.choice && !empty && !loading, dotTitle: 'One design waits for your choice' }), browser: v('browser'), health: v('health', this.factoryTab(empty || loading)), onHealth: S.view === 'health', onBoard: S.view === 'board', onDesign: S.view === 'design', onBrowser: S.view === 'browser' },
+      needs: { some: needs > 0 && !loading, on: S.onlyNeeds ? 'true' : 'false', bg: S.onlyNeeds ? 'var(--tb-sel)' : 'transparent', n: String(needs), label: needs === 1 ? '1 needs you' : needs + ' need you', toggle: () => this.set({ onlyNeeds: !S.onlyNeeds }) },
+      upd: { some: upds > 0 || !!S.onlyUpd, on: S.onlyUpd ? 'true' : 'false', bg: S.onlyUpd ? 'var(--tb-sel)' : 'transparent', n: String(upds), label: upds === 1 ? '1 update' : upds + ' updates', toggle: () => this.set({ onlyUpd: !S.onlyUpd }) },
       sync: { on: !empty, menu: this.syncMenu, c: jiraOff ? 'var(--warn)' : 'var(--muted)', label: loading ? 'Reading Jira' : jiraOff ? 'Jira not reachable' : '1 min ago', tip: jiraOff ? 'Jira does not answer. Cards show what was read 12 minutes ago.' : 'Jira and Azure DevOps are read every minute. A card that changed gets a blue line until you open it.' },
       search: { open: S.searchOpen, q: S.q, type: (e) => this.set({ q: e.target.value }), toggle: () => this.set({ searchOpen: !S.searchOpen, q: '' }) },
     };

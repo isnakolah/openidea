@@ -1,6 +1,8 @@
 // Paths follow src/ui/expui (16 x 16, 1px strokes, currentColor).
 const S = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
 const P = {
+  // Viewfinder: a look at what somebody does. The eye already means In review.
+  follow: `<path ${S} d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5"/><circle cx="8" cy="8" r="2.25" fill="currentColor"/>`,
   board: `<path ${S} d="M2 2.5H5.5V13.5H2V2.5ZM6.25 2.5H9.75V9.5H6.25V2.5ZM10.5 2.5H14V11.5H10.5V2.5Z"/>`,
   more: `<circle cx="3" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="13" cy="8" r="1" fill="currentColor"/>`,
   moreV: `<circle cx="8" cy="3" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="13" r="1" fill="currentColor"/>`,
@@ -13,6 +15,7 @@ const P = {
   search: `<circle ${S} cx="7" cy="7" r="4.5"/><path ${S} d="M10.2 10.2L13.5 13.5"/>`,
   filter: `<path ${S} d="M13.5 2.5H2.5L6.5 7.5V14L9.5 12V7.5L13.5 2.5Z"/>`,
   refresh: `<path ${S} d="M2.5 9V8C2.5 4.96 4.96 2.5 8 2.5C9.11 2.5 10.14 2.83 11 3.39M5 12.61C5.86 13.17 6.89 13.5 8 13.5C11.04 13.5 13.5 11.04 13.5 8V7M0.5 7.5L2.5 9.5L4.5 7.5M11.5 8.5L13.5 6.5L15.5 8.5"/>`,
+  hourglass: `<path ${S} d="M4 2.5H12M4 13.5H12M5 2.5V5C5 6.5 6.6 7.2 8 8C9.4 7.2 11 6.5 11 5V2.5M5 13.5V11C5 9.5 6.6 8.8 8 8C9.4 8.8 11 9.5 11 11V13.5"/>`,
   clock: `<circle ${S} cx="8" cy="8" r="6.5"/><path ${S} d="M8 5V8L10.5 9.5"/>`,
   branch: `<circle ${S} cx="4.5" cy="4" r="2"/><circle ${S} cx="10.5" cy="6" r="2"/><path ${S} d="M4.5 11.5H8.5C9.6 11.5 10.5 10.6 10.5 9.5V8M4.5 6.5V14.5"/>`,
   pr: `<circle ${S} cx="3.75" cy="12" r="2"/><circle ${S} cx="3.75" cy="4" r="2"/><circle ${S} cx="12.25" cy="12" r="2"/><path ${S} d="M3.75 6V10M12.25 10V5.6C12.25 4.72 11.53 4 10.65 4H8M9.75 6L7.75 4L9.75 2"/>`,
@@ -75,6 +78,11 @@ const P = {
   archive: `<path ${S} d="M2 3H14V6H2V3ZM3 6V13H13V6M6.5 9H9.5"/>`,
   expand: `<path ${S} d="M9.5 2.5H13.5V6.5M13.5 2.5L9 7M6.5 13.5H2.5V9.5M2.5 13.5L7 9"/>`,
   breakpoints: `<circle ${S} cx="6" cy="6" r="3.5"/><circle ${S} cx="10.5" cy="10.5" r="3"/>`,
+  pulse: `<path ${S} d="M1.5 8.5H4.5L6.5 3.5L9.5 12.5L11.5 8.5H14.5"/>`,
+  gauge: `<path ${S} d="M3.4 12.5C2.2 11.4 1.5 9.8 1.5 8C1.5 4.4 4.4 1.5 8 1.5C11.6 1.5 14.5 4.4 14.5 8C14.5 9.8 13.8 11.4 12.6 12.5H3.4Z"/><path ${S} d="M8 8.5L10.75 5.25"/><circle cx="8" cy="8.75" r="1" fill="currentColor"/>`,
+  bulb: `<path ${S} d="M5.75 10.5C4.4 9.75 3.5 8.4 3.5 6.5C3.5 4 5.5 2 8 2C10.5 2 12.5 4 12.5 6.5C12.5 8.4 11.6 9.75 10.25 10.5V12H5.75V10.5ZM6.5 14H9.5"/>`,
+  trash: `<path ${S} d="M2.5 4H13.5M6 4V2.5H10V4M4 4L4.6 13.5H11.4L12 4M6.75 6.5V11M9.25 6.5V11"/>`,
+  commit: `<circle ${S} cx="8" cy="8" r="2.5"/><path ${S} d="M1.5 8H5.5M10.5 8H14.5"/>`,
   merge: `<circle ${S} cx="4" cy="3.5" r="1.75"/><circle ${S} cx="4" cy="12.5" r="1.75"/><circle ${S} cx="12" cy="8" r="1.75"/><path ${S} d="M4 5.25V10.75M4 6C4 8 6 8 10.25 8"/>`,
 };
 export const names = Object.keys(P);
