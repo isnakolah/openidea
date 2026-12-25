@@ -1,0 +1,9 @@
+name: CI
+on: [push]
+jobs:
+  build:
+    uses: trattoria/infra-config/.github/workflows/node.yml@v1
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4

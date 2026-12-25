@@ -1,0 +1,9 @@
+{
+  "name": "@trattoria/kitchen-screen",
+  "private": true,
+  "description": "What the kitchen sees of an order",
+  "dependencies": {
+    "@trattoria/contracts": "^4.2.0",
+    "express": "^5.0.0"
+  }
+}

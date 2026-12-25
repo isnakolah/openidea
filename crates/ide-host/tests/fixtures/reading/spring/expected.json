@@ -1,0 +1,19 @@
+{
+  "what": null,
+  "builtWith": ["Java", "Spring Boot"],
+  "provides": [
+    "endpoint GET /points/{id} @ src/main/java/com/trattoria/loyalty/PointsController.java:8",
+    "endpoint POST /points/add @ src/main/java/com/trattoria/loyalty/PointsController.java:13",
+    "endpoint POST /points/give @ src/main/java/com/trattoria/loyalty/PointsController.java:13",
+    "queue invoices @ src/main/java/com/trattoria/loyalty/Invoices.java:16"
+  ],
+  "uses": [
+    "database loyalty @ src/main/resources/application.yml:7 near db.example.org",
+    "endpoint GET /refunds/{id} @ src/main/java/com/trattoria/loyalty/PaymentsClient.java:9 near payments, payments.url, payments.example.org",
+    "endpoint POST /charges/{id} @ src/main/java/com/trattoria/loyalty/Invoices.java:18 near payments.url, payments.example.org",
+    "endpoint PUT /points… @ src/main/java/com/trattoria/loyalty/Invoices.java:19 near payments.url, payments.example.org",
+    "package com.trattoria:contracts @ build.gradle.kts:6",
+    "setting payments.url @ src/main/java/com/trattoria/loyalty/Invoices.java:11",
+    "setting payments.url @ src/main/resources/application.yml:2 near payments.example.org"
+  ]
+}
