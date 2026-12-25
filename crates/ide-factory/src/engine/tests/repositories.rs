@@ -706,7 +706,8 @@ fn after_a_restart_in_any_step_it_is_prepared_once() {
 fn an_agreement_that_makes_no_sense_is_refused() {
     let mut w = only_read(2);
     w.ticket_there("Refund");
-    let refusals: [(fn(&mut Terms), &str); 6] = [
+    type Refusal = (fn(&mut Terms), &'static str);
+    let refusals: [Refusal; 6] = [
         (|t| t.branch = " ".into(), "Say which branch the work in payments starts from."),
         (|t| t.branch = "--force".into(), "`--force` is not the name of a branch."),
         (|t| t.branch = "a b".into(), "`a b` is not the name of a branch."),

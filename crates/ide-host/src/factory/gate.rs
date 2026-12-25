@@ -95,7 +95,7 @@ impl Gate {
     /// `keep` its own.
     fn release(&self, state: &State, keep: impl Fn(u32, &str) -> bool) {
         let kept: BTreeSet<(Kind, u32)> =
-            in_hand(state).filter(|((_, task), member)| keep(*task, *member)).map(|(key, _)| key).collect();
+            in_hand(state).filter(|((_, task), member)| keep(*task, member)).map(|(key, _)| key).collect();
         self.seats.lock().taken.retain(|key, _| kept.contains(key));
     }
 

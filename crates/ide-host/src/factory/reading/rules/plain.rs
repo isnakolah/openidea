@@ -72,6 +72,7 @@ impl Plain {
     }
 
     /// The byte offset of a UTF-16 one.
+    #[allow(clippy::wrong_self_convention)] // Reads `self.text`: the offset in it of a UTF-16 one.
     pub(super) fn from_utf16(&self, at: u32) -> usize {
         let mut units = 0;
         for (n, c) in self.text.char_indices() {

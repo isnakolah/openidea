@@ -283,7 +283,7 @@ fn path_in(copy: &NeighbourCopy, path: &str) -> Option<String> {
 
 /// The file or folder itself, when it is one of the repository's.
 fn real(copy: &NeighbourCopy, path: &str) -> Option<PathBuf> {
-    let real = ide_core::canonicalize(&copy.dir.join(path)).ok()?;
+    let real = ide_core::canonicalize(copy.dir.join(path)).ok()?;
     let is_gits = path.split('/').any(|part| part.eq_ignore_ascii_case(".git"));
     (!is_gits && real.starts_with(ide_core::canonicalize(&copy.dir).ok()?)).then_some(real)
 }
