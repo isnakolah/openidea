@@ -267,6 +267,13 @@
   white-space: nowrap;
 }
 
+/* As high as the line it stands in. */
+.follow.follow {
+  width: 18px;
+  height: 16px;
+  vertical-align: text-bottom;
+}
+
 /* In a sentence it goes to the next line in one piece; only a name longer than a line is broken. */
 p .whole {
   display: inline-block;
