@@ -278,6 +278,7 @@ pub(super) mod tests {
                 pull_requests: vec![],
                 comments: None,
                 gone: false,
+                parent: None,
             },
             last_comment: None,
         }

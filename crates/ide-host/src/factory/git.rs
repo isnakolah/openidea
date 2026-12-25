@@ -3,6 +3,7 @@
 
 use ide_core::{IdeError, IdeResult};
 use ide_factory::change::{CandidateFacts, FileChange};
+use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -278,7 +279,7 @@ pub fn facts(worktree: &Path, base: &str, project: &str) -> IdeResult<CandidateF
         })
         .collect();
     let uncommitted = uncommitted(worktree, project)?;
-    Ok(CandidateFacts { commit, tree, base: from, branch, files, uncommitted })
+    Ok(CandidateFacts { commit, tree, base: from, branch, files, uncommitted, contents: BTreeMap::new() })
 }
 
 /// Refuses what a list of changed files doesn't show: a link that leads out of the repository, and
@@ -411,9 +412,10 @@ pub fn checkout_of(dir: &Path, branch: &str) -> IdeResult<Option<PathBuf>> {
 }
 
 /// A checkout of exactly `commit` at `path`, on no branch. One that is there is brought back to
-/// the commit; what is in it was made by a check and is thrown away.
+/// the commit; what a check made in it is thrown away, so who calls this has saved it.
 pub fn detached(root: &Path, path: &Path, commit: &str) -> IdeResult<()> {
     if path.is_dir() && head(path).is_ok_and(|h| h == commit) {
+        super::saved::may_go(path)?;
         text(path, &["reset", "--hard", "--quiet", commit])?;
         return Ok(());
     }
@@ -433,6 +435,7 @@ pub fn detached(root: &Path, path: &Path, commit: &str) -> IdeResult<()> {
 /// `clean` also takes away files a check left; what Git ignores stays.
 pub fn moved(root: &Path, path: &Path, commit: &str, clean: bool) -> IdeResult<()> {
     if path.is_dir() && head(path).is_ok() {
+        super::saved::may_go(path)?;
         let there = run(path, &["checkout", "--quiet", "--detach", "--force", commit])?;
         if there.ok && head(path)? == commit {
             if clean {
@@ -444,13 +447,21 @@ pub fn moved(root: &Path, path: &Path, commit: &str, clean: bool) -> IdeResult<(
     detached(root, path, commit)
 }
 
-/// Removes a checkout the factory made for checking. Only ever called with its own paths.
+/// One checkout is looked at and removed at a time.
+static DROPPING: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+
+/// Removes a checkout the factory made for checking. Only ever called with its own paths. Who calls it
+/// has saved what is in no commit there: anything written since, or a checkout nobody can look at, is an
+/// error, and it stays as it is.
 pub fn drop_checkout(root: &Path, path: &Path) -> IdeResult<()> {
+    let _dropping = DROPPING.lock();
     if path.exists() {
+        super::saved::may_go(path)?;
         let out = run(root, &["worktree", "remove", "--force", "--force", &path.to_string_lossy()])?;
         if !out.ok && path.exists() {
             std::fs::remove_dir_all(path)?;
         }
+        super::saved::gone(path);
     }
     run(root, &["worktree", "prune"])?;
     Ok(())
