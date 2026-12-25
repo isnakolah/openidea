@@ -177,7 +177,12 @@ fn server_message(body: &str) -> Option<String> {
         .map(str::to_owned)
         .collect();
     if let Some(errors) = v.get("errors").and_then(|e| e.as_object()) {
-        parts.extend(errors.iter().filter_map(|(field, m)| m.as_str().map(|m| format!("{field}: {m}"))));
+        let of = |(field, m): (&String, &serde_json::Value)| {
+            let m = m.as_str()?;
+            // The number of a site's own field says nothing; the message has its name.
+            Some(if field.starts_with("customfield_") { m.to_owned() } else { format!("{field}: {m}") })
+        };
+        parts.extend(errors.iter().filter_map(of));
     }
     if let Some(m) = v.get("message").and_then(|m| m.as_str()) {
         parts.push(m.to_owned());
@@ -217,6 +222,8 @@ mod tests {
             (e.kind, e.message.as_str()),
             (ErrorKind::InvalidInput, "summary: You must specify a summary of the issue")
         );
+        let own = r#"{"errorMessages":[],"errors":{"customfield_10001":"Team is required."}}"#;
+        assert_eq!(error_for(400, false, own).message, "Team is required");
     }
 
     #[test]

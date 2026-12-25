@@ -1,15 +1,16 @@
 //! One async function per Jira endpoint the IDE uses, but for comments ([`crate::comment`]).
 //! `transition`, `update_fields` and `watch` write:
 //! callers run them only from a user's click. `transition` also runs on the user's own order to the
-//! factory's Lead.
+//! factory's Lead, and `create_sub_task`, `take` and `delete_sub_task` for a brief they approved.
 
 use crate::client::JiraClient;
 use crate::dossier::{self, JiraComment, JiraDossier};
 use crate::model::{
-    JiraFieldsUpdate, JiraIssue, JiraIssueSummary, JiraSearchResult, JiraTransition, JiraTransitionOutcome, JiraUser,
-    transitions,
+    JiraFieldsUpdate, JiraIssue, JiraIssueSummary, JiraSearchResult, JiraSubTaskUse, JiraTransition,
+    JiraTransitionOutcome, JiraUser, transitions,
 };
 use crate::remote::normalize_issue_key;
+use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -18,9 +19,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// The most issues one search asks for.
 pub const MAX_RESULTS: u32 = 100;
 
-const SEARCH_FIELDS: &str = "summary,status,issuetype,priority,assignee,updated";
+const SEARCH_FIELDS: &str = "summary,status,issuetype,priority,assignee,updated,parent";
 /// The comments of an issue come with their whole text, so only who shows them asks for them.
-const COMMENTED_FIELDS: &str = "summary,status,issuetype,priority,assignee,updated,comment";
+const COMMENTED_FIELDS: &str = "summary,status,issuetype,priority,assignee,updated,parent,comment";
 
 /// The signed-in user (`/myself`).
 pub async fn myself(client: &JiraClient, cancel: &CancellationToken) -> IdeResult<JiraUser> {
@@ -269,6 +270,126 @@ pub async fn update_fields(
     let key = normalize_issue_key(key)?;
     let Some(body) = fields_body(update)? else { return Ok(()) };
     client.write(Method::PUT, &["issue", &key], &body, cancel).await
+}
+
+/// The id of the sub-task type of `project`; `None` when it has none.
+pub async fn sub_task_type(
+    client: &JiraClient,
+    project: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Option<String>> {
+    let v: Value = client.get(&["project", project], &[], cancel).await?;
+    let types = v.get("issueTypes").and_then(Value::as_array).into_iter().flatten();
+    let mut subs = types.filter(|t| t.get("subtask").and_then(Value::as_bool) == Some(true));
+    Ok(subs.find_map(|t| t.get("id").and_then(Value::as_str)).map(str::to_owned))
+}
+
+/// The sub-tasks of `parent`, whole, in Jira's order. Read from the issue and not searched for: the
+/// search may not know yet what was made a moment ago.
+pub async fn sub_tasks(client: &JiraClient, parent: &str, cancel: &CancellationToken) -> IdeResult<Vec<JiraIssue>> {
+    let parent = normalize_issue_key(parent)?;
+    let v: Value = client.get(&["issue", &parent], &[("fields", "subtasks".to_owned())], cancel).await?;
+    // Without the list nobody can tell what is there, which is not the same as none.
+    let listed = v.pointer("/fields/subtasks").and_then(Value::as_array).ok_or_else(|| {
+        IdeError::new(ErrorKind::Protocol, format!("unexpected response from Jira: {parent} has no list of sub-tasks"))
+    })?;
+    let mut out = Vec::new();
+    for key in listed.iter().filter_map(|s| s.get("key").and_then(Value::as_str)) {
+        match issue(client, key, cancel).await {
+            Ok(found) => out.push(found),
+            // Deleted meanwhile.
+            Err(e) if e.kind == ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(out)
+}
+
+/// The titles and descriptions, as Markdown, of the newest sub-tasks of `project`, or else of its newest
+/// other issues: how its people write. `but` is left out, and so are those without a description.
+pub async fn recent_texts(
+    client: &JiraClient,
+    project: &str,
+    but: &str,
+    most: u32,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<(String, String)>> {
+    let but = normalize_issue_key(but)?;
+    for kind in ["in", "not in"] {
+        let jql = format!(
+            "project = \"{project}\" AND issuetype {kind} subTaskIssueTypes() AND description is not EMPTY \
+             AND key != {but} ORDER BY created DESC"
+        );
+        let query = [("jql", jql), ("maxResults", most.to_string()), ("fields", "summary,description".to_owned())];
+        let v: Value = client.get(&["search"], &query, cancel).await?;
+        let issues = v.get("issues").and_then(Value::as_array).into_iter().flatten();
+        let text = |issue: &Value, field: &str| {
+            let text = issue.pointer(&format!("/fields/{field}")).and_then(Value::as_str)?.trim();
+            (!text.is_empty()).then(|| text.to_owned())
+        };
+        let found = issues
+            .filter_map(|i| Some((text(i, "summary")?, crate::wiki::wiki_to_markdown(&text(i, "description")?).text)));
+        let found: Vec<_> = found.take(most as usize).collect();
+        if !found.is_empty() {
+            return Ok(found);
+        }
+    }
+    Ok(Vec::new())
+}
+
+/// Makes a sub-task of `parent` as the signed-in user; `kind` is a [`sub_task_type`], `description`
+/// wiki markup. Writes to Jira: only for a brief the user approved. After an error that is no refusal
+/// it may exist all the same: look in [`sub_tasks`] before another try.
+pub async fn create_sub_task(
+    client: &JiraClient,
+    parent: &str,
+    project: &str,
+    kind: &str,
+    summary: &str,
+    description: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<JiraIssue> {
+    let parent = normalize_issue_key(parent)?;
+    let summary = summary.trim();
+    if summary.is_empty() {
+        return Err(IdeError::invalid("The summary can't be empty"));
+    }
+    let fields = json!({
+        "project": { "key": project }, "parent": { "key": parent }, "issuetype": { "id": kind },
+        "summary": summary, "description": description,
+    });
+    let made: Value = client.create(&["issue"], &json!({ "fields": fields }), cancel).await?;
+    let key = made.get("key").and_then(Value::as_str).ok_or_else(|| {
+        IdeError::new(ErrorKind::Protocol, "unexpected response from Jira: the new sub-task has no key")
+    })?;
+    match issue(client, key, cancel).await {
+        Ok(whole) => Ok(whole),
+        // It is there, and its key must not be lost.
+        Err(_) => JiraIssue::from_json(client.site(), &json!({ "key": key, "id": made.get("id"), "fields": fields })),
+    }
+}
+
+/// Assigns the issue to the signed-in user. Writes to Jira: only for a sub-task of a brief the user
+/// approved.
+pub async fn take(client: &JiraClient, key: &str, cancel: &CancellationToken) -> IdeResult<()> {
+    let key = normalize_issue_key(key)?;
+    let me = myself(client, cancel).await?.name.ok_or_else(|| IdeError::invalid("Jira did not say who you are"))?;
+    client.write(Method::PUT, &["issue", &key, "assignee"], &json!({ "name": me }), cancel).await
+}
+
+/// What became of a sub-task since it was made.
+pub async fn sub_task_use(client: &JiraClient, key: &str, cancel: &CancellationToken) -> IdeResult<JiraSubTaskUse> {
+    let key = normalize_issue_key(key)?;
+    let fields = "parent,status,comment,attachment,worklog,issuelinks,subtasks";
+    let v: Value = client.get(&["issue", &key], &[("fields", fields.to_owned())], cancel).await?;
+    Ok(JiraSubTaskUse::from_json(&v))
+}
+
+/// Deletes a sub-task for good. Writes to Jira: only when the user takes back the brief it was made
+/// for, and [`sub_task_use`] just said that nobody used it.
+pub async fn delete_sub_task(client: &JiraClient, key: &str, cancel: &CancellationToken) -> IdeResult<()> {
+    let key = normalize_issue_key(key)?;
+    client.delete(&["issue", &key], &[], cancel).await
 }
 
 #[cfg(test)]
