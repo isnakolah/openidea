@@ -1,0 +1,156 @@
+.ask {
+  container: first-work / inline-size;
+  margin-top: 10px;
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: var(--radius-popup);
+}
+.ask:focus {
+  outline: none;
+}
+.ask:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.ask > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 10px;
+}
+.ask > header > svg {
+  --icon-color: var(--warning);
+  flex: none;
+}
+.ask h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask > header > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask > dl {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 6px 10px 10px;
+  border-top: 1px solid var(--border-content);
+}
+.ask dt {
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask dd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+}
+.input {
+  --h-field: 24px;
+  flex: 0 1 300px;
+  min-width: 180px;
+  box-sizing: border-box;
+  font-size: var(--fs-small);
+}
+.path {
+  flex: 0 1 auto;
+  min-width: 80px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lands {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.lands code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.note {
+  display: flex;
+  flex: 1 1 120px;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  text-wrap: pretty;
+}
+.note > svg {
+  flex: none;
+}
+.note[data-mark="ok"] > svg {
+  --icon-color: var(--success);
+}
+.note[data-mark="wrong"] > svg {
+  --icon-color: var(--danger);
+}
+.note > span,
+.quiet {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.quiet {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-wrap: pretty;
+}
+/* Grows no further than its words, so that what looks again stands right after them. */
+.beside {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.ask > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-content);
+  box-sizing: border-box;
+}
+/* What is said of a value goes under it, and the head keeps its name. */
+@container first-work (max-width: 520px) {
+  .ask dd {
+    flex-wrap: wrap;
+  }
+  .ask > dl {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .input,
+  .note,
+  .quiet {
+    flex-basis: 100%;
+  }
+  .ask > header > span {
+    display: none;
+  }
+}
