@@ -2959,6 +2959,7 @@ mod tests {
             swarm: None,
             factory: None,
             remote: None,
+            worktrees_dir: None,
             expired_checkpoints: None,
         }
     }

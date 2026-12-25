@@ -1698,7 +1698,7 @@ impl AgentManager {
             SwarmWorkspace::Scratch => (Isolation::Local, None, None),
             SwarmWorkspace::Own if git => (Isolation::Worktree, adder.branch.clone().or(adder.base.clone()), None),
             _ if in_worktree => {
-                let (root, _) = crate::worktree::worktree_checkout_root(&self.shared.paths.worktrees_dir, &adder.cwd.0);
+                let (root, _) = crate::worktree::worktree_checkout_root(self.worktrees_dir_of(adder), &adder.cwd.0);
                 (Isolation::Worktree, None, Some(IpcPath(root)))
             }
             _ => (Isolation::Local, None, None),
@@ -1718,6 +1718,7 @@ impl AgentManager {
             ephemeral: false,
             prompt_optimization: false,
             swarm: false,
+            worktrees_dir: coordinator.worktrees_dir.clone(),
             tool_profile: Some(AgentToolProfile::Native),
         };
         // The preface needs the branch, which the worktree gets as the task is created: the

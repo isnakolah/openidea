@@ -59,7 +59,7 @@ pub use automation::*;
 pub use catalogs::AgentCatalogs;
 pub use cli_update::{AgentCliInstallResult, AgentCliOffer, AgentCliUpdateResult};
 pub use external::{ExternalSession, SessionScope};
-pub use factory::{AgentTaskFactory, FactoryCall, FactorySeats};
+pub use factory::{AgentTaskFactory, FactoryCall, FactorySeats, WITHHELD};
 pub use mcp_registry::{
     DEFAULT_MCP_REGISTRY_URL, McpRegistryInputField, McpRegistryInputKind, McpRegistryInstallOption, McpRegistryPage,
     McpRegistryServer, OFFICIAL_MCP_REGISTRY_URL,
@@ -75,7 +75,7 @@ pub use workflow::{
     PrRef, SessionTag, TaskWorkflow, TaskWorkflowField, TaskWorkflowPatch, TicketWorktreeMove, WorkflowCard,
     WorkflowCardAction, WorkflowCardData, WorkflowCardKind, WorkflowCardState, WorktreeLeave,
 };
-pub use worktree::canonical_repo_root;
+pub use worktree::{canonical_repo_root, worktrees_beside};
 
 use conversation::{Conversation, SavedSubagent, Session};
 use ide_core::{IdeError, IdeResult, IpcPath, error::ErrorKind};
@@ -974,6 +974,10 @@ impl Shared {
         servers.extend(mcp::acp_mcp_servers(&configured, provider, init, overrides));
         let off = Self::mcp_off(&configured, provider, overrides);
         Ok(McpForSession { servers, off })
+    }
+
+    fn worktrees_dir_of<'a>(&'a self, task: &'a AgentTask) -> &'a Path {
+        task.worktrees_dir.as_ref().map_or(self.paths.worktrees_dir.as_path(), |dir| dir.0.as_path())
     }
 
     /// The checkout the IDE's tools act on for a session that works through the IDE in `cwd`: the
@@ -1959,6 +1963,8 @@ struct Task {
     dirty: Mutex<BTreeSet<(Session, usize)>>,
     /// What was last sent of the entries that stream, so the next flush sends the rest.
     streamed: Mutex<Streamed>,
+    /// What of a factory member's conversation waits until it can be shown.
+    shown: factory::Shown,
     flush_scheduled: AtomicBool,
     stderr: Mutex<VecDeque<String>>,
     /// Saves asked for (see `persist`); the file holds those up to `file.saved`.
@@ -2163,7 +2169,7 @@ impl AgentManager {
     /// returns every task.
     pub fn subscribe_as(&self, subscriber: &str, sink: AgentSink) -> Vec<AgentTask> {
         self.shared.sinks.write().insert(subscriber.to_owned(), sink);
-        let mut tasks: Vec<AgentTask> = self.tasks.read().values().map(|t| t.state.lock().snapshot()).collect();
+        let mut tasks: Vec<AgentTask> = self.tasks.read().values().map(|t| t.shown_task()).collect();
         tasks.sort_by(|a, b| b.updated_ms.total_cmp(&a.updated_ms));
         tasks
     }
@@ -2414,6 +2420,44 @@ impl AgentManager {
     /// Directory holding linked Git worktrees created for agent tasks of this project.
     pub fn worktrees_dir(&self) -> &Path {
         &self.shared.paths.worktrees_dir
+    }
+
+    /// Directory holding `task`'s worktree: the project's, or that of the other repository the
+    /// task works in.
+    pub fn worktrees_dir_of<'a>(&'a self, task: &'a AgentTask) -> &'a Path {
+        self.shared.worktrees_dir_of(task)
+    }
+
+    /// The worktrees folder a new session keeps when it isn't the project's own, once it is shown
+    /// to be that of the trusted repository at `project_root`.
+    fn elsewhere(&self, project_root: Option<&IpcPath>, dir: Option<IpcPath>) -> IdeResult<Option<IpcPath>> {
+        let Some(dir) = dir else { return Ok(None) };
+        let Some(IpcPath(root)) = project_root else {
+            return Err(IdeError::invalid("a folder of worktrees needs the repository it belongs to"));
+        };
+        let own = &self.shared.paths;
+        if worktree::same_place(root, &own.project_root) && worktree::same_place(&dir.0, &own.worktrees_dir) {
+            return Ok(None);
+        }
+        if !worktree::worktrees_beside(root).is_some_and(|beside| worktree::same_place(&beside, &dir.0)) {
+            return Err(IdeError::invalid(format!(
+                "{} is not the worktrees folder of {}",
+                dir.0.display(),
+                root.display()
+            )));
+        }
+        let Some(repo) = canonical_repo_root(root)? else {
+            return Err(IdeError::invalid(format!("{} is not in a git repository", root.display())));
+        };
+        if let Some(check) = self.shared.repo_trust.read().clone()
+            && !check(&repo)
+        {
+            return Err(IdeError::invalid(format!(
+                "Git repository {} is not trusted: trust the repository root before an agent works in it",
+                repo.display()
+            )));
+        }
+        Ok(Some(dir))
     }
 
     /// The agents (custom ones re-read), whether each is installed, and what they offered last time.
@@ -2801,13 +2845,29 @@ impl AgentManager {
     }
 
     /// The entries of the task's conversation, or of its subagent `subagent`'s. A task that
-    /// holds a recorded session without its history starts loading it.
+    /// holds a recorded session without its history starts loading it. Those of a factory's member
+    /// come as people may read them (see [`FactorySeats::hide`]).
     pub fn entries(&self, id: &str, subagent: Option<String>) -> IdeResult<Vec<AgentEntry>> {
         self.read_entries(id, subagent, <[AgentEntry]>::to_vec)
     }
 
-    /// Select only what the caller needs (e.g. one attachment). The task is locked during selection.
+    /// Select only what the caller needs (e.g. one attachment). The task is locked during selection,
+    /// unless it is a factory's member: then the selection is from a copy without secrets.
     pub fn read_entries<T>(
+        &self,
+        id: &str,
+        subagent: Option<String>,
+        select: impl FnOnce(&[AgentEntry]) -> T,
+    ) -> IdeResult<T> {
+        let task = self.task(id)?;
+        let Some(veil) = task.veil() else { return self.read_raw_entries(id, subagent, select) };
+        let entries = self.read_raw_entries(id, subagent.clone(), <[AgentEntry]>::to_vec)?;
+        Ok(select(&task.shown_entries(&veil, subagent, entries)))
+    }
+
+    /// [`Self::read_entries`] with everything a member's agent wrote. Not for anything that leaves
+    /// this manager.
+    fn read_raw_entries<T>(
         &self,
         id: &str,
         subagent: Option<String>,
@@ -3052,6 +3112,7 @@ impl AgentManager {
             swarm: None,
             factory: None,
             remote: None,
+            worktrees_dir: None,
         };
         let file = TaskFile {
             task: task.clone(),
@@ -3166,6 +3227,7 @@ impl AgentManager {
             swarm: None,
             factory: None,
             remote: None,
+            worktrees_dir: None,
         };
         let file = TaskFile {
             task: task.clone(),
@@ -3259,8 +3321,11 @@ impl AgentManager {
         let custom_title = explicit_title.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned);
         let title_renamed = custom_title.is_some();
         let title = custom_title.unwrap_or_else(|| title_of(&prompt));
+        let elsewhere = self.elsewhere(req.project_root.as_ref(), req.worktrees_dir)?;
         let root = req.project_root.clone().map(|p| p.0).unwrap_or_else(|| self.shared.paths.project_root.clone());
         let project_root = Some(IpcPath(root.clone()));
+        let worktrees_dir =
+            elsewhere.as_ref().map_or_else(|| self.shared.paths.worktrees_dir.clone(), |dir| dir.0.clone());
         let id = uuid::Uuid::new_v4().simple().to_string();
         let scratch = seat.as_ref().is_some_and(|s| s.workspace == swarm::SwarmWorkspace::Scratch);
         let can_defer_baseline = !req.idle && !req.ephemeral;
@@ -3291,7 +3356,7 @@ impl AgentManager {
                         canon_repo.display()
                     )));
                 }
-                let dir = self.shared.paths.worktrees_dir.clone();
+                let dir = worktrees_dir.clone();
                 if let Some(wt_path) = req.worktree_path.map(|p| p.0) {
                     if can_defer_baseline {
                         let c = vcs(&self.shared, move || worktree::reuse_for_task(&root, &dir, &wt_path)).await?;
@@ -3381,7 +3446,7 @@ impl AgentManager {
                             let root = project_root
                                 .as_ref()
                                 .map_or_else(|| self.shared.paths.project_root.clone(), |p| p.0.clone());
-                            let (dir, at) = (self.shared.paths.worktrees_dir.clone(), cwd.clone());
+                            let (dir, at) = (worktrees_dir.clone(), cwd.clone());
                             let cleaned = vcs(&self.shared, move || {
                                 worktree::remove(&root, &dir, &at)?;
                                 match Repo::discover(&root)? {
@@ -3490,6 +3555,7 @@ impl AgentManager {
             swarm: seat.as_ref().map(|seat| Box::new(seat.meta.clone())),
             factory: factory.as_ref().map(|(seat, _)| Box::new(seat.clone())),
             remote,
+            worktrees_dir: elsewhere,
         };
         let initial_scheduled = automation_meta.as_ref().map(|m| ScheduledTurnMeta {
             permissions: m.permissions,
@@ -3809,6 +3875,7 @@ impl AgentManager {
                 swarm: None,
                 factory: None,
                 remote: None,
+                worktrees_dir: None,
             };
             let file = TaskFile {
                 task: task.clone(),
@@ -4256,6 +4323,10 @@ impl AgentManager {
     /// its first message.
     pub async fn fork(&self, id: &str, turns: Option<u32>) -> IdeResult<AgentTask> {
         let source = self.task(id)?;
+        // The copy of a member's conversation would stay without its texts.
+        if !self.wait_to_show(id).await {
+            return Err(IdeError::unavailable("The secret files of this session are still being read. Try again."));
+        }
         // While a turn runs, the copy stops before it.
         let running = {
             let s = source.state.lock();
@@ -4352,7 +4423,7 @@ impl AgentManager {
         } else {
             None
         };
-        let file = {
+        let mut file = {
             let s = source.state.lock();
             let mut entries = s.history.conversation.main.entries.clone();
             if let Some(&cut) = turn_starts(&entries).get(keep as usize) {
@@ -4435,6 +4506,14 @@ impl AgentManager {
                 baseline_pending: s.baseline_pending,
             }
         };
+        if let Some(veil) = source.veil() {
+            // The copy holds no seat, so nothing is hidden in it later.
+            file.task = veil.task(file.task);
+            file.entries = source.shown_entries(&veil, None, file.entries);
+            for sub in &mut file.subagents {
+                sub.entries = source.shown_entries(&veil, Some(sub.id.clone()), std::mem::take(&mut sub.entries));
+            }
+        }
         // Copying may have started the source's agent: it stops again once idle.
         if live.is_some() {
             source.release_when_idle();
@@ -5356,7 +5435,7 @@ impl AgentManager {
                 canon_repo.display()
             )));
         }
-        let dir = self.shared.paths.worktrees_dir.clone();
+        let dir = task.worktrees_dir();
         let (folder, branch, base, task_id) = (folder.to_owned(), branch.to_owned(), base.to_owned(), id.to_owned());
         let (created, reused, main_branch) = vcs(&self.shared, move || {
             let main_branch = worktree::head_of(&root).ok().map(|(head, _)| head);
@@ -5422,16 +5501,15 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
                 s.task.base_commit.clone(),
             )
         };
-        let target_root = worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &cwd);
+        let worktrees = task.worktrees_dir();
+        let target_root = worktree::shared_worktree_root(&worktrees, &cwd);
         let shared = self.tasks.read().values().any(|t| {
-            t.id != id
-                && worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &t.state.lock().task.cwd.0)
-                    == target_root
+            t.id != id && worktree::shared_worktree_root(&worktrees, &t.state.lock().task.cwd.0) == target_root
         });
         if let Some(peer) = task.kill() {
             let _ = tokio::time::timeout(EXIT_WAIT, peer.exited()).await;
         }
-        let (dir, task_id, r) = (self.shared.paths.worktrees_dir.clone(), id.to_owned(), root.clone());
+        let (dir, task_id, r) = (worktrees, id.to_owned(), root.clone());
         let wt = cwd.clone();
         let (removed, head, before) = vcs(&self.shared, move || {
             let removed = !shared
@@ -5816,7 +5894,8 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
         emit.emit_task();
     }
 
-    /// Returns a snapshot of task `id` if it exists.
+    /// Returns a snapshot of task `id` if it exists. Its texts are as they are, also a factory
+    /// member's: not for a window.
     pub fn task_snapshot(&self, id: &str) -> Option<AgentTask> {
         self.tasks.read().get(id).map(|t| t.state.lock().snapshot())
     }
@@ -5869,11 +5948,10 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
         if isolation != Isolation::Worktree || busy || !cwd.exists() {
             return Ok(false);
         }
-        let target_root = worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &cwd);
+        let worktrees = task.worktrees_dir();
+        let target_root = worktree::shared_worktree_root(&worktrees, &cwd);
         let shared = self.tasks.read().values().any(|t| {
-            t.id != id
-                && worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &t.state.lock().task.cwd.0)
-                    == target_root
+            t.id != id && worktree::shared_worktree_root(&worktrees, &t.state.lock().task.cwd.0) == target_root
         });
         if shared {
             return Ok(false);
@@ -5882,7 +5960,6 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
         if let Some(peer) = live {
             let _ = tokio::time::timeout(EXIT_WAIT, peer.exited()).await;
         }
-        let worktrees = self.shared.paths.worktrees_dir.clone();
         let root_clone = root.clone();
         let cwd_clone = cwd.clone();
         let task_id = id.to_owned();
@@ -5936,11 +6013,10 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
         if !cwd.exists() {
             return Err(IdeError::not_found("the worktree was already removed"));
         }
-        let target_root = worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &cwd);
+        let worktrees = task.worktrees_dir();
+        let target_root = worktree::shared_worktree_root(&worktrees, &cwd);
         let shared = self.tasks.read().values().any(|t| {
-            t.id != id
-                && worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &t.state.lock().task.cwd.0)
-                    == target_root
+            t.id != id && worktree::shared_worktree_root(&worktrees, &t.state.lock().task.cwd.0) == target_root
         });
         if shared {
             return Err(IdeError::invalid("another session works in this worktree too"));
@@ -5948,7 +6024,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
         if let Some(peer) = task.kill() {
             let _ = tokio::time::timeout(EXIT_WAIT, peer.exited()).await;
         }
-        let (worktrees, task_id) = (self.shared.paths.worktrees_dir.clone(), id.to_owned());
+        let task_id = id.to_owned();
         let removed = vcs(&self.shared, move || {
             let target = match base {
                 Some(b) => Some(b),
@@ -5992,8 +6068,8 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
 
     /// What resuming a task whose worktree was removed would do in each place.
     pub async fn resume_options(&self, id: &str) -> IdeResult<ResumeOptions> {
-        let (_, old_cwd, root, branch, base, title) = self.removed_task(id)?;
-        let (worktrees, task_id) = (self.shared.paths.worktrees_dir.clone(), id.to_owned());
+        let (task, old_cwd, root, branch, base, title) = self.removed_task(id)?;
+        let (worktrees, task_id) = (task.worktrees_dir(), id.to_owned());
         vcs(&self.shared, move || {
             resume::options(&resume::Removed {
                 root: &root,
@@ -6013,7 +6089,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
     /// once, with the next message, where its files are now.
     pub async fn resume_task_in(&self, id: &str, place: ResumePlace, confirm: bool) -> IdeResult<()> {
         let (task, old_cwd, root, branch, base, title) = self.removed_task(id)?;
-        let (worktrees, task_id) = (self.shared.paths.worktrees_dir.clone(), id.to_owned());
+        let (worktrees, task_id) = (task.worktrees_dir(), id.to_owned());
         let moved = vcs(&self.shared, move || {
             let removed = resume::Removed {
                 root: &root,
@@ -6069,8 +6145,8 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
     /// What Merge Back would do with a worktree task's branch, into `target` (by default the
     /// branch checked out in the main checkout).
     pub async fn merge_preview(&self, id: &str, target: Option<String>) -> IdeResult<AgentMergePreview> {
-        let (_, cwd, root, branch, base, title) = self.merge_fields(id)?;
-        let (worktrees, task_id) = (self.shared.paths.worktrees_dir.clone(), id.to_owned());
+        let (task, cwd, root, branch, base, title) = self.merge_fields(id)?;
+        let (worktrees, task_id) = (task.worktrees_dir(), id.to_owned());
         read_changes(&self.shared, root.clone(), move |_| {
             let session = merge::Session {
                 root: &root,
@@ -6103,7 +6179,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
         {
             let _ = tokio::time::timeout(EXIT_WAIT, peer.exited()).await;
         }
-        let (worktrees, task_id) = (self.shared.paths.worktrees_dir.clone(), id.to_owned());
+        let (worktrees, task_id) = (task.worktrees_dir(), id.to_owned());
         let target = req.target.clone();
         let (result, moved) = vcs(&self.shared, move || {
             let session = merge::Session {
@@ -6196,8 +6272,9 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
         } else {
             None
         };
+        let worktrees = task.worktrees_dir();
         let wt_root_key = if isolation == Isolation::Worktree {
-            Some(worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &cwd))
+            Some(worktree::shared_worktree_root(&worktrees, &cwd))
         } else {
             None
         };
@@ -6216,7 +6293,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
                         (s.task.isolation, s.task.cwd.0.clone())
                     };
                     if let Some(ref target_wt) = wt_root_key {
-                        worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &other_cwd) == *target_wt
+                        worktree::shared_worktree_root(&worktrees, &other_cwd) == *target_wt
                     } else if other_iso == Isolation::Local
                         && let Some(ref target_repo) = local_repo_key
                     {
@@ -6319,11 +6396,10 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
         };
         // A copy of the task (a fork) or a task reusing the worktree (even from a subdir) may
         // work in the same physical worktree checkout root.
-        let target_root = worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &cwd);
+        let worktrees = task.worktrees_dir();
+        let target_root = worktree::shared_worktree_root(&worktrees, &cwd);
         let shared = self.tasks.read().values().any(|t| {
-            t.id != id
-                && worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &t.state.lock().task.cwd.0)
-                    == target_root
+            t.id != id && worktree::shared_worktree_root(&worktrees, &t.state.lock().task.cwd.0) == target_root
         });
         self.tasks.write().remove(id);
         task.file.lock().deleted = true;
@@ -6393,7 +6469,6 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
             }
         }
         if remove_worktree {
-            let worktrees = self.shared.paths.worktrees_dir.clone();
             vcs(&self.shared, move || worktree::remove(&root, &worktrees, &cwd)).await?;
         }
         if let Some(remote) = remove_remote
@@ -7358,7 +7433,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
                 (!k.is_empty()).then(|| (k.to_owned(), v))
             })
             .collect();
-        let (changed, busy, has_bg, out) = {
+        let (changed, busy, has_bg) = {
             let mut s = task.state.lock();
             if s.task.status == AgentStatus::Archived {
                 return Err(IdeError::invalid("the task is archived"));
@@ -7373,7 +7448,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
             if changed {
                 s.task.mcp_overrides = cleaned;
             }
-            (changed, s.busy, !s.background_tasks.is_empty(), s.snapshot())
+            (changed, s.busy, !s.background_tasks.is_empty())
         };
         if changed {
             task.persist();
@@ -7384,7 +7459,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
                 task.recycle_resumable_session();
             }
         }
-        Ok(out)
+        Ok(task.shown_task())
     }
 
     /// Sets the session's skill modes; like MCP overrides, a change reaches the agent when
@@ -7395,7 +7470,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
             .into_iter()
             .filter_map(|(k, v)| (!k.trim().is_empty()).then(|| (k.trim().to_owned(), v)))
             .collect();
-        let (changed, busy, has_bg, out) = {
+        let (changed, busy, has_bg) = {
             let mut s = task.state.lock();
             if s.task.status == AgentStatus::Archived {
                 return Err(IdeError::invalid("the task is archived"));
@@ -7404,7 +7479,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
             if changed {
                 s.task.skill_overrides = cleaned;
             }
-            (changed, s.busy, !s.background_tasks.is_empty(), s.task.clone())
+            (changed, s.busy, !s.background_tasks.is_empty())
         };
         if changed {
             task.persist();
@@ -7415,7 +7490,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
                 task.recycle_resumable_session();
             }
         }
-        Ok(out)
+        Ok(task.shown_task())
     }
 
     /// Sets the session's auto-memory override; like MCP and skill overrides, an idle resumable
@@ -7424,7 +7499,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
         let task = self.task(id)?;
         let cleaned = AgentMemoryOverrides { auto_memory: overrides.auto_memory };
         let next_boxed = (!cleaned.is_empty()).then(|| Box::new(cleaned));
-        let (changed, busy, has_bg, out) = {
+        let (changed, busy, has_bg) = {
             let mut s = task.state.lock();
             if s.task.status == AgentStatus::Archived {
                 return Err(IdeError::invalid("the task is archived"));
@@ -7433,7 +7508,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
             if changed {
                 s.task.memory_overrides = next_boxed;
             }
-            (changed, s.busy, !s.background_tasks.is_empty(), s.task.clone())
+            (changed, s.busy, !s.background_tasks.is_empty())
         };
         if changed {
             task.persist();
@@ -7444,7 +7519,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
                 task.recycle_resumable_session();
             }
         }
-        Ok(out)
+        Ok(task.shown_task())
     }
 
     /// Monotonically increasing generation bumped whenever MCP servers, skills, memories,
@@ -7578,6 +7653,11 @@ impl AgentTask {
 }
 
 impl Task {
+    /// The folder of managed worktrees the task's own is in. Takes the state's lock.
+    fn worktrees_dir(&self) -> PathBuf {
+        self.shared.worktrees_dir_of(&self.state.lock().task).to_path_buf()
+    }
+
     /// The skills offered in this project: every discovery resolved against the policies
     /// and the task's overrides.
     async fn skill_states(&self) -> Vec<AgentSkillState> {
@@ -7793,6 +7873,7 @@ impl Task {
             config_sent: Mutex::new(HashSet::new()),
             dirty: Mutex::new(BTreeSet::new()),
             streamed: Mutex::new(Streamed::default()),
+            shown: factory::Shown::default(),
             flush_scheduled: AtomicBool::new(false),
             stderr: Mutex::new(VecDeque::new()),
             saves_asked: AtomicU64::new(0),
@@ -8384,8 +8465,7 @@ impl Task {
     }
 
     fn emit_task(&self) {
-        let task = self.state.lock().snapshot();
-        self.shared.emit(AgentEvent::Task { task: Box::new(task) });
+        self.send_task();
     }
 
     /// Takes the item and, for Send now, claims an idle turn under the same lock.
@@ -8946,7 +9026,11 @@ impl Task {
         }
     }
 
-    fn flush(&self) {
+    fn flush(self: &Arc<Self>) {
+        if let Some(veil) = self.veil() {
+            self.flush_shown(&veil);
+            return;
+        }
         let indices = std::mem::take(&mut *self.dirty.lock());
         let events: Vec<AgentEvent> = {
             let s = self.state.lock();
@@ -9047,7 +9131,7 @@ impl Task {
         if isolation != Isolation::Worktree {
             return Ok(cwd);
         }
-        let canon_cwd = worktree::verify_confined_worktree_cwd(&self.shared.paths.worktrees_dir, &cwd)?;
+        let canon_cwd = worktree::verify_confined_worktree_cwd(&self.worktrees_dir(), &cwd)?;
         if canon_cwd != cwd {
             self.state.lock().task.cwd = IpcPath(canon_cwd.clone());
         }
@@ -11154,8 +11238,16 @@ impl Task {
             }
             None => {
                 let mcp_servers = if workbench {
-                    let isolation = self.state.lock().task.isolation;
-                    let root = self.shared.workbench_root(isolation, cwd);
+                    let (isolation, elsewhere) = {
+                        let s = self.state.lock();
+                        (s.task.isolation, s.task.worktrees_dir.is_some())
+                    };
+                    // The project's checkout is never that of a session in another repository.
+                    let root = if elsewhere {
+                        ide_core::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf())
+                    } else {
+                        self.shared.workbench_root(isolation, cwd)
+                    };
                     self.shared
                         .workbench_mcp_servers(&base_id, &init, &mcp_overrides, nonce, &root)
                         .map_err(SessionOpenError::no_fallback)?
@@ -11912,12 +12004,12 @@ impl Task {
                     .map(str::trim)
                     .filter(|d| !d.is_empty())
                     .map(str::to_owned);
-                self.shared.emit(AgentEvent::Notice {
-                    task: self.id.clone(),
-                    severity,
-                    title: title.to_owned(),
-                    description,
-                });
+                let (mut title, mut description) = (title.to_owned(), description);
+                if let Some(veil) = self.veil() {
+                    veil.clean(&mut title);
+                    description.iter_mut().for_each(|text| veil.clean(text));
+                }
+                self.shared.emit(AgentEvent::Notice { task: self.id.clone(), severity, title, description });
             }
             return;
         }
@@ -14166,6 +14258,7 @@ async fn start_judge_task(
                     s.task.project_root.clone().map(|p| p.0).unwrap_or_else(|| shared.paths.project_root.clone()),
                     s.task.cwd.0.clone(),
                     s.task.base_commit.clone(),
+                    shared.worktrees_dir_of(&s.task).to_path_buf(),
                 )
             });
             let changed = if s.task.status != AgentStatus::Archived {
@@ -14180,8 +14273,7 @@ async fn start_judge_task(
             j.persist();
             j.emit_task();
         }
-        if let Some((jid, jroot, jcwd, jbase)) = old_wt {
-            let wdir = shared.paths.worktrees_dir.clone();
+        if let Some((jid, jroot, jcwd, jbase, wdir)) = old_wt {
             let _ = vcs(shared, move || {
                 worktree::remove_owned_automation_worktree(&jroot, &wdir, &jcwd, &jid, jbase.as_deref(), true)
             })
@@ -14321,7 +14413,7 @@ async fn start_judge_task(
     let judge_isolation = if worktree_base.is_some() { Isolation::Worktree } else { Isolation::Local };
     let (judge_cwd, judge_branch, judge_base, judge_base_commit) = if let Some(base_sha) = worktree_base {
         let base_label = first_task.base.clone().unwrap_or_else(|| base_sha.clone());
-        let dir = shared.paths.worktrees_dir.clone();
+        let dir = shared.worktrees_dir_of(&first_task).to_path_buf();
         let r = root.clone();
         let t = base_title.clone();
         let tid = id.clone();
@@ -14397,6 +14489,7 @@ async fn start_judge_task(
         swarm: None,
         factory: None,
         remote: None,
+        worktrees_dir: first_task.worktrees_dir.clone(),
     };
     let judge_prompt = AgentPrompt {
         text: eval_text,
@@ -14922,12 +15015,15 @@ struct Streamed {
     messages: HashMap<Session, Sent>,
     /// The tool calls still running, by session and entry index.
     tools: HashMap<(Session, usize), SentTool>,
+    /// How often it was cleared: what was read before that is not sent after it.
+    cuts: u64,
 }
 
 impl Streamed {
     fn clear(&mut self) {
         self.messages.clear();
         self.tools.clear();
+        self.cuts += 1;
     }
 }
 
@@ -14974,6 +15070,189 @@ fn entry_event(
     }
 }
 
+/// `entry` with every text gone through `hide`, which answers `None` for one that can stay. Of an
+/// entry that still `grows`, what may be the first piece of a secret is held back; also answers
+/// whether something was.
+fn hidden(mut entry: AgentEntry, grows: bool, hide: &dyn Fn(&str) -> Option<String>) -> (AgentEntry, bool) {
+    use ide_factory::secrets;
+
+    type Hide<'a> = &'a dyn Fn(&str) -> Option<String>;
+
+    fn clean(hide: Hide<'_>, text: &mut String) {
+        if let Some(shown) = hide(text) {
+            *text = shown;
+        }
+    }
+
+    fn growing(hide: Hide<'_>, grows: bool, text: &mut String) -> bool {
+        let ready = if grows { secrets::settled(text).len() } else { text.len() };
+        let held = ready < text.len();
+        text.truncate(ready);
+        clean(hide, text);
+        held
+    }
+
+    fn json(hide: Hide<'_>, value: &mut Value) {
+        match value {
+            Value::String(text) => clean(hide, text),
+            Value::Array(values) => values.iter_mut().for_each(|value| json(hide, value)),
+            Value::Object(fields) => {
+                for (name, value) in fields.iter_mut() {
+                    // `{ "password": "…" }`: the name tells what the value is.
+                    let told = value.is_string()
+                        && hide(name).is_none()
+                        && hide(&format!("{}: {value}", Value::from(name.as_str()))).is_some();
+                    json(hide, value);
+                    if told && !value.as_str().is_some_and(|text| text.contains('•')) {
+                        *value = Value::from("••••••••");
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn diffs(hide: Hide<'_>, diffs: &mut [AgentToolDiff]) {
+        for diff in diffs {
+            if secrets::by_name(&diff.path.0.to_string_lossy()) {
+                (diff.old_text, diff.new_text, diff.preview) = (None, None, None);
+                continue;
+            }
+            if let Some(preview) = &mut diff.preview {
+                let whole = [&diff.old_text, &diff.new_text].into_iter().flatten();
+                let whole: Vec<&str> = whole.map(String::as_str).collect();
+                preview.patch = secrets::mask_diff_hiding(&preview.patch, &whole, &secrets::Hidden::default()).text;
+                clean(hide, &mut preview.patch);
+            }
+            for text in [&mut diff.old_text, &mut diff.new_text].into_iter().flatten() {
+                clean(hide, text);
+            }
+        }
+    }
+
+    fn questions(hide: Hide<'_>, questions: &mut [AgentQuestion]) {
+        for question in questions {
+            clean(hide, &mut question.header);
+            clean(hide, &mut question.question);
+            for option in &mut question.options {
+                clean(hide, &mut option.label);
+                clean(hide, &mut option.description);
+                if let Some(preview) = &mut option.preview {
+                    clean(hide, preview);
+                }
+            }
+        }
+    }
+
+    let mut held = false;
+    match &mut entry {
+        AgentEntry::User { text, turn_diffs, .. } => {
+            clean(hide, text);
+            diffs(hide, turn_diffs);
+        }
+        AgentEntry::Agent { text } | AgentEntry::Thought { text, .. } => held = growing(hide, grows, text),
+        AgentEntry::Question { title, questions: asked, chosen, .. } => {
+            clean(hide, title);
+            questions(hide, asked);
+            if let Some(chosen) = chosen {
+                clean(hide, chosen);
+            }
+        }
+        AgentEntry::Tool {
+            title, kind, locations, output, diffs: changed, command, raw_command, description, ..
+        } => {
+            clean(hide, title);
+            if let Some(output) = output {
+                if kind.as_str() != "search" && locations.iter().any(|at| secrets::by_name(&at.0.to_string_lossy())) {
+                    // What a secret file holds is not shown, whatever it looks like.
+                    *output = "••••••••".into();
+                } else {
+                    without_cut_lines(output);
+                    held = growing(hide, grows, output);
+                }
+            }
+            diffs(hide, changed);
+            if let Some(command) = command {
+                clean(hide, command);
+            }
+            for text in [raw_command, description].into_iter().flatten() {
+                clean(hide, text);
+            }
+        }
+        AgentEntry::Plan { items, explanation } => {
+            for item in items {
+                clean(hide, &mut item.content);
+            }
+            if let Some(explanation) = explanation {
+                clean(hide, explanation);
+            }
+        }
+        AgentEntry::Subagent { title, description, error, prompt, reply, activity, .. } => {
+            for text in [title, description, error, prompt, reply, activity].into_iter().flatten() {
+                clean(hide, text);
+            }
+        }
+        AgentEntry::Message { text, .. } => clean(hide, text),
+        AgentEntry::Permission { title, command, options, questions: asked, form, url_elicitation, chosen, .. } => {
+            clean(hide, title);
+            for text in [command, chosen].into_iter().flatten() {
+                clean(hide, text);
+            }
+            for option in options {
+                clean(hide, &mut option.name);
+            }
+            questions(hide, asked);
+            for field in form.iter_mut().flat_map(|form| &mut form.fields) {
+                clean(hide, &mut field.title);
+                clean(hide, &mut field.description);
+                // An answer with dots in it would be sent as it stands.
+                field.default.retain(|answer| hide(answer).is_none());
+                for option in &mut field.options {
+                    clean(hide, &mut option.label);
+                    clean(hide, &mut option.description);
+                }
+            }
+            if let Some(asked) = url_elicitation {
+                clean(hide, &mut asked.url);
+            }
+        }
+        AgentEntry::Notice { title, description, meta, .. } => {
+            clean(hide, title);
+            clean(hide, description);
+            if let Some(meta) = meta {
+                json(hide, meta);
+            }
+        }
+        AgentEntry::Error { message, .. } => clean(hide, message),
+        AgentEntry::Card { card } => {
+            for text in [&mut card.stage, &mut card.title].into_iter().flatten() {
+                clean(hide, text);
+            }
+            json(hide, &mut card.data);
+            for action in &mut card.actions {
+                clean(hide, &mut action.label);
+            }
+        }
+    }
+    (entry, held)
+}
+
+/// Drops the lines of a tool's output whose beginning was cut off to keep it short: nobody can say
+/// whether one begins with the second half of a secret.
+fn without_cut_lines(output: &mut String) {
+    /// As long an output is kept; not every agent marks the cut.
+    const MOST: usize = 64 * 1024;
+    let full = output.len() + 4 > MOST;
+    if !full && !output.contains('…') {
+        return;
+    }
+    let lines = output.split('\n').enumerate().map(|(n, line)| {
+        let marked = line.strip_prefix('…').is_some_and(|rest| rest.starts_with(|c: char| !c.is_whitespace()));
+        if marked || (n == 0 && full) { "…" } else { line }
+    });
+    *output = lines.collect::<Vec<_>>().join("\n");
+}
+
 /// Captures a complete observability snapshot of `task` (entries, subagents, IDE MCP calls)
 /// together with `(instance_id, observability_rev)` observed before locking `state`.
 fn snapshot_of_task(task: &Arc<Task>) -> (TaskObservabilitySnapshot, u64, u64) {
@@ -14988,7 +15267,9 @@ fn snapshot_of_task(task: &Arc<Task>) -> (TaskObservabilitySnapshot, u64, u64) {
         ide_mcp_invocations: s.ide_mcp_invocations.clone(),
         startup_memory_ids: s.startup_memory_ids.clone(),
     };
-    (snap, task.instance_id, rev)
+    drop(s);
+    // Before a report is made of it, which cuts texts short.
+    (task.shown_snapshot(snap), task.instance_id, rev)
 }
 
 /// [`entry_event`] for a tool call: the output it grew by while the rest of it is unchanged.
