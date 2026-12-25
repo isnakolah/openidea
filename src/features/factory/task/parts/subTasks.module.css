@@ -1,0 +1,111 @@
+.parts {
+  container-type: inline-size;
+  margin-top: 10px;
+}
+.parts > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.parts h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.parts small {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-content);
+  border-radius: var(--radius-popup);
+  list-style: none;
+}
+.list > li + li {
+  border-top: 1px solid var(--border-content);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+.row:hover {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.name {
+  flex: none;
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aside .title {
+  color: var(--fg-muted);
+}
+
+.stands {
+  --icon-color: currentColor;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.warn {
+  color: var(--warning);
+}
+.bad {
+  color: var(--danger);
+}
+
+/* One under the other, so that the repositories read as a column. */
+.where {
+  display: flex;
+  flex: none;
+  width: 122px;
+  min-width: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+/* Its page says where it is; how it stands goes last. */
+@container (max-width: 480px) {
+  .where {
+    width: 76px;
+  }
+}
+@container (max-width: 380px) {
+  .where {
+    display: none;
+  }
+}
