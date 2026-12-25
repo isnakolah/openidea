@@ -60,6 +60,20 @@ pub struct SessionSpend {
     pub ended: Vec<f64>,
     /// Tasks (0 for none) it worked on without a cost being reported.
     pub unknown: BTreeSet<u32>,
+    /// The same by day, with who worked and on which model; empty in records of versions before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub silent: Vec<Silent>,
+}
+
+/// A day on which a session worked and reported no cost.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Silent {
+    pub day: String,
+    /// 0 for none, as in [`SessionSpend::unknown`].
+    pub task: u32,
+    pub member: String,
+    pub model: Option<String>,
 }
 
 /// Spend of one member on one task on one day with one model.
@@ -168,6 +182,15 @@ pub struct Coming {
     pub workers: u32,
 }
 
+/// What the other open factories of this machine use now. Never stored.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Elsewhere {
+    pub builders: u32,
+    pub testers: u32,
+    pub cpu_cores: f64,
+    pub memory_gb: f64,
+}
+
 /// What a task is likely to cost, and the finished tasks that says so.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Expected {
@@ -200,7 +223,8 @@ pub fn apply(change: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
             if old_saved && *change.actor != Actor::Person {
                 return Err(crate::policy::denied("Only the person removes saved uncommitted files."));
             }
-            change.effect(None, EffectKind::CleanUp { task: None, old_saved });
+            let by_person = *change.actor == Actor::Person;
+            change.effect(None, EffectKind::CleanUp { task: None, old_saved, by_person });
             change.next = Some("The result appears in the usage record and in the Limits view.".into());
             Ok(())
         }
@@ -276,7 +300,7 @@ fn check(limits: &Limits) -> IdeResult<()> {
     positive(limits.disk_gb, "Disk")?;
     positive(limits.review_ms, "The review date")?;
     if limits.cpu_cores == Some(0) {
-        return Err(IdeError::invalid("CPU needs at least one core"));
+        return Err(IdeError::invalid("Processor needs at least one core"));
     }
     if limits.builders == 0 || limits.testers == 0 {
         return Err(IdeError::invalid("A factory needs at least one Builder and one Tester"));
@@ -312,7 +336,7 @@ fn passes(wanted: &Limits, owner: &Limits) -> Option<String> {
         return Some(format!("spend is at {}", owner.spend_usd.map(money).unwrap_or_default()));
     }
     if over(wanted.cpu_cores, owner.cpu_cores) {
-        return Some(format!("CPU is at {} cores", owner.cpu_cores.unwrap_or_default()));
+        return Some(format!("processor is at {} cores", owner.cpu_cores.unwrap_or_default()));
     }
     if over(wanted.memory_gb, owner.memory_gb) {
         return Some(format!("memory is at {} GB", number(owner.memory_gb.unwrap_or_default())));
@@ -349,7 +373,7 @@ fn differing(before: &Limits, after: &Limits) -> Vec<(&'static str, String, Stri
     };
     add("spend", or_none(before.spend_usd.map(money)), or_none(after.spend_usd.map(money)));
     let cores = |v: Option<u32>| or_none(v.map(|v| format!("{v} cores")));
-    add("CPU", cores(before.cpu_cores), cores(after.cpu_cores));
+    add("processor", cores(before.cpu_cores), cores(after.cpu_cores));
     add("memory", gb(before.memory_gb), gb(after.memory_gb));
     add("disk", gb(before.disk_gb), gb(after.disk_gb));
     add("Builders", before.builders.to_string(), after.builders.to_string());
@@ -516,11 +540,13 @@ pub fn room(state: &State, worker: bool, coming: Coming) -> Option<(HoldReason, 
     if let Some(limit) = limits.memory_gb {
         let need = typical(state.ledger.worker_memory_gb.values());
         let meter = &usage.memory_gb;
-        let kept = meter.reserved + need.unwrap_or(0.0) * f64::from(coming.workers);
-        if meter.used >= limit {
+        // What other factories use is gone from this machine too.
+        let used = meter.used + state.elsewhere.memory_gb;
+        let kept = meter.reserved + state.elsewhere.memory_gb + need.unwrap_or(0.0) * f64::from(coming.workers);
+        if used >= limit {
             return Some((
                 HoldReason::Memory,
-                format!("Memory is full: {} of {} GB is in use.", number(meter.used), number(limit)),
+                format!("Memory is full: {} of {} GB is in use.", number(used), number(limit)),
             ));
         }
         if let Some(need) = need.filter(|need| worker && kept + need > limit) {
@@ -536,9 +562,14 @@ pub fn room(state: &State, worker: bool, coming: Coming) -> Option<(HoldReason, 
         }
     }
     if let Some(limit) = limits.cpu_cores {
-        let used = usage.cpu_cores.used;
+        let used = usage.cpu_cores.used + state.elsewhere.cpu_cores;
         if used >= f64::from(limit) {
-            return Some((HoldReason::Capacity, format!("All {limit} cores of this project are in use.")));
+            let text = if state.elsewhere.cpu_cores > 0.0 {
+                format!("All {limit} cores are in use, here and in other projects.")
+            } else {
+                format!("All {limit} cores of this project are in use.")
+            };
+            return Some((HoldReason::Capacity, text));
         }
         // Each takes a core at least; how much it really takes, the next look says.
         if coming.starts > 0 && used + f64::from(coming.starts) >= f64::from(limit) {
@@ -754,6 +785,10 @@ pub(crate) fn line_up(state: &mut State, planned: &[u32], places: usize) {
 /// the task's: its work goes on.
 pub(crate) fn waits_in_line(state: &State, task: u32) -> Option<(HoldReason, String)> {
     let start = state.usage.queue.iter().find(|s| s.task == Some(task) && !is_planned(s) && !s.yours)?;
+    let for_a_place = start.kind == StartKind::Session && start.reason == HoldReason::Capacity;
+    if for_a_place && start.text.starts_with("Waits for a ") {
+        return Some((start.reason, start.text.clone()));
+    }
     Some((start.reason, format!("{} waits in line. {}", name_of(start), start.text)))
 }
 
@@ -821,6 +856,7 @@ pub fn spent(change: &mut Change<'_>, report: SpendReport) {
         total_usd: None,
         ended: Vec::new(),
         unknown: BTreeSet::new(),
+        silent: Vec::new(),
     });
     let total = report.total_usd.filter(|t| t.is_finite() && *t >= 0.0);
     let mut newly_unknown = false;
@@ -841,11 +877,17 @@ pub fn spent(change: &mut Change<'_>, report: SpendReport) {
             // A total covers the turns before it, but only those of its own run.
             if same_run {
                 session.unknown.remove(&task_key);
+                session.silent.retain(|q| q.task != task_key);
             }
             added
         }
         None => {
             newly_unknown = session.unknown.insert(task_key);
+            let silent =
+                Silent { day: day(now), task: task_key, member: report.member.clone(), model: report.model.clone() };
+            if !session.silent.contains(&silent) {
+                session.silent.push(silent);
+            }
             0.0
         }
     };
@@ -981,8 +1023,13 @@ fn clean_again(change: &mut Change<'_>) {
     let last = cleaned.fold(0.0, f64::max);
     let since = state.tasks.values().any(|t| t.done_ms.is_some_and(|d| d > last));
     if since && !change.pending(None, |k| matches!(k, EffectKind::CleanUp { .. })) {
-        change.effect(None, EffectKind::CleanUp { task: None, old_saved: false });
+        change.effect(None, by_itself());
     }
+}
+
+/// A cleanup nobody asked for.
+fn by_itself() -> EffectKind {
+    EffectKind::CleanUp { task: None, old_saved: false, by_person: false }
 }
 
 /// Records that a level was passed, once, and does what follows from it.
@@ -991,7 +1038,7 @@ fn crossed(change: &mut Change<'_>, resource: Resource, was: Level) {
     let (name, used, limit, show): (_, _, _, fn(f64) -> String) = match resource {
         Resource::Spend => ("Spend", usage.spend_usd.used, limits.spend_usd, money),
         Resource::Cpu => {
-            ("CPU", usage.cpu_cores.used, limits.cpu_cores.map(f64::from), |v| format!("{} cores", number(v)))
+            ("Processor", usage.cpu_cores.used, limits.cpu_cores.map(f64::from), |v| format!("{} cores", number(v)))
         }
         Resource::Memory => ("Memory", usage.memory_gb.used, limits.memory_gb, |v| format!("{} GB", number(v))),
         Resource::Disk => ("Disk", usage.disk_gb.used, limits.disk_gb, |v| format!("{} GB", number(v))),
@@ -1009,7 +1056,7 @@ fn crossed(change: &mut Change<'_>, resource: Resource, was: Level) {
     };
     record(change.state, change.now_ms, kind, text, None, None);
     match resource {
-        Resource::Disk => change.effect(None, EffectKind::CleanUp { task: None, old_saved: false }),
+        Resource::Disk => change.effect(None, by_itself()),
         Resource::Spend if now == Level::Full => ask_to_raise(change, Resource::Spend),
         _ => {}
     }
@@ -1118,6 +1165,7 @@ pub fn ask_to_raise(change: &mut Change<'_>, resource: Resource) {
         answer: None,
         answered_ms: None,
         revision: 1,
+        repository: None,
     });
     change.effect(None, EffectKind::Notify { title: question, text: why.into(), decision: Some(id), in_window: true });
 }
@@ -1236,6 +1284,54 @@ pub fn spend_by(
     }
     out.values_mut().for_each(|v| *v = cents(*v));
     out
+}
+
+/// What each role cost on each model on the days from `from_ms` until before `to_ms`, the dearest
+/// first. Sessions that reported no cost are counted beside it: nothing is made up for them.
+pub fn spend_by_role(state: &State, from_ms: f64, to_ms: f64) -> Vec<RoleSpend> {
+    let (from, to) = (day(from_ms), day((to_ms - 1.0).max(from_ms)));
+    let within = |d: &str| d >= from.as_str() && d <= to.as_str();
+    /// The dollars, and the sessions that told none.
+    type Row<'a> = (Option<f64>, BTreeSet<&'a str>);
+    let mut rows: BTreeMap<(Option<Role>, Option<String>), Row<'_>> = BTreeMap::new();
+    for line in state.ledger.lines.iter().filter(|l| within(&l.day)) {
+        let row = rows.entry((crate::health::role_of(state, &line.member), line.model.clone())).or_default();
+        *row.0.get_or_insert(0.0) += line.usd;
+    }
+    for (id, session) in &state.ledger.sessions {
+        // Before the days were kept, only the turns of the task say when that was.
+        let undated = session.unknown.iter().filter(|t| session.silent.iter().all(|q| q.task != **t));
+        let earlier: Vec<Silent> = undated.flat_map(|t| silent_turns(state, id, *t)).collect();
+        for q in session.silent.iter().chain(&earlier).filter(|q| within(&q.day)) {
+            let row = rows.entry((crate::health::role_of(state, &q.member), q.model.clone())).or_default();
+            row.1.insert(id.as_str());
+        }
+    }
+    let mut out: Vec<RoleSpend> = rows
+        .into_iter()
+        .map(|((role, model), (usd, unpriced))| RoleSpend {
+            role,
+            model,
+            usd: usd.map(cents),
+            unpriced: unpriced.len() as u32,
+        })
+        .collect();
+    out.sort_by(|a, b| b.usd.unwrap_or(-1.0).total_cmp(&a.usd.unwrap_or(-1.0)));
+    out
+}
+
+/// The turns of a session on a task that ended without a cost.
+fn silent_turns(state: &State, session: &str, task: u32) -> Vec<Silent> {
+    let uses = state.tasks.get(&task).into_iter().flat_map(|t| &t.uses).filter(|u| u.session == session);
+    uses.flat_map(|u| {
+        u.turns.iter().filter(|t| t.cost_usd.is_none()).filter_map(|t| t.ended_ms).map(move |ended| Silent {
+            day: day(ended),
+            task,
+            member: u.member.clone(),
+            model: u.model.clone(),
+        })
+    })
+    .collect()
 }
 
 pub fn record(state: &mut State, at_ms: f64, kind: UsageKind, text: String, task: Option<u32>, bytes: Option<f64>) {
@@ -1534,6 +1630,7 @@ pub(crate) mod fixture {
             answer: None,
             answered_ms: None,
             revision: 1,
+            repository: None,
         }
     }
 
@@ -1653,6 +1750,97 @@ mod tests {
         tell(&mut s, report(1, "r", None));
         tell(&mut s, report(1, "r", Some(2.0)));
         assert_eq!(cost_of(&s, 1), Cost { usd: Some(2.0), at_least: false });
+    }
+
+    #[test]
+    fn the_spend_of_a_time_is_told_by_role_and_model() {
+        const DAY: f64 = 24.0 * 3_600_000.0;
+        let mut s = state();
+        let from = |session: &str, member: &str, model: &str, total: Option<f64>| SpendReport {
+            session: session.into(),
+            member: member.into(),
+            model: Some(model.into()),
+            ..report(1, "r", total)
+        };
+        let at = |s: &mut State, now: f64, r: SpendReport| spent(&mut Change::new(s, &HOST, now), r);
+        at(&mut s, T0 - 3.0 * DAY, from("old", "Builder-1", "opus", Some(9.0)));
+        at(&mut s, T0, from("b1", "Builder-1", "opus", Some(3.0)));
+        at(&mut s, T0, from("b2", "Builder-2", "opus", Some(1.5)));
+        at(&mut s, T0, from("b3", "Builder-2", "opus", None));
+        at(&mut s, T0, from("t1", "Tester-1", "sonnet", None));
+        at(&mut s, T0, from("x1", "Somebody", "sonnet", Some(0.5)));
+        let row = |role: Option<Role>, model: &str, usd: Option<f64>, unpriced: u32| RoleSpend {
+            role,
+            model: Some(model.into()),
+            usd,
+            unpriced,
+        };
+        let today = spend_by_role(&s, T0, T0 + 1.0);
+        assert_eq!(
+            today,
+            [
+                row(Some(Role::Builder), "opus", Some(4.5), 1),
+                row(None, "sonnet", Some(0.5), 0),
+                row(Some(Role::Tester), "sonnet", None, 1),
+            ]
+        );
+        assert_eq!(spend_by_role(&s, T0 - 4.0 * DAY, T0 + 1.0)[0].usd, Some(13.5));
+        assert!(spend_by_role(&s, T0 + 2.0 * DAY, T0 + 3.0 * DAY).is_empty());
+
+        // A later total of the same run covers the turn that said nothing.
+        at(&mut s, T0, from("t1", "Tester-1", "sonnet", Some(2.0)));
+        assert_eq!(spend_by_role(&s, T0, T0 + 1.0)[1], row(Some(Role::Tester), "sonnet", Some(2.0), 0));
+    }
+
+    #[test]
+    fn a_silent_session_of_a_version_before_is_dated_by_its_turns() {
+        let mut s = state();
+        let mut t = task(1, TaskSize::Small);
+        let turn = |ended_ms: f64| TurnUse {
+            number: 1,
+            started_ms: ended_ms - 1000.0,
+            ended_ms: Some(ended_ms),
+            state: TaskState::Building,
+            again: false,
+            tokens: None,
+            cost_usd: None,
+            model_ms: 0.0,
+            tool_ms: 0.0,
+            wait_ms: 0.0,
+            tools: Vec::new(),
+            calls: Vec::new(),
+            left_out: 0,
+        };
+        t.uses.push(SessionUse {
+            session: "s1".into(),
+            member: "Builder-1".into(),
+            role: Role::Builder,
+            provider: "claude".into(),
+            model: Some("opus".into()),
+            turns: vec![turn(T0), turn(T0 + 2000.0)],
+            context: None,
+            loaded: Vec::new(),
+        });
+        s.tasks.insert(1, t);
+        let old: SessionSpend = serde_json::from_str(r#"{"run":"r","totalUsd":null,"unknown":[1]}"#).unwrap();
+        s.ledger.sessions.insert("s1".into(), old);
+        let rows = spend_by_role(&s, T0, T0 + 1.0);
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0].role, rows[0].usd, rows[0].unpriced), (Some(Role::Builder), None, 1));
+        // Nothing is written into the record for one that has nothing to say.
+        assert!(!serde_json::to_string(&s.ledger.sessions["s1"]).unwrap().contains("silent"));
+    }
+
+    #[test]
+    fn the_processor_is_called_by_one_name() {
+        let mut s = state();
+        s.limits.cpu_cores = Some(4);
+        measured(&mut Change::new(&mut s, &HOST, T0), Sample { cpu_cores: Some(4.0), ..sample(1.0, 1.0) });
+        assert!(s.usage.record.iter().any(|r| r.text.starts_with("Processor reached its limit: 4 cores of 4 cores")));
+        let more = Limits { cpu_cores: Some(8), ..s.limits.clone() };
+        assert_eq!(difference(&s.limits, &more), "processor from 4 cores to 8 cores");
+        let refused = set(&mut s, &person(), |l| l.cpu_cores = Some(0)).unwrap_err();
+        assert_eq!(refused.message, "Processor needs at least one core");
     }
 
     #[test]
@@ -1898,6 +2086,32 @@ mod tests {
     }
 
     #[test]
+    fn a_session_that_waits_for_a_place_says_only_that() {
+        let mut s = state();
+        let (reason, text) = crate::line::all_at_work(Role::Builder, 3, 3);
+        let start = WaitingStart { reason, text: text.clone(), ..waiting(StartKind::Session, 9) };
+        in_line(&mut Change::new(&mut s, &HOST, T0), vec![start]);
+        assert_eq!(waits_in_line(&s, 9), Some((reason, text)));
+    }
+
+    #[test]
+    fn what_other_factories_use_is_gone_here_too_and_their_builders_are_not_counted_here() {
+        let coming = Coming::default();
+        let mut s = state();
+        measured(&mut Change::new(&mut s, &HOST, T0), sample(1.0, 1.0));
+        (s.limits.memory_gb, s.limits.cpu_cores) = (Some(16.0), Some(8));
+        s.elsewhere = Elsewhere { builders: 9, testers: 9, ..Default::default() };
+        assert_eq!(room(&s, false, coming), None);
+        s.elsewhere.cpu_cores = 7.5;
+        let said = room(&s, false, coming).unwrap();
+        assert_eq!(said, (HoldReason::Capacity, "All 8 cores are in use, here and in other projects.".into()));
+        s.elsewhere = Elsewhere { memory_gb: 15.5, ..Default::default() };
+        assert_eq!(room(&s, false, coming).unwrap().0, HoldReason::Memory);
+        s.elsewhere = Elsewhere::default();
+        assert_eq!(room(&s, false, coming), None);
+    }
+
+    #[test]
     fn the_queue_shows_runs_first_and_then_as_many_tasks_as_have_a_place() {
         let mut s = state();
         measured(&mut Change::new(&mut s, &HOST, T0), sample(16.0, 10.0));
@@ -2025,11 +2239,11 @@ mod tests {
         assert!(apply(&mut c, clean_up(true)).is_err());
         assert!(c.effects.is_empty());
         apply(&mut c, clean_up(false)).unwrap();
-        assert_eq!(c.effects, [(None, EffectKind::CleanUp { task: None, old_saved: false })]);
+        assert_eq!(c.effects, [(None, by_itself())]);
         let person = person();
         let mut c = Change::new(&mut s, &person, T0);
         apply(&mut c, clean_up(true)).unwrap();
-        assert_eq!(c.effects, [(None, EffectKind::CleanUp { task: None, old_saved: true })]);
+        assert_eq!(c.effects, [(None, EffectKind::CleanUp { task: None, old_saved: true, by_person: true })]);
         // Data and callers from before the choice existed mean "no".
         let before: FactoryAction = serde_json::from_value(serde_json::json!({ "type": "cleanUp" })).unwrap();
         assert_eq!(before, clean_up(false));
@@ -2040,7 +2254,7 @@ mod tests {
         let mut s = state();
         let mut c = Change::new(&mut s, &HOST, T0);
         measured(&mut c, sample(1.0, 33.0));
-        assert_eq!(c.effects, [(None, EffectKind::CleanUp { task: None, old_saved: false })]);
+        assert_eq!(c.effects, [(None, by_itself())]);
         c.effects.clear();
         measured(&mut c, sample(1.0, 34.0));
         assert!(c.effects.is_empty());
