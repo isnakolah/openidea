@@ -49,7 +49,7 @@ impl Repo {
 
     fn places(&self) -> Places {
         let FactoryPaths { root, data } = self.paths();
-        Places { root, data, worktrees: self.dir.path().join("app.worktrees") }
+        Places { root, data, worktrees: self.dir.path().join("app.worktrees"), tag: String::new() }
     }
 
     fn git(&self, args: &[&str]) {
