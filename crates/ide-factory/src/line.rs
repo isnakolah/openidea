@@ -4,6 +4,9 @@
 //! person ([`Line::join_yours`]) stands before those of the agents, and [`Line::start_now`] lets a
 //! single one past the limits.
 //!
+//! Builders and Testers are counted over all factories of this machine, by the host: it is asked
+//! for a place when nothing else holds the start ([`Line::admit`]).
+//!
 //! What was let in counts as [`Coming`] until a look at the machine that began afterwards has seen
 //! it, so that several starts at once don't all find the same free room.
 
@@ -38,7 +41,7 @@ pub struct Yours {
 /// What became of the wish to start one now.
 #[derive(Clone, Debug, PartialEq)]
 pub enum StartNow {
-    /// It goes with the next [`Line::let_in`], or did a moment ago.
+    /// It goes with the next [`Line::admit`], or did a moment ago.
     Goes,
     /// Money or an open decision holds it, and this is why; room on the machine would not help.
     Held(String),
@@ -82,6 +85,12 @@ pub struct Line {
     looks: u64,
     /// The last look that has ended; nothing goes before the first.
     seen: u64,
+}
+
+/// Why a member's session waits while the machine has as many of its role at work as it may.
+pub fn all_at_work(role: Role, used: u32, most: u32) -> (HoldReason, String) {
+    let name = if role == Role::Tester { "Tester" } else { "Builder" };
+    (HoldReason::Capacity, format!("Waits for a {name}: {used} of {most} on this machine are at work."))
 }
 
 impl Line {
@@ -132,8 +141,15 @@ impl Line {
         StartNow::Goes
     }
 
-    /// Lets in whom the limits have room for, in order; whether anybody went.
-    pub fn let_in(&mut self, state: &State, now_ms: f64) -> bool {
+    /// Lets in whom the limits have room for, in order; whether anybody went. `place` is asked last,
+    /// for a start that nothing else holds, and with `true` for one the person let past the limits:
+    /// it takes the place on this machine, or says why there is none.
+    pub fn admit(
+        &mut self,
+        state: &State,
+        now_ms: f64,
+        mut place: impl FnMut(&Start, bool) -> Option<(HoldReason, String)>,
+    ) -> bool {
         let mut full: Option<(HoldReason, String)> = None;
         let mut went = false;
         for mut w in std::mem::take(&mut self.waiting) {
@@ -166,6 +182,13 @@ impl Line {
                 }
                 None if !w.attended => self.waiting.push(w),
                 None => {
+                    // Whoever stands behind it may be what ends the work it waits for, so it keeps
+                    // nobody waiting.
+                    if let Some(why) = place(&w.start, w.past) {
+                        (w.why, w.state) = (why, WaitingStartState::Held);
+                        self.waiting.push(w);
+                        continue;
+                    }
                     let loose = matches!(w.start.kind, StartKind::Build | StartKind::Server);
                     self.going.push(Going { id: w.id, start: w.start, at_ms: now_ms, look: self.looks, loose });
                     went = true;
@@ -266,6 +289,11 @@ impl Line {
         !self.waiting.is_empty()
     }
 
+    /// The next session of this task stands in line.
+    pub fn has_session_of(&self, task: u32) -> bool {
+        self.waiting.iter().any(|w| w.start.kind == StartKind::Session && w.start.task == Some(task))
+    }
+
     /// Nothing that was let in still runs or is on its way.
     pub fn is_quiet(&self) -> bool {
         self.going.is_empty()
@@ -303,6 +331,13 @@ mod tests {
     use super::*;
     use crate::limits::Resource;
     use crate::limits::fixture::{T0, state};
+
+    impl Line {
+        /// With a place on the machine for everybody.
+        fn let_in(&mut self, state: &State, now_ms: f64) -> bool {
+            self.admit(state, now_ms, |_, _| None)
+        }
+    }
 
     /// Later than a start needs to be seen.
     const LATER: f64 = SETTLES_MS + 1.0;
@@ -547,6 +582,58 @@ mod tests {
         line.let_in(&s, T0);
         assert!(matches!(line.start_now(session), StartNow::Held(_)));
         assert!(!line.let_in(&s, T0) && !line.went(session));
+    }
+
+    #[test]
+    fn a_session_without_a_place_on_the_machine_keeps_nobody_waiting() {
+        let s = state();
+        let mut line = line();
+        let session = line.join(start(StartKind::Session, 1), T0);
+        let check = line.join(start(StartKind::Check, 2), T0);
+        let full =
+            |start: &Start, _: bool| (start.kind == StartKind::Session).then(|| all_at_work(Role::Builder, 3, 3));
+        assert!(line.admit(&s, T0, full), "the check goes");
+        assert!(!line.went(session) && line.went(check));
+        let shown = &line.shown()[0];
+        assert_eq!((shown.reason, shown.state), (HoldReason::Capacity, WaitingStartState::Held));
+        assert_eq!(shown.text, "Waits for a Builder: 3 of 3 on this machine are at work.");
+        assert!(line.has_session_of(1) && !line.has_session_of(2));
+        assert!(!line.admit(&s, T0 + 1.0, full));
+        assert!(line.admit(&s, T0 + 2.0, |_, _| None) && line.went(session));
+        assert!(!line.has_session_of(1));
+    }
+
+    #[test]
+    fn a_place_is_asked_for_only_when_nothing_else_holds_the_start() {
+        let mut s = state();
+        s.usage.memory_gb.used = 16.0;
+        let mut line = line();
+        let session = line.join(start(StartKind::Session, 1), T0);
+        let mut asked = Vec::new();
+        line.admit(&s, T0, |_, past| {
+            asked.push(past);
+            None
+        });
+        assert!(asked.is_empty() && !line.went(session));
+        line.start_now(session);
+        line.admit(&s, T0, |_, past| {
+            asked.push(past);
+            None
+        });
+        assert!(line.went(session));
+        assert_eq!(asked, [true], "the person let it past");
+    }
+
+    #[test]
+    fn what_the_other_factories_take_holds_a_start() {
+        let mut s = state();
+        s.usage.cpu_cores.used = 3.0;
+        s.elsewhere = crate::limits::Elsewhere { cpu_cores: 5.0, ..Default::default() };
+        let mut line = line();
+        let check = line.join(start(StartKind::Check, 1), T0);
+        assert!(!line.let_in(&s, T0), "3 here and 5 there are all 8 cores");
+        s.elsewhere.cpu_cores = 1.0;
+        assert!(line.let_in(&s, T0) && line.went(check));
     }
 
     #[test]
