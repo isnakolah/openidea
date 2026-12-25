@@ -19,6 +19,9 @@ use std::sync::Arc;
 pub async fn debug_start(host: &Host, window: &str, mut config: LaunchConfig) -> IdeResult<DebugSessionId> {
     let project = host.project(window)?;
     project.require_trust()?;
+    // The window has moved the configuration into the place it shows.
+    let start = crate::places::Start::debug(&config);
+    host.check_start(window, start.clone()).await?;
     let plugin_run = take_plugin_run(&mut config)?;
     if let Some(run) = &plugin_run {
         verify_plugin_run(host, window, run, Some(&config.adapter)).await?;
@@ -216,6 +219,7 @@ pub async fn debug_start(host: &Host, window: &str, mut config: LaunchConfig) ->
         return Err(ide_core::IdeError::cancelled());
     }
     host.require_trust(window)?;
+    host.check_start(window, start).await?;
     if let Some(run) = &plugin_run {
         verify_plugin_run(host, window, run, None).await?;
     }

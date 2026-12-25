@@ -881,6 +881,7 @@ pub async fn android_preview_list_previews(
     req: AndroidPreviewListRequest,
 ) -> IdeResult<AndroidPreviewListResult> {
     host.require_trust(window)?;
+    host.check_start(window, crate::places::Start::at(&req.file_path)).await?;
     let project = host.project(window)?;
     let data_dir = host.local_data_dir.clone();
     host.apply_added_jdks();
@@ -966,6 +967,7 @@ pub async fn android_preview_render(
     req: AndroidPreviewRenderRequest,
 ) -> IdeResult<AndroidPreviewRenderResult> {
     host.require_trust(window)?;
+    host.check_start(window, crate::places::Start::at(&req.file_path)).await?;
     let project = host.project(window)?;
     let data_dir = host.local_data_dir.clone();
     host.apply_added_jdks();
@@ -1309,6 +1311,7 @@ pub async fn android_preview_session_start(
     req: AndroidPreviewSessionStartRequest,
 ) -> IdeResult<InteractiveSessionInfo> {
     host.require_trust(window)?;
+    host.check_start(window, crate::places::Start::at(&req.file_path)).await?;
     let project = host.project(window)?;
     let data_dir = host.local_data_dir.clone();
     host.apply_added_jdks();

@@ -2169,7 +2169,8 @@ pub(crate) struct BuildOrder {
     /// Only the module of this file or folder.
     pub file: Option<PathBuf>,
     pub cmake: Option<String>,
-    /// A worktree of the project; its own folder when absent.
+    /// A worktree of the project, or for the person a checkout of a trusted repository its factory
+    /// works in; the project's own folder when absent.
     pub place: Option<PathBuf>,
     pub by: RunOwner,
     pub clear: Vec<PathBuf>,
@@ -2209,7 +2210,12 @@ pub(crate) async fn build_order(
     let project = host.project(window)?;
     let BuildOrder { kind, file, cmake, place, by, clear } = order;
     let root = match place {
-        Some(place) => place_of(&project.root, &place)?,
+        Some(place) => match place_of(&project.root, &place) {
+            Ok(root) => root,
+            // The person builds a task of the factory in its own repository too.
+            Err(e) if by.kind == ide_run::RunOwnerKind::You => project.factory_place_to_run(&place)?.ok_or(e)?,
+            Err(e) => return Err(e),
+        },
         None => project.root.clone(),
     };
     let own = root == project.root;
@@ -2222,10 +2228,15 @@ pub(crate) async fn build_order(
     let sink: ide_core::SharedSink =
         if own || by.kind == ide_run::RunOwnerKind::You { project.sink.clone() } else { Arc::new(ide_core::NullSink) };
     let file = file.map(|f| ide_core::project_roots::resolve(&root, &f));
+    if let Some(file) = &file {
+        host.check_start(window, crate::places::Start::at(file)).await?;
+    }
     let known_roots = own.then(|| project.detected_roots.read().clone());
     let config_dir = host.config_dir.clone();
     let token = host.begin_project_request(window, request);
-    let building = match Building::begin(host, &root, &by, file.is_none(), &token, waiting(&on_event)).await {
+    let begun = Building::begin(host, &root, &by, file.is_none(), &token, waiting(&on_event)).await;
+    // The wait for another build there may have been long.
+    let building = match begun.and_then(|building| project.check_factory_trust(&root).map(|()| building)) {
         Ok(building) => building,
         Err(e) => {
             host.end_request(request);
@@ -2755,6 +2766,7 @@ pub async fn build_compile_file(
     host.require_trust(window)?;
     let project = host.project(window)?;
     let file = ide_core::project_roots::resolve(&project.root, &file);
+    host.check_start(window, crate::places::Start::at(&file)).await?;
     let scope = {
         let (project, file) = (project.clone(), file.clone());
         blocking(move || workspace::scope_for(&project, &file)).await?
@@ -2864,6 +2876,7 @@ pub async fn build_dotnet_ef(
     on_event: Channel<BuildEvent>,
 ) -> IdeResult<BuildResult> {
     let startup = ide_core::project_roots::resolve(&host.project(window)?.root, &startup);
+    host.check_start(window, crate::places::Start::at(&startup)).await?;
     let plan = move |file: &Path| compile::dotnet_ef_plan(file, &startup, &framework, &args);
     run_dotnet_plan(host, window, file, plan, false, request, clear, on_event).await
 }
@@ -2927,6 +2940,7 @@ async fn run_dotnet_plan(
     let project = host.project(window)?;
     let (root, sink) = (project.root.clone(), project.sink.clone());
     let file = ide_core::project_roots::resolve(&root, &file);
+    host.check_start(window, crate::places::Start::at(&file)).await?;
     let token = host.begin_project_request(window, request);
     let (mut building, mut on_event) = (None, on_event);
     if builds {

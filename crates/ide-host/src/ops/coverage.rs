@@ -15,6 +15,7 @@ pub const KEEP_RUNS: usize = 10;
 #[command(trust = trusted)]
 pub async fn coverage_prepare(host: &Host, window: &str, config: RunConfig) -> IdeResult<CoveragePrepared> {
     host.require_trust(window)?;
+    host.check_start(window, crate::places::Start::run(&config)).await?;
     let project = host.project(window)?;
     let mut config = config;
     if ide_coverage::is_php_test(&config) {

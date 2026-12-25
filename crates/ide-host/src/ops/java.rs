@@ -102,6 +102,7 @@ async fn launch_scope(
 ) -> IdeResult<(PathBuf, workspace::Scope, bool)> {
     let (own, path) = (project.clone(), module.clone());
     let (scope, worktree) = super::blocking(move || {
+        own.check_start(&crate::places::Start::at(&path))?;
         let scope = workspace::scope_for(&own, &path)?;
         // A member of the workspace may be a worktree as well; the window has imported that one.
         let worktree = if scope.root == own.root { super::run::worktree_of(&own.root, &path) } else { None };
