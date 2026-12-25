@@ -11,7 +11,13 @@ import {
   registerStatusItem,
   useContributions,
 } from "@/workbench/contributions";
-import { _provideCodePreview, _provideCopyPathChooser, _provideDocumentAttacher, editorsFor } from "@/editor/api";
+import {
+  _provideCodePreview,
+  _provideCopyPathChooser,
+  _provideDocumentAttacher,
+  _provideFieldLanguage,
+  editorsFor,
+} from "@/editor/api";
 import { useDocMeta } from "./model/document";
 import { openCopyPathChooser } from "./copyPathChooser";
 import { isUntitledUri } from "@/platform/virtualDocs";
@@ -26,7 +32,7 @@ import {
   restoreSplitLayouts,
   snapshotSplitLayouts,
 } from "./splitSizes";
-import { previewExtensions } from "./cm/preview";
+import { fieldLanguage, previewExtensions } from "./cm/preview";
 import { customDocuments, documentDirty } from "./model/customDocuments";
 import { releaseKeptViews } from "./model/slot";
 import { registerEditorActions } from "./actions";
@@ -125,6 +131,7 @@ export function activate(): void | (() => void) {
   _provideCodePreview((path, editable) =>
     previewExtensions(path, ctrl.manager.settings()?.editor, ctrl.manager.backend, editable),
   );
+  _provideFieldLanguage((path) => fieldLanguage(path, ctrl.manager.backend));
   const disposers = [
     installColorScheme(),
     provideEditorArea(EditorAreaView),
@@ -199,6 +206,7 @@ export function activate(): void | (() => void) {
     disposers.reverse().forEach((d) => d());
     _provideDocumentAttacher(null);
     _provideCodePreview(null);
+    _provideFieldLanguage(null);
     ctrl.stop();
   };
 }

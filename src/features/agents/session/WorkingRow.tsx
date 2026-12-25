@@ -15,9 +15,8 @@ import { useAgents } from "../store";
 import { lastTurnActivityMs, toolCommand, toolRun } from "../timeline";
 import { ACTIVITY_STATUS, activityOf } from "../workingStatus";
 import type { ThoughtEntryData, ToolEntryData } from "./conversationRows";
-import { commandTitle, type RowTask, shortTitle, useNow, type UserEntry } from "./shared";
+import { commandTitle, resolveToolPath, type RowTask, shortTitle, useNow, type UserEntry } from "./shared";
 import live from "./Stream.module.css";
-import { isAbsolute } from "./toolEntries";
 
 /** Quiet period (ms) before the working row surfaces a last-activity heartbeat. */
 const HEARTBEAT_IDLE_MS = 60_000;
@@ -267,7 +266,7 @@ export function LiveStep({
   const detail = full && (command ? purpose || commandTitle(task, full).title : shortTitle(task, full));
   const open = (path: string, line: number | null) =>
     openPathLink({
-      path: isAbsolute(path) ? path : `${task.cwd}/${path}`,
+      path: resolveToolPath(task, path),
       line: line ?? undefined,
     });
   return (

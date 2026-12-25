@@ -1,3 +1,4 @@
+import { conversationOf } from "@/test/conversation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { AgentChange, AgentEntry, AgentEvent, AgentRecoveryReport, AgentTask } from "@/bindings";
@@ -108,6 +109,9 @@ vi.mock("@/platform/ipc", async (original) => {
         status: "ok",
         data: { uncommitted: [], commits: [] },
       }),
+      get agentConversation(): ReturnType<typeof conversationOf> {
+        return conversationOf(this.agentEntries);
+      },
       agentEntries: async () => ({ status: "ok", data: backend.entries }),
       agentCommands: async () => ({ status: "ok", data: [] }),
       vcsRemotes: async () => ({ status: "ok", data: [] }),

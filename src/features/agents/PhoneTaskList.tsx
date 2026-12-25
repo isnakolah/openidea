@@ -28,6 +28,7 @@ import { useSwarm } from "./swarm";
 import { canArchive, taskMenu } from "./taskActions";
 import { TaskStatusMark } from "./TaskStatusMark";
 import { useTaskList } from "./useTaskList";
+import { isWorktreeSession } from "./worktreePath";
 import { reducedMotion } from "@/platform/motion";
 import styles from "./AgentsPhone.module.css";
 
@@ -140,7 +141,11 @@ export function PhoneTaskList({ current, pendingOnly, toggleFilter, onSelect }: 
     swipedIdRef.current = swipedId;
   }, [swipedId]);
   const head = useLocalHead(workspace && project?.isGit && !project.workspace ? "ready" : null, null);
-  const { tasks, unread, matches, groups, swarmMembers } = useTaskList(query, head ?? workspace?.branch ?? null);
+  const { tasks, unread, matches, groups, swarmMembers } = useTaskList(
+    query,
+    head ?? workspace?.branch ?? null,
+    workspace?.path ?? null,
+  );
   const needsInput = (task: AgentTask) => task.status === "needsInput";
   const memberNeedsInput = (id: string) => swarmMembers.byCoordinator.get(id)?.some(needsInput);
   // Status groups only; upstream's pinned and custom sections are left out (O1).
@@ -452,7 +457,9 @@ function TaskRow({
   if ((member || remote) && host) details.push(host);
   if (team) details.push(team.count === 1 ? tx("1 member") : tx`${team.count} members`);
   const branchLabel =
-    !team && (branch ? branch !== currentBranch : task.isolation === "worktree") ? (branch ?? tx("Worktree")) : null;
+    !team && (branch ? branch !== currentBranch : isWorktreeSession(task, workspace?.path))
+      ? (branch ?? tx("Worktree"))
+      : null;
   const showDetail = details.length > 0 || branchLabel !== null;
   return (
     <li className={clsx(styles.line, member && styles.member, swiped && styles.swiped)} data-agent-task-row={task.id}>

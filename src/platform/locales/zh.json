@@ -1185,5 +1185,6 @@
   "factory.follow.stopWatching": "停止关注",
   "factory.host.parts.unclear": "它可能已经存在：{keys}。请在 Jira 中删除多余的，然后重试",
   "factory.host.parts.notSaid": "Jira 没有说明它是否已经存在：{why}",
-  "factory.host.parts.notMadeHere": "{key} 不是在这里创建的，因此没有删除。"
+  "factory.host.parts.notMadeHere": "{key} 不是在这里创建的，因此没有删除。",
+  "menu.find.usagesSettings": "查找用法设置…"
 }

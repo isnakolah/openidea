@@ -119,7 +119,7 @@ export const unreadable = (source: string): Promise<string | null> =>
 async function readRows(ref: TableRef): Promise<RowsOf | null> {
   try {
     const page = await call(
-      commands.dbTablePage(nextRequestId(), ref.source, ref.schema, ref.table, null, [], 0, LIMIT),
+      commands.dbTablePage(nextRequestId(), ref.source, ref.schema, ref.table, null, [], 0, LIMIT, null),
     );
     let rows = page.result.rows;
     const key = keyOf(page);
@@ -137,6 +137,7 @@ async function readRows(ref: TableRef): Promise<RowsOf | null> {
             [{ column: recent, descending: true }],
             0,
             LIMIT,
+            null,
           ),
         );
         rows = newest.result.rows;

@@ -28,7 +28,8 @@ pub(super) fn read(plain: &Plain, out: &mut Gathered<'_>) {
                 }
             }
         }
-        _ if python::is_requirements_file(&name) => requirements(plain, out),
+        // `python::manifest` tells a requirements file (by its name, or folder and lines) from other text.
+        _ if name.ends_with(".txt") => requirements(plain, out),
         _ => {}
     }
 }

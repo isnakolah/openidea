@@ -41,12 +41,15 @@ import { usagesLensExtension } from "./codeLens";
 import { implementationsLens } from "./implementationLens";
 import { unimplementedFunctionsExtension } from "./semantic/cpp/unimplemented";
 import { autoImportExtension } from "./autoImport";
+import { importPopupExtension } from "./importPopup";
 import { jsxAttrValueExtension } from "./jsxAttrValue";
 import { onTypeFormatExtension } from "./onTypeFormat";
 import { docCommentStubExtension } from "./docCommentStub";
+import { pythonDocstringCompletionExtension } from "./semantic/python/docstringCompletion";
 import { formatBlockRange } from "./format";
 import { importsOnPasteExtension, registerImportsOnPasteActions } from "./importsOnPaste";
 import { installConfigurationNavigationEvents } from "./configurationNavigation";
+import { installJavaModuleNavigationEvents } from "./javaModuleNavigation";
 import { installAvailabilityEvents } from "./availability";
 import { registerActionsOnSave, registerFormatOnSave, registerLspActions } from "./actions";
 import { lspTheme } from "./theme";
@@ -69,6 +72,7 @@ import {
   springEventGutter,
   recursionGutter,
   lambdaGutter,
+  phpInheritDoc,
   springBeanGutter,
   PythonCreateTestDialog,
   PYTHON_CREATE_TEST_DIALOG_ID,
@@ -109,8 +113,10 @@ export function lspExtensions(ctx: EditorDocContext): Extension[] {
     implementationsLens(),
     ...(C_FAMILY.has(ctx.language ?? "") ? [unimplementedFunctionsExtension()] : []),
     autoImportExtension(),
+    ...(ctx.language === "python" ? [importPopupExtension()] : []),
     jsxAttrValueExtension(ctx.language),
     ...(ctx.language === "csharp" ? [docCommentStubExtension, onTypeFormatExtension] : []),
+    ...(ctx.language === "python" ? [pythonDocstringCompletionExtension()] : []),
     blockRangeFormatter.of(formatBlockRange),
     importsOnPasteExtension(),
     unresolvedReferences(),
@@ -136,6 +142,7 @@ export function cellLspExtensions(ctx: EditorDocContext): Extension[] {
     completionExtension(),
     navigationExtension(),
     intentionsExtension(),
+    ...(ctx.language === "python" ? [pythonDocstringCompletionExtension()] : []),
   ];
 }
 
@@ -166,6 +173,7 @@ function editableDiffLspExtensions(ctx: EditorDocContext): Extension[] {
     signatureExtension(),
     completionExtension(),
     autoImportExtension(),
+    ...(ctx.language === "python" ? [importPopupExtension()] : []),
     jsxAttrValueExtension(ctx.language),
     ...(ctx.language === "csharp" ? [docCommentStubExtension] : []),
     importsOnPasteExtension(),
@@ -210,6 +218,7 @@ export function activate(): () => void {
     installAvailabilityEvents(),
     installConfigurationNavigationEvents(),
     installDocumentationAutoUpdate(),
+    installJavaModuleNavigationEvents(),
     registerEditorContribution({
       id: "lsp",
       order: 50,
@@ -229,6 +238,7 @@ export function activate(): () => void {
     registerEditorContribution({ id: "lsp.springEvents", order: 60, extensions: springEventGutter }),
     registerEditorContribution({ id: "lsp.recursiveCalls", order: 61, extensions: recursionGutter }),
     registerEditorContribution({ id: "lsp.lambdas", order: 62, extensions: lambdaGutter }),
+    registerEditorContribution({ id: "lsp.phpInheritDoc", order: 63, extensions: phpInheritDoc }),
     // After the templates (order 90): live template / postfix expansion keeps ⇥ first.
     registerEditorContribution({
       id: "lsp.parameterTab",

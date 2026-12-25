@@ -34,6 +34,7 @@ import { CSS_TAGS } from "./cssTags";
 import { customFileTypeMode } from "./customFileType";
 import { jsChainIndent } from "./jsChains";
 import { JS_TAGS } from "./jsTags";
+import { goLiterals } from "./goLiterals";
 import { literalBounds } from "./javaLiterals";
 import { jsonBraces, jsonBrackets, jsonColon, jsonComma, jsonPropertyKey, rustMacro, rustSelf } from "./highlight";
 import { jsonEscapes } from "./jsonEscapes";
@@ -952,6 +953,7 @@ const cppAccessSpecifierIndent = [
 
 /** Extensions the stock modes lack, by CodeMirror language name. */
 const EXTRA_SUPPORT: Record<string, Extension[]> = {
+  Go: [goLiterals()],
   Java: [annotationIndent],
   Python: pythonDedent,
   C: [caseBodyIndent],
@@ -971,6 +973,10 @@ const EXTRA_SUPPORT: Record<string, Extension[]> = {
   Vue: [jsChainIndent],
 };
 
+/** The language's name on the view's element, for a Color Scheme's own colours of that language. */
+export const languageAttribute = (desc: LanguageDescription) =>
+  EditorView.editorAttributes.of({ "data-language": desc.name });
+
 function patchSupport(desc: LanguageDescription, support: LanguageSupport): LanguageSupport {
   const extra = EXTRA_TAGS[desc.name];
   const props = [...(extra ? [styleTags(extra)] : []), ...(EXTRA_PROPS[desc.name] ?? [])];
@@ -986,7 +992,7 @@ function patchSupport(desc: LanguageDescription, support: LanguageSupport): Lang
     injected?.support ?? support.support,
     ...(EXTRA_SUPPORT[desc.name] ?? []),
     docCommentTags(desc.name),
-    EditorView.editorAttributes.of({ "data-language": desc.name }),
+    languageAttribute(desc),
   ]);
   // `loadedSupport` reads `desc.support` synchronously; keep it on the patched instance.
   (desc as { support: LanguageSupport | undefined }).support = result;
@@ -1135,6 +1141,54 @@ function scriptAwareData(
   return (state, pos) => [inScriptRange(state, pos) ? script : markup];
 }
 
+/**
+ * Languages, and markup with scripts and styles in them, whose `/* *\/` ends at the first `*\/`. In Rust,
+ * Kotlin, Swift, Scala or Dart comments nest.
+ */
+const FLAT_BLOCK_COMMENT_LANGS = new Set([
+  "arduino",
+  "arkts",
+  "astro",
+  "c",
+  "cfscript",
+  "cpp",
+  "csharp",
+  "css",
+  "d",
+  "gdshader",
+  "go",
+  "groovy",
+  "hcl",
+  "hlsl",
+  "html",
+  "java",
+  "javascript",
+  "javascriptreact",
+  "json",
+  "jsonc",
+  "less",
+  "nix",
+  "objective-c",
+  "objective-cpp",
+  "php",
+  "proto",
+  "scss",
+  "shaderlab",
+  "strings",
+  "svelte",
+  "terraform",
+  "terraform-deploy",
+  "terraform-mock",
+  "terraform-search",
+  "terraform-stack",
+  "terraform-test",
+  "terraform-vars",
+  "typescript",
+  "typescriptreact",
+  "uss",
+  "vue",
+]);
+
 /** Comment tokens and fallback indentation from the backend definition, below the mode's own data. */
 export function commentTokens(info: LanguageInfo | undefined, language = info?.id, path?: string): Extension {
   const lang = language ?? info?.id;
@@ -1149,6 +1203,7 @@ export function commentTokens(info: LanguageInfo | undefined, language = info?.i
     if (info!.lineComment) tokens.line = info!.lineComment;
     if (info!.blockComment) tokens.block = { open: info!.blockComment[0], close: info!.blockComment[1] };
     data.commentTokens = tokens;
+    if (lang && FLAT_BLOCK_COMMENT_LANGS.has(lang)) data.flatBlockComments = true;
   }
   if (needsIndent) data.indentOnInput = /^\s*[}\])]$/;
   const out: Extension[] = [Prec.lowest(EditorState.languageData.of(scriptAwareData(lang, info, data)))];

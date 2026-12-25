@@ -9,6 +9,8 @@ import { REGISTRY_PAGE, SWARM_PAGE } from "./model";
 import { deleteTask, useAgents } from "./store";
 import { useAutomations } from "./automationsModel";
 import { taskActions, taskMenu, useAgentsHeaderMenu } from "./taskActions";
+import { loadTaskListOptions, setTaskListOptions, useTaskListOptions } from "./taskListOptions";
+import { useFormFactor } from "@/platform/formFactor";
 
 vi.mock("./store", async (original) => ({
   ...(await original<typeof import("./store")>()),
@@ -139,6 +141,36 @@ describe("the Agents window's menu", () => {
     useAgents.setState({ docked: "one" });
     const { result } = renderHook(() => useAgentsHeaderMenu());
     expect(result.current).toContainEqual(expect.objectContaining({ action: "agents.showUsage", arg: "one" }));
+  });
+
+  it("sorts the phone's task list by creation or last update, and keeps the choice", () => {
+    const previous = useFormFactor.getState();
+    onTestFinished(() => {
+      useFormFactor.setState(previous);
+      useTaskListOptions.setState({ sortBy: "created" });
+      localStorage.clear();
+    });
+    useFormFactor.setState({ formFactor: "phone", touch: true });
+    const { result, rerender } = renderHook(() => useAgentsHeaderMenu());
+    const sortSubmenu = () =>
+      (
+        result.current.find((item) => "id" in item && item.id === "sort-tasks") as {
+          submenu: { action?: string; checked?: boolean }[];
+        }
+      ).submenu.map((item) => [item.action, item.checked]);
+    expect(sortSubmenu()).toEqual([
+      ["agents.sortByCreated", true],
+      ["agents.sortByUpdated", false],
+    ]);
+    act(() => setTaskListOptions({ sortBy: "updated" }));
+    rerender();
+    expect(sortSubmenu()).toEqual([
+      ["agents.sortByCreated", false],
+      ["agents.sortByUpdated", true],
+    ]);
+    expect(loadTaskListOptions()).toEqual({ sortBy: "updated" });
+    localStorage.setItem("openidea.agents.taskList.v1", JSON.stringify({ sortBy: "bogus" }));
+    expect(loadTaskListOptions()).toEqual({ sortBy: "created" });
   });
 
   it("lists Import Sessions in Find Action", () => {
