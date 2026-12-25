@@ -15,6 +15,7 @@ async fn dirs(
     let project = host.project(window)?;
     let dir = project.root.join(cwd.unwrap_or_default());
     let cache = project.cache_dir.clone();
+    host.check_start(window, crate::places::Start::at(&dir)).await?;
     super::blocking(move || ide_run::xcode_clean::derived_data_dirs(&dir, &cache, &params)).await
 }
 

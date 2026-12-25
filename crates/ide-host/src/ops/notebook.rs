@@ -82,7 +82,9 @@ pub async fn notebook_reload_external(host: &Host, window: &str, id: String) -> 
 #[command(trust = trusted)]
 pub async fn notebook_restart(host: &Host, window: &str, id: String) -> IdeResult<NotebookSnapshot> {
     host.require_trust(window)?;
-    let notebooks = host.project(window)?.notebooks.clone();
+    let project = host.project(window)?;
+    host.check_start(window, kernel_start(&project, &id, None)?).await?;
+    let notebooks = project.notebooks.clone();
     tokio::spawn(async move { notebooks.reload(&id, true).await })
         .await
         .map_err(|error| IdeError::internal(error.to_string()))?
@@ -132,10 +134,16 @@ pub async fn notebook_execute(
     let project = host.project(window)?;
     let cancel = host.begin_project_request(window, request);
     let _request = RequestGuard { host, request, cancel: cancel.clone() };
+    host.check_start(window, kernel_start(&project, &id, python.as_deref())?).await?;
     // Reserve the WHOLE batch and capture source before asynchronous discovery.
     let admission = project.notebooks.admit(&id, cells, cancel.clone())?;
     let target = kernel_target(host, &project, python, &cancel).await?;
     project.notebooks.execute(admission, target, on_output).await
+}
+
+/// A kernel runs in the folder of its notebook.
+fn kernel_start(project: &crate::Project, id: &str, python: Option<&str>) -> IdeResult<crate::places::Start> {
+    Ok(crate::places::Start::at(project.notebooks.path_of(id)?).naming(python.map(str::to_owned)))
 }
 
 /// The kernel the notebook's drop-down chose: an interpreter (the project's when `None`) or
@@ -187,6 +195,7 @@ pub async fn notebook_debug_start(
     host.require_trust(window)?;
     let project = host.project(window)?;
     let cancel = project.closed.child_token();
+    host.check_start(window, kernel_start(&project, &id, python.as_deref())?).await?;
     let target = kernel_target(host, &project, python, &cancel).await?;
     let (debugger, cells, notebook_cells) = project.notebooks.debugger(&id, target, cancel).await?;
     let (reader, writer) = tokio::io::split(ide_notebook::kernel::debug::dap_stream(debugger, cells));

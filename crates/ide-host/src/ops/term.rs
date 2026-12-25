@@ -33,9 +33,13 @@ pub async fn term_spawn(
     on_output: Channel<String>,
 ) -> IdeResult<TerminalInfo> {
     apply_output_rate(host, window);
-    let project = host.project(window).ok().filter(|p| p.is_trusted());
+    let start = crate::places::Start::at(options.cwd.to_path_buf())
+        .naming(options.shell.iter().chain(&options.args).cloned().collect::<Vec<_>>());
+    let is_allowed = host.check_start(window, start).await.is_ok();
+    let project = host.project(window).ok().filter(|p| p.is_trusted() && is_allowed);
     if project.is_none() {
-        // Project terminal settings can otherwise start a command as soon as a tab restores.
+        // Project terminal settings can otherwise start a command as soon as a tab restores. In a
+        // repository of the factory that is not trusted the person gets a plain shell as well.
         let global = host.global_settings.effective().terminal;
         options.shell = None;
         options.args.clear();
