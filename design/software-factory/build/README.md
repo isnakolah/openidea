@@ -35,7 +35,7 @@ Where a report says "unrun" or "uncompiled", that was true when it was written.
 | The final integration | `INTEGRATE8.md` |
 | Reports of the coders and the integrator | `reports/` |
 
-`reports/INTEGRATE8.md` was still being written when it was copied. It will be updated later.
+`reports/INTEGRATE8.md` is complete up to the install of 25 December; what is on hold is at its end.
 
 ## Paths in these documents
 
