@@ -171,6 +171,37 @@ export function TroubleStrip({ detail, what }: { detail: TaskDetail | null; what
   }
 }
 
+/** Getting a repository ready for the team did not work. The question under it is asked again. */
+export function RepositoryStrip({
+  name,
+  why,
+  off,
+  onAgain,
+}: {
+  name: string;
+  why: string;
+  off: boolean;
+  onAgain: () => Promise<unknown>;
+}) {
+  const tx = useTx();
+  return (
+    <Strip
+      role="alert"
+      action={
+        <Button size="small" disabled={off} onClick={() => void onAgain()}>
+          {tx("Try Again")}
+        </Button>
+      }
+    >
+      <p>
+        <b>{tx`${name} is not ready for the team.`}</b> <span className={styles.why}>
+          <LinkedText>{why}</LinkedText>
+        </span>
+      </p>
+    </Strip>
+  );
+}
+
 /** What Jira says when it wants the person to sign in; anything else passes, or is not for them to mend. */
 const SIGNED_OUT = /sign(?:ed)? in|settings ›/i;
 

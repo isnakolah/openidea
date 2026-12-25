@@ -141,6 +141,14 @@
   cursor: default;
 }
 
+/* The task above: its mark, its key and as much of its title as there is room for. */
+.link.above {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-muted);
+}
+
 .work {
   position: relative;
   display: flex;

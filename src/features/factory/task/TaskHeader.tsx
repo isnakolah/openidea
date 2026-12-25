@@ -9,6 +9,8 @@ import { useProject } from "@/platform/project";
 import { Button, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import { isOpenHere } from "@/workbench/switchCheckout";
 import { isFixed } from "../board/model";
+import { isFollowable } from "../follow/rows";
+import { FollowButton } from "../shared/FollowButton";
 import { clock, day, useNow, when } from "../shared/format";
 import { nameOf, withoutName } from "../shared/names";
 import { StatusChip } from "../shared/TaskStatus";
@@ -32,7 +34,7 @@ export const readAt = (ms: number, now: number) => (day(ms) === day(now) ? clock
  * What goes from a header that is too narrow for it, the first to go first (`useFold`). All of it is in the More menu
  * or in the details; the key, the name, Details and More stay.
  */
-const FOLDS = { tree: 1, files: 2, read: 3, views: 4, inJira: 100 };
+const FOLDS = { tree: 1, files: 2, read: 3, follow: 4, views: 5, inJira: 100 };
 
 /** The arrows go along the views, as in any row of tabs; those a narrow page hides are not in it. */
 function alongViews(e: KeyboardEvent<HTMLElement>) {
@@ -314,6 +316,9 @@ export function TaskHeader({
           aria-expanded={details.open}
           onClick={details.toggle}
         />
+      )}
+      {detail && factory && isFollowable(factory, detail.card) && (
+        <FollowButton to={{ task: detail.card.id }} called={said} size="large" keyed data-folds={FOLDS.follow} />
       )}
       {page.kind === "ticket" ? (
         <More

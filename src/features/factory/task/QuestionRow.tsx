@@ -15,6 +15,8 @@ import { useMembers } from "../shared/people";
 import { openNeed } from "../shared/NeedsBadge";
 import { roleOf } from "../shared/ui";
 import styles from "./Activity.module.css";
+import { isFirstWork } from "./firstWork/model";
+import { showFirstWork } from "./firstWork/open";
 import { askerOf } from "./stream";
 
 const ASKS =
@@ -39,6 +41,8 @@ export function QuestionRow({ decision: d, reading }: { decision: Decision; read
   const who = tx(calledIn(by, members));
   const time = clock(d.askedMs);
   const chosen = d.options.find((o) => o.id === d.answer);
+  /** Approved on this task's page, where its folder, commands and team are read. */
+  const onPage = isFirstWork(d) ? d.task : null;
   const answer = chosen ? answerWord(chosen.label) : d.answer;
 
   const choose = async (option: DecisionOption, button: HTMLElement) => {
@@ -103,30 +107,44 @@ export function QuestionRow({ decision: d, reading }: { decision: Decision; read
           </p>
         )}
         <Fold open={waiting && !reading} className={styles.answers}>
-          {inOrder(d.options)
-            .slice(0, AT_ONCE)
-            .map((o, i) => (
+          {onPage !== null ? (
+            <Button
+              size="small"
+              variant="primary"
+              title="Its folder, commands and team are on the page of the task"
+              data-answer="open"
+              onClick={() => void showFirstWork(onPage)}
+            >
+              Open
+            </Button>
+          ) : (
+            <>
+              {inOrder(d.options)
+                .slice(0, AT_ONCE)
+                .map((o, i) => (
+                  <Button
+                    key={o.id}
+                    size="small"
+                    variant={i === 0 ? "primary" : "secondary"}
+                    title={o.detail || undefined}
+                    disabled={busy}
+                    data-answer={o.id}
+                    onClick={(e) => void choose(o, e.currentTarget)}
+                  >
+                    {o.label}
+                  </Button>
+                ))}
               <Button
-                key={o.id}
                 size="small"
-                variant={i === 0 ? "primary" : "secondary"}
-                title={o.detail || undefined}
-                disabled={busy}
-                data-answer={o.id}
-                onClick={(e) => void choose(o, e.currentTarget)}
+                variant="ghost"
+                title="See the whole question"
+                aria-haspopup="dialog"
+                onClick={(e) => openNeed(d, e.currentTarget)}
               >
-                {o.label}
+                More
               </Button>
-            ))}
-          <Button
-            size="small"
-            variant="ghost"
-            title="See the whole question"
-            aria-haspopup="dialog"
-            onClick={(e) => openNeed(d, e.currentTarget)}
-          >
-            More
-          </Button>
+            </>
+          )}
         </Fold>
       </div>
     </article>

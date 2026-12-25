@@ -3,22 +3,24 @@ import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { executeAction } from "@/platform/actions";
 import { writeClipboardText } from "@/platform/clipboard";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, OverviewMark, OverviewTone, TaskCard, TaskDetail } from "@/platform/ipc";
 import { Button, Dots, Icon, IconButton, Menu, mo, MotionGroup, tooltipAttrs, type MenuItem } from "@/ui";
 import { isFixed, lead } from "../board/model";
 import { withNames } from "../shared/names";
+import { repositoriesOf, repositoryId } from "../shared/repository";
 import { inOneVoice } from "../shared/voice";
 import { useSendKey, useSendKeyName } from "../shared/sendKey";
 import { CodeText, LinkedText, voiceOf } from "../shared/ui";
 import { act, setDraft, useFactory } from "../store";
 import { useKnownTicket } from "./jira";
 import { overviewLines, shownTalk, talkOf, type LineGo, type Said, type ShownLine } from "./overviewLines";
+import { chooseFor } from "./firstWork/choose";
 import { closeOverviewForm, openOverviewForm, overviewDraft, useOverviewForm } from "./overviewState";
 import { keyOf, type PageOf } from "./pageOf";
 import { openTaskSubView, useTaskSubViews } from "./taskViews";
 import { lostFocus } from "./review";
-import { follow, handOver, stopFollowing } from "./ticket";
+import { handOver, stopWatching, watch } from "./ticket";
 import styles from "./OverviewText.module.css";
 
 const TONES: readonly [tone: OverviewTone, label: string][] = [
@@ -216,9 +218,22 @@ function useOff(factory: FactorySnapshot | null | undefined): string | null {
   return lead(factory) ? null : tx("The team has no Lead who could reword it.");
 }
 
-/** What the person does with a ticket the team has no part in. `left`: they no longer follow it. */
-function TicketStep({ card, left, fixed }: { card: TaskCard; left: boolean; fixed: boolean }) {
+/** What the person does with a ticket the team has no part in. `left`: they no longer watch it. */
+function TicketStep({
+  card,
+  left,
+  fixed,
+  factory,
+}: {
+  card: TaskCard;
+  left: boolean;
+  fixed: boolean;
+  factory: FactorySnapshot | null;
+}) {
   const tx = useTx();
+  const repositories = factory ? repositoriesOf(factory) : [];
+  /** Where the team is to do it. */
+  const where = repositories.find((r) => r.id === repositoryId(card));
   const [busy, setBusy] = useState(false);
   // It is one button for both, so that the keyboard stays with it.
   const button = useRef<HTMLButtonElement>(null);
@@ -242,14 +257,31 @@ function TicketStep({ card, left, fixed }: { card: TaskCard; left: boolean; fixe
           ref={button}
           disabled={fixed}
           aria-disabled={busy || undefined}
-          onClick={() => during(() => (left ? follow : stopFollowing)(mirror.key, card.id))}
+          {...tooltipAttrs(left ? undefined : "You watch it in Jira. The team leaves it alone.")}
+          onClick={() => during(() => (left ? watch : stopWatching)(mirror.key, card.id))}
         >
-          {left ? tx("Follow Again") : tx("Stop Following")}
+          {left ? t("factory.follow.watchAgain") : t("factory.follow.stopWatching")}
         </Button>
       ) : (
-        <Button variant="primary" disabled={busy || fixed} onClick={() => during(() => handOver(card.id))}>
-          {tx("Hand to Team")}
-        </Button>
+        <>
+          <Button variant="primary" disabled={busy || fixed} onClick={() => during(() => handOver(card.id))}>
+            {tx("Hand to Team")}
+          </Button>
+          {factory && where && (
+            <button
+              type="button"
+              className={styles.where}
+              aria-haspopup="menu"
+              aria-label={tx`Repository: ${where.name}`}
+              disabled={busy || fixed}
+              onClick={(e) => chooseFor(card, factory, e.currentTarget)}
+              {...tooltipAttrs("Choose the Repository")}
+            >
+              <span>{where.name}</span>
+              <Icon name="chevron-down" size={12} />
+            </button>
+          )}
+        </>
       )}
     </div>
   );
@@ -415,7 +447,7 @@ export function OverviewText({ page, onAnswer }: { page: PageOf; onAnswer: (deci
   const views = useTaskSubViews();
   const issue = useKnownTicket(keyOf(page) ?? "");
   const mine = page.kind === "ticket" ? page.card : null;
-  // One the person stopped following is off the board, and can come back.
+  // One the person stopped watching is off the board, and can come back.
   const left =
     page.kind === "ticket" && !mine
       ? factory?.setAside.find((c) => c.mirror?.kind === "following" && c.mirror.key === page.key)
@@ -434,6 +466,21 @@ export function OverviewText({ page, onAnswer }: { page: PageOf; onAnswer: (deci
         <button type="button" className={styles.link} onClick={() => onAnswer(go.answer)}>
           {tx("Answer")}
         </button>
+      );
+    if ("choose" in go)
+      return (
+        detail &&
+        factory &&
+        !isFixed(factory) && (
+          <button
+            type="button"
+            className={styles.link}
+            aria-haspopup="menu"
+            onClick={(e) => chooseFor(detail.card, factory, e.currentTarget)}
+          >
+            {tx("Choose the Repository")}
+          </button>
+        )
       );
     if (!detail || !views.some((v) => v.id === "flows")) return null;
     return (
@@ -459,17 +506,21 @@ export function OverviewText({ page, onAnswer }: { page: PageOf; onAnswer: (deci
             <LinkedText>{goal}</LinkedText>
           </p>
         )}
-        <ul className={clsx(styles.lines, words && !goal && styles.beside)}>
-          {lines.map((line, i) => (
-            // oxlint-disable-next-line react/no-array-index-key -- a line has no identity but its place
-            <Line key={i} line={line} at={i}>
-              {link(line.go)}
-            </Line>
-          ))}
-        </ul>
+        {lines.length > 0 && (
+          <ul className={clsx(styles.lines, words && !goal && styles.beside)}>
+            {lines.map((line, i) => (
+              // oxlint-disable-next-line react/no-array-index-key -- a line has no identity but its place
+              <Line key={i} line={line} at={i}>
+                {link(line.go)}
+              </Line>
+            ))}
+          </ul>
+        )}
         {words?.talk}
         {words?.form}
-        {card && <TicketStep card={card} left={!!left} fixed={!factory || isFixed(factory)} />}
+        {card && (
+          <TicketStep card={card} left={!!left} fixed={!factory || isFixed(factory)} factory={factory ?? null} />
+        )}
       </section>
     </MotionGroup>
   );
