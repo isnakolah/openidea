@@ -13,6 +13,8 @@ import { ErrorBoundary } from "@/workbench/ErrorBoundary";
 import { sayAnswered } from "../board/answered";
 import { holdsNothing, isFixed } from "../board/model";
 import { setDraft, useFactory } from "../store";
+import { isFirstWork } from "../task/firstWork/model";
+import { showFirstWork } from "../task/firstWork/open";
 import { answerDecision, inOrder, wantsWords } from "./decide";
 import { duration, useNow } from "./format";
 import { ProofTag } from "./Message";
@@ -33,6 +35,9 @@ const LABELS: Record<DecisionKind, string> = {
   choice: "Needs your decision",
   stuck: "Needs your decision",
   ticket: "Needs your decision",
+  firstWork: "Needs your go-ahead",
+  brief: "Needs your go-ahead",
+  wrongRepository: "Needs your decision",
 };
 
 interface Asked {
@@ -159,6 +164,8 @@ function Question({ decision: asked, anchor }: Asked) {
     const outcome = await answerDecision(decision, option.id, note);
     setBusy(false);
     if (outcome === "failed") return;
+    // The page it leads to has the question.
+    if (outcome === "opened") return close();
     if (outcome === "stale" && inRecord(useFactory.getState(), asked)?.state === "waiting") {
       unwrite();
       setChanged(true);
@@ -275,7 +282,21 @@ function Question({ decision: asked, anchor }: Asked) {
         </Button>
       )}
       {off && <p role="status">{off}</p>}
-      {words ? (
+      {isFirstWork(decision) && task !== null ? (
+        <div className={styles.answers}>
+          <Button
+            size="small"
+            variant="primary"
+            title="Its folder, commands and team are on the page of the task"
+            onClick={() => {
+              close();
+              void showFirstWork(task);
+            }}
+          >
+            Open
+          </Button>
+        </div>
+      ) : words ? (
         <Words
           key={words.id}
           decision={decision}

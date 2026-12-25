@@ -22,7 +22,7 @@ import { openExternalUrl } from "@/platform/openUrl";
 import { notifications } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
 import { askLeadAbout } from "../board/leadAsk";
-import { act, loadTask, setDraft, useFactory } from "../store";
+import { act, keepByProject, loadTask, onlyHere, setDraft, useFactory } from "../store";
 import { attach, boxPlace, focusBox, rewrite, sourceOf } from "../task/activityState";
 import { TAGS } from "../task/review";
 import { openTaskSubView } from "../task/taskViews";
@@ -36,6 +36,10 @@ export type CommentBox =
 
 /** The one box that is open, by task. */
 export const useCommentBox = create<{ boxes: Readonly<Record<number, CommentBox | null>> }>(() => ({ boxes: {} }));
+keepByProject(
+  () => useCommentBox.getState(),
+  (was) => useCommentBox.setState(was ?? { boxes: {} }),
+);
 
 export const setCommentBox = (task: number, box: CommentBox | null) =>
   useCommentBox.setState((s) => ({ boxes: { ...s.boxes, [task]: box } }));
@@ -52,7 +56,7 @@ const said = (title: string, undo?: () => void) =>
     title,
     userInitiated: true,
     system: false,
-    ...(undo ? { actions: [{ label: tx("Undo"), undo: true, run: undo }] } : {}),
+    ...(undo ? { actions: [{ label: tx("Undo"), undo: true, run: onlyHere(undo) }] } : {}),
   });
 
 /** A change of a comment. One that was refused may have left a reason on it, so the task is read again. */
