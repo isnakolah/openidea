@@ -143,17 +143,17 @@ test("a status move shows in the header, in the overview and on the board, and U
   done();
 });
 
-test("Undo of Stop Following puts the card back where it was", async ({ page }) => {
+test("Undo of Stop Watching puts the card back where it was", async ({ page }) => {
   const done = await open(page, "TicketFollow");
-  await ticket(page, "CRT-806").getByRole("button", { name: "Stop Following" }).press("Enter");
+  await ticket(page, "CRT-806").getByRole("button", { name: "Stop Watching" }).press("Enter");
   const card = page.locator("[data-card='58']").filter({ visible: true });
-  await expect(ticket(page, "CRT-806").getByRole("button", { name: "Stop Following" })).toHaveCount(0);
+  await expect(ticket(page, "CRT-806").getByRole("button", { name: "Stop Watching" })).toHaveCount(0);
   // The page stays, and can still be read.
   await expect(ticket(page, "CRT-806").getByRole("heading", { level: 1 })).toBeVisible();
   // So does the keyboard, on the way back.
-  await expect(ticket(page, "CRT-806").getByRole("button", { name: "Follow Again" })).toBeFocused();
-  await runFromNews(page, "You no longer follow CRT-806.", "Undo");
-  await expect(ticket(page, "CRT-806").getByRole("button", { name: "Stop Following" })).toBeVisible();
+  await expect(ticket(page, "CRT-806").getByRole("button", { name: "Watch Again" })).toBeFocused();
+  await runFromNews(page, "You no longer watch CRT-806.", "Undo");
+  await expect(ticket(page, "CRT-806").getByRole("button", { name: "Stop Watching" })).toBeVisible();
   await ticket(page, "CRT-806").getByRole("button", { name: "Back to the Board" }).click();
   await expect(card).toContainText("In Progress");
   expect(await card.evaluate((el) => el.closest("[data-column], [data-lane]")?.outerHTML.slice(0, 200))).toMatch(

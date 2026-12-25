@@ -7,7 +7,7 @@ const SCREENS = {
     "Main LightBoard BoardDone BoardUpdates Empty Loading NoMatch Paused Board BoardDark BoardEmpty BoardLong FirstBoard Briefing PlanTalk Morning TeamView Routing LeadOffline ModelMissing ModelMissingLight Decisions3 SessionCard Outside TurnedOff Closed Statuses StatusesLight",
   lead: "LeadBehind LeadBehindLight LeadReading LeadReadingLight LeadStep LeadStepLight LeadStreaming LeadStreamingLight LeadNoModel LeadNoModelLight LeadStandIn LeadStandInLight LeadFailed LeadFailedLight LeadPaused LeadPausedLight LeadLong LeadLongLight LeadNarrow LeadNarrowLight",
   browser: "BrowserLight BrowserEmptyLight",
-  task: "AllLive AllLiveDark TaskPlanned TaskBuilding TaskFailed Task TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone Permission Stuck Merge TicketHanded TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
+  task: "TaskPlanned TaskBuilding TaskFailed Task TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone Permission Stuck Merge TicketHanded TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
   setup:
     "Welcome NewProjectEmpty NewProjectEmptyLight NewProjectFilled NewProjectFilledLight NewProjectLongPath NewProjectTaken NewProjectWorking NewProjectWorkingLight NewProjectFailed NewProjectFailedLight NewProjectNotOpened NewProjectNotStarted NewProjectTemplate NewProjectTemplateLight NewProjectClone NewProjectCloneLight NewProjectRemote NewProjectRemoteLight NewFactory NewFactoryLight Activation ActivationModels QuipuLinked",
   manage:
@@ -23,10 +23,16 @@ const SCREENS = {
     "CommitAsk CommitClean CommitLeft CommitLeftLight CommitOwn CommitOwnPlan CommitRules CommitSecret CommitTask CommitTeam CommitWork",
   motion: "MotionAsk MotionChat MotionAttach MotionStory MotionBoard MotionHand MotionTicket MotionLead",
   factory:
-    "Health Factory FactoryOpen FactoryLight FactoryApplied FactoryRules FactoryRulesLight FactoryManyRules FactoryAsk FactoryProposal FactoryProposalLight FactoryNewRule FactoryNarrow FactoryNarrowLight FactoryRulesNarrow FactoryLookBack FactoryUnsaved FactoryUnsavedNarrow FactoryReword FactoryLimits FactoryLimitsNarrow FactoryLimitsEdit FactoryLimitsLight FactoryFull FactoryFullNarrow FactoryTeam FactoryTeamEdit FactoryTeamNarrow FactoryTeamEditNarrow FactoryModels FactoryModelsLight FactoryModelOther FactoryModelsUnknown FactoryModelsUnknownNarrow FactoryAccess FactoryAccessNarrow FactorySourcesNarrow FactorySourcesNarrowLight FactoryCleanUp FactoryUpgraded CommitHealth MotionHealth MotionHealthAsk",
+    "Health Factory FactoryOpen FactoryLight FactoryApplied FactoryRules FactoryRulesLight FactoryManyRules FactoryAsk FactoryProposal FactoryProposalLight FactoryNewRule FactoryNarrow FactoryNarrowLight FactoryRulesNarrow FactoryLookBack FactoryLookBackDeclined FactoryUnsaved FactoryUnsavedNarrow FactoryReword FactoryLimits FactoryLimitsNarrow FactoryLimitsEdit FactoryLimitsLight FactoryFull FactoryFullNarrow FactoryTeam FactoryTeamEdit FactoryTeamNarrow FactoryTeamEditNarrow FactoryModels FactoryModelsLight FactoryModelOther FactoryModelsUnknown FactoryModelsUnknownNarrow FactoryAccess FactoryAccessNarrow FactorySourcesNarrow FactorySourcesNarrowLight FactoryCleanUp FactoryUpgraded CommitHealth MotionHealth MotionHealthAsk",
   run: "RunBoard RunTask RunTaskLight RunPlaces RunNarrow RunOpen RunOpenLight RunTaken RunWaits RunExit RunExitLight RunFailed RunPaused RunPausedLight RunTwice RunElsewhere RunElsewhereLight RunElsewhereNarrow BuildRunning BuildFailed BuildFailedLight MotionRun",
   setupPage:
     "SetupFind SetupSettings SetupStart SetupReading SetupReady SetupReadyLight SetupMerge SetupMergeLight SetupNoTeam SetupNewIdea SetupCard SetupStarted SetupStartedTwo SetupStartedTwoLight PageFailed PageFailedLight SetupUndoLight SetupNoGit SetupPlanNoGit SetupRemote SetupTool SetupFailing SetupNothing SetupNarrow",
+  follow:
+    "FollowTeam FollowTeamLight FollowEdit FollowEditLight FollowRun FollowTests FollowBehind FollowCommitter FollowTester FollowTesterDark FollowReviewer FollowAsks FollowHeld FollowAway FollowWaits FollowFailed FollowNobody FollowNarrow FollowBeside FollowBesideLight FollowModel FollowStart FollowStartLight FollowStartTask FollowStartTaskLight",
+  repos:
+    "ReposBoard ReposBoardDark ReposPlace ReposPlaceLight ReposNew ReposNewLight ReposNewNarrow ReposNewUntried ReposNewNowhere ReposNewTrying ReposNewTryingLight ReposNewFailed ReposNewFailedLight ReposTeam ReposTeamLight ReposTeamEdit ReposTeamNarrow ReposTeamEditNarrow ReposFirst ReposFirstLight ReposReading ReposReadingLight ReposList ReposListLight ReposChanged ReposChangedDark ReposAlone ReposAloneLight ReposNarrow ReposNarrowLight ReposUpgrade ReposUpgradeDark ReposModel ReposModelLight ReposModelNarrow ReposOne ReposOneLight ReposOneNarrow ReposOneHome ReposOneFar ReposEvidence ReposEvidenceLight ReposEvidenceNarrow ReposEvidenceHalf ReposEvidenceNoAccess ReposEvidenceMoved ReposLearned ReposLearnedLight ReposWrong ReposWrongLight ReposWrongNarrow ReposWrongUncounted",
+  brief:
+    "BriefClear BriefClearDark BriefWaits BriefWaitsLight BriefUnread BriefUnreadDark BriefNarrow BriefReading BriefFailed BriefApproved BriefCard BriefCardLight BriefSubTasks BriefSubTasksLight BriefParent BriefParentLight",
 };
 
 async function open(page: Page, screen: string) {
@@ -72,7 +78,7 @@ test("Jira tickets stand in their columns, apart from the team's work, until the
   await expect(page.locator("[data-lane=planned] [data-mirror]")).toHaveCount(1);
   await expect(page.locator("[data-lane=review] [data-mirror]")).toHaveCount(2);
   await expect(page.locator("[data-lane=testing] [data-mirror]")).toHaveCount(1);
-  await expect(ticket("CRT-819").getByText("Following")).toBeVisible();
+  await expect(ticket("CRT-819").getByText("Watching")).toBeVisible();
   // The team's own planned work comes first.
   const planned = await page
     .locator("[data-lane=planned] [data-card]")

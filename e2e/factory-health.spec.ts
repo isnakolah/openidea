@@ -182,3 +182,24 @@ test("the numbers are read for today", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Today", exact: true })).toBeVisible();
   done();
 });
+
+test("the spend stands by role, and says which sessions told no price", async ({ page }) => {
+  const done = await open(page, "Factory", 900);
+  const spend = part(page, "Spend by role");
+  await expect(spend).toContainText("3 sessions reported no cost");
+  await expect(spend.getByRole("row", { name: /Tester/ })).toContainText("$9.85+");
+  await expect(spend.getByRole("row", { name: /Reviewer/ })).toContainText("Unknown");
+  await spend.getByRole("button", { name: "Choose the Models" }).click();
+  await expect(page.getByRole("heading", { name: "Team and delegation", level: 1 })).toBeVisible();
+  done();
+});
+
+test("a declined proposal of a look-back waits again after Undo", async ({ page }) => {
+  const done = await open(page, "FactoryLookBackDeclined");
+  const proposal = row(page, "Run a 375 px check on every checkout change");
+  await expect(proposal).toContainText("Declined.");
+  await proposal.getByRole("button", { name: /^Undo: / }).press("Enter");
+  await expect(proposal.getByRole("button", { name: "Approve", exact: true }).first()).toBeVisible();
+  await expect(proposal).not.toContainText("Declined.");
+  done();
+});

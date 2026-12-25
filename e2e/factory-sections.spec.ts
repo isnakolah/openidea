@@ -8,6 +8,7 @@ const SECTIONS = [
   "Health",
   "Limits and use",
   "Team and delegation",
+  "Repositories",
   "Access given",
   "Your edits",
   "Versions",
@@ -56,9 +57,9 @@ const tooWide = (page: Page) =>
 
 for (const theme of THEMES)
   for (const width of WIDTHS)
-    test(`all eight sections open with the arrow keys, ${theme}, ${width}`, async ({ page }) => {
+    test(`all nine sections open with the arrow keys, ${theme}, ${width}`, async ({ page }) => {
       const done = await open(page, "Factory", width, theme);
-      await expect(list(page).getByRole("button")).toHaveCount(8);
+      await expect(list(page).getByRole("button")).toHaveCount(9);
       await section(page, "Health").focus();
       for (const [i, name] of SECTIONS.entries()) {
         if (i > 0) await page.keyboard.press("ArrowDown");
