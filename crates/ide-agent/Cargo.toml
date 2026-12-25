@@ -11,6 +11,7 @@ base64.workspace = true
 blake3.workspace = true
 ide-vfs.workspace = true
 ide-core.workspace = true
+ide-factory.workspace = true
 ide-ai.workspace = true
 ide-http.workspace = true
 reqwest.workspace = true

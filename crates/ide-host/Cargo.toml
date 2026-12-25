@@ -27,6 +27,7 @@ regex-lite = "0.1"
 ide-workspace.workspace = true
 ide-language.workspace = true
 blake3.workspace = true
+sha2 = "0.10"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 ide-index.workspace = true
 ide-syntax.workspace = true
