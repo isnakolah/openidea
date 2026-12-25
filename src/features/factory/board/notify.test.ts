@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { WaitingStart } from "@/platform/ipc";
-import { tableForTwo } from "../sample/table";
+import { busy, member } from "../sample/people";
+import { card, decision, tableForTwo } from "../sample/table";
 
 const notify = vi.fn();
 const expire = vi.fn();
@@ -240,6 +241,32 @@ it("leaves a Lead without a model to the host's own notice", async () => {
   expect(notify).not.toHaveBeenCalled();
   announce({ ...away, modelTrouble: [] }, null);
   expect(notify).toHaveBeenCalledTimes(1);
+});
+
+it("leads to the work that goes on beside a question, or without the Lead", async () => {
+  const { announce } = await import("./notify");
+  const run = vi.spyOn(await import("@/platform/actions"), "executeAction").mockResolvedValue(true);
+  const task = 49;
+  const cards = [card(task, { state: "building", people: ["Builder-1"] })];
+  const members = [
+    member("lead", null, { state: "notAnswering" }),
+    member("builder", 1, busy(task, "Edits WaitingList.cs", "14:48")),
+  ];
+  const asking = (id: string, blocks: number[]) => [decision(id, "Add a limit?", 1, { task, blocks })];
+  const base = { ...factory, cards, members: members.slice(1), modelTrouble: [] };
+  announce({ ...base, decisions: asking("holds", [task]) }, null);
+  expect(notify.mock.lastCall![0].actions).toMatchObject([{ label: "Answer" }]);
+  announce({ ...base, decisions: asking("open", []) }, null);
+  const { actions } = notify.mock.lastCall![0];
+  expect(actions).toMatchObject([{ label: "Answer" }, { label: "Follow" }]);
+  actions[1].run();
+  expect(run).toHaveBeenLastCalledWith("factory.follow.open", { task });
+
+  announce({ ...base, members, decisions: [] }, null);
+  const away = notify.mock.lastCall![0];
+  expect(away).toMatchObject({ key: "factory.leadAway", actions: [{ label: "Show" }, { label: "Follow" }] });
+  away.actions[1].run();
+  expect(run).toHaveBeenLastCalledWith("factory.follow.open", { everyone: true });
 });
 
 it("tells a question in plain words, without the marks of code", async () => {
