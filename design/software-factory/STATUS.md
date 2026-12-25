@@ -4,7 +4,7 @@ As of 25 December 2026, about 09:30. Folder places are relative to the repositor
 
 ## Installed and pushed
 
-In Applications since 25 December, 09:22, and on `origin/dogfood` (`0837c9666`). It opens at the next start of OpenIDEA. **Nobody has started this version yet.**
+In Applications since 25 December, 09:22, and on `origin/dogfood` (`0837c9666`). It opens at the next start of OpenIDEA. It has been running since 09:30; no check of the running app was made.
 
 | Part | What it does |
 |---|---|
@@ -62,6 +62,7 @@ No new tests or builds until the owner says go. Then, in this order (commands: [
 5. Testing by hand with cheaper models, then a round of fixes.
 6. Resolve on a comment: comes back, in the app and on the canvas. "Improve With Claude" stays out, because the team can be asked to reword a ticket in the task's chat.
 7. A neutral prefix for the sample tickets.
+   Also: let a project be allowed straight from its menu under Repositories ("Let the Team Work Here…"), before a task waits there. Until a first task comes up the entry is greyed out, with the reason only in a hint.
 8. Docs pages for what is new, `dogfood` in the CI branches, unused code and texts.
 9. A stand-in for Jira and the Git host in the browser tests.
 10. A list of every other text written to Jira, pull requests and commits that names the factory.
