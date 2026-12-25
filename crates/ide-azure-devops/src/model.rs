@@ -394,6 +394,43 @@ pub fn branch_name(r: &str) -> String {
     r.strip_prefix("refs/heads/").unwrap_or(r).to_owned()
 }
 
+/// A repository of a project, as the project's list has it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdoRepository {
+    pub id: String,
+    pub name: String,
+    pub project: String,
+    /// `main`, without `refs/heads/`.
+    pub default_branch: Option<String>,
+    pub web_url: Option<String>,
+    /// Nobody can read it until it is turned on again.
+    pub disabled: bool,
+}
+
+/// Somebody a branch policy asks for a review of whatever changes on the branch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdoRequiredReviewer {
+    pub identity: AdoIdentity,
+    pub is_group: bool,
+}
+
+/// Whom the policies of a branch ask for a review.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AdoRequiredReviewers {
+    pub people: Vec<AdoRequiredReviewer>,
+    /// Asked for too, but only their ids are known.
+    pub unnamed: u32,
+}
+
+/// A file code search found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdoCodeHit {
+    pub project: String,
+    pub repository: String,
+    /// Relative to the repository root, without a leading `/`.
+    pub path: String,
+}
+
 /// Azure DevOps' JSON.
 pub mod wire {
     use serde::Deserialize;
@@ -450,6 +487,7 @@ pub mod wire {
         #[serde(default)]
         pub creation_date: String,
         pub closed_date: Option<String>,
+        pub closed_by: Option<IdentityRef>,
         #[serde(default)]
         pub reviewers: Vec<Reviewer>,
         #[serde(default)]
@@ -471,6 +509,29 @@ pub mod wire {
         pub project: ProjectRef,
         pub default_branch: Option<String>,
         pub web_url: Option<String>,
+        pub is_disabled: Option<bool>,
+    }
+
+    /// What the search service answers. `info_code`: why the results may not be all there are.
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct CodeResults {
+        pub results: Vec<CodeResult>,
+        pub info_code: i32,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct CodeResult {
+        pub path: String,
+        pub project: Named,
+        pub repository: Named,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(default)]
+    pub struct Named {
+        pub name: String,
     }
 
     #[derive(Deserialize)]
@@ -530,6 +591,7 @@ pub mod wire {
     #[derive(Deserialize, Default)]
     #[serde(rename_all = "camelCase", default)]
     pub struct PolicyType {
+        pub id: String,
         pub display_name: String,
     }
 
@@ -713,6 +775,19 @@ impl From<wire::ConnectionUser> for AdoIdentity {
             w.properties.pointer("/Account/$value").and_then(|v| v.as_str()).unwrap_or_default().to_owned();
         let display_name = w.custom_display_name.filter(|n| !n.is_empty()).unwrap_or(w.provider_display_name);
         Self { id: w.id, display_name, unique_name }
+    }
+}
+
+impl From<wire::Repository> for AdoRepository {
+    fn from(w: wire::Repository) -> Self {
+        Self {
+            id: w.id,
+            name: w.name,
+            project: w.project.name,
+            default_branch: w.default_branch.as_deref().map(branch_name),
+            web_url: w.web_url,
+            disabled: w.is_disabled == Some(true),
+        }
     }
 }
 
