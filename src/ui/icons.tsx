@@ -779,6 +779,12 @@ const ICONS = {
   ticket: "openidea/vcs/ticket",
   "ticket-story": "openidea/vcs/story",
   "ticket-sprint": "openidea/vcs/sprint",
+  repository: "openidea/vcs/repository",
+  /** A viewfinder: looking at what a member does. */
+  follow: "openidea/general/follow",
+  /** Taking over by hand. */
+  hand: "openidea/general/hand",
+  "sub-task": "openidea/vcs/subTask",
   // Where a task or a ticket stands (`StatusMark`), drawn for 12, 14 and 16 px each
   "status-todo": "openidea/status/todo",
   "status-progress": "openidea/status/progress",
