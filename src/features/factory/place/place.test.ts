@@ -128,13 +128,13 @@ describe("the views of a task", () => {
     expect(of(task47())).toEqual(["Overview"]);
   });
 
-  it("are the page, the live work and what the other areas show of it while it is made", () => {
+  it("are the page and what the other areas show of it while it is made", () => {
     const off = registerTaskSubView({ id: "changes", render: () => null });
-    expect(of(task42("10:10"))).toEqual(["Overview", "Live", "Changes"]);
+    expect(of(task42("10:10"))).toEqual(["Overview", "Changes"]);
     off();
   });
 
-  it("have no live work once it is done", () => {
+  it("are the page alone once it is done", () => {
     expect(of(task41())).toEqual(["Overview"]);
   });
 
