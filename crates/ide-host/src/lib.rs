@@ -32,7 +32,7 @@ pub mod ops;
 #[cfg(unix)]
 pub mod phones;
 mod phpstan;
-mod places;
+pub mod places;
 pub mod plugins;
 pub mod port_holder;
 mod project;
