@@ -3,7 +3,9 @@
 //! mapped onto [`IdeError`] kinds.
 
 use crate::auth::{AdoAuthSource, Auth, Credential, SIGN_IN_HINT, forget_az_token};
+use crate::stand_in;
 use ide_core::error::ErrorKind;
+use ide_core::proxy_settings::{ProxyMode, ProxySettings};
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use reqwest::{Method, Url};
 use serde::de::DeserializeOwned;
@@ -11,12 +13,17 @@ use std::time::Duration;
 
 pub const API_VERSION: &str = "7.1";
 const TIMEOUT: Duration = Duration::from_secs(30);
+const HOST: &str = "dev.azure.com";
+/// Code search has a host of its own.
+const SEARCH_HOST: &str = "almsearch.dev.azure.com";
 
 /// One organization's API, with the credentials [`Auth`] finds.
 #[derive(Clone)]
 pub struct AdoClient {
     org: String,
     auth: Auth,
+    /// Where the requests go instead of `dev.azure.com` ([`stand_in`]); always `None` in a release build.
+    stand_in: Option<Url>,
 }
 
 /// A response body and status, before it is decoded.
@@ -28,7 +35,18 @@ struct Response {
 
 impl AdoClient {
     pub fn new(org: impl Into<String>, auth: Auth) -> Self {
-        Self { org: org.into(), auth }
+        let stand_in = stand_in::address().cloned();
+        // It never gets the person's own sign-ins.
+        let auth = if stand_in.is_some() { Auth::only_pat(stand_in::PAT.to_owned()) } else { auth };
+        Self { org: org.into(), auth, stand_in }
+    }
+
+    /// A client of the stand-in at `address`, for tests; an address that is not this machine's is refused.
+    #[cfg(debug_assertions)]
+    pub fn for_stand_in(org: impl Into<String>, address: &str) -> IdeResult<Self> {
+        let found = stand_in::on_this_machine(address)
+            .ok_or_else(|| IdeError::invalid(format!("{address} is not an address of this machine")))?;
+        Ok(Self { org: org.into(), auth: Auth::only_pat(stand_in::PAT.to_owned()), stand_in: Some(found) })
     }
 
     pub fn org(&self) -> &str {
@@ -42,9 +60,17 @@ impl AdoClient {
 
     /// [`AdoClient::url`] with another `api-version` (preview resources such as policy evaluations).
     pub fn url_with_version(&self, segments: &[&str], query: &[(&str, String)], version: &str) -> IdeResult<Url> {
-        let mut url = Url::parse("https://dev.azure.com/").map_err(|e| IdeError::internal(e.to_string()))?;
+        self.url_at(HOST, segments, query, version)
+    }
+
+    /// A stand-in takes the place of every host.
+    fn url_at(&self, host: &str, segments: &[&str], query: &[(&str, String)], version: &str) -> IdeResult<Url> {
+        let mut url = match &self.stand_in {
+            Some(address) => address.clone(),
+            None => Url::parse(&format!("https://{host}/")).map_err(|e| IdeError::internal(e.to_string()))?,
+        };
         url.path_segments_mut()
-            .map_err(|()| IdeError::internal("dev.azure.com URL has no path"))?
+            .map_err(|()| IdeError::internal(format!("{host} URL has no path")))?
             .push(&self.org)
             .extend(segments);
         {
@@ -111,7 +137,8 @@ impl AdoClient {
     ) -> IdeResult<(Response, AdoAuthSource)> {
         let mut credential = self.auth.credential(&self.org, cancel).await?;
         loop {
-            let response = request(method.clone(), url.clone(), body, &credential, cancel).await?;
+            let http = if self.stand_in.is_some() { of_this_machine()? } else { ide_http::client::shared()? };
+            let response = request(&http, method.clone(), url.clone(), body, &credential, cancel).await?;
             if !rejected(&response) {
                 return check(response).map(|r| (r, credential.source));
             }
@@ -140,6 +167,18 @@ impl AdoClient {
     ) -> IdeResult<T> {
         let url = self.url(segments, query)?;
         let (response, _) = self.send(method, url, Some(body), cancel).await?;
+        decode(&response.body)
+    }
+
+    /// Asks the search service, which changes nothing although it is asked with a POST.
+    pub(crate) async fn search<T: DeserializeOwned>(
+        &self,
+        segments: &[&str],
+        body: &serde_json::Value,
+        cancel: &CancellationToken,
+    ) -> IdeResult<T> {
+        let url = self.url_at(SEARCH_HOST, segments, &[], API_VERSION)?;
+        let (response, _) = self.send(Method::POST, url, Some(body), cancel).await?;
         decode(&response.body)
     }
 
@@ -179,14 +218,21 @@ fn rejected(r: &Response) -> bool {
     matches!(r.status, 401 | 403) || (r.html && r.status < 300)
 }
 
+/// Without a proxy and without following redirects, so that nothing meant for the stand-in leaves
+/// this machine.
+fn of_this_machine() -> IdeResult<reqwest::Client> {
+    let direct = ProxySettings { mode: ProxyMode::None, ..ProxySettings::default() };
+    ide_http::client::build_with_redirect(&direct, reqwest::redirect::Policy::none())
+}
+
 async fn request(
+    client: &reqwest::Client,
     method: Method,
     url: Url,
     body: Option<&serde_json::Value>,
     credential: &Credential,
     cancel: &CancellationToken,
 ) -> IdeResult<Response> {
-    let client = ide_http::client::shared()?;
     let mut builder = client
         .request(method, url)
         .header("Authorization", credential.header())
@@ -319,6 +365,63 @@ mod tests {
             url.as_str(),
             "https://dev.azure.com/acme/My%20Project/_apis/git/repositories?searchCriteria.status=active&api-version=7.1"
         );
+    }
+
+    #[test]
+    fn code_is_searched_at_a_host_of_its_own() {
+        let mut client = AdoClient::new("acme", Auth::without_saved_pats());
+        client.stand_in = None;
+        let segments = ["shop", "_apis", "search", "codesearchresults"];
+        assert_eq!(
+            client.url_at(SEARCH_HOST, &segments, &[], API_VERSION).unwrap().as_str(),
+            "https://almsearch.dev.azure.com/acme/shop/_apis/search/codesearchresults?api-version=7.1"
+        );
+        // With a stand-in the search stays on this machine too.
+        client.stand_in = stand_in::on_this_machine("http://127.0.0.1:4000");
+        let url = client.url_at(SEARCH_HOST, &segments, &[], API_VERSION).unwrap();
+        assert!(url.as_str().starts_with("http://127.0.0.1:4000/acme/shop/_apis/search/"), "{url}");
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn a_stand_in_is_only_on_this_machine() {
+        let client = AdoClient::for_stand_in("acme", "http://127.0.0.1:4000").unwrap();
+        let url = client.url(&["My Project", "_apis"], &[]).unwrap();
+        assert_eq!(url.as_str(), "http://127.0.0.1:4000/acme/My%20Project/_apis?api-version=7.1");
+        for address in ["https://dev.azure.com", "http://192.168.1.10:4000", "http://127.0.0.1@example.com"] {
+            assert_eq!(AdoClient::for_stand_in("acme", address).err().map(|e| e.kind), Some(ErrorKind::InvalidInput));
+        }
+    }
+
+    /// It gets none of the person's sign-ins, and a redirect to elsewhere is not followed.
+    #[cfg(debug_assertions)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn nothing_meant_for_the_stand_in_leaves_this_machine() {
+        use std::io::{Read, Write};
+        let listen = || std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (listener, elsewhere) = (listen(), listen());
+        elsewhere.set_nonblocking(true).unwrap();
+        let there = elsewhere.local_addr().unwrap();
+        let client = AdoClient::for_stand_in("acme", &format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut read = Vec::new();
+            while !read.windows(4).any(|w| w == b"\r\n\r\n") {
+                let mut part = [0u8; 2048];
+                let n = stream.read(&mut part).unwrap();
+                assert!(n > 0, "the request broke off");
+                read.extend_from_slice(&part[..n]);
+            }
+            let to = format!("Location: http://{there}/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            stream.write_all(format!("HTTP/1.1 302 Found\r\n{to}").as_bytes()).unwrap();
+            String::from_utf8_lossy(&read).into_owned()
+        });
+        let answer = client.get::<serde_json::Value>(&["_apis"], &[], &CancellationToken::new()).await;
+        assert!(answer.is_err());
+        let sent = server.join().unwrap().to_lowercase();
+        let made_up = Credential::pat(AdoAuthSource::KeychainPat, stand_in::PAT).header().to_lowercase();
+        assert!(sent.contains(&format!("authorization: {made_up}")), "{sent}");
+        assert_eq!(elsewhere.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock, "the redirect was followed");
     }
 
     #[test]
