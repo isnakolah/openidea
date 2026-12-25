@@ -1,5 +1,7 @@
 //! Azure DevOps repositories named by git remote URLs.
 
+use crate::stand_in;
+use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -15,7 +17,10 @@ pub struct AdoRepoRef {
 impl AdoRepoRef {
     /// The organization's API root; every call goes to `dev.azure.com`, also for `*.visualstudio.com` remotes.
     pub fn org_url(&self) -> String {
-        format!("https://dev.azure.com/{}", self.org)
+        match stand_in::address() {
+            Some(address) => format!("{address}{}", self.org),
+            None => format!("https://dev.azure.com/{}", self.org),
+        }
     }
 }
 
@@ -25,7 +30,12 @@ impl AdoRepoRef {
 /// `https://{org}.visualstudio.com[/DefaultCollection]/{project}/_git/{repo}` (and
 /// `/_git/{repo}`, where the project is named like the repository),
 /// `git@ssh.dev.azure.com:v3/{org}/{project}/{repo}` and `{org}@vs-ssh.visualstudio.com:v3/…`.
+/// With a stand-in ([`stand_in`]) also `http://127.0.0.1:{port}/{org}/{project}/_git/{repo}`.
 pub fn parse_remote(url: &str) -> Option<AdoRepoRef> {
+    parse(url, stand_in::address())
+}
+
+fn parse(url: &str, stand_in: Option<&Url>) -> Option<AdoRepoRef> {
     let url = url.trim();
     if let Some(rest) = ssh_path(url) {
         let mut parts = rest.trim_matches('/').split('/');
@@ -38,6 +48,7 @@ pub fn parse_remote(url: &str) -> Option<AdoRepoRef> {
     let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"))?;
     let (authority, path) = rest.split_once('/')?;
     let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let there = url.starts_with("http://") && stand_in.is_some_and(|a| stand_in::host_and_port(a) == host);
     let host = host.split_once(':').map_or(host, |(h, _)| h).to_ascii_lowercase();
     let path = path.split(['?', '#']).next().unwrap_or_default();
     let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
@@ -48,7 +59,7 @@ pub fn parse_remote(url: &str) -> Option<AdoRepoRef> {
     if segments.len() > at + 1 {
         return None;
     }
-    if host == "dev.azure.com" {
+    if there || host == "dev.azure.com" {
         return match &segments[..git] {
             [org, project] => make(org, project, repo),
             [org] => make(org, repo, repo),
@@ -156,6 +167,18 @@ mod tests {
         );
         assert_eq!(parse_remote("acme@vs-ssh.visualstudio.com:v3/acme/Web/app"), r("acme", "Web", "app"));
         assert_eq!(parse_remote("ssh://acme@vs-ssh.visualstudio.com:22/v3/acme/Web/app"), r("acme", "Web", "app"));
+    }
+
+    #[test]
+    fn a_remote_of_the_stand_in_is_read_only_while_there_is_one() {
+        let address = Url::parse("http://127.0.0.1:4000").unwrap();
+        let with = |url: &str| parse(url, Some(&address));
+        assert_eq!(with("http://127.0.0.1:4000/acme/shop/_git/orders"), r("acme", "shop", "orders"));
+        assert_eq!(with("http://me@127.0.0.1:4000/acme/shop/_git/orders.git"), r("acme", "shop", "orders"));
+        assert_eq!(with("https://dev.azure.com/acme/shop/_git/orders"), r("acme", "shop", "orders"));
+        assert_eq!(with("http://127.0.0.1:4001/acme/shop/_git/orders"), None);
+        assert_eq!(with("https://127.0.0.1:4000/acme/shop/_git/orders"), None);
+        assert_eq!(parse("http://127.0.0.1:4000/acme/shop/_git/orders", None), None);
     }
 
     #[test]
