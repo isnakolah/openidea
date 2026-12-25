@@ -635,6 +635,10 @@ impl crate::Host {
             crate::ops::sdk::container_python::ensure(self, &project);
             project.sink.emit(ide_core::IdeEvent::ProjectTrustChanged { root: project.root.clone().into(), trusted });
         }
+        // Files of the factory's other repositories go by the trust of those.
+        for project in self.projects().into_iter().filter(|p| !p.light && !p.factory_repositories().is_empty()) {
+            project.lsp.reconfigure().await;
+        }
         for light in self.projects().into_iter().filter(|p| p.light) {
             light.lsp.reconfigure().await;
             light.sink.emit(ide_core::IdeEvent::FileTrustChanged);
