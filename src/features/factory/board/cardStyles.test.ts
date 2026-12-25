@@ -28,3 +28,9 @@ it("keeps the words of a paused card as readable as any: it is flat, not faded",
   expect(still[0]).not.toMatch(/opacity|color/);
   expect(still[0]).toMatch(/background: none;/);
 });
+
+it("gives the repository of a card one of its two lines, so that no card is higher for it", () => {
+  const line = (name: string) => withBody(/height: 15px;/).includes(name);
+  expect([".where", ".behind", ".ticket", ".waits"].filter((name) => !line(name))).toEqual([]);
+  expect(rules.find((r) => r.at === ".body")!.body).toMatch(/height: 30px;/);
+});

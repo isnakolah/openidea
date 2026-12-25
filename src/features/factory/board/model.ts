@@ -13,7 +13,10 @@ import type {
 import { worded } from "../shared/hostWords";
 import { nameOf } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
+import { repositoriesOf, repositoryId, repositoryName } from "../shared/repository";
+import type { RepositoryId, WithRepositories } from "../shared/repositoryTypes";
 import { ticketOf } from "../shared/ticketSummary";
+import { familyOf, isParent, underParents, type Family } from "../task/parts/model";
 
 /** A column of the board. A card that needs the person stays in the one its work has come to. */
 export type Column = Exclude<TaskState, "needsYou">;
@@ -86,6 +89,8 @@ export interface BoardFilter {
   /** Only cards that changed in Jira or Azure DevOps since the person looked. */
   updates: boolean;
   only: OnlyCards | null;
+  /** Only cards of these repositories, `home` among them. */
+  repositories: readonly RepositoryId[];
 }
 
 /** Being worked on, with a Jira ticket, or a ticket of the person's own. */
@@ -101,18 +106,58 @@ export const NO_FILTER: BoardFilter = {
   needsYou: false,
   updates: false,
   only: null,
+  repositories: [],
 };
 
-/** Choices of the filter menu; the search text and the two buttons beside it are not among them. */
+/** Choices of the two filter menus; the search text and the two buttons beside it are not among them. */
 export const filterCount = (f: BoardFilter) =>
   (f.tasks.length ? 1 : 0) +
   f.sizes.length +
   f.priorities.length +
   f.people.length +
   (f.attention ? 1 : 0) +
-  (f.only ? 1 : 0);
+  (f.only ? 1 : 0) +
+  f.repositories.length;
 
 export const isFiltered = (f: BoardFilter) => f.text.trim() !== "" || f.needsYou || f.updates || filterCount(f) > 0;
+
+/** The filter without repositories that are not there any more: what no menu offers must not hide cards. */
+export function filterFor(factory: WithRepositories, f: BoardFilter): BoardFilter {
+  if (f.repositories.length === 0) return f;
+  const known = new Set(repositoriesOf(factory).map((r) => r.id));
+  const repositories = f.repositories.filter((id) => known.has(id));
+  return repositories.length === f.repositories.length ? f : { ...f, repositories };
+}
+
+export interface RepositoryRow {
+  id: RepositoryId;
+  name: string;
+  /** Tasks the team has there that are not done. */
+  count: number;
+}
+
+/** The repositories to choose from: those with work, and the one that is chosen. Empty while home is alone. */
+export function repositoryRows(
+  factory: Pick<FactorySnapshot, "cards"> & WithRepositories,
+  chosen: readonly RepositoryId[],
+): RepositoryRow[] {
+  const counts = new Map<RepositoryId, number>();
+  for (const card of factory.cards) {
+    // One with sub-tasks is worked on in theirs.
+    if (isOutside(card) || card.review || isParent(card) || columnOf(card) === "done") continue;
+    const id = repositoryId(card);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return repositoriesOf(factory)
+    .map(({ id, name }) => ({ id, name, count: counts.get(id) ?? 0 }))
+    .filter((r) => r.count > 0 || chosen.includes(r.id));
+}
+
+/** The tasks a planned one waits for, by name, in a factory with several repositories. */
+export function waitsBehind(card: TaskCard, factory: Pick<FactorySnapshot, "cards"> & WithRepositories): string[] {
+  if (card.state !== "planned" || isOutside(card) || isHeld(card) || repositoriesOf(factory).length === 0) return [];
+  return factory.cards.filter((c) => card.after.includes(c.id) && c.state !== "done").map(nameOf);
+}
 
 /** Waiting on a card it depends on is ordinary order, not something to look at. */
 export const isHeld = (card: TaskCard) => card.hold !== null && card.hold.reason !== "dependency";
@@ -131,8 +176,17 @@ const name = (person: string) => person.toLowerCase().replace(/-/g, " ");
 /** A number leads to the card it names, not to the ones that mention it. */
 const NUMBERS = /#\d+/g;
 
-/** `asks`: the card waits for the person. */
-export function matches(card: TaskCard, f: BoardFilter, asks = card.state === "needsYou" && !isOutside(card)): boolean {
+const NO_NAMES: WithRepositories = { projectId: "" };
+/** Its id, which was made from its name. */
+const elsewhere = (card: TaskCard) => repositoryName(card, NO_NAMES);
+
+/** `asks`: the card waits for the person. `family`: where its sub-tasks are, and the task it is one of. */
+export function matches(
+  card: TaskCard,
+  f: BoardFilter,
+  asks = card.state === "needsYou" && !isOutside(card),
+  family: Family = familyOf(card, { cards: [] }),
+): boolean {
   if (f.tasks.length && !f.tasks.includes(card.id)) return false;
   if (f.sizes.length && !f.sizes.includes(card.size)) return false;
   if (f.priorities.length && !f.priorities.includes(card.priority)) return false;
@@ -141,6 +195,7 @@ export function matches(card: TaskCard, f: BoardFilter, asks = card.state === "n
   if (f.needsYou && !asks) return false;
   if (f.updates && !card.update) return false;
   if (f.only && !isOnly[f.only](card)) return false;
+  if (f.repositories.length && !family.repositories.some((id) => f.repositories.includes(id))) return false;
   const { mirror, review, update, pullRequest } = card;
   // All that the card shows, and its pull requests by number or as "PR 8768".
   const requests = [review?.pullRequest, pullRequest?.id, ...(mirror?.pullRequests ?? []).map((p) => p.id)];
@@ -155,6 +210,8 @@ export function matches(card: TaskCard, f: BoardFilter, asks = card.state === "n
     mirror?.assignee,
     review?.author,
     update?.who,
+    elsewhere(card),
+    family.parent,
   ]
     .join(" ")
     .toLowerCase();
@@ -195,16 +252,20 @@ export function lanesOf(
   );
   return COLUMNS.map((state) => {
     const all = factory.cards.filter((c) => columnOf(c) === state);
-    const shown = filtered ? all.filter((c) => matches(c, filter, asking.has(c.id))) : all;
+    const shown = filtered ? all.filter((c) => matches(c, filter, asking.has(c.id), familyOf(c, factory))) : all;
     const column = factory.columns.find((c) => c.state === state);
+    const sorted = shown.sort(
+      state === "done"
+        ? (a, b) => (b.version ?? 0) - (a.version ?? 0) || b.sinceMs - a.sinceMs
+        : (a, b) => rank(a, first) - rank(b, first) || a.order - b.order || a.id - b.id,
+    );
+    // The order of Planned is the one work starts in, so only what the team does not have moves there.
+    const isFree = (card: TaskCard, parent: TaskCard) =>
+      rank(card, first) === rank(parent, first) && (state !== "planned" || !isMovable(card));
     return {
       state,
       total: all.length,
-      cards: shown.sort(
-        state === "done"
-          ? (a, b) => (b.version ?? 0) - (a.version ?? 0) || b.sinceMs - a.sinceMs
-          : (a, b) => rank(a, first) - rank(b, first) || a.order - b.order || a.id - b.id,
-      ),
+      cards: state === "done" ? sorted : underParents(sorted, factory, isFree),
       asking,
       limit: column?.limit ?? null,
       held: column?.held ?? null,
@@ -370,7 +431,9 @@ export function workNow(factory: Pick<FactorySnapshot, "members" | "cards" | "de
 export function buildersBusy(factory: Pick<FactorySnapshot, "cards" | "members" | "limits" | "paused">): number[] {
   if (factory.paused) return [];
   const { builders } = factory.limits;
-  const building = factory.cards.filter((c) => c.state === "building" && !isOutside(c) && !isHeld(c)).map((c) => c.id);
+  const building = factory.cards
+    .filter((c) => c.state === "building" && !isOutside(c) && !isHeld(c) && !isParent(c))
+    .map((c) => c.id);
   if (building.length >= builders) return building;
   const held = factory.members.flatMap((m) =>
     m.role === "builder" && m.state !== "gone" && m.task !== null ? [m.task] : [],
@@ -401,7 +464,7 @@ export interface Holder {
 
 /** Whose hands a card is in; one that waits for the person goes on with whoever does its column's work. */
 export function whoHas(factory: Pick<FactorySnapshot, "members">, card: TaskCard): Holder | null {
-  if (isOutside(card) || card.state === "planned" || card.state === "done") return null;
+  if (isOutside(card) || isParent(card) || card.state === "planned" || card.state === "done") return null;
   const here = factory.members.filter((m) => m.role !== "lead" && m.state !== "gone");
   // While what the Builder left is sorted into commits, the card is in the Committer's hands.
   const sorts = (m: Member) => m.role === "committer" && m.state === "working" && m.task === card.id;

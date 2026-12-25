@@ -144,6 +144,19 @@ button.chip:hover:enabled {
   margin: -2px -4px -2px 0;
 }
 
+/* The way to its member comes with the pointer and with the keyboard on the card. */
+.follow.follow {
+  display: none;
+  width: 22px;
+  height: 20px;
+  margin: -2px 0;
+}
+
+.card:hover .follow,
+.card:focus-within .follow {
+  display: inline-flex;
+}
+
 /* A finished card says when; its actions come with the pointer. */
 .done .more {
   position: absolute;
@@ -181,6 +194,24 @@ button.chip:hover:enabled {
   line-height: 18px;
   text-align: start;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What it is a sub-task of: beside its repository, and in Done, where there is no line for it, beside its name. */
+.parent {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+}
+
+.parent:hover {
+  color: var(--fg);
+}
+
+.parent > svg {
+  flex: none;
+}
+
+.parentName {
   white-space: nowrap;
 }
 
@@ -231,6 +262,40 @@ button.chip:hover:enabled {
 
 .waits {
   height: 15px;
+}
+
+.where,
+.behind {
+  height: 15px;
+}
+
+.where {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+
+.where > .ticket {
+  min-width: 0;
+}
+
+.behind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.behind > svg {
+  flex: none;
+}
+
+.behind > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .owner {
@@ -354,7 +419,8 @@ button.chip:hover:enabled {
     gap: 5px;
   }
 
-  .number {
+  .number,
+  .top .parentName {
     display: none;
   }
 
@@ -366,8 +432,16 @@ button.chip:hover:enabled {
     opacity: 0;
   }
 
+  .card .follow {
+    position: absolute;
+    top: 8px;
+    right: 31px;
+    background: var(--bg-elev);
+  }
+
   .card:hover .more,
-  .card .more:focus-visible {
+  .card .more:focus-visible,
+  .card:focus-within .follow + .more {
     opacity: 1;
   }
 
@@ -375,5 +449,10 @@ button.chip:hover:enabled {
   .card:not(.done):hover > .top:has(.more),
   .card:not(.done) > .top:has(.more:focus-visible) {
     padding-right: 26px;
+  }
+
+  .card:not(.done):hover > .top:has(.follow),
+  .card:not(.done):focus-within > .top:has(.follow) {
+    padding-right: 48px;
   }
 }
