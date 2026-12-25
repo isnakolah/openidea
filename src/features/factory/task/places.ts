@@ -13,7 +13,7 @@ export interface TicketTab {
 }
 
 /** What the task's tab shows: its overview (`place`), one of its views, or a page opened from it. */
-export type TaskView = "place" | "live" | "links" | "proof" | TaskSubView;
+export type TaskView = "place" | "links" | "proof" | TaskSubView;
 
 /** Data of a `factory.task` tab: plain JSON, kept with the editor's session. */
 export interface TaskTab {
@@ -21,6 +21,12 @@ export interface TaskTab {
   view: TaskView;
   /** The evidence shown by `proof`. */
   proof?: Proof;
+}
+
+/** What a task's tab holds. Its Live view of earlier versions is gone: a tab saved on it shows the overview. */
+export function tabOf({ data }: Pick<EditorInput, "data">): TaskTab {
+  const tab = data as TaskTab;
+  return (tab.view as string) === "live" ? { ...tab, view: "place" } : tab;
 }
 
 const last = <T>(list: readonly T[]): T | undefined => list[list.length - 1];

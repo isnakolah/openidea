@@ -11,12 +11,10 @@ const world = vi.hoisted(() => ({
   run: vi.fn(async () => true),
   url: vi.fn(),
   copy: vi.fn(),
-  tab: vi.fn(async () => {}),
 }));
 vi.mock("@/platform/actions", async (load) => ({ ...(await load<object>()), executeAction: world.run }));
 vi.mock("@/platform/openUrl", () => ({ openExternalUrl: world.url }));
 vi.mock("@/platform/clipboard", () => ({ writeClipboardText: world.copy }));
-vi.mock("./open", async (load) => ({ ...(await load<object>()), showTab: world.tab }));
 
 const factory = tableForTwo();
 const items = (detail: TaskDetail, jira: string | null = null, of: FactorySnapshot = factory) =>
@@ -48,13 +46,24 @@ describe("the menu of a task", () => {
     expect(named("See What Changed", { ...none, landing })).toBeDefined();
   });
 
-  it("watches it live while somebody works on it", () => {
+  it("follows it while somebody works on it", () => {
     const base = task42("10:24");
-    const member = { ...factory.members[0]!, role: "builder" as const, task: 42, session: "session-42" };
-    const detail = { ...base, card: { ...base.card, state: "building" as const, people: [member.name] } };
-    named("Watch It Live", detail, null, tableForTwo({ members: [member] }))!.run();
-    expect(world.tab).toHaveBeenCalledWith({ task: 42, view: "live" }, true);
-    expect(named("Watch It Live", detail, null, tableForTwo({ members: [] }))).toBeUndefined();
+    const member = { ...factory.members[0]!, role: "builder" as const, task: 42, state: "working" as const };
+    const detail = { ...base, card: { ...base.card, state: "building" as const, people: [] } };
+    named("Follow", detail, null, tableForTwo({ members: [member] }))!.run();
+    expect(world.run).toHaveBeenCalledWith("factory.follow.open", { task: 42 });
+    expect(named("Follow", detail, null, tableForTwo({ members: [] }))).toBeUndefined();
+    const done = { ...detail, card: { ...detail.card, state: "done" as const } };
+    expect(named("Follow", done, null, tableForTwo({ members: [member] }))).toBeUndefined();
+  });
+
+  it("has no size for a task that is worked on in sub-tasks", () => {
+    const base = task42("10:24");
+    const card = { ...base.card, state: "planned" as const };
+    expect(named("Size", { ...base, card })).toBeDefined();
+    const parts = { total: 2, done: 0, building: 0 };
+    expect(named("Size", { ...base, card: { ...card, ...{ parts } } })).toBeUndefined();
+    expect(named("Priority", { ...base, card: { ...card, ...{ parts } } })).toBeDefined();
   });
 
   it("plays a recording that can still be played", () => {

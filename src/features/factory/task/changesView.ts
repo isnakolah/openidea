@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { create } from "zustand";
 import type { DiffData } from "@/features/vcs/diffInput";
+import { keepByProject } from "../store";
 import { useTaskSubViewAt, type TaskSubViewAt } from "./taskViews";
 
 interface ChangesViewState {
@@ -53,7 +54,11 @@ interface Kept {
   place: ChangesPlace;
 }
 
-const kept = new Map<number, Kept>();
+let kept = new Map<number, Kept>();
+keepByProject(
+  () => kept,
+  (was) => void (kept = was ?? new Map<number, Kept>()),
+);
 
 /** Forgets every task's place (tests). */
 export const forgetPlaces = () => kept.clear();

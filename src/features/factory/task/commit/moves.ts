@@ -5,11 +5,12 @@ import type { CommitSheet, Decision, LeftFile, SheetCommit, TaskDetail } from "@
 import { notifications } from "@/workbench/contributions";
 import { answerDecision } from "../../shared/decide";
 import { taskTitle } from "../../shared/names";
-import { act, useFactory } from "../../store";
+import { act, onlyHere, onOtherProject, useFactory } from "../../store";
 import { sinceOf, type Leaving, type SheetRow } from "./sheet";
 
 /** Files on their way out of a commit, by task: the sheet has them until the commits are written anew. */
 const useLeaving = create<Readonly<Record<number, readonly Leaving[]>>>(() => ({}));
+onOtherProject(() => useLeaving.setState({}, true));
 
 const NONE: readonly Leaving[] = [];
 export const useLeavingOf = (task: number) => useLeaving((s) => s[task] ?? NONE);
@@ -34,7 +35,7 @@ function tell(task: number, title: string, onUndone?: () => void) {
     body: sheet?.pushed ? tx("The commits are pushed, so this can't be undone.") : undefined,
     userInitiated: true,
     system: false,
-    actions: undo ? [{ label: tx("Undo"), undo: true, run: () => void takeBack() }] : undefined,
+    actions: undo ? [{ label: tx("Undo"), undo: true, run: onlyHere(() => void takeBack()) }] : undefined,
   });
 }
 

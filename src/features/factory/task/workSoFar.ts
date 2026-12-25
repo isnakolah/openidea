@@ -4,7 +4,7 @@ import { create } from "zustand";
 import type { TaskDetail } from "@/platform/ipc";
 import { usePaneShown } from "@/ui/paneShown";
 import { factoryClient } from "../client";
-import { useFactory } from "../store";
+import { onOtherProject, useFactory } from "../store";
 import { filesIn } from "./commit/sheet";
 import { parsePatch, type PatchFile } from "./patch";
 import { currentCandidate, waitingDecision } from "./places";
@@ -46,9 +46,15 @@ export const useWorkBehind = (detail: TaskDetail) => useWorks((s) => made(detail
 
 /** The last question asked for a task: an answer that was overtaken shows older work. */
 const asked = new Map<number, number>();
+let turns = 0;
+
+onOtherProject(() => {
+  asked.clear();
+  useWorks.setState({ of: {} });
+});
 
 async function read(task: number): Promise<void> {
-  const turn = (asked.get(task) ?? 0) + 1;
+  const turn = ++turns;
   asked.set(task, turn);
   // A host from before this question, or a worktree that is just being made: what is known stays.
   const work = await factoryClient()

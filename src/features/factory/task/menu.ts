@@ -7,19 +7,21 @@ import { openExternalUrl } from "@/platform/openUrl";
 import { showContextMenu, type MenuItem } from "@/ui";
 import { useWebRunConfigs, type WebRunConfig } from "@/workbench/contributions";
 import { isOpenHere } from "@/workbench/switchCheckout";
+import { isFollowable } from "../follow/rows";
 import { writeToLead } from "../place/Conversation";
 import { ofProject } from "../board/browserModel";
 import { editCard, orderPlanned } from "../board/menu";
 import { isFixed, reorder } from "../board/model";
-import { liveOf } from "../place/views";
+import { followItem } from "../shared/FollowButton";
 import { nameOf, taskTitle } from "../shared/names";
 import { closedOnWord, reopening } from "../shared/onWord";
 import { ticketOf } from "../shared/ticketSummary";
 import { act, recreateWorkspace, useFactory } from "../store";
 import { setAside } from "./doing";
 import { readAgain } from "./jira";
-import { showTab, usePlace } from "./open";
+import { usePlace } from "./open";
 import { cardOf, type PageOf } from "./pageOf";
+import { isParent } from "./parts/model";
 import { currentCandidate, proofOf } from "./places";
 import { playsCandidates } from "./surface";
 import { handOver, ticketTitle } from "./ticket";
@@ -146,9 +148,7 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot, jiraUrl: 
             },
           ]
         : []),
-      ...(liveOf(factory, card)
-        ? [{ label: "Watch It Live", icon: "people", run: () => void showTab({ task, view: "live" }, true) }]
-        : []),
+      ...(isFollowable(factory, card) ? [{ ...followItem({ task }, true), icon: "follow" } as MenuItem] : []),
       ...(recording
         ? [
             {
@@ -186,14 +186,19 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot, jiraUrl: 
               run: () => void editCard(card, { priority }),
             })),
           },
-          {
-            label: "Size",
-            submenu: SIZES.map(([size, label]) => ({
-              label,
-              checked: card.size === size,
-              run: () => void editCard(card, { size }),
-            })),
-          },
+          // One with sub-tasks is not built itself.
+          ...(isParent(card)
+            ? []
+            : [
+                {
+                  label: "Size",
+                  submenu: SIZES.map(([size, label]) => ({
+                    label,
+                    checked: card.size === size,
+                    run: () => void editCard(card, { size }),
+                  })),
+                },
+              ]),
         ],
     [
       { label: "Copy Name", icon: "copy", run: () => void writeClipboardText(taskTitle(card)) },

@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import type { TalkPlace, TaskComment, TaskDetail } from "@/platform/ipc";
 import { refOf } from "../shared/comments";
-import { setDraft, useFactory } from "../store";
+import { keepByProject, setDraft, useFactory } from "../store";
 import type { HistoryKind } from "./historyLines";
 import { cardOf, type PageOf } from "./pageOf";
 
@@ -65,6 +65,10 @@ export const useActivity = create<ActivityState>(() => ({
   focus: null,
   look: null,
 }));
+keepByProject(
+  () => useActivity.getState().tasks,
+  (tasks) => useActivity.setState({ tasks: tasks ?? {}, focus: null, look: null }),
+);
 
 export const activityOf = (task: PageKey) => useActivity.getState().tasks[task] ?? FRESH;
 export const useActivityOf = (task: PageKey) => useActivity((s) => s.tasks[task] ?? FRESH);

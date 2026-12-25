@@ -2,14 +2,15 @@
 import { useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import type { LinkKind, TaskDetail, TaskLink } from "@/platform/ipc";
+import type { LinkKind, TaskCard, TaskDetail, TaskLink } from "@/platform/ipc";
 import { Button, Icon, IconButton, Input, Menu, Select, type MenuItem } from "@/ui";
 import { MessageText } from "../shared/Message";
 import { clock } from "../shared/format";
-import { taskName, taskTitle, useTaskName } from "../shared/names";
+import { taskName, taskTitle, titleBeside, useTaskName } from "../shared/names";
 import { TaskStatus } from "../shared/TaskStatus";
 import { SizeTag, Tag, TaskRef } from "../shared/ui";
 import { act, setDraft, useFactory } from "../store";
+import { isParent, isPart, parentOf, partCards } from "./parts/model";
 import styles from "./task.module.css";
 
 const WORD: Record<LinkKind, string> = {
@@ -29,7 +30,7 @@ const AFTER: readonly LinkKind[] = ["child", "discoveredDuring", "blocks", "rela
 /** What a person may choose; the plan's own link and duplicates are the Lead's to make. */
 const CHOICES: readonly LinkKind[] = ["related", "dependsOn", "blocks", "child", "parent", "regressionOf", "duplicate"];
 
-function LinkCard({ link }: { link: TaskLink }) {
+function LinkCard({ link }: { link: Pick<TaskLink, "task" | "title" | "message" | "note"> }) {
   const tx = useTx();
   const card = useFactory((s) =>
     [...(s.factory?.cards ?? []), ...(s.factory?.setAside ?? [])].find((c) => c.id === link.task),
@@ -66,27 +67,38 @@ function Side({
   links,
   kinds,
   empty,
+  family = [],
+  relation = "",
 }: {
   title: string;
   about: string;
   links: TaskLink[];
   kinds: readonly LinkKind[];
   empty: string;
+  /** The task above it, or its sub-tasks, and what they are to it. They come from the brief and stay. */
+  family?: readonly TaskCard[];
+  relation?: string;
 }) {
   const tx = useTx();
-  const shown = links.filter((l) => kinds.includes(l.kind));
+  const shown = links.filter((l) => kinds.includes(l.kind) && !family.some((c) => c.id === l.task));
   return (
     <section className={styles.side}>
       <h2>
         {title} <small>{about}</small>
       </h2>
+      {family.map((c, i) => (
+        <div key={c.id}>
+          {i === 0 && <h3>{relation}</h3>}
+          <LinkCard link={{ task: c.id, title: titleBeside(c), message: null, note: null }} />
+        </div>
+      ))}
       {shown.map((l) => (
         <div key={l.id}>
           <h3>{tx(WORD[l.kind])}</h3>
           <LinkCard link={l} />
         </div>
       ))}
-      {!shown.length && <p className={styles.none}>{empty}</p>}
+      {!shown.length && !family.length && <p className={styles.none}>{empty}</p>}
     </section>
   );
 }
@@ -100,7 +112,13 @@ function Middle({ detail, merged }: { detail: TaskDetail; merged: TaskLink[] }) 
       <h2>{taskTitle(detail.card)}</h2>
       <div>
         <h3>{tx("Stays on this card")}</h3>
-        {detail.rounds.length === 0 && <p className={styles.quiet}>{tx("Not started, so no round yet.")}</p>}
+        {detail.rounds.length === 0 && (
+          <p className={styles.quiet}>
+            {isParent(detail.card)
+              ? tx("It is worked on in its sub-tasks, so it has no round.")
+              : tx("Not started, so no round yet.")}
+          </p>
+        )}
         {detail.rounds.map((r) => {
           const candidate = detail.candidates.find((c) => c.round === r.number);
           return (
@@ -277,6 +295,10 @@ export function LinksPage({ detail }: { detail: TaskDetail }) {
   const tx = useTx();
   const links = detail.links.filter((l) => !l.removed);
   const name = useTaskName(detail.card.id);
+  const factory = useFactory((s) => s.factory);
+  const { card } = detail;
+  const above = factory && isPart(card) ? parentOf(card, factory) : null;
+  const below = factory && isParent(card) ? partCards(card, factory) : [];
   return (
     <div className={styles.document}>
       <div className={styles.linkMap}>
@@ -285,6 +307,8 @@ export function LinksPage({ detail }: { detail: TaskDetail }) {
           about={tx`what ${name} builds on`}
           links={links}
           kinds={BEFORE}
+          family={above ? [above] : []}
+          relation={tx("sub-task of")}
           empty={tx("Nothing. It stands on its own.")}
         />
         <Middle detail={detail} merged={links.filter((l) => l.kind === "duplicate")} />
@@ -293,6 +317,8 @@ export function LinksPage({ detail }: { detail: TaskDetail }) {
           about={tx`what came out of ${name}`}
           links={links}
           kinds={AFTER}
+          family={below}
+          relation={tx("sub-tasks")}
           empty={tx`Nothing yet. If ${name} breaks later, the new task is linked here.`}
         />
       </div>
