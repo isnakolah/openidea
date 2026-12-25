@@ -30,7 +30,23 @@
   display: inline;
 }
 
+/* Beside the project's name: the repository the open tab works in, when that is another one. */
+.repository {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-strong);
+  white-space: nowrap;
+}
+.repositoryName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .menu {
+  max-width: calc(100vw - 2 * var(--space-2));
   width: 372px;
   padding: var(--space-1);
 }

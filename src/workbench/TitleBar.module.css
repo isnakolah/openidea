@@ -400,6 +400,10 @@
   flex: 0 1 auto;
   min-width: 64px;
 }
+/* The repository beside the project's name closes up to it. */
+.factory .checkout > [data-place-repository] {
+  margin-inline-start: calc(-1 * var(--space-1));
+}
 .factory [data-branches-widget] [data-toolbar-label] {
   --toolbar-label-max: 40px;
   max-inline-size: none;
@@ -413,6 +417,9 @@
   }
   .factory [data-branches-widget] {
     max-width: 96px;
+  }
+  .factory [data-place-repository] {
+    --toolbar-label-max: 84px;
   }
   .factory [data-run-control] {
     inline-size: auto;
@@ -453,8 +460,13 @@
   margin-inline: 0;
   padding-inline: var(--space-1);
 }
-.bar[data-toolbar-fit~="3"] [data-toolbar-icon-dropdown] > svg:last-child {
+.bar[data-toolbar-fit~="3"] [data-toolbar-icon-dropdown] > svg:last-child,
+.bar[data-toolbar-fit~="3"] [data-place-repository] > svg:first-child {
   display: none;
+}
+.bar[data-toolbar-fit~="3"] [data-place-repository] {
+  gap: var(--space-1);
+  margin-inline-start: 0;
 }
 /* Then the names an icon and a tooltip stand for; where Build and Run work, and what runs, stay longest. */
 .bar[data-toolbar-fit~="4"] [data-toolbar-label] {
