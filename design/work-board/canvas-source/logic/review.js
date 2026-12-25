@@ -26,7 +26,7 @@
       menu: (e) => this.openMenu(e, 'More actions for pull request ' + R.pr, [this.item('Open', this.openReview, { key: '\u21b5' }), this.item('Open in Azure DevOps', () => this.toast('Pull request ' + R.pr + ' opens in your browser.')), this.SEP, this.item('Copy Name', () => this.toast('Copied.'))]), plainMenu: true,
       hasLine: true, line: sent ? 'You sent ' + n + ' comments. ' + R.author + ' has them' : R.author + ' asks for your review. ' + R.findings.length + ' comments are drafted', lineC: 'var(--sec)',
       hasSegs: false, segs: [], people: [],
-      hasTicket: false, hasTag: sent, tag: 'Reviewed', tagC: 'var(--muted)',
+      refTip: 'A pull request', hasTicket: false, hasTag: sent, tag: 'Reviewed', tagC: 'var(--muted)',
       when: '12 min', open: this.openReview,
     });
   }
