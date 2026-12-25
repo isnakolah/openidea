@@ -14876,6 +14876,7 @@
   "somebody": "somebody",
   "#{id} is done already.": "#{id} is done already.",
   "The factory can't tell now whether you changed {file} yourself, so it is not discarded. It can again once an agent has finished a turn in this task's folder.": "The factory can't tell now whether you changed {file} yourself, so it is not discarded. It can again once an agent has finished a turn in this task's folder.",
+  "The factory can't tell any more whether you changed {file} yourself, so it is not discarded: its list of your edits was damaged.": "The factory can't tell any more whether you changed {file} yourself, so it is not discarded: its list of your edits was damaged.",
   "The message of a commit got a secret while it was committed. Nothing was committed.": "The message of a commit got a secret while it was committed. Nothing was committed.",
   "The message of a commit got a secret while it was committed.": "The message of a commit got a secret while it was committed.",
   "The reading was stopped. Go on with it, or read again, before starting.": "The reading was stopped. Go on with it, or read again, before starting.",

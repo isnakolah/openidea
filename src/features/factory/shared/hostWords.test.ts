@@ -954,6 +954,8 @@ describe("in Chinese", () => {
       "menu.mov is too large to be moved to another task.": "menu.mov 过大，无法移到另一个任务。",
       "The factory can't tell now whether you changed menu.ts yourself, so it is not discarded. It can again once an agent has finished a turn in this task's folder.":
         "工厂现在无法判断 menu.ts 是否由你自己更改，因此没有放弃它。等智能体在此任务的文件夹中完成一轮工作后，就能再次判断。",
+      "The factory can't tell any more whether you changed menu.ts yourself, so it is not discarded: its list of your edits was damaged.":
+        "工厂已无法判断 menu.ts 是否由你自己更改，因此没有放弃它：记录你所做更改的列表已损坏。",
       "The message of a commit got a secret while it was committed. Nothing was committed.":
         "提交时，有一条提交消息中出现了机密信息。没有提交任何内容。",
       "The message of a commit got a secret while it was committed.": "提交时，有一条提交消息中出现了机密信息。",

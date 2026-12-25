@@ -4,9 +4,9 @@ import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
 import { provideNotificationService } from "@/workbench/contributions";
 import { card, tableForTwo } from "./sample/table";
 import { task42 } from "./sample/task42";
-import { loadTask, refreshFactory, refused, startFactoryStore, useFactory } from "./store";
+import { act, loadTask, refreshFactory, refused, startFactoryStore, useFactory } from "./store";
 
-const client = vi.hoisted(() => ({ snapshot: vi.fn(), task: vi.fn() }));
+const client = vi.hoisted(() => ({ act: vi.fn(), snapshot: vi.fn(), task: vi.fn() }));
 vi.mock("./client", () => ({ factoryClient: () => client }));
 const events = vi.hoisted(() => ({ changed: (_: { revision: number; tasks: number[] }) => {} }));
 vi.mock("@/platform/ipc", async (real) => ({
@@ -26,6 +26,7 @@ const detail = (title: string): TaskDetail => {
 };
 
 beforeEach(() => {
+  client.act.mockReset();
   client.snapshot.mockReset();
   client.task.mockReset();
   useFactory.setState({ factory: undefined, unread: null, details: new Map() });
@@ -71,6 +72,29 @@ it("reads every open task again when it is not told which ones changed", async (
   events.changed({ revision: 2, tasks: [] });
   await vi.waitFor(() => expect(useFactory.getState().details.get(42)?.card.title).toBe("Read again"));
   stop();
+});
+
+it("gives the receipt of a change when its task can't be read afterwards", async () => {
+  const notify = vi.fn();
+  provideNotificationService({ notify } as never);
+  const receipt = { revision: 2, task: 42, message: null, made: null, next: null, repeated: false };
+  client.act.mockResolvedValue(receipt);
+  client.snapshot.mockResolvedValue(factory(2));
+  client.task.mockRejectedValue(new Error("The host is closing"));
+  useFactory.setState({ details: new Map([[42, detail("Stale")]]) });
+  expect(await act({ type: "recreateWorkspace", task: 42 })).toEqual(receipt);
+  expect(client.task).toHaveBeenCalledWith(42);
+  expect(notify).not.toHaveBeenCalled();
+});
+
+it("says that a change was refused, and gives null", async () => {
+  const notify = vi.fn();
+  provideNotificationService({ notify } as never);
+  client.act.mockRejectedValue(new Error("The factory is paused."));
+  expect(await act({ type: "recreateWorkspace", task: 42 })).toBeNull();
+  expect(notify).toHaveBeenCalledWith(
+    expect.objectContaining({ level: "error", title: "The factory did not take the change" }),
+  );
 });
 
 it("names the tasks in what was refused", () => {
