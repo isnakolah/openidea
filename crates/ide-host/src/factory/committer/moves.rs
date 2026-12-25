@@ -7,7 +7,7 @@
 use super::super::{blocking, by_hand, git};
 use super::snapshot::{self, Place};
 use super::stage::{Hooked, Planned};
-use super::{Bench, Case, Check, Step, Style, Watch, Whose, advance, bring, facts_of, folder, folder_of, sheet};
+use super::{Bench, Case, Check, Step, Style, Watch, Whose, advance, bring, facts_of, folder, folder_of, sheet, shown};
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::commits::{self, Grouped};
@@ -59,7 +59,7 @@ pub(super) async fn carry_out(
     case: &Arc<Case>,
     moves: Vec<SheetMove>,
     cancel: &CancellationToken,
-) -> IdeResult<Recommitted> {
+) -> IdeResult<(Recommitted, BTreeMap<String, String>)> {
     let sheet = case.record.sheet.clone().ok_or_else(|| IdeError::not_found("There is no hand-over any more."))?;
     let first = moves.first().ok_or_else(|| IdeError::not_found("There is no such move any more."))?;
     let (id, decision, before) = (first.id.clone(), first.decision, first.before.clone());
@@ -91,7 +91,7 @@ pub(super) async fn carry_out(
             Way::Stay
         } else if decision == LeftDecision::LeftOut
             && let Some(undone) = undone
-            && let Some(copy) = snapshot::saved_before(&place.top, c.task, undone)?
+            && let Some(copy) = snapshot::saved_before(&place.top, &place.work, c.task, undone)?
         {
             bring_back(&place, &copy, &named)?;
             Way::Stay
@@ -111,16 +111,16 @@ pub(super) async fn carry_out(
             let away = matches!(decision, LeftDecision::Discarded | LeftDecision::Moved);
             // The commits are there from before an interruption, and the index may not have followed.
             if !away && case.record.candidates.last().is_some_and(|k| k.commit != place.head) {
-                let top = place.top.clone();
-                blocking(move || git::text(&top, &["reset", "-q"]).map(drop)).await?;
+                let (at, task) = (place.clone(), case.task);
+                blocking(move || folder::follow(&at, task, &at.head).map(drop)).await?;
             }
             place
         }
         Way::Back(commit) => {
-            let watch = bench.watch.clone();
+            let (watch, task) = (bench.watch.clone(), case.task);
             blocking(move || {
                 let check = Check { tree: commit.clone(), except: BTreeSet::new() };
-                advance(&place, &commit, &check, &watch)?;
+                advance(&place, task, &commit, &check, &watch)?;
                 Ok(Place { head: commit, ..place })
             })
             .await?
@@ -136,8 +136,13 @@ pub(super) async fn carry_out(
     blocking(move || finish(&c, &place, sheet, &named)).await
 }
 
-/// The sheet and the facts after a move.
-fn finish(case: &Case, place: &Place, old: CommitSheet, named: &[Named]) -> IdeResult<Recommitted> {
+/// The sheet and the facts after a move, and the digests of the files when the commits are others.
+fn finish(
+    case: &Case,
+    place: &Place,
+    old: CommitSheet,
+    named: &[Named],
+) -> IdeResult<(Recommitted, BTreeMap<String, String>)> {
     let commits = sheet::commits(place, &case.wanted)?;
     let is_in = |path: &str| commits.iter().flat_map(|k| &k.files).any(|f| f.path == path);
     let mut left = old.left;
@@ -155,12 +160,13 @@ fn finish(case: &Case, place: &Place, old: CommitSheet, named: &[Named]) -> IdeR
     let last = case.record.candidates.last();
     if away || last.is_none_or(|k| k.commit == place.head) {
         // The commits are those that were handed over. Only the folder has changed.
-        return Ok(Recommitted { sheet, facts: None, same_tree: true });
+        return Ok((Recommitted { sheet, facts: None, same_tree: true }, BTreeMap::new()));
     }
     let quiet: BTreeSet<String> = sheet::left_paths(Some(&sheet)).collect();
     let facts = facts_of(case, place, &folder_of(&case.record)?, &quiet)?;
     let same_tree = last.and_then(|k| case.record.trees.get(&k.letter)).is_some_and(|tree| *tree == facts.tree);
-    Ok(Recommitted { sheet, facts: Some(facts), same_tree })
+    let contents = shown(&case.record.sheet_contents, &sheet, &facts.contents);
+    Ok((Recommitted { sheet, facts: Some(facts), same_tree }, contents))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -279,13 +285,27 @@ fn is_included(place: &Place, case: &Case, copy: &str, named: &[Named]) -> IdeRe
 /// One more commit with files of the folder.
 fn include(place: &Place, case: &Case, id: &str, named: &[Named]) -> IdeResult<Way> {
     let id = format!("{INCLUDE}{id}");
-    if let Some(copy) = snapshot::saved_before(&place.top, case.task, &id)?
+    if let Some(copy) = snapshot::saved_before(&place.top, &place.work, case.task, &id)?
         && is_included(place, case, &copy, named)?
     {
         return Ok(Way::Stay);
     }
     let by_hand = case.by_hand(place);
-    let taken = snapshot::take(place, &case.asked(&by_hand, Some(&id)))?;
+    let mut decided = case.decided(&place.top)?;
+    // What the person wrote themselves they have seen.
+    let own = |n: &Named| n.paths().any(|p| by_hand.contains(p));
+    decided.extend(named.iter().filter(|n| own(n)).map(|n| (n.file.path.clone(), LeftDecision::Included)));
+    let taken = snapshot::take(place, &case.asked(&by_hand, &decided, Some(&id)))?;
+    for path in named.iter().filter(|n| !own(n)).map(|n| &n.file.path) {
+        if let (Some(seen), Some(now)) = (case.record.sheet_included.get(path), taken.contents.get(path))
+            && seen != now
+        {
+            return Err(IdeError::invalid(format!(
+                "{} was changed since it was shown to you. Decide about it again after the next hand-over.",
+                name(path)
+            )));
+        }
+    }
     let mut entries = BTreeMap::new();
     for one in named {
         let path = &one.file.path;
@@ -365,7 +385,7 @@ fn put_away(
     let own = |n: &Named| n.paths().any(|p| by_hand.contains(p));
     let moved = named.iter().any(|n| n.decision == LeftDecision::Moved);
     // One that is there is from before an interruption. The folder may be half done by now.
-    let before = snapshot::saved_before(top, case.task, id)?;
+    let before = snapshot::saved_before(top, &place.work, case.task, id)?;
     if let Some(n) = named.iter().find(|n| !moved && own(n)) {
         if let Some(copy) = &before {
             for path in named.iter().flat_map(Named::paths) {
@@ -401,7 +421,7 @@ fn put_away(
     }
     let copy = match before {
         Some(copy) => copy,
-        None => snapshot::take(place, &case.asked(&by_hand, Some(id)))?.commit,
+        None => snapshot::take(place, &case.asked(&by_hand, &case.decided(top)?, Some(id)))?.commit,
     };
     // What the project has, without what the Builder has committed since.
     let base = format!("{copy}^");

@@ -281,7 +281,7 @@ pub(super) fn of_rest(place: &Place, task: u32, sheet: &CommitSheet, limit: u64)
     }
     let mut out = from_disk(top, base, &files, limit)?;
     // These are out of the folder. The copy that was made before still has them.
-    let copies = if gone.is_empty() { Vec::new() } else { snapshot::copies(top, task)? };
+    let copies = if gone.is_empty() { Vec::new() } else { snapshot::copies(top, &place.work, task)? };
     for file in gone {
         let had = |copy: &&String| -> IdeResult<bool> {
             Ok(snapshot::entry_at(top, copy, &file.path)? != snapshot::entry_at(top, base, &file.path)?)
