@@ -12,7 +12,7 @@ use crate::model::*;
 use crate::secrets;
 use crate::state::{EffectKind, SheetMove, State, TaskRecord};
 use ide_core::{IdeError, IdeResult};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[cfg(test)]
 mod tests;
@@ -153,11 +153,53 @@ pub(super) fn change_comes(state: &State, task: &TaskRecord) -> bool {
     task.left_patch.is_none() && state.tasks.values().filter_map(sheet).flat_map(|s| &s.left).any(|f| f.moved_to == id)
 }
 
+/// Whether a file still is what the person included. One from before contents were kept counts as that.
+fn as_included(task: &TaskRecord, path: &str, contents: &BTreeMap<String, String>) -> bool {
+    task.sheet_included.get(path).is_none_or(|seen| contents.get(path) == Some(seen))
+}
+
+/// What the person decided about each file, for [`crate::commits::sort`]. A file they included counts
+/// only with the content they saw; `contents` are the digests of the files as they are now.
+pub fn decided(task: &TaskRecord, contents: &BTreeMap<String, String>) -> BTreeMap<String, LeftDecision> {
+    let holds = |path: &str, d: LeftDecision| d != LeftDecision::Included || as_included(task, path, contents);
+    task.sheet_decided.iter().filter(|(path, d)| holds(path, **d)).map(|(path, d)| (path.clone(), *d)).collect()
+}
+
+/// Keeps what each file holds, with the sheet the person sees. A file that was included before contents
+/// were kept is held to the one it has now.
+fn keep_contents(c: &mut Change<'_>, task: u32) {
+    if c.contents.is_empty() {
+        return;
+    }
+    let contents = c.contents.clone();
+    let Some(record) = c.state.tasks.get_mut(&task) else { return };
+    for (path, _) in record.sheet_decided.iter().filter(|(_, d)| **d == LeftDecision::Included) {
+        if let Some(now) = contents.get(path) {
+            record.sheet_included.entry(path.clone()).or_insert_with(|| now.clone());
+        }
+    }
+    record.sheet_contents = contents;
+}
+
+/// Notes a decision that holds for later hand-overs too, or takes it off.
+fn remember(task: &mut TaskRecord, path: &str, decision: Option<LeftDecision>) {
+    let seen = task.sheet_contents.get(path).filter(|_| decision == Some(LeftDecision::Included)).cloned();
+    match seen {
+        Some(seen) => drop(task.sheet_included.insert(path.to_owned(), seen)),
+        None => drop(task.sheet_included.remove(path)),
+    }
+    match decision {
+        Some(decision) => drop(task.sheet_decided.insert(path.to_owned(), decision)),
+        None => drop(task.sheet_decided.remove(path)),
+    }
+}
+
 /// Whether the person themselves took this file in. `path` is relative to the project, which may be
 /// in a folder of its repository; the sheet names files from the top.
-pub(super) fn taken_in(task: &TaskRecord, path: &str) -> bool {
+/// Only as they saw it: what somebody made of it since is judged like any other change.
+pub(super) fn taken_in(task: &TaskRecord, path: &str, contents: &BTreeMap<String, String>) -> bool {
     let Some(sheet) = sheet(task) else { return false };
-    let taken = |p: &str| task.sheet_decided.get(p) == Some(&LeftDecision::Included);
+    let taken = |p: &str| task.sheet_decided.get(p) == Some(&LeftDecision::Included) && as_included(task, p, contents);
     if in_commit(sheet, path) {
         return taken(path);
     }
@@ -313,6 +355,7 @@ pub fn sorted(c: &mut Change<'_>, task: u32, mut sheet: CommitSheet) -> IdeResul
     let made = made(&sheet);
     let out = left_out(&sheet);
     record.sheet = Some(sheet);
+    keep_contents(c, task);
     prune(c, task);
     if let Some(made) = made {
         talk::say(c, Some(task), MessageKind::Notice, NAME, &made);
@@ -607,7 +650,8 @@ pub fn waiting_out(state: &State, task: u32) -> Vec<String> {
 /// "1 file still waits for you: appsettings.Development.json. It is not in the pull request."
 pub fn reminder(state: &State, task: u32) -> Option<String> {
     let files = waiting_out(state, task);
-    let place = if super::review::by_pull_request(state) { "the pull request" } else { "what is merged" };
+    let at = state.tasks.get(&task).and_then(TaskRecord::repository);
+    let place = if super::review::by_pull_request(state, at) { "the pull request" } else { "what is merged" };
     let (waits, they) = match files.len() {
         0 => return None,
         1 => ("1 file still waits".to_owned(), "It is"),
@@ -629,6 +673,12 @@ fn open_sheet(task: &TaskRecord) -> IdeResult<&CommitSheet> {
         return Err(IdeError::invalid(format!("#{id} is set aside. Take it back first.")));
     }
     let sheet = sheet(task).ok_or_else(|| IdeError::invalid(format!("Nothing is sorted for #{id} yet.")))?;
+    if let (Some(on), Some(own)) = (&task.workspace.on, &task.workspace.branch) {
+        return Err(IdeError::invalid(format!(
+            "The folder of {} is on `{on}`, its branch is `{own}`. Switch it back to `{own}` first.",
+            called(task)
+        )));
+    }
     if sheet.state == CommitState::Sorting {
         return Err(IdeError::unavailable(format!("The Committer still sorts #{id}. Try again when it is done.")));
     }
@@ -703,11 +753,8 @@ fn is_too_large(file: &LeftFile) -> bool {
 /// Only what is about a file's place in the commits holds for later hand-overs too.
 fn decide_on(task: &mut TaskRecord, paths: &[String], decision: LeftDecision) {
     for path in paths {
-        if matches!(decision, LeftDecision::Included | LeftDecision::LeftOut) {
-            task.sheet_decided.insert(path.clone(), decision);
-        } else {
-            task.sheet_decided.remove(path);
-        }
+        let stays = matches!(decision, LeftDecision::Included | LeftDecision::LeftOut);
+        remember(task, path, stays.then_some(decision));
     }
     for file in task.sheet.iter_mut().flat_map(|s| &mut s.left).filter(|f| paths.contains(&f.file.path)) {
         file.decision = Some(decision);
@@ -718,12 +765,13 @@ fn decide_on(task: &mut TaskRecord, paths: &[String], decision: LeftDecision) {
 fn note_move(c: &mut Change<'_>, task: u32, id: &str, paths: &[String], decision: LeftDecision, before: &CommitSheet) {
     let at_ms = c.now_ms;
     if let Some(record) = c.state.tasks.get_mut(&task) {
-        record.moves_wanted.extend(paths.iter().map(|path| SheetMove {
+        // The whole sheet is large: once is enough for a move.
+        record.moves_wanted.extend(paths.iter().enumerate().map(|(at, path)| SheetMove {
             id: id.into(),
             path: path.clone(),
             decision,
             at_ms,
-            before: Some(before.clone()),
+            before: (at == 0).then(|| before.clone()),
         }));
         if let Some(sheet) = &mut record.sheet {
             sheet.undo = (!sheet.pushed && !id.starts_with(UNDO)).then(|| id.into());
@@ -934,6 +982,7 @@ fn take_out(c: &mut Change<'_>, task: u32, paths: Vec<String>, answer: bool) -> 
         moved.push(file);
     }
     let from = called(record);
+    let at = record.card.repository.clone();
     let mut title = title_of(&moved);
     let taken = |title: &str| {
         c.state.tasks.values().any(|t| t.card.state != TaskState::Done && t.card.title.eq_ignore_ascii_case(title))
@@ -958,6 +1007,7 @@ fn take_out(c: &mut Change<'_>, task: u32, paths: Vec<String>, answer: bool) -> 
             findings: false,
             person_judges: Vec::new(),
             fixes: Vec::new(),
+            repository: at,
         },
     )?;
     let new = c.task.ok_or_else(|| IdeError::not_found("The new task is gone"))?;
@@ -1171,11 +1221,9 @@ fn decided_before(c: &mut Change<'_>, task: u32, paths: &[String], before: &Comm
         let file = left(before, path);
         match file.and_then(|f| f.decision) {
             Some(d @ (LeftDecision::Included | LeftDecision::LeftOut)) => {
-                record.sheet_decided.insert(path.clone(), d);
+                remember(record, path, Some(d));
             }
-            _ => {
-                record.sheet_decided.remove(path);
-            }
+            _ => remember(record, path, None),
         }
         for found in file.into_iter().filter(|f| f.decision.is_none()).flat_map(|f| &f.secrets) {
             record.not_secret.remove(&found.print);
@@ -1300,6 +1348,7 @@ pub fn committed(c: &mut Change<'_>, task: u32, done: Recommitted) -> IdeResult<
             c.tasks.insert(t.card.id);
         }
     }
+    keep_contents(c, task);
     let record = work::get_mut(c.state, task)?;
     record.sheet = Some(new);
     let rebuilt = rebuilding(record);
@@ -1365,9 +1414,9 @@ pub fn refused(c: &mut Change<'_>, task: u32, move_id: &str, why: &str) -> IdeRe
     } else if let Some(record) = c.state.tasks.get_mut(&task) {
         for path in &paths {
             if in_commit(&sheet, path) {
-                record.sheet_decided.insert(path.clone(), LeftDecision::Included);
+                remember(record, path, Some(LeftDecision::Included));
             } else if left(&sheet, path).is_some_and(|f| f.decision == Some(LeftDecision::LeftOut)) {
-                record.sheet_decided.insert(path.clone(), LeftDecision::LeftOut);
+                remember(record, path, Some(LeftDecision::LeftOut));
             }
         }
     }

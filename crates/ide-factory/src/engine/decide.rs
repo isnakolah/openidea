@@ -1,7 +1,9 @@
 //! Questions for the person, their answers, and the record of what the Lead decided itself.
 
 use super::view::listed;
-use super::{Undo, access, commits, heal, learn, on_word, review, talk, team, work, worked};
+use super::{
+    Undo, access, brief, commits, heal, learn, moved, on_word, repositories, review, talk, team, work, worked,
+};
 use crate::change::Change;
 use crate::limits;
 use crate::model::*;
@@ -25,6 +27,10 @@ const MERGED: &str = "merged";
 const TAKE_BRANCH: &str = "takeBranch";
 const TAKE_TASK: &str = "takeTask";
 pub(super) const OPEN: &str = "open";
+/// Begins the id of the question which branch of a task is right.
+const BRANCH: &str = "branch-";
+/// The work goes on with what is checked out.
+const OTHER: &str = "other";
 /// Choosing it moves the project to its next stage.
 const NEXT_STAGE: &str = "next-stage";
 
@@ -59,6 +65,7 @@ pub(super) fn blank(kind: DecisionKind, task: Option<u32>, question: String) -> 
         answer: None,
         answered_ms: None,
         revision: 1,
+        repository: None,
     }
 }
 
@@ -66,6 +73,7 @@ pub(super) fn blank(kind: DecisionKind, task: Option<u32>, question: String) -> 
 pub(super) fn put(c: &mut Change<'_>, mut decision: Decision) -> String {
     decision.asked_ms = c.now_ms;
     let task = decision.task.and_then(|t| c.state.tasks.get(&t));
+    decision.repository = decision.repository.or_else(|| task.and_then(|t| t.card.repository.clone()));
     if let Some(since) = task.filter(|t| t.is_aside()).and_then(|t| t.card.hold.as_ref()).map(|h| h.since_ms) {
         // Nobody is asked about what they put away ([`ask_what_waited`]).
         decision.state = DecisionState::Withdrawn;
@@ -191,8 +199,13 @@ pub(super) fn goal_stands_still(c: &mut Change<'_>, said: Option<&str>, defects:
 }
 
 /// Puts a question about the goal, in place of another one. It may have been asked and answered before.
-fn put_anew(c: &mut Change<'_>, mut d: Decision) {
+fn put_anew(c: &mut Change<'_>, d: Decision) {
     withdraw_goal_but(c, &d.id);
+    ask_anew(c, d);
+}
+
+/// Puts a question that keeps its id: one that was answered or withdrawn is asked again as it is now.
+pub(super) fn ask_anew(c: &mut Change<'_>, mut d: Decision) {
     let Some(at) = c.state.decisions.iter().position(|k| k.id == d.id) else {
         put(c, d);
         return;
@@ -322,7 +335,11 @@ pub(super) fn ask_what_waited(c: &mut Change<'_>, task: u32, since: f64) {
     let now = c.now_ms;
     for d in &mut c.state.decisions {
         let taken = d.state == DecisionState::Withdrawn && d.answered_ms == Some(since);
-        if d.task != Some(task) || !taken || matches!(d.kind, DecisionKind::Result | DecisionKind::PullRequest) {
+        let by_itself = matches!(
+            d.kind,
+            DecisionKind::Result | DecisionKind::PullRequest | DecisionKind::FirstWork | DecisionKind::Brief
+        );
+        if d.task != Some(task) || !taken || by_itself {
             continue;
         }
         // Access that ended with the task meanwhile is not asked for any more.
@@ -337,6 +354,40 @@ pub(super) fn ask_what_waited(c: &mut Change<'_>, task: u32, since: f64) {
     }
 }
 
+/// The folder of a task is on another branch than its own: which one is right? `refused`: why it
+/// could not be switched back. The same is asked once.
+pub(super) fn branch(c: &mut Change<'_>, task: u32, on: &str, own: &str, refused: Option<&str>) {
+    let Some(t) = c.state.tasks.get(&task) else { return };
+    let question =
+        format!("The folder of {} is on `{on}`, its branch is `{own}`. Which one is right?", super::outside::called(t));
+    let mut d = blank(DecisionKind::Choice, Some(task), question);
+    d.id = format!("{BRANCH}{}", d.id);
+    d.why = Some(match refused {
+        Some(why) => format!("It could not be switched back: {}.", why.trim().trim_end_matches('.')),
+        None => "Nothing is committed until you have said it.".into(),
+    });
+    d.blocks = vec![task];
+    d.options = vec![
+        option(OWN, &format!("Switch it back to {own}"), "Not while the folder has uncommitted changes.", false),
+        option(OTHER, &format!("Go on with {on}"), "It is the branch of this task from now on.", false),
+    ];
+    if c.state.waiting().any(|old| old.task == Some(task) && old.question == d.question && old.why == d.why) {
+        return;
+    }
+    branch_is_right(c, task);
+    put(c, d);
+}
+
+/// Whether the person has the question which branch is right.
+pub(super) fn asks_branch(state: &State, task: u32) -> bool {
+    state.waiting().any(|d| d.task == Some(task) && d.id.starts_with(BRANCH))
+}
+
+/// Nobody has to say any more which branch is right.
+pub(super) fn branch_is_right(c: &mut Change<'_>, task: u32) {
+    withdraw(c, task, |d| d.id.starts_with(BRANCH));
+}
+
 /// "Open its pull request?" for a candidate that passed every check.
 pub(super) fn pull_request(c: &mut Change<'_>, task: u32, candidate: &str) {
     let id = pull_request_id(task, candidate);
@@ -346,7 +397,7 @@ pub(super) fn pull_request(c: &mut Change<'_>, task: u32, candidate: &str) {
     let Some(t) = c.state.tasks.get(&task) else { return };
     let (title, _) = review::text(c.state, t);
     let branch = t.workspace.branch.clone().unwrap_or_else(|| "its branch".into());
-    let target = review::target(c.state).unwrap_or_else(|| "the default branch".into());
+    let target = review::target(c.state, t.repository()).unwrap_or_else(|| "the default branch".into());
     let passed = match t.checks.len() {
         1 => "Its check passed.".to_owned(),
         n => format!("All {n} checks passed."),
@@ -530,11 +581,13 @@ pub(super) fn about_grant(c: &mut Change<'_>, g: &Grant, why: &str) {
     put(c, d);
 }
 
-/// Questions about a task that lost their point.
+/// Questions about a task that lost their point. The one about its repository is for every task there:
+/// see [`repositories::settle`].
 pub(super) fn withdraw(c: &mut Change<'_>, task: u32, which: impl Fn(&Decision) -> bool) {
     let now = c.now_ms;
     for d in &mut c.state.decisions {
-        if d.task == Some(task) && d.state == DecisionState::Waiting && which(d) {
+        let of_it = d.task == Some(task) && d.kind != DecisionKind::FirstWork;
+        if of_it && d.state == DecisionState::Waiting && which(d) {
             d.state = DecisionState::Withdrawn;
             d.answered_ms = Some(now);
             d.revision += 1;
@@ -557,6 +610,17 @@ pub(super) fn ask(c: &mut Change<'_>, new: NewDecision) -> IdeResult<()> {
         }
         DecisionKind::Result | DecisionKind::PullRequest => {
             return Err(denied("The factory asks this by itself once every check of the result has passed."));
+        }
+        DecisionKind::FirstWork => {
+            return Err(denied(
+                "The factory asks this by itself when a task would start there. Choose its repository.",
+            ));
+        }
+        DecisionKind::Brief => {
+            return Err(denied("The factory asks this by itself when the Architect has written the brief."));
+        }
+        DecisionKind::WrongRepository => {
+            return Err(denied("Whoever builds the task says that it belongs elsewhere. The factory asks the person."));
         }
         DecisionKind::Ticket => {
             return Err(denied("Nobody links a ticket by hand. Find it, then use linkTicket or noTicket."));
@@ -646,8 +710,11 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
         DecisionState::Answered => return Err(IdeError::invalid("This question already has its answer.")),
         DecisionState::Withdrawn => return Err(IdeError::invalid("This question no longer needs an answer.")),
     }
-    let own = chosen == OWN && c.is_person();
     let option = d.options.iter().find(|o| o.id == chosen).cloned();
+    // A question may have an option of this name; with words it still is their own answer.
+    let worded = note.as_ref().is_some_and(|n| !n.trim().is_empty());
+    let own = chosen == OWN && c.is_person() && (option.is_none() || worded);
+    let option = option.filter(|_| !own);
     if option.is_none() && !own {
         let ids: Vec<&String> = d.options.iter().map(|o| &o.id).collect();
         return Err(IdeError::invalid(format!("“{chosen}” is not one of the answers: {}", listed(&ids))));
@@ -659,6 +726,14 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
     let note = note.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
     if (chosen == CHANGES || own) && note.is_none() {
         return Err(IdeError::invalid(if own { "Say what you want instead" } else { "Say what to change" }));
+    }
+    if d.kind == DecisionKind::FirstWork {
+        let before = c.state.book.unplaced.clone();
+        repositories::decided(c, &d, chosen, note.as_deref())?;
+        return d.repository.as_deref().map_or(Ok(()), |r| brief::refused(c, r, &before));
+    }
+    if d.kind == DecisionKind::Brief {
+        return brief::decided(c, &d, chosen, note.as_deref());
     }
     let now = c.now_ms;
     let record = &mut c.state.decisions[at];
@@ -678,11 +753,17 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
     }
     c.message = Some(message.clone());
 
+    if let Some(task) = d.task.filter(|_| d.kind == DecisionKind::WrongRepository) {
+        return moved::answered(c, task, chosen);
+    }
     if commits::answered(c, &d, chosen)? {
         return Ok(());
     }
     if limits::answered(c, &d, chosen)? {
         return Ok(());
+    }
+    if let Some(task) = d.task.filter(|_| d.id.starts_with(BRANCH) && !own) {
+        return work::branch_answered(c, task, chosen == OWN);
     }
     if let Some(grant) = d.id.strip_prefix("grant-") {
         return access::person_answered(c, grant, chosen == ALLOW, note.as_deref());
@@ -988,6 +1069,9 @@ fn take_back(c: &mut Change<'_>, change: &LeadChange, undo: Undo) -> IdeResult<(
         Undo::Moved { ticket, from, .. } => on_word::is_back(c, &ticket, &from),
         Undo::Work { ticket, work } => worked::unlink(c, &ticket, &work),
         Undo::Lesson { lesson } => learn::forget(c, &lesson),
+        Undo::Placed { task, before, after, ruled_out } => {
+            repositories::undo_place(c, task, before, after.as_deref(), ruled_out)
+        }
         // Nothing else keeps it.
         Undo::Standing => Ok(()),
         Undo::SkillOff { skill } => heal::skill_on(c, &skill),

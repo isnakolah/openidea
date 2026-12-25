@@ -3,7 +3,7 @@
 //! the team works on such a card until the person hands it over ([`hand_to_team`]).
 
 use super::work::{self, enter};
-use super::{Change, outside, worked};
+use super::{Change, outside, parts, worked};
 use crate::model::*;
 use crate::state::{State, TaskRecord};
 use ide_core::{IdeError, IdeResult};
@@ -97,6 +97,15 @@ fn changed(task: &mut TaskRecord, ticket: &MirroredTicket, now: f64) {
     note(task, TicketMove { from: Some(from), to: ticket.mirror.status.clone(), by, who: None, at_ms: now });
 }
 
+/// Whether this may be the sub-task that Jira just made for a part: who has it is known in a moment, and
+/// until then it gets no card of its own.
+fn is_awaited(state: &State, ticket: &MirroredTicket) -> bool {
+    let Some(above) = ticket.mirror.parent.as_deref() else { return false };
+    let waits = |t: &&TaskRecord| !t.is_aside() && parts::wants_sub_task(state, t);
+    let whole = state.tasks.values().filter(|t| parts::is_parent(t) && outside::called(t) == above);
+    whole.flat_map(|t| &t.parts).filter_map(|id| state.tasks.get(id)).any(|t| waits(&t))
+}
+
 /// The tickets read now: their cards are added or brought up to date; a card whose ticket is no
 /// longer in the search stays, marked gone, until the person clears it.
 pub fn sync(c: &mut Change<'_>, tickets: Vec<MirroredTicket>) -> IdeResult<()> {
@@ -118,6 +127,7 @@ pub fn sync(c: &mut Change<'_>, tickets: Vec<MirroredTicket>) -> IdeResult<()> {
             Some(t) => t.card.id,
             // The team's own card stands for it.
             None if !ours.is_empty() => continue,
+            None if is_awaited(c.state, ticket) => continue,
             None => {
                 let id = c.state.next_task.max(c.state.tasks.keys().max().map_or(1, |m| m + 1));
                 c.state.next_task = id + 1;
@@ -225,7 +235,7 @@ pub fn unchanged(state: &State, tickets: &[MirroredTicket]) -> bool {
             return false;
         }
         let mut cards = state.tasks.values().filter(|t| t.card.mirror.as_ref().is_some_and(|m| m.key == k.mirror.key));
-        if own && cards.clone().next().is_none() {
+        if cards.clone().next().is_none() && (own || is_awaited(state, k)) {
             return true;
         }
         cards.any(|t| t.card.mirror.as_ref() == Some(&k.mirror) && t.card.title == k.title && t.card.state == k.state)
@@ -327,6 +337,7 @@ mod tests {
                     pull_requests: vec![],
                     comments: None,
                     gone: false,
+                    parent: None,
                 },
                 last_comment: None,
             };

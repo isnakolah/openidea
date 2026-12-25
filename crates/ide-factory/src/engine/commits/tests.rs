@@ -309,6 +309,7 @@ impl World {
             required: None,
             build: None,
             build_url: None,
+            repository: None,
         };
         let now = self.now;
         let task = self.state.tasks.get_mut(&id).unwrap();
@@ -916,4 +917,119 @@ fn there_is_exactly_one_committer() {
     assert!(set(&count(2)).is_err() && set(&count(0)).is_err());
     assert!(set(&|team| team.retain(|r| r.role != Role::Committer)).is_err());
     set(&count(1)).unwrap();
+}
+
+/// A digest for each path, as the host tells them.
+fn holding(files: &[(&str, &str)]) -> BTreeMap<String, String> {
+    files.iter().map(|(path, digest)| ((*path).to_owned(), (*digest).to_owned())).collect()
+}
+
+/// A task whose hand-over left out a file somebody changed by hand, with what it held then.
+fn sorted_with_contents() -> (World, u32) {
+    let (mut w, id) = World::new();
+    let builder = member(&w.state, "Builder-1");
+    let sheet = sorted_as(CommitState::Ready, vec![out(SHOP, LeftReason::Yours, "You changed it yourself")]);
+    w.sorts(id, sheet.clone());
+    w.change(&builder, None, |c| {
+        c.contents = holding(&[(SHOP, "seen"), (SERVICE, "s1")]);
+        sorted(c, id, sheet)
+    })
+    .unwrap();
+    (w, id)
+}
+
+#[test]
+fn a_file_is_included_only_as_the_person_saw_it() {
+    let (mut w, id) = sorted_with_contents();
+    w.include(id, SHOP).unwrap();
+    let task = w.task(id);
+    assert_eq!(decided(task, &holding(&[(SHOP, "seen")])).get(SHOP), Some(&LeftDecision::Included));
+    assert_eq!(decided(task, &holding(&[(SHOP, "changed since")])).get(SHOP), None);
+    assert_eq!(decided(task, &BTreeMap::new()).get(SHOP), None, "what could not be read was not seen");
+
+    // Another content is kept out again for the reason it had.
+    let changed = crate::commits::Changed {
+        file: file(SHOP),
+        bytes: 10,
+        binary: false,
+        only_spaces: false,
+        ignored: false,
+        by_hand: true,
+        secrets: vec![],
+    };
+    let of = |digest: &str| {
+        let decided = decided(task, &holding(&[(SHOP, digest)]));
+        crate::commits::sort(vec![changed.clone()], &CommitRules::default(), &decided, &BTreeSet::new())
+    };
+    assert_eq!((of("seen").open.len(), of("seen").left.len()), (1, 0));
+    assert_eq!(of("changed since").left[0].reason, LeftReason::Yours);
+}
+
+#[test]
+fn a_hand_over_checks_the_access_to_an_included_file_that_changed_again() {
+    let (mut w, id) = sorted_with_contents();
+    w.include(id, SHOP).unwrap();
+    let mut sheet = sorted_as(CommitState::Ready, vec![]);
+    sheet.commits.push(commit("c3", "Add what was left out", &[SHOP]));
+    let builder = member(&w.state, "Builder-1");
+    w.sorts(id, sheet);
+    let task = w.task(id);
+    assert!(taken_in(task, SHOP, &holding(&[(SHOP, "seen")])));
+    assert!(!taken_in(task, SHOP, &holding(&[(SHOP, "changed since")])));
+
+    w.state.tasks.get_mut(&id).unwrap().must_not_touch = vec![SHOP.into()];
+    let hands = |w: &mut World, digest: &str| {
+        let action = FactoryAction::Handover { task: id, note: String::new(), tests: vec![], person: None };
+        w.change(&builder, Some(facts("commit-x", &[SERVICE, SHOP])), |c| {
+            c.contents = holding(&[(SHOP, digest)]);
+            apply(c, action)
+        })
+    };
+    let refused = hands(&mut w, "changed since").unwrap_err();
+    assert!(refused.message.contains(SHOP), "{}", refused.message);
+    hands(&mut w, "seen").unwrap();
+}
+
+#[test]
+fn a_file_included_before_contents_were_kept_counts_as_it_is_now() {
+    let (mut w, id) = World::new();
+    w.sorts(id, sorted_as(CommitState::Ready, vec![out(SHOP, LeftReason::Yours, "You changed it yourself")]));
+    w.include(id, SHOP).unwrap();
+    assert_eq!(decided(w.task(id), &holding(&[(SHOP, "any")])).get(SHOP), Some(&LeftDecision::Included));
+    let builder = member(&w.state, "Builder-1");
+    let sheet = w.sheet(id).clone();
+    w.change(&builder, None, |c| {
+        c.contents = holding(&[(SHOP, "now")]);
+        keep_contents(c, id);
+        c.state.tasks.get_mut(&id).unwrap().sheet = Some(sheet);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(decided(w.task(id), &holding(&[(SHOP, "later")])).get(SHOP), None);
+    w.leave_out(id, SHOP).unwrap();
+    assert!(w.task(id).sheet_included.is_empty(), "left out again nothing is remembered");
+}
+
+#[test]
+fn a_move_of_many_files_keeps_the_sheet_once() {
+    let (mut w, id) = World::new();
+    w.hand_over(id, sorted_as(CommitState::Ready, vec![mapper(), out(SHOP, LeftReason::NotPartOfTask, "Not needed")]));
+    let before = w.sheet(id).clone();
+    let paths = vec![MAPPER.to_owned(), SHOP.to_owned()];
+    let undo = w.you(FactoryAction::CommitInclude { task: id, paths }).unwrap().unwrap();
+    let kept: Vec<bool> = w.task(id).moves_wanted.iter().map(|m| m.before.is_some()).collect();
+    assert_eq!(kept, [true, false]);
+    w.undo(id, &undo).unwrap();
+    assert_eq!(w.sheet(id).left, before.left, "both are back");
+}
+
+#[test]
+fn on_another_branch_no_commit_is_changed() {
+    let (mut w, id) = World::new();
+    w.hand_over(id, sorted_as(CommitState::Ready, vec![mapper()]));
+    let workspace = &mut w.state.tasks.get_mut(&id).unwrap().workspace;
+    (workspace.branch, workspace.on) = (Some("fix/late".into()), Some("try".into()));
+    let said = error(w.include(id, MAPPER));
+    assert_eq!(said, "The folder of #1 is on `try`, its branch is `fix/late`. Switch it back to `fix/late` first.");
+    assert_eq!(w.waits_in_git(), 0);
 }
