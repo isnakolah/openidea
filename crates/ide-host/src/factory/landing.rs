@@ -1037,6 +1037,7 @@ fn advance(root: &Path, branch: &str, from: &str, to: &str) -> IdeResult<()> {
     let own: Vec<PathBuf> = OWN.iter().map(|f| Path::new(&folder).join(f)).collect();
     let mut in_the_way = Vec::new();
     let mut newer = Vec::new();
+    let mut there = Vec::new();
     for line in status.split('\0') {
         let (Some(state), Some(path)) = (line.get(..2), line.get(3..)) else { continue };
         if !changed.contains(path) {
@@ -1044,7 +1045,7 @@ fn advance(root: &Path, branch: &str, from: &str, to: &str) -> IdeResult<()> {
         }
         // Left by a landing that was cut off: the file already is what it is about to become.
         if state.starts_with([' ', '?']) && is_as_in(&checkout, path, to)? {
-            git::text(&checkout, &["--literal-pathspecs", "add", "-A", "--", path])?;
+            there.push(path);
         } else if own.iter().any(|f| Path::new(path).starts_with(f)) {
             newer.push(path.to_owned());
         } else {
@@ -1063,15 +1064,31 @@ fn advance(root: &Path, branch: &str, from: &str, to: &str) -> IdeResult<()> {
     }
     // The factory went on writing its own files meanwhile. The version gets what was tested, the
     // folder keeps what is there now.
-    let kept: Vec<(&String, Option<Vec<u8>>)> =
-        newer.iter().map(|path| (path, std::fs::read(checkout.join(path)).ok())).collect();
-    let moved = newer.iter().try_for_each(|path| as_in(&checkout, path, to)).and_then(|()| {
+    let mut kept: Vec<(&String, Option<Vec<u8>>)> = Vec::new();
+    for path in &newer {
+        use std::io::ErrorKind::{NotADirectory, NotFound};
+        match std::fs::read(checkout.join(path)) {
+            Ok(bytes) => kept.push((path, Some(bytes))),
+            Err(e) if matches!(e.kind(), NotFound | NotADirectory) => kept.push((path, None)),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    let staged = there
+        .iter()
+        .try_for_each(|path| git::text(&checkout, &["--literal-pathspecs", "add", "-A", "--", path]).map(drop));
+    let moved = staged.and_then(|()| newer.iter().try_for_each(|path| as_in(&checkout, path, to))).and_then(|()| {
         git::text(
             &checkout,
             &["-c", "merge.autostash=false", "merge", "--ff-only", "--no-overwrite-ignore", "--quiet", to],
         )
         .map(drop)
     });
+    if moved.is_err() {
+        // Nothing of these was staged before. The error to tell is the one that stopped the landing.
+        for path in &there {
+            let _ = git::run(&checkout, &["--literal-pathspecs", "reset", "--quiet", "--", path]);
+        }
+    }
     for (path, bytes) in kept {
         let at = checkout.join(path);
         match bytes {
@@ -1204,6 +1221,62 @@ mod tests {
         advance(&shop.root, "main", &head, &commit).unwrap();
         assert_eq!(git::head(&shop.root).unwrap(), commit);
         assert!(shop.git(&["status", "--porcelain"]).is_empty());
+    }
+
+    #[test]
+    fn a_refused_landing_stages_nothing() {
+        let shop = shop();
+        shop.write("b.txt", "two\n");
+        let candidate = shop.candidate("a.txt", "two\n");
+        let (head, commit) = shop.merged(&candidate);
+        shop.write("a.txt", "two\n");
+        shop.write("b.txt", "mine\n");
+        let refused = advance(&shop.root, "main", &head, &commit).unwrap_err().message;
+        assert!(refused.contains("b.txt") && !refused.contains("a.txt"), "{refused}");
+        assert_eq!(shop.git(&["diff", "--cached", "--name-only"]), "");
+        assert_eq!((shop.read("a.txt"), shop.read("b.txt")), ("two\n".into(), "mine\n".into()));
+        assert_eq!(git::head(&shop.root).unwrap(), head);
+    }
+
+    #[test]
+    fn a_landing_that_git_refuses_leaves_nothing_staged() {
+        let shop = shop();
+        shop.write("c.txt", "two\n");
+        let candidate = shop.candidate("a.txt", "two\n");
+        let (head, commit) = shop.merged(&candidate);
+        shop.write("a.txt", "two\n");
+        // An ignored file is in no status; only the merge itself finds it in the way.
+        std::fs::create_dir_all(shop.root.join(".git/info")).unwrap();
+        shop.write(".git/info/exclude", "c.txt\n");
+        shop.write("c.txt", "mine\n");
+        let refused = advance(&shop.root, "main", &head, &commit).unwrap_err().message;
+        assert!(refused.contains("c.txt"), "{refused}");
+        assert_eq!(shop.git(&["diff", "--cached", "--name-only"]), "");
+        assert_eq!((shop.read("a.txt"), shop.read("c.txt")), ("two\n".into(), "mine\n".into()));
+        assert_eq!(git::head(&shop.root).unwrap(), head);
+    }
+
+    #[test]
+    fn an_own_file_that_cannot_be_read_stops_the_landing() {
+        let shop = shop();
+        let plan = ".openidea/factory/plan.md";
+        std::fs::create_dir_all(shop.root.join(".openidea/factory")).unwrap();
+        shop.write(plan, "plan 1\n");
+        shop.git(&["add", "--", plan]);
+        shop.git(&["commit", "-q", "-m", "plan"]);
+        let candidate = shop.candidate("a.txt", "two\n");
+        let (head, _) = shop.merged(&candidate);
+        shop.write(plan, "plan 2\n");
+        let to = with_own_files(&shop.root, &shop.stage).unwrap();
+
+        // A folder in its place cannot be read as a file on any system.
+        std::fs::remove_file(shop.root.join(plan)).unwrap();
+        std::fs::create_dir(shop.root.join(plan)).unwrap();
+        shop.write("a.txt", "two\n");
+        assert!(advance(&shop.root, "main", &head, &to).is_err());
+        assert!(shop.root.join(plan).is_dir());
+        assert_eq!(shop.git(&["diff", "--cached", "--name-only"]), "");
+        assert_eq!(git::head(&shop.root).unwrap(), head);
     }
 
     #[test]

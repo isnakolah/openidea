@@ -4,7 +4,7 @@
 //! A file goes out of the folder in this order: its copy on a hidden ref that names the move, the patch
 //! for its new task, then the project's version in its place. The record hears of it last.
 
-use super::super::{blocking, git};
+use super::super::{blocking, by_hand, git};
 use super::snapshot::{self, Place};
 use super::stage::{Hooked, Planned};
 use super::{Bench, Case, Check, Step, Style, Watch, Whose, advance, bring, facts_of, folder, folder_of, sheet};
@@ -386,6 +386,17 @@ fn put_away(
         return Err(IdeError::invalid(format!(
             "The factory can't tell now whether you changed {name} yourself, so it is not discarded. \
              It can again once an agent has finished a turn in this task's folder."
+        )));
+    }
+    let unsure = |n: &&Named| by_hand::unsure(data, n.paths().map(|p| top.join(p)));
+    if !moved
+        && before.is_none()
+        && let Some(n) = named.iter().find(unsure)
+    {
+        let name = name(&n.file.path);
+        return Err(IdeError::invalid(format!(
+            "The factory can't tell any more whether you changed {name} yourself, so it is not discarded: \
+             its list of your edits was damaged."
         )));
     }
     let copy = match before {

@@ -861,6 +861,41 @@ async fn a_factory_that_was_turned_off_is_kept_and_goes_on_later() {
 }
 
 #[tokio::test]
+async fn a_follower_does_not_take_over_what_was_turned_off() {
+    let place = Place::new();
+    let stored = async || {
+        let loaded = Store::open(&place.paths().data).await.unwrap().unwrap().load().await.unwrap();
+        (loaded.state, loaded.closed)
+    };
+    let writer = place.activate(setup(vec![])).await;
+    let reader = place.open().await;
+    writer.act(lead(), ask("r1", add("One"))).await.unwrap();
+    writer.act(Actor::Person, ask("r2", FactoryAction::Pause { reason: None })).await.unwrap();
+    writer.close().await.unwrap();
+    drop(writer);
+    assert!(!reader.was_turned_off().await);
+    Factory::turn_off_at(place.paths(), place.clock()).await.unwrap();
+    assert!(reader.was_turned_off().await);
+
+    let before = stored().await;
+    place.later(1000.0);
+    assert_eq!(reader.tick().await.unwrap_err().kind, ErrorKind::Unavailable);
+    let error = reader.act(Actor::Person, ask("r3", FactoryAction::Resume)).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Unavailable);
+    assert!(!reader.is_writer().await);
+    assert_eq!(stored().await, before);
+
+    // The refusals left the lock free: who turns it on writes, and the other follows again.
+    let writer = Factory::turn_on_at(place.paths(), place.clock()).await.unwrap();
+    assert!(writer.is_writer().await && !reader.was_turned_off().await);
+    reader.tick().await.unwrap();
+    assert!(!reader.is_writer().await);
+    drop(writer);
+    reader.act(Actor::Person, ask("r3", FactoryAction::Resume)).await.unwrap();
+    assert!(reader.is_writer().await && !state(&reader).await.paused);
+}
+
+#[tokio::test]
 async fn what_the_person_could_not_tell_is_the_leads_first_question() {
     let place = Place::new();
     let mut review = setup(vec![found("Sign in", FoundState::ToDo), found("Login", FoundState::ToDo)]);

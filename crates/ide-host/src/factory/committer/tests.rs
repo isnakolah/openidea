@@ -1,4 +1,4 @@
-use super::super::saved;
+use super::super::{by_hand, saved};
 use super::*;
 use ask::{Answer, Silence, Used};
 use ide_factory::limits::SpendReport;
@@ -987,6 +987,24 @@ async fn nothing_is_discarded_while_nobody_can_tell_whose_it_is() {
     assert_eq!(w.text("src/menu.ts"), "soup\nsalad\n");
     assert!(w.sheet().await.note.unwrap().contains("can't tell now whether you changed menu.ts yourself"));
     assert!(snapshot::saved_before(&w.at, w.task, &id).unwrap().is_none());
+}
+
+#[tokio::test]
+async fn nothing_is_discarded_after_the_list_of_edits_was_damaged() {
+    for set_aside in [false, true] {
+        let w = with_left_out().await;
+        let data = &w.bench.places.data;
+        std::fs::write(data.join(by_hand::FILE), "[{").unwrap();
+        if set_aside {
+            by_hand::add(data, w.task, &w.at, &BTreeSet::from(["src/order.ts".to_owned()])).unwrap();
+        }
+        let id = discards(&w).await;
+        w.carry_out(&id).await.unwrap();
+        assert_eq!(w.text("src/menu.ts"), "soup\nsalad\n", "set aside: {set_aside}");
+        let note = w.sheet().await.note.unwrap();
+        assert!(note.contains("can't tell any more whether you changed menu.ts yourself"), "{note}");
+        assert!(snapshot::saved_before(&w.at, w.task, &id).unwrap().is_none());
+    }
 }
 
 /// The Builder's turn ends with `runs`, and the host goes down and comes back.

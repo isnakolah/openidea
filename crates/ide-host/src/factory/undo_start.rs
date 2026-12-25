@@ -668,6 +668,7 @@ fn clear_data(data: &Path) -> IdeResult<()> {
         let ours =
             ["sources.json", "runs.jsonl", "flow-runs.jsonl", "suites.json", "cleanup.json", "site-waits", made::FILE];
         let ours = ours.contains(&name.as_str()) || [by_hand::FILE, looks::FILE].contains(&name.as_str());
+        let ours = ours || by_hand::is_set_aside(&name);
         if landing || ours || [WANTED, super::STANDBY, super::KEEP].contains(&name.as_str()) {
             ok(std::fs::remove_file(data.join(name)))?;
         }

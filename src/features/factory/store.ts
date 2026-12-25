@@ -145,16 +145,18 @@ export function refused(title: string, e: unknown) {
 
 /** Asks the factory for a change; a refusal is shown and `null` returned. */
 export async function act(action: FactoryAction): Promise<FactoryReceipt | null> {
+  let receipt: FactoryReceipt;
   try {
-    const receipt = await factoryClient().act(action);
-    await refreshFactory();
-    const { details } = useFactory.getState();
-    if (receipt.task !== null && details.has(receipt.task)) await loadTask(receipt.task);
-    return receipt;
+    receipt = await factoryClient().act(action);
   } catch (e) {
     refused("The factory did not take the change", e);
     return null;
   }
+  await refreshFactory();
+  const { details } = useFactory.getState();
+  // The change is made: a task that can't be read now is read again at the next event.
+  if (receipt.task !== null && details.has(receipt.task)) await loadTask(receipt.task).catch(() => undefined);
+  return receipt;
 }
 
 export function startFactoryStore(): () => void {
