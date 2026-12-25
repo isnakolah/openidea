@@ -109,7 +109,7 @@ pub(crate) fn planned(state: &State) -> Vec<&TaskRecord> {
     let mut planned: Vec<&TaskRecord> = state
         .tasks
         .values()
-        .filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && !t.is_mirror())
+        .filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && !t.is_mirror() && t.parts.is_empty())
         .collect();
     planned.sort_by_key(|t| (!t.card.next, t.card.order, t.card.id));
     planned
@@ -163,6 +163,10 @@ fn place(state: &State, task: &TaskRecord, since: f64, held: &[u32]) -> Option<(
     if task.is_aside() || task.is_mirror() {
         return None;
     }
+    // Its parts say how far it is.
+    if !task.parts.is_empty() && question(state, card.id).is_none() {
+        return None;
+    }
     Some(match card.state {
         TaskState::Done => {
             task.ended_ms().filter(|d| *d > since)?;
@@ -177,7 +181,8 @@ fn place(state: &State, task: &TaskRecord, since: f64, held: &[u32]) -> Option<(
         TaskState::NeedsYou => (S::Held, P::Question),
         TaskState::Planned if question(state, card.id).is_some() => (S::Held, P::Question),
         TaskState::Planned => {
-            let full = in_state(state, TaskState::Building) >= state.limits.builders as usize;
+            let full = in_state(state, TaskState::Building) >= state.limits.builders as usize
+                || !crate::engine::room_for(state, task);
             let how = match card.hold.as_ref().map(|h| h.reason) {
                 None if card.next => P::Ready,
                 None => P::Planned,
@@ -812,6 +817,7 @@ mod tests {
             required: None,
             build: None,
             build_url: None,
+            repository: None,
         }
     }
 
@@ -834,6 +840,7 @@ mod tests {
             answer: None,
             answered_ms: None,
             revision: 1,
+            repository: None,
         }
     }
 
