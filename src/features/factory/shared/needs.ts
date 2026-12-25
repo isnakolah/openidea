@@ -3,6 +3,8 @@ import { executeAction } from "@/platform/actions";
 import { tx as txNow } from "@/platform/i18n";
 import type { Decision, FactorySnapshot, TaskComment, TaskDetail } from "@/platform/ipc";
 import { isFixed, waitingDecisions } from "../board/model";
+import { asksFor, isFirstWork } from "../task/firstWork/model";
+import { showFirstWork } from "../task/firstWork/open";
 import { showMessage } from "../task/open";
 import { answeredIn, authorOf, openReply } from "./comments";
 import { writtenLine } from "./message-blocks";
@@ -137,18 +139,20 @@ export function needsOf(
   const card = [...factory.cards, ...factory.setAside].find((c) => c.id === task) ?? detail?.card;
   const working = card?.state === "building" || card?.state === "testing";
   const needs = waitingDecisions({ decisions: [...decisions, ...more] })
-    .filter((d) => d.task === task)
+    // One question about a repository is for every task that waits for it.
+    .filter((d) => d.task === task || asksFor(d, task))
     .map((d): Need => {
-      const held = heldBy(d, task, working);
+      const held = asksFor(d, task) ? task : heldBy(d, task, working);
+      const onPage = isFirstWork(d);
       return {
         key: d.id,
         kind: "question",
         text: withNames(inOneVoice(d.question), factory),
         sub: held === null ? tx("Not blocking") : tx`Blocks ${taskName(held, factory)} until you answer`,
         blocking: held !== null,
-        tip: tx("Answer it here"),
-        popup: true,
-        run: (anchor) => openNeed(d, anchor),
+        tip: onPage ? tx`Open it in ${taskName(task, factory)}` : tx("Answer it here"),
+        popup: !onPage,
+        run: (anchor) => (onPage ? void showFirstWork(task) : openNeed(d, anchor)),
       };
     });
   const own = detail?.card.id === task ? detail : null;

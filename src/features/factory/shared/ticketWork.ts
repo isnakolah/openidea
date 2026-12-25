@@ -4,7 +4,10 @@ import { t, tx } from "@/platform/i18n";
 import type { FactorySnapshot, TicketWork } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { notifications } from "@/workbench/contributions";
-import { act } from "../store";
+import { act, onlyHere } from "../store";
+import { noFolder } from "./noFolder";
+import { folderOfRepository } from "./repositoryFolder";
+import type { InRepository } from "./repositoryTypes";
 
 const NONE: readonly TicketWork[] = [];
 
@@ -33,7 +36,16 @@ export const aboutWork = (work: TicketWork): string =>
 export const nameOfWork = ({ kind, target, title }: TicketWork): string =>
   kind === "pullRequest" ? `${target} ${title}` : title;
 
-export function openWork({ kind, target, outside, url }: TicketWork): void {
+/** Shows a commit or the tip of a branch in the Git log of the repository at `root`, which is not the window's own. */
+const showInLogOf = (root: string, revision: string) =>
+  executeAction("vcs.log.revealBookmark", `git-log:${encodeURIComponent(root)}#${revision}`);
+
+export function openWork({ kind, target, outside, url, repository }: TicketWork & InRepository): void {
+  if (kind === "branch" || kind === "commits") {
+    const { root, name, away } = folderOfRepository(repository);
+    if (away && root === null) return noFolder(name);
+    if (away && root !== null) return void showInLogOf(root, target);
+  }
   if (kind === "conversation")
     // One held in another app is brought in first.
     void (outside ? executeAction("agents.importSessions") : executeAction("agents.openTask", target));
@@ -64,7 +76,9 @@ export async function takeOff({ id, change }: TicketWork, key: string, task: num
     title: tx`Taken off ${key}. It stays off unless new work names the ticket.`,
     userInitiated: true,
     system: false,
-    actions: [{ label: tx("Undo"), undo: true, run: () => void act({ type: "putBackWork", task, work: id }) }],
+    actions: [
+      { label: tx("Undo"), undo: true, run: onlyHere(() => void act({ type: "putBackWork", task, work: id })) },
+    ],
   });
   return true;
 }
