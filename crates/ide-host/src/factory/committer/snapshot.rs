@@ -2,6 +2,8 @@
 //! in it. A file that holds a secret is read, but never written into the repository's store.
 
 use super::super::git::{self, Difference, Entry};
+use super::super::names;
+use super::super::resources::Places;
 use ide_core::{IdeError, IdeResult};
 use ide_factory::commits::{Changed, LARGEST_COPY};
 use ide_factory::secrets;
@@ -9,8 +11,6 @@ use ide_factory::{CommitFileState, LeftDecision, SecretFound, SecretKind, SheetF
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-const WORK: &str = "refs/openidea/factory/work";
-const STEPS: &str = "refs/openidea/factory/steps";
 /// Files read at once.
 const TOGETHER: usize = 64;
 /// As many findings [`secrets::scan`] lists for a file; the last one then stands for more.
@@ -38,6 +38,11 @@ pub(super) struct Place {
     /// The sheet begins after this one: what is before it is not the task's.
     pub begins: String,
     pub pushed: Option<String>,
+    /// Where the copies of its folder are kept, and the commits that were replaced.
+    pub work: String,
+    pub steps: String,
+    /// And what was staged in a version of its own.
+    pub staged: String,
 }
 
 /// What the record knows about the history of a task.
@@ -46,10 +51,23 @@ pub(super) struct Past {
     pub pushed: Option<String>,
     /// The commit of the person its branch goes on from.
     pub start: Option<String>,
+    /// Its branch, when the record has one.
+    pub branch: Option<String>,
+    /// The branches the factory made for it. On any other one the commits are the person's.
+    pub made: BTreeSet<String>,
+    /// The commits the Committer made.
+    pub sorted: BTreeSet<String>,
+    /// What the task is called in a question.
+    pub called: String,
+}
+
+/// What the person is asked when a task's folder has another branch than the task.
+pub(super) fn which_branch(called: &str, on: &str, own: &str) -> String {
+    format!("The folder of {called} is on `{on}`, its branch is `{own}`. Which one is right?")
 }
 
 impl Place {
-    pub fn find(folder: &Path, base_ref: &str, own_branch: &str, past: &Past) -> IdeResult<Self> {
+    pub fn find(places: &Places, folder: &Path, base_ref: &str, own_branch: &str, past: &Past) -> IdeResult<Self> {
         let top = git::top(folder)?;
         let at = |rev: &str| git::commit_of(&top, rev);
         let git_dir = PathBuf::from(git::text(&top, &["rev-parse", "--absolute-git-dir"])?);
@@ -72,6 +90,10 @@ impl Place {
                 "This folder is on the project's own branch. Switch to the branch of the task, then hand over again.",
             ));
         }
+        let name = branch.strip_prefix("refs/heads/").unwrap_or(&branch);
+        if let Some(own) = past.branch.as_deref().filter(|own| *own != name) {
+            return Err(IdeError::invalid(which_branch(&past.called, name, own)));
+        }
         let head = git::head(&top)?;
         let base = git::text(&top, &["merge-base", base_ref, "HEAD"])?;
         let start = past.start.as_deref().map(at).transpose()?.flatten();
@@ -80,7 +102,14 @@ impl Place {
         let known = past.pushed.as_deref().map(at).transpose()?.flatten();
         let seen = on_a_remote(&top, &head, &base)?;
         let mut fixed = base.clone();
-        for commit in [start.as_ref(), known.as_ref(), seen.as_ref()].into_iter().flatten() {
+        // Nobody but the person made the commits of a branch that is not the factory's.
+        let theirs = if past.made.is_empty() || past.made.contains(name) {
+            None
+        } else {
+            let way = git::text(&top, &["rev-list", "--first-parent", "HEAD", "--not", &base])?;
+            way.lines().find(|c| !past.sorted.contains(*c)).map(str::to_owned)
+        };
+        for commit in [start.as_ref(), known.as_ref(), seen.as_ref(), theirs.as_ref()].into_iter().flatten() {
             // One that is not in the branch any more stays all the same: it is out there.
             if !git::contains(&top, &fixed, commit)? {
                 fixed.clone_from(commit);
@@ -98,7 +127,9 @@ impl Place {
         };
         let pushed = known.or(seen.filter(|_| ours));
         let project = git::project_folder(folder)?;
-        Ok(Self { top, project, head, branch, base_ref: base_ref.to_owned(), base, fixed, begins, pushed })
+        let base_ref = base_ref.to_owned();
+        let (work, steps, staged) = (names::work_refs(places), names::step_refs(places), names::staged_refs(places));
+        Ok(Self { top, project, head, branch, base_ref, base, fixed, begins, pushed, work, steps, staged })
     }
 
     pub fn inside(&self, path: &str) -> String {
@@ -137,6 +168,8 @@ pub(super) struct Taken {
     pub changed: Vec<Changed>,
     /// By path, what the hidden commit has other than the floor. A rename is a file less and one more.
     pub entries: BTreeMap<String, Entry>,
+    /// The Git blob of every changed file as the folder has it, "" for one that is gone.
+    pub contents: BTreeMap<String, String>,
     /// Files with a secret: only in the folder.
     pub held: BTreeSet<String>,
     /// Too large to be read: only in the folder.
@@ -359,6 +392,44 @@ pub(super) fn entry_at(top: &Path, commit: &str, path: &str) -> IdeResult<Entry>
     })
 }
 
+/// The digest of a file for the record: its Git blob, so that a file of the folder and one of a commit
+/// compare. "" when there is none.
+fn blob(entry: &Entry) -> String {
+    if entry.is_there() { entry.object.clone() } else { String::new() }
+}
+
+/// The digests of files of a commit, paths from the top of the repository.
+pub(super) fn in_commit<'a>(
+    dir: &Path,
+    commit: &str,
+    paths: impl IntoIterator<Item = &'a String>,
+) -> IdeResult<BTreeMap<String, String>> {
+    paths.into_iter().map(|path| Ok((path.clone(), blob(&entry_at(dir, commit, path)?)))).collect()
+}
+
+/// The digests of all files that differ between two commits, as the later one has them.
+pub(super) fn between(top: &Path, from: &str, to: &str) -> IdeResult<BTreeMap<String, String>> {
+    let all = git::differences(top, &["--no-renames", from, to, "--"], None)?;
+    Ok(all.into_iter().map(|d| (d.path, blob(&d.new))).collect())
+}
+
+/// The digests of files as they are in the folder now: what Git would make of them.
+pub(super) fn in_folder<'a>(
+    top: &Path,
+    paths: impl IntoIterator<Item = &'a String>,
+) -> IdeResult<BTreeMap<String, String>> {
+    let mut out = BTreeMap::new();
+    for path in paths {
+        let made = match on_disk(top, path) {
+            OnDisk::Gone => Vec::new(),
+            OnDisk::Link(to) => git::bytes(top, &["hash-object", "--stdin"], None, Some(&to))?,
+            OnDisk::File(_) => git::bytes(top, &["-c", "core.safecrlf=false", "hash-object", "--", path], None, None)?,
+        };
+        out.insert(path.clone(), String::from_utf8_lossy(&made).trim().to_owned());
+    }
+    Ok(out)
+}
+
 /// Writes the hidden commit. When this fails nothing has happened.
 pub(super) fn take(place: &Place, asked: &Asked<'_>) -> IdeResult<Taken> {
     let top = &place.top;
@@ -378,8 +449,8 @@ pub(super) fn take(place: &Place, asked: &Asked<'_>) -> IdeResult<Taken> {
     withdraw_changed(top, &floor, &index, asked, &mut read)?;
     let tree = String::from_utf8_lossy(&git::bytes(top, &["write-tree"], Some(&index), None)?).trim().to_owned();
 
-    let earlier = copies(top, asked.task)?.into_iter().next();
-    let commit = keep(top, asked, &floor, &tree)?;
+    let earlier = copies(top, &place.work, asked.task)?.into_iter().next();
+    let commit = keep(place, asked, &floor, &tree)?;
     let note = keep_steps(place, &floor, asked)?;
     let entries: BTreeMap<String, Entry> = git::differences(top, &["--no-renames", &floor, &commit, "--"], None)?
         .into_iter()
@@ -397,12 +468,16 @@ pub(super) fn take(place: &Place, asked: &Asked<'_>) -> IdeResult<Taken> {
         .map(|m| format!("{} is a repository of its own and was left alone.", secrets::mask(m)))
         .collect();
     let note: Vec<String> = note.into_iter().chain(modules).collect();
+    // Those that are in no hidden commit are only in the folder.
+    let mut contents = in_folder(top, read.held.keys().chain(read.unread.keys()))?;
+    contents.extend(entries.iter().map(|(path, entry)| (path.clone(), blob(entry))));
     Ok(Taken {
         floor,
         commit,
         earlier,
         changed,
         entries,
+        contents,
         held: read.held.into_keys().collect(),
         unread: read.unread.into_keys().collect(),
         aside: aside.into_iter().map(|c| c.file.path).collect(),
@@ -572,9 +647,10 @@ fn put(top: &Path, kind: &str, task: u32, commit: &str) -> IdeResult<()> {
     git::text(top, &["update-ref", &format!("{kind}/{task}/{next}"), commit, &none]).map(drop)
 }
 
-fn keep(top: &Path, asked: &Asked<'_>, floor: &str, tree: &str) -> IdeResult<String> {
+fn keep(place: &Place, asked: &Asked<'_>, floor: &str, tree: &str) -> IdeResult<String> {
+    let top = &place.top;
     if asked.before.is_none()
-        && let Some((_, last)) = kept(top, WORK, asked.task)?.pop()
+        && let Some((_, last)) = kept(top, &place.work, asked.task)?.pop()
         && git::tree(top, &last)? == tree
         && git::tree(top, &format!("{last}^"))? == git::tree(top, floor)?
     {
@@ -586,14 +662,14 @@ fn keep(top: &Path, asked: &Asked<'_>, floor: &str, tree: &str) -> IdeResult<Str
         message.push_str(&format!("\n\n{BEFORE}{id}"));
     }
     let commit = commit_tree(top, tree, &[floor], &message)?;
-    put(top, WORK, asked.task, &commit)?;
+    put(top, &place.work, asked.task, &commit)?;
     Ok(commit)
 }
 
 /// The copy that was saved before this move.
-pub(super) fn saved_before(top: &Path, task: u32, move_id: &str) -> IdeResult<Option<String>> {
+pub(super) fn saved_before(top: &Path, work: &str, task: u32, move_id: &str) -> IdeResult<Option<String>> {
     let line = format!("{BEFORE}{move_id}");
-    for (_, commit) in kept(top, WORK, task)?.into_iter().rev() {
+    for (_, commit) in kept(top, work, task)?.into_iter().rev() {
         if git::text(top, &["log", "-1", "--format=%B", &commit])?.lines().any(|l| l == line) {
             return Ok(Some(commit));
         }
@@ -602,19 +678,53 @@ pub(super) fn saved_before(top: &Path, task: u32, move_id: &str) -> IdeResult<Op
 }
 
 /// The copies of the folder, newest first.
-pub(super) fn copies(top: &Path, task: u32) -> IdeResult<Vec<String>> {
-    Ok(kept(top, WORK, task)?.into_iter().rev().map(|(_, commit)| commit).collect())
+pub(super) fn copies(top: &Path, work: &str, task: u32) -> IdeResult<Vec<String>> {
+    Ok(kept(top, work, task)?.into_iter().rev().map(|(_, commit)| commit).collect())
+}
+
+/// Keeps versions that were staged and are nowhere else, on top of the commit `on`. Answers which are
+/// kept now, and which are not because they hold a secret.
+pub(super) fn keep_staged(
+    place: &Place,
+    task: u32,
+    on: &str,
+    entries: BTreeMap<String, Entry>,
+) -> IdeResult<(BTreeSet<String>, Vec<String>)> {
+    let top = &place.top;
+    let (mut safe, mut others) = (BTreeMap::new(), Vec::new());
+    for (path, entry) in entries {
+        let holds = entry.mode != git::MODULE && {
+            let bytes = git::contents(top, &[&entry.object])?.pop().flatten().unwrap_or_default();
+            !new_secrets(&path, None, &bytes, &BTreeSet::new()).is_empty()
+        };
+        if holds {
+            others.push(path);
+        } else {
+            safe.insert(path, entry);
+        }
+    }
+    if safe.is_empty() {
+        return Ok((BTreeSet::new(), others));
+    }
+    let dir = tempfile::tempdir()?;
+    let index = dir.path().join("index");
+    git::bytes(top, &["read-tree", on], Some(&index), None)?;
+    set_entries(top, Some(&index), &safe)?;
+    let tree = String::from_utf8_lossy(&git::bytes(top, &["write-tree"], Some(&index), None)?).trim().to_owned();
+    let commit = commit_tree(top, &tree, &[on], &format!("What was staged for #{task}"))?;
+    put(top, &place.staged, task, &commit)?;
+    Ok((safe.into_keys().collect(), others))
 }
 
 /// Keeps the commits that are there now, unless one holds a secret. Then only their subjects are
 /// kept, as what is returned, and Git drops the commits when their time is over.
 pub(super) fn keep_steps(place: &Place, floor: &str, asked: &Asked<'_>) -> IdeResult<Option<String>> {
     let (top, head) = (&place.top, &place.head);
-    if git::contains(top, floor, head)? || kept(top, STEPS, asked.task)?.iter().any(|(_, c)| c == head) {
+    if git::contains(top, floor, head)? || kept(top, &place.steps, asked.task)?.iter().any(|(_, c)| c == head) {
         return Ok(None);
     }
     if secret_in(top, &[floor], head, asked.not_secret)?.is_none() {
-        put(top, STEPS, asked.task, head)?;
+        put(top, &place.steps, asked.task, head)?;
         return Ok(None);
     }
     let subjects = git::text(top, &["log", "--no-merges", "--format=%s", head, "--not", floor])?;
@@ -671,9 +781,10 @@ pub(super) fn secret_in(
 }
 
 /// Removes every hidden ref of a task, when its folder is cleaned up.
-pub(super) fn forget(root: &Path, task: u32) -> IdeResult<()> {
-    for kind in [WORK, STEPS] {
-        for (n, commit) in kept(root, kind, task)? {
+pub(super) fn forget(places: &Places, task: u32) -> IdeResult<()> {
+    let root = &places.root;
+    for kind in [names::work_refs(places), names::step_refs(places), names::staged_refs(places)] {
+        for (n, commit) in kept(root, &kind, task)? {
             git::text(root, &["update-ref", "-d", &format!("{kind}/{task}/{n}"), &commit])?;
         }
     }

@@ -221,6 +221,7 @@ impl World {
             findings: false,
             person_judges: vec![],
             fixes: vec![],
+            repository: None,
         };
         let lead = Actor::Member { name: "Lead".into(), role: Role::Lead };
         let request = FactoryRequest { id: "add".into(), action: FactoryAction::AddTask { task } };
@@ -237,7 +238,7 @@ impl World {
             .unwrap();
 
         let ask = Arc::new(Scripted::new(answers));
-        let places = Places { root, data, worktrees };
+        let places = Places { root, data, worktrees, tag: String::new() };
         let (by_hand, known) = (Arc::default(), Arc::new(AtomicBool::new(true)));
         let whose = whose(&by_hand, &known);
         let bench = Bench { factory, places, ask: ask.clone(), whose, watch: Arc::new(|_| Ok(())) };
@@ -283,16 +284,16 @@ impl World {
     /// The whole hand-over: its commits are a candidate then.
     async fn hand_over(&self) -> CandidateFacts {
         let facts = self.sort().await.unwrap();
+        self.give(facts.clone()).await.unwrap();
+        facts
+    }
+
+    async fn give(&self, facts: CandidateFacts) -> IdeResult<()> {
         let task = self.task;
         let name = self.read(|s| s.members.iter().find(|m| m.role == Role::Builder).unwrap().name.clone()).await;
         let action = FactoryAction::Handover { task, note: "Done".into(), tests: vec![], person: None };
         let request = FactoryRequest { id: format!("over-{}", facts.commit), action };
-        self.bench
-            .factory
-            .hand_over(Actor::Member { name, role: Role::Builder }, request, facts.clone())
-            .await
-            .unwrap();
-        facts
+        self.bench.factory.hand_over(Actor::Member { name, role: Role::Builder }, request, facts).await.map(drop)
     }
 
     async fn read<R: Send>(&self, f: impl FnOnce(&State) -> R + Send) -> R {
@@ -460,6 +461,8 @@ fn stops_at(step: Step, crash: bool) -> Watch {
         Err(IdeError::unavailable("stopped"))
     })
 }
+
+const WORK_REFS: &str = "refs/openidea/factory/work";
 
 const STEPS: [Step; 8] =
     [Step::Saved, Step::Noted, Step::Sorted, Step::Staged, Step::Committed, Step::Moved, Step::Indexed, Step::Written];
@@ -659,7 +662,7 @@ async fn a_push_is_refused_while_a_commit_holds_a_secret() {
     let there = || git_in(&remote, &["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/factory/"]);
     let push = |known: &BTreeSet<String>| {
         may_leave(&root, "main", false, &w.head(), known)?;
-        review::push(&root, "factory/1", &w.head(), &CancellationToken::new())
+        review::push(&root, "origin", "factory/1", &w.head(), &CancellationToken::new())
     };
     let none = BTreeSet::new();
 
@@ -687,6 +690,193 @@ async fn a_push_is_refused_while_a_commit_holds_a_secret() {
     let error = push(&none).unwrap_err();
     assert!(error.message.contains("holds a secret in its message") && !error.message.contains(&fake_key()));
     assert!(!there().contains(&w.head()));
+}
+
+// ---------------------------------------------------------------------------------------------
+// The branch and the index of the person
+
+#[tokio::test]
+async fn nothing_is_committed_on_another_branch_and_the_person_is_asked_which_is_right() {
+    let w = World::new(&[]).await;
+    let task = w.task;
+    w.change(move |c| {
+        c.state.tasks.get_mut(&task).unwrap().workspace.branch = Some("factory/1".into());
+        Ok(())
+    })
+    .await;
+    git_in(&w.at, &["switch", "-q", "-c", "late-orders"]);
+    write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+    let (head, files) = (w.head(), w.files());
+    let question = format!("The folder of #{task} is on `late-orders`, its branch is `factory/1`. Which one is right?");
+    let error = w.sort().await.unwrap_err();
+    assert!(error.message.starts_with(&question), "{}", error.message);
+    assert_eq!((w.head(), w.files(), w.work_refs().len()), (head, files, 0));
+    let asked =
+        w.read(move |s| s.waiting().filter(|d| d.task == Some(task)).map(|d| d.question.clone()).collect::<Vec<_>>());
+    assert_eq!(asked.await, std::slice::from_ref(&question));
+    let said = w.read(move |s| on_another_branch(&s.tasks[&task])).await;
+    assert_eq!(said, Some(question), "a landing says the same");
+}
+
+#[tokio::test]
+async fn a_commit_on_a_branch_the_factory_did_not_make_stays_as_it_is() {
+    let w = World::new(&[]).await;
+    let (task, places) = (w.task, &w.bench.places);
+    let branch = made::MadeBranch {
+        task,
+        name: "factory/1".into(),
+        start: git_in(&places.root, &["rev-parse", "main"]),
+        path: w.at.clone(),
+        ready: true,
+        repository: None,
+    };
+    std::fs::create_dir_all(&places.data).unwrap();
+    made::branch(&places.data, branch).unwrap();
+    git_in(&w.at, &["switch", "-q", "-c", "late-orders"]);
+    write(&w.at, "src/menu.ts", "soup\nbread\n");
+    git_in(&w.at, &["commit", "-q", "-a", "-m", "My own words"]);
+    let own = w.head();
+    write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+    w.sort().await.unwrap();
+    assert_eq!(git_in(&w.at, &["rev-parse", "HEAD^"]), own);
+    assert_eq!(w.subjects().len(), 2);
+}
+
+#[tokio::test]
+async fn a_version_that_was_only_staged_is_not_lost() {
+    let w = World::new(&[]).await;
+    let task = w.task;
+    w.change(move |c| {
+        let decided = &mut c.state.tasks.get_mut(&task).unwrap().sheet_decided;
+        decided.insert("src/menu.ts".into(), LeftDecision::LeftOut);
+        Ok(())
+    })
+    .await;
+    write(&w.at, "src/menu.ts", "soup\nbread\n");
+    write(&w.at, "src/order.ts", "first try\n");
+    git_in(&w.at, &["add", "src/menu.ts", "src/order.ts"]);
+    write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+    let facts = w.sort().await.unwrap();
+    assert_eq!(facts.uncommitted, Vec::<String>::new());
+    assert_eq!(git_in(&w.at, &["show", "HEAD:src/order.ts"]), "ONE\ntwo\nthree");
+    assert_eq!(git_in(&w.at, &["status", "--porcelain"]), "M  src/menu.ts", "it is in no commit, and still staged");
+    let kept = format!("refs/openidea/factory/staged/{task}/1");
+    assert_eq!(git_in(&w.at, &["show", &format!("{kept}:src/order.ts")]), "first try");
+    forget(&w.bench.places, task).unwrap();
+    assert_eq!(git_in(&w.at, &["for-each-ref", "refs/openidea/factory/"]), "");
+}
+
+#[tokio::test]
+async fn whoever_lost_the_task_while_it_was_sorted_changes_no_commit() {
+    let w = World::new(&[]).await;
+    let task = w.task;
+    let case = w.bench.case(task, None, BTreeSet::new()).await.unwrap();
+    assert!(case.record.holder().is_some());
+    w.bench.still_held(&case).await.unwrap();
+    w.change(move |c| {
+        c.state.tasks.get_mut(&task).unwrap().lease = None;
+        Ok(())
+    })
+    .await;
+    let error = w.bench.still_held(&case).await.unwrap_err();
+    assert_eq!(error.message, format!("You no longer hold #{task}, so this result is not taken."));
+}
+
+#[tokio::test]
+async fn a_file_counts_as_included_only_as_the_person_saw_it() {
+    let w = World::new(&[]).await;
+    let task = w.task;
+    w.change(|c| {
+        c.state.delegation.commit.larger_than_kb = 1;
+        Ok(())
+    })
+    .await;
+    write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+    write(&w.at, "src/data.ts", &"// orders\n".repeat(400));
+    w.sort().await.unwrap();
+    assert_eq!(w.left("src/data.ts").await.reason, LeftReason::TooLarge);
+
+    // Sorting: what they saw goes in, and it is still that the next time.
+    w.change(move |c| record::include(c, task, vec!["src/data.ts".into()])).await;
+    for _ in 0..2 {
+        w.sort().await.unwrap();
+        assert!(w.committed_files().contains(&"src/data.ts".to_owned()));
+        let (seen, blob) = (
+            w.read(move |s| s.tasks[&task].sheet_included.clone()).await,
+            git_in(&w.at, &["rev-parse", "HEAD:src/data.ts"]),
+        );
+        assert_eq!(seen.get("src/data.ts"), Some(&blob));
+    }
+
+    // What somebody made of it since is judged like any other file.
+    write(&w.at, "src/data.ts", &"// others\n".repeat(400));
+    w.sort().await.unwrap();
+    assert_eq!(w.left("src/data.ts").await.reason, LeftReason::TooLarge);
+    assert!(!w.committed_files().contains(&"src/data.ts".to_owned()));
+}
+
+#[tokio::test]
+async fn a_hand_over_brings_an_included_file_past_the_limits_only_as_it_was_seen() {
+    let w = World::new(&[&answer(&[("Refuse late orders", &["src/order.ts"])], &["src/menu.ts"])]).await;
+    let task = w.task;
+    write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+    write(&w.at, "src/menu.ts", "soup\nsalad\n");
+    w.sort().await.unwrap();
+    w.change(move |c| record::include(c, task, vec!["src/menu.ts".into()])).await;
+    let facts = w.sort().await.unwrap();
+    let blob = git_in(&w.at, &["rev-parse", "HEAD:src/menu.ts"]);
+    assert_eq!(facts.contents.get("src/menu.ts"), Some(&blob));
+    w.change(|c| {
+        c.state.delegation.protected = vec!["src/menu.ts".into()];
+        Ok(())
+    })
+    .await;
+
+    let mut other = facts.clone();
+    other.contents.insert("src/menu.ts".into(), "0".repeat(40));
+    let error = w.give(other).await.unwrap_err();
+    assert!(error.message.contains("changes files it may not"), "{}", error.message);
+    w.give(facts).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_file_that_changed_since_it_was_shown_is_not_included_afterwards() {
+    for by_hand in [false, true] {
+        let w = with_left_out().await;
+        let (task, head) = (w.task, w.head());
+        write(&w.at, "src/menu.ts", "soup\nbread\n");
+        if by_hand {
+            w.by_hand.lock().insert("src/menu.ts".into());
+        }
+        w.change(move |c| record::include(c, task, vec!["src/menu.ts".into()])).await;
+        let id = w.last_move().await;
+        w.carry_out(&id).await.unwrap();
+        assert_eq!(w.text("src/menu.ts"), "soup\nbread\n");
+        if by_hand {
+            let blob = git_in(&w.at, &["rev-parse", "HEAD:src/menu.ts"]);
+            let seen = w.read(move |s| s.tasks[&task].sheet_included.get("src/menu.ts").cloned()).await;
+            assert_eq!(seen, Some(blob), "their own version is the one they know");
+        } else {
+            assert_eq!(w.head(), head);
+            assert!(w.sheet().await.note.unwrap().contains("menu.ts was changed since it was shown to you"));
+        }
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn an_included_file_stays_included_when_a_hook_formats_it() {
+    let w = with_left_out().await;
+    let format = "f=src/menu.ts; tr a-z A-Z < $f > $f.new && cat $f.new > $f && rm $f.new";
+    hook(&w.bench.places.root.join(".git/hooks"), "pre-commit", format);
+    let task = w.task;
+    w.change(move |c| record::include(c, task, vec!["src/menu.ts".into()])).await;
+    let id = w.last_move().await;
+    w.carry_out(&id).await.unwrap();
+    assert_eq!(git_in(&w.at, &["show", "HEAD:src/menu.ts"]), "SOUP\nSALAD");
+    let blob = git_in(&w.at, &["rev-parse", "HEAD:src/menu.ts"]);
+    let seen = w.read(move |s| s.tasks[&task].sheet_included.get("src/menu.ts").cloned()).await;
+    assert_eq!(seen, Some(blob));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -849,7 +1039,7 @@ async fn a_moved_file_goes_on_from_what_is_on_the_disk() {
                 w.restart().await
             }
         };
-        let copy = snapshot::saved_before(&w.at, task, &id).unwrap().expect("the copy names the move");
+        let copy = snapshot::saved_before(&w.at, WORK_REFS, task, &id).unwrap().expect("the copy names the move");
         assert_eq!(git_in(&w.at, &["show", &format!("{copy}:src/menu.ts")]), "soup\nsalad", "{step:?}");
         let is_out = matches!(step, Some(Step::Written) | None);
         assert_eq!(w.text("src/menu.ts") == "soup\n", is_out, "{step:?}");
@@ -986,7 +1176,7 @@ async fn nothing_is_discarded_while_nobody_can_tell_whose_it_is() {
     w.carry_out(&id).await.unwrap();
     assert_eq!(w.text("src/menu.ts"), "soup\nsalad\n");
     assert!(w.sheet().await.note.unwrap().contains("can't tell now whether you changed menu.ts yourself"));
-    assert!(snapshot::saved_before(&w.at, w.task, &id).unwrap().is_none());
+    assert!(snapshot::saved_before(&w.at, WORK_REFS, w.task, &id).unwrap().is_none());
 }
 
 #[tokio::test]
@@ -1003,7 +1193,7 @@ async fn nothing_is_discarded_after_the_list_of_edits_was_damaged() {
         assert_eq!(w.text("src/menu.ts"), "soup\nsalad\n", "set aside: {set_aside}");
         let note = w.sheet().await.note.unwrap();
         assert!(note.contains("can't tell any more whether you changed menu.ts yourself"), "{note}");
-        assert!(snapshot::saved_before(&w.at, w.task, &id).unwrap().is_none());
+        assert!(snapshot::saved_before(&w.at, WORK_REFS, w.task, &id).unwrap().is_none());
     }
 }
 
@@ -1670,4 +1860,18 @@ async fn nothing_is_kept_of_a_folder_that_is_cleaned_up() {
     assert!(!w.work_refs().is_empty());
     forget(&w.bench.places, w.task).unwrap();
     assert_eq!(git_in(&w.at, &["for-each-ref", "refs/openidea/factory/"]), "");
+}
+
+#[tokio::test]
+async fn whoever_follows_hears_of_a_sheet_only_when_it_is_news() {
+    let w = World::new(&[]).await;
+    write(&w.at, "src/menu.ts", "soup\nsalad\n");
+    w.sort().await.unwrap();
+    let sheet = w.sheet().await;
+    assert!(is_news(None, &sheet, true));
+    assert!(!is_news(Some(&sheet), &sheet, true), "it stands as it was");
+    let sorting = CommitSheet { state: CommitState::Sorting, ..sheet.clone() };
+    assert!(!is_news(Some(&sheet), &sorting, true) && !is_news(Some(&sorting), &sheet, false), "it was cut off");
+    let held = CommitSheet { state: CommitState::HeldBack, ..sheet.clone() };
+    assert!(is_news(Some(&sheet), &held, false), "the person is asked");
 }
