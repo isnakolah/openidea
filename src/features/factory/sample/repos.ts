@@ -192,13 +192,11 @@ const working = (
 /** The orders board with work in three other repositories. */
 export function reposOrders(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
   const base = orders();
-  const cards = base.cards.map(
-    (c): Placed => ({
-      ...c,
-      id: MOVED[c.id] ?? c.id,
-      ...(c.id === EMAIL && { repository: "notify" }),
-    }),
-  );
+  const cards = base.cards.map((c): Placed => ({
+    ...c,
+    id: MOVED[c.id] ?? c.id,
+    ...(c.id === EMAIL && { repository: "notify" }),
+  }));
   const several = {
     ...base,
     cards: [...cards, refundCard(), kitchenCard()],
@@ -377,8 +375,7 @@ export const reposTickets = (): Record<string, JiraDossier> => ({
       status: IN_PROGRESS,
       priority: "Medium",
       reporter: IDA,
-      description:
-        "The order page shows 32.00 to pay. With the deposit of 10.00 taken off once it should be 42.00.",
+      description: "The order page shows 32.00 to pay. With the deposit of 10.00 taken off once it should be 42.00.",
     }),
   ),
   "CRT-851": dossier(

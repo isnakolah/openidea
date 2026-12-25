@@ -3,14 +3,7 @@
  * the agents read; here they are found again by their template (`hostSentences.ts`) and said with the catalog's words.
  * What an agent or a person wrote matches no template and stays as it is, and so does a text of which only a part matches.
  */
-import {
-  formatMessage,
-  t,
-  tx,
-  useI18n,
-  type Catalog,
-  type MessageParams,
-} from "@/platform/i18n";
+import { formatMessage, t, tx, useI18n, type Catalog, type MessageParams } from "@/platform/i18n";
 import { SENTENCES, WORDS, type Rule } from "./hostSentences";
 import { memberWord } from "./mentions";
 
@@ -42,18 +35,12 @@ const SENTENCE = "(?:(?!\\. )[^\\n])+?";
 const FOLDER = "(?:(?!\\. )[^\\n])*?[^\\n.]";
 const WORD = "[\\p{L}\\p{M}\\d'’.-]*";
 
-const lowerFirst = (text: string) =>
-  text.charAt(0).toLowerCase() + text.slice(1);
-const wordOf = (group: Group, value: string) =>
-  fill(reader().words[group], value);
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+const wordOf = (group: Group, value: string) => fill(reader().words[group], value);
 const joined = (parts: readonly string[]) => parts.join(t("factory.listComma"));
 const itemsOf = (list: string) => list.split(/, | and /);
 /** Every part said, or nothing. */
-function each(
-  parts: readonly string[],
-  one: (part: string) => string | null,
-  join = joined,
-): string | null {
+function each(parts: readonly string[], one: (part: string) => string | null, join = joined): string | null {
   const out: string[] = [];
   for (const part of parts) {
     const word = one(part);
@@ -75,9 +62,7 @@ const person: Place = {
   takes: `[Tt]he (?:team|Lead|Builder|Tester|Reviewer|Designer|Architect|Committer)|(?!(?:The|An?|This|That|These|It|Its|There|Nothing|Everything|Every|No|My|Your|Our) )[\\p{Lu}\\p{Lo}]${WORD}(?: [\\p{Lu}\\p{Lo}\\d]${WORD}){0,3}`,
   say: (who) => {
     if (who === "You") return tx("you");
-    return memberWord(
-      /^the team$/i.test(who) ? tx(who) : who.replace(/^the /i, ""),
-    );
+    return memberWord(/^the team$/i.test(who) ? tx(who) : who.replace(/^the /i, ""));
   },
 };
 const free: Place = { takes: LINE };
@@ -92,20 +77,7 @@ const one = (group: Group): Place => ({
   say: (value) => wordOf(group, value) ?? wordOf(group, lowerFirst(value)),
 });
 const commas = (list: string) => list.split(", ");
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** By its number. */
 const month: Place = {
   takes: MONTHS.map((m) => `${m}[a-z]*`).join("|"),
@@ -124,8 +96,7 @@ const severalClauses = (group: Group): Place => ({
 });
 
 /** A file's name: a word with a dot or a slash in it, so that no plain words are taken for one. */
-const FILE =
-  "[^\\s`,]*[./][^\\s`,]*[^\\s`,.]|(?:Make|Docker|Gem|Rake|Jenkins)file";
+const FILE = "[^\\s`,]*[./][^\\s`,]*[^\\s`,.]|(?:Make|Docker|Gem|Rake|Jenkins)file";
 const SIZE = "\\d[\\d.]* [KM]B";
 
 /** The places of the templates, by name. One that is not here takes any words of one line. */
@@ -153,10 +124,7 @@ const PLACES: Record<string, Place> = {
   to: amount,
   who: person,
   whom: person,
-  tasks: {
-    takes: "#\\d+(?:, #\\d+)*(?: and #\\d+)?",
-    say: (list) => joined(itemsOf(list)),
-  },
+  tasks: { takes: "#\\d+(?:, #\\d+)*(?: and #\\d+)?", say: (list) => joined(itemsOf(list)) },
   files: { takes: LINE, say: (list) => joined(itemsOf(list)) },
   /** Names, up to the end of the sentence: another one may follow. */
   names: { takes: SENTENCE, say: (list) => joined(itemsOf(list)) },
@@ -188,40 +156,25 @@ const PLACES: Record<string, Place> = {
     takes: `(?:${FILE})(?: and (?:${FILE}))?|\\d+ files?`,
     say: (list) => wordOf("files", list) ?? joined(itemsOf(list)),
   },
-  held: {
-    takes: LINE,
-    say: (list) => each(itemsOf(list), (part) => wordOf("held", part)),
-  },
+  held: { takes: LINE, say: (list) => each(itemsOf(list), (part) => wordOf("held", part)) },
   secret: one("secret"),
   /** How a command ended. */
   how: one("how"),
   /** What Git, a hook or an agent printed. The host has masked it already; it is shown as it came, never looked into. */
   output: { takes: "[\\s\\S]+?" },
   /** Why a start stays as it is: also what left the project is said here. */
-  undone: {
-    takes: LINE,
-    say: (what) => wordOf("undone", what) ?? say(what) ?? what,
-  },
+  undone: { takes: LINE, say: (what) => wordOf("undone", what) ?? say(what) ?? what },
   folder: { takes: FOLDER },
   place: { takes: FOLDER },
   /** What Git is in the middle of. */
-  operation: {
-    takes: "[\\w-]+",
-    say: (name) => wordOf("operation", name) ?? name,
-  },
+  operation: { takes: "[\\w-]+", say: (name) => wordOf("operation", name) ?? name },
   /** Why a module does not run in a worktree; what a build printed may follow. */
-  unfit: {
-    takes: "[\\s\\S]+?",
-    say: (why) => wordOf("unfit", why) ?? say(why) ?? why,
-  },
+  unfit: { takes: "[\\s\\S]+?", say: (why) => wordOf("unfit", why) ?? say(why) ?? why },
   /** Where one of two joined cards comes from. The first may be two joined cards itself. */
   first: { takes: "[^\\n]+", say: (origin) => say(origin) ?? origin },
   second: { takes: LINE, say: (origin) => say(origin) ?? origin },
   /** Why a copy could not be saved: the factory's reason, or what Git said. */
-  unsaved: {
-    takes: "(?:(?!\\. )[\\s\\S])+?",
-    say: (why) => wordOf("unsaved", why) ?? why,
-  },
+  unsaved: { takes: "(?:(?!\\. )[\\s\\S])+?", say: (why) => wordOf("unsaved", why) ?? why },
   size: { takes: SIZE },
   limitSize: { takes: SIZE },
   /** What a folder or a file is called in `.gitignore`; "it." is none. */
@@ -231,8 +184,7 @@ const PLACES: Record<string, Place> = {
   /** The name of a test, not a sentence about one. */
   test: { takes: "\\S*[\\w)][._:/#]\\S+|\\w+_\\w+" },
   roles: {
-    takes:
-      "(?:Builder|Tester|Designer|Architect|Reviewer|Specialist|Committer|Lead)s",
+    takes: "(?:Builder|Tester|Designer|Architect|Reviewer|Specialist|Committer|Lead)s",
     say: (role) => memberWord(role.slice(0, -1)),
   },
   agent: { takes: "\\p{Lu}\\w+(?: \\p{Lu}\\w+)?" },
@@ -246,18 +198,13 @@ const PLACES: Record<string, Place> = {
   /** What a look back proposes, and what that changed: only the factory's own words. */
   proposal: { takes: "[\\s\\S]+?", say: (title) => wordOf("proposal", title) },
   effect: { takes: SENTENCE, say: (what) => wordOf("effect", what) },
-  proposed: {
-    takes: "[\\s\\S]+?",
-    say: (list) => list.split("\n").map(proposedLine).join("\n"),
-  },
+  proposed: { takes: "[\\s\\S]+?", say: (list) => list.split("\n").map(proposedLine).join("\n") },
   /** The names in it may have commas and "and" of their own. */
   work: {
     takes: LINE,
     say: (list) =>
       each(
-        list.split(
-          /(?:, | and )(?=the (?:conversation|commit) “|the branch `|pull request \d|\d+ commits)/,
-        ),
+        list.split(/(?:, | and )(?=the (?:conversation|commit) “|the branch `|pull request \d|\d+ commits)/),
         (part) => wordOf("work", part),
       ),
   },
@@ -269,9 +216,7 @@ function proposedLine(line: string): string {
   const at = line.lastIndexOf(": ");
   if (!line.startsWith("- ") || at < 0) return line;
   const title = wordOf("proposal", line.slice(2, at));
-  return title === null
-    ? line
-    : `- ${t("factory.host.row", { row: title, text: worded(line.slice(at + 2)) })}`;
+  return title === null ? line : `- ${t("factory.host.row", { row: title, text: worded(line.slice(at + 2)) })}`;
 }
 
 interface Template {
@@ -295,11 +240,7 @@ const MOST_KNOWN = 5000;
 let current: Reader | null = null;
 
 /** The rules the language has words for; the ones with the most words of their own come first. */
-function templates(
-  rules: readonly Rule[],
-  texts: Catalog,
-  messages: Catalog,
-): Template[] {
+function templates(rules: readonly Rule[], texts: Catalog, messages: Catalog): Template[] {
   return rules
     .flatMap((rule): Template[] => {
       const [key, pattern] = typeof rule === "string" ? [rule, rule] : rule;
@@ -317,9 +258,7 @@ function templates(
         })
         .join("");
       const literal = pattern.replace(/\{\w+\}/g, "").length;
-      return [
-        { pattern: new RegExp(`^${source}$`, "u"), places, said, literal },
-      ];
+      return [{ pattern: new RegExp(`^${source}$`, "u"), places, said, literal }];
     })
     .sort((a, b) => b.literal - a.literal);
 }
@@ -327,10 +266,7 @@ function templates(
 function reader(): Reader {
   const { locale, texts, messages } = useI18n.getState();
   if (current?.texts === texts && current.messages === messages) return current;
-  const groups = Object.entries(WORDS).map(([group, rules]) => [
-    group,
-    templates(rules, texts, messages),
-  ]);
+  const groups = Object.entries(WORDS).map(([group, rules]) => [group, templates(rules, texts, messages)]);
   current = {
     texts,
     messages,
@@ -377,8 +313,7 @@ function sentence(text: string): string | null {
   const { sentences } = reader();
   const as = fill(sentences, text);
   if (as !== null) return as;
-  if (!text.endsWith("."))
-    return fill(sentences, `${text}.`)?.replace(/[.。]$/, "") ?? null;
+  if (!text.endsWith(".")) return fill(sentences, `${text}.`)?.replace(/[.。]$/, "") ?? null;
   const open = fill(sentences, text.slice(0, -1));
   return open && open + (new RegExp(HAN, "u").test(open) ? "。" : ".");
 }
@@ -396,8 +331,7 @@ const ANSWERS = [
   "I have asked the person. Until then, go on without it.",
 ];
 
-const follows = (before: string, next: string) =>
-  before + (/[。？！：]$/.test(before) ? "" : " ") + next;
+const follows = (before: string, next: string) => before + (/[。？！：]$/.test(before) ? "" : " ") + next;
 
 /** Several sentences, when each of them is the factory's. */
 function sentences(text: string): string | null {
@@ -406,8 +340,7 @@ function sentences(text: string): string | null {
   if (first) return follows(first, worded(text.slice(answer.length + 1)));
   const parts = text.split(/([.?!…])\s+/);
   const all: string[] = [];
-  for (let i = 0; i < parts.length; i += 2)
-    all.push(parts[i]! + (parts[i + 1] ?? ""));
+  for (let i = 0; i < parts.length; i += 2) all.push(parts[i]! + (parts[i + 1] ?? ""));
   if (all.length < 2 || all.length > 12) return null;
   const from = (at: number): string | null => {
     for (let to = at === 0 ? all.length - 1 : all.length; to > at; to--) {
@@ -430,9 +363,7 @@ function parts(text: string): string | null {
   const first = say(head!);
   const others = rest.map((part) => fill(line, part) ?? say(part));
   if (first === null && others.includes(null)) return null;
-  return [first ?? head, ...others.map((other, i) => other ?? rest[i])].join(
-    " · ",
-  );
+  return [first ?? head, ...others.map((other, i) => other ?? rest[i])].join(" · ");
 }
 
 /** Paragraphs of the factory with lists of what others wrote. */
@@ -493,16 +424,12 @@ function say(text: string): string | null {
 }
 
 /** Records and hosts of versions before call the processor "CPU". */
-const CPU =
-  /(^|\b(?:Raise|limits:.*?) )CPU(?= (?:passed \d|reached its limit|is at \d|needs at least|from ))/;
+const CPU = /(^|\b(?:Raise|limits:.*?) )CPU(?= (?:passed \d|reached its limit|is at \d|needs at least|from ))/;
 
 /** A text of the board in the person's language, if the factory itself said it; else as it is. */
 export function worded(text: string): string {
   if (useI18n.getState().locale === "en")
-    return text.replace(
-      CPU,
-      (_, start) => `${start}${start ? "p" : "P"}rocessor`,
-    );
+    return text.replace(CPU, (_, start) => `${start}${start ? "p" : "P"}rocessor`);
   if (!/[A-Za-z]/.test(text)) return text;
   const { known } = reader();
   const before = known.get(text);
@@ -514,14 +441,9 @@ export function worded(text: string): string {
 }
 
 /** A few words of one kind, which `worded` leaves because as a whole text they may be somebody's own: "In the text". */
-export function wordedAs(
-  kind: "found" | "skillNote" | "proposal",
-  text: string,
-): string {
+export function wordedAs(kind: "found" | "skillNote" | "proposal", text: string): string {
   const said = worded(text);
-  return said !== text || useI18n.getState().locale === "en"
-    ? said
-    : (wordOf(kind, text) ?? text);
+  return said !== text || useI18n.getState().locale === "en" ? said : (wordOf(kind, text) ?? text);
 }
 
 /** What an access lets somebody do: "Edit", "run". One the factory does not know stays as it is written. */
@@ -529,18 +451,12 @@ export function wordedAction(action: string): string {
   if (useI18n.getState().locale === "en") return action;
   const said = wordOf("action", lowerFirst(action));
   if (said === null) return action;
-  return action === lowerFirst(action)
-    ? said
-    : said.charAt(0).toUpperCase() + said.slice(1);
+  return action === lowerFirst(action) ? said : said.charAt(0).toUpperCase() + said.slice(1);
 }
 
 /** Sentences that follow each other, each as `worded` says it. */
-export const wordedAll = (
-  ...texts: readonly (string | null | undefined)[]
-): string =>
-  texts
-    .flatMap((text) => (text ? [worded(text)] : []))
-    .reduce((all, text) => (all ? follows(all, text) : text), "");
+export const wordedAll = (...texts: readonly (string | null | undefined)[]): string =>
+  texts.flatMap((text) => (text ? [worded(text)] : [])).reduce((all, text) => (all ? follows(all, text) : text), "");
 
 /** A line of what a change replaced: "Priority: High". */
 export function wordedRow(line: string): string {

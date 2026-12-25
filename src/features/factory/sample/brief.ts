@@ -1,26 +1,9 @@
 /** The briefs of the story: what the Architect found for a ticket, and what the host would do with an answer to it. */
-import type {
-  Decision,
-  FactoryAction,
-  FactorySnapshot,
-  TaskCard,
-  TaskDetail,
-} from "@/platform/ipc";
+import type { Decision, FactoryAction, FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
 import { now } from "../shared/format";
 import type { NetworkAction } from "../shared/networkTypes";
-import {
-  HOME,
-  type InRepository,
-  type RepositoryId,
-  type WithRepositories,
-} from "../shared/repositoryTypes";
-import {
-  canApprove,
-  changing,
-  chosenIn,
-  isBrief,
-  openIn,
-} from "../task/brief/model";
+import { HOME, type InRepository, type RepositoryId, type WithRepositories } from "../shared/repositoryTypes";
+import { canApprove, changing, chosenIn, isBrief, openIn } from "../task/brief/model";
 import type {
   Brief,
   BriefAction,
@@ -41,12 +24,7 @@ import { decision } from "./table";
 type Placed = TaskCard & InRepository & InParts;
 type Detailed = TaskDetail & WithBrief;
 
-const found = (
-  path: string,
-  line: number,
-  text: string,
-  repository: RepositoryId | null = null,
-): BriefEvidence => ({
+const found = (path: string, line: number, text: string, repository: RepositoryId | null = null): BriefEvidence => ({
   kind: "file",
   text,
   repository,
@@ -54,11 +32,7 @@ const found = (
   ticket: null,
   task: null,
 });
-const said = (
-  ticket: string,
-  text: string,
-  kind: "jira" | "past" = "jira",
-): BriefEvidence => ({
+const said = (ticket: string, text: string, kind: "jira" | "past" = "jira"): BriefEvidence => ({
   kind,
   text,
   repository: null,
@@ -91,12 +65,7 @@ const REFUND_FAILS: BriefQuestion = {
   id: "refund-fails",
   text: "If the refund fails, is the order still cancelled?",
   options: [
-    {
-      id: "yes",
-      label: "Yes, Retry the Refund",
-      detail: null,
-      recommended: true,
-    },
+    { id: "yes", label: "Yes, Retry the Refund", detail: null, recommended: true },
     { id: "no", label: "No", detail: null, recommended: false },
   ],
   answer: null,
@@ -124,16 +93,8 @@ export const cancelling = (over: Partial<Brief> = {}): Brief => ({
       "changes",
       "`DELETE /orders/{id}`, refused once the kitchen has started",
       [
-        found(
-          "src/Orders.Api/OrdersController.cs",
-          58,
-          "Orders are placed here, none can be cancelled",
-        ),
-        found(
-          "src/Orders.Domain/Order.cs",
-          33,
-          "`KitchenStartedAt` is known already",
-        ),
+        found("src/Orders.Api/OrdersController.cs", 58, "Orders are placed here, none can be cancelled"),
+        found("src/Orders.Domain/Order.cs", 33, "`KitchenStartedAt` is known already"),
       ],
       {
         title: "Let the shop cancel an order",
@@ -145,11 +106,7 @@ export const cancelling = (over: Partial<Brief> = {}): Brief => ({
       "changes",
       "Takes the cancelled order off the screen",
       [
-        found(
-          "src/state/openOrders.ts",
-          27,
-          "Adds on `OrderPlaced`, never removes",
-        ),
+        found("src/state/openOrders.ts", 27, "Adds on `OrderPlaced`, never removes"),
         said("CRT-820", "“The shop sees the cancellation at once”"),
       ],
       {
@@ -158,39 +115,18 @@ export const cancelling = (over: Partial<Brief> = {}): Brief => ({
       },
     ),
     row("notify", "affected", "Would still send “Your order is ready”", [
-      found(
-        "src/Handlers/OrderReady.cs",
-        19,
-        "Sends without asking whether the order stands",
-      ),
+      found("src/Handlers/OrderReady.cs", 19, "Sends without asking whether the order stands"),
     ]),
     row("payments", "reuse", "`POST /refunds` pays back in full already", [
-      found(
-        "src/Payments.Api/RefundsController.cs",
-        18,
-        "Takes an order and an amount",
-      ),
+      found("src/Payments.Api/RefundsController.cs", 18, "Takes an order and an amount"),
       said("CRT-611", "Built for refused orders, last month", "past"),
     ]),
-    row(
-      "customer-data",
-      "unread",
-      "It may list past orders. Nothing here depends on it",
-      [
-        found(
-          "src/Orders.Api/CustomersClient.cs",
-          14,
-          "The only call to it: `GET /customers/{id}`",
-          HOME,
-        ),
-      ],
-    ),
-    row(
-      "infra-config",
-      "notAffected",
-      "The queue and the addresses are there",
-      [found("queues/orders-events.yaml", 3, "Any order event may use it")],
-    ),
+    row("customer-data", "unread", "It may list past orders. Nothing here depends on it", [
+      found("src/Orders.Api/CustomersClient.cs", 14, "The only call to it: `GET /customers/{id}`", HOME),
+    ]),
+    row("infra-config", "notAffected", "The queue and the addresses are there", [
+      found("queues/orders-events.yaml", 3, "Any order event may use it"),
+    ]),
   ],
   questions: [REFUND_FAILS],
   landing: "inOrder",
@@ -200,11 +136,7 @@ export const cancelling = (over: Partial<Brief> = {}): Brief => ({
       after: [],
       text: "Its package has to be there before the others can use it",
     },
-    {
-      repository: HOME,
-      after: ["shared-contracts"],
-      text: "In any order, each with its own pull request",
-    },
+    { repository: HOME, after: ["shared-contracts"], text: "In any order, each with its own pull request" },
     { repository: "kitchen-screen", after: ["shared-contracts"], text: "" },
   ],
   why: null,
@@ -223,47 +155,25 @@ export const emailing = (over: Partial<Brief> = {}): Brief => ({
   ...cancelling(),
   rows: [
     row("notify", "changes", "A new email on `OrderAccepted`", [
-      found(
-        "src/Handlers/OrderAccepted.cs",
-        11,
-        "Sends a text message today, no email",
-      ),
+      found("src/Handlers/OrderAccepted.cs", 11, "Sends a text message today, no email"),
       found("src/Templates/", 1, "4 templates, one can be copied"),
     ]),
     row(
       "guest-mail",
       "noOwner",
       "orders writes guest emails to this queue. Who reads it?",
-      [
-        found(
-          "src/Orders.Api/GuestMail.cs",
-          41,
-          "Writes the address of a guest to it",
-          HOME,
-        ),
-      ],
+      [found("src/Orders.Api/GuestMail.cs", 41, "Writes the address of a guest to it", HOME)],
       { needed: true },
     ),
     row(
       "customer-data",
       "unread",
       "The guest’s address comes from here",
-      [
-        found(
-          "src/Orders.Api/CustomersClient.cs",
-          14,
-          "`GET /customers/{id}`, answer not known",
-          HOME,
-        ),
-      ],
+      [found("src/Orders.Api/CustomersClient.cs", 14, "`GET /customers/{id}`, answer not known", HOME)],
       { needed: true },
     ),
     row(HOME, "notAffected", "Tells it already when an order is accepted", [
-      found(
-        "src/Orders.Domain/OrderEvents.cs",
-        21,
-        "Publishes `OrderAccepted`",
-      ),
+      found("src/Orders.Domain/OrderEvents.cs", 21, "Publishes `OrderAccepted`"),
     ]),
   ],
   questions: [],
@@ -279,24 +189,11 @@ export const refunding = (over: Partial<Brief> = {}): Brief => ({
   ...cancelling(),
   state: "started",
   rows: [
-    row(
-      "payments",
-      "changes",
-      "The receipt of a refund has the currency of the card",
-      [
-        said("CRT-810", "Its epic is Refunds, and refunds are in payments"),
-        found(
-          "src/Payments/Receipts/RefundReceipt.cs",
-          44,
-          "Writes the currency of the shop, not of the card",
-        ),
-        said(
-          "CRT-795",
-          "The last receipt fault was fixed in the same file",
-          "past",
-        ),
-      ],
-    ),
+    row("payments", "changes", "The receipt of a refund has the currency of the card", [
+      said("CRT-810", "Its epic is Refunds, and refunds are in payments"),
+      found("src/Payments/Receipts/RefundReceipt.cs", 44, "Writes the currency of the shop, not of the card"),
+      said("CRT-795", "The last receipt fault was fixed in the same file", "past"),
+    ]),
   ],
   questions: [],
   steps: [],
@@ -306,19 +203,7 @@ export const refunding = (over: Partial<Brief> = {}): Brief => ({
   ...over,
 });
 
-const NUMBERS = [
-  "No",
-  "One",
-  "Two",
-  "Three",
-  "Four",
-  "Five",
-  "Six",
-  "Seven",
-  "Eight",
-  "Nine",
-  "Ten",
-];
+const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const several = (n: number) => NUMBERS[n] ?? String(n);
 
 /** The host's question for a brief that waits: approved where it is asked while nothing in it is open. */
@@ -327,9 +212,7 @@ export function briefQuestion(task: number, brief: Brief): Decision {
   const ready = canApprove(brief, chosenIn(brief, task, {}));
   const open = openIn(brief, chosenIn(brief, task, {}));
   const approve =
-    parts.length > 1
-      ? `Approve, Make ${parts.length} Sub-tasks`
-      : `Approve, Start in ${parts[0]?.name ?? "orders"}`;
+    parts.length > 1 ? `Approve, Make ${parts.length} Sub-tasks` : `Approve, Start in ${parts[0]?.name ?? "orders"}`;
   const question =
     parts.length > 1
       ? `${several(parts.length)} repositories change. Is the brief right?`
@@ -345,15 +228,8 @@ export function briefQuestion(task: number, brief: Brief): Decision {
           : null,
       by: "Architect",
       options: [
-        ...(ready
-          ? [{ id: "approve", label: approve, detail: null, recommended: true }]
-          : []),
-        {
-          id: "open",
-          label: "Open the Brief",
-          detail: null,
-          recommended: false,
-        },
+        ...(ready ? [{ id: "approve", label: approve, detail: null, recommended: true }] : []),
+        { id: "open", label: "Open the Brief", detail: null, recommended: false },
       ],
       blocks: [task],
       revision: brief.revision,
@@ -362,35 +238,19 @@ export function briefQuestion(task: number, brief: Brief): Decision {
   };
 }
 
-function changed(
-  rows: readonly BriefRow[],
-  id: RepositoryId,
-  change: BriefChange,
-  names: (id: string) => string,
-) {
-  const put = (over: Partial<BriefRow>) =>
-    rows.map((r) => (r.repository === id ? { ...r, byYou: true, ...over } : r));
+function changed(rows: readonly BriefRow[], id: RepositoryId, change: BriefChange, names: (id: string) => string) {
+  const put = (over: Partial<BriefRow>) => rows.map((r) => (r.repository === id ? { ...r, byYou: true, ...over } : r));
   switch (change.type) {
     case "verdict":
       return put({ verdict: change.verdict });
     case "owner":
-      return put({
-        repository: change.repository,
-        name: names(change.repository),
-        verdict: "affected",
-      });
+      return put({ repository: change.repository, name: names(change.repository), verdict: "affected" });
     case "nobody":
       return put({ verdict: "notAffected", needed: false });
     case "without":
       return put({ without: true });
     case "add":
-      return [
-        ...rows,
-        row(id, "affected", "Added by you", [], {
-          name: names(id),
-          byYou: true,
-        }),
-      ];
+      return [...rows, row(id, "affected", "Added by you", [], { name: names(id), byYou: true })];
     case "takeOut":
       return rows.filter((r) => r.repository !== id);
   }
@@ -404,11 +264,7 @@ export interface Briefed {
 }
 
 /** `null`: it is not about a brief. The pages are put into the scene, the board is given back. */
-export function onBrief(
-  scene: Scene,
-  factory: FactorySnapshot,
-  asked: FactoryAction,
-): Briefed | null {
+export function onBrief(scene: Scene, factory: FactorySnapshot, asked: FactoryAction): Briefed | null {
   const undone = asked as unknown as NetworkAction;
   if (undone.type === "undoKnowledge") {
     // The rest of it is the network's.
@@ -416,48 +272,31 @@ export function onBrief(
       if (page.brief)
         page.brief = {
           ...page.brief,
-          kept: page.brief.kept.map((k) =>
-            k.id === undone.change ? { ...k, undone: true } : k,
-          ),
+          kept: page.brief.kept.map((k) => (k.id === undone.change ? { ...k, undone: true } : k)),
         };
     return null;
   }
   const retried = asked as unknown as { type: string; task: number };
   if (retried.type === "makeSubTaskAgain") {
-    const cards = factory.cards.map((c) =>
-      c.id === retried.task ? { ...c, line: "" } : c,
-    );
+    const cards = factory.cards.map((c) => (c.id === retried.task ? { ...c, line: "" } : c));
     return { task: retried.task, next: { ...factory, cards } };
   }
   const answered =
-    asked.type === "decide"
-      ? factory.decisions.find((d) => d.id === asked.decision && isBrief(d))
-      : null;
+    asked.type === "decide" ? factory.decisions.find((d) => d.id === asked.decision && isBrief(d)) : null;
   const action = asked as unknown as BriefAction;
   const is = ["changeBrief", "approveBrief", "planAgain"].includes(action.type);
   const task = answered ? answered.task : is ? action.task : null;
-  const detail =
-    task === null ? undefined : (scene.tasks?.[task] as Detailed | undefined);
+  const detail = task === null ? undefined : (scene.tasks?.[task] as Detailed | undefined);
   const brief = detail?.brief;
   if (task === null || !detail || !brief) return null;
 
   /** Puts the brief and its card on the page and on `board`, with the question while it waits. */
-  const put = (
-    next: Brief,
-    over: Partial<Placed> = {},
-    board: FactorySnapshot = factory,
-  ): FactorySnapshot => {
+  const put = (next: Brief, over: Partial<Placed> = {}, board: FactorySnapshot = factory): FactorySnapshot => {
     const now: Detailed = scene.tasks![task]!;
     const card: Placed = { ...now.card, ...over };
     const question = next.state === "waits" ? [briefQuestion(task, next)] : [];
-    const others = (all: readonly Decision[]) =>
-      all.filter((d) => !(isBrief(d) && d.task === task));
-    const page: Detailed = {
-      ...now,
-      card,
-      brief: next,
-      decisions: [...others(now.decisions), ...question],
-    };
+    const others = (all: readonly Decision[]) => all.filter((d) => !(isBrief(d) && d.task === task));
+    const page: Detailed = { ...now, card, brief: next, decisions: [...others(now.decisions), ...question] };
     scene.tasks = { ...scene.tasks, [task]: page };
     return {
       ...board,
@@ -466,28 +305,18 @@ export function onBrief(
     };
   };
   const read = (revision: number) => {
-    if (revision !== brief.revision)
-      throw new Error("The brief has changed since you read it");
+    if (revision !== brief.revision) throw new Error("The brief has changed since you read it");
   };
   const { repositories = [] }: WithRepositories = factory;
-  const names = (id: string) =>
-    repositories.find((r) => r.id === id)?.name ??
-    (id === HOME ? "orders" : id);
+  const names = (id: string) => repositories.find((r) => r.id === id)?.name ?? (id === HOME ? "orders" : id);
 
-  const approve = (
-    landing: Brief["landing"],
-    answers: Record<string, string>,
-  ): Briefed => {
-    if (!canApprove(brief, { answers }))
-      throw new Error("Something the brief depends on is open");
+  const approve = (landing: Brief["landing"], answers: Record<string, string>): Briefed => {
+    if (!canApprove(brief, { answers })) throw new Error("Something the brief depends on is open");
     const settled: Brief = {
       ...brief,
       state: "approved",
       landing,
-      questions: brief.questions.map((q) => ({
-        ...q,
-        answer: answers[q.id] ?? null,
-      })),
+      questions: brief.questions.map((q) => ({ ...q, answer: answers[q.id] ?? null })),
       approvedMs: now(),
       revision: brief.revision + 1,
     };
@@ -495,74 +324,35 @@ export function onBrief(
     if (task === CANCEL && parts.length === 3) {
       const { cards, members } = splitOrders();
       const made = splitTasks();
-      scene.tasks = {
-        ...made,
-        ...scene.tasks,
-        [CANCEL]: { ...detail, ...made[CANCEL]!, decisions: detail.decisions },
-      };
+      scene.tasks = { ...made, ...scene.tasks, [CANCEL]: { ...detail, ...made[CANCEL]!, decisions: detail.decisions } };
       scene.tickets = { ...splitTickets(), ...scene.tickets };
       return { task, next: put(settled, {}, { ...factory, cards, members }) };
     }
     const [first] = parts;
     const where = first && first.repository !== HOME ? first.repository : null;
-    const over = {
-      repository: where,
-      hold: null,
-      line: "Starts when a Builder is free",
-    };
+    const over = { repository: where, hold: null, line: "Starts when a Builder is free" };
     return { task, next: put(settled, over) };
   };
 
   const planned = (not: RepositoryId | null): Briefed => {
     if (brief.state === "approved" && not === null) {
       const cards = factory.cards.filter((c) => (c as InParts).partOf !== task);
-      const over = {
-        state: "planned" as const,
-        line: "",
-        repository: null,
-        parts: null,
-      };
-      const opened: Brief = {
-        ...brief,
-        state: "waits",
-        approvedMs: null,
-        revision: brief.revision + 1,
-      };
+      const over = { state: "planned" as const, line: "", repository: null, parts: null };
+      const opened: Brief = { ...brief, state: "waits", approvedMs: null, revision: brief.revision + 1 };
       return { task, next: put(opened, over, { ...factory, cards }) };
     }
     const revision = brief.revision + 1;
-    const idle = {
-      state: "planned" as const,
-      people: [],
-      line: "",
-      repository: null,
-    };
+    const idle = { state: "planned" as const, people: [], line: "", repository: null };
     const again = () => {
       const rows = [
-        ...brief.rows.map((r) =>
-          r.repository === not
-            ? { ...r, verdict: "notAffected" as const, byYou: true }
-            : r,
-        ),
+        ...brief.rows.map((r) => (r.repository === not ? { ...r, verdict: "notAffected" as const, byYou: true } : r)),
         row(HOME, "changes", "The amount is written there", [
-          found(
-            "src/Orders.Api/PaymentsClient.cs",
-            31,
-            "Sends the amount without a currency",
-          ),
+          found("src/Orders.Api/PaymentsClient.cs", 31, "Sends the amount without a currency"),
         ]),
       ];
-      scene.factory = put(
-        { ...brief, state: "waits", rows, atMs: now(), revision: revision + 1 },
-        {},
-        scene.factory!,
-      );
+      scene.factory = put({ ...brief, state: "waits", rows, atMs: now(), revision: revision + 1 }, {}, scene.factory!);
     };
-    return {
-      task,
-      next: put({ ...brief, state: "reading", revision }, idle),
-      after: again,
-    };
+    return { task, next: put({ ...brief, state: "reading", revision }, idle), after: again };
   };
 
   if (answered)
@@ -573,10 +363,7 @@ export function onBrief(
     case "changeBrief": {
       read(action.revision);
       const rows = changed(brief.rows, action.repository, action.change, names);
-      return {
-        task,
-        next: put({ ...brief, rows, revision: brief.revision + 1 }),
-      };
+      return { task, next: put({ ...brief, rows, revision: brief.revision + 1 }) };
     }
     case "approveBrief":
       read(action.revision);

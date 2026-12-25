@@ -14,10 +14,6 @@ export type {
   Verdict,
 } from "@/platform/ipc";
 
-export type BriefAction = Extract<
-  FactoryAction,
-  { type: "changeBrief" | "approveBrief" | "planAgain" }
->;
+export type BriefAction = Extract<FactoryAction, { type: "changeBrief" | "approveBrief" | "planAgain" }>;
 export type WithBrief = { brief?: Brief | null };
-export const briefOf = (detail: TaskDetail & WithBrief): Brief | null =>
-  detail.brief ?? null;
+export const briefOf = (detail: TaskDetail & WithBrief): Brief | null => detail.brief ?? null;

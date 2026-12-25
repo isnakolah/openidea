@@ -51,10 +51,7 @@ function useSummary(rows: readonly FollowRow[], paused: boolean): string {
   if (paused) return tx("Paused");
   const works = rows.filter((r) => r.group === "works").length;
   const needs = rows.filter((r) => r.group === "needs").length;
-  return [
-    works > 0 && tx`${works} working`,
-    needs > 0 && (needs === 1 ? tx("1 needs you") : tx`${needs} need you`),
-  ]
+  return [works > 0 && tx`${works} working`, needs > 0 && (needs === 1 ? tx("1 needs you") : tx`${needs} need you`)]
     .filter(Boolean)
     .join(", ");
 }

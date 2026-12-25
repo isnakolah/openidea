@@ -122,8 +122,7 @@ const emailCard = (over: Partial<TaskCard> = {}) => ({
   repository: "notify",
 });
 
-const idleRefund = () =>
-  refundCard({ state: "planned", line: "", people: [], order: 0, sinceMs: at("14:57") });
+const idleRefund = () => refundCard({ state: "planned", line: "", people: [], order: 0, sinceMs: at("14:57") });
 
 const DARK: Partial<Scene> = { dark: true };
 const LIGHT: Partial<Scene> = { light: true };
@@ -159,8 +158,7 @@ export const briefScenes: Scenes = {
   BriefUnreadDark: () => scene(refundCard(), refunding(), DARK),
   BriefNarrow: () => clear({ ...DARK, width: 900 }, many()),
   BriefReading: () => scene(cancelCard(), cancelling({ state: "reading", rows: [], questions: [], steps: [] }), DARK),
-  BriefFailed: () =>
-    scene({ ...idleRefund(), repository: null }, refunding(failed), DARK),
+  BriefFailed: () => scene({ ...idleRefund(), repository: null }, refunding(failed), DARK),
   BriefApproved: () =>
     scene(
       emailCard({ line: "Starts when a Builder is free" }),

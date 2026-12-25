@@ -1,31 +1,9 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-  type MockInstance,
-} from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { registerActions } from "@/platform/actions";
 import type { TaskDetail, TicketWorkHistory } from "@/platform/ipc";
-import {
-  deposits,
-  lateOrders,
-  lateOrdersFailed,
-  orders,
-} from "../sample/activity";
+import { deposits, lateOrders, lateOrdersFailed, orders } from "../sample/activity";
 import { orderPatches } from "../sample/changes";
 import { sampleClient } from "../sample/client";
 import { at, member } from "../sample/people";
@@ -80,13 +58,7 @@ vi.mock("@/workbench/contributions", async (load) => ({
 }));
 
 const DAY = 86_400_000;
-const line = (
-  id: string,
-  atMs: number,
-  kind: HistoryLine["kind"],
-  who: string,
-  text: string,
-): HistoryLine => ({
+const line = (id: string, atMs: number, kind: HistoryLine["kind"], who: string, text: string): HistoryLine => ({
   id,
   atMs,
   kind,
@@ -97,20 +69,8 @@ const line = (
 /** Newest first. */
 const LINES = [
   line("review", at("14:52"), "status", "Lead", "Status Testing → In review"),
-  line(
-    "opened",
-    at("14:52"),
-    "pullRequest",
-    "Lead",
-    "Pull request 8768 Opened",
-  ),
-  line(
-    "assigned",
-    at("08:50") - DAY,
-    "jira",
-    "Ida Holm",
-    "Assigned to **you**",
-  ),
+  line("opened", at("14:52"), "pullRequest", "Lead", "Pull request 8768 Opened"),
+  line("assigned", at("08:50") - DAY, "jira", "Ida Holm", "Assigned to **you**"),
   line("created", at("09:14") - 13 * DAY, "jira", "Ida Holm", "Ticket created"),
 ];
 
@@ -155,10 +115,7 @@ async function open(detail: TaskDetail) {
   const task = detail.card.id;
   const factory = orders([detail]);
   setScene({ factory, tasks: { [task]: detail }, texts: orderPatches });
-  useFactory.setState(
-    { ...fresh, factory, openTask: task, details: new Map([[task, detail]]) },
-    true,
-  );
+  useFactory.setState({ ...fresh, factory, openTask: task, details: new Map([[task, detail]]) }, true);
   const page = render(<Page task={task} />);
   // The comments are read again when the task opens.
   await settle(() => {});
@@ -171,16 +128,11 @@ const arrive = (task: number, id: string, text: string) =>
     useFactory.setState((s) => {
       const detail = s.details.get(task)!;
       const said = say(id, "Builder-1", "15:06", text);
-      return {
-        details: new Map([
-          [task, { ...detail, messages: [...detail.messages, said] }],
-        ]),
-      };
+      return { details: new Map([[task, { ...detail, messages: [...detail.messages, said] }]]) };
     }),
   );
 
-const button = (name: string | RegExp, part: HTMLElement = document.body) =>
-  within(part).getByRole("button", { name });
+const button = (name: string | RegExp, part: HTMLElement = document.body) => within(part).getByRole("button", { name });
 const click = (el: HTMLElement) => settle(() => fireEvent.click(el));
 const tab = (name: RegExp) => screen.getByRole("tab", { name });
 const rows = () => [...document.querySelectorAll<HTMLElement>("[data-row]")];
@@ -197,12 +149,7 @@ beforeAll(async () => {
 describe("the tabs", () => {
   it("say how much there is of each, and show it", async () => {
     await open(lateOrders());
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "All",
-      "Comments3",
-      "Team10",
-      "History6",
-    ]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["All", "Comments3", "Team10", "History6"]);
     expect(tab(/^All/)).toHaveAttribute("aria-selected", "true");
     await click(tab(/^Comments/));
     expect(ids()).toEqual(["jira:90210", "pr:8768:12:1", "a1"]);
@@ -212,24 +159,14 @@ describe("the tabs", () => {
   it("leave out one that has nothing", async () => {
     const detail = lateOrders([]);
     world.lines = [];
-    await open({
-      ...detail,
-      messages: detail.messages.filter((m) => m.id === "a2"),
-      changes: [],
-    });
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "All",
-      "Team2",
-    ]);
+    await open({ ...detail, messages: detail.messages.filter((m) => m.id === "a2"), changes: [] });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["All", "Team2"]);
   });
 
   it("fall back to All when the chosen one runs empty", async () => {
     showTab(52, "comments");
     const detail = lateOrders([]);
-    await open({
-      ...detail,
-      messages: detail.messages.filter((m) => m.author !== "You"),
-    });
+    await open({ ...detail, messages: detail.messages.filter((m) => m.author !== "You") });
     expect(tab(/^All/)).toHaveAttribute("aria-selected", "true");
   });
 
@@ -242,9 +179,7 @@ describe("the tabs", () => {
     expect(tab(/^Comments/)).toHaveAttribute("aria-selected", "true");
     await user.keyboard("{ArrowLeft}{ArrowLeft}");
     expect(tab(/^History/)).toHaveFocus();
-    expect(screen.getAllByRole("tab").filter((t) => t.tabIndex === 0)).toEqual([
-      tab(/^History/),
-    ]);
+    expect(screen.getAllByRole("tab").filter((t) => t.tabIndex === 0)).toEqual([tab(/^History/)]);
   });
 });
 
@@ -254,14 +189,10 @@ describe("the filter and the order", () => {
   it("narrows by who and by the kind of event, and says what is shown", async () => {
     await open(lateOrders());
     await click(tab(/^History/));
-    expect(filter()).toHaveAttribute(
-      "data-tooltip",
-      "Filter by who did it or by kind of event",
-    );
+    expect(filter()).toHaveAttribute("data-tooltip", "Filter by who did it or by kind of event");
     await click(filter());
     const menu = screen.getByRole("menu", { name: "Filter the activity" });
-    for (const text of ["By whom", "Kind of event"])
-      expect(within(menu).getByText(text)).toBeInTheDocument();
+    for (const text of ["By whom", "Kind of event"]) expect(within(menu).getByText(text)).toBeInTheDocument();
     await click(within(menu).getByRole("menuitemcheckbox", { name: /^Jira/ }));
     expect(ids()).toEqual(["assigned", "created"]);
     expect(filter()).toHaveAttribute("data-tooltip", "Showing 2 of 6: Jira");
@@ -281,18 +212,11 @@ describe("the filter and the order", () => {
   });
 
   it("offers each of several people by name, and finds what they did together", async () => {
-    world.lines = [
-      {
-        ...line("both", at("14:00"), "code", "Ida Holm, You", "**4 commits**"),
-        by: ["Ida Holm", "You"],
-      },
-    ];
+    world.lines = [{ ...line("both", at("14:00"), "code", "Ida Holm, You", "**4 commits**"), by: ["Ida Holm", "You"] }];
     await open(lateOrders([]));
     await click(tab(/^History/));
     await click(filter());
-    const names = screen
-      .getAllByRole("menuitemcheckbox")
-      .map((i) => i.textContent);
+    const names = screen.getAllByRole("menuitemcheckbox").map((i) => i.textContent);
     expect(names.some((n) => n!.includes("Ida Holm, You"))).toBe(false);
     await click(screen.getByRole("menuitemcheckbox", { name: /^Ida Holm/ }));
     expect(ids()).toEqual(["both"]);
@@ -300,32 +224,18 @@ describe("the filter and the order", () => {
 
   it("names the order it is in also where only its arrow has room", async () => {
     await open(lateOrders());
-    expect(button("Newest First")).toHaveAttribute(
-      "aria-label",
-      "Newest First",
-    );
+    expect(button("Newest First")).toHaveAttribute("aria-label", "Newest First");
     await click(button("Newest First"));
-    expect(button("Oldest First")).toHaveAttribute(
-      "aria-label",
-      "Oldest First",
-    );
+    expect(button("Oldest First")).toHaveAttribute("aria-label", "Oldest First");
   });
 
   it("names each of several people once in what it counts", async () => {
     world.lines = Array.from({ length: 7 }, (_, n) => ({
-      ...line(
-        `c${n}`,
-        at(`14:0${n}`) - DAY,
-        "code",
-        n ? "Ida Holm" : "Ida Holm, You",
-        "**2 commits**",
-      ),
+      ...line(`c${n}`, at(`14:0${n}`) - DAY, "code", n ? "Ida Holm" : "Ida Holm, You", "**2 commits**"),
       ...(n === 0 && { by: ["Ida Holm", "You"] }),
     }));
     await open(lateOrders());
-    const counted = screen
-      .getByRole("button", { name: "7 changes" })
-      .closest("li")!;
+    const counted = screen.getByRole("button", { name: "7 changes" }).closest("li")!;
     expect(counted.textContent!.match(/Ida Holm/g)).toHaveLength(1);
   });
 
@@ -340,8 +250,7 @@ describe("the filter and the order", () => {
 
   it("separates the days, but does not say Today over the first row", async () => {
     await open(lateOrders());
-    const days = () =>
-      screen.getAllByRole("separator").map((s) => s.getAttribute("aria-label"));
+    const days = () => screen.getAllByRole("separator").map((s) => s.getAttribute("aria-label"));
     expect(days()).toEqual(["Yesterday", "9 December"]);
     await click(button("Newest First"));
     expect(days()).toEqual(["9 December", "Yesterday", "Today"]);
@@ -355,22 +264,14 @@ describe("a question", () => {
     act(() => showQuestion(50, "deposit"));
     const asked = row("deposit");
     expect(asked).toHaveTextContent("@You allow a change to a payment rule?");
-    expect(
-      within(asked).getByRole("img", { name: "Waits for you" }),
-    ).toBeInTheDocument();
+    expect(within(asked).getByRole("img", { name: "Waits for you" })).toBeInTheDocument();
     expect(button("Allow for #50 Only", asked)).toHaveFocus();
     await settle(() => user.keyboard("{Enter}"));
     expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "decide",
-        decision: "deposit",
-        option: "allow",
-      }),
+      expect.objectContaining({ type: "decide", decision: "deposit", option: "allow" }),
     );
     expect(row("deposit")).toHaveTextContent("You answered Allow for #50 Only");
-    expect(
-      within(row("deposit")).queryByRole("button", { name: "Decline" }),
-    ).toBeNull();
+    expect(within(row("deposit")).queryByRole("button", { name: "Decline" })).toBeNull();
     expect(within(row("deposit")).getByRole("article")).toHaveFocus();
     // The question says the answer; it is no message as well.
     expect(ids()).not.toContain("answer-deposit");
@@ -389,25 +290,13 @@ describe("a question", () => {
   it("has two answers in its row and the rest behind More", async () => {
     const detail = lateOrders();
     const [asked] = detail.decisions;
-    const third = {
-      id: "later",
-      label: "Decide Later",
-      detail: null,
-      recommended: false,
-    };
-    await open({
-      ...detail,
-      decisions: [{ ...asked!, options: [...asked!.options, third] }],
-    });
+    const third = { id: "later", label: "Decide Later", detail: null, recommended: false };
+    await open({ ...detail, decisions: [{ ...asked!, options: [...asked!.options, third] }] });
     const buttons = within(row("opens-at")).getAllByRole("button");
     expect(buttons).toHaveLength(3);
     await click(button("More", row("opens-at")));
     const whole = await screen.findByRole("dialog");
-    expect(
-      within(whole).getAllByRole("button", {
-        name: /Add It|Keep As Is|Decide Later/,
-      }),
-    ).toHaveLength(3);
+    expect(within(whole).getAllByRole("button", { name: /Add It|Keep As Is|Decide Later/ })).toHaveLength(3);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await waitFor(() => expect(button("More", row("opens-at"))).toHaveFocus());
   });
@@ -419,22 +308,15 @@ describe("where the person reads", () => {
   /** `above`: what stands over the list on the page. */
   function layout(above: number) {
     const page = screen.getByTestId("page");
-    const box = (top: number, height: number) =>
-      new DOMRect(0, top, 400, height);
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
-      function (this: Element) {
-        if (this === page) return box(0, 600);
-        const start = above - page.scrollTop;
-        if (this.tagName === "SECTION")
-          return box(start - HEAD, HEAD + rows().length * HIGH);
-        if (this.tagName === "HEADER")
-          return box(Math.max(start - HEAD, 0), HEAD);
-        const at = rows().indexOf(this as HTMLElement);
-        return at < 0
-          ? box(start, rows().length * HIGH)
-          : box(start + at * HIGH, HIGH);
-      },
-    );
+    const box = (top: number, height: number) => new DOMRect(0, top, 400, height);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this === page) return box(0, 600);
+      const start = above - page.scrollTop;
+      if (this.tagName === "SECTION") return box(start - HEAD, HEAD + rows().length * HIGH);
+      if (this.tagName === "HEADER") return box(Math.max(start - HEAD, 0), HEAD);
+      const at = rows().indexOf(this as HTMLElement);
+      return at < 0 ? box(start, rows().length * HIGH) : box(start + at * HIGH, HIGH);
+    });
     return page;
   }
 
@@ -451,9 +333,7 @@ describe("where the person reads", () => {
     await open(lateOrders());
     const page = layout(400);
     page.scrollTop = 200;
-    const top = () =>
-      document.querySelector("[data-activity] header")!.getBoundingClientRect()
-        .top;
+    const top = () => document.querySelector("[data-activity] header")!.getBoundingClientRect().top;
     const was = top();
     vi.spyOn(page, "clientHeight", "get").mockReturnValue(600);
     const press = async (name: RegExp) => {
@@ -469,8 +349,7 @@ describe("where the person reads", () => {
     await press(/^All/);
   });
 
-  const read = () =>
-    rows().find((el) => el.getBoundingClientRect().bottom > HEAD)!;
+  const read = () => rows().find((el) => el.getBoundingClientRect().bottom > HEAD)!;
   const place = () => [read().dataset.key, read().getBoundingClientRect().top];
 
   it("comes back to where the person was after a list without what they read", async () => {
@@ -526,28 +405,14 @@ describe("where the person reads", () => {
   it("marks a comment that came since the last look", async () => {
     markSeen("orders", 52, at("15:01"));
     await open(lateOrders());
-    expect(
-      within(row("jira:90210")).getByRole("img", {
-        name: "New since you last looked",
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(row("pr:8768:12:1")).queryByRole("img", {
-        name: "New since you last looked",
-      }),
-    ).toBeNull();
+    expect(within(row("jira:90210")).getByRole("img", { name: "New since you last looked" })).toBeInTheDocument();
+    expect(within(row("pr:8768:12:1")).queryByRole("img", { name: "New since you last looked" })).toBeNull();
   });
 });
 
 describe("a long activity", () => {
   const old = Array.from({ length: 12 }, (_, i) =>
-    line(
-      `old-${i}`,
-      at("09:00") - (20 + i) * DAY,
-      "jira",
-      "Noor Bakr",
-      "Sprint changed",
-    ),
+    line(`old-${i}`, at("09:00") - (20 + i) * DAY, "jira", "Noor Bakr", "Sprint changed"),
   );
   beforeEach(() => {
     world.lines = [...LINES, ...old];
@@ -558,21 +423,13 @@ describe("a long activity", () => {
     const more = button(/^Show \d+ earlier$/);
     expect(ids()).toHaveLength(20);
     const list = row("opens-at").parentElement!;
-    expect(
-      list.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(list.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await click(more);
     expect(ids().at(-1)).toBe("old-11");
-    expect(button(/^Hide \d+ earlier$/)).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    expect(button(/^Hide \d+ earlier$/)).toHaveAttribute("aria-expanded", "true");
     await click(button("Newest First"));
     expect(list.isConnected).toBe(true);
-    expect(
-      list.compareDocumentPosition(button(/^Hide \d+ earlier$/)) &
-        Node.DOCUMENT_POSITION_PRECEDING,
-    ).toBeTruthy();
+    expect(list.compareDocumentPosition(button(/^Hide \d+ earlier$/)) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it("takes nothing away that is shown when more arrives", async () => {
@@ -585,9 +442,7 @@ describe("a long activity", () => {
   it("brings what somebody asked for, also when it is folded", async () => {
     await open(lateOrders());
     await click(tab(/^Team/));
-    await act(async () =>
-      usePlace.setState({ show: { message: "old-11", turn: 1 } }),
-    );
+    await act(async () => usePlace.setState({ show: { message: "old-11", turn: 1 } }));
     expect(tab(/^All/)).toHaveAttribute("aria-selected", "true");
     expect(row("old-11")).toBeInTheDocument();
     expect(button(/^Hide \d+ earlier$/)).toBeInTheDocument();
@@ -596,13 +451,7 @@ describe("a long activity", () => {
 
 describe("between what people wrote", () => {
   const many = Array.from({ length: 7 }, (_, i) =>
-    line(
-      `many-${i}`,
-      at("09:00") - DAY - i * 60_000,
-      "jira",
-      i ? "Noor Bakr" : "Ida Holm",
-      `Label ${i} set`,
-    ),
+    line(`many-${i}`, at("09:00") - DAY - i * 60_000, "jira", i ? "Noor Bakr" : "Ida Holm", `Label ${i} set`),
   );
 
   it("many changes of one day are counted, and open where they are", async () => {
@@ -610,9 +459,7 @@ describe("between what people wrote", () => {
     await open(lateOrders());
     const counted = button("7 changes");
     expect(counted).toHaveAttribute("aria-expanded", "false");
-    expect(counted.closest("li")).toHaveTextContent(
-      "7 changesIda Holm, Noor Bakr09:00",
-    );
+    expect(counted.closest("li")).toHaveTextContent("7 changesIda Holm, Noor Bakr09:00");
     expect(ids()).not.toContain("many-3");
     await click(counted);
     expect(button("7 changes")).toHaveAttribute("aria-expanded", "true");
@@ -625,9 +472,7 @@ describe("between what people wrote", () => {
   it("a counted change that somebody asks for is shown", async () => {
     world.lines = [...LINES.slice(0, 2), ...many];
     await open(lateOrders());
-    await act(async () =>
-      usePlace.setState({ show: { message: "many-3", turn: 1 } }),
-    );
+    await act(async () => usePlace.setState({ show: { message: "many-3", turn: 1 } }));
     expect(row("many-3")).toBeInTheDocument();
     await click(button("7 changes"));
     expect(ids()).not.toContain("many-3");
@@ -641,9 +486,7 @@ describe("between what people wrote", () => {
     expect(note).toHaveTextContent("Can reason be empty?");
     expect(note).toHaveTextContent("Yes, it is empty");
     await click(button(/Reply on the Pull Request/, note));
-    const box = within(note).getByRole("textbox", {
-      name: "Reply in the thread",
-    });
+    const box = within(note).getByRole("textbox", { name: "Reply in the thread" });
     expect(box).toHaveFocus();
     vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(60);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(20);
@@ -654,23 +497,11 @@ describe("between what people wrote", () => {
 });
 
 describe("what was said about the overview", () => {
-  const about = {
-    label: "",
-    task: 52,
-    ticket: null,
-    file: null,
-    quote: null,
-    place: "overview",
-    of: null,
-  } as const;
+  const about = { label: "", task: 52, ticket: null, file: null, quote: null, place: "overview", of: null } as const;
   const wish = (n: number) => [
     say(`wish-${n}`, "You", `15:0${n}`, `Wish ${n}`, {
       about,
-      deliveries: [
-        delivery("Lead", "Lead", "answered", `15:0${n}`, {
-          answer: `done-${n}`,
-        }),
-      ],
+      deliveries: [delivery("Lead", "Lead", "answered", `15:0${n}`, { answer: `done-${n}` })],
     }),
     say(`done-${n}`, "Lead", `15:0${n}`, `Done ${n}`, { replyTo: `wish-${n}` }),
   ];
@@ -680,30 +511,19 @@ describe("what was said about the overview", () => {
     const comments = tab(/^Comments/).textContent;
     const detail = lateOrders();
     cleanup();
-    await open({
-      ...detail,
-      messages: [...detail.messages, ...wish(1), ...wish(2)],
-    });
+    await open({ ...detail, messages: [...detail.messages, ...wish(1), ...wish(2)] });
     expect(ids().filter((id) => /^(wish|done)-/.test(id!))).toEqual([]);
     expect(tab(/^Comments/)).toHaveTextContent(comments!);
     cleanup();
-    await open({
-      ...detail,
-      messages: [...detail.messages, ...wish(1), ...wish(2), ...wish(3)],
-    });
-    expect(ids().filter((id) => /^(wish|done)-/.test(id!))).toEqual([
-      "done-1",
-      "wish-1",
-    ]);
+    await open({ ...detail, messages: [...detail.messages, ...wish(1), ...wish(2), ...wish(3)] });
+    expect(ids().filter((id) => /^(wish|done)-/.test(id!))).toEqual(["done-1", "wish-1"]);
   });
 });
 
 describe("what happened", () => {
   it("says who did it once", async () => {
     await open(lateOrders());
-    expect(row("opened")).toHaveTextContent(
-      /^Pull request 8768 OpenedLead14:52$/,
-    );
+    expect(row("opened")).toHaveTextContent(/^Pull request 8768 OpenedLead14:52$/);
     expect(row("created")).toHaveTextContent(/^Ticket createdIda Holm09:14$/);
   });
 
@@ -716,15 +536,10 @@ describe("what happened", () => {
     await user.tab();
     expect(undo).toHaveFocus();
     await settle(() => user.keyboard("{Enter}"));
-    expect(send).toHaveBeenLastCalledWith({
-      type: "undoChange",
-      change: "linked",
-    });
+    expect(send).toHaveBeenLastCalledWith({ type: "undoChange", change: "linked" });
     expect(row("a3")).toContainElement(document.activeElement as HTMLElement);
     expect(row("a3")).toHaveTextContent("Undone");
-    expect(
-      within(row("a3")).queryByRole("button", { name: /^(?:Undo|Redo)/ }),
-    ).toBeNull();
+    expect(within(row("a3")).queryByRole("button", { name: /^(?:Undo|Redo)/ })).toBeNull();
   });
 });
 
@@ -732,60 +547,43 @@ describe("what happened", () => {
 function followed() {
   const asked = vi.fn();
   const off = registerActions([
-    {
-      id: "factory.follow.open",
-      title: "Follow",
-      run: ({ arg }) => asked(arg) as undefined,
-    },
+    { id: "factory.follow.open", title: "Follow", run: ({ arg }) => asked(arg) as undefined },
   ]);
   return { asked, off };
 }
 
 // None of them needs a session of this window: before, the button of a Tester did nothing.
-it.each(["builder", "committer", "tester", "reviewer"] as const)(
-  "follows a %s who is at work",
-  async (role) => {
-    const { asked, off } = followed();
-    await open(lateOrdersFailed());
-    const at52 = member(role, null, {
-      task: 52,
-      state: "working",
-      activity: "Running step 4",
-      session: null,
-    });
-    act(() =>
-      useFactory.setState((s) => ({
-        factory: { ...s.factory!, members: [at52] },
-      })),
-    );
-    const called = role[0]!.toUpperCase() + role.slice(1);
-    expect(screen.getByText(`${called} is running step 4`)).toBeInTheDocument();
-    await click(button(`Follow ${called}`));
-    expect(asked).toHaveBeenCalledExactlyOnceWith({ task: 52 });
-    off();
-  },
-);
+it.each(["builder", "committer", "tester", "reviewer"] as const)("follows a %s who is at work", async (role) => {
+  const { asked, off } = followed();
+  await open(lateOrdersFailed());
+  const at52 = member(role, null, {
+    task: 52,
+    state: "working",
+    activity: "Running step 4",
+    session: null,
+  });
+  act(() =>
+    useFactory.setState((s) => ({
+      factory: { ...s.factory!, members: [at52] },
+    })),
+  );
+  const called = role[0]!.toUpperCase() + role.slice(1);
+  expect(screen.getByText(`${called} is running step 4`)).toBeInTheDocument();
+  await click(button(`Follow ${called}`));
+  expect(asked).toHaveBeenCalledExactlyOnceWith({ task: 52 });
+  off();
+});
 
 it("shows the work as it was when the task changed hands, for as long as somebody is on it", async () => {
   const { asked, off } = followed();
   world.lines = LINES;
   await open(lateOrdersFailed());
-  const then = () =>
-    screen.queryAllByRole("button", { name: /^Follow Status Testing/ });
+  const then = () => screen.queryAllByRole("button", { name: /^Follow Status Testing/ });
   await click(then()[0]!);
-  expect(asked).toHaveBeenCalledExactlyOnceWith({
-    task: 52,
-    atMs: at("14:52"),
-  });
+  expect(asked).toHaveBeenCalledExactlyOnceWith({ task: 52, atMs: at("14:52") });
   const over = (s: ReturnType<typeof useFactory.getState>) =>
-    s.factory!.cards.map((c) =>
-      c.id === 52 ? { ...c, state: "done" as const } : c,
-    );
-  act(() =>
-    useFactory.setState((s) => ({
-      factory: { ...s.factory!, cards: over(s) },
-    })),
-  );
+    s.factory!.cards.map((c) => (c.id === 52 ? { ...c, state: "done" as const } : c));
+  act(() => useFactory.setState((s) => ({ factory: { ...s.factory!, cards: over(s) } })));
   expect(then()).toHaveLength(0);
   off();
 });
@@ -793,17 +591,10 @@ it("shows the work as it was when the task changed hands, for as long as somebod
 it("keeps what it has when Jira can't be read, and tries again", async () => {
   const read = vi.spyOn(sampleClient, "readComments");
   // A sentence of the host is said in the language of the window.
-  vi.mocked(worded).mockImplementation((text) =>
-    text === "You are signed out." ? "Signed out, in words" : text,
-  );
-  read.mockResolvedValueOnce({
-    jira: "You are signed out.",
-    pullRequest: null,
-  });
+  vi.mocked(worded).mockImplementation((text) => (text === "You are signed out." ? "Signed out, in words" : text));
+  read.mockResolvedValueOnce({ jira: "You are signed out.", pullRequest: null });
   await open(lateOrders());
-  expect(
-    screen.getByText(/Jira can't be read now: Signed out, in words/),
-  ).toBeInTheDocument();
+  expect(screen.getByText(/Jira can't be read now: Signed out, in words/)).toBeInTheDocument();
   expect(row("jira:90210")).toBeInTheDocument();
   await click(button("Try Again"));
   expect(read).toHaveBeenCalledTimes(2);
@@ -812,8 +603,7 @@ it("keeps what it has when Jira can't be read, and tries again", async () => {
 });
 
 describe("when Jira's part of the history is missing", () => {
-  const MISSING =
-    "Jira can't be read right now. Its part of the history is missing.";
+  const MISSING = "Jira can't be read right now. Its part of the history is missing.";
 
   it("says so in History alone, and not as a row", async () => {
     world.jiraState = "missing";
@@ -854,13 +644,7 @@ it("leaves to the open chat what that shows, until it closes", async () => {
 });
 
 it("attaches what the next message is about, and lets it go", () => {
-  const what = {
-    place: "comment",
-    of: "jira:90210",
-    who: "Ida Holm",
-    text: "Can it?",
-    source: "jira",
-  } as const;
+  const what = { place: "comment", of: "jira:90210", who: "Ida Holm", text: "Can it?", source: "jira" } as const;
   attach("CRT-733", what);
   expect(activityOf("CRT-733")).toMatchObject({ attached: what, to: "jira" });
   attach("CRT-733", null);

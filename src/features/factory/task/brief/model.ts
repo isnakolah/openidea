@@ -109,7 +109,11 @@ export function shownAs(detail: TaskDetail): Shown | null {
  * What can be taken back of a settled brief: where the Architect placed it, until something was handed over, or the
  * person's approval, until somebody began on a sub-task. The question about first work has a "Not in" of its own.
  */
-export function undoOf(detail: TaskDetail, brief: Brief, factory: Known | null | undefined): "placed" | "approved" | null {
+export function undoOf(
+  detail: TaskDetail,
+  brief: Brief,
+  factory: Known | null | undefined,
+): "placed" | "approved" | null {
   const { card, candidates } = detail;
   if (card.state !== "planned" && card.state !== "building") return null;
   if (card.candidate !== null || candidates.length > 0 || firstWorkOf(detail, factory)) return null;

@@ -29,13 +29,16 @@ export function rowMenu(at: HTMLElement, task: number, row: BriefRow, then: Chan
     },
   });
   const known = verdict !== "noOwner";
-  menuAt(at, tx`In ${name}`, [
-    ...(known ? [...SAYS.map(say), { kind: "separator" as const }] : []),
-    ...(known
-      ? [{ label: tx`Open ${name}`, verbatim: true, run: () => void openSection("repos", repository) }]
-      : []),
-    { label: "Take It Out of the Brief", run: () => change({ type: "takeOut" }) },
-  ], true);
+  menuAt(
+    at,
+    tx`In ${name}`,
+    [
+      ...(known ? [...SAYS.map(say), { kind: "separator" as const }] : []),
+      ...(known ? [{ label: tx`Open ${name}`, verbatim: true, run: () => void openSection("repos", repository) }] : []),
+      { label: "Take It Out of the Brief", run: () => change({ type: "takeOut" }) },
+    ],
+    true,
+  );
 }
 
 /** Every repository somebody could mean, without those in `not`, and the ways to one that is not known yet. */
@@ -67,19 +70,18 @@ function repositoryRows(
   ];
 }
 
-export function ownerMenu(
-  at: HTMLElement,
-  factory: FactorySnapshot,
-  task: number,
-  row: BriefRow,
-  then: Changed,
-): void {
+export function ownerMenu(at: HTMLElement, factory: FactorySnapshot, task: number, row: BriefRow, then: Changed): void {
   const change = (to: BriefChange) => void changeBrief(task, row.repository, to).then((done) => done && then());
-  menuAt(at, tx`Whose is ${row.name}?`, [
-    ...repositoryRows(factory, new Set(), (repository) => change({ type: "owner", repository })),
-    { kind: "separator" },
-    { label: "Nobody. It Is Not Used", run: () => change({ type: "nobody" }) },
-  ], true);
+  menuAt(
+    at,
+    tx`Whose is ${row.name}?`,
+    [
+      ...repositoryRows(factory, new Set(), (repository) => change({ type: "owner", repository })),
+      { kind: "separator" },
+      { label: "Nobody. It Is Not Used", run: () => change({ type: "nobody" }) },
+    ],
+    true,
+  );
 }
 
 export function addMenu(

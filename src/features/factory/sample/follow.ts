@@ -17,12 +17,8 @@ import type {
 import { now } from "../shared/format";
 import { at } from "./people";
 
-type Light = Omit<
-  WorkStep,
-  "id" | "task" | "startedMs" | "endedMs" | "end" | "member" | "role"
->;
-interface Told
-  extends Partial<Omit<Light, "kind" | "verb">>, Pick<Light, "kind" | "verb"> {
+type Light = Omit<WorkStep, "id" | "task" | "startedMs" | "endedMs" | "end" | "member" | "role">;
+interface Told extends Partial<Omit<Light, "kind" | "verb">>, Pick<Light, "kind" | "verb"> {
   by: string;
   time: string;
   /** How long it took, in seconds. */
@@ -58,12 +54,7 @@ const file = (path: string, over: Partial<StepFile> = {}): StepFile => ({
   removed: null,
   ...over,
 });
-const row = (
-  state: StepRowState,
-  name: string,
-  ms: number | null = null,
-  message: string | null = null,
-): StepRow => ({
+const row = (state: StepRowState, name: string, ms: number | null = null, message: string | null = null): StepRow => ({
   state,
   name,
   message,
@@ -72,23 +63,14 @@ const row = (
 
 /** One hunk that begins at line `from`; each line has its mark in front. */
 function patch(path: string, from: number, lines: readonly string[]): string {
-  const count = (gone: string) =>
-    lines.filter((l) => !l.startsWith(gone)).length;
-  return [
-    `--- a/${path}`,
-    `+++ b/${path}`,
-    `@@ -${from},${count("+")} +${from},${count("-")} @@`,
-    ...lines,
-    "",
-  ].join("\n");
+  const count = (gone: string) => lines.filter((l) => !l.startsWith(gone)).length;
+  return [`--- a/${path}`, `+++ b/${path}`, `@@ -${from},${count("+")} +${from},${count("-")} @@`, ...lines, ""].join(
+    "\n",
+  );
 }
 
 /** An edit: what it changed is counted from its lines. */
-function edit(
-  path: string,
-  from: number,
-  lines: readonly string[],
-): Omit<Told, "by" | "time"> {
+function edit(path: string, from: number, lines: readonly string[]): Omit<Told, "by" | "time"> {
   const added = lines.filter((l) => l.startsWith("+")).length;
   const removed = lines.filter((l) => l.startsWith("-")).length;
   const first = lines.findIndex((l) => l.startsWith("+") || l.startsWith("-"));
@@ -99,10 +81,7 @@ function edit(
     path,
     added,
     removed,
-    lines: {
-      from: from - 1 + first,
-      to: from - 1 + first + Math.max(added, 1) - 1,
-    },
+    lines: { from: from - 1 + first, to: from - 1 + first + Math.max(added, 1) - 1 },
     shows: { diff: patch(path, from, lines) },
   };
 }
@@ -215,18 +194,8 @@ const LATE: readonly Told[] = [
     next: "refuse the order in OrderService.cs",
     shows: {
       rows: [
-        row(
-          "failed",
-          "Refuses_an_order_after_closing",
-          14,
-          'Expected "Shop is closed", got nothing',
-        ),
-        row(
-          "failed",
-          "Refuses_an_order_at_closing_time",
-          2,
-          'Expected "Shop is closed", got nothing',
-        ),
+        row("failed", "Refuses_an_order_after_closing", 14, 'Expected "Shop is closed", got nothing'),
+        row("failed", "Refuses_an_order_at_closing_time", 2, 'Expected "Shop is closed", got nothing'),
         row("passed", "61 other tests", 7_600),
       ],
     },
@@ -252,15 +221,9 @@ const LATE: readonly Told[] = [
     exit: 0,
     running: {
       exit: null,
-      shows: {
-        output:
-          "Shop.Domain       up to date\nShop.Orders       1.8 s\nOrders API        compiling 41 files",
-      },
+      shows: { output: "Shop.Domain       up to date\nShop.Orders       1.8 s\nOrders API        compiling 41 files" },
     },
-    shows: {
-      output:
-        "Shop.Domain       up to date\nShop.Orders       1.8 s\nOrders API        6.9 s",
-    },
+    shows: { output: "Shop.Domain       up to date\nShop.Orders       1.8 s\nOrders API        6.9 s" },
   },
   {
     by: "Builder-5",
@@ -308,10 +271,7 @@ const LATE: readonly Told[] = [
       commits: [
         {
           subject: "Refuse orders once the shop has closed",
-          files: [
-            file(SERVICE, { added: 4, removed: 1 }),
-            file(SHOULD, { added: 15, removed: 0 }),
-          ],
+          files: [file(SERVICE, { added: 4, removed: 1 }), file(SHOULD, { added: 15, removed: 0 })],
         },
         {
           subject: "Try closing time in the order flow",
@@ -319,17 +279,9 @@ const LATE: readonly Told[] = [
         },
       ],
       left: [
-        {
-          path: "src/Orders/OrderMapper.cs",
-          reason: "onlySpaces",
-          why: "Only reformatted",
-        },
+        { path: "src/Orders/OrderMapper.cs", reason: "onlySpaces", why: "Only reformatted" },
         { path: ".env.test", reason: "secret", why: "Holds a key" },
-        {
-          path: "web/dist/app.js",
-          reason: "generated",
-          why: "Build output, 1.4 MB",
-        },
+        { path: "web/dist/app.js", reason: "generated", why: "Build output, 1.4 MB" },
       ],
     },
   },
@@ -453,10 +405,7 @@ const LATE: readonly Told[] = [
   },
 ];
 
-const STORY: ReadonlyMap<StoryOf, readonly Told[]> = new Map<
-  StoryOf,
-  readonly Told[]
->([
+const STORY: ReadonlyMap<StoryOf, readonly Told[]> = new Map<StoryOf, readonly Told[]>([
   [52, LATE],
   [
     49,
@@ -488,18 +437,8 @@ const STORY: ReadonlyMap<StoryOf, readonly Told[]> = new Map<
         next: "fix both, then build again",
         shows: {
           rows: [
-            row(
-              "failed",
-              "WaitingList.cs:31",
-              null,
-              "‘Queue’ has no member ‘First’",
-            ),
-            row(
-              "failed",
-              "WaitingListController.cs:18",
-              null,
-              "Cannot convert ‘Guest’ to ‘GuestId’",
-            ),
+            row("failed", "WaitingList.cs:31", null, "‘Queue’ has no member ‘First’"),
+            row("failed", "WaitingListController.cs:18", null, "Cannot convert ‘Guest’ to ‘GuestId’"),
           ],
         },
       },
@@ -525,12 +464,7 @@ const STORY: ReadonlyMap<StoryOf, readonly Told[]> = new Map<
         time: "14:58",
         say: "The menu wraps instead of cutting off.",
         next: "run the tests",
-        ...edit("web/Menu/menu.css", 12, [
-          " .menu {",
-          "-  white-space: nowrap;",
-          "+  flex-wrap: wrap;",
-          " }",
-        ]),
+        ...edit("web/Menu/menu.css", 12, [" .menu {", "-  white-space: nowrap;", "+  flex-wrap: wrap;", " }"]),
       },
       {
         by: "Builder-4",
@@ -582,9 +516,7 @@ const STORY: ReadonlyMap<StoryOf, readonly Told[]> = new Map<
         object: "Shop Web",
         say: "The Pay button keeps its place at 200%.",
         next: "hand over to the Committer",
-        shows: {
-          output: "styles            0.4 s\npages             112 of 196",
-        },
+        shows: { output: "styles            0.4 s\npages             112 of 196" },
       },
     ],
   ],
@@ -685,30 +617,15 @@ const LATE_TOLD = 5;
 /** How far it was told when the scene began. */
 let lateFrom = LATE_TOLD;
 
-function stepsOf(
-  of: StoryOf,
-  length: number,
-): { step: WorkStep; body: StepBody }[] {
+function stepsOf(of: StoryOf, length: number): { step: WorkStep; body: StepBody }[] {
   const story = (STORY.get(of) ?? []).slice(0, length);
   // CRT-733's present step is a minute old when the scene begins, however far its story is told.
   const begun = LATE[Math.max(lateFrom, 1) - 1] ?? LATE.at(-1)!;
-  const moved =
-    of === 52 ? now() - MINUTE - at(begun.time) : now() - at(TOLD_AT);
+  const moved = of === 52 ? now() - MINUTE - at(begun.time) : now() - at(TOLD_AT);
   return story.map((told, i) => {
-    const {
-      by,
-      time,
-      took = 20,
-      failed = false,
-      shows,
-      running,
-      over,
-      screen: _,
-      ...light
-    } = told;
+    const { by, time, took = 20, failed = false, shows, running, over, screen: _, ...light } = told;
     const isNow = i === story.length - 1 && !over;
-    const present: NonNullable<Told["running"]> =
-      (isNow ? running : undefined) ?? {};
+    const present: NonNullable<Told["running"]> = (isNow ? running : undefined) ?? {};
     const { shows: showsNow, ...lightNow } = present;
     // One that was told since then would lie ahead.
     const startedMs = Math.min(at(time) + moved, now());
@@ -761,20 +678,17 @@ interface Follower {
 const lengths = new Map<StoryOf, number>();
 const followers = new Map<RequestId, Follower>();
 
-const lengthOf = (of: StoryOf) =>
-  lengths.get(of) ?? (of === 52 ? LATE_TOLD : Infinity);
+const lengthOf = (of: StoryOf) => lengths.get(of) ?? (of === 52 ? LATE_TOLD : Infinity);
 const listOf = (of: StoryOf) => stepsOf(of, lengthOf(of));
 const storyOf = (task: number | null): StoryOf => task ?? "lead";
 
 /** The newest step of each story, as `Everyone` gets them. */
-export const newestSteps = (): WorkStep[] =>
-  [...STORY.keys()].flatMap((of) => listOf(of).at(-1)?.step ?? []);
+export const newestSteps = (): WorkStep[] => [...STORY.keys()].flatMap((of) => listOf(of).at(-1)?.step ?? []);
 
 /** Sets how many steps are told, by task; `0` for none. The others are told to their end. */
 export function tellSteps(told: Partial<Record<StoryOf, number>>): void {
   lengths.clear();
-  for (const [of, length] of Object.entries(told))
-    lengths.set(of === "lead" ? of : Number(of), length ?? 0);
+  for (const [of, length] of Object.entries(told)) lengths.set(of === "lead" ? of : Number(of), length ?? 0);
   lateFrom = told[52] ?? LATE_TOLD;
 }
 
@@ -799,11 +713,7 @@ function first(target: FollowTarget): FollowEvent {
   const all = listOf(target.type === "task" ? target.task : "lead");
   return {
     type: "steps",
-    page: {
-      steps: all.slice(-PAGE).map((s) => s.step),
-      total: all.length,
-      more: all.length > PAGE,
-    },
+    page: { steps: all.slice(-PAGE).map((s) => s.step), total: all.length, more: all.length > PAGE },
     body: all.at(-1)?.body ?? null,
   };
 }
@@ -823,12 +733,7 @@ const SCREENS: Record<NonNullable<Told["screen"]>, string> = {
     text(16, 196, 13, "#1b1d20", "Paid"),
     text(430, 196, 13, "#1b1d20", "&#8364; 20.50"),
   ].join(""),
-  menu: [
-    "Bruschetta",
-    "Tagliatelle al rag&#249;",
-    "Insalata mista",
-    "Tiramis&#249;",
-  ]
+  menu: ["Bruschetta", "Tagliatelle al rag&#249;", "Insalata mista", "Tiramis&#249;"]
     .map((dish, i) => {
       const x = 16 + (i % 2) * 250;
       const y = 56 + Math.floor(i / 2) * 82;

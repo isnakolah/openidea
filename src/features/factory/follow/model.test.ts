@@ -2,7 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { FactorySnapshot, Member, ModelTrouble, WaitingStart } from "@/platform/ipc";
 import { busy, member } from "../sample/people";
 import { card, decision, tableForTwo } from "../sample/table";
-import { aheadOf, hasSecret, isBehind, isNotKept, isWithheld, newSteps, standingOf, stepInView, wasAway, type Standing } from "./model";
+import {
+  aheadOf,
+  hasSecret,
+  isBehind,
+  isNotKept,
+  isWithheld,
+  newSteps,
+  standingOf,
+  stepInView,
+  wasAway,
+  type Standing,
+} from "./model";
 import { running, step } from "./testing";
 
 const task = card(52, { state: "building", people: ["Builder-5"] });
@@ -27,7 +38,11 @@ const hold = { reason: "capacity", text: "No room", sinceMs: 0 } as const;
 describe("how the work stands", () => {
   const TABLE: [string, Partial<FactorySnapshot>, Standing["is"]][] = [
     ["somebody works", {}, "live"],
-    ["the factory is paused", { paused: true, decisions: [question], members: [builder({ state: "paused" })] }, "paused"],
+    [
+      "the factory is paused",
+      { paused: true, decisions: [question], members: [builder({ state: "paused" })] },
+      "paused",
+    ],
     ["it asks", { decisions: [question], modelTrouble: [refused], members: [builder({ state: "waiting" })] }, "asks"],
     ["the question is answered", { decisions: [{ ...question, state: "answered" }] }, "live"],
     ["the question is another task's", { decisions: [{ ...question, task: 49 }] }, "live"],
@@ -66,7 +81,13 @@ describe("how the work stands", () => {
 
 it("counts the starts ahead that wait for the same", () => {
   const mine = start();
-  const queue = [start({ task: 49 }), start({ task: 48, reason: "disk" }), start({ task: 45 }), mine, start({ task: 1 })];
+  const queue = [
+    start({ task: 49 }),
+    start({ task: 48, reason: "disk" }),
+    start({ task: 45 }),
+    mine,
+    start({ task: 1 }),
+  ];
   expect(aheadOf({ usage: usage(queue) }, mine)).toBe(2);
   expect(aheadOf({ usage: usage([]) }, mine)).toBe(0);
 });

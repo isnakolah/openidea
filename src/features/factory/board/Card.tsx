@@ -150,13 +150,7 @@ export const Card = memo(function Card(props: CardProps) {
       }
     >
       <div className={styles.top}>
-        <Refs
-          id={`${about}-ref`}
-          card={card}
-          member={who?.member ?? null}
-          mark={mark}
-          parent={done ? parent : null}
-        />
+        <Refs id={`${about}-ref`} card={card} member={who?.member ?? null} mark={mark} parent={done ? parent : null} />
         <span className={styles.grow} />
         {done && isKnown(card.sinceMs) && <span className={styles.when}>{clockOrDay(card.sinceMs)}</span>}
         {canFollow && (

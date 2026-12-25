@@ -46,9 +46,7 @@ export function landingNote(way: LandingWay, parts: number): string | null {
 export function approveWord(brief: Pick<Brief, "rows">): string {
   const [first, ...others] = changing(brief);
   if (!first) return tx("Approve");
-  return others.length > 0
-    ? tx`Approve, Make ${others.length + 1} Sub-tasks`
-    : tx`Approve, Start in ${first.name}`;
+  return others.length > 0 ? tx`Approve, Make ${others.length + 1} Sub-tasks` : tx`Approve, Start in ${first.name}`;
 }
 
 /** Beside the button: what keeps it, or what it does. `inJira`: the ticket has a key, so its parts get one too. */

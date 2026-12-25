@@ -57,7 +57,10 @@ test("goes from the list to a repository, along its connections and back, by the
   await node(page, "home").press("Enter");
   await expect(title(page, "orders")).toBeVisible();
   await node(page, "payments").press("Enter");
-  await page.getByRole("region", { name: "Provides" }).getByRole("button", { name: /POST \/refunds/ }).press("Enter");
+  await page
+    .getByRole("region", { name: "Provides" })
+    .getByRole("button", { name: /POST \/refunds/ })
+    .press("Enter");
   await expect(title(page, "POST /refunds")).toBeVisible();
   await crumbs(page).getByRole("button", { name: "payments" }).press("Enter");
   await expect(title(page, "payments")).toBeVisible();

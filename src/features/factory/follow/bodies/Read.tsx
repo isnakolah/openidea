@@ -16,9 +16,7 @@ export function Read({ body }: { body: StepBody }) {
           <span className={styles.folder}>{folderOf(path)}</span>
           {lines && (
             <span className={styles.aside}>
-              {lines.from === lines.to
-                ? tx`line ${lines.from + 1}`
-                : tx`lines ${lines.from + 1} to ${lines.to + 1}`}
+              {lines.from === lines.to ? tx`line ${lines.from + 1}` : tx`lines ${lines.from + 1} to ${lines.to + 1}`}
             </span>
           )}
         </li>

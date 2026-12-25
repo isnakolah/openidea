@@ -157,7 +157,10 @@ test("says once above the board that there is more, and leads there", async ({ p
   await notice.getByRole("button", { name: "See Them" }).click();
   await expect(head(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Read 5 Repositories" })).toBeVisible();
-  await page.getByRole("button", { name: /^Board/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Board/ })
+    .first()
+    .click();
   await expect(notice).toHaveCount(0);
   done();
 });

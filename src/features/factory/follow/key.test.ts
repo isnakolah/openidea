@@ -29,22 +29,11 @@ const client = vi.hoisted(() => ({
   step: vi.fn(),
   picture: vi.fn(),
 }));
-vi.mock("./client", async (real) => ({
-  ...(await real<object>()),
-  followClient: () => client,
-}));
-const host = vi.hoisted(() => ({
-  act: vi.fn(),
-  snapshot: vi.fn(),
-  task: vi.fn(),
-}));
+vi.mock("./client", async (real) => ({ ...(await real<object>()), followClient: () => client }));
+const host = vi.hoisted(() => ({ act: vi.fn(), snapshot: vi.fn(), task: vi.fn() }));
 vi.mock("../client", () => ({ factoryClient: () => host }));
 
-const input = (kind: string, data?: unknown): EditorInput => ({
-  kind,
-  key: kind,
-  data,
-});
+const input = (kind: string, data?: unknown): EditorInput => ({ kind, key: kind, data });
 const BOARD = input("factory.board");
 const FILE = input("file");
 const TASK = input("factory.task", { task: 52, view: "place" });
@@ -59,44 +48,22 @@ const closeInput = vi.fn(async (key: string) => {
 });
 const editor = {
   activeInput: () => tabs[0] ?? null,
-  openTabs: () =>
-    tabs.map((t, i) => ({
-      input: t,
-      title: t.key,
-      icon: "",
-      lastActive: tabs.length - i,
-    })),
+  openTabs: () => tabs.map((t, i) => ({ input: t, title: t.key, icon: "", lastActive: tabs.length - i })),
   openInput,
   closeInput,
 } as unknown as EditorService;
 const inFront = () => tabs[0]?.kind;
 const notify = vi.fn();
 
-const builder = member("builder", 5, {
-  state: "working",
-  task: 52,
-  sinceMs: 1,
-});
+const builder = member("builder", 5, { state: "working", task: 52, sinceMs: 1 });
 const other = member("builder", 1, { state: "working", task: 49, sinceMs: 1 });
 const cards = [
-  card(52, {
-    title: "Refuse orders",
-    ticket: "CRT-733",
-    state: "building",
-    people: ["Builder-5"],
-  }),
+  card(52, { title: "Refuse orders", ticket: "CRT-733", state: "building", people: ["Builder-5"] }),
   card(49, { state: "building", people: ["Builder-1"] }),
   card(47, { state: "planned" }),
 ];
 const factory = (over: Partial<FactorySnapshot> = {}): FactorySnapshot =>
-  tableForTwo({
-    cards,
-    setAside: [],
-    members: [lead, builder, other],
-    decisions: [],
-    modelTrouble: [],
-    ...over,
-  });
+  tableForTwo({ cards, setAside: [], members: [lead, builder, other], decisions: [], modelTrouble: [], ...over });
 
 let chatWorks = false;
 let tell: (event: FollowEvent) => void = () => {};
@@ -107,9 +74,7 @@ const tellSteps = (n: number) =>
   tell({
     type: "steps",
     page: {
-      steps: Array.from({ length: n }, (_, i) =>
-        step(i + 1, i === n - 1 ? running : {}),
-      ),
+      steps: Array.from({ length: n }, (_, i) => step(i + 1, i === n - 1 ? running : {})),
       total: n,
       more: false,
     },
@@ -122,22 +87,17 @@ beforeEach(() => {
   resetLook();
   tabs = [FILE, BOARD];
   chatWorks = false;
-  client.follow.mockImplementation(
-    (_target: unknown, _request: unknown, onEvent: typeof tell) => {
-      tell = onEvent;
-      return new Promise(() => {});
-    },
-  );
+  client.follow.mockImplementation((_target: unknown, _request: unknown, onEvent: typeof tell) => {
+    tell = onEvent;
+    return new Promise(() => {});
+  });
   client.step.mockReturnValue(new Promise(() => {}));
   host.act.mockResolvedValue({ task: null });
   host.snapshot.mockImplementation(async () => useFactory.getState().factory);
   provideEditorService(editor);
   provideNotificationService({ notify } as never);
   setContext("factoryOpen", true);
-  useFactory.setState(
-    { ...useFactory.getInitialState(), factory: factory() },
-    true,
-  );
+  useFactory.setState({ ...useFactory.getInitialState(), factory: factory() }, true);
   disposers = [activateFollow(), provideWindowFollow(() => chatWorks)];
 });
 afterEach(() => {
@@ -159,15 +119,12 @@ describe("who has the keys", () => {
     [true, true, TASK, true],
     [true, true, followInput({ type: "task", task: 52 }), true],
     [true, false, followInput({ type: "everyone" }), true],
-  ])(
-    "chat at work %s, task followed %s, in front %o: %s",
-    (chat, follows, tab, isOurs) => {
-      chatWorks = chat;
-      if (follows) follow({ type: "task", task: 52 });
-      tabs = [tab, BOARD];
-      expect(follower()?.id ?? null).toBe(isOurs ? "factory" : null);
-    },
-  );
+  ])("chat at work %s, task followed %s, in front %o: %s", (chat, follows, tab, isOurs) => {
+    chatWorks = chat;
+    if (follows) follow({ type: "task", task: 52 });
+    tabs = [tab, BOARD];
+    expect(follower()?.id ?? null).toBe(isOurs ? "factory" : null);
+  });
 
   it("is the chat in a project without a factory", () => {
     useFactory.setState({ factory: null });
@@ -209,9 +166,7 @@ describe("the Follow key", () => {
 
   it("goes to the board when no other tab is open", async () => {
     const run = vi.fn();
-    disposers.push(
-      registerActions([{ id: "factory.board.open", title: "Work", run }]),
-    );
+    disposers.push(registerActions([{ id: "factory.board.open", title: "Work", run }]));
     tabs = [followInput({ type: "everyone" })];
     follower()!.toggle();
     await settled();
@@ -256,31 +211,17 @@ describe("stopping at the next step", () => {
     expect(pause().enabled()).toBe(true);
     pause().run();
     await vi.waitFor(() => expect(notify).toHaveBeenCalled());
-    expect(host.act).toHaveBeenCalledExactlyOnceWith({
-      type: "holdMember",
-      member: "Builder-5",
-      hold: true,
-    });
-    expect(notify.mock.calls[0]![0]).toMatchObject({
-      title: "Builder 5 stops at its next step on CRT-733.",
-    });
+    expect(host.act).toHaveBeenCalledExactlyOnceWith({ type: "holdMember", member: "Builder-5", hold: true });
+    expect(notify.mock.calls[0]![0]).toMatchObject({ title: "Builder 5 stops at its next step on CRT-733." });
   });
 
   it("hands back who is held", async () => {
-    useFactory.setState({
-      factory: factory({
-        members: [lead, { ...builder, state: "paused" }, other],
-      }),
-    });
+    useFactory.setState({ factory: factory({ members: [lead, { ...builder, state: "paused" }, other] }) });
     follow({ type: "task", task: 52 });
     expect(pause().toggled()).toBe(true);
     pause().run();
     await vi.waitFor(() => expect(host.act).toHaveBeenCalled());
-    expect(host.act).toHaveBeenCalledWith({
-      type: "holdMember",
-      member: "Builder-5",
-      hold: false,
-    });
+    expect(host.act).toHaveBeenCalledWith({ type: "holdMember", member: "Builder-5", hold: false });
   });
 
   it("does nothing when the followed task has nobody who can stop, also while the chat works", () => {
@@ -314,23 +255,18 @@ describe("the actions", () => {
   ])("follow %o", async (arg, wanted) => {
     await executeAction("factory.follow.open", arg);
     expect(target()).toEqual(wanted);
-    expect(openInput).toHaveBeenCalledWith(followInput(wanted as never), {
-      focus: true,
-      refreshData: true,
-    });
+    expect(openInput).toHaveBeenCalledWith(followInput(wanted as never), { focus: true, refreshData: true });
   });
 
   it("lead to nobody on a task that is planned, done or gone, and to the sub-tasks of a parent", async () => {
-    const done = cards.map((c) =>
-      c.id === 52 ? { ...c, state: "done" as const } : c,
-    );
+    const done = cards.map((c) => (c.id === 52 ? { ...c, state: "done" as const } : c));
     const parent = {
       ...card(57, { state: "building" }),
       parts: { total: 3, done: 0, building: 0 },
     };
     useFactory.setState({ factory: factory({ cards: [...done, parent] }) });
-    for (const task of [47, 52, 999])
-      expect(await executeAction("factory.follow.open", { task })).toBe(false);
+    // oxlint-disable-next-line no-await-in-loop -- each asks the same window, one after the other
+    for (const task of [47, 52, 999]) expect(await executeAction("factory.follow.open", { task })).toBe(false);
     expect(target()).toBeNull();
     await executeAction("factory.follow.open", { task: 57 });
     expect(target()).toEqual({ type: "everyone", partsOf: 57 });
@@ -338,16 +274,11 @@ describe("the actions", () => {
 
   it("leave a followed task that gets done open to its line", async () => {
     await executeAction("factory.follow.open", { task: 52 });
-    const done = cards.map((c) =>
-      c.id === 52 ? { ...c, state: "done" as const } : c,
-    );
+    const done = cards.map((c) => (c.id === 52 ? { ...c, state: "done" as const } : c));
     useFactory.setState({ factory: factory({ cards: done }) });
     openInput.mockClear();
     await showFollow();
-    expect(openInput).toHaveBeenCalledWith(
-      followInput({ type: "task", task: 52 }),
-      expect.anything(),
-    );
+    expect(openInput).toHaveBeenCalledWith(followInput({ type: "task", task: 52 }), expect.anything());
   });
 
   it("open at a step, and at a moment", async () => {
@@ -375,9 +306,7 @@ describe("the actions", () => {
     });
     expect(getAction("factory.follow.task:49")?.title).toBe("Follow #49");
     expect(getAction("factory.follow.task:47")).toBeUndefined();
-    const done = cards.map((c) =>
-      c.id === 52 ? { ...c, state: "done" as const } : c,
-    );
+    const done = cards.map((c) => (c.id === 52 ? { ...c, state: "done" as const } : c));
     useFactory.setState({ factory: factory({ cards: done }) });
     expect(getAction("factory.follow.task:52")).toBeUndefined();
     expect(getAction("factory.follow.task:49")).toBeDefined();

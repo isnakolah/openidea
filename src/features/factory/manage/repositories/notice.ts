@@ -4,8 +4,7 @@ import type { NetworkNow, WithNetwork } from "../../shared/networkTypes";
 import { act } from "../../store";
 
 /** What the snapshot says of the network; a host from before it says nothing. */
-export const networkNowOf = (factory: FactorySnapshot): NetworkNow | null =>
-  (factory as WithNetwork).network ?? null;
+export const networkNowOf = (factory: FactorySnapshot): NetworkNow | null => (factory as WithNetwork).network ?? null;
 
 const NOTICE = "repositories";
 

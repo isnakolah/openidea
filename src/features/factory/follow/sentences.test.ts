@@ -62,11 +62,20 @@ it("says who is asked", () => {
   expect(ask({ object: "Lead" })).toEqual(["Asks the Lead", "Asked the Lead"]);
   expect(ask({ object: "tester 2" })).toEqual(["Asks Tester 2", "Asked Tester 2"]);
   // Not known yet who it is.
-  expect(ask({ object: null, hidden: true, body: "none", texts: "waiting" })).toEqual(["Asks a question", "Asked a question"]);
+  expect(ask({ object: null, hidden: true, body: "none", texts: "waiting" })).toEqual([
+    "Asks a question",
+    "Asked a question",
+  ]);
 });
 
 it("names the file of a step whose texts are held back, and no more", () => {
-  const held = step(1, { object: null, path: "src/Orders/OrderService.cs", hidden: true, body: "none", texts: "waiting" });
+  const held = step(1, {
+    object: null,
+    path: "src/Orders/OrderService.cs",
+    hidden: true,
+    body: "none",
+    texts: "waiting",
+  });
   expect(doing(held, tx)).toBe("Edits OrderService.cs");
   expect(did({ ...held, end: "stopped" }, tx)).toBe("Stopped: OrderService.cs");
   expect(doing({ ...held, verb: "run", path: null }, tx)).toBe("Runs a command");

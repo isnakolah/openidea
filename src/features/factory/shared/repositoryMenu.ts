@@ -29,20 +29,14 @@ export interface RepositoryItems {
 }
 
 /** Home, the others the factory knows, and the two ways to one it does not. */
-export function repositoryItems({
-  factory,
-  current,
-  onPick,
-  onAdd,
-}: RepositoryItems): MenuItem[] {
+export function repositoryItems({ factory, current, onPick, onAdd }: RepositoryItems): MenuItem[] {
   const all = repositoriesOf(factory);
   const known = all.length ? all : [{ id: HOME, name: factory.title }];
   const add = async (ask: () => Promise<Looked | null>) => {
     const { projectId } = factory;
     const looked = await ask();
     // The window may show another project by now.
-    if (looked && useFactory.getState().factory?.projectId === projectId)
-      onAdd(looked.source, looked.found);
+    if (looked && useFactory.getState().factory?.projectId === projectId) onAdd(looked.source, looked.found);
   };
   return [
     ...known.map(({ id, name }): MenuItem => ({
@@ -63,32 +57,20 @@ export function repositoryItems({
 
 const nameIn = (id: RepositoryId): string => {
   const found = repositoriesNow().find((r) => r.id === id);
-  return (
-    found?.name ??
-    (id === HOME ? (useFactory.getState().factory?.title ?? id) : id)
-  );
+  return found?.name ?? (id === HOME ? (useFactory.getState().factory?.title ?? id) : id);
 };
 
 /** Back to where the task was. Put in home, one that was in no repository could start there: it asks again. */
 const wayBack = (card: TaskCard): RepositoryAction =>
   isUnplaced(card)
     ? { type: "unplaceTask", task: card.id }
-    : {
-        type: "setTaskRepository",
-        task: card.id,
-        repository: repositoryId(card),
-      };
+    : { type: "setTaskRepository", task: card.id, repository: repositoryId(card) };
 
 /** The task is worked on in `repository` from now on; `why` says what stands in the way there. */
-export async function placeTask(
-  card: TaskCard,
-  repository: RepositoryId,
-  why: string | null = null,
-): Promise<boolean> {
+export async function placeTask(card: TaskCard, repository: RepositoryId, why: string | null = null): Promise<boolean> {
   const task = card.id;
   if (repositoryId(card) === repository && !isUnplaced(card)) return true;
-  if (!(await act({ type: "setTaskRepository", task, repository })))
-    return false;
+  if (!(await act({ type: "setTaskRepository", task, repository }))) return false;
   notifications().notify({
     level: why ? "warning" : "info",
     title: tx`${nameOf(card)} is in ${nameIn(repository)} now.`,
@@ -106,8 +88,7 @@ export async function placeTask(
   return true;
 }
 
-const wordsOf = (e: unknown) =>
-  plainNames(worded(e instanceof Error ? e.message : String(e)));
+const wordsOf = (e: unknown) => plainNames(worded(e instanceof Error ? e.message : String(e)));
 
 type Looked = { source: RepositorySource; found: RepositoryFound };
 
@@ -134,20 +115,11 @@ async function askAddress(): Promise<Looked | null> {
 }
 
 async function askFolder(): Promise<Looked | null> {
-  const path = await choosePath({
-    directory: true,
-    title: tx("Repository from a Folder"),
-  });
+  const path = await choosePath({ directory: true, title: tx("Repository from a Folder") });
   if (path === null) return null;
   const source: RepositorySource = { type: "folder", path };
   try {
-    return {
-      source,
-      found: await factoryClient().repositoryLook(
-        new AbortController().signal,
-        source,
-      ),
-    };
+    return { source, found: await factoryClient().repositoryLook(new AbortController().signal, source) };
   } catch (e) {
     refused("The repository could not be read", e);
     return null;
@@ -161,10 +133,7 @@ function repositoriesNow() {
 const idsNow = () => repositoriesNow().map((r) => r.id);
 
 /** Adds what was looked at; one the factory knows already is that one. `null` when it was not taken. */
-export async function addRepository(
-  source: RepositorySource,
-  found: RepositoryFound,
-): Promise<RepositoryId | null> {
+export async function addRepository(source: RepositorySource, found: RepositoryFound): Promise<RepositoryId | null> {
   if (found.known !== null) return found.known;
   const before = new Set(idsNow());
   const receipt = await act({
@@ -174,19 +143,11 @@ export async function addRepository(
   });
   if (!receipt) return null;
   const after = idsNow();
-  return (
-    after.find((id) => id === receipt.made) ??
-    after.find((id) => id !== HOME && !before.has(id)) ??
-    null
-  );
+  return after.find((id) => id === receipt.made) ?? after.find((id) => id !== HOME && !before.has(id)) ?? null;
 }
 
 /** Adds a repository and gives it the task. */
-export async function placeInNew(
-  card: TaskCard,
-  source: RepositorySource,
-  found: RepositoryFound,
-): Promise<boolean> {
+export async function placeInNew(card: TaskCard, source: RepositorySource, found: RepositoryFound): Promise<boolean> {
   const id = await addRepository(source, found);
   return id !== null && placeTask(card, id, found.landing);
 }

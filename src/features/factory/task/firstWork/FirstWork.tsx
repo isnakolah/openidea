@@ -77,6 +77,7 @@ export function FirstWork({ ask, factory }: { ask: FirstWorkAsk; factory: Factor
 
   useEffect(() => {
     if (!again || landing.state === "looking") return;
+    // oxlint-disable-next-line react/set-state-in-effect -- the look has ended, and the focus follows what the page shows then
     setAgain(false);
     // The button that looked again is gone with its answer.
     if (landing.state !== "failed" && document.activeElement === document.body)
@@ -142,13 +143,7 @@ export function FirstWork({ ask, factory }: { ask: FirstWorkAsk; factory: Factor
       {trouble && !nowhere && (
         <RepositoryStrip name={name} why={worded(trouble)} off={off || blocked} onAgain={approve} />
       )}
-      <section
-        ref={section}
-        className={styles.ask}
-        aria-labelledby={`${ids}:title`}
-        data-first-work={id}
-        tabIndex={-1}
-      >
+      <section ref={section} className={styles.ask} aria-labelledby={`${ids}:title`} data-first-work={id} tabIndex={-1}>
         <header>
           <Icon name="bell" size={14} />
           <h2 id={`${ids}:title`}>{title}</h2>

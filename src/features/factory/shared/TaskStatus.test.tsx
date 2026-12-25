@@ -4,10 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { TaskState } from "@/platform/ipc";
 import { JiraStatus, StatusChip, TaskStatus } from "./TaskStatus";
 
-const mark = (word: string) =>
-  screen.getByText(word).closest<HTMLElement>("[data-status]")!;
-const chip = (word: string) =>
-  screen.getByText(word).closest<HTMLElement>("[data-chip]")!;
+const mark = (word: string) => screen.getByText(word).closest<HTMLElement>("[data-status]")!;
+const chip = (word: string) => screen.getByText(word).closest<HTMLElement>("[data-chip]")!;
 
 it.each<[TaskState, string, string]>([
   ["planned", "Planned", "todo"],
@@ -16,45 +14,30 @@ it.each<[TaskState, string, string]>([
   ["review", "In review", "review"],
   ["needsYou", "Needs you", "needsYou"],
   ["done", "Done", "done"],
-])(
-  "draws %s with its word and mark, and as a mark alone",
-  (state, word, kind) => {
-    const { unmount } = render(<TaskStatus state={state} />);
-    expect(mark(word).dataset).toMatchObject({ status: kind, tooltip: word });
-    unmount();
-    render(<TaskStatus state={state} iconOnly />);
-    expect(screen.getByRole("img", { name: word }).dataset.status).toBe(kind);
-  },
-);
+])("draws %s with its word and mark, and as a mark alone", (state, word, kind) => {
+  const { unmount } = render(<TaskStatus state={state} />);
+  expect(mark(word).dataset).toMatchObject({ status: kind, tooltip: word });
+  unmount();
+  render(<TaskStatus state={state} iconOnly />);
+  expect(screen.getByRole("img", { name: word }).dataset.status).toBe(kind);
+});
 
 it("says where a task is whose check failed", () => {
   render(<TaskStatus state="testing" failed />);
-  expect(mark("Testing").dataset).toMatchObject({
-    status: "failed",
-    tooltip: "Testing, a check failed",
-  });
+  expect(mark("Testing").dataset).toMatchObject({ status: "failed", tooltip: "Testing, a check failed" });
 });
 
 it("says that a status is Jira's", () => {
-  const { rerender } = render(
-    <JiraStatus status={{ name: "To Do", category: "new" }} />,
-  );
-  expect(mark("To Do").dataset).toMatchObject({
-    status: "todo",
-    tooltip: "To Do in Jira",
-  });
+  const { rerender } = render(<JiraStatus status={{ name: "To Do", category: "new" }} />);
+  expect(mark("To Do").dataset).toMatchObject({ status: "todo", tooltip: "To Do in Jira" });
   rerender(<JiraStatus status={{ name: "To Do" }} iconOnly />);
-  expect(
-    screen.getByRole("img", { name: "To Do in Jira" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "To Do in Jira" })).toBeInTheDocument();
 });
 
 describe("the header", () => {
   it("says that it waits for the person, and where it stands in the tooltip", () => {
     render(<StatusChip state="review" needsYou failed stuck />);
-    expect(chip("Needs you").dataset.tooltip).toBe(
-      "In review, waits for your answer",
-    );
+    expect(chip("Needs you").dataset.tooltip).toBe("In review, waits for your answer");
     expect(mark("Needs you").dataset.status).toBe("needsYou");
   });
 
@@ -71,9 +54,7 @@ describe("the header", () => {
   });
 
   it("has Jira's own word for a ticket alone, and is the same once the team has it", () => {
-    const { rerender } = render(
-      <StatusChip jira={{ name: "Selected for Work", category: "new" }} />,
-    );
+    const { rerender } = render(<StatusChip jira={{ name: "Selected for Work", category: "new" }} />);
     const before = chip("Selected for Work");
     expect(before.dataset.tooltip).toBe("Selected for Work in Jira");
     rerender(<StatusChip state="planned" />);
@@ -109,17 +90,10 @@ it("is how the factory draws a state everywhere", () => {
     const own = [
       ...(WORDS_ALONE.includes(file) ? [] : text.matchAll(/\bstateWord\(/g)),
       // A status of Jira's as bare text between two tags.
-      ...text.matchAll(
-        />\s*\{(?:mirror|issue|ticket|status|card)\b[\w.?!]*\.(?:status|name)\}\s*</g,
-      ),
-      ...text.matchAll(
-        />\s*\{tx\("(?:Planned|Building|Testing|In review)"\)\}\s*</g,
-      ),
+      ...text.matchAll(/>\s*\{(?:mirror|issue|ticket|status|card)\b[\w.?!]*\.(?:status|name)\}\s*</g),
+      ...text.matchAll(/>\s*\{tx\("(?:Planned|Building|Testing|In review)"\)\}\s*</g),
     ];
-    return own.map(
-      (m) =>
-        `${file}:${text.slice(0, m.index).split("\n").length} ${m[0].trim()}`,
-    );
+    return own.map((m) => `${file}:${text.slice(0, m.index).split("\n").length} ${m[0].trim()}`);
   });
   expect(found).toEqual([]);
 });

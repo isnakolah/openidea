@@ -129,7 +129,10 @@ export function copyOf(
   home: string | null | undefined,
 ): { path: string; note: string } {
   if (root)
-    return { path: root, note: cloned ? tx("Cloned by the factory") : tx("Your folder. The work gets its own beside it") };
+    return {
+      path: root,
+      note: cloned ? tx("Cloned by the factory") : tx("Your folder. The work gets its own beside it"),
+    };
   const beside = home?.replace(/[\\/]+$/, "").match(/^(.*[\\/])[^\\/]+$/)?.[1] ?? "";
   return { path: `${beside}${name}`, note: tx("Not on this machine. Cloned when you approve") };
 }

@@ -207,10 +207,7 @@ describe("in a factory that works in several repositories", () => {
     const { container } = render(<PlaceRepositoryName />);
     const mark = container.querySelector("[data-place-repository]")!;
     expect(mark).toHaveTextContent(/^payments$/);
-    expect(mark).toHaveAttribute(
-      "data-tooltip",
-      "You are in payments.worktrees/CRT-840. The window is still orders",
-    );
+    expect(mark).toHaveAttribute("data-tooltip", "You are in payments.worktrees/CRT-840. The window is still orders");
     publish("project", [home, refund]);
     expect(container).toBeEmptyDOMElement();
     // A worktree of home is home.

@@ -7,9 +7,7 @@ import { resetLook } from "./looked";
 import { isBehind } from "./model";
 import { catchUp, leaveFollow, useFollow } from "./store";
 
-const FollowTab = lazyComponent<{ input: EditorInput }>(() =>
-  import("./FollowTab").then((m) => m.FollowTab),
-);
+const FollowTab = lazyComponent<{ input: EditorInput }>(() => import("./FollowTab").then((m) => m.FollowTab));
 
 /** How many panes show the tab now. */
 export const useFollowPane = create<{ shown: number }>(() => ({ shown: 0 }));

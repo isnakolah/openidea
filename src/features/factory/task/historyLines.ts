@@ -537,11 +537,7 @@ function decisionLines({ decisions }: TaskDetail, isBriefTold: boolean): Ranked[
         kind: "decision",
         who: tx(YOU),
         icon: createElement(RoleFace, { role: "person", size: 14 }),
-        text: at
-          ? agreed
-            ? tx`Let the team work in **${at}**`
-            : tx`Not in **${at}**`
-          : tx`Answered **${answer}**`,
+        text: at ? (agreed ? tx`Let the team work in **${at}**` : tx`Not in **${at}**`) : tx`Answered **${answer}**`,
         detail: withNames(inOneVoice(d.question)),
         rank: 9,
       },
@@ -559,7 +555,11 @@ export function historyLines(page: PageOf, jira: readonly JiraActivity[], work: 
   const key = keyOf(page);
   const known = issue ?? (key ? knownTicket(key) : null);
   const partOf = (detail?.card as InParts | undefined)?.partOf ?? null;
-  const lines = [...jiraLines(jira, partOf === null ? null : taskName(partOf)), ...ticketLines(detail, jira, known), ...work];
+  const lines = [
+    ...jiraLines(jira, partOf === null ? null : taskName(partOf)),
+    ...ticketLines(detail, jira, known),
+    ...work,
+  ];
   // The ticket says when it was made, and not who made it: its reporter can be somebody else.
   const createdMs = jira.some((e) => e.kind === "created") ? null : jiraTime(issue?.created);
   if (createdMs !== null)

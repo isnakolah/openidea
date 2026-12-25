@@ -50,11 +50,7 @@ function network(learned = false): Network {
           { text: "Card rules", at: "src/Payments/Rules/" },
           { text: "Deposits", at: "src/Payments/Deposits/" },
         ],
-        good: [
-          ...r.good,
-          { ...said, atMs: at("10:30", -3) },
-          ...(learned ? [{ ...told, atMs: at("14:41") }] : []),
-        ],
+        good: [...r.good, { ...said, atMs: at("10:30", -3) }, ...(learned ? [{ ...told, atMs: at("14:41") }] : [])],
       };
     }),
   };

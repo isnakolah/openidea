@@ -57,10 +57,7 @@ function factoryWith(over: Partial<RepositorySummary>) {
             buildersNow: 0,
             reviewers: ["Noor Bakr"],
             terms: { ...r.terms, build: BUILD },
-            tried: [
-              tried(BUILD, { ms: 41_000 }),
-              tried("dotnet test", { ms: 63_000, passed: 212, total: 212 }),
-            ],
+            tried: [tried(BUILD, { ms: 41_000 }), tried("dotnet test", { ms: 63_000, passed: 212, total: 212 })],
             ...over,
           }
         : r,
@@ -89,19 +86,22 @@ function answered(scene: Scene, action: RepositoryAction): boolean {
     case "approveWork":
       put({ work: "preparing", step: null, trouble: null, terms: action.terms }, { hold: PREPARING });
       preparation(scene.factory!.repositories!.find((r) => r.id === PAYMENTS)!).forEach((step, i) =>
-        setTimeout(() => {
-          const now = scene.factory!.repositories!.find((r) => r.id === PAYMENTS)!;
-          if (currentScene() !== scene || now.work !== "preparing") return;
-          const isReady = step.work === "works";
-          put(
-            step,
-            isReady ? { hold: null, state: "building", people: ["Builder-1"], line: "Changing the receipt" } : {},
-          );
-          void import("../../store").then(async ({ loadTask, refreshFactory }) => {
-            await refreshFactory();
-            await loadTask(REFUND);
-          });
-        }, (i + 1) * READY_MS),
+        setTimeout(
+          () => {
+            const now = scene.factory!.repositories!.find((r) => r.id === PAYMENTS)!;
+            if (currentScene() !== scene || now.work !== "preparing") return;
+            const isReady = step.work === "works";
+            put(
+              step,
+              isReady ? { hold: null, state: "building", people: ["Builder-1"], line: "Changing the receipt" } : {},
+            );
+            void import("../../store").then(async ({ loadTask, refreshFactory }) => {
+              await refreshFactory();
+              await loadTask(REFUND);
+            });
+          },
+          (i + 1) * READY_MS,
+        ),
       );
       return true;
     case "refuseWork":

@@ -317,7 +317,11 @@ function takeAll({ page, body }: Extract<FollowEvent, { type: "steps" }>): void 
     wish = null;
     goTo(to);
   } else if (at !== null) reach({ step: at }, anchor);
-  else if (newest) showNewest(newest.id, page.steps.some((s) => s.id === shown));
+  else if (newest)
+    showNewest(
+      newest.id,
+      page.steps.some((s) => s.id === shown),
+    );
 }
 
 function showNewest(id: number, isStanding: boolean): void {

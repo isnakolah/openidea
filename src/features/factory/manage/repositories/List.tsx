@@ -69,7 +69,12 @@ function Row({ factory, network, repository: r, fixed }: RowProps) {
   return (
     <div role="row" className={styles.row} data-repository-row={r.id} {...mo(`repository:${r.id}`, "row")}>
       <Cell>
-        <button type="button" className={styles.open} onClick={() => open(r.id)} {...tooltipAttrs(r.name, undefined, true)}>
+        <button
+          type="button"
+          className={styles.open}
+          onClick={() => open(r.id)}
+          {...tooltipAttrs(r.name, undefined, true)}
+        >
           <Icon name="repository" size={16} className={r.home ? styles.home : undefined} />
           <span>{r.name}</span>
         </button>

@@ -1,10 +1,4 @@
-import {
-  act as reactAct,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { act as reactAct, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FactoryAction, FactorySnapshot } from "@/platform/ipc";
 import { ordersFactory } from "../sample/factory";
@@ -13,33 +7,16 @@ import { at } from "../sample/people";
 import { reposTeamScenes } from "../sample/scenes/reposTeam";
 import { setNow } from "../shared/format";
 import { useModels } from "../shared/models";
-import type {
-  RepositoryAction,
-  RepositorySummary,
-  WithRepositories,
-} from "../shared/repositoryTypes";
+import type { RepositoryAction, RepositorySummary, WithRepositories } from "../shared/repositoryTypes";
 import { useFactory } from "../store";
 import { dropDrafts } from "./drafts";
 import { atWorkIn, placesOf, placesTaken } from "./limits";
 import { useManage, useSection } from "./state";
 import { workedIn } from "./team";
-import {
-  applied,
-  changes,
-  draftFrom,
-  mergePlaces,
-  readDraft,
-  termsOf,
-} from "./teamDraft";
+import { applied, changes, draftFrom, mergePlaces, readDraft, termsOf } from "./teamDraft";
 import { TeamPage } from "./TeamPage";
 
-const client = vi.hoisted(() => ({
-  snapshot: vi.fn(),
-  task: vi.fn(),
-  act: vi.fn(),
-  health: vi.fn(),
-  models: vi.fn(),
-}));
+const client = vi.hoisted(() => ({ snapshot: vi.fn(), task: vi.fn(), act: vi.fn(), health: vi.fn(), models: vi.fn() }));
 vi.mock("../client", () => ({ factoryClient: () => client }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/workbench/contributions", async (original) => ({
@@ -47,13 +24,9 @@ vi.mock("@/workbench/contributions", async (original) => ({
   notifications: () => ({ notify }),
 }));
 
-type Host = FactorySnapshot &
-  WithRepositories & { repositories: readonly RepositorySummary[] };
+type Host = FactorySnapshot & WithRepositories & { repositories: readonly RepositorySummary[] };
 type Sent = FactoryAction | RepositoryAction;
-type One = Pick<
-  Extract<RepositoryAction, { type: "editTerms" }>,
-  "repository" | "terms" | "revision"
->;
+type One = Pick<Extract<RepositoryAction, { type: "editTerms" }>, "repository" | "terms" | "revision">;
 type Edit = One & { also?: One[]; undo?: boolean };
 
 const NOW = at("15:12");
@@ -63,36 +36,22 @@ let refuses: Sent["type"] | null;
 let refusesIn: string | null;
 
 const several = () => reposTeamScenes.ReposTeam!().factory as Host;
-const withTerms = (
-  from: Host,
-  id: string,
-  over: Partial<RepositorySummary["terms"]>,
-): Host => ({
+const withTerms = (from: Host, id: string, over: Partial<RepositorySummary["terms"]>): Host => ({
   ...from,
   repositories: from.repositories.map((r) =>
-    r.id === id
-      ? { ...r, terms: { ...r.terms, ...over }, revision: r.revision + 1 }
-      : r,
+    r.id === id ? { ...r, terms: { ...r.terms, ...over }, revision: r.revision + 1 } : r,
   ),
 });
-const termsIn = (id: string) =>
-  host.repositories.find((r) => r.id === id)!.terms;
+const termsIn = (id: string) => host.repositories.find((r) => r.id === id)!.terms;
 
 const acted = () => client.act.mock.calls.map(([a]) => a as Sent);
 const button = (name: string) => screen.getByRole("button", { name });
-const press = (name: string) =>
-  reactAct(async () => void fireEvent.click(button(name)));
+const press = (name: string) => reactAct(async () => void fireEvent.click(button(name)));
 async function choose(menu: string, option: string) {
   await press(menu);
-  await reactAct(
-    async () =>
-      void fireEvent.click(screen.getByRole("option", { name: option })),
-  );
+  await reactAct(async () => void fireEvent.click(screen.getByRole("option", { name: option })));
 }
-const table = () =>
-  screen.getByRole("table", {
-    name: "Builders and Testers of each repository",
-  });
+const table = () => screen.getByRole("table", { name: "Builders and Testers of each repository" });
 const cellsOf = (name: string) =>
   within(
     within(table())
@@ -123,51 +82,28 @@ beforeEach(() => {
   client.models.mockResolvedValue([]);
   useModels.setState(useModels.getInitialState(), true);
   client.act.mockImplementation(async (action: Sent) => {
-    if (action.type === refuses)
-      throw new Error("The factory is being restored");
+    if (action.type === refuses) throw new Error("The factory is being restored");
     if (action.type === "setTeam") host = { ...host, team: action.team };
     if (action.type === "setLimits") host = { ...host, limits: action.limits };
     if (action.type === "editTerms") {
-      const {
-        repository,
-        terms,
-        revision,
-        also = [],
-        undo = false,
-      } = action as Edit;
+      const { repository, terms, revision, also = [], undo = false } = action as Edit;
       let next = host;
       // All of them, or none: `host` changes only at the end.
       for (const one of [{ repository, terms, revision }, ...also]) {
         const has = next.repositories.find((r) => r.id === one.repository)!;
-        if (one.repository === refusesIn)
-          throw new Error(`${has.name} is being prepared.`);
-        if (has.revision !== one.revision)
-          throw new Error(`${has.name} has changed since you read it`);
+        if (one.repository === refusesIn) throw new Error(`${has.name} is being prepared.`);
+        if (has.revision !== one.revision) throw new Error(`${has.name} has changed since you read it`);
         const { builders } = one.terms;
-        if (
-          !undo &&
-          builders > host.limits.builders &&
-          builders > has.terms.builders
-        )
+        if (!undo && builders > host.limits.builders && builders > has.terms.builders)
           throw new Error(`${has.name} would get ${builders}`);
         next = withTerms(next, one.repository, one.terms);
       }
       host = next;
     }
-    return {
-      revision: 1,
-      task: null,
-      message: null,
-      made: null,
-      next: null,
-      repeated: false,
-    };
+    return { revision: 1, task: null, message: null, made: null, next: null, repeated: false };
   });
   useManage.setState({ ...useManage.getInitialState(), overlays: true }, true);
-  useSection.setState(
-    { ...useSection.getInitialState(), section: "team" },
-    true,
-  );
+  useSection.setState({ ...useSection.getInitialState(), section: "team" }, true);
   setNow(NOW);
 });
 
@@ -177,9 +113,7 @@ describe("where they work", () => {
     expect(screen.queryByText("Where they work")).toBeNull();
     const { repositories } = several();
     const onlyRead = repositories.map((r) =>
-      r.home
-        ? r
-        : { ...r, work: "readOnly" as const, buildersNow: 0, testersNow: 0 },
+      r.home ? r : { ...r, work: "readOnly" as const, buildersNow: 0, testersNow: 0 },
     );
     await meanwhile({ ...several(), repositories: onlyRead });
     expect(screen.queryByText("Where they work")).toBeNull();
@@ -190,23 +124,14 @@ describe("where they work", () => {
     const names = within(table())
       .getAllByRole("row")
       .flatMap((r) => r.querySelector("b")?.textContent ?? []);
-    expect(names).toEqual([
-      "orders",
-      "payments",
-      "shared-contracts",
-      "kitchen-screen",
-    ]);
+    expect(names).toEqual(["orders", "payments", "shared-contracts", "kitchen-screen"]);
     expect(cellsOf("payments").slice(0, 3)).toEqual(["payments", "1", "1"]);
     expect(cellsOf("payments")[3]).toContain("dotnet build payments.sln");
     expect(cellsOf("payments")[4]).toContain("dotnet test");
     expect(cellsOf("payments")[5]).toBe("CRT-840");
     expect(cellsOf("kitchen-screen")[5]).toBe("CRT-851");
     expect(cellsOf("orders").slice(0, 3)).toEqual(["orders", "3", "2"]);
-    expect(
-      screen.getByText(
-        /^One Lead, Reviewer and Committer for all\. The counts above/,
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^One Lead, Reviewer and Committer for all\. The counts above/)).toBeInTheDocument();
   });
 
   it("counts everybody at work once, over all repositories", () => {
@@ -219,13 +144,8 @@ describe("where they work", () => {
   it("keeps a repository where work was stopped until that work has ended", () => {
     const { projectId, repositories } = several();
     const stopped = (buildersNow: number) =>
-      repositories.map((r) =>
-        r.id === "payments"
-          ? { ...r, work: "stopped" as const, buildersNow }
-          : r,
-      );
-    const ids = (now: number) =>
-      workedIn({ projectId, repositories: stopped(now) }).map((r) => r.id);
+      repositories.map((r) => (r.id === "payments" ? { ...r, work: "stopped" as const, buildersNow } : r));
+    const ids = (now: number) => workedIn({ projectId, repositories: stopped(now) }).map((r) => r.id);
     expect(ids(1)).toContain("payments");
     expect(ids(0)).not.toContain("payments");
   });
@@ -252,9 +172,7 @@ describe("editing the counts", () => {
     await show();
     const { branch, build, commit } = termsIn("payments");
     await press("Edit");
-    expect(
-      screen.queryByRole("button", { name: "Builders at most in orders" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Builders at most in orders" })).toBeNull();
     await choose("Builders at most in payments", "2");
     await press("Save");
     expect(acted()).toHaveLength(1);
@@ -267,9 +185,7 @@ describe("editing the counts", () => {
       undo: false,
     });
     expect(cellsOf("payments")[1]).toBe("2");
-    const { actions } = notify.mock.lastCall![0] as {
-      actions: { run: () => void }[];
-    };
+    const { actions } = notify.mock.lastCall![0] as { actions: { run: () => void }[] };
     await reactAct(async () => actions[0]!.run());
     expect(termsIn("payments").builders).toBe(1);
   });
@@ -289,10 +205,7 @@ describe("editing the counts", () => {
     const offered = async () => {
       await press("Builders at most in payments");
       const all = screen.getAllByRole("option").map((o) => o.textContent);
-      await reactAct(
-        async () =>
-          void fireEvent.keyDown(document.activeElement!, { key: "Escape" }),
-      );
+      await reactAct(async () => void fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
       return all;
     };
     expect(await offered()).toEqual(["1", "2", "3"]);
@@ -314,11 +227,7 @@ describe("editing the counts", () => {
     expect(button("Builders at most in payments")).toHaveFocus();
     await choose("Builders at most in payments", "2");
     await press("Save");
-    expect(acted().map((a) => a.type)).toEqual([
-      "setTeam",
-      "setLimits",
-      "editTerms",
-    ]);
+    expect(acted().map((a) => a.type)).toEqual(["setTeam", "setLimits", "editTerms"]);
   });
 
   it("says that the counts are not saved when they are refused, and keeps them", async () => {
@@ -327,22 +236,13 @@ describe("editing the counts", () => {
     await press("Edit");
     await choose("Builders at most in payments", "2");
     await press("Save");
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "How many work at once in payments is not saved.",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("How many work at once in payments is not saved.");
     expect(button("Builders at most in payments")).toHaveTextContent("2");
   });
 
   const undo = () =>
-    reactAct(async () =>
-      (
-        notify.mock.lastCall![0] as { actions: { run: () => void }[] }
-      ).actions[0]!.run(),
-    );
-  const both = () => [
-    termsIn("payments").builders,
-    termsIn("kitchen-screen").builders,
-  ];
+    reactAct(async () => (notify.mock.lastCall![0] as { actions: { run: () => void }[] }).actions[0]!.run());
+  const both = () => [termsIn("payments").builders, termsIn("kitchen-screen").builders];
   async function chooseTwo() {
     await press("Edit");
     await choose("Builders at most in payments", "2");
@@ -358,13 +258,7 @@ describe("editing the counts", () => {
       type: "editTerms",
       repository: "payments",
       terms: { builders: 2 },
-      also: [
-        {
-          repository: "kitchen-screen",
-          terms: { builders: 3, testers: 1 },
-          revision: 1,
-        },
-      ],
+      also: [{ repository: "kitchen-screen", terms: { builders: 3, testers: 1 }, revision: 1 }],
     });
     expect(both()).toEqual([2, 3]);
     client.act.mockClear();
@@ -391,55 +285,40 @@ describe("editing the counts", () => {
     await chooseTwo();
     await press("Save");
     const said = screen.getByRole("alert");
-    expect(said).toHaveTextContent(
-      "How many work at once in each repository is not saved.",
-    );
+    expect(said).toHaveTextContent("How many work at once in each repository is not saved.");
     expect(said).toHaveTextContent("kitchen-screen is being prepared.");
     expect(both()).toEqual([1, 1]);
     expect(button("Builders at most in payments")).toHaveTextContent("2");
     expect(button("Builders at most in kitchen-screen")).toHaveTextContent("3");
     // Nothing was saved, so there is nothing to undo but the typing.
     await press("Cancel");
-    expect(notify.mock.lastCall![0]).toMatchObject({
-      title: "Your changes are discarded.",
-    });
+    expect(notify.mock.lastCall![0]).toMatchObject({ title: "Your changes are discarded." });
   });
 
-  it.each([1, 2])(
-    "Undo covers the team when the repositories are given up after %i tries",
-    async (tries) => {
-      refusesIn = "payments";
-      await show();
-      const before = host.team;
-      await press("Edit");
-      await choose("Effort of Builder", "Medium");
-      await choose("Builders at most in payments", "2");
-      await press("Save");
-      expect(screen.getByRole("alert")).toHaveTextContent("The team is saved.");
-      if (tries === 2) await press("Save");
-      await press("Cancel");
-      expect(notify.mock.lastCall![0]).toMatchObject({
-        title: "Saved. Work that runs finishes on the model it started with.",
-      });
-      await undo();
-      expect(host.team).toEqual(before);
-    },
-  );
+  it.each([1, 2])("Undo covers the team when the repositories are given up after %i tries", async (tries) => {
+    refusesIn = "payments";
+    await show();
+    const before = host.team;
+    await press("Edit");
+    await choose("Effort of Builder", "Medium");
+    await choose("Builders at most in payments", "2");
+    await press("Save");
+    expect(screen.getByRole("alert")).toHaveTextContent("The team is saved.");
+    if (tries === 2) await press("Save");
+    await press("Cancel");
+    expect(notify.mock.lastCall![0]).toMatchObject({
+      title: "Saved. Work that runs finishes on the model it started with.",
+    });
+    await undo();
+    expect(host.team).toEqual(before);
+  });
 
   it("asks when somebody else changed the same count, and follows one nobody touched here", async () => {
     await show();
     await press("Edit");
     await choose("Builders at most in payments", "2");
-    await meanwhile(
-      withTerms(
-        withTerms(host, "payments", { builders: 3 }),
-        "kitchen-screen",
-        { builders: 2 },
-      ),
-    );
-    expect(
-      screen.getByRole("group", { name: "Changed meanwhile" }),
-    ).toHaveTextContent("payments, Builders is now 3.");
+    await meanwhile(withTerms(withTerms(host, "payments", { builders: 3 }), "kitchen-screen", { builders: 2 }));
+    expect(screen.getByRole("group", { name: "Changed meanwhile" })).toHaveTextContent("payments, Builders is now 3.");
     expect(button("Builders at most in kitchen-screen")).toHaveTextContent("2");
     await press("Save");
     expect(acted()).toEqual([]);
@@ -455,25 +334,16 @@ describe("what is read", () => {
 
   it("reads back what it was given, also a count that was over the machine's before", () => {
     expect(read({}).terms).toEqual(base);
-    const over = {
-      ...base,
-      repositories: base.repositories.map((r) => ({ ...r, builders: 9 })),
-    };
+    const over = { ...base, repositories: base.repositories.map((r) => ({ ...r, builders: 9 })) };
     expect(read({}, over).terms).toEqual(over);
     expect(read({ goal: "Orders by phone" }, over).terms).not.toBeNull();
   });
 
   it("changes one count over what others changed", () => {
     const [first, ...rest] = base.repositories;
-    const patch = changes(base, {
-      ...base,
-      repositories: [{ ...first!, builders: 2 }, ...rest],
-    });
+    const patch = changes(base, { ...base, repositories: [{ ...first!, builders: 2 }, ...rest] });
     const now = { ...base, repositories: [{ ...first!, testers: 2 }, ...rest] };
-    expect(applied(patch, now).repositories[0]).toMatchObject({
-      builders: 2,
-      testers: 2,
-    });
+    expect(applied(patch, now).repositories[0]).toMatchObject({ builders: 2, testers: 2 });
   });
 
   it("merges by repository: a new one comes in, one that is gone goes", () => {

@@ -30,9 +30,7 @@ async function open(page: Page, scene: string, width = 1440, theme?: (typeof THE
 const brief = (page: Page) => page.locator("[data-brief]");
 const row = (page: Page, id: string) => page.locator(`[data-brief-row="${id}"]`);
 const item = (page: Page, name: string) =>
-  page
-    .getByRole("menuitem", { name, exact: true })
-    .or(page.getByRole("menuitemcheckbox", { name, exact: true }));
+  page.getByRole("menuitem", { name, exact: true }).or(page.getByRole("menuitemcheckbox", { name, exact: true }));
 
 for (const scene of SCENES)
   for (const width of [1440, 900])

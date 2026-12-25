@@ -141,8 +141,7 @@ export function listed(network: Network): NetworkRepository[] {
   const last = (r: NetworkRepository) => (r.state === "noAccess" ? 1 : 0);
   return rows
     .sort(
-      (a, b) =>
-        Number(b.r.home) - Number(a.r.home) || last(a.r) - last(b.r) || b.uses - a.uses || b.usedBy - a.usedBy,
+      (a, b) => Number(b.r.home) - Number(a.r.home) || last(a.r) - last(b.r) || b.uses - a.uses || b.usedBy - a.usedBy,
     )
     .map(({ r }) => r);
 }

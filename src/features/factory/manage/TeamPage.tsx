@@ -604,8 +604,7 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
       toProblem(root.current);
       const only = read && form.both.length === 0 && Object.keys(read.errors).length === 0;
       if (only) root.current?.querySelector<HTMLElement>("[data-wrong] button")?.focus();
-    }
-    else await saveTeam();
+    } else await saveTeam();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // Keys of an open menu bubble here too, though it stands elsewhere in the document.

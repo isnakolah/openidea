@@ -77,7 +77,11 @@ function Facts({ r }: { r: NetworkRepository }) {
     { name: tx("Owner"), value: r.owner?.name ?? tx("Not known"), tip: ownerTip(r) },
     { name: tx("Built with"), value: listedWords(r.builtWith) },
     { name: tx("Team"), value: factory ? teamWord(r, factory) : "" },
-    { name: t("factory.repository.read"), value: readWords(r), tip: r.commit ? tx`At commit ${r.commit.slice(0, 7)}` : undefined },
+    {
+      name: t("factory.repository.read"),
+      value: readWords(r),
+      tip: r.commit ? tx`At commit ${r.commit.slice(0, 7)}` : undefined,
+    },
   ].filter((f) => f.value !== "");
   return (
     <dl className={styles.facts}>

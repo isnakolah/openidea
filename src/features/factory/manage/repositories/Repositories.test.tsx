@@ -206,7 +206,7 @@ describe("the notice of a factory from before", () => {
   it("is said once, and only where the host asks for it", async () => {
     const scene = reposPageScenes.ReposUpgrade!();
     setScene(scene);
-      useFactory.setState({ factory: scene.factory });
+    useFactory.setState({ factory: scene.factory });
     const Shown = () => {
       const factory = useFactory((s) => s.factory);
       return factory && <RepositoriesNotice factory={factory} />;

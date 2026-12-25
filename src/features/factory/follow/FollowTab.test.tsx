@@ -18,7 +18,13 @@ import { follow, startFollowStore, useFollow } from "./store";
 import { body, running, step } from "./testing";
 import type { FollowEvent, WorkStep } from "./types";
 
-const client = vi.hoisted(() => ({ follow: vi.fn(), cancel: vi.fn(), steps: vi.fn(), step: vi.fn(), picture: vi.fn() }));
+const client = vi.hoisted(() => ({
+  follow: vi.fn(),
+  cancel: vi.fn(),
+  steps: vi.fn(),
+  step: vi.fn(),
+  picture: vi.fn(),
+}));
 vi.mock("./client", async (real) => ({ ...(await real<object>()), followClient: () => client }));
 const host = vi.hoisted(() => ({ act: vi.fn(), snapshot: vi.fn(), task: vi.fn(), models: vi.fn() }));
 vi.mock("../client", () => ({ factoryClient: () => host }));
@@ -26,7 +32,13 @@ vi.mock("../client", () => ({ factoryClient: () => host }));
 const LATE: Target = { type: "task", task: 52 };
 const builder = (over: Partial<Member> = {}) => member("builder", 5, { state: "working", task: 52, ...over });
 const late = (over: Partial<TaskCard> = {}) =>
-  card(52, { title: "Refuse orders after closing", ticket: "CRT-733", state: "building", people: ["Builder-5"], ...over });
+  card(52, {
+    title: "Refuse orders after closing",
+    ticket: "CRT-733",
+    state: "building",
+    people: ["Builder-5"],
+    ...over,
+  });
 const factoryOf = (over: Partial<FactorySnapshot> = {}): FactorySnapshot => {
   const base = tableForTwo();
   return tableForTwo({
@@ -211,7 +223,11 @@ describe("the one line over the picture", () => {
     });
     await open(upTo(2), { decisions: [asked] });
     const question = screen.getByRole("region", { name: "Question" });
-    expect(within(question).getAllByRole("button").map((b) => b.textContent)).toEqual(["Add It", "Keep As Is"]);
+    expect(
+      within(question)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Add It", "Keep As Is"]);
     fireEvent.click(within(question).getByRole("button", { name: "Add It" }));
     expect(host.act).toHaveBeenCalledWith(expect.objectContaining({ type: "decide", decision: "q", option: "add" }));
     await settle();

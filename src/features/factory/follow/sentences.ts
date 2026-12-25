@@ -27,7 +27,8 @@ function commits(step: WorkStep, tx: Tx): string {
   const left = of ? of.all - of.done : 0;
   if (count === null) return tx("Sorted the changes");
   if (count === 0) return left === 1 ? tx("Left 1 file out") : left ? tx`Left ${left} files out` : tx("No commits");
-  if (left === 1) return count === 1 ? tx("Made 1 commit, left 1 file out") : tx`Made ${count} commits, left 1 file out`;
+  if (left === 1)
+    return count === 1 ? tx("Made 1 commit, left 1 file out") : tx`Made ${count} commits, left 1 file out`;
   if (left > 1)
     return count === 1 ? tx`Made 1 commit, left ${left} files out` : tx`Made ${count} commits, left ${left} files out`;
   return count === 1 ? tx("Made 1 commit") : tx`Made ${count} commits`;

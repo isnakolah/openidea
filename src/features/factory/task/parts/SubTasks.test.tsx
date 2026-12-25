@@ -52,7 +52,9 @@ it("names one that Jira gave no key by its number, and says why on it", () => {
 
 it("counts what the board knows, not what the page was read with", () => {
   const factory = withCard(EVENT, { state: "done" });
-  const cards = factory.cards.map((c) => (c.id === CANCEL ? cancelParent({ parts: { total: 3, done: 1, building: 1 } }) : c));
+  const cards = factory.cards.map((c) =>
+    c.id === CANCEL ? cancelParent({ parts: { total: 3, done: 1, building: 1 } }) : c,
+  );
   show({ ...factory, cards });
   expect(screen.getByText("1 of 3 done, one repository each")).toBeInTheDocument();
   expect(row(CANCEL_UNTIL)).not.toHaveTextContent("waits");

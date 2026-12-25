@@ -29,7 +29,10 @@ function factory(): FactorySnapshot {
   const members = base.members.map((m) =>
     m.name === "Builder-3" ? { ...m, ...busy(REFUND, "Changing the receipt", "14:57"), repository: "payments" } : m,
   );
-  const tester = { ...member("tester", 2, busy(KITCHEN, "Looking at it on the real screen size", "15:00")), repository: "kitchen-screen" };
+  const tester = {
+    ...member("tester", 2, busy(KITCHEN, "Looking at it on the real screen size", "15:00")),
+    repository: "kitchen-screen",
+  };
   const several = {
     ...base,
     cards: [...cards, refundCard({ people: ["Builder-3"], order: 3 }), kitchenCard({ order: 2 })],

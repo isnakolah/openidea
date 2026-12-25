@@ -21,11 +21,7 @@ import type {
   RepositoryLink,
   WithNetwork,
 } from "../shared/networkTypes";
-import {
-  HOME,
-  type RepositoryId,
-  type WithRepositories,
-} from "../shared/repositoryTypes";
+import { HOME, type RepositoryId, type WithRepositories } from "../shared/repositoryTypes";
 import type { Scene } from "./current";
 import { at } from "./people";
 
@@ -46,10 +42,7 @@ const provided = (kind: ConnectionKind, ...names: string[]): Provided[] =>
   names.map((name) => ({ kind, name, at: null }));
 
 /** A repository that was read; `over` says what is different. */
-export const known = (
-  id: RepositoryId,
-  over: Partial<NetworkRepository> = {},
-): NetworkRepository => ({
+export const known = (id: RepositoryId, over: Partial<NetworkRepository> = {}): NetworkRepository => ({
   id,
   name: id,
   remote: `dev.azure.com/example/project/${id}`,
@@ -73,13 +66,7 @@ export const known = (
 
 /** Nothing but its name. */
 const further = (id: RepositoryId): NetworkRepository =>
-  known(id, {
-    depth: "name",
-    state: "notRead",
-    builtWith: [],
-    commit: null,
-    readMs: null,
-  });
+  known(id, { depth: "name", state: "notRead", builtWith: [], commit: null, readMs: null });
 
 const NOOR = { name: "Noor Bakr", person: true };
 const SAM = { name: "Sam Okoro", person: true };
@@ -109,14 +96,7 @@ const ORDERS: Partial<NetworkRepository> = {
       "GET /receipts/{id}",
       "POST /receipts/{id}/send",
     ),
-    ...provided(
-      "event",
-      "OrderPlaced",
-      "OrderAccepted",
-      "OrderRefused",
-      "BookingMade",
-      "BookingMoved",
-    ),
+    ...provided("event", "OrderPlaced", "OrderAccepted", "OrderRefused", "BookingMade", "BookingMoved"),
   ],
   places: [
     { text: "The addresses guests call", at: "src/Orders.Api/" },
@@ -129,12 +109,7 @@ const LINKED: Readonly<Record<string, Partial<NetworkRepository>>> = {
     what: "Holds, charges and refunds card payments",
     owner: NOOR,
     provides: [
-      ...provided(
-        "endpoint",
-        "POST /charges",
-        "POST /refunds",
-        "GET /deposits/{id}",
-      ),
+      ...provided("endpoint", "POST /charges", "POST /refunds", "GET /deposits/{id}"),
       ...provided("event", "PaymentSettled"),
     ],
     places: [
@@ -216,11 +191,7 @@ export function link(
   };
 }
 
-const ends = (
-  uses: CodePlace,
-  gives: CodePlace | null,
-  mark: LinkMark = "both",
-) => ({ uses, gives, mark });
+const ends = (uses: CodePlace, gives: CodePlace | null, mark: LinkMark = "both") => ({ uses, gives, mark });
 
 /** The refund, whose evidence the sample has lines for. */
 export const REFUNDS = "home>payments:endpoint:post-refunds";
@@ -231,80 +202,53 @@ const connections = (): RepositoryLink[] => [
     "payments",
     "endpoint",
     "POST /charges",
-    ends(
-      place("src/Orders.Api/PaymentsClient.cs", 19),
-      place("src/Payments.Api/ChargesController.cs", 16),
-    ),
+    ends(place("src/Orders.Api/PaymentsClient.cs", 19), place("src/Payments.Api/ChargesController.cs", 16)),
   ),
   link(HOME, "payments", "endpoint", "POST /refunds", {
-    ...ends(
-      place("src/Orders.Api/PaymentsClient.cs", 31),
-      place("src/Payments.Api/RefundsController.cs", 18),
-    ),
-    steps: [
-      "`Payments:BaseUrl` in orders is the address of payments.",
-      "Both ends have the same name.",
-    ],
+    ...ends(place("src/Orders.Api/PaymentsClient.cs", 31), place("src/Payments.Api/RefundsController.cs", 18)),
+    steps: ["`Payments:BaseUrl` in orders is the address of payments.", "Both ends have the same name."],
   }),
   link(
     HOME,
     "payments",
     "event",
     "PaymentSettled",
-    ends(
-      place("src/Orders.Api/Handlers/PaymentSettled.cs", 9),
-      place("src/Payments/Settlement.cs", 52),
-    ),
+    ends(place("src/Orders.Api/Handlers/PaymentSettled.cs", 9), place("src/Payments/Settlement.cs", 52)),
   ),
   link(
     HOME,
     "shared-contracts",
     "package",
     "Trattoria.Contracts 4.2",
-    ends(
-      place("Directory.Packages.props", 9),
-      place("src/Contracts/Contracts.csproj", 5),
-    ),
+    ends(place("Directory.Packages.props", 9), place("src/Contracts/Contracts.csproj", 5)),
   ),
   link(
     HOME,
     "infra-config",
     "queue",
     "orders-events",
-    ends(
-      place("src/Orders.Api/appsettings.json", 21),
-      place("queues/orders-events.yaml", 3),
-    ),
+    ends(place("src/Orders.Api/appsettings.json", 21), place("queues/orders-events.yaml", 3)),
   ),
   link(
     HOME,
     "infra-config",
     "setting",
     "Payments:BaseUrl",
-    ends(
-      place("src/Orders.Api/appsettings.json", 14),
-      place("settings/orders.yaml", 8),
-    ),
+    ends(place("src/Orders.Api/appsettings.json", 14), place("settings/orders.yaml", 8)),
   ),
   link(
     HOME,
     "infra-config",
     "pipeline",
     "service-pipeline.yml",
-    ends(
-      place("azure-pipelines.yml", 3),
-      place("pipelines/service-pipeline.yml", 1),
-    ),
+    ends(place("azure-pipelines.yml", 3), place("pipelines/service-pipeline.yml", 1)),
   ),
   link(
     "notify",
     HOME,
     "event",
     "OrderAccepted",
-    ends(
-      place("src/Handlers/OrderAccepted.cs", 11),
-      place("src/Orders.Domain/OrderEvents.cs", 21),
-    ),
+    ends(place("src/Handlers/OrderAccepted.cs", 11), place("src/Orders.Domain/OrderEvents.cs", 21)),
   ),
   link("notify", HOME, "event", "OrderRefused", {
     ...ends(place("src/Handlers/Registry.cs", 34), null, "half"),
@@ -315,20 +259,14 @@ const connections = (): RepositoryLink[] => [
     HOME,
     "event",
     "OrderPlaced",
-    ends(
-      place("src/state/openOrders.ts", 27),
-      place("src/Orders.Domain/OrderEvents.cs", 14),
-    ),
+    ends(place("src/state/openOrders.ts", 27), place("src/Orders.Domain/OrderEvents.cs", 14)),
   ),
   link(
     "kitchen-screen",
     HOME,
     "endpoint",
     "GET /orders",
-    ends(
-      place("src/api/orders.ts", 8),
-      place("src/Orders.Api/OrdersController.cs", 24),
-    ),
+    ends(place("src/api/orders.ts", 8), place("src/Orders.Api/OrdersController.cs", 24)),
   ),
   link(
     HOME,
@@ -341,16 +279,10 @@ const connections = (): RepositoryLink[] => [
     uses: place("src/Orders.Api/GeoClient.cs", 22),
     steps: ["Called at `Maps:BaseUrl`. No repository answers it"],
   }),
-  link(HOME, null, "queue", "guest-mail", {
-    uses: place("src/Orders.Api/GuestMail.cs", 41),
-  }),
+  link(HOME, null, "queue", "guest-mail", { uses: place("src/Orders.Api/GuestMail.cs", 41) }),
   link("payments", "loyalty", "event", "PointsEarned", { mark: "half" }),
-  link("delivery-routes", "kitchen-screen", "event", "OrderReady", {
-    mark: "half",
-  }),
-  link("shop-admin", "shared-contracts", "package", "Trattoria.Contracts 4.1", {
-    mark: "half",
-  }),
+  link("delivery-routes", "kitchen-screen", "event", "OrderReady", { mark: "half" }),
+  link("shop-admin", "shared-contracts", "package", "Trattoria.Contracts 4.1", { mark: "half" }),
 ];
 
 const news = (id: string, over: Partial<NetworkChange>): NetworkChange => ({
@@ -430,12 +362,8 @@ export function foundNetwork(): Network {
   const all = storyNetwork();
   return {
     ...all,
-    repositories: all.repositories
-      .filter((r) => r.depth === "full")
-      .map(unread),
-    connections: all.connections.filter(
-      (c) => c.from === HOME || c.to === HOME,
-    ),
+    repositories: all.repositories.filter((r) => r.depth === "full").map(unread),
+    connections: all.connections.filter((c) => c.from === HOME || c.to === HOME),
     estimate: { repositories: 5, ms: 10 * 60_000, costUsd: 4, measured: false },
   };
 }
@@ -459,14 +387,9 @@ export function readingNetwork(): Network {
       .filter((r) => r.depth === "full")
       .map((r): NetworkRepository => {
         if (r.home || done.includes(r.id) || r.state === "noAccess") return r;
-        return {
-          ...unread(r),
-          state: r.id === "shared-contracts" ? "reading" : "waiting",
-        };
+        return { ...unread(r), state: r.id === "shared-contracts" ? "reading" : "waiting" };
       }),
-    connections: all.connections.filter(
-      (c) => c.from === HOME || c.to === HOME,
-    ),
+    connections: all.connections.filter((c) => c.from === HOME || c.to === HOME),
     run,
   };
 }
@@ -478,15 +401,10 @@ export const aloneNetwork = (name: string): Network => ({
 });
 
 /** The knowledge in short, as the host puts it on every snapshot. */
-export function nowOf(
-  network: Network,
-  notice: string | null = null,
-): NetworkNow {
+export function nowOf(network: Network, notice: string | null = null): NetworkNow {
   const used = network.connections.filter((c) => !c.unused);
   return {
-    repositories: network.repositories.filter(
-      (r) => r.depth === "full" && r.state !== "leftOut",
-    ).length,
+    repositories: network.repositories.filter((r) => r.depth === "full" && r.state !== "leftOut").length,
     connections: used.filter((c) => c.to !== null).length,
     noOwner: used.filter((c) => c.to === null).length,
     unseen: network.changes.filter((c) => !c.seen && !c.undone).length,
@@ -495,28 +413,18 @@ export function nowOf(
   };
 }
 
-export const withNetwork = (
-  factory: FactorySnapshot,
-  network: Network,
-  notice?: string,
-): FactorySnapshot => {
-  const next: FactorySnapshot & WithNetwork = {
-    ...factory,
-    network: nowOf(network, notice),
-  };
+export const withNetwork = (factory: FactorySnapshot, network: Network, notice?: string): FactorySnapshot => {
+  const next: FactorySnapshot & WithNetwork = { ...factory, network: nowOf(network, notice) };
   return next;
 };
 
 export const networkOf = (scene: Scene | null): Network =>
-  (scene as Knowing | null)?.network ??
-  (scene?.factory ? aloneNetwork(scene.factory.title) : noNetwork());
+  (scene as Knowing | null)?.network ?? (scene?.factory ? aloneNetwork(scene.factory.title) : noNetwork());
 
 // ---------------------------------------------------------------------------
 // What the host does with it
 
-const NAMES: ReadonlySet<NetworkAction["type"]> = new Set<
-  NetworkAction["type"]
->([
+const NAMES: ReadonlySet<NetworkAction["type"]> = new Set<NetworkAction["type"]>([
   "readRepositories",
   "stopReading",
   "goOnReading",
@@ -531,37 +439,19 @@ const NAMES: ReadonlySet<NetworkAction["type"]> = new Set<
   "noticeAnswered",
 ]);
 
-const patch = (
-  network: Network,
-  id: RepositoryId,
-  over: Partial<NetworkRepository>,
-): Network => ({
+const patch = (network: Network, id: RepositoryId, over: Partial<NetworkRepository>): Network => ({
   ...network,
-  repositories: network.repositories.map((r) =>
-    r.id === id ? { ...r, ...over } : r,
-  ),
+  repositories: network.repositories.map((r) => (r.id === id ? { ...r, ...over } : r)),
 });
 
 const isRead = (r: NetworkRepository) => r.readMs !== null;
 
 /** Begins with the first of `ids` that is left. */
 function started(network: Network, ids: RepositoryId[], costUsd = 0): Network {
-  const run: ReadingRun = {
-    ids,
-    done: 0,
-    now: ids.slice(0, 1),
-    stopped: false,
-    costUsd,
-    leftMs: null,
-    step: "",
-  };
+  const run: ReadingRun = { ids, done: 0, now: ids.slice(0, 1), stopped: false, costUsd, leftMs: null, step: "" };
   const repositories = network.repositories.map((r) =>
     ids.includes(r.id)
-      ? {
-          ...r,
-          depth: "full" as const,
-          state: r.id === ids[0] ? ("reading" as const) : ("waiting" as const),
-        }
+      ? { ...r, depth: "full" as const, state: r.id === ids[0] ? ("reading" as const) : ("waiting" as const) }
       : r,
   );
   return { ...network, repositories, run, estimate: null };
@@ -579,31 +469,17 @@ export function readOn(network: Network): Network {
     return r?.state === "waiting";
   });
   let after = patch(network, id, {
-    ...(story && isRead(story)
-      ? { ...story, home: id === HOME }
-      : { what: "Read just now" }),
+    ...(story && isRead(story) ? { ...story, home: id === HOME } : { what: "Read just now" }),
     depth: "full",
     state: "read",
     readMs: now(),
   });
   if (next === undefined) return { ...after, run: null };
   after = patch(after, next, { state: "reading" });
-  return {
-    ...after,
-    run: {
-      ...run,
-      done: run.done + 1,
-      now: [next],
-      costUsd: run.costUsd + 0.4,
-      step: "",
-    },
-  };
+  return { ...after, run: { ...run, done: run.done + 1, now: [next], costUsd: run.costUsd + 0.4, step: "" } };
 }
 
-function corrected(
-  network: Network,
-  action: Extract<NetworkAction, { type: "correctConnection" }>,
-): Network {
+function corrected(network: Network, action: Extract<NetworkAction, { type: "correctConnection" }>): Network {
   const { connection, answer } = action;
   if (answer.type === "lookCloser") return network;
   return {
@@ -613,14 +489,7 @@ function corrected(
       if (answer.type === "notConnected") return [];
       return answer.type === "notUsed"
         ? [{ ...c, unused: true, by: "you" as const }]
-        : [
-            {
-              ...c,
-              to: answer.repository,
-              mark: "you" as const,
-              by: "you" as const,
-            },
-          ];
+        : [{ ...c, to: answer.repository, mark: "you" as const, by: "you" as const }];
     }),
   };
 }
@@ -631,40 +500,26 @@ function undone(network: Network, id: string, keep: "mine" | "code"): Network {
   const settled = {
     ...network,
     changes: network.changes.map((c) =>
-      c.id === id
-        ? { ...c, seen: true, conflict: false, undone: !change.conflict }
-        : c,
+      c.id === id ? { ...c, seen: true, conflict: false, undone: !change.conflict } : c,
     ),
   };
   if (change.conflict)
-    return keep === "code"
-      ? patch(settled, change.repository, { owner: IDA, ownerBy: "rules" })
-      : settled;
-  if (change.kind === "learned")
-    return patch(settled, change.repository, { good: [] });
+    return keep === "code" ? patch(settled, change.repository, { owner: IDA, ownerBy: "rules" }) : settled;
+  if (change.kind === "learned") return patch(settled, change.repository, { good: [] });
   return patch(settled, change.repository, { state: "leftOut" });
 }
 
 function applied(network: Network, action: NetworkAction): Network {
   switch (action.type) {
     case "readRepositories": {
-      const ids = action.ids.length
-        ? action.ids
-        : network.repositories.filter((r) => isRead(r)).map((r) => r.id);
-      const open = ids.filter(
-        (id) =>
-          network.repositories.find((r) => r.id === id)?.state !== "noAccess",
-      );
+      const ids = action.ids.length ? action.ids : network.repositories.filter((r) => isRead(r)).map((r) => r.id);
+      const open = ids.filter((id) => network.repositories.find((r) => r.id === id)?.state !== "noAccess");
       return open.length ? started(network, open) : network;
     }
     case "stopReading":
-      return network.run
-        ? { ...network, run: { ...network.run, stopped: true } }
-        : network;
+      return network.run ? { ...network, run: { ...network.run, stopped: true } } : network;
     case "goOnReading":
-      return network.run
-        ? { ...network, run: { ...network.run, stopped: false } }
-        : network;
+      return network.run ? { ...network, run: { ...network.run, stopped: false } } : network;
     case "correctRepository": {
       const { repository, what, owner } = action;
       return patch(network, repository, {
@@ -677,41 +532,24 @@ function applied(network: Network, action: NetworkAction): Network {
     case "leaveOut":
       return patch(network, action.repository, { state: "leftOut" });
     case "takeIn": {
-      const back = storyNetwork().repositories.find(
-        (r) => r.id === action.repository,
-      );
-      return patch(network, action.repository, {
-        state: back?.state ?? "notRead",
-      });
+      const back = storyNetwork().repositories.find((r) => r.id === action.repository);
+      return patch(network, action.repository, { state: back?.state ?? "notRead" });
     }
     case "addKnowledge": {
       const { repository, text } = action;
-      const good =
-        network.repositories.find((r) => r.id === repository)?.good ?? [];
-      const line = {
-        id: `said-${good.length + 1}-${text.length}`,
-        text,
-        by: "You",
-        task: null,
-        atMs: now(),
-      };
+      const good = network.repositories.find((r) => r.id === repository)?.good ?? [];
+      const line = { id: `said-${good.length + 1}-${text.length}`, text, by: "You", task: null, atMs: now() };
       return patch(network, repository, { good: [...good, line] });
     }
     case "takeOutKnowledge": {
-      const good =
-        network.repositories.find((r) => r.id === action.repository)?.good ??
-        [];
-      return patch(network, action.repository, {
-        good: good.filter((g) => g.id !== action.line),
-      });
+      const good = network.repositories.find((r) => r.id === action.repository)?.good ?? [];
+      return patch(network, action.repository, { good: good.filter((g) => g.id !== action.line) });
     }
     case "knowledgeSeen": {
       const { change } = action;
       return {
         ...network,
-        changes: network.changes.map((c) =>
-          change === null || c.id === change ? { ...c, seen: true } : c,
-        ),
+        changes: network.changes.map((c) => (change === null || c.id === change ? { ...c, seen: true } : c)),
       };
     }
     case "undoKnowledge":
@@ -722,27 +560,17 @@ function applied(network: Network, action: NetworkAction): Network {
 }
 
 /** What `action` makes of the scene's network, with the snapshot that says so; `null` when it is about something else. */
-export function onNetwork(
-  scene: Scene,
-  factory: FactorySnapshot,
-  asked: FactoryAction,
-): FactorySnapshot | null {
+export function onNetwork(scene: Scene, factory: FactorySnapshot, asked: FactoryAction): FactorySnapshot | null {
   const action = asked as unknown as NetworkAction;
   if (!NAMES.has(action.type)) return null;
   const network = applied(networkOf(scene), action);
   (scene as Knowing).network = network;
   const { notice = null } = (factory as WithNetwork).network ?? {};
-  return withNetwork(
-    factory,
-    network,
-    action.type === "noticeAnswered" ? undefined : (notice ?? undefined),
-  );
+  return withNetwork(factory, network, action.type === "noticeAnswered" ? undefined : (notice ?? undefined));
 }
 
 export const startsReading = (asked: FactoryAction): boolean =>
-  ["readRepositories", "goOnReading"].includes(
-    (asked as unknown as NetworkAction).type,
-  );
+  ["readRepositories", "goOnReading"].includes((asked as unknown as NetworkAction).type);
 
 /** Whether something is being read now, which goes on by itself. */
 export const isReading = (scene: Scene): boolean => {
@@ -759,26 +587,13 @@ export function goOn(scene: Scene): void {
 }
 
 /** A repository that was added by its address or folder is known at once, unread. */
-export function joinAdded(
-  scene: Scene,
-  factory: FactorySnapshot & WithRepositories,
-): void {
+export function joinAdded(scene: Scene, factory: FactorySnapshot & WithRepositories): void {
   const { network } = scene as Knowing;
   if (!network) return;
-  const fresh = (factory.repositories ?? []).filter(
-    (r) => !network.repositories.some((o) => o.id === r.id),
-  );
+  const fresh = (factory.repositories ?? []).filter((r) => !network.repositories.some((o) => o.id === r.id));
   if (fresh.length === 0) return;
-  const added = fresh.map((r) => ({
-    ...further(r.id),
-    name: r.name,
-    depth: "full" as const,
-    remote: r.remote,
-  }));
-  (scene as Knowing).network = {
-    ...network,
-    repositories: [...network.repositories, ...added],
-  };
+  const added = fresh.map((r) => ({ ...further(r.id), name: r.name, depth: "full" as const, remote: r.remote }));
+  (scene as Knowing).network = { ...network, repositories: [...network.repositories, ...added] };
 }
 
 // ---------------------------------------------------------------------------
@@ -810,12 +625,7 @@ export function evidenceOf(network: Network, id: string): ConnectionEvidence {
   // The lines of the refund begin two before the one that is meant.
   const before = isRefund ? 2 : 0;
   const shown = (at: CodePlace | null, lines: string[]) =>
-    at && {
-      place: at,
-      firstLine: Math.max(0, at.line - before),
-      lines,
-      moved: false,
-    };
+    at && { place: at, firstLine: Math.max(0, at.line - before), lines, moved: false };
   return {
     uses: shown(found.uses, isRefund ? CALLS : [`// ${found.name}`]),
     gives: shown(found.gives, isRefund ? ANSWERS : [`// ${found.name}`]),
@@ -823,13 +633,7 @@ export function evidenceOf(network: Network, id: string): ConnectionEvidence {
   };
 }
 
-const HOSTED = [
-  "payments",
-  "payments-reports",
-  "table-plans",
-  "guest-app",
-  "staff-hours",
-];
+const HOSTED = ["payments", "payments-reports", "table-plans", "guest-app", "staff-hours"];
 
 export const namedLike = (text: string, network: Network): NamedRepository[] =>
   HOSTED.filter((name) => name.includes(text.toLowerCase())).map((name) => ({
@@ -840,11 +644,8 @@ export const namedLike = (text: string, network: Network): NamedRepository[] =>
   }));
 
 /** The answers of the sample for the calls of `networkCalls`. */
-export const networkAnswers = (
-  scene: () => Scene | null,
-): typeof networkCalls => ({
+export const networkAnswers = (scene: () => Scene | null): typeof networkCalls => ({
   network: async () => structuredClone(networkOf(scene())),
   connectionEvidence: async (id) => evidenceOf(networkOf(scene()), id),
-  repositoriesNamed: async (_signal, text) =>
-    namedLike(text, networkOf(scene())),
+  repositoriesNamed: async (_signal, text) => namedLike(text, networkOf(scene())),
 });

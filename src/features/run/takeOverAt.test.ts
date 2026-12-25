@@ -9,11 +9,7 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
 
 import { commands, type RunConfig, type RunOwner } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import {
-  provideNotificationService,
-  publishWorkPlaces,
-  type WorkPlace,
-} from "@/workbench/contributions";
+import { provideNotificationService, publishWorkPlaces, type WorkPlace } from "@/workbench/contributions";
 import { takeOverAt } from "./owner";
 import { useHostRuns } from "./places";
 import { resetRuns, useRun, type RunSession } from "./store";
@@ -43,38 +39,10 @@ const config: RunConfig = {
   isTest: false,
   debugAdapter: null,
 };
-const you: RunOwner = {
-  kind: "you",
-  name: "",
-  role: null,
-  task: null,
-  startedBy: null,
-  taken: false,
-};
-const tester: RunOwner = {
-  ...you,
-  kind: "member",
-  name: "Tester",
-  role: "tester",
-  task: 52,
-};
-const run = (
-  runId: number,
-  root: string,
-  owner: RunOwner,
-  startedAt: number,
-  over: Partial<RunSession> = {},
-) =>
-  ({
-    id: `s${runId}`,
-    config,
-    runId,
-    status: "running",
-    startedAt,
-    root,
-    owner,
-    ...over,
-  }) as RunSession;
+const you: RunOwner = { kind: "you", name: "", role: null, task: null, startedBy: null, taken: false };
+const tester: RunOwner = { ...you, kind: "member", name: "Tester", role: "tester", task: 52 };
+const run = (runId: number, root: string, owner: RunOwner, startedAt: number, over: Partial<RunSession> = {}) =>
+  ({ id: `s${runId}`, config, runId, status: "running", startedAt, root, owner, ...over }) as RunSession;
 const ok = (data: unknown) => ({ status: "ok", data }) as never;
 
 beforeEach(() => {
@@ -82,14 +50,7 @@ beforeEach(() => {
   provideNotificationService({ notify: vi.fn() });
   useHostRuns.setState({ runs: [] });
   useProject.setState({ project: { root: PROJECT, name: "orders" } as never });
-  const tree = place({
-    id: "task:52",
-    root: TREE,
-    ref: "CRT-733",
-    task: 52,
-    isProject: false,
-    order: 1,
-  });
+  const tree = place({ id: "task:52", root: TREE, ref: "CRT-733", task: 52, isProject: false, order: 1 });
   publishWorkPlaces({ factory: true, tab: null, places: [place({}), tree] });
 });
 afterEach(() => {
@@ -108,13 +69,9 @@ it("takes over the newest run an agent has there, not the person's nor one of an
       run(5, TREE, tester, 50, { status: "finished" }),
     ],
   });
-  const take = vi
-    .spyOn(commands, "runTakeOver")
-    .mockResolvedValue(ok({ owner: { ...you, taken: true } }));
+  const take = vi.spyOn(commands, "runTakeOver").mockResolvedValue(ok({ owner: { ...you, taken: true } }));
   takeOverAt(TREE)!();
-  await vi.waitFor(() =>
-    expect(useRun.getState().sessions[1]!.owner?.taken).toBe(true),
-  );
+  await vi.waitFor(() => expect(useRun.getState().sessions[1]!.owner?.taken).toBe(true));
   expect(take).toHaveBeenCalledExactlyOnceWith(2);
 });
 
@@ -132,12 +89,8 @@ it("finds a run no tab of this window shows", async () => {
   };
   useHostRuns.setState({ runs: [info] });
   useRun.setState({ sessions: [run(1, TREE, tester, 10)] });
-  const attach = vi
-    .spyOn(commands, "runAttach")
-    .mockResolvedValue(ok({ info, config, buffered: [] }));
-  const take = vi
-    .spyOn(commands, "runTakeOver")
-    .mockResolvedValue(ok({ owner: { ...you, taken: true } }));
+  const attach = vi.spyOn(commands, "runAttach").mockResolvedValue(ok({ info, config, buffered: [] }));
+  const take = vi.spyOn(commands, "runTakeOver").mockResolvedValue(ok({ owner: { ...you, taken: true } }));
   takeOverAt(TREE)!();
   await vi.waitFor(() => expect(take).toHaveBeenCalledExactlyOnceWith(9));
   expect(attach).toHaveBeenCalledTimes(1);
@@ -145,12 +98,7 @@ it("finds a run no tab of this window shows", async () => {
 
 it("has nothing to take over where no agent runs anything", () => {
   expect(takeOverAt(TREE)).toBeNull();
-  useRun.setState({
-    sessions: [
-      run(1, TREE, you, 10),
-      run(2, TREE, { ...tester, taken: true }, 20),
-    ],
-  });
+  useRun.setState({ sessions: [run(1, TREE, you, 10), run(2, TREE, { ...tester, taken: true }, 20)] });
   expect(takeOverAt(TREE)).toBeNull();
   expect(takeOverAt(PROJECT)).toBeNull();
 });

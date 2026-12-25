@@ -73,9 +73,7 @@ export function FollowTab({ input }: { input: EditorInput }) {
   const rows = followRows(factory, newest, { partsOf: isAll ? target.partsOf : undefined, atMs });
   const row = rows.find((r) => sameTarget(r.target, target));
   const card =
-    target.type === "task"
-      ? ([...factory.cards, ...factory.setAside].find((c) => c.id === target.task) ?? null)
-      : null;
+    target.type === "task" ? ([...factory.cards, ...factory.setAside].find((c) => c.id === target.task) ?? null) : null;
   const isNobody =
     (target.type === "task" && !card) ||
     (isAll && (rows.length === 0 || standingOf(factory, null, now).is === "nobody"));

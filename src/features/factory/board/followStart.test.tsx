@@ -21,9 +21,7 @@ const asked = vi.fn();
 let off = () => {};
 beforeEach(() => {
   asked.mockReset();
-  off = registerActions([
-    { id: "factory.follow.open", title: "Follow", run: ({ arg }) => asked(arg) as undefined },
-  ]);
+  off = registerActions([{ id: "factory.follow.open", title: "Follow", run: ({ arg }) => asked(arg) as undefined }]);
 });
 afterEach(() => {
   off();

@@ -1,12 +1,4 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
 import { useContextMenuStore, type MenuItem } from "@/ui/Menu";
@@ -29,22 +21,13 @@ const host = vi.hoisted(() => ({
 }));
 vi.mock("../../client", () => ({ factoryClient: () => host }));
 
-const RECEIPT = {
-  revision: 2,
-  task: null,
-  message: null,
-  made: null,
-  next: null,
-  repeated: false,
-};
+const RECEIPT = { revision: 2, task: null, message: null, made: null, next: null, repeated: false };
 let notify: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   host.act.mockResolvedValue(RECEIPT);
   host.snapshot.mockImplementation(async () => useFactory.getState().factory);
-  host.task.mockImplementation(async (id: number) =>
-    useFactory.getState().details.get(id),
-  );
+  host.task.mockImplementation(async (id: number) => useFactory.getState().details.get(id));
   notify = vi.fn();
   vi.spyOn(contributions, "notifications").mockReturnValue({ notify } as never);
   vi.spyOn(actions, "executeAction").mockResolvedValue(true);
@@ -64,12 +47,7 @@ function Page({ task }: { task: number }) {
   return detail ? <Brief detail={detail} /> : null;
 }
 
-async function show(
-  scene: string,
-  task: number,
-  over: Partial<BriefOf> = {},
-  offline = false,
-) {
+async function show(scene: string, task: number, over: Partial<BriefOf> = {}, offline = false) {
   const {
     factory: made,
     tasks,
@@ -81,23 +59,16 @@ async function show(
   const detail = tasks![task]!;
   const factory = { ...made!, host: { ...made!.host, connected: !offline } };
   const page = { ...detail, brief: { ...briefOf(detail)!, ...over } };
-  useFactory.setState({
-    factory,
-    details: new Map([[task, page as typeof detail]]),
-  });
+  useFactory.setState({ factory, details: new Map([[task, page as typeof detail]]) });
   render(<Page task={task} />);
   await act(async () => {});
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
-const sent = () =>
-  host.act.mock.calls.map(([action]) => action as Record<string, unknown>);
+const sent = () => host.act.mock.calls.map(([action]) => action as Record<string, unknown>);
 const menu = () => useContextMenuStore.getState().menu!;
 const pick = (label: string) => {
-  const item = menu().items.find(
-    (i): i is Extract<MenuItem, { run?: unknown }> =>
-      "label" in i && i.label === label,
-  );
+  const item = menu().items.find((i): i is Extract<MenuItem, { run?: unknown }> => "label" in i && i.label === label);
   return act(async () => (item as { run: () => void }).run());
 };
 
@@ -121,9 +92,7 @@ describe("a brief that waits", () => {
     expect(page).not.toHaveTextContent(words);
     fireEvent.click(button("Why kitchen-screen: Changes here"));
     expect(page).toHaveTextContent(words);
-    expect(
-      within(page).getByRole("heading", { name: "Acceptance criteria" }),
-    ).toBeVisible();
+    expect(within(page).getByRole("heading", { name: "Acceptance criteria" })).toBeVisible();
     // Only what changes becomes one.
     fireEvent.click(button("Why notify: Affected, check it"));
     expect(page.querySelectorAll("[data-sub-task]")).toHaveLength(1);
@@ -172,22 +141,14 @@ describe("a brief that waits", () => {
     fireEvent.click(button("Approve, Make 3 Sub-tasks"));
     await waitFor(() =>
       expect(sent()).toEqual([
-        {
-          type: "approveBrief",
-          task: 57,
-          landing: "together",
-          answers: { "refund-fails": "no" },
-          revision: 1,
-        },
+        { type: "approveBrief", task: 57, landing: "together", answers: { "refund-fails": "no" }, revision: 1 },
       ]),
     );
     await waitFor(() => expect(useFactory.getState().drafts).toEqual({}));
   });
 
   it("keeps what was chosen when the host refuses, and reads the brief again", async () => {
-    host.act.mockRejectedValue(
-      new Error("The brief has changed since you read it"),
-    );
+    host.act.mockRejectedValue(new Error("The brief has changed since you read it"));
     await show("BriefClear", 57);
     fireEvent.click(screen.getByRole("radio", { name: "No" }));
     fireEvent.click(button("Approve, Make 3 Sub-tasks"));
@@ -205,19 +166,14 @@ describe("a brief that waits", () => {
     expect(sent()).toEqual([]);
     fireEvent.click(button("Go On Without"));
     await waitFor(() => expect(sent()).toHaveLength(1));
-    expect(sent()[0]).toMatchObject({
-      repository: "customer-data",
-      change: { type: "without" },
-    });
+    expect(sent()[0]).toMatchObject({ repository: "customer-data", change: { type: "without" } });
   });
 
   it("takes an owner for what has none", async () => {
     await show("BriefWaits", 47);
     fireEvent.click(button("Whose is guest-mail?"));
     const labels = menu().items.flatMap((i) => ("label" in i ? [i.label] : []));
-    expect(labels).toEqual(
-      expect.arrayContaining(["payments", "Nobody. It Is Not Used"]),
-    );
+    expect(labels).toEqual(expect.arrayContaining(["payments", "Nobody. It Is Not Used"]));
     await pick("payments");
     expect(sent()[0]).toMatchObject({
       repository: "guest-mail",
@@ -235,9 +191,7 @@ describe("a brief that waits", () => {
   it("takes the keyboard when somebody comes for it, and not its button", async () => {
     await act(() => showAsked(57));
     await show("BriefClear", 57);
-    await waitFor(() =>
-      expect(screen.getByRole("region", { name: "Brief" })).toHaveFocus(),
-    );
+    await waitFor(() => expect(screen.getByRole("region", { name: "Brief" })).toHaveFocus());
   });
 });
 
@@ -250,43 +204,27 @@ describe("a brief in one line", () => {
     expect(page).toHaveTextContent("RefundReceipt.cs:44");
     expect(button("Hide why")).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(button("Not in payments. Plan it again"));
-    await waitFor(() =>
-      expect(sent()).toEqual([
-        { type: "planAgain", task: 58, not: "payments" },
-      ]),
-    );
+    await waitFor(() => expect(sent()).toEqual([{ type: "planAgain", task: 58, not: "payments" }]));
   });
 
   it("shows an approved brief for reading only", async () => {
     await show("BriefApproved", 47);
     fireEvent.click(button("Show"));
     const rows = screen.getByRole("list", { name: "Repositories" });
-    expect(
-      within(rows).getByRole("button", { name: "Why notify: Changes here" }),
-    ).toBeVisible();
-    expect(
-      screen.queryByRole("button", { name: /^Change |Plan it again/ }),
-    ).toBeNull();
+    expect(within(rows).getByRole("button", { name: "Why notify: Changes here" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Change |Plan it again/ })).toBeNull();
     expect(button("Take the approval back")).toBeEnabled();
     fireEvent.click(button(/^Undo: /));
-    await waitFor(() =>
-      expect(sent()).toEqual([
-        { type: "undoKnowledge", change: "contracts", keep: "mine" },
-      ]),
-    );
+    await waitFor(() => expect(sent()).toEqual([{ type: "undoKnowledge", change: "contracts", keep: "mine" }]));
   });
 });
 
 it("leaves the choice to the person where there is no brief", async () => {
   await show("BriefFailed", 58);
-  expect(screen.getByRole("region", { name: "Brief" })).toHaveTextContent(
-    "The Architect could not place CRT-840.",
-  );
+  expect(screen.getByRole("region", { name: "Brief" })).toHaveTextContent("The Architect could not place CRT-840.");
   expect(button("Choose Its Repository…")).toBeEnabled();
   fireEvent.click(button("Try Again"));
-  await waitFor(() =>
-    expect(sent()).toEqual([{ type: "planAgain", task: 58, not: null }]),
-  );
+  await waitFor(() => expect(sent()).toEqual([{ type: "planAgain", task: 58, not: null }]));
 });
 
 describe("the question on the board", () => {
@@ -300,15 +238,7 @@ describe("the question on the board", () => {
 
   it("is approved where it is asked", async () => {
     expect(await answerDecision(asked(), "approve")).toBe("done");
-    expect(sent()).toEqual([
-      {
-        type: "decide",
-        decision: "brief-57",
-        revision: 1,
-        option: "approve",
-        note: null,
-      },
-    ]);
+    expect(sent()).toEqual([{ type: "decide", decision: "brief-57", revision: 1, option: "approve", note: null }]);
   });
 
   it("leads to the page to be read, and when something was chosen there", async () => {
@@ -316,8 +246,6 @@ describe("the question on the board", () => {
     act(() => setDraft(landingDraft(57), "together"));
     expect(await answerDecision(asked(), "approve")).toBe("opened");
     expect(sent()).toEqual([]);
-    expect(actions.executeAction).toHaveBeenCalledWith("factory.task.open", {
-      task: 57,
-    });
+    expect(actions.executeAction).toHaveBeenCalledWith("factory.task.open", { task: 57 });
   });
 });

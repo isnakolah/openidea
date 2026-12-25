@@ -16,12 +16,7 @@ import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
 import { Button, isPopupOpen, Spinner } from "@/ui";
 import { mo, MotionGroup } from "@/ui/motion";
 import { usePaneShown } from "@/ui/paneShown";
-import {
-  notifyTabTitlesChanged,
-  pickAgent,
-  pickedAgent,
-  type EditorInput,
-} from "@/workbench/contributions";
+import { notifyTabTitlesChanged, pickAgent, pickedAgent, type EditorInput } from "@/workbench/contributions";
 import { taskRow } from "../place/rows";
 import { useSaySeen } from "../place/seen";
 import { useTaskName } from "../shared/names";

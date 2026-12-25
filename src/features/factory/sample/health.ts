@@ -35,12 +35,7 @@ const numbers = (over: Partial<HealthNumbers> = {}): HealthNumbers => ({
   ...over,
 });
 
-const line = (
-  task: number,
-  text: string,
-  atMs: number,
-  failed: boolean,
-): HealthEvidence => ({
+const line = (task: number, text: string, atMs: number, failed: boolean): HealthEvidence => ({
   text,
   task,
   atMs,
@@ -59,10 +54,7 @@ const wait = (days: number, minutes: number): HealthEvidence => ({
 
 const suggestion = (
   id: string,
-  over: Pick<
-    HealthSuggestion,
-    "about" | "fix" | "times" | "tasks" | "evidence" | "counted"
-  > &
+  over: Pick<HealthSuggestion, "about" | "fix" | "times" | "tasks" | "evidence" | "counted"> &
     Partial<HealthSuggestion>,
 ): HealthSuggestion => ({
   id,
@@ -114,13 +106,7 @@ const waitsForTester = suggestion("waiting", {
   times: 9,
   averageMs: 38 * MINUTE,
   tasks: [45, 44, 50],
-  evidence: [
-    wait(-8, 12),
-    wait(-7, 52),
-    wait(-6, 61),
-    wait(-5, 9),
-    wait(-4, 56),
-  ],
+  evidence: [wait(-8, 12), wait(-7, 52), wait(-6, 61), wait(-5, 9), wait(-4, 56)],
   counted: { hits: 3, of: 9, ms: 38 * MINUTE },
 });
 
@@ -140,11 +126,7 @@ export const leftOut = suggestion("ignore", {
   counted: { hits: 3, of: 6, ms: null },
 });
 
-const agreed = (
-  s: HealthSuggestion,
-  atMs: number,
-  since: HealthRule["since"],
-): HealthRule => ({
+const agreed = (s: HealthSuggestion, atMs: number, since: HealthRule["since"]): HealthRule => ({
   id: `agreed-${s.id}`,
   source: "change",
   about: s.about,
@@ -288,23 +270,13 @@ const suggested = (): HealthSuggestion[] => [
   },
   {
     ...samePermission,
-    evidence: [
-      ...samePermission.evidence,
-      line(49, "Edit `flows/leave-the-list.http`", at("09:31", -5), false),
-    ].map((e) => ({
-      ...e,
-      text: e.text.replace(/^Edit (flows\S+)$/, "Edit `$1`"),
-    })),
+    evidence: [...samePermission.evidence, line(49, "Edit `flows/leave-the-list.http`", at("09:31", -5), false)].map(
+      (e) => ({ ...e, text: e.text.replace(/^Edit (flows\S+)$/, "Edit `$1`") }),
+    ),
   },
   {
     ...waitsForTester,
-    evidence: [
-      wait(-6, 12),
-      wait(-5, 52),
-      wait(-4, 61),
-      wait(-1, 9),
-      wait(0, 56),
-    ],
+    evidence: [wait(-6, 12), wait(-5, 52), wait(-4, 61), wait(-1, 9), wait(0, 56)],
   },
 ];
 
@@ -378,68 +350,42 @@ export const noHealth = (edges: readonly number[]): Health => ({
 });
 
 const KNOWN = [leftOut, ...ALL];
-const placeOf = ({ id }: HealthSuggestion) =>
-  KNOWN.findIndex((s) => s.id === id);
+const placeOf = ({ id }: HealthSuggestion) => KNOWN.findIndex((s) => s.id === id);
 
 /** What waits in Health, as the host counts it: with what the newest look-back proposes. */
-export const waitingIn = ({
-  health,
-  retros = [],
-}: Pick<Scene, "health" | "retros">): number => {
+export const waitingIn = ({ health, retros = [] }: Pick<Scene, "health" | "retros">): number => {
   const [newest] = [...retros].sort((a, b) => b.toMs - a.toMs);
   const proposed = newest?.proposals.filter((p) => p.approved === null) ?? [];
-  return (
-    (health?.suggestions.length ?? 0) +
-    (health?.proposals?.length ?? 0) +
-    proposed.length
-  );
+  return (health?.suggestions.length ?? 0) + (health?.proposals?.length ?? 0) + proposed.length;
 };
 
 /** One more of a role is one more everywhere, until the change is taken back. */
-export function withMembers(
-  factory: FactorySnapshot,
-  before: Health,
-  after: Health,
-): FactorySnapshot {
+export function withMembers(factory: FactorySnapshot, before: Health, after: Health): FactorySnapshot {
   const added = (from: Health, to: Health) =>
     to.rules.flatMap(({ id, about }) =>
-      about?.type === "waiting" && !from.rules.some((r) => r.id === id)
-        ? [about.role]
-        : [],
+      about?.type === "waiting" && !from.rules.some((r) => r.id === id) ? [about.role] : [],
     );
   const [more, less] = [added(before, after), added(after, before)];
-  const by = (role: Role) =>
-    more.filter((r) => r === role).length -
-    less.filter((r) => r === role).length;
+  const by = (role: Role) => more.filter((r) => r === role).length - less.filter((r) => r === role).length;
   if (more.length + less.length === 0) return factory;
   const { limits } = factory;
   return {
     ...factory,
     team: factory.team.map((r) => ({ ...r, count: r.count + by(r.role) })),
-    limits: {
-      ...limits,
-      builders: limits.builders + by("builder"),
-      testers: limits.testers + by("tester"),
-    },
+    limits: { ...limits, builders: limits.builders + by("builder"), testers: limits.testers + by("tester") },
   };
 }
 
 /** In the order they were found, wherever they come back from. */
 const inOrder = (list: readonly HealthSuggestion[]) =>
-  [...new Map(list.map((s) => [s.id, s])).values()].sort(
-    (a, b) => placeOf(a) - placeOf(b),
-  );
+  [...new Map(list.map((s) => [s.id, s])).values()].sort((a, b) => placeOf(a) - placeOf(b));
 
 /** What a yes answered, by the rule it made: as the scene has it. */
 const accepted = new Map<string, HealthSuggestion>();
 /** What was taken out, and where it stood. */
-const removed = new Map<
-  string,
-  { at: number; rule?: HealthRule; repair?: Health["repairs"][number] }
->();
+const removed = new Map<string, { at: number; rule?: HealthRule; repair?: Health["repairs"][number] }>();
 
-const asSuggested = (change: string) =>
-  accepted.get(change) ?? KNOWN.find((s) => `agreed-${s.id}` === change);
+const asSuggested = (change: string) => accepted.get(change) ?? KNOWN.find((s) => `agreed-${s.id}` === change);
 
 function without(health: Health, id: string): HealthRule[] {
   const at = health.rules.findIndex((r) => r.id === id);
@@ -447,114 +393,49 @@ function without(health: Health, id: string): HealthRule[] {
   return health.rules.filter((_, i) => i !== at);
 }
 
-const placed = <T>(list: readonly T[], at: number, one: T): T[] => [
-  ...list.slice(0, at),
-  one,
-  ...list.slice(at),
-];
+const placed = <T>(list: readonly T[], at: number, one: T): T[] => [...list.slice(0, at), one, ...list.slice(at)];
 
 /** The change an answer makes; `null` for actions that are not about Health. */
-export function applyHealth(
-  health: Health,
-  action: FactoryAction,
-): { health: Health; made: string | null } | null {
+export function applyHealth(health: Health, action: FactoryAction): { health: Health; made: string | null } | null {
   switch (action.type) {
     case "answerSuggestion": {
       const { suggestion: id, answer } = action;
-      const found = [...health.suggestions, ...health.putOff, ...KNOWN].find(
-        (s) => s.id === id,
-      )!;
+      const found = [...health.suggestions, ...health.putOff, ...KNOWN].find((s) => s.id === id)!;
       const suggestions = health.suggestions.filter((s) => s.id !== id);
       const putOff = health.putOff.filter((s) => s.id !== id);
       if (answer === "bringBack")
-        return {
-          health: {
-            ...health,
-            suggestions: inOrder([...suggestions, found]),
-            putOff,
-          },
-          made: null,
-        };
+        return { health: { ...health, suggestions: inOrder([...suggestions, found]), putOff }, made: null };
       if (answer === "putOff")
-        return {
-          health: {
-            ...health,
-            suggestions,
-            putOff: [...putOff, { ...found, putOffMs: now() }],
-          },
-          made: null,
-        };
-      if (answer === "refuse")
-        return { health: { ...health, suggestions, putOff }, made: null };
+        return { health: { ...health, suggestions, putOff: [...putOff, { ...found, putOffMs: now() }] }, made: null };
+      if (answer === "refuse") return { health: { ...health, suggestions, putOff }, made: null };
       const rule = agreed(found, now(), { hits: 0, of: 0, ms: null });
       accepted.set(rule.id, found);
-      return {
-        health: {
-          ...health,
-          suggestions,
-          putOff,
-          rules: [rule, ...health.rules],
-        },
-        made: rule.id,
-      };
+      return { health: { ...health, suggestions, putOff, rules: [rule, ...health.rules] }, made: rule.id };
     }
     case "undoChange": {
       if (!health.rules.some((r) => r.id === action.change)) return null;
       const back = asSuggested(action.change);
-      const suggestions = back
-        ? inOrder([...health.suggestions, back])
-        : health.suggestions;
-      return {
-        health: {
-          ...health,
-          rules: without(health, action.change),
-          suggestions,
-        },
-        made: null,
-      };
+      const suggestions = back ? inOrder([...health.suggestions, back]) : health.suggestions;
+      return { health: { ...health, rules: without(health, action.change), suggestions }, made: null };
     }
     case "answerProposal":
       if (action.approve) return null;
-      return {
-        health: { ...health, rules: without(health, action.proposal) },
-        made: null,
-      };
+      return { health: { ...health, rules: without(health, action.proposal) }, made: null };
     case "forgetLesson": {
-      const at = health.repairs.findIndex(
-        (r) => r.lesson?.id === action.lesson,
-      );
-      if (at < 0)
-        return {
-          health: { ...health, rules: without(health, action.lesson) },
-          made: null,
-        };
+      const at = health.repairs.findIndex((r) => r.lesson?.id === action.lesson);
+      if (at < 0) return { health: { ...health, rules: without(health, action.lesson) }, made: null };
       removed.set(action.lesson, { at, repair: health.repairs[at] });
-      return {
-        health: {
-          ...health,
-          repairs: health.repairs.filter((_, i) => i !== at),
-        },
-        made: null,
-      };
+      return { health: { ...health, repairs: health.repairs.filter((_, i) => i !== at) }, made: null };
     }
     case "putBack": {
       // As the engine does: what was removed stands again where it was.
       const was = removed.get(action.rule);
       if (!was) return null;
       removed.delete(action.rule);
-      const suggestions = health.suggestions.filter(
-        (s) => `agreed-${s.id}` !== action.rule,
-      );
-      const rules = was.rule
-        ? placed(health.rules, was.at, was.rule)
-        : health.rules;
-      const repairs = was.repair
-        ? placed(health.repairs, was.at, was.repair)
-        : health.repairs;
-      return {
-        health: { ...health, suggestions, rules, repairs },
-        made: action.rule,
-      };
+      const suggestions = health.suggestions.filter((s) => `agreed-${s.id}` !== action.rule);
+      const rules = was.rule ? placed(health.rules, was.at, was.rule) : health.rules;
+      const repairs = was.repair ? placed(health.repairs, was.at, was.repair) : health.repairs;
+      return { health: { ...health, suggestions, rules, repairs }, made: action.rule };
     }
     default:
       return null;
@@ -562,9 +443,7 @@ export function applyHealth(
 }
 
 /** Health of a scene, the same that its Lead's window and the dot on the tab count. */
-export function healthOf(
-  scene: Pick<Scene, "factory" | "health">,
-): Health | undefined {
+export function healthOf(scene: Pick<Scene, "factory" | "health">): Health | undefined {
   if (scene.factory?.healthWaiting) scene.health ??= health();
   return scene.health;
 }

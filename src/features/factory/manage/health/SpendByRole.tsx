@@ -32,20 +32,12 @@ export function SpendByRole({ health }: { health: Health }) {
       title="Spend by role"
       fact={spentInAll(rows)}
       actions={
-        <Button
-          size="small"
-          variant="ghost"
-          onClick={() => void openSection("team")}
-        >
+        <Button size="small" variant="ghost" onClick={() => void openSection("team")}>
           Choose the Models
         </Button>
       }
     >
-      <div
-        role="table"
-        aria-label={tx("Spend by role")}
-        className={styles.spend}
-      >
+      <div role="table" aria-label={tx("Spend by role")} className={styles.spend}>
         <div role="row">
           <span role="columnheader">{tx("Role")}</span>
           <span role="columnheader">{tx("Model")}</span>
@@ -54,24 +46,13 @@ export function SpendByRole({ health }: { health: Health }) {
           </span>
         </div>
         {rows.map((r) => (
-          <div
-            role="row"
-            key={rowOf(r)}
-            {...keys(rowOf(r))}
-            {...keyTip(tipOf(r))}
-          >
+          <div role="row" key={rowOf(r)} {...keys(rowOf(r))} {...keyTip(tipOf(r))}>
             <span role="cell">{r.role ? tx(ROLES[r.role]) : tx("Others")}</span>
-            <span role="cell">
-              {r.model ? modelName(r.model) : tx("Unknown")}
-            </span>
+            <span role="cell">{r.model ? modelName(r.model) : tx("Unknown")}</span>
             <span role="cell" data-end="">
               {r.usd !== null && (
                 <i aria-hidden="true">
-                  <i
-                    style={{
-                      width: `${most > 0 ? Math.round((r.usd / most) * 100) : 0}%`,
-                    }}
-                  />
+                  <i style={{ width: `${most > 0 ? Math.round((r.usd / most) * 100) : 0}%` }} />
                 </i>
               )}
               <span>{costSaid(r)}</span>

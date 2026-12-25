@@ -99,7 +99,10 @@ describe("a row with a step", () => {
       verb: "sort",
       startedMs: begun,
     });
-    expect(row([sorts])).toMatchObject({ member: { name: "Committer", role: "committer" }, doing: "Sorts the changes" });
+    expect(row([sorts])).toMatchObject({
+      member: { name: "Committer", role: "committer" },
+      doing: "Sorts the changes",
+    });
   });
 
   it("goes on to the member who has the task now", () => {
@@ -125,7 +128,17 @@ describe("a row with a step", () => {
 it("tells what can be followed", () => {
   const now = factory();
   const can = Object.fromEntries(cards.map((c) => [c.id, isFollowable(now, c)]));
-  expect(can).toEqual({ 44: true, 49: true, 50: true, 48: true, 53: false, 47: false, 40: false, 60: false, 57: false });
+  expect(can).toEqual({
+    44: true,
+    49: true,
+    50: true,
+    48: true,
+    53: false,
+    47: false,
+    40: false,
+    60: false,
+    57: false,
+  });
 });
 
 it("knows a member that has left the team", () => {
