@@ -1,4 +1,4 @@
-//! A factory of the version that wrote format 1, opened with this one.
+//! A factory of the versions that wrote formats 1 and 2, opened with this one.
 
 use super::*;
 use crate::engine::tests::{check, landing, project};
@@ -11,7 +11,7 @@ const HOUR: f64 = 3_600_000.0;
 /// It waits for the person when the earlier version ends.
 const QUESTION: &str = "question-1";
 
-/// What the version before this one did not write, by the kind of item. `*` is every entry of a list or map.
+/// What the version that wrote format 1 did not write, beside [`NEW_IN_3`], by the kind of item. `*` is every entry of a list or map.
 const NEW: &[(&str, &[&str])] = &[
     (
         "task",
@@ -55,6 +55,47 @@ const NEW: &[(&str, &[&str])] = &[
             "book.health.words",
             "book.health.ignore",
             "book.health.left",
+        ],
+    ),
+];
+
+/// What neither version before this one wrote.
+const NEW_IN_3: &[(&str, &[&str])] = &[
+    (
+        "task",
+        &[
+            "sheetContents",
+            "sheetIncluded",
+            "card.repository",
+            "card.pullRequest.repository",
+            "workspace.on",
+            "brief",
+            "parts",
+            "left",
+            "ruledOut",
+            "card.brief",
+            "card.partOf",
+            "card.parts",
+            "card.mirror.parent",
+        ],
+    ),
+    ("member", &["repository"]),
+    ("decision", &["repository"]),
+    ("version", &["repository"]),
+    (
+        "project",
+        &[
+            "repositories",
+            "network",
+            "connections",
+            "notices",
+            "readings",
+            "delegation.knowledgeFiles",
+            "book.network",
+            "book.noBrief",
+            "book.subTasks",
+            "book.subTaskTries",
+            "book.tickets.*.work.*.repository",
         ],
     ),
 ];
@@ -446,6 +487,11 @@ fn paths(dir: &Path) -> FactoryPaths {
 
 /// Stores `state` as the version before this one did.
 async fn earlier(data: &Path, state: &mut State) {
+    earlier_in(data, state, 1).await;
+}
+
+/// The same as the version left it that wrote `format`.
+async fn earlier_in(data: &Path, state: &mut State, format: i64) {
     let now = now_ms();
     let effect = Effect {
         id: "effect-1".into(),
@@ -470,7 +516,8 @@ async fn earlier(data: &Path, state: &mut State) {
     store.hand_out(&[Effect { attempts: 1, started_ms: Some(now - HOUR), ..effect }]).await.unwrap();
     store.keep_proof("d1", &KeptProof { mime: "text/plain".into(), bytes: 3.0, at_ms: now - HOUR }).await.unwrap();
     store.alive(now - HOUR, false).await.unwrap();
-    for (kind, paths) in NEW {
+    let earlier = NEW.iter().filter(|_| format == 1);
+    for (kind, paths) in earlier.chain(NEW_IN_3) {
         for (id, mut item) in items(&mut store, kind).await {
             paths.iter().for_each(|path| strip(&mut item, path));
             sqlx::query("UPDATE item SET json = ? WHERE kind = ? AND id = ?")
@@ -482,7 +529,8 @@ async fn earlier(data: &Path, state: &mut State) {
                 .unwrap();
         }
     }
-    sqlx::query("PRAGMA user_version = 1").execute(&mut store.conn).await.unwrap();
+    let number = if format == 1 { "PRAGMA user_version = 1" } else { "PRAGMA user_version = 2" };
+    sqlx::query(number).execute(&mut store.conn).await.unwrap();
     store.conn.close().await.unwrap();
 }
 
@@ -773,10 +821,10 @@ async fn an_upgrade_that_was_cut_off_at_any_step_ends_the_same() {
         let file = Store::path(&paths.data);
         let old = all_items(&file).await;
         match stop {
-            Stop::HalfACopy => std::fs::write(paths.data.join(format!("{FORMAT_1}.part")), b"SQLite fo").unwrap(),
+            Stop::HalfACopy => std::fs::write(paths.data.join(format!("{}.part", kept_name(1))), b"SQLite fo").unwrap(),
             Stop::Copied => {
                 let mut store = Store::open(&paths.data).await.unwrap().unwrap();
-                store.keep_format_1().await.unwrap();
+                store.keep(1, true).await.unwrap();
                 store.conn.close().await.unwrap();
             }
             Stop::NewFormat => {
@@ -787,19 +835,19 @@ async fn an_upgrade_that_was_cut_off_at_any_step_ends_the_same() {
             Stop::FirstChange => drop(open(&paths).await),
         }
         let still = matches!(stop, Stop::HalfACopy | Stop::Copied);
-        assert_eq!(format_of(&file).await, if still { 1 } else { 2 }, "{stop:?}");
+        assert_eq!(format_of(&file).await, if still { 1 } else { SCHEMA }, "{stop:?}");
 
         let factory = open(&paths).await;
         let after = state(&factory).await;
         check(&after);
         assert_eq!(after.tasks.len(), before.tasks.len(), "{stop:?}");
         assert_eq!(after.members.iter().filter(|m| m.role == Role::Committer).count(), 1, "{stop:?}");
-        assert_eq!(factory.take_upgrade().await.unwrap(), Some(paths.data.join(FORMAT_1)), "{stop:?}");
+        assert_eq!(factory.take_upgrade().await.unwrap(), Some(paths.data.join(kept_name(1))), "{stop:?}");
         factory.close().await.unwrap();
         drop(factory);
-        assert_eq!(copies(&paths.data), [FORMAT_1], "{stop:?}");
-        assert_eq!(format_of(&file).await, 2, "{stop:?}");
-        let copy = paths.data.join(FORMAT_1);
+        assert_eq!(copies(&paths.data), [kept_name(1)], "{stop:?}");
+        assert_eq!(format_of(&file).await, SCHEMA, "{stop:?}");
+        let copy = paths.data.join(kept_name(1));
         assert_eq!(all_items(&copy).await, old, "{stop:?}: the copy is the record as it was");
         assert_eq!(format_of(&copy).await, 1, "{stop:?}");
     }
@@ -813,7 +861,7 @@ async fn it_is_said_once_and_never_of_a_factory_that_began_here() {
     let factory = open(&paths_1).await;
     let follows = open(&paths_1).await;
     assert_eq!(follows.take_upgrade().await.unwrap(), None, "only the one that writes says it");
-    assert_eq!(factory.take_upgrade().await.unwrap(), Some(paths_1.data.join(FORMAT_1)));
+    assert_eq!(factory.take_upgrade().await.unwrap(), Some(paths_1.data.join(kept_name(1))));
     assert_eq!(factory.take_upgrade().await.unwrap(), None);
     drop((factory, follows));
     assert_eq!(open(&paths_1).await.take_upgrade().await.unwrap(), None, "not after a restart either");
@@ -845,14 +893,14 @@ async fn a_copy_of_another_record_is_left_alone_and_this_one_gets_its_own() {
     let mut later = at_work(now_ms());
     later.revision += 1;
     earlier(&other, &mut later).await;
-    let copy = paths.data.join(FORMAT_1);
+    let copy = paths.data.join(kept_name(1));
     std::fs::copy(Store::path(&other), &copy).unwrap();
     let (theirs, mine) = (std::fs::read(&copy).unwrap(), all_items(&Store::path(&paths.data)).await);
 
     let factory = open(&paths).await;
     let said = factory.take_upgrade().await.unwrap().unwrap();
     drop(factory);
-    assert_eq!(copies(&paths.data), ["factory.format1-2.sqlite3", FORMAT_1]);
+    assert_eq!(copies(&paths.data), ["factory.format1-2.sqlite3".to_owned(), kept_name(1)]);
     assert_eq!(said, paths.data.join("factory.format1-2.sqlite3"));
     assert_eq!(std::fs::read(&copy).unwrap(), theirs);
     assert_eq!(all_items(&said).await, mine);
@@ -925,7 +973,7 @@ async fn without_room_for_the_copy_nothing_changes_and_the_next_try_works() {
     let file = Store::path(&paths.data);
     let old = all_items(&file).await;
     // Nothing can be written where the copy is made.
-    let obstacle = paths.data.join(format!("{FORMAT_1}.part"));
+    let obstacle = paths.data.join(format!("{}.part", kept_name(1)));
     std::fs::create_dir(&obstacle).unwrap();
     for _ in 0..2 {
         let error = Factory::open(paths.clone()).await.err().unwrap();
@@ -968,5 +1016,179 @@ async fn a_factory_that_was_turned_off_before_is_offered_and_goes_on() {
     Factory::start_over(&paths).await.unwrap();
     assert!(copies(&paths.data).is_empty());
     let aside = std::fs::read_dir(paths.data.join("replaced")).unwrap().next().unwrap().unwrap().path();
-    assert_eq!(copies(&aside), [FORMAT_1]);
+    assert_eq!(copies(&aside), [kept_name(1)]);
+}
+
+fn all_copies(data: &Path) -> Vec<String> {
+    let names = std::fs::read_dir(data).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap());
+    let mut names: Vec<String> = names.filter(|n| n.starts_with("factory.format")).collect();
+    names.sort();
+    names
+}
+
+/// Everything that is new says home, whichever version wrote the record.
+fn is_at_home(state: &State) {
+    assert!(state.repositories.is_empty() && state.network.is_empty());
+    assert!(state.connections.is_empty() && state.notices.is_empty() && state.readings.is_empty());
+    assert_eq!(state.delegation.knowledge_files, OwnFiles::KeptOut);
+    assert!(!state.book.network.from_start, "it may be told once that home leads to others");
+    assert!(state.tasks.values().all(|t| t.repository().is_none() && t.workspace.on.is_none()));
+    assert!(state.members.iter().all(|m| m.repository.is_none()));
+    assert!(state.versions.iter().all(|v| v.repository.is_none()));
+    assert!(state.decisions.iter().all(|d| d.repository.is_none()));
+    assert_eq!(state.terms(None).branch, state.delegation.branch);
+}
+
+#[tokio::test]
+async fn a_factory_of_format_2_opens_with_all_of_it_at_home() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths(dir.path());
+    let mut before = at_work(now_ms());
+    earlier_in(&paths.data, &mut before, 2).await;
+    let file = Store::path(&paths.data);
+    let old = all_items(&file).await;
+    for (kind, new) in NEW_IN_3 {
+        let Some((.., item)) = old.iter().find(|(k, ..)| k == kind) else { continue };
+        for path in new.iter().filter(|p| !p.contains('.')) {
+            assert!(item.get(path).is_none(), "{kind} already has {path}");
+        }
+    }
+
+    let factory = open(&paths).await;
+    let after = state(&factory).await;
+    check(&after);
+    is_at_home(&after);
+    assert_eq!(after.tasks.len(), before.tasks.len());
+    assert_eq!((&after.versions, &after.decisions), (&before.versions, &before.decisions));
+    // The start that was cut off is still there to be looked up.
+    let left = factory.unfinished().await.unwrap();
+    assert!(left.iter().any(|e| e.id == "effect-1" && e.interrupted), "{left:?}");
+    let shown = factory.snapshot(host()).await.unwrap();
+    assert!(shown.repositories.is_empty(), "with home alone nothing new is shown");
+    assert_eq!(factory.take_upgrade().await.unwrap(), Some(paths.data.join(kept_name(2))));
+    drop(factory);
+
+    assert_eq!(all_copies(&paths.data), [kept_name(2)]);
+    let copy = paths.data.join(kept_name(2));
+    assert_eq!((format_of(&copy).await, all_items(&copy).await), (2, old));
+    assert_eq!(format_of(&file).await, SCHEMA);
+}
+
+#[tokio::test]
+async fn from_format_1_both_steps_keep_their_copy_and_the_oldest_is_named() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths(dir.path());
+    earlier(&paths.data, &mut at_work(now_ms())).await;
+    let old = all_items(&Store::path(&paths.data)).await;
+    let factory = open(&paths).await;
+    is_at_home(&state(&factory).await);
+    assert_eq!(factory.take_upgrade().await.unwrap(), Some(paths.data.join(kept_name(1))));
+    drop(factory);
+    assert_eq!(all_copies(&paths.data), [kept_name(1), kept_name(2)]);
+    for format in [1, 2] {
+        let copy = paths.data.join(kept_name(format));
+        assert_eq!((format_of(&copy).await, all_items(&copy).await), (format, old.clone()));
+    }
+}
+
+/// Where the second step of an upgrade can be cut off.
+#[derive(Clone, Copy, Debug)]
+enum Second {
+    HalfACopy,
+    Copied,
+    NewFormat,
+}
+
+#[tokio::test]
+async fn the_step_to_format_3_can_be_cut_off_anywhere() {
+    for first in [1, 2] {
+        for stop in [Second::HalfACopy, Second::Copied, Second::NewFormat] {
+            let at = format!("from {first}, {stop:?}");
+            let dir = tempfile::tempdir().unwrap();
+            let paths = paths(dir.path());
+            let mut before = at_work(now_ms());
+            earlier_in(&paths.data, &mut before, first).await;
+            let file = Store::path(&paths.data);
+            let old = all_items(&file).await;
+            let mut store = Store::open(&paths.data).await.unwrap().unwrap();
+            if first == 1 {
+                // The first step ended, as [`Store::migrate`] ends it.
+                store.keep(1, true).await.unwrap();
+                sqlx::query("PRAGMA user_version = 2").execute(&mut store.conn).await.unwrap();
+                sqlx::query("INSERT INTO meta (key, value) VALUES ('upgraded', ?)")
+                    .bind(kept_name(1))
+                    .execute(&mut store.conn)
+                    .await
+                    .unwrap();
+            }
+            match stop {
+                Second::HalfACopy => {
+                    std::fs::write(paths.data.join(format!("{}.part", kept_name(2))), b"SQLite fo").unwrap();
+                }
+                Second::Copied => drop(store.keep(2, first == 2).await.unwrap()),
+                Second::NewFormat => store.migrate().await.unwrap(),
+            }
+            store.conn.close().await.unwrap();
+
+            let factory = open(&paths).await;
+            let after = state(&factory).await;
+            check(&after);
+            is_at_home(&after);
+            assert_eq!(after.tasks.len(), before.tasks.len(), "{at}");
+            let named = factory.take_upgrade().await.unwrap();
+            assert_eq!(named, Some(paths.data.join(kept_name(first))), "{at}");
+            drop(factory);
+            let kept: Vec<String> = (first..SCHEMA).map(kept_name).collect();
+            assert_eq!(all_copies(&paths.data), kept, "{at}");
+            assert_eq!(format_of(&file).await, SCHEMA, "{at}");
+            let copy = paths.data.join(kept_name(2));
+            assert_eq!((format_of(&copy).await, all_items(&copy).await), (2, old), "{at}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_record_of_format_2_that_cannot_be_read_or_copied_stays_in_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths(dir.path());
+    earlier_in(&paths.data, &mut at_work(now_ms()), 2).await;
+    let file = Store::path(&paths.data);
+    let old = all_items(&file).await;
+    let obstacle = paths.data.join(format!("{}.part", kept_name(2)));
+    std::fs::create_dir(&obstacle).unwrap();
+    let error = Factory::open(paths.clone()).await.err().unwrap();
+    assert_eq!(error.kind, ErrorKind::Io);
+    assert!(error.message.contains("Nothing was changed"), "{}", error.message);
+    assert_eq!((format_of(&file).await, all_items(&file).await), (2, old));
+    std::fs::remove_dir(&obstacle).unwrap();
+
+    let mut store = Store::connect(&file, false).await.unwrap();
+    sqlx::query("UPDATE item SET json = '{}' WHERE kind = 'task' AND id = '6'").execute(&mut store.conn).await.unwrap();
+    store.conn.close().await.unwrap();
+    assert!(Factory::open(paths.clone()).await.is_err());
+    assert_eq!(format_of(&file).await, 2);
+    assert!(all_copies(&paths.data).is_empty());
+}
+
+#[tokio::test]
+async fn a_repository_and_its_task_are_stored_and_read_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths(dir.path());
+    let mut before = at_work(now_ms());
+    earlier_in(&paths.data, &mut before, 2).await;
+    let factory = open(&paths).await;
+    let payments = crate::repositories::tests::payments(&before);
+    let kept = payments.clone();
+    factory
+        .record(move |c| {
+            c.state.repositories.push(kept);
+            c.state.tasks.get_mut(&1).unwrap().card.repository = Some("payments".into());
+            Ok(())
+        })
+        .await
+        .unwrap();
+    factory.close().await.unwrap();
+    drop(factory);
+    let after = state(&open(&paths).await).await;
+    assert_eq!((after.repositories, after.tasks[&1].repository()), (vec![payments], Some("payments")));
 }
