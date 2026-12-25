@@ -22,6 +22,7 @@ pub mod doc;
 pub mod docker;
 pub mod env;
 pub mod factory;
+pub mod factory_steps;
 pub mod flutter;
 pub mod front;
 pub mod fs;
@@ -118,6 +119,7 @@ ide_command::domains!(
     docker: crate::ops::docker,
     env: crate::ops::env,
     factory: crate::ops::factory,
+    factory_steps: crate::ops::factory_steps,
     game: crate::mcp::game::commands,
     flutter: crate::ops::flutter,
     front: crate::ops::front,

@@ -579,10 +579,10 @@ struct Origin {
 }
 
 impl Origin {
-    fn place(&self, root: &Path) -> IdeResult<Option<PathBuf>> {
+    fn place(&self, project: &crate::Project) -> IdeResult<Option<PathBuf>> {
         match (&self.starter, &self.asked) {
             (Some(starter), _) => Ok(starter.place.clone()),
-            (None, Some(asked)) => place_of(root, asked),
+            (None, Some(asked)) => place_of(project, asked),
             (None, None) => Ok(self.tab.clone()),
         }
     }
@@ -618,14 +618,19 @@ pub(crate) fn worktree_of(root: &Path, dir: &Path) -> Option<PathBuf> {
     place.is_dir().then_some(place)
 }
 
-/// The place a person asked for: `None` for the project's own folder.
-fn place_of(root: &Path, asked: &str) -> IdeResult<Option<PathBuf>> {
+/// The place a person asked for: `None` for the project's own folder. Beside its worktrees that is a
+/// checkout of a trusted repository the project's factory works in.
+fn place_of(project: &crate::Project, asked: &str) -> IdeResult<Option<PathBuf>> {
+    let root = &project.root;
     let path =
         ide_core::canonicalize(asked).map_err(|_| IdeError::not_found(format!("The folder {asked} does not exist")))?;
     if path == canonical(root) {
         return Ok(None);
     }
-    match worktree_of(root, &path).filter(|place| *place == path) {
+    if let Some(place) = worktree_of(root, &path).filter(|place| *place == path) {
+        return Ok(Some(place));
+    }
+    match project.factory_place_to_run(&path)? {
         Some(place) => Ok(Some(place)),
         None => Err(IdeError::invalid(format!("{asked} is not a worktree of this project"))),
     }
@@ -792,7 +797,8 @@ fn announcer(host: &Host, project: &Arc<crate::project::Project>, root: String) 
             if !Arc::ptr_eq(&other, &project)
                 && !other.light
                 && (canonical(&other.root) == canonical(&project.root)
-                    || worktree_of(&other.root, &project.root).is_some())
+                    || worktree_of(&other.root, &project.root).is_some()
+                    || canonical(&other.root) == canonical(Path::new(&root)))
             {
                 other.sink.emit(event());
             }
@@ -880,7 +886,7 @@ async fn start_inner(
     }
     // On a run target there is only the project's own folder.
     let on_target = config.extras.target.as_deref().is_some_and(|t| !t.is_empty());
-    let place = if on_target { None } else { origin.place(&project.root)? };
+    let place = if on_target { None } else { origin.place(&project)? };
     if let Some(place) = &place {
         check_place(&config, place, origin.starter.is_none())?;
         if origin.asked.is_some() && origin.starter.is_none() {
@@ -888,6 +894,9 @@ async fn start_inner(
         }
         check_classes(&config, &project.root, &project.build_cache_dir(), place)?;
     }
+    // A configuration may name a folder of its own.
+    let start = crate::places::Start::run(&config);
+    host.check_start(window, start.clone()).await?;
     // The folder that stands for the project's root in this run.
     let base = place.clone().unwrap_or_else(|| project.root.clone());
     // A worktree runs on its own endpoints beside the main checkout's ([`crate::checkout_ports`]).
@@ -936,6 +945,11 @@ async fn start_inner(
         if let Some(room) = wait_for_room(&host.run_clients, waiting, cancel, &changed, asked).await? {
             held = Some(Arc::new(room));
         }
+        // The wait may have been long.
+        if let Some(place) = &place {
+            project.check_factory_trust(place)?;
+        }
+        host.check_start(window, start).await?;
     }
     let belongs = StartOptions {
         place: place.clone(),
@@ -1609,11 +1623,12 @@ pub fn run_running(host: &Host, window: &str) -> IdeResult<Vec<RunInfo>> {
     Ok(host.processes.running_in(&host.project(window)?.root))
 }
 
-/// The runs of this window's project and of its worktrees that have not ended, whoever started
-/// them, and the starts that wait for room (`running` is false, and there is no process).
+/// The runs of this window's project, of its worktrees and of the folders its factory has in other
+/// repositories that have not ended, whoever started them, and the starts that wait for room
+/// (`running` is false, and there is no process).
 #[command(trust = always)]
 pub async fn run_place_list(host: &Host, window: &str) -> IdeResult<Vec<RunInfo>> {
-    let root = host.project(window)?.root.clone();
+    let project = host.project(window)?;
     let mut runs = run_list(host);
     runs.retain(|r| r.running);
     runs.extend(host.run_clients.waiting.lock().values().map(|(run, _)| run.clone()));
@@ -1624,7 +1639,9 @@ pub async fn run_place_list(host: &Host, window: &str) -> IdeResult<Vec<RunInfo>
                 let Some(place) = r.root.clone() else { return false };
                 *known.entry(place).or_insert_with_key(|place| {
                     let place = Path::new(place);
-                    canonical(place) == canonical(&root) || worktree_of(&root, place).is_some()
+                    canonical(place) == canonical(&project.root)
+                        || worktree_of(&project.root, place).is_some()
+                        || project.factory_place(place).is_some()
                 })
             });
             serving_ports(&mut runs);
@@ -1940,6 +1957,61 @@ mod ownership_tests {
             |event| matches!(event, ide_core::IdeEvent::RunsChanged { root } if *root == to_ipc(&orders.trees[0])),
         );
         assert!(told);
+    }
+
+    /// The repository `name` beside the project, with a worktree in the folder beside it.
+    #[cfg(unix)]
+    fn beside(orders: &Orders, name: &str) -> (PathBuf, PathBuf) {
+        let base = orders.root.parent().unwrap();
+        let (root, tree) = (base.join(name), base.join(format!("{name}.worktrees/CRT-840")));
+        std::fs::create_dir(&root).unwrap();
+        let who = ["-c", "user.name=Ida Holm", "-c", "user.email=ida@example.com", "-c", "commit.gpgSign=false"];
+        for args in [
+            &["init", "-q"][..],
+            &["commit", "-q", "--allow-empty", "-m", "one"],
+            &["worktree", "add", "-q", "--detach", tree.to_str().unwrap()],
+        ] {
+            let git = std::process::Command::new("git").current_dir(&root).args(who).args(args).output().unwrap();
+            assert!(git.status.success(), "{}", String::from_utf8_lossy(&git.stderr));
+        }
+        (root, tree)
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_task_in_another_repository_runs_in_its_own_folder_once_that_is_named_and_trusted() {
+        let orders = Orders::new();
+        let ((payments, task), (_, menus)) = (beside(&orders, "payments"), beside(&orders, "menus"));
+        let project = orders.host.project("main").unwrap();
+        // Trusted, and yet nobody named it to this window.
+        orders.host.trust.decide(&payments, true, false).unwrap();
+        orders.host.trust.decide(menus.parent().unwrap(), true, true).unwrap();
+        for unnamed in [&task, &menus] {
+            let refused = orders.run(api(), Some(unnamed)).await.unwrap_err().message;
+            assert!(refused.ends_with("is not a worktree of this project"), "{refused}");
+        }
+
+        project.set_factory_repositories(vec![payments.clone()]);
+        assert!(orders.run(api(), Some(&menus)).await.is_err(), "still nobody's");
+        let marker =
+            RunConfig { args: vec!["-c".into(), "pwd > ran-here.txt; sleep 60".into(), "runserver".into()], ..api() };
+        let run = orders.run(marker, Some(&task)).await.unwrap();
+        assert_eq!(run.root.as_deref(), Some(to_ipc(&task).as_str()));
+        assert_eq!(orders.listed().await, [run.id]);
+        tokio::time::timeout(Duration::from_secs(20), async {
+            while !task.join("ran-here.txt").is_file() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("it runs in the task's folder");
+        assert!(!orders.root.join("ran-here.txt").exists());
+
+        orders.host.trust.decide(&payments, false, false).unwrap();
+        let refused = orders.run(api(), Some(&task)).await.unwrap_err().message;
+        assert!(refused.starts_with("payments is not trusted, so nothing in it is run."), "{refused}");
+        // Neither do its folders stand for the project's.
+        assert!(orders.run(api(), Some(&task.join(".."))).await.is_err());
     }
 
     #[cfg(unix)]

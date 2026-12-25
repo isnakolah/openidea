@@ -8,6 +8,7 @@ use std::sync::Arc;
 #[command(trust = trusted)]
 pub async fn run_dotnet_resolve(host: &Host, window: &str, config: RunConfig, debug: bool) -> IdeResult<RunConfig> {
     host.require_trust(window)?;
+    host.check_start(window, crate::places::Start::run(&config)).await?;
     if !matches!(config.kind.as_str(), "dotnet" | "dotnet-test")
         || config.extras.target.as_ref().is_some_and(|s| !s.is_empty())
     {
@@ -91,6 +92,7 @@ pub async fn run_dotnet_discover_tests(
     host.require_trust(window)?;
     let opened = host.project(window)?;
     let path = opened.root.join(project);
+    host.check_start(window, crate::places::Start::at(&path)).await?;
     let cache = opened.cache_dir.join("dotnet-tests.json");
     let cancel = host.begin_project_request(window, request);
     let result =
@@ -133,6 +135,8 @@ pub async fn run_application_build(
     module: std::path::PathBuf,
 ) -> IdeResult<RunConfig> {
     host.require_trust(window)?;
+    host.check_start(window, crate::places::Start::run(&config).naming([module.to_string_lossy().into_owned()]))
+        .await?;
     if config.kind != "spring-boot" || config.extras.target.as_ref().is_some_and(|t| !t.is_empty()) {
         return Err(IdeError::invalid("Application resource updates require a local Spring Boot configuration"));
     }
